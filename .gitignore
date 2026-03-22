@@ -13,8 +13,14 @@ Thumbs.db
 .env.*
 !.env.example
 
+# Dependencies
+node_modules/
+
 # Build artifacts
 /bin/
 /dist/
 /build/
 /out/
+
+# Logs
+*.log
