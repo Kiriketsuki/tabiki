@@ -1,0 +1,15 @@
+dist/
+coverage/
+node_modules/
+.claude/
+.github/
+.superpowers/
+*.stackdump
+*.gitkeep
+package-lock.json
+
+# vue-tsc --build composite output (generated alongside source files)
+src/**/*.d.ts
+src/**/*.js
+*.vue.d.ts
+*.vue.js

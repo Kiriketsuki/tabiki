@@ -1,5 +1,11 @@
 # trKip Planner
 
+![Lint](https://github.com/Kiriketsuki/trKip-planner/actions/workflows/ci-lint.yml/badge.svg)
+![Type Check](https://github.com/Kiriketsuki/trKip-planner/actions/workflows/ci-type-check.yml/badge.svg)
+![Unit Tests](https://github.com/Kiriketsuki/trKip-planner/actions/workflows/ci-unit.yml/badge.svg)
+![BDD Tests](https://github.com/Kiriketsuki/trKip-planner/actions/workflows/ci-bdd.yml/badge.svg)
+![Version](https://github.com/Kiriketsuki/trKip-planner/actions/workflows/version-validation.yml/badge.svg)
+
 A comprehensive trip planning application with full itinerary management.
 
 ## Features

@@ -24,3 +24,32 @@ node_modules/
 
 # Logs
 *.log
+
+# Vite
+*.local
+
+# TypeScript build info
+*.tsbuildinfo
+
+# vue-tsc --build output (generated declaration files)
+*.vue.d.ts
+*.vue.js
+
+# Test coverage
+coverage/
+
+# Playwright
+/test-results/
+/playwright-report/
+
+# Brainstorm artifacts
+.superpowers/
+
+# Windows crash dumps
+*.stackdump
+
+# GitNexus
+.gitnexus
+
+# Claude
+.claude/worktrees/

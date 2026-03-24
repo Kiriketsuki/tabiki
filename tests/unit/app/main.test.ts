@@ -1,0 +1,39 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+
+// Mock Vue and dependencies before importing main
+const mockApp = {
+  use: vi.fn().mockReturnThis(),
+  mount: vi.fn(),
+}
+
+vi.mock('vue', () => ({
+  createApp: vi.fn(() => mockApp),
+}))
+
+vi.mock('pinia', () => ({
+  createPinia: vi.fn(() => ({ install: vi.fn() })),
+}))
+
+vi.mock('@/app/App.vue', () => ({ default: {} }))
+
+vi.mock('@/app/router', () => ({
+  router: { install: vi.fn() },
+}))
+
+describe('main.ts', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('creates the app, installs pinia and router, and mounts to #app', async () => {
+    await import('@/main')
+
+    const { createApp } = await import('vue')
+    const { createPinia } = await import('pinia')
+
+    expect(createApp).toHaveBeenCalledTimes(1)
+    expect(mockApp.use).toHaveBeenCalledTimes(2)
+    expect(createPinia).toHaveBeenCalledTimes(1)
+    expect(mockApp.mount).toHaveBeenCalledWith('#app')
+  })
+})

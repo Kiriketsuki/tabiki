@@ -1,0 +1,45 @@
+name: BDD Tests
+
+on:
+  pull_request:
+    branches:
+      - main
+      - release
+
+jobs:
+  test-bdd:
+    name: Cucumber + Playwright
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install chromium --with-deps
+
+      - name: Build app
+        run: npm run build
+
+      - name: Check for feature files
+        id: check-features
+        run: |
+          if compgen -G "features/**/*.feature" > /dev/null 2>&1; then
+            echo "has_features=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_features=false" >> "$GITHUB_OUTPUT"
+            echo "No .feature files found — skipping BDD tests"
+          fi
+
+      - name: Run BDD tests
+        if: steps.check-features.outputs.has_features == 'true'
+        run: npm run test:bdd
+        env:
+          CI: true

@@ -1,0 +1,57 @@
+import pluginVue from 'eslint-plugin-vue'
+import vueTsEslintConfig from '@vue/eslint-config-typescript'
+import prettierConfig from 'eslint-config-prettier'
+
+export default [
+  {
+    name: 'app/files-to-lint',
+    files: ['**/*.{ts,mts,tsx,vue}'],
+  },
+  {
+    name: 'app/files-to-ignore',
+    ignores: [
+      '**/dist/**',
+      '**/coverage/**',
+      '**/node_modules/**',
+      '.claude/**',
+      '**/*.vue.js',
+      '**/*.vue.d.ts',
+      'src/**/*.js',
+      'src/**/*.d.ts',
+    ],
+  },
+  ...pluginVue.configs['flat/recommended'],
+  ...vueTsEslintConfig({
+    extends: ['recommendedTypeChecked'],
+    rootDir: import.meta.dirname,
+  }),
+  {
+    name: 'app/type-aware-parser',
+    languageOptions: {
+      parserOptions: {
+        projectService: {
+          allowDefaultProject: ['*.js'],
+        },
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+  },
+  {
+    name: 'app/strict-rules',
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_' },
+      ],
+    },
+  },
+  {
+    name: 'app/test-overrides',
+    files: ['tests/**/*.ts'],
+    rules: {
+      '@typescript-eslint/unbound-method': 'off',
+    },
+  },
+  prettierConfig,
+]

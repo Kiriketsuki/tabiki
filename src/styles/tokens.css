@@ -1,0 +1,172 @@
+/* =============================================================================
+   Design Tokens — Cartographic Journal Theme
+   Two-layer system: primitives (raw palette) → semantic tokens (UI references)
+   Color system: oklch() exclusively for perceptual uniformity and theme authoring
+   ============================================================================= */
+
+/* ---------------------------------------------------------------------------
+   Primitive Tokens — raw palette, referenced by semantic tokens only
+   --------------------------------------------------------------------------- */
+:root {
+  /* Parchment scale */
+  --parchment-100: oklch(0.98 0.01 75);
+  --parchment-200: oklch(0.94 0.02 75);
+  --parchment-300: oklch(0.88 0.04 75);
+
+  /* Ink scale */
+  --ink-900: oklch(0.25 0.04 60);
+  --ink-600: oklch(0.55 0.05 70);
+
+  /* Accent palette */
+  --compass: oklch(0.55 0.15 55);
+  --trail: oklch(0.5 0.12 145);
+  --seal: oklch(0.5 0.14 25);
+  --leather: oklch(0.5 0.06 55);
+}
+
+/* ---------------------------------------------------------------------------
+   Semantic Tokens — what UI components reference
+   --------------------------------------------------------------------------- */
+:root {
+  /* Surfaces */
+  --color-bg: var(--parchment-200);
+  --color-surface: var(--parchment-100);
+  --color-border: var(--parchment-300);
+
+  /* Text */
+  --color-ink: var(--ink-900);
+  --color-ink-dim: var(--ink-600);
+
+  /* Accents */
+  --color-accent-primary: var(--compass);
+  --color-accent-success: var(--trail);
+  --color-accent-danger: var(--seal);
+  --color-accent-decorative: var(--leather);
+
+  /* Typography */
+  --font-display: 'Georgia', 'Palatino Linotype', serif;
+  --font-body: 'Source Sans 3', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  /* Type scale */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+
+  /* Spacing — 4px base grid */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Border radii */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-full: 9999px;
+
+  /* Shadows — light mode */
+  --shadow-sm: 0 1px 3px oklch(0.25 0.04 60 / 0.08);
+  --shadow-md: 0 4px 12px oklch(0.25 0.04 60 / 0.12);
+  --shadow-lg: 0 8px 24px oklch(0.25 0.04 60 / 0.16);
+
+  /* Textures — topographic contour lines layered over graph-paper grid */
+  --texture-bg:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cellipse cx='200' cy='200' rx='180' ry='130' fill='none' stroke='%23b8a88a' stroke-width='0.6' stroke-opacity='0.18'/%3E%3Cellipse cx='200' cy='200' rx='140' ry='95' fill='none' stroke='%23b8a88a' stroke-width='0.5' stroke-opacity='0.14'/%3E%3Cellipse cx='200' cy='200' rx='100' ry='62' fill='none' stroke='%23b8a88a' stroke-width='0.5' stroke-opacity='0.12'/%3E%3Cellipse cx='200' cy='200' rx='60' ry='35' fill='none' stroke='%23b8a88a' stroke-width='0.4' stroke-opacity='0.10'/%3E%3C/svg%3E"),
+    repeating-linear-gradient(
+      oklch(0.6 0.04 75 / 0.06) 0px,
+      transparent 1px,
+      transparent 24px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      oklch(0.6 0.04 75 / 0.06) 0px,
+      transparent 1px,
+      transparent 24px
+    );
+}
+
+/* ---------------------------------------------------------------------------
+   Dark Mode — override primitives only; semantic tokens follow automatically
+   Strategy: same hue (H:75), chroma slashed for warm desaturated brown,
+   accents get L bumped +0.05 for readability against dark backgrounds
+   --------------------------------------------------------------------------- */
+[data-theme='dark'] {
+  /* Parchment scale — dark */
+  --parchment-100: oklch(0.25 0.01 75);
+  --parchment-200: oklch(0.2 0.008 75);
+  --parchment-300: oklch(0.34 0.015 75);
+
+  /* Ink scale — dark (inverted) */
+  --ink-900: oklch(0.88 0.02 75);
+  --ink-600: oklch(0.58 0.04 75);
+
+  /* Accent palette — dark (L bumped for readability) */
+  --compass: oklch(0.6 0.15 55);
+  --trail: oklch(0.55 0.12 145);
+  --seal: oklch(0.55 0.14 25);
+  --leather: oklch(0.55 0.06 55);
+
+  /* Shadows — dark mode (higher alpha, lower L for visibility) */
+  --shadow-sm: 0 1px 3px oklch(0.1 0.02 60 / 0.25);
+  --shadow-md: 0 4px 12px oklch(0.1 0.02 60 / 0.35);
+  --shadow-lg: 0 8px 24px oklch(0.1 0.02 60 / 0.45);
+}
+
+/* ---------------------------------------------------------------------------
+   Tailwind v4 @theme — maps semantic tokens into Tailwind utility classes
+   --------------------------------------------------------------------------- */
+@theme {
+  /* Colors — reference primitives to avoid cyclic self-reference */
+  --color-bg: var(--parchment-200);
+  --color-surface: var(--parchment-100);
+  --color-border: var(--parchment-300);
+  --color-ink: var(--ink-900);
+  --color-ink-dim: var(--ink-600);
+  --color-accent-primary: var(--compass);
+  --color-accent-success: var(--trail);
+  --color-accent-danger: var(--seal);
+  --color-accent-decorative: var(--leather);
+
+  /* Typography */
+  --font-family-display: 'Georgia', 'Palatino Linotype', serif;
+  --font-family-body: 'Source Sans 3', system-ui, sans-serif;
+  --font-family-mono: 'JetBrains Mono', monospace;
+
+  /* Type scale */
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-base: 1rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.25rem;
+  --font-size-2xl: 1.5rem;
+  --font-size-3xl: 1.875rem;
+
+  /* Spacing — 4px grid */
+  --spacing-1: 4px;
+  --spacing-2: 8px;
+  --spacing-3: 12px;
+  --spacing-4: 16px;
+  --spacing-5: 20px;
+  --spacing-6: 24px;
+  --spacing-8: 32px;
+  --spacing-10: 40px;
+  --spacing-12: 48px;
+  --spacing-16: 64px;
+
+  /* Border radii */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-full: 9999px;
+}

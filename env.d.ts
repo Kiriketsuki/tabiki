@@ -1,0 +1,24 @@
+/// <reference types="vite/client" />
+
+// Vue SFC shim — allows plain tsc to resolve *.vue imports.
+// vue-tsc provides real type information; this shim prevents TS2307 errors.
+declare module '*.vue' {
+  import type { DefineComponent } from 'vue'
+  const component: DefineComponent
+  export default component
+}
+
+// wa-sqlite ships example VFS implementations without TypeScript declarations.
+// These declarations silence TS7016 while keeping strict mode enabled.
+declare module 'wa-sqlite/src/examples/OriginPrivateFileSystemVFS.js' {
+  export class OriginPrivateFileSystemVFS {
+    get name(): string
+    close(): Promise<void>
+  }
+}
+
+declare module 'wa-sqlite/dist/wa-sqlite-async.mjs' {
+  // Returns the Emscripten module that wa-sqlite wraps.
+  const factory: () => Promise<unknown>
+  export default factory
+}
