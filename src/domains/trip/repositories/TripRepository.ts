@@ -1,0 +1,200 @@
+import { BaseRepository } from '@/shared/db/BaseRepository'
+import type { SqliteAdapterRow } from '@/shared/db/SqliteAdapter'
+import type {
+  PersistedTrip,
+  PersistedDestination,
+  PersistedDay,
+  FullTrip,
+} from '@/domains/trip/models/persisted'
+import type { PersistedItem } from '@/domains/itinerary/models/persisted'
+import { deserializeExtraFields } from '@/shared/db/extraFields'
+import { tripToRow } from '@/domains/trip-data/mappers/row-fns'
+
+export class TripRepository extends BaseRepository<PersistedTrip> {
+  readonly tableName = 'trips'
+
+  toRow(entity: PersistedTrip): Record<string, unknown> {
+    return tripToRow(entity)
+  }
+
+  fromRow(row: SqliteAdapterRow): PersistedTrip {
+    const extra = deserializeExtraFields(row['extra_fields'] as string | null)
+    return {
+      ...(extra ?? {}),
+      id: row['id'] as string,
+      slug: row['id'] as string,
+      format_version: row['format_version'] as string,
+      name: row['name'] as string,
+      start_date: row['start_date'] as string,
+      end_date: row['end_date'] as string,
+      home_currency: row['home_currency'] as string,
+      status: (row['status'] as PersistedTrip['status']) ?? 'planning',
+      body: row['body'] as string,
+      created_at: row['created_at'] as string,
+      updated_at: row['updated_at'] as string,
+    }
+  }
+
+  async create(entity: PersistedTrip): Promise<PersistedTrip> {
+    if (entity.id !== entity.slug) {
+      throw new Error('PersistedTrip.id must equal PersistedTrip.slug')
+    }
+    const now = new Date().toISOString()
+    return super.create({ ...entity, created_at: now, updated_at: now })
+  }
+
+  async update(entity: PersistedTrip): Promise<PersistedTrip> {
+    if (entity.id !== entity.slug) {
+      throw new Error('PersistedTrip.id must equal PersistedTrip.slug')
+    }
+    const now = new Date().toISOString()
+    return super.update({ ...entity, updated_at: now })
+  }
+
+  async findByTag(tag: string): Promise<PersistedTrip[]> {
+    const rows = await this.db.execute(
+      `SELECT t.* FROM trips t JOIN trip_tags tt ON t.id = tt.trip_id WHERE tt.tag = ?`,
+      [tag],
+    )
+    return rows.map((r) => this.fromRow(r))
+  }
+
+  async findByDestinationCountry(country: string): Promise<PersistedTrip[]> {
+    const rows = await this.db.execute(
+      `SELECT DISTINCT t.* FROM trips t JOIN destinations d ON t.id = d.trip_id WHERE d.country = ?`,
+      [country],
+    )
+    return rows.map((r) => this.fromRow(r))
+  }
+
+  async findWithDestinations(slug: string): Promise<{
+    trip: PersistedTrip
+    destinations: PersistedDestination[]
+  } | null> {
+    const tripRows = await this.db.execute(`SELECT * FROM trips WHERE id = ?`, [
+      slug,
+    ])
+    if (tripRows.length === 0) return null
+
+    const destRows = await this.db.execute(
+      `SELECT * FROM destinations WHERE trip_id = ? ORDER BY sort_order`,
+      [slug],
+    )
+
+    return {
+      trip: this.fromRow(tripRows[0]),
+      destinations: destRows.map((r) => destinationFromRow(r)),
+    }
+  }
+
+  async findWithEverything(slug: string): Promise<FullTrip | null> {
+    const tripRows = await this.db.execute(`SELECT * FROM trips WHERE id = ?`, [
+      slug,
+    ])
+    if (tripRows.length === 0) return null
+
+    const destRows = await this.db.execute(
+      `SELECT * FROM destinations WHERE trip_id = ? ORDER BY sort_order`,
+      [slug],
+    )
+    const dayRows = await this.db.execute(
+      `SELECT * FROM days WHERE trip_id = ? ORDER BY day_number`,
+      [slug],
+    )
+
+    const dayIds = dayRows.map((r) => r['id'] as string)
+    let itemRows: SqliteAdapterRow[] = []
+    if (dayIds.length > 0) {
+      const placeholders = dayIds.map(() => '?').join(', ')
+      itemRows = await this.db.execute(
+        `SELECT * FROM items WHERE day_id IN (${placeholders}) ORDER BY sort_order`,
+        dayIds,
+      )
+    }
+
+    const tagRows = await this.db.execute(
+      `SELECT tag FROM trip_tags WHERE trip_id = ? ORDER BY tag`,
+      [slug],
+    )
+
+    return {
+      trip: this.fromRow(tripRows[0]),
+      destinations: destRows.map((r) => destinationFromRow(r)),
+      days: dayRows.map((r) => dayFromRow(r)),
+      items: itemRows.map((r) => itemFromRow(r)),
+      tags: tagRows.map((r) => r['tag'] as string),
+    }
+  }
+}
+
+function destinationFromRow(row: SqliteAdapterRow): PersistedDestination {
+  const extra = deserializeExtraFields(row['extra_fields'] as string | null)
+  return {
+    ...(extra ?? {}),
+    id: row['id'] as string,
+    trip_id: row['trip_id'] as string,
+    name: row['name'] as string,
+    lat: row['lat'] as number,
+    lng: row['lng'] as number,
+    country: row['country'] as string | undefined,
+    sort_order: row['sort_order'] as number,
+  }
+}
+
+function dayFromRow(row: SqliteAdapterRow): PersistedDay {
+  const citiesRaw = row['cities'] as string | null
+  let cities: string[] | undefined
+  if (citiesRaw) {
+    try {
+      cities = JSON.parse(citiesRaw) as string[]
+    } catch {
+      cities = undefined
+    }
+  }
+  const extra = deserializeExtraFields(row['extra_fields'] as string | null)
+  return {
+    ...(extra ?? {}),
+    id: row['id'] as string,
+    trip_id: row['trip_id'] as string,
+    format_version: row['format_version'] as string,
+    date: row['date'] as string,
+    day_number: row['day_number'] as number,
+    title: row['title'] as string | undefined,
+    cities,
+    body: row['body'] as string,
+  }
+}
+
+export function itemFromRow(row: SqliteAdapterRow): PersistedItem {
+  const hasLocation = row['location_name'] != null
+  const hasCost = row['cost_amount'] != null && row['cost_currency'] != null
+  const extra = deserializeExtraFields(row['extra_fields'] as string | null)
+  return {
+    ...(extra ?? {}),
+    id: row['id'] as string,
+    day_id: row['day_id'] as string,
+    type: row['type'] as PersistedItem['type'],
+    name: row['name'] as string,
+    time_start: (row['time_start'] as string) ?? undefined,
+    time_end: (row['time_end'] as string) ?? undefined,
+    duration: (row['duration'] as number) ?? undefined,
+    category: (row['category'] as string) ?? undefined,
+    booked: row['booked'] != null ? (row['booked'] as number) === 1 : undefined,
+    sort_order: row['sort_order'] as number,
+    location: hasLocation
+      ? {
+          name: row['location_name'] as string,
+          address: (row['location_address'] as string) ?? undefined,
+          lat: (row['location_lat'] as number) ?? undefined,
+          lng: (row['location_lng'] as number) ?? undefined,
+          place_id: (row['location_place_id'] as string) ?? undefined,
+        }
+      : undefined,
+    cost: hasCost
+      ? {
+          amount: row['cost_amount'] as number,
+          currency: row['cost_currency'] as string,
+        }
+      : undefined,
+  }
+}

@@ -1,0 +1,84 @@
+import type { TripFolder, ValidationIssue } from '@/lib/trkip-format'
+import type { ImportValidation } from '@/domains/trip-data/types/import-types'
+
+export function validateForImport(folder: TripFolder): ImportValidation {
+  const errors: ValidationIssue[] = []
+  const warnings: ValidationIssue[] = []
+
+  // Check 1: Duplicate dates
+  const seenDates = new Set<string>()
+  const duplicateDates = new Set<string>()
+
+  for (const day of folder.days) {
+    if (seenDates.has(day.date)) {
+      duplicateDates.add(day.date)
+    } else {
+      seenDates.add(day.date)
+    }
+  }
+
+  for (const date of duplicateDates) {
+    errors.push({
+      code: 'DUPLICATE_ID',
+      severity: 'error',
+      field: 'days',
+      message: `Duplicate date: ${date}`,
+    })
+  }
+
+  // Check 2: Duplicate item IDs across days
+  const itemIdToDayDate = new Map<string, string>()
+  const duplicateItemIds = new Set<string>()
+
+  for (const day of folder.days) {
+    for (const item of day.items) {
+      if (itemIdToDayDate.has(item.id)) {
+        duplicateItemIds.add(item.id)
+      } else {
+        itemIdToDayDate.set(item.id, day.date)
+      }
+    }
+  }
+
+  for (const id of duplicateItemIds) {
+    errors.push({
+      code: 'DUPLICATE_ID',
+      severity: 'error',
+      field: 'items',
+      message: `Duplicate item ID across days: ${id}`,
+    })
+  }
+
+  // Check 3: Slug mismatch
+  const tripSlug = folder.trip.slug
+
+  // ORPHAN_DAY is an error here: import enforcement gate that blocks importing days whose
+  // slug doesn't match the trip. The folder-rules validator uses ORPHAN_DAY as a warning
+  // for structural linting where the mismatch is flagged but doesn't block validation.
+  for (const day of folder.days) {
+    if (day.trip !== tripSlug) {
+      errors.push({
+        code: 'ORPHAN_DAY',
+        severity: 'error',
+        field: day.date,
+        message: `Day references trip "${day.trip}" but folder trip slug is "${tripSlug}"`,
+      })
+    }
+  }
+
+  // Check 4: Dates outside trip range (warning only)
+  const { start_date, end_date } = folder.trip
+
+  for (const day of folder.days) {
+    if (day.date < start_date || day.date > end_date) {
+      warnings.push({
+        code: 'DATE_OUT_OF_RANGE',
+        severity: 'warning',
+        field: day.date,
+        message: `Day date ${day.date} is outside trip range ${start_date} to ${end_date}`,
+      })
+    }
+  }
+
+  return { errors, warnings }
+}

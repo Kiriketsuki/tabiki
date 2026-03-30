@@ -1,0 +1,453 @@
+<template>
+  <div class="space-y-6">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <!-- Trip Name -->
+      <div class="sm:col-span-2">
+        <label class="form-label" for="trip-name"
+          >Trip Name
+          <span class="text-[color:var(--color-accent-danger)]">*</span></label
+        >
+        <input
+          id="trip-name"
+          type="text"
+          class="form-input"
+          placeholder="e.g. Tokyo Spring 2025"
+          :value="tripData.name"
+          required
+          @input="handleNameInput"
+        />
+      </div>
+
+      <!-- Slug (readonly) -->
+      <div class="sm:col-span-2">
+        <label class="form-label" for="trip-slug">Slug (auto-generated)</label>
+        <input
+          id="trip-slug"
+          type="text"
+          class="form-input font-mono text-[color:var(--color-ink-dim)]"
+          :value="tripData.slug"
+          readonly
+          tabindex="-1"
+        />
+      </div>
+
+      <!-- Start Date -->
+      <div>
+        <label class="form-label" for="trip-start"
+          >Start Date
+          <span class="text-[color:var(--color-accent-danger)]">*</span></label
+        >
+        <input
+          id="trip-start"
+          type="date"
+          class="form-input"
+          :value="tripData.start_date"
+          required
+          @change="
+            emit('update', {
+              start_date: ($event.target as HTMLInputElement).value,
+            })
+          "
+        />
+      </div>
+
+      <!-- End Date -->
+      <div>
+        <label class="form-label" for="trip-end"
+          >End Date
+          <span class="text-[color:var(--color-accent-danger)]">*</span></label
+        >
+        <input
+          id="trip-end"
+          type="date"
+          class="form-input"
+          :value="tripData.end_date"
+          :min="tripData.start_date"
+          required
+          @change="
+            emit('update', {
+              end_date: ($event.target as HTMLInputElement).value,
+            })
+          "
+        />
+      </div>
+
+      <!-- Home Currency -->
+      <div>
+        <label class="form-label" for="trip-currency"
+          >Home Currency
+          <span class="text-[color:var(--color-accent-danger)]">*</span></label
+        >
+        <select
+          id="trip-currency"
+          class="form-input"
+          :value="tripData.home_currency"
+          @change="
+            emit('update', {
+              home_currency: ($event.target as HTMLSelectElement).value,
+            })
+          "
+        >
+          <option
+            v-for="currency in sortedCurrencies"
+            :key="currency"
+            :value="currency"
+          >
+            {{ currency }}
+          </option>
+        </select>
+      </div>
+
+      <!-- Status -->
+      <div>
+        <label class="form-label" for="trip-status">Status</label>
+        <select
+          id="trip-status"
+          class="form-input"
+          :value="tripData.status"
+          @change="
+            emit('update', {
+              status: ($event.target as HTMLSelectElement).value,
+            })
+          "
+        >
+          <option value="planning">Planning</option>
+          <option value="active">Active</option>
+          <option value="completed">Completed</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Destinations -->
+    <div>
+      <div class="flex items-center justify-between mb-3">
+        <label class="form-label mb-0">Destinations</label>
+        <button
+          type="button"
+          class="btn-secondary text-xs"
+          @click="startAddingDestination"
+        >
+          + Add destination
+        </button>
+      </div>
+
+      <div
+        v-if="tripData.destinations.length === 0"
+        class="text-[color:var(--color-ink-dim)] text-sm italic py-2"
+      >
+        No destinations added yet.
+      </div>
+
+      <div class="space-y-3">
+        <div
+          v-for="(dest, i) in tripData.destinations"
+          :key="i"
+          class="dest-card"
+        >
+          <div class="grid grid-cols-2 gap-2 flex-1">
+            <div class="col-span-2">
+              <input
+                type="text"
+                class="form-input form-input-sm"
+                placeholder="Name *"
+                :value="dest.name"
+                @input="
+                  updateDest(i, {
+                    name: ($event.target as HTMLInputElement).value,
+                  })
+                "
+              />
+            </div>
+            <input
+              type="number"
+              class="form-input form-input-sm"
+              placeholder="Lat"
+              step="0.0001"
+              :value="dest.lat || ''"
+              @input="
+                updateDest(i, {
+                  lat:
+                    parseFloat(($event.target as HTMLInputElement).value) || 0,
+                })
+              "
+            />
+            <input
+              type="number"
+              class="form-input form-input-sm"
+              placeholder="Lng"
+              step="0.0001"
+              :value="dest.lng || ''"
+              @input="
+                updateDest(i, {
+                  lng:
+                    parseFloat(($event.target as HTMLInputElement).value) || 0,
+                })
+              "
+            />
+            <input
+              type="text"
+              class="form-input form-input-sm col-span-2"
+              placeholder="Country (optional)"
+              :value="dest.country || ''"
+              @input="
+                updateDest(i, {
+                  country:
+                    ($event.target as HTMLInputElement).value || undefined,
+                })
+              "
+            />
+          </div>
+          <button
+            type="button"
+            class="remove-btn"
+            aria-label="Remove destination"
+            @click="emit('removeDestination', i)"
+          >
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <!-- Inline new destination form -->
+      <div v-if="showDestForm" class="dest-card mt-3">
+        <div class="grid grid-cols-2 gap-2 flex-1">
+          <div class="col-span-2">
+            <input
+              ref="newDestNameRef"
+              v-model="newDest.name"
+              type="text"
+              class="form-input form-input-sm"
+              placeholder="Name *"
+            />
+          </div>
+          <input
+            v-model.number="newDest.lat"
+            type="number"
+            class="form-input form-input-sm"
+            placeholder="Lat"
+            step="0.0001"
+          />
+          <input
+            v-model.number="newDest.lng"
+            type="number"
+            class="form-input form-input-sm"
+            placeholder="Lng"
+            step="0.0001"
+          />
+          <input
+            v-model="newDest.country"
+            type="text"
+            class="form-input form-input-sm col-span-2"
+            placeholder="Country (optional)"
+          />
+          <div class="col-span-2 flex gap-2 justify-end">
+            <button
+              type="button"
+              class="btn-ghost text-xs"
+              @click="cancelAddDestination"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              class="btn-primary text-xs"
+              :disabled="!newDest.name.trim()"
+              @click="confirmAddDestination"
+            >
+              Add
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, computed, nextTick } from 'vue'
+import { COMMON_CURRENCIES } from '../../../lib/trkip-format'
+import type {
+  TripFormData,
+  DestinationForm,
+} from '../composables/use-form-builder'
+
+interface Props {
+  tripData: TripFormData
+}
+
+const props = defineProps<Props>()
+const emit = defineEmits<{
+  update: [partial: Partial<TripFormData>]
+  addDestination: [dest: DestinationForm]
+  removeDestination: [index: number]
+}>()
+
+const sortedCurrencies = computed(() => Array.from(COMMON_CURRENCIES).sort())
+
+const showDestForm = ref(false)
+const newDestNameRef = ref<HTMLInputElement | null>(null)
+const newDest = ref<DestinationForm>({
+  name: '',
+  lat: 0,
+  lng: 0,
+  country: undefined,
+})
+
+function handleNameInput(event: Event): void {
+  const name = (event.target as HTMLInputElement).value
+  emit('update', { name })
+}
+
+function updateDest(index: number, partial: Partial<DestinationForm>): void {
+  const destinations = props.tripData.destinations.map((d, i) =>
+    i === index ? { ...d, ...partial } : d,
+  )
+  emit('update', { destinations })
+}
+
+function startAddingDestination(): void {
+  newDest.value = { name: '', lat: 0, lng: 0, country: undefined }
+  showDestForm.value = true
+  void nextTick(() => newDestNameRef.value?.focus())
+}
+
+function cancelAddDestination(): void {
+  showDestForm.value = false
+}
+
+function confirmAddDestination(): void {
+  if (!newDest.value.name.trim()) return
+  const dest: DestinationForm = {
+    name: newDest.value.name.trim(),
+    lat: newDest.value.lat ?? 0,
+    lng: newDest.value.lng ?? 0,
+  }
+  if (newDest.value.country?.trim()) {
+    dest.country = newDest.value.country.trim()
+  }
+  emit('addDestination', dest)
+  showDestForm.value = false
+}
+</script>
+
+<style scoped>
+.form-label {
+  display: block;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-ink-dim);
+  margin-bottom: var(--space-1);
+  font-weight: 500;
+}
+
+.form-input {
+  width: 100%;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  outline: none;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.form-input:focus {
+  border-color: var(--color-accent-primary);
+  box-shadow: 0 0 0 3px oklch(from var(--color-accent-primary) l c h / 0.15);
+}
+
+.form-input-sm {
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-xs);
+}
+
+.form-input[readonly] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.dest-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3);
+}
+
+.remove-btn {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--color-ink-dim);
+  font-size: var(--text-xs);
+  cursor: pointer;
+  transition:
+    color 0.15s,
+    background 0.15s;
+}
+
+.remove-btn:hover {
+  color: var(--color-accent-danger);
+  background: oklch(from var(--color-accent-danger) l c h / 0.08);
+}
+
+.btn-primary {
+  background: var(--color-accent-primary);
+  color: white;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-3);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.btn-primary:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  background: transparent;
+  color: var(--color-accent-primary);
+  border: 1px solid var(--color-accent-primary);
+  border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-3);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.btn-secondary:hover {
+  background: oklch(from var(--color-accent-primary) l c h / 0.08);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--color-ink-dim);
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-3);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.btn-ghost:hover {
+  background: var(--color-border);
+}
+</style>

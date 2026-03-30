@@ -1,0 +1,202 @@
+<script setup lang="ts">
+import { computed, inject } from 'vue'
+import type { DayResolution } from '@/domains/trip-data/types/import-types'
+import DynamicStepper from './DynamicStepper.vue'
+import InputStep from './InputStep.vue'
+import PreviewTimeline from './PreviewTimeline.vue'
+import MergeView from './MergeView.vue'
+import { useImportFlow } from '../composables/use-import-flow'
+import { useImportStore } from '@/domains/trip-data/stores/import-store'
+import {
+  DB_KEY,
+  FIND_EXISTING_TRIP_KEY,
+  EXISTS_BY_SLUG_KEY,
+} from '../injection-keys'
+
+const flow = useImportFlow()
+const importStore = useImportStore()
+
+const db = inject(DB_KEY)
+const findExistingTrip = inject(FIND_EXISTING_TRIP_KEY)
+const existsBySlug = inject(EXISTS_BY_SLUG_KEY)
+
+const stepLabels = computed<string[]>(() =>
+  flow.stepCount.value === 3
+    ? ['Input', 'Preview', 'Merge']
+    : ['Input', 'Preview'],
+)
+
+const showBack = computed<boolean>(() => flow.step.value > 1)
+
+function onInputSubmit(data: Map<string, string>): void {
+  flow.setInputData(data)
+  // processInput() is called inside setInputData; on success, step advances to 2
+}
+
+function goBack(): void {
+  if (flow.step.value > 1) {
+    flow.step.value = (flow.step.value - 1) as 1 | 2 | 3
+  }
+}
+
+async function onNext(): Promise<void> {
+  if (flow.step.value === 2) {
+    if (!flow.inputData.value || !db || !findExistingTrip || !existsBySlug)
+      return
+
+    await importStore.startImport(
+      flow.inputData.value,
+      db,
+      findExistingTrip,
+      existsBySlug,
+    )
+
+    if (
+      importStore.phase === 'conflict' &&
+      importStore.importResult?.status === 'conflict'
+    ) {
+      const { incoming, existing } = importStore.importResult
+      importStore.prepareMerge(incoming, existing)
+      flow.step.value = 3
+      flow.stepCount.value = 3
+    }
+  }
+}
+
+async function onApplyMerge(
+  resolutions: Map<string, DayResolution>,
+): Promise<void> {
+  if (!db) return
+  await importStore.executeMerge(resolutions, db)
+}
+</script>
+
+<template>
+  <div
+    class="import-flow mx-auto w-full"
+    style="max-width: 720px; padding: var(--space-8)"
+  >
+    <!-- Stepper -->
+    <DynamicStepper :steps="stepLabels" :active-step="flow.step.value - 1" />
+
+    <!-- Step content with slide transition -->
+    <div class="mt-8 relative overflow-hidden">
+      <Transition name="slide" mode="out-in">
+        <!-- Step 1: Input -->
+        <InputStep
+          v-if="flow.step.value === 1"
+          :key="1"
+          @submit="onInputSubmit"
+        />
+
+        <!-- Step 2: Preview -->
+        <PreviewTimeline
+          v-else-if="flow.step.value === 2"
+          :key="2"
+          :folder="flow.parsedFolder.value"
+          :validation="flow.validationResult.value"
+        />
+
+        <!-- Step 3: Merge (conflict only) -->
+        <MergeView
+          v-else-if="flow.step.value === 3 && importStore.mergePlan !== null"
+          :key="3"
+          :merge-plan="importStore.mergePlan"
+          @apply="onApplyMerge"
+        />
+      </Transition>
+    </div>
+
+    <!-- Navigation buttons -->
+    <div class="flex items-center justify-between mt-8">
+      <!-- Back -->
+      <button
+        v-if="showBack"
+        type="button"
+        class="transition-colors duration-200"
+        style="
+          padding: var(--space-2) var(--space-4);
+          border-radius: var(--radius-md);
+          border: 1px solid var(--color-border);
+          font-family: var(--font-body);
+          font-size: var(--text-sm);
+          color: var(--color-ink-dim);
+          background: transparent;
+          cursor: pointer;
+        "
+        @click="goBack"
+      >
+        Back
+      </button>
+      <div v-else />
+
+      <!-- Step 2: Import — Step 1: Next — Step 3: MergeView has its own Apply button -->
+      <button
+        v-if="flow.step.value === 2"
+        type="button"
+        :disabled="!flow.canAdvance.value"
+        class="transition-colors duration-200"
+        style="
+          padding: var(--space-2) var(--space-6);
+          border-radius: var(--radius-md);
+          border: none;
+          font-family: var(--font-body);
+          font-size: var(--text-sm);
+          font-weight: 600;
+          background: var(--color-accent-success);
+          color: white;
+        "
+        :style="{
+          opacity: flow.canAdvance.value ? '1' : '0.4',
+          cursor: flow.canAdvance.value ? 'pointer' : 'not-allowed',
+        }"
+        @click="onNext"
+      >
+        Import
+      </button>
+
+      <button
+        v-else-if="flow.step.value === 1"
+        type="button"
+        :disabled="!flow.canAdvance.value"
+        class="transition-colors duration-200"
+        style="
+          padding: var(--space-2) var(--space-6);
+          border-radius: var(--radius-md);
+          border: none;
+          font-family: var(--font-body);
+          font-size: var(--text-sm);
+          font-weight: 600;
+          background: var(--color-accent-primary);
+          color: white;
+        "
+        :style="{
+          opacity: flow.canAdvance.value ? '1' : '0.4',
+          cursor: flow.canAdvance.value ? 'pointer' : 'not-allowed',
+        }"
+        @click="onNext"
+      >
+        Next
+      </button>
+
+      <div v-else />
+    </div>
+  </div>
+</template>
+
+<style>
+.slide-enter-active,
+.slide-leave-active {
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+.slide-enter-from {
+  opacity: 0;
+  transform: translateX(16px);
+}
+.slide-leave-to {
+  opacity: 0;
+  transform: translateX(-16px);
+}
+</style>

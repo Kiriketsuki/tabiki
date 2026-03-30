@@ -1,0 +1,1960 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>F1.9 — Import Flow & Form Builder</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* ── Tokens (from project design system) ── */
+      :root {
+        --parchment-100: oklch(0.98 0.01 75);
+        --parchment-200: oklch(0.94 0.02 75);
+        --parchment-300: oklch(0.88 0.04 75);
+        --ink-900: oklch(0.25 0.04 60);
+        --ink-600: oklch(0.55 0.05 70);
+        --ink-400: oklch(0.7 0.04 70);
+        --compass: oklch(0.55 0.15 55);
+        --trail: oklch(0.5 0.12 145);
+        --seal: oklch(0.5 0.14 25);
+        --leather: oklch(0.5 0.06 55);
+
+        --yours-bg: oklch(0.92 0.04 250);
+        --yours-border: oklch(0.52 0.12 250);
+        --incoming-bg: oklch(0.92 0.06 310);
+        --incoming-border: oklch(0.52 0.14 310);
+
+        --font-display: 'Georgia', 'Palatino Linotype', serif;
+        --font-body: 'Source Sans 3', system-ui, sans-serif;
+        --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+
+        --radius-sm: 6px;
+        --radius-md: 10px;
+        --radius-lg: 14px;
+        --shadow-sm: 0 1px 3px oklch(0.25 0.04 60 / 0.08);
+        --shadow-md: 0 4px 12px oklch(0.25 0.04 60 / 0.12);
+        --shadow-lg: 0 8px 24px oklch(0.25 0.04 60 / 0.16);
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: var(--font-body);
+        background: var(--parchment-200);
+        color: var(--ink-900);
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      /* ── Hero ── */
+      .hero {
+        padding: 64px 32px 48px;
+        text-align: center;
+        background: var(--parchment-100);
+        border-bottom: 1px solid var(--parchment-300);
+        position: relative;
+        overflow: hidden;
+      }
+      .hero::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cellipse cx='200' cy='200' rx='180' ry='130' fill='none' stroke='%23b8a88a' stroke-width='0.6' stroke-opacity='0.12'/%3E%3Cellipse cx='200' cy='200' rx='140' ry='95' fill='none' stroke='%23b8a88a' stroke-width='0.5' stroke-opacity='0.08'/%3E%3Cellipse cx='200' cy='200' rx='100' ry='62' fill='none' stroke='%23b8a88a' stroke-width='0.5' stroke-opacity='0.06'/%3E%3C/svg%3E");
+        opacity: 0.6;
+      }
+      .hero-content {
+        position: relative;
+        z-index: 1;
+      }
+      .hero h1 {
+        font-family: var(--font-display);
+        font-size: 2.4rem;
+        font-weight: normal;
+        letter-spacing: -0.02em;
+        margin-bottom: 8px;
+        color: var(--ink-900);
+      }
+      .hero .badge {
+        display: inline-block;
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        padding: 4px 12px;
+        border-radius: 999px;
+        border: 1px solid var(--compass);
+        color: var(--compass);
+        margin-bottom: 16px;
+      }
+      .hero p {
+        font-size: 1.1rem;
+        color: var(--ink-600);
+        max-width: 600px;
+        margin: 0 auto;
+      }
+
+      /* ── Container ── */
+      .container {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 0 24px;
+      }
+
+      /* ── Section ── */
+      .section {
+        padding: 48px 0;
+      }
+      .section + .section {
+        border-top: 1px solid var(--parchment-300);
+      }
+      .section-label {
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--compass);
+        margin-bottom: 6px;
+      }
+      .section-title {
+        font-family: var(--font-display);
+        font-size: 1.6rem;
+        font-weight: normal;
+        margin-bottom: 8px;
+      }
+      .section-desc {
+        color: var(--ink-600);
+        margin-bottom: 32px;
+        max-width: 640px;
+      }
+
+      /* ── Flow Diagram ── */
+      .flow-diagram {
+        display: flex;
+        align-items: center;
+        gap: 0;
+        justify-content: center;
+        flex-wrap: wrap;
+        padding: 32px 0;
+      }
+      .flow-step {
+        background: var(--parchment-100);
+        border: 1px solid var(--parchment-300);
+        border-radius: var(--radius-md);
+        padding: 20px 24px;
+        text-align: center;
+        min-width: 160px;
+        box-shadow: var(--shadow-sm);
+        position: relative;
+      }
+      .flow-step.active {
+        border-color: var(--compass);
+        box-shadow:
+          0 0 0 2px oklch(0.55 0.15 55 / 0.15),
+          var(--shadow-md);
+      }
+      .flow-step.conditional {
+        border-style: dashed;
+        border-color: var(--leather);
+      }
+      .flow-step .step-num {
+        font-family: var(--font-mono);
+        font-size: 0.65rem;
+        color: var(--compass);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .flow-step h3 {
+        font-family: var(--font-display);
+        font-size: 1.1rem;
+        font-weight: normal;
+        margin: 4px 0;
+      }
+      .flow-step p {
+        font-size: 0.8rem;
+        color: var(--ink-600);
+      }
+      .flow-arrow {
+        font-size: 1.4rem;
+        color: var(--parchment-300);
+        padding: 0 8px;
+        flex-shrink: 0;
+      }
+      .flow-branch-label {
+        font-family: var(--font-mono);
+        font-size: 0.6rem;
+        color: var(--leather);
+        position: absolute;
+        top: -18px;
+        left: 50%;
+        transform: translateX(-50%);
+        white-space: nowrap;
+        letter-spacing: 0.05em;
+      }
+
+      /* ── Tab Mockup ── */
+      .mockup-frame {
+        background: var(--parchment-100);
+        border: 1px solid var(--parchment-300);
+        border-radius: var(--radius-lg);
+        overflow: hidden;
+        box-shadow: var(--shadow-md);
+      }
+      .tab-bar {
+        display: flex;
+        border-bottom: 1px solid var(--parchment-300);
+        background: var(--parchment-200);
+      }
+      .tab {
+        flex: 1;
+        padding: 10px 16px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        text-align: center;
+        color: var(--ink-600);
+        cursor: pointer;
+        border-bottom: 2px solid transparent;
+        transition: all 0.2s;
+      }
+      .tab.active {
+        color: var(--compass);
+        border-bottom-color: var(--compass);
+        background: var(--parchment-100);
+      }
+      .tab-content {
+        padding: 24px;
+      }
+
+      /* ── Timeline Mockup ── */
+      .timeline {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .time-marker {
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        color: var(--ink-400);
+        width: 44px;
+        flex-shrink: 0;
+        text-align: right;
+        padding-top: 4px;
+      }
+      .time-row {
+        display: flex;
+        gap: 8px;
+        align-items: stretch;
+      }
+      .time-block {
+        flex: 1;
+        padding: 8px 12px;
+        border-radius: var(--radius-sm);
+        font-size: 0.8rem;
+        position: relative;
+      }
+      .time-block.activity {
+        background: oklch(0.94 0.04 145);
+        border-left: 3px solid var(--trail);
+      }
+      .time-block.food {
+        background: oklch(0.94 0.05 25);
+        border-left: 3px solid var(--seal);
+      }
+      .time-block.shopping {
+        background: oklch(0.93 0.04 250);
+        border-left: 3px solid oklch(0.5 0.12 250);
+      }
+      .time-block.transport {
+        background: oklch(0.94 0.03 55);
+        border-left: 3px solid var(--leather);
+      }
+      .time-block .block-name {
+        font-weight: 600;
+      }
+      .time-block .block-meta {
+        font-size: 0.7rem;
+        color: var(--ink-600);
+      }
+      .time-block.warning {
+        outline: 2px solid oklch(0.7 0.14 85);
+        outline-offset: -2px;
+      }
+
+      .free-gap {
+        flex: 1;
+        border: 1px dashed var(--parchment-300);
+        border-radius: var(--radius-sm);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.7rem;
+        color: var(--ink-400);
+        cursor: pointer;
+        transition: height 0.3s;
+      }
+      .free-gap.collapsed {
+        height: 20px !important;
+        min-height: 20px;
+      }
+
+      /* ── Merge Mockup ── */
+      .merge-container {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      .merge-desktop {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+      }
+      .merge-column {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .merge-column-header {
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        padding: 6px 12px;
+        border-radius: var(--radius-sm);
+        text-align: center;
+        font-weight: 600;
+      }
+      .merge-column-header.yours {
+        background: var(--yours-bg);
+        color: var(--yours-border);
+      }
+      .merge-column-header.incoming {
+        background: var(--incoming-bg);
+        color: var(--incoming-border);
+      }
+
+      .merge-item {
+        padding: 8px 12px;
+        border-radius: var(--radius-sm);
+        font-size: 0.8rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        transition: opacity 0.2s;
+      }
+      .merge-item.yours {
+        background: var(--yours-bg);
+        border-left: 3px solid var(--yours-border);
+      }
+      .merge-item.incoming {
+        background: var(--incoming-bg);
+        border-right: 3px solid var(--incoming-border);
+        border-left: none;
+      }
+      .merge-item.kept {
+        box-shadow: 0 0 0 1.5px var(--trail);
+      }
+      .merge-item.discarded {
+        opacity: 0.4;
+        text-decoration: line-through;
+      }
+      .merge-item .toggle {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.75rem;
+        flex-shrink: 0;
+      }
+      .merge-item .toggle.keep {
+        background: oklch(0.92 0.06 145);
+        color: var(--trail);
+      }
+      .merge-item .toggle.skip {
+        background: oklch(0.92 0.06 25);
+        color: var(--seal);
+      }
+
+      .overlap-warning {
+        background: oklch(0.95 0.06 85);
+        border: 1px solid oklch(0.8 0.1 85);
+        border-radius: var(--radius-sm);
+        padding: 4px 10px;
+        font-size: 0.7rem;
+        color: oklch(0.45 0.1 85);
+        text-align: center;
+      }
+
+      .quick-actions {
+        display: flex;
+        gap: 6px;
+        margin-top: 12px;
+      }
+      .quick-actions button {
+        flex: 1;
+        padding: 8px 12px;
+        border-radius: var(--radius-sm);
+        font-size: 0.75rem;
+        font-family: var(--font-body);
+        font-weight: 600;
+        cursor: pointer;
+        border: 1px solid;
+        transition: all 0.15s;
+      }
+      .quick-actions .btn-yours {
+        border-color: var(--yours-border);
+        color: var(--yours-border);
+        background: var(--yours-bg);
+      }
+      .quick-actions .btn-incoming {
+        border-color: var(--incoming-border);
+        color: var(--incoming-border);
+        background: var(--incoming-bg);
+      }
+      .quick-actions .btn-both {
+        border-color: var(--compass);
+        color: var(--compass);
+        background: oklch(0.96 0.02 55);
+      }
+      .quick-actions .btn-reset {
+        border-color: var(--parchment-300);
+        color: var(--ink-600);
+        background: var(--parchment-100);
+      }
+
+      /* ── Responsive Merge Breakpoints ── */
+      .breakpoint-demo {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 20px;
+        margin-top: 24px;
+      }
+      .breakpoint-card {
+        background: var(--parchment-100);
+        border: 1px solid var(--parchment-300);
+        border-radius: var(--radius-md);
+        overflow: hidden;
+        box-shadow: var(--shadow-sm);
+      }
+      .breakpoint-label {
+        font-family: var(--font-mono);
+        font-size: 0.65rem;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        padding: 8px 12px;
+        background: var(--parchment-200);
+        border-bottom: 1px solid var(--parchment-300);
+        color: var(--ink-600);
+      }
+      .breakpoint-body {
+        padding: 12px;
+        font-size: 0.75rem;
+      }
+
+      /* Spine layout */
+      .spine-row {
+        display: flex;
+        align-items: stretch;
+        gap: 0;
+        margin-bottom: 4px;
+      }
+      .spine-left,
+      .spine-right {
+        flex: 1;
+        padding: 6px 8px;
+        border-radius: var(--radius-sm);
+        font-size: 0.7rem;
+      }
+      .spine-left {
+        background: var(--yours-bg);
+        border-left: 2px solid var(--yours-border);
+        border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+      }
+      .spine-right {
+        background: var(--incoming-bg);
+        border-right: 2px solid var(--incoming-border);
+        border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      }
+      .spine-center {
+        width: 20px;
+        background: var(--parchment-300);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.55rem;
+        color: var(--ink-600);
+        font-weight: 600;
+      }
+      .spine-empty {
+        flex: 1;
+        border: 1px dashed var(--parchment-300);
+        border-radius: var(--radius-sm);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.6rem;
+        color: var(--ink-400);
+      }
+
+      /* Offset indent layout */
+      .offset-item {
+        padding: 6px 8px;
+        border-radius: var(--radius-sm);
+        font-size: 0.7rem;
+        margin-bottom: 3px;
+      }
+      .offset-item.yours {
+        margin-right: 36px;
+        background: var(--yours-bg);
+        border-left: 2px solid var(--yours-border);
+      }
+      .offset-item.incoming {
+        margin-left: 36px;
+        background: var(--incoming-bg);
+        border-right: 2px solid var(--incoming-border);
+        text-align: right;
+      }
+
+      /* ── Wizard Sub-stepper ── */
+      .wizard-stepper {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0;
+        margin-bottom: 20px;
+      }
+      .wizard-dot {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.7rem;
+        font-weight: 600;
+      }
+      .wizard-dot.done {
+        background: var(--trail);
+        color: white;
+      }
+      .wizard-dot.current {
+        background: var(--compass);
+        color: white;
+      }
+      .wizard-dot.pending {
+        background: var(--parchment-300);
+        color: var(--ink-600);
+      }
+      .wizard-line {
+        width: 28px;
+        height: 2px;
+      }
+      .wizard-line.done {
+        background: var(--trail);
+      }
+      .wizard-line.pending {
+        background: var(--parchment-300);
+      }
+      .wizard-labels {
+        display: flex;
+        justify-content: center;
+        gap: 24px;
+        font-size: 0.65rem;
+        color: var(--ink-600);
+        margin-top: 4px;
+      }
+      .wizard-labels span.current {
+        color: var(--compass);
+        font-weight: 600;
+      }
+
+      /* ── Item Add Mockup ── */
+      .item-card {
+        background: var(--parchment-100);
+        border: 1px solid var(--parchment-300);
+        border-radius: var(--radius-sm);
+        padding: 8px 12px;
+        font-size: 0.8rem;
+        margin-bottom: 4px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .item-card .item-name {
+        font-weight: 600;
+      }
+      .item-card .item-meta {
+        font-size: 0.7rem;
+        color: var(--ink-600);
+      }
+
+      .item-add-form {
+        background: var(--parchment-100);
+        border: 2px solid var(--compass);
+        border-radius: var(--radius-md);
+        padding: 16px;
+        margin-bottom: 4px;
+        box-shadow:
+          var(--shadow-lg),
+          0 0 0 4px oklch(0.55 0.15 55 / 0.08);
+        position: relative;
+        z-index: 2;
+      }
+      .blurred-neighbor {
+        filter: blur(2px) saturate(0.3);
+        opacity: 0.5;
+        pointer-events: none;
+      }
+
+      /* ── Preview Panel ── */
+      .preview-panel {
+        background: var(--parchment-100);
+        border: 1px solid var(--parchment-300);
+        border-radius: var(--radius-md);
+        padding: 16px;
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        color: var(--ink-600);
+        line-height: 1.7;
+        filter: blur(3px) saturate(0.2);
+        opacity: 0.5;
+        transition: all 0.4s ease;
+        cursor: pointer;
+        position: relative;
+      }
+      .preview-panel:hover {
+        filter: blur(0) saturate(1);
+        opacity: 1;
+      }
+      .preview-panel::after {
+        content: 'hover to focus';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-family: var(--font-body);
+        font-size: 0.8rem;
+        color: var(--ink-400);
+        padding: 6px 14px;
+        background: oklch(0.98 0.01 75 / 0.9);
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--parchment-300);
+        pointer-events: none;
+        transition: opacity 0.3s;
+      }
+      .preview-panel:hover::after {
+        opacity: 0;
+      }
+
+      /* ── Validation Banner ── */
+      .validation-banner {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 16px;
+        border-radius: var(--radius-sm);
+        font-size: 0.8rem;
+        font-weight: 600;
+        margin-bottom: 16px;
+      }
+      .validation-banner.success {
+        background: oklch(0.94 0.06 145);
+        color: oklch(0.38 0.1 145);
+        border: 1px solid oklch(0.82 0.08 145);
+      }
+      .validation-banner.warning {
+        background: oklch(0.95 0.06 85);
+        color: oklch(0.45 0.1 85);
+        border: 1px solid oklch(0.82 0.1 85);
+      }
+      .validation-banner.error {
+        background: oklch(0.94 0.06 25);
+        color: oklch(0.42 0.12 25);
+        border: 1px solid oklch(0.82 0.1 25);
+      }
+      .validation-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        flex-shrink: 0;
+      }
+      .validation-banner.success .validation-dot {
+        background: var(--trail);
+      }
+      .validation-banner.warning .validation-dot {
+        background: oklch(0.65 0.14 85);
+      }
+      .validation-banner.error .validation-dot {
+        background: var(--seal);
+      }
+
+      /* ── Day Collapse Card ── */
+      .day-card {
+        background: var(--parchment-100);
+        border: 1px solid var(--parchment-300);
+        border-radius: var(--radius-sm);
+        padding: 12px 16px;
+        margin-bottom: 6px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        cursor: pointer;
+        transition: box-shadow 0.15s;
+      }
+      .day-card:hover {
+        box-shadow: var(--shadow-sm);
+      }
+      .day-card .day-date {
+        font-weight: 600;
+      }
+      .day-card .day-meta {
+        font-size: 0.75rem;
+        color: var(--ink-600);
+      }
+      .day-card .expand-icon {
+        color: var(--ink-400);
+        font-size: 0.8rem;
+      }
+
+      /* ── Dynamic Stepper ── */
+      .stepper {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0;
+        margin-bottom: 32px;
+      }
+      .step-dot {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        font-weight: 600;
+      }
+      .step-dot.done {
+        background: var(--trail);
+        color: white;
+      }
+      .step-dot.active {
+        background: var(--compass);
+        color: white;
+        box-shadow: 0 0 0 3px oklch(0.55 0.15 55 / 0.2);
+      }
+      .step-dot.upcoming {
+        background: var(--parchment-300);
+        color: var(--ink-600);
+      }
+      .step-dot.conditional-dot {
+        border: 2px dashed var(--leather);
+        background: var(--parchment-100);
+        color: var(--leather);
+      }
+      .step-line {
+        width: 48px;
+        height: 2px;
+      }
+      .step-line.done {
+        background: var(--trail);
+      }
+      .step-line.active {
+        background: linear-gradient(90deg, var(--trail), var(--compass));
+      }
+      .step-line.upcoming {
+        background: var(--parchment-300);
+      }
+      .step-line.conditional-line {
+        background: repeating-linear-gradient(
+          90deg,
+          var(--leather) 0 4px,
+          transparent 4px 8px
+        );
+      }
+
+      .stepper-labels {
+        display: flex;
+        justify-content: center;
+        gap: 40px;
+        font-size: 0.7rem;
+        color: var(--ink-600);
+        margin-top: 6px;
+      }
+      .stepper-labels span.active-label {
+        color: var(--compass);
+        font-weight: 600;
+      }
+
+      /* ── Split layout for form builder ── */
+      .form-split {
+        display: grid;
+        grid-template-columns: 1.4fr 1fr;
+        gap: 20px;
+        align-items: start;
+      }
+
+      /* ── Annotations ── */
+      .annotation {
+        font-family: var(--font-mono);
+        font-size: 0.65rem;
+        color: var(--compass);
+        letter-spacing: 0.04em;
+        padding: 4px 10px;
+        border-left: 2px solid var(--compass);
+        margin: 8px 0;
+        background: oklch(0.55 0.15 55 / 0.04);
+        border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      }
+
+      /* ── Error tiers ── */
+      .error-tiers {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        margin-top: 16px;
+      }
+      .error-tier {
+        padding: 16px;
+        border-radius: var(--radius-md);
+        border: 1px solid;
+      }
+      .error-tier.hard-block {
+        background: oklch(0.96 0.03 25);
+        border-color: oklch(0.85 0.08 25);
+      }
+      .error-tier.lenient {
+        background: oklch(0.96 0.03 85);
+        border-color: oklch(0.85 0.08 85);
+      }
+      .error-tier h4 {
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        margin-bottom: 8px;
+      }
+      .error-tier.hard-block h4 {
+        color: var(--seal);
+      }
+      .error-tier.lenient h4 {
+        color: oklch(0.5 0.12 85);
+      }
+      .error-tier ul {
+        font-size: 0.8rem;
+        padding-left: 16px;
+        color: var(--ink-600);
+      }
+      .error-tier li {
+        margin-bottom: 4px;
+      }
+
+      /* ── Responsive ── */
+      @media (max-width: 768px) {
+        .breakpoint-demo {
+          grid-template-columns: 1fr;
+        }
+        .error-tiers {
+          grid-template-columns: 1fr;
+        }
+        .form-split {
+          grid-template-columns: 1fr;
+        }
+        .merge-desktop {
+          grid-template-columns: 1fr;
+        }
+        .hero h1 {
+          font-size: 1.8rem;
+        }
+        .flow-diagram {
+          gap: 4px;
+        }
+      }
+
+      /* ── Animations ── */
+      @media (prefers-reduced-motion: no-preference) {
+        .section {
+          animation: fadeUp 0.5s ease both;
+        }
+        .section:nth-child(2) {
+          animation-delay: 0.1s;
+        }
+        .section:nth-child(3) {
+          animation-delay: 0.15s;
+        }
+        .section:nth-child(4) {
+          animation-delay: 0.2s;
+        }
+        .section:nth-child(5) {
+          animation-delay: 0.25s;
+        }
+        .section:nth-child(6) {
+          animation-delay: 0.3s;
+        }
+        .section:nth-child(7) {
+          animation-delay: 0.35s;
+        }
+
+        @keyframes fadeUp {
+          from {
+            opacity: 0;
+            transform: translateY(16px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- ═══════════ HERO ═══════════ -->
+    <div class="hero">
+      <div class="hero-content">
+        <div class="badge">F1.9 · Design Mockup</div>
+        <h1>Import Flow & Form Builder</h1>
+        <p>
+          Three-step import pipeline with a built-in trip builder wizard.
+          Cartographic journal theme throughout.
+        </p>
+      </div>
+    </div>
+
+    <div class="container">
+      <!-- ═══════════ 1. FLOW ARCHITECTURE ═══════════ -->
+      <div class="section">
+        <div class="section-label">01 · Architecture</div>
+        <div class="section-title">Dynamic Step Flow</div>
+        <div class="section-desc">
+          Two steps by default. Expands to three when a slug conflict is
+          detected. The form builder lives inside Step 1 as a fourth tab.
+        </div>
+
+        <!-- Default 2-step -->
+        <div class="annotation">Default flow (no conflict)</div>
+        <div class="stepper">
+          <div class="step-dot done">✓</div>
+          <div class="step-line active"></div>
+          <div class="step-dot active">2</div>
+        </div>
+        <div class="stepper-labels">
+          <span>Input</span>
+          <span class="active-label">Preview</span>
+        </div>
+
+        <div style="height: 32px"></div>
+
+        <!-- Expanded 3-step -->
+        <div class="annotation">
+          Expanded flow (conflict detected after validation)
+        </div>
+        <div class="stepper">
+          <div class="step-dot done">✓</div>
+          <div class="step-line done"></div>
+          <div class="step-dot done">✓</div>
+          <div class="step-line active"></div>
+          <div class="step-dot active">3</div>
+        </div>
+        <div class="stepper-labels">
+          <span>Input</span>
+          <span>Preview</span>
+          <span class="active-label">Merge</span>
+        </div>
+      </div>
+
+      <!-- ═══════════ 2. STEP 1 — INPUT ═══════════ -->
+      <div class="section">
+        <div class="section-label">02 · Step 1</div>
+        <div class="section-title">Input — Four Tabs</div>
+        <div class="section-desc">
+          Paste raw content, upload files, drop a folder, or build from scratch.
+          All paths produce the same data shape for Step 2.
+        </div>
+
+        <div class="mockup-frame">
+          <div class="tab-bar">
+            <div class="tab active">Paste</div>
+            <div class="tab">Upload Files</div>
+            <div class="tab">Drop Folder</div>
+            <div class="tab">Build from Scratch</div>
+          </div>
+          <div class="tab-content">
+            <div
+              style="
+                background: var(--parchment-200);
+                border: 1px solid var(--parchment-300);
+                border-radius: var(--radius-sm);
+                padding: 16px;
+                min-height: 120px;
+                font-family: var(--font-mono);
+                font-size: 0.75rem;
+                color: var(--ink-400);
+                line-height: 1.8;
+              "
+            >
+              <span style="color: var(--ink-600)">---</span><br />
+              <span style="color: var(--compass)">type:</span> trip<br />
+              <span style="color: var(--compass)">format_version:</span>
+              "1.0"<br />
+              <span style="color: var(--compass)">name:</span> "Tokyo &amp;
+              Kyoto 2026"<br />
+              <span style="color: var(--compass)">slug:</span>
+              tokyo-kyoto-2026<br />
+              <span style="color: var(--ink-600)">---</span><br />
+              <span style="color: var(--ink-400)"
+                >Paste one or more .trkip files...</span
+              >
+            </div>
+            <div class="annotation" style="margin-top: 12px">
+              Supports multiple files separated by filename headers (e.g., ===
+              trip.trkip ===)
+            </div>
+          </div>
+        </div>
+
+        <!-- Error tiers -->
+        <div style="margin-top: 32px">
+          <div class="section-label" style="margin-bottom: 12px">
+            Error Handling — Tiered
+          </div>
+          <div class="error-tiers">
+            <div class="error-tier hard-block">
+              <h4>Hard Block</h4>
+              <ul>
+                <li>Wrong file extension (.jpg, .png, .doc)</li>
+                <li>Not a valid zip archive</li>
+                <li>Empty file / empty paste</li>
+              </ul>
+              <div class="annotation" style="margin-top: 8px">
+                Cannot advance to Step 2
+              </div>
+            </div>
+            <div class="error-tier lenient">
+              <h4>Lenient — Partial Parse</h4>
+              <ul>
+                <li>Malformed frontmatter in one day file</li>
+                <li>Missing required fields</li>
+                <li>Invalid date formats</li>
+              </ul>
+              <div class="annotation" style="margin-top: 8px">
+                Parse what works, flag what failed, advance with partial data
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══════════ 3. STEP 2 — PREVIEW ═══════════ -->
+      <div class="section">
+        <div class="section-label">03 · Step 2</div>
+        <div class="section-title">Validate & Preview</div>
+        <div class="section-desc">
+          Validation banner + vertical timeline of days. Expand any day to see
+          calendar-style proportional-height time blocks.
+        </div>
+
+        <!-- Validation banners -->
+        <div class="validation-banner success">
+          <div class="validation-dot"></div>
+          Parsed successfully — 3 days, 12 items, ¥48,200 total
+        </div>
+        <div class="validation-banner warning" style="margin-top: 8px">
+          <div class="validation-dot"></div>
+          2 warnings — missing coordinates (Ichiran Ramen), unknown category
+          (karaoke)
+        </div>
+
+        <!-- Collapsed days -->
+        <div style="margin-top: 20px">
+          <div class="day-card">
+            <div>
+              <div class="day-date">Day 1 — Jul 15 · Harajuku & Shibuya</div>
+              <div class="day-meta">5 items · ¥4,200</div>
+            </div>
+            <div class="expand-icon">▶</div>
+          </div>
+          <div
+            class="day-card"
+            style="border-color: var(--compass); box-shadow: var(--shadow-sm)"
+          >
+            <div>
+              <div class="day-date">Day 2 — Jul 16 · Akihabara ▼</div>
+              <div class="day-meta">4 items · ¥8,500</div>
+            </div>
+            <div class="expand-icon">▼</div>
+          </div>
+
+          <!-- Expanded timeline -->
+          <div
+            style="
+              background: var(--parchment-100);
+              border: 1px solid var(--parchment-300);
+              border-top: none;
+              border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+              padding: 16px;
+            "
+          >
+            <div class="timeline">
+              <div class="time-row" style="height: 36px">
+                <div class="time-marker">09:00</div>
+                <div class="time-block transport" style="height: 36px">
+                  <div class="block-name">🚃 Train to Akihabara</div>
+                  <div class="block-meta">09:00–09:40 · transport · ¥280</div>
+                </div>
+              </div>
+              <div class="time-row" style="height: 72px">
+                <div class="time-marker">10:00</div>
+                <div class="time-block shopping" style="height: 72px">
+                  <div class="block-name">🛍️ Akihabara Electric Town</div>
+                  <div class="block-meta">10:00–12:00 · shopping · ¥5,000</div>
+                </div>
+              </div>
+              <div class="time-row">
+                <div class="time-marker"></div>
+                <div class="free-gap" style="height: 24px">
+                  <span>30m free · click to collapse</span>
+                </div>
+              </div>
+              <div class="time-row" style="height: 40px">
+                <div class="time-marker">12:30</div>
+                <div class="time-block food" style="height: 40px">
+                  <div class="block-name">🍱 Kanda Matsuya</div>
+                  <div class="block-meta">12:30–13:15 · food · ¥1,200</div>
+                </div>
+              </div>
+              <div class="time-row" style="height: 54px">
+                <div class="time-marker">14:00</div>
+                <div class="time-block activity warning" style="height: 54px">
+                  <div class="block-name">
+                    🎤 Karaoke
+                    <span style="font-size: 0.65rem; color: oklch(0.5 0.12 85)"
+                      >⚠</span
+                    >
+                  </div>
+                  <div class="block-meta">
+                    14:00–15:30 · unknown category · ¥2,000
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="annotation" style="margin-top: 8px">
+              Block heights proportional to duration · free-time gaps are
+              collapsible
+            </div>
+          </div>
+
+          <div class="day-card" style="margin-top: 6px">
+            <div>
+              <div class="day-date">Day 3 — Jul 17 · Kyoto</div>
+              <div class="day-meta">3 items · ¥6,800</div>
+            </div>
+            <div class="expand-icon">▶</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══════════ 4. STEP 3 — MERGE ═══════════ -->
+      <div class="section">
+        <div class="section-label">04 · Step 3 (conditional)</div>
+        <div class="section-title">Merge — Responsive Breakpoints</div>
+        <div class="section-desc">
+          Side-by-side on desktop, split spine on tablet, offset indent on
+          phone. Independent toggles with non-blocking overlap warnings.
+        </div>
+
+        <div class="breakpoint-demo">
+          <!-- Desktop -->
+          <div class="breakpoint-card">
+            <div class="breakpoint-label">Desktop · ≥768px · Side-by-side</div>
+            <div class="breakpoint-body">
+              <div
+                style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px"
+              >
+                <div>
+                  <div
+                    class="merge-column-header yours"
+                    style="
+                      font-size: 0.6rem;
+                      padding: 4px 8px;
+                      margin-bottom: 4px;
+                    "
+                  >
+                    Your Trip
+                  </div>
+                  <div
+                    class="merge-item yours kept"
+                    style="font-size: 0.7rem; padding: 5px 8px"
+                  >
+                    <div>
+                      <div style="font-weight: 600">⛩️ Meiji Shrine</div>
+                      <div style="font-size: 0.6rem; color: var(--ink-600)">
+                        09:00–10:30
+                      </div>
+                    </div>
+                    <div
+                      class="toggle keep"
+                      style="width: 16px; height: 16px; font-size: 0.55rem"
+                    >
+                      ✓
+                    </div>
+                  </div>
+                  <div
+                    class="merge-item yours kept"
+                    style="font-size: 0.7rem; padding: 5px 8px"
+                  >
+                    <div>
+                      <div style="font-weight: 600">🍜 Ichiran</div>
+                      <div style="font-size: 0.6rem; color: var(--ink-600)">
+                        12:00–12:45
+                      </div>
+                    </div>
+                    <div
+                      class="toggle keep"
+                      style="width: 16px; height: 16px; font-size: 0.55rem"
+                    >
+                      ✓
+                    </div>
+                  </div>
+                </div>
+                <div>
+                  <div
+                    class="merge-column-header incoming"
+                    style="
+                      font-size: 0.6rem;
+                      padding: 4px 8px;
+                      margin-bottom: 4px;
+                    "
+                  >
+                    Incoming
+                  </div>
+                  <div
+                    class="merge-item incoming discarded"
+                    style="
+                      font-size: 0.7rem;
+                      padding: 5px 8px;
+                      border-left: none;
+                      border-right: 2px solid var(--incoming-border);
+                    "
+                  >
+                    <div>
+                      <div style="font-weight: 600">🏯 Imperial Palace</div>
+                      <div style="font-size: 0.6rem; color: var(--ink-600)">
+                        09:00–11:00
+                      </div>
+                    </div>
+                    <div
+                      class="toggle skip"
+                      style="width: 16px; height: 16px; font-size: 0.55rem"
+                    >
+                      ✗
+                    </div>
+                  </div>
+                  <div
+                    class="merge-item incoming kept"
+                    style="
+                      font-size: 0.7rem;
+                      padding: 5px 8px;
+                      border-left: none;
+                      border-right: 2px solid var(--incoming-border);
+                    "
+                  >
+                    <div>
+                      <div style="font-weight: 600">🎨 Nezu Museum</div>
+                      <div style="font-size: 0.6rem; color: var(--ink-600)">
+                        12:00–13:30
+                      </div>
+                    </div>
+                    <div
+                      class="toggle keep"
+                      style="width: 16px; height: 16px; font-size: 0.55rem"
+                    >
+                      ✓
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div
+                class="overlap-warning"
+                style="font-size: 0.6rem; margin-top: 4px; padding: 3px 6px"
+              >
+                ⚠ 12:00 overlap — both kept
+              </div>
+            </div>
+          </div>
+
+          <!-- Tablet — spine -->
+          <div class="breakpoint-card">
+            <div class="breakpoint-label">Tablet · 500–768px · Split spine</div>
+            <div class="breakpoint-body">
+              <div class="spine-row">
+                <div class="spine-left">
+                  <div style="font-weight: 600">⛩️ Meiji Shrine</div>
+                  <div style="font-size: 0.6rem; color: var(--ink-600)">
+                    09:00
+                  </div>
+                </div>
+                <div class="spine-center">vs</div>
+                <div
+                  class="spine-right"
+                  style="opacity: 0.4; text-decoration: line-through"
+                >
+                  <div style="font-weight: 600">🏯 Imperial Palace</div>
+                  <div style="font-size: 0.6rem; color: var(--ink-600)">
+                    09:00
+                  </div>
+                </div>
+              </div>
+              <div class="spine-row">
+                <div class="spine-left">
+                  <div style="font-weight: 600">🍜 Ichiran</div>
+                  <div style="font-size: 0.6rem; color: var(--ink-600)">
+                    12:00
+                  </div>
+                </div>
+                <div class="spine-center">vs</div>
+                <div class="spine-right">
+                  <div style="font-weight: 600">🎨 Nezu Museum</div>
+                  <div style="font-size: 0.6rem; color: var(--ink-600)">
+                    12:00
+                  </div>
+                </div>
+              </div>
+              <div class="spine-row">
+                <div class="spine-left">
+                  <div style="font-weight: 600">🛍️ Takeshita</div>
+                  <div style="font-size: 0.6rem; color: var(--ink-600)">
+                    13:30
+                  </div>
+                </div>
+                <div class="spine-center"></div>
+                <div class="spine-empty">—</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Phone — offset -->
+          <div class="breakpoint-card">
+            <div class="breakpoint-label">Phone · <500px · Offset indent</div>
+            <div class="breakpoint-body">
+              <div class="offset-item yours">
+                <div style="font-weight: 600">⛩️ Meiji Shrine</div>
+                <div style="font-size: 0.6rem; color: var(--ink-600)">
+                  09:00–10:30 · ✓
+                </div>
+              </div>
+              <div
+                class="offset-item incoming"
+                style="opacity: 0.4; text-decoration: line-through"
+              >
+                <div style="font-weight: 600">🏯 Imperial Palace</div>
+                <div style="font-size: 0.6rem; color: var(--ink-600)">
+                  ✗ · 09:00–11:00
+                </div>
+              </div>
+              <div
+                style="
+                  font-size: 0.6rem;
+                  color: var(--ink-400);
+                  font-family: var(--font-mono);
+                  margin: 4px 0;
+                "
+              >
+                11:00
+              </div>
+              <div class="offset-item yours">
+                <div style="font-weight: 600">🍜 Ichiran</div>
+                <div style="font-size: 0.6rem; color: var(--ink-600)">
+                  12:00–12:45 · ✓
+                </div>
+              </div>
+              <div class="offset-item incoming">
+                <div style="font-weight: 600">🎨 Nezu Museum</div>
+                <div style="font-size: 0.6rem; color: var(--ink-600)">
+                  ✓ · 12:00–13:30
+                </div>
+              </div>
+              <div
+                class="overlap-warning"
+                style="font-size: 0.6rem; margin: 3px 0; padding: 2px 6px"
+              >
+                ⚠ overlap
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick actions -->
+        <div class="quick-actions" style="margin-top: 20px">
+          <button class="btn-yours">Keep yours</button>
+          <button class="btn-incoming">Take incoming</button>
+          <button class="btn-both">Keep both</button>
+          <button class="btn-reset">Reset</button>
+        </div>
+      </div>
+
+      <!-- ═══════════ 5. FORM BUILDER ═══════════ -->
+      <div class="section">
+        <div class="section-label">05 · Build from Scratch</div>
+        <div class="section-title">Form Builder Wizard</div>
+        <div class="section-desc">
+          Sub-stepper within Step 1's fourth tab. Trip → Days → Items → Review.
+          Live .trkip preview panel is always visible but blurred until focused.
+        </div>
+
+        <!-- Wizard stepper -->
+        <div class="wizard-stepper">
+          <div class="wizard-dot done">✓</div>
+          <div class="wizard-line done"></div>
+          <div class="wizard-dot done">✓</div>
+          <div class="wizard-line done"></div>
+          <div class="wizard-dot current">3</div>
+          <div class="wizard-line pending"></div>
+          <div class="wizard-dot pending">4</div>
+        </div>
+        <div class="wizard-labels">
+          <span>Trip</span>
+          <span>Days</span>
+          <span class="current">Items</span>
+          <span>Review</span>
+        </div>
+
+        <div style="height: 24px"></div>
+
+        <div class="form-split">
+          <!-- Left: form area -->
+          <div>
+            <div
+              style="
+                font-weight: 600;
+                margin-bottom: 8px;
+                display: flex;
+                justify-content: space-between;
+                font-size: 0.9rem;
+              "
+            >
+              <span>Day 1 — Jul 15 · Harajuku & Shibuya</span>
+              <span style="font-size: 0.75rem; color: var(--ink-400)">◀ ▶</span>
+            </div>
+
+            <!-- Blurred neighbor above -->
+            <div class="item-card blurred-neighbor">
+              <div>
+                <div class="item-name">⛩️ Meiji Shrine</div>
+                <div class="item-meta">09:00–10:30 · sightseeing · ¥0</div>
+              </div>
+              <span style="color: var(--ink-400); font-size: 0.75rem">✎ ✕</span>
+            </div>
+
+            <!-- Active add form with glassmorphic pop -->
+            <div class="item-add-form">
+              <div
+                style="
+                  font-family: var(--font-mono);
+                  font-size: 0.65rem;
+                  color: var(--compass);
+                  text-transform: uppercase;
+                  letter-spacing: 0.06em;
+                  margin-bottom: 10px;
+                "
+              >
+                New Item
+              </div>
+              <div
+                style="
+                  display: grid;
+                  grid-template-columns: 2fr 1fr;
+                  gap: 8px;
+                  margin-bottom: 8px;
+                "
+              >
+                <div>
+                  <div
+                    style="
+                      font-size: 0.7rem;
+                      color: var(--ink-600);
+                      margin-bottom: 3px;
+                    "
+                  >
+                    Name *
+                  </div>
+                  <div
+                    style="
+                      border: 1px solid var(--parchment-300);
+                      padding: 6px 10px;
+                      border-radius: var(--radius-sm);
+                      background: white;
+                      font-size: 0.8rem;
+                    "
+                  >
+                    Ichiran Ramen
+                  </div>
+                </div>
+                <div>
+                  <div
+                    style="
+                      font-size: 0.7rem;
+                      color: var(--ink-600);
+                      margin-bottom: 3px;
+                    "
+                  >
+                    Type *
+                  </div>
+                  <div
+                    style="
+                      border: 1px solid var(--parchment-300);
+                      padding: 6px 10px;
+                      border-radius: var(--radius-sm);
+                      background: white;
+                      font-size: 0.8rem;
+                    "
+                  >
+                    meal ▾
+                  </div>
+                </div>
+              </div>
+              <div
+                style="
+                  display: grid;
+                  grid-template-columns: 1fr 1fr 1fr;
+                  gap: 8px;
+                  margin-bottom: 8px;
+                "
+              >
+                <div>
+                  <div
+                    style="
+                      font-size: 0.7rem;
+                      color: var(--ink-600);
+                      margin-bottom: 3px;
+                    "
+                  >
+                    Start
+                  </div>
+                  <div
+                    style="
+                      border: 1px solid var(--parchment-300);
+                      padding: 6px 10px;
+                      border-radius: var(--radius-sm);
+                      background: white;
+                      font-size: 0.8rem;
+                    "
+                  >
+                    12:00
+                  </div>
+                </div>
+                <div>
+                  <div
+                    style="
+                      font-size: 0.7rem;
+                      color: var(--ink-600);
+                      margin-bottom: 3px;
+                    "
+                  >
+                    Duration
+                  </div>
+                  <div
+                    style="
+                      border: 1px solid var(--parchment-300);
+                      padding: 6px 10px;
+                      border-radius: var(--radius-sm);
+                      background: white;
+                      font-size: 0.8rem;
+                    "
+                  >
+                    45min
+                  </div>
+                </div>
+                <div>
+                  <div
+                    style="
+                      font-size: 0.7rem;
+                      color: var(--ink-600);
+                      margin-bottom: 3px;
+                    "
+                  >
+                    Category
+                  </div>
+                  <div
+                    style="
+                      border: 1px solid var(--parchment-300);
+                      padding: 6px 10px;
+                      border-radius: var(--radius-sm);
+                      background: white;
+                      font-size: 0.8rem;
+                    "
+                  >
+                    food
+                  </div>
+                </div>
+              </div>
+              <div
+                style="
+                  display: flex;
+                  justify-content: flex-end;
+                  gap: 8px;
+                  margin-top: 12px;
+                "
+              >
+                <button
+                  style="
+                    padding: 6px 16px;
+                    border: 1px solid var(--parchment-300);
+                    border-radius: var(--radius-sm);
+                    background: white;
+                    font-size: 0.75rem;
+                    font-family: var(--font-body);
+                    cursor: pointer;
+                  "
+                >
+                  Cancel
+                </button>
+                <button
+                  style="
+                    padding: 6px 16px;
+                    border: none;
+                    border-radius: var(--radius-sm);
+                    background: var(--compass);
+                    color: white;
+                    font-size: 0.75rem;
+                    font-family: var(--font-body);
+                    font-weight: 600;
+                    cursor: pointer;
+                  "
+                >
+                  Add Item
+                </button>
+              </div>
+            </div>
+
+            <!-- Blurred neighbor below -->
+            <div class="item-card blurred-neighbor">
+              <div>
+                <div class="item-name">🛍️ Takeshita Street</div>
+                <div class="item-meta">13:30–15:00 · shopping · ¥3,000</div>
+              </div>
+              <span style="color: var(--ink-400); font-size: 0.75rem">✎ ✕</span>
+            </div>
+
+            <div class="annotation" style="margin-top: 12px">
+              Inline expand with pop animation · glassmorphic blur on neighbors
+              · elevated shadow
+            </div>
+          </div>
+
+          <!-- Right: preview panel -->
+          <div>
+            <div
+              style="
+                font-size: 0.7rem;
+                color: var(--ink-600);
+                margin-bottom: 6px;
+              "
+            >
+              Live preview (hover to focus)
+            </div>
+            <div class="preview-panel">
+              ---<br />
+              type: day<br />
+              format_version: "1.0"<br />
+              trip: tokyo-kyoto-2026<br />
+              date: 2026-07-15<br />
+              day_number: 1<br />
+              title: "Harajuku & Shibuya"<br />
+              items:<br />
+              &nbsp;&nbsp;- id: meiji-shrine-a7k2<br />
+              &nbsp;&nbsp;&nbsp;&nbsp;type: activity<br />
+              &nbsp;&nbsp;&nbsp;&nbsp;name: Meiji Shrine<br />
+              &nbsp;&nbsp;&nbsp;&nbsp;time_start: "09:00"<br />
+              &nbsp;&nbsp;&nbsp;&nbsp;time_end: "10:30"<br />
+              &nbsp;&nbsp;- id: ichiran-ramen-b3m9<br />
+              &nbsp;&nbsp;&nbsp;&nbsp;type: meal<br />
+              &nbsp;&nbsp;&nbsp;&nbsp;name: Ichiran Ramen<br />
+              &nbsp;&nbsp;&nbsp;&nbsp;time_start: "12:00"<br />
+              ---
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══════════ 6. DECISIONS SUMMARY ═══════════ -->
+      <div class="section">
+        <div class="section-label">06 · Design Decisions</div>
+        <div class="section-title">Summary of Choices</div>
+
+        <div
+          style="
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 12px;
+          "
+        >
+          <div
+            style="
+              background: var(--parchment-100);
+              border: 1px solid var(--parchment-300);
+              border-radius: var(--radius-md);
+              padding: 16px;
+            "
+          >
+            <div
+              style="
+                font-family: var(--font-mono);
+                font-size: 0.65rem;
+                color: var(--compass);
+                text-transform: uppercase;
+                letter-spacing: 0.06em;
+                margin-bottom: 6px;
+              "
+            >
+              Entry Point
+            </div>
+            <div style="font-weight: 600; margin-bottom: 4px">
+              Single "Import" button
+            </div>
+            <div style="font-size: 0.8rem; color: var(--ink-600)">
+              Form builder is a sub-mode (tab 4), not a separate entry point
+            </div>
+          </div>
+          <div
+            style="
+              background: var(--parchment-100);
+              border: 1px solid var(--parchment-300);
+              border-radius: var(--radius-md);
+              padding: 16px;
+            "
+          >
+            <div
+              style="
+                font-family: var(--font-mono);
+                font-size: 0.65rem;
+                color: var(--compass);
+                text-transform: uppercase;
+                letter-spacing: 0.06em;
+                margin-bottom: 6px;
+              "
+            >
+              Stepper
+            </div>
+            <div style="font-weight: 600; margin-bottom: 4px">
+              Dynamic — 2 or 3 steps
+            </div>
+            <div style="font-size: 0.8rem; color: var(--ink-600)">
+              Merge step only appears when conflict detected
+            </div>
+          </div>
+          <div
+            style="
+              background: var(--parchment-100);
+              border: 1px solid var(--parchment-300);
+              border-radius: var(--radius-md);
+              padding: 16px;
+            "
+          >
+            <div
+              style="
+                font-family: var(--font-mono);
+                font-size: 0.65rem;
+                color: var(--compass);
+                text-transform: uppercase;
+                letter-spacing: 0.06em;
+                margin-bottom: 6px;
+              "
+            >
+              Timeline
+            </div>
+            <div style="font-weight: 600; margin-bottom: 4px">
+              Calendar-style, proportional
+            </div>
+            <div style="font-size: 0.8rem; color: var(--ink-600)">
+              Block heights reflect duration, free-time gaps are collapsible
+            </div>
+          </div>
+          <div
+            style="
+              background: var(--parchment-100);
+              border: 1px solid var(--parchment-300);
+              border-radius: var(--radius-md);
+              padding: 16px;
+            "
+          >
+            <div
+              style="
+                font-family: var(--font-mono);
+                font-size: 0.65rem;
+                color: var(--compass);
+                text-transform: uppercase;
+                letter-spacing: 0.06em;
+                margin-bottom: 6px;
+              "
+            >
+              Merge Toggles
+            </div>
+            <div style="font-weight: 600; margin-bottom: 4px">
+              Independent with overlap warnings
+            </div>
+            <div style="font-size: 0.8rem; color: var(--ink-600)">
+              Non-blocking — warn, don't block
+            </div>
+          </div>
+          <div
+            style="
+              background: var(--parchment-100);
+              border: 1px solid var(--parchment-300);
+              border-radius: var(--radius-md);
+              padding: 16px;
+            "
+          >
+            <div
+              style="
+                font-family: var(--font-mono);
+                font-size: 0.65rem;
+                color: var(--compass);
+                text-transform: uppercase;
+                letter-spacing: 0.06em;
+                margin-bottom: 6px;
+              "
+            >
+              Form Builder
+            </div>
+            <div style="font-weight: 600; margin-bottom: 4px">
+              Sub-stepper wizard
+            </div>
+            <div style="font-size: 0.8rem; color: var(--ink-600)">
+              Trip → Days → Items → Review. Inline add with glassmorphic pop.
+            </div>
+          </div>
+          <div
+            style="
+              background: var(--parchment-100);
+              border: 1px solid var(--parchment-300);
+              border-radius: var(--radius-md);
+              padding: 16px;
+            "
+          >
+            <div
+              style="
+                font-family: var(--font-mono);
+                font-size: 0.65rem;
+                color: var(--compass);
+                text-transform: uppercase;
+                letter-spacing: 0.06em;
+                margin-bottom: 6px;
+              "
+            >
+              Quick Actions
+            </div>
+            <div style="font-weight: 600; margin-bottom: 4px">
+              Keep yours · Take incoming · Keep both · Reset
+            </div>
+            <div style="font-size: 0.8rem; color: var(--ink-600)">
+              "Keep both" = union of all items from both sides
+            </div>
+          </div>
+          <div
+            style="
+              background: var(--parchment-100);
+              border: 1px solid var(--parchment-300);
+              border-radius: var(--radius-md);
+              padding: 16px;
+            "
+          >
+            <div
+              style="
+                font-family: var(--font-mono);
+                font-size: 0.65rem;
+                color: var(--compass);
+                text-transform: uppercase;
+                letter-spacing: 0.06em;
+                margin-bottom: 6px;
+              "
+            >
+              Errors
+            </div>
+            <div style="font-weight: 600; margin-bottom: 4px">
+              Tiered — hard block vs lenient
+            </div>
+            <div style="font-size: 0.8rem; color: var(--ink-600)">
+              File-type errors block. Parse errors allow partial advancement.
+            </div>
+          </div>
+          <div
+            style="
+              background: var(--parchment-100);
+              border: 1px solid var(--parchment-300);
+              border-radius: var(--radius-md);
+              padding: 16px;
+            "
+          >
+            <div
+              style="
+                font-family: var(--font-mono);
+                font-size: 0.65rem;
+                color: var(--compass);
+                text-transform: uppercase;
+                letter-spacing: 0.06em;
+                margin-bottom: 6px;
+              "
+            >
+              Merge Responsive
+            </div>
+            <div style="font-weight: 600; margin-bottom: 4px">
+              3 breakpoints
+            </div>
+            <div style="font-size: 0.8rem; color: var(--ink-600)">
+              Desktop: side-by-side · Tablet: split spine · Phone: offset indent
+            </div>
+          </div>
+          <div
+            style="
+              background: var(--parchment-100);
+              border: 1px solid var(--parchment-300);
+              border-radius: var(--radius-md);
+              padding: 16px;
+            "
+          >
+            <div
+              style="
+                font-family: var(--font-mono);
+                font-size: 0.65rem;
+                color: var(--compass);
+                text-transform: uppercase;
+                letter-spacing: 0.06em;
+                margin-bottom: 6px;
+              "
+            >
+              Preview Panel
+            </div>
+            <div style="font-weight: 600; margin-bottom: 4px">
+              Always visible, blurred
+            </div>
+            <div style="font-size: 0.8rem; color: var(--ink-600)">
+              Heavily blurred and desaturated — hover/tap to focus
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div
+      style="
+        text-align: center;
+        padding: 40px 24px;
+        color: var(--ink-400);
+        font-size: 0.75rem;
+        border-top: 1px solid var(--parchment-300);
+      "
+    >
+      F1.9 Import Flow & Form Builder · Design Mockup · trKip Planner
+    </div>
+  </body>
+</html>

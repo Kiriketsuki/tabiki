@@ -1,0 +1,148 @@
+import { ref } from 'vue'
+import { defineStore } from 'pinia'
+import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
+import type { TripFolder } from '@/lib/trkip-format'
+import type { FullTrip } from '@/domains/trip/models/persisted'
+import type {
+  ImportPhase,
+  ImportResult,
+  MergePlan,
+  DayResolution,
+} from '@/domains/trip-data/types/import-types'
+import { ImportService } from '@/domains/trip-data/services/import-service'
+import {
+  computeMergePlan,
+  applyMergePlan,
+} from '@/domains/trip-data/services/merge-service'
+
+/**
+ * useImportStore — manages the lifecycle of a .trkip import operation.
+ *
+ * Phase transitions:
+ *   idle → validating → done           (clean import)
+ *   idle → validating → error          (parse/validation failure or exception)
+ *   idle → validating → conflict       (slug already exists)
+ *   conflict → previewing → applying → done  (user reviews and confirms merge)
+ *   previewing → error                 (applyMergePlan throws)
+ *   * → idle                           (reset)
+ */
+export const useImportStore = defineStore('import', () => {
+  // ---------------------------------------------------------------------------
+  // State
+  // ---------------------------------------------------------------------------
+
+  const phase = ref<ImportPhase>('idle')
+  const importResult = ref<ImportResult | null>(null)
+  const mergePlan = ref<MergePlan | null>(null)
+  const error = ref<string | null>(null)
+
+  // ---------------------------------------------------------------------------
+  // Actions
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Initiates an import from a map of raw .trkip file content.
+   * Handles parse, validation, conflict detection, and persistence in one shot.
+   */
+  async function startImport(
+    input: Map<string, string>,
+    db: ISqliteAdapter,
+    findExistingTrip: (slug: string) => Promise<FullTrip | null>,
+    existsBySlug: (slug: string) => Promise<boolean>,
+  ): Promise<void> {
+    if (phase.value !== 'idle') return
+    phase.value = 'validating'
+    error.value = null
+    importResult.value = null
+    mergePlan.value = null
+
+    try {
+      const service = new ImportService(db, findExistingTrip, existsBySlug)
+      const result = await service.importTrip(input)
+      importResult.value = result
+
+      if (result.status === 'success') {
+        phase.value = 'done'
+      } else if (result.status === 'conflict') {
+        phase.value = 'conflict'
+      } else {
+        phase.value = 'error'
+        error.value = result.errors.map((e) => e.message).join('; ')
+      }
+    } catch (e: unknown) {
+      phase.value = 'error'
+      error.value = e instanceof Error ? e.message : 'Import failed'
+    }
+  }
+
+  /**
+   * Computes a merge plan from the conflict result and transitions to 'previewing'.
+   * Call this after startImport returns phase === 'conflict'.
+   * Enforced: no-op if phase !== 'conflict'.
+   */
+  function prepareMerge(incoming: TripFolder, existing: FullTrip): void {
+    if (phase.value !== 'conflict') return
+    phase.value = 'previewing'
+    mergePlan.value = computeMergePlan(incoming, existing)
+  }
+
+  /**
+   * Applies the current merge plan with the provided per-day resolutions.
+   * Transitions through 'applying' → 'done' on success, or 'error' on failure.
+   * Enforced: no-op if phase !== 'previewing'.
+   */
+  async function executeMerge(
+    resolutions: Map<string, DayResolution>,
+    db: ISqliteAdapter,
+  ): Promise<void> {
+    if (phase.value !== 'previewing') return
+    if (!mergePlan.value) {
+      phase.value = 'error'
+      error.value = 'No merge plan available'
+      return
+    }
+
+    phase.value = 'applying'
+
+    try {
+      const trip = await applyMergePlan(mergePlan.value, resolutions, db)
+      importResult.value = {
+        status: 'success',
+        trip,
+        warnings: importResult.value?.warnings ?? [],
+      }
+      phase.value = 'done'
+    } catch (e: unknown) {
+      phase.value = 'error'
+      error.value = e instanceof Error ? e.message : 'Merge failed'
+    }
+  }
+
+  /**
+   * Resets the store to its initial idle state.
+   * Use this after the user dismisses the import UI or starts a new import.
+   */
+  function reset(): void {
+    phase.value = 'idle'
+    importResult.value = null
+    mergePlan.value = null
+    error.value = null
+  }
+
+  // ---------------------------------------------------------------------------
+  // Public surface
+  // ---------------------------------------------------------------------------
+
+  return {
+    // State
+    phase,
+    importResult,
+    mergePlan,
+    error,
+    // Actions
+    startImport,
+    prepareMerge,
+    executeMerge,
+    reset,
+  }
+})

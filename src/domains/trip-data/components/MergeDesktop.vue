@@ -1,0 +1,99 @@
+<script setup lang="ts">
+import type { DayConflict } from '@/domains/trip-data/types/import-types'
+import MergeItem from './MergeItem.vue'
+import OverlapWarning from './OverlapWarning.vue'
+
+interface OverlapEntry {
+  itemA: string
+  itemB: string
+  overlapStart: string
+  overlapEnd: string
+}
+
+interface Props {
+  conflict: DayConflict
+  selectionMap: Map<string, 'keep' | 'discard'>
+  overlaps: OverlapEntry[]
+}
+
+const props = defineProps<Props>()
+const emit = defineEmits<{ toggleItem: [id: string] }>()
+
+function formatDate(date: string): string {
+  const d = new Date(date + 'T00:00:00')
+  return d.toLocaleDateString(undefined, {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  })
+}
+</script>
+
+<template>
+  <div class="flex flex-col gap-[var(--space-4)]">
+    <!-- Day header -->
+    <div
+      class="text-[length:var(--text-base)] font-semibold text-[var(--color-ink)]"
+      :style="{ fontFamily: 'var(--font-display)' }"
+    >
+      Day {{ props.conflict.existingDay.day_number }} ·
+      {{ formatDate(props.conflict.date) }}
+    </div>
+
+    <!-- Two-column layout -->
+    <div class="grid grid-cols-2 gap-[var(--space-4)]">
+      <!-- Yours column -->
+      <div class="flex flex-col gap-[var(--space-2)]">
+        <div
+          class="mb-[var(--space-1)] text-[length:var(--text-sm)] font-semibold"
+          style="color: oklch(0.45 0.15 230); font-family: var(--font-body)"
+        >
+          Your Trip
+        </div>
+        <MergeItem
+          v-for="item in props.conflict.existingItems"
+          :key="item.id"
+          :item="item"
+          side="yours"
+          :kept="props.selectionMap.get(item.id) === 'keep'"
+          @toggle="emit('toggleItem', item.id)"
+        />
+        <div
+          v-if="props.conflict.existingItems.length === 0"
+          class="text-[length:var(--text-sm)] text-[var(--color-ink-dim)] italic"
+          :style="{ fontFamily: 'var(--font-body)' }"
+        >
+          No items
+        </div>
+      </div>
+
+      <!-- Incoming column -->
+      <div class="flex flex-col gap-[var(--space-2)]">
+        <div
+          class="mb-[var(--space-1)] text-[length:var(--text-sm)] font-semibold"
+          style="color: oklch(0.45 0.15 290); font-family: var(--font-body)"
+        >
+          Incoming
+        </div>
+        <MergeItem
+          v-for="item in props.conflict.incomingItems"
+          :key="item.id"
+          :item="item"
+          side="incoming"
+          :kept="props.selectionMap.get(item.id) === 'keep'"
+          @toggle="emit('toggleItem', item.id)"
+        />
+        <div
+          v-if="props.conflict.incomingItems.length === 0"
+          class="text-[length:var(--text-sm)] text-[var(--color-ink-dim)] italic"
+          :style="{ fontFamily: 'var(--font-body)' }"
+        >
+          No items
+        </div>
+      </div>
+    </div>
+
+    <!-- Overlap warning spans both columns -->
+    <OverlapWarning :overlaps="props.overlaps" />
+  </div>
+</template>

@@ -1,0 +1,112 @@
+import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
+import type { TripFolder } from '@/lib/trkip-format'
+import type { PersistedTrip, FullTrip } from '@/domains/trip/models/persisted'
+import type { ImportResult } from '@/domains/trip-data/types/import-types'
+import { parseFolder } from '@/lib/trkip-format'
+import { validateForImport } from '@/domains/trip-data/validators/import-validator'
+import { mapTripFolder } from '@/domains/trip-data/mappers/type-mapper'
+import {
+  buildInsertStatements,
+  buildReplaceStatements,
+} from '@/domains/trip-data/builders/statement-builder'
+
+export class ImportService {
+  constructor(
+    private readonly db: ISqliteAdapter,
+    private readonly findExistingTrip: (
+      slug: string,
+    ) => Promise<FullTrip | null>,
+    private readonly existsBySlug: (slug: string) => Promise<boolean>,
+  ) {}
+
+  async importTrip(input: Map<string, string>): Promise<ImportResult> {
+    // Step 1: Parse
+    const parseResult = parseFolder(input)
+
+    if (parseResult.data === null) {
+      return {
+        status: 'error',
+        errors: parseResult.validation.errors,
+        warnings: parseResult.validation.warnings,
+      }
+    }
+
+    const folder = parseResult.data
+
+    // Step 2: Validate
+    const validation = validateForImport(folder)
+    const allWarnings = [
+      ...parseResult.validation.warnings,
+      ...validation.warnings,
+    ]
+
+    if (validation.errors.length > 0) {
+      return {
+        status: 'error',
+        errors: validation.errors,
+        warnings: allWarnings,
+      }
+    }
+
+    // Step 3: Check for slug conflict
+    const exists = await this.existsBySlug(folder.trip.slug)
+
+    if (exists) {
+      const existingTrip = await this.findExistingTrip(folder.trip.slug)
+
+      if (existingTrip !== null) {
+        return {
+          status: 'conflict',
+          existing: existingTrip,
+          incoming: folder,
+          warnings: allWarnings,
+        }
+      }
+
+      // Slug exists but trip could not be loaded — data inconsistency
+      return {
+        status: 'error',
+        errors: [
+          {
+            code: 'PARSE_ERROR',
+            severity: 'error',
+            field: 'slug',
+            message: `Trip "${folder.trip.slug}" exists but could not be loaded for conflict resolution`,
+          },
+        ],
+        warnings: allWarnings,
+      }
+    }
+
+    // Step 4: Map and persist
+    const now = new Date().toISOString()
+    const entities = mapTripFolder(folder, now)
+    const statements = buildInsertStatements(entities)
+    await this.db.executeBatch(statements)
+
+    return {
+      status: 'success',
+      trip: entities.trip,
+      warnings: allWarnings,
+    }
+  }
+
+  async replaceTrip(slug: string, folder: TripFolder): Promise<PersistedTrip> {
+    if (slug !== folder.trip.slug) {
+      throw new Error(
+        `replaceTrip: slug mismatch — expected "${folder.trip.slug}", got "${slug}"`,
+      )
+    }
+    const validation = validateForImport(folder)
+    if (validation.errors.length > 0) {
+      throw new Error(
+        `replaceTrip: validation failed — ${validation.errors.map((e) => e.message).join(', ')}`,
+      )
+    }
+    const now = new Date().toISOString()
+    const entities = mapTripFolder(folder, now)
+    const statements = buildReplaceStatements(slug, entities)
+    await this.db.executeBatch(statements)
+    return entities.trip
+  }
+}

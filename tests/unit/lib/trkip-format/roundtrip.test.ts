@@ -1,0 +1,98 @@
+import { describe, it, expect } from 'vitest'
+import {
+  parseTrip,
+  serializeTrip,
+  parseDay,
+  serializeDay,
+  parseFolder,
+  serializeFolder,
+} from '@/lib/trkip-format'
+
+const TRIP_RAW = `---
+type: trip
+format_version: "1.0"
+name: Roundtrip Test
+slug: roundtrip-test
+start_date: 2026-04-10
+end_date: 2026-04-11
+home_currency: SGD
+destinations:
+  - name: Tokyo
+    lat: 35.67
+    lng: 139.65
+---
+
+Some trip notes.`
+
+const DAY_RAW = `---
+type: day
+format_version: "1.0"
+trip: roundtrip-test
+date: 2026-04-10
+day_number: 1
+items:
+  - id: test-a1b2
+    type: activity
+    name: Test Activity
+    time_start: "09:00"
+    cost:
+      amount: 500
+      currency: USD
+---
+
+Day notes.`
+
+describe('roundtrip', () => {
+  it('trip: parse → serialize → parse yields same data', () => {
+    const first = parseTrip(TRIP_RAW)
+    expect(first.data).not.toBeNull()
+
+    const serialized = serializeTrip(first.data!)
+    const second = parseTrip(serialized)
+
+    expect(second.data!.name).toBe(first.data!.name)
+    expect(second.data!.slug).toBe(first.data!.slug)
+    expect(second.data!.destinations).toEqual(first.data!.destinations)
+    expect(second.data!.body).toBe(first.data!.body)
+  })
+
+  it('day: parse → serialize → parse yields same data', () => {
+    const first = parseDay(DAY_RAW)
+    expect(first.data).not.toBeNull()
+
+    const serialized = serializeDay(first.data!)
+    const second = parseDay(serialized)
+
+    expect(second.data!.items).toEqual(first.data!.items)
+    expect(second.data!.body).toBe(first.data!.body)
+  })
+
+  it('folder: parse → serialize → parse yields same data', () => {
+    const files = new Map([
+      ['trip.trkip', TRIP_RAW],
+      ['day-1.trkip', DAY_RAW],
+    ])
+
+    const first = parseFolder(files)
+    expect(first.data).not.toBeNull()
+
+    const serialized = serializeFolder(first.data!)
+    const second = parseFolder(serialized)
+
+    expect(second.data!.trip.name).toBe(first.data!.trip.name)
+    expect(second.data!.days).toHaveLength(first.data!.days.length)
+    expect(second.data!.days[0].items).toEqual(first.data!.days[0].items)
+  })
+
+  it('unknown fields survive roundtrip', () => {
+    const withExtra = TRIP_RAW.replace(
+      'home_currency: SGD',
+      'home_currency: SGD\ncustom_field: preserved',
+    )
+    const first = parseTrip(withExtra)
+    const serialized = serializeTrip(first.data!)
+    const second = parseTrip(serialized)
+
+    expect(second.data!.custom_field).toBe('preserved')
+  })
+})

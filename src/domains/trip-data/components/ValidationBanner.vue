@@ -1,0 +1,118 @@
+<script setup lang="ts">
+import { ref, computed } from 'vue'
+import type { ValidationIssue } from '@/lib/trkip-format'
+
+interface Props {
+  errors: readonly ValidationIssue[]
+  warnings: readonly ValidationIssue[]
+}
+
+const props = defineProps<Props>()
+const expanded = ref(false)
+
+const state = computed<'success' | 'warning' | 'error'>(() => {
+  if (props.errors.length > 0) return 'error'
+  if (props.warnings.length > 0) return 'warning'
+  return 'success'
+})
+
+const summary = computed(() => {
+  if (state.value === 'success') return 'All valid'
+  if (state.value === 'warning') {
+    const n = props.warnings.length
+    return `${n} warning${n === 1 ? '' : 's'}`
+  }
+  const n = props.errors.length
+  return `${n} error${n === 1 ? '' : 's'}`
+})
+
+const allIssues = computed(() => [...props.errors, ...props.warnings])
+
+function toggle() {
+  if (allIssues.value.length > 0) {
+    expanded.value = !expanded.value
+  }
+}
+
+function severityIcon(severity: ValidationIssue['severity']): string {
+  return severity === 'error' ? '✕' : '⚠'
+}
+</script>
+
+<template>
+  <div
+    :class="[
+      'rounded-[var(--radius-md)] p-[var(--space-3)] border-l-[3px] transition-colors',
+      state === 'success' &&
+        'bg-[color-mix(in_oklch,var(--color-accent-success)_10%,transparent)] border-[var(--color-accent-success)]',
+      state === 'warning' &&
+        'bg-[oklch(0.92_0.08_90_/_0.1)] border-[oklch(0.72_0.15_80)]',
+      state === 'error' &&
+        'bg-[color-mix(in_oklch,var(--color-accent-danger)_10%,transparent)] border-[var(--color-accent-danger)]',
+      allIssues.length > 0 && 'cursor-pointer',
+    ]"
+    :role="allIssues.length > 0 ? 'button' : undefined"
+    :aria-expanded="allIssues.length > 0 ? expanded : undefined"
+    @click="toggle"
+  >
+    <!-- Summary row -->
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span
+          :class="[
+            'text-[length:var(--text-sm)] font-semibold',
+            state === 'success' && 'text-[var(--color-accent-success)]',
+            state === 'warning' && 'text-[oklch(0.55_0.15_80)]',
+            state === 'error' && 'text-[var(--color-accent-danger)]',
+          ]"
+          :style="{ fontFamily: 'var(--font-body)' }"
+        >
+          {{ summary }}
+        </span>
+      </div>
+      <span
+        v-if="allIssues.length > 0"
+        class="text-[length:var(--text-xs)] text-[var(--color-ink-dim)] select-none"
+        :style="{ fontFamily: 'var(--font-body)' }"
+      >
+        {{ expanded ? '▲ hide' : '▼ details' }}
+      </span>
+    </div>
+
+    <!-- Issue list (expanded) -->
+    <ul
+      v-if="expanded && allIssues.length > 0"
+      class="mt-[var(--space-2)] flex flex-col gap-[var(--space-1)]"
+    >
+      <li
+        v-for="(issue, i) in allIssues"
+        :key="i"
+        class="flex items-start gap-[var(--space-2)] text-[length:var(--text-sm)] text-[var(--color-ink)]"
+        :style="{ fontFamily: 'var(--font-body)' }"
+      >
+        <span
+          :class="[
+            'mt-0.5 shrink-0 text-[length:var(--text-xs)] font-bold',
+            issue.severity === 'error'
+              ? 'text-[var(--color-accent-danger)]'
+              : 'text-[oklch(0.55_0.15_80)]',
+          ]"
+        >
+          {{ severityIcon(issue.severity) }}
+        </span>
+        <span class="flex flex-wrap gap-x-[var(--space-2)]">
+          <span
+            class="font-mono text-[length:var(--text-xs)] text-[var(--color-ink-dim)]"
+            >[{{ issue.code }}]</span
+          >
+          <span>{{ issue.message }}</span>
+          <span
+            v-if="issue.file"
+            class="text-[length:var(--text-xs)] text-[var(--color-ink-dim)] italic"
+            >{{ issue.file }}</span
+          >
+        </span>
+      </li>
+    </ul>
+  </div>
+</template>

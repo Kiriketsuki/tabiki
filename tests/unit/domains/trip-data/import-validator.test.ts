@@ -1,0 +1,187 @@
+import { describe, it, expect } from 'vitest'
+import { validateForImport } from '@/domains/trip-data/validators/import-validator'
+import type { TripFolder } from '@/lib/trkip-format'
+
+// ---------------------------------------------------------------------------
+// Fixture helpers
+// ---------------------------------------------------------------------------
+
+function makeFolder(overrides?: Partial<TripFolder>): TripFolder {
+  return {
+    trip: {
+      type: 'trip' as const,
+      format_version: '1.0',
+      name: 'Test Trip',
+      slug: 'test-trip',
+      start_date: '2026-04-01',
+      end_date: '2026-04-05',
+      home_currency: 'USD',
+      destinations: [{ name: 'Tokyo', lat: 35.6762, lng: 139.6503 }],
+      body: '',
+    },
+    days: [],
+    ...overrides,
+  }
+}
+
+function makeDay(date: string, dayNumber: number, trip = 'test-trip') {
+  return {
+    type: 'day' as const,
+    format_version: '1.0',
+    trip,
+    date,
+    day_number: dayNumber,
+    items: [] as { id: string; type: 'activity'; name: string }[],
+    body: '',
+  }
+}
+
+function makeItem(id: string) {
+  return { id, type: 'activity' as const, name: `Item ${id}` }
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+describe('validateForImport', () => {
+  it('valid folder — no errors, no warnings', () => {
+    const folder = makeFolder({
+      days: [
+        { ...makeDay('2026-04-01', 1), items: [makeItem('item-1')] },
+        { ...makeDay('2026-04-02', 2), items: [makeItem('item-2')] },
+      ],
+    })
+
+    const result = validateForImport(folder)
+
+    expect(result.errors).toHaveLength(0)
+    expect(result.warnings).toHaveLength(0)
+  })
+
+  it('duplicate dates — error reported for the repeated date', () => {
+    const folder = makeFolder({
+      days: [
+        makeDay('2026-04-01', 1),
+        makeDay('2026-04-02', 2),
+        makeDay('2026-04-01', 3),
+      ],
+    })
+
+    const result = validateForImport(folder)
+
+    expect(result.errors).toHaveLength(1)
+    expect(result.errors[0]).toEqual({
+      code: 'DUPLICATE_ID',
+      severity: 'error',
+      field: 'days',
+      message: 'Duplicate date: 2026-04-01',
+    })
+    expect(result.warnings).toHaveLength(0)
+  })
+
+  it('duplicate item IDs across days — error reported for the repeated ID', () => {
+    const folder = makeFolder({
+      days: [
+        {
+          ...makeDay('2026-04-01', 1),
+          items: [makeItem('shared-id'), makeItem('item-a')],
+        },
+        {
+          ...makeDay('2026-04-02', 2),
+          items: [makeItem('shared-id'), makeItem('item-b')],
+        },
+      ],
+    })
+
+    const result = validateForImport(folder)
+
+    expect(result.errors).toHaveLength(1)
+    expect(result.errors[0]).toEqual({
+      code: 'DUPLICATE_ID',
+      severity: 'error',
+      field: 'items',
+      message: 'Duplicate item ID across days: shared-id',
+    })
+    expect(result.warnings).toHaveLength(0)
+  })
+
+  it('slug mismatch — error reported for the mismatched day', () => {
+    const folder = makeFolder({
+      days: [
+        makeDay('2026-04-01', 1, 'test-trip'),
+        makeDay('2026-04-02', 2, 'wrong-trip'),
+      ],
+    })
+
+    const result = validateForImport(folder)
+
+    expect(result.errors).toHaveLength(1)
+    expect(result.errors[0]).toEqual({
+      code: 'ORPHAN_DAY',
+      severity: 'error',
+      field: '2026-04-02',
+      message:
+        'Day references trip "wrong-trip" but folder trip slug is "test-trip"',
+    })
+    expect(result.warnings).toHaveLength(0)
+  })
+
+  it('date outside trip range — warning (not error)', () => {
+    const folder = makeFolder({
+      days: [makeDay('2026-04-01', 1), makeDay('2026-04-10', 2)],
+    })
+
+    const result = validateForImport(folder)
+
+    expect(result.errors).toHaveLength(0)
+    expect(result.warnings).toHaveLength(1)
+    expect(result.warnings[0]).toEqual({
+      code: 'DATE_OUT_OF_RANGE',
+      severity: 'warning',
+      field: '2026-04-10',
+      message:
+        'Day date 2026-04-10 is outside trip range 2026-04-01 to 2026-04-05',
+    })
+  })
+
+  it('multiple errors at once — all collected', () => {
+    const folder = makeFolder({
+      days: [
+        { ...makeDay('2026-04-01', 1), items: [makeItem('dup-id')] },
+        { ...makeDay('2026-04-01', 2), items: [makeItem('dup-id')] },
+      ],
+    })
+
+    const result = validateForImport(folder)
+
+    // Duplicate date + duplicate item ID — both must be present
+    const fields = result.errors.map((e) => e.field)
+    expect(fields).toContain('days')
+    expect(fields).toContain('items')
+    expect(result.errors).toHaveLength(2)
+  })
+
+  it('all checks run independently — slug mismatch and duplicate dates both reported', () => {
+    const folder = makeFolder({
+      days: [
+        makeDay('2026-04-01', 1, 'test-trip'),
+        makeDay('2026-04-02', 2, 'other-trip'),
+        makeDay('2026-04-01', 3, 'test-trip'),
+      ],
+    })
+
+    const result = validateForImport(folder)
+
+    const dateError = result.errors.find((e) => e.field === 'days')
+    const slugError = result.errors.find((e) => e.field === '2026-04-02')
+
+    expect(dateError).toBeDefined()
+    expect(dateError?.message).toBe('Duplicate date: 2026-04-01')
+
+    expect(slugError).toBeDefined()
+    expect(slugError?.message).toBe(
+      'Day references trip "other-trip" but folder trip slug is "test-trip"',
+    )
+  })
+})

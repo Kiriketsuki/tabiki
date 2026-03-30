@@ -1,0 +1,357 @@
+import { describe, it, expect, vi } from 'vitest'
+
+let nanoidCounter = 0
+vi.mock('@/lib/trkip-format/ids/generate-id', async () => {
+  const actual = await vi.importActual<
+    typeof import('@/lib/trkip-format/ids/generate-id')
+  >('@/lib/trkip-format/ids/generate-id')
+  return {
+    ...actual,
+    generateNanoid: () => `nano${String(++nanoidCounter).padStart(3, '0')}`,
+  }
+})
+
+// Import after mock registration so the mock is active
+import { ImportService } from '@/domains/trip-data/services/import-service'
+import { makeMockAdapter } from '@test/helpers/makeMockAdapter'
+import type { FullTrip } from '@/domains/trip/models/persisted'
+import type { TripFolder } from '@/lib/trkip-format'
+
+// ---------------------------------------------------------------------------
+// Raw .trkip content helpers
+// ---------------------------------------------------------------------------
+
+const VALID_TRIP_FILE = `---
+type: trip
+format_version: "1.0"
+name: Japan 2026
+slug: japan-2026
+start_date: 2026-04-01
+end_date: 2026-04-05
+home_currency: JPY
+destinations:
+  - name: Tokyo
+    lat: 35.6762
+    lng: 139.6503
+---
+`
+
+const VALID_DAY_FILE = `---
+type: day
+format_version: "1.0"
+trip: japan-2026
+date: 2026-04-01
+day_number: 1
+items:
+  - id: visit-temple
+    type: activity
+    name: Visit Temple
+---
+`
+
+const MALFORMED_TRIP_FILE = `---
+type: trip
+format_version: "1.0"
+name: Japan 2026
+slug: japan-2026
+start_date: 2026-04-01
+end_date: 2026-04-05
+home_currency: JPY
+destinations:
+  - name: Tokyo
+    lat: not-a-number
+    lng: 139.6503
+---
+`
+
+function makeValidInput(): Map<string, string> {
+  return new Map([
+    ['trip.trkip', VALID_TRIP_FILE],
+    ['2026-04-01.trkip', VALID_DAY_FILE],
+  ])
+}
+
+function makeDuplicateDateInput(): Map<string, string> {
+  const duplicateDay = `---
+type: day
+format_version: "1.0"
+trip: japan-2026
+date: 2026-04-01
+day_number: 2
+items: []
+---
+`
+  return new Map([
+    ['trip.trkip', VALID_TRIP_FILE],
+    ['2026-04-01.trkip', VALID_DAY_FILE],
+    ['2026-04-01-dup.trkip', duplicateDay],
+  ])
+}
+
+// ---------------------------------------------------------------------------
+// FullTrip fixture for conflict tests
+// ---------------------------------------------------------------------------
+
+const EXISTING_FULL_TRIP: FullTrip = {
+  trip: {
+    id: 'japan-2026',
+    slug: 'japan-2026',
+    format_version: '1.0',
+    name: 'Japan 2026 (existing)',
+    start_date: '2026-04-01',
+    end_date: '2026-04-05',
+    home_currency: 'JPY',
+    status: 'planning',
+    body: '',
+    created_at: '2026-01-01T00:00:00.000Z',
+    updated_at: '2026-01-01T00:00:00.000Z',
+  },
+  destinations: [
+    {
+      id: 'dest-001',
+      trip_id: 'japan-2026',
+      name: 'Tokyo',
+      lat: 35.6762,
+      lng: 139.6503,
+      sort_order: 0,
+    },
+  ],
+  days: [],
+  items: [],
+  tags: [],
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+describe('ImportService.importTrip()', () => {
+  const existsBySlug = vi.fn().mockResolvedValue(false)
+
+  it('happy path — valid input, no existing trip → status success, executeBatch called once, trip returned', async () => {
+    const db = makeMockAdapter()
+    const findExistingTrip = vi.fn().mockResolvedValue(null)
+    const service = new ImportService(db, findExistingTrip, existsBySlug)
+
+    const result = await service.importTrip(makeValidInput())
+
+    expect(result.status).toBe('success')
+    if (result.status === 'success') {
+      expect(result.trip.slug).toBe('japan-2026')
+      expect(result.trip.name).toBe('Japan 2026')
+    }
+    expect(db.executeBatch).toHaveBeenCalledOnce()
+  })
+
+  it('parse error — malformed lat value → status error, executeBatch never called', async () => {
+    const db = makeMockAdapter()
+    const findExistingTrip = vi.fn().mockResolvedValue(null)
+    const service = new ImportService(db, findExistingTrip, existsBySlug)
+
+    const input = new Map([['trip.trkip', MALFORMED_TRIP_FILE]])
+    const result = await service.importTrip(input)
+
+    expect(result.status).toBe('error')
+    if (result.status === 'error') {
+      expect(result.errors.length).toBeGreaterThan(0)
+    }
+    expect(db.executeBatch).not.toHaveBeenCalled()
+  })
+
+  it('parse error — no trip file → status error, executeBatch never called', async () => {
+    const db = makeMockAdapter()
+    const findExistingTrip = vi.fn().mockResolvedValue(null)
+    const service = new ImportService(db, findExistingTrip, existsBySlug)
+
+    const input = new Map([['day.trkip', VALID_DAY_FILE]])
+    const result = await service.importTrip(input)
+
+    expect(result.status).toBe('error')
+    if (result.status === 'error') {
+      expect(result.errors.some((e) => e.field === 'folder')).toBe(true)
+    }
+    expect(db.executeBatch).not.toHaveBeenCalled()
+  })
+
+  it('validation error — duplicate dates → status error, executeBatch never called', async () => {
+    const db = makeMockAdapter()
+    const findExistingTrip = vi.fn().mockResolvedValue(null)
+    const service = new ImportService(db, findExistingTrip, existsBySlug)
+
+    const result = await service.importTrip(makeDuplicateDateInput())
+
+    expect(result.status).toBe('error')
+    if (result.status === 'error') {
+      expect(result.errors.some((e) => e.field === 'days')).toBe(true)
+    }
+    expect(db.executeBatch).not.toHaveBeenCalled()
+  })
+
+  it('slug conflict — trip already exists → status conflict, includes existing FullTrip and incoming TripFolder', async () => {
+    const db = makeMockAdapter()
+    const findExistingTrip = vi.fn().mockResolvedValue(EXISTING_FULL_TRIP)
+    const existsBySlugTrue = vi.fn().mockResolvedValue(true)
+    const service = new ImportService(db, findExistingTrip, existsBySlugTrue)
+
+    const result = await service.importTrip(makeValidInput())
+
+    expect(result.status).toBe('conflict')
+    if (result.status === 'conflict') {
+      expect(result.existing).toEqual(EXISTING_FULL_TRIP)
+      expect(result.incoming.trip.slug).toBe('japan-2026')
+    }
+    expect(findExistingTrip).toHaveBeenCalledWith('japan-2026')
+    expect(db.executeBatch).not.toHaveBeenCalled()
+  })
+
+  it('warnings collected — parse warnings and validation warnings are merged in result', async () => {
+    // Use a day with a date outside the trip range — this triggers a validation warning.
+    // The day_number mismatch from the folder parser may also emit a parse warning.
+    const outOfRangeDay = `---
+type: day
+format_version: "1.0"
+trip: japan-2026
+date: 2026-05-01
+day_number: 1
+items: []
+---
+`
+    const db = makeMockAdapter()
+    const findExistingTrip = vi.fn().mockResolvedValue(null)
+    const service = new ImportService(db, findExistingTrip, existsBySlug)
+
+    const input = new Map([
+      ['trip.trkip', VALID_TRIP_FILE],
+      ['2026-05-01.trkip', outOfRangeDay],
+    ])
+
+    const result = await service.importTrip(input)
+
+    // The import must succeed (out-of-range is a warning, not an error)
+    expect(result.status).toBe('success')
+    if (result.status === 'success') {
+      // At least the validation warning about date outside trip range should be present
+      expect(result.warnings.length).toBeGreaterThan(0)
+      expect(
+        result.warnings.some((w) => w.message.includes('outside trip range')),
+      ).toBe(true)
+    }
+  })
+
+  it('data inconsistency — existsBySlug true but findExistingTrip null → status error, executeBatch not called', async () => {
+    const db = makeMockAdapter()
+    const findExistingTrip = vi.fn().mockResolvedValue(null)
+    const existsBySlugTrue = vi.fn().mockResolvedValue(true)
+    const service = new ImportService(db, findExistingTrip, existsBySlugTrue)
+
+    const result = await service.importTrip(makeValidInput())
+
+    expect(result.status).toBe('error')
+    if (result.status === 'error') {
+      expect(
+        result.errors.some((e) => e.message.includes('could not be loaded')),
+      ).toBe(true)
+    }
+    expect(db.executeBatch).not.toHaveBeenCalled()
+  })
+
+  it('atomic failure — executeBatch throws → error propagates uncaught', async () => {
+    const db = makeMockAdapter({
+      executeBatch: vi.fn().mockRejectedValue(new Error('SQLITE_CONSTRAINT')),
+    })
+    const findExistingTrip = vi.fn().mockResolvedValue(null)
+    const service = new ImportService(db, findExistingTrip, existsBySlug)
+
+    await expect(service.importTrip(makeValidInput())).rejects.toThrow(
+      'SQLITE_CONSTRAINT',
+    )
+  })
+})
+
+describe('ImportService.replaceTrip()', () => {
+  it('throws on invalid folder — duplicate day dates', async () => {
+    const db = makeMockAdapter()
+    const findExistingTrip = vi.fn().mockResolvedValue(null)
+    const existsBySlug = vi.fn().mockResolvedValue(false)
+    const service = new ImportService(db, findExistingTrip, existsBySlug)
+
+    const folder: TripFolder = {
+      trip: {
+        type: 'trip',
+        format_version: '1.0',
+        name: 'Japan 2026',
+        slug: 'japan-2026',
+        start_date: '2026-04-01',
+        end_date: '2026-04-05',
+        home_currency: 'JPY',
+        destinations: [{ name: 'Tokyo', lat: 35.6762, lng: 139.6503 }],
+        body: '',
+      },
+      days: [
+        {
+          type: 'day',
+          format_version: '1.0',
+          trip: 'japan-2026',
+          date: '2026-04-01',
+          day_number: 1,
+          items: [],
+          body: '',
+        },
+        {
+          type: 'day',
+          format_version: '1.0',
+          trip: 'japan-2026',
+          date: '2026-04-01',
+          day_number: 2,
+          items: [],
+          body: '',
+        },
+      ],
+    }
+
+    await expect(service.replaceTrip('japan-2026', folder)).rejects.toThrow(
+      'replaceTrip: validation failed',
+    )
+    expect(db.executeBatch).not.toHaveBeenCalled()
+  })
+
+  it('executeBatch called with DELETE + INSERT statements, returns PersistedTrip', async () => {
+    const db = makeMockAdapter()
+    const findExistingTrip = vi.fn().mockResolvedValue(null)
+    const existsBySlug = vi.fn().mockResolvedValue(false)
+    const service = new ImportService(db, findExistingTrip, existsBySlug)
+
+    const folder: TripFolder = {
+      trip: {
+        type: 'trip',
+        format_version: '1.0',
+        name: 'Japan 2026',
+        slug: 'japan-2026',
+        start_date: '2026-04-01',
+        end_date: '2026-04-05',
+        home_currency: 'JPY',
+        destinations: [{ name: 'Tokyo', lat: 35.6762, lng: 139.6503 }],
+        body: '',
+      },
+      days: [],
+    }
+
+    const result = await service.replaceTrip('japan-2026', folder)
+
+    expect(result.slug).toBe('japan-2026')
+    expect(result.name).toBe('Japan 2026')
+
+    expect(db.executeBatch).toHaveBeenCalledOnce()
+    const [statements] = (db.executeBatch as ReturnType<typeof vi.fn>).mock
+      .calls[0] as [Array<{ sql: string }>]
+
+    // First 5 statements must be DELETEs
+    const deletes = statements.slice(0, 5)
+    expect(deletes.every((s) => s.sql.startsWith('DELETE'))).toBe(true)
+
+    // Remaining must be INSERTs
+    const inserts = statements.slice(5)
+    expect(inserts.length).toBeGreaterThan(0)
+    expect(inserts.every((s) => s.sql.startsWith('INSERT'))).toBe(true)
+  })
+})

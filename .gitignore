@@ -44,6 +44,7 @@ coverage/
 
 # Brainstorm artifacts
 .superpowers/
+.brainstorm/
 
 # Windows crash dumps
 *.stackdump

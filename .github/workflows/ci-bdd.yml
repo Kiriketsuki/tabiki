@@ -40,6 +40,16 @@ jobs:
 
       - name: Run BDD tests
         if: steps.check-features.outputs.has_features == 'true'
-        run: npm run test:bdd
+        run: |
+          # Temporarily patch version to 3-part semver for normalize-package-data compatibility
+          # (Cucumber's read-pkg dependency rejects the project's 4-part YY.Major.Minor.Patch format)
+          original_version=$(jq -r '.version' package.json)
+          semver_version=$(echo "$original_version" | sed 's/\.[0-9]*$//')
+          jq --arg v "$semver_version" '.version = $v' package.json > package.json.tmp && mv package.json.tmp package.json
+          npm run test:bdd
+          bdd_exit=$?
+          # Restore original 4-part version
+          jq --arg v "$original_version" '.version = $v' package.json > package.json.tmp && mv package.json.tmp package.json
+          exit $bdd_exit
         env:
           CI: true

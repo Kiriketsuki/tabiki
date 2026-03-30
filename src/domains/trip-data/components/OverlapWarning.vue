@@ -1,0 +1,73 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+
+interface OverlapEntry {
+  itemA: string
+  itemB: string
+  overlapStart: string
+  overlapEnd: string
+}
+
+interface Props {
+  overlaps: OverlapEntry[]
+}
+
+const props = defineProps<Props>()
+const expanded = ref(false)
+</script>
+
+<template>
+  <div
+    v-if="props.overlaps.length > 0"
+    class="rounded-[var(--radius-sm)] p-[var(--space-2)]"
+    style="
+      background: oklch(0.92 0.08 80 / 0.35);
+      border: 1px solid oklch(0.72 0.12 80 / 0.4);
+    "
+    role="alert"
+    aria-live="polite"
+  >
+    <button
+      class="flex w-full items-center gap-[var(--space-2)] text-left"
+      :style="{
+        fontFamily: 'var(--font-body)',
+        fontSize: 'var(--text-xs)',
+        color: 'oklch(0.42 0.1 65)',
+      }"
+      :aria-expanded="expanded"
+      @click="expanded = !expanded"
+    >
+      <span aria-hidden="true" class="shrink-0">⚠</span>
+      <span class="flex-1 font-medium">
+        {{ props.overlaps.length }} time overlap{{
+          props.overlaps.length === 1 ? '' : 's'
+        }}
+        detected
+      </span>
+      <span
+        aria-hidden="true"
+        class="shrink-0 transition-transform duration-150"
+        :style="{ transform: expanded ? 'rotate(180deg)' : 'none' }"
+        >▾</span
+      >
+    </button>
+
+    <ul
+      v-if="expanded"
+      class="mt-[var(--space-2)] flex flex-col gap-[var(--space-1)] pl-[var(--space-5)]"
+    >
+      <li
+        v-for="(overlap, i) in props.overlaps"
+        :key="i"
+        class="text-[length:var(--text-xs)]"
+        :style="{ fontFamily: 'var(--font-body)', color: 'oklch(0.42 0.1 65)' }"
+      >
+        <span :style="{ fontFamily: 'var(--font-mono)' }"
+          >{{ overlap.overlapStart }}–{{ overlap.overlapEnd }}</span
+        >
+        overlap between <strong>{{ overlap.itemA }}</strong> and
+        <strong>{{ overlap.itemB }}</strong>
+      </li>
+    </ul>
+  </div>
+</template>
