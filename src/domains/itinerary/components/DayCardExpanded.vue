@@ -1,0 +1,100 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { PersistedDay } from '@/domains/trip/models/persisted'
+import type { PersistedItem } from '@/domains/itinerary/models/persisted'
+import ItemRow from './ItemRow.vue'
+
+const props = defineProps<{
+  day: PersistedDay
+  items: readonly PersistedItem[]
+}>()
+
+const emit = defineEmits<{
+  toggle: []
+  'create-item': [dayId: string]
+  'select-item': [item: PersistedItem]
+}>()
+
+const weekday = computed(() =>
+  new Date(props.day.date + 'T00:00:00').toLocaleDateString('en-US', {
+    weekday: 'long',
+  }),
+)
+
+const formattedDate = computed(() =>
+  new Date(props.day.date + 'T00:00:00').toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+  }),
+)
+
+const sortedItems = computed(() => {
+  const timed = props.items
+    .filter((i) => i.time_start)
+    .slice()
+    .sort((a, b) => {
+      if (a.time_start === b.time_start) return a.sort_order - b.sort_order
+      return a.time_start! < b.time_start! ? -1 : 1
+    })
+  const timeless = props.items.filter((i) => !i.time_start)
+  return [...timed, ...timeless]
+})
+</script>
+
+<template>
+  <div
+    class="rounded-xl border border-gray-200 bg-white shadow-sm"
+    :data-day-id="day.id"
+  >
+    <!-- Header -->
+    <div
+      class="flex items-center justify-between px-4 py-3 border-b border-gray-100"
+    >
+      <div>
+        <div class="flex items-center gap-2 text-sm text-gray-500">
+          <span class="font-semibold text-gray-900"
+            >Day {{ day.day_number }}</span
+          >
+          <span>·</span>
+          <span>{{ weekday }}</span>
+          <span>·</span>
+          <span>{{ formattedDate }}</span>
+        </div>
+        <p v-if="day.title" class="mt-0.5 text-sm font-medium text-gray-700">
+          {{ day.title }}
+        </p>
+      </div>
+      <div class="flex items-center gap-1">
+        <button
+          class="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
+          aria-label="Add item"
+          @click="emit('create-item', day.id)"
+        >
+          +
+        </button>
+        <button
+          class="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
+          aria-label="Collapse day"
+          @click="emit('toggle')"
+        >
+          ▲
+        </button>
+      </div>
+    </div>
+
+    <!-- Items list -->
+    <div class="px-3 py-2">
+      <template v-if="sortedItems.length > 0">
+        <ItemRow
+          v-for="item in sortedItems"
+          :key="item.id"
+          :item="item"
+          @select="emit('select-item', $event)"
+        />
+      </template>
+      <p v-else class="py-8 text-center text-sm text-gray-400">
+        No items planned for this day
+      </p>
+    </div>
+  </div>
+</template>

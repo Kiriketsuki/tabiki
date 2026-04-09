@@ -2,13 +2,62 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './app/App.vue'
 import { router } from './app/router'
+import {
+  DB_KEY,
+  EXISTS_BY_SLUG_KEY,
+  FIND_EXISTING_TRIP_KEY,
+} from '@/domains/trip-data/injection-keys'
+import { MigrationRunner } from '@/shared/db/MigrationRunner'
+import { migrations } from '@/shared/db/migrations'
+import { SqliteAdapter, type ISqliteAdapter } from '@/shared/db/SqliteAdapter'
+import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 
 import './styles/tokens.css'
 import './styles/base.css'
 
-const app = createApp(App)
+async function provideDatabase(app: ReturnType<typeof createApp>): Promise<void> {
+  // E2E test hook — Playwright injects a mock in-memory DB via window.__e2e_db__
+  // before any page scripts run, allowing full UI testing without real OPFS/wa-sqlite.
+  const e2eDb = (window as unknown as Record<string, unknown>)['__e2e_db__'] as
+    | ISqliteAdapter
+    | undefined
 
-app.use(createPinia())
-app.use(router)
+  if (e2eDb) {
+    app.provide(DB_KEY, e2eDb)
+    return
+  }
 
-app.mount('#app')
+  const db = new SqliteAdapter()
+  await db.init()
+
+  const migrationRunner = new MigrationRunner(db)
+  await migrationRunner.run(migrations)
+
+  const tripRepo = new TripRepository(db)
+
+  app.provide(DB_KEY, db)
+  app.provide(FIND_EXISTING_TRIP_KEY, (slug: string) =>
+    tripRepo.findWithEverything(slug),
+  )
+  app.provide(EXISTS_BY_SLUG_KEY, async (slug: string) => {
+    const trip = await tripRepo.findById(slug)
+    return trip !== null
+  })
+}
+
+async function bootstrap(): Promise<void> {
+  const app = createApp(App)
+
+  app.use(createPinia())
+  app.use(router)
+
+  try {
+    await provideDatabase(app)
+  } catch (error) {
+    console.error('Failed to initialize SQLite adapter at startup', error)
+  }
+
+  app.mount('#app')
+}
+
+void bootstrap()

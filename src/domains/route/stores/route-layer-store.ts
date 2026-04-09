@@ -1,0 +1,584 @@
+import { computed, ref, watch } from 'vue'
+import type { WatchStopHandle } from 'vue'
+import { defineStore } from 'pinia'
+import type { PersistedItem } from '@/domains/itinerary/models/persisted'
+import { ItemRepository } from '@/domains/itinerary/repositories/ItemRepository'
+import type {
+  FullTrip,
+  PersistedDay,
+} from '@/domains/trip/models/persisted'
+import { TripRepository } from '@/domains/trip/repositories/TripRepository'
+import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
+import type {
+  PersistedRoute,
+  RouteGap,
+} from '@/domains/route/models/persisted'
+import { makeRouteId } from '@/domains/route/models/persisted'
+import {
+  RouteRepository,
+} from '@/domains/route/repositories/RouteRepository'
+import {
+  RouteComputeService,
+  type RouteCandidate,
+} from '@/domains/route/services/RouteComputeService'
+import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
+
+export interface PlannedRouteCandidate extends RouteCandidate {
+  readonly id: string
+  readonly order: number
+  readonly signature: string
+}
+
+interface RouteRepositoryContract {
+  findByTripId(tripId: string): Promise<PersistedRoute[]>
+  upsert(route: PersistedRoute): Promise<PersistedRoute>
+  markStale(ids: readonly string[], stale: boolean): Promise<void>
+  deleteMany(ids: readonly string[]): Promise<void>
+}
+
+interface RouteComputeContract {
+  computeRoute(params: {
+    readonly candidate: RouteCandidate
+    readonly destinations?: FullTrip['destinations']
+    readonly existingRoute?: PersistedRoute | null
+  }): Promise<
+    | {
+        readonly kind: 'route'
+        readonly route: PersistedRoute
+        readonly updated_items: readonly PersistedItem[]
+      }
+    | {
+        readonly kind: 'gap'
+        readonly gap: RouteGap
+        readonly updated_items: readonly PersistedItem[]
+      }
+  >
+}
+
+export interface RouteLayerStartOptions {
+  readonly db: ISqliteAdapter
+  readonly debounceMs?: number
+  readonly routeRepository?: RouteRepositoryContract
+  readonly computeService?: RouteComputeContract
+  readonly findTrip?: (slug: string) => Promise<FullTrip | null>
+}
+
+function orderedDayItems(
+  days: readonly PersistedDay[],
+  itemsByDayId: ReadonlyMap<string, readonly PersistedItem[]>,
+): ReadonlyArray<{
+  readonly day: PersistedDay
+  readonly item: PersistedItem
+}> {
+  const ordered: Array<{
+    readonly day: PersistedDay
+    readonly item: PersistedItem
+  }> = []
+
+  for (const day of [...days].sort((left, right) => left.day_number - right.day_number)) {
+    const items = [...(itemsByDayId.get(day.id) ?? [])].sort(
+      (left, right) => left.sort_order - right.sort_order,
+    )
+    for (const item of items) {
+      ordered.push({ day, item })
+    }
+  }
+
+  return ordered
+}
+
+function serializeLocation(item: PersistedItem): string {
+  return [
+    item.location?.name ?? '',
+    item.location?.address ?? '',
+    item.location?.lat ?? '',
+    item.location?.lng ?? '',
+    item.location?.place_id ?? '',
+  ].join('~')
+}
+
+export function buildRouteCandidateSignature(candidate: RouteCandidate): string {
+  return [
+    candidate.from_day_id,
+    candidate.to_day_id,
+    candidate.cross_day ? '1' : '0',
+    candidate.from_item.id,
+    candidate.from_item.sort_order,
+    candidate.from_item.type,
+    candidate.from_item.name,
+    candidate.from_item.category ?? '',
+    serializeLocation(candidate.from_item),
+    candidate.to_item.id,
+    candidate.to_item.sort_order,
+    candidate.to_item.type,
+    candidate.to_item.name,
+    candidate.to_item.category ?? '',
+    serializeLocation(candidate.to_item),
+    candidate.transport_items
+      .map((item) =>
+        [
+          item.id,
+          item.name,
+          item.category ?? '',
+          serializeLocation(item),
+        ].join('~'),
+      )
+      .join('|'),
+  ].join('::')
+}
+
+export function buildRouteCandidates(params: {
+  readonly tripId: string
+  readonly days: readonly PersistedDay[]
+  readonly itemsByDayId: ReadonlyMap<string, readonly PersistedItem[]>
+}): PlannedRouteCandidate[] {
+  const ordered = orderedDayItems(params.days, params.itemsByDayId)
+  const anchors = ordered
+    .map((entry, index) => ({ entry, index }))
+    .filter(({ entry }) => entry.item.type !== 'transport')
+
+  const candidates: PlannedRouteCandidate[] = []
+  for (let index = 0; index < anchors.length - 1; index += 1) {
+    const from = anchors[index]
+    const to = anchors[index + 1]
+    const transportItems = ordered
+      .slice(from.index + 1, to.index)
+      .map((entry) => entry.item)
+      .filter((item) => item.type === 'transport')
+
+    const candidate: RouteCandidate = {
+      trip_id: params.tripId,
+      from_day_id: from.entry.day.id,
+      to_day_id: to.entry.day.id,
+      from_item: from.entry.item,
+      to_item: to.entry.item,
+      cross_day: from.entry.day.id !== to.entry.day.id,
+      transport_items: transportItems,
+    }
+
+    candidates.push({
+      ...candidate,
+      id: makeRouteId(params.tripId, from.entry.item.id, to.entry.item.id),
+      order: index,
+      signature: buildRouteCandidateSignature(candidate),
+    })
+  }
+
+  return candidates
+}
+
+function applyUpdatedItems(
+  candidate: PlannedRouteCandidate,
+  items: readonly PersistedItem[],
+): PlannedRouteCandidate {
+  if (items.length === 0) {
+    return candidate
+  }
+
+  const byId = new Map(items.map((item) => [item.id, item]))
+  const next: RouteCandidate = {
+    ...candidate,
+    from_item: byId.get(candidate.from_item.id) ?? candidate.from_item,
+    to_item: byId.get(candidate.to_item.id) ?? candidate.to_item,
+    transport_items: candidate.transport_items.map(
+      (item) => byId.get(item.id) ?? item,
+    ),
+  }
+
+  return {
+    ...candidate,
+    ...next,
+    signature: buildRouteCandidateSignature(next),
+  }
+}
+
+function buildContextKey(context: ReturnType<typeof useTripContextStore>): string {
+  const tripId = context.trip?.id ?? ''
+  const destinations = context.destinations
+    .map((destination) => `${destination.id}:${destination.lat}:${destination.lng}`)
+    .join('|')
+  const days = context.days
+    .map((day) => `${day.id}:${day.day_number}:${day.date}`)
+    .join('|')
+  const items = context.items
+    .map(
+      (item) =>
+        [
+          item.id,
+          item.day_id,
+          item.sort_order,
+          item.type,
+          item.name,
+          item.category ?? '',
+          serializeLocation(item),
+        ].join(':'),
+    )
+    .join('|')
+
+  return `${tripId}::${destinations}::${days}::${items}`
+}
+
+function sortRoutes(
+  routes: readonly PersistedRoute[],
+  candidates: readonly PlannedRouteCandidate[],
+): PersistedRoute[] {
+  const order = new Map(candidates.map((candidate) => [candidate.id, candidate.order]))
+  return [...routes].sort((left, right) => {
+    const leftOrder = order.get(left.id)
+    const rightOrder = order.get(right.id)
+
+    if (leftOrder != null && rightOrder != null) {
+      return leftOrder - rightOrder
+    }
+    if (leftOrder != null) return -1
+    if (rightOrder != null) return 1
+    return left.updated_at.localeCompare(right.updated_at)
+  })
+}
+
+function sortGaps(
+  gaps: readonly RouteGap[],
+  candidates: readonly PlannedRouteCandidate[],
+): RouteGap[] {
+  const order = new Map(candidates.map((candidate) => [candidate.id, candidate.order]))
+  return [...gaps].sort(
+    (left, right) => (order.get(left.id) ?? Number.MAX_SAFE_INTEGER)
+      - (order.get(right.id) ?? Number.MAX_SAFE_INTEGER),
+  )
+}
+
+export const useRouteLayerStore = defineStore('route-layer', () => {
+  const context = useTripContextStore()
+
+  const routes = ref<PersistedRoute[]>([])
+  const gaps = ref<RouteGap[]>([])
+  const computing = ref(false)
+  const pending = ref(false)
+  const started = ref(false)
+  const error = ref<string | null>(null)
+  const recomputeCount = ref(0)
+
+  let stopWatcher: WatchStopHandle | null = null
+  let routeRepository: RouteRepositoryContract | null = null
+  let computeService: RouteComputeContract | null = null
+  let findTrip: ((slug: string) => Promise<FullTrip | null>) | null = null
+  let debounceMs = 2000
+  let currentTripId: string | null = null
+  let activeCandidates: PlannedRouteCandidate[] = []
+  let knownSignatures = new Map<string, string>()
+  let obsoleteRouteIds = new Set<string>()
+  let syncVersion = 0
+  let recomputeVersion = 0
+  let timer: ReturnType<typeof setTimeout> | null = null
+
+  function clearTimer(): void {
+    if (timer) {
+      clearTimeout(timer)
+      timer = null
+    }
+  }
+
+  function resetState(): void {
+    routes.value = []
+    gaps.value = []
+    computing.value = false
+    pending.value = false
+    error.value = null
+    activeCandidates = []
+    knownSignatures = new Map()
+    obsoleteRouteIds = new Set()
+    currentTripId = null
+    clearTimer()
+  }
+
+  function defaultFindTrip(db: ISqliteAdapter): (slug: string) => Promise<FullTrip | null> {
+    const repository = new TripRepository(db)
+    return (slug) => repository.findWithEverything(slug)
+  }
+
+  async function syncFromContext(): Promise<void> {
+    if (!routeRepository || !computeService || !started.value) {
+      return
+    }
+
+    const trip = context.trip
+    if (!trip) {
+      resetState()
+      return
+    }
+
+    const version = ++syncVersion
+    const tripChanged = currentTripId !== trip.id
+    if (tripChanged) {
+      currentTripId = trip.id
+      knownSignatures = new Map()
+      obsoleteRouteIds = new Set()
+      gaps.value = []
+    }
+
+    const candidates = buildRouteCandidates({
+      tripId: trip.id,
+      days: context.days,
+      itemsByDayId: context.itemsByDayId,
+    })
+
+    const persisted = await routeRepository.findByTripId(trip.id)
+    if (version !== syncVersion || currentTripId !== trip.id) {
+      return
+    }
+
+    const persistedById = new Map(persisted.map((route) => [route.id, route]))
+    const activeIds = new Set(candidates.map((candidate) => candidate.id))
+
+    const staleIds = new Set<string>()
+    const toCompute: PlannedRouteCandidate[] = []
+
+    for (const candidate of candidates) {
+      const existing = persistedById.get(candidate.id)
+      const metadataChanged = existing != null
+        && (
+          existing.from_day_id !== candidate.from_day_id
+          || existing.to_day_id !== candidate.to_day_id
+          || existing.cross_day !== candidate.cross_day
+        )
+
+      if (
+        tripChanged
+        && existing
+        && !existing.stale
+        && !metadataChanged
+        && !knownSignatures.has(candidate.id)
+      ) {
+        knownSignatures.set(candidate.id, candidate.signature)
+      }
+
+      const signatureChanged = knownSignatures.get(candidate.id) !== candidate.signature
+      if (!existing || existing.stale || metadataChanged || signatureChanged) {
+        toCompute.push(candidate)
+        if (existing) {
+          staleIds.add(existing.id)
+        }
+      }
+    }
+
+    for (const route of persisted) {
+      if (!activeIds.has(route.id)) {
+        obsoleteRouteIds.add(route.id)
+        staleIds.add(route.id)
+      }
+    }
+
+    if (staleIds.size > 0) {
+      await routeRepository.markStale([...staleIds], true)
+    }
+
+    const staleRoutes = persisted.map((route) =>
+      staleIds.has(route.id) ? { ...route, stale: true } : route,
+    )
+
+    routes.value = sortRoutes(staleRoutes, candidates)
+    gaps.value = sortGaps(
+      gaps.value.filter((gap) => activeIds.has(gap.id)),
+      candidates,
+    )
+    activeCandidates = candidates
+
+    if (toCompute.length > 0 || obsoleteRouteIds.size > 0) {
+      scheduleRecompute(tripChanged ? 0 : debounceMs)
+    } else {
+      clearTimer()
+      pending.value = false
+      computing.value = false
+    }
+  }
+
+  function scheduleRecompute(delayMs: number): void {
+    clearTimer()
+    pending.value = true
+    timer = setTimeout(() => {
+      timer = null
+      void recomputeNow()
+    }, delayMs)
+  }
+
+  async function recomputeNow(): Promise<void> {
+    if (!routeRepository || !computeService || !currentTripId) {
+      return
+    }
+
+    clearTimer()
+    pending.value = false
+    computing.value = true
+    error.value = null
+    recomputeCount.value += 1
+
+    const version = ++recomputeVersion
+    const tripSlug = context.trip?.slug
+    const tripId = currentTripId
+    const destinations = context.destinations
+    const candidates = [...activeCandidates]
+    const workingRoutes = new Map(routes.value.map((route) => [route.id, route]))
+    const gapMap = new Map(gaps.value.map((gap) => [gap.id, gap]))
+
+    let refreshContext = false
+    const errors: string[] = []
+
+    for (const candidate of candidates) {
+      const route = workingRoutes.get(candidate.id) ?? null
+      if (
+        knownSignatures.get(candidate.id) === candidate.signature
+        && route
+        && !route.stale
+      ) {
+        continue
+      }
+
+      try {
+        const result = await computeService.computeRoute({
+          candidate,
+          destinations,
+          existingRoute: route,
+        })
+
+        if (version !== recomputeVersion || currentTripId !== tripId) {
+          return
+        }
+
+        const resolvedCandidate = applyUpdatedItems(candidate, result.updated_items)
+        knownSignatures.set(candidate.id, resolvedCandidate.signature)
+        if (result.updated_items.length > 0) {
+          refreshContext = true
+        }
+
+        if (result.kind === 'route') {
+          const saved = await routeRepository.upsert(result.route)
+          workingRoutes.set(saved.id, saved)
+          gapMap.delete(saved.id)
+        } else {
+          await routeRepository.deleteMany([result.gap.id])
+          workingRoutes.delete(result.gap.id)
+          gapMap.set(result.gap.id, result.gap)
+        }
+      } catch (reason) {
+        errors.push(
+          reason instanceof Error ? reason.message : 'Failed to recompute routes',
+        )
+      }
+    }
+
+    if (obsoleteRouteIds.size > 0) {
+      try {
+        const ids = [...obsoleteRouteIds]
+        await routeRepository.deleteMany(ids)
+        for (const id of ids) {
+          workingRoutes.delete(id)
+          knownSignatures.delete(id)
+        }
+        obsoleteRouteIds = new Set()
+      } catch (reason) {
+        errors.push(
+          reason instanceof Error ? reason.message : 'Failed to clean up obsolete routes',
+        )
+      }
+    }
+
+    error.value = errors.length > 0 ? errors.join('; ') : null
+
+    if (version !== recomputeVersion || currentTripId !== tripId) {
+      computing.value = false
+      return
+    }
+
+    routes.value = sortRoutes([...workingRoutes.values()], candidates)
+    gaps.value = sortGaps([...gapMap.values()], candidates)
+    computing.value = false
+
+    if (refreshContext && findTrip && tripSlug) {
+      await context.refresh(findTrip)
+    }
+  }
+
+  function start(options: RouteLayerStartOptions): void {
+    stop()
+
+    debounceMs = options.debounceMs ?? 2000
+    routeRepository = options.routeRepository ?? new RouteRepository(options.db)
+    computeService = options.computeService
+      ?? new RouteComputeService({
+        itemRepository: new ItemRepository(options.db),
+      })
+    findTrip = options.findTrip ?? defaultFindTrip(options.db)
+    started.value = true
+    stopWatcher = watch(
+      () => buildContextKey(context),
+      () => {
+        void syncFromContext()
+      },
+      { immediate: true },
+    )
+  }
+
+  function stop(): void {
+    clearTimer()
+    if (stopWatcher) {
+      stopWatcher()
+      stopWatcher = null
+    }
+
+    syncVersion++
+    recomputeVersion++
+    routeRepository = null
+    computeService = null
+    findTrip = null
+    started.value = false
+    resetState()
+  }
+
+  async function setModeOverride(
+    routeId: string,
+    mode: PersistedRoute['mode'],
+  ): Promise<PersistedRoute | null> {
+    if (!routeRepository) {
+      return null
+    }
+
+    const existing = routes.value.find((route) => route.id === routeId)
+    if (!existing) {
+      return null
+    }
+
+    const saved = await routeRepository.upsert({
+      ...existing,
+      mode,
+      mode_override: true,
+      stale: true,
+    })
+
+    if (!started.value) {
+      return null
+    }
+
+    routes.value = sortRoutes(
+      routes.value.map((route) => (route.id === routeId ? saved : route)),
+      activeCandidates,
+    )
+    knownSignatures.delete(routeId)
+
+    await recomputeNow()
+    return routes.value.find((route) => route.id === routeId) ?? saved
+  }
+
+  return {
+    routes: computed(() => routes.value),
+    gaps: computed(() => gaps.value),
+    computing: computed(() => computing.value),
+    pending: computed(() => pending.value),
+    started: computed(() => started.value),
+    error: computed(() => error.value),
+    recomputeCount: computed(() => recomputeCount.value),
+    start,
+    stop,
+    recomputeNow,
+    setModeOverride,
+  }
+})

@@ -1,5 +1,13 @@
 /// <reference types="vite/client" />
 
+interface ImportMetaEnv {
+  readonly VITE_ORS_API_KEY?: string
+}
+
+interface ImportMeta {
+  readonly env: ImportMetaEnv
+}
+
 // Vue SFC shim — allows plain tsc to resolve *.vue imports.
 // vue-tsc provides real type information; this shim prevents TS2307 errors.
 declare module '*.vue' {

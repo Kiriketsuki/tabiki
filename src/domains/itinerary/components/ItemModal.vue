@@ -1,0 +1,509 @@
+<script setup lang="ts">
+import { ref, onMounted, onUnmounted } from 'vue'
+import type { PersistedItem } from '@/domains/itinerary/models/persisted'
+import type { PersistedDay } from '@/domains/trip/models/persisted'
+import type { ItemType } from '@/lib/trkip-format/types/day'
+import { useItemForm } from '../composables/useItemForm'
+import type { ItemPayload } from '../composables/useItemForm'
+import { useItemCrud } from '../composables/use-item-crud'
+import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
+
+const props = defineProps<{
+  item: PersistedItem | null
+  mode: 'view' | 'create'
+  dayId: string | null
+  days: readonly PersistedDay[]
+}>()
+
+const emit = defineEmits<{
+  close: []
+}>()
+
+type ModalState = 'closed' | 'card' | 'editor'
+
+const state = ref<ModalState>(
+  props.mode === 'create' ? 'editor' : props.item ? 'card' : 'closed'
+)
+
+const showDeleteConfirm = ref(false)
+const showDiscardConfirm = ref(false)
+
+// Destructure form refs to top-level so Vue template auto-unwraps them correctly
+const {
+  dayId: formDayId,
+  name: formName,
+  type: formType,
+  category: formCategory,
+  timeStart: formTimeStart,
+  timeEnd: formTimeEnd,
+  duration: formDuration,
+  locationName: formLocationName,
+  costAmount: formCostAmount,
+  costCurrency: formCostCurrency,
+  booked: formBooked,
+  notes: formNotes,
+  errors: formErrors,
+  isDirty,
+  canSave,
+  toPayload,
+  reset,
+} = useItemForm(props.item ?? undefined, props.dayId ?? undefined)
+
+const crud = useItemCrud()
+const { error: crudError } = crud
+const context = useTripContextStore()
+
+const ITEM_TYPES: ItemType[] = ['activity', 'meal', 'transport', 'stay', 'shopping', 'rest']
+
+const TYPE_BADGE_CLASSES: Record<ItemType, string> = {
+  activity: 'bg-blue-100 text-blue-700',
+  meal: 'bg-orange-100 text-orange-700',
+  transport: 'bg-purple-100 text-purple-700',
+  stay: 'bg-green-100 text-green-700',
+  shopping: 'bg-pink-100 text-pink-700',
+  rest: 'bg-gray-100 text-gray-600',
+}
+
+function typeBadge(t: ItemType): string {
+  return TYPE_BADGE_CLASSES[t] ?? 'bg-gray-100 text-gray-600'
+}
+
+function openEditor() {
+  showDeleteConfirm.value = false
+  crudError.value = null
+  state.value = 'editor'
+}
+
+function tryClose() {
+  if (state.value === 'editor') {
+    if (isDirty.value) {
+      showDiscardConfirm.value = true
+    } else {
+      crudError.value = null
+      state.value = props.item ? 'card' : 'closed'
+      if (!props.item) emit('close')
+    }
+  } else {
+    state.value = 'closed'
+    emit('close')
+  }
+}
+
+function confirmDiscard() {
+  reset()
+  showDiscardConfirm.value = false
+  crudError.value = null
+  if (props.item) {
+    state.value = 'card'
+  } else {
+    state.value = 'closed'
+    emit('close')
+  }
+}
+
+function cancelDiscard() {
+  showDiscardConfirm.value = false
+}
+
+async function handleSave() {
+  const payload: ItemPayload = toPayload()
+  try {
+    if (props.item) {
+      const movedToNewDay = payload.day_id !== props.item.day_id
+      const targetDayItems = context.itemsByDayId.get(payload.day_id) ?? []
+      const nextSortOrder = movedToNewDay
+        ? targetDayItems.filter(candidate => candidate.id !== props.item!.id).length
+        : props.item.sort_order
+
+      await crud.updateItem({
+        ...payload,
+        id: props.item.id,
+        sort_order: nextSortOrder,
+      })
+    } else {
+      const dayItems = context.itemsByDayId.get(payload.day_id) ?? []
+      await crud.createItem(payload, dayItems.length)
+    }
+    emit('close')
+  } catch {
+    // crudError is set by the composable — template displays it
+  }
+}
+
+async function confirmDelete() {
+  if (!props.item) return
+  try {
+    await crud.deleteItem(props.item.id)
+    emit('close')
+  } catch {
+    showDeleteConfirm.value = false
+  }
+}
+
+function handleEscape(e: KeyboardEvent) {
+  if (e.key === 'Escape') tryClose()
+}
+
+onMounted(() => window.addEventListener('keydown', handleEscape))
+onUnmounted(() => window.removeEventListener('keydown', handleEscape))
+</script>
+
+<template>
+  <!-- Card state -->
+  <Transition name="modal-fade">
+    <div
+      v-if="state === 'card'"
+      class="fixed inset-0 z-50 flex items-center justify-center"
+    >
+      <!-- Backdrop -->
+      <div class="absolute inset-0 bg-black/50" @click="tryClose" />
+
+      <!-- Card panel -->
+      <div
+        class="relative z-10 w-full max-w-md mx-4 rounded-xl border border-gray-200 bg-white shadow-lg"
+        @click.stop
+      >
+        <!-- Header -->
+        <div class="px-5 pt-5 pb-3">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-semibold text-gray-900">{{ item?.name }}</h2>
+              <span
+                class="mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-medium capitalize"
+                :class="typeBadge(item?.type ?? 'activity')"
+              >
+                {{ item?.type }}
+              </span>
+            </div>
+            <button
+              class="flex h-7 w-7 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
+              aria-label="Close"
+              @click="tryClose"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+
+        <!-- Details -->
+        <div class="px-5 pb-4 space-y-2 text-sm text-gray-600">
+          <div v-if="item?.time_start || item?.time_end" class="flex gap-1">
+            <span class="font-medium text-gray-700">Time:</span>
+            <span>{{ item?.time_start ?? '—' }} – {{ item?.time_end ?? '—' }}</span>
+            <span v-if="item?.duration" class="text-gray-400">({{ item.duration }}min)</span>
+          </div>
+          <div v-if="item?.location?.name" class="flex gap-1">
+            <span class="font-medium text-gray-700">Location:</span>
+            <span>{{ item.location.name }}</span>
+          </div>
+          <div v-if="item?.cost" class="flex gap-1">
+            <span class="font-medium text-gray-700">Cost:</span>
+            <span>{{ item.cost.amount }} {{ item.cost.currency }}</span>
+          </div>
+          <div class="flex gap-1">
+            <span class="font-medium text-gray-700">Booked:</span>
+            <span>{{ item?.booked ? '✓ Yes' : '✗ No' }}</span>
+          </div>
+          <div v-if="item?.category" class="flex gap-1">
+            <span class="font-medium text-gray-700">Category:</span>
+            <span>{{ item.category }}</span>
+          </div>
+        </div>
+
+        <!-- Error banner (delete failure) -->
+        <div
+          v-if="crudError"
+          class="border-t border-red-100 bg-red-50 px-5 py-2 text-sm text-red-700"
+        >
+          {{ crudError }}
+        </div>
+
+        <!-- Actions -->
+        <div class="flex items-center justify-between border-t border-gray-100 px-5 py-3">
+          <template v-if="!showDeleteConfirm">
+            <button
+              class="rounded-lg bg-red-50 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-100 transition-colors"
+              @click="showDeleteConfirm = true"
+            >
+              Delete
+            </button>
+            <button
+              class="rounded-lg bg-indigo-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 transition-colors"
+              @click="openEditor"
+            >
+              Edit
+            </button>
+          </template>
+          <template v-else>
+            <span class="text-sm text-gray-600">Delete this item?</span>
+            <div class="flex gap-2">
+              <button
+                class="rounded-lg px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-100 transition-colors"
+                @click="showDeleteConfirm = false"
+              >
+                Cancel
+              </button>
+              <button
+                class="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 transition-colors"
+                @click="confirmDelete"
+              >
+                Confirm Delete
+              </button>
+            </div>
+          </template>
+        </div>
+      </div>
+    </div>
+  </Transition>
+
+  <!-- Editor state -->
+  <Transition name="modal-fade">
+    <div
+      v-if="state === 'editor'"
+      class="fixed inset-0 z-50 flex items-center justify-center"
+    >
+      <!-- Backdrop -->
+      <div class="absolute inset-0 bg-black/50" />
+
+      <!-- Editor panel -->
+      <div
+        class="relative z-10 w-full max-w-lg mx-4 max-h-[90vh] flex flex-col rounded-xl border border-gray-200 bg-white shadow-lg"
+        @click.stop
+      >
+        <!-- Editor header -->
+        <div class="flex items-center justify-between border-b border-gray-100 px-5 py-3 shrink-0">
+          <button
+            class="flex items-center gap-1 rounded-lg px-2 py-1 text-sm text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors"
+            @click="tryClose"
+          >
+            ← Back
+          </button>
+          <span class="text-sm font-medium text-gray-700">
+            {{ item ? 'Edit Item' : 'New Item' }}
+          </span>
+          <button
+            class="rounded-lg bg-indigo-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            :disabled="!canSave"
+            @click="handleSave"
+          >
+            Save
+          </button>
+        </div>
+
+        <!-- Discard confirmation bar -->
+        <div
+          v-if="showDiscardConfirm"
+          class="flex items-center justify-between border-b border-amber-100 bg-amber-50 px-5 py-2.5 shrink-0"
+        >
+          <span class="text-sm text-amber-700">Discard changes?</span>
+          <div class="flex gap-2">
+            <button
+              class="rounded-lg px-3 py-1 text-sm font-medium text-gray-600 hover:bg-gray-100 transition-colors"
+              @click="cancelDiscard"
+            >
+              Cancel
+            </button>
+            <button
+              class="rounded-lg bg-amber-600 px-3 py-1 text-sm font-medium text-white hover:bg-amber-700 transition-colors"
+              @click="confirmDiscard"
+            >
+              Discard
+            </button>
+          </div>
+        </div>
+
+        <!-- Error banner (save failure) -->
+        <div
+          v-if="crudError"
+          class="flex items-center justify-between border-b border-red-100 bg-red-50 px-5 py-2.5 shrink-0"
+        >
+          <span class="text-sm text-red-700">{{ crudError }}</span>
+          <button
+            class="text-sm font-medium text-red-600 hover:text-red-800 transition-colors"
+            @click="crudError = null"
+          >
+            Dismiss
+          </button>
+        </div>
+
+        <!-- Form body -->
+        <div class="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+          <!-- Day -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Day</label>
+            <select
+              v-model="formDayId"
+              class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 focus:border-indigo-400 focus:outline-none"
+            >
+              <option value="">Select a day</option>
+              <option v-for="d in days" :key="d.id" :value="d.id">
+                Day {{ d.day_number }}{{ d.title ? ` · ${d.title}` : '' }}
+              </option>
+            </select>
+            <p v-if="formErrors['dayId']" class="mt-1 text-xs text-red-500">
+              {{ formErrors['dayId'] }}
+            </p>
+          </div>
+
+          <!-- Name -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Name</label>
+            <input
+              v-model="formName"
+              type="text"
+              placeholder="Item name"
+              class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 focus:border-indigo-400 focus:outline-none"
+            />
+            <p v-if="formErrors['name']" class="mt-1 text-xs text-red-500">
+              {{ formErrors['name'] }}
+            </p>
+          </div>
+
+          <!-- Type -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Type</label>
+            <div class="flex flex-wrap gap-1.5">
+              <button
+                v-for="t in ITEM_TYPES"
+                :key="t"
+                type="button"
+                class="rounded-full px-3 py-1 text-xs font-medium capitalize transition-colors"
+                :class="formType === t
+                  ? 'bg-indigo-600 text-white'
+                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
+                @click="formType = t"
+              >
+                {{ t }}
+              </button>
+            </div>
+          </div>
+
+          <!-- Category -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Category</label>
+            <input
+              v-model="formCategory"
+              type="text"
+              placeholder="e.g. sightseeing"
+              class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 focus:border-indigo-400 focus:outline-none"
+            />
+          </div>
+
+          <!-- Time range -->
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">Time Start</label>
+              <input
+                v-model="formTimeStart"
+                type="time"
+                class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 focus:border-indigo-400 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">Time End</label>
+              <input
+                v-model="formTimeEnd"
+                type="time"
+                class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 focus:border-indigo-400 focus:outline-none"
+              />
+              <p v-if="formErrors['timeEnd']" class="mt-1 text-xs text-red-500">
+                {{ formErrors['timeEnd'] }}
+              </p>
+            </div>
+          </div>
+
+          <!-- Duration -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Duration (minutes)</label>
+            <input
+              v-model.number="formDuration"
+              type="number"
+              min="0"
+              placeholder="Auto-calculated"
+              class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 focus:border-indigo-400 focus:outline-none"
+            />
+          </div>
+
+          <!-- Location -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Location</label>
+            <input
+              v-model="formLocationName"
+              type="text"
+              placeholder="Place name"
+              class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 focus:border-indigo-400 focus:outline-none"
+            />
+          </div>
+
+          <!-- Cost -->
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">Cost Amount</label>
+              <input
+                v-model.number="formCostAmount"
+                type="number"
+                min="0"
+                placeholder="0"
+                class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 focus:border-indigo-400 focus:outline-none"
+              />
+              <p v-if="formErrors['costAmount']" class="mt-1 text-xs text-red-500">
+                {{ formErrors['costAmount'] }}
+              </p>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">Currency</label>
+              <input
+                v-model="formCostCurrency"
+                type="text"
+                maxlength="3"
+                placeholder="USD"
+                class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 focus:border-indigo-400 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <!-- Booked -->
+          <div class="flex items-center gap-3">
+            <input
+              id="booked-toggle"
+              v-model="formBooked"
+              type="checkbox"
+              class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+            />
+            <label for="booked-toggle" class="text-sm font-medium text-gray-700">Booked</label>
+          </div>
+
+          <!-- Notes -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Notes</label>
+            <textarea
+              v-model="formNotes"
+              rows="3"
+              placeholder="Additional notes"
+              class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 focus:border-indigo-400 focus:outline-none resize-none"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  </Transition>
+</template>
+
+<style scoped>
+.modal-fade-enter-active,
+.modal-fade-leave-active {
+  transition: opacity 200ms ease-out, transform 200ms ease-out;
+}
+
+.modal-fade-enter-from,
+.modal-fade-leave-to {
+  opacity: 0;
+  transform: scale(0.95);
+}
+
+.modal-fade-enter-to,
+.modal-fade-leave-from {
+  opacity: 1;
+  transform: scale(1);
+}
+</style>

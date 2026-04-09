@@ -218,4 +218,48 @@ describe('ItemRepository', () => {
       expect(result.day_id).toBe('day-def456')
     })
   })
+
+  describe('updateLocation()', () => {
+    it('updates location columns and re-reads the item', async () => {
+      vi.mocked(adapter.execute)
+        .mockResolvedValueOnce([]) // UPDATE
+        .mockResolvedValueOnce([
+          {
+            ...sampleRow,
+            location_name: 'Tokyo Station',
+            location_address: '1 Chome Marunouchi, Chiyoda City, Tokyo',
+            location_lat: 35.6812,
+            location_lng: 139.7671,
+            location_place_id: 'tokyo-station',
+          },
+        ]) // findById re-read
+
+      const result = await repo.updateLocation('visit-temple-a3b9', {
+        name: 'Tokyo Station',
+        address: '1 Chome Marunouchi, Chiyoda City, Tokyo',
+        lat: 35.6812,
+        lng: 139.7671,
+        place_id: 'tokyo-station',
+      })
+
+      const [sql, params] = vi.mocked(adapter.execute).mock.calls[0]
+      expect(sql).toMatch(/UPDATE items SET location_name = \?/)
+      expect(sql).toMatch(/location_place_id = \? WHERE id = \?/)
+      expect(params).toEqual([
+        'Tokyo Station',
+        '1 Chome Marunouchi, Chiyoda City, Tokyo',
+        35.6812,
+        139.7671,
+        'tokyo-station',
+        'visit-temple-a3b9',
+      ])
+      expect(result.location).toEqual({
+        name: 'Tokyo Station',
+        address: '1 Chome Marunouchi, Chiyoda City, Tokyo',
+        lat: 35.6812,
+        lng: 139.7671,
+        place_id: 'tokyo-station',
+      })
+    })
+  })
 })

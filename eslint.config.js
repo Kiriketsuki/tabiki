@@ -16,6 +16,7 @@ export default [
       '.claude/**',
       '**/*.vue.js',
       '**/*.vue.d.ts',
+      'playwright.config.ts',
       'src/**/*.js',
       'src/**/*.d.ts',
     ],

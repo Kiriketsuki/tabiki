@@ -12,6 +12,13 @@ export interface PersistedItem {
   readonly cost?: Cost
   readonly category?: string
   readonly booked?: boolean
+  readonly notes?: string
   readonly sort_order: number
+  /**
+   * Index signature for `.trkip` format extensibility — allows future fields
+   * from imported trip files without requiring a schema migration. Type safety
+   * for known fields is enforced by the explicit declarations above; this
+   * escape hatch only applies to dynamically-keyed access.
+   */
   readonly [key: string]: unknown
 }

@@ -54,3 +54,9 @@ coverage/
 
 # Claude
 .claude/worktrees/
+.claude/handoffs/
+
+# Local agent artifacts
+.codex
+AGENTS.md
+*-council-merge-pr-*.md

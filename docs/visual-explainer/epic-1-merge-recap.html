@@ -1,0 +1,913 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Epic 1 Merge Recap — trKip Planner</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* ── Light theme (default) ── */
+      :root {
+        --bg: #faf7f5;
+        --bg-alt: #f3eeea;
+        --surface: #ffffff;
+        --surface-raised: #f9f6f3;
+        --border: #e5ddd5;
+        --border-strong: #d4c9be;
+        --text: #1e3a5f;
+        --text-dim: #6b7a8d;
+        --text-light: #8d9aaa;
+        --heading: #1e3a5f;
+        --terracotta: #c2410c;
+        --terracotta-dim: rgba(194, 65, 12, 0.08);
+        --terracotta-light: #ea580c;
+        --sage: #65a30d;
+        --sage-dim: rgba(101, 163, 13, 0.08);
+        --sage-light: #84cc16;
+        --navy: #1e3a5f;
+        --navy-dim: rgba(30, 58, 95, 0.06);
+        --cream: #faf7f5;
+        --amber: #d97706;
+        --amber-dim: rgba(217, 119, 6, 0.08);
+        --blue: #2563eb;
+        --blue-dim: rgba(37, 99, 235, 0.08);
+        --shadow-sm: 0 1px 3px rgba(30, 58, 95, 0.06);
+        --shadow-md: 0 4px 12px rgba(30, 58, 95, 0.08);
+        --shadow-lg: 0 8px 32px rgba(30, 58, 95, 0.10);
+        --font-serif: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+        --font-mono: 'JetBrains Mono', 'SF Mono', Consolas, monospace;
+        --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+        --radius: 8px;
+        --radius-lg: 12px;
+      }
+
+      /* ── Dark theme ── */
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #1a1f2e;
+          --bg-alt: #212738;
+          --surface: #252b3d;
+          --surface-raised: #2d3348;
+          --border: #3a4158;
+          --border-strong: #4a5270;
+          --text: #e8e2d9;
+          --text-dim: #9ca3b4;
+          --text-light: #6b7388;
+          --heading: #f0ebe4;
+          --terracotta: #ea580c;
+          --terracotta-dim: rgba(234, 88, 12, 0.12);
+          --terracotta-light: #f97316;
+          --sage: #84cc16;
+          --sage-dim: rgba(132, 204, 22, 0.10);
+          --sage-light: #a3e635;
+          --navy-dim: rgba(30, 58, 95, 0.15);
+          --cream: #f0ebe4;
+          --amber: #f59e0b;
+          --amber-dim: rgba(245, 158, 11, 0.10);
+          --blue: #60a5fa;
+          --blue-dim: rgba(96, 165, 250, 0.10);
+          --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.2);
+          --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.25);
+          --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+      }
+
+      /* ── Reset & base ── */
+      *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font-sans);
+        line-height: 1.7;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+
+      /* ── Animations ── */
+      @keyframes fadeUp {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      .anim {
+        animation: fadeUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+        animation-delay: calc(var(--d, 0) * 0.07s);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .anim { animation: none; opacity: 1; }
+      }
+
+      /* ── Layout ── */
+      .container {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 0 32px;
+      }
+      @media (max-width: 640px) {
+        .container { padding: 0 20px; }
+      }
+
+      /* ── Navigation ── */
+      nav {
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        background: color-mix(in srgb, var(--bg) 92%, transparent);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--border);
+        padding: 12px 0;
+      }
+      nav .container {
+        display: flex;
+        align-items: center;
+        gap: 24px;
+        overflow-x: auto;
+      }
+      nav a {
+        color: var(--text-dim);
+        text-decoration: none;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        letter-spacing: 0.03em;
+        white-space: nowrap;
+        transition: color 0.2s;
+      }
+      nav a:hover { color: var(--terracotta); }
+      .nav-brand {
+        font-family: var(--font-serif);
+        font-size: 16px;
+        color: var(--heading);
+        font-style: italic;
+      }
+      .nav-sep {
+        width: 1px;
+        height: 16px;
+        background: var(--border);
+        flex-shrink: 0;
+      }
+
+      /* ── Hero ── */
+      .hero {
+        padding: 80px 0 60px;
+        text-align: center;
+        border-bottom: 1px solid var(--border);
+      }
+      .hero-date {
+        font-family: var(--font-mono);
+        font-size: 13px;
+        color: var(--text-dim);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        margin-bottom: 20px;
+      }
+      .hero h1 {
+        font-family: var(--font-serif);
+        font-size: clamp(2.2rem, 5vw, 3.6rem);
+        font-weight: 400;
+        color: var(--heading);
+        line-height: 1.15;
+        margin-bottom: 16px;
+      }
+      .hero h1 em {
+        font-style: italic;
+        color: var(--terracotta);
+      }
+      .hero-subtitle {
+        font-family: var(--font-mono);
+        font-size: 14px;
+        color: var(--text-dim);
+        line-height: 1.8;
+        max-width: 600px;
+        margin: 0 auto 28px;
+      }
+      .verdict-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: var(--sage-dim);
+        border: 1px solid var(--sage);
+        color: var(--sage);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        padding: 8px 20px;
+        border-radius: 100px;
+      }
+      .verdict-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--sage);
+      }
+
+      /* ── Section headers ── */
+      .section {
+        padding: 64px 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .section:last-child { border-bottom: none; }
+      .section-label {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--terracotta);
+        margin-bottom: 8px;
+      }
+      .section-title {
+        font-family: var(--font-serif);
+        font-size: clamp(1.6rem, 3vw, 2.2rem);
+        font-weight: 400;
+        color: var(--heading);
+        margin-bottom: 40px;
+        line-height: 1.25;
+      }
+
+      /* ── Metrics cards ── */
+      .metrics-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 20px;
+      }
+      @media (max-width: 768px) {
+        .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+      }
+      @media (max-width: 480px) {
+        .metrics-grid { grid-template-columns: 1fr; }
+      }
+      .metric-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        padding: 28px 24px;
+        box-shadow: var(--shadow-sm);
+        transition: box-shadow 0.2s, transform 0.2s;
+      }
+      .metric-card:hover {
+        box-shadow: var(--shadow-md);
+        transform: translateY(-2px);
+      }
+      .metric-value {
+        font-family: var(--font-serif);
+        font-size: 2.6rem;
+        color: var(--heading);
+        line-height: 1.1;
+        margin-bottom: 6px;
+      }
+      .metric-label {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: var(--text-dim);
+        letter-spacing: 0.04em;
+      }
+      .metric-card[data-accent="terracotta"] { border-top: 3px solid var(--terracotta); }
+      .metric-card[data-accent="sage"] { border-top: 3px solid var(--sage); }
+      .metric-card[data-accent="blue"] { border-top: 3px solid var(--blue); }
+      .metric-card[data-accent="amber"] { border-top: 3px solid var(--amber); }
+
+      /* ── Feature grid ── */
+      .feature-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 20px;
+      }
+      @media (max-width: 900px) {
+        .feature-grid { grid-template-columns: repeat(2, 1fr); }
+      }
+      @media (max-width: 560px) {
+        .feature-grid { grid-template-columns: 1fr; }
+      }
+      .feature-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        padding: 24px;
+        box-shadow: var(--shadow-sm);
+        transition: box-shadow 0.2s, transform 0.2s;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .feature-card:hover {
+        box-shadow: var(--shadow-md);
+        transform: translateY(-2px);
+      }
+      .feature-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        color: var(--terracotta);
+        background: var(--terracotta-dim);
+        padding: 4px 10px;
+        border-radius: 4px;
+        width: fit-content;
+      }
+      .feature-card h3 {
+        font-family: var(--font-serif);
+        font-size: 1.25rem;
+        font-weight: 400;
+        color: var(--heading);
+        line-height: 1.3;
+      }
+      .feature-card p {
+        font-size: 14px;
+        color: var(--text-dim);
+        line-height: 1.6;
+      }
+
+      /* ── Architecture diagram ── */
+      .diagram-container {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-sm);
+        overflow: hidden;
+        position: relative;
+      }
+      .diagram-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 20px;
+        border-bottom: 1px solid var(--border);
+        background: var(--surface-raised);
+      }
+      .diagram-toolbar-title {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: var(--text-dim);
+        letter-spacing: 0.04em;
+      }
+      .diagram-controls {
+        display: flex;
+        gap: 4px;
+      }
+      .diagram-controls button {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        color: var(--text-dim);
+        font-family: var(--font-mono);
+        font-size: 13px;
+        padding: 4px 10px;
+        cursor: pointer;
+        transition: all 0.15s;
+        line-height: 1;
+      }
+      .diagram-controls button:hover {
+        background: var(--bg-alt);
+        color: var(--text);
+        border-color: var(--border-strong);
+      }
+      .diagram-body {
+        padding: 32px;
+        overflow: auto;
+        transition: transform 0.2s;
+        transform-origin: center center;
+      }
+      .diagram-body.expanded {
+        position: fixed;
+        top: 0; left: 0; right: 0; bottom: 0;
+        z-index: 200;
+        background: var(--bg);
+        padding: 60px 40px 40px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .diagram-body.expanded .mermaid {
+        max-width: 100%;
+        max-height: 100%;
+      }
+      .diagram-close {
+        display: none;
+        position: fixed;
+        top: 16px;
+        right: 20px;
+        z-index: 210;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        color: var(--text);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        padding: 6px 14px;
+        cursor: pointer;
+      }
+      .diagram-body.expanded ~ .diagram-close { display: block; }
+      .mermaid { margin: 0 auto; }
+
+      /* ── Timeline ── */
+      .timeline {
+        position: relative;
+        padding-left: 40px;
+      }
+      .timeline::before {
+        content: '';
+        position: absolute;
+        left: 15px;
+        top: 8px;
+        bottom: 8px;
+        width: 2px;
+        background: var(--border);
+      }
+      .timeline-item {
+        position: relative;
+        padding-bottom: 32px;
+      }
+      .timeline-item:last-child { padding-bottom: 0; }
+      .timeline-dot {
+        position: absolute;
+        left: -29px;
+        top: 6px;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        border: 2px solid var(--surface);
+        box-shadow: 0 0 0 2px var(--border-strong);
+      }
+      .timeline-dot.conditional { background: var(--amber); box-shadow: 0 0 0 2px var(--amber); }
+      .timeline-dot.fix { background: var(--blue); box-shadow: 0 0 0 2px var(--blue); }
+      .timeline-dot.approve { background: var(--sage); box-shadow: 0 0 0 2px var(--sage); }
+      .timeline-dot.merge { background: var(--terracotta); box-shadow: 0 0 0 2px var(--terracotta); }
+      .timeline-date {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--text-light);
+        letter-spacing: 0.04em;
+        margin-bottom: 4px;
+      }
+      .timeline-title {
+        font-family: var(--font-serif);
+        font-size: 1.15rem;
+        color: var(--heading);
+        margin-bottom: 4px;
+      }
+      .timeline-desc {
+        font-size: 14px;
+        color: var(--text-dim);
+        line-height: 1.6;
+      }
+      .timeline-tag {
+        display: inline-block;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 500;
+        padding: 2px 8px;
+        border-radius: 4px;
+        margin-top: 6px;
+      }
+      .timeline-tag.conditional-tag { background: var(--amber-dim); color: var(--amber); }
+      .timeline-tag.for-tag { background: var(--sage-dim); color: var(--sage); }
+      .timeline-tag.commit-tag { background: var(--blue-dim); color: var(--blue); }
+      .timeline-tag.merged-tag { background: var(--terracotta-dim); color: var(--terracotta); }
+
+      /* ── Follow-up section ── */
+      .followup-list {
+        list-style: none;
+        display: grid;
+        gap: 12px;
+      }
+      .followup-item {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 16px 20px;
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+      }
+      .followup-num {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--terracotta);
+        background: var(--terracotta-dim);
+        border-radius: 4px;
+        padding: 2px 8px;
+        flex-shrink: 0;
+        margin-top: 1px;
+      }
+      .followup-text {
+        font-size: 14px;
+        color: var(--text);
+        line-height: 1.6;
+      }
+      .followup-text code {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        background: var(--bg-alt);
+        padding: 1px 6px;
+        border-radius: 3px;
+        color: var(--terracotta);
+      }
+
+      /* ── Footer ── */
+      footer {
+        padding: 40px 0;
+        text-align: center;
+        border-top: 1px solid var(--border);
+      }
+      footer p {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: var(--text-light);
+        letter-spacing: 0.04em;
+      }
+
+      /* ── Mermaid overrides ── */
+      .mermaid svg {
+        max-width: 100%;
+        height: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Navigation -->
+    <nav>
+      <div class="container">
+        <a href="index.html" class="nav-brand">trKip Planner</a>
+        <div class="nav-sep"></div>
+        <a href="#metrics">Metrics</a>
+        <a href="#features">Features</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#timeline">Council Review</a>
+        <a href="#followup">Follow-up</a>
+      </div>
+    </nav>
+
+    <!-- Hero -->
+    <header class="hero">
+      <div class="container">
+        <p class="hero-date anim" style="--d:0">2026-03-30</p>
+        <h1 class="anim" style="--d:1">
+          Epic 1: Trip Data Model<br />&amp; <em>Structured Language</em>
+        </h1>
+        <p class="hero-subtitle anim" style="--d:2">
+          Merged to main &mdash; 311 files, 56K+ lines, 9 features, 889 tests
+        </p>
+        <div class="anim" style="--d:3">
+          <span class="verdict-badge">
+            <span class="verdict-dot"></span>
+            COUNCIL VERDICT: FOR
+          </span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Key Metrics -->
+    <section id="metrics" class="section">
+      <div class="container">
+        <p class="section-label anim" style="--d:4">Key Metrics</p>
+        <h2 class="section-title anim" style="--d:5">By the numbers</h2>
+        <div class="metrics-grid">
+          <div class="metric-card anim" style="--d:6" data-accent="terracotta">
+            <div class="metric-value">311</div>
+            <div class="metric-label">files changed</div>
+          </div>
+          <div class="metric-card anim" style="--d:7" data-accent="sage">
+            <div class="metric-value">56,479</div>
+            <div class="metric-label">lines added</div>
+          </div>
+          <div class="metric-card anim" style="--d:8" data-accent="blue">
+            <div class="metric-value">889</div>
+            <div class="metric-label">tests &middot; 97% stmt &middot; 92.8% branch &middot; 100% fn</div>
+          </div>
+          <div class="metric-card anim" style="--d:9" data-accent="amber">
+            <div class="metric-value">2</div>
+            <div class="metric-label">council reviews &middot; CONDITIONAL &rarr; FOR</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Feature Grid -->
+    <section id="features" class="section">
+      <div class="container">
+        <p class="section-label anim" style="--d:10">Feature Breakdown</p>
+        <h2 class="section-title anim" style="--d:11">Nine features shipped</h2>
+        <div class="feature-grid">
+          <div class="feature-card anim" style="--d:12">
+            <span class="feature-badge">F1.1</span>
+            <h3>.trkip Format</h3>
+            <p>Pure TypeScript format library. Parse, serialize, validate trip files with YAML frontmatter + markdown body. Round-trip fidelity with unknown field passthrough.</p>
+          </div>
+          <div class="feature-card anim" style="--d:13">
+            <span class="feature-badge">F1.2</span>
+            <h3>Core SQLite Schema</h3>
+            <p>5 tables (trips, destinations, days, items, trip_tags), 5 repositories. Parameterized SQL, migration v1, extra_fields validation.</p>
+          </div>
+          <div class="feature-card anim" style="--d:14">
+            <span class="feature-badge">F1.3</span>
+            <h3>Import Engine</h3>
+            <p>3 input methods (paste, file, folder) normalized to parseFolder(). Replace/Merge/Cancel for existing trips. Cherry-pick merge resolution.</p>
+          </div>
+          <div class="feature-card anim" style="--d:15">
+            <span class="feature-badge">F1.4</span>
+            <h3>Export Engine</h3>
+            <p>Reverse mapper from FullTrip to .trkip format. Zip adapter for downloads. Optional round-trip verification. Pinia export store.</p>
+          </div>
+          <div class="feature-card anim" style="--d:16">
+            <span class="feature-badge">F1.5</span>
+            <h3>Obsidian Compatibility</h3>
+            <p>Compliance sanitizer: quote special YAML chars, wrap bare dates, escape wikilink-like brackets. Integrated into export pipeline.</p>
+          </div>
+          <div class="feature-card anim" style="--d:17">
+            <span class="feature-badge">F1.6</span>
+            <h3>Format Documentation</h3>
+            <p>744-line format reference + 98-line cheatsheet. All types, enums, validation rules, ID generation documented.</p>
+          </div>
+          <div class="feature-card anim" style="--d:18">
+            <span class="feature-badge">F1.7</span>
+            <h3>Validation Engine</h3>
+            <p>21 rule-based validators, per-entity (trip, day, item, folder). Parse-time + import-time validation. Structured ValidationResult with severity levels.</p>
+          </div>
+          <div class="feature-card anim" style="--d:19">
+            <span class="feature-badge">F1.8</span>
+            <h3>Skill Package</h3>
+            <p>AI agent context export. Bundles trip into portable skill package with prompt template, README, clipboard flattener.</p>
+          </div>
+          <div class="feature-card anim" style="--d:20">
+            <span class="feature-badge">F1.9</span>
+            <h3>Import Flow UI</h3>
+            <p>4-step stepper (Input, Build, Merge, Complete). Form builder for trip creation. Merge timeline with conflict resolution.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Architecture Diagram -->
+    <section id="architecture" class="section">
+      <div class="container">
+        <p class="section-label anim" style="--d:21">System Architecture</p>
+        <h2 class="section-title anim" style="--d:22">Layered domain design</h2>
+        <div class="diagram-container anim" style="--d:23">
+          <div class="diagram-toolbar">
+            <span class="diagram-toolbar-title">architecture.mmd</span>
+            <div class="diagram-controls">
+              <button onclick="zoomDiagram(1.2)" title="Zoom in">+</button>
+              <button onclick="zoomDiagram(0.8)" title="Zoom out">&minus;</button>
+              <button onclick="resetZoom()" title="Reset zoom">1:1</button>
+              <button onclick="expandDiagram()" title="Expand fullscreen">Expand</button>
+            </div>
+          </div>
+          <div class="diagram-body" id="diagramBody">
+            <pre class="mermaid">
+graph TD
+    subgraph UI["UI Layer &mdash; Vue Components"]
+        IF["ImportFlow"]
+        EU["ExportUI"]
+        FB["FormBuilder"]
+    end
+
+    subgraph Composables["Composables"]
+        UIF["useImportFlow"]
+        UFB["useFormBuilder"]
+        UM["useMerge"]
+        UES["useExportStore"]
+        USPS["useSkillPackageStore"]
+    end
+
+    subgraph Services["Services"]
+        IS["ImportService"]
+        ES["ExportService"]
+        SPS["SkillPackageService"]
+        VE["ValidationEngine"]
+    end
+
+    subgraph Core["Core Library &mdash; trkip-format"]
+        P["Parsers"]
+        S["Serializers"]
+        V["Validators"]
+    end
+
+    subgraph Data["Data Layer &mdash; SQLite"]
+        BR["BaseRepository"]
+        TR["TripRepo"]
+        DR["DayRepo"]
+        IR["ItemRepo"]
+        DSR["DestinationRepo"]
+        TGR["TagRepo"]
+    end
+
+    IF --> UIF
+    IF --> UFB
+    IF --> UM
+    EU --> UES
+    FB --> UFB
+
+    UIF --> IS
+    UIF --> VE
+    UFB --> VE
+    UM --> IS
+    UES --> ES
+    USPS --> SPS
+
+    IS --> P
+    IS --> V
+    ES --> S
+    ES --> V
+    SPS --> S
+    VE --> V
+
+    IS --> BR
+    ES --> BR
+    SPS --> BR
+
+    BR --> TR
+    BR --> DR
+    BR --> IR
+    BR --> DSR
+    BR --> TGR
+
+    classDef ui fill:#fef2f2,stroke:#c2410c,stroke-width:2px,color:#1e3a5f
+    classDef comp fill:#fefce8,stroke:#d97706,stroke-width:2px,color:#1e3a5f
+    classDef svc fill:#f0fdf4,stroke:#65a30d,stroke-width:2px,color:#1e3a5f
+    classDef core fill:#eff6ff,stroke:#2563eb,stroke-width:2px,color:#1e3a5f
+    classDef data fill:#faf5ff,stroke:#7c3aed,stroke-width:2px,color:#1e3a5f
+
+    class IF,EU,FB ui
+    class UIF,UFB,UM,UES,USPS comp
+    class IS,ES,SPS,VE svc
+    class P,S,V core
+    class BR,TR,DR,IR,DSR,TGR data
+            </pre>
+          </div>
+          <button class="diagram-close" id="diagramClose" onclick="collapseDiagram()">Close</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Council Review Timeline -->
+    <section id="timeline" class="section">
+      <div class="container">
+        <p class="section-label anim" style="--d:24">Council Review</p>
+        <h2 class="section-title anim" style="--d:25">Path to merge</h2>
+        <div class="timeline">
+          <div class="timeline-item anim" style="--d:26">
+            <div class="timeline-dot conditional"></div>
+            <div class="timeline-date">2026-03-30 &middot; 23:05</div>
+            <div class="timeline-title">Prior council review</div>
+            <div class="timeline-desc">CONDITIONAL verdict with 2 blocking conditions: Prettier formatting violations and Cucumber CI crash on version mismatch.</div>
+            <span class="timeline-tag conditional-tag">CONDITIONAL</span>
+          </div>
+          <div class="timeline-item anim" style="--d:27">
+            <div class="timeline-dot fix"></div>
+            <div class="timeline-date">Commit 8f80799</div>
+            <div class="timeline-title">Fix applied</div>
+            <div class="timeline-desc">Prettier formatting corrected across affected files. Cucumber version crash resolved with targeted <code>@cucumber/cucumber</code> patch.</div>
+            <span class="timeline-tag commit-tag">fix: prettier + cucumber</span>
+          </div>
+          <div class="timeline-item anim" style="--d:28">
+            <div class="timeline-dot approve"></div>
+            <div class="timeline-date">2026-03-30 &middot; 12:35</div>
+            <div class="timeline-title">Re-review council</div>
+            <div class="timeline-desc">FOR verdict. 1v1 debate format, 2 rounds. Both blocking conditions verified as resolved. No new concerns raised.</div>
+            <span class="timeline-tag for-tag">FOR</span>
+          </div>
+          <div class="timeline-item anim" style="--d:29">
+            <div class="timeline-dot fix"></div>
+            <div class="timeline-date">Commit 36fd8fa</div>
+            <div class="timeline-title">BDD CI fix</div>
+            <div class="timeline-desc">Replaced blanket <code>continue-on-error</code> with targeted version patch for Cucumber compatibility. CI now fails properly on real errors.</div>
+            <span class="timeline-tag commit-tag">fix: targeted CI patch</span>
+          </div>
+          <div class="timeline-item anim" style="--d:30">
+            <div class="timeline-dot merge"></div>
+            <div class="timeline-date">2026-03-30</div>
+            <div class="timeline-title">Merged to main</div>
+            <div class="timeline-desc">Squash merge into main. Closes issue #2 (Epic 1: Trip Data Model &amp; Structured Language).</div>
+            <span class="timeline-tag merged-tag">merged &middot; closes #2</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Post-Merge Follow-up -->
+    <section id="followup" class="section">
+      <div class="container">
+        <p class="section-label anim" style="--d:31">Post-Merge</p>
+        <h2 class="section-title anim" style="--d:32">Tracked follow-up items</h2>
+        <ul class="followup-list">
+          <li class="followup-item anim" style="--d:33">
+            <span class="followup-num">1</span>
+            <span class="followup-text">BDD CI blind-spot &mdash; replace targeted workaround before step definitions ship</span>
+          </li>
+          <li class="followup-item anim" style="--d:34">
+            <span class="followup-num">2</span>
+            <span class="followup-text">Document <code>provide()</code> wiring for <code>ImportFlow.vue</code></span>
+          </li>
+          <li class="followup-item anim" style="--d:35">
+            <span class="followup-num">3</span>
+            <span class="followup-text">Extract <code>OverlapEntry</code> to shared import (5 duplicates across codebase)</span>
+          </li>
+          <li class="followup-item anim" style="--d:36">
+            <span class="followup-num">4</span>
+            <span class="followup-text">Extract <code>normalizeTrkipExtension</code> to shared util (2 duplicates)</span>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+      <div class="container">
+        <p>trKip Planner &middot; Epic 1 Merge Recap &middot; 2026-03-30</p>
+      </div>
+    </footer>
+
+    <!-- Mermaid -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+    <script>
+      // Detect dark mode for Mermaid theme
+      const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+
+      mermaid.initialize({
+        startOnLoad: true,
+        theme: 'base',
+        themeVariables: isDark ? {
+          primaryColor: '#2d3348',
+          primaryTextColor: '#e8e2d9',
+          primaryBorderColor: '#4a5270',
+          lineColor: '#6b7388',
+          secondaryColor: '#252b3d',
+          tertiaryColor: '#212738',
+          background: '#1a1f2e',
+          mainBkg: '#252b3d',
+          nodeBorder: '#4a5270',
+          clusterBkg: '#212738',
+          clusterBorder: '#3a4158',
+          titleColor: '#e8e2d9',
+          edgeLabelBackground: '#252b3d',
+          fontSize: '14px'
+        } : {
+          primaryColor: '#fef2f2',
+          primaryTextColor: '#1e3a5f',
+          primaryBorderColor: '#d4c9be',
+          lineColor: '#8d9aaa',
+          secondaryColor: '#f3eeea',
+          tertiaryColor: '#faf7f5',
+          background: '#ffffff',
+          mainBkg: '#ffffff',
+          nodeBorder: '#d4c9be',
+          clusterBkg: '#f9f6f3',
+          clusterBorder: '#e5ddd5',
+          titleColor: '#1e3a5f',
+          edgeLabelBackground: '#ffffff',
+          fontSize: '14px'
+        },
+        flowchart: {
+          curve: 'basis',
+          padding: 16,
+          htmlLabels: true,
+          useMaxWidth: true
+        }
+      });
+
+      // Diagram zoom controls
+      let currentScale = 1;
+      const diagramBody = document.getElementById('diagramBody');
+
+      function zoomDiagram(factor) {
+        currentScale *= factor;
+        currentScale = Math.max(0.3, Math.min(3, currentScale));
+        diagramBody.style.transform = `scale(${currentScale})`;
+      }
+
+      function resetZoom() {
+        currentScale = 1;
+        diagramBody.style.transform = 'scale(1)';
+      }
+
+      function expandDiagram() {
+        diagramBody.classList.add('expanded');
+        document.body.style.overflow = 'hidden';
+      }
+
+      function collapseDiagram() {
+        diagramBody.classList.remove('expanded');
+        document.body.style.overflow = '';
+        resetZoom();
+      }
+
+      // Close expanded diagram on Escape
+      document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && diagramBody.classList.contains('expanded')) {
+          collapseDiagram();
+        }
+      });
+    </script>
+  </body>
+</html>

@@ -6,7 +6,8 @@ describe('migrations registry', () => {
     expect(Array.isArray(migrations)).toBe(true)
   })
 
-  it('is empty for the foundation (no schema migrations until Epic 1)', () => {
-    expect(migrations).toHaveLength(0)
+  it('registers schema migrations in ascending order', () => {
+    expect(migrations).toHaveLength(2)
+    expect(migrations.map((migration) => migration.version)).toEqual([1, 2])
   })
 })
