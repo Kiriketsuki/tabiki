@@ -8,9 +8,12 @@
  * Design constraints:
  *   - NEVER mutates input objects — always returns new instances
  *   - All SQL is parameterized — no string interpolation of user data
- *   - Note: `tableName` and column names from `toRow()` are developer-defined
- *     constants and are interpolated into SQL. User data is ONLY bound via `?`
- *     placeholders. Subclass authors must never derive column names from user input.
+ *   - SECURITY CONTRACT: `tableName` and all keys returned by `toRow()` MUST be
+ *     hardcoded string literals defined by the developer. They are interpolated into
+ *     SQL as identifiers. User data is ONLY bound via `?` placeholders. Subclass
+ *     authors MUST NEVER derive column names from user input, external payloads, or
+ *     Object.keys() of deserialized data (e.g. .trkip imports).
+ *     Audited: 2026-04-10 — all toRow() impls verified safe (see issue #94).
  *   - Business logic must NOT be placed here; keep it in domain services
  */
 

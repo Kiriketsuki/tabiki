@@ -59,7 +59,9 @@ export class ItemRepository extends BaseRepository<PersistedItem> {
   ): Promise<PersistedItem> {
     const statements: Array<{ sql: string; params: unknown[] }> = []
 
-    // 1. Move the item to the new day and update all fields
+    // 1. Move the item to the new day and update all fields.
+    // Safety: columns come from toRow() which returns hardcoded keys only (see BaseRepository
+    // security contract). User data is bound via `?` params, never interpolated.
     const row = this.toRow(item)
     const columns = Object.keys(row).filter((col) => col !== 'id')
     const setClause = columns.map((col) => `${col} = ?`).join(', ')
