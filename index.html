@@ -2,6 +2,17 @@
 <html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
+    <!--
+      Content Security Policy baseline.
+      worker-src must be set via HTTP headers (meta tag is ignored for that directive).
+      The Vite dev/preview server sets worker-src blob: 'self' via vite.config.ts.
+      For production hosting (Capacitor/nginx/CDN), add the full CSP header including
+      worker-src blob: 'self' at the server level.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https:; font-src 'self' data:; frame-src 'none'; object-src 'none'"
+    />
     <link rel="icon" href="/favicon.ico" />
     <meta
       name="viewport"
