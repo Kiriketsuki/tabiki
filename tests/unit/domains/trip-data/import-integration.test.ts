@@ -316,7 +316,7 @@ describe('Import integration — full pipeline round-trips', () => {
     expect(firstFive.every((s) => s.sql.startsWith('DELETE'))).toBe(true)
 
     // Remaining must be INSERTs
-    const inserts = statements.slice(5)
+    const inserts = statements.slice(6)
     expect(inserts.length).toBeGreaterThan(0)
     expect(inserts.every((s) => s.sql.startsWith('INSERT'))).toBe(true)
   })

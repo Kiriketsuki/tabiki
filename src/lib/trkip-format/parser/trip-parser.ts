@@ -14,6 +14,7 @@ const KNOWN_TRIP_FIELDS = new Set([
   'end_date',
   'home_currency',
   'destinations',
+  'map',
   'status',
 ])
 

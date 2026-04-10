@@ -45,6 +45,30 @@ async function mountPanel() {
   return { wrapper, host }
 }
 
+async function mountPanelWithSlot() {
+  const host = document.createElement('div')
+  Object.defineProperty(window, 'innerHeight', {
+    configurable: true,
+    value: 480,
+  })
+  Object.defineProperty(host, 'clientHeight', {
+    configurable: true,
+    value: 480,
+  })
+  document.body.appendChild(host)
+
+  const wrapper = mount(MapResizablePanel, {
+    attachTo: host,
+    slots: {
+      default: '<div data-testid="map-surface">Map surface</div>',
+    },
+  })
+
+  await nextTick()
+
+  return { wrapper, host }
+}
+
 describe('MapResizablePanel', () => {
   beforeEach(() => {
     storageMap.clear()
@@ -94,5 +118,15 @@ describe('MapResizablePanel', () => {
 
     expect(wrapper.text()).toContain('Map coming in Epic 3')
     expect(wrapper.text()).toContain('Spatial context placeholder')
+  })
+
+  it('renders a provided map slot without losing the panel chrome', async () => {
+    const { wrapper } = await mountPanelWithSlot()
+
+    expect(wrapper.text()).toContain('Interactive Map')
+    expect(wrapper.text()).toContain('Spatial trip view')
+    expect(wrapper.get('[data-testid="map-surface"]').text()).toBe(
+      'Map surface',
+    )
   })
 })

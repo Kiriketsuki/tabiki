@@ -14,6 +14,10 @@ destinations:
   - name: Tokyo
     lat: 35.67
     lng: 139.65
+map:
+  pins: []
+  tile_regions: []
+  poi_cache: {}
 ---`
 
 const DAY1_CONTENT = `---
@@ -118,6 +122,19 @@ items: []
 
     const result = parseFolder(files)
     expect(result.validation.warnings.some((w) => w.field === 'trip')).toBe(
+      false,
+    )
+  })
+
+  it('preserves map blocks without warning', () => {
+    const files = new Map([
+      ['trip.trkip', TRIP_CONTENT],
+      ['day-1.trkip', DAY1_CONTENT],
+    ])
+
+    const result = parseFolder(files)
+    expect(result.data?.trip.map).toBeDefined()
+    expect(result.validation.warnings.some((w) => w.field === 'map')).toBe(
       false,
     )
   })

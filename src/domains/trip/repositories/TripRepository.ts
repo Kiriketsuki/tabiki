@@ -7,6 +7,7 @@ import type {
   FullTrip,
 } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
+import { pinFromRow } from '@/domains/map/mappers/pin-row-fns'
 import { deserializeExtraFields } from '@/shared/db/extraFields'
 import { tripToRow } from '@/domains/trip-data/mappers/row-fns'
 
@@ -116,12 +117,17 @@ export class TripRepository extends BaseRepository<PersistedTrip> {
       `SELECT tag FROM trip_tags WHERE trip_id = ? ORDER BY tag`,
       [slug],
     )
+    const pinRows = await this.db.execute(
+      `SELECT * FROM pins WHERE trip_id = ? ORDER BY COALESCE(sort_order, 2147483647), updated_at, id`,
+      [slug],
+    )
 
     return {
       trip: this.fromRow(tripRows[0]),
       destinations: destRows.map((r) => destinationFromRow(r)),
       days: dayRows.map((r) => dayFromRow(r)),
       items: itemRows.map((r) => itemFromRow(r)),
+      pins: pinRows.map((row) => pinFromRow(row)),
       tags: tagRows.map((r) => r['tag'] as string),
     }
   }

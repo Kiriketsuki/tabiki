@@ -1,3 +1,5 @@
+import type { TripMapBlock } from './common'
+
 export type TripStatus = 'planning' | 'active' | 'completed'
 
 export interface Destination {
@@ -18,6 +20,7 @@ export interface Trip {
   readonly home_currency: string
   readonly destinations: readonly Destination[]
   readonly status?: TripStatus
+  readonly map?: TripMapBlock
   readonly body: string
   readonly [key: string]: unknown
 }

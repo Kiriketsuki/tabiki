@@ -20,6 +20,22 @@ destinations:
   - name: Tokyo
     lat: 35.67
     lng: 139.65
+map:
+  pins:
+    - id: pin-1
+      trip_id: roundtrip-test
+      source: poi
+      day_id: null
+      sort_order: null
+      location:
+        lat: 35.67
+        lng: 139.65
+        name: Tokyo Pin
+      poi_data: null
+      created_at: "2026-04-10T00:00:00.000Z"
+      updated_at: "2026-04-10T00:00:00.000Z"
+  tile_regions: []
+  poi_cache: {}
 ---
 
 Some trip notes.`
@@ -94,5 +110,16 @@ describe('roundtrip', () => {
     const second = parseTrip(serialized)
 
     expect(second.data!.custom_field).toBe('preserved')
+  })
+
+  it('map block survives trip roundtrip', () => {
+    const first = parseTrip(TRIP_RAW)
+    expect(first.data?.map).toBeDefined()
+
+    const serialized = serializeTrip(first.data!)
+    const second = parseTrip(serialized)
+
+    expect(second.data!.map?.pins).toHaveLength(1)
+    expect(second.data!.map?.pins[0].location.name).toBe('Tokyo Pin')
   })
 })

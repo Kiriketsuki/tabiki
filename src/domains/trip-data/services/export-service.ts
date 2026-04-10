@@ -11,8 +11,11 @@ import { reverseMapFolder } from '@/domains/trip-data/mappers/reverse-mapper'
 import { serializeFolder } from '@/lib/trkip-format/serializer/folder-serializer'
 import { parseFolder } from '@/lib/trkip-format/parser/folder-parser'
 import { sanitizeForObsidian } from '@/lib/trkip-format/obsidian/compliance'
+import { MapExportService } from '@/domains/map/services/MapExportService'
 
 export class ExportService {
+  readonly #mapExportService = new MapExportService()
+
   constructor(
     private readonly findWithEverything: (
       slug: string,
@@ -33,9 +36,35 @@ export class ExportService {
 
     // 3. Reverse map to TripFolder (day filtering handled by reverseMapFolder)
     const tripFolder = reverseMapFolder(fullTrip, options)
+    const existingMap = this.#mapExportService.normalizeMapBlock(tripFolder.trip.map)
+    const persistedPins =
+      fullTrip.pins ??
+      this.#mapExportService.mapBlockToPins(existingMap, fullTrip.trip.id)
+    const normalizedMap = this.#mapExportService.buildMapBlock({
+      pins: persistedPins,
+      tileRegions: this.#mapExportService.readTileRegionsForTrip(
+        fullTrip.trip.id,
+        existingMap?.tile_regions ?? [],
+      ),
+      poiCache: this.#mapExportService.mergePoiCache(
+        persistedPins,
+        existingMap?.poi_cache,
+      ),
+    })
+    const normalizedTrip = normalizedMap
+      ? { ...tripFolder.trip, map: normalizedMap }
+      : (() => {
+          // eslint-disable-next-line @typescript-eslint/no-unused-vars
+          const { map: _map, ...trip } = tripFolder.trip
+          return trip
+        })()
+    const normalizedFolder: TripFolder = {
+      trip: normalizedTrip,
+      days: tripFolder.days,
+    }
 
     // 4. Serialize to Map<string, string>
-    const serialized = serializeFolder(tripFolder)
+    const serialized = serializeFolder(normalizedFolder)
 
     // 5. Optionally rename .trkip extensions to .trkip.md
     let files: Map<string, string>
@@ -53,8 +82,8 @@ export class ExportService {
     }
 
     // 6. Count days and items
-    const dayCount = tripFolder.days.length
-    const itemCount = tripFolder.days.reduce(
+    const dayCount = normalizedFolder.days.length
+    const itemCount = normalizedFolder.days.reduce(
       (sum, day) => sum + day.items.length,
       0,
     )
@@ -62,7 +91,7 @@ export class ExportService {
     // 7. Optional verification pass
     let verification: VerificationResult | undefined
     if (options?.verify) {
-      verification = this.verify(tripFolder, files)
+      verification = this.verify(normalizedFolder, files)
     }
 
     return {

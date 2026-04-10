@@ -112,11 +112,21 @@ describe('TimelineStrip', () => {
   })
 
   it('does not render when no timed items are present', () => {
+    const untimedItems: readonly PersistedItem[] = [
+      {
+        id: 'x',
+        day_id: 'day-1',
+        type: 'stay',
+        name: 'Hotel',
+        sort_order: 0,
+      },
+    ]
+
     const wrapper = mount(TimelineStrip, {
       props: {
         days,
         itemsByDayId: new Map([
-          ['day-1', [{ id: 'x', day_id: 'day-1', type: 'stay', name: 'Hotel', sort_order: 0 }]],
+          ['day-1', untimedItems],
         ]),
         scrollTarget: null,
       },

@@ -1,0 +1,37 @@
+<script setup lang="ts">
+const props = withDefaults(
+  defineProps<{
+    visible: boolean
+    hasOfflineRegion?: boolean
+  }>(),
+  {
+    hasOfflineRegion: false,
+  },
+)
+</script>
+
+<template>
+  <Transition
+    enter-active-class="transition duration-200 ease-out"
+    enter-from-class="translate-y-2 opacity-0"
+    enter-to-class="translate-y-0 opacity-100"
+    leave-active-class="transition duration-150 ease-in"
+    leave-from-class="translate-y-0 opacity-100"
+    leave-to-class="translate-y-2 opacity-0"
+  >
+    <div
+      v-if="props.visible"
+      class="absolute left-1/2 top-4 z-20 w-[min(92%,32rem)] -translate-x-1/2 rounded-full border border-amber-300/35 bg-slate-950/92 px-4 py-2 text-center text-sm font-medium text-amber-100 shadow-xl backdrop-blur"
+      role="status"
+      aria-live="polite"
+    >
+      <span v-if="props.hasOfflineRegion">
+        Offline mode active. Using downloaded map coverage.
+      </span>
+      <span v-else>
+        Offline mode active. Download a trip region first for reliable tile
+        access.
+      </span>
+    </div>
+  </Transition>
+</template>

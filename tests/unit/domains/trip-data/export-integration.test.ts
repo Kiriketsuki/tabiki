@@ -18,6 +18,32 @@ end_date: 2026-04-03
 home_currency: JPY
 weather_api: openmeteo
 tags: [japan, food]
+map:
+  pins:
+    - id: pin-1
+      trip_id: japan-2026
+      source: poi
+      day_id: null
+      sort_order: null
+      location:
+        lat: 35.6762
+        lng: 139.6503
+        name: Tokyo Pin
+      poi_data: null
+      created_at: "2026-03-26T00:00:00.000Z"
+      updated_at: "2026-03-26T00:00:00.000Z"
+  tile_regions:
+    - id: map-region:japan-2026
+      trip_id: japan-2026
+      name: Japan 2026
+      bbox: [135, 34, 140, 36]
+      zoom_min: 5
+      zoom_max: 12
+      pmtiles_url: "https://example.com/japan.pmtiles"
+      bytes_estimate: 123456
+      status: available
+      downloaded_at: "2026-03-26T00:00:00.000Z"
+      expires_at: "2026-04-06T00:00:00.000Z"
 destinations:
   - name: Osaka
     lat: 34.6937
@@ -186,6 +212,20 @@ describe('Export integration — full round-trip', () => {
     const weatherApi = (reTrip as Record<string, unknown>)['weather_api']
 
     expect(weatherApi).toBe('openmeteo')
+  })
+
+  it('map block round-trips correctly', async () => {
+    const fullTrip = buildFullTrip(makeFixtureFiles())
+    const service = new ExportService(() => Promise.resolve(fullTrip))
+
+    const result = await service.exportTrip('japan-2026')
+
+    const reParseResult = parseFolder(result.files as Map<string, string>)
+    const map = reParseResult.data!.trip.map
+
+    expect(map?.pins).toHaveLength(1)
+    expect(map?.tile_regions).toHaveLength(1)
+    expect(map?.pins[0].location.name).toBe('Tokyo Pin')
   })
 
   it('cost amounts are preserved as-is (no unit conversion — forward mapper stores as-is)', async () => {

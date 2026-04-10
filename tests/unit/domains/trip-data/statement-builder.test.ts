@@ -9,6 +9,7 @@ import {
   dayToRow,
   itemToRow,
 } from '@/domains/trip-data/mappers/row-fns'
+import { pinToRow } from '@/domains/map/mappers/pin-row-fns'
 import type { MappedEntities } from '@/domains/trip-data/types/import-types'
 import type {
   PersistedTrip,
@@ -16,6 +17,7 @@ import type {
   PersistedDay,
 } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
+import type { PersistedPin } from '@/domains/map/models/persisted'
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -61,11 +63,28 @@ const sampleItem: PersistedItem = {
   sort_order: 0,
 }
 
+const samplePin: PersistedPin = {
+  id: 'poi-pin',
+  trip_id: 'japan-2026',
+  source: 'poi',
+  day_id: null,
+  sort_order: null,
+  location: {
+    lat: 35.7148,
+    lng: 139.7967,
+    name: 'Senso-ji',
+  },
+  poi_data: null,
+  created_at: '2026-03-26T00:00:00.000Z',
+  updated_at: '2026-03-26T00:00:00.000Z',
+}
+
 const fullEntities: MappedEntities = {
   trip: sampleTrip,
   destinations: [sampleDest],
   days: [sampleDay],
   items: [sampleItem],
+  pins: [samplePin],
   tags: ['culture'],
 }
 
@@ -74,6 +93,7 @@ const minimalEntities: MappedEntities = {
   destinations: [sampleDest],
   days: [],
   items: [],
+  pins: [],
   tags: [],
 }
 
@@ -82,9 +102,9 @@ const minimalEntities: MappedEntities = {
 // ---------------------------------------------------------------------------
 
 describe('buildInsertStatements()', () => {
-  it('produces one statement per entity: 1 trip + 1 dest + 1 day + 1 item + 1 tag = 5', () => {
+  it('produces one statement per entity: 1 trip + 1 dest + 1 day + 1 item + 1 pin + 1 tag = 6', () => {
     const stmts = buildInsertStatements(fullEntities)
-    expect(stmts).toHaveLength(5)
+    expect(stmts).toHaveLength(6)
   })
 
   it('every statement starts with INSERT INTO', () => {
@@ -137,9 +157,16 @@ describe('buildInsertStatements()', () => {
     expect(itemStmt.sql).toContain(`(${expectedColumns})`)
   })
 
+  it('column order in pin INSERT matches pinToRow() key order', () => {
+    const stmts = buildInsertStatements(fullEntities)
+    const pinStmt = stmts[4]
+    const expectedColumns = Object.keys(pinToRow(samplePin)).join(', ')
+    expect(pinStmt.sql).toContain(`(${expectedColumns})`)
+  })
+
   it('tag statements target trip_tags with (trip_id, tag) columns', () => {
     const stmts = buildInsertStatements(fullEntities)
-    const tagStmt = stmts[4]
+    const tagStmt = stmts[5]
     expect(tagStmt.sql).toBe(
       'INSERT INTO trip_tags (trip_id, tag) VALUES (?, ?)',
     )
@@ -149,7 +176,7 @@ describe('buildInsertStatements()', () => {
   it('tag params use trip.id, not trip.slug, as trip_id', () => {
     // trip.id === trip.slug in fixtures; verify the value is correct regardless
     const stmts = buildInsertStatements(fullEntities)
-    const tagStmt = stmts[4]
+    const tagStmt = stmts[5]
     expect(tagStmt.params[0]).toBe(sampleTrip.id)
   })
 
@@ -159,7 +186,8 @@ describe('buildInsertStatements()', () => {
     expect(stmts[1].sql).toContain('INSERT INTO destinations')
     expect(stmts[2].sql).toContain('INSERT INTO days')
     expect(stmts[3].sql).toContain('INSERT INTO items')
-    expect(stmts[4].sql).toContain('INSERT INTO trip_tags')
+    expect(stmts[4].sql).toContain('INSERT INTO pins')
+    expect(stmts[5].sql).toContain('INSERT INTO trip_tags')
   })
 
   it('handles multiple destinations in sort order', () => {
@@ -208,23 +236,24 @@ describe('buildReplaceStatements()', () => {
     const stmts = buildReplaceStatements('japan-2026', fullEntities)
     const deletes = stmts.filter((s) => s.sql.startsWith('DELETE'))
     const firstInsertIndex = stmts.findIndex((s) => s.sql.startsWith('INSERT'))
-    expect(deletes).toHaveLength(5)
-    expect(firstInsertIndex).toBe(5)
+    expect(deletes).toHaveLength(6)
+    expect(firstInsertIndex).toBe(6)
   })
 
-  it('DELETE statements respect FK order: tags → items → days → destinations → trips', () => {
+  it('DELETE statements respect FK order: tags → pins → items → days → destinations → trips', () => {
     const stmts = buildReplaceStatements('japan-2026', fullEntities)
     expect(stmts[0].sql).toMatch(/DELETE FROM trip_tags/)
-    expect(stmts[1].sql).toMatch(/DELETE FROM items/)
-    expect(stmts[2].sql).toMatch(/DELETE FROM days/)
-    expect(stmts[3].sql).toMatch(/DELETE FROM destinations/)
-    expect(stmts[4].sql).toMatch(/DELETE FROM trips/)
+    expect(stmts[1].sql).toMatch(/DELETE FROM pins/)
+    expect(stmts[2].sql).toMatch(/DELETE FROM items/)
+    expect(stmts[3].sql).toMatch(/DELETE FROM days/)
+    expect(stmts[4].sql).toMatch(/DELETE FROM destinations/)
+    expect(stmts[5].sql).toMatch(/DELETE FROM trips/)
   })
 
   it('all DELETE params use the provided slug', () => {
     const slug = 'japan-2026'
     const stmts = buildReplaceStatements(slug, fullEntities)
-    const deletes = stmts.slice(0, 5)
+    const deletes = stmts.slice(0, 6)
     for (const stmt of deletes) {
       expect(stmt.params[0]).toBe(slug)
     }
@@ -232,13 +261,13 @@ describe('buildReplaceStatements()', () => {
 
   it('items DELETE uses a subquery referencing days.trip_id', () => {
     const stmts = buildReplaceStatements('japan-2026', fullEntities)
-    expect(stmts[1].sql).toContain('SELECT id FROM days WHERE trip_id = ?')
+    expect(stmts[2].sql).toContain('SELECT id FROM days WHERE trip_id = ?')
   })
 
   it('INSERT statements follow the DELETEs and match buildInsertStatements output', () => {
     const slug = 'japan-2026'
     const stmts = buildReplaceStatements(slug, fullEntities)
-    const insertPart = stmts.slice(5)
+    const insertPart = stmts.slice(6)
     const expected = buildInsertStatements(fullEntities)
     expect(insertPart).toEqual(expected)
   })
@@ -246,12 +275,12 @@ describe('buildReplaceStatements()', () => {
   it('total count = 5 DELETEs + insert count', () => {
     const insertCount = buildInsertStatements(fullEntities).length
     const stmts = buildReplaceStatements('japan-2026', fullEntities)
-    expect(stmts).toHaveLength(5 + insertCount)
+    expect(stmts).toHaveLength(6 + insertCount)
   })
 
   it('uses slug param for trips DELETE (WHERE id = ?)', () => {
     const stmts = buildReplaceStatements('japan-2026', fullEntities)
-    const tripsDelete = stmts[4]
+    const tripsDelete = stmts[5]
     expect(tripsDelete.sql).toBe('DELETE FROM trips WHERE id = ?')
     expect(tripsDelete.params[0]).toBe('japan-2026')
   })

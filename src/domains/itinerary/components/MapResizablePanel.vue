@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, useSlots, watch } from 'vue'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
 
 const MAP_STRIP_COLLAPSED_HEIGHT = 12
 
 const preferences = usePreferencesStore()
+const slots = useSlots()
 
 const panelRef = ref<HTMLElement | null>(null)
 const panelHeight = ref(preferences.mapStripHeight)
@@ -29,10 +30,14 @@ function persistHeight(height: number): void {
 
 function syncAvailableHeight(): void {
   const parentHeight = panelRef.value?.parentElement?.clientHeight || 0
-  const parentTop = panelRef.value?.parentElement?.getBoundingClientRect().top ?? 0
+  const parentTop =
+    panelRef.value?.parentElement?.getBoundingClientRect().top ?? 0
   const viewportHeight = window.innerHeight - parentTop
   const nextHeight = Math.max(parentHeight, viewportHeight)
-  availableHeight.value = Math.max(MAP_STRIP_COLLAPSED_HEIGHT, Math.round(nextHeight))
+  availableHeight.value = Math.max(
+    MAP_STRIP_COLLAPSED_HEIGHT,
+    Math.round(nextHeight),
+  )
   panelHeight.value = clampHeight(panelHeight.value)
 }
 
@@ -85,6 +90,13 @@ const panelState = computed(() => {
 const isCollapsed = computed(() => panelState.value === 'collapsed')
 const isPartial = computed(() => panelState.value === 'partial')
 const isFullscreen = computed(() => panelState.value === 'fullscreen')
+const hasDefaultSlot = computed(() => typeof slots.default === 'function')
+const panelEyebrow = computed(() =>
+  hasDefaultSlot.value ? 'Interactive Map' : 'Map Strip',
+)
+const panelTitle = computed(() =>
+  hasDefaultSlot.value ? 'Spatial trip view' : 'Spatial context placeholder',
+)
 
 const panelStyle = computed(() => ({
   height: `${panelHeight.value}px`,
@@ -149,10 +161,12 @@ onUnmounted(() => {
         class="flex items-center justify-between border-b border-white/10 px-4 py-3"
       >
         <div>
-          <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-sky-200/75">
-            Map Strip
+          <p
+            class="text-[11px] font-semibold uppercase tracking-[0.24em] text-sky-200/75"
+          >
+            {{ panelEyebrow }}
           </p>
-          <h2 class="text-base font-semibold text-white">Spatial context placeholder</h2>
+          <h2 class="text-base font-semibold text-white">{{ panelTitle }}</h2>
         </div>
 
         <div class="flex items-center gap-2 text-xs font-medium">
@@ -198,21 +212,33 @@ onUnmounted(() => {
         </div>
       </header>
 
-      <div class="flex flex-1 items-center justify-center px-6 py-8">
-        <div
-          class="w-full max-w-xl rounded-[1.75rem] border border-dashed border-white/20 bg-white/6 px-6 py-10 text-center"
+      <div class="relative min-h-0 flex-1">
+        <slot
+          :panel-state="panelState"
+          :is-collapsed="isCollapsed"
+          :is-partial="isPartial"
+          :is-fullscreen="isFullscreen"
         >
-          <p class="text-xs font-semibold uppercase tracking-[0.26em] text-sky-200/70">
-            Epic 3
-          </p>
-          <h3 class="mt-3 text-2xl font-semibold text-white">
-            Map coming in Epic 3
-          </h3>
-          <p class="mt-3 text-sm leading-6 text-slate-300">
-            This strip is already resize-aware and persists its height. The live map renderer
-            will replace this placeholder without changing the surrounding layout contract.
-          </p>
-        </div>
+          <div class="flex h-full items-center justify-center px-6 py-8">
+            <div
+              class="w-full max-w-xl rounded-[1.75rem] border border-dashed border-white/20 bg-white/6 px-6 py-10 text-center"
+            >
+              <p
+                class="text-xs font-semibold uppercase tracking-[0.26em] text-sky-200/70"
+              >
+                Epic 3
+              </p>
+              <h3 class="mt-3 text-2xl font-semibold text-white">
+                Map coming in Epic 3
+              </h3>
+              <p class="mt-3 text-sm leading-6 text-slate-300">
+                This strip is already resize-aware and persists its height. The
+                live map renderer will replace this placeholder without changing
+                the surrounding layout contract.
+              </p>
+            </div>
+          </div>
+        </slot>
       </div>
     </div>
   </section>

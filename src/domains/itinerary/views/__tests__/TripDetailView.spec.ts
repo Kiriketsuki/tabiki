@@ -86,7 +86,11 @@ vi.mock('@/domains/itinerary/components/ItemListFallbackView.vue', () => ({
 }))
 
 vi.mock('@/domains/itinerary/components/MapResizablePanel.vue', () => ({
-  default: { template: '<div data-testid="map-panel" />' },
+  default: { template: '<div data-testid="map-panel"><slot /></div>' },
+}))
+
+vi.mock('@/domains/map/components/TripMapSurface.vue', () => ({
+  default: { template: '<div data-testid="trip-map-surface" />' },
 }))
 
 vi.mock('@/domains/itinerary/components/TimelineStrip.vue', () => ({
@@ -207,6 +211,9 @@ describe('TripDetailView', () => {
 
       expect(wrapper.find('[data-testid="list-view"]').exists()).toBe(true)
       expect(wrapper.find('[data-testid="map-panel"]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="trip-map-surface"]').exists()).toBe(
+        true,
+      )
       expect(wrapper.find('[data-testid="cards-view"]').exists()).toBe(false)
     })
 

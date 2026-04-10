@@ -2,6 +2,9 @@
 
 interface ImportMetaEnv {
   readonly VITE_ORS_API_KEY?: string
+  readonly VITE_PMTILES_URL?: string
+  readonly VITE_FSQ_API_KEY?: string
+  readonly VITE_MAPILLARY_TOKEN?: string
 }
 
 interface ImportMeta {

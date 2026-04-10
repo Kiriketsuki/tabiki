@@ -268,6 +268,23 @@ describe('TripRepository', () => {
           },
         ]) // items
         .mockResolvedValueOnce([{ tag: 'asia' }]) // tags
+        .mockResolvedValueOnce([
+          {
+            id: 'pin-1',
+            trip_id: 'tokyo-2026',
+            source: 'poi',
+            day_id: null,
+            sort_order: null,
+            lat: 35.6762,
+            lng: 139.6503,
+            name: 'Coffee stop',
+            address: null,
+            place_id: null,
+            poi_data: null,
+            created_at: '2026-04-01T00:00:00.000Z',
+            updated_at: '2026-04-01T00:00:00.000Z',
+          },
+        ]) // pins
 
       const result = await repo.findWithEverything('tokyo-2026')
       expect(result).not.toBeNull()
@@ -275,6 +292,7 @@ describe('TripRepository', () => {
       expect(result!.destinations).toHaveLength(1)
       expect(result!.days).toHaveLength(1)
       expect(result!.items).toHaveLength(1)
+      expect(result!.pins).toHaveLength(1)
       expect(result!.tags).toEqual(['asia'])
     })
 

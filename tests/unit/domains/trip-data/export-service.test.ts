@@ -18,6 +18,41 @@ const FULL_TRIP: FullTrip = {
     end_date: '2026-04-03',
     home_currency: 'JPY',
     status: 'planning',
+    map: {
+      pins: [
+        {
+          id: 'pin-1',
+          trip_id: 'japan-2026',
+          source: 'poi',
+          day_id: null,
+          sort_order: null,
+          location: {
+            lat: 35.7148,
+            lng: 139.7967,
+            name: 'Senso-ji',
+          },
+          poi_data: null,
+          created_at: '2026-03-26T00:00:00.000Z',
+          updated_at: '2026-03-26T00:00:00.000Z',
+        },
+      ],
+      tile_regions: [
+        {
+          id: 'map-region:japan-2026',
+          trip_id: 'japan-2026',
+          name: 'Japan 2026',
+          bbox: [135, 34, 140, 36],
+          zoom_min: 5,
+          zoom_max: 12,
+          pmtiles_url: 'https://example.com/japan.pmtiles',
+          bytes_estimate: 123456,
+          status: 'available',
+          downloaded_at: '2026-03-26T00:00:00.000Z',
+          expires_at: '2026-04-06T00:00:00.000Z',
+        },
+      ],
+      poi_cache: {},
+    },
     body: '',
     created_at: '2026-01-01T00:00:00.000Z',
     updated_at: '2026-01-01T00:00:00.000Z',
@@ -79,6 +114,28 @@ const FULL_TRIP: FullTrip = {
       type: 'activity',
       name: 'Museum Visit',
       sort_order: 0,
+    },
+  ],
+  pins: [
+    {
+      id: 'pin-1',
+      trip_id: 'japan-2026',
+      source: 'poi',
+      day_id: null,
+      sort_order: null,
+      location: {
+        lat: 35.7148,
+        lng: 139.7967,
+        name: 'Senso-ji',
+      },
+      poi_data: {
+        fsq_id: 'fsq-1',
+        name: 'Senso-ji',
+        categories: [],
+        fetched_at: '2026-03-26T00:00:00.000Z',
+      },
+      created_at: '2026-03-26T00:00:00.000Z',
+      updated_at: '2026-03-26T00:00:00.000Z',
     },
   ],
   tags: ['japan', 'food'],
@@ -170,6 +227,70 @@ describe('ExportService.exportTrip()', () => {
     const result = await service.exportTrip('japan-2026')
 
     expect(result.verification).toBeUndefined()
+  })
+
+  it('exports the map block when present on the trip record', async () => {
+    const findWithEverything = vi.fn().mockResolvedValue(FULL_TRIP)
+    const service = new ExportService(findWithEverything)
+
+    const result = await service.exportTrip('japan-2026')
+
+    expect(result.files.get('trip.trkip')).toContain('map:')
+    expect(result.files.get('trip.trkip')).toContain('tile_regions:')
+    expect(result.files.get('trip.trkip')).toContain('poi_cache:')
+  })
+
+  it('exports live pins and stored tile region refs even without a pre-existing trip.map block', async () => {
+    const storage = new Map<string, string>()
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        storage.set(key, value)
+      },
+      removeItem: (key: string) => {
+        storage.delete(key)
+      },
+    })
+
+    globalThis.localStorage.setItem(
+      'trkip:map-tiles',
+      JSON.stringify({
+        regions: {
+          'japan-2026': {
+            id: 'map-region:japan-2026',
+            tripId: 'japan-2026',
+            name: 'Japan 2026',
+            bbox: [135, 34, 140, 36],
+            zoomMin: 5,
+            zoomMax: 12,
+            pmtilesUrl: 'https://example.com/japan.pmtiles',
+            bytesEstimate: 123456,
+            status: 'available',
+            downloadedAt: '2026-03-26T00:00:00.000Z',
+            expiresAt: '2026-04-06T00:00:00.000Z',
+          },
+        },
+      }),
+    )
+
+    const findWithEverything = vi.fn().mockResolvedValue({
+      ...FULL_TRIP,
+      trip: {
+        ...FULL_TRIP.trip,
+        map: undefined,
+      },
+    })
+    const service = new ExportService(findWithEverything)
+
+    const result = await service.exportTrip('japan-2026')
+    const tripFile = result.files.get('trip.trkip') ?? ''
+
+    expect(tripFile).toContain('map:')
+    expect(tripFile).toContain('pins:')
+    expect(tripFile).toContain('tile_regions:')
+    expect(tripFile).toContain('poi_cache:')
+
+    vi.unstubAllGlobals()
   })
 
   it('verification mismatch detection — corrupted trip name → passed=false with FieldMismatch', async () => {

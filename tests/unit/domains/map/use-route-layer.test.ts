@@ -1,0 +1,255 @@
+import { effectScope, nextTick, ref } from 'vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PersistedItem } from '@/domains/itinerary/models/persisted'
+import type { PersistedDay } from '@/domains/trip/models/persisted'
+import type { PersistedRoute } from '@/domains/route/models/persisted'
+import {
+  buildRouteThreadDataset,
+  useRouteLayer,
+} from '@/domains/map/composables/use-route-layer'
+
+function makeItem(
+  id: string,
+  dayId: string,
+  lat: number,
+  lng: number,
+): PersistedItem {
+  return {
+    id,
+    day_id: dayId,
+    type: 'activity',
+    name: id,
+    sort_order: 0,
+    location: { name: id, lat, lng },
+  }
+}
+
+function makeRoute(overrides: Partial<PersistedRoute> = {}): PersistedRoute {
+  return {
+    id: 'route-1',
+    trip_id: 'trip-1',
+    from_item_id: 'item-1',
+    to_item_id: 'item-2',
+    from_day_id: 'day-1',
+    to_day_id: 'day-2',
+    mode: 'drive',
+    mode_override: false,
+    distance_m: 1200,
+    duration_s: 360,
+    geometry: null,
+    source: 'haversine',
+    cross_day: true,
+    stale: false,
+    created_at: '2026-04-09T00:00:00.000Z',
+    updated_at: '2026-04-09T00:00:00.000Z',
+    ...overrides,
+  }
+}
+
+class MockGeoJSONSource {
+  readonly setData = vi.fn()
+}
+
+class MockMap {
+  readonly sources = new Map<string, MockGeoJSONSource>()
+  readonly layers = new Map<string, unknown>()
+  readonly handlers = new Map<string, (event: unknown) => void>()
+  readonly canvas = document.createElement('canvas')
+
+  addSource = vi.fn((id: string) => {
+    const source = new MockGeoJSONSource()
+    this.sources.set(id, source)
+    return source
+  })
+
+  getSource(id: string): MockGeoJSONSource | undefined {
+    return this.sources.get(id)
+  }
+
+  getLayer(id: string): undefined | object {
+    return this.layers.get(id)
+  }
+
+  addLayer(layer: { id: string }): void {
+    this.layers.set(layer.id, layer)
+  }
+
+  removeLayer(id: string): void {
+    this.layers.delete(id)
+  }
+
+  removeSource(id: string): void {
+    this.sources.delete(id)
+  }
+
+  on(event: string, layerId: string, handler: (event: unknown) => void): void {
+    this.handlers.set(`${event}:${layerId}`, handler)
+  }
+
+  off(event: string, layerId: string, handler: (event: unknown) => void): void {
+    const key = `${event}:${layerId}`
+    if (this.handlers.get(key) === handler) {
+      this.handlers.delete(key)
+    }
+  }
+
+  getCanvas(): HTMLCanvasElement {
+    return this.canvas
+  }
+
+  triggerClick(layerId: string, feature: unknown): void {
+    this.handlers.get(`click:${layerId}`)?.({ features: [feature] })
+  }
+}
+
+describe('buildRouteThreadDataset', () => {
+  it('builds fallback geometry, stale styling flags, and tooltip metadata', () => {
+    const days: PersistedDay[] = [
+      {
+        id: 'day-1',
+        trip_id: 'trip-1',
+        format_version: '1.0',
+        date: '2026-04-09',
+        day_number: 1,
+        body: '',
+      },
+      {
+        id: 'day-2',
+        trip_id: 'trip-1',
+        format_version: '1.0',
+        date: '2026-04-10',
+        day_number: 2,
+        body: '',
+      },
+    ]
+    const items = [
+      makeItem('item-1', 'day-1', 1, 2),
+      makeItem('item-2', 'day-2', 3, 4),
+    ]
+
+    const dataset = buildRouteThreadDataset({
+      routes: [
+        makeRoute(),
+        makeRoute({
+          id: 'route-2',
+          from_item_id: 'item-2',
+          to_item_id: 'item-1',
+          from_day_id: 'day-2',
+          to_day_id: 'day-1',
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [4, 3],
+              [5, 4],
+            ],
+          },
+          stale: true,
+        }),
+      ],
+      gaps: [],
+      items,
+      days,
+      activeDayId: 'day-1',
+    })
+
+    expect(dataset.features).toHaveLength(2)
+    expect(dataset.features[0].geometry.coordinates).toEqual([
+      [2, 1],
+      [4, 3],
+    ])
+    expect(dataset.features[0].properties.layer_kind).toBe('fallback')
+    expect(dataset.features[0].properties.is_active_day).toBe(true)
+    expect(dataset.features[1].properties.layer_kind).toBe('stale')
+    expect(dataset.features[1].properties.is_active_day).toBe(true)
+    expect(dataset.tooltipByRouteId.get('route-1')?.is_fallback).toBe(true)
+    expect(dataset.tooltipByRouteId.get('route-2')?.stale).toBe(true)
+  })
+})
+
+describe('useRouteLayer', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('adds GeoJSON-backed layers and emits click payloads', async () => {
+    const map = new MockMap()
+    const activeDayId = ref<string | null>('day-1')
+    const routes = ref<readonly PersistedRoute[]>([
+      makeRoute({
+        id: 'route-1',
+        from_day_id: 'day-1',
+        to_day_id: 'day-1',
+        geometry: null,
+      }),
+    ])
+    const items = ref<readonly PersistedItem[]>([
+      makeItem('item-1', 'day-1', 1, 2),
+      makeItem('item-2', 'day-1', 3, 4),
+    ])
+    const days = ref<readonly PersistedDay[]>([
+      {
+        id: 'day-1',
+        trip_id: 'trip-1',
+        format_version: '1.0',
+        date: '2026-04-09',
+        day_number: 1,
+        title: 'Tokyo',
+        body: '',
+      },
+    ])
+    const onRouteClick = vi.fn()
+
+    const scope = effectScope()
+    let api: ReturnType<typeof useRouteLayer> | null = null
+
+    scope.run(() => {
+      api = useRouteLayer({
+        map: ref(map as never),
+        routes,
+        gaps: ref([]),
+        items,
+        days,
+        activeDayId,
+        onRouteClick,
+      })
+    })
+
+    await nextTick()
+
+    expect(api).not.toBeNull()
+    expect(map.addSource).toHaveBeenCalledOnce()
+    expect(map.layers.size).toBe(6)
+    expect(map.sources.get('trkip-route-threads')?.setData).toHaveBeenCalled()
+
+    map.triggerClick('trkip-route-threads-active-fallback', {
+      properties: {
+        route_id: 'route-1',
+        mode: 'drive',
+        distance_m: 1200,
+        duration_s: 360,
+        from_day_id: 'day-1',
+        to_day_id: 'day-1',
+        from_item_id: 'item-1',
+        to_item_id: 'item-2',
+        stale: false,
+        cross_day: false,
+        has_geometry: false,
+        day_label: 'Day 1 · Tokyo',
+      },
+    })
+
+    expect(onRouteClick).toHaveBeenCalledWith(
+      expect.objectContaining({
+        route_id: 'route-1',
+        is_fallback: true,
+        day_label: 'Day 1 · Tokyo',
+      }),
+    )
+    expect(api).not.toBeNull()
+    expect(api!.selectedRoute.value).toEqual(
+      expect.objectContaining({ route_id: 'route-1' }),
+    )
+
+    scope.stop()
+  })
+})

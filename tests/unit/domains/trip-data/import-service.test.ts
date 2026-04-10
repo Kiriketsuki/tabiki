@@ -36,6 +36,48 @@ destinations:
 ---
 `
 
+const MAP_TRIP_FILE = `---
+type: trip
+format_version: "1.0"
+name: Japan 2026
+slug: japan-2026
+start_date: 2026-04-01
+end_date: 2026-04-05
+home_currency: JPY
+map:
+  pins:
+    - id: pin-1
+      trip_id: japan-2026
+      source: poi
+      day_id: null
+      sort_order: null
+      location:
+        lat: 35.7148
+        lng: 139.7967
+        name: Senso-ji
+      poi_data: null
+      created_at: "2026-04-01T00:00:00.000Z"
+      updated_at: "2026-04-01T00:00:00.000Z"
+  tile_regions:
+    - id: map-region:japan-2026
+      trip_id: japan-2026
+      name: Japan 2026
+      bbox: [135, 34, 140, 36]
+      zoom_min: 5
+      zoom_max: 12
+      pmtiles_url: "https://example.com/japan.pmtiles"
+      bytes_estimate: 123456
+      status: available
+      downloaded_at: "2026-04-01T00:00:00.000Z"
+      expires_at: "2026-04-06T00:00:00.000Z"
+  poi_cache: {}
+destinations:
+  - name: Tokyo
+    lat: 35.6762
+    lng: 139.6503
+---
+`
+
 const VALID_DAY_FILE = `---
 type: day
 format_version: "1.0"
@@ -141,6 +183,31 @@ describe('ImportService.importTrip()', () => {
       expect(result.trip.name).toBe('Japan 2026')
     }
     expect(db.executeBatch).toHaveBeenCalledOnce()
+  })
+
+  it('map block input — inserts pins and preserves map extras on the trip row', async () => {
+    const db = makeMockAdapter()
+    const findExistingTrip = vi.fn().mockResolvedValue(null)
+    const service = new ImportService(db, findExistingTrip, existsBySlug)
+
+    const result = await service.importTrip(
+      new Map([
+        ['trip.trkip', MAP_TRIP_FILE],
+        ['2026-04-01.trkip', VALID_DAY_FILE],
+      ]),
+    )
+
+    expect(result.status).toBe('success')
+    expect(db.executeBatch).toHaveBeenCalledOnce()
+
+    const [statements] = (db.executeBatch as ReturnType<typeof vi.fn>).mock
+      .calls[0] as [Array<{ sql: string; params: unknown[] }>]
+
+    expect(statements.some((stmt) => stmt.sql.startsWith('INSERT INTO pins'))).toBe(true)
+    const tripInsert = statements.find((stmt) =>
+      stmt.sql.startsWith('INSERT INTO trips'),
+    )
+    expect(tripInsert?.params.some((param) => String(param).includes('"map"'))).toBe(true)
   })
 
   it('parse error — malformed lat value → status error, executeBatch never called', async () => {
@@ -350,7 +417,7 @@ describe('ImportService.replaceTrip()', () => {
     expect(deletes.every((s) => s.sql.startsWith('DELETE'))).toBe(true)
 
     // Remaining must be INSERTs
-    const inserts = statements.slice(5)
+    const inserts = statements.slice(6)
     expect(inserts.length).toBeGreaterThan(0)
     expect(inserts.every((s) => s.sql.startsWith('INSERT'))).toBe(true)
   })

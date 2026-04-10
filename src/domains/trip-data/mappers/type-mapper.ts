@@ -4,6 +4,9 @@ import { mapTrip } from './trip-mapper'
 import { mapDestination } from './dest-mapper'
 import { mapDay } from './day-mapper'
 import { mapItem } from './item-mapper'
+import { MapExportService } from '@/domains/map/services/MapExportService'
+
+const mapExportService = new MapExportService()
 
 export function extractTags(trip: Trip): string[] {
   const tags = (trip as Record<string, unknown>)['tags']
@@ -31,8 +34,10 @@ export function mapTripFolder(folder: TripFolder, now: string): MappedEntities {
   }
 
   const tags = extractTags(folder.trip)
+  const map = folder.trip.map
+  const pins = mapExportService.mapBlockToPins(map, trip.slug)
 
-  return { trip, destinations, days, items, tags }
+  return { trip, destinations, days, items, pins, tags, map }
 }
 
 export { mapTrip } from './trip-mapper'

@@ -5,6 +5,7 @@ import {
   dayToRow,
   itemToRow,
 } from '@/domains/trip-data/mappers/row-fns'
+import { pinToRow } from '@/domains/map/mappers/pin-row-fns'
 
 export interface SqlStatement {
   sql: string
@@ -54,7 +55,12 @@ export function buildInsertStatements(
     statements.push(buildInsert('items', itemToRow(item)))
   }
 
-  // 5. Tags
+  // 5. Pins
+  for (const pin of entities.pins) {
+    statements.push(buildInsert('pins', pinToRow(pin)))
+  }
+
+  // 6. Tags
   for (const tag of entities.tags) {
     statements.push({
       sql: 'INSERT INTO trip_tags (trip_id, tag) VALUES (?, ?)',
@@ -71,6 +77,7 @@ export function buildReplaceStatements(
 ): SqlStatement[] {
   const deletes: SqlStatement[] = [
     { sql: 'DELETE FROM trip_tags WHERE trip_id = ?', params: [slug] },
+    { sql: 'DELETE FROM pins WHERE trip_id = ?', params: [slug] },
     {
       sql: 'DELETE FROM items WHERE day_id IN (SELECT id FROM days WHERE trip_id = ?)',
       params: [slug],

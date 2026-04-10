@@ -15,6 +15,7 @@ import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
 import { useTripViewportStore } from '@/domains/itinerary/stores/trip-viewport-store'
 import { useRouteLayerStore } from '@/domains/route/stores/route-layer-store'
+import TripMapSurface from '@/domains/map/components/TripMapSurface.vue'
 import DayList from '../components/DayList.vue'
 import ItemListFallbackView from '../components/ItemListFallbackView.vue'
 import MapResizablePanel from '../components/MapResizablePanel.vue'
@@ -268,7 +269,15 @@ watch(
               :items-by-day-id="context.itemsByDayId"
               @select-item="handleSelectItem"
             />
-            <MapResizablePanel />
+            <MapResizablePanel>
+              <TripMapSurface
+                v-if="context.trip"
+                :trip-id="context.trip.id"
+                :trip-name="context.trip.name"
+                :destinations="context.destinations"
+                :trip-end-date="context.trip.end_date"
+              />
+            </MapResizablePanel>
           </div>
         </div>
       </div>

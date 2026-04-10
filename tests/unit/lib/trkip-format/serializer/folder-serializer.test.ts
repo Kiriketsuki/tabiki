@@ -13,6 +13,23 @@ const folder: TripFolder = {
     end_date: '2026-04-11',
     home_currency: 'USD',
     destinations: [{ name: 'A', lat: 1, lng: 2 }],
+    map: {
+      pins: [
+        {
+          id: 'pin-1',
+          trip_id: 'test',
+          source: 'poi',
+          day_id: null,
+          sort_order: null,
+          location: { lat: 1, lng: 2, name: 'A Pin' },
+          poi_data: null,
+          created_at: '2026-04-10T00:00:00.000Z',
+          updated_at: '2026-04-10T00:00:00.000Z',
+        },
+      ],
+      tile_regions: [],
+      poi_cache: {},
+    },
     body: '',
   },
   days: [
@@ -50,6 +67,13 @@ describe('serializeFolder', () => {
     const result = serializeFolder(folder)
     const day1Content = result.get('day-1.trkip')!
     expect(day1Content).toContain('day_number: 1')
+  })
+
+  it('preserves map block in trip file', () => {
+    const result = serializeFolder(folder)
+    const tripContent = result.get('trip.trkip')!
+    expect(tripContent).toContain('map:')
+    expect(tripContent).toContain('tile_regions: []')
   })
 
   it('throws on duplicate day_number', () => {

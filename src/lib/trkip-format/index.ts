@@ -10,6 +10,16 @@ export type {
   ParseResult,
   ValidationResult,
   ValidationIssue,
+  MapPinSource,
+  MapPinLocation,
+  MapPoiCategory,
+  MapPoiTip,
+  MapPoiHours,
+  MapPoiEnrichment,
+  MapPin,
+  MapTileRegionStatus,
+  MapTileRegion,
+  TripMapBlock,
   TripFolder,
 } from './types'
 
