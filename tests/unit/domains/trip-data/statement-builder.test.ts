@@ -84,6 +84,9 @@ const fullEntities: MappedEntities = {
   destinations: [sampleDest],
   days: [sampleDay],
   items: [sampleItem],
+  bookings: [],
+  booking_links: [],
+  booking_attachments: [],
   pins: [samplePin],
   tags: ['culture'],
 }
@@ -93,8 +96,72 @@ const minimalEntities: MappedEntities = {
   destinations: [sampleDest],
   days: [],
   items: [],
+  bookings: [],
+  booking_links: [],
+  booking_attachments: [],
   pins: [],
   tags: [],
+}
+
+const bookingEntities: MappedEntities = {
+  trip: sampleTrip,
+  destinations: [sampleDest],
+  days: [sampleDay],
+  items: [sampleItem],
+  bookings: [
+    {
+      id: 'ana-nh203',
+      trip_id: 'japan-2026',
+      type: 'flight',
+      status: 'confirmed',
+      name: 'ANA NH203',
+      confirmation_code: 'ABC123',
+      provider: 'ANA',
+      date_start: '2026-04-01',
+      date_end: '2026-04-01',
+      details: {
+        airline: 'ANA',
+        flight_number: 'NH203',
+        departure_time: '10:30',
+        arrival_time: '14:00',
+        cabin_class: 'economy',
+      },
+      item_ids: ['visit-temple'],
+      attachments: [
+        {
+          id: 'ana-confirmation',
+          kind: 'document',
+          filename: 'ana-confirmation.pdf',
+          mime_type: 'application/pdf',
+          file_path: 'bookings/japan-2026/ana-nh203/ana-confirmation.pdf',
+          size_bytes: 1024,
+          created_at: '2026-03-26T00:00:00.000Z',
+        },
+      ],
+      created_at: '2026-03-26T00:00:00.000Z',
+      updated_at: '2026-03-26T00:00:00.000Z',
+    },
+  ],
+  booking_links: [
+    {
+      booking_id: 'ana-nh203',
+      item_id: 'visit-temple',
+    },
+  ],
+  booking_attachments: [
+    {
+      id: 'ana-confirmation',
+      booking_id: 'ana-nh203',
+      kind: 'document',
+      filename: 'ana-confirmation.pdf',
+      mime_type: 'application/pdf',
+      file_path: 'bookings/japan-2026/ana-nh203/ana-confirmation.pdf',
+      size_bytes: 1024,
+      created_at: '2026-03-26T00:00:00.000Z',
+    },
+  ],
+  pins: [samplePin],
+  tags: ['culture'],
 }
 
 // ---------------------------------------------------------------------------
@@ -127,6 +194,17 @@ describe('buildInsertStatements()', () => {
     expect(stmts).toHaveLength(2)
     expect(stmts[0].sql).toContain('trips')
     expect(stmts[1].sql).toContain('destinations')
+  })
+
+  it('includes booking rows, links, and attachment rows when bookings are present', () => {
+    const stmts = buildInsertStatements(bookingEntities)
+    expect(stmts.some((stmt) => stmt.sql.includes('INSERT INTO bookings'))).toBe(true)
+    expect(
+      stmts.some((stmt) => stmt.sql.includes('INSERT INTO booking_item_links')),
+    ).toBe(true)
+    expect(
+      stmts.some((stmt) => stmt.sql.includes('INSERT INTO booking_attachments')),
+    ).toBe(true)
   })
 
   it('column order in trip INSERT matches tripToRow() key order', () => {
@@ -232,28 +310,31 @@ describe('buildInsertStatements()', () => {
 // ---------------------------------------------------------------------------
 
 describe('buildReplaceStatements()', () => {
-  it('starts with exactly 5 DELETE statements before any INSERT', () => {
+  it('starts with DELETE statements before any INSERT', () => {
     const stmts = buildReplaceStatements('japan-2026', fullEntities)
     const deletes = stmts.filter((s) => s.sql.startsWith('DELETE'))
     const firstInsertIndex = stmts.findIndex((s) => s.sql.startsWith('INSERT'))
-    expect(deletes).toHaveLength(6)
-    expect(firstInsertIndex).toBe(6)
+    expect(deletes).toHaveLength(9)
+    expect(firstInsertIndex).toBe(9)
   })
 
-  it('DELETE statements respect FK order: tags → pins → items → days → destinations → trips', () => {
+  it('DELETE statements respect FK order: tags → pins → bookings → items → days → destinations → trips', () => {
     const stmts = buildReplaceStatements('japan-2026', fullEntities)
     expect(stmts[0].sql).toMatch(/DELETE FROM trip_tags/)
     expect(stmts[1].sql).toMatch(/DELETE FROM pins/)
-    expect(stmts[2].sql).toMatch(/DELETE FROM items/)
-    expect(stmts[3].sql).toMatch(/DELETE FROM days/)
-    expect(stmts[4].sql).toMatch(/DELETE FROM destinations/)
-    expect(stmts[5].sql).toMatch(/DELETE FROM trips/)
+    expect(stmts[2].sql).toMatch(/DELETE FROM booking_attachments/)
+    expect(stmts[3].sql).toMatch(/DELETE FROM booking_item_links/)
+    expect(stmts[4].sql).toMatch(/DELETE FROM bookings/)
+    expect(stmts[5].sql).toMatch(/DELETE FROM items/)
+    expect(stmts[6].sql).toMatch(/DELETE FROM days/)
+    expect(stmts[7].sql).toMatch(/DELETE FROM destinations/)
+    expect(stmts[8].sql).toMatch(/DELETE FROM trips/)
   })
 
   it('all DELETE params use the provided slug', () => {
     const slug = 'japan-2026'
     const stmts = buildReplaceStatements(slug, fullEntities)
-    const deletes = stmts.slice(0, 6)
+    const deletes = stmts.slice(0, 9)
     for (const stmt of deletes) {
       expect(stmt.params[0]).toBe(slug)
     }
@@ -261,26 +342,26 @@ describe('buildReplaceStatements()', () => {
 
   it('items DELETE uses a subquery referencing days.trip_id', () => {
     const stmts = buildReplaceStatements('japan-2026', fullEntities)
-    expect(stmts[2].sql).toContain('SELECT id FROM days WHERE trip_id = ?')
+    expect(stmts[5].sql).toContain('SELECT id FROM days WHERE trip_id = ?')
   })
 
   it('INSERT statements follow the DELETEs and match buildInsertStatements output', () => {
     const slug = 'japan-2026'
     const stmts = buildReplaceStatements(slug, fullEntities)
-    const insertPart = stmts.slice(6)
+    const insertPart = stmts.slice(9)
     const expected = buildInsertStatements(fullEntities)
     expect(insertPart).toEqual(expected)
   })
 
-  it('total count = 5 DELETEs + insert count', () => {
+  it('total count = 9 DELETEs + insert count', () => {
     const insertCount = buildInsertStatements(fullEntities).length
     const stmts = buildReplaceStatements('japan-2026', fullEntities)
-    expect(stmts).toHaveLength(6 + insertCount)
+    expect(stmts).toHaveLength(9 + insertCount)
   })
 
   it('uses slug param for trips DELETE (WHERE id = ?)', () => {
     const stmts = buildReplaceStatements('japan-2026', fullEntities)
-    const tripsDelete = stmts[5]
+    const tripsDelete = stmts[8]
     expect(tripsDelete.sql).toBe('DELETE FROM trips WHERE id = ?')
     expect(tripsDelete.params[0]).toBe('japan-2026')
   })

@@ -10,12 +10,25 @@ const TripsView = () => import('@/domains/trip/views/TripsView.vue')
 const MapView = () => import('@/domains/map/views/MapView.vue')
 const SettingsView = () => import('@/app/views/SettingsView.vue')
 const TripDetailView = () => import('@/domains/itinerary/views/TripDetailView.vue')
+const BookingListView = () => import('@/domains/booking/views/BookingListView.vue')
+const BookingDetailView = () =>
+  import('@/domains/booking/views/BookingDetailView.vue')
 
 export const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     { path: '/', name: 'trips', component: TripsView, meta: { tabIndex: 0 } },
     { path: '/trips/:slug', name: 'trip-detail', component: TripDetailView },
+    {
+      path: '/trips/:slug/bookings',
+      name: 'bookings',
+      component: BookingListView,
+    },
+    {
+      path: '/trips/:slug/bookings/:bookingId',
+      name: 'booking-detail',
+      component: BookingDetailView,
+    },
     { path: '/map', name: 'map', component: MapView, meta: { tabIndex: 1 } },
     {
       path: '/settings',

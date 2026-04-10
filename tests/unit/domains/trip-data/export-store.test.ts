@@ -49,6 +49,9 @@ const FULL_TRIP: FullTrip = {
     },
   ],
   items: [],
+  bookings: [],
+  booking_links: [],
+  booking_attachments: [],
   tags: [],
 }
 

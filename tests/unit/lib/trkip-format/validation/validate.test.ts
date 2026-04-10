@@ -114,6 +114,47 @@ describe('validateTripFields', () => {
     expect(result.warnings.some((w) => w.field === 'home_currency')).toBe(false)
   })
 
+  it('returns no error for valid bookings array', () => {
+    const result = validateTripFields({
+      ...validTrip,
+      bookings: [
+        {
+          id: 'ana-nh203',
+          type: 'flight',
+          status: 'confirmed',
+          name: 'ANA NH203',
+          details: {
+            airline: 'ANA',
+            flight_number: 'NH203',
+            departure_time: '10:30',
+            arrival_time: '14:00',
+            cabin_class: 'economy',
+          },
+          item_ids: ['visit-temple'],
+        },
+      ],
+    })
+    expect(result.errors).toHaveLength(0)
+  })
+
+  it('returns error when bookings is not an array', () => {
+    const result = validateTripFields({ ...validTrip, bookings: 'nope' })
+    expect(result.errors.some((e) => e.field === 'bookings')).toBe(true)
+  })
+
+  it('returns error when booking entry is missing required fields', () => {
+    const result = validateTripFields({
+      ...validTrip,
+      bookings: [{ type: 'flight' }],
+    })
+    expect(result.errors.some((e) => e.field?.includes('bookings[0].id'))).toBe(
+      true,
+    )
+    expect(
+      result.errors.some((e) => e.field?.includes('bookings[0].name')),
+    ).toBe(true)
+  })
+
   it('returns warning when end_date is before start_date', () => {
     const result = validateTripFields({
       ...validTrip,

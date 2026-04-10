@@ -4,6 +4,11 @@ import { mapTrip } from './trip-mapper'
 import { mapDestination } from './dest-mapper'
 import { mapDay } from './day-mapper'
 import { mapItem } from './item-mapper'
+import {
+  mapBooking,
+  mapBookingLinks,
+  mapBookingAttachments,
+} from './booking-mapper'
 import { MapExportService } from '@/domains/map/services/MapExportService'
 
 const mapExportService = new MapExportService()
@@ -18,6 +23,7 @@ export function extractTags(trip: Trip): string[] {
 
 export function mapTripFolder(folder: TripFolder, now: string): MappedEntities {
   const trip = mapTrip(folder.trip, now)
+  const sourceBookings = folder.trip.bookings ?? []
   const destinations = folder.trip.destinations.map((dest, i) =>
     mapDestination(dest, trip.slug, i),
   )
@@ -33,11 +39,32 @@ export function mapTripFolder(folder: TripFolder, now: string): MappedEntities {
     }
   }
 
+  const bookings = sourceBookings.map((booking) =>
+    mapBooking(booking, trip.slug, now),
+  )
+  const booking_links = bookings.flatMap((booking, index) =>
+    mapBookingLinks(booking.id, sourceBookings[index]?.item_ids),
+  )
+  const booking_attachments = bookings.flatMap((booking, index) =>
+    mapBookingAttachments(booking.id, sourceBookings[index]?.attachments),
+  )
+
   const tags = extractTags(folder.trip)
   const map = folder.trip.map
   const pins = mapExportService.mapBlockToPins(map, trip.slug)
 
-  return { trip, destinations, days, items, pins, tags, map }
+  return {
+    trip,
+    destinations,
+    days,
+    items,
+    bookings,
+    booking_links,
+    booking_attachments,
+    pins,
+    tags,
+    map,
+  }
 }
 
 export { mapTrip } from './trip-mapper'

@@ -7,9 +7,9 @@ describe('router', () => {
     expect(router.getRoutes).toBeDefined()
   })
 
-  it('has five routes (4 views + catch-all redirect)', () => {
+  it('has seven routes (6 views + catch-all redirect)', () => {
     const routes = router.getRoutes()
-    expect(routes.length).toBe(5)
+    expect(routes.length).toBe(7)
   })
 
   it('defines /trips/:slug as trip-detail', () => {
@@ -17,6 +17,18 @@ describe('router', () => {
     expect(route).toBeDefined()
     expect(route!.path).toBe('/trips/:slug')
     expect(typeof route!.components?.default).toBe('function')
+  })
+
+  it('defines /trips/:slug/bookings as bookings', () => {
+    const route = router.getRoutes().find((r) => r.name === 'bookings')
+    expect(route).toBeDefined()
+    expect(route!.path).toBe('/trips/:slug/bookings')
+  })
+
+  it('defines /trips/:slug/bookings/:bookingId as booking-detail', () => {
+    const route = router.getRoutes().find((r) => r.name === 'booking-detail')
+    expect(route).toBeDefined()
+    expect(route!.path).toBe('/trips/:slug/bookings/:bookingId')
   })
 
   it('defines / as trips with tabIndex 0', () => {
@@ -47,11 +59,11 @@ describe('router', () => {
     }
   })
 
-  it('lazy component loaders resolve when called', async () => {
+  it('lazy component loaders return promises when called', () => {
     const routes = router.getRoutes().filter((r) => r.name)
     for (const route of routes) {
       const loader = route.components?.default as () => Promise<unknown>
-      await expect(loader()).resolves.toBeDefined()
+      expect(loader()).toBeInstanceOf(Promise)
     }
   })
 

@@ -5,6 +5,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import ItemModal from '../ItemModal.vue'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
+import type { PersistedBooking } from '@/domains/booking/models/persisted'
 
 // ── Mocks ────────────────────────────────────────────────────────────────────
 
@@ -25,10 +26,22 @@ vi.mock('@/domains/itinerary/composables/use-item-crud', () => ({
 }))
 
 const mockItemsByDayId = new Map<string, readonly PersistedItem[]>()
+const mockBookingLinksByItemId = new Map<string, readonly { booking_id: string; item_id: string }[]>()
+const mockReplaceLinkedItems = vi.fn()
+const mockBookings: PersistedBooking[] = []
 
 vi.mock('@/domains/trip/stores/trip-context-store', () => ({
   useTripContextStore: () => ({
     itemsByDayId: mockItemsByDayId,
+    bookingLinksByItemId: mockBookingLinksByItemId,
+  }),
+}))
+
+vi.mock('@/domains/booking/stores/booking-store', () => ({
+  useBookingStore: () => ({
+    bookings: mockBookings,
+    getLinkedItemIds: () => [],
+    replaceLinkedItems: mockReplaceLinkedItems,
   }),
 }))
 
@@ -91,6 +104,7 @@ describe('ItemModal', () => {
     mockLoading.value = false
     mockError.value = null
     mockItemsByDayId.clear()
+    mockBookingLinksByItemId.clear()
     setActivePinia(createPinia())
   })
 

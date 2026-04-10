@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { computed, ref, onMounted, onUnmounted } from 'vue'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { ItemType } from '@/lib/trkip-format/types/day'
@@ -7,6 +7,8 @@ import { useItemForm } from '../composables/useItemForm'
 import type { ItemPayload } from '../composables/useItemForm'
 import { useItemCrud } from '../composables/use-item-crud'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
+import { useBookingStore } from '@/domains/booking/stores/booking-store'
+import type { PersistedBooking } from '@/domains/booking/models/persisted'
 
 const props = defineProps<{
   item: PersistedItem | null
@@ -52,6 +54,7 @@ const {
 const crud = useItemCrud()
 const { error: crudError } = crud
 const context = useTripContextStore()
+const bookingStore = useBookingStore()
 
 const ITEM_TYPES: ItemType[] = ['activity', 'meal', 'transport', 'stay', 'shopping', 'rest']
 
@@ -66,6 +69,31 @@ const TYPE_BADGE_CLASSES: Record<ItemType, string> = {
 
 function typeBadge(t: ItemType): string {
   return TYPE_BADGE_CLASSES[t] ?? 'bg-gray-100 text-gray-600'
+}
+
+const linkedBookings = computed(() => {
+  if (!props.item) return []
+  const links = context.bookingLinksByItemId.get(props.item.id) ?? []
+  return links
+    .map((link) => bookingStore.bookings.find((booking) => booking.id === link.booking_id))
+    .filter((booking): booking is PersistedBooking => booking !== undefined)
+})
+
+const availableBookings = computed(() => {
+  if (!props.item) return []
+  const linkedIds = new Set(linkedBookings.value.map((booking) => booking.id))
+  return bookingStore.bookings.filter((booking) => !linkedIds.has(booking.id))
+})
+
+async function toggleBookingLink(booking: PersistedBooking): Promise<void> {
+  if (!props.item) return
+  const currentItemIds = new Set(bookingStore.getLinkedItemIds(booking.id))
+  if (currentItemIds.has(props.item.id)) {
+    currentItemIds.delete(props.item.id)
+  } else {
+    currentItemIds.add(props.item.id)
+  }
+  await bookingStore.replaceLinkedItems(booking.id, [...currentItemIds])
 }
 
 function openEditor() {
@@ -207,6 +235,58 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
           <div v-if="item?.category" class="flex gap-1">
             <span class="font-medium text-gray-700">Category:</span>
             <span>{{ item.category }}</span>
+          </div>
+        </div>
+
+        <div class="border-t border-gray-100 px-5 py-4 space-y-3">
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-semibold text-gray-900">Bookings</h3>
+              <p class="text-xs text-gray-500">Link this item to one or more bookings.</p>
+            </div>
+          </div>
+
+          <div v-if="linkedBookings.length > 0" class="space-y-2">
+            <div
+              v-for="booking in linkedBookings"
+              :key="booking.id"
+              class="flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2"
+            >
+              <div>
+                <p class="text-sm font-medium text-gray-900">{{ booking.name }}</p>
+                <p class="text-xs text-gray-500">{{ booking.type }} · {{ booking.status }}</p>
+              </div>
+              <button
+                class="rounded-lg px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
+                @click="toggleBookingLink(booking)"
+              >
+                Unlink
+              </button>
+            </div>
+          </div>
+
+          <p v-else class="text-sm text-gray-500">No bookings linked yet.</p>
+
+          <div v-if="availableBookings.length > 0" class="space-y-2">
+            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-gray-400">
+              Available bookings
+            </p>
+            <div
+              v-for="booking in availableBookings"
+              :key="booking.id"
+              class="flex items-center justify-between rounded-lg border border-dashed border-gray-200 px-3 py-2"
+            >
+              <div>
+                <p class="text-sm font-medium text-gray-900">{{ booking.name }}</p>
+                <p class="text-xs text-gray-500">{{ booking.type }} · {{ booking.status }}</p>
+              </div>
+              <button
+                class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white"
+                @click="toggleBookingLink(booking)"
+              >
+                Link
+              </button>
+            </div>
           </div>
         </div>
 

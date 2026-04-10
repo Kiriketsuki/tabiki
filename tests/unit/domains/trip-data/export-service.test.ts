@@ -116,6 +116,46 @@ const FULL_TRIP: FullTrip = {
       sort_order: 0,
     },
   ],
+  bookings: [
+    {
+      id: 'ana-nh203',
+      trip_id: 'japan-2026',
+      type: 'flight',
+      status: 'confirmed',
+      name: 'ANA NH203',
+      confirmation_code: 'ABC123',
+      provider: 'ANA',
+      date_start: '2026-04-01',
+      date_end: '2026-04-01',
+      details: {
+        airline: 'ANA',
+        flight_number: 'NH203',
+        departure_time: '10:30',
+        arrival_time: '14:00',
+        cabin_class: 'economy',
+      },
+      created_at: '2026-03-26T00:00:00.000Z',
+      updated_at: '2026-03-26T00:00:00.000Z',
+    },
+  ],
+  booking_links: [
+    {
+      booking_id: 'ana-nh203',
+      item_id: 'item-001',
+    },
+  ],
+  booking_attachments: [
+    {
+      id: 'ana-confirmation',
+      booking_id: 'ana-nh203',
+      kind: 'document',
+      filename: 'ana-confirmation.pdf',
+      mime_type: 'application/pdf',
+      file_path: 'bookings/japan-2026/ana-nh203/ana-confirmation.pdf',
+      size_bytes: 1024,
+      created_at: '2026-03-26T00:00:00.000Z',
+    },
+  ],
   pins: [
     {
       id: 'pin-1',
@@ -198,6 +238,18 @@ describe('ExportService.exportTrip()', () => {
     expect(result.files.has('day-2.trkip')).toBe(false)
     expect(result.dayCount).toBe(2)
     expect(result.itemCount).toBe(2) // items for days 1 and 3
+  })
+
+  it('exports bookings, linked items, and attachment metadata', async () => {
+    const findWithEverything = vi.fn().mockResolvedValue(FULL_TRIP)
+    const service = new ExportService(findWithEverything)
+
+    const result = await service.exportTrip('japan-2026')
+    const tripFile = result.files.get('trip.trkip') ?? ''
+
+    expect(tripFile).toContain('bookings:')
+    expect(tripFile).toContain('item_ids:')
+    expect(tripFile).toContain('attachments:')
   })
 
   it('throws on missing trip — findWithEverything returns null → error thrown', async () => {
@@ -394,6 +446,9 @@ describe('ExportService compliance integration', () => {
   it('dirty data triggers warnings — trip name with # produces quoted-special-chars warning', async () => {
     const DIRTY_TRIP: FullTrip = {
       ...FULL_TRIP,
+      bookings: [],
+      booking_links: [],
+      booking_attachments: [],
       trip: { ...FULL_TRIP.trip, name: 'Japan #1 Trip 2026' },
     }
     const findWithEverything = vi.fn().mockResolvedValue(DIRTY_TRIP)

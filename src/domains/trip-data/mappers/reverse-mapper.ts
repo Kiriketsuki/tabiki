@@ -1,5 +1,6 @@
 import type { Trip, Destination } from '@/lib/trkip-format/types/trip'
 import type { Day, Item, Cost } from '@/lib/trkip-format/types/day'
+import type { Booking } from '@/lib/trkip-format/types/booking'
 import type { TripFolder } from '@/lib/trkip-format/types/common'
 import type {
   PersistedTrip,
@@ -8,7 +9,13 @@ import type {
   FullTrip,
 } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
+import type {
+  PersistedBooking,
+  PersistedBookingAttachment,
+  PersistedBookingItemLink,
+} from '@/domains/booking/models/persisted'
 import type { ExportOptions } from '@/domains/trip-data/types/export-types'
+import { reverseMapBooking } from './booking-mapper'
 
 function reverseMapDestination(dest: PersistedDestination): Destination {
   const knownPersistedKeys = new Set(['id', 'trip_id', 'sort_order'])
@@ -44,6 +51,7 @@ export function reverseMapTrip(
     'body',
     'created_at',
     'updated_at',
+    'bookings',
   ])
   const extra: Record<string, unknown> = {}
   for (const key of Object.keys(trip)) {
@@ -154,6 +162,38 @@ export function reverseMapDay(
   }
 }
 
+function groupByBookingId<T extends { readonly booking_id: string }>(
+  rows: readonly T[],
+): ReadonlyMap<string, readonly T[]> {
+  const map = new Map<string, T[]>()
+  for (const row of rows) {
+    const existing = map.get(row.booking_id)
+    if (existing) {
+      existing.push(row)
+    } else {
+      map.set(row.booking_id, [row])
+    }
+  }
+  return map
+}
+
+export function reverseMapBookings(
+  bookings: readonly PersistedBooking[],
+  bookingLinks: readonly PersistedBookingItemLink[],
+  bookingAttachments: readonly PersistedBookingAttachment[],
+): Booking[] {
+  const linksByBookingId = groupByBookingId(bookingLinks)
+  const attachmentsByBookingId = groupByBookingId(bookingAttachments)
+
+  return bookings.map((booking) =>
+    reverseMapBooking(
+      booking,
+      linksByBookingId.get(booking.id) ?? [],
+      attachmentsByBookingId.get(booking.id) ?? [],
+    ),
+  )
+}
+
 export function reverseMapFolder(
   fullTrip: FullTrip,
   options?: ExportOptions,
@@ -182,5 +222,11 @@ export function reverseMapFolder(
     reverseMapDay(day, itemsByDay.get(day.id) ?? []),
   )
 
-  return { trip, days }
+  const bookings = reverseMapBookings(
+    fullTrip.bookings ?? [],
+    fullTrip.booking_links ?? [],
+    fullTrip.booking_attachments ?? [],
+  )
+
+  return { trip: { ...trip, bookings }, days }
 }

@@ -6,6 +6,11 @@ import {
   itemToRow,
 } from '@/domains/trip-data/mappers/row-fns'
 import { pinToRow } from '@/domains/map/mappers/pin-row-fns'
+import {
+  bookingToRow,
+  bookingItemLinkToRow,
+  bookingAttachmentToRow,
+} from '@/domains/booking/mappers/row-fns'
 
 export interface SqlStatement {
   sql: string
@@ -68,6 +73,25 @@ export function buildInsertStatements(
     })
   }
 
+  // 7. Bookings
+  for (const booking of entities.bookings) {
+    statements.push(buildInsert('bookings', bookingToRow(booking)))
+  }
+
+  // 8. Booking links
+  for (const link of entities.booking_links) {
+    statements.push(
+      buildInsert('booking_item_links', bookingItemLinkToRow(link)),
+    )
+  }
+
+  // 9. Booking attachments
+  for (const attachment of entities.booking_attachments) {
+    statements.push(
+      buildInsert('booking_attachments', bookingAttachmentToRow(attachment)),
+    )
+  }
+
   return statements
 }
 
@@ -78,6 +102,15 @@ export function buildReplaceStatements(
   const deletes: SqlStatement[] = [
     { sql: 'DELETE FROM trip_tags WHERE trip_id = ?', params: [slug] },
     { sql: 'DELETE FROM pins WHERE trip_id = ?', params: [slug] },
+    {
+      sql: 'DELETE FROM booking_attachments WHERE booking_id IN (SELECT id FROM bookings WHERE trip_id = ?)',
+      params: [slug],
+    },
+    {
+      sql: 'DELETE FROM booking_item_links WHERE booking_id IN (SELECT id FROM bookings WHERE trip_id = ?)',
+      params: [slug],
+    },
+    { sql: 'DELETE FROM bookings WHERE trip_id = ?', params: [slug] },
     {
       sql: 'DELETE FROM items WHERE day_id IN (SELECT id FROM days WHERE trip_id = ?)',
       params: [slug],

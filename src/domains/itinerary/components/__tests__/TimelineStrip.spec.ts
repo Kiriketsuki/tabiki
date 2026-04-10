@@ -71,6 +71,9 @@ const fullTrip: FullTrip = {
   destinations: [],
   days,
   items,
+  bookings: [],
+  booking_links: [],
+  booking_attachments: [],
   tags: [],
 }
 

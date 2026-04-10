@@ -227,6 +227,9 @@ describe('Skill package integration', () => {
       ...fullTrip,
       days: [],
       items: [],
+      bookings: [],
+      booking_links: [],
+      booking_attachments: [],
     }
     const service = new SkillPackageService(() => Promise.resolve(emptyTrip))
 

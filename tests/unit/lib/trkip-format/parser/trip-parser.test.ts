@@ -20,6 +20,49 @@ destinations:
 
 Packing notes here.`
 
+const TRIP_WITH_BOOKINGS = `---
+type: trip
+format_version: "1.0"
+name: "Tokyo & Kyoto Spring 2026"
+slug: tokyo-kyoto-spring-2026
+start_date: 2026-04-10
+end_date: 2026-04-17
+home_currency: SGD
+status: planning
+destinations:
+  - name: Tokyo
+    lat: 35.6762
+    lng: 139.6503
+    country: Japan
+bookings:
+  - id: ana-nh203
+    type: flight
+    status: confirmed
+    name: ANA NH203
+    confirmation_code: ABC123
+    provider: ANA
+    date_start: 2026-04-10
+    date_end: 2026-04-10
+    details:
+      airline: ANA
+      flight_number: NH203
+      departure_time: "10:30"
+      arrival_time: "14:00"
+      cabin_class: economy
+    item_ids:
+      - visit-temple
+    attachments:
+      - id: ana-confirmation
+        kind: document
+        filename: ana-confirmation.pdf
+        mime_type: application/pdf
+        file_path: bookings/tokyo-kyoto-spring-2026/ana-nh203/ana-confirmation.pdf
+        size_bytes: 1024
+        created_at: "2026-04-10T00:00:00.000Z"
+---
+
+Packing notes here.`
+
 describe('parseTrip', () => {
   it('parses a valid trip file', () => {
     const result = parseTrip(VALID_TRIP)
@@ -55,6 +98,16 @@ describe('parseTrip', () => {
     expect(result.validation.warnings.some((w) => w.field === 'custom')).toBe(
       true,
     )
+  })
+
+  it('parses bookings without treating them as unknown fields', () => {
+    const result = parseTrip(TRIP_WITH_BOOKINGS)
+    expect(result.data).not.toBeNull()
+    expect(result.data!.bookings).toHaveLength(1)
+    expect(result.data!.bookings?.[0].item_ids).toEqual(['visit-temple'])
+    expect(
+      result.validation.warnings.some((w) => w.field === 'bookings'),
+    ).toBe(false)
   })
 
   it('warns on unknown format_version but still parses', () => {

@@ -18,11 +18,21 @@ import { mapDay } from '@/domains/trip-data/mappers/day-mapper'
 import { mapItem } from '@/domains/trip-data/mappers/item-mapper'
 import { extractTags } from '@/domains/trip-data/mappers/type-mapper'
 import {
+  mapBooking,
+  mapBookingLinks,
+  mapBookingAttachments,
+} from '@/domains/trip-data/mappers/booking-mapper'
+import {
   tripToRow,
   destToRow,
   dayToRow,
   itemToRow,
 } from '@/domains/trip-data/mappers/row-fns'
+import {
+  bookingToRow,
+  bookingItemLinkToRow,
+  bookingAttachmentToRow,
+} from '@/domains/booking/mappers/row-fns'
 
 // ---------------------------------------------------------------------------
 // Normalised item shapes — only semantic content fields, no metadata
@@ -219,6 +229,51 @@ export async function applyMergePlan(
     })
   }
 
+  // 3b. Bookings — replace all trip-level booking records
+  statements.push({
+    sql: 'DELETE FROM booking_attachments WHERE booking_id IN (SELECT id FROM bookings WHERE trip_id = ?)',
+    params: [slug],
+  })
+  statements.push({
+    sql: 'DELETE FROM booking_item_links WHERE booking_id IN (SELECT id FROM bookings WHERE trip_id = ?)',
+    params: [slug],
+  })
+  statements.push({
+    sql: 'DELETE FROM bookings WHERE trip_id = ?',
+    params: [slug],
+  })
+  const bookingStatements: Array<{ sql: string; params: unknown[] }> = []
+  const bookings = (plan.incoming.trip.bookings ?? []).map((booking) =>
+    mapBooking(booking, slug, now),
+  )
+  const incomingBookings = plan.incoming.trip.bookings ?? []
+  for (let i = 0; i < bookings.length; i++) {
+    const booking = bookings[i]
+    const source = incomingBookings[i]
+    const bookingRow = bookingToRow(booking)
+    const bookingCols = Object.keys(bookingRow)
+    bookingStatements.push({
+      sql: `INSERT INTO bookings (${bookingCols.join(', ')}) VALUES (${bookingCols.map(() => '?').join(', ')})`,
+      params: Object.values(bookingRow),
+    })
+    for (const link of mapBookingLinks(booking.id, source.item_ids)) {
+      const row = bookingItemLinkToRow(link)
+      const cols = Object.keys(row)
+      bookingStatements.push({
+        sql: `INSERT INTO booking_item_links (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
+        params: Object.values(row),
+      })
+    }
+    for (const attachment of mapBookingAttachments(booking.id, source.attachments)) {
+      const row = bookingAttachmentToRow(attachment)
+      const cols = Object.keys(row)
+      bookingStatements.push({
+        sql: `INSERT INTO booking_attachments (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
+        params: Object.values(row),
+      })
+    }
+  }
+
   // 4. New days — INSERT day + items
   for (const day of plan.newDays) {
     const mappedDay = mapDay(day, slug)
@@ -349,6 +404,8 @@ export async function applyMergePlan(
       }
     }
   }
+
+  statements.push(...bookingStatements)
 
   // Execute all statements atomically
   await db.executeBatch(statements)

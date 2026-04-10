@@ -40,6 +40,47 @@ map:
 
 Some trip notes.`
 
+const TRIP_WITH_BOOKINGS_RAW = `---
+type: trip
+format_version: "1.0"
+name: Roundtrip Test
+slug: roundtrip-test
+start_date: 2026-04-10
+end_date: 2026-04-11
+home_currency: SGD
+destinations:
+  - name: Tokyo
+    lat: 35.67
+    lng: 139.65
+bookings:
+  - id: ana-nh203
+    type: flight
+    status: confirmed
+    name: ANA NH203
+    confirmation_code: ABC123
+    provider: ANA
+    date_start: 2026-04-10
+    date_end: 2026-04-10
+    details:
+      airline: ANA
+      flight_number: NH203
+      departure_time: "10:30"
+      arrival_time: "14:00"
+      cabin_class: economy
+    item_ids:
+      - test-a1b2
+    attachments:
+      - id: ana-confirmation
+        kind: document
+        filename: ana-confirmation.pdf
+        mime_type: application/pdf
+        file_path: bookings/roundtrip-test/ana-nh203/ana-confirmation.pdf
+        size_bytes: 1024
+        created_at: "2026-04-10T00:00:00.000Z"
+---
+
+Some trip notes.`
+
 const DAY_RAW = `---
 type: day
 format_version: "1.0"
@@ -121,5 +162,15 @@ describe('roundtrip', () => {
 
     expect(second.data!.map?.pins).toHaveLength(1)
     expect(second.data!.map?.pins[0].location.name).toBe('Tokyo Pin')
+  })
+
+  it('bookings survive trip roundtrip', () => {
+    const first = parseTrip(TRIP_WITH_BOOKINGS_RAW)
+    expect(first.data).not.toBeNull()
+
+    const serialized = serializeTrip(first.data!)
+    const second = parseTrip(serialized)
+
+    expect(second.data!.bookings).toEqual(first.data!.bookings)
   })
 })

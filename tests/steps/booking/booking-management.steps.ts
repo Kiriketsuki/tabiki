@@ -1,0 +1,693 @@
+import { DataTable, Given, Then, When } from '@cucumber/cucumber'
+import { expect } from '@playwright/test'
+import { ExportService } from '@/domains/trip-data/services/export-service'
+import { ImportService } from '@/domains/trip-data/services/import-service'
+import { TripRepository } from '@/domains/trip/repositories/TripRepository'
+import {
+  InMemorySqliteAdapter,
+  type SeedData,
+} from '@test/helpers/seeded-db'
+import type { TrKipWorld } from '../support/world'
+
+const ROOT_DIR = 'trkip-bookings'
+
+const FIELD_LABELS: Record<string, string> = {
+  name: 'Display Name',
+  provider: 'Provider',
+  confirmation_code: 'Confirmation Code',
+  date_start: 'Start',
+  date_end: 'End',
+  cost_amount: 'Cost Amount',
+  cost_currency: 'Cost Currency',
+  notes: 'Notes',
+  airline: 'Airline',
+  flight_number: 'Flight Number',
+  departure_time: 'Departure Time',
+  arrival_time: 'Arrival Time',
+  departure_terminal: 'Departure Terminal',
+  arrival_terminal: 'Arrival Terminal',
+  seat: 'Seat',
+  cabin_class: 'Cabin Class',
+  property_name: 'Property Name',
+  check_in_time: 'Check-in Time',
+  check_out_time: 'Check-out Time',
+  room_type: 'Room Type',
+  address: 'Address',
+  phone: 'Phone',
+  venue: 'Venue',
+  time_slot: 'Time Slot',
+  ticket_count: 'Ticket Count',
+  special_instructions: 'Special Instructions',
+  restaurant_name: 'Restaurant Name',
+  reservation_time: 'Reservation Time',
+  party_size: 'Party Size',
+  dietary_notes: 'Dietary Notes',
+}
+
+function buildTripSeed(name: string, slug: string): SeedData {
+  return {
+    trips: [
+      {
+        id: slug,
+        format_version: '1.0',
+        name,
+        start_date: '2026-04-01',
+        end_date: '2026-04-04',
+        home_currency: 'JPY',
+        status: 'planning',
+        body: '',
+        extra_fields: null,
+        created_at: '2026-01-01T00:00:00.000Z',
+        updated_at: '2026-01-01T00:00:00.000Z',
+      },
+    ],
+    days: [
+      {
+        id: 'day-1',
+        trip_id: slug,
+        format_version: '1.0',
+        date: '2026-04-01',
+        day_number: 1,
+        title: 'Arrival',
+        cities: '["Tokyo"]',
+        body: '',
+        extra_fields: null,
+      },
+      {
+        id: 'day-2',
+        trip_id: slug,
+        format_version: '1.0',
+        date: '2026-04-02',
+        day_number: 2,
+        title: 'Tokyo Stay',
+        cities: '["Tokyo"]',
+        body: '',
+        extra_fields: null,
+      },
+      {
+        id: 'day-3',
+        trip_id: slug,
+        format_version: '1.0',
+        date: '2026-04-03',
+        day_number: 3,
+        title: 'Tokyo Stay',
+        cities: '["Tokyo"]',
+        body: '',
+        extra_fields: null,
+      },
+    ],
+    items: [
+      {
+        id: 'item-flight',
+        day_id: 'day-1',
+        type: 'transport',
+        name: 'Fly to Tokyo',
+        time_start: '08:30',
+        time_end: null,
+        duration: null,
+        category: null,
+        booked: 0,
+        sort_order: 0,
+        location_name: null,
+        location_address: null,
+        location_lat: null,
+        location_lng: null,
+        location_place_id: null,
+        cost_amount: null,
+        cost_currency: null,
+        extra_fields: null,
+      },
+      {
+        id: 'item-stay-1',
+        day_id: 'day-1',
+        type: 'stay',
+        name: 'Stay at Shinjuku - Day 1',
+        time_start: '15:00',
+        time_end: null,
+        duration: null,
+        category: null,
+        booked: 0,
+        sort_order: 1,
+        location_name: null,
+        location_address: null,
+        location_lat: null,
+        location_lng: null,
+        location_place_id: null,
+        cost_amount: null,
+        cost_currency: null,
+        extra_fields: null,
+      },
+      {
+        id: 'item-stay-2',
+        day_id: 'day-2',
+        type: 'stay',
+        name: 'Stay at Shinjuku - Day 2',
+        time_start: null,
+        time_end: null,
+        duration: null,
+        category: null,
+        booked: 0,
+        sort_order: 0,
+        location_name: null,
+        location_address: null,
+        location_lat: null,
+        location_lng: null,
+        location_place_id: null,
+        cost_amount: null,
+        cost_currency: null,
+        extra_fields: null,
+      },
+      {
+        id: 'item-stay-3',
+        day_id: 'day-3',
+        type: 'stay',
+        name: 'Stay at Shinjuku - Day 3',
+        time_start: null,
+        time_end: null,
+        duration: null,
+        category: null,
+        booked: 0,
+        sort_order: 0,
+        location_name: null,
+        location_address: null,
+        location_lat: null,
+        location_lng: null,
+        location_place_id: null,
+        cost_amount: null,
+        cost_currency: null,
+        extra_fields: null,
+      },
+      {
+        id: 'item-meal',
+        day_id: 'day-2',
+        type: 'meal',
+        name: 'Dinner in Shibuya',
+        time_start: '19:00',
+        time_end: null,
+        duration: null,
+        category: null,
+        booked: 0,
+        sort_order: 1,
+        location_name: null,
+        location_address: null,
+        location_lat: null,
+        location_lng: null,
+        location_place_id: null,
+        cost_amount: null,
+        cost_currency: null,
+        extra_fields: null,
+      },
+    ],
+  }
+}
+
+function bookingCard(world: TrKipWorld, name: string) {
+  return world.page.locator('[data-booking-id]').filter({ hasText: name }).first()
+}
+
+function normalizeType(value: string): string {
+  const normalized = value.toLowerCase()
+  return normalized === 'other' ? 'generic' : normalized
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function bookingFormControl(world: TrKipWorld, label: string) {
+  return world.page
+    .locator('label')
+    .filter({
+      has: world.page.locator('span', {
+        hasText: new RegExp(`^${escapeRegExp(label)}$`),
+      }),
+    })
+    .locator('input, textarea, select')
+    .first()
+}
+
+async function fillBookingField(
+  world: TrKipWorld,
+  key: string,
+  value: string,
+): Promise<void> {
+  if (key === 'type') {
+    await bookingFormControl(world, 'Booking Type').selectOption(
+      normalizeType(value),
+    )
+    return
+  }
+
+  if (key === 'status') {
+    await bookingFormControl(world, 'Status').selectOption(value.toLowerCase())
+    return
+  }
+
+  const label = FIELD_LABELS[key]
+  if (!label) {
+    throw new Error(`Unknown booking field "${key}"`)
+  }
+
+  await bookingFormControl(world, label).fill(value)
+}
+
+async function ensureEditMode(world: TrKipWorld): Promise<void> {
+  const editButton = world.page.getByRole('button', { name: 'Edit' })
+  if (await editButton.isVisible().catch(() => false)) {
+    await editButton.click()
+  }
+  await expect(world.page.getByRole('button', { name: 'Save Booking' })).toBeVisible()
+}
+
+async function openTripDetail(world: TrKipWorld): Promise<void> {
+  if (!world.tripSlug) {
+    throw new Error('Trip slug is not set')
+  }
+
+  await world.goto(`/trips/${world.tripSlug}`)
+  const expandAll = world.page.getByRole('button', { name: 'Expand all' })
+  if (await expandAll.isVisible().catch(() => false)) {
+    await expandAll.click()
+  }
+}
+
+async function attachmentPathFor(
+  world: TrKipWorld,
+  filename: string,
+): Promise<string> {
+  const tables = await world.readTables()
+  const row = tables.booking_attachments.find(
+    (attachment) => attachment['filename'] === filename,
+  )
+
+  if (!row || typeof row['file_path'] !== 'string') {
+    throw new Error(`Attachment "${filename}" not found`)
+  }
+
+  world.attachmentPaths[filename] = row['file_path']
+  return row['file_path']
+}
+
+async function opfsFileExists(world: TrKipWorld, path: string): Promise<boolean> {
+  return world.page.evaluate(
+    async ({ rootDir, filePath }) => {
+      try {
+        if (!('storage' in navigator) || !navigator.storage.getDirectory) {
+          return false
+        }
+
+        const root = await navigator.storage.getDirectory()
+        let current = await root.getDirectoryHandle(rootDir, { create: false })
+        const parts = filePath.split('/').filter(Boolean)
+        for (const part of parts.slice(0, -1)) {
+          current = await current.getDirectoryHandle(part, { create: false })
+        }
+        await current.getFileHandle(parts.at(-1) as string, { create: false })
+        return true
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'NotFoundError') {
+          return false
+        }
+        throw error
+      }
+    },
+    { rootDir: ROOT_DIR, filePath: path },
+  )
+}
+
+async function waitForAttachment(world: TrKipWorld, filename: string): Promise<void> {
+  await expect
+    .poll(async () => {
+      const tables = await world.readTables()
+      return tables.booking_attachments.some(
+        (attachment) => attachment['filename'] === filename,
+      )
+    })
+    .toBe(true)
+
+  await expect(world.page.getByText(filename, { exact: true })).toBeVisible()
+}
+
+Given(
+  'the booking trip {string} with slug {string} is seeded',
+  async function (this: TrKipWorld, name: string, slug: string) {
+    this.tripName = name
+    this.tripSlug = slug
+    await this.seedTables(buildTripSeed(name, slug))
+  },
+)
+
+When(
+  'I open the booking list for {string}',
+  async function (this: TrKipWorld, name: string) {
+    if (!this.tripSlug) {
+      throw new Error('Trip slug is not set')
+    }
+
+    await this.goto(`/trips/${this.tripSlug}/bookings`)
+    await expect(this.page.getByRole('heading', { name })).toBeVisible()
+  },
+)
+
+When(
+  'I start creating a booking using:',
+  async function (this: TrKipWorld, table: DataTable) {
+    await this.page.getByRole('button', { name: 'Add booking' }).click()
+    await expect(bookingFormControl(this, 'Display Name')).toBeVisible()
+
+    const fields = table.rowsHash()
+    for (const [key, value] of Object.entries(fields)) {
+      await fillBookingField(this, key, value)
+    }
+
+    this.currentBookingName = fields['name']
+  },
+)
+
+When('I save the booking form', async function (this: TrKipWorld) {
+  await this.page.getByRole('button', { name: 'Save Booking' }).click()
+  if (this.currentBookingName) {
+    await expect(bookingCard(this, this.currentBookingName)).toBeVisible()
+  }
+})
+
+When(
+  'I add the custom field {string} with value {string}',
+  async function (this: TrKipWorld, key: string, value: string) {
+    await this.page.getByRole('button', { name: 'Add Custom Field' }).click()
+    const fieldInputs = this.page.getByPlaceholder('Field')
+    const valueInputs = this.page.getByPlaceholder('Value')
+    const index = (await fieldInputs.count()) - 1
+    await fieldInputs.nth(index).fill(key)
+    await valueInputs.nth(index).fill(value)
+  },
+)
+
+When(
+  'I change the booking status to {string}',
+  async function (this: TrKipWorld, status: string) {
+    await ensureEditMode(this)
+    await bookingFormControl(this, 'Status').selectOption(status.toLowerCase())
+    await this.page.getByRole('button', { name: 'Save Booking' }).click()
+    if (this.currentBookingName) {
+      await expect(bookingCard(this, this.currentBookingName)).toBeVisible()
+    }
+  },
+)
+
+When(
+  'I link the current booking to item {string}',
+  async function (this: TrKipWorld, itemName: string) {
+    const row = this.page
+      .locator('div.flex.items-center.justify-between.rounded-xl.border')
+      .filter({
+        has: this.page.getByText(itemName, { exact: true }),
+        hasNot: this.page.getByRole('button', { name: 'Unlink' }),
+      })
+      .first()
+    await row.getByRole('button', { name: /^Link$/ }).click()
+  },
+)
+
+When(
+  'I update the current booking flight number to {string}',
+  async function (this: TrKipWorld, flightNumber: string) {
+    await ensureEditMode(this)
+    await bookingFormControl(this, 'Flight Number').fill(flightNumber)
+    await this.page.getByRole('button', { name: 'Save Booking' }).click()
+  },
+)
+
+When(
+  'I attach the document file {string} with mime type {string}',
+  async function (this: TrKipWorld, filename: string, mimeType: string) {
+    await this.page
+      .locator('input[type="file"][accept=".pdf,image/*,message/rfc822"]')
+      .setInputFiles({
+        name: filename,
+        mimeType,
+        buffer: Buffer.from('document'),
+      })
+    await waitForAttachment(this, filename)
+  },
+)
+
+When(
+  'I attach the photo file {string} with mime type {string}',
+  async function (this: TrKipWorld, filename: string, mimeType: string) {
+    await this.page
+      .locator('input[type="file"][capture="environment"]')
+      .setInputFiles({
+        name: filename,
+        mimeType,
+        buffer: Buffer.from('photo'),
+      })
+    await waitForAttachment(this, filename)
+  },
+)
+
+When(
+  'I delete the attachment {string}',
+  async function (this: TrKipWorld, filename: string) {
+    const row = this.page
+      .locator('div.flex.items-center.gap-3.rounded-xl.border')
+      .filter({ has: this.page.getByText(filename, { exact: true }) })
+      .first()
+    await row.getByRole('button', { name: /^Delete$/ }).click()
+  },
+)
+
+When('I export and re-import the seeded trip', async function (this: TrKipWorld) {
+  if (!this.tripSlug) {
+    throw new Error('Trip slug is not set')
+  }
+
+  const sourceDb = new InMemorySqliteAdapter(await this.readTables())
+  const sourceRepo = new TripRepository(sourceDb)
+  const exportService = new ExportService((slug) =>
+    sourceRepo.findWithEverything(slug),
+  )
+  const exportResult = await exportService.exportTrip(this.tripSlug, {
+    verify: true,
+  })
+  expect(exportResult.verification?.passed).not.toBe(false)
+
+  const targetDb = new InMemorySqliteAdapter()
+  const targetRepo = new TripRepository(targetDb)
+  const importService = new ImportService(
+    targetDb,
+    (slug) => targetRepo.findWithEverything(slug),
+    async (slug) => (await targetRepo.findById(slug)) !== null,
+  )
+
+  const importedFiles = new Map(exportResult.files)
+  const importResult = await importService.importTrip(importedFiles)
+  expect(importResult.status).toBe('success')
+
+  this.exportedFiles = importedFiles
+  this.importedTrip = await targetRepo.findWithEverything(this.tripSlug)
+})
+
+When('I delete the current booking', async function (this: TrKipWorld) {
+  const bookingId = this.page.url().split('/').filter(Boolean).at(-1) ?? null
+  await this.page.getByRole('button', { name: 'Delete booking' }).click()
+
+  if (this.tripSlug) {
+    await expect(this.page).toHaveURL(
+      new RegExp(`/trips/${escapeRegExp(this.tripSlug)}/bookings$`),
+    )
+  }
+
+  if (!bookingId || bookingId === 'new') {
+    return
+  }
+
+  await expect
+    .poll(async () => {
+      const tables = await this.readTables()
+      return (
+        tables.bookings.some((row) => row['id'] === bookingId)
+        || tables.booking_item_links.some((row) => row['booking_id'] === bookingId)
+        || tables.booking_attachments.some((row) => row['booking_id'] === bookingId)
+      )
+    })
+    .toBe(false)
+})
+
+Then(
+  'the booking card named {string} shows type {string}',
+  async function (this: TrKipWorld, name: string, type: string) {
+    await expect(bookingCard(this, name)).toContainText(type)
+  },
+)
+
+Then(
+  'the booking card named {string} shows status {string}',
+  async function (this: TrKipWorld, name: string, status: string) {
+    await expect(bookingCard(this, name)).toContainText(status)
+  },
+)
+
+Then(
+  'the booking card named {string} shows confirmation {string}',
+  async function (this: TrKipWorld, name: string, confirmation: string) {
+    await expect(bookingCard(this, name)).toContainText(confirmation)
+  },
+)
+
+Then(
+  'the booking card named {string} shows date range {string}',
+  async function (this: TrKipWorld, name: string, range: string) {
+    await expect(bookingCard(this, name)).toContainText(range)
+  },
+)
+
+Then(
+  'the booking card named {string} shows detail badge {string}',
+  async function (this: TrKipWorld, name: string, detail: string) {
+    await expect(bookingCard(this, name)).toContainText(detail)
+  },
+)
+
+Then(
+  'the booking card named {string} shows summary {string}',
+  async function (this: TrKipWorld, name: string, summary: string) {
+    await expect(bookingCard(this, name)).toContainText(summary)
+  },
+)
+
+Then('the booking persists after app restart', async function (this: TrKipWorld) {
+  await this.page.reload()
+  if (!this.currentBookingName) {
+    throw new Error('Current booking name is not set')
+  }
+  await expect(bookingCard(this, this.currentBookingName)).toBeVisible()
+})
+
+Then(
+  'the status selector does not offer {string}',
+  async function (this: TrKipWorld, status: string) {
+    await ensureEditMode(this)
+    const options = await this.page.getByLabel('Status').locator('option').allTextContents()
+    expect(options.map((option) => option.toLowerCase())).not.toContain(
+      status.toLowerCase(),
+    )
+  },
+)
+
+Then(
+  'the current booking shows {int} linked items',
+  async function (this: TrKipWorld, count: number) {
+    if (!this.currentBookingName) {
+      throw new Error('Current booking name is not set')
+    }
+
+    await expect(bookingCard(this, this.currentBookingName)).toContainText(
+      `${count} linked items`,
+    )
+  },
+)
+
+Then(
+  'the item {string} shows a booking indicator',
+  async function (this: TrKipWorld, itemName: string) {
+    await openTripDetail(this)
+    await expect(
+      this.page.locator('[data-item-id]').filter({ hasText: itemName }).first(),
+    ).toContainText(/booking/)
+  },
+)
+
+Then(
+  'the item {string} shows no booking indicator',
+  async function (this: TrKipWorld, itemName: string) {
+    await openTripDetail(this)
+    await expect(
+      this.page.locator('[data-item-id]').filter({ hasText: itemName }).first(),
+    ).not.toContainText(/booking/)
+  },
+)
+
+Then(
+  'the attachment list shows {string}',
+  async function (this: TrKipWorld, filename: string) {
+    await expect(this.page.getByText(filename)).toBeVisible()
+  },
+)
+
+Then(
+  'the attachment list does not show {string}',
+  async function (this: TrKipWorld, filename: string) {
+    await expect(this.page.getByText(filename)).not.toBeVisible()
+  },
+)
+
+Then(
+  'the photo attachment {string} shows a thumbnail',
+  async function (this: TrKipWorld, filename: string) {
+    await expect(this.page.locator(`img[alt="${filename}"]`)).toBeVisible()
+  },
+)
+
+Then(
+  'the attachment file {string} exists on the filesystem',
+  async function (this: TrKipWorld, filename: string) {
+    const filePath = await attachmentPathFor(this, filename)
+    expect(await opfsFileExists(this, filePath)).toBe(true)
+  },
+)
+
+Then(
+  'the attachment file {string} is removed from the filesystem',
+  async function (this: TrKipWorld, filename: string) {
+    const filePath = this.attachmentPaths[filename]
+    expect(filePath).toBeTruthy()
+    expect(await opfsFileExists(this, filePath)).toBe(false)
+  },
+)
+
+Then(
+  'the imported trip contains the booking {string} with status {string}',
+  function (this: TrKipWorld, name: string, status: string) {
+    const booking = this.importedTrip?.bookings?.find((entry) => entry.name === name)
+    expect(booking?.status).toBe(status.toLowerCase())
+  },
+)
+
+Then(
+  'the imported booking {string} keeps confirmation {string}',
+  function (this: TrKipWorld, name: string, confirmation: string) {
+    const booking = this.importedTrip?.bookings?.find((entry) => entry.name === name)
+    expect(booking?.confirmation_code).toBe(confirmation)
+  },
+)
+
+Then(
+  'the imported booking {string} remains linked to item {string}',
+  function (this: TrKipWorld, bookingName: string, itemName: string) {
+    const booking = this.importedTrip?.bookings?.find((entry) => entry.name === bookingName)
+    const item = this.importedTrip?.items.find((entry) => entry.name === itemName)
+    const link = this.importedTrip?.booking_links?.find(
+      (entry) => entry.booking_id === booking?.id && entry.item_id === item?.id,
+    )
+    expect(link).toBeTruthy()
+  },
+)
+
+Then(
+  'the imported booking {string} preserves attachment metadata',
+  function (this: TrKipWorld, bookingName: string) {
+    const booking = this.importedTrip?.bookings?.find((entry) => entry.name === bookingName)
+    const attachments = this.importedTrip?.booking_attachments?.filter(
+      (entry) => entry.booking_id === booking?.id,
+    )
+    expect(attachments?.length).toBeGreaterThan(0)
+  },
+)
+
+Then(
+  'the booking list does not contain {string}',
+  async function (this: TrKipWorld, name: string) {
+    await expect(bookingCard(this, name)).toHaveCount(0)
+  },
+)

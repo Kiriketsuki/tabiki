@@ -10,6 +10,11 @@ import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import { pinFromRow } from '@/domains/map/mappers/pin-row-fns'
 import { deserializeExtraFields } from '@/shared/db/extraFields'
 import { tripToRow } from '@/domains/trip-data/mappers/row-fns'
+import {
+  bookingAttachmentFromRow,
+  bookingFromRow,
+  bookingItemLinkFromRow,
+} from '@/domains/booking/mappers/row-fns'
 
 export class TripRepository extends BaseRepository<PersistedTrip> {
   readonly tableName = 'trips'
@@ -121,12 +126,35 @@ export class TripRepository extends BaseRepository<PersistedTrip> {
       `SELECT * FROM pins WHERE trip_id = ? ORDER BY COALESCE(sort_order, 2147483647), updated_at, id`,
       [slug],
     )
+    const bookingRows = await this.db.execute(
+      `SELECT * FROM bookings WHERE trip_id = ? ORDER BY COALESCE(date_start, '9999-12-31T23:59:59.999Z'), updated_at, id`,
+      [slug],
+    )
+    const bookingIds = bookingRows.map((row) => row['id'] as string)
+    let bookingLinkRows: SqliteAdapterRow[] = []
+    let bookingAttachmentRows: SqliteAdapterRow[] = []
+    if (bookingIds.length > 0) {
+      const placeholders = bookingIds.map(() => '?').join(', ')
+      bookingLinkRows = await this.db.execute(
+        `SELECT * FROM booking_item_links WHERE booking_id IN (${placeholders}) ORDER BY booking_id, item_id`,
+        bookingIds,
+      )
+      bookingAttachmentRows = await this.db.execute(
+        `SELECT * FROM booking_attachments WHERE booking_id IN (${placeholders}) ORDER BY created_at, id`,
+        bookingIds,
+      )
+    }
 
     return {
       trip: this.fromRow(tripRows[0]),
       destinations: destRows.map((r) => destinationFromRow(r)),
       days: dayRows.map((r) => dayFromRow(r)),
       items: itemRows.map((r) => itemFromRow(r)),
+      bookings: bookingRows.map((row) => bookingFromRow(row)),
+      booking_links: bookingLinkRows.map((row) => bookingItemLinkFromRow(row)),
+      booking_attachments: bookingAttachmentRows.map((row) =>
+        bookingAttachmentFromRow(row),
+      ),
       pins: pinRows.map((row) => pinFromRow(row)),
       tags: tagRows.map((r) => r['tag'] as string),
     }

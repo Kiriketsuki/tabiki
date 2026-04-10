@@ -13,6 +13,11 @@ import type {
 } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedPin } from '@/domains/map/models/persisted'
+import type {
+  PersistedBooking,
+  PersistedBookingItemLink,
+  PersistedBookingAttachment,
+} from '@/domains/booking/models/persisted'
 import type { TripMapBlock } from '@/lib/trkip-format'
 
 // Re-export TripStatus so consumers of this module don't need a separate import
@@ -32,6 +37,9 @@ export interface MappedEntities {
   readonly destinations: readonly PersistedDestination[]
   readonly days: readonly PersistedDay[]
   readonly items: readonly PersistedItem[]
+  readonly bookings: readonly PersistedBooking[]
+  readonly booking_links: readonly PersistedBookingItemLink[]
+  readonly booking_attachments: readonly PersistedBookingAttachment[]
   readonly pins: readonly PersistedPin[]
   readonly tags: readonly string[]
   readonly map?: TripMapBlock | undefined

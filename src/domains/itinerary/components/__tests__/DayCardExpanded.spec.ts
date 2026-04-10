@@ -1,9 +1,15 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import DayCardExpanded from '../DayCardExpanded.vue'
 import ItemRow from '../ItemRow.vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
+
+vi.mock('@/domains/trip/stores/trip-context-store', () => ({
+  useTripContextStore: () => ({
+    bookingLinksByItemId: new Map(),
+  }),
+}))
 
 function makeDay(overrides: Partial<PersistedDay> = {}): PersistedDay {
   return {

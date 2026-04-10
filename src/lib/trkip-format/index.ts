@@ -21,6 +21,16 @@ export type {
   MapTileRegion,
   TripMapBlock,
   TripFolder,
+  Booking,
+  BookingAttachment,
+  BookingType,
+  BookingStatus,
+  BookingDetails,
+  FlightDetails,
+  HotelDetails,
+  ActivityDetails,
+  RestaurantDetails,
+  GenericDetails,
 } from './types'
 
 export {

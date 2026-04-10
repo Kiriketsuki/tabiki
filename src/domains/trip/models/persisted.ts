@@ -1,6 +1,11 @@
 import type { TripStatus } from '@/lib/trkip-format/types/trip'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedPin } from '@/domains/map/models/persisted'
+import type {
+  PersistedBooking,
+  PersistedBookingAttachment,
+  PersistedBookingItemLink,
+} from '@/domains/booking/models/persisted'
 
 export interface PersistedTrip {
   readonly id: string
@@ -45,6 +50,9 @@ export interface FullTrip {
   readonly destinations: readonly PersistedDestination[]
   readonly days: readonly PersistedDay[]
   readonly items: readonly PersistedItem[]
+  readonly bookings?: readonly PersistedBooking[]
+  readonly booking_links?: readonly PersistedBookingItemLink[]
+  readonly booking_attachments?: readonly PersistedBookingAttachment[]
   readonly pins?: readonly PersistedPin[]
   readonly tags: readonly string[]
 }

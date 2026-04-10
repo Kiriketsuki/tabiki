@@ -31,7 +31,7 @@ export default [
     languageOptions: {
       parserOptions: {
         projectService: {
-          allowDefaultProject: ['*.js'],
+          allowDefaultProject: ['*.js', 'tests/helpers/seeded-db-browser.js'],
         },
         tsconfigRootDir: import.meta.dirname,
       },

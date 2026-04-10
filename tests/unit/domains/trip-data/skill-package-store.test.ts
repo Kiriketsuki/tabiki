@@ -97,6 +97,9 @@ const FULL_TRIP: FullTrip = {
       sort_order: 0,
     },
   ],
+  bookings: [],
+  booking_links: [],
+  booking_attachments: [],
   tags: [],
 }
 

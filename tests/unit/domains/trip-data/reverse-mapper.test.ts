@@ -6,10 +6,16 @@ import type {
   FullTrip,
 } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
+import type {
+  PersistedBooking,
+  PersistedBookingItemLink,
+  PersistedBookingAttachment,
+} from '@/domains/booking/models/persisted'
 import {
   reverseMapTrip,
   reverseMapItem,
   reverseMapDay,
+  reverseMapBookings,
   reverseMapFolder,
 } from '@/domains/trip-data/mappers/reverse-mapper'
 
@@ -73,6 +79,43 @@ const samplePersistedItem: PersistedItem = {
   sort_order: 0,
 }
 
+const samplePersistedBooking: PersistedBooking = {
+  id: 'ana-nh203',
+  trip_id: 'japan-2026',
+  type: 'flight',
+  status: 'confirmed',
+  name: 'ANA NH203',
+  confirmation_code: 'ABC123',
+  provider: 'ANA',
+  date_start: '2026-04-01',
+  date_end: '2026-04-01',
+  details: {
+    airline: 'ANA',
+    flight_number: 'NH203',
+    departure_time: '10:30',
+    arrival_time: '14:00',
+    cabin_class: 'economy',
+  },
+  created_at: NOW,
+  updated_at: NOW,
+}
+
+const sampleBookingLink: PersistedBookingItemLink = {
+  booking_id: 'ana-nh203',
+  item_id: 'visit-temple',
+}
+
+const sampleBookingAttachment: PersistedBookingAttachment = {
+  id: 'ana-confirmation',
+  booking_id: 'ana-nh203',
+  kind: 'document',
+  filename: 'ana-confirmation.pdf',
+  mime_type: 'application/pdf',
+  file_path: 'bookings/japan-2026/ana-nh203/ana-confirmation.pdf',
+  size_bytes: 1024,
+  created_at: NOW,
+}
+
 // ---------------------------------------------------------------------------
 // reverseMapTrip
 // ---------------------------------------------------------------------------
@@ -109,6 +152,20 @@ describe('reverseMapTrip()', () => {
     }
     const result = reverseMapTrip(trip, [], [])
     expect(result['custom_note']).toBe('some note')
+  })
+
+  it('preserves booking links and attachment metadata', () => {
+    const result = reverseMapBookings(
+      [samplePersistedBooking],
+      [sampleBookingLink],
+      [sampleBookingAttachment],
+    )
+    expect(result).toHaveLength(1)
+    expect(result[0].item_ids).toEqual(['visit-temple'])
+    expect(result[0].attachments).toHaveLength(1)
+    expect(result[0].attachments?.[0].filename).toBe(
+      'ana-confirmation.pdf',
+    )
   })
 
   it('injects tags when tags.length > 0', () => {
@@ -342,6 +399,9 @@ describe('reverseMapFolder()', () => {
       },
     ],
     items: [samplePersistedItem],
+    bookings: [],
+    booking_links: [],
+    booking_attachments: [],
     tags: ['asia'],
   }
 

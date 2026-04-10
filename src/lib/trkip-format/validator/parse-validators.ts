@@ -176,6 +176,95 @@ export function validateTripFields(
     )
   }
 
+  // optional bookings
+  if (data.bookings !== undefined) {
+    if (!Array.isArray(data.bookings)) {
+      errors.push(
+        makeIssue(
+          'INVALID_TYPE',
+          'error',
+          'bookings must be an array',
+          'bookings',
+          data.bookings,
+        ),
+      )
+    } else {
+      (data.bookings as unknown[]).forEach((booking, index) => {
+        const b = booking as Record<string, unknown>
+        if (typeof b !== 'object' || b === null || Array.isArray(b)) {
+          errors.push(
+            makeIssue(
+              'INVALID_TYPE',
+              'error',
+              'Booking entry must be an object',
+              `bookings[${index}]`,
+              booking,
+            ),
+          )
+          return
+        }
+
+        if (typeof b.id !== 'string' || b.id.length === 0) {
+          errors.push(
+            makeIssue(
+              'MISSING_FIELD',
+              'error',
+              'Booking id is required',
+              `bookings[${index}].id`,
+            ),
+          )
+        }
+        if (typeof b.type !== 'string' || b.type.length === 0) {
+          errors.push(
+            makeIssue(
+              'MISSING_FIELD',
+              'error',
+              'Booking type is required',
+              `bookings[${index}].type`,
+            ),
+          )
+        }
+        if (typeof b.name !== 'string' || b.name.length === 0) {
+          errors.push(
+            makeIssue(
+              'MISSING_FIELD',
+              'error',
+              'Booking name is required',
+              `bookings[${index}].name`,
+            ),
+          )
+        }
+        if (b.item_ids !== undefined) {
+          if (
+            !Array.isArray(b.item_ids)
+            || !b.item_ids.every((id) => typeof id === 'string')
+          ) {
+            errors.push(
+              makeIssue(
+                'INVALID_TYPE',
+                'error',
+                'booking.item_ids must be an array of strings',
+                `bookings[${index}].item_ids`,
+                b.item_ids,
+              ),
+            )
+          }
+        }
+        if (b.attachments !== undefined && !Array.isArray(b.attachments)) {
+          errors.push(
+            makeIssue(
+              'INVALID_TYPE',
+              'error',
+              'booking.attachments must be an array',
+              `bookings[${index}].attachments`,
+              b.attachments,
+            ),
+          )
+        }
+      })
+    }
+  }
+
   return { errors, warnings }
 }
 

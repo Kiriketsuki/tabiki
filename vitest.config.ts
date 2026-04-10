@@ -10,6 +10,7 @@ export default mergeConfig(
       environment: 'jsdom',
       include: [
         'src/**/*.{test,spec}.ts',
+        'tests/integration/**/*.ts',
         'tests/unit/**/*.ts',
         'tests/component/**/*.ts',
       ],

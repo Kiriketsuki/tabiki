@@ -14,7 +14,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:bdd": "cucumber-js",
+    "test:bdd": "tsx tests/steps/run-cucumber.ts",
     "test:all": "npm run lint && npm run test && npm run test:bdd"
   },
   "dependencies": {

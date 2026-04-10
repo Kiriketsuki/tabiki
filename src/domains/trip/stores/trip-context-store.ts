@@ -7,6 +7,11 @@ import type {
   PersistedDestination,
 } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
+import type {
+  PersistedBooking,
+  PersistedBookingAttachment,
+  PersistedBookingItemLink,
+} from '@/domains/booking/models/persisted'
 
 export const useTripContextStore = defineStore('trip-context', () => {
   // ── State ──────────────────────────────────────────────────────────────
@@ -33,6 +38,18 @@ export const useTripContextStore = defineStore('trip-context', () => {
     () => fullTrip.value?.destinations ?? [],
   )
 
+  const bookings = computed<readonly PersistedBooking[]>(
+    () => fullTrip.value?.bookings ?? [],
+  )
+
+  const bookingLinks = computed<readonly PersistedBookingItemLink[]>(
+    () => fullTrip.value?.booking_links ?? [],
+  )
+
+  const bookingAttachments = computed<readonly PersistedBookingAttachment[]>(
+    () => fullTrip.value?.booking_attachments ?? [],
+  )
+
   const tags = computed<readonly string[]>(
     () => fullTrip.value?.tags ?? [],
   )
@@ -53,6 +70,51 @@ export const useTripContextStore = defineStore('trip-context', () => {
       return map
     },
   )
+
+  const bookingLinksByItemId = computed<
+    ReadonlyMap<string, readonly PersistedBookingItemLink[]>
+  >(() => {
+    const map = new Map<string, PersistedBookingItemLink[]>()
+    for (const link of bookingLinks.value) {
+      const existing = map.get(link.item_id)
+      if (existing) {
+        existing.push(link)
+      } else {
+        map.set(link.item_id, [link])
+      }
+    }
+    return map
+  })
+
+  const bookingLinksByBookingId = computed<
+    ReadonlyMap<string, readonly PersistedBookingItemLink[]>
+  >(() => {
+    const map = new Map<string, PersistedBookingItemLink[]>()
+    for (const link of bookingLinks.value) {
+      const existing = map.get(link.booking_id)
+      if (existing) {
+        existing.push(link)
+      } else {
+        map.set(link.booking_id, [link])
+      }
+    }
+    return map
+  })
+
+  const bookingAttachmentsByBookingId = computed<
+    ReadonlyMap<string, readonly PersistedBookingAttachment[]>
+  >(() => {
+    const map = new Map<string, PersistedBookingAttachment[]>()
+    for (const attachment of bookingAttachments.value) {
+      const existing = map.get(attachment.booking_id)
+      if (existing) {
+        existing.push(attachment)
+      } else {
+        map.set(attachment.booking_id, [attachment])
+      }
+    }
+    return map
+  })
 
   // ── Actions ────────────────────────────────────────────────────────────
 
@@ -112,9 +174,15 @@ export const useTripContextStore = defineStore('trip-context', () => {
     days,
     items,
     destinations,
+    bookings,
+    bookingLinks,
+    bookingAttachments,
     tags,
     isLoaded,
     itemsByDayId,
+    bookingLinksByItemId,
+    bookingLinksByBookingId,
+    bookingAttachmentsByBookingId,
     loadTrip,
     refresh,
     clear,

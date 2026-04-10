@@ -8,6 +8,7 @@ export function mapTrip(trip: Trip, now: string): PersistedTrip {
   const knownFormatKeys = new Set([
     'type',
     'destinations',
+    'bookings',
     'format_version',
     'name',
     'slug',

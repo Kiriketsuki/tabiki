@@ -311,12 +311,12 @@ describe('Import integration — full pipeline round-trips', () => {
     const [statements] = (db.executeBatch as ReturnType<typeof vi.fn>).mock
       .calls[0] as [Array<{ sql: string; params: unknown[] }>]
 
-    // First 5 statements must be DELETEs (buildReplaceStatements guarantee)
-    const firstFive = statements.slice(0, 5)
-    expect(firstFive.every((s) => s.sql.startsWith('DELETE'))).toBe(true)
+    // First 9 statements must be DELETEs (bookings add three more replace deletes)
+    const firstNine = statements.slice(0, 9)
+    expect(firstNine.every((s) => s.sql.startsWith('DELETE'))).toBe(true)
 
     // Remaining must be INSERTs
-    const inserts = statements.slice(6)
+    const inserts = statements.slice(9)
     expect(inserts.length).toBeGreaterThan(0)
     expect(inserts.every((s) => s.sql.startsWith('INSERT'))).toBe(true)
   })

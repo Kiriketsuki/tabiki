@@ -91,6 +91,46 @@ items:
 ---
 `
 
+const BOOKING_TRIP_FILE = `---
+type: trip
+format_version: "1.0"
+name: Japan 2026
+slug: japan-2026
+start_date: 2026-04-01
+end_date: 2026-04-05
+home_currency: JPY
+destinations:
+  - name: Tokyo
+    lat: 35.6762
+    lng: 139.6503
+bookings:
+  - id: ana-nh203
+    type: flight
+    status: confirmed
+    name: ANA NH203
+    confirmation_code: ABC123
+    provider: ANA
+    date_start: 2026-04-01
+    date_end: 2026-04-01
+    details:
+      airline: ANA
+      flight_number: NH203
+      departure_time: "10:30"
+      arrival_time: "14:00"
+      cabin_class: economy
+    item_ids:
+      - visit-temple
+    attachments:
+      - id: ana-confirmation
+        kind: document
+        filename: ana-confirmation.pdf
+        mime_type: application/pdf
+        file_path: bookings/japan-2026/ana-nh203/ana-confirmation.pdf
+        size_bytes: 1024
+        created_at: "2026-04-01T00:00:00.000Z"
+---
+`
+
 const MALFORMED_TRIP_FILE = `---
 type: trip
 format_version: "1.0"
@@ -160,6 +200,9 @@ const EXISTING_FULL_TRIP: FullTrip = {
   ],
   days: [],
   items: [],
+  bookings: [],
+  booking_links: [],
+  booking_attachments: [],
   tags: [],
 }
 
@@ -208,6 +251,40 @@ describe('ImportService.importTrip()', () => {
       stmt.sql.startsWith('INSERT INTO trips'),
     )
     expect(tripInsert?.params.some((param) => String(param).includes('"map"'))).toBe(true)
+  })
+
+  it('booking input — inserts bookings, links, attachments, and keeps bookings out of trip extra_fields', async () => {
+    const db = makeMockAdapter()
+    const findExistingTrip = vi.fn().mockResolvedValue(null)
+    const service = new ImportService(db, findExistingTrip, existsBySlug)
+
+    const result = await service.importTrip(
+      new Map([
+        ['trip.trkip', BOOKING_TRIP_FILE],
+        ['2026-04-01.trkip', VALID_DAY_FILE],
+      ]),
+    )
+
+    expect(result.status).toBe('success')
+    const [statements] = (db.executeBatch as ReturnType<typeof vi.fn>).mock
+      .calls[0] as [Array<{ sql: string; params: unknown[] }>]
+
+    expect(statements.some((stmt) => stmt.sql.startsWith('INSERT INTO bookings'))).toBe(true)
+    expect(
+      statements.some((stmt) =>
+        stmt.sql.startsWith('INSERT INTO booking_item_links'),
+      ),
+    ).toBe(true)
+    expect(
+      statements.some((stmt) =>
+        stmt.sql.startsWith('INSERT INTO booking_attachments'),
+      ),
+    ).toBe(true)
+
+    const tripInsert = statements.find((stmt) =>
+      stmt.sql.startsWith('INSERT INTO trips'),
+    )
+    expect(tripInsert?.params.some((param) => String(param).includes('"bookings"'))).toBe(false)
   })
 
   it('parse error — malformed lat value → status error, executeBatch never called', async () => {
@@ -412,12 +489,12 @@ describe('ImportService.replaceTrip()', () => {
     const [statements] = (db.executeBatch as ReturnType<typeof vi.fn>).mock
       .calls[0] as [Array<{ sql: string }>]
 
-    // First 5 statements must be DELETEs
-    const deletes = statements.slice(0, 5)
+    // First 9 statements must be DELETEs
+    const deletes = statements.slice(0, 9)
     expect(deletes.every((s) => s.sql.startsWith('DELETE'))).toBe(true)
 
     // Remaining must be INSERTs
-    const inserts = statements.slice(6)
+    const inserts = statements.slice(9)
     expect(inserts.length).toBeGreaterThan(0)
     expect(inserts.every((s) => s.sql.startsWith('INSERT'))).toBe(true)
   })

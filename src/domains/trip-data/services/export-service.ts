@@ -7,11 +7,26 @@ import type {
   FieldMismatch,
 } from '@/domains/trip-data/types/export-types'
 import type { ComplianceWarning } from '@/lib/trkip-format/obsidian/compliance'
-import { reverseMapFolder } from '@/domains/trip-data/mappers/reverse-mapper'
 import { serializeFolder } from '@/lib/trkip-format/serializer/folder-serializer'
 import { parseFolder } from '@/lib/trkip-format/parser/folder-parser'
 import { sanitizeForObsidian } from '@/lib/trkip-format/obsidian/compliance'
 import { MapExportService } from '@/domains/map/services/MapExportService'
+import { reverseMapFolder } from '@/domains/trip-data/mappers/reverse-mapper'
+
+function canonicalize(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map((entry) => canonicalize(entry))
+  }
+  if (value && typeof value === 'object') {
+    return Object.keys(value as Record<string, unknown>)
+      .sort()
+      .reduce<Record<string, unknown>>((acc, key) => {
+        acc[key] = canonicalize((value as Record<string, unknown>)[key])
+        return acc
+      }, {})
+  }
+  return value
+}
 
 export class ExportService {
   readonly #mapExportService = new MapExportService()
@@ -175,6 +190,20 @@ export class ExportService {
           mismatches.push({ file: dayFile, field, expected, actual })
         }
       }
+    }
+
+    const expectedBookings = original.trip.bookings ?? []
+    const parsedBookings = parsed.trip.bookings ?? []
+    if (
+      JSON.stringify(canonicalize(expectedBookings)) !==
+      JSON.stringify(canonicalize(parsedBookings))
+    ) {
+      mismatches.push({
+        file: 'trip.trkip',
+        field: 'bookings',
+        expected: expectedBookings,
+        actual: parsedBookings,
+      })
     }
 
     return { passed: mismatches.length === 0, mismatches }

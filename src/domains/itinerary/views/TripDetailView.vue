@@ -221,36 +221,44 @@ watch(
           </div>
 
           <div
-            class="inline-flex rounded-full border border-slate-200 bg-slate-50 p-1"
+            class="flex items-center gap-2"
           >
-            <button
-              type="button"
-              class="rounded-full px-4 py-2 text-sm font-medium transition-colors"
-              data-view-mode="cards"
-              :aria-pressed="viewMode === 'cards'"
-              :class="
-                viewMode === 'cards'
-                  ? 'bg-slate-900 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              "
-              @click="setViewMode('cards')"
+            <router-link
+              class="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-slate-300 hover:text-slate-900"
+              :to="{ name: 'bookings', params: { slug } }"
             >
-              Cards
-            </button>
-            <button
-              type="button"
-              class="rounded-full px-4 py-2 text-sm font-medium transition-colors"
-              data-view-mode="list"
-              :aria-pressed="viewMode === 'list'"
-              :class="
-                viewMode === 'list'
-                  ? 'bg-slate-900 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              "
-              @click="setViewMode('list')"
-            >
-              List
-            </button>
+              Bookings
+            </router-link>
+            <div class="inline-flex rounded-full border border-slate-200 bg-slate-50 p-1">
+              <button
+                type="button"
+                class="rounded-full px-4 py-2 text-sm font-medium transition-colors"
+                data-view-mode="cards"
+                :aria-pressed="viewMode === 'cards'"
+                :class="
+                  viewMode === 'cards'
+                    ? 'bg-slate-900 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                "
+                @click="setViewMode('cards')"
+              >
+                Cards
+              </button>
+              <button
+                type="button"
+                class="rounded-full px-4 py-2 text-sm font-medium transition-colors"
+                data-view-mode="list"
+                :aria-pressed="viewMode === 'list'"
+                :class="
+                  viewMode === 'list'
+                    ? 'bg-slate-900 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                "
+                @click="setViewMode('list')"
+              >
+                List
+              </button>
+            </div>
           </div>
         </header>
 

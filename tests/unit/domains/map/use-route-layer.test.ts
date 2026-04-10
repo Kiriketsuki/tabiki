@@ -52,7 +52,7 @@ class MockGeoJSONSource {
 
 class MockMap {
   readonly sources = new Map<string, MockGeoJSONSource>()
-  readonly layers = new Map<string, unknown>()
+  readonly layers = new Map<string, { id: string }>()
   readonly handlers = new Map<string, (event: unknown) => void>()
   readonly canvas = document.createElement('canvas')
 
@@ -66,7 +66,7 @@ class MockMap {
     return this.sources.get(id)
   }
 
-  getLayer(id: string): undefined | object {
+  getLayer(id: string): { id: string } | undefined {
     return this.layers.get(id)
   }
 
