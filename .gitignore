@@ -59,4 +59,11 @@ coverage/
 # Local agent artifacts
 .codex
 AGENTS.md
-*-council-merge-pr-*.md
+*.bak
+.council/
+*-council-*.md
+council-fix-manifest.json
+
+# Stray spec files at repo root (specs belong in docs/specs/)
+/*-spec.md
+/FEATURE_SPEC.md

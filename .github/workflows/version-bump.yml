@@ -106,21 +106,24 @@ jobs:
                         if [ -z "$SUFFIX" ]; then
                           SUFFIX="a"
                         else
-                          # Increment suffix as base-26: a..z, aa..az, ba..zz, aaa...
-                          SUFFIX=$(python3 -c "
-def inc(s):
-    chars = list(s)
-    i = len(chars) - 1
-    while i >= 0:
-        if chars[i] == 'z':
-            chars[i] = 'a'
-            i -= 1
-        else:
-            chars[i] = chr(ord(chars[i]) + 1)
-            return ''.join(chars)
-    return 'a' + ''.join(chars)
-print(inc('$SUFFIX'))
-")
+                          # Increment base-26 suffix (a->b, z->aa, az->ba, zz->aaa)
+                          _len=${#SUFFIX}
+                          _result=""
+                          _carry=1
+                          for (( _idx=_len-1; _idx>=0; _idx-- )); do
+                            _ch="${SUFFIX:$_idx:1}"
+                            if [ "$_carry" -eq 1 ] && [ "$_ch" = "z" ]; then
+                              _result="a${_result}"
+                            elif [ "$_carry" -eq 1 ]; then
+                              _next=$(printf "\\x$(printf '%02x' $(( $(printf '%d' "'${_ch}") + 1 )))")
+                              _result="${_next}${_result}"
+                              _carry=0
+                            else
+                              _result="${_ch}${_result}"
+                            fi
+                          done
+                          [ "$_carry" -eq 1 ] && _result="a${_result}"
+                          SUFFIX="$_result"
                         fi
                         NEW_VERSION="$YY.$MAJOR.$MINOR.$PATCH$SUFFIX"
                         ;;

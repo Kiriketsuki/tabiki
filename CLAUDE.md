@@ -4,7 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-trKip Planner — an offline-first trip planning app targeting App Store and Play Store. AI-agnostic with `.trkip` structured interchange format (Obsidian-compatible). Full design spec: `docs/superpowers/specs/2026-03-22-trkip-planner-design.md`.
+trKip Planner — an offline-first trip planning app targeting App Store and Play Store. AI-agnostic with `.trkip` structured interchange format (Obsidian-compatible). Full design spec: `docs/specs/project/2026-03-22-trkip-planner-design.md`.
+
+## Specs & Documentation
+
+All design specs live under `docs/specs/` with a flexible nested hierarchy: `project/` for project-wide, `epic-N-<slug>/` per epic, feature specs nested under their epic as `fN-M-<slug>/`, tasks optionally under features. Naming convention: `YYYY-MM-DD-<scope>-<slug>-design.md` — full rules in `docs/specs/CONVENTIONS.md`. Never place specs in `docs/superpowers/` or the repo root.
 
 ## Tech Stack
 
