@@ -312,11 +312,11 @@ describe('Import integration — full pipeline round-trips', () => {
       .calls[0] as [Array<{ sql: string; params: unknown[] }>]
 
     // First 9 statements must be DELETEs (bookings add three more replace deletes)
-    const firstNine = statements.slice(0, 9)
+    const firstNine = statements.slice(0, 10)
     expect(firstNine.every((s) => s.sql.startsWith('DELETE'))).toBe(true)
 
     // Remaining must be INSERTs
-    const inserts = statements.slice(9)
+    const inserts = statements.slice(10)
     expect(inserts.length).toBeGreaterThan(0)
     expect(inserts.every((s) => s.sql.startsWith('INSERT'))).toBe(true)
   })

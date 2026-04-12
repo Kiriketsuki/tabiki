@@ -9,6 +9,7 @@ import {
   mapBookingLinks,
   mapBookingAttachments,
 } from './booking-mapper'
+import { mapBudget } from '@/domains/budget/mappers/budget-mapper'
 import { MapExportService } from '@/domains/map/services/MapExportService'
 
 const mapExportService = new MapExportService()
@@ -53,6 +54,12 @@ export function mapTripFolder(folder: TripFolder, now: string): MappedEntities {
   const map = folder.trip.map
   const pins = mapExportService.mapBlockToPins(map, trip.slug)
 
+  const budgetSource = (folder.trip as Record<string, unknown>)['budget']
+  const budget =
+    budgetSource != null
+      ? mapBudget(budgetSource as Parameters<typeof mapBudget>[0], trip.slug, now)
+      : undefined
+
   return {
     trip,
     destinations,
@@ -64,6 +71,7 @@ export function mapTripFolder(folder: TripFolder, now: string): MappedEntities {
     pins,
     tags,
     map,
+    ...(budget ?? {}),
   }
 }
 

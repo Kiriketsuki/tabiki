@@ -18,6 +18,10 @@ import type {
   PersistedBookingItemLink,
   PersistedBookingAttachment,
 } from '@/domains/booking/models/persisted'
+import type {
+  PersistedBudgetPlan,
+  PersistedBudgetCategory,
+} from '@/domains/budget/models/persisted'
 import type { TripMapBlock } from '@/lib/trkip-format'
 
 // Re-export TripStatus so consumers of this module don't need a separate import
@@ -43,6 +47,8 @@ export interface MappedEntities {
   readonly pins: readonly PersistedPin[]
   readonly tags: readonly string[]
   readonly map?: TripMapBlock | undefined
+  readonly budget_plan?: PersistedBudgetPlan | undefined
+  readonly budget_categories?: readonly PersistedBudgetCategory[] | undefined
 }
 
 export interface ImportValidation {

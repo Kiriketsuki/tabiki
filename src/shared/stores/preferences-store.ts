@@ -10,6 +10,7 @@ interface Preferences {
   tripViewMode: TripViewMode
   listViewportMode: ListViewportMode
   mapStripHeight: number
+  defaultHomeCurrency: string
 }
 
 const STORAGE_KEY = 'trkip:preferences'
@@ -20,6 +21,7 @@ const DEFAULT_PREFERENCES: Preferences = {
   tripViewMode: 'cards',
   listViewportMode: 'highlight',
   mapStripHeight: DEFAULT_MAP_STRIP_HEIGHT,
+  defaultHomeCurrency: 'USD',
 }
 
 /**
@@ -57,15 +59,15 @@ function readStoredPreferences(): Partial<Preferences> | null {
     ) {
       result.mapStripHeight = obj.mapStripHeight
     }
+    if (typeof obj.defaultHomeCurrency === 'string' && obj.defaultHomeCurrency.length > 0) {
+      result.defaultHomeCurrency = obj.defaultHomeCurrency
+    }
     return Object.keys(result).length > 0 ? result : null
   } catch {
     return null
   }
 }
 
-/**
- * Persists the full preferences object to localStorage.
- */
 function writeStoredPreferences(prefs: Preferences): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs))
@@ -95,6 +97,9 @@ export const usePreferencesStore = defineStore('preferences', () => {
   const mapStripHeight = ref<number>(
     stored?.mapStripHeight ?? DEFAULT_PREFERENCES.mapStripHeight,
   )
+  const defaultHomeCurrency = ref<string>(
+    stored?.defaultHomeCurrency ?? DEFAULT_PREFERENCES.defaultHomeCurrency,
+  )
 
   function persist(): void {
     writeStoredPreferences({
@@ -102,6 +107,7 @@ export const usePreferencesStore = defineStore('preferences', () => {
       tripViewMode: tripViewMode.value,
       listViewportMode: listViewportMode.value,
       mapStripHeight: mapStripHeight.value,
+      defaultHomeCurrency: defaultHomeCurrency.value,
     })
   }
 
@@ -125,14 +131,21 @@ export const usePreferencesStore = defineStore('preferences', () => {
     persist()
   }
 
+  function setDefaultHomeCurrency(currency: string): void {
+    defaultHomeCurrency.value = currency
+    persist()
+  }
+
   return {
     tripCardStyle,
     tripViewMode,
     listViewportMode,
     mapStripHeight,
+    defaultHomeCurrency,
     setTripCardStyle,
     setTripViewMode,
     setListViewportMode,
     setMapStripHeight,
+    setDefaultHomeCurrency,
   }
 })

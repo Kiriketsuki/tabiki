@@ -1,5 +1,6 @@
 import type { TripMapBlock } from './common'
 import type { Booking } from './booking'
+import type { TrkipBudgetPlan } from './budget'
 
 export type TripStatus = 'planning' | 'active' | 'completed'
 
@@ -23,6 +24,8 @@ export interface Trip {
   readonly bookings?: readonly Booking[]
   readonly status?: TripStatus
   readonly map?: TripMapBlock
+  /** Optional budget block — serialised into .trkip frontmatter */
+  readonly budget?: TrkipBudgetPlan
   readonly body: string
   readonly [key: string]: unknown
 }

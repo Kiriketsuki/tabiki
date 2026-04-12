@@ -11,6 +11,10 @@ import {
   bookingItemLinkToRow,
   bookingAttachmentToRow,
 } from '@/domains/booking/mappers/row-fns'
+import {
+  budgetPlanToRow,
+  budgetCategoryToRow,
+} from '@/domains/budget/mappers/budget-mapper'
 
 export interface SqlStatement {
   sql: string
@@ -92,6 +96,16 @@ export function buildInsertStatements(
     )
   }
 
+  // 10. Budget plan
+  if (entities.budget_plan) {
+    statements.push(buildInsert('budget_plans', budgetPlanToRow(entities.budget_plan)))
+  }
+
+  // 11. Budget categories
+  for (const cat of entities.budget_categories ?? []) {
+    statements.push(buildInsert('budget_categories', budgetCategoryToRow(cat)))
+  }
+
   return statements
 }
 
@@ -117,6 +131,7 @@ export function buildReplaceStatements(
     },
     { sql: 'DELETE FROM days WHERE trip_id = ?', params: [slug] },
     { sql: 'DELETE FROM destinations WHERE trip_id = ?', params: [slug] },
+    { sql: 'DELETE FROM budget_plans WHERE trip_id = ?', params: [slug] },
     { sql: 'DELETE FROM trips WHERE id = ?', params: [slug] },
   ]
 

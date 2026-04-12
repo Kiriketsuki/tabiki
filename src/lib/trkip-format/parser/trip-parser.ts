@@ -1,5 +1,6 @@
 // src/lib/trkip-format/parser/trip-parser.ts
 import type { Trip } from '../types/trip'
+import type { TrkipBudgetPlan } from '../types/budget'
 import type { ParseResult, ValidationIssue } from '../types/common'
 import type { FrontmatterResult } from './frontmatter'
 import { parseFrontmatter } from './frontmatter'
@@ -17,6 +18,7 @@ const KNOWN_TRIP_FIELDS = new Set([
   'bookings',
   'map',
   'status',
+  'budget',
 ])
 
 /**
@@ -80,6 +82,7 @@ export function parseTrip(
     end_date: fm.data.end_date as string,
     home_currency: fm.data.home_currency as string,
     destinations: fm.data.destinations as Trip['destinations'],
+    ...(fm.data.budget !== undefined ? { budget: fm.data.budget as TrkipBudgetPlan } : {}),
     body: fm.body,
   }
 

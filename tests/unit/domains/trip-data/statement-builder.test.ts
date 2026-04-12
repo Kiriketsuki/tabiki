@@ -314,11 +314,11 @@ describe('buildReplaceStatements()', () => {
     const stmts = buildReplaceStatements('japan-2026', fullEntities)
     const deletes = stmts.filter((s) => s.sql.startsWith('DELETE'))
     const firstInsertIndex = stmts.findIndex((s) => s.sql.startsWith('INSERT'))
-    expect(deletes).toHaveLength(9)
-    expect(firstInsertIndex).toBe(9)
+    expect(deletes).toHaveLength(10)
+    expect(firstInsertIndex).toBe(10)
   })
 
-  it('DELETE statements respect FK order: tags → pins → bookings → items → days → destinations → trips', () => {
+  it('DELETE statements respect FK order: tags → pins → bookings → items → days → destinations → budget_plans → trips', () => {
     const stmts = buildReplaceStatements('japan-2026', fullEntities)
     expect(stmts[0].sql).toMatch(/DELETE FROM trip_tags/)
     expect(stmts[1].sql).toMatch(/DELETE FROM pins/)
@@ -328,13 +328,14 @@ describe('buildReplaceStatements()', () => {
     expect(stmts[5].sql).toMatch(/DELETE FROM items/)
     expect(stmts[6].sql).toMatch(/DELETE FROM days/)
     expect(stmts[7].sql).toMatch(/DELETE FROM destinations/)
-    expect(stmts[8].sql).toMatch(/DELETE FROM trips/)
+    expect(stmts[8].sql).toMatch(/DELETE FROM budget_plans/)
+    expect(stmts[9].sql).toMatch(/DELETE FROM trips/)
   })
 
   it('all DELETE params use the provided slug', () => {
     const slug = 'japan-2026'
     const stmts = buildReplaceStatements(slug, fullEntities)
-    const deletes = stmts.slice(0, 9)
+    const deletes = stmts.slice(0, 10)
     for (const stmt of deletes) {
       expect(stmt.params[0]).toBe(slug)
     }
@@ -348,20 +349,20 @@ describe('buildReplaceStatements()', () => {
   it('INSERT statements follow the DELETEs and match buildInsertStatements output', () => {
     const slug = 'japan-2026'
     const stmts = buildReplaceStatements(slug, fullEntities)
-    const insertPart = stmts.slice(9)
+    const insertPart = stmts.slice(10)
     const expected = buildInsertStatements(fullEntities)
     expect(insertPart).toEqual(expected)
   })
 
-  it('total count = 9 DELETEs + insert count', () => {
+  it('total count = 10 DELETEs + insert count', () => {
     const insertCount = buildInsertStatements(fullEntities).length
     const stmts = buildReplaceStatements('japan-2026', fullEntities)
-    expect(stmts).toHaveLength(9 + insertCount)
+    expect(stmts).toHaveLength(10 + insertCount)
   })
 
   it('uses slug param for trips DELETE (WHERE id = ?)', () => {
     const stmts = buildReplaceStatements('japan-2026', fullEntities)
-    const tripsDelete = stmts[8]
+    const tripsDelete = stmts[9]
     expect(tripsDelete.sql).toBe('DELETE FROM trips WHERE id = ?')
     expect(tripsDelete.params[0]).toBe('japan-2026')
   })

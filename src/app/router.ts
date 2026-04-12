@@ -13,6 +13,7 @@ const TripDetailView = () => import('@/domains/itinerary/views/TripDetailView.vu
 const BookingListView = () => import('@/domains/booking/views/BookingListView.vue')
 const BookingDetailView = () =>
   import('@/domains/booking/views/BookingDetailView.vue')
+const BudgetView = () => import('@/domains/budget/views/BudgetView.vue')
 
 export const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -29,6 +30,7 @@ export const router = createRouter({
       name: 'booking-detail',
       component: BookingDetailView,
     },
+    { path: '/trips/:slug/budget', name: 'budget', component: BudgetView },
     { path: '/map', name: 'map', component: MapView, meta: { tabIndex: 1 } },
     {
       path: '/settings',

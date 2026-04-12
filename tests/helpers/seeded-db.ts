@@ -17,6 +17,10 @@ export interface SeedData {
   readonly booking_item_links?: readonly SeedRow[]
   readonly booking_attachments?: readonly SeedRow[]
   readonly pins?: readonly SeedRow[]
+  readonly budget_plans?: readonly SeedRow[]
+  readonly budget_categories?: readonly SeedRow[]
+  readonly booking_budget_overrides?: readonly SeedRow[]
+  readonly exchange_rate_cache?: readonly SeedRow[]
 }
 
 export type SeedTables = Record<string, SeedRow[]>
@@ -49,6 +53,10 @@ export function buildSeedTables(seed: Partial<SeedData> | SeedTables): SeedTable
     booking_item_links: [...(seed.booking_item_links ?? [])].map(cloneRow),
     booking_attachments: [...(seed.booking_attachments ?? [])].map(cloneRow),
     pins: [...(seed.pins ?? [])].map(cloneRow),
+    budget_plans: [...(seed.budget_plans ?? [])].map(cloneRow),
+    budget_categories: [...(seed.budget_categories ?? [])].map(cloneRow),
+    booking_budget_overrides: [...(seed.booking_budget_overrides ?? [])].map(cloneRow),
+    exchange_rate_cache: [...(seed.exchange_rate_cache ?? [])].map(cloneRow),
   }
 }
 
@@ -228,11 +236,49 @@ function hasDuplicateRow(tableName: string, rows: readonly SeedRow[], row: SeedR
     )
   }
 
+  if (tableName === 'booking_budget_overrides') {
+    return rows.some((existing) => existing['booking_id'] === row['booking_id'])
+  }
+
+  if (tableName === 'exchange_rate_cache') {
+    return rows.some(
+      (existing) =>
+        existing['base_currency'] === row['base_currency']
+        && existing['target_currency'] === row['target_currency'],
+    )
+  }
+
   if ('id' in row) {
     return rows.some((existing) => existing['id'] === row['id'])
   }
 
   return false
+}
+
+function removeConflictingRow(tableName: string, rows: SeedRow[], row: SeedRow): SeedRow[] {
+  if (tableName === 'booking_item_links') {
+    return rows.filter(
+      (existing) =>
+        !(existing['booking_id'] === row['booking_id'] && existing['item_id'] === row['item_id']),
+    )
+  }
+
+  if (tableName === 'booking_budget_overrides') {
+    return rows.filter((existing) => existing['booking_id'] !== row['booking_id'])
+  }
+
+  if (tableName === 'exchange_rate_cache') {
+    return rows.filter(
+      (existing) =>
+        !(existing['base_currency'] === row['base_currency'] && existing['target_currency'] === row['target_currency']),
+    )
+  }
+
+  if ('id' in row) {
+    return rows.filter((existing) => existing['id'] !== row['id'])
+  }
+
+  return rows
 }
 
 function executeSelect(
@@ -275,12 +321,13 @@ function executeInsert(
   params: readonly unknown[],
 ): void {
   const match = sql.match(
-    /^INSERT(?:\s+OR\s+IGNORE)?\s+INTO\s+(\w+)\s*\(([^)]+)\)\s*VALUES\s*\([^)]+\)$/i,
+    /^INSERT(?:\s+OR\s+(IGNORE|REPLACE))?\s+INTO\s+(\w+)\s*\(([^)]+)\)\s*VALUES\s*\([^)]+\)$/i,
   )
   if (!match) return
 
-  const tableName = match[1].toLowerCase()
-  const columns = match[2].split(',').map((column) => column.trim())
+  const conflictAction = (match[1] ?? '').toUpperCase()
+  const tableName = match[2].toLowerCase()
+  const columns = match[3].split(',').map((column) => column.trim())
   const row: SeedRow = {}
 
   columns.forEach((column, index) => {
@@ -291,8 +338,14 @@ function executeInsert(
     tables[tableName] = []
   }
 
-  if (/^INSERT\s+OR\s+IGNORE/i.test(sql) && hasDuplicateRow(tableName, tables[tableName], row)) {
+  const isDuplicate = hasDuplicateRow(tableName, tables[tableName], row)
+
+  if (conflictAction === 'IGNORE' && isDuplicate) {
     return
+  }
+
+  if (conflictAction === 'REPLACE' && isDuplicate) {
+    tables[tableName] = removeConflictingRow(tableName, tables[tableName], row)
   }
 
   tables[tableName].push(row)

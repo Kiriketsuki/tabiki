@@ -15,6 +15,12 @@ import {
   bookingFromRow,
   bookingItemLinkFromRow,
 } from '@/domains/booking/mappers/row-fns'
+import type {
+  PersistedBudgetPlan,
+  PersistedBudgetCategory,
+} from '@/domains/budget/models/persisted'
+import type { BudgetCategory } from '@/domains/budget/models/budget-types'
+import { isBudgetCategory } from '@/domains/budget/models/budget-types'
 
 export class TripRepository extends BaseRepository<PersistedTrip> {
   readonly tableName = 'trips'
@@ -157,6 +163,26 @@ export class TripRepository extends BaseRepository<PersistedTrip> {
       ),
       pins: pinRows.map((row) => pinFromRow(row)),
       tags: tagRows.map((r) => r['tag'] as string),
+      ...await this.loadBudget(slug),
+    }
+  }
+
+  private async loadBudget(
+    tripId: string,
+  ): Promise<{ budget_plan?: PersistedBudgetPlan; budget_categories?: readonly PersistedBudgetCategory[] }> {
+    const planRows = await this.db.execute(
+      `SELECT * FROM budget_plans WHERE trip_id = ? LIMIT 1`,
+      [tripId],
+    )
+    if (planRows.length === 0) return {}
+    const plan = budgetPlanFromRow(planRows[0])
+    const categoryRows = await this.db.execute(
+      `SELECT * FROM budget_categories WHERE plan_id = ? ORDER BY category`,
+      [plan.id],
+    )
+    return {
+      budget_plan: plan,
+      budget_categories: categoryRows.map(budgetCategoryFromRow),
     }
   }
 }
@@ -230,5 +256,27 @@ export function itemFromRow(row: SqliteAdapterRow): PersistedItem {
           currency: row['cost_currency'] as string,
         }
       : undefined,
+  }
+}
+
+function budgetPlanFromRow(row: SqliteAdapterRow): PersistedBudgetPlan {
+  return {
+    id: row['id'] as string,
+    trip_id: row['trip_id'] as string,
+    home_currency: row['home_currency'] as string,
+    total_amount: row['total_amount'] as number,
+    created_at: row['created_at'] as string,
+    updated_at: row['updated_at'] as string,
+  }
+}
+
+function budgetCategoryFromRow(row: SqliteAdapterRow): PersistedBudgetCategory {
+  const rawCategory = row['category']
+  return {
+    id: row['id'] as string,
+    plan_id: row['plan_id'] as string,
+    category: isBudgetCategory(rawCategory) ? rawCategory : ('misc' as BudgetCategory),
+    allocated_amount: row['allocated_amount'] as number,
+    currency: row['currency'] as string,
   }
 }

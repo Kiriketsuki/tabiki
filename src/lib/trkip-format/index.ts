@@ -59,6 +59,11 @@ export { serializeFolder } from './serializer/folder-serializer'
 export { sanitizeForObsidian } from './obsidian/compliance'
 export type { ComplianceWarning, ComplianceResult } from './obsidian/compliance'
 
+export type {
+  TrkipBudgetPlan,
+  TrkipBudgetCategoryAllocation,
+  TrkipBudgetCategory,
+} from './types'
 export { validateTrip, validateDay, validateFolder } from './validator/validate'
 export type { ValidationRule } from './validator/types'
 export {

@@ -489,12 +489,12 @@ describe('ImportService.replaceTrip()', () => {
     const [statements] = (db.executeBatch as ReturnType<typeof vi.fn>).mock
       .calls[0] as [Array<{ sql: string }>]
 
-    // First 9 statements must be DELETEs
-    const deletes = statements.slice(0, 9)
+    // First 10 statements must be DELETEs
+    const deletes = statements.slice(0, 10)
     expect(deletes.every((s) => s.sql.startsWith('DELETE'))).toBe(true)
 
     // Remaining must be INSERTs
-    const inserts = statements.slice(9)
+    const inserts = statements.slice(10)
     expect(inserts.length).toBeGreaterThan(0)
     expect(inserts.every((s) => s.sql.startsWith('INSERT'))).toBe(true)
   })

@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
+import type { BudgetSummary } from '@/domains/budget/models/persisted'
+import BookingBudgetPill from '@/domains/budget/components/BookingBudgetPill.vue'
 
 const props = defineProps<{
   booking: PersistedBooking
   linkedItemCount?: number
   attachmentCount?: number
+  summary?: BudgetSummary | null
 }>()
 
 const emit = defineEmits<{
@@ -205,5 +208,11 @@ const detailBadges = computed(() => {
         {{ attachmentCount ?? 0 }} attachments
       </span>
     </div>
+
+    <BookingBudgetPill
+      v-if="props.summary !== undefined"
+      :booking="booking"
+      :summary="props.summary ?? null"
+    />
   </article>
 </template>

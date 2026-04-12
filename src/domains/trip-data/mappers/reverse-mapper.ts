@@ -14,8 +14,13 @@ import type {
   PersistedBookingAttachment,
   PersistedBookingItemLink,
 } from '@/domains/booking/models/persisted'
+import type {
+  PersistedBudgetPlan,
+  PersistedBudgetCategory,
+} from '@/domains/budget/models/persisted'
 import type { ExportOptions } from '@/domains/trip-data/types/export-types'
 import { reverseMapBooking } from './booking-mapper'
+import { reverseMapBudget } from '@/domains/budget/mappers/budget-mapper'
 
 function reverseMapDestination(dest: PersistedDestination): Destination {
   const knownPersistedKeys = new Set(['id', 'trip_id', 'sort_order'])
@@ -38,6 +43,8 @@ export function reverseMapTrip(
   trip: PersistedTrip,
   destinations: readonly PersistedDestination[],
   tags: readonly string[],
+  budgetPlan?: PersistedBudgetPlan,
+  budgetCategories?: readonly PersistedBudgetCategory[],
 ): Trip {
   const knownPersistedKeys = new Set([
     'id',
@@ -78,10 +85,11 @@ export function reverseMapTrip(
     body: trip.body,
   }
 
-  if (tags.length > 0) {
-    return { ...result, tags }
+  const withTags = tags.length > 0 ? { ...result, tags } : result
+  if (budgetPlan && budgetCategories) {
+    return { ...withTags, budget: reverseMapBudget(budgetPlan, budgetCategories) }
   }
-  return result
+  return withTags
 }
 
 export function reverseMapItem(item: PersistedItem): Item {
@@ -202,6 +210,8 @@ export function reverseMapFolder(
     fullTrip.trip,
     fullTrip.destinations,
     fullTrip.tags,
+    fullTrip.budget_plan,
+    fullTrip.budget_categories,
   )
 
   const itemsByDay = new Map<string, PersistedItem[]>()

@@ -6,6 +6,10 @@ import type {
   PersistedBookingAttachment,
   PersistedBookingItemLink,
 } from '@/domains/booking/models/persisted'
+import type {
+  PersistedBudgetPlan,
+  PersistedBudgetCategory,
+} from '@/domains/budget/models/persisted'
 
 export interface PersistedTrip {
   readonly id: string
@@ -55,4 +59,6 @@ export interface FullTrip {
   readonly booking_attachments?: readonly PersistedBookingAttachment[]
   readonly pins?: readonly PersistedPin[]
   readonly tags: readonly string[]
+  readonly budget_plan?: PersistedBudgetPlan
+  readonly budget_categories?: readonly PersistedBudgetCategory[]
 }

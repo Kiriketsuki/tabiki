@@ -43,6 +43,7 @@ describe('usePreferencesStore', () => {
         tripViewMode: 'list',
         listViewportMode: 'filter',
         mapStripHeight: 402,
+        defaultHomeCurrency: 'USD',
       }),
     )
   })

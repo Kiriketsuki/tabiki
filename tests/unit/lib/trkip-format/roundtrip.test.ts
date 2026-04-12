@@ -174,3 +174,73 @@ describe('roundtrip', () => {
     expect(second.data!.bookings).toEqual(first.data!.bookings)
   })
 })
+
+// ─── Budget round-trip ───────────────────────────────────────────────────────
+
+const TRIP_WITH_BUDGET_RAW = `---
+type: trip
+format_version: "1.0"
+name: Budget Roundtrip
+slug: budget-roundtrip
+start_date: 2027-06-01
+end_date: 2027-06-14
+home_currency: SGD
+destinations:
+  - name: Tokyo
+    lat: 35.67
+    lng: 139.65
+budget:
+  home_currency: SGD
+  total_amount: 5000
+  categories:
+    - category: flights
+      allocated_amount: 1200
+    - category: hotels
+      allocated_amount: 2000
+    - category: food
+      allocated_amount: 900
+    - category: activities
+      allocated_amount: 600
+    - category: misc
+      allocated_amount: 300
+---
+`
+
+describe('budget round-trip', () => {
+  it('parses a trip with a budget block', () => {
+    const result = parseTrip(TRIP_WITH_BUDGET_RAW)
+    expect(result.data).not.toBeNull()
+    expect(result.data?.budget).toBeDefined()
+    expect(result.data?.budget?.home_currency).toBe('SGD')
+    expect(result.data?.budget?.total_amount).toBe(5000)
+    expect(result.data?.budget?.categories).toHaveLength(5)
+    expect(result.data?.budget?.categories[0].category).toBe('flights')
+    expect(result.data?.budget?.categories[0].allocated_amount).toBe(1200)
+  })
+
+  it('serialises budget back into YAML frontmatter', () => {
+    const result = parseTrip(TRIP_WITH_BUDGET_RAW)
+    const trip = result.data!
+    const serialised = serializeTrip(trip)
+    expect(serialised).toContain('budget:')
+    expect(serialised).toContain('home_currency: SGD')
+    expect(serialised).toContain('total_amount: 5000')
+    expect(serialised).toContain('allocated_amount: 1200')
+  })
+
+  it('re-parses serialised budget intact (full round-trip)', () => {
+    const parsed = parseTrip(TRIP_WITH_BUDGET_RAW)
+    const serialised = serializeTrip(parsed.data!)
+    const reParsed = parseTrip(serialised)
+    expect(reParsed.data?.budget?.home_currency).toBe('SGD')
+    expect(reParsed.data?.budget?.total_amount).toBe(5000)
+    expect(reParsed.data?.budget?.categories).toHaveLength(5)
+  })
+
+  it('parses a trip without a budget block without emitting an unknown-field warning', () => {
+    const result = parseTrip(TRIP_RAW)
+    expect(result.data?.budget).toBeUndefined()
+    const budgetWarning = result.validation.warnings.find((w) => w.field === 'budget')
+    expect(budgetWarning).toBeUndefined()
+  })
+})

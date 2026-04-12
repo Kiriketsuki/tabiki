@@ -28,3 +28,4 @@ export type {
   RestaurantDetails,
   GenericDetails,
 } from './booking'
+export type { TrkipBudgetPlan, TrkipBudgetCategoryAllocation, TrkipBudgetCategory } from './budget'
