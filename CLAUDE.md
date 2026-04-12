@@ -28,9 +28,9 @@ BDD + TDD. Write Gherkin `.feature` files first, then red-green-refactor. Domain
 | 3: Interactive Map                  | #4    | #13 | `epic/4-epic-interactive-map`                     |
 | 4: Booking Management               | #5    | #14 | `epic/5-epic-booking-management`                  |
 | 5: Budget & Money                   | #6    | #15 | `epic/6-epic-budget-money`                        |
-| 6: Live Trip Mode                   | #7    | #16 | `epic/7-epic-live-trip-mode`                      |
-| 7: Cloud Sync & Accounts            | #8    | #17 | `epic/8-epic-cloud-sync-accounts`                 |
-| 8: Sharing & Community              | #9    | #18 | `epic/9-epic-sharing-community`                   |
+| 6: Live Trip Mode                   | #7    | #140 | `epic/7-epic-live-trip-mode`                    |
+| 7: Cloud Sync & Accounts            | #8    | #141 | `epic/8-epic-cloud-sync-accounts`               |
+| 8: Sharing & Community              | #9    | #142 | `epic/9-epic-sharing-community`                 |
 
 ## Versioning
 
