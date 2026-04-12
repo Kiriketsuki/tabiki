@@ -4,7 +4,7 @@
 ![Type Check](https://github.com/Kiriketsuki/trKip-planner/actions/workflows/ci-type-check.yml/badge.svg?branch=main)
 ![Unit Tests](https://github.com/Kiriketsuki/trKip-planner/actions/workflows/ci-unit.yml/badge.svg?branch=main)
 ![BDD Tests](https://github.com/Kiriketsuki/trKip-planner/actions/workflows/ci-bdd.yml/badge.svg?branch=main)
-![Version](https://img.shields.io/badge/version-26.6.0.2-blue)
+![Version](https://img.shields.io/badge/version-26.6.0.3-blue)
 
 An offline-first trip planning app targeting iOS and Android. Built around the `.trkip` interchange format — Obsidian-compatible markdown with YAML frontmatter. AI-agnostic: no cloud account required, your data stays local.
 

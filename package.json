@@ -1,6 +1,6 @@
 {
   "name": "trkip-planner",
-  "version": "26.6.0.2",
+  "version": "26.6.0.3",
   "private": true,
   "type": "module",
   "scripts": {
