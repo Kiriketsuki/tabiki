@@ -67,3 +67,5 @@ council-fix-manifest.json
 # Stray spec files at repo root (specs belong in docs/specs/)
 /*-spec.md
 /FEATURE_SPEC.md
+.playwright-mcp/
+map-fixed.png

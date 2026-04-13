@@ -1,8 +1,5 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import {
-  SqliteAdapter,
-  UnsupportedBrowserError,
-} from '@/shared/db/SqliteAdapter'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { SqliteAdapter } from '@/shared/db/SqliteAdapter'
 
 // ---- Mock dynamic imports -----------------------------------------------
 // These must be declared before any imports that might trigger them.
@@ -16,8 +13,8 @@ vi.mock('wa-sqlite/dist/wa-sqlite-async.mjs', () => ({
   default: vi.fn(),
 }))
 
-vi.mock('wa-sqlite/src/examples/OriginPrivateFileSystemVFS.js', () => ({
-  OriginPrivateFileSystemVFS: vi.fn(),
+vi.mock('@/shared/db/vfs/IDBMinimalVFS.js', () => ({
+  IDBMinimalVFS: vi.fn(),
 }))
 
 // ---- Shared mock sqlite3 handle -----------------------------------------
@@ -27,24 +24,6 @@ const mockSqlite3 = {
   open_v2: vi.fn(),
   execWithParams: vi.fn(),
   exec: vi.fn(),
-}
-
-// ---- Helper: configure happy-path navigator.storage ---------------------
-
-function stubStorageWithOpfs(): void {
-  Object.defineProperty(navigator, 'storage', {
-    value: { getDirectory: vi.fn().mockResolvedValue({}) },
-    configurable: true,
-    writable: true,
-  })
-}
-
-function stubStorageWithoutOpfs(): void {
-  Object.defineProperty(navigator, 'storage', {
-    value: {},
-    configurable: true,
-    writable: true,
-  })
 }
 
 // ---- Tests --------------------------------------------------------------
@@ -66,43 +45,17 @@ describe('SqliteAdapter', () => {
     const waFactory = await import('wa-sqlite/dist/wa-sqlite-async.mjs')
     vi.mocked(waFactory.default).mockResolvedValue({})
 
-    const { OriginPrivateFileSystemVFS } =
-      await import('wa-sqlite/src/examples/OriginPrivateFileSystemVFS.js')
-    vi.mocked(OriginPrivateFileSystemVFS).mockImplementation(
+    const { IDBMinimalVFS } =
+      await import('@/shared/db/vfs/IDBMinimalVFS.js')
+    vi.mocked(IDBMinimalVFS).mockImplementation(
       () => ({}) as never,
     )
 
-    // Default: OPFS available
-    stubStorageWithOpfs()
-  })
-
-  afterEach(() => {
-    // Restore navigator.storage to whatever jsdom provides
-    // (delete the property override so the prototype value shines through)
-    try {
-      Object.defineProperty(navigator, 'storage', {
-        value: window.navigator.storage,
-        configurable: true,
-        writable: true,
-      })
-    } catch {
-      // ignore — some environments don't allow this
-    }
   })
 
   // ---- init() -----------------------------------------------------------
 
   describe('init()', () => {
-    it('throws UnsupportedBrowserError when navigator.storage.getDirectory is absent', async () => {
-      stubStorageWithoutOpfs()
-      const adapter = new SqliteAdapter()
-
-      await expect(adapter.init()).rejects.toThrow(UnsupportedBrowserError)
-      await expect(adapter.init()).rejects.toThrow(
-        'OPFS is not available in this browser.',
-      )
-    })
-
     it('resolves on happy path', async () => {
       const adapter = new SqliteAdapter()
       await expect(adapter.init()).resolves.toBeUndefined()
@@ -123,11 +76,7 @@ describe('SqliteAdapter', () => {
       await adapter.init()
 
       expect(mockSqlite3.vfs_register).toHaveBeenCalledTimes(1)
-      expect(mockSqlite3.open_v2).toHaveBeenCalledWith(
-        'trkip.db',
-        undefined,
-        'opfs',
-      )
+      expect(mockSqlite3.open_v2).toHaveBeenCalledWith('trkip.db')
     })
   })
 

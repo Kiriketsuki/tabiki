@@ -151,7 +151,7 @@ onUnmounted(() => {
   <div class="relative h-full min-h-0 overflow-hidden">
     <div
       ref="containerRef"
-      class="absolute inset-0"
+      class="absolute inset-0 h-full w-full"
       data-map-canvas="true"
       :aria-label="ariaLabel"
     />

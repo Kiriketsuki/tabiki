@@ -1,11 +1,11 @@
 /**
- * SqliteAdapter — thin wrapper around wa-sqlite with OPFS backend.
+ * SqliteAdapter — thin wrapper around wa-sqlite with IndexedDB backend.
  *
  * Provides:
  *   - execute()       parameterized query → rows
  *   - executeBatch()  multiple statements in a single transaction
  *   - getDatabase()   raw db handle (migration runner only)
- *   - init()          initializes wa-sqlite with OPFS VFS
+ *   - init()          initializes wa-sqlite with IDBBatchAtomicVFS
  *
  * Security note: ALL queries MUST be parameterized. String interpolation
  * into SQL is forbidden — pass values through the `params` argument only.
@@ -15,7 +15,7 @@ import type { InjectionKey } from 'vue'
 
 // ---- wa-sqlite dynamic imports ----------------------------------------
 // These are loaded lazily so the adapter can be unit-tested without WASM.
-// The OPFS VFS requires SharedArrayBuffer + cross-origin isolation headers.
+// IDBBatchAtomicVFS uses IndexedDB — works on the main thread without workers.
 
 export type SqliteAdapterRow = Record<string, unknown>
 
@@ -38,23 +38,18 @@ export class SqliteAdapter implements ISqliteAdapter {
   #db: number | null = null
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   #sqlite3: any = null
+  #queue: Promise<unknown> = Promise.resolve()
 
   /**
-   * Initialize the SQLite engine with the OPFS backend.
+   * Initialize the SQLite engine with the IndexedDB backend.
    *
    * Must be called once before any query methods. Calling again is a no-op.
    *
-   * Throws `UnsupportedBrowserError` when OPFS is unavailable.
+   * Throws if the browser does not support IndexedDB or WebAssembly.
    */
   async init(): Promise<void> {
     if (this.#db !== null) {
       return
-    }
-
-    if (!('storage' in navigator) || !navigator.storage.getDirectory) {
-      throw new UnsupportedBrowserError(
-        'OPFS is not available in this browser.',
-      )
     }
 
     // Dynamic imports keep the WASM bundle out of the main chunk and allow
@@ -62,20 +57,20 @@ export class SqliteAdapter implements ISqliteAdapter {
     const [
       SQLite,
       { default: SQLiteESMFactory },
-      { OriginPrivateFileSystemVFS },
+      { IDBMinimalVFS },
     ] = await Promise.all([
       import('wa-sqlite'),
       import('wa-sqlite/dist/wa-sqlite-async.mjs'),
-      import('wa-sqlite/src/examples/OriginPrivateFileSystemVFS.js'),
+      import('@/shared/db/vfs/IDBMinimalVFS.js'),
     ])
 
     const module = await SQLiteESMFactory()
     this.#sqlite3 = SQLite.Factory(module)
 
-    const vfs = new OriginPrivateFileSystemVFS()
+    const vfs = new IDBMinimalVFS('trkip-vfs')
     await this.#sqlite3.vfs_register(vfs, true)
 
-    this.#db = await this.#sqlite3.open_v2('trkip.db', undefined, 'opfs')
+    this.#db = await this.#sqlite3.open_v2('trkip.db')
   }
 
   /**
@@ -91,9 +86,10 @@ export class SqliteAdapter implements ISqliteAdapter {
   ): Promise<SqliteAdapterRow[]> {
     this.#assertReady()
 
-    const result = await this.#sqlite3.execWithParams(this.#db, sql, params)
-
-    return this.#toRows(result.rows, result.columns)
+    return this.#enqueue(async () => {
+      const result = await this.#sqlite3.execWithParams(this.#db, sql, params)
+      return this.#toRows(result.rows, result.columns)
+    })
   }
 
   /**
@@ -107,16 +103,18 @@ export class SqliteAdapter implements ISqliteAdapter {
   ): Promise<void> {
     this.#assertReady()
 
-    await this.#sqlite3.exec(this.#db, 'BEGIN')
-    try {
-      for (const { sql, params = [] } of statements) {
-        await this.#sqlite3.execWithParams(this.#db, sql, params)
+    return this.#enqueue(async () => {
+      await this.#sqlite3.exec(this.#db, 'BEGIN')
+      try {
+        for (const { sql, params = [] } of statements) {
+          await this.#sqlite3.execWithParams(this.#db, sql, params)
+        }
+        await this.#sqlite3.exec(this.#db, 'COMMIT')
+      } catch (err) {
+        await this.#sqlite3.exec(this.#db, 'ROLLBACK')
+        throw err
       }
-      await this.#sqlite3.exec(this.#db, 'COMMIT')
-    } catch (err) {
-      await this.#sqlite3.exec(this.#db, 'ROLLBACK')
-      throw err
-    }
+    })
   }
 
   /**
@@ -133,6 +131,17 @@ export class SqliteAdapter implements ISqliteAdapter {
   }
 
   // ---- private helpers -------------------------------------------------
+
+  /**
+   * Serialize all DB operations through a single queue. wa-sqlite's
+   * Asyncify stack does not support concurrent async operations — two
+   * overlapping execWithParams calls corrupt the WASM memory.
+   */
+  #enqueue<T>(fn: () => Promise<T>): Promise<T> {
+    const task = this.#queue.then(fn, () => fn())
+    this.#queue = task.catch(() => {})
+    return task
+  }
 
   #assertReady(): void {
     if (this.#db === null || this.#sqlite3 === null) {

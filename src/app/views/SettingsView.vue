@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { useThemeStore } from '@/shared/theme/useThemeStore'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
 import type { ThemeChoice } from '@/shared/theme/useThemeStore'
@@ -6,6 +7,21 @@ import type { TripCardStyle } from '@/shared/stores/preferences-store'
 
 const theme = useThemeStore()
 const prefs = usePreferencesStore()
+const wiping = ref(false)
+
+async function wipeDatabase(): Promise<void> {
+  if (!confirm('This will delete ALL trips and data. Are you sure?')) return
+  wiping.value = true
+  try {
+    const dbs = await indexedDB.databases()
+    for (const db of dbs) {
+      if (db.name) indexedDB.deleteDatabase(db.name)
+    }
+    window.location.reload()
+  } catch {
+    wiping.value = false
+  }
+}
 
 const themeOptions: { value: ThemeChoice; label: string }[] = [
   { value: 'light', label: 'Light' },
@@ -59,6 +75,18 @@ const cardStyleOptions: { value: TripCardStyle; label: string }[] = [
           {{ option.label }}
         </button>
       </div>
+    </section>
+
+    <section class="mb-8">
+      <h2 class="mb-3 text-lg font-semibold text-gray-800">Danger Zone</h2>
+      <button
+        class="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+        :disabled="wiping"
+        @click="wipeDatabase"
+      >
+        {{ wiping ? 'Wiping...' : 'Wipe Database' }}
+      </button>
+      <p class="mt-2 text-xs text-gray-500">Deletes all local data and reloads the app.</p>
     </section>
   </div>
 </template>

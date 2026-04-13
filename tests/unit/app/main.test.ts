@@ -20,6 +20,25 @@ vi.mock('@/app/router', () => ({
   router: { install: vi.fn() },
 }))
 
+vi.mock('@/shared/db/SqliteAdapter', () => ({
+  SqliteAdapter: vi.fn(() => ({
+    init: vi.fn().mockResolvedValue(undefined),
+  })),
+}))
+
+vi.mock('@/shared/db/MigrationRunner', () => ({
+  MigrationRunner: vi.fn(() => ({
+    run: vi.fn().mockResolvedValue(undefined),
+  })),
+}))
+
+vi.mock('@/domains/trip/repositories/TripRepository', () => ({
+  TripRepository: vi.fn(() => ({
+    findWithEverything: vi.fn(),
+    findById: vi.fn(),
+  })),
+}))
+
 describe('main.ts', () => {
   beforeEach(() => {
     vi.clearAllMocks()

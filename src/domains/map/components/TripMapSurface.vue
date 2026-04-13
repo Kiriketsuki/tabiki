@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { computed, inject, markRaw, onUnmounted, ref, shallowRef, watch } from 'vue'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type {
@@ -280,7 +280,7 @@ function handleMapReady(map: MapLibreMap): void {
   if (mapInstance.value) {
     mapInstance.value.off('moveend', onMoveEnd)
   }
-  mapInstance.value = map
+  mapInstance.value = markRaw(map)
   map.on('moveend', onMoveEnd)
 }
 

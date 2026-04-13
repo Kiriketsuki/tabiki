@@ -1,11 +1,39 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { RouterView, RouterLink, useRoute } from 'vue-router'
+import { ref, inject } from 'vue'
+import { RouterView, RouterLink, useRoute, useRouter } from 'vue-router'
 import { useTabDirection } from '../composables/useTabDirection'
+import { DB_KEY } from '@/domains/trip-data/injection-keys'
+import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 
 const route = useRoute()
+const router = useRouter()
 const { transitionName } = useTabDirection()
 const sidebarCollapsed = ref(false)
+const db = inject(DB_KEY)
+
+async function createNewTrip(): Promise<void> {
+  if (!db) return
+
+  const repo = new TripRepository(db)
+  const id = crypto.randomUUID()
+  const today = new Date().toISOString().slice(0, 10)
+
+  const trip = await repo.create({
+    id,
+    slug: id,
+    format_version: '1.0',
+    name: 'New Trip',
+    start_date: today,
+    end_date: today,
+    home_currency: 'USD',
+    status: 'planning',
+    body: '',
+    created_at: '',
+    updated_at: '',
+  })
+
+  await router.push({ name: 'trip-detail', params: { slug: trip.slug } })
+}
 </script>
 
 <template>
@@ -93,8 +121,8 @@ const sidebarCollapsed = ref(false)
         <button
           class="sidebar__fab"
           :class="{ 'sidebar__fab--icon-only': sidebarCollapsed }"
-          disabled
           aria-label="New trip"
+          @click="createNewTrip"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -213,7 +241,7 @@ const sidebarCollapsed = ref(false)
 
         <!-- Center FAB slot (visual placeholder) -->
         <div class="tab-bar__fab-slot" aria-hidden="true">
-          <button class="tab-bar__fab" disabled tabindex="-1">
+          <button class="tab-bar__fab" tabindex="-1" @click="createNewTrip">
             <svg
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 24 24"
@@ -425,7 +453,7 @@ const sidebarCollapsed = ref(false)
   align-items: center;
   justify-content: center;
   color: oklch(0.98 0.01 75);
-  cursor: default;
+  cursor: pointer;
   z-index: 1;
 }
 
@@ -543,7 +571,7 @@ const sidebarCollapsed = ref(false)
     color: oklch(0.98 0.01 75);
     border: none;
     border-radius: var(--radius-md);
-    cursor: default;
+    cursor: pointer;
     font-size: var(--text-sm);
     font-family: var(--font-body);
     font-weight: 600;

@@ -43,11 +43,11 @@ onMounted(async () => {
     return
   }
   const repo = new TripRepository(db)
+  await context.loadTrip(slug, (s) => repo.findWithEverything(s))
   routeLayer.start({
     db,
     findTrip: (s) => repo.findWithEverything(s),
   })
-  await context.loadTrip(slug, (s) => repo.findWithEverything(s))
 })
 
 onUnmounted(() => {

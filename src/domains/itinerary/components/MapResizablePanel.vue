@@ -82,6 +82,12 @@ function handlePointerDown(event: PointerEvent): void {
   window.addEventListener('pointerup', stopDragging)
 }
 
+function handleHandleClick(): void {
+  if (isCollapsed.value) {
+    setPartial()
+  }
+}
+
 const panelState = computed(() => {
   if (panelHeight.value <= MAP_STRIP_COLLAPSED_HEIGHT + 4) return 'collapsed'
   if (panelHeight.value >= availableHeight.value - 4) return 'fullscreen'
@@ -149,6 +155,7 @@ onUnmounted(() => {
       aria-label="Resize map strip"
       data-map-handle="true"
       @pointerdown="handlePointerDown"
+      @click="handleHandleClick"
     >
       <span class="h-1 w-16 rounded-full bg-white/50" />
     </button>

@@ -15,7 +15,7 @@ export interface FitMapOptions {
 }
 
 const VIEWPORT_STORAGE_PREFIX = 'trkip:map:viewport:'
-const DEFAULT_STYLE_URL = 'https://demotiles.maplibre.org/style.json'
+const DEFAULT_STYLE_URL = 'https://tiles.openfreemap.org/styles/positron'
 const DEFAULT_CENTER: [number, number] = [103.8198, 1.3521]
 const DEFAULT_ZOOM = 2.2
 

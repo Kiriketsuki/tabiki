@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue'
+import { useRouter } from 'vue-router'
 import type { DayResolution } from '@/domains/trip-data/types/import-types'
 import DynamicStepper from './DynamicStepper.vue'
 import InputStep from './InputStep.vue'
@@ -13,6 +14,7 @@ import {
   EXISTS_BY_SLUG_KEY,
 } from '../injection-keys'
 
+const router = useRouter()
 const flow = useImportFlow()
 const importStore = useImportStore()
 
@@ -52,6 +54,16 @@ async function onNext(): Promise<void> {
     )
 
     if (
+      importStore.phase === 'done' &&
+      importStore.importResult?.status === 'success'
+    ) {
+      const slug = importStore.importResult.trip.slug
+      importStore.reset()
+      await router.push({ name: 'trip-detail', params: { slug } })
+      return
+    }
+
+    if (
       importStore.phase === 'conflict' &&
       importStore.importResult?.status === 'conflict'
     ) {
@@ -68,6 +80,15 @@ async function onApplyMerge(
 ): Promise<void> {
   if (!db) return
   await importStore.executeMerge(resolutions, db)
+
+  if (
+    importStore.phase === 'done' &&
+    importStore.importResult?.status === 'success'
+  ) {
+    const slug = importStore.importResult.trip.slug
+    importStore.reset()
+    await router.push({ name: 'trip-detail', params: { slug } })
+  }
 }
 </script>
 

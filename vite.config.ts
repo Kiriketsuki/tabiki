@@ -6,7 +6,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 const coopCoepHeaders = {
   'Cross-Origin-Opener-Policy': 'same-origin',
-  'Cross-Origin-Embedder-Policy': 'require-corp',
+  'Cross-Origin-Embedder-Policy': 'credentialless',
   // CSP header supplements the meta tag in index.html — worker-src cannot be
   // set via <meta> tag so it must live here. Production hosting must mirror this.
   'Content-Security-Policy':
@@ -42,7 +42,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,wasm}'],
       },
     }),
   ],
@@ -50,6 +50,9 @@ export default defineConfig({
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
+  },
+  optimizeDeps: {
+    exclude: ['wa-sqlite'],
   },
   server: {
     headers: coopCoepHeaders,
