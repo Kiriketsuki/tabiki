@@ -67,7 +67,7 @@ describe('DayCardCollapsed', () => {
     const wrapper = mount(DayCardCollapsed, {
       props: { day: makeDay(), items: [] },
     })
-    const bar = wrapper.find('.rounded-full.bg-gray-200')
+    const bar = wrapper.find('.rounded-full.bg-surface')
     expect(bar.exists()).toBe(true)
   })
 
@@ -76,7 +76,7 @@ describe('DayCardCollapsed', () => {
     const wrapper = mount(DayCardCollapsed, {
       props: { day: makeDay(), items },
     })
-    const fallback = wrapper.find('.bg-gray-300.rounded-full')
+    const fallback = wrapper.find('.bg-border.rounded-full')
     expect(fallback.exists()).toBe(true)
   })
 
@@ -106,9 +106,19 @@ describe('DayCardCollapsed', () => {
     const wrapper = mount(DayCardCollapsed, {
       props: { day: makeDay(), items },
     })
-    const fallback = wrapper.find('.bg-gray-300.rounded-full')
+    const fallback = wrapper.find('.bg-border.rounded-full')
     expect(fallback.exists()).toBe(false)
     const segments = wrapper.findAll('.min-w-\\[2px\\]')
     expect(segments.length).toBe(2)
+  })
+
+  it('uses project token classes for the card surface', () => {
+    const wrapper = mount(DayCardCollapsed, {
+      props: { day: makeDay(), items: [] },
+    })
+
+    expect(wrapper.classes()).toEqual(
+      expect.arrayContaining(['rounded-card', 'border-border', 'bg-card']),
+    )
   })
 })

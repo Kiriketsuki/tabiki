@@ -398,7 +398,7 @@ function confirmAddItem(dayIndex: number): void {
   width: 100%;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-paper);
   padding: var(--space-2) var(--space-3);
   font-family: var(--font-body);
   font-size: var(--text-sm);
@@ -411,7 +411,7 @@ function confirmAddItem(dayIndex: number): void {
 
 .form-input:focus {
   border-color: var(--color-accent-primary);
-  box-shadow: 0 0 0 3px oklch(from var(--color-accent-primary) l c h / 0.15);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-accent-primary) 18%, transparent);
 }
 
 .form-input[readonly] {
@@ -434,7 +434,7 @@ function confirmAddItem(dayIndex: number): void {
 
 .day-section {
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
   overflow: hidden;
 }
 
@@ -462,7 +462,7 @@ function confirmAddItem(dayIndex: number): void {
   font-size: var(--text-xs);
   font-weight: 600;
   padding: 2px var(--space-2);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-pill);
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -511,18 +511,13 @@ function confirmAddItem(dayIndex: number): void {
 .item-card {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-paper);
   padding: var(--space-2) var(--space-3);
-  transition:
-    filter 0.3s,
-    opacity 0.3s;
+  transition: opacity 0.3s;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .item-card--blurred {
-    filter: blur(4px) saturate(0.5);
-    opacity: 0.7;
-  }
+.item-card--blurred {
+  opacity: 0.5;
 }
 
 .item-card-header {
@@ -539,31 +534,31 @@ function confirmAddItem(dayIndex: number): void {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   padding: 1px var(--space-2);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-pill);
   background: var(--color-border);
   color: var(--color-ink-dim);
   flex-shrink: 0;
 }
 
 .item-type-badge--activity {
-  background: oklch(from var(--compass) l c h / 0.15);
-  color: var(--compass);
+  background: color-mix(in oklch, var(--color-accent-primary) 15%, transparent);
+  color: var(--color-accent-primary);
 }
 .item-type-badge--meal {
-  background: oklch(0.8 0.12 80 / 0.2);
-  color: oklch(0.45 0.12 80);
+  background: color-mix(in oklch, var(--color-accent-decorative) 18%, transparent);
+  color: var(--color-accent-decorative);
 }
 .item-type-badge--transport {
-  background: oklch(0.8 0.1 230 / 0.2);
-  color: oklch(0.45 0.1 230);
+  background: color-mix(in oklch, var(--color-accent-info) 18%, transparent);
+  color: var(--color-accent-info);
 }
 .item-type-badge--stay {
-  background: oklch(from var(--trail) l c h / 0.15);
-  color: var(--trail);
+  background: color-mix(in oklch, var(--color-accent-success) 15%, transparent);
+  color: var(--color-accent-success);
 }
 .item-type-badge--shopping {
-  background: oklch(0.8 0.1 300 / 0.2);
-  color: oklch(0.45 0.1 300);
+  background: color-mix(in oklch, var(--color-accent-danger) 15%, transparent);
+  color: var(--color-accent-danger);
 }
 .item-type-badge--rest {
   background: var(--color-border);
@@ -602,7 +597,7 @@ function confirmAddItem(dayIndex: number): void {
   font-size: var(--text-xs);
   cursor: pointer;
   padding: 2px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-stamp);
   transition: color 0.15s;
   flex-shrink: 0;
 }
@@ -614,7 +609,7 @@ function confirmAddItem(dayIndex: number): void {
 .add-item-form {
   background: var(--color-surface);
   border: 1px solid var(--color-accent-primary);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
   padding: var(--space-4);
   box-shadow: var(--shadow-lg);
   position: relative;
@@ -652,8 +647,8 @@ function confirmAddItem(dayIndex: number): void {
   width: 100%;
   padding: var(--space-2) var(--space-3);
   background: transparent;
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-sm);
+  border: 1px dashed var(--color-rule);
+  border-radius: var(--radius-paper);
   font-family: var(--font-body);
   font-size: var(--text-sm);
   color: var(--color-ink-dim);
@@ -668,7 +663,7 @@ function confirmAddItem(dayIndex: number): void {
 .add-item-btn:hover {
   border-color: var(--color-accent-primary);
   color: var(--color-accent-primary);
-  background: oklch(from var(--color-accent-primary) l c h / 0.04);
+  background: color-mix(in oklch, var(--color-accent-primary) 6%, transparent);
 }
 
 .booked-checkbox {
@@ -683,7 +678,7 @@ function confirmAddItem(dayIndex: number): void {
   background: var(--color-accent-primary);
   color: white;
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-stamp);
   padding: var(--space-2) var(--space-4);
   font-family: var(--font-body);
   font-size: var(--text-sm);
@@ -701,7 +696,7 @@ function confirmAddItem(dayIndex: number): void {
   background: transparent;
   color: var(--color-ink-dim);
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-stamp);
   padding: var(--space-2) var(--space-4);
   font-family: var(--font-body);
   font-size: var(--text-sm);

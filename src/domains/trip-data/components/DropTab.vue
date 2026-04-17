@@ -131,7 +131,7 @@ function readFileEntry(entry: FileSystemFileEntry): Promise<string> {
 
 <template>
   <div
-    class="flex flex-col items-center justify-center gap-3 rounded-[var(--radius-lg)] border-2 border-dashed transition-colors"
+    class="flex flex-col items-center justify-center gap-3 rounded-[var(--radius-paper)] border-2 border-dashed transition-colors"
     style="min-height: 300px"
     :style="{
       borderColor: isDragOver

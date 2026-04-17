@@ -1,0 +1,195 @@
+<h2>What lives in the sheet at each detent?</h2>
+<p class="subtitle">The sheet has three heights. Pick which variant of content feels right — or tell me if the split should be different.</p>
+
+<style>
+  .frame { width: 240px; height: 480px; border: 3px solid oklch(0.3 0.04 60); border-radius: 22px; overflow: hidden; position: relative; background: oklch(0.95 0.018 75); box-shadow: 0 6px 18px oklch(0.2 0.04 60 / 0.2); margin: 0 auto; }
+  .map-bg { position: absolute; inset: 0; background:
+    radial-gradient(oklch(0.5 0.04 80 / 0.15) 1px, transparent 1.4px) 0 0/12px 12px,
+    linear-gradient(135deg, oklch(0.82 0.04 145 / 0.35), oklch(0.8 0.04 80 / 0.4) 40%, oklch(0.85 0.04 230 / 0.3));
+  }
+  .pin { position: absolute; width: 12px; height: 12px; margin-left: -6px; margin-top: -12px; }
+  .pin::before { content: ''; position: absolute; inset: 0; background: oklch(0.55 0.15 55); border: 1.5px solid white; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
+  .pin.dim::before { background: oklch(0.55 0.06 55); opacity: 0.55; }
+  .banner { position: absolute; top: 8px; left: 8px; background: oklch(0.98 0.012 75); border: 1px solid oklch(0.7 0.04 75 / 0.5); border-radius: 3px; padding: 3px 6px; font: 600 8px Georgia, serif; color: oklch(0.22 0.05 60); }
+  .rosette { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; border-radius: 50%; background: oklch(0.98 0.012 75); border: 1px solid oklch(0.55 0.15 55); font: 700 7px Georgia, serif; color: oklch(0.55 0.15 55); display: flex; align-items: center; justify-content: center; }
+
+  .sheet { position: absolute; left: 0; right: 0; bottom: 40px; background: oklch(0.98 0.012 75); border-top: 1px solid oklch(0.7 0.04 75 / 0.5); border-top-left-radius: 10px; border-top-right-radius: 10px; box-shadow: 0 -3px 10px oklch(0.2 0.05 60 / 0.12); padding: 6px 12px 10px; box-sizing: border-box; overflow: hidden; }
+  .grab { width: 28px; height: 3px; background: oklch(0.55 0.06 55 / 0.5); border-radius: 2px; margin: 0 auto 6px; }
+  .sheet.peek { height: 64px; }
+  .sheet.half { height: 220px; }
+  .sheet.full { height: 360px; }
+
+  .now-line { display: flex; justify-content: space-between; align-items: center; font: 600 10px Georgia, serif; color: oklch(0.22 0.05 60); }
+  .now-line .time { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: oklch(0.5 0.14 25); font-weight: 400; }
+
+  .day-tabs { display: flex; gap: 4px; font: 9px 'JetBrains Mono', monospace; margin-bottom: 6px; overflow-x: auto; }
+  .day-tabs span { padding: 2px 6px; border: 1px solid oklch(0.85 0.02 75); border-radius: 2px; color: oklch(0.5 0.04 70); white-space: nowrap; }
+  .day-tabs .on { background: oklch(0.22 0.05 60); color: oklch(0.98 0.012 75); border-color: oklch(0.22 0.05 60); }
+
+  .wave { height: 22px; margin-bottom: 6px; }
+
+  .daystrip { position: relative; padding-left: 8px; }
+  .ink { position: absolute; left: 2px; top: 2px; bottom: 2px; width: 1.2px; background: oklch(0.22 0.05 60); }
+  .seg { display: flex; align-items: center; gap: 5px; font: 9px 'Source Sans 3', sans-serif; color: oklch(0.3 0.04 60); padding: 2px 0; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; }
+  .dot.food { background: oklch(0.55 0.15 55); }
+  .dot.site { background: oklch(0.5 0.12 145); }
+  .dot.move { background: oklch(0.5 0.13 250); }
+  .time { font-family: 'JetBrains Mono', monospace; font-size: 8px; color: oklch(0.5 0.05 250); }
+
+  .sheet-tabs { display: flex; gap: 4px; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid oklch(0.85 0.02 75); }
+  .sheet-tabs span { font: 600 9px 'Source Sans 3', sans-serif; color: oklch(0.5 0.04 70); padding: 2px 4px; }
+  .sheet-tabs .on { color: oklch(0.55 0.15 55); border-bottom: 2px solid oklch(0.55 0.15 55); margin-bottom: -7px; padding-bottom: 6px; }
+
+  .editor-row { display: flex; flex-direction: column; gap: 3px; padding: 6px 0; border-bottom: 1px dashed oklch(0.75 0.04 75 / 0.5); }
+  .editor-row label { font: 500 7px 'Source Sans 3', sans-serif; color: oklch(0.5 0.04 70); text-transform: uppercase; letter-spacing: 0.06em; }
+  .editor-row input { border: none; border-bottom: 1px solid oklch(0.75 0.04 75); font: 10px Georgia, serif; color: oklch(0.22 0.05 60); padding: 2px 0; background: transparent; }
+
+  .tab-bar { position: absolute; bottom: 0; left: 0; right: 0; height: 40px; background: oklch(0.98 0.012 75); border-top: 1px solid oklch(0.7 0.04 75 / 0.5); display: grid; grid-template-columns: 1fr 56px 1fr; }
+  .tab-bar .g { display: flex; align-items: center; justify-content: center; font: 8px 'Source Sans 3', sans-serif; color: oklch(0.5 0.04 70); }
+  .tab-bar .active { color: oklch(0.55 0.15 55); font-weight: 600; }
+  .fab { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); width: 32px; height: 32px; background: oklch(0.55 0.15 55); border: 3px solid oklch(0.98 0.012 75); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font: 600 16px sans-serif; box-shadow: 0 2px 5px oklch(0.2 0.05 60 / 0.3); }
+
+  .variant { text-align: center; }
+  .variant h3 { font: 600 13px Georgia, serif; color: oklch(0.22 0.05 60); margin: 10px 0 4px; }
+  .variant p { font: 11px 'Source Sans 3', sans-serif; color: oklch(0.45 0.04 70); margin: 0 20px; line-height: 1.4; }
+  .detent-label { font: 600 8px 'JetBrains Mono', monospace; letter-spacing: 0.1em; color: oklch(0.55 0.15 55); margin: 6px 0 4px; }
+
+  .three-up { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-top: 20px; }
+  .options { display: block; margin-top: 20px; }
+  .option { cursor: pointer; border-radius: 8px; padding: 12px; margin-bottom: 16px; transition: background 0.15s; }
+  .option:hover { background: rgba(0,0,0,0.03); }
+  .option.selected { background: oklch(0.55 0.15 55 / 0.12); outline: 2px solid oklch(0.55 0.15 55); }
+
+  .trio { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  .trio > div { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+</style>
+
+<div class="options">
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <h3 style="text-align:center; font: 600 15px Georgia, serif; color: oklch(0.22 0.05 60); margin: 0 0 4px;">Variant A — Day-centric sheet</h3>
+    <p style="text-align:center; font: 12px 'Source Sans 3', sans-serif; color: oklch(0.45 0.04 70); margin: 0 0 14px;">Sheet always shows <strong>one day at a time</strong>. Swipe left/right between days. Waveform shows whole trip. Bookings/Budget are separate sheet tabs.</p>
+    <div class="trio">
+      <div>
+        <div class="detent-label">PEEK</div>
+        <div class="frame">
+          <div class="map-bg"></div>
+          <div class="banner">Japan · Sep 2026</div>
+          <div class="rosette">N</div>
+          <div class="pin" style="top: 30%; left: 40%;"></div>
+          <div class="pin dim" style="top: 55%; left: 60%;"></div>
+          <div class="sheet peek">
+            <div class="grab"></div>
+            <div class="now-line"><span>Day 3 · Tue</span><span class="time">NOW 10:45</span></div>
+          </div>
+          <div class="tab-bar"><div class="g active">Trips</div><div><div class="fab">+</div></div><div class="g">Settings</div></div>
+        </div>
+      </div>
+      <div>
+        <div class="detent-label">HALF</div>
+        <div class="frame">
+          <div class="map-bg"></div>
+          <div class="banner">Japan · Sep 2026</div>
+          <div class="rosette">N</div>
+          <div class="sheet half">
+            <div class="grab"></div>
+            <div class="day-tabs"><span>D1</span><span>D2</span><span class="on">D3</span><span>D4</span><span>D5</span><span>D6</span></div>
+            <svg class="wave" viewBox="0 0 216 22" preserveAspectRatio="none"><path d="M0 14 Q 30 6 60 11 T 120 8 T 180 13 T 216 10 L 216 22 L 0 22 Z" fill="oklch(0.55 0.15 55 / 0.45)"/><line x1="80" y1="0" x2="80" y2="22" stroke="oklch(0.5 0.14 25)" stroke-width="1" stroke-dasharray="2 2"/></svg>
+            <div class="daystrip">
+              <div class="ink"></div>
+              <div class="seg"><span class="dot site"></span><span class="time">08:00</span> Fushimi Inari</div>
+              <div class="seg"><span class="dot move"></span><span class="time">10:30</span> Train → Nishiki</div>
+              <div class="seg"><span class="dot food"></span><span class="time">11:30</span> Lunch market</div>
+              <div class="seg"><span class="dot site"></span><span class="time">14:00</span> Gion walk</div>
+            </div>
+          </div>
+          <div class="tab-bar"><div class="g active">Trips</div><div><div class="fab">+</div></div><div class="g">Settings</div></div>
+        </div>
+      </div>
+      <div>
+        <div class="detent-label">FULL</div>
+        <div class="frame">
+          <div class="map-bg" style="opacity: 0.3;"></div>
+          <div class="sheet full" style="bottom: 40px; height: calc(100% - 40px); border-top-left-radius: 10px; border-top-right-radius: 10px;">
+            <div class="grab"></div>
+            <div class="sheet-tabs"><span class="on">Plan</span><span>Bookings</span><span>Budget</span></div>
+            <div class="day-tabs"><span>D1</span><span>D2</span><span class="on">D3</span><span>D4</span></div>
+            <div class="editor-row"><label>Item</label><input value="Fushimi Inari"/></div>
+            <div class="editor-row"><label>Start</label><input value="08:00"/></div>
+            <div class="editor-row"><label>Duration</label><input value="2h"/></div>
+            <div class="editor-row"><label>Category</label><input value="Site"/></div>
+            <div class="editor-row"><label>Notes</label><input value="Arrive early · gates"/></div>
+          </div>
+          <div class="tab-bar"><div class="g active">Trips</div><div><div class="fab">+</div></div><div class="g">Settings</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <h3 style="text-align:center; font: 600 15px Georgia, serif; color: oklch(0.22 0.05 60); margin: 0 0 4px;">Variant B — Trip-centric sheet</h3>
+    <p style="text-align:center; font: 12px 'Source Sans 3', sans-serif; color: oklch(0.45 0.04 70); margin: 0 0 14px;">Sheet shows <strong>all days, scrolled vertically</strong>. One continuous ink line. Today is highlighted. Bookings/Budget are separate tabs at the top of the sheet.</p>
+    <div class="trio">
+      <div>
+        <div class="detent-label">PEEK</div>
+        <div class="frame">
+          <div class="map-bg"></div>
+          <div class="banner">Japan · Sep 2026</div>
+          <div class="rosette">N</div>
+          <div class="pin" style="top: 30%; left: 40%;"></div>
+          <div class="pin dim" style="top: 55%; left: 60%;"></div>
+          <div class="sheet peek">
+            <div class="grab"></div>
+            <div class="now-line"><span>14 days · 38 items</span><span class="time">D3 · TUE</span></div>
+          </div>
+          <div class="tab-bar"><div class="g active">Trips</div><div><div class="fab">+</div></div><div class="g">Settings</div></div>
+        </div>
+      </div>
+      <div>
+        <div class="detent-label">HALF</div>
+        <div class="frame">
+          <div class="map-bg"></div>
+          <div class="banner">Japan · Sep 2026</div>
+          <div class="rosette">N</div>
+          <div class="sheet half">
+            <div class="grab"></div>
+            <div class="sheet-tabs"><span class="on">Plan</span><span>Bookings</span><span>Budget</span></div>
+            <div class="daystrip" style="padding-left: 10px;">
+              <div class="ink"></div>
+              <div style="font: 600 9px Georgia, serif; color: oklch(0.22 0.05 60); margin-top: 2px;">Day 2 · Mon</div>
+              <div class="seg"><span class="dot site"></span><span class="time">19:00</span> Gion evening</div>
+              <div style="font: 600 9px Georgia, serif; color: oklch(0.55 0.15 55); margin-top: 4px;">Day 3 · Tue ← today</div>
+              <div class="seg"><span class="dot site"></span><span class="time">08:00</span> Fushimi Inari</div>
+              <div class="seg"><span class="dot food"></span><span class="time">11:30</span> Lunch market</div>
+            </div>
+          </div>
+          <div class="tab-bar"><div class="g active">Trips</div><div><div class="fab">+</div></div><div class="g">Settings</div></div>
+        </div>
+      </div>
+      <div>
+        <div class="detent-label">FULL</div>
+        <div class="frame">
+          <div class="map-bg" style="opacity: 0.3;"></div>
+          <div class="sheet full" style="bottom: 40px; height: calc(100% - 40px);">
+            <div class="grab"></div>
+            <div class="sheet-tabs"><span class="on">Plan</span><span>Bookings</span><span>Budget</span></div>
+            <svg class="wave" viewBox="0 0 216 22" preserveAspectRatio="none"><path d="M0 14 Q 30 6 60 11 T 120 8 T 180 13 T 216 10 L 216 22 L 0 22 Z" fill="oklch(0.55 0.15 55 / 0.45)"/></svg>
+            <div class="daystrip">
+              <div class="ink"></div>
+              <div style="font: 600 9px Georgia, serif; margin-top: 2px;">Day 1</div>
+              <div class="seg"><span class="dot move"></span><span class="time">14:00</span> Arrive Narita</div>
+              <div style="font: 600 9px Georgia, serif; margin-top: 4px;">Day 2</div>
+              <div class="seg"><span class="dot site"></span><span class="time">09:00</span> Tokyo — Meiji</div>
+              <div class="seg"><span class="dot food"></span><span class="time">13:00</span> Shibuya lunch</div>
+              <div style="font: 600 9px Georgia, serif; color: oklch(0.55 0.15 55); margin-top: 4px;">Day 3 ← today</div>
+              <div class="seg"><span class="dot site"></span><span class="time">08:00</span> Fushimi Inari</div>
+            </div>
+          </div>
+          <div class="tab-bar"><div class="g active">Trips</div><div><div class="fab">+</div></div><div class="g">Settings</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<p class="subtitle" style="margin-top: 24px;">A treats each day as a <em>page</em> (swipeable), B treats the whole trip as a <em>scroll</em>. Which reads more natural for trip planning?</p>

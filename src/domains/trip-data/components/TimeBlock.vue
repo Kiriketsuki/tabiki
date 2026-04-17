@@ -41,12 +41,12 @@ function timeRange(item: Item): string {
 
 <template>
   <div
-    class="relative min-h-[32px] rounded-[var(--radius-sm)] px-[var(--space-2)] py-[var(--space-1)] overflow-hidden"
+    class="relative min-h-[32px] rounded-[var(--radius-paper)] px-[var(--space-2)] py-[var(--space-1)] overflow-hidden"
     :style="{
       height: `${heightPercent}%`,
       background: typeColors(item.type).bg,
       borderLeft: `3px solid ${typeColors(item.type).border}`,
-      outline: hasWarning ? '2px solid oklch(0.72 0.15 80)' : undefined,
+      outline: hasWarning ? '2px solid var(--color-accent-danger)' : undefined,
     }"
   >
     <div

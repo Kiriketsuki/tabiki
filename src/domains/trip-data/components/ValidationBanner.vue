@@ -42,11 +42,11 @@ function severityIcon(severity: ValidationIssue['severity']): string {
 <template>
   <div
     :class="[
-      'rounded-[var(--radius-md)] p-[var(--space-3)] border-l-[3px] transition-colors',
+      'rounded-[var(--radius-paper)] p-[var(--space-3)] border transition-colors',
       state === 'success' &&
         'bg-[color-mix(in_oklch,var(--color-accent-success)_10%,transparent)] border-[var(--color-accent-success)]',
       state === 'warning' &&
-        'bg-[oklch(0.92_0.08_90_/_0.1)] border-[oklch(0.72_0.15_80)]',
+        'bg-[color-mix(in_oklch,var(--color-accent-danger)_8%,transparent)] border-[var(--color-accent-danger)]',
       state === 'error' &&
         'bg-[color-mix(in_oklch,var(--color-accent-danger)_10%,transparent)] border-[var(--color-accent-danger)]',
       allIssues.length > 0 && 'cursor-pointer',
@@ -62,7 +62,7 @@ function severityIcon(severity: ValidationIssue['severity']): string {
           :class="[
             'text-[length:var(--text-sm)] font-semibold',
             state === 'success' && 'text-[var(--color-accent-success)]',
-            state === 'warning' && 'text-[oklch(0.55_0.15_80)]',
+            state === 'warning' && 'text-[var(--color-accent-danger)]',
             state === 'error' && 'text-[var(--color-accent-danger)]',
           ]"
           :style="{ fontFamily: 'var(--font-body)' }"
@@ -95,7 +95,7 @@ function severityIcon(severity: ValidationIssue['severity']): string {
             'mt-0.5 shrink-0 text-[length:var(--text-xs)] font-bold',
             issue.severity === 'error'
               ? 'text-[var(--color-accent-danger)]'
-              : 'text-[oklch(0.55_0.15_80)]',
+              : 'text-[var(--color-accent-danger)]',
           ]"
         >
           {{ severityIcon(issue.severity) }}

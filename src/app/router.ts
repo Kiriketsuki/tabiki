@@ -7,13 +7,10 @@ declare module 'vue-router' {
 }
 
 const TripsView = () => import('@/domains/trip/views/TripsView.vue')
-const MapView = () => import('@/domains/map/views/MapView.vue')
 const SettingsView = () => import('@/app/views/SettingsView.vue')
 const TripDetailView = () => import('@/domains/itinerary/views/TripDetailView.vue')
-const BookingListView = () => import('@/domains/booking/views/BookingListView.vue')
 const BookingDetailView = () =>
   import('@/domains/booking/views/BookingDetailView.vue')
-const BudgetView = () => import('@/domains/budget/views/BudgetView.vue')
 const ImportView = () => import('@/domains/trip-data/views/ImportView.vue')
 
 export const router = createRouter({
@@ -23,17 +20,27 @@ export const router = createRouter({
     { path: '/trips/:slug', name: 'trip-detail', component: TripDetailView },
     {
       path: '/trips/:slug/bookings',
-      name: 'bookings',
-      component: BookingListView,
+      redirect: (to) => ({
+        name: 'trip-detail',
+        params: { slug: to.params.slug },
+        query: { sheet: 'bookings' },
+      }),
     },
     {
       path: '/trips/:slug/bookings/:bookingId',
       name: 'booking-detail',
       component: BookingDetailView,
     },
-    { path: '/trips/:slug/budget', name: 'budget', component: BudgetView },
+    {
+      path: '/trips/:slug/budget',
+      redirect: (to) => ({
+        name: 'trip-detail',
+        params: { slug: to.params.slug },
+        query: { sheet: 'budget' },
+      }),
+    },
     { path: '/import', name: 'import', component: ImportView },
-    { path: '/map', name: 'map', component: MapView, meta: { tabIndex: 1 } },
+    { path: '/map', redirect: '/' },
     {
       path: '/settings',
       name: 'settings',

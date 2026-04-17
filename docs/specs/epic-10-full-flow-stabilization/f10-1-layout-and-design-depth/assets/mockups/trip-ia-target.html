@@ -1,0 +1,148 @@
+<h2>Target trip view — map is the canvas</h2>
+<p class="subtitle">Left: what you see today at <code>/trips/portugal-sample</code>. Right: what the <code>.impeccable.md</code> + past mockups say it should be. Click whichever reads more true to your intent, or tell me what's off.</p>
+
+<style>
+  .frame { width: 290px; height: 560px; margin: 0 auto; border: 3px solid oklch(0.3 0.04 60); border-radius: 24px; overflow: hidden; position: relative; background: oklch(0.95 0.018 75); box-shadow: 0 6px 20px oklch(0.2 0.04 60 / 0.25); }
+  .status-strip { height: 20px; background: oklch(0.22 0.03 60); color: oklch(0.9 0.02 75); font: 9px 'JetBrains Mono', monospace; padding: 4px 12px; display: flex; justify-content: space-between; align-items: center; }
+  .frame-body { position: absolute; top: 20px; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; }
+  .label-strip { font-size: 10px; font-family: 'JetBrains Mono', monospace; letter-spacing: 0.08em; color: oklch(0.45 0.04 70); text-transform: uppercase; text-align: center; margin-top: 8px; }
+
+  /* ---- BEFORE ---- */
+  .before-header { padding: 12px 14px; background: white; border-bottom: 1px solid oklch(0.85 0.02 75); }
+  .before-header .tag { font: 600 9px/1 'Source Sans 3', sans-serif; letter-spacing: 0.18em; color: oklch(0.5 0.04 70); text-transform: uppercase; }
+  .before-header .title { font: 600 18px Georgia, serif; color: oklch(0.22 0.05 60); margin-top: 4px; }
+  .before-header .sub { font: 11px 'Source Sans 3', sans-serif; color: oklch(0.45 0.04 70); margin-top: 3px; }
+  .before-toggle { margin-top: 10px; display: inline-flex; background: oklch(0.94 0.02 75); border: 1px solid oklch(0.85 0.02 75); border-radius: 999px; padding: 2px; }
+  .before-toggle button { border: none; background: transparent; font: 500 10px 'Source Sans 3', sans-serif; padding: 4px 10px; border-radius: 999px; color: oklch(0.45 0.04 70); }
+  .before-toggle button.on { background: oklch(0.22 0.03 60); color: oklch(0.97 0.012 75); }
+  .before-list { padding: 10px 14px; background: oklch(0.98 0.012 75); flex: 0 0 auto; }
+  .before-list .day { font: 600 11px Georgia, serif; color: oklch(0.22 0.05 60); margin-bottom: 4px; }
+  .before-list .item { font: 10px 'Source Sans 3', sans-serif; color: oklch(0.35 0.04 60); padding: 5px 8px; background: white; border: 1px solid oklch(0.85 0.02 75); border-radius: 3px; margin-bottom: 4px; }
+  .before-map-label { text-align: center; font: 9px 'JetBrains Mono', monospace; color: oklch(0.45 0.04 70); padding: 4px 0; background: oklch(0.93 0.015 75); border-top: 1px solid oklch(0.85 0.02 75); border-bottom: 1px solid oklch(0.85 0.02 75); }
+  .before-map { flex: 1; background: linear-gradient(135deg, oklch(0.78 0.05 145 / 0.4), oklch(0.72 0.05 230 / 0.4)); position: relative; min-height: 120px; }
+  .before-map::before { content: 'Interactive Map'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 11px Georgia, serif; color: oklch(0.3 0.04 60); }
+  .before-tab { height: 48px; background: white; border-top: 1px solid oklch(0.85 0.02 75); display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: center; }
+  .before-tab div { text-align: center; font: 9px 'Source Sans 3', sans-serif; color: oklch(0.5 0.04 70); }
+  .before-tab .active { color: oklch(0.55 0.15 55); font-weight: 600; }
+
+  /* ---- AFTER ---- */
+  .after-map { flex: 1; position: relative; background:
+    radial-gradient(oklch(0.5 0.04 80 / 0.15) 1px, transparent 1.4px) 0 0/14px 14px,
+    linear-gradient(135deg, oklch(0.82 0.04 145 / 0.35), oklch(0.8 0.04 80 / 0.4) 40%, oklch(0.85 0.04 230 / 0.3));
+  }
+  .road { position: absolute; background: oklch(0.55 0.04 75 / 0.5); height: 2px; transform-origin: left; }
+  .pin { position: absolute; width: 16px; height: 16px; margin-left: -8px; margin-top: -16px; }
+  .pin::before { content: ''; position: absolute; inset: 0; background: oklch(0.55 0.15 55); border: 2px solid oklch(0.98 0.012 75); border-radius: 50% 50% 50% 0; transform: rotate(-45deg); box-shadow: 0 2px 3px oklch(0.2 0.05 60 / 0.4); }
+  .pin.dim::before { background: oklch(0.55 0.06 55); opacity: 0.6; }
+  .banner { position: absolute; top: 10px; left: 10px; background: oklch(0.98 0.012 75); border: 1px solid oklch(0.7 0.04 75 / 0.5); border-radius: 4px; padding: 5px 8px; box-shadow: 0 1px 4px oklch(0.2 0.05 60 / 0.15); max-width: 150px; }
+  .banner .t { font: 600 10px Georgia, serif; color: oklch(0.22 0.05 60); }
+  .banner .s { font: 9px 'Source Sans 3', sans-serif; color: oklch(0.45 0.04 70); }
+  .rosette { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; border-radius: 50%; background: oklch(0.98 0.012 75); border: 1px solid oklch(0.55 0.15 55); display: flex; align-items: center; justify-content: center; font: 700 9px Georgia, serif; color: oklch(0.55 0.15 55); box-shadow: 0 1px 4px oklch(0.2 0.05 60 / 0.2); }
+  .rosette::before { content: ''; position: absolute; top: 2px; left: 50%; margin-left: -1px; width: 2px; height: 8px; background: oklch(0.55 0.15 55); }
+
+  .sheet { position: absolute; left: 0; right: 0; bottom: 48px; height: 220px; background: oklch(0.98 0.012 75); border-top: 1px solid oklch(0.7 0.04 75 / 0.5); border-top-left-radius: 12px; border-top-right-radius: 12px; box-shadow: 0 -4px 12px oklch(0.2 0.05 60 / 0.15); padding: 6px 14px; }
+  .grab { width: 32px; height: 3px; background: oklch(0.55 0.06 55 / 0.5); border-radius: 2px; margin: 0 auto 8px; }
+  .sheet-title { font: 600 11px Georgia, serif; color: oklch(0.22 0.05 60); margin-bottom: 6px; }
+  .sheet-sub { font: 9px 'Source Sans 3', sans-serif; color: oklch(0.45 0.04 70); }
+
+  /* waveform mini */
+  .wave { height: 32px; margin: 8px 0 10px; }
+
+  /* day ink-line */
+  .daystrip { position: relative; margin-top: 6px; padding-left: 10px; }
+  .ink { position: absolute; left: 3px; top: 2px; bottom: 2px; width: 1.5px; background: oklch(0.22 0.05 60); }
+  .seg { display: flex; align-items: center; gap: 6px; margin: 3px 0; font: 10px 'Source Sans 3', sans-serif; color: oklch(0.3 0.04 60); position: relative; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+  .dot.food { background: oklch(0.55 0.15 55); }
+  .dot.site { background: oklch(0.5 0.12 145); }
+  .dot.move { background: oklch(0.5 0.13 250); }
+  .time { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: oklch(0.5 0.05 250); }
+
+  .after-tab { height: 48px; background: oklch(0.98 0.012 75); border-top: 1px solid oklch(0.7 0.04 75 / 0.5); display: grid; grid-template-columns: 1fr 72px 1fr; align-items: center; position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; }
+  .after-tab .g { display: flex; justify-content: space-around; font: 9px 'Source Sans 3', sans-serif; color: oklch(0.5 0.04 70); }
+  .after-tab .active { color: oklch(0.55 0.15 55); font-weight: 600; }
+  .after-tab .fab { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); width: 40px; height: 40px; background: oklch(0.55 0.15 55); border: 3px solid oklch(0.98 0.012 75); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font: 600 18px sans-serif; box-shadow: 0 2px 6px oklch(0.2 0.05 60 / 0.3); }
+
+  .options { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; }
+  .options .option { cursor: pointer; border-radius: 8px; padding: 12px; transition: background 0.15s; }
+  .options .option:hover { background: rgba(0,0,0,0.03); }
+  .options .option.selected { background: oklch(0.55 0.15 55 / 0.12); outline: 2px solid oklch(0.55 0.15 55); }
+  .caption { font: 12px 'Source Sans 3', sans-serif; color: oklch(0.35 0.04 60); margin-top: 10px; text-align: center; line-height: 1.5; }
+  .caption strong { font: 600 13px Georgia, serif; color: oklch(0.22 0.05 60); }
+</style>
+
+<div class="options">
+  <div class="option" data-choice="before" onclick="toggleSelect(this)">
+    <div class="frame">
+      <div class="status-strip"><span>9:41</span><span>●●●●</span></div>
+      <div class="frame-body">
+        <div class="before-header">
+          <div class="tag">Trip Detail</div>
+          <div class="title">Japan · September 2026</div>
+          <div class="sub">Sep 3 – Sep 17 · 14 days</div>
+          <div class="before-toggle"><button class="on">Cards</button><button>List</button></div>
+        </div>
+        <div class="before-list">
+          <div class="day">Day 3 · Kyoto</div>
+          <div class="item">08:00 Fushimi Inari</div>
+          <div class="item">11:30 Nishiki Market</div>
+        </div>
+        <div class="before-map-label">Interactive Map</div>
+        <div class="before-map"></div>
+        <div class="before-tab"><div class="active">Trips</div><div>Map</div><div>Settings</div></div>
+      </div>
+    </div>
+    <div class="caption"><strong>A · Today</strong><br>Header + list + small map below. Cards/List toggle. Map is a sibling panel, not the surface.</div>
+  </div>
+
+  <div class="option" data-choice="after" onclick="toggleSelect(this)">
+    <div class="frame">
+      <div class="status-strip"><span>9:41</span><span>●●●●</span></div>
+      <div class="frame-body">
+        <div class="after-map">
+          <div class="road" style="top: 30%; left: 10%; width: 70%; transform: rotate(12deg);"></div>
+          <div class="road" style="top: 55%; left: 5%; width: 60%; transform: rotate(-8deg);"></div>
+          <div class="road" style="top: 25%; left: 40%; width: 45%; transform: rotate(72deg);"></div>
+          <div class="pin" style="top: 28%; left: 35%;"></div>
+          <div class="pin" style="top: 45%; left: 60%;"></div>
+          <div class="pin dim" style="top: 20%; left: 72%;"></div>
+          <div class="pin dim" style="top: 62%; left: 25%;"></div>
+          <div class="banner">
+            <div class="t">Japan · Sep 2026</div>
+            <div class="s">Day 3 · Kyoto</div>
+          </div>
+          <div class="rosette">N</div>
+        </div>
+        <div class="sheet">
+          <div class="grab"></div>
+          <div class="sheet-title">Day 3 · Tuesday, Sep 5</div>
+          <svg class="wave" viewBox="0 0 260 32" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="g1" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0" stop-color="oklch(0.55 0.15 55)" stop-opacity="0.6"/>
+                <stop offset="1" stop-color="oklch(0.55 0.15 55)" stop-opacity="0.12"/>
+              </linearGradient>
+            </defs>
+            <path d="M0 20 Q 30 8 60 16 T 120 12 T 180 18 T 260 14 L 260 32 L 0 32 Z" fill="url(#g1)"/>
+            <line x1="100" y1="0" x2="100" y2="32" stroke="oklch(0.5 0.14 25)" stroke-width="1.5" stroke-dasharray="2 2"/>
+          </svg>
+          <div class="daystrip">
+            <div class="ink"></div>
+            <div class="seg"><span class="dot site"></span><span class="time">08:00</span> Fushimi Inari shrine</div>
+            <div class="seg"><span class="dot move"></span><span class="time">10:30</span> Train → Nishiki</div>
+            <div class="seg"><span class="dot food"></span><span class="time">11:30</span> Nishiki Market lunch</div>
+            <div class="seg"><span class="dot site"></span><span class="time">14:00</span> Gion walk</div>
+          </div>
+        </div>
+        <div class="after-tab">
+          <div class="g"><span class="active">Trips</span></div>
+          <div class="fab">+</div>
+          <div class="g"><span>Settings</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="caption"><strong>B · Target</strong><br>Map = full canvas. Sheet rises over it. No toggle. Compass rosette + parchment banner. Bottom tab bar always full-width.</div>
+  </div>
+</div>
+
+<p class="subtitle" style="margin-top: 24px;">Click <strong>B</strong> if this is the direction, or tell me what's wrong. If the mental model is right we'll move to the next question: <em>what exactly lives in the sheet at each detent?</em></p>

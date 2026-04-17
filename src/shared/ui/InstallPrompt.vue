@@ -89,7 +89,7 @@ onUnmounted(() => {
   padding: var(--space-4) var(--space-6);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-paper);
   box-shadow: var(--shadow-md);
   font-family: var(--font-body);
   color: var(--color-ink);
@@ -106,7 +106,7 @@ onUnmounted(() => {
   background: var(--color-accent-primary);
   color: var(--color-surface);
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-stamp);
   font-family: var(--font-body);
   font-size: var(--text-sm);
   cursor: pointer;

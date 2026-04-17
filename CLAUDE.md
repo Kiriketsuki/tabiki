@@ -31,6 +31,7 @@ BDD + TDD. Write Gherkin `.feature` files first, then red-green-refactor. Domain
 | 6: Live Trip Mode                   | #7    | #140 | `epic/7-epic-live-trip-mode`                    |
 | 7: Cloud Sync & Accounts            | #8    | #141 | `epic/8-epic-cloud-sync-accounts`               |
 | 8: Sharing & Community              | #9    | #142 | `epic/9-epic-sharing-community`                 |
+| 9: Full Flow Stabilization          | #144  | #146 | `epic/10-full-flow-stabilization`               |
 
 ## Versioning
 
@@ -92,7 +93,7 @@ Year rollover resets to `YY.0.0.0`.
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
-This project is indexed by GitNexus as **trKip-planner** (1544 symbols, 3846 relationships, 107 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
+This project is indexed by GitNexus as **trKip-planner** (3634 symbols, 8980 relationships, 290 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
 
 > If any GitNexus tool warns the index is stale, run `npx gitnexus analyze` in terminal first.
 
@@ -180,8 +181,13 @@ To check whether embeddings exist, inspect `.gitnexus/meta.json` — the `stats.
 
 ## CLI
 
-- Re-index: `npx gitnexus analyze`
-- Check freshness: `npx gitnexus status`
-- Generate docs: `npx gitnexus wiki`
+| Task | Read this skill file |
+|------|---------------------|
+| Understand architecture / "How does X work?" | `.claude/skills/gitnexus/gitnexus-exploring/SKILL.md` |
+| Blast radius / "What breaks if I change X?" | `.claude/skills/gitnexus/gitnexus-impact-analysis/SKILL.md` |
+| Trace bugs / "Why is X failing?" | `.claude/skills/gitnexus/gitnexus-debugging/SKILL.md` |
+| Rename / extract / split / refactor | `.claude/skills/gitnexus/gitnexus-refactoring/SKILL.md` |
+| Tools, resources, schema reference | `.claude/skills/gitnexus/gitnexus-guide/SKILL.md` |
+| Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus/gitnexus-cli/SKILL.md` |
 
 <!-- gitnexus:end -->

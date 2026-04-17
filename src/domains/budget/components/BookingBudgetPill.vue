@@ -43,19 +43,26 @@ function formatAmount(val: number, currency: string): string {
     <button
       v-if="!expanded"
       type="button"
-      class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors"
-      :class="
-        getRemaining()!.value >= 0
-          ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'
-          : 'bg-rose-100 text-rose-700 hover:bg-rose-200'
-      "
+      class="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium transition-colors"
+      :style="{
+        borderRadius: 'var(--radius-pill)',
+        border: `1px solid ${getRemaining()!.value >= 0 ? 'var(--color-accent-success)' : 'var(--color-accent-danger)'}`,
+        background: 'var(--color-surface)',
+        color: getRemaining()!.value >= 0 ? 'var(--color-accent-success)' : 'var(--color-accent-danger)',
+      }"
       @click="expanded = true"
     >
       <span v-if="getRemaining()!.value >= 0">
-        {{ formatAmount(getRemaining()!.value, getRemaining()!.currency) }} left in {{ getRemaining()!.category }}
+        <span style="font-family: var(--font-mono);">
+          {{ formatAmount(getRemaining()!.value, getRemaining()!.currency) }}
+        </span>
+        left in {{ getRemaining()!.category }}
       </span>
       <span v-else>
-        {{ formatAmount(Math.abs(getRemaining()!.value), getRemaining()!.currency) }} over {{ getRemaining()!.category }} budget
+        <span style="font-family: var(--font-mono);">
+          {{ formatAmount(Math.abs(getRemaining()!.value), getRemaining()!.currency) }}
+        </span>
+        over {{ getRemaining()!.category }} budget
       </span>
       <svg class="h-3 w-3" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
         <path d="M6 8L2 4h8L6 8z" />
@@ -65,37 +72,52 @@ function formatAmount(val: number, currency: string): string {
     <!-- Expanded state -->
     <div
       v-else
-      class="rounded-xl border p-3 text-xs"
-      :class="
-        getRemaining()!.value >= 0
-          ? 'border-emerald-200 bg-emerald-50'
-          : 'border-rose-200 bg-rose-50'
-      "
+      class="p-3 text-xs"
+      :style="{
+        borderRadius: 'var(--radius-card)',
+        border: `1px solid ${getRemaining()!.value >= 0 ? 'var(--color-accent-success)' : 'var(--color-accent-danger)'}`,
+        background: 'var(--color-surface)',
+      }"
     >
       <!-- Progress bar -->
-      <div class="mb-2 h-2 w-full overflow-hidden rounded-full bg-slate-200">
+      <div
+        class="mb-2 h-2 w-full overflow-hidden"
+        style="border-radius: var(--radius-pill); background: var(--color-border);"
+      >
         <div
-          class="h-full rounded-full transition-all"
-          :class="getRemaining()!.value >= 0 ? 'bg-emerald-500' : 'bg-rose-500'"
-          :style="{ width: `${getProgressPercent()}%` }"
+          class="h-full transition-all"
+          :style="{
+            width: `${getProgressPercent()}%`,
+            background: getRemaining()!.value >= 0 ? 'var(--color-accent-success)' : 'var(--color-accent-danger)',
+            borderRadius: 'var(--radius-pill)',
+          }"
         />
       </div>
 
       <!-- Detail text -->
       <div class="flex items-center justify-between">
         <span
-          :class="getRemaining()!.value >= 0 ? 'text-emerald-700' : 'text-rose-700'"
+          :style="{
+            color: getRemaining()!.value >= 0 ? 'var(--color-accent-success)' : 'var(--color-accent-danger)',
+          }"
         >
           <span v-if="getRemaining()!.value >= 0">
-            {{ formatAmount(getRemaining()!.value, getRemaining()!.currency) }} remaining in {{ getRemaining()!.category }}
+            <span style="font-family: var(--font-mono);">
+              {{ formatAmount(getRemaining()!.value, getRemaining()!.currency) }}
+            </span>
+            remaining in {{ getRemaining()!.category }}
           </span>
           <span v-else>
-            {{ formatAmount(Math.abs(getRemaining()!.value), getRemaining()!.currency) }} over {{ getRemaining()!.category }} budget
+            <span style="font-family: var(--font-mono);">
+              {{ formatAmount(Math.abs(getRemaining()!.value), getRemaining()!.currency) }}
+            </span>
+            over {{ getRemaining()!.category }} budget
           </span>
         </span>
         <button
           type="button"
-          class="ml-3 text-slate-500 hover:text-slate-700"
+          class="ml-3"
+          style="color: var(--color-ink-dim);"
           @click="expanded = false"
         >
           ✕

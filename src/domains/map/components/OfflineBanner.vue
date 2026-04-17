@@ -21,7 +21,8 @@ const props = withDefaults(
   >
     <div
       v-if="props.visible"
-      class="absolute left-1/2 top-4 z-20 w-[min(92%,32rem)] -translate-x-1/2 rounded-full border border-amber-300/35 bg-slate-950/92 px-4 py-2 text-center text-sm font-medium text-amber-100 shadow-xl backdrop-blur"
+      class="absolute left-1/2 top-4 z-20 w-[min(92%,32rem)] -translate-x-1/2 border px-4 py-2 text-center text-sm font-medium shadow-[var(--shadow-md)]"
+      style="border-radius: var(--radius-paper); border-color: var(--color-accent-danger); background-color: var(--color-surface); color: var(--color-accent-danger); font-family: var(--font-body);"
       role="status"
       aria-live="polite"
     >

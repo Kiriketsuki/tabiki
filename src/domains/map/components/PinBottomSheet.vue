@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, onScopeDispose, ref, useId, watch } from 'vue'
+import { useDismissibleOverlay } from '@/domains/map/composables/use-dismissible-overlay'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PinView } from '@/domains/map/stores/use-pin-store'
@@ -28,6 +29,42 @@ const emit = defineEmits<{
   (event: 'close'): void
   (event: 'add-to-day', dayId: string): void
 }>()
+
+const titleId = useId()
+const sheetRef = ref<HTMLElement | null>(null)
+const previouslyFocused = ref<HTMLElement | null>(null)
+
+useDismissibleOverlay({
+  isOpen: computed(() => props.visible),
+  onClose: () => emit('close'),
+  rootRef: sheetRef,
+})
+
+watch(
+  () => props.visible,
+  async (isVisible) => {
+    if (typeof document === 'undefined') return
+    if (isVisible) {
+      previouslyFocused.value =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null
+      await nextTick()
+      sheetRef.value?.focus()
+    } else {
+      previouslyFocused.value?.focus?.()
+      previouslyFocused.value = null
+    }
+  },
+)
+
+onScopeDispose(() => {
+  const target = previouslyFocused.value
+  if (target && target.isConnected) {
+    target.focus()
+  }
+  previouslyFocused.value = null
+})
 
 const dayLabel = computed(() => {
   if (!props.day) return 'Unassigned'
@@ -122,28 +159,34 @@ function dayActionLabel(day: PersistedDay): string {
   >
     <section
       v-if="visible && (item || pinView)"
-      class="pointer-events-auto rounded-[1.6rem] border border-white/10 bg-slate-950/94 p-4 text-white shadow-2xl backdrop-blur"
+      ref="sheetRef"
+      class="pointer-events-auto border p-4 shadow-[var(--shadow-lg)] focus:outline-none"
+      style="border-radius: var(--radius-modal); border-color: var(--color-border); background-color: var(--color-surface); color: var(--color-ink); font-family: var(--font-body);"
       data-testid="pin-bottom-sheet"
-      aria-label="Selected pin details"
+      role="dialog"
+      :aria-labelledby="titleId"
+      tabindex="-1"
     >
       <div class="flex items-start justify-between gap-4">
         <div>
           <p
-            class="text-[11px] font-semibold uppercase tracking-[0.26em] text-sky-200/75"
+            class="text-[11px] font-semibold uppercase tracking-[0.26em]"
+            style="color: var(--color-accent-primary);"
           >
             {{ sheetEyebrow }}
           </p>
-          <h3 class="mt-2 text-xl font-semibold text-white">
+          <h3 :id="titleId" class="mt-2 text-xl font-semibold" style="font-family: var(--font-display); color: var(--color-ink);">
             {{ sheetTitle }}
           </h3>
-          <p class="mt-1 text-sm text-slate-300">
+          <p class="mt-1 text-sm" style="color: var(--color-ink-dim);">
             {{ isPoi ? 'Discovery result' : dayLabel }}
           </p>
         </div>
 
         <button
           type="button"
-          class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-sm text-slate-200 transition-colors hover:bg-white/10"
+          class="border px-3 py-1.5 text-sm transition-colors hover:bg-[color:var(--color-bg)]"
+          style="border-radius: var(--radius-stamp); border-color: var(--color-border); background-color: var(--color-surface); color: var(--color-ink);"
           aria-label="Close pin details"
           @click="emit('close')"
         >
@@ -153,7 +196,8 @@ function dayActionLabel(day: PersistedDay): string {
 
       <div
         v-if="pinView?.enrichment?.photo_url"
-        class="mt-4 overflow-hidden rounded-[1.2rem] border border-white/8 bg-white/4"
+        class="mt-4 overflow-hidden border"
+        style="border-radius: var(--radius-card); border-color: var(--color-border); background-color: var(--color-bg);"
       >
         <img
           :src="pinView.enrichment.photo_url"
@@ -163,10 +207,11 @@ function dayActionLabel(day: PersistedDay): string {
         />
       </div>
 
-      <dl class="mt-4 grid gap-3 text-sm text-slate-200">
-        <div class="rounded-2xl border border-white/8 bg-white/4 px-3 py-2">
+      <dl class="mt-4 grid gap-3 text-sm" style="color: var(--color-ink);">
+        <div class="border px-3 py-2" style="border-radius: var(--radius-card); border-color: var(--color-border); background-color: var(--color-bg);">
           <dt
-            class="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-400"
+            class="text-[11px] font-semibold uppercase tracking-[0.22em]"
+            style="color: var(--color-ink-dim);"
           >
             Type
           </dt>
@@ -177,14 +222,16 @@ function dayActionLabel(day: PersistedDay): string {
 
         <div
           v-if="item && (item.time_start || item.time_end)"
-          class="rounded-2xl border border-white/8 bg-white/4 px-3 py-2"
+          class="border px-3 py-2"
+          style="border-radius: var(--radius-card); border-color: var(--color-border); background-color: var(--color-bg);"
         >
           <dt
-            class="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-400"
+            class="text-[11px] font-semibold uppercase tracking-[0.22em]"
+            style="color: var(--color-ink-dim);"
           >
             Time
           </dt>
-          <dd class="mt-1">
+          <dd class="mt-1" style="font-family: var(--font-mono); color: var(--color-pencil);">
             {{ item.time_start ?? 'Open'
             }}<span v-if="item.time_end"> - {{ item.time_end }}</span>
           </dd>
@@ -192,24 +239,28 @@ function dayActionLabel(day: PersistedDay): string {
 
         <div
           v-if="pinView?.enrichment?.rating != null"
-          class="rounded-2xl border border-white/8 bg-white/4 px-3 py-2"
+          class="border px-3 py-2"
+          style="border-radius: var(--radius-card); border-color: var(--color-border); background-color: var(--color-bg);"
         >
           <dt
-            class="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-400"
+            class="text-[11px] font-semibold uppercase tracking-[0.22em]"
+            style="color: var(--color-ink-dim);"
           >
             Rating
           </dt>
-          <dd class="mt-1">
+          <dd class="mt-1" style="font-family: var(--font-mono);">
             {{ pinView.enrichment.rating.toFixed(1) }}
           </dd>
         </div>
 
         <div
           v-if="pinView?.enrichment?.hours"
-          class="rounded-2xl border border-white/8 bg-white/4 px-3 py-2"
+          class="border px-3 py-2"
+          style="border-radius: var(--radius-card); border-color: var(--color-border); background-color: var(--color-bg);"
         >
           <dt
-            class="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-400"
+            class="text-[11px] font-semibold uppercase tracking-[0.22em]"
+            style="color: var(--color-ink-dim);"
           >
             Hours
           </dt>
@@ -220,10 +271,12 @@ function dayActionLabel(day: PersistedDay): string {
 
         <div
           v-if="locationLines.length > 0"
-          class="rounded-2xl border border-white/8 bg-white/4 px-3 py-2"
+          class="border px-3 py-2"
+          style="border-radius: var(--radius-card); border-color: var(--color-border); background-color: var(--color-bg);"
         >
           <dt
-            class="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-400"
+            class="text-[11px] font-semibold uppercase tracking-[0.22em]"
+            style="color: var(--color-ink-dim);"
           >
             Location
           </dt>
@@ -236,10 +289,11 @@ function dayActionLabel(day: PersistedDay): string {
 
         <div
           v-if="pinView && !isOnline && pinView.enrichment"
-          class="rounded-2xl border border-amber-300/20 bg-amber-400/10 px-3 py-2 text-amber-100"
+          class="border px-3 py-2"
+          style="border-radius: var(--radius-card); border-color: var(--color-accent-danger); background-color: var(--color-surface); color: var(--color-accent-danger);"
         >
           <dt
-            class="text-[11px] font-semibold uppercase tracking-[0.22em] text-amber-200/80"
+            class="text-[11px] font-semibold uppercase tracking-[0.22em]"
           >
             Offline Cache
           </dt>
@@ -251,18 +305,21 @@ function dayActionLabel(day: PersistedDay): string {
 
       <div
         v-if="reviewTips.length > 0"
-        class="mt-4 rounded-[1.2rem] border border-white/8 bg-white/4 p-3"
+        class="mt-4 border p-3"
+        style="border-radius: var(--radius-card); border-color: var(--color-border); background-color: var(--color-bg);"
       >
         <p
-          class="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-400"
+          class="text-[11px] font-semibold uppercase tracking-[0.22em]"
+          style="color: var(--color-ink-dim);"
         >
           Reviews
         </p>
-        <ul class="mt-2 space-y-2 text-sm text-slate-200">
+        <ul class="mt-2 space-y-2 text-sm" style="color: var(--color-ink);">
           <li
             v-for="tip in reviewTips"
             :key="tip.id"
-            class="rounded-2xl border border-white/8 bg-slate-900/60 px-3 py-2"
+            class="border px-3 py-2"
+            style="border-radius: var(--radius-paper); border-color: var(--color-border); background-color: var(--color-surface);"
           >
             {{ tip.text }}
           </li>
@@ -271,15 +328,17 @@ function dayActionLabel(day: PersistedDay): string {
 
       <div
         v-if="showPromotionActions"
-        class="mt-4 rounded-[1.2rem] border border-white/8 bg-white/4 p-3"
+        class="mt-4 border p-3"
+        style="border-radius: var(--radius-card); border-color: var(--color-border); background-color: var(--color-bg);"
       >
         <div class="flex items-center justify-between gap-3">
           <p
-            class="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-400"
+            class="text-[11px] font-semibold uppercase tracking-[0.22em]"
+            style="color: var(--color-ink-dim);"
           >
             Add To Day
           </p>
-          <p v-if="promoting" class="text-xs text-slate-400">
+          <p v-if="promoting" class="text-xs" style="color: var(--color-ink-dim);">
             Adding…
           </p>
         </div>
@@ -290,11 +349,12 @@ function dayActionLabel(day: PersistedDay): string {
             :key="promotionDay.id"
             type="button"
             :disabled="promoting"
-            class="rounded-full border px-3 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+            class="border px-3 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+            style="border-radius: var(--radius-pill);"
             :class="
               activeDayId === promotionDay.id
-                ? 'border-sky-200/60 bg-sky-400 text-slate-950'
-                : 'border-white/10 bg-white/5 text-slate-200 hover:bg-white/10'
+                ? 'border-[color:var(--color-accent-primary)] bg-[color:var(--color-accent-primary)] text-[color:var(--color-surface)]'
+                : 'border-[color:var(--color-border)] bg-[color:var(--color-surface)] text-[color:var(--color-ink)] hover:bg-[color:var(--color-bg)]'
             "
             :aria-label="dayActionLabel(promotionDay)"
             @click="emit('add-to-day', promotionDay.id)"

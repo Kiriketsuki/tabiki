@@ -91,19 +91,19 @@ const firefoxPrivateBrowsingNote =
   justify-content: center;
   min-height: 100dvh;
   padding: 1.5rem;
-  background-color: var(--color-surface, #f9fafb);
+  background-color: var(--color-bg);
+  background-image: var(--texture-bg);
 }
 
 .unsupported-browser__card {
   width: 100%;
   max-width: 28rem;
-  background-color: var(--color-bg, #ffffff);
-  border-radius: 1rem;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-modal);
   padding: 2rem 1.5rem;
   text-align: center;
-  box-shadow:
-    0 1px 3px 0 rgb(0 0 0 / 0.1),
-    0 1px 2px -1px rgb(0 0 0 / 0.1);
+  box-shadow: var(--shadow-md);
 }
 
 .unsupported-browser__icon {
@@ -119,7 +119,8 @@ const firefoxPrivateBrowsingNote =
 }
 
 .unsupported-browser__title {
-  font-size: 1.25rem;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
   font-weight: 700;
   color: var(--color-ink);
   margin: 0 0 0.75rem;
@@ -146,8 +147,9 @@ const firefoxPrivateBrowsingNote =
   align-items: center;
   gap: 0.5rem;
   padding: 0.625rem 0.875rem;
-  background-color: var(--color-surface, #f9fafb);
-  border-radius: 0.5rem;
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-paper);
   font-size: 0.875rem;
 }
 

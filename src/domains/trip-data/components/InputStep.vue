@@ -39,7 +39,7 @@ function onNext() {
 
 <template>
   <div
-    class="flex flex-col gap-0 rounded-[var(--radius-lg)] shadow-[var(--shadow-md)] overflow-hidden"
+    class="flex flex-col gap-0 rounded-[var(--radius-card)] shadow-[var(--shadow-sm)] overflow-hidden"
     style="background: var(--color-surface)"
   >
     <!-- Tab bar -->
@@ -150,7 +150,7 @@ function onNext() {
       <button
         type="button"
         :disabled="tabData === null"
-        class="rounded-[var(--radius-md)] px-5 py-2 font-medium shadow-[var(--shadow-sm)] transition-opacity"
+        class="rounded-[var(--radius-stamp)] px-5 py-2 font-medium shadow-[var(--shadow-sm)] transition-opacity"
         style="
           background: var(--color-accent-primary);
           color: white;

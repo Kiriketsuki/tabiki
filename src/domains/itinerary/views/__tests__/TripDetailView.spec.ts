@@ -1,41 +1,101 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { useRoute } from 'vue-router'
 import { createPinia, setActivePinia } from 'pinia'
 import TripDetailView from '../TripDetailView.vue'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
+import type {
+  PersistedDay,
+  PersistedDestination,
+} from '@/domains/trip/models/persisted'
+import type { PersistedItem } from '@/domains/itinerary/models/persisted'
+import type { PersistedPin } from '@/domains/map/models/persisted'
 
 const loadTripSpy = vi.fn().mockResolvedValue(undefined)
 const clearSpy = vi.fn()
-const emptyMap = new Map()
-const setTripViewModeSpy = vi.fn()
-const initializeToFullTripSpy = vi.fn()
+const patchTripSpy = vi.fn()
+const refreshSpy = vi.fn()
+const updateSpy = vi.fn()
+const findWithEverythingSpy = vi.fn().mockResolvedValue(null)
+const findDaysByTripIdSpy = vi.fn().mockResolvedValue([])
+const getNextDayNumberSpy = vi.fn().mockResolvedValue(1)
+const createDaySpy = vi.fn().mockResolvedValue(undefined)
+const promotePoiToItinerarySpy = vi.fn().mockResolvedValue(undefined)
+const emptyMap = new Map<string, readonly PersistedItem[]>()
 const resetViewportSpy = vi.fn()
 const startRouteLayerSpy = vi.fn()
 const stopRouteLayerSpy = vi.fn()
 
+function makeDay(overrides: Partial<PersistedDay> = {}): PersistedDay {
+  return {
+    id: 'day-1',
+    trip_id: 'trip-1',
+    format_version: '1',
+    date: '2026-06-01',
+    day_number: 1,
+    body: '',
+    ...overrides,
+  }
+}
+
+function makeItem(overrides: Partial<PersistedItem> = {}): PersistedItem {
+  return {
+    id: 'item-1',
+    day_id: 'day-1',
+    type: 'activity',
+    name: 'Visit temple',
+    sort_order: 0,
+    ...overrides,
+  }
+}
+
+function createDeferred<T>() {
+  let resolve!: (value: T | PromiseLike<T>) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+
+  return { promise, resolve, reject }
+}
+
 const mockContext = {
   loadTrip: loadTripSpy,
   clear: clearSpy,
+  patchTrip: patchTripSpy,
   loading: false,
   error: null as string | null,
   isLoaded: false,
-  trip: null as { name: string } | null,
-  days: [] as Array<{ id: string; day_number: number }>,
-  items: [] as Array<{
-    id: string
-    day_id?: string
-    type?: string
-    name?: string
-    time_start?: string
-    sort_order?: number
-  }>,
-  itemsByDayId: emptyMap as ReadonlyMap<string, readonly { id: string }[]>,
+  trip: null as {
+    name: string
+    id?: string
+    slug?: string
+    start_date?: string
+    end_date?: string
+    home_currency?: string
+  } | null,
+  days: [] as PersistedDay[],
+  items: [] as PersistedItem[],
+  itemsByDayId: emptyMap as ReadonlyMap<string, readonly PersistedItem[]>,
+  pins: [] as PersistedPin[],
+  bookings: [] as Array<Record<string, unknown>>,
+  destinations: [] as PersistedDestination[],
+  refresh: refreshSpy,
 }
 
+const setSheetDetentSpy = vi.fn()
+const setOnboardingDismissedSpy = vi.fn()
+
 const mockPreferences = {
-  tripViewMode: 'cards' as 'cards' | 'list',
-  setTripViewMode: setTripViewModeSpy,
+  getSheetDetent: vi.fn(() => 'half'),
+  setSheetDetent: setSheetDetentSpy,
+  hasCompletedFirstTrip: false,
+  guidedPlanningEnabled: false,
+  setFirstTripCompleted: vi.fn(),
+  setGuidedPlanningEnabled: vi.fn(),
+  isOnboardingDismissed: vi.fn(() => false),
+  setOnboardingDismissed: setOnboardingDismissedSpy,
 }
 
 const mockViewport = {
@@ -43,7 +103,6 @@ const mockViewport = {
   windowEnd: 0,
   isPlaying: false,
   activeItem: null as { id: string } | null,
-  initializeToFullTrip: initializeToFullTripSpy,
   reset: resetViewportSpy,
 }
 
@@ -66,61 +125,110 @@ vi.mock('@/domains/route/stores/route-layer-store', () => ({
   }),
 }))
 
+vi.mock('@/domains/map/stores/use-map-core', () => ({
+  useMapCoreStore: () => ({ map: null }),
+}))
+
+vi.mock('@/domains/map/stores/use-pin-store', () => ({
+  usePinStore: () => ({
+    promotePoiToItinerary: promotePoiToItinerarySpy,
+  }),
+}))
+
 vi.mock('vue-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('vue-router')>()
-  return { ...actual, useRoute: vi.fn() }
+  return {
+    ...actual,
+    useRoute: vi.fn(),
+    useRouter: () => ({ replace: vi.fn() }),
+  }
 })
 
 vi.mock('@/domains/trip/repositories/TripRepository', () => ({
   TripRepository: vi.fn().mockImplementation(() => ({
-    findWithEverything: vi.fn().mockResolvedValue(null),
+    findWithEverything: findWithEverythingSpy,
+    update: updateSpy,
   })),
 }))
 
-vi.mock('@/domains/itinerary/components/DayList.vue', () => ({
-  default: { template: '<div data-testid="cards-view" />' },
+vi.mock('@/domains/trip/repositories/DayRepository', () => ({
+  DayRepository: vi.fn().mockImplementation(() => ({
+    findByTripId: findDaysByTripIdSpy,
+    getNextDayNumber: getNextDayNumberSpy,
+    create: createDaySpy,
+  })),
 }))
 
-vi.mock('@/domains/itinerary/components/ItemListFallbackView.vue', () => ({
-  default: { template: '<div data-testid="list-view" />' },
+vi.mock('@/lib/trkip-format/ids/generate-id', () => ({
+  generateNanoid: () => 'generated-day-id',
 }))
 
-vi.mock('@/domains/itinerary/components/MapResizablePanel.vue', () => ({
-  default: { template: '<div data-testid="map-panel"><slot /></div>' },
+vi.mock('@/domains/trip/components/NewTripModal.vue', () => ({
+  default: {
+    props: ['open', 'mode', 'initialValues', 'errorMessage'],
+    emits: ['close', 'submit'],
+    template:
+      '<div data-testid="new-trip-modal" :data-open="open" :data-error="errorMessage ?? \'\'">' +
+      '<button data-testid="new-trip-modal-submit" @click="$emit(\'submit\', { name: \'Updated\', start_date: \'2026-06-02\', end_date: \'2026-06-11\' })" />' +
+      '</div>',
+  },
 }))
 
 vi.mock('@/domains/map/components/TripMapSurface.vue', () => ({
   default: { template: '<div data-testid="trip-map-surface" />' },
 }))
 
-vi.mock('@/domains/itinerary/components/TimelineStrip.vue', () => ({
+vi.mock('@/domains/map/components/CompassRosette.vue', () => ({
+  default: { template: '<div data-testid="compass-rosette" />' },
+}))
+
+vi.mock('../../components/SheetPlanTab.vue', () => ({
   default: {
-    template: `
-      <button
-        data-testid="timeline-strip"
-        @click="$emit('select-item', {
-          id: 'item-1',
-          day_id: 'day-1',
-          type: 'activity',
-          name: 'Senso-ji Temple',
-          time_start: '09:00',
-          sort_order: 0,
-        })"
-      ></button>
-    `,
+    name: 'SheetPlanTab',
+    props: ['days', 'itemsByDayId', 'todayId', 'tripTitle', 'outOfRangeDayCount', 'unscheduledPins', 'assigningPinId', 'highlightedDayNumbers', 'isAddingDay'],
+    emits: ['createItem', 'selectItem', 'addDay', 'assignPin'],
+    template:
+      '<div data-testid="sheet-plan-tab" :data-is-adding-day="String(Boolean(isAddingDay))" :data-unscheduled-count="String(unscheduledPins?.length ?? 0)" :data-warning-count="String(outOfRangeDayCount ?? 0)">' +
+      '<button data-testid="sheet-plan-tab-add-day" :disabled="isAddingDay" @click="$emit(\'addDay\')" />' +
+      '<button data-testid="sheet-plan-tab-assign-pin" @click="$emit(\'assignPin\', { pin: unscheduledPins?.[0], dayId: days[0]?.id })" />' +
+      '<button data-testid="sheet-plan-tab-create-item" @click="$emit(\'createItem\', days[1]?.id ?? days[0]?.id)" />' +
+      '<button data-testid="sheet-plan-tab-select-item" @click="$emit(\'selectItem\', itemsByDayId.get(days[0]?.id)?.[0])" />' +
+      '</div>',
   },
 }))
 
-vi.mock('@/domains/itinerary/components/ItemModal.vue', () => ({
+vi.mock('../../components/SheetBookingsTab.vue', () => ({
   default: {
-    props: ['item'],
-    template: '<div data-testid="item-modal">{{ item?.name }}</div>',
+    props: ['bookings', 'currency'],
+    template:
+      '<div data-testid="sheet-bookings-tab" :data-currency="currency" :data-first-booking-currency="bookings?.[0]?.currency ?? \'\'" />',
   },
 }))
 
-function mountView(slug: string | string[], db: unknown = {}) {
+vi.mock('../../components/SheetBudgetTab.vue', () => ({
+  default: {
+    props: ['spent', 'currency', 'categories'],
+    template: '<div data-testid="sheet-budget-tab" :data-currency="currency" />',
+  },
+}))
+
+vi.mock('../../components/ItemModal.vue', () => ({
+  default: {
+    props: ['item', 'mode', 'dayId'],
+    template:
+      '<div data-testid="item-modal" :data-mode="mode" :data-day-id="dayId ?? \'\'">{{ item?.name }}</div>',
+  },
+}))
+
+function mountView(
+  slug: string | string[],
+  db: unknown = {},
+  query: Record<string, string> = {},
+) {
   vi.mocked(useRoute).mockReturnValue({
     params: { slug },
+    query,
+    path: '/',
   } as unknown as ReturnType<typeof useRoute>)
 
   return mount(TripDetailView, {
@@ -142,13 +250,33 @@ describe('TripDetailView', () => {
     mockContext.days = []
     mockContext.items = []
     mockContext.itemsByDayId = emptyMap
-
-    mockPreferences.tripViewMode = 'cards'
+    mockContext.pins = []
+    mockContext.destinations = []
 
     mockViewport.windowStart = 0
     mockViewport.windowEnd = 0
     mockViewport.isPlaying = false
     mockViewport.activeItem = null
+
+    patchTripSpy.mockReset()
+    refreshSpy.mockReset()
+    refreshSpy.mockResolvedValue(undefined)
+    updateSpy.mockReset()
+    findWithEverythingSpy.mockReset()
+    findWithEverythingSpy.mockResolvedValue(null)
+    findDaysByTripIdSpy.mockReset()
+    findDaysByTripIdSpy.mockImplementation(() => Promise.resolve(mockContext.days))
+    getNextDayNumberSpy.mockReset()
+    getNextDayNumberSpy.mockResolvedValue(1)
+    createDaySpy.mockReset()
+    createDaySpy.mockResolvedValue(undefined)
+    promotePoiToItinerarySpy.mockReset()
+    promotePoiToItinerarySpy.mockResolvedValue(undefined)
+
+    mockPreferences.hasCompletedFirstTrip = false
+    mockPreferences.guidedPlanningEnabled = false
+    mockPreferences.setFirstTripCompleted.mockReset()
+    mockPreferences.setGuidedPlanningEnabled.mockReset()
   })
 
   describe('slug extraction from route params', () => {
@@ -184,108 +312,6 @@ describe('TripDetailView', () => {
     })
   })
 
-  describe('view mode integration', () => {
-    it('renders the cards surface when preferences are set to cards mode', async () => {
-      mockContext.isLoaded = true
-      mockContext.trip = { name: 'Japan 2026' }
-      mockContext.days = [{ id: 'day-1', day_number: 1 }]
-      mockContext.items = [{ id: 'item-1' }]
-
-      const wrapper = mountView('japan-2026')
-      await Promise.resolve()
-
-      expect(wrapper.find('[data-testid="cards-view"]').exists()).toBe(true)
-      expect(wrapper.find('[data-testid="list-view"]').exists()).toBe(false)
-      expect(wrapper.text()).toContain('Japan 2026')
-    })
-
-    it('renders list mode with the map panel when preferences are set to list mode', async () => {
-      mockPreferences.tripViewMode = 'list'
-      mockContext.isLoaded = true
-      mockContext.trip = { name: 'Japan 2026' }
-      mockContext.days = [{ id: 'day-1', day_number: 1 }]
-      mockContext.items = [{ id: 'item-1' }]
-
-      const wrapper = mountView('japan-2026')
-      await Promise.resolve()
-
-      expect(wrapper.find('[data-testid="list-view"]').exists()).toBe(true)
-      expect(wrapper.find('[data-testid="map-panel"]').exists()).toBe(true)
-      expect(wrapper.find('[data-testid="trip-map-surface"]').exists()).toBe(
-        true,
-      )
-      expect(wrapper.find('[data-testid="cards-view"]').exists()).toBe(false)
-    })
-
-    it('persists view mode changes through the preferences store', async () => {
-      mockContext.isLoaded = true
-      mockContext.trip = { name: 'Japan 2026' }
-      mockContext.days = [{ id: 'day-1', day_number: 1 }]
-      mockContext.items = [{ id: 'item-1' }]
-
-      const wrapper = mountView('japan-2026')
-      await Promise.resolve()
-
-      await wrapper.get('button:last-child').trigger('click')
-
-      expect(setTripViewModeSpy).toHaveBeenCalledWith('list')
-    })
-  })
-
-  describe('viewport lifecycle', () => {
-    it('initializes the viewport to the full trip when days are available and the window is empty', async () => {
-      mockContext.isLoaded = true
-      mockContext.days = [{ id: 'day-1', day_number: 1 }]
-
-      mountView('japan-2026')
-      await Promise.resolve()
-
-      expect(initializeToFullTripSpy).toHaveBeenCalledOnce()
-    })
-
-    it('does not reinitialize the viewport when a window is already set', async () => {
-      mockContext.isLoaded = true
-      mockContext.days = [{ id: 'day-1', day_number: 1 }]
-      mockViewport.windowStart = 100
-      mockViewport.windowEnd = 200
-
-      mountView('japan-2026')
-      await Promise.resolve()
-
-      expect(initializeToFullTripSpy).not.toHaveBeenCalled()
-    })
-  })
-
-  describe('timeline strip integration', () => {
-    it('mounts the timeline strip for trips with timed items and opens the modal from strip selection', async () => {
-      mockContext.isLoaded = true
-      mockContext.trip = { name: 'Japan 2026' }
-      mockContext.days = [{ id: 'day-1', day_number: 1 }]
-      mockContext.items = [
-        {
-          id: 'item-1',
-          day_id: 'day-1',
-          type: 'activity',
-          name: 'Senso-ji Temple',
-          time_start: '09:00',
-          sort_order: 0,
-        },
-      ]
-      mockContext.itemsByDayId = new Map([['day-1', mockContext.items]])
-
-      const wrapper = mountView('japan-2026')
-      await Promise.resolve()
-
-      expect(wrapper.find('[data-testid="timeline-strip"]').exists()).toBe(true)
-
-      await wrapper.get('[data-testid="timeline-strip"]').trigger('click')
-
-      expect(wrapper.get('[data-testid="item-modal"]').text()).toContain(
-        'Senso-ji Temple',
-      )
-    })
-  })
-
   describe('lifecycle: context cleanup', () => {
     it('clears trip context and resets the viewport on unmount', async () => {
       const wrapper = mountView('japan-2026')
@@ -300,6 +326,618 @@ describe('TripDetailView', () => {
       expect(resetViewportSpy).toHaveBeenCalledOnce()
       expect(clearSpy).toHaveBeenCalledOnce()
       expect(stopRouteLayerSpy).toHaveBeenCalledOnce()
+    })
+  })
+
+  describe('tripRangeLabel', () => {
+    it('renders the arrow range when end_date differs from start_date', async () => {
+      mockContext.isLoaded = true
+      mockContext.trip = {
+        name: 'Japan 2026',
+        start_date: '2026-06-01',
+        end_date: '2026-06-10',
+      }
+
+      const wrapper = mountView('japan-2026')
+      await Promise.resolve()
+
+      expect(wrapper.text()).toContain('2026-06-01')
+      expect(wrapper.text()).toContain('→')
+      expect(wrapper.text()).toContain('2026-06-10')
+    })
+
+    it('renders just the start date when start_date equals end_date (single-day trip)', async () => {
+      mockContext.isLoaded = true
+      mockContext.trip = {
+        name: 'Day Trip',
+        start_date: '2026-06-01',
+        end_date: '2026-06-01',
+      }
+
+      const wrapper = mountView('day-trip')
+      await Promise.resolve()
+
+      const text = wrapper.text()
+      expect(text).toContain('2026-06-01')
+      expect(text).not.toContain('→')
+      expect(text.match(/2026-06-01/g)?.length ?? 0).toBe(1)
+    })
+
+    it('returns empty string when start_date is absent', async () => {
+      mockContext.isLoaded = true
+      mockContext.trip = {
+        name: 'No Dates Trip',
+        start_date: '',
+        end_date: '',
+      }
+
+      const wrapper = mountView('no-dates')
+      await Promise.resolve()
+
+      expect(wrapper.text()).not.toContain('→')
+    })
+
+    it('renders just the start date when end_date is empty string', async () => {
+      mockContext.isLoaded = true
+      mockContext.trip = {
+        name: 'Half Dates Trip',
+        start_date: '2026-06-01',
+        end_date: '',
+      }
+
+      const wrapper = mountView('half-dates')
+      await Promise.resolve()
+
+      const text = wrapper.text()
+      expect(text).toContain('2026-06-01')
+      expect(text).not.toContain('→')
+    })
+  })
+
+  describe('edit trip wiring (banner → NewTripModal → patchTrip)', () => {
+    const loadedTrip = {
+      id: 'trip-1',
+      name: 'Japan 2026',
+      start_date: '2026-06-01',
+      end_date: '2026-06-10',
+    }
+
+    it('opens the edit modal with the current trip values when the banner is activated', async () => {
+      mockContext.isLoaded = true
+      mockContext.trip = loadedTrip
+
+      const wrapper = mountView('japan-2026')
+      await Promise.resolve()
+
+      const modal = wrapper.find('[data-testid="new-trip-modal"]')
+      expect(modal.attributes('data-open')).toBe('false')
+
+      await wrapper.find('.trip-detail__banner').trigger('click')
+      await wrapper.vm.$nextTick()
+
+      expect(modal.attributes('data-open')).toBe('true')
+      expect(modal.attributes('data-error')).toBe('')
+    })
+
+    it('invokes context.patchTrip with the submitted payload and closes the modal on success', async () => {
+      mockContext.isLoaded = true
+      mockContext.trip = loadedTrip
+      patchTripSpy.mockResolvedValue(undefined)
+
+      const wrapper = mountView('japan-2026')
+      await Promise.resolve()
+
+      await wrapper.find('.trip-detail__banner').trigger('click')
+      await wrapper.vm.$nextTick()
+      await wrapper.find('[data-testid="new-trip-modal-submit"]').trigger('click')
+      await wrapper.vm.$nextTick()
+
+      expect(patchTripSpy).toHaveBeenCalledOnce()
+      const [payload, updateFn] = patchTripSpy.mock.calls[0]
+      expect(payload).toEqual({
+        name: 'Updated',
+        start_date: '2026-06-02',
+        end_date: '2026-06-11',
+      })
+      expect(typeof updateFn).toBe('function')
+
+      expect(wrapper.find('[data-testid="new-trip-modal"]').attributes('data-open')).toBe('false')
+    })
+
+    it.each([
+      ['Enter', 'keydown.enter'],
+      [' ', 'keydown.space'],
+    ])('opens the edit modal when the banner receives %s key activation', async (key) => {
+      mockContext.isLoaded = true
+      mockContext.trip = loadedTrip
+
+      const wrapper = mountView('japan-2026')
+      await Promise.resolve()
+
+      const modal = wrapper.find('[data-testid="new-trip-modal"]')
+      expect(modal.attributes('data-open')).toBe('false')
+
+      await wrapper.find('.trip-detail__banner').trigger('keydown', { key })
+      await wrapper.vm.$nextTick()
+
+      expect(modal.attributes('data-open')).toBe('true')
+    })
+
+    it('surfaces a user-visible error and keeps the modal open when patchTrip rejects', async () => {
+      mockContext.isLoaded = true
+      mockContext.trip = loadedTrip
+      mockContext.error = 'Database write failed'
+      patchTripSpy.mockRejectedValue(new Error('Database write failed'))
+
+      const wrapper = mountView('japan-2026')
+      await Promise.resolve()
+
+      await wrapper.find('.trip-detail__banner').trigger('click')
+      await wrapper.vm.$nextTick()
+      await wrapper.find('[data-testid="new-trip-modal-submit"]').trigger('click')
+      await wrapper.vm.$nextTick()
+      await wrapper.vm.$nextTick()
+
+      const modal = wrapper.find('[data-testid="new-trip-modal"]')
+      expect(modal.attributes('data-open')).toBe('true')
+      expect(modal.attributes('data-error')).toBe('Database write failed')
+    })
+  })
+
+  describe('display currency wiring', () => {
+    const baseTrip = {
+      id: 'trip-1',
+      name: 'Euro Trip',
+      start_date: '2026-06-01',
+      end_date: '2026-06-10',
+      home_currency: 'EUR',
+    }
+
+    it('uses trip home currency for bookings totals and row fallback', async () => {
+      mockContext.isLoaded = true
+      mockContext.trip = baseTrip
+      mockContext.bookings = [
+        {
+          id: 'booking-1',
+          type: 'flight',
+          name: 'Paris flight',
+          cost_amount: 120,
+          cost_currency: null,
+          status: 'confirmed',
+        },
+      ]
+
+      const wrapper = mountView('euro-trip', {}, { sheet: 'bookings' })
+      await Promise.resolve()
+
+      const bookingsTab = wrapper.find('[data-testid="sheet-bookings-tab"]')
+      expect(bookingsTab.attributes('data-currency')).toBe('EUR')
+      expect(bookingsTab.attributes('data-first-booking-currency')).toBe('EUR')
+    })
+
+    it('preserves explicit booking-row currency while totals use trip home currency', async () => {
+      mockContext.isLoaded = true
+      mockContext.trip = baseTrip
+      mockContext.bookings = [
+        {
+          id: 'booking-1',
+          type: 'flight',
+          name: 'Tokyo flight',
+          cost_amount: 50000,
+          cost_currency: 'JPY',
+          status: 'confirmed',
+        },
+      ]
+
+      const wrapper = mountView('euro-trip', {}, { sheet: 'bookings' })
+      await Promise.resolve()
+
+      const bookingsTab = wrapper.find('[data-testid="sheet-bookings-tab"]')
+      expect(bookingsTab.attributes('data-currency')).toBe('EUR')
+      expect(bookingsTab.attributes('data-first-booking-currency')).toBe('JPY')
+    })
+
+    it('uses trip home currency for the budget summary', async () => {
+      mockContext.isLoaded = true
+      mockContext.trip = baseTrip
+      mockContext.bookings = [
+        {
+          id: 'booking-1',
+          type: 'flight',
+          name: 'Paris flight',
+          cost_amount: 120,
+          cost_currency: null,
+          status: 'confirmed',
+        },
+      ]
+
+      const wrapper = mountView('euro-trip', {}, { sheet: 'budget' })
+      await Promise.resolve()
+
+      const budgetTab = wrapper.find('[data-testid="sheet-budget-tab"]')
+      expect(budgetTab.attributes('data-currency')).toBe('EUR')
+    })
+  })
+
+  describe('plan tab modal wiring', () => {
+    it('handles add-day from the plan tab via day creation and trip refresh', async () => {
+      mockContext.isLoaded = true
+      mockContext.trip = {
+        id: 'trip-1',
+        slug: 'japan-2026',
+        name: 'Japan 2026',
+        start_date: '2026-06-01',
+        end_date: '2026-06-02',
+      }
+      mockContext.days = [
+        makeDay({ id: 'day-1', day_number: 1 }),
+        makeDay({ id: 'day-2', day_number: 2, date: '2026-06-02' }),
+      ]
+      mockContext.itemsByDayId = new Map([
+        ['day-1', [makeItem()]],
+        ['day-2', []],
+      ])
+      getNextDayNumberSpy.mockResolvedValue(3)
+      refreshSpy.mockImplementation(
+        async (findWithEverything: (slug: string) => Promise<unknown>) => {
+          await findWithEverything('japan-2026')
+        },
+      )
+
+      const wrapper = mountView('japan-2026')
+      await flushPromises()
+
+      await wrapper.get('[data-testid="sheet-plan-tab-add-day"]').trigger('click')
+      await flushPromises()
+
+      expect(getNextDayNumberSpy).toHaveBeenCalledWith('trip-1')
+      expect(createDaySpy).toHaveBeenCalledWith({
+        id: 'generated-day-id',
+        trip_id: 'trip-1',
+        format_version: '1.0',
+        date: '2026-06-03',
+        day_number: 3,
+        body: '',
+      })
+      expect(refreshSpy).toHaveBeenCalledOnce()
+      expect(findWithEverythingSpy).toHaveBeenCalledWith('japan-2026')
+    })
+
+    it('opens the edit modal when add-day is requested before trip dates are set', async () => {
+      mockContext.isLoaded = true
+      mockContext.trip = {
+        id: 'trip-1',
+        slug: 'idea-trip',
+        name: 'Idea Trip',
+        start_date: '',
+        end_date: '',
+      }
+
+      const wrapper = mountView('idea-trip')
+      await flushPromises()
+
+      expect(wrapper.find('[data-testid="new-trip-modal"]').attributes('data-open')).toBe('false')
+
+      await wrapper.get('[data-testid="sheet-plan-tab-add-day"]').trigger('click')
+      await flushPromises()
+
+      expect(createDaySpy).not.toHaveBeenCalled()
+      expect(refreshSpy).not.toHaveBeenCalled()
+      expect(wrapper.find('[data-testid="new-trip-modal"]').attributes('data-open')).toBe('true')
+    })
+
+    it('shows a local alert and does not open the edit modal when add-day creation fails', async () => {
+      mockContext.isLoaded = true
+      mockContext.trip = {
+        id: 'trip-1',
+        slug: 'japan-2026',
+        name: 'Japan 2026',
+        start_date: '2026-06-01',
+        end_date: '2026-06-01',
+      }
+      mockContext.days = [makeDay()]
+      createDaySpy.mockRejectedValue(new Error('insert failed'))
+
+      const wrapper = mountView('japan-2026')
+      await flushPromises()
+
+      await wrapper.get('[data-testid="sheet-plan-tab-add-day"]').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.get('.trip-detail__add-day-error').text()).toBe(
+        'Could not add that day. Please try again.',
+      )
+      expect(wrapper.find('[data-testid="new-trip-modal"]').attributes('data-open')).toBe('false')
+      expect(refreshSpy).not.toHaveBeenCalled()
+    })
+
+    it('does not open the edit modal when add-day is already in flight', async () => {
+      mockContext.isLoaded = true
+      mockContext.trip = {
+        id: 'trip-1',
+        slug: 'japan-2026',
+        name: 'Japan 2026',
+        start_date: '2026-06-01',
+        end_date: '2026-06-01',
+      }
+      mockContext.days = [makeDay()]
+      const pendingCreate = createDeferred<void>()
+      createDaySpy.mockReturnValue(pendingCreate.promise)
+
+      const wrapper = mountView('japan-2026')
+      await flushPromises()
+
+      const planTab = wrapper.getComponent({ name: 'SheetPlanTab' })
+      planTab.vm.$emit('addDay')
+      await wrapper.vm.$nextTick()
+
+      expect(wrapper.get('[data-testid="sheet-plan-tab"]').attributes('data-is-adding-day')).toBe('true')
+      expect(wrapper.get('[data-testid="sheet-plan-tab-add-day"]').attributes('disabled')).toBeDefined()
+
+      planTab.vm.$emit('addDay')
+      await flushPromises()
+
+      expect(createDaySpy).toHaveBeenCalledOnce()
+      expect(wrapper.find('[data-testid="new-trip-modal"]').attributes('data-open')).toBe('false')
+
+      pendingCreate.resolve(undefined)
+      await flushPromises()
+    })
+
+    it('repairs missing scaffolded days on mount when the trip has dates', async () => {
+      mockContext.isLoaded = true
+      mockContext.trip = {
+        id: 'trip-1',
+        slug: 'japan-2026',
+        name: 'Japan 2026',
+        start_date: '2026-06-01',
+        end_date: '2026-06-02',
+      }
+      mockContext.days = []
+      findDaysByTripIdSpy.mockResolvedValue([])
+      refreshSpy.mockImplementation(
+        async (findWithEverything: (slug: string) => Promise<unknown>) => {
+          await findWithEverything('japan-2026')
+        },
+      )
+
+      mountView('japan-2026')
+      await flushPromises()
+
+      expect(createDaySpy).toHaveBeenNthCalledWith(1, {
+        id: 'generated-day-id',
+        trip_id: 'trip-1',
+        format_version: '1.0',
+        date: '2026-06-01',
+        day_number: 1,
+        body: '',
+      })
+      expect(createDaySpy).toHaveBeenNthCalledWith(2, {
+        id: 'generated-day-id',
+        trip_id: 'trip-1',
+        format_version: '1.0',
+        date: '2026-06-02',
+        day_number: 2,
+        body: '',
+      })
+      expect(refreshSpy).toHaveBeenCalledOnce()
+      expect(setSheetDetentSpy).not.toHaveBeenCalled()
+    })
+
+    it('shows a non-blocking follow-up error when scaffold repair fails on mount', async () => {
+      mockContext.isLoaded = true
+      mockContext.trip = {
+        id: 'trip-1',
+        slug: 'japan-2026',
+        name: 'Japan 2026',
+        start_date: '2026-06-01',
+        end_date: '2026-06-02',
+      }
+      mockContext.days = []
+      findDaysByTripIdSpy.mockResolvedValue([])
+      createDaySpy.mockRejectedValue(new Error('insert failed'))
+
+      const wrapper = mountView('japan-2026')
+      await flushPromises()
+
+      expect(wrapper.get('.trip-detail__follow-up-error').text()).toBe(
+        'Could not finish creating the missing days. Reload to try again.',
+      )
+      expect(refreshSpy).not.toHaveBeenCalled()
+    })
+
+    it('assigns an unscheduled pin and marks the first trip complete', async () => {
+      mockContext.isLoaded = true
+      mockContext.trip = {
+        id: 'trip-1',
+        slug: 'japan-2026',
+        name: 'Japan 2026',
+        start_date: '2026-06-01',
+        end_date: '2026-06-01',
+      }
+      mockContext.days = [makeDay()]
+      mockContext.pins = [
+        {
+          id: 'pin-1',
+          trip_id: 'trip-1',
+          source: 'user',
+          day_id: null,
+          sort_order: null,
+          location: {
+            lat: 35.0116,
+            lng: 135.7681,
+            name: 'Pinned place 1',
+          },
+          poi_data: null,
+          created_at: '2026-06-01T09:00:00.000Z',
+          updated_at: '2026-06-01T09:00:00.000Z',
+        },
+      ]
+
+      const wrapper = mountView('japan-2026')
+      await flushPromises()
+
+      await wrapper.get('[data-testid="sheet-plan-tab-assign-pin"]').trigger('click')
+      await flushPromises()
+
+      expect(promotePoiToItinerarySpy).toHaveBeenCalledWith({
+        tripId: 'trip-1',
+        dayId: 'day-1',
+        pin: mockContext.pins[0],
+      })
+      expect(mockPreferences.setFirstTripCompleted).toHaveBeenCalledWith(true)
+      expect(refreshSpy).toHaveBeenCalledOnce()
+      expect(wrapper.find('.trip-detail__follow-up-error').exists()).toBe(false)
+      expect(wrapper.find('.trip-detail__pin-drop-error').exists()).toBe(false)
+      expect(wrapper.find('.trip-detail__add-day-error').exists()).toBe(false)
+    })
+
+    it('shows a local error when assigning an unscheduled pin fails', async () => {
+      mockContext.isLoaded = true
+      mockContext.trip = {
+        id: 'trip-1',
+        slug: 'japan-2026',
+        name: 'Japan 2026',
+        start_date: '2026-06-01',
+        end_date: '2026-06-10',
+      }
+      mockContext.days = [makeDay()]
+      mockContext.pins = [
+        {
+          id: 'pin-1',
+          trip_id: 'trip-1',
+          source: 'user',
+          day_id: null,
+          sort_order: null,
+          location: {
+            lat: 35.0116,
+            lng: 135.7681,
+            name: 'Pinned place 1',
+          },
+          poi_data: null,
+          created_at: '2026-06-01T09:00:00.000Z',
+          updated_at: '2026-06-01T09:00:00.000Z',
+        },
+      ]
+      promotePoiToItinerarySpy.mockRejectedValue(new Error('promote failed'))
+
+      const wrapper = mountView('japan-2026')
+      await flushPromises()
+
+      await wrapper.get('[data-testid="sheet-plan-tab-assign-pin"]').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.get('.trip-detail__follow-up-error').text()).toBe(
+        'Could not assign that place. Please try again.',
+      )
+      expect(mockPreferences.setFirstTripCompleted).not.toHaveBeenCalled()
+    })
+
+    it('opens ItemModal in create mode with the selected day id', async () => {
+      mockContext.isLoaded = true
+      mockContext.trip = {
+        id: 'trip-1',
+        name: 'Japan 2026',
+        start_date: '2026-06-01',
+        end_date: '2026-06-10',
+      }
+      mockContext.days = [
+        makeDay({ id: 'day-1', day_number: 1 }),
+        makeDay({ id: 'day-2', day_number: 2, date: '2026-06-02' }),
+      ]
+      mockContext.itemsByDayId = new Map([
+        ['day-1', [makeItem()]],
+        ['day-2', []],
+      ])
+
+      const wrapper = mountView('japan-2026')
+      await Promise.resolve()
+
+      await wrapper.get('[data-testid="sheet-plan-tab-create-item"]').trigger('click')
+      await wrapper.vm.$nextTick()
+
+      const modal = wrapper.get('[data-testid="item-modal"]')
+      expect(modal.attributes('data-mode')).toBe('create')
+      expect(modal.attributes('data-day-id')).toBe('day-2')
+      expect(modal.text()).toBe('')
+    })
+
+    it('opens ItemModal in view mode with the selected item', async () => {
+      mockContext.isLoaded = true
+      mockContext.trip = {
+        id: 'trip-1',
+        name: 'Japan 2026',
+        start_date: '2026-06-01',
+        end_date: '2026-06-10',
+      }
+      const selectedItem = makeItem({
+        id: 'item-breakfast',
+        name: 'Breakfast at hotel',
+      })
+      mockContext.days = [makeDay()]
+      mockContext.itemsByDayId = new Map([['day-1', [selectedItem]]])
+
+      const wrapper = mountView('japan-2026')
+      await Promise.resolve()
+
+      await wrapper.get('[data-testid="sheet-plan-tab-select-item"]').trigger('click')
+      await wrapper.vm.$nextTick()
+
+      const modal = wrapper.get('[data-testid="item-modal"]')
+      expect(modal.attributes('data-mode')).toBe('view')
+      expect(modal.attributes('data-day-id')).toBe('day-1')
+      expect(modal.text()).toContain('Breakfast at hotel')
+    })
+  })
+
+  describe('sheet free-drag', () => {
+    it('keeps the released height instead of snapping to a detent on pointer release', async () => {
+      Object.defineProperty(window, 'innerHeight', {
+        value: 1000,
+        configurable: true,
+      })
+
+      mockContext.isLoaded = true
+      mockContext.trip = {
+        id: 'trip-1',
+        name: 'Japan 2026',
+        start_date: '2026-06-01',
+        end_date: '2026-06-10',
+        home_currency: 'EUR',
+      }
+
+      const wrapper = mountView('japan-2026')
+      await Promise.resolve()
+
+      const handle = wrapper.find('.trip-detail__handle')
+      const sheet = wrapper.find('.trip-detail__sheet')
+      ;(handle.element as HTMLElement).setPointerCapture = vi.fn()
+      ;(handle.element as HTMLElement).releasePointerCapture = vi.fn()
+
+      await handle.trigger('pointerdown', {
+        button: 0,
+        clientY: 700,
+        pointerId: 1,
+        pointerType: 'mouse',
+      })
+
+      window.dispatchEvent(Object.assign(new Event('pointermove'), {
+        clientY: 350,
+        pointerId: 1,
+      }))
+      await wrapper.vm.$nextTick()
+
+      expect(sheet.attributes('style')).toContain('height: 900px')
+
+      window.dispatchEvent(Object.assign(new Event('pointerup'), {
+        clientY: 350,
+        pointerId: 1,
+      }))
+      await wrapper.vm.$nextTick()
+
+      expect(sheet.attributes('style')).toContain('height: 900px')
+      expect(handle.attributes('aria-valuenow')).toBe('90')
+      expect(setSheetDetentSpy).toHaveBeenLastCalledWith('japan-2026', 'full')
     })
   })
 })

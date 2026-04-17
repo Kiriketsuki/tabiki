@@ -4,15 +4,36 @@ const emit = defineEmits<{ 'setup-clicked': [] }>()
 </script>
 
 <template>
-  <div class="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-12 shadow-sm text-center">
+  <div
+    class="flex flex-col items-center justify-center p-12 text-center"
+    style="
+      border-radius: var(--radius-card);
+      border: 1px solid var(--color-border);
+      background: var(--color-surface);
+      box-shadow: var(--shadow-sm);
+    "
+  >
     <span class="text-5xl" aria-hidden="true">💰</span>
-    <h2 class="mt-4 text-xl font-semibold text-slate-900">No budget set up yet</h2>
-    <p class="mt-2 max-w-xs text-sm text-slate-600">
+    <h2
+      class="mt-4 text-xl"
+      style="font-family: var(--font-display); color: var(--color-ink);"
+    >
+      No budget set up yet
+    </h2>
+    <p
+      class="mt-2 max-w-xs text-sm"
+      style="color: var(--color-ink-dim);"
+    >
       Track your spending by setting up a budget for this trip.
     </p>
     <button
       type="button"
-      class="mt-6 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-700"
+      class="mt-6 px-5 py-2.5 text-sm font-medium"
+      style="
+        border-radius: var(--radius-stamp);
+        background: var(--color-accent-primary);
+        color: var(--color-surface);
+      "
       @click="emit('setup-clicked')"
     >
       Set up budget

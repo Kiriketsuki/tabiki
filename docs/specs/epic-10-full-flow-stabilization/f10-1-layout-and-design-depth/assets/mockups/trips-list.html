@@ -1,0 +1,186 @@
+<h2>The Trips list screen — what does <code>/</code> look like?</h2>
+<p class="subtitle">The app's entry point. Today it's a list of trip cards on a parchment background. Three options — some lean harder into "map is the canvas" than others.</p>
+
+<style>
+  .frame { width: 240px; height: 480px; border: 3px solid oklch(0.3 0.04 60); border-radius: 22px; overflow: hidden; position: relative; background: oklch(0.95 0.018 75); box-shadow: 0 6px 18px oklch(0.2 0.04 60 / 0.2); margin: 0 auto; }
+  .paper { position: absolute; inset: 0; background: oklch(0.95 0.018 75);
+    background-image:
+      linear-gradient(oklch(0.55 0.04 75 / 0.07) 1px, transparent 1px),
+      linear-gradient(90deg, oklch(0.55 0.04 75 / 0.07) 1px, transparent 1px);
+    background-size: 14px 14px; }
+  .world-bg { position: absolute; inset: 0; background:
+    radial-gradient(oklch(0.5 0.04 80 / 0.12) 1px, transparent 1.4px) 0 0/16px 16px,
+    linear-gradient(135deg, oklch(0.82 0.04 145 / 0.3), oklch(0.8 0.04 80 / 0.35) 40%, oklch(0.85 0.04 230 / 0.28));
+  }
+  .continent { position: absolute; background: oklch(0.78 0.04 80 / 0.55); border: 1px dashed oklch(0.55 0.06 55 / 0.5); }
+  .status-strip { height: 18px; background: oklch(0.22 0.03 60); color: oklch(0.9 0.02 75); font: 8px 'JetBrains Mono', monospace; padding: 4px 10px; display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 3; }
+
+  .header { padding: 12px 14px 8px; }
+  .header .tag { font: 600 8px 'Source Sans 3', sans-serif; letter-spacing: 0.2em; color: oklch(0.5 0.04 70); text-transform: uppercase; }
+  .header .title { font: 600 19px Georgia, serif; color: oklch(0.22 0.05 60); margin-top: 3px; }
+  .header .sub { font: 10px 'Source Sans 3', sans-serif; color: oklch(0.45 0.04 70); margin-top: 2px; }
+
+  .trip-card { margin: 8px 14px; padding: 10px 12px; background: oklch(0.98 0.012 75); border: 1px solid oklch(0.7 0.04 75 / 0.5); border-radius: 4px; box-shadow: 0 1px 3px oklch(0.2 0.05 60 / 0.06); }
+  .trip-card .chip { display: inline-block; font: 600 7px 'Source Sans 3', sans-serif; letter-spacing: 0.1em; padding: 2px 6px; border-radius: 999px; text-transform: uppercase; }
+  .chip.upcoming { background: oklch(0.55 0.13 250 / 0.15); color: oklch(0.5 0.13 250); }
+  .chip.planning { background: oklch(0.55 0.15 55 / 0.15); color: oklch(0.55 0.15 55); }
+  .chip.past { background: oklch(0.6 0.04 75 / 0.2); color: oklch(0.5 0.04 70); }
+  .trip-card .name { font: 600 13px Georgia, serif; color: oklch(0.22 0.05 60); margin-top: 5px; }
+  .trip-card .dates { font: 9px 'JetBrains Mono', monospace; color: oklch(0.5 0.05 250); margin-top: 2px; }
+  .trip-card .meta { font: 10px 'Source Sans 3', sans-serif; color: oklch(0.45 0.04 70); margin-top: 2px; }
+
+  /* world map pins */
+  .world-pin { position: absolute; width: 14px; height: 14px; margin-left: -7px; margin-top: -14px; z-index: 2; }
+  .world-pin::before { content: ''; position: absolute; inset: 0; background: oklch(0.55 0.15 55); border: 1.5px solid white; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); box-shadow: 0 1px 3px oklch(0.2 0.05 60 / 0.3); }
+  .world-pin.past::before { background: oklch(0.55 0.06 55); opacity: 0.55; }
+  .world-label { position: absolute; font: 9px Georgia, serif; color: oklch(0.22 0.05 60); background: oklch(0.98 0.012 75 / 0.9); padding: 1px 4px; border-radius: 2px; border: 1px solid oklch(0.55 0.06 55 / 0.4); white-space: nowrap; transform: translate(-50%, 6px); z-index: 2; }
+
+  .mini-sheet { position: absolute; left: 0; right: 0; bottom: 40px; max-height: 200px; background: oklch(0.98 0.012 75); border-top: 1px solid oklch(0.7 0.04 75 / 0.5); border-top-left-radius: 10px; border-top-right-radius: 10px; box-shadow: 0 -3px 10px oklch(0.2 0.05 60 / 0.12); padding: 6px 12px 10px; box-sizing: border-box; overflow: hidden; }
+  .mini-sheet .grab { width: 28px; height: 3px; background: oklch(0.55 0.06 55 / 0.5); border-radius: 2px; margin: 0 auto 6px; }
+  .mini-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px dashed oklch(0.75 0.04 75 / 0.4); }
+  .mini-row .mn { font: 600 10px Georgia, serif; color: oklch(0.22 0.05 60); }
+  .mini-row .md { font: 8px 'JetBrains Mono', monospace; color: oklch(0.5 0.05 250); margin-top: 1px; }
+  .mini-row .mc { font: 7px 'Source Sans 3', sans-serif; text-transform: uppercase; letter-spacing: 0.1em; color: oklch(0.5 0.04 70); }
+  .mini-row.on { background: oklch(0.55 0.15 55 / 0.08); margin: 0 -12px; padding: 5px 12px; }
+
+  .strip-list { padding: 8px 14px; }
+  .globe-overlay { position: absolute; top: 44px; left: 0; right: 0; bottom: 40px; }
+
+  /* scrubber mini */
+  .trips-wave { margin: 8px 14px 0; height: 26px; }
+
+  .tab-bar { position: absolute; bottom: 0; left: 0; right: 0; height: 40px; background: oklch(0.98 0.012 75); border-top: 1px solid oklch(0.7 0.04 75 / 0.5); display: grid; grid-template-columns: 1fr 56px 1fr; z-index: 3; }
+  .tab-bar .g { display: flex; align-items: center; justify-content: center; font: 8px 'Source Sans 3', sans-serif; color: oklch(0.5 0.04 70); }
+  .tab-bar .active { color: oklch(0.55 0.15 55); font-weight: 600; }
+  .fab { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); width: 32px; height: 32px; background: oklch(0.55 0.15 55); border: 3px solid oklch(0.98 0.012 75); border-radius: 50%; color: white; font: 600 16px sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 5px oklch(0.2 0.05 60 / 0.3); }
+
+  .trio { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-top: 14px; }
+  .trio > div { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+
+  .options { display: block; margin-top: 20px; }
+  .option { cursor: pointer; border-radius: 8px; padding: 14px; margin-bottom: 18px; transition: background 0.15s; }
+  .option:hover { background: rgba(0,0,0,0.03); }
+  .option.selected { background: oklch(0.55 0.15 55 / 0.12); outline: 2px solid oklch(0.55 0.15 55); }
+  .option h3 { text-align: center; font: 600 15px Georgia, serif; color: oklch(0.22 0.05 60); margin: 0 0 4px; }
+  .option p { text-align: center; font: 12px 'Source Sans 3', sans-serif; color: oklch(0.45 0.04 70); margin: 0 0 12px; }
+  .pros-cons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; font: 11px 'Source Sans 3', sans-serif; }
+  .pros-cons ul { margin: 2px 0 0 16px; padding: 0; color: oklch(0.35 0.04 60); line-height: 1.4; }
+  .pros-cons h4 { font: 600 10px Georgia, serif; color: oklch(0.22 0.05 60); margin: 0; }
+</style>
+
+<div class="options">
+
+  <div class="option" data-choice="paper" onclick="toggleSelect(this)">
+    <h3>A · Paper index — trip cards on parchment</h3>
+    <p>Closest to today. A title, some trip cards on the graph-paper background. No map on the root screen.</p>
+    <div class="frame">
+      <div class="paper"></div>
+      <div class="status-strip"><span>9:41</span><span>●●●●</span></div>
+      <div style="position: relative; z-index: 2;">
+        <div class="header">
+          <div class="tag">My Trips</div>
+          <div class="title">Field Journal</div>
+          <div class="sub">3 trips · 2 upcoming</div>
+        </div>
+        <div class="trip-card">
+          <span class="chip planning">Planning</span>
+          <div class="name">Japan · September</div>
+          <div class="dates">03 SEP → 17 SEP 2026 · 14d</div>
+          <div class="meta">Tokyo · Kyoto · Osaka</div>
+        </div>
+        <div class="trip-card">
+          <span class="chip upcoming">Upcoming</span>
+          <div class="name">Iceland ring road</div>
+          <div class="dates">12 JUN → 22 JUN 2026 · 10d</div>
+          <div class="meta">Reykjavík · south coast · north</div>
+        </div>
+        <div class="trip-card">
+          <span class="chip past">Past</span>
+          <div class="name">Portugal coast</div>
+          <div class="dates">05 APR → 14 APR 2026 · 9d</div>
+          <div class="meta">Lisbon · Porto · Douro</div>
+        </div>
+      </div>
+      <div class="tab-bar"><div class="g active">Trips</div><div><div class="fab">+</div></div><div class="g">Settings</div></div>
+    </div>
+    <div class="pros-cons">
+      <div><h4>Pros</h4><ul><li>Clear hierarchy of info.</li><li>Fast to skim many trips.</li><li>Works offline, no map tiles needed.</li></ul></div>
+      <div><h4>Cons</h4><ul><li>Breaks the "map is the canvas" rule on the root screen.</li><li>Feels like any other list app.</li></ul></div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="globe" onclick="toggleSelect(this)">
+    <h3>B · World canvas — trips as pins on a map</h3>
+    <p>A zoomed-out world map is the background. Each trip is a pin. Tapping a pin raises a sheet with that trip's summary; tapping "open" takes you into the trip.</p>
+    <div class="frame">
+      <div class="world-bg"></div>
+      <div class="continent" style="top: 18%; left: 8%; width: 26%; height: 30%; border-radius: 30% 40% 30% 40%;"></div>
+      <div class="continent" style="top: 20%; left: 38%; width: 22%; height: 28%; border-radius: 40% 30% 40% 30%;"></div>
+      <div class="continent" style="top: 26%; left: 62%; width: 24%; height: 30%; border-radius: 30% 40% 40% 30%;"></div>
+      <div class="continent" style="top: 50%; left: 18%; width: 12%; height: 20%; border-radius: 40% 30% 30% 40%;"></div>
+      <div class="world-pin" style="top: 30%; left: 80%;"></div><div class="world-label" style="top: 30%; left: 80%;">Japan</div>
+      <div class="world-pin" style="top: 24%; left: 42%;"></div><div class="world-label" style="top: 24%; left: 42%;">Iceland</div>
+      <div class="world-pin past" style="top: 38%; left: 40%;"></div><div class="world-label" style="top: 38%; left: 40%;">Portugal</div>
+      <div class="status-strip"><span>9:41</span><span>●●●●</span></div>
+      <div class="mini-sheet">
+        <div class="grab"></div>
+        <div class="mini-row on"><div><div class="mn">Japan · September</div><div class="md">03 SEP → 17 SEP · 14d</div></div><div class="mc">planning</div></div>
+        <div class="mini-row"><div><div class="mn">Iceland ring road</div><div class="md">12 JUN → 22 JUN · 10d</div></div><div class="mc">upcoming</div></div>
+        <div class="mini-row"><div><div class="mn">Portugal coast</div><div class="md">05 APR → 14 APR · 9d</div></div><div class="mc">past</div></div>
+      </div>
+      <div class="tab-bar"><div class="g active">Trips</div><div><div class="fab">+</div></div><div class="g">Settings</div></div>
+    </div>
+    <div class="pros-cons">
+      <div><h4>Pros</h4><ul><li>Map-is-canvas applies everywhere — total consistency.</li><li>Visual memory: "that trip is the pin in SE Asia".</li><li>Showpiece on first open.</li></ul></div>
+      <div><h4>Cons</h4><ul><li>Needs tiles on first run (offline gotcha).</li><li>Hard to skim 20+ trips.</li><li>Sheet + tiny map fight for space.</li></ul></div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="timeline" onclick="toggleSelect(this)">
+    <h3>C · Timeline scroll — trips as entries on a personal travel line</h3>
+    <p>Paper background. A horizontal waveform of your travel year across the top (years zoomable via scrubber), then trip cards stacked in chronological order. Root uses the same "two scales of time" idea as individual trips.</p>
+    <div class="frame">
+      <div class="paper"></div>
+      <div class="status-strip"><span>9:41</span><span>●●●●</span></div>
+      <div style="position: relative; z-index: 2;">
+        <div class="header">
+          <div class="tag">Field Journal</div>
+          <div class="title">Your 2026</div>
+          <div class="sub">3 trips · 33 days abroad</div>
+        </div>
+        <svg class="trips-wave" viewBox="0 0 212 26" preserveAspectRatio="none">
+          <defs><linearGradient id="tg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="oklch(0.55 0.15 55)" stop-opacity="0.55"/><stop offset="1" stop-color="oklch(0.55 0.15 55)" stop-opacity="0.1"/></linearGradient></defs>
+          <path d="M0 18 Q 20 6 40 14 T 80 10 T 130 16 T 180 8 T 212 14 L 212 26 L 0 26 Z" fill="url(#tg)"/>
+          <line x1="135" y1="0" x2="135" y2="26" stroke="oklch(0.5 0.14 25)" stroke-width="1" stroke-dasharray="2 2"/>
+          <text x="30" y="24" font-family="JetBrains Mono" font-size="5" fill="oklch(0.45 0.04 70)">APR</text>
+          <text x="75" y="24" font-family="JetBrains Mono" font-size="5" fill="oklch(0.45 0.04 70)">JUN</text>
+          <text x="130" y="24" font-family="JetBrains Mono" font-size="5" fill="oklch(0.55 0.15 55)" font-weight="700">SEP ●</text>
+        </svg>
+        <div style="display: flex; align-items: center; gap: 4px; font: 8px 'JetBrains Mono', monospace; color: oklch(0.45 0.04 70); padding: 3px 14px;">2026 · 3 trips<span style="margin-left: auto; font-weight: 700; color: oklch(0.22 0.05 60);">− yr +</span></div>
+        <div class="trip-card" style="margin-top: 2px;">
+          <span class="chip past">Past</span>
+          <div class="name">Portugal coast</div>
+          <div class="dates">05 APR → 14 APR · 9d</div>
+        </div>
+        <div class="trip-card">
+          <span class="chip upcoming">Upcoming</span>
+          <div class="name">Iceland ring road</div>
+          <div class="dates">12 JUN → 22 JUN · 10d</div>
+        </div>
+        <div class="trip-card" style="border-color: oklch(0.55 0.15 55); border-width: 1.5px;">
+          <span class="chip planning">Planning</span>
+          <div class="name">Japan · September</div>
+          <div class="dates">03 SEP → 17 SEP · 14d</div>
+        </div>
+      </div>
+      <div class="tab-bar"><div class="g active">Trips</div><div><div class="fab">+</div></div><div class="g">Settings</div></div>
+    </div>
+    <div class="pros-cons">
+      <div><h4>Pros</h4><ul><li>"Two scales of time" principle applies app-wide, not just per-trip.</li><li>Shows travel cadence at a glance.</li><li>No map-tiles dependency on root.</li></ul></div>
+      <div><h4>Cons</h4><ul><li>Still no map on root (breaks canvas rule).</li><li>Waveform must be meaningful with few trips — thin at first.</li></ul></div>
+    </div>
+  </div>
+
+</div>
+
+<p class="subtitle" style="margin-top: 20px;">A is the safest. B goes all-in on map-is-canvas. C keeps paper but brings the waveform/scrubber to the root so the app feels coherent end-to-end.</p>

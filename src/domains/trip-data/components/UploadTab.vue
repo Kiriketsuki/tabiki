@@ -103,7 +103,7 @@ function readAsArrayBuffer(file: File): Promise<ArrayBuffer> {
 
     <button
       type="button"
-      class="flex min-h-[300px] w-full flex-col items-center justify-center gap-3 rounded-[var(--radius-lg)] border-2 border-dashed transition-colors"
+      class="flex min-h-[300px] w-full flex-col items-center justify-center gap-3 rounded-[var(--radius-paper)] border-2 border-dashed transition-colors"
       :class="
         errorMessage
           ? 'border-[var(--color-accent-danger)] bg-[var(--color-surface)]'
@@ -161,7 +161,7 @@ function readAsArrayBuffer(file: File): Promise<ArrayBuffer> {
     <!-- File info -->
     <div
       v-if="selectedFileName && !errorMessage"
-      class="flex items-center gap-2 rounded-[var(--radius-sm)] px-3 py-2"
+      class="flex items-center gap-2 rounded-[var(--radius-paper)] px-3 py-2"
       style="
         background: var(--color-surface);
         border: 1px solid var(--color-border);

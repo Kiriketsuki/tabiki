@@ -1,0 +1,223 @@
+<h2>Adding / editing an item on the day strip</h2>
+<p class="subtitle">This is the most frequent interaction: tap "+ add" or tap an existing item. Where does the editor UI show up?</p>
+
+<style>
+  .stage { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin: 28px 0; max-width: 1200px; margin-left: auto; margin-right: auto; }
+  .col { display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; padding: 14px; border-radius: 10px; transition: background 0.15s; }
+  .col:hover { background: rgba(0,0,0,0.03); }
+  .col.selected { background: oklch(0.55 0.15 55 / 0.12); outline: 2px solid oklch(0.55 0.15 55); }
+  .col h3 { font: 600 15px Georgia, serif; color: oklch(0.22 0.05 60); margin: 4px 0 2px; }
+  .col p { font: 12px 'Source Sans 3', sans-serif; color: oklch(0.45 0.04 70); margin: 0 0 8px; text-align: center; line-height: 1.5; }
+
+  .frame { width: 300px; height: 580px; border: 3px solid oklch(0.3 0.04 60); border-radius: 28px; overflow: hidden; position: relative; background: oklch(0.95 0.018 75); box-shadow: 0 6px 20px oklch(0.2 0.04 60 / 0.22); }
+  .map-bg { position: absolute; inset: 0; background:
+    radial-gradient(oklch(0.5 0.04 80 / 0.14) 1.2px, transparent 1.6px) 0 0/16px 16px,
+    linear-gradient(135deg, oklch(0.82 0.04 145 / 0.32), oklch(0.8 0.04 80 / 0.35) 40%, oklch(0.85 0.04 230 / 0.3));
+  }
+  .map-bg.dim { filter: brightness(0.72) saturate(0.7); }
+  .status-strip { height: 22px; background: oklch(0.22 0.03 60); color: oklch(0.9 0.02 75); font: 9px 'JetBrains Mono', monospace; padding: 5px 14px; display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 5; }
+  .banner { position: absolute; top: 30px; left: 10px; background: oklch(0.98 0.012 75); border: 1px solid oklch(0.7 0.04 75 / 0.5); border-radius: 4px; padding: 5px 9px; z-index: 3; }
+  .banner .t { font: 600 11px Georgia, serif; color: oklch(0.22 0.05 60); }
+  .banner .s { font: 9px 'Source Sans 3', sans-serif; color: oklch(0.45 0.04 70); }
+  .rosette { position: absolute; top: 30px; right: 10px; width: 26px; height: 26px; border-radius: 50%; background: oklch(0.98 0.012 75); border: 1px solid oklch(0.55 0.15 55); font: 700 8px Georgia, serif; color: oklch(0.55 0.15 55); display: flex; align-items: center; justify-content: center; z-index: 3; }
+  .pin { position: absolute; width: 14px; height: 14px; margin-left: -7px; margin-top: -14px; }
+  .pin::before { content: ''; position: absolute; inset: 0; background: oklch(0.55 0.15 55); border: 2px solid white; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
+  .pin.active::before { background: oklch(0.5 0.14 25); transform: rotate(-45deg) scale(1.3); }
+
+  .tab-bar { position: absolute; bottom: 0; left: 0; right: 0; height: 52px; background: oklch(0.98 0.012 75); border-top: 1px solid oklch(0.7 0.04 75 / 0.5); display: grid; grid-template-columns: 1fr 70px 1fr; z-index: 4; }
+  .tab-bar .g { display: flex; flex-direction: column; align-items: center; justify-content: center; font: 9px 'Source Sans 3', sans-serif; color: oklch(0.5 0.04 70); gap: 2px; }
+  .tab-bar .active { color: oklch(0.55 0.15 55); font-weight: 600; }
+  .fab { position: absolute; left: 50%; top: -16px; transform: translateX(-50%); width: 40px; height: 40px; background: oklch(0.55 0.15 55); border: 3px solid oklch(0.98 0.012 75); border-radius: 50%; color: white; font: 600 19px sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px oklch(0.2 0.05 60 / 0.35); }
+
+  /* ---- Option A: full detent sheet ---- */
+  .sheet-full { position: absolute; left: 0; right: 0; bottom: 52px; top: 110px; background: oklch(0.98 0.012 75); border-top: 1px solid oklch(0.7 0.04 75 / 0.5); border-top-left-radius: 12px; border-top-right-radius: 12px; padding: 8px 16px 14px; z-index: 3; box-sizing: border-box; box-shadow: 0 -4px 14px oklch(0.2 0.05 60 / 0.2);
+    background-image: linear-gradient(oklch(0.55 0.04 75 / 0.05) 1px, transparent 1px), linear-gradient(90deg, oklch(0.55 0.04 75 / 0.05) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+  .grab { width: 34px; height: 3px; background: oklch(0.55 0.06 55 / 0.5); border-radius: 2px; margin: 0 auto 8px; }
+  .s-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .s-head .t { font: 600 14px Georgia, serif; color: oklch(0.22 0.05 60); }
+  .s-head .x { font: 500 10px 'Source Sans 3', sans-serif; color: oklch(0.5 0.04 70); padding: 3px 8px; border: 1px solid oklch(0.75 0.04 75); border-radius: 2px; }
+  .s-head .save { font: 600 10px 'Source Sans 3', sans-serif; color: oklch(0.98 0.012 75); background: oklch(0.55 0.15 55); padding: 4px 10px; border-radius: 2px; }
+  .row { padding: 7px 0; border-bottom: 1px dashed oklch(0.75 0.04 75 / 0.45); }
+  .row label { font: 600 7px 'Source Sans 3', sans-serif; letter-spacing: 0.1em; color: oklch(0.5 0.04 70); text-transform: uppercase; display: block; margin-bottom: 2px; }
+  .row .v { font: 13px Georgia, serif; color: oklch(0.22 0.05 60); border: none; background: transparent; }
+  .row .v.mono { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: oklch(0.5 0.05 250); }
+  .cat-row { display: flex; gap: 4px; margin-top: 3px; }
+  .cat { font: 600 8px 'Source Sans 3', sans-serif; padding: 2px 7px; border-radius: 999px; border: 1px solid oklch(0.75 0.04 75); color: oklch(0.5 0.04 70); background: oklch(0.95 0.015 75); }
+  .cat.on { background: oklch(0.55 0.15 55); color: white; border-color: oklch(0.55 0.15 55); }
+  .cat.s { background: oklch(0.5 0.12 145); border-color: oklch(0.5 0.12 145); color: white; }
+  .cat.m { background: oklch(0.5 0.13 250); border-color: oklch(0.5 0.13 250); color: white; }
+
+  /* ---- Option B: popover on map ---- */
+  .sheet-half { position: absolute; left: 0; right: 0; bottom: 52px; height: 200px; background: oklch(0.98 0.012 75); border-top: 1px solid oklch(0.7 0.04 75 / 0.5); border-top-left-radius: 12px; border-top-right-radius: 12px; padding: 8px 14px; z-index: 2; box-sizing: border-box; }
+  .day-item { display: flex; align-items: center; gap: 6px; font: 11px 'Source Sans 3', sans-serif; color: oklch(0.3 0.04 60); padding: 4px 0; }
+  .day-item .dot { width: 8px; height: 8px; border-radius: 50%; background: oklch(0.55 0.15 55); }
+  .day-item .time { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: oklch(0.5 0.05 250); }
+  .day-item.sel { background: oklch(0.55 0.15 55 / 0.08); margin: 0 -14px; padding: 4px 14px; }
+  .popover { position: absolute; top: 180px; left: 20px; width: 240px; background: oklch(0.98 0.012 75); border: 1px solid oklch(0.55 0.15 55 / 0.6); border-radius: 6px; padding: 12px 14px; box-shadow: 0 8px 22px oklch(0.2 0.05 60 / 0.28); z-index: 4; }
+  .popover::before { content: ''; position: absolute; bottom: -7px; left: 36px; width: 12px; height: 12px; background: oklch(0.98 0.012 75); border-right: 1px solid oklch(0.55 0.15 55 / 0.6); border-bottom: 1px solid oklch(0.55 0.15 55 / 0.6); transform: rotate(45deg); }
+
+  /* ---- Option C: inline expand in the strip ---- */
+  .daystrip { position: relative; padding-left: 12px; margin-top: 4px; }
+  .ink { position: absolute; left: 4px; top: 2px; bottom: 2px; width: 1.5px; background: oklch(0.22 0.05 60); }
+  .seg { display: flex; align-items: center; gap: 5px; font: 10px 'Source Sans 3', sans-serif; color: oklch(0.3 0.04 60); padding: 3px 0; }
+  .seg .dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+  .seg .dot.food { background: oklch(0.55 0.15 55); } .seg .dot.site { background: oklch(0.5 0.12 145); } .seg .dot.move { background: oklch(0.5 0.13 250); }
+  .time { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: oklch(0.5 0.05 250); }
+  .expand { background: oklch(0.96 0.012 75); border: 1px solid oklch(0.55 0.15 55); border-radius: 4px; padding: 8px 10px; margin: 4px -4px 6px; box-shadow: 0 2px 6px oklch(0.2 0.05 60 / 0.08); }
+  .exp-row { padding: 5px 0; border-bottom: 1px dashed oklch(0.75 0.04 75 / 0.4); }
+  .exp-row label { font: 600 7px 'Source Sans 3', sans-serif; letter-spacing: 0.1em; color: oklch(0.5 0.04 70); text-transform: uppercase; }
+  .exp-row .v { font: 12px Georgia, serif; color: oklch(0.22 0.05 60); margin-top: 1px; }
+
+  .pros-cons { font: 11px 'Source Sans 3', sans-serif; color: oklch(0.35 0.04 60); line-height: 1.5; margin-top: 6px; width: 100%; }
+  .pros-cons .p { color: oklch(0.4 0.12 145); }
+  .pros-cons .c { color: oklch(0.5 0.14 25); }
+</style>
+
+<div class="stage">
+
+  <!-- A: full-detent sheet takeover -->
+  <div class="col" data-choice="a" onclick="toggleSelect(this)">
+    <h3>A · Sheet → full detent</h3>
+    <p>Tapping an item expands the Plan sheet to full; editor replaces the strip. Map dims behind.</p>
+    <div class="frame">
+      <div class="status-strip"><span>9:41</span><span>●●●●</span></div>
+      <div class="map-bg dim"></div>
+      <div class="banner"><div class="t">Japan · Sep 2026</div><div class="s">Day 3 · Tue</div></div>
+      <div class="rosette">N</div>
+      <div class="pin active" style="top: 40%; left: 50%;"></div>
+
+      <div class="sheet-full">
+        <div class="grab"></div>
+        <div class="s-head">
+          <div class="x">← Back</div>
+          <div class="t">Fushimi Inari</div>
+          <div class="save">Save</div>
+        </div>
+        <div class="row">
+          <label>Title</label>
+          <div class="v">Fushimi Inari shrine</div>
+        </div>
+        <div class="row">
+          <label>Starts</label>
+          <div class="v mono">Day 3 · 08:00</div>
+        </div>
+        <div class="row">
+          <label>Duration</label>
+          <div class="v mono">2h 00m</div>
+        </div>
+        <div class="row">
+          <label>Category</label>
+          <div class="cat-row">
+            <span class="cat s">Site</span>
+            <span class="cat">Food</span>
+            <span class="cat">Move</span>
+            <span class="cat">Stay</span>
+          </div>
+        </div>
+        <div class="row">
+          <label>Location</label>
+          <div class="v">Fushimi-ku, Kyoto</div>
+          <div class="v mono" style="font-size: 9px; color: oklch(0.45 0.04 70); margin-top: 2px;">34.9671° N, 135.7727° E</div>
+        </div>
+        <div class="row" style="border: none;">
+          <label>Notes</label>
+          <div class="v" style="font-size: 12px; color: oklch(0.35 0.04 60); font-family: 'Source Sans 3', sans-serif;">Arrive early; torii gates get busy after 09:00.</div>
+        </div>
+      </div>
+      <div class="tab-bar"><div class="g active">Trips</div><div><div class="fab">+</div></div><div class="g">Settings</div></div>
+    </div>
+    <div class="pros-cons">
+      <span class="p">+ Full form real estate, matches spec's "full detent = planning"</span><br>
+      <span class="c">− Map is hidden; no spatial context while editing</span>
+    </div>
+  </div>
+
+  <!-- B: popover near the tapped item, map stays visible -->
+  <div class="col" data-choice="b" onclick="toggleSelect(this)">
+    <h3>B · Popover over the sheet</h3>
+    <p>Tapping opens a compact popover anchored to the item. Map stays fully visible. "Expand" button jumps to full form.</p>
+    <div class="frame">
+      <div class="status-strip"><span>9:41</span><span>●●●●</span></div>
+      <div class="map-bg"></div>
+      <div class="banner"><div class="t">Japan · Sep 2026</div><div class="s">Day 3 · Tue</div></div>
+      <div class="rosette">N</div>
+      <div class="pin active" style="top: 40%; left: 50%;"></div>
+      <div class="pin" style="top: 28%; left: 32%;"></div>
+      <div class="pin" style="top: 60%; left: 66%;"></div>
+
+      <div class="sheet-half">
+        <div class="grab"></div>
+        <div style="font: 600 11px Georgia, serif; color: oklch(0.22 0.05 60); margin-bottom: 4px;">Day 3 · Tue</div>
+        <div class="day-item sel"><span class="dot"></span><span class="time">08:00</span> Fushimi Inari</div>
+        <div class="day-item"><span class="dot" style="background: oklch(0.5 0.13 250);"></span><span class="time">10:30</span> Train → Nishiki</div>
+        <div class="day-item"><span class="dot"></span><span class="time">11:30</span> Nishiki Market</div>
+        <div class="day-item"><span class="dot" style="background: oklch(0.5 0.12 145);"></span><span class="time">14:00</span> Gion walk</div>
+      </div>
+      <div class="popover">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+          <div style="font: 600 12px Georgia, serif; color: oklch(0.22 0.05 60);">Fushimi Inari</div>
+          <div style="font: 600 9px 'Source Sans 3', sans-serif; color: oklch(0.55 0.15 55);">Edit →</div>
+        </div>
+        <div style="font: 10px 'JetBrains Mono', monospace; color: oklch(0.5 0.05 250);">Day 3 · 08:00 · 2h</div>
+        <div style="font: 10px 'Source Sans 3', sans-serif; color: oklch(0.45 0.04 70); margin-top: 3px;">Fushimi-ku · #site</div>
+        <div style="margin-top: 6px; font: 10px 'Source Sans 3', sans-serif; color: oklch(0.3 0.04 60); line-height: 1.4;">Arrive early; torii gates get busy after 09:00.</div>
+        <div style="display: flex; gap: 6px; margin-top: 8px; justify-content: flex-end;">
+          <span style="font: 500 9px 'Source Sans 3', sans-serif; color: oklch(0.5 0.04 70); padding: 2px 6px;">Delete</span>
+          <span style="font: 500 9px 'Source Sans 3', sans-serif; color: oklch(0.5 0.14 25); padding: 2px 6px;">Move</span>
+          <span style="font: 600 9px 'Source Sans 3', sans-serif; color: oklch(0.98 0.012 75); background: oklch(0.55 0.15 55); padding: 3px 8px; border-radius: 2px;">Expand</span>
+        </div>
+      </div>
+      <div class="tab-bar"><div class="g active">Trips</div><div><div class="fab">+</div></div><div class="g">Settings</div></div>
+    </div>
+    <div class="pros-cons">
+      <span class="p">+ Map & spatial context preserved for quick glances/edits</span><br>
+      <span class="c">− Editing longer fields feels cramped; needs "expand" for bigger edits</span>
+    </div>
+  </div>
+
+  <!-- C: inline expansion within the strip -->
+  <div class="col" data-choice="c" onclick="toggleSelect(this)">
+    <h3>C · Inline expand in strip</h3>
+    <p>The tapped row inflates in place within the day strip. Everything else shifts down. No modal, no popover.</p>
+    <div class="frame">
+      <div class="status-strip"><span>9:41</span><span>●●●●</span></div>
+      <div class="map-bg"></div>
+      <div class="banner"><div class="t">Japan · Sep 2026</div><div class="s">Day 3 · Tue</div></div>
+      <div class="rosette">N</div>
+      <div class="pin active" style="top: 40%; left: 50%;"></div>
+      <div class="pin" style="top: 28%; left: 32%;"></div>
+
+      <div class="sheet-half" style="height: 340px; bottom: 52px;">
+        <div class="grab"></div>
+        <div style="font: 600 11px Georgia, serif; color: oklch(0.22 0.05 60); margin-bottom: 4px;">Day 3 · Tue</div>
+        <div class="daystrip">
+          <div class="ink"></div>
+          <div class="seg"><span class="dot site"></span><span class="time">08:00</span> Fushimi Inari ▾</div>
+          <div class="expand">
+            <div class="exp-row"><label>Title</label><div class="v">Fushimi Inari shrine</div></div>
+            <div class="exp-row"><label>Starts / Duration</label><div class="v" style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: oklch(0.5 0.05 250);">08:00 · 2h</div></div>
+            <div class="exp-row"><label>Category</label>
+              <div class="cat-row"><span class="cat s">Site</span><span class="cat">Food</span><span class="cat">Move</span></div>
+            </div>
+            <div class="exp-row" style="border: none;"><label>Notes</label><div class="v" style="font-size: 10px; color: oklch(0.35 0.04 60); font-family: 'Source Sans 3', sans-serif;">Arrive early.</div></div>
+          </div>
+          <div class="seg"><span class="dot move"></span><span class="time">10:30</span> Train → Nishiki</div>
+          <div class="seg"><span class="dot food"></span><span class="time">11:30</span> Nishiki Market</div>
+          <div class="seg"><span class="dot site"></span><span class="time">14:00</span> Gion walk</div>
+        </div>
+      </div>
+      <div class="tab-bar"><div class="g active">Trips</div><div><div class="fab">+</div></div><div class="g">Settings</div></div>
+    </div>
+    <div class="pros-cons">
+      <span class="p">+ Feels like a real paper journal — edit in place</span><br>
+      <span class="c">− Gets tall; scrolling strip with multiple expanded items is awkward</span>
+    </div>
+  </div>
+
+</div>
+
+<p class="subtitle" style="max-width: 720px; margin: 20px auto 0;">
+Applies to both editing an existing item AND adding a new one (hit <code>+</code> inside the sheet → same UI seeded with blank values at the tapped time). Pick one, or describe a hybrid (e.g. B's popover with an "expand to full" chain into A).
+</p>

@@ -54,19 +54,21 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col bg-stone-100">
+  <div class="flex h-full min-h-0 flex-col" style="background-color: var(--color-bg);">
     <div
-      class="border-b border-stone-200 bg-white/90 px-4 py-4 shadow-sm backdrop-blur"
+      class="border-b px-4 py-4 shadow-[var(--shadow-sm)]"
+      style="border-color: var(--color-border); background-color: var(--color-surface); font-family: var(--font-body);"
     >
       <p
-        class="text-xs font-semibold uppercase tracking-[0.24em] text-stone-500"
+        class="text-xs font-semibold uppercase tracking-[0.24em]"
+        style="color: var(--color-accent-primary);"
       >
         Map
       </p>
-      <h1 class="text-2xl font-semibold text-stone-950">
+      <h1 class="text-2xl font-semibold" style="font-family: var(--font-display); color: var(--color-ink);">
         {{ context.trip?.name ?? 'Interactive Map' }}
       </h1>
-      <p class="mt-1 text-sm text-stone-600">
+      <p class="mt-1 text-sm" style="color: var(--color-ink-dim);">
         <template v-if="tripSlug">
           {{
             context.trip
@@ -84,14 +86,16 @@ onUnmounted(() => {
     <div class="min-h-0 flex-1 p-4">
       <div
         v-if="context.error"
-        class="rounded-[1.75rem] border border-rose-300 bg-rose-50 px-6 py-5 text-sm text-rose-900 shadow-sm"
+        class="border px-6 py-5 text-sm shadow-[var(--shadow-sm)]"
+        style="border-radius: var(--radius-modal); border-color: var(--color-accent-danger); background-color: var(--color-surface); color: var(--color-accent-danger); font-family: var(--font-body);"
       >
         {{ context.error }}
       </div>
 
       <div
         v-else-if="!tripSlug"
-        class="flex h-full items-center justify-center rounded-[1.75rem] border border-dashed border-stone-300 bg-white/70 px-6 text-center text-sm text-stone-600 shadow-sm"
+        class="flex h-full items-center justify-center border border-dashed px-6 text-center text-sm shadow-[var(--shadow-sm)]"
+        style="border-radius: var(--radius-modal); border-color: var(--color-rule); background-color: var(--color-surface); color: var(--color-ink-dim); font-family: var(--font-body);"
       >
         Choose a trip first, then open the map with its slug in the query
         string.
@@ -99,7 +103,8 @@ onUnmounted(() => {
 
       <div
         v-else-if="context.loading || !context.trip"
-        class="flex h-full items-center justify-center rounded-[1.75rem] border border-stone-200 bg-white/70 px-6 text-sm text-stone-600 shadow-sm"
+        class="flex h-full items-center justify-center border px-6 text-sm shadow-[var(--shadow-sm)]"
+        style="border-radius: var(--radius-modal); border-color: var(--color-border); background-color: var(--color-surface); color: var(--color-ink-dim); font-family: var(--font-body);"
       >
         Loading map surface…
       </div>

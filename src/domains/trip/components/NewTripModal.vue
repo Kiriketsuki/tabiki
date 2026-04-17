@@ -1,0 +1,384 @@
+<script setup lang="ts">
+import {
+  Dialog,
+  DialogPanel,
+  DialogTitle,
+  TransitionChild,
+  TransitionRoot,
+} from '@headlessui/vue'
+import { computed, ref, watch } from 'vue'
+import DateField from '@/shared/ui/DateField.vue'
+
+interface NewTripSubmit {
+  name: string
+  start_date: string
+  end_date: string
+}
+
+const props = withDefaults(
+  defineProps<{
+    open: boolean
+    mode?: 'create' | 'edit'
+    initialValues?: { name?: string; start_date?: string; end_date?: string }
+    errorMessage?: string | null
+  }>(),
+  {
+    mode: 'create',
+    initialValues: () => ({}),
+    errorMessage: null,
+  },
+)
+
+const emit = defineEmits<{
+  (e: 'close'): void
+  (e: 'submit', payload: NewTripSubmit): void
+}>()
+
+function todayISO(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
+function tomorrowISO(): string {
+  const d = new Date()
+  d.setDate(d.getDate() + 1)
+  return d.toISOString().slice(0, 10)
+}
+
+const name = ref('')
+const startDate = ref(todayISO())
+const endDate = ref(tomorrowISO())
+const submitting = ref(false)
+
+const isEditMode = computed(() => props.mode === 'edit')
+const modalTitle = computed(() => (isEditMode.value ? 'Edit trip' : 'New trip'))
+const modalSubtitle = computed(() =>
+  isEditMode.value
+    ? 'Update the trip name or dates.'
+    : 'Give it a name and a rough window — edit later.',
+)
+const submitLabel = computed(() => (isEditMode.value ? 'Save' : 'Create trip'))
+const submittingLabel = computed(() => (isEditMode.value ? 'Saving…' : 'Creating…'))
+
+watch(
+  () => props.open,
+  (isOpen) => {
+    if (isOpen) {
+      if (props.mode === 'edit') {
+        name.value = props.initialValues?.name ?? ''
+        startDate.value = props.initialValues?.start_date ?? todayISO()
+        endDate.value = props.initialValues?.end_date ?? tomorrowISO()
+      } else {
+        name.value = ''
+        startDate.value = todayISO()
+        endDate.value = tomorrowISO()
+      }
+      submitting.value = false
+    }
+  },
+  { immediate: true },
+)
+
+// Re-enable the submit button when the parent reports a failure.
+watch(
+  () => props.errorMessage,
+  (msg) => {
+    if (msg) submitting.value = false
+  },
+)
+
+const isValid = computed(() => {
+  if (name.value.trim().length === 0) return false
+  if (!startDate.value || !endDate.value) return false
+  return endDate.value >= startDate.value
+})
+
+function close(): void {
+  if (submitting.value) return
+  emit('close')
+}
+
+function confirm(): void {
+  if (!isValid.value || submitting.value) return
+  submitting.value = true
+  emit('submit', {
+    name: name.value.trim(),
+    start_date: startDate.value,
+    end_date: endDate.value,
+  })
+}
+</script>
+
+<template>
+  <TransitionRoot :show="open" as="template">
+    <Dialog class="new-trip-modal" @close="close">
+      <TransitionChild
+        as="template"
+        enter="nt-enter"
+        enter-from="nt-enter-from"
+        enter-to="nt-enter-to"
+        leave="nt-leave"
+        leave-from="nt-leave-from"
+        leave-to="nt-leave-to"
+      >
+        <div class="new-trip-modal__backdrop" aria-hidden="true" />
+      </TransitionChild>
+
+      <div class="new-trip-modal__container">
+        <TransitionChild
+          as="template"
+          enter="nt-panel-enter"
+          enter-from="nt-panel-enter-from"
+          enter-to="nt-panel-enter-to"
+          leave="nt-panel-leave"
+          leave-from="nt-panel-leave-from"
+          leave-to="nt-panel-leave-to"
+        >
+          <DialogPanel class="new-trip-modal__panel">
+            <DialogTitle class="new-trip-modal__title">{{ modalTitle }}</DialogTitle>
+            <p class="new-trip-modal__subtitle">{{ modalSubtitle }}</p>
+
+            <p
+              v-if="errorMessage"
+              class="new-trip-modal__error"
+              role="alert"
+              aria-live="polite"
+            >
+              {{ errorMessage }}
+            </p>
+
+            <form class="new-trip-modal__form" @submit.prevent="confirm">
+              <label class="new-trip-modal__field">
+                <span class="new-trip-modal__label">Name</span>
+                <input
+                  v-model="name"
+                  type="text"
+                  class="new-trip-modal__input"
+                  placeholder="e.g. Kyoto Winter"
+                  required
+                  autofocus
+                />
+              </label>
+
+              <div class="new-trip-modal__row">
+                <label class="new-trip-modal__field">
+                  <span class="new-trip-modal__label">Start</span>
+                  <DateField
+                    v-model="startDate"
+                    required
+                  />
+                </label>
+                <label class="new-trip-modal__field">
+                  <span class="new-trip-modal__label">End</span>
+                  <DateField
+                    v-model="endDate"
+                    :min="startDate"
+                    required
+                  />
+                </label>
+              </div>
+
+              <div class="new-trip-modal__actions">
+                <button
+                  type="button"
+                  class="new-trip-modal__btn new-trip-modal__btn--ghost"
+                  :disabled="submitting"
+                  @click="close"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  class="new-trip-modal__btn new-trip-modal__btn--primary"
+                  :disabled="!isValid || submitting"
+                >
+                  {{ submitting ? submittingLabel : submitLabel }}
+                </button>
+              </div>
+            </form>
+          </DialogPanel>
+        </TransitionChild>
+      </div>
+    </Dialog>
+  </TransitionRoot>
+</template>
+
+<!--
+  Non-scoped: Headless UI Dialog renders via internal Portal at <body> end,
+  outside Vue's scoped CSS reach. Scoped selectors won't match portaled DOM.
+-->
+<style>
+.new-trip-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}
+
+.new-trip-modal__backdrop {
+  position: fixed;
+  inset: 0;
+  background: color-mix(in srgb, var(--color-ink) 45%, transparent);
+}
+
+.new-trip-modal__container {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.new-trip-modal__panel {
+  position: relative;
+  background: var(--color-card);
+  color: var(--color-ink);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-paper);
+  box-shadow: var(--shadow-md);
+  padding: 22px 22px 18px;
+  width: 100%;
+  max-width: 420px;
+  font-family: var(--font-body);
+}
+
+.new-trip-modal__title {
+  font-family: var(--font-display, Georgia, serif);
+  font-size: 20px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.new-trip-modal__subtitle {
+  color: var(--color-ink-dim);
+  font-size: 13px;
+  margin: 4px 0 14px;
+}
+
+.new-trip-modal__form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.new-trip-modal__error {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-danger, #b3261e);
+  border-radius: var(--radius-paper);
+  background: color-mix(in srgb, var(--color-danger, #b3261e) 8%, transparent);
+  color: var(--color-danger, #b3261e);
+  font-size: 13px;
+}
+
+.new-trip-modal__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.new-trip-modal__label {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-ink-dim);
+}
+
+.new-trip-modal__input {
+  font: inherit;
+  color: inherit;
+  padding: 9px 11px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-paper);
+  background: var(--color-surface);
+  min-width: 0;
+}
+
+.new-trip-modal__input:focus {
+  outline: 2px solid var(--color-accent-primary);
+  outline-offset: 1px;
+}
+
+.new-trip-modal__row {
+  display: flex;
+  gap: 10px;
+}
+
+.new-trip-modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.new-trip-modal__btn {
+  font: inherit;
+  padding: 9px 16px;
+  border-radius: var(--radius-paper);
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.new-trip-modal__btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.new-trip-modal__btn--ghost {
+  background: transparent;
+  border-color: var(--color-border);
+  color: var(--color-ink);
+}
+
+.new-trip-modal__btn--primary {
+  background: var(--color-ink);
+  color: var(--color-on-accent);
+}
+
+.nt-enter,
+.nt-leave {
+  transition: opacity 180ms ease;
+}
+.nt-enter-from,
+.nt-leave-to {
+  opacity: 0;
+}
+.nt-enter-to,
+.nt-leave-from {
+  opacity: 1;
+}
+
+.nt-panel-enter {
+  transition:
+    opacity 220ms ease,
+    transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.nt-panel-leave {
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease;
+}
+.nt-panel-enter-from,
+.nt-panel-leave-to {
+  opacity: 0;
+  transform: translateY(8px) scale(0.98);
+}
+.nt-panel-enter-to,
+.nt-panel-leave-from {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nt-panel-enter,
+  .nt-panel-leave {
+    transition: opacity 150ms ease;
+  }
+  .nt-panel-enter-from,
+  .nt-panel-leave-to {
+    transform: none;
+  }
+}
+</style>

@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
-import type { PersistedDay } from '@/domains/trip/models/persisted'
+import type {
+  PersistedDay,
+  PersistedDestination,
+} from '@/domains/trip/models/persisted'
 import type { ItemType } from '@/lib/trkip-format/types/day'
 import { useItemForm } from '../composables/useItemForm'
 import type { ItemPayload } from '../composables/useItemForm'
@@ -71,6 +74,41 @@ function typeBadge(t: ItemType): string {
   return TYPE_BADGE_CLASSES[t] ?? 'bg-gray-100 text-gray-600'
 }
 
+const destinationOptions = computed(() =>
+  [...context.destinations].sort((a, b) => a.sort_order - b.sort_order),
+)
+
+function findUniqueDestinationIdByName(locationName: string): string {
+  const normalizedName = locationName.trim().toLowerCase()
+  if (!normalizedName) return ''
+
+  const matches = destinationOptions.value.filter(
+    (destination) => destination.name.trim().toLowerCase() === normalizedName,
+  )
+  return matches.length === 1 ? matches[0].id : ''
+}
+
+function findDestinationById(destinationId: string): PersistedDestination | undefined {
+  return destinationOptions.value.find(
+    (destination) => destination.id === destinationId,
+  )
+}
+
+function resetSelectedDestination(): string {
+  return findUniqueDestinationIdByName(props.item?.location?.name ?? '')
+}
+
+const selectedDestinationId = ref(resetSelectedDestination())
+
+function handleDestinationSelection(): void {
+  if (!selectedDestinationId.value) return
+
+  const selectedDestination = findDestinationById(selectedDestinationId.value)
+  if (selectedDestination) {
+    formLocationName.value = selectedDestination.name
+  }
+}
+
 const linkedBookings = computed(() => {
   if (!props.item) return []
   const links = context.bookingLinksByItemId.get(props.item.id) ?? []
@@ -119,6 +157,7 @@ function tryClose() {
 
 function confirmDiscard() {
   reset()
+  selectedDestinationId.value = resetSelectedDestination()
   showDiscardConfirm.value = false
   crudError.value = null
   if (props.item) {
@@ -506,9 +545,26 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
 
           <!-- Location -->
           <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Destination pin</label>
+            <select
+              v-model="selectedDestinationId"
+              data-testid="destination-picker"
+              class="mb-3 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 focus:border-indigo-400 focus:outline-none"
+              @change="handleDestinationSelection"
+            >
+              <option value="">None</option>
+              <option
+                v-for="destination in destinationOptions"
+                :key="destination.id"
+                :value="destination.id"
+              >
+                {{ destination.name }}
+              </option>
+            </select>
             <label class="block text-sm font-medium text-gray-700 mb-1">Location</label>
             <input
               v-model="formLocationName"
+              data-testid="location-input"
               type="text"
               placeholder="Place name"
               class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 focus:border-indigo-400 focus:outline-none"

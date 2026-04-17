@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, markRaw, onUnmounted, ref, shallowRef, watch } from 'vue'
-import type { Map as MapLibreMap } from 'maplibre-gl'
+import { Marker as MapLibreMarker, type Map as MapLibreMap } from 'maplibre-gl'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type {
   PersistedDay,
@@ -26,14 +26,21 @@ import {
   usePinStore,
   type PinView,
 } from '@/domains/map/stores/use-pin-store'
+import {
+  usePoiSearch,
+  type PoiSearchSubmission,
+} from '@/domains/map/composables/use-poi-search'
+import { haversineKm, formatDistanceM } from '@/domains/map/utils/geo'
 import type { HeatmapMode } from '@/domains/map/workers/heatmap.worker'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import MapCanvas from '@/domains/map/components/MapCanvas.vue'
 import DayChipBar from '@/domains/map/components/DayChipBar.vue'
 import MapLayerControl from '@/domains/map/components/MapLayerControl.vue'
+import CompassRosette from '@/domains/map/components/CompassRosette.vue'
 import OfflineBanner from '@/domains/map/components/OfflineBanner.vue'
 import PinBottomSheet from '@/domains/map/components/PinBottomSheet.vue'
 import StreetLevelViewerPanel from '@/domains/map/components/StreetLevelViewerPanel.vue'
+import MapFirstRunOverlay from '@/domains/map/components/MapFirstRunOverlay.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -43,6 +50,10 @@ const props = withDefaults(
     tripEndDate?: string | null
     emptyTitle?: string
     emptyCopy?: string
+    sheetHeightPx?: number
+    pinDropActive?: boolean
+    guidedDropEnabled?: boolean
+    showFirstRunOverlay?: boolean
   }>(),
   {
     tripId: null,
@@ -52,8 +63,17 @@ const props = withDefaults(
     emptyTitle: 'Map workspace',
     emptyCopy:
       'Open a trip with destination coordinates to frame the map automatically.',
+    sheetHeightPx: 0,
+    pinDropActive: false,
+    guidedDropEnabled: false,
+    showFirstRunOverlay: false,
   },
 )
+
+const emit = defineEmits<{
+  (e: 'pinDropDestination', coords: { lat: number; lng: number }): void
+  (e: 'cancelPinDrop'): void
+}>()
 
 const CATEGORY_LOOKUP: Record<string, readonly string[]> = {
   all: [],
@@ -143,58 +163,62 @@ const visiblePoiPins = computed(() =>
   poiEnabled.value ? poiPins.value : [],
 )
 const poiResultCount = computed(() => visiblePoiPins.value.length)
+
+const mapCenter = computed<{ lat: number; lng: number } | null>(() => {
+  void mapViewportVersion.value
+  const map = mapInstance.value
+  if (!map) return null
+  const c = map.getCenter()
+  return { lat: c.lat, lng: c.lng }
+})
+
+const poiResultRows = computed(() =>
+  visiblePoiPins.value.map((pin) => {
+    const lat = pin.location.lat ?? 0
+    const lng = pin.location.lng ?? 0
+    const center = mapCenter.value
+    const distance =
+      center && (pin.location.lat != null && pin.location.lng != null)
+        ? formatDistanceM(haversineKm(center, { lat, lng }))
+        : undefined
+    return {
+      id: pin.id,
+      name: pin.poi_data?.name?.trim() || pin.location.name?.trim() || pin.location.address?.trim() || 'Place',
+      category: pin.poi_data?.categories[0]?.name ?? '',
+      lat,
+      lng,
+      distance,
+    }
+  }),
+)
 const selectedPinVisible = computed(
   () => selectedItem.value !== null || selectedPoiView.value !== null,
 )
-const shouldShowPoiStatus = computed(
-  () =>
-    pinStore.searching ||
-    pinStore.promoting ||
-    pinStore.error !== null ||
-    pinStore.offlineFallbackUsed ||
-    poiResultCount.value > 0 ||
-    searchQuery.value.trim().length > 0 ||
-    selectedCategory.value !== 'all',
+const shouldShowPoiStatus = computed(() => pinStore.hasSearched)
+const dropModeActive = computed(
+  () => props.pinDropActive || props.guidedDropEnabled,
 )
-
-const helperCopy = computed(() => {
-  if (mappedStopCount.value === 0) {
-    return props.emptyCopy
-  }
-
-  const stopLabel = mappedStopCount.value === 1 ? 'mapped stop' : 'mapped stops'
-  return `${mappedStopCount.value} ${stopLabel} ready for route and marker overlays.`
-})
 
 const poiStatusCopy = computed(() => {
   if (!poiEnabled.value) {
     return 'POI discovery is hidden. Toggle POI back on to show discovery pins.'
   }
 
-  if (pinStore.searching) {
-    return 'Searching POIs in the current map view…'
+  switch (pinStore.lastSearchState) {
+    case 'loading':
+      return 'Searching…'
+    case 'results':
+      if (pinStore.offlineFallbackUsed) {
+        return `Offline: ${poiResultCount.value} cached ${poiResultCount.value === 1 ? 'place' : 'places'}`
+      }
+      return `${poiResultCount.value} ${poiResultCount.value === 1 ? 'place' : 'places'}`
+    case 'empty':
+      return 'No places match'
+    case 'error':
+      return 'Search failed — tap to retry'
+    default:
+      return ''
   }
-
-  if (pinStore.error) {
-    return pinStore.error
-  }
-
-  if (pinStore.offlineFallbackUsed) {
-    if (poiResultCount.value > 0) {
-      return `Offline fallback: showing ${poiResultCount.value} cached POI ${poiResultCount.value === 1 ? 'pin' : 'pins'}.`
-    }
-    return 'Offline with no cached POIs for this search yet.'
-  }
-
-  if (poiResultCount.value > 0) {
-    return `${poiResultCount.value} discovery ${poiResultCount.value === 1 ? 'pin' : 'pins'} in the current view.`
-  }
-
-  if (searchQuery.value.trim().length > 0 || selectedCategory.value !== 'all') {
-    return 'No POIs matched this view. Try widening the map or adjusting the filter.'
-  }
-
-  return 'Search by name or category to drop discovery pins into the map.'
 })
 
 const heatmapModeLabel = computed(() =>
@@ -284,11 +308,190 @@ function handleMapReady(map: MapLibreMap): void {
   map.on('moveend', onMoveEnd)
 }
 
+// ------- pin-drop mode -------
+
+function handlePinDropClick(e: { lngLat: { lat: number; lng: number } }) {
+  emit('pinDropDestination', { lat: e.lngLat.lat, lng: e.lngLat.lng })
+}
+
+// ------- pin-drop preview pin (Fix 4) -------
+
+const previewCoords = ref<{ lat: number; lng: number } | null>(null)
+const previewMarker = shallowRef<MapLibreMarker | null>(null)
+
+function buildPreviewElement(): HTMLElement {
+  const el = document.createElement('div')
+  el.className = 'trkip-pin-drop-preview'
+  el.setAttribute('aria-hidden', 'true')
+  el.dataset.testid = 'pin-drop-preview'
+  Object.assign(el.style, {
+    width: '18px',
+    height: '18px',
+    borderRadius: '50% 50% 50% 0',
+    transform: 'rotate(-45deg)',
+    background: 'var(--color-accent-primary, #2f6fd6)',
+    opacity: '0.55',
+    border: '2px solid rgba(255,255,255,0.9)',
+    boxShadow: '0 2px 4px rgba(0,0,0,0.25)',
+    pointerEvents: 'none',
+    animation: 'trkipPinPulse 1.2s ease-in-out infinite',
+  } as CSSStyleDeclaration)
+  return el
+}
+
+function onPointerMove(e: { lngLat: { lat: number; lng: number } }): void {
+  const next = { lat: e.lngLat.lat, lng: e.lngLat.lng }
+  // Imperative update avoids a reactive flush per pixel (mobile perf).
+  if (previewMarker.value) {
+    previewMarker.value.setLngLat([next.lng, next.lat])
+  }
+  // Keep previewCoords in sync only when the marker doesn't exist yet,
+  // so the creation watcher downstream can build the initial marker.
+  if (!previewMarker.value) {
+    previewCoords.value = next
+  }
+}
+
+function onMapDragStart(): void {
+  // Hide preview during drag on touch devices so it doesn't follow the map.
+  previewCoords.value = null
+}
+
+function onMapDragEnd(): void {
+  const map = mapInstance.value
+  if (!map || !dropModeActive.value) return
+  const c = map.getCenter()
+  previewCoords.value = { lat: c.lat, lng: c.lng }
+}
+
+watch(
+  [mapInstance, dropModeActive],
+  ([map, isActive]) => {
+    if (!map) return
+
+    if (isActive) {
+      map.getCanvas().style.cursor = 'crosshair'
+      map.on('click', handlePinDropClick)
+      map.on('mousemove', onPointerMove)
+      map.on('touchmove', onPointerMove)
+      map.on('dragstart', onMapDragStart)
+      map.on('dragend', onMapDragEnd)
+      const c = map.getCenter()
+      previewCoords.value = { lat: c.lat, lng: c.lng }
+    } else {
+      map.getCanvas().style.cursor = ''
+      map.off('click', handlePinDropClick)
+      map.off('mousemove', onPointerMove)
+      map.off('touchmove', onPointerMove)
+      map.off('dragstart', onMapDragStart)
+      map.off('dragend', onMapDragEnd)
+      previewCoords.value = null
+    }
+  },
+  { immediate: true },
+)
+
+watch(
+  [mapInstance, previewCoords],
+  ([map, coords]) => {
+    if (!map) return
+    if (!coords) {
+      previewMarker.value?.remove()
+      previewMarker.value = null
+      return
+    }
+    // onPointerMove updates the marker imperatively when it already exists,
+    // so this watcher only needs to handle creation. Coords-without-marker
+    // only occurs on (re)activation of pin-drop mode.
+    if (!previewMarker.value) {
+      previewMarker.value = markRaw(
+        new MapLibreMarker({ element: buildPreviewElement(), anchor: 'bottom' })
+          .setLngLat([coords.lng, coords.lat])
+          .addTo(map),
+      )
+    }
+  },
+)
+
+// ------- destination markers (Fix 5) -------
+
+const destinationMarkers = shallowRef<Map<string, MapLibreMarker>>(new Map())
+
+function buildDestinationElement(label: string): HTMLElement {
+  const el = document.createElement('div')
+  el.className = 'trkip-destination-marker'
+  el.dataset.testid = 'destination-marker'
+  el.setAttribute('role', 'img')
+  el.setAttribute('aria-label', label)
+  Object.assign(el.style, {
+    width: '16px',
+    height: '16px',
+    borderRadius: '50% 50% 50% 0',
+    transform: 'rotate(-45deg)',
+    background: 'var(--color-accent-primary, #2f6fd6)',
+    border: '2px solid rgba(255,255,255,0.95)',
+    boxShadow: '0 2px 4px rgba(0,0,0,0.3)',
+    cursor: 'pointer',
+  } as CSSStyleDeclaration)
+  return el
+}
+
+watch(
+  [mapInstance, () => props.destinations],
+  ([map, destinations]) => {
+    if (!map) return
+    const existing = destinationMarkers.value
+    const next = new Map<string, MapLibreMarker>()
+    const list = destinations ?? []
+
+    for (const dest of list) {
+      if (!Number.isFinite(dest.lat) || !Number.isFinite(dest.lng)) continue
+      const prev = existing.get(dest.id)
+      if (prev) {
+        prev.setLngLat([dest.lng, dest.lat])
+        next.set(dest.id, prev)
+        existing.delete(dest.id)
+      } else {
+        const marker = markRaw(
+          new MapLibreMarker({ element: buildDestinationElement(dest.name), anchor: 'bottom' })
+            .setLngLat([dest.lng, dest.lat])
+            .addTo(map),
+        )
+        next.set(dest.id, marker)
+      }
+    }
+
+    for (const stale of existing.values()) {
+      stale.remove()
+    }
+    destinationMarkers.value = next
+  },
+  { immediate: true, deep: true },
+)
+
 onUnmounted(() => {
   if (mapInstance.value) {
     mapInstance.value.off('moveend', onMoveEnd)
+    mapInstance.value.off('click', handlePinDropClick)
+    mapInstance.value.off('mousemove', onPointerMove)
+    mapInstance.value.off('touchmove', onPointerMove)
+    mapInstance.value.off('dragstart', onMapDragStart)
+    mapInstance.value.off('dragend', onMapDragEnd)
   }
+  previewMarker.value?.remove()
+  previewMarker.value = null
+  for (const marker of destinationMarkers.value.values()) marker.remove()
+  destinationMarkers.value = new Map()
 })
+
+// M3: keep map padding in sync with the bottom sheet height so that
+// MapLibre's visual centre accounts for the sheet overlay at any detent.
+watch(
+  [mapInstance, () => props.sheetHeightPx],
+  ([map, height]) => {
+    map?.setPadding({ bottom: height ?? 0 })
+  },
+)
 
 function getSearchBbox():
   | readonly [number, number, number, number]
@@ -308,6 +511,13 @@ function resolvePoiCategories(category: string): readonly string[] {
   return CATEGORY_LOOKUP[category] ?? []
 }
 
+const poiSearch = usePoiSearch({
+  pinStore,
+  tripId: () => tripKey.value,
+  getBbox: getSearchBbox,
+  resolveCategories: resolvePoiCategories,
+})
+
 async function refreshTripContext(): Promise<void> {
   if (!db) return
 
@@ -315,21 +525,16 @@ async function refreshTripContext(): Promise<void> {
   await context.refresh((slug) => repository.findWithEverything(slug))
 }
 
-async function handlePoiSearch(): Promise<void> {
-  const key = tripKey.value
-  const bbox = getSearchBbox()
-  if (!key || !bbox) return
-
+async function handlePoiSearch(submission?: PoiSearchSubmission): Promise<void> {
   poiEnabled.value = true
 
+  const search: PoiSearchSubmission = submission ?? {
+    query: searchQuery.value,
+    category: selectedCategory.value,
+  }
+
   try {
-    await pinStore.searchPois({
-      tripId: key,
-      bbox,
-      query: searchQuery.value,
-      categories: resolvePoiCategories(selectedCategory.value),
-      limit: 20,
-    })
+    await poiSearch.run(search)
     if (activePoiId.value) {
       selectedPoiView.value = pinStore.getPinView(activePoiId.value)
     }
@@ -338,19 +543,34 @@ async function handlePoiSearch(): Promise<void> {
   }
 }
 
-async function clearPoiSearch(): Promise<void> {
+function clearPoiSearch(): void {
   searchQuery.value = ''
   selectedCategory.value = 'all'
   activePoiId.value = null
   selectedPoiView.value = null
+  poiSearch.clear()
+}
 
-  if (!tripKey.value) return
+function handleSelectResult(pinId: string): void {
+  const pin = pinStore.getPin(pinId)
+  if (!pin) return
 
-  try {
-    await pinStore.loadPins(tripKey.value)
-  } catch {
-    // Preserve the existing store error state.
+  // Fly map to pin
+  if (mapInstance.value && pin.location.lat != null && pin.location.lng != null) {
+    mapInstance.value.flyTo({
+      center: [pin.location.lng, pin.location.lat],
+      zoom: Math.max(mapInstance.value.getZoom(), 15),
+      duration: 800,
+    })
   }
+
+  // Open PinBottomSheet
+  activePoiId.value = pin.id
+  selectedPoiView.value = pinStore.getPinView(pin.id)
+  selectedItem.value = null
+  selectedDay.value = null
+  selectedStreetLevel.value = null
+  selectedRoute.value = null
 }
 
 async function handleAddPoiToDay(dayId: string): Promise<void> {
@@ -476,7 +696,7 @@ const streetLevelStatusCopy = computed(() => {
   }
 
   if (mapillaryToken.value.length === 0) {
-    return 'Set VITE_MAPILLARY_TOKEN to enable Mapillary street-level imagery.'
+    return "Street-level photos aren't available — configure in Settings."
   }
 
   if (streetLevel.error.value) {
@@ -593,7 +813,9 @@ usePoiLayer({
 
 <template>
   <div
-    class="relative h-full min-h-0 overflow-hidden rounded-[inherit] bg-slate-950"
+    class="relative h-full min-h-0 overflow-hidden rounded-[inherit] trip-map-surface"
+    data-trip-map-surface
+    style="background-color: var(--color-bg);"
   >
     <MapCanvas
       :trip-key="tripKey"
@@ -602,57 +824,73 @@ usePoiLayer({
       @ready="handleMapReady"
     />
 
+    <MapFirstRunOverlay :visible="showFirstRunOverlay" />
+
+    <!-- Pin-drop mode banner -->
+    <div
+      v-if="pinDropActive"
+      class="absolute top-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3 px-4 py-2 text-sm shadow-md"
+      style="border-radius: var(--radius-card); background-color: var(--color-surface); border: 1px solid var(--color-accent-primary); color: var(--color-ink); font-family: var(--font-body);"
+      role="status"
+      aria-live="polite"
+    >
+      <span>Tap the map to drop your first destination · <kbd>Esc</kbd> to cancel</span>
+      <button
+        type="button"
+        class="ml-2 rounded px-2 py-0.5 text-xs font-medium transition-colors"
+        style="background-color: var(--color-accent-primary); color: var(--color-surface);"
+        aria-label="Cancel pin drop"
+        @click="emit('cancelPinDrop')"
+      >
+        Cancel
+      </button>
+    </div>
+
     <OfflineBanner
       :visible="!mapCore.isOnline || (usesArchive && !hasOfflineRegion)"
       :has-offline-region="hasOfflineRegion"
     />
 
     <div
-      class="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-slate-950/85 to-transparent"
-    />
-
-    <MapLayerControl
-      :poi-enabled="poiEnabled"
-      :heatmap-enabled="heatmapEnabled"
-      :heatmap-mode="heatmapMode"
-      :street-level-enabled="streetLevelEnabled"
-      :search-query="searchQuery"
-      :selected-category="selectedCategory"
-      :disabled="tripKey === null || mapInstance === null || pinStore.promoting"
-      @update:poi-enabled="poiEnabled = $event"
-      @update:heatmap-enabled="heatmapEnabled = $event"
-      @update:heatmap-mode="heatmapMode = $event"
-      @update:street-level-enabled="streetLevelEnabled = $event"
-      @update:search-query="searchQuery = $event"
-      @update:selected-category="selectedCategory = $event"
-      @search="handlePoiSearch"
-      @clear="clearPoiSearch"
-    />
-
-    <div class="pointer-events-none absolute left-4 top-4 z-10 max-w-sm">
-      <div
-        class="rounded-[1.4rem] border border-white/10 bg-slate-950/78 px-4 py-3 text-white shadow-xl backdrop-blur"
-      >
-        <p
-          class="text-[11px] font-semibold uppercase tracking-[0.26em] text-sky-200/80"
-        >
-          Live Map
-        </p>
-        <h3 class="mt-2 text-lg font-semibold text-white">
-          {{ tripTitle }}
-        </h3>
-        <p class="mt-1 text-sm leading-6 text-slate-200/85">
-          {{ helperCopy }}
-        </p>
-      </div>
+      class="trip-map-surface__right-rail"
+      :style="{ bottom: `${props.sheetHeightPx + 16}px` }"
+      data-testid="trip-map-surface-right-rail"
+    >
+      <MapLayerControl
+        :poi-enabled="poiEnabled"
+        :heatmap-enabled="heatmapEnabled"
+        :heatmap-mode="heatmapMode"
+        :street-level-enabled="streetLevelEnabled"
+        :search-query="searchQuery"
+        :selected-category="selectedCategory"
+        :disabled="tripKey === null || mapInstance === null || pinStore.promoting"
+        :results="poiResultRows"
+        :results-loading="pinStore.searching"
+        :has-searched="pinStore.hasSearched"
+        :last-search-state="pinStore.lastSearchState"
+        @update:poi-enabled="poiEnabled = $event"
+        @update:heatmap-enabled="heatmapEnabled = $event"
+        @update:heatmap-mode="heatmapMode = $event"
+        @update:street-level-enabled="streetLevelEnabled = $event"
+        @update:search-query="searchQuery = $event"
+        @update:selected-category="selectedCategory = $event"
+        @search="handlePoiSearch"
+        @clear="clearPoiSearch"
+        @select-result="handleSelectResult"
+        @zoom-in="mapInstance?.zoomIn()"
+        @zoom-out="mapInstance?.zoomOut()"
+      />
+      <CompassRosette :map="mapInstance" :size="44" />
     </div>
 
     <div
       v-if="shouldShowPoiStatus"
-      class="pointer-events-none absolute right-4 top-[17.25rem] z-20 w-[min(92vw,22rem)] rounded-[1.2rem] border border-white/10 bg-slate-950/82 px-4 py-3 text-sm text-slate-200 shadow-xl backdrop-blur"
+      class="pointer-events-none absolute right-4 top-[17.25rem] z-20 w-[min(92vw,22rem)] border px-4 py-3 text-sm shadow-[var(--shadow-md)]"
+      style="border-radius: var(--radius-card); border-color: var(--color-border); background-color: var(--color-surface); color: var(--color-ink); font-family: var(--font-body);"
     >
       <p
-        class="text-[11px] font-semibold uppercase tracking-[0.22em] text-sky-200/75"
+        class="text-[11px] font-semibold uppercase tracking-[0.22em]"
+        style="color: var(--color-accent-primary);"
       >
         Discovery
       </p>
@@ -664,12 +902,14 @@ usePoiLayer({
     <div
       v-if="shouldShowHeatmapStatus"
       :class="[
-        'pointer-events-none absolute right-4 z-20 w-[min(92vw,22rem)] rounded-[1.2rem] border border-white/10 bg-slate-950/82 px-4 py-3 text-sm text-slate-200 shadow-xl backdrop-blur',
+        'pointer-events-none absolute right-4 z-20 w-[min(92vw,22rem)] border px-4 py-3 text-sm shadow-[var(--shadow-md)]',
         heatmapStatusTopClass,
       ]"
+      style="border-radius: var(--radius-card); border-color: var(--color-border); background-color: var(--color-surface); color: var(--color-ink); font-family: var(--font-body);"
     >
       <p
-        class="text-[11px] font-semibold uppercase tracking-[0.22em] text-sky-200/75"
+        class="text-[11px] font-semibold uppercase tracking-[0.22em]"
+        style="color: var(--color-accent-primary);"
       >
         {{ heatmapModeLabel }} Heatmap
       </p>
@@ -681,12 +921,14 @@ usePoiLayer({
     <div
       v-if="shouldShowStreetLevelStatus"
       :class="[
-        'pointer-events-none absolute right-4 z-20 w-[min(92vw,22rem)] rounded-[1.2rem] border border-white/10 bg-slate-950/82 px-4 py-3 text-sm text-slate-200 shadow-xl backdrop-blur',
+        'pointer-events-none absolute right-4 z-20 w-[min(92vw,22rem)] border px-4 py-3 text-sm shadow-[var(--shadow-md)]',
         streetLevelStatusTopClass,
       ]"
+      style="border-radius: var(--radius-card); border-color: var(--color-border); background-color: var(--color-surface); color: var(--color-ink); font-family: var(--font-body);"
     >
       <p
-        class="text-[11px] font-semibold uppercase tracking-[0.22em] text-sky-200/75"
+        class="text-[11px] font-semibold uppercase tracking-[0.22em]"
+        style="color: var(--color-accent-primary);"
       >
         Street Level
       </p>
@@ -697,19 +939,21 @@ usePoiLayer({
 
     <div
       v-if="selectedRoute"
-      class="pointer-events-none absolute inset-x-4 bottom-24 z-10 rounded-[1.4rem] border border-sky-300/20 bg-slate-950/84 px-4 py-3 text-sm text-slate-100 shadow-xl backdrop-blur"
+      class="pointer-events-none absolute inset-x-4 bottom-24 z-10 border px-4 py-3 text-sm shadow-[var(--shadow-md)]"
+      style="border-radius: var(--radius-card); border-color: var(--color-border); background-color: var(--color-surface); color: var(--color-ink); font-family: var(--font-body);"
     >
       <p
-        class="text-[11px] font-semibold uppercase tracking-[0.24em] text-sky-200/80"
+        class="text-[11px] font-semibold uppercase tracking-[0.24em]"
+        style="color: var(--color-accent-primary);"
       >
         Route Thread
       </p>
-      <p class="mt-1 font-semibold text-white">
-        {{ selectedRoute.mode }} ·
-        {{ formatDistance(selectedRoute.distance_m) }} ·
-        {{ formatDuration(selectedRoute.duration_s) }}
+      <p class="mt-1 font-semibold" style="color: var(--color-ink);">
+        <span style="font-family: var(--font-mono); color: var(--color-pencil);">{{ selectedRoute.mode }}</span> ·
+        <span style="font-family: var(--font-mono); color: var(--color-pencil);">{{ formatDistance(selectedRoute.distance_m) }}</span> ·
+        <span style="font-family: var(--font-mono); color: var(--color-pencil);">{{ formatDuration(selectedRoute.duration_s) }}</span>
       </p>
-      <p class="mt-1 text-slate-300">
+      <p class="mt-1" style="color: var(--color-ink-dim);">
         {{ selectedRouteDayLabel }}
         <span v-if="selectedRoute.stale"> · stale</span>
         <span v-else-if="selectedRoute.is_fallback"> · fallback line</span>
@@ -753,6 +997,7 @@ usePoiLayer({
         :status="streetLevelStatusValue"
         :online="mapCore.isOnline"
         :error="streetLevelErrorValue"
+        :mapillary-token="mapillaryToken"
         @close="selectedStreetLevel = null"
         @open-web="openExternalUrl"
       />
@@ -760,7 +1005,8 @@ usePoiLayer({
 
     <div
       v-if="needsTileConsent"
-      class="absolute inset-x-4 bottom-24 z-10 rounded-[1.5rem] border border-sky-300/20 bg-slate-950/88 px-4 py-3 text-sm leading-6 text-slate-200 shadow-xl backdrop-blur"
+      class="absolute inset-x-4 bottom-24 z-10 border px-4 py-3 text-sm leading-6 shadow-[var(--shadow-md)]"
+      style="border-radius: var(--radius-card); border-color: var(--color-border); background-color: var(--color-surface); color: var(--color-ink); font-family: var(--font-body);"
     >
       <div class="flex flex-wrap items-center justify-between gap-3">
         <p>
@@ -769,20 +1015,22 @@ usePoiLayer({
         </p>
         <button
           type="button"
-          class="rounded-full bg-sky-400 px-4 py-2 font-medium text-slate-950 transition-colors hover:bg-sky-300"
+          class="border px-4 py-2 text-sm font-semibold transition-colors"
+          style="border-radius: var(--radius-stamp); border-color: var(--color-accent-primary); background-color: var(--color-accent-primary); color: var(--color-surface);"
           @click="downloadTiles"
         >
           Download Tiles
         </button>
       </div>
-      <p v-if="tileManager.currentError" class="mt-2 text-rose-200">
+      <p v-if="tileManager.currentError" class="mt-2" style="color: var(--color-accent-danger);">
         {{ tileManager.currentError }}
       </p>
     </div>
 
     <div
       v-if="mappedStopCount === 0"
-      class="absolute inset-x-4 bottom-4 z-10 rounded-[1.5rem] border border-dashed border-white/15 bg-slate-950/84 px-4 py-3 text-sm leading-6 text-slate-200 shadow-lg backdrop-blur"
+      class="absolute inset-x-4 bottom-4 z-10 border border-dashed px-4 py-3 text-sm leading-6 shadow-[var(--shadow-sm)]"
+      style="border-radius: var(--radius-card); border-color: var(--color-rule); background-color: var(--color-surface); color: var(--color-ink-dim); font-family: var(--font-body);"
     >
       This surface is ready for itinerary markers, route threads, and discovery
       pins. Add coordinates to itinerary items or destinations to anchor the
@@ -790,3 +1038,30 @@ usePoiLayer({
     </div>
   </div>
 </template>
+
+<style>
+@keyframes trkipPinPulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 0.85; }
+}
+</style>
+
+<style scoped>
+.trip-map-surface__right-rail {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  bottom: 16px;
+  z-index: 22;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.trip-map-surface__right-rail > * {
+  pointer-events: auto;
+}
+</style>

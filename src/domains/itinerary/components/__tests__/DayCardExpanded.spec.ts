@@ -96,4 +96,14 @@ describe('DayCardExpanded', () => {
       'Later in manual order',
     ])
   })
+
+  it('uses project token classes for the expanded card surface', () => {
+    const wrapper = mount(DayCardExpanded, {
+      props: { day: makeDay(), items: [] },
+    })
+
+    expect(wrapper.classes()).toEqual(
+      expect.arrayContaining(['rounded-card', 'border-border', 'bg-card']),
+    )
+  })
 })

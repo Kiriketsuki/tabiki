@@ -46,7 +46,7 @@ function formatDate(date: string): string {
       <div class="flex flex-col gap-[var(--space-2)]">
         <div
           class="mb-[var(--space-1)] text-[length:var(--text-sm)] font-semibold"
-          style="color: oklch(0.45 0.15 230); font-family: var(--font-body)"
+          style="color: var(--color-accent-info); font-family: var(--font-body)"
         >
           Your Trip
         </div>
@@ -71,7 +71,7 @@ function formatDate(date: string): string {
       <div class="flex flex-col gap-[var(--space-2)]">
         <div
           class="mb-[var(--space-1)] text-[length:var(--text-sm)] font-semibold"
-          style="color: oklch(0.45 0.15 290); font-family: var(--font-body)"
+          style="color: var(--color-accent-decorative); font-family: var(--font-body)"
         >
           Incoming
         </div>

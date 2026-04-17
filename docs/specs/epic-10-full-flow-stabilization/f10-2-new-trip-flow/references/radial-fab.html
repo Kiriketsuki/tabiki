@@ -1,0 +1,162 @@
+<h2>Radial FAB — two execution styles</h2>
+<p class="subtitle">Both share the same interaction: tap +, it rotates to ×, a semi-circle fans up above the FAB. Tap a half to pick, tap × to dismiss. Tap either demo below to see it open.</p>
+
+<style>
+  .fab-stage {
+    position: relative;
+    height: 280px;
+    background: var(--color-parchment, #f3ead6);
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid rgba(0,0,0,0.08);
+    cursor: pointer;
+  }
+  .fab-stage::after {
+    content: 'tap to toggle';
+    position: absolute; top: 8px; right: 12px;
+    font-size: 11px; color: rgba(0,0,0,0.35); letter-spacing: 0.05em;
+  }
+  .fab-btn {
+    position: absolute;
+    left: 50%; bottom: 40px;
+    width: 56px; height: 56px;
+    margin-left: -28px;
+    border-radius: 50%;
+    background: #2b2b2b;
+    color: #f3ead6;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.25);
+    z-index: 3;
+    transition: transform 260ms cubic-bezier(.2,.8,.2,1);
+  }
+  .open .fab-btn { transform: rotate(135deg); }
+  .fab-btn svg { width: 24px; height: 24px; }
+
+  /* STYLE A — single ring, split halves (pie slices) */
+  .pie-wrap {
+    position: absolute;
+    left: 50%; bottom: 40px;
+    width: 240px; height: 240px;
+    margin-left: -120px; margin-bottom: -92px;
+    pointer-events: none;
+    transform: scale(0.3); opacity: 0;
+    transform-origin: 50% calc(100% - 28px);
+    transition: transform 300ms cubic-bezier(.2,.8,.2,1), opacity 200ms;
+  }
+  .open .pie-wrap { transform: scale(1); opacity: 1; pointer-events: auto; }
+  .pie-slice {
+    position: absolute; inset: 0;
+    clip-path: polygon(50% 50%, 0 50%, 0 0, 50% 0);
+    background: rgba(255,255,255,0.92);
+    border: 1px solid rgba(0,0,0,0.12);
+    border-radius: 50%;
+    display: flex; align-items: flex-start; justify-content: center;
+    padding-top: 42px;
+    font-family: var(--font-display, Georgia, serif);
+    color: #2b2b2b;
+    transition: background 180ms;
+  }
+  .pie-slice:hover { background: #fffbea; }
+  .pie-slice.right {
+    clip-path: polygon(50% 50%, 100% 50%, 100% 0, 50% 0);
+  }
+  .pie-slice .lbl { transform: translateX(-38px); font-size: 15px; font-weight: 600; }
+  .pie-slice.right .lbl { transform: translateX(38px); }
+  .pie-mask {
+    position: absolute; left: 50%; bottom: 0;
+    width: 240px; height: 120px;
+    margin-left: -120px;
+    pointer-events: none;
+  }
+
+  /* STYLE B — discrete button chips on an arc */
+  .arc-wrap {
+    position: absolute;
+    left: 50%; bottom: 40px;
+    margin-left: -28px;
+    width: 56px; height: 56px;
+    pointer-events: none;
+  }
+  .arc-chip {
+    position: absolute;
+    left: 50%; top: 50%;
+    width: 72px; height: 72px;
+    margin-left: -36px; margin-top: -36px;
+    border-radius: 50%;
+    background: #fffbea;
+    border: 1px solid rgba(0,0,0,0.12);
+    box-shadow: 0 4px 10px rgba(0,0,0,0.12);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-family: var(--font-display, Georgia, serif);
+    font-size: 12px; font-weight: 600; color: #2b2b2b;
+    transform: translate(0,0) scale(0.2); opacity: 0;
+    transition: transform 320ms cubic-bezier(.2,.8,.2,1), opacity 220ms;
+  }
+  .arc-chip svg { width: 22px; height: 22px; margin-bottom: 2px; }
+  .open .arc-chip.left  { transform: translate(-88px, -56px) scale(1); opacity: 1; pointer-events: auto; }
+  .open .arc-chip.right { transform: translate( 88px, -56px) scale(1); opacity: 1; pointer-events: auto; }
+  .arc-chip:hover { background: #f3ead6; }
+</style>
+
+<div class="split">
+
+  <div class="mockup">
+    <div class="mockup-header">A — Split semicircle (pie halves)</div>
+    <div class="mockup-body" style="padding:0">
+      <div class="fab-stage" id="stageA" onclick="this.classList.toggle('open')">
+        <div class="pie-wrap">
+          <div class="pie-slice left"><span class="lbl">＋ New</span></div>
+          <div class="pie-slice right"><span class="lbl">⇪ Import</span></div>
+        </div>
+        <div class="fab-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        </div>
+      </div>
+      <div style="padding:10px 14px; font-size:13px; color:rgba(0,0,0,0.7)">
+        One connected surface. Future options = more pie slices (3 = thirds, 4 = quarters). Feels like one object unfolding.
+      </div>
+    </div>
+  </div>
+
+  <div class="mockup">
+    <div class="mockup-header">B — Arc of discrete chips</div>
+    <div class="mockup-body" style="padding:0">
+      <div class="fab-stage" id="stageB" onclick="this.classList.toggle('open')">
+        <div class="arc-wrap">
+          <div class="arc-chip left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            New
+          </div>
+          <div class="arc-chip right">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v12M7 8l5-5 5 5M5 21h14"/></svg>
+            Import
+          </div>
+        </div>
+        <div class="fab-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        </div>
+      </div>
+      <div style="padding:10px 14px; font-size:13px; color:rgba(0,0,0,0.7)">
+        Each option is its own circular chip on an arc. Scales to 3-5 options by widening the arc. More "tap-target obvious" but less unified.
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="options" style="margin-top:24px">
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>Split semicircle</h3>
+      <p>One surface, pie halves. Matches your brief literally.</p>
+    </div>
+  </div>
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>Arc of chips</h3>
+      <p>Discrete circular buttons fanning out.</p>
+    </div>
+  </div>
+</div>

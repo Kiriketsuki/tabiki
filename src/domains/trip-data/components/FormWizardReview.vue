@@ -158,7 +158,7 @@ function formatDate(dateStr: string): string {
 .trip-header {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
   padding: var(--space-4) var(--space-5);
 }
 
@@ -186,16 +186,16 @@ function formatDate(dateStr: string): string {
   text-transform: uppercase;
   letter-spacing: 0.05em;
   padding: 2px var(--space-2);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-pill);
 }
 
 .status-badge--planning {
-  background: oklch(from var(--compass) l c h / 0.12);
-  color: var(--compass);
+  background: color-mix(in oklch, var(--color-accent-info) 15%, transparent);
+  color: var(--color-accent-info);
 }
 .status-badge--active {
-  background: oklch(from var(--trail) l c h / 0.12);
-  color: var(--trail);
+  background: color-mix(in oklch, var(--color-accent-success) 15%, transparent);
+  color: var(--color-accent-success);
 }
 .status-badge--completed {
   background: var(--color-border);
@@ -246,10 +246,10 @@ function formatDate(dateStr: string): string {
 .dest-tag {
   font-family: var(--font-body);
   font-size: var(--text-xs);
-  background: oklch(from var(--color-accent-primary) l c h / 0.1);
-  color: var(--color-accent-primary);
+  background: color-mix(in oklch, var(--color-accent-decorative) 12%, transparent);
+  color: var(--color-accent-decorative);
   padding: 2px var(--space-2);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-pill);
   font-weight: 500;
 }
 
@@ -259,7 +259,7 @@ function formatDate(dateStr: string): string {
   gap: var(--space-3);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
   padding: var(--space-3) var(--space-4);
 }
 
@@ -303,7 +303,7 @@ function formatDate(dateStr: string): string {
 .review-day {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
   overflow: hidden;
 }
 
@@ -324,7 +324,7 @@ function formatDate(dateStr: string): string {
   font-size: var(--text-xs);
   font-weight: 600;
   padding: 2px var(--space-2);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-pill);
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -347,10 +347,10 @@ function formatDate(dateStr: string): string {
 .city-chip {
   font-family: var(--font-body);
   font-size: var(--text-xs);
-  background: oklch(from var(--color-accent-primary) l c h / 0.1);
+  background: color-mix(in oklch, var(--color-accent-primary) 12%, transparent);
   color: var(--color-accent-primary);
   padding: 1px var(--space-2);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-pill);
 }
 
 .item-count-chip {
@@ -392,19 +392,19 @@ function formatDate(dateStr: string): string {
 }
 
 .item-type-dot--activity {
-  background: var(--compass);
+  background: var(--color-accent-primary);
 }
 .item-type-dot--meal {
-  background: oklch(0.55 0.12 80);
+  background: var(--color-accent-decorative);
 }
 .item-type-dot--transport {
-  background: oklch(0.55 0.1 230);
+  background: var(--color-accent-info);
 }
 .item-type-dot--stay {
-  background: var(--trail);
+  background: var(--color-accent-success);
 }
 .item-type-dot--shopping {
-  background: oklch(0.55 0.1 300);
+  background: var(--color-accent-danger);
 }
 .item-type-dot--rest {
   background: var(--color-ink-dim);
@@ -441,10 +441,10 @@ function formatDate(dateStr: string): string {
   font-size: 10px;
   font-weight: 600;
   text-transform: uppercase;
-  background: oklch(from var(--trail) l c h / 0.12);
-  color: var(--trail);
+  background: color-mix(in oklch, var(--color-accent-success) 15%, transparent);
+  color: var(--color-accent-success);
   padding: 1px var(--space-2);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-pill);
   white-space: nowrap;
 }
 
@@ -478,7 +478,7 @@ function formatDate(dateStr: string): string {
   background: var(--color-accent-primary);
   color: white;
   border: none;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-stamp);
   padding: var(--space-3) var(--space-8);
   font-family: var(--font-body);
   font-size: var(--text-base);

@@ -24,28 +24,23 @@ describe('usePreferencesStore', () => {
     const store = usePreferencesStore()
 
     expect(store.tripCardStyle).toBe('compact')
-    expect(store.tripViewMode).toBe('cards')
     expect(store.listViewportMode).toBe('highlight')
     expect(store.mapStripHeight).toBe(240)
   })
 
-  it('persists trip view, viewport mode, and map strip height changes', () => {
+  it('persists viewport mode and map strip height changes', () => {
     const store = usePreferencesStore()
 
-    store.setTripViewMode('list')
     store.setListViewportMode('filter')
     store.setMapStripHeight(401.7)
 
-    expect(mockLocalStorage.setItem).toHaveBeenLastCalledWith(
-      STORAGE_KEY,
-      JSON.stringify({
-        tripCardStyle: 'compact',
-        tripViewMode: 'list',
-        listViewportMode: 'filter',
-        mapStripHeight: 402,
-        defaultHomeCurrency: 'USD',
-      }),
-    )
+    const lastCall = mockLocalStorage.setItem.mock.calls.at(-1)
+    expect(lastCall?.[0]).toBe(STORAGE_KEY)
+    const payload = JSON.parse(lastCall?.[1] ?? '{}')
+    expect(payload.tripCardStyle).toBe('compact')
+    expect(payload.listViewportMode).toBe('filter')
+    expect(payload.mapStripHeight).toBe(402)
+    expect(payload.defaultHomeCurrency).toBe('USD')
   })
 
   it('reads persisted values back into a new store instance', () => {
@@ -53,7 +48,6 @@ describe('usePreferencesStore', () => {
       STORAGE_KEY,
       JSON.stringify({
         tripCardStyle: 'cover',
-        tripViewMode: 'list',
         listViewportMode: 'filter',
         mapStripHeight: 360,
       }),
@@ -62,7 +56,6 @@ describe('usePreferencesStore', () => {
     const store = usePreferencesStore()
 
     expect(store.tripCardStyle).toBe('cover')
-    expect(store.tripViewMode).toBe('list')
     expect(store.listViewportMode).toBe('filter')
     expect(store.mapStripHeight).toBe(360)
   })
@@ -72,7 +65,6 @@ describe('usePreferencesStore', () => {
       STORAGE_KEY,
       JSON.stringify({
         tripCardStyle: 'wide',
-        tripViewMode: 'grid',
         listViewportMode: 'none',
         mapStripHeight: -20,
       }),
@@ -81,7 +73,6 @@ describe('usePreferencesStore', () => {
     const store = usePreferencesStore()
 
     expect(store.tripCardStyle).toBe('compact')
-    expect(store.tripViewMode).toBe('cards')
     expect(store.listViewportMode).toBe('highlight')
     expect(store.mapStripHeight).toBe(240)
   })

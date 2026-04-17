@@ -137,7 +137,7 @@ async function onApplyMerge(
         class="transition-colors duration-200"
         style="
           padding: var(--space-2) var(--space-4);
-          border-radius: var(--radius-md);
+          border-radius: var(--radius-stamp);
           border: 1px solid var(--color-border);
           font-family: var(--font-body);
           font-size: var(--text-sm);
@@ -159,7 +159,7 @@ async function onApplyMerge(
         class="transition-colors duration-200"
         style="
           padding: var(--space-2) var(--space-6);
-          border-radius: var(--radius-md);
+          border-radius: var(--radius-stamp);
           border: none;
           font-family: var(--font-body);
           font-size: var(--text-sm);
@@ -183,7 +183,7 @@ async function onApplyMerge(
         class="transition-colors duration-200"
         style="
           padding: var(--space-2) var(--space-6);
-          border-radius: var(--radius-md);
+          border-radius: var(--radius-stamp);
           border: none;
           font-family: var(--font-body);
           font-size: var(--text-sm);

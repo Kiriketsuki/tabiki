@@ -4,7 +4,10 @@ import { ref } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import ItemModal from '../ItemModal.vue'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
-import type { PersistedDay } from '@/domains/trip/models/persisted'
+import type {
+  PersistedDay,
+  PersistedDestination,
+} from '@/domains/trip/models/persisted'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
 
 // ── Mocks ────────────────────────────────────────────────────────────────────
@@ -29,11 +32,13 @@ const mockItemsByDayId = new Map<string, readonly PersistedItem[]>()
 const mockBookingLinksByItemId = new Map<string, readonly { booking_id: string; item_id: string }[]>()
 const mockReplaceLinkedItems = vi.fn()
 const mockBookings: PersistedBooking[] = []
+const mockDestinations: PersistedDestination[] = []
 
 vi.mock('@/domains/trip/stores/trip-context-store', () => ({
   useTripContextStore: () => ({
     itemsByDayId: mockItemsByDayId,
     bookingLinksByItemId: mockBookingLinksByItemId,
+    destinations: mockDestinations,
   }),
 }))
 
@@ -78,6 +83,20 @@ function makeDay(overrides: Partial<PersistedDay> = {}): PersistedDay {
   }
 }
 
+function makeDestination(
+  overrides: Partial<PersistedDestination> = {},
+): PersistedDestination {
+  return {
+    id: 'destination-1',
+    trip_id: 'trip-1',
+    name: 'Fushimi Inari',
+    lat: 35.0,
+    lng: 135.0,
+    sort_order: 0,
+    ...overrides,
+  }
+}
+
 const defaultDays: readonly PersistedDay[] = [makeDay(), makeDay({ id: 'day-2', day_number: 2, title: 'Kyoto' })]
 
 function mountModal(props: {
@@ -105,6 +124,7 @@ describe('ItemModal', () => {
     mockError.value = null
     mockItemsByDayId.clear()
     mockBookingLinksByItemId.clear()
+    mockDestinations.splice(0, mockDestinations.length)
     setActivePinia(createPinia())
   })
 
@@ -341,6 +361,44 @@ describe('ItemModal', () => {
     expect(wrapper.text()).toContain('New Item')
     const select = wrapper.find('select')
     expect((select.element as HTMLSelectElement).value).toBe('day-2')
+  })
+
+  it('renders destination options and prefills the location field from selection', async () => {
+    mockDestinations.push(
+      makeDestination(),
+      makeDestination({
+        id: 'destination-2',
+        name: 'Tokyo Tower',
+        sort_order: 1,
+      }),
+    )
+    const wrapper = mountModal({ item: null, mode: 'create', dayId: 'day-1' })
+
+    const picker = wrapper.get('[data-testid="destination-picker"]')
+    const optionLabels = picker.findAll('option').map((option) => option.text())
+
+    expect(optionLabels).toEqual(['None', 'Fushimi Inari', 'Tokyo Tower'])
+
+    await picker.setValue('destination-2')
+
+    const locationInput = wrapper.get('[data-testid="location-input"]')
+    expect((locationInput.element as HTMLInputElement).value).toBe('Tokyo Tower')
+  })
+
+  it('does not wipe a manual location when the picker is cleared', async () => {
+    mockDestinations.push(makeDestination())
+    const wrapper = mountModal({ item: null, mode: 'create', dayId: 'day-1' })
+
+    const picker = wrapper.get('[data-testid="destination-picker"]')
+    const locationInput = wrapper.get('[data-testid="location-input"]')
+
+    await picker.setValue('destination-1')
+    await locationInput.setValue('Custom coffee stop')
+    await picker.setValue('')
+
+    expect((locationInput.element as HTMLInputElement).value).toBe(
+      'Custom coffee stop',
+    )
   })
 
   // 16. Delete failure: resets confirmation, shows error, does not emit close

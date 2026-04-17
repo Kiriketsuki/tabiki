@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import MapLayerControl from '@/domains/map/components/MapLayerControl.vue'
 
 describe('MapLayerControl', () => {
+  beforeEach(() => {
+    window.sessionStorage.clear()
+  })
   it('emits updates for search, categories, and layer toggles', async () => {
     const wrapper = mount(MapLayerControl, {
       props: {
@@ -15,6 +18,7 @@ describe('MapLayerControl', () => {
       },
     })
 
+    await wrapper.get('[data-testid="map-layer-control-pill"]').trigger('click')
     await wrapper.get('[data-testid="map-layer-control-search"]').setValue('Senso')
     await wrapper.get('[data-testid="map-layer-control-category"]').setValue('food')
     await wrapper.get('[data-testid="map-layer-control-poi-toggle"]').trigger('click')
@@ -51,6 +55,7 @@ describe('MapLayerControl', () => {
       },
     })
 
+    await wrapper.get('[data-testid="map-layer-control-pill"]').trigger('click')
     await wrapper.get('form').trigger('submit')
     await wrapper.get('[data-testid="map-layer-control-clear"]').trigger('click')
 

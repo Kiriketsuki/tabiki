@@ -304,7 +304,7 @@ watch(
   align-items: center;
   gap: 4px;
   padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-stamp);
   border: none;
   font-family: var(--font-body);
   font-size: var(--text-xs);
@@ -367,7 +367,7 @@ watch(
 
 .nav-btn {
   padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-stamp);
   font-family: var(--font-body);
   font-size: var(--text-sm);
   font-weight: 500;
@@ -410,7 +410,7 @@ watch(
   display: none;
   flex-direction: column;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
   overflow: hidden;
   background: var(--color-surface);
 }
@@ -459,12 +459,10 @@ watch(
 }
 
 .preview-content--blurred {
-  filter: blur(2px) saturate(0.3);
-  opacity: 0.6;
+  opacity: 0.5;
 }
 
 .preview-content--blurred:hover {
-  filter: none;
   opacity: 1;
 }
 
@@ -479,8 +477,8 @@ watch(
   color: var(--color-accent-primary);
   margin-bottom: var(--space-1);
   padding: 2px var(--space-2);
-  background: oklch(from var(--color-accent-primary) l c h / 0.08);
-  border-radius: var(--radius-sm);
+  background: color-mix(in oklch, var(--color-accent-primary) 10%, transparent);
+  border-radius: var(--radius-paper);
   display: inline-block;
 }
 
@@ -492,7 +490,7 @@ watch(
   word-break: break-all;
   background: var(--color-bg);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-paper);
   padding: var(--space-3);
   margin: 0;
   overflow-x: auto;
@@ -517,7 +515,7 @@ watch(
   width: 100%;
   max-height: 50vh;
   z-index: 50;
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
   box-shadow: var(--shadow-lg);
 }
 
@@ -535,7 +533,7 @@ watch(
   padding: var(--space-2);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-stamp);
   font-family: var(--font-body);
   font-size: var(--text-xs);
   color: var(--color-ink-dim);

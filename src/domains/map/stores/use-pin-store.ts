@@ -57,11 +57,15 @@ export interface PinStoreApi {
   readonly promoting: Ref<boolean>
   readonly error: Ref<string | null>
   readonly offlineFallbackUsed: Ref<boolean>
+  readonly hasSearched: Ref<boolean>
+  readonly lastSearchState: Ref<SearchState>
   loadPins(tripId: string): Promise<readonly PersistedPin[]>
   searchPois(params: PinStoreSearchParams): Promise<readonly PersistedPin[]>
   getPin(pinId: string): PersistedPin | null
   getPinView(pinId: string): PinView | null
   promotePoiToItinerary(params: PromotePoiParams): Promise<PromotePoiResult>
+  clearPoiSearch(): void
+  reportSearchError(message: string): void
 }
 
 export interface PinStoreDependencies {
@@ -79,6 +83,8 @@ export interface PinStoreDependencies {
   readonly isOnline?: () => boolean
   readonly now?: () => Date
 }
+
+export type SearchState = 'idle' | 'loading' | 'results' | 'empty' | 'error'
 
 const DEFAULT_CATEGORY = 'activity'
 
@@ -194,6 +200,8 @@ export function createPinStore(
   const promoting = ref(false)
   const error = ref<string | null>(null)
   const offlineFallbackUsed = ref(false)
+  const hasSearched = ref(false)
+  const lastSearchState = ref<SearchState>('idle')
 
   const enrichmentCache = new Map<string, PoiEnrichment>()
   const tipsCache = new Map<string, readonly PoiTip[]>()
@@ -295,6 +303,8 @@ export function createPinStore(
 
     const thisSearchId = ++searchId
     searching.value = true
+    hasSearched.value = true
+    lastSearchState.value = 'loading'
     error.value = null
     offlineFallbackUsed.value = false
 
@@ -305,6 +315,7 @@ export function createPinStore(
           cached ?? persistedPins.value.filter((pin) => pin.source === 'poi')
         poiPins.value = fallback.map(clonePin)
         offlineFallbackUsed.value = true
+        lastSearchState.value = fallback.length > 0 ? 'results' : 'empty'
         return poiPins.value
       }
 
@@ -354,6 +365,7 @@ export function createPinStore(
       if (searchId !== thisSearchId) return []
 
       poiPins.value = resultPins
+      lastSearchState.value = resultPins.length > 0 ? 'results' : 'empty'
       searchCache.set(searchKey, resultPins.map(clonePin))
       return poiPins.value
     } catch (reason) {
@@ -368,10 +380,19 @@ export function createPinStore(
       offlineFallbackUsed.value = true
       error.value =
         reason instanceof Error ? reason.message : 'Failed to search POIs'
+      lastSearchState.value = 'error'
       return poiPins.value
     } finally {
       searching.value = false
     }
+  }
+
+  function clearPoiSearch(): void {
+    hasSearched.value = false
+    lastSearchState.value = 'idle'
+    poiPins.value = []
+    error.value = null
+    offlineFallbackUsed.value = false
   }
 
   function getPin(pinId: string): PersistedPin | null {
@@ -485,6 +506,12 @@ export function createPinStore(
 
   const allPins = computed(() => mergePinLists(persistedPins.value, poiPins.value))
 
+  function reportSearchError(message: string): void {
+    hasSearched.value = true
+    lastSearchState.value = 'error'
+    error.value = message
+  }
+
   return {
     activeTripId,
     persistedPins,
@@ -495,11 +522,15 @@ export function createPinStore(
     promoting,
     error,
     offlineFallbackUsed,
+    hasSearched,
+    lastSearchState,
     loadPins,
     searchPois,
     getPin,
     getPinView,
     promotePoiToItinerary,
+    clearPoiSearch,
+    reportSearchError,
   }
 }
 

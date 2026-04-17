@@ -75,18 +75,18 @@ function sortedItems(): SidedItem[] {
       <span class="flex items-center gap-[var(--space-1)]">
         <span
           class="inline-block w-3 rounded-full border-l-2"
-          style="border-color: oklch(0.55 0.15 230)"
+          style="border-color: var(--color-accent-info)"
           aria-hidden="true"
         />
-        <span style="color: oklch(0.45 0.15 230)">Yours</span>
+        <span style="color: var(--color-accent-info)">Yours</span>
       </span>
       <span class="flex items-center gap-[var(--space-1)]">
         <span
           class="inline-block w-3 rounded-full border-l-2"
-          style="border-color: oklch(0.55 0.15 290)"
+          style="border-color: var(--color-accent-decorative)"
           aria-hidden="true"
         />
-        <span style="color: oklch(0.45 0.15 290)">Incoming</span>
+        <span style="color: var(--color-accent-decorative)">Incoming</span>
       </span>
     </div>
 
@@ -100,8 +100,8 @@ function sortedItems(): SidedItem[] {
             sided.source === 'yours' ? 'var(--space-4)' : 'var(--space-8)',
           borderLeft:
             sided.source === 'yours'
-              ? '3px solid oklch(0.55 0.15 230 / 0.6)'
-              : '3px solid oklch(0.55 0.15 290 / 0.6)',
+              ? '3px solid color-mix(in oklch, var(--color-accent-info) 60%, transparent)'
+              : '3px solid color-mix(in oklch, var(--color-accent-decorative) 60%, transparent)',
           paddingLeft: 'var(--space-2)',
         }"
       >

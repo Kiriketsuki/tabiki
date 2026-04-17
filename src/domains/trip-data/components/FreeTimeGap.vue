@@ -45,7 +45,7 @@ const collapsedLabel = computed(() => `${formattedDuration.value} free`)
           oklch(0.6 0.04 75 / 0.06) 6px,
           oklch(0.6 0.04 75 / 0.06) 7px
         )`,
-        borderRadius: 'var(--radius-sm)',
+        borderRadius: 'var(--radius-paper)',
       }"
     >
       <span

@@ -38,7 +38,6 @@ const allocationCurrencies = ref<Record<BudgetCategory, string>>({
   misc: homeCurrency.value,
 })
 
-// Keep allocation currencies in sync with home currency changes
 watch(homeCurrency, (newCurrency) => {
   for (const cat of BUDGET_CATEGORIES) {
     allocationCurrencies.value[cat] = newCurrency
@@ -61,14 +60,33 @@ async function onSubmit() {
 </script>
 
 <template>
-  <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-    <h2 class="mb-6 text-xl font-semibold text-slate-900">Set up budget</h2>
+  <div
+    class="p-6"
+    style="
+      border-radius: var(--radius-card);
+      border: 1px solid var(--color-border);
+      background: var(--color-surface);
+      box-shadow: var(--shadow-sm);
+    "
+  >
+    <h2
+      class="mb-6 text-xl"
+      style="font-family: var(--font-display); color: var(--color-ink);"
+    >
+      Set up budget
+    </h2>
 
     <form class="space-y-6" @submit.prevent="onSubmit">
       <!-- Error banner -->
       <div
         v-if="budgetStore.error"
-        class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+        class="px-4 py-3 text-sm"
+        style="
+          border-radius: var(--radius-paper);
+          border: 1px solid var(--color-accent-danger);
+          background: var(--color-surface);
+          color: var(--color-accent-danger);
+        "
       >
         {{ budgetStore.error }}
       </div>
@@ -76,7 +94,10 @@ async function onSubmit() {
       <!-- Total budget + home currency -->
       <div class="flex flex-wrap items-end gap-4">
         <div class="flex-1">
-          <label class="mb-1 block text-sm font-medium text-slate-700">
+          <label
+            class="mb-1 block text-sm font-medium"
+            style="color: var(--color-ink); font-family: var(--font-body);"
+          >
             Total budget
           </label>
           <input
@@ -84,14 +105,24 @@ async function onSubmit() {
             type="number"
             min="0"
             step="0.01"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            class="w-full px-3 py-2 text-sm focus:outline-none"
+            style="
+              border-radius: var(--radius-paper);
+              border: 1px solid var(--color-border);
+              background: var(--color-surface);
+              color: var(--color-ink);
+              font-family: var(--font-mono);
+            "
             placeholder="0.00"
             :disabled="budgetStore.loading"
             required
           />
         </div>
         <div>
-          <label class="mb-1 block text-sm font-medium text-slate-700">
+          <label
+            class="mb-1 block text-sm font-medium"
+            style="color: var(--color-ink); font-family: var(--font-body);"
+          >
             Home currency
           </label>
           <CurrencyPicker
@@ -103,7 +134,10 @@ async function onSubmit() {
 
       <!-- Category allocations -->
       <div class="space-y-3">
-        <p class="text-sm font-medium text-slate-700">
+        <p
+          class="text-sm font-medium"
+          style="color: var(--color-ink); font-family: var(--font-body);"
+        >
           Allocations per category
         </p>
         <CategoryAllocationInput
@@ -122,7 +156,13 @@ async function onSubmit() {
       <div class="flex justify-end gap-3">
         <button
           type="button"
-          class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:border-slate-300 hover:text-slate-900 disabled:opacity-50"
+          class="px-4 py-2 text-sm font-medium disabled:opacity-50"
+          style="
+            border-radius: var(--radius-stamp);
+            border: 1px solid var(--color-border);
+            background: var(--color-surface);
+            color: var(--color-ink);
+          "
           :disabled="budgetStore.loading"
           @click="emit('cancel')"
         >
@@ -130,7 +170,12 @@ async function onSubmit() {
         </button>
         <button
           type="submit"
-          class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+          class="px-4 py-2 text-sm font-medium disabled:opacity-50"
+          style="
+            border-radius: var(--radius-stamp);
+            background: var(--color-accent-primary);
+            color: var(--color-surface);
+          "
           :disabled="budgetStore.loading"
         >
           <span v-if="budgetStore.loading">Saving…</span>

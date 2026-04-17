@@ -38,18 +38,20 @@ function dayChipStyle(
 
 <template>
   <div
-    class="flex flex-wrap gap-2 rounded-[1.4rem] border border-white/10 bg-slate-950/72 p-3 shadow-xl backdrop-blur"
+    class="flex flex-wrap gap-2 border p-3 shadow-[var(--shadow-md)]"
+    style="border-radius: var(--radius-card); border-color: var(--color-border); background-color: var(--color-surface);"
     role="toolbar"
     aria-label="Select visible trip day"
   >
     <button
       type="button"
-      class="rounded-full border px-4 py-2 text-sm font-semibold transition-transform duration-150 hover:-translate-y-0.5"
+      class="rounded-[var(--radius-pill)] border px-4 py-2 text-sm font-semibold transition-colors"
       :class="
         activeDayId === null
-          ? 'border-sky-200 bg-sky-400 text-slate-950'
-          : 'border-white/10 bg-white/5 text-slate-200 hover:border-white/20 hover:bg-white/10'
+          ? 'bg-[color:var(--color-accent-primary)] text-[color:var(--color-surface)] border-[color:var(--color-accent-primary)]'
+          : 'border-[color:var(--color-border)] bg-[color:var(--color-surface)] text-[color:var(--color-ink)] hover:bg-[color:var(--color-bg)]'
       "
+      style="font-family: var(--font-body);"
       :aria-pressed="activeDayId === null"
       data-testid="day-chip-all"
       @click="emit('select-day', null)"
@@ -61,7 +63,8 @@ function dayChipStyle(
       v-for="day in days"
       :key="day.id"
       type="button"
-      class="rounded-full border px-4 py-2 text-sm font-semibold transition-transform duration-150 hover:-translate-y-0.5"
+      class="rounded-[var(--radius-pill)] border px-4 py-2 text-sm font-semibold transition-colors"
+      style="font-family: var(--font-body);"
       :style="dayChipStyle(day, activeDayId === day.id)"
       :aria-pressed="activeDayId === day.id"
       :data-testid="`day-chip-${day.id}`"

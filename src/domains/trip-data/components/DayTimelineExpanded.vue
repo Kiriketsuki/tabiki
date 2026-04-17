@@ -157,7 +157,7 @@ const title = computed(() => props.day.title ?? `Day ${props.day.day_number}`)
 
 <template>
   <div
-    class="rounded-[var(--radius-md)] bg-[var(--color-surface)] shadow-[var(--shadow-sm)] overflow-hidden"
+    class="rounded-[var(--radius-card)] bg-[var(--color-surface)] shadow-[var(--shadow-sm)] overflow-hidden border border-[var(--color-border)]"
   >
     <!-- Header -->
     <button

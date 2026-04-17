@@ -19,10 +19,10 @@ const expanded = ref(false)
 <template>
   <div
     v-if="props.overlaps.length > 0"
-    class="rounded-[var(--radius-sm)] p-[var(--space-2)]"
+    class="rounded-[var(--radius-paper)] p-[var(--space-2)]"
     style="
-      background: oklch(0.92 0.08 80 / 0.35);
-      border: 1px solid oklch(0.72 0.12 80 / 0.4);
+      background: color-mix(in oklch, var(--color-accent-danger) 8%, transparent);
+      border: 1px solid var(--color-accent-danger);
     "
     role="alert"
     aria-live="polite"
@@ -32,7 +32,7 @@ const expanded = ref(false)
       :style="{
         fontFamily: 'var(--font-body)',
         fontSize: 'var(--text-xs)',
-        color: 'oklch(0.42 0.1 65)',
+        color: 'var(--color-accent-danger)',
       }"
       :aria-expanded="expanded"
       @click="expanded = !expanded"

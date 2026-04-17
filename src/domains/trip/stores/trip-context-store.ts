@@ -38,6 +38,10 @@ export const useTripContextStore = defineStore('trip-context', () => {
     () => fullTrip.value?.destinations ?? [],
   )
 
+  const pins = computed(
+    () => fullTrip.value?.pins ?? [],
+  )
+
   const bookings = computed<readonly PersistedBooking[]>(
     () => fullTrip.value?.bookings ?? [],
   )
@@ -160,6 +164,23 @@ export const useTripContextStore = defineStore('trip-context', () => {
     }
   }
 
+  async function patchTrip(
+    patch: Partial<Pick<PersistedTrip, 'name' | 'start_date' | 'end_date'>>,
+    updateFn: (entity: PersistedTrip) => Promise<PersistedTrip>,
+  ): Promise<void> {
+    if (!fullTrip.value) return
+
+    error.value = null
+    try {
+      const updatedTrip: PersistedTrip = { ...fullTrip.value.trip, ...patch }
+      const result = await updateFn(updatedTrip)
+      fullTrip.value = { ...fullTrip.value, trip: result }
+    } catch (e: unknown) {
+      error.value = e instanceof Error ? e.message : 'Failed to update trip'
+      throw e
+    }
+  }
+
   function clear(): void {
     fullTrip.value = null
     loading.value = false
@@ -174,6 +195,7 @@ export const useTripContextStore = defineStore('trip-context', () => {
     days,
     items,
     destinations,
+    pins,
     bookings,
     bookingLinks,
     bookingAttachments,
@@ -184,6 +206,7 @@ export const useTripContextStore = defineStore('trip-context', () => {
     bookingLinksByBookingId,
     bookingAttachmentsByBookingId,
     loadTrip,
+    patchTrip,
     refresh,
     clear,
   }

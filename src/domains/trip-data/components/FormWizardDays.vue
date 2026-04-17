@@ -180,7 +180,7 @@ function handleCityBackspace(index: number, event: KeyboardEvent): void {
   width: 100%;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-paper);
   padding: var(--space-2) var(--space-3);
   font-family: var(--font-body);
   font-size: var(--text-sm);
@@ -193,13 +193,13 @@ function handleCityBackspace(index: number, event: KeyboardEvent): void {
 
 .form-input:focus {
   border-color: var(--color-accent-primary);
-  box-shadow: 0 0 0 3px oklch(from var(--color-accent-primary) l c h / 0.15);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-accent-primary) 18%, transparent);
 }
 
 .day-card {
   background: var(--color-surface);
   box-shadow: var(--shadow-sm);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
   padding: var(--space-4);
   margin-bottom: var(--space-3);
   border: 1px solid var(--color-border);
@@ -218,7 +218,7 @@ function handleCityBackspace(index: number, event: KeyboardEvent): void {
   font-size: var(--text-xs);
   font-weight: 600;
   padding: 2px var(--space-2);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-pill);
   white-space: nowrap;
 }
 
@@ -237,7 +237,7 @@ function handleCityBackspace(index: number, event: KeyboardEvent): void {
   width: 28px;
   height: 28px;
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-stamp);
   background: transparent;
   color: var(--color-ink-dim);
   cursor: pointer;
@@ -248,7 +248,7 @@ function handleCityBackspace(index: number, event: KeyboardEvent): void {
 
 .remove-day-btn:hover {
   color: var(--color-accent-danger);
-  background: oklch(from var(--color-accent-danger) l c h / 0.08);
+  background: color-mix(in oklch, var(--color-accent-danger) 10%, transparent);
 }
 
 .tag-input-container {
@@ -258,7 +258,7 @@ function handleCityBackspace(index: number, event: KeyboardEvent): void {
   align-items: center;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-paper);
   padding: var(--space-1) var(--space-2);
   cursor: text;
   min-height: 38px;
@@ -269,20 +269,20 @@ function handleCityBackspace(index: number, event: KeyboardEvent): void {
 
 .tag-input-container:focus-within {
   border-color: var(--color-accent-primary);
-  box-shadow: 0 0 0 3px oklch(from var(--color-accent-primary) l c h / 0.15);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-accent-primary) 18%, transparent);
 }
 
 .city-tag {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  background: oklch(from var(--color-accent-primary) l c h / 0.12);
+  background: color-mix(in oklch, var(--color-accent-primary) 15%, transparent);
   color: var(--color-accent-primary);
   font-family: var(--font-body);
   font-size: var(--text-xs);
   font-weight: 500;
   padding: 2px var(--space-2);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-pill);
   white-space: nowrap;
 }
 
@@ -335,8 +335,8 @@ function handleCityBackspace(index: number, event: KeyboardEvent): void {
   width: 100%;
   padding: var(--space-3);
   background: transparent;
-  border: 2px dashed var(--color-border);
-  border-radius: var(--radius-md);
+  border: 1.5px dashed var(--color-rule);
+  border-radius: var(--radius-card);
   font-family: var(--font-body);
   font-size: var(--text-sm);
   color: var(--color-ink-dim);
@@ -351,7 +351,7 @@ function handleCityBackspace(index: number, event: KeyboardEvent): void {
 .add-day-btn:hover {
   border-color: var(--color-accent-primary);
   color: var(--color-accent-primary);
-  background: oklch(from var(--color-accent-primary) l c h / 0.04);
+  background: color-mix(in oklch, var(--color-accent-primary) 6%, transparent);
 }
 
 .add-day-icon {

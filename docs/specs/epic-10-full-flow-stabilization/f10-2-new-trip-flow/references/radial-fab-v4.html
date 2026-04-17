@@ -1,0 +1,155 @@
+<h2>Radial FAB — v4: inline icons on the arc, symmetric timing</h2>
+<p class="subtitle">Icons now sit on the same arc as the labels. Close animation matches open speed. Tap to toggle.</p>
+
+<style>
+  @property --sweep {
+    syntax: '<angle>';
+    inherits: false;
+    initial-value: 0deg;
+  }
+
+  .fab-stage {
+    position: relative;
+    height: 240px;
+    background: var(--color-parchment, #f3ead6);
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid rgba(0,0,0,0.08);
+    cursor: pointer;
+  }
+  .fab-stage::after {
+    content: 'tap to toggle';
+    position: absolute; top: 8px; right: 12px;
+    font-size: 11px; color: rgba(0,0,0,0.35); letter-spacing: 0.05em;
+  }
+
+  .fab-btn {
+    position: absolute;
+    left: 50%; bottom: 48px;
+    width: 48px; height: 48px;
+    margin-left: -24px;
+    border-radius: 50%;
+    background: #2b2b2b;
+    color: #f3ead6;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.25);
+    z-index: 4;
+    transition: transform 420ms cubic-bezier(.2,.8,.2,1);
+  }
+  .open .fab-btn { transform: rotate(135deg); }
+  .fab-btn svg { width: 22px; height: 22px; }
+
+  .radial {
+    position: absolute;
+    left: 50%; bottom: 48px;
+    width: 140px; height: 70px;
+    margin-left: -70px;
+    margin-bottom: 24px;
+    pointer-events: none;
+
+    --sweep: 0deg;
+    -webkit-mask-image: conic-gradient(from 270deg at 50% 100%, #000 var(--sweep), transparent 0);
+            mask-image: conic-gradient(from 270deg at 50% 100%, #000 var(--sweep), transparent 0);
+    /* Symmetric timing on both directions. No opacity fade — the mask handles reveal. */
+    transition: --sweep 420ms cubic-bezier(.2,.8,.2,1);
+  }
+  .open .radial { --sweep: 180deg; pointer-events: auto; }
+
+  .radial svg { width: 100%; height: 100%; display: block; overflow: visible; }
+
+  .slice {
+    fill: rgba(255, 251, 234, 0.96);
+    stroke: rgba(0,0,0,0.14);
+    stroke-width: 0.6;
+    cursor: pointer;
+    transition: fill 160ms;
+  }
+  .slice:hover { fill: #f3ead6; }
+
+  .divider {
+    stroke: rgba(0,0,0,0.22);
+    stroke-width: 0.7;
+    stroke-linecap: round;
+  }
+
+  .arc-label {
+    font-family: var(--font-display, Georgia, serif);
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    fill: #2b2b2b;
+    text-transform: uppercase;
+    pointer-events: none;
+  }
+  .arc-label .glyph {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+</style>
+
+<div class="mockup" style="max-width:460px; margin: 0 auto">
+  <div class="mockup-header">Radial FAB — inline icons</div>
+  <div class="mockup-body" style="padding:0">
+    <div class="fab-stage" onclick="this.classList.toggle('open')">
+      <div class="radial">
+        <svg viewBox="0 0 140 70" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <!-- Shared label arc r = 52. Drawn left→right so text sits upright outward. -->
+            <path id="arcL" d="M 18 70 A 52 52 0 0 1 70 18" />
+            <path id="arcR" d="M 70 18 A 52 52 0 0 1 122 70" />
+          </defs>
+
+          <path class="slice" d="M 70 70 L 0 70 A 70 70 0 0 1 70 0 Z" />
+          <path class="slice" d="M 70 70 L 70 0 A 70 70 0 0 1 140 70 Z" />
+
+          <line class="divider" x1="70" y1="16" x2="70" y2="0" />
+          <line class="divider" x1="0"   y1="70" x2="16"  y2="70" opacity="0.5"/>
+          <line class="divider" x1="124" y1="70" x2="140" y2="70" opacity="0.5"/>
+
+          <!-- Left arc: glyph + label -->
+          <text class="arc-label">
+            <textPath href="#arcL" startOffset="50%" text-anchor="middle">
+              <tspan class="glyph">+</tspan><tspan dx="3">New Trip</tspan>
+            </textPath>
+          </text>
+
+          <!-- Right arc: label + glyph -->
+          <text class="arc-label">
+            <textPath href="#arcR" startOffset="50%" text-anchor="middle">
+              <tspan>Import</tspan><tspan class="glyph" dx="3">↑</tspan>
+            </textPath>
+          </text>
+        </svg>
+      </div>
+
+      <div class="fab-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+          <path d="M12 5v14M5 12h14"/>
+        </svg>
+      </div>
+    </div>
+    <div style="padding:12px 14px; font-size:13px; color:rgba(0,0,0,0.7); line-height:1.5">
+      Inline glyphs flow with the curve via <code>textPath</code> + <code>tspan</code>. No
+      opacity fade — the mask drives both open and close at the same 420ms ease, giving
+      symmetric sweep.
+    </div>
+  </div>
+</div>
+
+<div class="options" style="margin-top:24px">
+  <div class="option" data-choice="approve" onclick="toggleSelect(this)">
+    <div class="letter">✓</div>
+    <div class="content">
+      <h3>Ship it</h3>
+      <p>Lock design. Move to the broken trip-detail empty state.</p>
+    </div>
+  </div>
+  <div class="option" data-choice="tweak" onclick="toggleSelect(this)">
+    <div class="letter">~</div>
+    <div class="content">
+      <h3>One more pass</h3>
+      <p>Glyph choice, casing, size, timing — tell me.</p>
+    </div>
+  </div>
+</div>

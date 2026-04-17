@@ -66,13 +66,13 @@ function interleaved(): SidedItem[] {
     <div class="grid grid-cols-2 gap-0">
       <div
         class="text-[length:var(--text-xs)] font-semibold text-center"
-        style="color: oklch(0.45 0.15 230); font-family: var(--font-body)"
+        style="color: var(--color-accent-info); font-family: var(--font-body)"
       >
         Your Trip
       </div>
       <div
         class="text-[length:var(--text-xs)] font-semibold text-center"
-        style="color: oklch(0.45 0.15 290); font-family: var(--font-body)"
+        style="color: var(--color-accent-decorative); font-family: var(--font-body)"
       >
         Incoming
       </div>
@@ -100,11 +100,11 @@ function interleaved(): SidedItem[] {
             :style="{
               borderLeft:
                 sided.source === 'yours'
-                  ? '3px solid oklch(0.55 0.15 230 / 0.6)'
+                  ? '3px solid color-mix(in oklch, var(--color-accent-info) 60%, transparent)'
                   : 'none',
               borderRight:
                 sided.source === 'incoming'
-                  ? '3px solid oklch(0.55 0.15 290 / 0.6)'
+                  ? '3px solid color-mix(in oklch, var(--color-accent-decorative) 60%, transparent)'
                   : 'none',
               paddingLeft: sided.source === 'yours' ? 'var(--space-2)' : '0',
               paddingRight:

@@ -48,7 +48,6 @@ onUnmounted(() => {
       padding: var(--space-2) var(--space-6);
       background: var(--color-surface);
       border-bottom: 1px solid var(--color-border);
-      border-left: 4px solid var(--color-accent-primary);
       box-shadow: var(--shadow-md);
       font-family: var(--font-body);
       font-size: var(--text-sm);

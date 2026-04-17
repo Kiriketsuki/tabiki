@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>F10.2 — New Trip Flow · trKip Planner</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #faf7f2;
+    --bg-tint: #f2ece2;
+    --surface: #ffffff;
+    --surface-2: #f5efe4;
+    --ink: #1d1a16;
+    --ink-dim: #6b635a;
+    --ink-faint: #a49a8d;
+    --border: rgba(29, 26, 22, 0.12);
+    --border-strong: rgba(29, 26, 22, 0.28);
+    --terracotta: #c2410c;
+    --terracotta-dim: rgba(194, 65, 12, 0.12);
+    --sage: #5b7a3f;
+    --sage-dim: rgba(91, 122, 63, 0.12);
+    --ochre: #b58a2a;
+    --ochre-dim: rgba(181, 138, 42, 0.14);
+    --wine: #7a1f3d;
+    --wine-dim: rgba(122, 31, 61, 0.12);
+    --font-serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+    --font-sans: "Inter Tight", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17140f;
+      --bg-tint: #1e1a14;
+      --surface: #211d16;
+      --surface-2: #2a251c;
+      --ink: #f4ecdd;
+      --ink-dim: #b8ac97;
+      --ink-faint: #7a6f5c;
+      --border: rgba(244, 236, 221, 0.12);
+      --border-strong: rgba(244, 236, 221, 0.28);
+      --terracotta: #e8784a;
+      --terracotta-dim: rgba(232, 120, 74, 0.16);
+      --sage: #a3c07a;
+      --sage-dim: rgba(163, 192, 122, 0.14);
+      --ochre: #d9b066;
+      --ochre-dim: rgba(217, 176, 102, 0.16);
+      --wine: #d77298;
+      --wine-dim: rgba(215, 114, 152, 0.14);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.55;
+    min-height: 100vh;
+    background-image:
+      radial-gradient(circle at 12% 8%, var(--terracotta-dim), transparent 45%),
+      radial-gradient(circle at 92% 92%, var(--sage-dim), transparent 50%);
+  }
+  .wrap {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 56px 28px 96px;
+  }
+  /* ─── HEADER ─── */
+  header.hero {
+    border-top: 1px solid var(--border-strong);
+    border-bottom: 1px solid var(--border-strong);
+    padding: 36px 0 28px;
+    margin-bottom: 48px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 28px;
+    align-items: end;
+  }
+  .hero .kicker {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--terracotta);
+    margin: 0 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .hero .kicker::before {
+    content: "";
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--terracotta);
+  }
+  .hero h1 {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: clamp(44px, 6vw, 72px);
+    line-height: 0.95;
+    margin: 0 0 14px;
+    letter-spacing: -0.01em;
+  }
+  .hero h1 em { color: var(--terracotta); font-style: italic; }
+  .hero .sub {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-size: 20px;
+    color: var(--ink-dim);
+    max-width: 58ch;
+  }
+  .hero .meta {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--ink-dim);
+    line-height: 1.9;
+    text-align: right;
+  }
+  .hero .meta b { color: var(--ink); font-weight: 500; }
+
+  /* ─── RUN BAR ─── */
+  .runbar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--sage);
+    border-radius: 4px;
+    padding: 20px 24px;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 20px;
+    align-items: center;
+    margin-bottom: 56px;
+  }
+  .runbar .label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--sage);
+    white-space: nowrap;
+  }
+  .runbar ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px 28px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-family: var(--font-mono);
+    font-size: 13px;
+  }
+  .runbar li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .runbar li .num {
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    background: var(--sage-dim);
+    color: var(--sage);
+    display: grid; place-items: center;
+    font-size: 11px; font-weight: 600;
+  }
+  .runbar code {
+    background: var(--surface-2);
+    padding: 2px 8px;
+    border-radius: 3px;
+    font-size: 12px;
+    color: var(--terracotta);
+  }
+
+  /* ─── SECTION ─── */
+  section.panel { margin-bottom: 72px; }
+  .section-head {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 20px;
+    align-items: baseline;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 12px;
+    margin-bottom: 32px;
+  }
+  .section-head .num {
+    font-family: var(--font-serif);
+    font-size: 56px;
+    line-height: 0.8;
+    color: var(--terracotta);
+    font-style: italic;
+  }
+  .section-head h2 {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: 38px;
+    line-height: 1;
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+  .section-head .tag {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+  }
+
+  /* ─── STORYBOARD ─── */
+  .storyboard {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 24px;
+  }
+  .frame {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 18px 18px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    position: relative;
+  }
+  .frame .head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+  }
+  .frame .head .idx { color: var(--terracotta); }
+  .phone {
+    background: var(--bg-tint);
+    border-radius: 18px;
+    padding: 12px 8px;
+    border: 1px solid var(--border);
+    aspect-ratio: 9 / 16;
+    position: relative;
+    overflow: hidden;
+  }
+  .phone svg { width: 100%; height: 100%; display: block; }
+  .frame .cap {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-size: 16px;
+    color: var(--ink);
+    line-height: 1.35;
+  }
+  .frame .detail {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink-dim);
+    line-height: 1.55;
+  }
+
+  /* ─── CALL GRAPH ─── */
+  .graph {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .gnode {
+    display: grid;
+    grid-template-columns: 36px 1fr auto;
+    gap: 18px;
+    align-items: start;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--terracotta);
+    padding: 16px 20px;
+    border-radius: 4px;
+    position: relative;
+  }
+  .gnode.alt { border-left-color: var(--ochre); }
+  .gnode.persist { border-left-color: var(--sage); }
+  .gnode .step {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--terracotta);
+    padding-top: 2px;
+  }
+  .gnode.alt .step { color: var(--ochre); }
+  .gnode.persist .step { color: var(--sage); }
+  .gnode .body h4 {
+    margin: 0 0 4px;
+    font-family: var(--font-sans);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .gnode .body p {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-size: 15px;
+    color: var(--ink-dim);
+    line-height: 1.45;
+  }
+  .gnode .anchor {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink);
+    background: var(--surface-2);
+    padding: 4px 10px;
+    border-radius: 3px;
+    white-space: nowrap;
+  }
+  .gconnect {
+    margin-left: 17px;
+    width: 2px;
+    height: 12px;
+    background: var(--border-strong);
+  }
+  .altbanner {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--ochre);
+    margin: 28px 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .altbanner::before, .altbanner::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ─── DATA SHAPE ─── */
+  .shape {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 24px;
+    align-items: stretch;
+  }
+  @media (max-width: 900px) {
+    .shape { grid-template-columns: 1fr; }
+    .shape .arrow { transform: rotate(90deg); }
+  }
+  .shape-col {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .shape-col.output { border-color: var(--sage); border-width: 1px 1px 1px 3px; }
+  .shape-col .title {
+    background: var(--surface-2);
+    padding: 12px 20px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    border-bottom: 1px solid var(--border);
+  }
+  .shape-col.output .title { color: var(--sage); }
+  .shape-col pre {
+    margin: 0;
+    padding: 18px 22px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--ink);
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+  }
+  .shape-col .k { color: var(--terracotta); }
+  .shape-col .s { color: var(--sage); }
+  .shape-col .m { color: var(--ink-faint); font-style: italic; }
+  .shape-col .inj { color: var(--wine); }
+  .shape .arrow {
+    align-self: center;
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-size: 28px;
+    color: var(--ink-dim);
+    padding: 0 8px;
+    text-align: center;
+  }
+  .shape .arrow small {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-style: normal;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin-top: 4px;
+  }
+
+  /* ─── GUARDS ─── */
+  .guards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 18px;
+  }
+  .guard {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 18px 20px 20px;
+  }
+  .guard .tag {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    padding: 3px 9px;
+    border-radius: 3px;
+    margin-bottom: 12px;
+  }
+  .guard.validation .tag { background: var(--terracotta-dim); color: var(--terracotta); }
+  .guard.suppress  .tag { background: var(--ochre-dim);      color: var(--ochre); }
+  .guard.escape    .tag { background: var(--sage-dim);       color: var(--sage); }
+  .guard.nodb      .tag { background: var(--wine-dim);       color: var(--wine); }
+  .guard.route     .tag { background: var(--ochre-dim);      color: var(--ochre); }
+  .guard.lock      .tag { background: var(--terracotta-dim); color: var(--terracotta); }
+  .guard h4 {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: 22px;
+    margin: 0 0 8px;
+    letter-spacing: -0.01em;
+  }
+  .guard p {
+    margin: 0 0 10px;
+    color: var(--ink-dim);
+    font-size: 14px;
+  }
+  .guard code {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    background: var(--surface-2);
+    padding: 2px 7px;
+    border-radius: 3px;
+    color: var(--ink);
+  }
+
+  /* ─── CHECKLIST ─── */
+  .checklist {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .check {
+    display: grid;
+    grid-template-columns: 56px 1fr 1.4fr 160px;
+    gap: 24px;
+    align-items: center;
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--border);
+  }
+  .check:last-child { border-bottom: none; }
+  .check input[type="checkbox"] {
+    appearance: none;
+    width: 22px;
+    height: 22px;
+    border: 1.5px solid var(--border-strong);
+    border-radius: 4px;
+    cursor: pointer;
+    position: relative;
+    background: var(--bg);
+    margin: 0;
+  }
+  .check input[type="checkbox"]:checked {
+    background: var(--sage);
+    border-color: var(--sage);
+  }
+  .check input[type="checkbox"]:checked::after {
+    content: "";
+    position: absolute;
+    left: 6px; top: 2px;
+    width: 6px; height: 12px;
+    border: solid white;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+  .check .idx {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-size: 26px;
+    color: var(--terracotta);
+    grid-column: 1;
+  }
+  .check .t {
+    font-family: var(--font-sans);
+    font-weight: 500;
+    font-size: 15px;
+    color: var(--ink);
+  }
+  .check .d {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-size: 14px;
+    color: var(--ink-dim);
+  }
+  .check .anchor {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-dim);
+    text-align: right;
+  }
+  @media (max-width: 760px) {
+    .check { grid-template-columns: 40px 1fr; }
+    .check .d, .check .anchor { grid-column: 1 / -1; padding-left: 40px; }
+  }
+
+  footer.foot {
+    margin-top: 72px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink-faint);
+    display: flex;
+    justify-content: space-between;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <div>
+      <p class="kicker">F10.2 · Feature Walkthrough</p>
+      <h1>The <em>new trip</em> flow.</h1>
+      <p class="sub">A guided manual gate across the radial FAB, the NewTripModal, and the first landing on a freshly created trip — eight acceptance scenarios, one take.</p>
+    </div>
+    <div class="meta">
+      <div>branch &nbsp;<b>feature/149-new-trip-flow</b></div>
+      <div>epic &nbsp;&nbsp;&nbsp;<b>10 · Full Flow Stabilization</b></div>
+      <div>spec &nbsp;&nbsp;&nbsp;<b>2026-04-13-f10-2-new-trip-flow-design.md</b></div>
+      <div>date &nbsp;&nbsp;&nbsp;<b>2026-04-13</b></div>
+    </div>
+  </header>
+
+  <div class="runbar">
+    <div class="label">Run&nbsp;It</div>
+    <ol>
+      <li><span class="num">1</span><code>bun run dev</code></li>
+      <li><span class="num">2</span>Open <code>http://localhost:5173</code></li>
+      <li><span class="num">3</span>DevTools → Console (watch for errors)</li>
+      <li><span class="num">4</span>Application → IndexedDB → <code>wa-sqlite</code> after submit</li>
+    </ol>
+  </div>
+
+  <!-- ─── 1 · STORYBOARD ─── -->
+  <section class="panel">
+    <div class="section-head">
+      <div class="num">1</div>
+      <h2>Step sequence</h2>
+      <div class="tag">Storyboard · 7 frames</div>
+    </div>
+
+    <div class="storyboard">
+
+      <!-- Frame 1 -->
+      <div class="frame">
+        <div class="head"><span class="idx">01</span><span>Trips view</span></div>
+        <div class="phone">
+          <svg viewBox="0 0 90 160" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+            <rect x="0" y="0" width="90" height="160" rx="8" fill="#ffffff" stroke="#e0d9cb"/>
+            <text x="45" y="16" text-anchor="middle" font-family="Inter Tight" font-size="7" fill="#1d1a16" font-weight="600">Field Journal</text>
+            <rect x="8" y="24" width="74" height="24" rx="3" fill="#f5efe4"/>
+            <rect x="8" y="52" width="74" height="24" rx="3" fill="#f5efe4"/>
+            <rect x="8" y="80" width="74" height="24" rx="3" fill="#f5efe4"/>
+            <!-- tab bar -->
+            <rect x="0" y="140" width="90" height="20" fill="#faf7f2" stroke="#e0d9cb"/>
+            <circle cx="18" cy="150" r="3" fill="#c2410c"/>
+            <circle cx="45" cy="150" r="3" fill="#a49a8d"/>
+            <circle cx="72" cy="150" r="3" fill="#a49a8d"/>
+            <!-- FAB -->
+            <circle cx="75" cy="140" r="9" fill="#1d1a16"/>
+            <text x="75" y="144" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#faf7f2" font-weight="600">+</text>
+          </svg>
+        </div>
+        <div class="cap">A plus sign, resting on the tab-bar border.</div>
+        <div class="detail">RadialFab mounted in AppShell.vue:103</div>
+      </div>
+
+      <!-- Frame 2 -->
+      <div class="frame">
+        <div class="head"><span class="idx">02</span><span>Fan opens · 420ms</span></div>
+        <div class="phone">
+          <svg viewBox="0 0 90 160" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+            <rect x="0" y="0" width="90" height="160" rx="8" fill="#ffffff" stroke="#e0d9cb"/>
+            <rect x="0" y="0" width="90" height="160" rx="8" fill="#1d1a16" opacity="0.18"/>
+            <!-- semicircle fan -->
+            <path d="M 35 140 A 40 40 0 0 1 115 140 Z" fill="#faf7f2" stroke="#1d1a16" stroke-width="0.6"/>
+            <line x1="75" y1="140" x2="75" y2="100" stroke="#1d1a16" stroke-width="0.4"/>
+            <text x="55" y="120" text-anchor="middle" font-family="JetBrains Mono" font-size="5" fill="#1d1a16" font-weight="600">+ NEW TRIP</text>
+            <text x="98" y="120" text-anchor="middle" font-family="JetBrains Mono" font-size="5" fill="#1d1a16" font-weight="600">IMPORT ↑</text>
+            <!-- FAB × -->
+            <circle cx="75" cy="140" r="9" fill="#c2410c"/>
+            <text x="75" y="144" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#faf7f2" font-weight="600">×</text>
+          </svg>
+        </div>
+        <div class="cap">Tap. Plus rotates 135° into cross; the fan sweeps up.</div>
+        <div class="detail">RadialFab.vue:21 toggle()</div>
+      </div>
+
+      <!-- Frame 3 -->
+      <div class="frame">
+        <div class="head"><span class="idx">03</span><span>Dismiss · reverse-sweep</span></div>
+        <div class="phone">
+          <svg viewBox="0 0 90 160" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+            <rect x="0" y="0" width="90" height="160" rx="8" fill="#ffffff" stroke="#e0d9cb"/>
+            <path d="M 45 140 A 30 30 0 0 1 105 140 Z" fill="#faf7f2" stroke="#1d1a16" stroke-width="0.4" opacity="0.55"/>
+            <circle cx="75" cy="140" r="9" fill="#c2410c" opacity="0.75"/>
+            <text x="75" y="144" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="#faf7f2">↶</text>
+            <g font-family="JetBrains Mono" font-size="5" fill="#6b635a">
+              <text x="45" y="34">esc</text>
+              <text x="45" y="46">outside-tap</text>
+              <text x="45" y="58">× button</text>
+            </g>
+          </svg>
+        </div>
+        <div class="cap">Three ways out — all collapse on the same 420ms curve.</div>
+        <div class="detail">RadialFab.vue:49–63</div>
+      </div>
+
+      <!-- Frame 4 -->
+      <div class="frame">
+        <div class="head"><span class="idx">04</span><span>NewTripModal</span></div>
+        <div class="phone">
+          <svg viewBox="0 0 90 160" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+            <rect x="0" y="0" width="90" height="160" rx="8" fill="#1d1a16" opacity="0.35"/>
+            <rect x="0" y="0" width="90" height="160" rx="8" fill="none" stroke="#e0d9cb"/>
+            <rect x="8" y="34" width="74" height="92" rx="5" fill="#faf7f2" stroke="#1d1a16" stroke-width="0.4"/>
+            <text x="14" y="46" font-family="Instrument Serif" font-size="7" fill="#1d1a16" font-style="italic">New trip</text>
+            <rect x="14" y="52" width="62" height="10" rx="1.5" fill="#ffffff" stroke="#c2410c" stroke-width="0.5"/>
+            <text x="16" y="59" font-family="JetBrains Mono" font-size="4" fill="#a49a8d">name…</text>
+            <rect x="14" y="68" width="29" height="10" rx="1.5" fill="#ffffff" stroke="#e0d9cb"/>
+            <rect x="47" y="68" width="29" height="10" rx="1.5" fill="#ffffff" stroke="#e0d9cb"/>
+            <text x="16" y="75" font-family="JetBrains Mono" font-size="3.8" fill="#6b635a">today</text>
+            <text x="49" y="75" font-family="JetBrains Mono" font-size="3.8" fill="#6b635a">tomorrow</text>
+            <rect x="14" y="104" width="28" height="12" rx="2" fill="none" stroke="#1d1a16" stroke-width="0.5"/>
+            <text x="28" y="112" text-anchor="middle" font-family="JetBrains Mono" font-size="4" fill="#1d1a16">Cancel</text>
+            <rect x="48" y="104" width="28" height="12" rx="2" fill="#c2410c"/>
+            <text x="62" y="112" text-anchor="middle" font-family="JetBrains Mono" font-size="4" fill="#faf7f2">Create</text>
+          </svg>
+        </div>
+        <div class="cap">Name required. Dates default to today → tomorrow.</div>
+        <div class="detail">NewTripModal.vue:30–51</div>
+      </div>
+
+      <!-- Frame 5 -->
+      <div class="frame">
+        <div class="head"><span class="idx">05</span><span>Persist · navigate</span></div>
+        <div class="phone">
+          <svg viewBox="0 0 90 160" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+            <rect x="0" y="0" width="90" height="160" rx="8" fill="#ffffff" stroke="#e0d9cb"/>
+            <g stroke="#5b7a3f" stroke-width="0.5" fill="none">
+              <path d="M 20 80 L 70 80" stroke-dasharray="2 2"/>
+              <path d="M 70 80 l -4 -3 M 70 80 l -4 3"/>
+            </g>
+            <rect x="8" y="30" width="34" height="44" rx="3" fill="#f5efe4" stroke="#1d1a16" stroke-width="0.4"/>
+            <text x="25" y="45" text-anchor="middle" font-family="JetBrains Mono" font-size="4" fill="#1d1a16">modal</text>
+            <text x="25" y="53" text-anchor="middle" font-family="JetBrains Mono" font-size="3.5" fill="#6b635a">payload</text>
+            <rect x="52" y="30" width="30" height="44" rx="3" fill="#f5efe4" stroke="#5b7a3f" stroke-width="0.6"/>
+            <text x="67" y="45" text-anchor="middle" font-family="JetBrains Mono" font-size="4" fill="#5b7a3f">sqlite</text>
+            <text x="67" y="53" text-anchor="middle" font-family="JetBrains Mono" font-size="3.5" fill="#6b635a">VFS</text>
+            <text x="45" y="108" text-anchor="middle" font-family="Instrument Serif" font-style="italic" font-size="7" fill="#1d1a16">/trips/:slug</text>
+            <text x="45" y="120" text-anchor="middle" font-family="JetBrains Mono" font-size="3.8" fill="#6b635a">router.push()</text>
+          </svg>
+        </div>
+        <div class="cap">Modal payload becomes a row; router pushes to the detail route.</div>
+        <div class="detail">AppShell.vue:32–61 · TripRepository.ts:50</div>
+      </div>
+
+      <!-- Frame 6 -->
+      <div class="frame">
+        <div class="head"><span class="idx">06</span><span>Trip detail banner</span></div>
+        <div class="phone">
+          <svg viewBox="0 0 90 160" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+            <rect x="0" y="0" width="90" height="160" rx="8" fill="#ffffff" stroke="#e0d9cb"/>
+            <rect x="0" y="0" width="90" height="22" fill="#1d1a16"/>
+            <text x="6" y="11" font-family="Instrument Serif" font-style="italic" font-size="7" fill="#faf7f2">Kyoto Spring</text>
+            <text x="6" y="18" font-family="JetBrains Mono" font-size="4" fill="#a49a8d">2026-04-13 → 2026-04-14</text>
+            <rect x="8" y="30" width="74" height="100" rx="3" fill="#e9e4d6"/>
+            <text x="45" y="80" text-anchor="middle" font-family="JetBrains Mono" font-size="4" fill="#8a8374">map · empty</text>
+          </svg>
+        </div>
+        <div class="cap">A banner of name and dates. The trip exists now.</div>
+        <div class="detail">TripDetailView renders · trip-context-store loads</div>
+      </div>
+
+      <!-- Frame 7 -->
+      <div class="frame">
+        <div class="head"><span class="idx">07</span><span>Empty-state onboarding</span></div>
+        <div class="phone">
+          <svg viewBox="0 0 90 160" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+            <rect x="0" y="0" width="90" height="160" rx="8" fill="#ffffff" stroke="#e0d9cb"/>
+            <rect x="0" y="0" width="90" height="18" fill="#1d1a16"/>
+            <text x="6" y="11" font-family="Instrument Serif" font-style="italic" font-size="6" fill="#faf7f2">Kyoto Spring</text>
+            <rect x="8" y="24" width="74" height="80" rx="3" fill="#e9e4d6"/>
+            <!-- collapsed layer pill -->
+            <rect x="14" y="30" width="16" height="7" rx="3.5" fill="#faf7f2" stroke="#1d1a16" stroke-width="0.4"/>
+            <!-- compass bottom right -->
+            <circle cx="74" cy="96" r="5" fill="#faf7f2" stroke="#1d1a16" stroke-width="0.4"/>
+            <text x="74" y="98" text-anchor="middle" font-family="JetBrains Mono" font-size="3.5" fill="#1d1a16">N</text>
+            <!-- onboarding card -->
+            <rect x="8" y="110" width="74" height="38" rx="3" fill="#faf7f2" stroke="#c2410c" stroke-width="0.5"/>
+            <text x="14" y="120" font-family="Instrument Serif" font-style="italic" font-size="6" fill="#1d1a16">Start your trip</text>
+            <g font-family="JetBrains Mono" font-size="3.5" fill="#6b635a">
+              <text x="14" y="128">1 · add a day</text>
+              <text x="14" y="134">2 · drop a pin</text>
+              <text x="14" y="140">3 · plan a meal</text>
+            </g>
+            <text x="76" y="146" text-anchor="end" font-family="JetBrains Mono" font-size="3.5" fill="#a49a8d">skip</text>
+          </svg>
+        </div>
+        <div class="cap">Three steps, dismissible. Layer pill closed; compass bottom-right.</div>
+        <div class="detail">TripEmptyOnboarding · MapLayerControl · CompassRosette</div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ─── 2 · CALL GRAPH ─── -->
+  <section class="panel">
+    <div class="section-head">
+      <div class="num">2</div>
+      <h2>Call graph</h2>
+      <div class="tag">file : line anchors</div>
+    </div>
+
+    <div class="graph">
+      <div class="gnode">
+        <div class="step">01</div>
+        <div class="body">
+          <h4>RadialFab · toggle() → selectNew()</h4>
+          <p>User taps the FAB; the fan opens and the left slice emits <code>@new</code>.</p>
+        </div>
+        <div class="anchor">RadialFab.vue:21 · :29</div>
+      </div>
+      <div class="gconnect"></div>
+
+      <div class="gnode">
+        <div class="step">02</div>
+        <div class="body">
+          <h4>AppShell · onRadialNew()</h4>
+          <p>Shell closes the radial and flips <code>isModalOpen = true</code>.</p>
+        </div>
+        <div class="anchor">AppShell.vue:18</div>
+      </div>
+      <div class="gconnect"></div>
+
+      <div class="gnode">
+        <div class="step">03</div>
+        <div class="body">
+          <h4>NewTripModal · form state + validation</h4>
+          <p>name trimmed non-empty, both dates present, end ≥ start — otherwise Create stays disabled.</p>
+        </div>
+        <div class="anchor">NewTripModal.vue:30–51</div>
+      </div>
+      <div class="gconnect"></div>
+
+      <div class="gnode">
+        <div class="step">04</div>
+        <div class="body">
+          <h4>NewTripModal · confirm()</h4>
+          <p>Emits <code>@submit { name, start_date, end_date }</code>.</p>
+        </div>
+        <div class="anchor">NewTripModal.vue:58</div>
+      </div>
+      <div class="gconnect"></div>
+
+      <div class="gnode persist">
+        <div class="step">05</div>
+        <div class="body">
+          <h4>AppShell · onModalSubmit() → TripRepository.create()</h4>
+          <p>Generates uuid, sets slug = id, defaults status/currency/body; repository stamps timestamps.</p>
+        </div>
+        <div class="anchor">AppShell.vue:32–61 · TripRepository.ts:50</div>
+      </div>
+      <div class="gconnect"></div>
+
+      <div class="gnode persist">
+        <div class="step">06</div>
+        <div class="body">
+          <h4>SqliteAdapter · wa-sqlite VFS</h4>
+          <p>Row written to the <code>trips</code> table via IDBBatchAtomicVFS.</p>
+        </div>
+        <div class="anchor">src/shared/db/</div>
+      </div>
+      <div class="gconnect"></div>
+
+      <div class="gnode persist">
+        <div class="step">07</div>
+        <div class="body">
+          <h4>router.push('trip-detail', params.slug)</h4>
+          <p>Navigation finalises the flow; TripDetailView resolves the new slug.</p>
+        </div>
+        <div class="anchor">AppShell.vue:60 · router.ts:16–52</div>
+      </div>
+
+      <div class="altbanner">Alternate path · import</div>
+
+      <div class="gnode alt">
+        <div class="step">A1</div>
+        <div class="body">
+          <h4>RadialFab · selectImport()</h4>
+          <p>Right slice emits <code>@import</code>.</p>
+        </div>
+        <div class="anchor">RadialFab.vue:34</div>
+      </div>
+      <div class="gconnect"></div>
+      <div class="gnode alt">
+        <div class="step">A2</div>
+        <div class="body">
+          <h4>AppShell · onRadialImport() → router.push('/import')</h4>
+          <p>No modal, no DB; ImportView renders.</p>
+        </div>
+        <div class="anchor">AppShell.vue:23</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── 3 · DATA SHAPE ─── -->
+  <section class="panel">
+    <div class="section-head">
+      <div class="num">3</div>
+      <h2>Data shape</h2>
+      <div class="tag">input → persisted</div>
+    </div>
+
+    <div class="shape">
+      <div class="shape-col">
+        <div class="title">Modal emits</div>
+<pre><span class="m">// NewTripModal @submit payload</span>
+{
+  <span class="k">name</span>:       <span class="s">"Kyoto Spring"</span>,
+  <span class="k">start_date</span>: <span class="s">"2026-04-13"</span>,
+  <span class="k">end_date</span>:   <span class="s">"2026-04-14"</span>,
+}</pre>
+      </div>
+
+      <div class="arrow">
+        →
+        <small>AppShell fills + repo stamps</small>
+      </div>
+
+      <div class="shape-col output">
+        <div class="title">PersistedTrip row</div>
+<pre><span class="m">// trips table (IndexedDB-backed SQLite)</span>
+{
+  <span class="k">id</span>:             <span class="s">crypto.randomUUID()</span>,
+  <span class="k">slug</span>:           <span class="s">id</span>,           <span class="m">// same value</span>
+  <span class="k">format_version</span>: <span class="s">"1.0"</span>,
+  <span class="k">name</span>:           <span class="s">"Kyoto Spring"</span>,
+  <span class="k">start_date</span>:     <span class="s">"2026-04-13"</span>,
+  <span class="k">end_date</span>:       <span class="s">"2026-04-14"</span>,
+  <span class="k">home_currency</span>:  <span class="s">"USD"</span>,
+  <span class="k">status</span>:         <span class="s">"planning"</span>,
+  <span class="k">body</span>:           <span class="s">""</span>,
+  <span class="k">created_at</span>:     <span class="inj">&lt;repo stamped&gt;</span>,
+  <span class="k">updated_at</span>:     <span class="inj">&lt;repo stamped&gt;</span>,
+}</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── 4 · GUARDS ─── -->
+  <section class="panel">
+    <div class="section-head">
+      <div class="num">4</div>
+      <h2>Failure modes &amp; guards</h2>
+      <div class="tag">6 invariants</div>
+    </div>
+
+    <div class="guards">
+      <div class="guard validation">
+        <div class="tag">Validation</div>
+        <h4>isValid gates Create</h4>
+        <p>Name must be trimmed non-empty; both dates present; <code>end_date ≥ start_date</code>. Submit button disabled otherwise.</p>
+        <code>NewTripModal.vue:47 · :145</code>
+      </div>
+
+      <div class="guard suppress">
+        <div class="tag">Suppress Close</div>
+        <h4>Fan stays under the modal</h4>
+        <p>While the modal is open, AppShell passes <code>suppressClose</code> into RadialFab so outside-tap &amp; Escape can't collapse the fan mid-form.</p>
+        <code>RadialFab.vue:40</code>
+      </div>
+
+      <div class="guard escape">
+        <div class="tag">Escape · Outside</div>
+        <h4>Three ways to dismiss the fan</h4>
+        <p>Escape, outside-tap, or the × button — each fires the reverse 420ms sweep. Guarded by <code>!suppressClose</code>.</p>
+        <code>RadialFab.vue:49–50</code>
+      </div>
+
+      <div class="guard route">
+        <div class="tag">Route Change</div>
+        <h4>Auto-close on navigation</h4>
+        <p>The fan watches <code>$route</code>; any route change collapses it so a lingering fan can't overlay the next screen.</p>
+        <code>RadialFab.vue:60–63</code>
+      </div>
+
+      <div class="guard nodb">
+        <div class="tag">No-DB Silent Fail</div>
+        <h4>Missing DB_KEY inject</h4>
+        <p>If <code>inject(DB_KEY)</code> returns null the submit handler closes the modal and returns without a toast. Known gap — worth watching for.</p>
+        <code>AppShell.vue:37–40</code>
+      </div>
+
+      <div class="guard lock">
+        <div class="tag">Submitting Lock</div>
+        <h4>No close mid-write</h4>
+        <p>While <code>submitting</code> is true, the modal refuses to close. Prevents half-persisted trips and navigation races.</p>
+        <code>NewTripModal.vue:54–55</code>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── 5 · CHECKLIST ─── -->
+  <section class="panel">
+    <div class="section-head">
+      <div class="num">5</div>
+      <h2>Manual acceptance</h2>
+      <div class="tag">spec lines 147–200 · 8 rows</div>
+    </div>
+
+    <div class="checklist">
+
+      <label class="check">
+        <input type="checkbox" />
+        <span class="idx">01</span>
+        <span class="t">FAB tap opens the fan</span>
+        <span class="d">420ms sweep · FAB rotates 135° into ×</span>
+        <span class="anchor">RadialFab.vue:21</span>
+      </label>
+      <label class="check">
+        <input type="checkbox" />
+        <span class="idx">02</span>
+        <span class="t">Dismiss via ×, outside-tap, Escape</span>
+        <span class="d">Reverse-sweep 420ms · no trip created</span>
+        <span class="anchor">RadialFab.vue:49–63</span>
+      </label>
+      <label class="check">
+        <input type="checkbox" />
+        <span class="idx">03</span>
+        <span class="t">Left slice opens NewTripModal</span>
+        <span class="d">start_date = today, end_date = tomorrow</span>
+        <span class="anchor">NewTripModal.vue:35–45</span>
+      </label>
+      <label class="check">
+        <input type="checkbox" />
+        <span class="idx">04</span>
+        <span class="t">Submit → /trips/:slug with banner</span>
+        <span class="d">Row present in IndexedDB → wa-sqlite · banner shows name &amp; dates</span>
+        <span class="anchor">AppShell.vue:32–61</span>
+      </label>
+      <label class="check">
+        <input type="checkbox" />
+        <span class="idx">05</span>
+        <span class="t">Cancel leaves no trip</span>
+        <span class="d">Stay on current route · DB unchanged</span>
+        <span class="anchor">NewTripModal cancel</span>
+      </label>
+      <label class="check">
+        <input type="checkbox" />
+        <span class="idx">06</span>
+        <span class="t">Right slice routes to /import</span>
+        <span class="d">ImportView renders · no trip created</span>
+        <span class="anchor">AppShell.vue:23</span>
+      </label>
+      <label class="check">
+        <input type="checkbox" />
+        <span class="idx">07</span>
+        <span class="t">MapLayerControl collapsed on arrival</span>
+        <span class="d">44px pill · does not overlap Field Journal banner</span>
+        <span class="anchor">spec L191–194</span>
+      </label>
+      <label class="check">
+        <input type="checkbox" />
+        <span class="idx">08</span>
+        <span class="t">CompassRosette anchored bottom-right</span>
+        <span class="d">Not hidden by overlays or onboarding card</span>
+        <span class="anchor">spec L196–200</span>
+      </label>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>trKip Planner · F10.2 walkthrough</span>
+    <span>Generated 2026-04-13 · open locally, do not commit</span>
+  </footer>
+
+</div>
+</body>
+</html>

@@ -45,9 +45,9 @@ const totalCost = computed(() => {
 
 <template>
   <div
-    class="flex cursor-pointer items-center gap-[var(--space-3)] rounded-[var(--radius-md)] bg-[var(--color-surface)] px-[var(--space-4)] py-[var(--space-3)] shadow-[var(--shadow-sm)] transition-shadow hover:shadow-[var(--shadow-md)]"
+    class="flex cursor-pointer items-center gap-[var(--space-3)] rounded-[var(--radius-card)] bg-[var(--color-surface)] px-[var(--space-4)] py-[var(--space-3)] shadow-[var(--shadow-sm)] transition-shadow hover:shadow-[var(--shadow-md)]"
     :style="{
-      borderLeft: `3px solid ${hasWarnings ? 'oklch(0.72 0.15 80)' : 'var(--color-accent-primary)'}`,
+      border: `1px solid ${hasWarnings ? 'var(--color-accent-danger)' : 'var(--color-border)'}`,
     }"
     role="button"
     :aria-label="`Expand ${title}`"

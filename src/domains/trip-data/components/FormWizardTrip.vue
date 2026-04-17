@@ -344,7 +344,7 @@ function confirmAddDestination(): void {
   width: 100%;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-paper);
   padding: var(--space-2) var(--space-3);
   font-family: var(--font-body);
   font-size: var(--text-sm);
@@ -357,7 +357,7 @@ function confirmAddDestination(): void {
 
 .form-input:focus {
   border-color: var(--color-accent-primary);
-  box-shadow: 0 0 0 3px oklch(from var(--color-accent-primary) l c h / 0.15);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-accent-primary) 18%, transparent);
 }
 
 .form-input-sm {
@@ -376,7 +376,7 @@ function confirmAddDestination(): void {
   gap: var(--space-2);
   background: var(--color-bg);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-paper);
   padding: var(--space-3);
 }
 
@@ -389,7 +389,7 @@ function confirmAddDestination(): void {
   justify-content: center;
   background: transparent;
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-stamp);
   color: var(--color-ink-dim);
   font-size: var(--text-xs);
   cursor: pointer;
@@ -400,14 +400,14 @@ function confirmAddDestination(): void {
 
 .remove-btn:hover {
   color: var(--color-accent-danger);
-  background: oklch(from var(--color-accent-danger) l c h / 0.08);
+  background: color-mix(in oklch, var(--color-accent-danger) 10%, transparent);
 }
 
 .btn-primary {
   background: var(--color-accent-primary);
   color: white;
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-stamp);
   padding: var(--space-1) var(--space-3);
   font-family: var(--font-body);
   font-size: var(--text-sm);
@@ -424,7 +424,7 @@ function confirmAddDestination(): void {
   background: transparent;
   color: var(--color-accent-primary);
   border: 1px solid var(--color-accent-primary);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-stamp);
   padding: var(--space-1) var(--space-3);
   font-family: var(--font-body);
   font-size: var(--text-sm);
@@ -433,14 +433,14 @@ function confirmAddDestination(): void {
 }
 
 .btn-secondary:hover {
-  background: oklch(from var(--color-accent-primary) l c h / 0.08);
+  background: color-mix(in oklch, var(--color-accent-primary) 10%, transparent);
 }
 
 .btn-ghost {
   background: transparent;
   color: var(--color-ink-dim);
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-stamp);
   padding: var(--space-1) var(--space-3);
   font-family: var(--font-body);
   font-size: var(--text-sm);

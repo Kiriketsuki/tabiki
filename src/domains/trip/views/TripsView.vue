@@ -1,7 +1,11 @@
 <script setup lang="ts">
-import { ref, onMounted, inject } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
-import TripList from '../components/TripList.vue'
+import { computed, inject, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import type { Map as MapLibreMap } from 'maplibre-gl'
+import MapCanvas from '@/domains/map/components/MapCanvas.vue'
+import FieldJournalCard from '@/domains/trip/components/FieldJournalCard.vue'
+import TravelYearWaveform from '@/domains/trip/components/TravelYearWaveform.vue'
+import AmbientContour from '@/shared/ui/AmbientContour.vue'
 import { TripRepository } from '../repositories/TripRepository'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import type { PersistedTrip } from '@/domains/trip/models/persisted'
@@ -10,8 +14,36 @@ const router = useRouter()
 const db = inject(DB_KEY)
 
 const trips = ref<PersistedTrip[]>([])
+const destinationsByTrip = ref<
+  Record<string, { id: string; lat: number; lng: number; name: string }[]>
+>({})
 const loading = ref(true)
 const error = ref<string | null>(null)
+const highlightedTripId = ref<string | null>(null)
+const mapInstance = ref<MapLibreMap | null>(null)
+const mapVersion = ref(0)
+const activeFilters = ref<{ continents: string[]; tags: string[] }>({
+  continents: [],
+  tags: [],
+})
+
+function continentFromLatLng(
+  lat: number | null,
+  lng: number | null,
+): string {
+  if (lat === null || lng === null || Number.isNaN(lat) || Number.isNaN(lng)) {
+    return 'Unknown'
+  }
+  // Very coarse continent mapping — acceptable for filter buckets only.
+  if (lng >= -20 && lng <= 60 && lat >= 35 && lat <= 72) return 'Europe'
+  if (lng >= 60 && lng <= 180 && lat >= 0 && lat <= 80) return 'Asia'
+  if (lng >= -170 && lng <= -30 && lat >= 15) return 'Americas'
+  if (lat < 15 && lng >= -90 && lng <= -30) return 'Americas'
+  if (lng >= -20 && lng <= 55 && lat < 35 && lat >= -40) return 'Africa'
+  if (lng >= 110 && lng <= 180 && lat < 0) return 'Oceania'
+  if (lat < -60) return 'Antarctica'
+  return 'Unknown'
+}
 
 onMounted(async () => {
   if (!db) {
@@ -23,6 +55,25 @@ onMounted(async () => {
   try {
     const repo = new TripRepository(db)
     trips.value = await repo.findAll()
+
+    const destMap: Record<
+      string,
+      { id: string; lat: number; lng: number; name: string }[]
+    > = {}
+    for (const t of trips.value) {
+      try {
+        const full = await repo.findWithEverything(t.slug)
+        destMap[t.id] = (full?.destinations ?? []).map((d) => ({
+          id: d.id,
+          lat: d.lat,
+          lng: d.lng,
+          name: d.name,
+        }))
+      } catch {
+        destMap[t.id] = []
+      }
+    }
+    destinationsByTrip.value = destMap
   } catch (err: unknown) {
     error.value = err instanceof Error ? err.message : 'Failed to load trips'
   } finally {
@@ -30,46 +81,320 @@ onMounted(async () => {
   }
 })
 
-function onSelect(trip: PersistedTrip): void {
+const tripRows = computed(() => {
+  return trips.value.map((trip) => {
+    const dests = destinationsByTrip.value[trip.id] ?? []
+    const first = dests[0]
+    const continent = continentFromLatLng(
+      first?.lat ?? null,
+      first?.lng ?? null,
+    )
+    const rawTags = (trip as unknown as { tags?: readonly string[] }).tags
+    const tags = Array.isArray(rawTags) ? rawTags : []
+    return { trip, continent, tags }
+  })
+})
+
+const allContinents = computed<string[]>(() => {
+  const set = new Set<string>()
+  for (const r of tripRows.value) set.add(r.continent)
+  return [...set].sort()
+})
+
+const allTags = computed<string[]>(() => {
+  const set = new Set<string>()
+  for (const r of tripRows.value) for (const t of r.tags) set.add(t)
+  return [...set].sort()
+})
+
+const filteredTripRows = computed(() => {
+  const cont = new Set(activeFilters.value.continents)
+  const tg = new Set(activeFilters.value.tags)
+  return tripRows.value.filter((row) => {
+    if (cont.size > 0 && !cont.has(row.continent)) return false
+    if (tg.size > 0) {
+      for (const t of tg) {
+        if (!row.tags.includes(t)) return false
+      }
+    }
+    return true
+  })
+})
+
+const filteredTripIds = computed(
+  () => new Set(filteredTripRows.value.map((r) => r.trip.id)),
+)
+
+const pinPositions = computed(() => {
+  const items: {
+    tripId: string
+    lat: number
+    lng: number
+    status: string
+  }[] = []
+  for (const row of tripRows.value) {
+    const dests = destinationsByTrip.value[row.trip.id] ?? []
+    for (const d of dests) {
+      if (Number.isFinite(d.lat) && Number.isFinite(d.lng)) {
+        items.push({
+          tripId: row.trip.id,
+          lat: d.lat,
+          lng: d.lng,
+          status: row.trip.status,
+        })
+        break
+      }
+    }
+  }
+  return items
+})
+
+function pinClass(status: string): string {
+  if (status === 'upcoming') return 'trips-pin--upcoming'
+  if (status === 'past') return 'trips-pin--past'
+  return 'trips-pin--planning'
+}
+
+/* Project lat/lng to viewport % via current MapLibre map if available,
+   otherwise fall back to equirectangular projection. */
+function pinStyle(lat: number, lng: number): Record<string, string> {
+  // Read mapVersion so pan/zoom triggers recomputation.
+  void mapVersion.value
+  const map = mapInstance.value
+  if (map) {
+    const point = map.project([lng, lat])
+    return {
+      left: `${point.x}px`,
+      top: `${point.y}px`,
+    }
+  }
+  const x = ((lng + 180) / 360) * 100
+  const y = ((90 - lat) / 180) * 100
+  return { left: `${x}%`, top: `${y}%` }
+}
+
+function onSelectTrip(trip: PersistedTrip): void {
   void router.push({ name: 'trip-detail', params: { slug: trip.slug } })
+}
+
+function onPinTap(tripId: string): void {
+  highlightedTripId.value = tripId
+  const row = document.querySelector<HTMLElement>(
+    `.field-journal [data-trip-id="${tripId}"]`,
+  )
+  row?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+}
+
+function onFilterChange(filters: { continents: string[]; tags: string[] }) {
+  activeFilters.value = filters
+}
+
+const allDestinations = computed(() =>
+  pinPositions.value.map((p) => [p.lng, p.lat] as [number, number]),
+)
+
+function onMapReady(map: MapLibreMap) {
+  mapInstance.value = map
+  map.on('move', () => {
+    mapVersion.value++
+  })
+  map.on('zoom', () => {
+    mapVersion.value++
+  })
 }
 </script>
 
 <template>
-  <div class="mx-auto max-w-3xl px-4 py-6">
-    <div class="mb-6 flex items-center justify-between">
-      <h1 class="text-2xl font-bold text-gray-900">Trips</h1>
-      <RouterLink
-        :to="{ name: 'import' }"
-        class="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
-      >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          class="h-4 w-4"
-          aria-hidden="true"
+  <div class="trips-view">
+    <AmbientContour corner="top-right" size="200px" :opacity="0.4" />
+    <AmbientContour corner="bottom-left" size="180px" :opacity="0.35" />
+
+    <div class="trips-view__canvas">
+      <MapCanvas
+        aria-label="World map of your trips"
+        :fit-coordinates="allDestinations"
+        @ready="onMapReady"
+      />
+
+      <!-- Trip pin overlay -->
+      <ul class="trips-view__pins" aria-label="Trip pins">
+        <li
+          v-for="pin in pinPositions"
+          :key="pin.tripId"
+          class="trips-pin-item"
+          :style="pinStyle(pin.lat, pin.lng)"
         >
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-          <polyline points="17 8 12 3 7 8" />
-          <line x1="12" y1="3" x2="12" y2="15" />
-        </svg>
-        Import .trkip
-      </RouterLink>
+          <button
+            type="button"
+            class="trips-pin"
+            :class="[
+              pinClass(pin.status),
+              {
+                'trips-pin--active': highlightedTripId === pin.tripId,
+                'trips-pin--dim': !filteredTripIds.has(pin.tripId),
+              },
+            ]"
+            :aria-label="`Trip pin ${pin.tripId}`"
+            @click="onPinTap(pin.tripId)"
+          />
+        </li>
+      </ul>
     </div>
 
-    <div v-if="loading" class="flex items-center justify-center py-20">
-      <p class="text-sm text-gray-500">Loading trips...</p>
+    <!-- Field Journal card floats over the map -->
+    <div class="trips-view__journal-host">
+      <FieldJournalCard
+        v-if="!loading"
+        :trips="tripRows"
+        :continents="allContinents"
+        :tags="allTags"
+        :highlighted-trip-id="highlightedTripId"
+        @select-trip="onSelectTrip"
+        @filter-change="onFilterChange"
+      />
     </div>
 
-    <div v-else-if="error" class="flex flex-col items-center justify-center py-20 text-center">
-      <p class="text-sm text-red-600">{{ error }}</p>
-    </div>
+    <!-- Waveform strip anchored above the tab bar -->
+    <TravelYearWaveform
+      v-if="!loading"
+      class="trips-view__waveform"
+      :trips="trips"
+    />
 
-    <TripList v-else :trips="trips" @select="onSelect" />
+    <div v-if="loading" class="trips-view__state">Loading trips…</div>
+    <div v-else-if="error" class="trips-view__state trips-view__state--error">
+      {{ error }}
+    </div>
   </div>
 </template>
+
+<style scoped>
+.trips-view {
+  position: relative;
+  height: 100%;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--color-ink);
+  font-family: var(--font-body);
+}
+
+.trips-view__canvas {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.trips-view__canvas :deep(.maplibregl-map) {
+  height: 100%;
+  width: 100%;
+}
+
+.trips-view__pins {
+  position: absolute;
+  inset: 0;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  pointer-events: none;
+}
+
+.trips-pin-item {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+}
+
+.trips-pin {
+  /* 44x44 hit target with centered 18x18 visual puck. */
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.trips-pin::before {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--color-ink);
+  background: var(--color-accent-primary);
+  box-shadow: var(--shadow-sm);
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.trips-pin:hover::before,
+.trips-pin--active::before {
+  transform: scale(1.25);
+  box-shadow: var(--shadow-md);
+}
+
+.trips-pin:focus-visible {
+  outline: 2px solid var(--color-accent-primary);
+  outline-offset: 2px;
+  border-radius: 50%;
+}
+
+.trips-pin--planning::before {
+  background: var(--color-accent-primary);
+}
+
+.trips-pin--upcoming::before {
+  background: var(--color-accent-info);
+}
+
+.trips-pin--past::before {
+  background: var(--color-ink-dim);
+}
+
+.trips-pin--dim {
+  opacity: 0.35;
+}
+
+.trips-view__journal-host {
+  position: absolute;
+  inset: 16px 0 110px 16px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.trips-view__journal-host > :deep(.field-journal) {
+  pointer-events: auto;
+}
+
+.trips-view__waveform {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 3;
+}
+
+.trips-view__state {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  font-size: var(--text-sm);
+  color: var(--color-ink-dim);
+  z-index: 6;
+}
+
+.trips-view__state--error {
+  color: var(--color-accent-danger);
+}
+</style>

@@ -45,6 +45,25 @@ export class DayRepository extends BaseRepository<PersistedDay> {
     return rows.map((r) => this.fromRow(r))
   }
 
+  /**
+   * Compute MAX(day_number) for a trip by reading the DB directly.
+   * Prefer this over reading view state, which can be stale relative to
+   * concurrent inserts (cloud sync refresh, other emit sites) — `isAddingDay`
+   * local locks do not protect against cross-source races.
+   *
+   * NOTE: Migration 006 enforces UNIQUE(trip_id, day_number) at the DB layer.
+   * This MAX() query is still useful as a belt-and-suspenders guard against
+   * stale view-state races between emit sites.
+   */
+  async getNextDayNumber(tripId: string): Promise<number> {
+    const rows = await this.db.execute(
+      `SELECT COALESCE(MAX(day_number), 0) AS max_day FROM days WHERE trip_id = ?`,
+      [tripId],
+    )
+    const maxDay = (rows[0]?.['max_day'] as number | null) ?? 0
+    return maxDay + 1
+  }
+
   async findWithItems(
     dayId: string,
   ): Promise<{ day: PersistedDay; items: PersistedItem[] } | null> {

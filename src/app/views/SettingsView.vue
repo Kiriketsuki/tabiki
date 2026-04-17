@@ -2,6 +2,9 @@
 import { ref } from 'vue'
 import { useThemeStore } from '@/shared/theme/useThemeStore'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
+import AmbientContour from '@/shared/ui/AmbientContour.vue'
+import DashedDivider from '@/shared/ui/DashedDivider.vue'
+import CurrencyPicker from '@/domains/budget/components/CurrencyPicker.vue'
 import type { ThemeChoice } from '@/shared/theme/useThemeStore'
 import type { TripCardStyle } from '@/shared/stores/preferences-store'
 
@@ -33,24 +36,28 @@ const cardStyleOptions: { value: TripCardStyle; label: string }[] = [
   { value: 'compact', label: 'Compact' },
   { value: 'cover', label: 'Cover' },
 ]
+
+const guidedPlanningOptions = [
+  { value: true, label: 'On' },
+  { value: false, label: 'Off' },
+]
 </script>
 
 <template>
-  <div class="mx-auto max-w-lg px-4 py-8">
-    <h1 class="mb-8 text-2xl font-bold text-gray-900">Settings</h1>
+  <div class="settings">
+    <AmbientContour corner="bottom-right" size="220px" :opacity="0.45" />
+    <AmbientContour corner="top-left" size="160px" :opacity="0.35" />
+    <h1 class="settings__title">Settings</h1>
+    <DashedDivider variant="waved" />
 
-    <section class="mb-8">
-      <h2 class="mb-3 text-lg font-semibold text-gray-800">Appearance</h2>
-      <div class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-1">
+    <section class="settings__section">
+      <h2 class="settings__section-title">Appearance</h2>
+      <div class="settings__segmented" role="group" aria-label="Theme">
         <button
           v-for="option in themeOptions"
           :key="option.value"
-          class="rounded-md px-4 py-2 text-sm transition-colors"
-          :class="
-            theme.currentTheme === option.value
-              ? 'bg-indigo-100 font-semibold text-indigo-700 ring-2 ring-indigo-500'
-              : 'bg-white text-gray-700 hover:bg-gray-100'
-          "
+          class="settings__segment"
+          :class="{ 'settings__segment--active': theme.currentTheme === option.value }"
           @click="theme.setTheme(option.value)"
         >
           {{ option.label }}
@@ -58,18 +65,14 @@ const cardStyleOptions: { value: TripCardStyle; label: string }[] = [
       </div>
     </section>
 
-    <section class="mb-8">
-      <h2 class="mb-3 text-lg font-semibold text-gray-800">Trip Cards</h2>
-      <div class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-1">
+    <section class="settings__section">
+      <h2 class="settings__section-title">Trip Cards</h2>
+      <div class="settings__segmented" role="group" aria-label="Trip card style">
         <button
           v-for="option in cardStyleOptions"
           :key="option.value"
-          class="rounded-md px-4 py-2 text-sm transition-colors"
-          :class="
-            prefs.tripCardStyle === option.value
-              ? 'bg-indigo-100 font-semibold text-indigo-700 ring-2 ring-indigo-500'
-              : 'bg-white text-gray-700 hover:bg-gray-100'
-          "
+          class="settings__segment"
+          :class="{ 'settings__segment--active': prefs.tripCardStyle === option.value }"
           @click="prefs.setTripCardStyle(option.value)"
         >
           {{ option.label }}
@@ -77,16 +80,158 @@ const cardStyleOptions: { value: TripCardStyle; label: string }[] = [
       </div>
     </section>
 
-    <section class="mb-8">
-      <h2 class="mb-3 text-lg font-semibold text-gray-800">Danger Zone</h2>
+    <section class="settings__section">
+      <h2 class="settings__section-title">Planning</h2>
+      <div
+        class="settings__segmented"
+        role="group"
+        aria-label="Show guided hints when planning"
+      >
+        <button
+          v-for="option in guidedPlanningOptions"
+          :key="String(option.value)"
+          class="settings__segment"
+          :class="{
+            'settings__segment--active': prefs.guidedPlanningEnabled === option.value,
+          }"
+          @click="prefs.setGuidedPlanningEnabled(option.value)"
+        >
+          {{ option.label }}
+        </button>
+      </div>
+      <p class="settings__hint">
+        Re-enables the first-trip planning hints, including the first-drop prompt and auto-rise behavior.
+      </p>
+    </section>
+
+    <section class="settings__section">
+      <h2 class="settings__section-title">Trip Defaults</h2>
+      <label class="settings__control">
+        <span class="settings__control-label">Base currency</span>
+        <CurrencyPicker
+          :model-value="prefs.defaultHomeCurrency"
+          @update:model-value="prefs.setDefaultHomeCurrency($event)"
+        />
+      </label>
+      <p class="settings__hint">New trips start in this currency unless you change them later.</p>
+    </section>
+
+    <section class="settings__section">
+      <h2 class="settings__section-title">Danger Zone</h2>
       <button
-        class="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+        class="settings__danger-btn"
         :disabled="wiping"
         @click="wipeDatabase"
       >
-        {{ wiping ? 'Wiping...' : 'Wipe Database' }}
+        {{ wiping ? 'Wiping…' : 'Wipe Database' }}
       </button>
-      <p class="mt-2 text-xs text-gray-500">Deletes all local data and reloads the app.</p>
+      <p class="settings__hint">Deletes all local data and reloads the app.</p>
     </section>
   </div>
 </template>
+
+<style scoped>
+.settings {
+  position: relative;
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-4);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  min-height: 100%;
+}
+
+.settings__title {
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  font-weight: 700;
+  color: var(--color-ink);
+  margin: 0 0 var(--space-8);
+}
+
+.settings__section {
+  margin-bottom: var(--space-8);
+}
+
+.settings__section-title {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 600;
+  color: var(--color-ink);
+  margin: 0 0 var(--space-3);
+}
+
+.settings__control {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 12rem;
+}
+
+.settings__control-label {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.settings__segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+
+.settings__segment {
+  padding: var(--space-2) var(--space-4);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-ink-dim);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-stamp);
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+  min-height: 36px;
+}
+
+.settings__segment:hover {
+  color: var(--color-ink);
+}
+
+.settings__segment--active {
+  background: var(--color-surface);
+  color: var(--color-accent-primary);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+
+.settings__danger-btn {
+  padding: var(--space-2) var(--space-4);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-surface);
+  background: var(--color-accent-danger);
+  border: 1px solid var(--color-accent-danger);
+  border-radius: var(--radius-stamp);
+  cursor: pointer;
+  min-height: 44px;
+}
+
+.settings__danger-btn:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+.settings__danger-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.settings__hint {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-xs);
+  color: var(--color-ink-dim);
+}
+</style>

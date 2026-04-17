@@ -95,7 +95,7 @@ const timelineSegments = computed<readonly TimelineSegment[]>(() => {
 
 <template>
   <div
-    class="cursor-pointer rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md"
+    class="cursor-pointer rounded-card border border-border bg-card p-4 shadow-sm transition-shadow hover:border-accent-primary hover:shadow-md"
     :data-day-id="day.id"
     role="button"
     tabindex="0"
@@ -105,27 +105,27 @@ const timelineSegments = computed<readonly TimelineSegment[]>(() => {
   >
     <!-- Top row: Day N + weekday -->
     <div class="flex items-baseline gap-2">
-      <span class="text-2xl font-bold text-gray-900"
+      <span class="text-2xl font-bold text-ink"
         >Day {{ day.day_number }}</span
       >
-      <span class="text-sm text-gray-500">{{ weekday }}</span>
+      <span class="text-sm text-pencil">{{ weekday }}</span>
     </div>
 
     <!-- Second row: title + date + item count -->
-    <div class="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-gray-600">
-      <span v-if="day.title" class="font-medium text-gray-800">{{
+    <div class="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-pencil">
+      <span v-if="day.title" class="font-medium text-pencil">{{
         day.title
       }}</span>
-      <span v-if="day.title" class="text-gray-300">&middot;</span>
+      <span v-if="day.title" class="text-ink-dim">&middot;</span>
       <span>{{ formattedDate }}</span>
-      <span class="text-gray-300">&middot;</span>
+      <span class="text-ink-dim">&middot;</span>
       <span
         >{{ items.length }} {{ items.length === 1 ? 'item' : 'items' }}</span
       >
     </div>
 
     <!-- Mini timeline bar -->
-    <div class="mt-3 flex h-2 w-full overflow-hidden rounded-full bg-gray-200">
+    <div class="mt-3 flex h-2 w-full overflow-hidden rounded-full bg-surface">
       <template v-if="timelineSegments.length > 0">
         <div
           v-for="(seg, i) in timelineSegments"
@@ -138,7 +138,7 @@ const timelineSegments = computed<readonly TimelineSegment[]>(() => {
           class="h-full min-w-[2px]"
         />
       </template>
-      <div v-else class="h-full w-full bg-gray-300 rounded-full" />
+      <div v-else class="h-full w-full rounded-full bg-border" />
     </div>
   </div>
 </template>

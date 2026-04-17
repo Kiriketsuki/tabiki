@@ -1,0 +1,154 @@
+<h2>Split semicircle — with separator + curved labels</h2>
+<p class="subtitle">Text follows the arc. Center divider separates New (left) from Import (right). Tap the demo to toggle.</p>
+
+<style>
+  .fab-stage {
+    position: relative;
+    height: 320px;
+    background: var(--color-parchment, #f3ead6);
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid rgba(0,0,0,0.08);
+    cursor: pointer;
+  }
+  .fab-stage::after {
+    content: 'tap to toggle';
+    position: absolute; top: 8px; right: 12px;
+    font-size: 11px; color: rgba(0,0,0,0.35); letter-spacing: 0.05em;
+  }
+
+  .fab-btn {
+    position: absolute;
+    left: 50%; bottom: 48px;
+    width: 56px; height: 56px;
+    margin-left: -28px;
+    border-radius: 50%;
+    background: #2b2b2b;
+    color: #f3ead6;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.25);
+    z-index: 4;
+    transition: transform 280ms cubic-bezier(.2,.8,.2,1);
+  }
+  .open .fab-btn { transform: rotate(135deg); }
+  .fab-btn svg { width: 24px; height: 24px; }
+
+  .radial {
+    position: absolute;
+    left: 50%; bottom: 48px;
+    width: 280px; height: 140px;          /* semicircle: width = 2 × height */
+    margin-left: -140px;
+    margin-bottom: 28px;                   /* lifts the flat edge above FAB center */
+    pointer-events: none;
+    transform: scale(0.3); opacity: 0;
+    transform-origin: 50% 100%;
+    transition: transform 320ms cubic-bezier(.2,.8,.2,1), opacity 220ms;
+    z-index: 2;
+  }
+  .open .radial { transform: scale(1); opacity: 1; pointer-events: auto; }
+
+  .radial svg { width: 100%; height: 100%; display: block; overflow: visible; }
+
+  .slice {
+    fill: rgba(255, 251, 234, 0.96);
+    stroke: rgba(0,0,0,0.14);
+    stroke-width: 1;
+    cursor: pointer;
+    transition: fill 160ms;
+  }
+  .slice:hover { fill: #f3ead6; }
+
+  .divider {
+    stroke: rgba(0,0,0,0.22);
+    stroke-width: 1.2;
+    stroke-linecap: round;
+  }
+
+  .arc-label {
+    font-family: var(--font-display, Georgia, serif);
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    fill: #2b2b2b;
+    text-transform: uppercase;
+    pointer-events: none;
+  }
+
+  .icon-slot {
+    fill: #2b2b2b;
+    pointer-events: none;
+  }
+</style>
+
+<div class="mockup" style="max-width:520px; margin: 0 auto">
+  <div class="mockup-header">Split semicircle with curved text</div>
+  <div class="mockup-body" style="padding:0">
+    <div class="fab-stage" onclick="this.classList.toggle('open')">
+      <div class="radial">
+        <svg viewBox="0 0 280 140" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <!-- Label arc: sits inside the outer radius so text reads along the curve.
+                 Outer r=140, inner label r=104. Drawn left-to-right so text baselines outward. -->
+            <path id="arcLeft"  d="M 36 140 A 104 104 0 0 1 140 36" />
+            <path id="arcRight" d="M 140 36 A 104 104 0 0 1 244 140" />
+          </defs>
+
+          <!-- Left half: NEW -->
+          <path class="slice" d="M 140 140 L 0 140 A 140 140 0 0 1 140 0 Z" />
+          <!-- Right half: IMPORT -->
+          <path class="slice" d="M 140 140 L 140 0 A 140 140 0 0 1 280 140 Z" />
+
+          <!-- Center divider, from FAB edge outward to arc edge -->
+          <line class="divider" x1="140" y1="32" x2="140" y2="0" />
+          <!-- Flat-edge separators near FAB (visual polish) -->
+          <line class="divider" x1="0" y1="140" x2="32" y2="140" opacity="0.5"/>
+          <line class="divider" x1="248" y1="140" x2="280" y2="140" opacity="0.5"/>
+
+          <!-- Curved labels -->
+          <text class="arc-label">
+            <textPath href="#arcLeft" startOffset="50%" text-anchor="middle">New Trip</textPath>
+          </text>
+          <text class="arc-label">
+            <textPath href="#arcRight" startOffset="50%" text-anchor="middle">Import</textPath>
+          </text>
+
+          <!-- Small icons near the inner edge (optional visual anchor) -->
+          <g class="icon-slot" transform="translate(70 108)">
+            <circle r="13" fill="rgba(0,0,0,0.04)"/>
+            <path d="M0 -6 V6 M-6 0 H6" stroke="#2b2b2b" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+          </g>
+          <g class="icon-slot" transform="translate(210 108)">
+            <circle r="13" fill="rgba(0,0,0,0.04)"/>
+            <path d="M0 -7 V5 M-5 -2 L0 -7 L5 -2 M-7 8 H7" stroke="#2b2b2b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+          </g>
+        </svg>
+      </div>
+
+      <div class="fab-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+          <path d="M12 5v14M5 12h14"/>
+        </svg>
+      </div>
+    </div>
+    <div style="padding:12px 14px; font-size:13px; color:rgba(0,0,0,0.7); line-height:1.5">
+      Text hugs the outer arc via SVG <code>textPath</code>. A thin ink divider bisects the ring above the FAB. Icons sit near the inner edge as optional glanceable anchors.
+    </div>
+  </div>
+</div>
+
+<div class="options" style="margin-top:24px">
+  <div class="option" data-choice="approve" onclick="toggleSelect(this)">
+    <div class="letter">✓</div>
+    <div class="content">
+      <h3>Looks right — proceed</h3>
+      <p>Lock this shape and move on to the broken empty-state layout.</p>
+    </div>
+  </div>
+  <div class="option" data-choice="tweak" onclick="toggleSelect(this)">
+    <div class="letter">~</div>
+    <div class="content">
+      <h3>Adjust further</h3>
+      <p>Text size, divider weight, icon placement, radius, etc. — tell me in chat.</p>
+    </div>
+  </div>
+</div>

@@ -2,21 +2,30 @@
 import { computed } from 'vue'
 import DayCardCollapsed from './DayCardCollapsed.vue'
 import DayCardExpanded from './DayCardExpanded.vue'
-import { useDayExpansion } from '../composables/use-day-expansion'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   days: readonly PersistedDay[]
   itemsByDayId: ReadonlyMap<string, readonly PersistedItem[]>
-}>()
+  highlightedDayNumbers?: readonly number[]
+  isAddingDay?: boolean
+  isExpanded?: (dayId: string) => boolean
+  toggle?: (dayId: string) => void
+  expandAll?: (dayIds: string[]) => void
+  collapseAll?: () => void
+}>(), {
+  isExpanded: () => () => false,
+  toggle: () => () => {},
+  expandAll: () => () => {},
+  collapseAll: () => () => {},
+})
 
 const emit = defineEmits<{
+  'add-day': []
   'create-item': [dayId: string]
   'select-item': [item: PersistedItem]
 }>()
-
-const { isExpanded, toggle, expandAll, collapseAll } = useDayExpansion()
 
 const sortedDays = computed(() =>
   props.days.slice().sort((a, b) => a.day_number - b.day_number)
@@ -24,7 +33,11 @@ const sortedDays = computed(() =>
 
 const allDayIds = computed(() => props.days.map(d => d.id))
 
-const anyExpanded = computed(() => props.days.some(d => isExpanded(d.id)))
+const anyExpanded = computed(() => props.days.some(d => props.isExpanded(d.id)))
+
+function isHighlightedDay(dayNumber: number): boolean {
+  return props.highlightedDayNumbers?.includes(dayNumber) ?? false
+}
 </script>
 
 <template>
@@ -32,7 +45,17 @@ const anyExpanded = computed(() => props.days.some(d => isExpanded(d.id)))
     <!-- Header with expand/collapse toggle -->
     <div class="mb-3 flex items-center justify-end">
       <button
-        class="rounded-lg px-3 py-1.5 text-sm font-medium text-indigo-600 hover:bg-indigo-50 transition-colors"
+        type="button"
+        class="mr-auto rounded-md border border-dashed border-border bg-surface px-3 py-1.5 text-sm font-medium text-accent-primary transition-colors hover:border-accent-primary hover:bg-surface"
+        data-testid="add-day"
+        :disabled="isAddingDay"
+        @click="emit('add-day')"
+      >
+        + Add day
+      </button>
+      <button
+        type="button"
+        class="rounded-md border border-border bg-surface px-3 py-1.5 text-sm font-medium text-accent-primary transition-colors hover:border-accent-primary hover:bg-surface"
         @click="anyExpanded ? collapseAll() : expandAll(allDayIds)"
       >
         {{ anyExpanded ? 'Collapse all' : 'Expand all' }}
@@ -42,21 +65,44 @@ const anyExpanded = computed(() => props.days.some(d => isExpanded(d.id)))
     <!-- Day cards -->
     <div class="space-y-3">
       <template v-for="day in sortedDays" :key="day.id">
-        <DayCardExpanded
-          v-if="isExpanded(day.id)"
-          :day="day"
-          :items="itemsByDayId.get(day.id) ?? []"
-          @toggle="toggle(day.id)"
-          @create-item="emit('create-item', $event)"
-          @select-item="emit('select-item', $event)"
-        />
-        <DayCardCollapsed
-          v-else
-          :day="day"
-          :items="itemsByDayId.get(day.id) ?? []"
-          @toggle="toggle(day.id)"
-        />
+        <div
+          class="day-list__entry"
+          :class="{ 'day-list__entry--highlighted': isHighlightedDay(day.day_number) }"
+        >
+          <DayCardExpanded
+            v-if="isExpanded(day.id)"
+            :day="day"
+            :items="itemsByDayId.get(day.id) ?? []"
+            @toggle="toggle(day.id)"
+            @create-item="emit('create-item', $event)"
+            @select-item="emit('select-item', $event)"
+          />
+          <DayCardCollapsed
+            v-else
+            :day="day"
+            :items="itemsByDayId.get(day.id) ?? []"
+            @toggle="toggle(day.id)"
+          />
+        </div>
       </template>
     </div>
   </div>
 </template>
+
+<style scoped>
+@keyframes day-list-entry-reveal {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.day-list__entry--highlighted {
+  animation: day-list-entry-reveal 320ms ease both;
+}
+</style>

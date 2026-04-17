@@ -30,10 +30,18 @@ function onSaved() {
 <template>
   <div class="min-h-full px-4 py-6">
     <header class="mb-6">
-      <p class="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
+      <p
+        class="text-xs font-semibold uppercase tracking-[0.24em]"
+        style="color: var(--color-pencil); font-family: var(--font-body);"
+      >
         Budget
       </p>
-      <h1 class="text-2xl font-semibold text-slate-900">Trip Budget</h1>
+      <h1
+        class="text-2xl"
+        style="font-family: var(--font-display); color: var(--color-ink);"
+      >
+        Trip Budget
+      </h1>
     </header>
 
     <BudgetSetupForm

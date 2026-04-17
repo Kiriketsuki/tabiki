@@ -19,10 +19,12 @@ describe('router', () => {
     expect(typeof route!.components?.default).toBe('function')
   })
 
-  it('defines /trips/:slug/bookings as bookings', () => {
-    const route = router.getRoutes().find((r) => r.name === 'bookings')
+  it('defines /trips/:slug/bookings as a redirect to trip-detail', () => {
+    const route = router
+      .getRoutes()
+      .find((r) => r.path === '/trips/:slug/bookings')
     expect(route).toBeDefined()
-    expect(route!.path).toBe('/trips/:slug/bookings')
+    expect(route!.redirect).toBeDefined()
   })
 
   it('defines /trips/:slug/bookings/:bookingId as booking-detail', () => {
@@ -38,11 +40,10 @@ describe('router', () => {
     expect(route!.meta.tabIndex).toBe(0)
   })
 
-  it('defines /map with tabIndex 1', () => {
-    const route = router.getRoutes().find((r) => r.name === 'map')
+  it('defines /map as a redirect to /', () => {
+    const route = router.getRoutes().find((r) => r.path === '/map')
     expect(route).toBeDefined()
-    expect(route!.path).toBe('/map')
-    expect(route!.meta.tabIndex).toBe(1)
+    expect(route!.redirect).toBe('/')
   })
 
   it('defines /settings with tabIndex 2', () => {

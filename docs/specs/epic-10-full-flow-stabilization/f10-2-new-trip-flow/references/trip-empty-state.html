@@ -1,0 +1,276 @@
+<h2>Fresh-trip empty state — proposed layout</h2>
+<p class="subtitle">Collapses the layer control, frees the rosette, and replaces the blank sheet with an onboarding card.</p>
+
+<style>
+  .phone {
+    width: 360px; height: 640px;
+    border: 1px solid rgba(0,0,0,0.15);
+    border-radius: 28px;
+    position: relative;
+    overflow: hidden;
+    background: #dad4c3;
+    margin: 0 auto;
+    font-family: var(--font-body, system-ui);
+  }
+  .phone .map-bg {
+    position:absolute; inset:0;
+    background:
+      radial-gradient(circle at 30% 40%, #cfc4aa 0%, transparent 40%),
+      radial-gradient(circle at 70% 60%, #e3dcc6 0%, transparent 40%),
+      #d7cfb8;
+    opacity: 0.7;
+  }
+  .phone .banner {
+    position:absolute; top:16px; left:16px;
+    padding:10px 14px;
+    background: rgba(255,251,234,0.96);
+    border: 1px solid rgba(0,0,0,0.12);
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    max-width: 200px;
+  }
+  .banner .eyebrow {
+    font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase;
+    color: #8a7a52; margin-bottom: 2px;
+  }
+  .banner h3 {
+    font-family: var(--font-display, Georgia, serif);
+    font-size: 16px; font-weight: 700; margin: 0; color: #2b2b2b;
+  }
+  .banner .range {
+    font-family: ui-monospace, monospace;
+    font-size: 10px; color: rgba(0,0,0,0.55); margin-top: 3px;
+  }
+
+  .rosette, .layer-pill {
+    position: absolute; top: 16px;
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    background: rgba(255,251,234,0.96);
+    border: 1px solid rgba(0,0,0,0.12);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  }
+  .rosette { right: 16px; }
+  .layer-pill { right: 70px; }
+  .layer-pill svg, .rosette svg { width: 20px; height: 20px; stroke: #2b2b2b; fill: none; stroke-width: 1.6; }
+
+  .sheet {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    background: #f3ead6;
+    border-top: 1px solid rgba(0,0,0,0.12);
+    border-radius: 16px 16px 0 0;
+    padding: 10px 16px 70px;
+    height: 340px;
+    box-shadow: 0 -6px 20px rgba(0,0,0,0.10);
+  }
+  .sheet .grip {
+    width: 36px; height: 4px; background: rgba(0,0,0,0.2);
+    border-radius: 2px; margin: 0 auto 12px;
+  }
+  .sheet .tabs {
+    display: flex; gap: 18px; font-size: 13px;
+    border-bottom: 1px solid rgba(0,0,0,0.08);
+    padding-bottom: 8px; margin-bottom: 14px;
+  }
+  .sheet .tabs span { text-transform: capitalize; color: rgba(0,0,0,0.45); }
+  .sheet .tabs span.active { color: #2b2b2b; font-weight: 600; border-bottom: 2px solid #8a5a2b; padding-bottom: 8px; margin-bottom: -9px; }
+
+  .empty-card {
+    background: rgba(255,251,234,0.95);
+    border: 1px dashed rgba(0,0,0,0.2);
+    border-radius: 10px;
+    padding: 16px 16px 18px;
+    text-align: center;
+  }
+  .empty-card .crest {
+    font-family: var(--font-display, Georgia, serif);
+    font-size: 22px; margin-bottom: 4px;
+  }
+  .empty-card h4 {
+    font-family: var(--font-display, Georgia, serif);
+    font-size: 16px; font-weight: 700; margin: 0 0 4px;
+  }
+  .empty-card p {
+    font-size: 12px; color: rgba(0,0,0,0.6);
+    line-height: 1.5; margin: 0 0 14px;
+  }
+  .empty-card .actions {
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .empty-card button {
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(0,0,0,0.15);
+    background: #fffbea;
+    font-size: 13px; font-weight: 600;
+    font-family: inherit;
+    text-align: left;
+    display: flex; align-items: center; gap: 10px;
+    cursor: pointer;
+  }
+  .empty-card button .dot {
+    width: 22px; height: 22px; border-radius: 50%;
+    background: #8a5a2b; color: #f3ead6;
+    display:flex; align-items:center; justify-content:center;
+    font-size: 12px; flex-shrink: 0;
+  }
+  .empty-card button.primary { background: #2b2b2b; color: #f3ead6; border-color: #2b2b2b; }
+  .empty-card button.primary .dot { background: #f3ead6; color: #2b2b2b; }
+  .empty-card .skip {
+    font-size: 11px; color: rgba(0,0,0,0.45);
+    text-decoration: underline; margin-top: 10px; cursor: pointer;
+  }
+
+  .fab-area {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    height: 62px;
+    background: #fffbea;
+    border-top: 1px solid rgba(0,0,0,0.1);
+    display: flex; align-items: center; justify-content: space-around;
+    font-size: 10px; color: rgba(0,0,0,0.55);
+  }
+  .fab-area .fab {
+    width: 44px; height: 44px; border-radius: 50%;
+    background: #e07a3c; color: white;
+    display: flex; align-items: center; justify-content: center;
+    margin-top: -22px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    font-size: 22px;
+  }
+
+  .callout {
+    position: absolute; font-size: 11px;
+    background: #fff; padding: 4px 8px; border-radius: 6px;
+    border: 1px solid rgba(0,0,0,0.15);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    color: #2b2b2b;
+  }
+  .callout::before {
+    content: ''; position: absolute; width: 8px; height: 8px;
+    background: #fff; border: 1px solid rgba(0,0,0,0.15);
+    transform: rotate(45deg);
+  }
+</style>
+
+<div class="split">
+
+  <div class="mockup">
+    <div class="mockup-header">Before — what's broken now</div>
+    <div class="mockup-body" style="padding:20px; background:#ece5d0">
+      <div class="phone">
+        <div class="map-bg"></div>
+        <div class="banner">
+          <div class="eyebrow">Field journal</div>
+          <h3>New Trip</h3>
+          <div class="range">2026-04-13 → 2026-04-13</div>
+        </div>
+        <!-- Oversized layer control overlapping banner -->
+        <div style="position:absolute; top:16px; right:16px; width:240px; background:rgba(255,251,234,0.96); border:1px solid rgba(0,0,0,0.12); border-radius:10px; padding:10px; box-shadow:0 2px 8px rgba(0,0,0,0.08);">
+          <div style="font-size:9px; letter-spacing:0.2em; text-transform:uppercase; color:#8a7a52">Map tools</div>
+          <div style="font-family:Georgia; font-size:14px; font-weight:700; margin-top:2px">Layers and POI search</div>
+          <div style="font-size:11px; color:rgba(0,0,0,0.55); margin-top:4px">Search places first, then tune overlays.</div>
+          <input style="margin-top:8px; width:100%; padding:6px 8px; font-size:11px; border:1px solid rgba(0,0,0,0.12); border-radius:6px" placeholder="Search POIs…">
+        </div>
+        <!-- Rosette hidden underneath -->
+        <div class="sheet" style="height: 180px; padding-bottom: 70px">
+          <div class="grip"></div>
+          <div class="tabs">
+            <span class="active">plan</span><span>bookings</span><span>budget</span>
+          </div>
+          <div style="font-size:13px; color:rgba(0,0,0,0.4); text-align:center; padding: 20px 0">—</div>
+        </div>
+        <div class="fab-area">
+          <span>Trips</span>
+          <div class="fab">+</div>
+          <span>Settings</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="mockup">
+    <div class="mockup-header">After — proposed empty state</div>
+    <div class="mockup-body" style="padding:20px; background:#ece5d0">
+      <div class="phone">
+        <div class="map-bg"></div>
+        <div class="banner">
+          <div class="eyebrow">Field journal</div>
+          <h3>Untitled trip</h3>
+          <div class="range">Set dates to begin</div>
+        </div>
+
+        <!-- Collapsed layer pill -->
+        <div class="layer-pill" title="Map layers">
+          <svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5zM3 13l9 5 9-5M3 18l9 5 9-5"/></svg>
+        </div>
+        <!-- Rosette visible -->
+        <div class="rosette" title="Compass">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 4v4M12 16v4M4 12h4M16 12h4"/><path d="m15 9-3 3-3-3 3-6z" fill="#8a5a2b" stroke="#8a5a2b"/></svg>
+        </div>
+
+        <!-- Sheet with empty-state onboarding -->
+        <div class="sheet">
+          <div class="grip"></div>
+          <div class="tabs">
+            <span class="active">plan</span><span>bookings</span><span>budget</span>
+          </div>
+          <div class="empty-card">
+            <div class="crest">✢</div>
+            <h4>A blank page.</h4>
+            <p>Give the trip a name, pick dates, and drop a first destination — then the plan fills in.</p>
+            <div class="actions">
+              <button class="primary">
+                <span class="dot">1</span>
+                <span>Name &amp; dates</span>
+              </button>
+              <button>
+                <span class="dot">2</span>
+                <span>Pin first destination</span>
+              </button>
+              <button>
+                <span class="dot">3</span>
+                <span>Add day &amp; items</span>
+              </button>
+            </div>
+            <div class="skip">Skip — I'll figure it out</div>
+          </div>
+        </div>
+
+        <div class="fab-area">
+          <span>Trips</span>
+          <div class="fab" style="transform:rotate(45deg)">+</div>
+          <span>Settings</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="section" style="margin-top:28px">
+  <h3>Changes required to make this work</h3>
+  <ol style="font-size:14px; line-height:1.7; color:#2b2b2b">
+    <li><strong>Collapse <code>MapLayerControl</code> by default</strong> → 44px circular pill top-right. Tap to expand into current panel. Persists per-session.</li>
+    <li><strong>Shift rosette</strong> to its own slot so it coexists with the pill. Small space-between layout in a top-right stack.</li>
+    <li><strong>Empty-state on <code>SheetPlanTab</code></strong> when <code>days.length === 0</code>: 3-step onboarding card (name/dates → first destination → first day). Dismissible.</li>
+    <li><strong>Remove auto-create-and-route</strong> from the <code>+</code> FAB — the radial menu handles intent. "New Trip" half opens a small name/date modal first, then routes to detail. "Import" half → <code>/import</code>.</li>
+    <li>(Optional) <strong>Banner copy fallback</strong>: when <code>start_date === end_date</code>, show "Set dates to begin" instead of "2026-04-13 → 2026-04-13".</li>
+  </ol>
+</div>
+
+<div class="options" style="margin-top:24px">
+  <div class="option" data-choice="ship" onclick="toggleSelect(this)">
+    <div class="letter">✓</div>
+    <div class="content">
+      <h3>This is the direction</h3>
+      <p>Lock this and write the spec.</p>
+    </div>
+  </div>
+  <div class="option" data-choice="tweak" onclick="toggleSelect(this)">
+    <div class="letter">~</div>
+    <div class="content">
+      <h3>Rework parts</h3>
+      <p>Tell me which of the 5 changes to rethink.</p>
+    </div>
+  </div>
+</div>

@@ -31,7 +31,10 @@ function onAmountInput(event: Event) {
 
 <template>
   <div class="flex items-center gap-3">
-    <label class="w-36 shrink-0 text-sm font-medium text-slate-700">
+    <label
+      class="w-36 shrink-0 text-sm font-medium"
+      style="color: var(--color-ink); font-family: var(--font-body);"
+    >
       {{ CATEGORY_LABELS[props.category] }}
     </label>
     <input
@@ -40,7 +43,14 @@ function onAmountInput(event: Event) {
       step="0.01"
       :value="props.modelValue"
       :disabled="props.disabled"
-      class="w-32 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+      class="w-32 px-3 py-1.5 text-sm focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+      style="
+        border-radius: var(--radius-paper);
+        border: 1px solid var(--color-border);
+        background: var(--color-surface);
+        color: var(--color-ink);
+        font-family: var(--font-mono);
+      "
       @input="onAmountInput"
     />
     <CurrencyPicker

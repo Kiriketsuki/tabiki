@@ -1,6 +1,6 @@
 {
   "name": "trkip-planner",
-  "version": "26.6.0.4",
+  "version": "26.6.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@headlessui/vue": "^1.7.23",
+    "date-fns": "^4.1.0",
     "fflate": "^0.8.2",
     "maplibre-gl": "^5.22.0",
     "pinia": "^3.0.2",

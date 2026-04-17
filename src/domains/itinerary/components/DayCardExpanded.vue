@@ -43,16 +43,16 @@ const sortedItems = computed(() => {
 
 <template>
   <div
-    class="rounded-xl border border-gray-200 bg-white shadow-sm"
+    class="rounded-card border border-border bg-card shadow-sm"
     :data-day-id="day.id"
   >
     <!-- Header -->
     <div
-      class="flex items-center justify-between px-4 py-3 border-b border-gray-100"
+      class="flex items-center justify-between border-b border-border px-4 py-3"
     >
       <div>
-        <div class="flex items-center gap-2 text-sm text-gray-500">
-          <span class="font-semibold text-gray-900"
+        <div class="flex items-center gap-2 text-sm text-pencil">
+          <span class="font-semibold text-ink"
             >Day {{ day.day_number }}</span
           >
           <span>·</span>
@@ -60,20 +60,20 @@ const sortedItems = computed(() => {
           <span>·</span>
           <span>{{ formattedDate }}</span>
         </div>
-        <p v-if="day.title" class="mt-0.5 text-sm font-medium text-gray-700">
+        <p v-if="day.title" class="mt-0.5 text-sm font-medium text-pencil">
           {{ day.title }}
         </p>
       </div>
       <div class="flex items-center gap-1">
         <button
-          class="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
+          class="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-surface text-accent-primary transition-colors hover:border-accent-primary hover:bg-surface"
           aria-label="Add item"
           @click="emit('create-item', day.id)"
         >
           +
         </button>
         <button
-          class="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
+          class="flex h-8 w-8 items-center justify-center rounded-md text-ink-dim transition-colors hover:bg-surface hover:text-pencil"
           aria-label="Collapse day"
           @click="emit('toggle')"
         >
@@ -92,7 +92,7 @@ const sortedItems = computed(() => {
           @select="emit('select-item', $event)"
         />
       </template>
-      <p v-else class="py-8 text-center text-sm text-gray-400">
+      <p v-else class="py-8 text-center text-sm text-ink-dim">
         No items planned for this day
       </p>
     </div>

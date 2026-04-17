@@ -19,22 +19,22 @@ const props = defineProps<Props>()
 const emit = defineEmits<{ toggle: [] }>()
 
 const TYPE_COLORS: Record<string, string> = {
-  activity: 'oklch(0.55 0.15 55 / 0.12)',
-  meal: 'oklch(0.5 0.12 145 / 0.12)',
-  transport: 'oklch(0.5 0.14 25 / 0.12)',
-  stay: 'oklch(0.5 0.06 55 / 0.12)',
-  shopping: 'oklch(0.55 0.14 280 / 0.12)',
-  rest: 'oklch(0.5 0.08 230 / 0.12)',
+  activity: 'color-mix(in oklch, var(--compass) 12%, transparent)',
+  meal: 'color-mix(in oklch, var(--trail) 12%, transparent)',
+  transport: 'color-mix(in oklch, var(--seal) 12%, transparent)',
+  stay: 'color-mix(in oklch, var(--leather) 12%, transparent)',
+  shopping: 'color-mix(in oklch, var(--plan-ink) 12%, transparent)',
+  rest: 'color-mix(in oklch, var(--color-accent-decorative) 10%, transparent)',
 }
 
 function typeBg(type: string): string {
-  return TYPE_COLORS[type] ?? 'oklch(0.5 0.04 75 / 0.10)'
+  return TYPE_COLORS[type] ?? 'color-mix(in oklch, var(--color-accent-decorative) 10%, transparent)'
 }
 </script>
 
 <template>
   <div
-    class="flex cursor-pointer items-center gap-[var(--space-2)] rounded-[var(--radius-sm)] p-[var(--space-3)] transition-all duration-200 ease-in-out select-none"
+    class="flex cursor-pointer items-center gap-[var(--space-2)] rounded-[var(--radius-paper)] p-[var(--space-3)] transition-all duration-200 ease-in-out select-none"
     :style="{
       opacity: props.kept ? 1 : 0.4,
       background: props.kept ? typeBg(props.item.type) : 'transparent',
@@ -56,8 +56,8 @@ function typeBg(type: string): string {
       :style="{
         background:
           props.side === 'yours'
-            ? 'oklch(0.55 0.15 230)'
-            : 'oklch(0.55 0.15 290)',
+            ? 'var(--color-accent-info)'
+            : 'var(--color-accent-decorative)',
       }"
       :aria-label="props.side === 'yours' ? 'Your item' : 'Incoming item'"
     />
@@ -106,12 +106,12 @@ function typeBg(type: string): string {
       :style="{
         background:
           props.side === 'yours'
-            ? 'oklch(0.55 0.15 230 / 0.15)'
-            : 'oklch(0.55 0.15 290 / 0.15)',
+            ? 'color-mix(in oklch, var(--color-accent-info) 15%, transparent)'
+            : 'color-mix(in oklch, var(--color-accent-decorative) 15%, transparent)',
         color:
           props.side === 'yours'
-            ? 'oklch(0.45 0.15 230)'
-            : 'oklch(0.45 0.15 290)',
+            ? 'var(--color-accent-info)'
+            : 'var(--color-accent-decorative)',
       }"
     >
       {{ props.side === 'yours' ? 'yours' : 'incoming' }}

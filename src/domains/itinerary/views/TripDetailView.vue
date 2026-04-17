@@ -1,323 +1,1100 @@
 <script setup lang="ts">
-import {
-  computed,
-  inject,
-  nextTick,
-  onMounted,
-  onUnmounted,
-  ref,
-  watch,
-} from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
+import { DayRepository } from '@/domains/trip/repositories/DayRepository'
+import type {
+  PersistedDay,
+  PersistedDestination,
+} from '@/domains/trip/models/persisted'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
-import { usePreferencesStore } from '@/shared/stores/preferences-store'
+import {
+  usePreferencesStore,
+  type SheetDetent,
+} from '@/shared/stores/preferences-store'
+import { logger } from '@/shared/logger'
+import {
+  findOutOfRangeDayNumbers,
+  scaffoldDays,
+} from '@/domains/itinerary/services/scaffoldDays'
+import { useGuidedMode } from '@/domains/itinerary/composables/use-guided-mode'
 import { useTripViewportStore } from '@/domains/itinerary/stores/trip-viewport-store'
 import { useRouteLayerStore } from '@/domains/route/stores/route-layer-store'
+import { usePinDropStore } from '@/domains/map/stores/use-pin-drop-store'
+import { usePinStore } from '@/domains/map/stores/use-pin-store'
 import TripMapSurface from '@/domains/map/components/TripMapSurface.vue'
-import DayList from '../components/DayList.vue'
-import ItemListFallbackView from '../components/ItemListFallbackView.vue'
-import MapResizablePanel from '../components/MapResizablePanel.vue'
+import UnscheduledChip from '../components/UnscheduledChip.vue'
+import SheetPlanTab from '../components/SheetPlanTab.vue'
+import SheetBookingsTab, {
+  type SheetBookingRow,
+} from '../components/SheetBookingsTab.vue'
+import SheetBudgetTab, {
+  type BudgetCategory,
+} from '../components/SheetBudgetTab.vue'
 import ItemModal from '../components/ItemModal.vue'
-import TimelineStrip from '../components/TimelineStrip.vue'
+import NewTripModal from '@/domains/trip/components/NewTripModal.vue'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
+import type { PersistedPin } from '@/domains/map/models/persisted'
+import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
+import {
+  sheetBucketForHeight,
+  sheetHeightForBucket,
+} from '@/domains/itinerary/utils/sheet-height'
+
+type SheetTab = 'plan' | 'bookings' | 'budget'
+type AddDayResult = 'added' | 'missing-dates' | 'busy' | 'error'
 
 const route = useRoute()
+const router = useRouter()
 const context = useTripContextStore()
 const preferences = usePreferencesStore()
 const viewport = useTripViewportStore()
 const routeLayer = useRouteLayerStore()
+const pinDrop = usePinDropStore()
+const pinStore = usePinStore()
+const { isGuidedMode, markFirstTripComplete } = useGuidedMode()
 
 const slug = Array.isArray(route.params.slug)
   ? route.params.slug[0]
   : route.params.slug
 
 const db = inject(DB_KEY)
+const scaffoldedDayNumbers = ref<number[]>([])
+const sheetBodyRef = ref<HTMLElement | null>(null)
+const scaffoldError = ref<string | null>(null)
+const assignPinError = ref<string | null>(null)
+const assigningPinId = ref<string | null>(null)
+const savingPinDrop = ref(false)
+
+function parseScaffoldedDayNumbers(queryValue: unknown): number[] {
+  const raw = Array.isArray(queryValue) ? queryValue[0] : queryValue
+  if (typeof raw !== 'string' || raw.length === 0) {
+    return []
+  }
+
+  return raw
+    .split(',')
+    .map((value) => Number.parseInt(value, 10))
+    .filter((value) => Number.isInteger(value) && value > 0)
+}
+
+function mergeScaffoldedDayNumbers(dayNumbers: readonly number[]): void {
+  if (dayNumbers.length === 0) {
+    return
+  }
+
+  scaffoldedDayNumbers.value = Array.from(
+    new Set([...scaffoldedDayNumbers.value, ...dayNumbers]),
+  ).sort((left, right) => left - right)
+}
+
+function clearScaffoldedQuery(): void {
+  if (route.query.scaffolded == null) {
+    return
+  }
+
+  const nextQuery = { ...route.query }
+  delete nextQuery.scaffolded
+  void router.replace({ path: route.path, query: nextQuery })
+}
+
+async function refreshTripContext(): Promise<void> {
+  if (!db) {
+    return
+  }
+
+  const tripRepository = new TripRepository(db)
+  await context.refresh((currentSlug) => tripRepository.findWithEverything(currentSlug))
+}
+
+async function runScaffoldRepair(
+  message: string,
+): Promise<void> {
+  if (!db || !context.trip) {
+    return
+  }
+
+  scaffoldError.value = null
+
+  try {
+    const scaffoldResult = await scaffoldDays(
+      {
+        tripId: context.trip.id,
+        startDate: context.trip.start_date,
+        endDate: context.trip.end_date,
+      },
+      new DayRepository(db),
+    )
+
+    mergeScaffoldedDayNumbers(scaffoldResult.createdDayNumbers)
+
+    if (scaffoldResult.createdDayNumbers.length > 0) {
+      await refreshTripContext()
+    }
+  } catch (error) {
+    scaffoldError.value = message
+    logger.error('[trip-detail] day scaffold failed', error)
+  }
+}
 
 onMounted(async () => {
+  // Defensive reset — pin-drop is a Pinia singleton and can retain state
+  // across HMR / unusual teardown sequences; a fresh view must start clean.
+  pinDrop.deactivate()
+  mergeScaffoldedDayNumbers(parseScaffoldedDayNumbers(route.query.scaffolded))
+
   if (!db) {
     await context.loadTrip(slug, () =>
       Promise.reject(new Error('Database not available')),
     )
+    clearScaffoldedQuery()
     return
   }
+
   const repo = new TripRepository(db)
   await context.loadTrip(slug, (s) => repo.findWithEverything(s))
-  routeLayer.start({
-    db,
-    findTrip: (s) => repo.findWithEverything(s),
-  })
+  routeLayer.start({ db, findTrip: (s) => repo.findWithEverything(s) })
+  await runScaffoldRepair(
+    'Could not finish creating the missing days. Reload to try again.',
+  )
+  clearScaffoldedQuery()
 })
 
 onUnmounted(() => {
   routeLayer.stop()
   viewport.reset()
   context.clear()
+  window.removeEventListener('keydown', handleEscKey)
+  if (pinDrop.active) pinDrop.deactivate()
 })
 
-const selectedItem = ref<PersistedItem | null>(null)
-const modalMode = ref<'view' | 'create'>('view')
-const modalDayId = ref<string | null>(null)
-const showModal = ref(false)
-const contentScrollEl = ref<HTMLElement | null>(null)
+// ------- tabs + sheet state -------
 
-function handleSelectItem(item: PersistedItem) {
-  selectedItem.value = item
-  modalMode.value = 'view'
-  modalDayId.value = null
-  showModal.value = true
+const activeTab = ref<SheetTab>(
+  (() => {
+    const q = route.query.sheet
+    if (q === 'bookings' || q === 'budget' || q === 'plan') return q
+    return 'plan'
+  })(),
+)
+
+watch(
+  () => route.query.sheet,
+  (q) => {
+    if (q === 'bookings' || q === 'budget' || q === 'plan') {
+      activeTab.value = q
+    }
+  },
+)
+
+const setTab = (tab: SheetTab) => {
+  activeTab.value = tab
+  void router.replace({
+    path: route.path,
+    query: { ...route.query, sheet: tab },
+  })
 }
 
-function handleCreateItem(dayId: string) {
-  selectedItem.value = null
-  modalMode.value = 'create'
-  modalDayId.value = dayId
-  showModal.value = true
+const viewportHeight = () =>
+  typeof window === 'undefined' ? 800 : window.innerHeight
+
+const sheetBucket = ref<SheetDetent>(preferences.getSheetDetent(slug))
+const sheetRestingPx = ref<number>(
+  sheetHeightForBucket(sheetBucket.value, viewportHeight()),
+)
+
+const persistSheetBucket = (next: SheetDetent) => {
+  sheetBucket.value = next
+  preferences.setSheetDetent(slug, next)
 }
 
-function handleCreateItemFab() {
-  selectedItem.value = null
-  modalMode.value = 'create'
-  modalDayId.value = null
-  showModal.value = true
+const setSheetBucket = (next: SheetDetent) => {
+  persistSheetBucket(next)
+  sheetRestingPx.value = sheetHeightForBucket(next, viewportHeight())
 }
 
-function handleModalClose() {
-  showModal.value = false
-  selectedItem.value = null
-  modalDayId.value = null
+// ------- sheet drag -------
+
+const sheetEl = ref<HTMLElement | null>(null)
+const dragStartY = ref<number | null>(null)
+const dragStartHeight = ref(0)
+const dragCurrentPx = ref<number | null>(null)
+
+const sheetHeightPx = computed(() => dragCurrentPx.value ?? sheetRestingPx.value)
+const sheetHeightRatio = computed(() =>
+  Math.round((sheetHeightPx.value / Math.max(1, viewportHeight())) * 100),
+)
+
+const onHandlePointerDown = (event: PointerEvent) => {
+  if (event.button !== 0 && event.pointerType !== 'touch') return
+  dragStartY.value = event.clientY
+  dragStartHeight.value = sheetHeightPx.value
+  ;(event.target as HTMLElement).setPointerCapture(event.pointerId)
+  window.addEventListener('pointermove', onHandlePointerMove)
+  window.addEventListener('pointerup', onHandlePointerUp, { once: true })
+  window.addEventListener('pointercancel', onHandlePointerUp, { once: true })
 }
 
-const viewMode = computed(() => preferences.tripViewMode)
+const onHandlePointerMove = (event: PointerEvent) => {
+  if (dragStartY.value == null) return
+  const dy = event.clientY - dragStartY.value
+  dragCurrentPx.value = Math.max(
+    64,
+    Math.min(viewportHeight(), dragStartHeight.value - dy),
+  )
+}
+
+const onHandlePointerUp = (event?: PointerEvent) => {
+  window.removeEventListener('pointermove', onHandlePointerMove)
+  window.removeEventListener('pointercancel', onHandlePointerUp)
+  if (event) {
+    try {
+      ;(event.target as HTMLElement).releasePointerCapture?.(event.pointerId)
+    } catch {
+      // pointer already released
+    }
+  }
+  if (dragCurrentPx.value != null) {
+    const releasedHeight = dragCurrentPx.value
+    sheetRestingPx.value = releasedHeight
+    persistSheetBucket(sheetBucketForHeight(releasedHeight, viewportHeight()))
+  }
+  dragStartY.value = null
+  dragCurrentPx.value = null
+}
+
+const isDragging = computed(() => dragStartY.value != null)
+
+// ------- derived data -------
+
 const tripTitle = computed(() => context.trip?.name ?? slug)
-const hasTimelineStrip = computed(() =>
-  context.items.some((item) => !!item.time_start),
-)
-const contentPaddingBottom = computed(() =>
-  hasTimelineStrip.value ? '19rem' : '6rem',
-)
-const fabBottom = computed(() =>
-  hasTimelineStrip.value ? '16.5rem' : '1.5rem',
-)
-const tripSummary = computed(() => {
-  const dayCount = context.days.length
-  const itemCount = context.items.length
-  if (dayCount === 0) return 'Loading itinerary'
-  return `${dayCount} ${dayCount === 1 ? 'day' : 'days'} · ${itemCount} ${itemCount === 1 ? 'item' : 'items'}`
+
+const tripRangeLabel = computed(() => {
+  const start = context.trip?.start_date
+  const end = context.trip?.end_date
+  if (!start) return ''
+  if (!end) return start
+  if (end === start) return start
+  return `${start} → ${end}`
 })
 
-function setViewMode(mode: 'cards' | 'list'): void {
-  preferences.setTripViewMode(mode)
+const todayId = computed<string | null>(() => {
+  const today = new Date().toISOString().slice(0, 10)
+  const match = context.days.find((d) => d.date === today)
+  return match?.id ?? null
+})
+
+const outOfRangeDayNumbers = computed(() =>
+  findOutOfRangeDayNumbers(
+    context.days,
+    context.trip?.start_date,
+    context.trip?.end_date,
+  ),
+)
+
+const unscheduledPins = computed(() =>
+  context.pins.filter(
+    (pin) => pin.source === 'user' && pin.day_id === null,
+  ),
+)
+
+const guidedDropEnabled = computed(
+  () =>
+    isGuidedMode.value
+    && context.trip !== null
+    && context.destinations.length === 0,
+)
+
+const showFirstRunOverlay = computed(
+  () => guidedDropEnabled.value && unscheduledPins.value.length === 0,
+)
+
+const displayCurrency = computed(
+  () => context.trip?.home_currency ?? preferences.defaultHomeCurrency,
+)
+
+const bookingRows = computed<SheetBookingRow[]>(() =>
+  context.bookings.map((b) => ({
+    id: b.id,
+    type: b.type,
+    title: b.name,
+    meta: b.provider ?? b.confirmation_code ?? undefined,
+    amount: b.cost_amount ?? 0,
+    currency: b.cost_currency ?? displayCurrency.value,
+    confirmed: b.status === 'confirmed',
+    dateLabel: b.date_start ?? undefined,
+  })),
+)
+
+const budgetSpent = computed(() =>
+  context.bookings.reduce((acc, b) => acc + (b.cost_amount ?? 0), 0),
+)
+
+const budgetCategories = computed<BudgetCategory[]>(() => {
+  const byType = new Map<string, number>()
+  for (const b of context.bookings) {
+    byType.set(b.type, (byType.get(b.type) ?? 0) + (b.cost_amount ?? 0))
+  }
+  const palette: Record<string, string> = {
+    flight: 'var(--color-accent-info)',
+    lodging: 'var(--color-accent-decorative)',
+    transport: 'var(--color-accent-success)',
+    activity: 'var(--color-accent-primary)',
+  }
+  return Array.from(byType.entries()).map(([key, spent]) => ({
+    key,
+    label: key.charAt(0).toUpperCase() + key.slice(1),
+    spent,
+    color: palette[key] ?? 'var(--color-accent-primary)',
+  }))
+})
+
+// ------- item modal -------
+
+const showModal = ref(false)
+const modalItem = ref<PersistedItem | null>(null)
+const modalDayId = ref<string | null>(null)
+const modalMode = ref<'view' | 'create'>('view')
+
+const handleCreateItem = (dayId: string) => {
+  modalItem.value = null
+  modalDayId.value = dayId
+  modalMode.value = 'create'
+  showModal.value = true
+}
+
+const handleSelectItem = (item: PersistedItem) => {
+  modalItem.value = item
+  modalDayId.value = item.day_id
+  modalMode.value = 'view'
+  showModal.value = true
+}
+
+const closeModal = () => {
+  modalItem.value = null
+  modalDayId.value = null
+  modalMode.value = 'view'
+  showModal.value = false
+}
+
+// ------- planning helpers -------
+
+const hasNameAndDates = computed(() => {
+  const t = context.trip
+  if (!t) return false
+  const name = t.name?.trim()
+  const start = t.start_date
+  const end = t.end_date
+  if (!name || !start || !end) return false
+  return start <= end
+})
+
+const pinDropError = ref<string | null>(null)
+const addDayError = ref<string | null>(null)
+
+function scrollPlanToUnscheduled(): void {
+  const anchor = sheetBodyRef.value?.querySelector('[data-unscheduled-swimlane]')
+  if (!(anchor instanceof HTMLElement)) {
+    return
+  }
+
+  anchor.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+async function handleOpenUnscheduled(): Promise<void> {
+  setTab('plan')
+  if (sheetBucket.value === 'peek') {
+    setSheetBucket('half')
+  }
+  await nextTick()
+  scrollPlanToUnscheduled()
+}
+
+const isAddingDay = ref(false)
+const getNextDayDate = (
+  existingDays: readonly PersistedDay[],
+  tripStartDate?: string,
+): string => {
+  if (existingDays.length === 0) {
+    if (!tripStartDate) {
+      throw new Error('Trip start date is required to create the first day')
+    }
+    return tripStartDate
+  }
+
+  const latestDate = existingDays.map((day) => day.date).sort().at(-1)
+  if (!latestDate) {
+    throw new Error('Existing days must include a date')
+  }
+
+  return addDaysISO(latestDate, 1)
+}
+
+const buildNextDay = (
+  tripId: string,
+  date: string,
+  dayNumber: number,
+  id: string,
+): PersistedDay => ({
+  id,
+  trip_id: tripId,
+  format_version: '1.0',
+  date,
+  day_number: dayNumber,
+  body: '',
+})
+
+const reportAddDayError = (
+  message: string,
+  logLabel: string,
+  err?: unknown,
+): AddDayResult => {
+  addDayError.value = message
+  logger.error(logLabel, err ?? new Error(message))
+  return 'error'
+}
+
+const handleAddDay = async (): Promise<AddDayResult> => {
+  if (isAddingDay.value) return 'busy'
+
+  addDayError.value = null
+
+  if (!db) {
+    return reportAddDayError(
+      'Could not add that day. Please reload and try again.',
+      '[add-day] database unavailable',
+    )
+  }
+  if (!context.trip) {
+    return reportAddDayError(
+      'Could not add that day. Please reload and try again.',
+      '[add-day] trip unavailable',
+    )
+  }
+
+  const existingDays = context.days
+  if (existingDays.length === 0 && !context.trip.start_date) {
+    return 'missing-dates'
+  }
+
+  isAddingDay.value = true
+  try {
+    const { DayRepository } =
+      await import('@/domains/trip/repositories/DayRepository')
+    const { generateNanoid } =
+      await import('@/lib/trkip-format/ids/generate-id')
+    const repo = new DayRepository(db)
+    const nextDayNumber = await repo.getNextDayNumber(context.trip.id)
+    const nextDate = getNextDayDate(existingDays, context.trip.start_date)
+
+    await repo.create(
+      buildNextDay(
+        context.trip.id,
+        nextDate,
+        nextDayNumber,
+        generateNanoid(),
+      ),
+    )
+
+    await refreshTripContext()
+    return 'added'
+  } catch (err) {
+    return reportAddDayError(
+      'Could not add that day. Please try again.',
+      '[add-day] create or refresh failed',
+      err,
+    )
+  } finally {
+    isAddingDay.value = false
+  }
+}
+
+const promptForTripDates = () => {
+  if (hasNameAndDates.value) return
+  setTab('plan')
+  openEditModal()
+}
+
+const handlePlanAddDay = async () => {
+  const addDayResult = await handleAddDay()
+  if (addDayResult === 'missing-dates') {
+    promptForTripDates()
+  }
+}
+
+// ------- pin-drop mode -------
+
+const handleEscKey = (e: KeyboardEvent) => {
+  if (e.key === 'Escape' && pinDrop.active) {
+    pinDrop.deactivate()
+  }
 }
 
 watch(
-  () => context.days.length,
-  (dayCount) => {
-    if (
-      dayCount > 0 &&
-      viewport.windowStart === 0 &&
-      viewport.windowEnd === 0
-    ) {
-      viewport.initializeToFullTrip()
+  () => pinDrop.active,
+  (isActive) => {
+    if (isActive) {
+      window.addEventListener('keydown', handleEscKey)
+    } else {
+      window.removeEventListener('keydown', handleEscKey)
     }
   },
   { immediate: true },
 )
 
-function scrollItemIntoView(item: PersistedItem | null): void {
-  const container = contentScrollEl.value
-  if (!container || !item) return
+const handlePinDropDestination = async (coords: {
+  lat: number
+  lng: number
+}) => {
+  if (!db || !context.trip || savingPinDrop.value) return
+  pinDropError.value = null
+  savingPinDrop.value = true
 
-  const target = container.querySelector<HTMLElement>(
-    `[data-item-id="${item.id}"]`,
-  )
-  const fallback = container.querySelector<HTMLElement>(
-    `[data-day-id="${item.day_id}"]`,
-  )
+  const { PinRepository } =
+    await import('@/domains/map/repositories/PinRepository')
+  const { DestinationRepository } =
+    await import('@/domains/trip/repositories/DestinationRepository')
+  const { generateNanoid } = await import('@/lib/trkip-format/ids/generate-id')
+  const pinRepository = new PinRepository(db)
+  const destinationRepository = new DestinationRepository(db)
+  const shouldSeedDestination = context.destinations.length === 0
+  const nextPinNumber = unscheduledPins.value.length + 1
 
-  ;(target ?? fallback)?.scrollIntoView({
-    behavior: 'smooth',
-    block: 'center',
-  })
+  try {
+    await pinRepository.create({
+      id: generateNanoid(),
+      trip_id: context.trip.id,
+      source: 'user',
+      day_id: null,
+      sort_order: null,
+      location: {
+        lat: coords.lat,
+        lng: coords.lng,
+        name: `Pinned place ${nextPinNumber}`,
+      },
+      poi_data: null,
+      created_at: '',
+      updated_at: '',
+    } satisfies PersistedPin)
+
+    if (shouldSeedDestination) {
+      try {
+        await destinationRepository.create({
+          id: generateNanoid(),
+          trip_id: context.trip.id,
+          name: 'Destination 1',
+          lat: coords.lat,
+          lng: coords.lng,
+          sort_order: 0,
+        } satisfies PersistedDestination)
+      } catch (error) {
+        logger.error('[pin-drop] destination seed failed', error)
+      }
+    }
+
+    await refreshTripContext()
+
+    if (isGuidedMode.value) {
+      setTab('plan')
+      setSheetBucket('half')
+      await nextTick()
+      scrollPlanToUnscheduled()
+    }
+  } catch (err) {
+    pinDropError.value = 'Could not save that place. Please try again.'
+    logger.error('[pin-drop] user pin create failed', err)
+  } finally {
+    savingPinDrop.value = false
+    pinDrop.deactivate()
+  }
 }
 
-watch(
-  () => (viewport.isPlaying ? (viewport.activeItem?.id ?? null) : null),
-  async (itemId, previousItemId) => {
-    if (!itemId || itemId === previousItemId) return
+const handleAssignUnscheduledPin = async (payload: {
+  pin: PersistedPin
+  dayId: string
+}) => {
+  if (!context.trip || assigningPinId.value) {
+    return
+  }
 
-    const item =
-      context.items.find((candidate) => candidate.id === itemId) ?? null
-    await nextTick()
-    scrollItemIntoView(item)
-  },
-)
+  assignPinError.value = null
+  assigningPinId.value = payload.pin.id
+
+  try {
+    await pinStore.promotePoiToItinerary({
+      tripId: context.trip.id,
+      dayId: payload.dayId,
+      pin: payload.pin,
+    })
+    markFirstTripComplete()
+    await refreshTripContext()
+  } catch (error) {
+    assignPinError.value = 'Could not assign that place. Please try again.'
+    logger.error('[unscheduled-pin] promotion failed', error)
+  } finally {
+    assigningPinId.value = null
+  }
+}
+
+// ------- edit trip modal -------
+
+const showEditModal = ref(false)
+
+const editInitialValues = computed(() => ({
+  name: context.trip?.name ?? '',
+  start_date: context.trip?.start_date ?? '',
+  end_date: context.trip?.end_date ?? '',
+}))
+
+const editError = ref<string | null>(null)
+
+const openEditModal = () => {
+  if (context.trip) {
+    editError.value = null
+    showEditModal.value = true
+  }
+}
+
+const closeEditModal = () => {
+  showEditModal.value = false
+  editError.value = null
+}
+
+const handleEditSubmit = async (payload: {
+  name: string
+  start_date: string
+  end_date: string
+}) => {
+  if (!db) {
+    editError.value = 'Storage is unavailable. Please reload and try again.'
+    return
+  }
+  const repo = new TripRepository(db)
+  editError.value = null
+  scaffoldError.value = null
+  try {
+    await context.patchTrip(payload, (entity) => repo.update(entity))
+    showEditModal.value = false
+    await runScaffoldRepair(
+      'Trip saved, but the missing days could not be created. Reload to try again.',
+    )
+  } catch (e) {
+    editError.value =
+      context.error ??
+      (e instanceof Error
+        ? e.message
+        : 'Failed to save trip. Please try again.')
+  }
+}
 </script>
 
 <template>
-  <div class="relative flex h-full flex-col">
-    <!-- Loading state -->
-    <div v-if="context.loading" class="flex flex-1 items-center justify-center">
-      <div class="w-full max-w-md space-y-4 px-4">
-        <div class="h-6 w-2/3 animate-pulse rounded bg-gray-200" />
-        <div class="h-4 w-full animate-pulse rounded bg-gray-200" />
-        <div class="h-4 w-5/6 animate-pulse rounded bg-gray-200" />
-        <div class="h-4 w-3/4 animate-pulse rounded bg-gray-200" />
-      </div>
-    </div>
-
-    <!-- Error state -->
+  <div class="trip-detail">
+    <!-- Full-viewport map -->
+    <TripMapSurface
+      v-if="context.isLoaded && context.trip"
+      class="trip-detail__map"
+      :trip-id="context.trip.id"
+      :trip-name="context.trip.name"
+      :destinations="context.destinations"
+      :trip-end-date="context.trip.end_date"
+      :sheet-height-px="sheetHeightPx"
+      :guided-drop-enabled="guidedDropEnabled"
+      :show-first-run-overlay="showFirstRunOverlay"
+      :pin-drop-active="pinDrop.active"
+      @pin-drop-destination="handlePinDropDestination"
+      @cancel-pin-drop="pinDrop.deactivate()"
+    />
     <div
-      v-else-if="context.error"
-      class="flex flex-1 items-center justify-center px-4"
+      v-else-if="context.loading"
+      class="trip-detail__loading"
+      aria-live="polite"
     >
-      <div
-        class="w-full max-w-md rounded-lg border border-red-300 bg-red-50 p-6"
-      >
-        <div class="flex items-start gap-3">
-          <svg
-            class="mt-0.5 h-5 w-5 shrink-0 text-red-500"
-            viewBox="0 0 20 20"
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <path
-              fill-rule="evenodd"
-              d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.28 7.22a.75.75 0 00-1.06 1.06L8.94 10l-1.72 1.72a.75.75 0 101.06 1.06L10 11.06l1.72 1.72a.75.75 0 101.06-1.06L11.06 10l1.72-1.72a.75.75 0 00-1.06-1.06L10 8.94 8.28 7.22z"
-              clip-rule="evenodd"
-            />
-          </svg>
-          <div>
-            <h3 class="text-sm font-medium text-red-800">
-              Failed to load trip
-            </h3>
-            <p class="mt-1 text-sm text-red-700">{{ context.error }}</p>
-          </div>
-        </div>
-      </div>
+      Loading trip…
+    </div>
+    <div v-else-if="context.error" class="trip-detail__error" role="alert">
+      {{ context.error }}
+    </div>
+    <div
+      v-if="pinDropError"
+      class="trip-detail__pin-drop-error"
+      role="alert"
+      aria-live="polite"
+    >
+      {{ pinDropError }}
+    </div>
+    <div
+      v-if="addDayError"
+      class="trip-detail__add-day-error"
+      role="alert"
+      aria-live="polite"
+    >
+      {{ addDayError }}
+    </div>
+    <div
+      v-if="scaffoldError"
+      class="trip-detail__follow-up-error"
+      role="alert"
+      aria-live="polite"
+    >
+      {{ scaffoldError }}
+    </div>
+    <div
+      v-if="assignPinError"
+      class="trip-detail__follow-up-error"
+      role="alert"
+      aria-live="polite"
+    >
+      {{ assignPinError }}
     </div>
 
-    <!-- Loaded state -->
-    <div v-else-if="context.isLoaded" class="flex min-h-0 flex-1 flex-col">
-      <div
-        ref="contentScrollEl"
-        class="min-h-0 flex-1 overflow-y-auto"
-        :style="{ paddingBottom: contentPaddingBottom }"
-      >
-        <header
-          class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200/80 bg-white/90 px-4 py-4"
-        >
-          <div>
-            <p
-              class="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500"
-            >
-              Trip Detail
-            </p>
-            <h1 class="text-2xl font-semibold text-slate-900">
-              {{ tripTitle }}
-            </h1>
-            <p class="mt-1 text-sm text-slate-600">{{ tripSummary }}</p>
-          </div>
+    <!-- Parchment banner (top-left overlay) -->
+    <header
+      class="trip-detail__banner trip-detail__banner--tappable"
+      :aria-label="`Trip ${tripTitle} — tap to edit`"
+      tabindex="0"
+      role="button"
+      @click="openEditModal"
+      @keydown.enter="openEditModal"
+      @keydown.space.prevent="openEditModal"
+    >
+      <p class="trip-detail__banner-eyebrow">Field journal</p>
+      <h1 class="trip-detail__banner-title">{{ tripTitle }}</h1>
+      <p v-if="tripRangeLabel" class="trip-detail__banner-range mono">
+        {{ tripRangeLabel }}
+      </p>
+    </header>
 
-          <div
-            class="flex items-center gap-2"
-          >
-            <router-link
-              class="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-slate-300 hover:text-slate-900"
-              :to="{ name: 'bookings', params: { slug } }"
-            >
-              Bookings
-            </router-link>
-            <div class="inline-flex rounded-full border border-slate-200 bg-slate-50 p-1">
-              <button
-                type="button"
-                class="rounded-full px-4 py-2 text-sm font-medium transition-colors"
-                data-view-mode="cards"
-                :aria-pressed="viewMode === 'cards'"
-                :class="
-                  viewMode === 'cards'
-                    ? 'bg-slate-900 text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                "
-                @click="setViewMode('cards')"
-              >
-                Cards
-              </button>
-              <button
-                type="button"
-                class="rounded-full px-4 py-2 text-sm font-medium transition-colors"
-                data-view-mode="list"
-                :aria-pressed="viewMode === 'list'"
-                :class="
-                  viewMode === 'list'
-                    ? 'bg-slate-900 text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                "
-                @click="setViewMode('list')"
-              >
-                List
-              </button>
-            </div>
-          </div>
-        </header>
-
-        <div class="min-h-0 flex-1 px-4 py-4">
-          <DayList
-            v-if="viewMode === 'cards'"
-            :days="context.days"
-            :items-by-day-id="context.itemsByDayId"
-            @select-item="handleSelectItem"
-            @create-item="handleCreateItem"
-          />
-
-          <div v-else class="flex h-full min-h-0 flex-col gap-4">
-            <ItemListFallbackView
-              :days="context.days"
-              :items-by-day-id="context.itemsByDayId"
-              @select-item="handleSelectItem"
-            />
-            <MapResizablePanel>
-              <TripMapSurface
-                v-if="context.trip"
-                :trip-id="context.trip.id"
-                :trip-name="context.trip.name"
-                :destinations="context.destinations"
-                :trip-end-date="context.trip.end_date"
-              />
-            </MapResizablePanel>
-          </div>
-        </div>
-      </div>
-
-      <TimelineStrip
-        v-if="hasTimelineStrip"
-        :days="context.days"
-        :items-by-day-id="context.itemsByDayId"
-        :scroll-target="contentScrollEl"
-        @select-item="handleSelectItem"
+    <div
+      v-if="unscheduledPins.length > 0"
+      class="trip-detail__unscheduled-chip"
+      :style="{ bottom: `${sheetHeightPx + 16}px` }"
+    >
+      <UnscheduledChip
+        :count="unscheduledPins.length"
+        @click="handleOpenUnscheduled"
       />
     </div>
 
-    <!-- Item modal -->
+    <!-- Bottom sheet with free-drag + bucket restore -->
+    <section
+      ref="sheetEl"
+      class="trip-detail__sheet"
+      :class="[`trip-detail__sheet--${sheetBucket}`]"
+      :style="{
+        height: `${sheetHeightPx}px`,
+        transition: isDragging ? 'none' : undefined,
+      }"
+      role="region"
+      aria-label="Trip sheet"
+    >
+      <div
+        class="trip-detail__handle"
+        role="slider"
+        aria-orientation="vertical"
+        tabindex="0"
+        :aria-valuemin="0"
+        :aria-valuemax="100"
+        :aria-valuenow="sheetHeightRatio"
+        aria-label="Drag to resize sheet"
+        @pointerdown="onHandlePointerDown"
+        @keydown.arrow-up.prevent="
+          setSheetBucket(sheetBucket === 'peek' ? 'half' : 'full')
+        "
+        @keydown.arrow-down.prevent="
+          setSheetBucket(sheetBucket === 'full' ? 'half' : 'peek')
+        "
+      >
+        <span class="trip-detail__grip" aria-hidden="true" />
+      </div>
+
+      <nav class="trip-detail__tabs" role="tablist" aria-label="Sheet tabs">
+        <button
+          v-for="tab in ['plan', 'bookings', 'budget'] as const"
+          :id="`sheet-tab-${tab}`"
+          :key="tab"
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === tab"
+          :aria-controls="`sheet-panel-${tab}`"
+          :tabindex="activeTab === tab ? 0 : -1"
+          class="trip-detail__tab"
+          :class="{ 'trip-detail__tab--active': activeTab === tab }"
+          @click="setTab(tab)"
+        >
+          {{ tab }}
+        </button>
+      </nav>
+
+      <div
+        :id="`sheet-panel-${activeTab}`"
+        ref="sheetBodyRef"
+        class="trip-detail__body"
+        role="tabpanel"
+        :aria-labelledby="`sheet-tab-${activeTab}`"
+      >
+        <SheetPlanTab
+          v-if="activeTab === 'plan'"
+          :days="context.days"
+          :items-by-day-id="context.itemsByDayId"
+          :today-id="todayId"
+          :trip-title="tripTitle"
+          :out-of-range-day-count="outOfRangeDayNumbers.length"
+          :unscheduled-pins="unscheduledPins"
+          :assigning-pin-id="assigningPinId"
+          :highlighted-day-numbers="scaffoldedDayNumbers"
+          :is-adding-day="isAddingDay"
+          @create-item="handleCreateItem"
+          @select-item="handleSelectItem"
+          @add-day="handlePlanAddDay"
+          @assign-pin="handleAssignUnscheduledPin"
+        />
+        <SheetBookingsTab
+          v-else-if="activeTab === 'bookings'"
+          :bookings="bookingRows"
+          :currency="displayCurrency"
+        />
+        <SheetBudgetTab
+          v-else-if="activeTab === 'budget'"
+          :spent="budgetSpent"
+          :currency="displayCurrency"
+          :categories="budgetCategories"
+        />
+      </div>
+    </section>
+
     <ItemModal
       v-if="showModal"
-      :item="selectedItem"
+      :item="modalItem"
       :mode="modalMode"
       :day-id="modalDayId"
       :days="context.days"
-      @close="handleModalClose"
+      @close="closeModal"
     />
 
-    <!-- FAB: create item without pre-filled day -->
-    <button
-      v-if="context.isLoaded"
-      class="absolute right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-indigo-600 text-white shadow-lg transition-colors hover:bg-indigo-700"
-      aria-label="Add item"
-      :style="{ bottom: fabBottom }"
-      @click="handleCreateItemFab"
-    >
-      <span class="text-2xl leading-none">+</span>
-    </button>
+    <NewTripModal
+      :open="showEditModal"
+      mode="edit"
+      :initial-values="editInitialValues"
+      :error-message="editError"
+      @close="closeEditModal"
+      @submit="handleEditSubmit"
+    />
   </div>
 </template>
+
+<style scoped>
+.trip-detail {
+  position: relative;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  color: var(--color-ink);
+}
+
+.trip-detail__map {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.trip-detail__loading,
+.trip-detail__error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-ink-dim);
+  font-family: var(--font-body);
+}
+
+.trip-detail__error {
+  color: var(--color-accent-danger);
+}
+
+.trip-detail__pin-drop-error,
+.trip-detail__add-day-error {
+  position: absolute;
+  top: 88px;
+  left: 12px;
+  right: 12px;
+  z-index: 4;
+  padding: 12px 14px;
+  border: 1px solid var(--color-accent-danger);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+  color: var(--color-accent-danger);
+  font-family: var(--font-body);
+}
+
+.trip-detail__follow-up-error {
+  position: absolute;
+  top: 144px;
+  left: 12px;
+  right: 12px;
+  z-index: 4;
+  padding: 12px 14px;
+  border: 1px solid var(--color-accent-danger);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+  color: var(--color-accent-danger);
+  font-family: var(--font-body);
+}
+
+.trip-detail__banner {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  max-width: 60%;
+  background: var(--color-surface);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-paper);
+  padding: 10px 14px 12px;
+  box-shadow: var(--shadow-sm);
+  font-family: var(--font-body);
+}
+
+.trip-detail__banner--tappable {
+  cursor: pointer;
+  transition:
+    box-shadow 160ms ease,
+    border-color 160ms ease;
+}
+
+.trip-detail__banner--tappable:hover {
+  border-color: var(--color-accent-primary);
+  box-shadow: var(--shadow-md);
+}
+
+.trip-detail__banner--tappable:focus-visible {
+  outline: 2px solid var(--color-accent-primary);
+  outline-offset: 2px;
+}
+
+.trip-detail__banner-eyebrow {
+  margin: 0;
+  font-size: var(--text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-ink-dim);
+}
+
+.trip-detail__banner-title {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  color: var(--color-ink);
+}
+
+.trip-detail__banner-range {
+  margin: 4px 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-pencil);
+}
+
+.trip-detail__unscheduled-chip {
+  position: absolute;
+  right: 12px;
+  z-index: 3;
+}
+
+.trip-detail__sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-rule);
+  border-top-left-radius: var(--radius-modal);
+  border-top-right-radius: var(--radius-modal);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  min-height: 64px;
+  transition: height 180ms ease;
+  touch-action: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trip-detail__sheet {
+    transition: none;
+  }
+}
+
+.trip-detail__handle {
+  height: 44px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  touch-action: none;
+}
+
+.trip-detail__handle:active {
+  cursor: grabbing;
+}
+
+.trip-detail__handle:focus-visible {
+  outline: 2px solid var(--color-accent-primary);
+  outline-offset: 2px;
+}
+
+.trip-detail__grip {
+  display: block;
+  width: 40px;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--color-rule);
+}
+
+.trip-detail__tabs {
+  display: flex;
+  border-bottom: 1px dashed var(--color-rule);
+  padding: 0 12px;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.trip-detail__tab {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  padding: 8px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink-dim);
+  cursor: pointer;
+  text-transform: capitalize;
+  border-radius: var(--radius-stamp) var(--radius-stamp) 0 0;
+  min-height: 44px;
+}
+
+.trip-detail__tab:hover {
+  color: var(--color-ink);
+}
+
+.trip-detail__tab:focus-visible {
+  outline: 2px solid var(--color-accent-primary);
+  outline-offset: 2px;
+}
+
+.trip-detail__tab--active {
+  color: var(--color-accent-primary);
+  box-shadow: inset 0 2px 0 var(--color-accent-primary);
+}
+
+.trip-detail__body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  touch-action: pan-y;
+  scroll-behavior: smooth;
+}
+</style>

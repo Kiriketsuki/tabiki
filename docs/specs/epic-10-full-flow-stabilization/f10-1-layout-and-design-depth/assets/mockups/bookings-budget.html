@@ -1,0 +1,205 @@
+<h2>Where do Bookings and Budget live?</h2>
+<p class="subtitle">B locked, with viewport scrubber. Next: Bookings (flights, hotels, tickets) and Budget (costs, spend) — are they part of the same sheet as Plan, or do they have their own surfaces?</p>
+
+<style>
+  .frame { width: 240px; height: 480px; border: 3px solid oklch(0.3 0.04 60); border-radius: 22px; overflow: hidden; position: relative; background: oklch(0.95 0.018 75); box-shadow: 0 6px 18px oklch(0.2 0.04 60 / 0.2); margin: 0 auto; }
+  .map-bg { position: absolute; inset: 0; background:
+    radial-gradient(oklch(0.5 0.04 80 / 0.15) 1px, transparent 1.4px) 0 0/12px 12px,
+    linear-gradient(135deg, oklch(0.82 0.04 145 / 0.35), oklch(0.8 0.04 80 / 0.4) 40%, oklch(0.85 0.04 230 / 0.3));
+  }
+  .banner { position: absolute; top: 8px; left: 8px; background: oklch(0.98 0.012 75); border: 1px solid oklch(0.7 0.04 75 / 0.5); border-radius: 3px; padding: 3px 6px; font: 600 8px Georgia, serif; color: oklch(0.22 0.05 60); }
+  .rosette { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; border-radius: 50%; background: oklch(0.98 0.012 75); border: 1px solid oklch(0.55 0.15 55); font: 700 7px Georgia, serif; color: oklch(0.55 0.15 55); display: flex; align-items: center; justify-content: center; }
+  .pin { position: absolute; width: 12px; height: 12px; margin-left: -6px; margin-top: -12px; }
+  .pin::before { content: ''; position: absolute; inset: 0; background: oklch(0.55 0.15 55); border: 1.5px solid white; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 40px; height: 340px; background: oklch(0.98 0.012 75); border-top: 1px solid oklch(0.7 0.04 75 / 0.5); border-top-left-radius: 10px; border-top-right-radius: 10px; box-shadow: 0 -3px 10px oklch(0.2 0.05 60 / 0.12); padding: 6px 12px; box-sizing: border-box; overflow: hidden; }
+  .grab { width: 28px; height: 3px; background: oklch(0.55 0.06 55 / 0.5); border-radius: 2px; margin: 0 auto 6px; }
+  .sheet-tabs { display: flex; gap: 4px; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid oklch(0.85 0.02 75); }
+  .sheet-tabs span { font: 600 9px 'Source Sans 3', sans-serif; color: oklch(0.5 0.04 70); padding: 2px 4px; cursor: pointer; }
+  .sheet-tabs .on { color: oklch(0.55 0.15 55); border-bottom: 2px solid oklch(0.55 0.15 55); margin-bottom: -7px; padding-bottom: 6px; }
+
+  .scrubber { display: flex; align-items: center; gap: 4px; font: 8px 'JetBrains Mono', monospace; color: oklch(0.45 0.04 70); padding: 3px 5px; background: oklch(0.93 0.015 75); border: 1px solid oklch(0.85 0.02 75); border-radius: 3px; margin-bottom: 6px; }
+  .scrubber .zoom { margin-left: auto; font-weight: 700; color: oklch(0.22 0.05 60); }
+
+  .daystrip { position: relative; padding-left: 8px; }
+  .ink { position: absolute; left: 2px; top: 2px; bottom: 2px; width: 1.2px; background: oklch(0.22 0.05 60); }
+  .seg { display: flex; align-items: center; gap: 5px; font: 9px 'Source Sans 3', sans-serif; color: oklch(0.3 0.04 60); padding: 2px 0; }
+  .day-head { font: 600 9px Georgia, serif; color: oklch(0.22 0.05 60); margin-top: 4px; }
+  .day-head.today { color: oklch(0.55 0.15 55); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; }
+  .dot.food { background: oklch(0.55 0.15 55); } .dot.site { background: oklch(0.5 0.12 145); } .dot.move { background: oklch(0.5 0.13 250); } .dot.stay { background: oklch(0.5 0.06 55); }
+  .time { font-family: 'JetBrains Mono', monospace; font-size: 8px; color: oklch(0.5 0.05 250); }
+
+  .booking-row { display: grid; grid-template-columns: 18px 1fr auto; gap: 6px; align-items: center; padding: 5px 0; border-bottom: 1px dashed oklch(0.75 0.04 75 / 0.4); font: 9px 'Source Sans 3', sans-serif; color: oklch(0.3 0.04 60); }
+  .booking-row .ic { font-family: Georgia, serif; font-size: 11px; color: oklch(0.5 0.06 55); text-align: center; }
+  .booking-row .meta { font: 8px 'JetBrains Mono', monospace; color: oklch(0.45 0.04 70); }
+  .booking-row .sum { font: 600 9px 'JetBrains Mono', monospace; color: oklch(0.5 0.14 25); }
+
+  .budget-bar { height: 10px; background: oklch(0.9 0.015 75); border: 1px solid oklch(0.75 0.04 75 / 0.5); border-radius: 2px; overflow: hidden; margin: 3px 0 4px; }
+  .budget-bar .fill { height: 100%; background: oklch(0.55 0.15 55 / 0.7); }
+  .budget-row { display: flex; justify-content: space-between; font: 9px 'Source Sans 3', sans-serif; color: oklch(0.3 0.04 60); padding: 3px 0; }
+  .budget-row .num { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: oklch(0.22 0.05 60); }
+
+  .tab-bar { position: absolute; bottom: 0; left: 0; right: 0; height: 40px; background: oklch(0.98 0.012 75); border-top: 1px solid oklch(0.7 0.04 75 / 0.5); display: grid; grid-template-columns: 1fr 56px 1fr; }
+  .tab-bar .g { display: flex; align-items: center; justify-content: center; font: 8px 'Source Sans 3', sans-serif; color: oklch(0.5 0.04 70); }
+  .tab-bar .active { color: oklch(0.55 0.15 55); font-weight: 600; }
+  .fab { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); width: 32px; height: 32px; background: oklch(0.55 0.15 55); border: 3px solid oklch(0.98 0.012 75); border-radius: 50%; color: white; font: 600 16px sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 5px oklch(0.2 0.05 60 / 0.3); }
+
+  .trio { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-top: 10px; }
+  .trio > div { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .label { font: 600 8px 'JetBrains Mono', monospace; letter-spacing: 0.1em; color: oklch(0.55 0.15 55); }
+
+  .options { display: block; margin-top: 20px; }
+  .option { cursor: pointer; border-radius: 8px; padding: 14px; margin-bottom: 18px; transition: background 0.15s; }
+  .option:hover { background: rgba(0,0,0,0.03); }
+  .option.selected { background: oklch(0.55 0.15 55 / 0.12); outline: 2px solid oklch(0.55 0.15 55); }
+  .option h3 { text-align: center; font: 600 15px Georgia, serif; color: oklch(0.22 0.05 60); margin: 0 0 4px; }
+  .option p { text-align: center; font: 12px 'Source Sans 3', sans-serif; color: oklch(0.45 0.04 70); margin: 0 0 12px; }
+  .pros-cons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; font: 11px 'Source Sans 3', sans-serif; }
+  .pros-cons ul { margin: 2px 0 0 16px; padding: 0; color: oklch(0.35 0.04 60); line-height: 1.4; }
+  .pros-cons h4 { font: 600 10px Georgia, serif; color: oklch(0.22 0.05 60); margin: 0; }
+</style>
+
+<div class="options">
+
+  <!-- Option A: tabs inside sheet -->
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <h3>A · Three tabs inside the same sheet</h3>
+    <p>One trip = one sheet. Tabs <strong>Plan · Bookings · Budget</strong> switch the sheet's content. Map stays behind for all three. No route changes.</p>
+    <div class="trio">
+      <div><div class="label">PLAN</div>
+        <div class="frame">
+          <div class="map-bg"></div><div class="banner">Japan · Sep 2026</div><div class="rosette">N</div>
+          <div class="pin" style="top: 30%; left: 40%;"></div>
+          <div class="sheet">
+            <div class="grab"></div>
+            <div class="sheet-tabs"><span class="on">Plan</span><span>Bookings</span><span>Budget</span></div>
+            <div class="scrubber">D3 · 06:00 → 18:00<span class="zoom">− 1d +</span></div>
+            <div class="daystrip"><div class="ink"></div>
+              <div class="day-head">Day 2 · Mon</div>
+              <div class="seg"><span class="dot site"></span><span class="time">19:00</span> Gion evening</div>
+              <div class="day-head today">Day 3 · Tue ← today</div>
+              <div class="seg"><span class="dot site"></span><span class="time">08:00</span> Fushimi Inari</div>
+              <div class="seg"><span class="dot food"></span><span class="time">11:30</span> Nishiki lunch</div>
+              <div class="day-head">Day 4 · Wed</div>
+              <div class="seg"><span class="dot move"></span><span class="time">09:00</span> Train → Osaka</div>
+            </div>
+          </div>
+          <div class="tab-bar"><div class="g active">Trips</div><div><div class="fab">+</div></div><div class="g">Settings</div></div>
+        </div>
+      </div>
+      <div><div class="label">BOOKINGS</div>
+        <div class="frame">
+          <div class="map-bg"></div><div class="banner">Japan · Sep 2026</div><div class="rosette">N</div>
+          <div class="pin" style="top: 30%; left: 40%;"></div>
+          <div class="sheet">
+            <div class="grab"></div>
+            <div class="sheet-tabs"><span>Plan</span><span class="on">Bookings</span><span>Budget</span></div>
+            <div class="booking-row"><div class="ic">✈</div><div>ANA NH211<div class="meta">Sep 3 · LHR → HND</div></div><div class="sum">£620</div></div>
+            <div class="booking-row"><div class="ic">⌂</div><div>Kyoto Machiya<div class="meta">Sep 5–8 · 3 nights</div></div><div class="sum">£480</div></div>
+            <div class="booking-row"><div class="ic">⇞</div><div>JR Pass 7d<div class="meta">Sep 5 activate</div></div><div class="sum">£240</div></div>
+            <div class="booking-row"><div class="ic">✦</div><div>Teamlab tix<div class="meta">Sep 16 · 14:00</div></div><div class="sum">£68</div></div>
+            <div style="margin-top: 6px; font: 600 10px Georgia, serif; color: oklch(0.22 0.05 60); text-align: right;">Total · <span style="font-family: 'JetBrains Mono', monospace;">£1,408</span></div>
+          </div>
+          <div class="tab-bar"><div class="g active">Trips</div><div><div class="fab">+</div></div><div class="g">Settings</div></div>
+        </div>
+      </div>
+      <div><div class="label">BUDGET</div>
+        <div class="frame">
+          <div class="map-bg"></div><div class="banner">Japan · Sep 2026</div><div class="rosette">N</div>
+          <div class="pin" style="top: 30%; left: 40%;"></div>
+          <div class="sheet">
+            <div class="grab"></div>
+            <div class="sheet-tabs"><span>Plan</span><span>Bookings</span><span class="on">Budget</span></div>
+            <div style="font: 600 10px Georgia, serif; color: oklch(0.22 0.05 60); margin-bottom: 4px;">£1,820 of £2,400</div>
+            <div class="budget-bar"><div class="fill" style="width: 76%;"></div></div>
+            <div class="budget-row"><span>Flights</span><span class="num">£620</span></div>
+            <div class="budget-row"><span>Lodging</span><span class="num">£480</span></div>
+            <div class="budget-row"><span>Transport</span><span class="num">£240</span></div>
+            <div class="budget-row"><span>Food · daily</span><span class="num">£35/d</span></div>
+            <div class="budget-row"><span>Activities</span><span class="num">£180</span></div>
+            <div class="budget-row"><span>Remaining</span><span class="num" style="color: oklch(0.5 0.12 145);">£580</span></div>
+          </div>
+          <div class="tab-bar"><div class="g active">Trips</div><div><div class="fab">+</div></div><div class="g">Settings</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="pros-cons">
+      <div><h4>Pros</h4><ul><li>One trip = one screen. Always.</li><li>Map context never lost.</li><li>Fewer routes, simpler mental model.</li></ul></div>
+      <div><h4>Cons</h4><ul><li>Budget screen competes with map for attention.</li><li>Sheet has to hold three unrelated UIs.</li></ul></div>
+    </div>
+  </div>
+
+  <!-- Option B: interleaved -->
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <h3>B · Interleaved — bookings + costs appear inside the timeline</h3>
+    <p>Only <strong>one</strong> sheet surface: Plan. Bookings appear as <em>items in the day strip</em> (flight rows, hotel blocks, tickets). Budget is a collapsible footer inside Plan. No separate tabs.</p>
+    <div class="trio">
+      <div><div class="label">SHEET · HALF</div>
+        <div class="frame">
+          <div class="map-bg"></div><div class="banner">Japan · Sep 2026</div><div class="rosette">N</div>
+          <div class="pin" style="top: 30%; left: 40%;"></div>
+          <div class="sheet">
+            <div class="grab"></div>
+            <div class="scrubber">Whole trip · 14 days<span class="zoom">− wk +</span></div>
+            <div class="daystrip"><div class="ink"></div>
+              <div class="day-head">Day 1 · Sat</div>
+              <div class="seg"><span class="dot move"></span><span class="time">22:00</span> ✈ ANA NH211 · LHR→HND</div>
+              <div class="day-head">Day 2 · Sun</div>
+              <div class="seg"><span class="dot stay"></span><span class="time">16:00</span> ⌂ Shibuya hotel (2n)</div>
+              <div class="seg"><span class="dot food"></span><span class="time">19:00</span> Izakaya</div>
+              <div class="day-head today">Day 3 · Tue ← today</div>
+              <div class="seg"><span class="dot site"></span><span class="time">08:00</span> Fushimi Inari</div>
+              <div class="seg"><span class="dot move"></span><span class="time">10:30</span> ⇞ Shinkansen</div>
+              <div class="seg"><span class="dot stay"></span><span class="time">15:00</span> ⌂ Kyoto Machiya (3n)</div>
+            </div>
+            <div style="margin-top: 6px; padding-top: 5px; border-top: 1px dashed oklch(0.75 0.04 75 / 0.5); display: flex; justify-content: space-between; font: 9px 'Source Sans 3', sans-serif;">
+              <span style="color: oklch(0.45 0.04 70);">Spent so far</span>
+              <span style="font-family: 'JetBrains Mono', monospace; color: oklch(0.22 0.05 60);">£1,408 / £2,400</span>
+            </div>
+          </div>
+          <div class="tab-bar"><div class="g active">Trips</div><div><div class="fab">+</div></div><div class="g">Settings</div></div>
+        </div>
+      </div>
+      <div><div class="label">TAPPED ITEM</div>
+        <div class="frame">
+          <div class="map-bg"></div><div class="banner">Japan · Sep 2026</div><div class="rosette">N</div>
+          <div class="pin" style="top: 30%; left: 40%;"></div>
+          <div class="sheet" style="height: 280px;">
+            <div class="grab"></div>
+            <div style="font: 600 11px Georgia, serif; color: oklch(0.22 0.05 60);">⌂ Kyoto Machiya</div>
+            <div style="font: 8px 'JetBrains Mono', monospace; color: oklch(0.45 0.04 70); margin-top: 2px;">Day 3 · 15:00 check-in · 3 nights</div>
+            <div class="booking-row"><div class="ic">¥</div><div>Paid · Booking.com<div class="meta">#BK-8823</div></div><div class="sum">£480</div></div>
+            <div style="margin-top: 6px; font: 9px 'Source Sans 3', sans-serif; color: oklch(0.3 0.04 60); line-height: 1.4;">Arrive between 15:00 and 20:00. Self check-in via lockbox. Code sent Sep 4.</div>
+            <div style="margin-top: 8px; font: 600 9px 'Source Sans 3', sans-serif; color: oklch(0.55 0.15 55); text-transform: uppercase; letter-spacing: 0.08em;">Attached</div>
+            <div style="font: 9px 'Source Sans 3', sans-serif; color: oklch(0.3 0.04 60); padding: 3px 0;">📄 Confirmation.pdf · 📍 Pinned on map</div>
+          </div>
+          <div class="tab-bar"><div class="g active">Trips</div><div><div class="fab">+</div></div><div class="g">Settings</div></div>
+        </div>
+      </div>
+      <div><div class="label">BUDGET EXPANDED</div>
+        <div class="frame">
+          <div class="map-bg"></div><div class="banner">Japan · Sep 2026</div><div class="rosette">N</div>
+          <div class="pin" style="top: 30%; left: 40%;"></div>
+          <div class="sheet">
+            <div class="grab"></div>
+            <div style="font: 600 10px Georgia, serif; color: oklch(0.22 0.05 60); margin-bottom: 4px;">Budget · £1,820 / £2,400</div>
+            <div class="budget-bar"><div class="fill" style="width: 76%;"></div></div>
+            <div class="budget-row"><span>Flights</span><span class="num">£620</span></div>
+            <div class="budget-row"><span>Lodging</span><span class="num">£480</span></div>
+            <div class="budget-row"><span>Transport</span><span class="num">£240</span></div>
+            <div class="budget-row"><span>Activities</span><span class="num">£180</span></div>
+            <div style="text-align: center; font: 9px 'Source Sans 3', sans-serif; color: oklch(0.55 0.15 55); margin-top: 6px;">▲ collapse · back to plan</div>
+          </div>
+          <div class="tab-bar"><div class="g active">Trips</div><div><div class="fab">+</div></div><div class="g">Settings</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="pros-cons">
+      <div><h4>Pros</h4><ul><li>Bookings sit next to the day they affect.</li><li>One timeline, no mode-switching.</li><li>Closest to a paper trip journal.</li></ul></div>
+      <div><h4>Cons</h4><ul><li>Hard to see "all bookings" at once.</li><li>Budget breakdown hidden behind a gesture.</li></ul></div>
+    </div>
+  </div>
+
+</div>
+
+<p class="subtitle" style="margin-top: 20px;">A keeps Bookings/Budget as dedicated sheet tabs (like today's routes, just on one screen). B dissolves them into the timeline. Which reads more true to how <em>you</em> plan a trip?</p>
