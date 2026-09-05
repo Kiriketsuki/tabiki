@@ -100,7 +100,9 @@ function buildPhotoUrl(photo: FoursquarePhoto | undefined): string | undefined {
   return `${photo.prefix}${width}x${height}${photo.suffix}`
 }
 
-function buildHoursDisplay(hours: FoursquareHours | undefined): PoiHours | undefined {
+function buildHoursDisplay(
+  hours: FoursquareHours | undefined,
+): PoiHours | undefined {
   if (!hours) return undefined
   const display = Array.isArray(hours.display)
     ? hours.display.filter((line) => line.trim().length > 0).join(' · ')
@@ -111,11 +113,7 @@ function buildHoursDisplay(hours: FoursquareHours | undefined): PoiHours | undef
   return {
     open_now: Boolean(hours.open_now),
     display:
-      display.length > 0
-        ? display
-        : hours.open_now
-          ? 'Open now'
-          : 'Closed now',
+      display.length > 0 ? display : hours.open_now ? 'Open now' : 'Closed now',
   }
 }
 
@@ -138,7 +136,10 @@ function buildCategories(
     .filter((category): category is PoiCategory => category !== null)
 }
 
-function buildTips(tips: readonly FoursquareTipResult[] | undefined, fsqId: string): PoiTip[] {
+function buildTips(
+  tips: readonly FoursquareTipResult[] | undefined,
+  fsqId: string,
+): PoiTip[] {
   return (tips ?? [])
     .map<PoiTip | null>((tip, index) => {
       const text = tip.text?.trim()
@@ -152,7 +153,10 @@ function buildTips(tips: readonly FoursquareTipResult[] | undefined, fsqId: stri
     .filter((tip): tip is PoiTip => tip !== null)
 }
 
-function isMatchByName(result: FoursquareSearchResult, queryName: string): boolean {
+function isMatchByName(
+  result: FoursquareSearchResult,
+  queryName: string,
+): boolean {
   const normalizedResult = normalizeText(result.name ?? '')
   const normalizedQuery = normalizeText(queryName)
   if (!normalizedResult || !normalizedQuery) return false
@@ -217,7 +221,9 @@ function chooseBestResult(
 }
 
 function buildQueryName(pin: PersistedPin, queryName?: string | null): string {
-  return queryName?.trim() || pin.location.name?.trim() || pin.poi_data?.name || ''
+  return (
+    queryName?.trim() || pin.location.name?.trim() || pin.poi_data?.name || ''
+  )
 }
 
 function buildPhotoUrlFromResult(
@@ -260,17 +266,22 @@ function enrichFromResult(
   tips: readonly PoiTip[],
 ): PoiEnrichment {
   const fsqId = result.fsq_id ?? pin.location.place_id ?? pin.id
-  const name = result.name?.trim() || pin.location.name || pin.poi_data?.name || fsqId
+  const name =
+    result.name?.trim() || pin.location.name || pin.poi_data?.name || fsqId
 
   return {
     fsq_id: fsqId,
     name,
     categories: buildCategories(result.categories),
     ...(typeof result.rating === 'number' ? { rating: result.rating } : {}),
-    ...(typeof result.price === 'number' && result.price >= 1 && result.price <= 4
+    ...(typeof result.price === 'number' &&
+    result.price >= 1 &&
+    result.price <= 4
       ? { price: result.price as 1 | 2 | 3 | 4 }
       : {}),
-    ...(buildHoursDisplay(result.hours) ? { hours: buildHoursDisplay(result.hours) } : {}),
+    ...(buildHoursDisplay(result.hours)
+      ? { hours: buildHoursDisplay(result.hours) }
+      : {}),
     ...(buildPhotoUrlFromResult(result)
       ? { photo_url: buildPhotoUrlFromResult(result) }
       : {}),
@@ -351,7 +362,11 @@ export class FoursquarePoiSource implements PoiDataSource {
         readonly results?: readonly FoursquareSearchResult[]
       }
 
-      const bestResult = chooseBestResult(searchPayload.results ?? [], pin, query)
+      const bestResult = chooseBestResult(
+        searchPayload.results ?? [],
+        pin,
+        query,
+      )
       if (!bestResult?.fsq_id) {
         return pin.poi_data ?? null
       }

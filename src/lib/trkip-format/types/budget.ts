@@ -1,4 +1,9 @@
-export type TrkipBudgetCategory = 'flights' | 'hotels' | 'food' | 'activities' | 'misc'
+export type TrkipBudgetCategory =
+  | 'flights'
+  | 'hotels'
+  | 'food'
+  | 'activities'
+  | 'misc'
 
 export interface TrkipBudgetCategoryAllocation {
   readonly category: TrkipBudgetCategory

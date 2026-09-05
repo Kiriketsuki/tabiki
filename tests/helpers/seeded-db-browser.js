@@ -1,4 +1,4 @@
-(() => {
+;(() => {
   const config = window.__trkip_e2e_seed__
   if (!config) {
     return
@@ -57,9 +57,9 @@
   function compareTextValue(value) {
     if (typeof value === 'string') return value
     if (
-      typeof value === 'number'
-      || typeof value === 'boolean'
-      || typeof value === 'bigint'
+      typeof value === 'number' ||
+      typeof value === 'boolean' ||
+      typeof value === 'bigint'
     ) {
       return String(value)
     }
@@ -180,8 +180,8 @@
     if (tableName === 'booking_item_links') {
       return rows.some(
         (existing) =>
-          existing.booking_id === row.booking_id
-          && existing.item_id === row.item_id,
+          existing.booking_id === row.booking_id &&
+          existing.item_id === row.item_id,
       )
     }
 
@@ -240,7 +240,10 @@
       tables[tableName] = []
     }
 
-    if (/^INSERT\s+OR\s+IGNORE/i.test(sql) && hasDuplicate(tables, tableName, row)) {
+    if (
+      /^INSERT\s+OR\s+IGNORE/i.test(sql) &&
+      hasDuplicate(tables, tableName, row)
+    ) {
       return
     }
 

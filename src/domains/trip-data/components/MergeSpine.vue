@@ -72,7 +72,10 @@ function interleaved(): SidedItem[] {
       </div>
       <div
         class="text-[length:var(--text-xs)] font-semibold text-center"
-        style="color: var(--color-accent-decorative); font-family: var(--font-body)"
+        style="
+          color: var(--color-accent-decorative);
+          font-family: var(--font-body);
+        "
       >
         Incoming
       </div>

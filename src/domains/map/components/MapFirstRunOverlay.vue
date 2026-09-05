@@ -1,7 +1,13 @@
 <script setup lang="ts">
-defineProps<{
-  visible: boolean;
-}>();
+withDefaults(
+  defineProps<{
+    visible: boolean
+    bottomOffsetPx?: number
+  }>(),
+  {
+    bottomOffsetPx: 0,
+  },
+)
 </script>
 
 <template>
@@ -16,6 +22,7 @@ defineProps<{
     <div
       v-if="visible"
       class="map-first-run-overlay"
+      :style="{ bottom: `${Math.max(0, bottomOffsetPx)}px` }"
       aria-hidden="true"
     >
       <div class="map-first-run-overlay__inner">
@@ -92,7 +99,8 @@ defineProps<{
 }
 
 @keyframes crosshair-pulse {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 1;
     transform: scale(1);
   }

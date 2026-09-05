@@ -21,7 +21,12 @@ const makeDays = () => [
     dateISO: '2026-07-01',
     label: 'Day 1',
     items: [
-      makeItem({ id: 'i-1', day_id: 'day-1', name: 'Hike', time_start: '08:00' }),
+      makeItem({
+        id: 'i-1',
+        day_id: 'day-1',
+        name: 'Hike',
+        time_start: '08:00',
+      }),
     ],
   },
   {
@@ -29,7 +34,12 @@ const makeDays = () => [
     dateISO: '2026-07-02',
     label: 'Day 2',
     items: [
-      makeItem({ id: 'i-2', day_id: 'day-2', name: 'Beach', time_start: '10:00' }),
+      makeItem({
+        id: 'i-2',
+        day_id: 'day-2',
+        name: 'Beach',
+        time_start: '10:00',
+      }),
     ],
   },
 ]

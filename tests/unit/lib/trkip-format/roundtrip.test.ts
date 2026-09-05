@@ -240,7 +240,9 @@ describe('budget round-trip', () => {
   it('parses a trip without a budget block without emitting an unknown-field warning', () => {
     const result = parseTrip(TRIP_RAW)
     expect(result.data?.budget).toBeUndefined()
-    const budgetWarning = result.validation.warnings.find((w) => w.field === 'budget')
+    const budgetWarning = result.validation.warnings.find(
+      (w) => w.field === 'budget',
+    )
     expect(budgetWarning).toBeUndefined()
   })
 })

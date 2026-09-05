@@ -7,6 +7,7 @@
 **Problem**: Once a trip transitions from planning to execution, the planner becomes a static reference document. There is no "active mode" that surfaces what matters right now -- the next stop, how far away it is, quick adjustments for delays. Travellers currently alt-tab between their itinerary, maps, and photo apps.
 
 **Out of Scope**:
+
 - Group/companion location sharing (Epic 8: Sharing & Community)
 - Cloud sync queue processing (Epic 7: Cloud Sync -- F7.6 drains the outbox this epic creates)
 - Live expense tracking UI (F5.6 -- architecturally adjacent, built as companion feature in the budget domain)
@@ -23,17 +24,18 @@
 
 ## Open Questions
 
-| # | Question | Raised By | Resolved |
-|:--|:---------|:----------|:---------|
-| 1 | Should haversine distance show walking time only, or offer walk/drive/transit estimates? | Brainstorm | [x] Walking only (no routing API call) |
-| 2 | What is the max photo size before compression? | Spec | [x] 10 MB cap, compress/resize to ~1 MB target |
-| 3 | Should the outbox table store the full mutation payload or a reference to the affected row? | Spec | [x] Full mutation payload (simpler replay in F7.6) |
+| #   | Question                                                                                    | Raised By  | Resolved                                           |
+| :-- | :------------------------------------------------------------------------------------------ | :--------- | :------------------------------------------------- |
+| 1   | Should haversine distance show walking time only, or offer walk/drive/transit estimates?    | Brainstorm | [x] Walking only (no routing API call)             |
+| 2   | What is the max photo size before compression?                                              | Spec       | [x] 10 MB cap, compress/resize to ~1 MB target     |
+| 3   | Should the outbox table store the full mutation payload or a reference to the affected row? | Spec       | [x] Full mutation payload (simpler replay in F7.6) |
 
 ---
 
 ## Scope
 
 ### Must-Have
+
 - **F6.1 Trip status transitions**: `activateTrip()` and `completeTrip()` in TripService, auto-activate/complete prompts based on trip dates, manual override. Acceptance: trip status persists to SQLite and the live route becomes accessible only when status is `active`.
 - **F6.2 Map-led live dashboard**: `/trips/:slug/live` route with MapCanvas (top ~45%), spotlight strip (next item + countdown + 3 quick actions), horizontal day chip bar. Acceptance: dashboard renders with live data for today's items, countdown updates every minute.
 - **F6.3 On-the-fly adjustments**: Bottom sheet with skip, delay (30m/1h/custom time picker), and "add stop after" actions. Acceptance: item time_start updates in SQLite and the dashboard reflects the change immediately.
@@ -42,10 +44,12 @@
 - **F6.6 Offline outbox**: `offline_outbox` SQLite table, every live-mode write records to outbox in same transaction. Silent in this epic (no UI indicator). Acceptance: mutations appear in outbox table, app works fully offline.
 
 ### Should-Have
+
 - **Planning mode toggle**: `Plan ↕` button navigates to TripDetailView with sticky "Back to Live" banner. Acceptance: user can flip between live and planning views without data loss.
 - **Location consent sheet with Epic 8 hook**: "Share with companions?" CTA shown but disabled ("coming soon"). Acceptance: consent flow grants location permission, sharing CTA is non-functional but visible.
 
 ### Nice-to-Have
+
 - **Auto-advance spotlight**: when current time passes an item's time_end, spotlight automatically advances to the next item without user interaction.
 - **Haptic feedback on countdown reaching zero**: device vibrates when it's time to leave for the next item.
 
@@ -55,20 +59,21 @@
 
 **Affected Components**:
 
-| Area | Files | Change |
-|:-----|:------|:-------|
-| New domain | `src/domains/live/` (views, stores, services, repositories, components) | Create |
-| Trip services | `src/domains/trip/services/TripService.ts` | Create (new file) |
-| Router | `src/app/router.ts` | Add `/trips/:slug/live` route |
-| Migrations | `src/shared/db/migrations/006-live-trip-tables.ts` | Create |
-| Migration index | `src/shared/db/migrations/index.ts` | Register migration 006 |
-| Map domain | `src/domains/map/components/MapCanvas.vue` | Reuse (no modification) |
-| Itinerary domain | `src/domains/itinerary/components/ItemRow.vue` | Reuse (no modification) |
-| Trip models | `src/domains/trip/models/persisted.ts` | May add `activated_at` field to PersistedTrip |
+| Area             | Files                                                                   | Change                                        |
+| :--------------- | :---------------------------------------------------------------------- | :-------------------------------------------- |
+| New domain       | `src/domains/live/` (views, stores, services, repositories, components) | Create                                        |
+| Trip services    | `src/domains/trip/services/TripService.ts`                              | Create (new file)                             |
+| Router           | `src/app/router.ts`                                                     | Add `/trips/:slug/live` route                 |
+| Migrations       | `src/shared/db/migrations/006-live-trip-tables.ts`                      | Create                                        |
+| Migration index  | `src/shared/db/migrations/index.ts`                                     | Register migration 006                        |
+| Map domain       | `src/domains/map/components/MapCanvas.vue`                              | Reuse (no modification)                       |
+| Itinerary domain | `src/domains/itinerary/components/ItemRow.vue`                          | Reuse (no modification)                       |
+| Trip models      | `src/domains/trip/models/persisted.ts`                                  | May add `activated_at` field to PersistedTrip |
 
 **Data Model Changes**:
 
 New table `offline_outbox`:
+
 ```sql
 CREATE TABLE offline_outbox (
   id TEXT PRIMARY KEY,
@@ -81,6 +86,7 @@ CREATE TABLE offline_outbox (
 ```
 
 New table `item_photos`:
+
 ```sql
 CREATE TABLE item_photos (
   id TEXT PRIMARY KEY,
@@ -99,23 +105,25 @@ CREATE TABLE item_photos (
 ```
 
 Optional column addition to `trips`:
+
 ```sql
 ALTER TABLE trips ADD COLUMN activated_at TEXT;
 ```
 
 **Dependencies**:
+
 - `@capacitor/camera` (Capacitor plugin for native camera -- dev dependency until Phase 2 Capacitor wrap)
 - `@capacitor/geolocation` (Capacitor plugin for GPS -- same phasing)
 - Existing: MapCanvas.vue, AttachmentService (OPFS pattern), BaseRepository
 
 **Risks**:
 
-| Risk | Likelihood | Mitigation |
-|:-----|:-----------|:-----------|
-| Capacitor plugins unavailable in pure PWA mode | High (Phase 1 is PWA) | Web Geolocation API + file input fallbacks already designed |
-| OPFS storage limits on mobile browsers | Medium | Same pattern as booking attachments; 10 MB cap with ~1 MB compression target |
-| setInterval countdown drift on backgrounded tabs | Low | Use `requestAnimationFrame` or `visibilitychange` listener to resync |
-| Outbox table grows unbounded without sync | Low (Epic 7 drains it) | Add created_at index; optionally cap at N entries with FIFO eviction |
+| Risk                                             | Likelihood             | Mitigation                                                                   |
+| :----------------------------------------------- | :--------------------- | :--------------------------------------------------------------------------- |
+| Capacitor plugins unavailable in pure PWA mode   | High (Phase 1 is PWA)  | Web Geolocation API + file input fallbacks already designed                  |
+| OPFS storage limits on mobile browsers           | Medium                 | Same pattern as booking attachments; 10 MB cap with ~1 MB compression target |
+| setInterval countdown drift on backgrounded tabs | Low                    | Use `requestAnimationFrame` or `visibilitychange` listener to resync         |
+| Outbox table grows unbounded without sync        | Low (Epic 7 drains it) | Add created_at index; optionally cap at N entries with FIFO eviction         |
 
 ---
 
@@ -264,32 +272,32 @@ Feature: Live Trip Mode
 
 ## Task Breakdown
 
-| ID    | Task | Priority | Dependencies | Status  |
-|:------|:-----|:---------|:-------------|:--------|
-| T1    | Create `src/domains/live/` domain scaffold (directories, .gitkeep files) | High | None | pending |
-| T1.1  | Create migration 006: `offline_outbox` + `item_photos` tables + `trips.activated_at` column | High | None | pending |
-| T1.2  | Register migration 006 in `src/shared/db/migrations/index.ts` | High | T1.1 | pending |
-| T2    | Create `TripService` with `activateTrip()` / `completeTrip()` in `src/domains/trip/services/` | High | T1.1 | pending |
-| T2.1  | Add auto-activate/complete prompt logic (banner component + date comparison) | High | T2 | pending |
-| T3    | Create `LiveTripStore` (Pinia) -- mode toggle, location state, current item tracking | High | T1 | pending |
-| T4    | Create `LocationService` wrapping Capacitor/Web Geolocation API | High | None | pending |
-| T4.1  | Create `LocationConsentSheet.vue` with permission flow + Epic 8 sharing hook | Med | T4 | pending |
-| T5    | Create `LiveDashboardView.vue` with map-led layout (route registration) | High | T3, T4 | pending |
-| T5.1  | Create spotlight strip component (next item, countdown, quick actions) | High | T5 | pending |
-| T5.2  | Create day chip bar component (horizontal scroll, done/active/future states) | High | T5 | pending |
-| T5.3  | Wire map panel (reuse MapCanvas.vue, add position dot + destination pin + route line) | High | T5, T4 | pending |
-| T6    | Create adjustment bottom sheet (skip, delay, add stop) | High | T5.1, T5.2 | pending |
-| T6.1  | Implement time nudge picker (30m / 1h / custom HH:MM) | Med | T6 | pending |
-| T7    | Create `PhotoCaptureService` wrapping Capacitor Camera + web fallback | High | None | pending |
-| T7.1  | Create `ItemPhotoRepository` for `item_photos` table | High | T1.1, T7 | pending |
-| T7.2  | Create `PhotoCapture.vue` component + integration with spotlight/chip actions | Med | T7, T7.1 | pending |
-| T8    | Create `OfflineOutboxRepository` + transaction integration | High | T1.1 | pending |
-| T8.1  | Wire outbox writes into all live-mode mutations (adjust, skip, add stop, photo) | High | T8, T6, T7 | pending |
-| T9    | Create planning mode toggle (Plan button + "Back to Live" banner in TripDetailView) | Med | T5 | pending |
-| T10   | Add route guard: redirect `/trips/:slug/live` to trip detail when status !== 'active' | Med | T2, T5 | pending |
-| T11   | Write unit tests for TripService, LocationService, OfflineOutboxRepository | High | T2, T4, T8 | pending |
-| T12   | Write component tests for LiveDashboardView, spotlight, chip bar, adjustment sheet | High | T5, T6 | pending |
-| T13   | Write Playwright E2E for full live mode flow (activate → dashboard → adjust → photo) | Med | All above | pending |
+| ID   | Task                                                                                          | Priority | Dependencies | Status  |
+| :--- | :-------------------------------------------------------------------------------------------- | :------- | :----------- | :------ |
+| T1   | Create `src/domains/live/` domain scaffold (directories, .gitkeep files)                      | High     | None         | pending |
+| T1.1 | Create migration 006: `offline_outbox` + `item_photos` tables + `trips.activated_at` column   | High     | None         | pending |
+| T1.2 | Register migration 006 in `src/shared/db/migrations/index.ts`                                 | High     | T1.1         | pending |
+| T2   | Create `TripService` with `activateTrip()` / `completeTrip()` in `src/domains/trip/services/` | High     | T1.1         | pending |
+| T2.1 | Add auto-activate/complete prompt logic (banner component + date comparison)                  | High     | T2           | pending |
+| T3   | Create `LiveTripStore` (Pinia) -- mode toggle, location state, current item tracking          | High     | T1           | pending |
+| T4   | Create `LocationService` wrapping Capacitor/Web Geolocation API                               | High     | None         | pending |
+| T4.1 | Create `LocationConsentSheet.vue` with permission flow + Epic 8 sharing hook                  | Med      | T4           | pending |
+| T5   | Create `LiveDashboardView.vue` with map-led layout (route registration)                       | High     | T3, T4       | pending |
+| T5.1 | Create spotlight strip component (next item, countdown, quick actions)                        | High     | T5           | pending |
+| T5.2 | Create day chip bar component (horizontal scroll, done/active/future states)                  | High     | T5           | pending |
+| T5.3 | Wire map panel (reuse MapCanvas.vue, add position dot + destination pin + route line)         | High     | T5, T4       | pending |
+| T6   | Create adjustment bottom sheet (skip, delay, add stop)                                        | High     | T5.1, T5.2   | pending |
+| T6.1 | Implement time nudge picker (30m / 1h / custom HH:MM)                                         | Med      | T6           | pending |
+| T7   | Create `PhotoCaptureService` wrapping Capacitor Camera + web fallback                         | High     | None         | pending |
+| T7.1 | Create `ItemPhotoRepository` for `item_photos` table                                          | High     | T1.1, T7     | pending |
+| T7.2 | Create `PhotoCapture.vue` component + integration with spotlight/chip actions                 | Med      | T7, T7.1     | pending |
+| T8   | Create `OfflineOutboxRepository` + transaction integration                                    | High     | T1.1         | pending |
+| T8.1 | Wire outbox writes into all live-mode mutations (adjust, skip, add stop, photo)               | High     | T8, T6, T7   | pending |
+| T9   | Create planning mode toggle (Plan button + "Back to Live" banner in TripDetailView)           | Med      | T5           | pending |
+| T10  | Add route guard: redirect `/trips/:slug/live` to trip detail when status !== 'active'         | Med      | T2, T5       | pending |
+| T11  | Write unit tests for TripService, LocationService, OfflineOutboxRepository                    | High     | T2, T4, T8   | pending |
+| T12  | Write component tests for LiveDashboardView, spotlight, chip bar, adjustment sheet            | High     | T5, T6       | pending |
+| T13  | Write Playwright E2E for full live mode flow (activate → dashboard → adjust → photo)          | Med      | All above    | pending |
 
 ---
 
@@ -317,4 +325,4 @@ Feature: Live Trip Mode
 
 ---
 
-*Authored by: Clault KiperS 4.6*
+_Authored by: Clault KiperS 4.6_

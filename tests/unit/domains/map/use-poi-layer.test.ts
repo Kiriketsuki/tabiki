@@ -129,7 +129,6 @@ describe('usePoiLayer', () => {
 
     expect((map as unknown as MockMap).addSource).toHaveBeenCalledOnce()
     expect((map as unknown as MockMap).addLayer).toHaveBeenCalledTimes(2)
-
     ;(map as unknown as MockMap).triggerClick('trkip-poi-pins-circle', {
       id: 'poi:trip-1:osm:node/1',
       properties: {

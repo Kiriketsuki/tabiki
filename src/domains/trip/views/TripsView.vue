@@ -17,6 +17,7 @@ const trips = ref<PersistedTrip[]>([])
 const destinationsByTrip = ref<
   Record<string, { id: string; lat: number; lng: number; name: string }[]>
 >({})
+const tagsByTrip = ref<Record<string, string[]>>({})
 const loading = ref(true)
 const error = ref<string | null>(null)
 const highlightedTripId = ref<string | null>(null)
@@ -27,10 +28,7 @@ const activeFilters = ref<{ continents: string[]; tags: string[] }>({
   tags: [],
 })
 
-function continentFromLatLng(
-  lat: number | null,
-  lng: number | null,
-): string {
+function continentFromLatLng(lat: number | null, lng: number | null): string {
   if (lat === null || lng === null || Number.isNaN(lat) || Number.isNaN(lng)) {
     return 'Unknown'
   }
@@ -60,6 +58,7 @@ onMounted(async () => {
       string,
       { id: string; lat: number; lng: number; name: string }[]
     > = {}
+    const tagMap: Record<string, string[]> = {}
     for (const t of trips.value) {
       try {
         const full = await repo.findWithEverything(t.slug)
@@ -69,11 +68,14 @@ onMounted(async () => {
           lng: d.lng,
           name: d.name,
         }))
+        tagMap[t.id] = [...(full?.tags ?? [])]
       } catch {
         destMap[t.id] = []
+        tagMap[t.id] = []
       }
     }
     destinationsByTrip.value = destMap
+    tagsByTrip.value = tagMap
   } catch (err: unknown) {
     error.value = err instanceof Error ? err.message : 'Failed to load trips'
   } finally {
@@ -89,8 +91,7 @@ const tripRows = computed(() => {
       first?.lat ?? null,
       first?.lng ?? null,
     )
-    const rawTags = (trip as unknown as { tags?: readonly string[] }).tags
-    const tags = Array.isArray(rawTags) ? rawTags : []
+    const tags = tagsByTrip.value[trip.id] ?? []
     return { trip, continent, tags }
   })
 })
@@ -130,7 +131,7 @@ const pinPositions = computed(() => {
     tripId: string
     lat: number
     lng: number
-    status: string
+    status: PersistedTrip['status']
   }[] = []
   for (const row of tripRows.value) {
     const dests = destinationsByTrip.value[row.trip.id] ?? []
@@ -149,9 +150,9 @@ const pinPositions = computed(() => {
   return items
 })
 
-function pinClass(status: string): string {
-  if (status === 'upcoming') return 'trips-pin--upcoming'
-  if (status === 'past') return 'trips-pin--past'
+function pinClass(status: PersistedTrip['status']): string {
+  if (status === 'active') return 'trips-pin--upcoming'
+  if (status === 'completed') return 'trips-pin--past'
   return 'trips-pin--planning'
 }
 

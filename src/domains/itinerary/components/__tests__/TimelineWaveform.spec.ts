@@ -173,7 +173,10 @@ describe('TimelineWaveform', () => {
 
     // touchend — use trigger which returns the event
     let preventDefaultCalled = false
-    const touchEndEvent = new Event('touchend', { bubbles: true, cancelable: true })
+    const touchEndEvent = new Event('touchend', {
+      bubbles: true,
+      cancelable: true,
+    })
     Object.defineProperty(touchEndEvent, 'changedTouches', {
       value: [{ clientX: tickX, clientY: 20 }],
     })
@@ -188,7 +191,9 @@ describe('TimelineWaveform', () => {
 
     // Should emit select-item from touchend path
     expect(wrapper.emitted('select-item')?.length).toBe(1)
-    expect(wrapper.emitted('select-item')?.[0]?.[0]).toMatchObject({ id: 'item-1' })
+    expect(wrapper.emitted('select-item')?.[0]?.[0]).toMatchObject({
+      id: 'item-1',
+    })
 
     // preventDefault MUST be called to suppress browser click synthesis
     expect(preventDefaultCalled).toBe(true)

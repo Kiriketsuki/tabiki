@@ -7,6 +7,7 @@
 **Problem**: Trip planners currently have no way to store booking confirmations, reference numbers, or attached documents within the app. Booking details live in scattered emails, screenshots, and separate apps — leading to missed reservations and frantic searching at airports and hotel lobbies.
 
 **Out of Scope**:
+
 - Online booking or price comparison (this is a record-keeping tool, not a booking engine)
 - OCR / automatic extraction from confirmation emails or photos (future Epic 5 territory via F5.6)
 - Booking notifications or reminders (future Epic 6 Live Trip Mode territory)
@@ -23,10 +24,10 @@
 
 ## Open Questions
 
-| # | Question | Raised By | Resolved |
-|:--|:---------|:----------|:---------|
-| 1 | Maximum attachment file size limit? (suggest 25MB per file) | Spec | [ ] |
-| 2 | Should deleted bookings cascade-delete their filesystem attachments immediately, or soft-delete with periodic cleanup? | Spec | [ ] |
+| #   | Question                                                                                                               | Raised By | Resolved |
+| :-- | :--------------------------------------------------------------------------------------------------------------------- | :-------- | :------- |
+| 1   | Maximum attachment file size limit? (suggest 25MB per file)                                                            | Spec      | [ ]      |
+| 2   | Should deleted bookings cascade-delete their filesystem attachments immediately, or soft-delete with periodic cleanup? | Spec      | [ ]      |
 
 ---
 
@@ -60,6 +61,7 @@
 ## Technical Plan
 
 **Affected Components**:
+
 - `src/domains/booking/` — entire domain (models, repositories, services, components, views, stores)
 - `src/shared/db/migrations/004-bookings-tables.ts` — new migration
 - `src/shared/db/migrations/index.ts` — register migration
@@ -125,13 +127,13 @@ CREATE INDEX IF NOT EXISTS idx_ba_booking_id ON booking_attachments(booking_id);
 
 **Type-specific detail interfaces** (serialized into `extra_fields` JSON):
 
-| Type | Interface | Fields |
-|:-----|:----------|:-------|
-| flight | `FlightDetails` | airline, flight_number, departure_terminal?, arrival_terminal?, departure_time, arrival_time, seat?, cabin_class? |
-| hotel | `HotelDetails` | property_name, check_in_time?, check_out_time?, room_type?, address?, phone? |
-| activity | `ActivityDetails` | venue, time_slot?, ticket_count?, special_instructions? |
-| restaurant | `RestaurantDetails` | restaurant_name, reservation_time, party_size, dietary_notes? |
-| generic | `GenericDetails` | custom_fields: Record<string, string> |
+| Type       | Interface           | Fields                                                                                                            |
+| :--------- | :------------------ | :---------------------------------------------------------------------------------------------------------------- |
+| flight     | `FlightDetails`     | airline, flight_number, departure_terminal?, arrival_terminal?, departure_time, arrival_time, seat?, cabin_class? |
+| hotel      | `HotelDetails`      | property_name, check_in_time?, check_out_time?, room_type?, address?, phone?                                      |
+| activity   | `ActivityDetails`   | venue, time_slot?, ticket_count?, special_instructions?                                                           |
+| restaurant | `RestaurantDetails` | restaurant_name, reservation_time, party_size, dietary_notes?                                                     |
+| generic    | `GenericDetails`    | custom_fields: Record<string, string>                                                                             |
 
 **New Domain Files** (following established patterns):
 
@@ -168,18 +170,19 @@ src/domains/booking/
 ```
 
 **Dependencies**:
+
 - Capacitor Filesystem API (for attachment storage on mobile)
 - Capacitor Camera API (for F4.6b photo capture)
 - No external services required (offline-first)
 
 **Risks**:
 
-| Risk | Likelihood | Mitigation |
-|:-----|:-----------|:-----------|
-| Large attachments degrade app performance | Medium | Enforce file size limit, lazy-load attachment previews, thumbnail generation for photos |
-| Filesystem path references break on app update/migration | Low | Use relative paths from a well-known app data directory, validate paths on load |
-| Many-to-many linking UI complexity | Medium | Start with simple link/unlink buttons, defer drag-and-drop to later epic |
-| `.trkip` format extension breaks existing parsers | Low | Bookings array is additive — existing parsers ignore unknown keys via index signatures |
+| Risk                                                     | Likelihood | Mitigation                                                                              |
+| :------------------------------------------------------- | :--------- | :-------------------------------------------------------------------------------------- |
+| Large attachments degrade app performance                | Medium     | Enforce file size limit, lazy-load attachment previews, thumbnail generation for photos |
+| Filesystem path references break on app update/migration | Low        | Use relative paths from a well-known app data directory, validate paths on load         |
+| Many-to-many linking UI complexity                       | Medium     | Start with simple link/unlink buttons, defer drag-and-drop to later epic                |
+| `.trkip` format extension breaks existing parsers        | Low        | Bookings array is additive — existing parsers ignore unknown keys via index signatures  |
 
 ---
 
@@ -333,33 +336,33 @@ Feature: Booking Management
 
 ## Task Breakdown
 
-| ID | Task | Priority | Dependencies | Status |
-|:---|:-----|:---------|:-------------|:-------|
-| T1 | Define booking domain models (`persisted.ts`, `booking-types.ts`) | High | None | pending |
-| T1.1 | Define type-specific detail interfaces (Flight, Hotel, Activity, Restaurant, Generic) | High | T1 | pending |
-| T2 | Create migration `004-bookings-tables.ts` (bookings, booking_item_links, booking_attachments) | High | T1 | pending |
-| T3 | Implement booking mapper functions (`row-fns.ts` with KNOWN_KEYS, extra_fields) | High | T1, T2 | pending |
-| T4 | Implement `BookingRepository` extending BaseRepository | High | T3 | pending |
-| T4.1 | Implement `BookingItemLinkRepository` (link/unlink/findByBooking/findByItem) | High | T3 | pending |
-| T4.2 | Implement `BookingAttachmentRepository` | High | T3 | pending |
-| T5 | Implement `AttachmentService` (filesystem save/delete, path management) | High | T4.2 | pending |
-| T6 | Implement `BookingService` (orchestrates CRUD across booking + links + attachments) | High | T4, T4.1, T5 | pending |
-| T7 | Implement `booking-store.ts` (Pinia store) | High | T6 | pending |
-| T8 | Build `BookingCard.vue` (F4.1 — generic card with status badge, dates, confirmation) | High | T1.1 | pending |
-| T8.1 | Build type-specific field components (FlightFields, HotelFields, ActivityFields, RestaurantFields, GenericFields) | High | T8 | pending |
-| T9 | Build `BookingForm.vue` (type-aware create/edit form) | High | T7, T8.1 | pending |
-| T10 | Build `AttachmentList.vue` and `AttachmentUpload.vue` (F4.6a + F4.6b) | High | T5, T7 | pending |
-| T11 | Build `BookingLinkPicker.vue` (item linking UI) | High | T7 | pending |
-| T12 | Build `BookingListView.vue` and `BookingDetailView.vue` | High | T8, T9, T10, T11 | pending |
-| T13 | Add booking routes to router config | Med | T12 | pending |
-| T14 | Add booking indicator to `ItemRow.vue` for linked items | Med | T7 | pending |
-| T15 | Extend `.trkip` format types and export/import for bookings | High | T6 | pending |
-| T16 | Integrate bookings into `trip-context-store.ts` | Med | T7 | pending |
-| T17 | Status transition validation (enforce lifecycle rules) | Med | T6 | pending |
-| T18 | Booking list filtering by type and status | Med | T12 | pending |
-| T19 | Unit tests for BookingRepository, BookingService, mappers | High | T6 | pending |
-| T20 | Integration tests for booking CRUD + attachment lifecycle | High | T19 | pending |
-| T21 | BDD step definitions for acceptance scenarios | High | T12 | pending |
+| ID   | Task                                                                                                              | Priority | Dependencies     | Status  |
+| :--- | :---------------------------------------------------------------------------------------------------------------- | :------- | :--------------- | :------ |
+| T1   | Define booking domain models (`persisted.ts`, `booking-types.ts`)                                                 | High     | None             | pending |
+| T1.1 | Define type-specific detail interfaces (Flight, Hotel, Activity, Restaurant, Generic)                             | High     | T1               | pending |
+| T2   | Create migration `004-bookings-tables.ts` (bookings, booking_item_links, booking_attachments)                     | High     | T1               | pending |
+| T3   | Implement booking mapper functions (`row-fns.ts` with KNOWN_KEYS, extra_fields)                                   | High     | T1, T2           | pending |
+| T4   | Implement `BookingRepository` extending BaseRepository                                                            | High     | T3               | pending |
+| T4.1 | Implement `BookingItemLinkRepository` (link/unlink/findByBooking/findByItem)                                      | High     | T3               | pending |
+| T4.2 | Implement `BookingAttachmentRepository`                                                                           | High     | T3               | pending |
+| T5   | Implement `AttachmentService` (filesystem save/delete, path management)                                           | High     | T4.2             | pending |
+| T6   | Implement `BookingService` (orchestrates CRUD across booking + links + attachments)                               | High     | T4, T4.1, T5     | pending |
+| T7   | Implement `booking-store.ts` (Pinia store)                                                                        | High     | T6               | pending |
+| T8   | Build `BookingCard.vue` (F4.1 — generic card with status badge, dates, confirmation)                              | High     | T1.1             | pending |
+| T8.1 | Build type-specific field components (FlightFields, HotelFields, ActivityFields, RestaurantFields, GenericFields) | High     | T8               | pending |
+| T9   | Build `BookingForm.vue` (type-aware create/edit form)                                                             | High     | T7, T8.1         | pending |
+| T10  | Build `AttachmentList.vue` and `AttachmentUpload.vue` (F4.6a + F4.6b)                                             | High     | T5, T7           | pending |
+| T11  | Build `BookingLinkPicker.vue` (item linking UI)                                                                   | High     | T7               | pending |
+| T12  | Build `BookingListView.vue` and `BookingDetailView.vue`                                                           | High     | T8, T9, T10, T11 | pending |
+| T13  | Add booking routes to router config                                                                               | Med      | T12              | pending |
+| T14  | Add booking indicator to `ItemRow.vue` for linked items                                                           | Med      | T7               | pending |
+| T15  | Extend `.trkip` format types and export/import for bookings                                                       | High     | T6               | pending |
+| T16  | Integrate bookings into `trip-context-store.ts`                                                                   | Med      | T7               | pending |
+| T17  | Status transition validation (enforce lifecycle rules)                                                            | Med      | T6               | pending |
+| T18  | Booking list filtering by type and status                                                                         | Med      | T12              | pending |
+| T19  | Unit tests for BookingRepository, BookingService, mappers                                                         | High     | T6               | pending |
+| T20  | Integration tests for booking CRUD + attachment lifecycle                                                         | High     | T19              | pending |
+| T21  | BDD step definitions for acceptance scenarios                                                                     | High     | T12              | pending |
 
 ---
 
@@ -386,4 +389,4 @@ Feature: Booking Management
 
 ---
 
-*Authored by: Clault KiperS 4.6*
+_Authored by: Clault KiperS 4.6_

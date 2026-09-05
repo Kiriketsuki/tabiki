@@ -77,7 +77,11 @@ describe('scaffoldDays', () => {
   describe('guard conditions', () => {
     it('is a no-op when startDate is null', async () => {
       const repo = makeRepo()
-      const result = await scaffoldDays(params(null, '2025-01-05'), repo, generateId)
+      const result = await scaffoldDays(
+        params(null, '2025-01-05'),
+        repo,
+        generateId,
+      )
       expect(result.createdDayNumbers).toEqual([])
       expect(result.outOfRangeDayNumbers).toEqual([])
       expect(repo.rows).toHaveLength(0)
@@ -85,7 +89,11 @@ describe('scaffoldDays', () => {
 
     it('is a no-op when endDate is null', async () => {
       const repo = makeRepo()
-      const result = await scaffoldDays(params('2025-01-01', null), repo, generateId)
+      const result = await scaffoldDays(
+        params('2025-01-01', null),
+        repo,
+        generateId,
+      )
       expect(result.createdDayNumbers).toEqual([])
       expect(result.outOfRangeDayNumbers).toEqual([])
       expect(repo.rows).toHaveLength(0)

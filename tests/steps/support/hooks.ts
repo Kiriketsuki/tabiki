@@ -11,11 +11,23 @@ import type { TrKipWorld } from './world'
 
 // Patch Node's internal module loader to handle ?raw imports.
 // Cast through unknown to bypass the structural incompatibility with typeof Module.
-const nodeModule = Module as unknown as Record<string, (request: string, ...rest: unknown[]) => unknown>
-const _origLoad = nodeModule['_load'].bind(Module) as (request: string, ...rest: unknown[]) => unknown
-const _origResolve = nodeModule['_resolveFilename'].bind(Module) as (request: string, ...rest: unknown[]) => unknown
+const nodeModule = Module as unknown as Record<
+  string,
+  (request: string, ...rest: unknown[]) => unknown
+>
+const _origLoad = nodeModule['_load'].bind(Module) as (
+  request: string,
+  ...rest: unknown[]
+) => unknown
+const _origResolve = nodeModule['_resolveFilename'].bind(Module) as (
+  request: string,
+  ...rest: unknown[]
+) => unknown
 
-nodeModule['_resolveFilename'] = function (request: string, ...rest: unknown[]) {
+nodeModule['_resolveFilename'] = function (
+  request: string,
+  ...rest: unknown[]
+) {
   if (request.endsWith('?raw')) return request
   return _origResolve(request, ...rest)
 }

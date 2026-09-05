@@ -67,28 +67,52 @@ describe('DayCardExpanded', () => {
   it('renders timed items before timeless items', () => {
     const items = [
       makeItem({ id: 'timeless', name: 'Explore Shinjuku', sort_order: 0 }),
-      makeItem({ id: 'timed', name: 'Flight NH201', time_start: '09:00', sort_order: 1 }),
+      makeItem({
+        id: 'timed',
+        name: 'Flight NH201',
+        time_start: '09:00',
+        sort_order: 1,
+      }),
     ]
     const wrapper = mount(DayCardExpanded, {
       props: { day: makeDay(), items },
     })
     const rows = wrapper.findAllComponents(ItemRow)
-    expect((rows[0].props() as { item: PersistedItem }).item.name).toBe('Flight NH201')
-    expect((rows[1].props() as { item: PersistedItem }).item.name).toBe('Explore Shinjuku')
+    expect((rows[0].props() as { item: PersistedItem }).item.name).toBe(
+      'Flight NH201',
+    )
+    expect((rows[1].props() as { item: PersistedItem }).item.name).toBe(
+      'Explore Shinjuku',
+    )
   })
 
   it('uses sort_order as a tiebreaker when timed items share the same start time', () => {
     const items = [
-      makeItem({ id: 'late', name: 'Later in manual order', time_start: '09:00', sort_order: 2 }),
-      makeItem({ id: 'early', name: 'Earlier in manual order', time_start: '09:00', sort_order: 0 }),
-      makeItem({ id: 'middle', name: 'Middle in manual order', time_start: '09:00', sort_order: 1 }),
+      makeItem({
+        id: 'late',
+        name: 'Later in manual order',
+        time_start: '09:00',
+        sort_order: 2,
+      }),
+      makeItem({
+        id: 'early',
+        name: 'Earlier in manual order',
+        time_start: '09:00',
+        sort_order: 0,
+      }),
+      makeItem({
+        id: 'middle',
+        name: 'Middle in manual order',
+        time_start: '09:00',
+        sort_order: 1,
+      }),
     ]
     const wrapper = mount(DayCardExpanded, {
       props: { day: makeDay(), items },
     })
     const names = wrapper
       .findAllComponents(ItemRow)
-      .map(row => ((row.props() as { item: PersistedItem }).item.name))
+      .map((row) => (row.props() as { item: PersistedItem }).item.name)
 
     expect(names).toEqual([
       'Earlier in manual order',

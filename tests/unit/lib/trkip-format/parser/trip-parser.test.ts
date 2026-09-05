@@ -105,9 +105,9 @@ describe('parseTrip', () => {
     expect(result.data).not.toBeNull()
     expect(result.data!.bookings).toHaveLength(1)
     expect(result.data!.bookings?.[0].item_ids).toEqual(['visit-temple'])
-    expect(
-      result.validation.warnings.some((w) => w.field === 'bookings'),
-    ).toBe(false)
+    expect(result.validation.warnings.some((w) => w.field === 'bookings')).toBe(
+      false,
+    )
   })
 
   it('warns on unknown format_version but still parses', () => {

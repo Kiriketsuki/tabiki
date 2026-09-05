@@ -66,20 +66,26 @@ export const BOOKING_STATUSES: readonly BookingStatus[] = [
   'cancelled',
 ] as const
 
-export const STATUS_TRANSITIONS: Readonly<Record<BookingStatus, readonly BookingStatus[]>> = {
+export const STATUS_TRANSITIONS: Readonly<
+  Record<BookingStatus, readonly BookingStatus[]>
+> = {
   pending: ['pending', 'confirmed', 'cancelled'],
   confirmed: ['confirmed', 'cancelled'],
   cancelled: ['cancelled'],
 }
 
 export function isBookingType(value: unknown): value is BookingType {
-  return typeof value === 'string'
-    && (BOOKING_TYPES as readonly string[]).includes(value)
+  return (
+    typeof value === 'string' &&
+    (BOOKING_TYPES as readonly string[]).includes(value)
+  )
 }
 
 export function isBookingStatus(value: unknown): value is BookingStatus {
-  return typeof value === 'string'
-    && (BOOKING_STATUSES as readonly string[]).includes(value)
+  return (
+    typeof value === 'string' &&
+    (BOOKING_STATUSES as readonly string[]).includes(value)
+  )
 }
 
 export function canTransitionBookingStatus(

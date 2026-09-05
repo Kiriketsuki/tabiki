@@ -3,10 +3,7 @@ import type {
   BookingStatus,
   BookingType,
 } from './booking-types'
-export {
-  generateBookingAttachmentId,
-  generateBookingId,
-} from './ids'
+export { generateBookingAttachmentId, generateBookingId } from './ids'
 
 export type BookingAttachmentKind = 'document' | 'photo'
 

@@ -1,32 +1,32 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
-import type { PersistedItem } from '../models/persisted';
+import { computed, ref, watch } from 'vue'
+import type { PersistedItem } from '../models/persisted'
 
 type InlinePatch = {
-  name?: string;
-  time_start?: string;
-  duration?: number;
-  category?: string;
-  notes?: string;
-};
+  name?: string
+  time_start?: string
+  duration?: number
+  category?: string
+  notes?: string
+}
 
 interface Props {
-  item: PersistedItem;
-  categoryOptions?: ReadonlyArray<string>;
-  compact?: boolean;
+  item: PersistedItem
+  categoryOptions?: ReadonlyArray<string>
+  compact?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   categoryOptions: () =>
     ['transport', 'lodging', 'activity', 'food', 'outdoor'] as const,
   compact: false,
-});
+})
 
 const emit = defineEmits<{
-  (e: 'update', patch: InlinePatch): void;
-  (e: 'escalate', id: string): void;
-  (e: 'close'): void;
-}>();
+  (e: 'update', patch: InlinePatch): void
+  (e: 'escalate', id: string): void
+  (e: 'close'): void
+}>()
 
 const draft = ref({
   name: props.item.name ?? '',
@@ -34,7 +34,7 @@ const draft = ref({
   duration: props.item.duration ?? 0,
   category: props.item.category ?? '',
   notes: props.item.notes ?? '',
-});
+})
 
 watch(
   () => props.item.id,
@@ -45,54 +45,58 @@ watch(
       duration: props.item.duration ?? 0,
       category: props.item.category ?? '',
       notes: props.item.notes ?? '',
-    };
+    }
   },
-);
+)
 
 const durationHours = computed(() => {
-  const mins = draft.value.duration;
-  if (!mins) return '';
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return h > 0 ? `${h}h${m ? ` ${m}m` : ''}` : `${m}m`;
-});
+  const mins = draft.value.duration
+  if (!mins) return ''
+  const h = Math.floor(mins / 60)
+  const m = mins % 60
+  return h > 0 ? `${h}h${m ? ` ${m}m` : ''}` : `${m}m`
+})
 
-const commit = (patch: InlinePatch) => emit('update', patch);
+const commit = (patch: InlinePatch) => emit('update', patch)
 
 const onName = (event: Event) => {
-  const value = (event.target as HTMLInputElement).value;
-  draft.value.name = value;
-  commit({ name: value });
-};
+  const value = (event.target as HTMLInputElement).value
+  draft.value.name = value
+  commit({ name: value })
+}
 
 const onTime = (event: Event) => {
-  const value = (event.target as HTMLInputElement).value;
-  draft.value.time_start = value;
-  commit({ time_start: value });
-};
+  const value = (event.target as HTMLInputElement).value
+  draft.value.time_start = value
+  commit({ time_start: value })
+}
 
 const onDuration = (event: Event) => {
-  const raw = (event.target as HTMLInputElement).value;
-  const mins = Number(raw);
-  if (Number.isNaN(mins)) return;
-  draft.value.duration = mins;
-  commit({ duration: mins });
-};
+  const raw = (event.target as HTMLInputElement).value
+  const mins = Number(raw)
+  if (Number.isNaN(mins)) return
+  draft.value.duration = mins
+  commit({ duration: mins })
+}
 
 const onCategory = (value: string) => {
-  draft.value.category = value;
-  commit({ category: value });
-};
+  draft.value.category = value
+  commit({ category: value })
+}
 
 const onNotes = (event: Event) => {
-  const value = (event.target as HTMLTextAreaElement).value;
-  draft.value.notes = value;
-  commit({ notes: value });
-};
+  const value = (event.target as HTMLTextAreaElement).value
+  draft.value.notes = value
+  commit({ notes: value })
+}
 </script>
 
 <template>
-  <div class="inline-editor" :class="{ 'inline-editor--compact': compact }" role="group">
+  <div
+    class="inline-editor"
+    :class="{ 'inline-editor--compact': compact }"
+    role="group"
+  >
     <div class="inline-editor__row">
       <input
         class="inline-editor__title"
@@ -148,7 +152,11 @@ const onNotes = (event: Event) => {
 
       <div class="inline-editor__field inline-editor__field--wide">
         <span class="inline-editor__label">Category</span>
-        <div class="inline-editor__chips" role="radiogroup" aria-label="Category">
+        <div
+          class="inline-editor__chips"
+          role="radiogroup"
+          aria-label="Category"
+        >
           <button
             v-for="opt in categoryOptions"
             :key="opt"
@@ -231,7 +239,9 @@ const onNotes = (event: Event) => {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: color 120ms ease, border-color 120ms ease;
+  transition:
+    color 120ms ease,
+    border-color 120ms ease;
 }
 
 .inline-editor__chevron:hover,
@@ -278,7 +288,8 @@ const onNotes = (event: Event) => {
 
 .inline-editor__input:focus-visible {
   border-color: var(--color-accent-primary);
-  box-shadow: 0 0 0 2px color-mix(in oklch, var(--color-accent-primary) 25%, transparent);
+  box-shadow: 0 0 0 2px
+    color-mix(in oklch, var(--color-accent-primary) 25%, transparent);
 }
 
 .inline-editor__input--mono {
@@ -306,7 +317,10 @@ const onNotes = (event: Event) => {
   border-radius: var(--radius-stamp);
   cursor: pointer;
   text-transform: capitalize;
-  transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
+  transition:
+    color 120ms ease,
+    border-color 120ms ease,
+    background 120ms ease;
 }
 
 .inline-editor__chip:hover {
@@ -317,6 +331,10 @@ const onNotes = (event: Event) => {
 .inline-editor__chip--active {
   color: var(--color-accent-primary);
   border-color: var(--color-accent-primary);
-  background: color-mix(in oklch, var(--color-accent-primary) 8%, var(--color-surface));
+  background: color-mix(
+    in oklch,
+    var(--color-accent-primary) 8%,
+    var(--color-surface)
+  );
 }
 </style>

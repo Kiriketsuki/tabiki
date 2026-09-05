@@ -56,10 +56,7 @@ export class BookingService {
     bookingAttachmentRepository: BookingAttachmentRepository,
     attachmentService?: AttachmentService,
   )
-  constructor(
-    db: ISqliteAdapter,
-    attachmentService?: AttachmentService,
-  )
+  constructor(db: ISqliteAdapter, attachmentService?: AttachmentService)
   constructor(
     bookingRepositoryOrDb: BookingRepository | ISqliteAdapter,
     bookingItemLinkRepositoryOrAttachmentService?:
@@ -72,7 +69,8 @@ export class BookingService {
       this.#bookingRepository = bookingRepositoryOrDb
       this.#bookingItemLinkRepository =
         bookingItemLinkRepositoryOrAttachmentService as BookingItemLinkRepository
-      this.#bookingAttachmentRepository = bookingAttachmentRepository as BookingAttachmentRepository
+      this.#bookingAttachmentRepository =
+        bookingAttachmentRepository as BookingAttachmentRepository
       this.#attachmentService = attachmentService
       return
     }
@@ -82,8 +80,9 @@ export class BookingService {
     this.#bookingItemLinkRepository = new BookingItemLinkRepository(db)
     this.#bookingAttachmentRepository = new BookingAttachmentRepository(db)
     this.#attachmentService =
-      (bookingItemLinkRepositoryOrAttachmentService as AttachmentService | undefined)
-      ?? attachmentService
+      (bookingItemLinkRepositoryOrAttachmentService as
+        | AttachmentService
+        | undefined) ?? attachmentService
   }
 
   async findByTripId(tripId: string): Promise<PersistedBooking[]> {
@@ -122,7 +121,10 @@ export class BookingService {
       updated_at: now,
     } as PersistedBooking)
 
-    await this.#bookingItemLinkRepository.replaceLinks(created.id, linkedItemIds)
+    await this.#bookingItemLinkRepository.replaceLinks(
+      created.id,
+      linkedItemIds,
+    )
     return created
   }
 
@@ -147,7 +149,10 @@ export class BookingService {
     })
 
     if (linkedItemIds !== undefined) {
-      await this.#bookingItemLinkRepository.replaceLinks(updated.id, linkedItemIds)
+      await this.#bookingItemLinkRepository.replaceLinks(
+        updated.id,
+        linkedItemIds,
+      )
     }
 
     return updated
@@ -229,7 +234,8 @@ export class BookingService {
   }
 
   async deleteAttachment(attachmentId: string): Promise<void> {
-    const attachment = await this.#bookingAttachmentRepository.findById(attachmentId)
+    const attachment =
+      await this.#bookingAttachmentRepository.findById(attachmentId)
     if (!attachment) {
       return
     }
@@ -246,7 +252,8 @@ export class BookingService {
   }
 
   async createAttachmentUrl(attachmentId: string): Promise<string | null> {
-    const attachment = await this.#bookingAttachmentRepository.findById(attachmentId)
+    const attachment =
+      await this.#bookingAttachmentRepository.findById(attachmentId)
     if (!attachment) {
       return null
     }

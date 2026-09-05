@@ -154,7 +154,7 @@ onUnmounted(() => {
     <div
       v-if="mapCore.booting"
       class="pointer-events-none absolute inset-0 flex items-center justify-center bg-[color:var(--color-surface)] text-sm font-medium text-[color:var(--color-ink)]"
-      style="font-family: var(--font-body);"
+      style="font-family: var(--font-body)"
     >
       Loading map surface…
     </div>
@@ -162,7 +162,13 @@ onUnmounted(() => {
     <div
       v-else-if="mapCore.error"
       class="absolute left-4 top-4 max-w-sm border px-4 py-3 text-sm shadow-[var(--shadow-md)]"
-      style="border-radius: var(--radius-card); border-color: var(--color-accent-danger); background-color: var(--color-surface); color: var(--color-accent-danger); font-family: var(--font-body);"
+      style="
+        border-radius: var(--radius-card);
+        border-color: var(--color-accent-danger);
+        background-color: var(--color-surface);
+        color: var(--color-accent-danger);
+        font-family: var(--font-body);
+      "
       role="status"
       aria-live="polite"
     >

@@ -82,8 +82,20 @@ describe('DayCardCollapsed', () => {
 
   it('clamps marginLeft to 0 for overlapping items', () => {
     const items = [
-      makeItem({ id: 'i1', time_start: '09:00', duration: 120, type: 'activity', sort_order: 0 }),
-      makeItem({ id: 'i2', time_start: '10:00', duration: 120, type: 'activity', sort_order: 1 }),
+      makeItem({
+        id: 'i1',
+        time_start: '09:00',
+        duration: 120,
+        type: 'activity',
+        sort_order: 0,
+      }),
+      makeItem({
+        id: 'i2',
+        time_start: '10:00',
+        duration: 120,
+        type: 'activity',
+        sort_order: 1,
+      }),
     ]
     const wrapper = mount(DayCardCollapsed, {
       props: { day: makeDay(), items },
@@ -100,8 +112,19 @@ describe('DayCardCollapsed', () => {
 
   it('renders timeline segments when items have time_start', () => {
     const items = [
-      makeItem({ id: 'i1', time_start: '09:00', duration: 60, type: 'transport' }),
-      makeItem({ id: 'i2', time_start: '14:00', duration: 120, type: 'activity', sort_order: 1 }),
+      makeItem({
+        id: 'i1',
+        time_start: '09:00',
+        duration: 60,
+        type: 'transport',
+      }),
+      makeItem({
+        id: 'i2',
+        time_start: '14:00',
+        duration: 120,
+        type: 'activity',
+        sort_order: 1,
+      }),
     ]
     const wrapper = mount(DayCardCollapsed, {
       props: { day: makeDay(), items },

@@ -56,9 +56,10 @@ function makeOptions(storeOverrides?: Record<string, unknown>) {
     options: {
       pinStore: store as unknown as UsePoiSearchOptions['pinStore'],
       tripId: () => 'trip-123' as string | null,
-      getBbox: (): readonly [number, number, number, number] | null => [139.6, 35.6, 139.8, 35.8],
-      resolveCategories: (cat: string) =>
-        cat === 'all' ? [] : [cat],
+      getBbox: (): readonly [number, number, number, number] | null => [
+        139.6, 35.6, 139.8, 35.8,
+      ],
+      resolveCategories: (cat: string) => (cat === 'all' ? [] : [cat]),
     } satisfies UsePoiSearchOptions,
   }
 }
@@ -181,7 +182,9 @@ describe('usePoiSearch', () => {
 
     expect(result).toEqual([])
     expect(store.searchPois).not.toHaveBeenCalled()
-    expect(store.reportSearchError).toHaveBeenCalledWith('Map not ready — try again')
+    expect(store.reportSearchError).toHaveBeenCalledWith(
+      'Map not ready — try again',
+    )
   })
 
   it('run() propagates searchPois error', async () => {

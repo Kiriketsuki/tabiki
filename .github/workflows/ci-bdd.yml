@@ -6,9 +6,6 @@ on:
       - main
       - release
   pull_request:
-    branches:
-      - main
-      - release
 
 jobs:
   test-bdd:
@@ -29,31 +26,7 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install chromium --with-deps
 
-      - name: Build app
-        run: npm run build
-
-      - name: Check for feature files
-        id: check-features
-        run: |
-          if compgen -G "features/**/*.feature" > /dev/null 2>&1; then
-            echo "has_features=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "has_features=false" >> "$GITHUB_OUTPUT"
-            echo "No .feature files found — skipping BDD tests"
-          fi
-
       - name: Run BDD tests
-        if: steps.check-features.outputs.has_features == 'true'
-        run: |
-          # Temporarily patch version to 3-part semver for normalize-package-data compatibility
-          # (Cucumber's read-pkg dependency rejects the project's 4-part YY.Major.Minor.Patch format)
-          original_version=$(jq -r '.version' package.json)
-          semver_version=$(echo "$original_version" | sed 's/\.[0-9]*$//')
-          jq --arg v "$semver_version" '.version = $v' package.json > package.json.tmp && mv package.json.tmp package.json
-          npm run test:bdd
-          bdd_exit=$?
-          # Restore original 4-part version
-          jq --arg v "$original_version" '.version = $v' package.json > package.json.tmp && mv package.json.tmp package.json
-          exit $bdd_exit
+        run: npm run test:bdd
         env:
           CI: true

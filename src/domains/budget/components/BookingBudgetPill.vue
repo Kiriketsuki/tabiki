@@ -11,7 +11,11 @@ const props = defineProps<{
 
 const expanded = ref(false)
 
-function getRemaining(): { value: number; category: string; currency: string } | null {
+function getRemaining(): {
+  value: number
+  category: string
+  currency: string
+} | null {
   if (!props.summary) return null
   if (props.summary.skippedBookingIds.includes(props.booking.id)) return null
 
@@ -20,7 +24,11 @@ function getRemaining(): { value: number; category: string; currency: string } |
   const actual = props.summary.actual[cat] ?? 0
   const remaining = allocated - actual
 
-  return { value: remaining, category: cat, currency: props.summary.homeCurrency }
+  return {
+    value: remaining,
+    category: cat,
+    currency: props.summary.homeCurrency,
+  }
 }
 
 function getProgressPercent(): number {
@@ -48,23 +56,36 @@ function formatAmount(val: number, currency: string): string {
         borderRadius: 'var(--radius-pill)',
         border: `1px solid ${getRemaining()!.value >= 0 ? 'var(--color-accent-success)' : 'var(--color-accent-danger)'}`,
         background: 'var(--color-surface)',
-        color: getRemaining()!.value >= 0 ? 'var(--color-accent-success)' : 'var(--color-accent-danger)',
+        color:
+          getRemaining()!.value >= 0
+            ? 'var(--color-accent-success)'
+            : 'var(--color-accent-danger)',
       }"
       @click="expanded = true"
     >
       <span v-if="getRemaining()!.value >= 0">
-        <span style="font-family: var(--font-mono);">
+        <span style="font-family: var(--font-mono)">
           {{ formatAmount(getRemaining()!.value, getRemaining()!.currency) }}
         </span>
         left in {{ getRemaining()!.category }}
       </span>
       <span v-else>
-        <span style="font-family: var(--font-mono);">
-          {{ formatAmount(Math.abs(getRemaining()!.value), getRemaining()!.currency) }}
+        <span style="font-family: var(--font-mono)">
+          {{
+            formatAmount(
+              Math.abs(getRemaining()!.value),
+              getRemaining()!.currency,
+            )
+          }}
         </span>
         over {{ getRemaining()!.category }} budget
       </span>
-      <svg class="h-3 w-3" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+      <svg
+        class="h-3 w-3"
+        viewBox="0 0 12 12"
+        fill="currentColor"
+        aria-hidden="true"
+      >
         <path d="M6 8L2 4h8L6 8z" />
       </svg>
     </button>
@@ -82,13 +103,19 @@ function formatAmount(val: number, currency: string): string {
       <!-- Progress bar -->
       <div
         class="mb-2 h-2 w-full overflow-hidden"
-        style="border-radius: var(--radius-pill); background: var(--color-border);"
+        style="
+          border-radius: var(--radius-pill);
+          background: var(--color-border);
+        "
       >
         <div
           class="h-full transition-all"
           :style="{
             width: `${getProgressPercent()}%`,
-            background: getRemaining()!.value >= 0 ? 'var(--color-accent-success)' : 'var(--color-accent-danger)',
+            background:
+              getRemaining()!.value >= 0
+                ? 'var(--color-accent-success)'
+                : 'var(--color-accent-danger)',
             borderRadius: 'var(--radius-pill)',
           }"
         />
@@ -98,18 +125,28 @@ function formatAmount(val: number, currency: string): string {
       <div class="flex items-center justify-between">
         <span
           :style="{
-            color: getRemaining()!.value >= 0 ? 'var(--color-accent-success)' : 'var(--color-accent-danger)',
+            color:
+              getRemaining()!.value >= 0
+                ? 'var(--color-accent-success)'
+                : 'var(--color-accent-danger)',
           }"
         >
           <span v-if="getRemaining()!.value >= 0">
-            <span style="font-family: var(--font-mono);">
-              {{ formatAmount(getRemaining()!.value, getRemaining()!.currency) }}
+            <span style="font-family: var(--font-mono)">
+              {{
+                formatAmount(getRemaining()!.value, getRemaining()!.currency)
+              }}
             </span>
             remaining in {{ getRemaining()!.category }}
           </span>
           <span v-else>
-            <span style="font-family: var(--font-mono);">
-              {{ formatAmount(Math.abs(getRemaining()!.value), getRemaining()!.currency) }}
+            <span style="font-family: var(--font-mono)">
+              {{
+                formatAmount(
+                  Math.abs(getRemaining()!.value),
+                  getRemaining()!.currency,
+                )
+              }}
             </span>
             over {{ getRemaining()!.category }} budget
           </span>
@@ -117,7 +154,7 @@ function formatAmount(val: number, currency: string): string {
         <button
           type="button"
           class="ml-3"
-          style="color: var(--color-ink-dim);"
+          style="color: var(--color-ink-dim)"
           @click="expanded = false"
         >
           ✕

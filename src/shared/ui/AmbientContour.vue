@@ -39,7 +39,13 @@ const props = withDefaults(defineProps<AmbientContourProps>(), {
       <path d="M20 130 C 60 100, 100 120, 140 90 S 200 60, 210 40" />
       <path d="M30 110 C 70 80, 110 100, 150 70 S 210 40, 220 20" />
     </g>
-    <g stroke="var(--color-rule)" stroke-width="0.5" stroke-dasharray="2 4" fill="none" opacity="0.7">
+    <g
+      stroke="var(--color-rule)"
+      stroke-width="0.5"
+      stroke-dasharray="2 4"
+      fill="none"
+      opacity="0.7"
+    >
       <circle cx="160" cy="50" r="28" />
       <circle cx="160" cy="50" r="52" />
     </g>

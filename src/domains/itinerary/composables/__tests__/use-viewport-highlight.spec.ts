@@ -39,14 +39,55 @@ function makeFullTrip(): FullTrip {
     },
     destinations: [],
     days: [
-      { id: 'day-1', trip_id: 'japan-2026', format_version: '1.0', date: '2026-04-01', day_number: 1, body: '' },
-      { id: 'day-2', trip_id: 'japan-2026', format_version: '1.0', date: '2026-04-02', day_number: 2, body: '' },
-      { id: 'day-3', trip_id: 'japan-2026', format_version: '1.0', date: '2026-04-03', day_number: 3, body: '' },
+      {
+        id: 'day-1',
+        trip_id: 'japan-2026',
+        format_version: '1.0',
+        date: '2026-04-01',
+        day_number: 1,
+        body: '',
+      },
+      {
+        id: 'day-2',
+        trip_id: 'japan-2026',
+        format_version: '1.0',
+        date: '2026-04-02',
+        day_number: 2,
+        body: '',
+      },
+      {
+        id: 'day-3',
+        trip_id: 'japan-2026',
+        format_version: '1.0',
+        date: '2026-04-03',
+        day_number: 3,
+        body: '',
+      },
     ],
     items: [
-      { id: 'a', day_id: 'day-1', type: 'activity', name: 'Morning', time_start: '09:00', sort_order: 1 },
-      { id: 'b', day_id: 'day-1', type: 'meal', name: 'Breakfast', time_start: '08:00', sort_order: 0 },
-      { id: 'c', day_id: 'day-1', type: 'rest', name: 'Free time', sort_order: 2 },
+      {
+        id: 'a',
+        day_id: 'day-1',
+        type: 'activity',
+        name: 'Morning',
+        time_start: '09:00',
+        sort_order: 1,
+      },
+      {
+        id: 'b',
+        day_id: 'day-1',
+        type: 'meal',
+        name: 'Breakfast',
+        time_start: '08:00',
+        sort_order: 0,
+      },
+      {
+        id: 'c',
+        day_id: 'day-1',
+        type: 'rest',
+        name: 'Free time',
+        sort_order: 2,
+      },
     ],
     tags: [],
   }
@@ -54,7 +95,10 @@ function makeFullTrip(): FullTrip {
 
 async function setup() {
   const context = useTripContextStore()
-  await context.loadTrip('japan-2026', vi.fn().mockResolvedValue(makeFullTrip()))
+  await context.loadTrip(
+    'japan-2026',
+    vi.fn().mockResolvedValue(makeFullTrip()),
+  )
   const viewport = useTripViewportStore()
   return { context, viewport }
 }
@@ -75,7 +119,9 @@ describe('useViewportHighlight', () => {
     const highlight = useViewportHighlight()
 
     expect(highlight.mode.value).toBe('highlight')
-    expect(highlight.getRenderedDays(context.days).map((day) => day.day_number)).toEqual([1, 2, 3])
+    expect(
+      highlight.getRenderedDays(context.days).map((day) => day.day_number),
+    ).toEqual([1, 2, 3])
     expect(highlight.classifyDay(context.days[0])).toMatchObject({
       inViewport: false,
       dimmed: true,
@@ -97,7 +143,9 @@ describe('useViewportHighlight', () => {
     highlight.toggleMode()
 
     expect(highlight.mode.value).toBe('filter')
-    expect(highlight.getRenderedDays(context.days).map((day) => day.day_number)).toEqual([2])
+    expect(
+      highlight.getRenderedDays(context.days).map((day) => day.day_number),
+    ).toEqual([2])
     expect(storageMap.get(STORAGE_KEY)).toContain('"listViewportMode":"filter"')
   })
 

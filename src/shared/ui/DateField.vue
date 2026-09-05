@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { Popover, PopoverButton, PopoverPanel } from '@headlessui/vue'
-import { addMonths, format, isBefore, isValid, parse, startOfMonth } from 'date-fns'
+import {
+  addMonths,
+  format,
+  isBefore,
+  isValid,
+  parse,
+  startOfMonth,
+} from 'date-fns'
 import { nextTick, ref, watch } from 'vue'
 import MonthGrid from './dateField/MonthGrid.vue'
 import { parseDate } from './dateField/parseDate'
@@ -241,10 +248,7 @@ function nextMonth(): void {
         Couldn't read that date
       </p>
 
-      <PopoverPanel
-        class="date-field__panel"
-        data-testid="date-field-panel"
-      >
+      <PopoverPanel class="date-field__panel" data-testid="date-field-panel">
         <MonthGrid
           :month="calendarMonth"
           :selected-date="lastValidIso"

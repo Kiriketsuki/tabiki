@@ -11,9 +11,10 @@
 
 **User story**: As a trip planner using the new-trip flow, I want the FAB, date fields, currency handling, bottom sheet, and map chrome to feel unified and predictable, so I can plan a trip without UI rough edges distracting from the content.
 
-**Problem statement**: The final polish items on F10.2 are unresolved — FAB reads weakly over the TravelYearWaveform, `NewTripModal.vue` still uses native `type="date"` fields that block typed parsing, `AppShell.vue` hard-codes `home_currency: 'USD'` on trip creation while Settings exposes no matching control, the sheet still snaps to rigid detents, and map chrome positioning is split between `TripDetailView.vue` and `TripMapSurface.vue`. Together these block Epic 9's exit criteria for the new-trip walkthrough.
+**Problem statement**: The final polish items on F10.2 are unresolved — FAB reads weakly over the TravelYearWaveform, `NewTripModal.vue` still uses native `type="date"` fields that block typed parsing, `AppShell.vue` hard-codes `home_currency: 'USD'` on trip creation while Settings exposes no matching control, the sheet still snaps to rigid detents, and map chrome positioning is split between `TripDetailView.vue` and `TripMapSurface.vue`. Together these block Epic 10's exit criteria for the new-trip walkthrough.
 
 **Out of scope**
+
 - Map tools / overlays / POI search (PR4 — M10-M14).
 - Onboarding wiring and granularity (PR3).
 - Trip state propagation (PR2), map lifecycle (PR1).
@@ -24,6 +25,7 @@
 ## Success Condition
 
 PR5 is complete when:
+
 - The TravelYearWaveform FAB reads clearly above the waveform at every scroll position.
 - A shared `DateField` component replaces the native date inputs in `NewTripModal.vue`, accepts free-text entry with liberal parsing, opens its picker on click or focus, and reverts cleanly on invalid input.
 - Settings exposes a base-currency control backed by the existing `usePreferencesStore().defaultHomeCurrency`, and new trips are seeded from that preference instead of a literal `'USD'`.
@@ -34,9 +36,9 @@ PR5 is complete when:
 
 ## Open Questions
 
-| # | Question | Owner | Blocking? |
-|---|---|---|---|
-| — | None at spec time. | — | No |
+| #   | Question           | Owner | Blocking? |
+| --- | ------------------ | ----- | --------- |
+| —   | None at spec time. | —     | No        |
 
 ## Scope (MoSCoW)
 
@@ -122,26 +124,26 @@ See Out of Scope above.
 
 ### Affected Components
 
-| File | Change |
-|---|---|
-| `src/components/DateField.vue` | NEW — input + Headless UI Popover + month grid (M16-M18) |
-| `src/components/dateField/parseDate.ts` | NEW — liberal parser over `date-fns` |
-| `src/components/dateField/MonthGrid.vue` | NEW — presentational month grid |
-| `src/components/__tests__/DateField.spec.ts` | NEW — component + parse matrix tests |
-| `src/domains/trip/components/NewTripModal.vue` | Replace native date inputs with `DateField` in create/edit flow (M16-M18) |
-| `src/app/views/SettingsView.vue` | Currency dropdown/control bound to existing preferences store (M19) |
-| `src/shared/stores/preferences-store.ts` | Reuse persisted `defaultHomeCurrency`; add tests/guards only as needed (M19, M21) |
-| `src/app/layouts/AppShell.vue` | Seed new trips with `prefs.defaultHomeCurrency` instead of `'USD'` (M19) |
-| `src/app/layouts/__tests__/AppShell.spec.ts` | Cover trip creation currency default (M19) |
-| `src/lib/trkip-format/constants.ts` and/or `src/domains/budget/components/CurrencyPicker.vue` | Reuse or extract a single shared currency-options source (M19) |
-| `src/domains/itinerary/views/TripDetailView.vue` | Display-currency cleanup (M20), free-drag (M21), remove standalone compass render (M22) |
-| `src/domains/itinerary/components/SheetBookingsTab.vue` | Use trip display currency for totals/defaults while preserving explicit row currency (M20) |
-| `src/domains/itinerary/components/SheetBudgetTab.vue` | Use trip display currency for summary formatting (M20) |
-| `src/domains/map/components/TripMapSurface.vue` | Own right-rail positioning and consume `sheetHeightPx` as the single chrome offset (M22) |
-| `src/domains/map/components/MapLayerControl.vue` | Render inside the right rail instead of self-positioning at `top-4 right-4` (M22) |
-| `src/domains/map/components/CompassRosette.vue` | Reused as-is, but rendered from the new rail owner (M22) |
-| `src/domains/trip/components/TravelYearWaveform.vue` | FAB shadow depth (M15) |
-| `src/domains/trip/components/__tests__/NewTripModal.spec.ts` | NEW — date-field integration tests (M16-M18) |
+| File                                                                                          | Change                                                                                     |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `src/components/DateField.vue`                                                                | NEW — input + Headless UI Popover + month grid (M16-M18)                                   |
+| `src/components/dateField/parseDate.ts`                                                       | NEW — liberal parser over `date-fns`                                                       |
+| `src/components/dateField/MonthGrid.vue`                                                      | NEW — presentational month grid                                                            |
+| `src/components/__tests__/DateField.spec.ts`                                                  | NEW — component + parse matrix tests                                                       |
+| `src/domains/trip/components/NewTripModal.vue`                                                | Replace native date inputs with `DateField` in create/edit flow (M16-M18)                  |
+| `src/app/views/SettingsView.vue`                                                              | Currency dropdown/control bound to existing preferences store (M19)                        |
+| `src/shared/stores/preferences-store.ts`                                                      | Reuse persisted `defaultHomeCurrency`; add tests/guards only as needed (M19, M21)          |
+| `src/app/layouts/AppShell.vue`                                                                | Seed new trips with `prefs.defaultHomeCurrency` instead of `'USD'` (M19)                   |
+| `src/app/layouts/__tests__/AppShell.spec.ts`                                                  | Cover trip creation currency default (M19)                                                 |
+| `src/lib/trkip-format/constants.ts` and/or `src/domains/budget/components/CurrencyPicker.vue` | Reuse or extract a single shared currency-options source (M19)                             |
+| `src/domains/itinerary/views/TripDetailView.vue`                                              | Display-currency cleanup (M20), free-drag (M21), remove standalone compass render (M22)    |
+| `src/domains/itinerary/components/SheetBookingsTab.vue`                                       | Use trip display currency for totals/defaults while preserving explicit row currency (M20) |
+| `src/domains/itinerary/components/SheetBudgetTab.vue`                                         | Use trip display currency for summary formatting (M20)                                     |
+| `src/domains/map/components/TripMapSurface.vue`                                               | Own right-rail positioning and consume `sheetHeightPx` as the single chrome offset (M22)   |
+| `src/domains/map/components/MapLayerControl.vue`                                              | Render inside the right rail instead of self-positioning at `top-4 right-4` (M22)          |
+| `src/domains/map/components/CompassRosette.vue`                                               | Reused as-is, but rendered from the new rail owner (M22)                                   |
+| `src/domains/trip/components/TravelYearWaveform.vue`                                          | FAB shadow depth (M15)                                                                     |
+| `src/domains/trip/components/__tests__/NewTripModal.spec.ts`                                  | NEW — date-field integration tests (M16-M18)                                               |
 
 ### Existing Utilities to Reuse
 
@@ -168,14 +170,14 @@ See Out of Scope above.
 
 ### Risks
 
-| Risk | Mitigation |
-|---|---|
-| Liberal date parser mis-disambiguates `04/05/2026` across locales | Document precedence order; cover both interpretations with tests; prefer ISO in auto-emitted values |
-| Reusing `defaultHomeCurrency` changes a persisted app-wide preference | Keep the existing storage key/path; update only the Settings UI and trip-creation call site so old stored values continue to work |
-| Mixed-currency booking rows could be misrepresented if totals are blindly relabelled | Keep row-level `cost_currency` authoritative; do not silently relabel mixed-currency rows without conversion |
-| Bucket mapping on reopen surprises users who released sheet at an extreme | Pick bucket thresholds (0.2 / 0.75) that match the old detent ratios so behaviour is familiar |
-| Free-drag implementation accidentally snaps because "resting px" and "bucket" share one ref | Separate in-session resting height from persisted reopen bucket and cover both paths with tests |
-| Right-rail group height exceeds viewport on small screens | Clamp the rail/panel with `max-height` + internal scrolling so the expanded tools panel stays reachable |
+| Risk                                                                                        | Mitigation                                                                                                                        |
+| ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Liberal date parser mis-disambiguates `04/05/2026` across locales                           | Document precedence order; cover both interpretations with tests; prefer ISO in auto-emitted values                               |
+| Reusing `defaultHomeCurrency` changes a persisted app-wide preference                       | Keep the existing storage key/path; update only the Settings UI and trip-creation call site so old stored values continue to work |
+| Mixed-currency booking rows could be misrepresented if totals are blindly relabelled        | Keep row-level `cost_currency` authoritative; do not silently relabel mixed-currency rows without conversion                      |
+| Bucket mapping on reopen surprises users who released sheet at an extreme                   | Pick bucket thresholds (0.2 / 0.75) that match the old detent ratios so behaviour is familiar                                     |
+| Free-drag implementation accidentally snaps because "resting px" and "bucket" share one ref | Separate in-session resting height from persisted reopen bucket and cover both paths with tests                                   |
+| Right-rail group height exceeds viewport on small screens                                   | Clamp the rail/panel with `max-height` + internal scrolling so the expanded tools panel stays reachable                           |
 
 ## Acceptance Scenarios
 
@@ -265,28 +267,28 @@ Scenario: Compass does not overlap controls — sheet high
 
 ## Task Breakdown
 
-| ID | Task | Priority | Depends on |
-|---|---|---|---|
-| T1 | Install `date-fns`; add to `package.json` | P0 | — |
-| T2 | `parseDate` module + unit test matrix | P0 | T1 |
-| T3 | `MonthGrid.vue` presentational component | P0 | T1 |
-| T4 | `DateField.vue` wiring parser + Popover + MonthGrid + emits + hint | P0 | T2, T3 |
-| T5 | Integrate `DateField` into `NewTripModal.vue` create/edit flow | P0 | T4 |
-| T6 | DateField + NewTripModal specs (click-open, focus-open, blur-revert) | P0 | T5 |
-| T7 | Shared currency-options source (reuse/expand existing constants or `CurrencyPicker`) | P0 | — |
-| T8 | `SettingsView` currency control bound to `prefs.defaultHomeCurrency` | P0 | T7 |
-| T9 | `AppShell` new-trip creation uses `prefs.defaultHomeCurrency` | P0 | T8 |
-| T10 | AppShell / preferences specs for persisted trip-creation currency | P0 | T9 |
-| T11 | `TripDetailView` — remove hard-coded USD fallbacks and derive `displayCurrency` from `trip.home_currency` | P0 | — |
-| T12 | `SheetBookingsTab` / `SheetBudgetTab` formatting updates for display currency + explicit row overrides | P0 | T11 |
-| T13 | `TripDetailView` — remove detent snap, add bounds clamp, bucket mapping, separate resting px | P0 | — |
-| T14 | Preferences / TripDetailView tests for bucket round-trip and no-snap release | P0 | T13 |
-| T15 | `TripMapSurface` owns right rail; move standalone compass out of `TripDetailView` | P0 | T13 |
-| T16 | `MapLayerControl` positioning update inside the right rail | P0 | T15 |
-| T17 | `TravelYearWaveform` FAB shadow CSS | P0 | — |
-| T18 | Update existing specs asserting hard-coded USD, snap, or fixed compass position | P0 | T9, T13, T16 |
-| T19 | Playwright smoke: create trip after changing currency; drag sheet low + high; assert no compass/tools overlap | P1 | T9, T16 |
-| T20 | Self-review, `gitnexus_detect_changes`, PR body update, push | P1 | all |
+| ID  | Task                                                                                                          | Priority | Depends on   |
+| --- | ------------------------------------------------------------------------------------------------------------- | -------- | ------------ |
+| T1  | Install `date-fns`; add to `package.json`                                                                     | P0       | —            |
+| T2  | `parseDate` module + unit test matrix                                                                         | P0       | T1           |
+| T3  | `MonthGrid.vue` presentational component                                                                      | P0       | T1           |
+| T4  | `DateField.vue` wiring parser + Popover + MonthGrid + emits + hint                                            | P0       | T2, T3       |
+| T5  | Integrate `DateField` into `NewTripModal.vue` create/edit flow                                                | P0       | T4           |
+| T6  | DateField + NewTripModal specs (click-open, focus-open, blur-revert)                                          | P0       | T5           |
+| T7  | Shared currency-options source (reuse/expand existing constants or `CurrencyPicker`)                          | P0       | —            |
+| T8  | `SettingsView` currency control bound to `prefs.defaultHomeCurrency`                                          | P0       | T7           |
+| T9  | `AppShell` new-trip creation uses `prefs.defaultHomeCurrency`                                                 | P0       | T8           |
+| T10 | AppShell / preferences specs for persisted trip-creation currency                                             | P0       | T9           |
+| T11 | `TripDetailView` — remove hard-coded USD fallbacks and derive `displayCurrency` from `trip.home_currency`     | P0       | —            |
+| T12 | `SheetBookingsTab` / `SheetBudgetTab` formatting updates for display currency + explicit row overrides        | P0       | T11          |
+| T13 | `TripDetailView` — remove detent snap, add bounds clamp, bucket mapping, separate resting px                  | P0       | —            |
+| T14 | Preferences / TripDetailView tests for bucket round-trip and no-snap release                                  | P0       | T13          |
+| T15 | `TripMapSurface` owns right rail; move standalone compass out of `TripDetailView`                             | P0       | T13          |
+| T16 | `MapLayerControl` positioning update inside the right rail                                                    | P0       | T15          |
+| T17 | `TravelYearWaveform` FAB shadow CSS                                                                           | P0       | —            |
+| T18 | Update existing specs asserting hard-coded USD, snap, or fixed compass position                               | P0       | T9, T13, T16 |
+| T19 | Playwright smoke: create trip after changing currency; drag sheet low + high; assert no compass/tools overlap | P1       | T9, T16      |
+| T20 | Self-review, `gitnexus_detect_changes`, PR body update, push                                                  | P1       | all          |
 
 ## Exit Criteria
 
@@ -300,15 +302,16 @@ Scenario: Compass does not overlap controls — sheet high
 
 ## References
 
-| Ref | Link / Path |
-|---|---|
-| Parent spec | `docs/specs/epic-10-full-flow-stabilization/f10-2-new-trip-flow/2026-04-13-f10-2-stabilization-spec.md` §PR 5 |
-| Walkthrough | `docs/specs/epic-10-full-flow-stabilization/f10-2-new-trip-flow/2026-04-13-f10-2-happy-path-walkthrough.md` |
+| Ref                       | Link / Path                                                                                                           |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Parent spec               | `docs/specs/epic-10-full-flow-stabilization/f10-2-new-trip-flow/2026-04-13-f10-2-stabilization-spec.md` §PR 5         |
+| Walkthrough               | `docs/specs/epic-10-full-flow-stabilization/f10-2-new-trip-flow/2026-04-13-f10-2-happy-path-walkthrough.md`           |
 | PR4 spec (sibling format) | `docs/specs/epic-10-full-flow-stabilization/f10-2-new-trip-flow/2026-04-14-f10-2-pr4-map-tools-popups-search-spec.md` |
-| Task issue | #158 |
-| Feature issue | #149 |
-| Epic issue | #144 |
-| Prior PRs | #156 (PR1), #157 (PR2), #159 (PR3), #160 (PR4) |
+| Task issue                | #158                                                                                                                  |
+| Feature issue             | #149                                                                                                                  |
+| Epic issue                | #144                                                                                                                  |
+| Prior PRs                 | #156 (PR1), #157 (PR2), #159 (PR3), #160 (PR4)                                                                        |
 
 ---
-*Authored by: Clault KiperS 4.6*
+
+_Authored by: Clault KiperS 4.6_

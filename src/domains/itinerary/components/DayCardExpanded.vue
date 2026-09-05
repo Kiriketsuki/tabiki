@@ -52,9 +52,7 @@ const sortedItems = computed(() => {
     >
       <div>
         <div class="flex items-center gap-2 text-sm text-pencil">
-          <span class="font-semibold text-ink"
-            >Day {{ day.day_number }}</span
-          >
+          <span class="font-semibold text-ink">Day {{ day.day_number }}</span>
           <span>·</span>
           <span>{{ weekday }}</span>
           <span>·</span>

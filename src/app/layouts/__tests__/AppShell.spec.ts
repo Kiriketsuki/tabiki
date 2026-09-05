@@ -50,7 +50,7 @@ vi.mock('@/domains/trip/components/NewTripModal.vue', () => ({
     emits: ['close', 'submit'],
     template:
       '<div data-testid="new-trip-modal">' +
-      '<button data-testid="new-trip-modal-submit" @click="$emit(\'submit\', { name: \'EUR Trip\', start_date: \'2026-07-01\', end_date: \'2026-07-05\' })" />' +
+      "<button data-testid=\"new-trip-modal-submit\" @click=\"$emit('submit', { name: 'EUR Trip', start_date: '2026-07-01', end_date: '2026-07-05' })\" />" +
       '</div>',
   },
 }))
@@ -69,8 +69,12 @@ let unmountCount = 0
 const TrackedPage = defineComponent({
   name: 'TrackedPage',
   setup() {
-    onMounted(() => { mountCount++ })
-    onUnmounted(() => { unmountCount++ })
+    onMounted(() => {
+      mountCount++
+    })
+    onUnmounted(() => {
+      unmountCount++
+    })
     return () => h('div', { 'data-testid': 'tracked-page' }, 'trip page')
   },
 })
@@ -125,7 +129,7 @@ describe('AppShell — M1/M2 route key stability', () => {
     // Simulate a tab switch: only ?sheet= changes, path stays the same
     await router.push('/trips/japan-2026?sheet=bookings')
 
-    expect(mountCount).toBe(1)   // NOT remounted — key did not change
+    expect(mountCount).toBe(1) // NOT remounted — key did not change
     expect(unmountCount).toBe(0) // NOT unmounted
   })
 
@@ -219,7 +223,11 @@ describe('AppShell — M2 mapInstance identity', () => {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
-        { path: '/trips/:slug', name: 'trip-detail', component: MapInstancePage },
+        {
+          path: '/trips/:slug',
+          name: 'trip-detail',
+          component: MapInstancePage,
+        },
         { path: '/settings', component: { template: '<div>settings</div>' } },
         { path: '/', component: { template: '<div>home</div>' } },
       ],

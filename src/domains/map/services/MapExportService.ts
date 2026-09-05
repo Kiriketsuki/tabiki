@@ -51,11 +51,9 @@ function clonePoiCache(
   return next
 }
 
-function readStoredTileState():
-  | {
-      readonly regions?: Record<string, Record<string, unknown>>
-    }
-  | null {
+function readStoredTileState(): {
+  readonly regions?: Record<string, Record<string, unknown>>
+} | null {
   if (typeof localStorage === 'undefined') return null
 
   try {

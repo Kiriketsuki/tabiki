@@ -27,7 +27,9 @@ function update<K extends keyof RestaurantDetails>(
       <input
         class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
         :value="modelValue.restaurant_name"
-        @input="update('restaurant_name', ($event.target as HTMLInputElement).value)"
+        @input="
+          update('restaurant_name', ($event.target as HTMLInputElement).value)
+        "
       />
     </label>
 
@@ -37,7 +39,9 @@ function update<K extends keyof RestaurantDetails>(
         type="datetime-local"
         class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
         :value="modelValue.reservation_time"
-        @input="update('reservation_time', ($event.target as HTMLInputElement).value)"
+        @input="
+          update('reservation_time', ($event.target as HTMLInputElement).value)
+        "
       />
     </label>
 
@@ -48,7 +52,12 @@ function update<K extends keyof RestaurantDetails>(
         min="1"
         class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
         :value="modelValue.party_size"
-        @input="update('party_size', Number(($event.target as HTMLInputElement).value) || 1)"
+        @input="
+          update(
+            'party_size',
+            Number(($event.target as HTMLInputElement).value) || 1,
+          )
+        "
       />
     </label>
 
@@ -58,7 +67,12 @@ function update<K extends keyof RestaurantDetails>(
         rows="2"
         class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
         :value="modelValue.dietary_notes ?? ''"
-        @input="update('dietary_notes', ($event.target as HTMLTextAreaElement).value || undefined)"
+        @input="
+          update(
+            'dietary_notes',
+            ($event.target as HTMLTextAreaElement).value || undefined,
+          )
+        "
       />
     </label>
   </div>

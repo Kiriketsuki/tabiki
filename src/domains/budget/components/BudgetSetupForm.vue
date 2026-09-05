@@ -71,7 +71,7 @@ async function onSubmit() {
   >
     <h2
       class="mb-6 text-xl"
-      style="font-family: var(--font-display); color: var(--color-ink);"
+      style="font-family: var(--font-display); color: var(--color-ink)"
     >
       Set up budget
     </h2>
@@ -95,12 +95,14 @@ async function onSubmit() {
       <div class="flex flex-wrap items-end gap-4">
         <div class="flex-1">
           <label
+            for="budget-total"
             class="mb-1 block text-sm font-medium"
-            style="color: var(--color-ink); font-family: var(--font-body);"
+            style="color: var(--color-ink); font-family: var(--font-body)"
           >
             Total budget
           </label>
           <input
+            id="budget-total"
             v-model.number="totalAmount"
             type="number"
             min="0"
@@ -121,7 +123,7 @@ async function onSubmit() {
         <div>
           <label
             class="mb-1 block text-sm font-medium"
-            style="color: var(--color-ink); font-family: var(--font-body);"
+            style="color: var(--color-ink); font-family: var(--font-body)"
           >
             Home currency
           </label>
@@ -136,7 +138,7 @@ async function onSubmit() {
       <div class="space-y-3">
         <p
           class="text-sm font-medium"
-          style="color: var(--color-ink); font-family: var(--font-body);"
+          style="color: var(--color-ink); font-family: var(--font-body)"
         >
           Allocations per category
         </p>

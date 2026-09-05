@@ -36,7 +36,9 @@ function update<K extends keyof FlightDetails>(
       <input
         class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
         :value="modelValue.flight_number"
-        @input="update('flight_number', ($event.target as HTMLInputElement).value)"
+        @input="
+          update('flight_number', ($event.target as HTMLInputElement).value)
+        "
       />
     </label>
 
@@ -46,7 +48,9 @@ function update<K extends keyof FlightDetails>(
         type="datetime-local"
         class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
         :value="modelValue.departure_time"
-        @input="update('departure_time', ($event.target as HTMLInputElement).value)"
+        @input="
+          update('departure_time', ($event.target as HTMLInputElement).value)
+        "
       />
     </label>
 
@@ -56,7 +60,9 @@ function update<K extends keyof FlightDetails>(
         type="datetime-local"
         class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
         :value="modelValue.arrival_time"
-        @input="update('arrival_time', ($event.target as HTMLInputElement).value)"
+        @input="
+          update('arrival_time', ($event.target as HTMLInputElement).value)
+        "
       />
     </label>
 
@@ -65,7 +71,12 @@ function update<K extends keyof FlightDetails>(
       <input
         class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
         :value="modelValue.departure_terminal ?? ''"
-        @input="update('departure_terminal', ($event.target as HTMLInputElement).value || undefined)"
+        @input="
+          update(
+            'departure_terminal',
+            ($event.target as HTMLInputElement).value || undefined,
+          )
+        "
       />
     </label>
 
@@ -74,7 +85,12 @@ function update<K extends keyof FlightDetails>(
       <input
         class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
         :value="modelValue.arrival_terminal ?? ''"
-        @input="update('arrival_terminal', ($event.target as HTMLInputElement).value || undefined)"
+        @input="
+          update(
+            'arrival_terminal',
+            ($event.target as HTMLInputElement).value || undefined,
+          )
+        "
       />
     </label>
 
@@ -83,7 +99,9 @@ function update<K extends keyof FlightDetails>(
       <input
         class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
         :value="modelValue.seat ?? ''"
-        @input="update('seat', ($event.target as HTMLInputElement).value || undefined)"
+        @input="
+          update('seat', ($event.target as HTMLInputElement).value || undefined)
+        "
       />
     </label>
 
@@ -92,7 +110,12 @@ function update<K extends keyof FlightDetails>(
       <input
         class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
         :value="modelValue.cabin_class ?? ''"
-        @input="update('cabin_class', ($event.target as HTMLInputElement).value || undefined)"
+        @input="
+          update(
+            'cabin_class',
+            ($event.target as HTMLInputElement).value || undefined,
+          )
+        "
       />
     </label>
   </div>

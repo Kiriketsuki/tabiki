@@ -151,7 +151,8 @@ function showTooltip(tick: WaveformTick, _localX: number): void {
   tooltipTimer = window.setTimeout(() => {
     tooltipItem.value = tick
     const rawX = tick.x - (scrollAreaRef.value?.scrollLeft ?? 0)
-    const containerWidth = scrollAreaRef.value?.clientWidth ?? Number.POSITIVE_INFINITY
+    const containerWidth =
+      scrollAreaRef.value?.clientWidth ?? Number.POSITIVE_INFINITY
     tooltipX.value = Math.min(
       Math.max(rawX, TOOLTIP_HALF_WIDTH_PX),
       containerWidth - TOOLTIP_HALF_WIDTH_PX,

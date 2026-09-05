@@ -35,9 +35,9 @@ describe('StreetLevelViewerPanel', () => {
     expect(wrapper.text()).toContain('seq-1')
 
     await wrapper.get('[data-testid="street-level-open-web"]').trigger('click')
-    await wrapper.get('button[aria-label="Close street-level panel"]').trigger(
-      'click',
-    )
+    await wrapper
+      .get('button[aria-label="Close street-level panel"]')
+      .trigger('click')
 
     expect(wrapper.emitted('open-web')).toEqual([
       ['https://www.mapillary.com/app/?pKey=image-1'],

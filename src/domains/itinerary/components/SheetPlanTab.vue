@@ -89,9 +89,8 @@ const windowLabel = computed(() => {
 
   if (!day) return '—'
 
-  const dayIndex = adaptedDays.value.findIndex(
-    (candidate) => candidate.id === day.id,
-  ) + 1
+  const dayIndex =
+    adaptedDays.value.findIndex((candidate) => candidate.id === day.id) + 1
   const dayLabel = `D${Math.max(1, dayIndex)}`
 
   if (zoom.value === 'day') return dayLabel
@@ -154,8 +153,16 @@ const focusedDay = computed(() => {
       >
         <defs>
           <linearGradient id="plan-wave-fill" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stop-color="var(--color-accent-primary)" stop-opacity="0.6" />
-            <stop offset="100%" stop-color="var(--color-accent-primary)" stop-opacity="0.12" />
+            <stop
+              offset="0%"
+              stop-color="var(--color-accent-primary)"
+              stop-opacity="0.6"
+            />
+            <stop
+              offset="100%"
+              stop-color="var(--color-accent-primary)"
+              stop-opacity="0.12"
+            />
           </linearGradient>
         </defs>
         <line
@@ -202,28 +209,33 @@ const focusedDay = computed(() => {
       </svg>
     </div>
 
-    <div class="plan-tab__scrubber" :class="{ 'plan-tab__scrubber--open': scrubberExpanded }">
-      <button
-        type="button"
-        class="plan-tab__scrubber-toggle"
-        :aria-expanded="scrubberExpanded"
-        @click="scrubberExpanded = !scrubberExpanded"
-      >
-        <span class="mono">{{ windowLabel }}</span>
-        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-          <path
-            :d="scrubberExpanded ? 'M 2 6 L 5 3 L 8 6' : 'M 2 4 L 5 7 L 8 4'"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.4"
-            stroke-linecap="round"
-          />
-        </svg>
-      </button>
+    <div
+      class="plan-tab__scrubber"
+      :class="{ 'plan-tab__scrubber--open': scrubberExpanded }"
+    >
+      <div class="plan-tab__scrubber-header">
+        <button
+          type="button"
+          class="plan-tab__scrubber-toggle"
+          :aria-expanded="scrubberExpanded"
+          @click="scrubberExpanded = !scrubberExpanded"
+        >
+          <span class="mono">{{ windowLabel }}</span>
+          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+            <path
+              :d="scrubberExpanded ? 'M 2 6 L 5 3 L 8 6' : 'M 2 4 L 5 7 L 8 4'"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.4"
+              stroke-linecap="round"
+            />
+          </svg>
+        </button>
+      </div>
       <div v-if="scrubberExpanded" class="plan-tab__scrubber-panel">
         <div class="plan-tab__zoom" role="group" aria-label="Zoom level">
           <button
-            v-for="currentZoom in (['hour', 'day', 'trip'] as const)"
+            v-for="currentZoom in ['hour', 'day', 'trip'] as const"
             :key="currentZoom"
             type="button"
             class="plan-tab__zoom-btn"
@@ -245,11 +257,7 @@ const focusedDay = computed(() => {
       @assign="emit('assignPin', $event)"
     />
 
-    <p
-      v-if="showInlineEmptyState"
-      class="plan-tab__inline-empty"
-      role="status"
-    >
+    <p v-if="showInlineEmptyState" class="plan-tab__inline-empty" role="status">
       Drop a pin on the map or add an item to start shaping this trip.
     </p>
 
@@ -280,7 +288,9 @@ const focusedDay = computed(() => {
       role="status"
     >
       <p class="plan-tab__hour-empty-title">No days yet</p>
-      <p class="plan-tab__hour-empty-hint">Add a day to see the hour-by-hour view.</p>
+      <p class="plan-tab__hour-empty-hint">
+        Add a day to see the hour-by-hour view.
+      </p>
       <button
         type="button"
         class="plan-tab__hour-empty-btn"
@@ -327,9 +337,14 @@ const focusedDay = computed(() => {
   background: var(--color-surface);
 }
 
+.plan-tab__scrubber-header {
+  display: flex;
+  align-items: center;
+}
+
 .plan-tab__scrubber-toggle {
   display: flex;
-  width: 100%;
+  flex: 1;
   align-items: center;
   justify-content: space-between;
   gap: 8px;

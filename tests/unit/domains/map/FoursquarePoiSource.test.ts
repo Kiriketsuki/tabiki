@@ -26,48 +26,52 @@ describe('FoursquarePoiSource', () => {
         ok: true,
         json: () =>
           Promise.resolve({
-          results: [
-            {
-              fsq_id: 'fsq-1',
-              name: 'Ramen House',
-              categories: [
-                {
-                  id: 100,
-                  name: 'Restaurant',
-                  icon: {
-                    prefix: 'https://example.com/category/',
-                    suffix: '.png',
+            results: [
+              {
+                fsq_id: 'fsq-1',
+                name: 'Ramen House',
+                categories: [
+                  {
+                    id: 100,
+                    name: 'Restaurant',
+                    icon: {
+                      prefix: 'https://example.com/category/',
+                      suffix: '.png',
+                    },
                   },
+                ],
+                rating: 8.7,
+                price: 2,
+                hours: {
+                  open_now: true,
+                  display: ['Open now'],
                 },
-              ],
-              rating: 8.7,
-              price: 2,
-              hours: {
-                open_now: true,
-                display: ['Open now'],
+                photos: [
+                  {
+                    prefix: 'https://example.com/photo/',
+                    suffix: '.jpg',
+                    width: 320,
+                    height: 240,
+                  },
+                ],
               },
-              photos: [
-                {
-                  prefix: 'https://example.com/photo/',
-                  suffix: '.jpg',
-                  width: 320,
-                  height: 240,
-                },
-              ],
-            },
-          ],
+            ],
           }),
       })
       .mockResolvedValueOnce({
         ok: true,
         json: () =>
           Promise.resolve({
-          results: [
-            { id: 'tip-1', text: 'Best broth in town', created_at: '2026-04-01' },
-            { id: 'tip-2', text: 'Queue early', created_at: '2026-04-02' },
-            { id: 'tip-3', text: 'Great gyoza', created_at: '2026-04-03' },
-            { id: 'tip-4', text: 'Extra tip', created_at: '2026-04-04' },
-          ],
+            results: [
+              {
+                id: 'tip-1',
+                text: 'Best broth in town',
+                created_at: '2026-04-01',
+              },
+              { id: 'tip-2', text: 'Queue early', created_at: '2026-04-02' },
+              { id: 'tip-3', text: 'Great gyoza', created_at: '2026-04-03' },
+              { id: 'tip-4', text: 'Extra tip', created_at: '2026-04-04' },
+            ],
           }),
       })
 
@@ -107,9 +111,11 @@ describe('FoursquarePoiSource', () => {
       },
     }
 
-    await expect(source.fetchEnrichment(basePin, 'Ramen House')).resolves.toBeNull()
-    await expect(source.fetchEnrichment(cachedPin, 'Cached Ramen')).resolves.toEqual(
-      cachedPin.poi_data,
-    )
+    await expect(
+      source.fetchEnrichment(basePin, 'Ramen House'),
+    ).resolves.toBeNull()
+    await expect(
+      source.fetchEnrichment(cachedPin, 'Cached Ramen'),
+    ).resolves.toEqual(cachedPin.poi_data)
   })
 })

@@ -37,8 +37,11 @@ export interface BudgetStoreDependencies {
   readonly service?: BudgetService
 }
 
-export function createBudgetStore(deps: BudgetStoreDependencies = {}): BudgetStoreApi {
-  const injectedDb = deps.db ?? (hasInjectionContext() ? inject(DB_KEY, null) : null)
+export function createBudgetStore(
+  deps: BudgetStoreDependencies = {},
+): BudgetStoreApi {
+  const injectedDb =
+    deps.db ?? (hasInjectionContext() ? inject(DB_KEY, null) : null)
 
   const plan = ref<PersistedBudgetPlan | null>(null)
   const categories = ref<readonly PersistedBudgetCategory[]>([])
@@ -74,7 +77,9 @@ export function createBudgetStore(deps: BudgetStoreDependencies = {}): BudgetSto
     }
   }
 
-  async function createPlan(input: BudgetPlanInput): Promise<PersistedBudgetPlan> {
+  async function createPlan(
+    input: BudgetPlanInput,
+  ): Promise<PersistedBudgetPlan> {
     loading.value = true
     error.value = null
     try {
@@ -117,7 +122,9 @@ export function createBudgetStore(deps: BudgetStoreDependencies = {}): BudgetSto
     }
   }
 
-  async function setBookingOverride(input: BookingBudgetOverrideInput): Promise<void> {
+  async function setBookingOverride(
+    input: BookingBudgetOverrideInput,
+  ): Promise<void> {
     loading.value = true
     error.value = null
     try {
@@ -128,7 +135,9 @@ export function createBudgetStore(deps: BudgetStoreDependencies = {}): BudgetSto
       }
     } catch (reason) {
       error.value =
-        reason instanceof Error ? reason.message : 'Failed to set booking override'
+        reason instanceof Error
+          ? reason.message
+          : 'Failed to set booking override'
       throw reason
     } finally {
       loading.value = false

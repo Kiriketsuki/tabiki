@@ -3,10 +3,7 @@ import { expect } from '@playwright/test'
 import { ExportService } from '@/domains/trip-data/services/export-service'
 import { ImportService } from '@/domains/trip-data/services/import-service'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
-import {
-  InMemorySqliteAdapter,
-  type SeedData,
-} from '@test/helpers/seeded-db'
+import { InMemorySqliteAdapter, type SeedData } from '@test/helpers/seeded-db'
 import type { TrKipWorld } from '../support/world'
 
 const ROOT_DIR = 'trkip-bookings'
@@ -202,7 +199,10 @@ function buildTripSeed(name: string, slug: string): SeedData {
 }
 
 function bookingCard(world: TrKipWorld, name: string) {
-  return world.page.locator('[data-booking-id]').filter({ hasText: name }).first()
+  return world.page
+    .locator('[data-booking-id]')
+    .filter({ hasText: name })
+    .first()
 }
 
 function normalizeType(value: string): string {
@@ -256,7 +256,9 @@ async function ensureEditMode(world: TrKipWorld): Promise<void> {
   if (await editButton.isVisible().catch(() => false)) {
     await editButton.click()
   }
-  await expect(world.page.getByRole('button', { name: 'Save Booking' })).toBeVisible()
+  await expect(
+    world.page.getByRole('button', { name: 'Save Booking' }),
+  ).toBeVisible()
 }
 
 async function openTripDetail(world: TrKipWorld): Promise<void> {
@@ -266,9 +268,8 @@ async function openTripDetail(world: TrKipWorld): Promise<void> {
 
   await world.goto(`/trips/${world.tripSlug}`)
   const expandAll = world.page.getByRole('button', { name: 'Expand all' })
-  if (await expandAll.isVisible().catch(() => false)) {
-    await expandAll.click()
-  }
+  await expect(expandAll).toBeVisible()
+  await expandAll.click()
 }
 
 async function attachmentPathFor(
@@ -288,7 +289,10 @@ async function attachmentPathFor(
   return row['file_path']
 }
 
-async function opfsFileExists(world: TrKipWorld, path: string): Promise<boolean> {
+async function opfsFileExists(
+  world: TrKipWorld,
+  path: string,
+): Promise<boolean> {
   return world.page.evaluate(
     async ({ rootDir, filePath }) => {
       try {
@@ -315,7 +319,10 @@ async function opfsFileExists(world: TrKipWorld, path: string): Promise<boolean>
   )
 }
 
-async function waitForAttachment(world: TrKipWorld, filename: string): Promise<void> {
+async function waitForAttachment(
+  world: TrKipWorld,
+  filename: string,
+): Promise<void> {
   await expect
     .poll(async () => {
       const tables = await world.readTables()
@@ -457,36 +464,39 @@ When(
   },
 )
 
-When('I export and re-import the seeded trip', async function (this: TrKipWorld) {
-  if (!this.tripSlug) {
-    throw new Error('Trip slug is not set')
-  }
+When(
+  'I export and re-import the seeded trip',
+  async function (this: TrKipWorld) {
+    if (!this.tripSlug) {
+      throw new Error('Trip slug is not set')
+    }
 
-  const sourceDb = new InMemorySqliteAdapter(await this.readTables())
-  const sourceRepo = new TripRepository(sourceDb)
-  const exportService = new ExportService((slug) =>
-    sourceRepo.findWithEverything(slug),
-  )
-  const exportResult = await exportService.exportTrip(this.tripSlug, {
-    verify: true,
-  })
-  expect(exportResult.verification?.passed).not.toBe(false)
+    const sourceDb = new InMemorySqliteAdapter(await this.readTables())
+    const sourceRepo = new TripRepository(sourceDb)
+    const exportService = new ExportService((slug) =>
+      sourceRepo.findWithEverything(slug),
+    )
+    const exportResult = await exportService.exportTrip(this.tripSlug, {
+      verify: true,
+    })
+    expect(exportResult.verification?.passed).not.toBe(false)
 
-  const targetDb = new InMemorySqliteAdapter()
-  const targetRepo = new TripRepository(targetDb)
-  const importService = new ImportService(
-    targetDb,
-    (slug) => targetRepo.findWithEverything(slug),
-    async (slug) => (await targetRepo.findById(slug)) !== null,
-  )
+    const targetDb = new InMemorySqliteAdapter()
+    const targetRepo = new TripRepository(targetDb)
+    const importService = new ImportService(
+      targetDb,
+      (slug) => targetRepo.findWithEverything(slug),
+      async (slug) => (await targetRepo.findById(slug)) !== null,
+    )
 
-  const importedFiles = new Map(exportResult.files)
-  const importResult = await importService.importTrip(importedFiles)
-  expect(importResult.status).toBe('success')
+    const importedFiles = new Map(exportResult.files)
+    const importResult = await importService.importTrip(importedFiles)
+    expect(importResult.status).toBe('success')
 
-  this.exportedFiles = importedFiles
-  this.importedTrip = await targetRepo.findWithEverything(this.tripSlug)
-})
+    this.exportedFiles = importedFiles
+    this.importedTrip = await targetRepo.findWithEverything(this.tripSlug)
+  },
+)
 
 When('I delete the current booking', async function (this: TrKipWorld) {
   const bookingId = this.page.url().split('/').filter(Boolean).at(-1) ?? null
@@ -494,7 +504,7 @@ When('I delete the current booking', async function (this: TrKipWorld) {
 
   if (this.tripSlug) {
     await expect(this.page).toHaveURL(
-      new RegExp(`/trips/${escapeRegExp(this.tripSlug)}/bookings$`),
+      new RegExp(`/trips/${escapeRegExp(this.tripSlug)}\\?sheet=bookings$`),
     )
   }
 
@@ -506,9 +516,13 @@ When('I delete the current booking', async function (this: TrKipWorld) {
     .poll(async () => {
       const tables = await this.readTables()
       return (
-        tables.bookings.some((row) => row['id'] === bookingId)
-        || tables.booking_item_links.some((row) => row['booking_id'] === bookingId)
-        || tables.booking_attachments.some((row) => row['booking_id'] === bookingId)
+        tables.bookings.some((row) => row['id'] === bookingId) ||
+        tables.booking_item_links.some(
+          (row) => row['booking_id'] === bookingId,
+        ) ||
+        tables.booking_attachments.some(
+          (row) => row['booking_id'] === bookingId,
+        )
       )
     })
     .toBe(false)
@@ -556,19 +570,25 @@ Then(
   },
 )
 
-Then('the booking persists after app restart', async function (this: TrKipWorld) {
-  await this.page.reload()
-  if (!this.currentBookingName) {
-    throw new Error('Current booking name is not set')
-  }
-  await expect(bookingCard(this, this.currentBookingName)).toBeVisible()
-})
+Then(
+  'the booking persists after app restart',
+  async function (this: TrKipWorld) {
+    await this.page.reload()
+    if (!this.currentBookingName) {
+      throw new Error('Current booking name is not set')
+    }
+    await expect(bookingCard(this, this.currentBookingName)).toBeVisible()
+  },
+)
 
 Then(
   'the status selector does not offer {string}',
   async function (this: TrKipWorld, status: string) {
     await ensureEditMode(this)
-    const options = await this.page.getByLabel('Status').locator('option').allTextContents()
+    const options = await this.page
+      .getByLabel('Status')
+      .locator('option')
+      .allTextContents()
     expect(options.map((option) => option.toLowerCase())).not.toContain(
       status.toLowerCase(),
     )
@@ -649,7 +669,9 @@ Then(
 Then(
   'the imported trip contains the booking {string} with status {string}',
   function (this: TrKipWorld, name: string, status: string) {
-    const booking = this.importedTrip?.bookings?.find((entry) => entry.name === name)
+    const booking = this.importedTrip?.bookings?.find(
+      (entry) => entry.name === name,
+    )
     expect(booking?.status).toBe(status.toLowerCase())
   },
 )
@@ -657,7 +679,9 @@ Then(
 Then(
   'the imported booking {string} keeps confirmation {string}',
   function (this: TrKipWorld, name: string, confirmation: string) {
-    const booking = this.importedTrip?.bookings?.find((entry) => entry.name === name)
+    const booking = this.importedTrip?.bookings?.find(
+      (entry) => entry.name === name,
+    )
     expect(booking?.confirmation_code).toBe(confirmation)
   },
 )
@@ -665,8 +689,12 @@ Then(
 Then(
   'the imported booking {string} remains linked to item {string}',
   function (this: TrKipWorld, bookingName: string, itemName: string) {
-    const booking = this.importedTrip?.bookings?.find((entry) => entry.name === bookingName)
-    const item = this.importedTrip?.items.find((entry) => entry.name === itemName)
+    const booking = this.importedTrip?.bookings?.find(
+      (entry) => entry.name === bookingName,
+    )
+    const item = this.importedTrip?.items.find(
+      (entry) => entry.name === itemName,
+    )
     const link = this.importedTrip?.booking_links?.find(
       (entry) => entry.booking_id === booking?.id && entry.item_id === item?.id,
     )
@@ -677,7 +705,9 @@ Then(
 Then(
   'the imported booking {string} preserves attachment metadata',
   function (this: TrKipWorld, bookingName: string) {
-    const booking = this.importedTrip?.bookings?.find((entry) => entry.name === bookingName)
+    const booking = this.importedTrip?.bookings?.find(
+      (entry) => entry.name === bookingName,
+    )
     const attachments = this.importedTrip?.booking_attachments?.filter(
       (entry) => entry.booking_id === booking?.id,
     )

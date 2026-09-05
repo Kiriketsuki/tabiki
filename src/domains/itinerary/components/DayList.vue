@@ -5,21 +5,26 @@ import DayCardExpanded from './DayCardExpanded.vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 
-const props = withDefaults(defineProps<{
-  days: readonly PersistedDay[]
-  itemsByDayId: ReadonlyMap<string, readonly PersistedItem[]>
-  highlightedDayNumbers?: readonly number[]
-  isAddingDay?: boolean
-  isExpanded?: (dayId: string) => boolean
-  toggle?: (dayId: string) => void
-  expandAll?: (dayIds: string[]) => void
-  collapseAll?: () => void
-}>(), {
-  isExpanded: () => () => false,
-  toggle: () => () => {},
-  expandAll: () => () => {},
-  collapseAll: () => () => {},
-})
+const props = withDefaults(
+  defineProps<{
+    days: readonly PersistedDay[]
+    itemsByDayId: ReadonlyMap<string, readonly PersistedItem[]>
+    highlightedDayNumbers?: readonly number[]
+    isAddingDay?: boolean
+    isExpanded?: (dayId: string) => boolean
+    toggle?: (dayId: string) => void
+    expandAll?: (dayIds: string[]) => void
+    collapseAll?: () => void
+  }>(),
+  {
+    highlightedDayNumbers: () => [],
+    isAddingDay: false,
+    isExpanded: () => () => false,
+    toggle: () => () => {},
+    expandAll: () => () => {},
+    collapseAll: () => () => {},
+  },
+)
 
 const emit = defineEmits<{
   'add-day': []
@@ -28,12 +33,14 @@ const emit = defineEmits<{
 }>()
 
 const sortedDays = computed(() =>
-  props.days.slice().sort((a, b) => a.day_number - b.day_number)
+  props.days.slice().sort((a, b) => a.day_number - b.day_number),
 )
 
-const allDayIds = computed(() => props.days.map(d => d.id))
+const allDayIds = computed(() => props.days.map((d) => d.id))
 
-const anyExpanded = computed(() => props.days.some(d => props.isExpanded(d.id)))
+const anyExpanded = computed(() =>
+  props.days.some((d) => props.isExpanded(d.id)),
+)
 
 function isHighlightedDay(dayNumber: number): boolean {
   return props.highlightedDayNumbers?.includes(dayNumber) ?? false
@@ -67,7 +74,9 @@ function isHighlightedDay(dayNumber: number): boolean {
       <template v-for="day in sortedDays" :key="day.id">
         <div
           class="day-list__entry"
-          :class="{ 'day-list__entry--highlighted': isHighlightedDay(day.day_number) }"
+          :class="{
+            'day-list__entry--highlighted': isHighlightedDay(day.day_number),
+          }"
         >
           <DayCardExpanded
             v-if="isExpanded(day.id)"

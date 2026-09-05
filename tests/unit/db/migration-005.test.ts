@@ -26,34 +26,50 @@ describe('Migration v5: budget tables', () => {
       const adapter = makeMockAdapter()
       await budgetTablesMigration.up(adapter)
       const statements = vi.mocked(adapter.executeBatch).mock.calls[0][0]
-      expect(statements[0].sql).toMatch(/CREATE TABLE IF NOT EXISTS budget_plans/)
+      expect(statements[0].sql).toMatch(
+        /CREATE TABLE IF NOT EXISTS budget_plans/,
+      )
       expect(statements[0].sql).toMatch(/trip_id TEXT NOT NULL/)
-      expect(statements[0].sql).toMatch(/FOREIGN KEY \(trip_id\) REFERENCES trips\(id\)/)
+      expect(statements[0].sql).toMatch(
+        /FOREIGN KEY \(trip_id\) REFERENCES trips\(id\)/,
+      )
     })
 
     it('creates budget_categories with category CHECK constraint', async () => {
       const adapter = makeMockAdapter()
       await budgetTablesMigration.up(adapter)
       const statements = vi.mocked(adapter.executeBatch).mock.calls[0][0]
-      const categoriesStatement = statements.find((s) => s.sql.includes('budget_categories'))
-      expect(categoriesStatement?.sql).toMatch(/CHECK.*flights.*hotels.*food.*activities.*misc/)
+      const categoriesStatement = statements.find((s) =>
+        s.sql.includes('budget_categories'),
+      )
+      expect(categoriesStatement?.sql).toMatch(
+        /CHECK.*flights.*hotels.*food.*activities.*misc/,
+      )
     })
 
     it('creates booking_budget_overrides with booking_id FK', async () => {
       const adapter = makeMockAdapter()
       await budgetTablesMigration.up(adapter)
       const statements = vi.mocked(adapter.executeBatch).mock.calls[0][0]
-      const overridesStatement = statements.find((s) => s.sql.includes('booking_budget_overrides'))
+      const overridesStatement = statements.find((s) =>
+        s.sql.includes('booking_budget_overrides'),
+      )
       expect(overridesStatement?.sql).toMatch(/booking_id TEXT PRIMARY KEY/)
-      expect(overridesStatement?.sql).toMatch(/FOREIGN KEY \(booking_id\) REFERENCES bookings\(id\)/)
+      expect(overridesStatement?.sql).toMatch(
+        /FOREIGN KEY \(booking_id\) REFERENCES bookings\(id\)/,
+      )
     })
 
     it('creates exchange_rate_cache with composite primary key', async () => {
       const adapter = makeMockAdapter()
       await budgetTablesMigration.up(adapter)
       const statements = vi.mocked(adapter.executeBatch).mock.calls[0][0]
-      const rateStatement = statements.find((s) => s.sql.includes('exchange_rate_cache'))
-      expect(rateStatement?.sql).toMatch(/PRIMARY KEY.*base_currency.*target_currency/)
+      const rateStatement = statements.find((s) =>
+        s.sql.includes('exchange_rate_cache'),
+      )
+      expect(rateStatement?.sql).toMatch(
+        /PRIMARY KEY.*base_currency.*target_currency/,
+      )
     })
   })
 

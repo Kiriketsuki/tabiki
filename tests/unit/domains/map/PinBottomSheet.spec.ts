@@ -135,7 +135,9 @@ describe('PinBottomSheet', () => {
     expect(wrapper.text()).toContain('Open now')
     expect(wrapper.text()).toContain('Go early before the queue builds.')
 
-    await wrapper.get('button[aria-label="Add to Day 1 · Tokyo"]').trigger('click')
+    await wrapper
+      .get('button[aria-label="Add to Day 1 · Tokyo"]')
+      .trigger('click')
 
     expect(wrapper.emitted('add-to-day')).toEqual([[day.id]])
   })

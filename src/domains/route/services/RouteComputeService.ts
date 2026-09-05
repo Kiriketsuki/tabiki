@@ -1,7 +1,5 @@
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
-import type {
-  PersistedDestination,
-} from '@/domains/trip/models/persisted'
+import type { PersistedDestination } from '@/domains/trip/models/persisted'
 import {
   makeRouteId,
   type PersistedRoute,
@@ -14,9 +12,7 @@ import {
   HaversineService,
   type Coordinates,
 } from '@/domains/route/services/HaversineService'
-import {
-  GeocodingService,
-} from '@/domains/route/services/GeocodingService'
+import { GeocodingService } from '@/domains/route/services/GeocodingService'
 import {
   OrsClient,
   type OrsRouteMode,
@@ -35,7 +31,10 @@ export interface RouteCandidate {
 
 export interface RouteComputeDependencies {
   readonly haversine?: HaversineService
-  readonly geocoding?: Pick<GeocodingService, 'needsGeocoding' | 'hasLocationData' | 'geocodeItem'>
+  readonly geocoding?: Pick<
+    GeocodingService,
+    'needsGeocoding' | 'hasLocationData' | 'geocodeItem'
+  >
   readonly ors?: Pick<OrsClient, 'directions' | 'hasApiKey'>
   readonly classifier?: TransitClassifier
   readonly itemRepository?: {
@@ -91,7 +90,10 @@ function destinationFocus(
 
 export class RouteComputeService {
   readonly #haversine: HaversineService
-  readonly #geocoding: Pick<GeocodingService, 'needsGeocoding' | 'hasLocationData' | 'geocodeItem'>
+  readonly #geocoding: Pick<
+    GeocodingService,
+    'needsGeocoding' | 'hasLocationData' | 'geocodeItem'
+  >
   readonly #ors: Pick<OrsClient, 'directions' | 'hasApiKey'>
   readonly #classifier: TransitClassifier
   readonly #itemRepository?: {
@@ -198,7 +200,12 @@ export class RouteComputeService {
     const lng = item.location?.lng
     const hadLocationData = this.#geocoding.hasLocationData(item)
 
-    if (typeof lat === 'number' && isFinite(lat) && typeof lng === 'number' && isFinite(lng)) {
+    if (
+      typeof lat === 'number' &&
+      isFinite(lat) &&
+      typeof lng === 'number' &&
+      isFinite(lng)
+    ) {
       return {
         item,
         coordinates: { lat, lng },
@@ -258,7 +265,11 @@ export class RouteComputeService {
         updated: true,
       }
     } catch (error) {
-      console.debug('[RouteCompute] geocoding failed for item %s: %o', item.id, error)
+      console.debug(
+        '[RouteCompute] geocoding failed for item %s: %o',
+        item.id,
+        error,
+      )
       return {
         item,
         coordinates: null,
@@ -273,18 +284,19 @@ export class RouteComputeService {
     mode: TransitMode,
     from: Coordinates,
     to: Coordinates,
-  ): Promise<
-    {
-      readonly distance_m: number
-      readonly duration_s: number
-      readonly geometry: PersistedRoute['geometry']
-      readonly source: PersistedRoute['source']
-    }
-  > {
+  ): Promise<{
+    readonly distance_m: number
+    readonly duration_s: number
+    readonly geometry: PersistedRoute['geometry']
+    readonly source: PersistedRoute['source']
+  }> {
     const fallbackDistance = this.#haversine.distanceMeters(from, to)
     const fallback = {
       distance_m: fallbackDistance,
-      duration_s: this.#haversine.estimateDurationSeconds(fallbackDistance, mode),
+      duration_s: this.#haversine.estimateDurationSeconds(
+        fallbackDistance,
+        mode,
+      ),
       geometry: null,
       source: 'haversine' as const,
     }
@@ -309,7 +321,10 @@ export class RouteComputeService {
         source: 'ors',
       }
     } catch (error) {
-      console.debug('[RouteCompute] ORS directions failed, using haversine fallback: %o', error)
+      console.debug(
+        '[RouteCompute] ORS directions failed, using haversine fallback: %o',
+        error,
+      )
       return fallback
     }
   }
@@ -321,8 +336,10 @@ export class RouteComputeService {
     // Geocoding failed only when real location data was provided but ORS
     // could not resolve it. Name-only fallback queries (item.name without
     // address/location) indicate missing location data, not a geocoding failure.
-    const fromGeocodingFailed = fromMissing && from.geocodingAttempted && from.hadLocationData
-    const toGeocodingFailed = toMissing && to.geocodingAttempted && to.hadLocationData
+    const fromGeocodingFailed =
+      fromMissing && from.geocodingAttempted && from.hadLocationData
+    const toGeocodingFailed =
+      toMissing && to.geocodingAttempted && to.hadLocationData
 
     if (fromGeocodingFailed || toGeocodingFailed) {
       return 'geocoding_failed'

@@ -7,6 +7,7 @@
 **Problem**: The data layer for trips, days, and items exists (Epic 1) but has no UI or interaction model. Users cannot view, create, or manage itineraries.
 
 **Out of Scope**:
+
 - Map rendering and MapLibre integration (Epic 3)
 - Real road routing / OpenRouteService integration (future stretch goal)
 - Timeline drag-and-drop reordering of items (deferred to F2.5b, post-MVP)
@@ -23,11 +24,11 @@
 
 ## Open Questions
 
-| # | Question | Raised By | Resolved |
-|:--|:---------|:----------|:---------|
-| 1 | Playback speeds: 1x, 2x, 4x available. User can follow animation or free-roam independently. | Brainstorm | [x] |
-| 2 | No snapping — viewport always free-floats for immersive experience. User chooses whether to follow animation. | Brainstorm | [x] |
-| 3 | Location search lives in Epic 2 (item editor). Epic 3 adds fly-to-location on the map. | Brainstorm | [x] |
+| #   | Question                                                                                                      | Raised By  | Resolved |
+| :-- | :------------------------------------------------------------------------------------------------------------ | :--------- | :------- |
+| 1   | Playback speeds: 1x, 2x, 4x available. User can follow animation or free-roam independently.                  | Brainstorm | [x]      |
+| 2   | No snapping — viewport always free-floats for immersive experience. User chooses whether to follow animation. | Brainstorm | [x]      |
+| 3   | Location search lives in Epic 2 (item editor). Epic 3 adds fly-to-location on the map.                        | Brainstorm | [x]      |
 
 ---
 
@@ -73,28 +74,30 @@
 
 **Affected Components**:
 
-| Area | Files (new or modified) |
-|:-----|:----------------------|
-| Viewport Store | `src/domains/itinerary/stores/trip-viewport-store.ts` (new) |
-| Trip Context Store | `src/domains/trip/stores/trip-context-store.ts` (new) |
-| Timeline | `src/domains/itinerary/components/TimelineCollapsed.vue` (new) |
-| Timeline | `src/domains/itinerary/components/TimelineExpanded.vue` (new) |
-| Timeline | `src/domains/itinerary/components/TimelineViewportWindow.vue` (new) |
-| Item Editor | `src/domains/itinerary/components/ItemFloatingCard.vue` (new) |
-| Item Editor | `src/domains/itinerary/components/ItemFullEditor.vue` (new) |
-| List Fallback | `src/domains/itinerary/components/ItemListView.vue` (new) |
-| Route Data | `src/domains/itinerary/services/route-computation-service.ts` (new) |
-| Trip Overview | `src/domains/trip/views/TripsView.vue` (modified — replace placeholder) |
-| Trip Viewport View | `src/domains/itinerary/views/TripViewportView.vue` (new) |
-| Router | `src/app/router.ts` (modified — add `/trips/:slug`) |
-| Item Service | `src/domains/itinerary/services/item-service.ts` (new) |
-| Location Search | `src/domains/itinerary/services/location-search-service.ts` (new) |
+| Area               | Files (new or modified)                                                 |
+| :----------------- | :---------------------------------------------------------------------- |
+| Viewport Store     | `src/domains/itinerary/stores/trip-viewport-store.ts` (new)             |
+| Trip Context Store | `src/domains/trip/stores/trip-context-store.ts` (new)                   |
+| Timeline           | `src/domains/itinerary/components/TimelineCollapsed.vue` (new)          |
+| Timeline           | `src/domains/itinerary/components/TimelineExpanded.vue` (new)           |
+| Timeline           | `src/domains/itinerary/components/TimelineViewportWindow.vue` (new)     |
+| Item Editor        | `src/domains/itinerary/components/ItemFloatingCard.vue` (new)           |
+| Item Editor        | `src/domains/itinerary/components/ItemFullEditor.vue` (new)             |
+| List Fallback      | `src/domains/itinerary/components/ItemListView.vue` (new)               |
+| Route Data         | `src/domains/itinerary/services/route-computation-service.ts` (new)     |
+| Trip Overview      | `src/domains/trip/views/TripsView.vue` (modified — replace placeholder) |
+| Trip Viewport View | `src/domains/itinerary/views/TripViewportView.vue` (new)                |
+| Router             | `src/app/router.ts` (modified — add `/trips/:slug`)                     |
+| Item Service       | `src/domains/itinerary/services/item-service.ts` (new)                  |
+| Location Search    | `src/domains/itinerary/services/location-search-service.ts` (new)       |
 
 **Data Model Changes**:
+
 - No schema changes. Epic 1's schema (trips, days, items, destinations, trip_tags) is sufficient.
 - All new state is client-side (Pinia stores, computed properties).
 
 **Existing Code to Reuse**:
+
 - `ItemRepository` (`src/domains/itinerary/repositories/ItemRepository.ts`) — `findByDayId()`, `reorder()`, `moveToDay()`, full CRUD
 - `DayRepository` (`src/domains/trip/repositories/DayRepository.ts`) — `findByTripId()`, `findWithItems()`
 - `TripRepository` (`src/domains/trip/repositories/TripRepository.ts`) — `findWithEverything()` for full trip load
@@ -105,6 +108,7 @@
 - `BaseRepository` pattern — constructor injection, parameterized SQL
 
 **Dependencies**:
+
 - Vue 3 + Pinia (existing)
 - TailwindCSS + Headless UI (existing)
 - A drag-and-drop library for list reorder (evaluate: `vue-draggable-plus` or `@dnd-kit/vue`)
@@ -112,12 +116,12 @@
 
 **Risks**:
 
-| Risk | Likelihood | Mitigation |
-|:-----|:-----------|:-----------|
-| Timeline zoom performance with many items (100+ items across 14+ days) | Medium | Virtualize timeline segments; only render items in/near viewport window |
-| Drag-and-drop cross-day moves with sort_order recalculation | Low | ItemRepository.moveToDay() already handles this atomically |
-| Playback animation frame budget (16ms per frame for 60fps) | Medium | Debounce store updates during playback; use requestAnimationFrame |
-| Viewport store becoming a god object | Medium | Split into trip-context-store (which trip) and trip-viewport-store (window/playhead/zoom) |
+| Risk                                                                   | Likelihood | Mitigation                                                                                |
+| :--------------------------------------------------------------------- | :--------- | :---------------------------------------------------------------------------------------- |
+| Timeline zoom performance with many items (100+ items across 14+ days) | Medium     | Virtualize timeline segments; only render items in/near viewport window                   |
+| Drag-and-drop cross-day moves with sort_order recalculation            | Low        | ItemRepository.moveToDay() already handles this atomically                                |
+| Playback animation frame budget (16ms per frame for 60fps)             | Medium     | Debounce store updates during playback; use requestAnimationFrame                         |
+| Viewport store becoming a god object                                   | Medium     | Split into trip-context-store (which trip) and trip-viewport-store (window/playhead/zoom) |
 
 ---
 
@@ -430,42 +434,42 @@ Feature: F2.6 Trip Overview & Navigation
 
 ## Task Breakdown
 
-| ID | Task | Priority | Dependencies | Status |
-|:---|:-----|:---------|:-------------|:-------|
-| **F2.1** | **Trip Viewport Store & Trip Context** | | | |
-| T1 | Create `trip-context-store.ts` — load trip by slug, trip-level CRUD, expose reactive FullTrip | High | None | pending |
-| T1.1 | Create `trip-viewport-store.ts` — viewport window (start/end time), playhead, zoom level, derived visible items/days | High | T1 | pending |
-| T1.2 | Unit tests for viewport store — window manipulation, derived items filtering, playhead clamping | High | T1.1 | pending |
-| **F2.2** | **Timeline Component** | | | |
-| T2 | Create `TimelineCollapsed.vue` — scrub bar, day markers, play/pause button, speed control, playhead | High | T1.1 | pending |
-| T2.1 | Create `TimelineExpanded.vue` — day blocks with item segments, zoom controls, gradient transitions | High | T1.1 | pending |
-| T2.2 | Create `TimelineViewportWindow.vue` — draggable, resizable viewport overlay on timeline | High | T2.1 | pending |
-| T2.3 | Implement playback animation — requestAnimationFrame loop advancing viewport window | High | T2, T1.1 | pending |
-| T2.4 | Timeline zoom — pinch/scroll gesture handling, smooth transition between zoom levels | Med | T2.1 | pending |
-| T2.5 | Unit + integration tests for timeline components | High | T2-T2.4 | pending |
-| **F2.3** | **Item CRUD & Editor** | | | |
-| T3 | Create `item-service.ts` — business logic for create/update/delete, sort_order management | High | T1 | pending |
-| T3.1 | Create `ItemFloatingCard.vue` — positioned card with key fields, inline edit, expand button | High | T3 | pending |
-| T3.2 | Create `ItemFullEditor.vue` — full-screen editor with all fields, save/cancel, card-to-fullscreen animation | High | T3.1 | pending |
-| T3.3 | Item creation flow — "+" on timeline and list, pre-fill day/time from context | High | T3, T2.1 | pending |
-| T3.4 | Create `location-search-service.ts` — geocoding autocomplete via Nominatim/Photon, returns name/address/lat/lng | High | None | pending |
-| T3.5 | Item deletion with confirmation dialog | Med | T3 | pending |
-| T3.6 | Unit + integration tests for item CRUD and location search | High | T3-T3.5 | pending |
-| **F2.4** | **List Fallback View** | | | |
-| T4 | Create `ItemListView.vue` — card list grouped by day, gradient dividers, viewport-aware filtering | High | T1.1, T3 | pending |
-| T4.1 | Drag-and-drop reordering — within-day and cross-day moves | High | T4 | pending |
-| T4.2 | Unit + integration tests for list view and drag reorder | High | T4.1 | pending |
-| **F2.5** | **Route Data Layer** | | | |
-| T5 | Create `route-computation-service.ts` — displacement vectors, directional arrows, transit classification | Med | T1.1 | pending |
-| T5.1 | Layered detail levels — city-to-city at trip zoom, item-to-item at day zoom | Med | T5 | pending |
-| T5.2 | Unit tests for route computation | Med | T5.1 | pending |
-| **F2.6** | **Trip Overview & Navigation** | | | |
-| T6 | Replace TripsView placeholder — trip card list with destination summary, status badges | High | None | pending |
-| T6.1 | Update router — add `/trips/:slug` route, lazy-load TripViewportView | High | T6 | pending |
-| T6.2 | Create `TripViewportView.vue` — orchestrates timeline + list fallback, initializes stores | High | T6.1, T1.1, T2, T4 | pending |
-| T6.3 | Trip creation form — name, dates, currency, destinations | Med | T6 | pending |
-| T6.4 | Trip deletion with cascade confirmation | Med | T6 | pending |
-| T6.5 | BDD feature files for all acceptance scenarios | High | T6.4 | pending |
+| ID       | Task                                                                                                                 | Priority | Dependencies       | Status  |
+| :------- | :------------------------------------------------------------------------------------------------------------------- | :------- | :----------------- | :------ |
+| **F2.1** | **Trip Viewport Store & Trip Context**                                                                               |          |                    |         |
+| T1       | Create `trip-context-store.ts` — load trip by slug, trip-level CRUD, expose reactive FullTrip                        | High     | None               | pending |
+| T1.1     | Create `trip-viewport-store.ts` — viewport window (start/end time), playhead, zoom level, derived visible items/days | High     | T1                 | pending |
+| T1.2     | Unit tests for viewport store — window manipulation, derived items filtering, playhead clamping                      | High     | T1.1               | pending |
+| **F2.2** | **Timeline Component**                                                                                               |          |                    |         |
+| T2       | Create `TimelineCollapsed.vue` — scrub bar, day markers, play/pause button, speed control, playhead                  | High     | T1.1               | pending |
+| T2.1     | Create `TimelineExpanded.vue` — day blocks with item segments, zoom controls, gradient transitions                   | High     | T1.1               | pending |
+| T2.2     | Create `TimelineViewportWindow.vue` — draggable, resizable viewport overlay on timeline                              | High     | T2.1               | pending |
+| T2.3     | Implement playback animation — requestAnimationFrame loop advancing viewport window                                  | High     | T2, T1.1           | pending |
+| T2.4     | Timeline zoom — pinch/scroll gesture handling, smooth transition between zoom levels                                 | Med      | T2.1               | pending |
+| T2.5     | Unit + integration tests for timeline components                                                                     | High     | T2-T2.4            | pending |
+| **F2.3** | **Item CRUD & Editor**                                                                                               |          |                    |         |
+| T3       | Create `item-service.ts` — business logic for create/update/delete, sort_order management                            | High     | T1                 | pending |
+| T3.1     | Create `ItemFloatingCard.vue` — positioned card with key fields, inline edit, expand button                          | High     | T3                 | pending |
+| T3.2     | Create `ItemFullEditor.vue` — full-screen editor with all fields, save/cancel, card-to-fullscreen animation          | High     | T3.1               | pending |
+| T3.3     | Item creation flow — "+" on timeline and list, pre-fill day/time from context                                        | High     | T3, T2.1           | pending |
+| T3.4     | Create `location-search-service.ts` — geocoding autocomplete via Nominatim/Photon, returns name/address/lat/lng      | High     | None               | pending |
+| T3.5     | Item deletion with confirmation dialog                                                                               | Med      | T3                 | pending |
+| T3.6     | Unit + integration tests for item CRUD and location search                                                           | High     | T3-T3.5            | pending |
+| **F2.4** | **List Fallback View**                                                                                               |          |                    |         |
+| T4       | Create `ItemListView.vue` — card list grouped by day, gradient dividers, viewport-aware filtering                    | High     | T1.1, T3           | pending |
+| T4.1     | Drag-and-drop reordering — within-day and cross-day moves                                                            | High     | T4                 | pending |
+| T4.2     | Unit + integration tests for list view and drag reorder                                                              | High     | T4.1               | pending |
+| **F2.5** | **Route Data Layer**                                                                                                 |          |                    |         |
+| T5       | Create `route-computation-service.ts` — displacement vectors, directional arrows, transit classification             | Med      | T1.1               | pending |
+| T5.1     | Layered detail levels — city-to-city at trip zoom, item-to-item at day zoom                                          | Med      | T5                 | pending |
+| T5.2     | Unit tests for route computation                                                                                     | Med      | T5.1               | pending |
+| **F2.6** | **Trip Overview & Navigation**                                                                                       |          |                    |         |
+| T6       | Replace TripsView placeholder — trip card list with destination summary, status badges                               | High     | None               | pending |
+| T6.1     | Update router — add `/trips/:slug` route, lazy-load TripViewportView                                                 | High     | T6                 | pending |
+| T6.2     | Create `TripViewportView.vue` — orchestrates timeline + list fallback, initializes stores                            | High     | T6.1, T1.1, T2, T4 | pending |
+| T6.3     | Trip creation form — name, dates, currency, destinations                                                             | Med      | T6                 | pending |
+| T6.4     | Trip deletion with cascade confirmation                                                                              | Med      | T6                 | pending |
+| T6.5     | BDD feature files for all acceptance scenarios                                                                       | High     | T6.4               | pending |
 
 ---
 
@@ -494,4 +498,4 @@ Feature: F2.6 Trip Overview & Navigation
 
 ---
 
-*Authored by: Clault KiperS 4.6*
+_Authored by: Clault KiperS 4.6_

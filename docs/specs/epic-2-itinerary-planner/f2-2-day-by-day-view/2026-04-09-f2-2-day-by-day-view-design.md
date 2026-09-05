@@ -7,6 +7,7 @@
 **Problem**: Without this feature there is no way to open a trip and see its days or items — the trips list is a placeholder and there is no trip detail page. The two reactive stores built in F2.1 have no UI surface.
 
 **Out of Scope**:
+
 - Item CRUD (add/edit/delete items) — deferred to F2.3
 - Drag-and-drop reordering — deferred to F2.5
 - Timeline view with gap/overlap analysis — deferred to F2.6
@@ -23,15 +24,16 @@
 
 ## Open Questions
 
-| # | Question | Raised By | Resolved |
-|:--|:---------|:----------|:---------|
-| 1 | No open questions. | — | [x] |
+| #   | Question           | Raised By | Resolved |
+| :-- | :----------------- | :-------- | :------- |
+| 1   | No open questions. | —         | [x]      |
 
 ---
 
 ## Scope
 
 ### Must-Have
+
 - **Trip list renders all trips**: `TripsView` shows a real list of trips from `TripRepository.findAll()` using the compact card style by default.
 - **Tap trip navigates to detail**: Tapping a trip card navigates to `/trips/:slug` and loads the trip via `useTripContextStore`.
 - **Day list renders all days**: `TripDetailView` shows all days for the loaded trip as collapsed `DayCardCollapsed` components.
@@ -44,10 +46,12 @@
 - **Settings toggle for card style**: `SettingsView` exposes a toggle between compact and cover card styles, persisted via `usePreferencesStore`.
 
 ### Should-Have
+
 - **Cover card style**: `TripCardCover` with gradient header and flag emoji, rendered when `preferences.tripCardStyle === 'cover'`.
 - **Empty day state**: A friendly empty-state message when a day has no items.
 
 ### Nice-to-Have
+
 - **Expand-all / collapse-all** action in `TripDetailView` header.
 
 ---
@@ -55,6 +59,7 @@
 ## Technical Plan
 
 **Affected Components**:
+
 - `src/app/router.ts` — add `/trips/:slug` route
 - `src/domains/trip/views/TripsView.vue` — replace placeholder
 - `src/domains/trip/components/TripList.vue` — new
@@ -70,12 +75,14 @@
 - New store: `src/shared/stores/preferences-store.ts` (persists to `localStorage` under `trkip:preferences`)
 
 **Data Model Changes**:
+
 - No schema changes. All data comes from `useTripContextStore` (loaded via `TripRepository.findWithEverything`).
 - `TripRepository.findAll()` inherited from `BaseRepository` — no new method needed.
 
 **API Contracts**: N/A — offline-first, all data from SQLite via repositories.
 
 **Dependencies**:
+
 - F2.1 (`useTripContextStore`, `useTripViewportStore`) — already merged in PR #116.
 - `TripRepository` — already exists.
 - `useThemeStore` pattern — mirror for `usePreferencesStore`.
@@ -188,20 +195,20 @@ Feature: Day-by-Day View
 
 ## Task Breakdown
 
-| ID | Task | Priority | Dependencies | Status |
-|:---|:-----|:---------|:-------------|:-------|
-| T1 | Add `/trips/:slug` route to `router.ts` + create `TripDetailView.vue` shell | High | None | pending |
-| T2 | Create `usePreferencesStore` with `tripCardStyle` setting + localStorage persistence | High | None | pending |
-| T3 | Build `TripCardCompact` + `TripCardCover` components | High | None | pending |
-| T4 | Build `TripList` + update `TripsView` to render real trip list via `TripRepository.findAll()` | High | T3 | pending |
-| T5 | Build `ItemRow` component (time column + type dot + name + duration pill + timeless style) | High | None | pending |
-| T6 | Build `DayCardCollapsed` (day number hero + mini timeline bar) | High | None | pending |
-| T7 | Build `DayCardExpanded` (H1: time rail + connected dots using `ItemRow`) | High | T5 | pending |
-| T8 | Create `useDayExpansion` composable (Set of expanded day IDs, toggle/expand/collapse actions) | High | None | pending |
-| T9 | Build `DayList` (orchestrates collapsed/expanded cards via `useDayExpansion`) | High | T6, T7, T8 | pending |
-| T10 | Wire `TripDetailView` (load trip via context store, error/loading states, render `DayList`) | High | T1, T9 | pending |
-| T11 | Update `SettingsView` with card style toggle (uses `usePreferencesStore`) | Med | T2 | pending |
-| T12 | Write Gherkin feature file + unit tests for `useDayExpansion`, `DayCardCollapsed`, `DayCardExpanded` | High | T10, T11 | pending |
+| ID  | Task                                                                                                 | Priority | Dependencies | Status  |
+| :-- | :--------------------------------------------------------------------------------------------------- | :------- | :----------- | :------ |
+| T1  | Add `/trips/:slug` route to `router.ts` + create `TripDetailView.vue` shell                          | High     | None         | pending |
+| T2  | Create `usePreferencesStore` with `tripCardStyle` setting + localStorage persistence                 | High     | None         | pending |
+| T3  | Build `TripCardCompact` + `TripCardCover` components                                                 | High     | None         | pending |
+| T4  | Build `TripList` + update `TripsView` to render real trip list via `TripRepository.findAll()`        | High     | T3           | pending |
+| T5  | Build `ItemRow` component (time column + type dot + name + duration pill + timeless style)           | High     | None         | pending |
+| T6  | Build `DayCardCollapsed` (day number hero + mini timeline bar)                                       | High     | None         | pending |
+| T7  | Build `DayCardExpanded` (H1: time rail + connected dots using `ItemRow`)                             | High     | T5           | pending |
+| T8  | Create `useDayExpansion` composable (Set of expanded day IDs, toggle/expand/collapse actions)        | High     | None         | pending |
+| T9  | Build `DayList` (orchestrates collapsed/expanded cards via `useDayExpansion`)                        | High     | T6, T7, T8   | pending |
+| T10 | Wire `TripDetailView` (load trip via context store, error/loading states, render `DayList`)          | High     | T1, T9       | pending |
+| T11 | Update `SettingsView` with card style toggle (uses `usePreferencesStore`)                            | Med      | T2           | pending |
+| T12 | Write Gherkin feature file + unit tests for `useDayExpansion`, `DayCardCollapsed`, `DayCardExpanded` | High     | T10, T11     | pending |
 
 **Parallelizable**: T1, T2, T3, T5, T6, T8 can all start simultaneously.
 
@@ -230,4 +237,4 @@ Feature: Day-by-Day View
 
 ---
 
-*Authored by: Clault KiperS 4.6*
+_Authored by: Clault KiperS 4.6_

@@ -56,13 +56,9 @@ describe('TimelinePlaybackBar', () => {
     const playing = mountBar({ isPlaying: true })
     const paused = mountBar({ isPlaying: false })
 
-    expect(
-      playing.find('[aria-label="Pause playback"]').exists(),
-    ).toBe(true)
+    expect(playing.find('[aria-label="Pause playback"]').exists()).toBe(true)
 
-    expect(
-      paused.find('[aria-label="Play playback"]').exists(),
-    ).toBe(true)
+    expect(paused.find('[aria-label="Play playback"]').exists()).toBe(true)
   })
 
   it('emits cycle-speed when the speed button is clicked', async () => {

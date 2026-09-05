@@ -158,8 +158,12 @@ describe('createPinStore', () => {
     // Resolve controls: first enrichment resolves after second search fires
     let resolveFirst!: (v: null) => void
     let resolveSecond!: (v: null) => void
-    const firstEnrichmentDone = new Promise<null>((res) => { resolveFirst = res })
-    const secondEnrichmentDone = new Promise<null>((res) => { resolveSecond = res })
+    const firstEnrichmentDone = new Promise<null>((res) => {
+      resolveFirst = res
+    })
+    const secondEnrichmentDone = new Promise<null>((res) => {
+      resolveSecond = res
+    })
 
     let callCount = 0
     const poiSource = {
@@ -178,7 +182,12 @@ describe('createPinStore', () => {
         Promise.resolve([
           {
             id: 'osm:node/1',
-            location: { lat: 35.3, lng: 139.3, name: 'Result', place_id: 'osm:node/1' },
+            location: {
+              lat: 35.3,
+              lng: 139.3,
+              name: 'Result',
+              place_id: 'osm:node/1',
+            },
             category: 'restaurant',
             categories: ['restaurant'],
             tags: {},
@@ -223,7 +232,10 @@ describe('createPinStore', () => {
     resolveFirst(null)
     resolveSecond(null)
 
-    const [firstResult, secondResult] = await Promise.all([firstSearch, secondSearch])
+    const [firstResult, secondResult] = await Promise.all([
+      firstSearch,
+      secondSearch,
+    ])
 
     // First search was superseded — it should return [] and NOT write poiPins
     expect(firstResult).toEqual([])

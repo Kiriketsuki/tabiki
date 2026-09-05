@@ -20,5 +20,5 @@ Feature: Epic 5 — Budget & Money
     Scenario: Skip the budget step during trip creation
       When I create a trip "Weekend in KL" and skip the budget step
       Then no BudgetPlan row is persisted for "Weekend in KL"
-      And opening the Budget tab shows the "Set up your budget" empty state
+      And opening the Budget tab shows the "No budget set up yet" empty state
       And clicking the CTA opens the budget setup form

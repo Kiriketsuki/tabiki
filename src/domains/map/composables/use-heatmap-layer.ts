@@ -7,10 +7,7 @@ import {
   type MaybeRefOrGetter,
   type Ref,
 } from 'vue'
-import type {
-  GeoJSONSource,
-  Map as MapLibreMap,
-} from 'maplibre-gl'
+import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
 import type { FeatureCollection, Point } from 'geojson'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedPin } from '@/domains/map/models/persisted'
@@ -70,7 +67,17 @@ const HEATMAP_EMPTY_COLLECTION: FeatureCollection<
 
 const HEATMAP_LAYER_PAINT = {
   'heatmap-weight': ['interpolate', ['linear'], ['get', 'weight'], 0, 0, 1, 1],
-  'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 0, 0.75, 8, 1.1, 13, 1.7],
+  'heatmap-intensity': [
+    'interpolate',
+    ['linear'],
+    ['zoom'],
+    0,
+    0.75,
+    8,
+    1.1,
+    13,
+    1.7,
+  ],
   'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 0, 10, 9, 18, 13, 34],
   'heatmap-opacity': 0.85,
   'heatmap-color': [
@@ -219,7 +226,9 @@ export function useHeatmapLayer(options: HeatmapLayerOptions): HeatmapLayerApi {
   let latestRequestId = 0
 
   const enabled = computed(() => toValue(options.enabled ?? true))
-  const map = computed(() => (toValue(options.map) ?? null) as HeatmapMap | null)
+  const map = computed(
+    () => (toValue(options.map) ?? null) as HeatmapMap | null,
+  )
 
   function applyResult(result: HeatmapBuildResult): void {
     collection.value = result.dataset
@@ -227,13 +236,7 @@ export function useHeatmapLayer(options: HeatmapLayerOptions): HeatmapLayerApi {
     status.value = 'ready'
     error.value = null
     options.onUpdate?.(result)
-    syncMap(
-      map.value,
-      sourceId,
-      layerId,
-      enabled.value,
-      result.dataset,
-    )
+    syncMap(map.value, sourceId, layerId, enabled.value, result.dataset)
   }
 
   function applySyncFallback(): void {
@@ -336,9 +339,12 @@ export function useHeatmapLayer(options: HeatmapLayerOptions): HeatmapLayerApi {
     },
   )
 
-  watch([map, collection, enabled], ([nextMap, nextCollection, nextEnabled]) => {
-    syncMap(nextMap, sourceId, layerId, nextEnabled, nextCollection)
-  })
+  watch(
+    [map, collection, enabled],
+    ([nextMap, nextCollection, nextEnabled]) => {
+      syncMap(nextMap, sourceId, layerId, nextEnabled, nextCollection)
+    },
+  )
 
   onScopeDispose(() => {
     removeMapArtifacts(map.value, sourceId, layerId)

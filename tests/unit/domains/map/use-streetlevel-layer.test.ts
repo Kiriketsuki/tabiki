@@ -55,9 +55,7 @@ class FakeMap {
   }
 
   triggerClick(layerId: string, featureId: string): void {
-    this.handlers
-      .get(`click:${layerId}`)
-      ?.({ features: [{ id: featureId }] })
+    this.handlers.get(`click:${layerId}`)?.({ features: [{ id: featureId }] })
   }
 }
 
@@ -141,19 +139,20 @@ describe('useStreetlevelLayer', () => {
     await nextTick()
     await nextTick()
 
-    const [requestUrl, requestInit] = (
-      fetchMock as unknown as {
-        mock: { calls: Array<[string, RequestInit]> }
-      }
-    ).mock.calls[0] ?? []
+    const [requestUrl, requestInit] =
+      (
+        fetchMock as unknown as {
+          mock: { calls: Array<[string, RequestInit]> }
+        }
+      ).mock.calls[0] ?? []
 
     expect(fetchMock).toHaveBeenCalledOnce()
     expect(requestUrl).not.toContain('access_token')
     expect(requestUrl).toContain('bbox=139.5%2C35.5%2C139.8%2C35.8')
     expect(requestUrl).toContain('limit=100')
-    expect((requestInit?.headers as Record<string, string>)?.Authorization).toBe(
-      'OAuth mapillary-token',
-    )
+    expect(
+      (requestInit?.headers as Record<string, string>)?.Authorization,
+    ).toBe('OAuth mapillary-token')
     expect(api).not.toBeNull()
     expect(api!.status.value).toBe('ready')
     expect(api!.points.value).toHaveLength(1)
@@ -165,7 +164,6 @@ describe('useStreetlevelLayer', () => {
       'visibility',
       'visible',
     )
-
     ;(map as unknown as FakeMap).triggerClick(
       'trkip-streetlevel-layer',
       'image-1',
@@ -194,9 +192,7 @@ describe('useStreetlevelLayer', () => {
     scopeOffline.run(() => {
       useStreetlevelLayer({
         map: ref(map as never),
-        bbox: ref<[number, number, number, number]>([
-          139.5, 35.5, 139.8, 35.8,
-        ]),
+        bbox: ref<[number, number, number, number]>([139.5, 35.5, 139.8, 35.8]),
         enabled: ref(true),
         fetchImpl: fetchMock as unknown as typeof fetch,
         isOnline: () => false,
@@ -219,9 +215,7 @@ describe('useStreetlevelLayer', () => {
     scope.run(() => {
       useStreetlevelLayer({
         map: ref(map as never),
-        bbox: ref<[number, number, number, number]>([
-          139.5, 35.5, 139.8, 35.8,
-        ]),
+        bbox: ref<[number, number, number, number]>([139.5, 35.5, 139.8, 35.8]),
         token: ref('mapillary-token'),
         fetchImpl,
       })
@@ -247,9 +241,7 @@ describe('useStreetlevelLayer', () => {
     scope.run(() => {
       useStreetlevelLayer({
         map: ref(map as never),
-        bbox: ref<[number, number, number, number]>([
-          139.5, 35.5, 139.8, 35.8,
-        ]),
+        bbox: ref<[number, number, number, number]>([139.5, 35.5, 139.8, 35.8]),
         enabled,
         token: ref('mapillary-token'),
         fetchImpl: fetchMock as unknown as typeof fetch,
@@ -264,10 +256,8 @@ describe('useStreetlevelLayer', () => {
     await nextTick()
 
     expect(fetchMock).toHaveBeenCalledOnce()
-    expect((map as unknown as FakeMap).setLayoutProperty).toHaveBeenLastCalledWith(
-      'trkip-streetlevel-layer',
-      'visibility',
-      'none',
-    )
+    expect(
+      (map as unknown as FakeMap).setLayoutProperty,
+    ).toHaveBeenLastCalledWith('trkip-streetlevel-layer', 'visibility', 'none')
   })
 })

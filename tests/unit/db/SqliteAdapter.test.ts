@@ -45,12 +45,8 @@ describe('SqliteAdapter', () => {
     const waFactory = await import('wa-sqlite/dist/wa-sqlite-async.mjs')
     vi.mocked(waFactory.default).mockResolvedValue({})
 
-    const { IDBMinimalVFS } =
-      await import('@/shared/db/vfs/IDBMinimalVFS.js')
-    vi.mocked(IDBMinimalVFS).mockImplementation(
-      () => ({}) as never,
-    )
-
+    const { IDBMinimalVFS } = await import('@/shared/db/vfs/IDBMinimalVFS.js')
+    vi.mocked(IDBMinimalVFS).mockImplementation(() => ({}) as never)
   })
 
   // ---- init() -----------------------------------------------------------

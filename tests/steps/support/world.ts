@@ -13,7 +13,7 @@ import {
   type SeedTables,
 } from '@test/helpers/seeded-db'
 
-const BASE_URL = 'http://localhost:4173'
+const BASE_URL = process.env.BDD_BASE_URL ?? 'http://127.0.0.1:4173'
 
 export class TrKipWorld extends World {
   browser!: Browser

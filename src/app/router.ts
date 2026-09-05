@@ -8,7 +8,8 @@ declare module 'vue-router' {
 
 const TripsView = () => import('@/domains/trip/views/TripsView.vue')
 const SettingsView = () => import('@/app/views/SettingsView.vue')
-const TripDetailView = () => import('@/domains/itinerary/views/TripDetailView.vue')
+const TripDetailView = () =>
+  import('@/domains/itinerary/views/TripDetailView.vue')
 const BookingDetailView = () =>
   import('@/domains/booking/views/BookingDetailView.vue')
 const ImportView = () => import('@/domains/trip-data/views/ImportView.vue')

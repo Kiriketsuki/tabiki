@@ -70,17 +70,13 @@ export class RouteRepository extends BaseRepository<PersistedRoute> {
     if (ids.length === 0) return
 
     const placeholders = ids.map(() => '?').join(', ')
-    await this.db.execute(
-      `DELETE FROM routes WHERE id IN (${placeholders})`,
-      [...ids],
-    )
+    await this.db.execute(`DELETE FROM routes WHERE id IN (${placeholders})`, [
+      ...ids,
+    ])
   }
 
   async deleteByTripId(tripId: string): Promise<void> {
-    await this.db.execute(
-      `DELETE FROM routes WHERE trip_id = ?`,
-      [tripId],
-    )
+    await this.db.execute(`DELETE FROM routes WHERE trip_id = ?`, [tripId])
   }
 
   async markStale(ids: readonly string[], stale: boolean): Promise<void> {

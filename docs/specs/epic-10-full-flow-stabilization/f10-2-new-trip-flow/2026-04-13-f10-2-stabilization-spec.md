@@ -3,6 +3,12 @@
 **Feature:** `f10-2-new-trip-flow-stabilization`
 **Epic:** 10 — Full Flow Stabilization (issue #144, PR #146, branch `epic/10-full-flow-stabilization`)
 **Date:** 2026-04-13
+**Status:** Implemented; Epic 10 closeout validation in progress
+
+> **Current-contract note:** F10.3 superseded the checklist onboarding actions
+> described in M5–M8 with automatic inclusive day scaffolding, a direct first-map
+> drop, and an unscheduled-place swimlane. The reconciled 14-step contract is in
+> `2026-04-13-f10-2-happy-path-walkthrough.md`.
 
 ## Context
 
@@ -16,7 +22,7 @@ As a trKip Planner user, I can go from the Trips view to a fully planned 1-day t
 
 ## Success Condition
 
-This feature is complete when a user can complete the saved 14-step walkthrough script (`2026-04-13-f10-2-happy-path-walkthrough.md`) end-to-end with zero console errors and all 22 punch-list items resolved.
+This feature is complete when a user can complete the reconciled 14-step walkthrough script (`2026-04-13-f10-2-happy-path-walkthrough.md`) end-to-end with zero console errors, all 22 original punch-list items resolved or intentionally superseded, and no map-first management dead ends.
 
 ## Scope (MoSCoW)
 
@@ -67,7 +73,7 @@ This feature is complete when a user can complete the saved 14-step walkthrough 
 ### Could Have
 
 - Per-trip currency override on creation/edit modal (in addition to user default).
-- BDD step defs for F10.2 (project-wide gap — not blocking).
+- Additional prose-level BDD scenarios for F10.2. The full flow is enforced by the production-preview Playwright walkthrough, while Cucumber gates the cross-domain behavior.
 
 ### Won't Have
 
@@ -80,13 +86,13 @@ This feature is complete when a user can complete the saved 14-step walkthrough 
 
 ### Affected Components
 
-| PR | Files (primary) |
-|----|----------------|
-| 1  | `src/domains/itinerary/views/TripDetailView.vue`, `src/domains/itinerary/components/SheetPlanTab.vue`, `src/domains/map/components/TripMapSurface.vue`, sheet container component |
-| 2  | `src/domains/itinerary/views/TripDetailView.vue`, `src/domains/itinerary/components/TripEmptyOnboarding.vue`, trip-context store |
-| 3  | `src/domains/map/*` (pin-drop composable), `src/domains/itinerary/*` (day creation, granularity views), `src/domains/itinerary/components/SheetPlanTab.vue` |
-| 4  | `src/domains/map/components/TripMapSurface.vue`, `src/domains/map/components/StreetLevelViewerPanel.vue`, tools-panel popup components |
-| 5  | `RadialFab.vue`, `NewTripModal.vue`, Settings view + user-preferences store, sheet container, compass component |
+| PR  | Files (primary)                                                                                                                                                                   |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `src/domains/itinerary/views/TripDetailView.vue`, `src/domains/itinerary/components/SheetPlanTab.vue`, `src/domains/map/components/TripMapSurface.vue`, sheet container component |
+| 2   | `src/domains/itinerary/views/TripDetailView.vue`, `src/domains/itinerary/components/TripEmptyOnboarding.vue`, trip-context store                                                  |
+| 3   | `src/domains/map/*` (pin-drop composable), `src/domains/itinerary/*` (day creation, granularity views), `src/domains/itinerary/components/SheetPlanTab.vue`                       |
+| 4   | `src/domains/map/components/TripMapSurface.vue`, `src/domains/map/components/StreetLevelViewerPanel.vue`, tools-panel popup components                                            |
+| 5   | `RadialFab.vue`, `NewTripModal.vue`, Settings view + user-preferences store, sheet container, compass component                                                                   |
 
 ### Root-cause hypotheses (to verify in PR 1 exploration)
 
@@ -102,12 +108,12 @@ This feature is complete when a user can complete the saved 14-step walkthrough 
 
 ### Risks
 
-| Risk | Mitigation |
-|------|-----------|
+| Risk                                                  | Mitigation                                                               |
+| ----------------------------------------------------- | ------------------------------------------------------------------------ |
 | PR 1 map hoist cascades into sheet/detent regressions | Run walkthrough after PR 1; regression test for tab-switch + detent-drag |
-| PR 3 Hour/Trip views balloon scope | Split into (3a) onboarding wiring, (3b) granularity views if needed |
-| Date picker library adds bundle weight | Measure build delta; hand-roll if > 30KB gzipped |
-| Currency migration breaks existing trips | `trip.currency` nullable, falls back to user default |
+| PR 3 Hour/Trip views balloon scope                    | Split into (3a) onboarding wiring, (3b) granularity views if needed      |
+| Date picker library adds bundle weight                | Measure build delta; hand-roll if > 30KB gzipped                         |
+| Currency migration breaks existing trips              | `trip.currency` nullable, falls back to user default                     |
 
 ## Acceptance Scenarios
 
@@ -169,58 +175,61 @@ Feature: F10.2 stabilized new-trip happy path
 
 ## Task Breakdown
 
-| ID   | PR | Task | Deps |
-|------|----|------|------|
-| T1   | 1  | Investigate + fix map unmount root cause (#20) | — |
-| T1.1 | 1  | Verify cascade for #8 and #10, add regression test | T1 |
-| T2   | 2  | Make `TripEmptyOnboarding` reactive to trip state (#5) | T1 |
-| T2.1 | 2  | Fix banner subtitle in `TripDetailView` | T2 |
-| T3   | 3  | Pin-drop composable + wire to onboarding (#6) | T2 |
-| T3.1 | 3  | Day 1 creation + persistent "Add day" button (#7, #9) | T3 |
-| T3.2 | 3  | Implement Hour view | T3.1 |
-| T3.3 | 3  | Implement Trip view (#21) | T3.2 |
-| T4   | 4  | Dismissible-overlay contract (#17, #18) | T3 |
-| T4.1 | 4  | Gate discovery banner (#15) | T4 |
-| T4.2 | 4  | Mapillary token warning (#19) | T4 |
-| T4.3 | 4  | POI search button + z-index (#16, #22) | T4.1 |
-| T4.4 | 4  | Tools panel spacing (#14) | T4.3 |
-| T5   | 5  | FAB shadow (#1) | T4 |
-| T5.1 | 5  | Date click-anywhere + auto-open (#3, #4) | T5 |
-| T5.2 | 5  | Date direct-input smart parsing (#2) | T5.1 |
-| T5.3 | 5  | Settings currency dropdown + user prefs (#11, M19) | T5 |
-| T5.4 | 5  | Bookings/Budget currency read path (#11, M20) | T5.3 |
-| T5.5 | 5  | Sheet free-drag (#12) | T5 |
-| T5.6 | 5  | Compass/controls collision (#13) | T5.5 |
-| T6   | —  | Run full walkthrough script end-to-end on merged epic branch | T5.* |
+| ID   | PR  | Task                                                         | Deps  |
+| ---- | --- | ------------------------------------------------------------ | ----- |
+| T1   | 1   | Investigate + fix map unmount root cause (#20)               | —     |
+| T1.1 | 1   | Verify cascade for #8 and #10, add regression test           | T1    |
+| T2   | 2   | Make `TripEmptyOnboarding` reactive to trip state (#5)       | T1    |
+| T2.1 | 2   | Fix banner subtitle in `TripDetailView`                      | T2    |
+| T3   | 3   | Pin-drop composable + wire to onboarding (#6)                | T2    |
+| T3.1 | 3   | Day 1 creation + persistent "Add day" button (#7, #9)        | T3    |
+| T3.2 | 3   | Implement Hour view                                          | T3.1  |
+| T3.3 | 3   | Implement Trip view (#21)                                    | T3.2  |
+| T4   | 4   | Dismissible-overlay contract (#17, #18)                      | T3    |
+| T4.1 | 4   | Gate discovery banner (#15)                                  | T4    |
+| T4.2 | 4   | Mapillary token warning (#19)                                | T4    |
+| T4.3 | 4   | POI search button + z-index (#16, #22)                       | T4.1  |
+| T4.4 | 4   | Tools panel spacing (#14)                                    | T4.3  |
+| T5   | 5   | FAB shadow (#1)                                              | T4    |
+| T5.1 | 5   | Date click-anywhere + auto-open (#3, #4)                     | T5    |
+| T5.2 | 5   | Date direct-input smart parsing (#2)                         | T5.1  |
+| T5.3 | 5   | Settings currency dropdown + user prefs (#11, M19)           | T5    |
+| T5.4 | 5   | Bookings/Budget currency read path (#11, M20)                | T5.3  |
+| T5.5 | 5   | Sheet free-drag (#12)                                        | T5    |
+| T5.6 | 5   | Compass/controls collision (#13)                             | T5.5  |
+| T6   | —   | Run full walkthrough script end-to-end on merged epic branch | T5.\* |
 
 ## Exit Criteria
 
-- All 22 must-have items pass.
-- All 10 Gherkin scenarios pass in CI.
-- No regressions on existing F10.2 tests.
-- No `WebGL context was lost` console errors during walkthrough.
-- Base-currency setting persists across sessions.
-- `gitnexus_detect_changes` confirms each PR only affects expected symbols.
-- Manual run of the walkthrough completes all 14 steps.
+- [x] The 22 original must-have items pass or are explicitly superseded by F10.3.
+- [x] Current cross-domain Cucumber scenarios execute in the default CI gate; superseded itinerary contracts are tagged `@legacy`.
+- [x] F10.2/F10.3 component and service tests pass.
+- [x] The production-preview walkthrough fails on console errors or `WebGL context was lost`.
+- [x] Base-currency and guided-planning settings persist across sessions.
+- [x] Booking and budget management are reachable from the map-first sheet.
+- [ ] Final `gitnexus detect-changes` confirms the closeout scope.
+- [ ] A real-browser manual run completes all 14 steps.
 
 ## References
 
-| Link | Purpose |
-|------|---------|
-| `2026-04-13-f10-2-new-trip-flow-design.md` | Original F10.2 design |
-| `2026-04-13-f10-2-happy-path-walkthrough.md` | Manual QA script (regression gate) |
-| `docs/visual-explainer/f10-2-new-trip-flow.html` | Visual storyboard |
-| Epic #144 / PR #146 | Stabilization epic tracking |
+| Link                                             | Purpose                            |
+| ------------------------------------------------ | ---------------------------------- |
+| `2026-04-13-f10-2-new-trip-flow-design.md`       | Original F10.2 design              |
+| `2026-04-13-f10-2-happy-path-walkthrough.md`     | Manual QA script (regression gate) |
+| `docs/visual-explainer/f10-2-new-trip-flow.html` | Visual storyboard                  |
+| Epic #144 / PR #146                              | Stabilization epic tracking        |
 
 ## Known Debt — Carry to PR2+
 
 These items are not blocking today. They were surfaced during the PR #156 council review (`2026-04-13-182551-council-merge-pr-156-map-lifecycle.md`) and must be addressed by the PR indicated.
 
 1. **Padding merge pattern (`TripMapSurface.vue:291`)** — The current watcher writes a full `PaddingOptions` object: `map?.setPadding({ bottom: height ?? 0 })`. MapLibre's `setPadding` replaces the entire object, so any `top`/`left`/`right` values set by other code would be silently zeroed. If PR2–PR5 introduces compass or zoom-control offsets that use MapLibre padding, convert to a read-merge before writing:
+
    ```ts
    const current = map.getPadding()
    map.setPadding({ ...current, bottom: height ?? 0 })
    ```
+
    No other `setPadding` calls exist in `src/` today (confirmed at merge of PR1), so there is no current regression.
 
 2. **O1 — `setPadding` at pointer-move frequency (`TripMapSurface.vue:288-293`)** — During a sheet drag, `sheetHeightPx` updates on every `pointermove` (~120 Hz on high-refresh screens). MapLibre coalesces renders via `requestAnimationFrame`, so there is no functional regression, but 120 JS-side `setPadding` calls per second through Vue reactive machinery is real overhead on low-end Android. If profiling shows jank, consider a `requestAnimationFrame`-gated write in the watcher. Track for PR5 (sheet polish).
@@ -229,13 +238,13 @@ These items are not blocking today. They were surfaced during the PR #156 counci
 
 ## Verification
 
-1. After each PR merges to `epic/10-full-flow-stabilization`, run `bun run dev`.
-2. Execute the saved walkthrough script manually.
-3. Run `bun run test` (Vitest) and `bun run test:e2e` (Playwright).
-4. Inspect browser console — zero WebGL errors.
-5. After final PR, run `npx gitnexus analyze`.
-6. After all 5 PRs merge into the epic branch, open PR from epic to `main`.
+1. Run `npm run dev` for the manual walkthrough.
+2. Execute the saved walkthrough script in a fresh browser profile.
+3. Run `npm run test:all` against the production-preview configuration.
+4. Inspect the browser console — zero uncaught or WebGL context-loss errors.
+5. Run `node .gitnexus/run.cjs detect-changes --scope all --repo .`.
+6. Push the validated epic branch and wait for all PR checks; do not release from the closeout task.
 
 ---
 
-*Authored by: Clault KiperS 4.6*
+_Authored by: Clault KiperS 4.6_

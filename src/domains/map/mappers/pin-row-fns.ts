@@ -80,8 +80,7 @@ export function pinFromRow(row: SqliteAdapterRow): PersistedPin {
 
   const name = typeof row['name'] === 'string' ? row['name'] : null
   const address = typeof row['address'] === 'string' ? row['address'] : null
-  const placeId =
-    typeof row['place_id'] === 'string' ? row['place_id'] : null
+  const placeId = typeof row['place_id'] === 'string' ? row['place_id'] : null
 
   return {
     id: row['id'] as string,

@@ -87,7 +87,10 @@ export function reverseMapTrip(
 
   const withTags = tags.length > 0 ? { ...result, tags } : result
   if (budgetPlan && budgetCategories) {
-    return { ...withTags, budget: reverseMapBudget(budgetPlan, budgetCategories) }
+    return {
+      ...withTags,
+      budget: reverseMapBudget(budgetPlan, budgetCategories),
+    }
   }
   return withTags
 }

@@ -57,7 +57,11 @@ export function mapTripFolder(folder: TripFolder, now: string): MappedEntities {
   const budgetSource = (folder.trip as Record<string, unknown>)['budget']
   const budget =
     budgetSource != null
-      ? mapBudget(budgetSource as Parameters<typeof mapBudget>[0], trip.slug, now)
+      ? mapBudget(
+          budgetSource as Parameters<typeof mapBudget>[0],
+          trip.slug,
+          now,
+        )
       : undefined
 
   return {

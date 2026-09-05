@@ -7,6 +7,7 @@
 **Problem**: After F2.2, the day-by-day view displays items as read-only rows. There is no way to add new items, edit existing ones, or remove them. The itinerary is static.
 
 **Out of Scope**:
+
 - Geocoding / location search with coordinates (deferred to Epic 3: Interactive Map)
 - Drag-and-drop reordering of items
 - Moving items between days
@@ -23,15 +24,16 @@
 
 ## Open Questions
 
-| # | Question | Raised By | Resolved |
-|:--|:---------|:----------|:---------|
-| 1 | Should the global FAB prompt for which day to add to, or create a "floating" unassigned item? | Spec | [x] Day selector field in the editor. Pre-filled when opened from a day card, empty and required when opened from the FAB. Users can also reassign items to different days during editing. |
+| #   | Question                                                                                      | Raised By | Resolved                                                                                                                                                                                   |
+| :-- | :-------------------------------------------------------------------------------------------- | :-------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Should the global FAB prompt for which day to add to, or create a "floating" unassigned item? | Spec      | [x] Day selector field in the editor. Pre-filled when opened from a day card, empty and required when opened from the FAB. Users can also reassign items to different days during editing. |
 
 ---
 
 ## Scope
 
 ### Must-Have
+
 - **Modal card (read-only quick view)**: Tap an `ItemRow` to open a centered modal overlay showing name, type badge, time range, duration, location, cost, and booked status. Dismiss via backdrop tap or Escape key.
 - **Full editor (morph from card)**: "Edit" button on the card morphs/expands the card into a full-screen editor via CSS animation. All editable fields: day (dropdown selector, required), name (required), type (segmented picker), category (text), time start/end (time pickers), duration (auto-calculated or manual), location (plain text), cost (amount + currency), booked (toggle), notes (textarea).
 - **Validation**: Day is required. Name is required. If both time_start and time_end are set, end must be after start. Cost amount must be non-negative if provided. Save button disabled until form is dirty and valid.
@@ -42,9 +44,11 @@
 - **Reactive updates**: After any create/update/delete, `useTripContextStore.refresh()` is called so the day-by-day view updates immediately.
 
 ### Should-Have
+
 - **Keyboard accessibility**: Escape closes modal/editor. Tab order through form fields. Enter submits when valid.
 
 ### Nice-to-Have
+
 - **Transition animation polish**: Spring-based morph animation between card and editor states.
 
 ---
@@ -53,18 +57,19 @@
 
 **Affected Components**:
 
-| File | Action | Notes |
-|:-----|:-------|:------|
-| `src/domains/itinerary/components/ItemModal.vue` | Create | Single component: closed / card / editor states |
-| `src/domains/itinerary/composables/useItemForm.ts` | Create | Form state, dirty tracking, validation, toPayload() |
-| `src/domains/itinerary/composables/useItemCrud.ts` | Create | CRUD ops via ItemRepository + store refresh |
-| `src/domains/itinerary/components/ItemRow.vue` | Modify | Add `@click` emit for opening modal |
-| `src/domains/itinerary/components/DayCardExpanded.vue` | Modify | Add "+" button that emits create event |
-| `src/domains/itinerary/views/TripDetailView.vue` | Modify | Mount `ItemModal`, add global FAB, wire events |
+| File                                                   | Action | Notes                                               |
+| :----------------------------------------------------- | :----- | :-------------------------------------------------- |
+| `src/domains/itinerary/components/ItemModal.vue`       | Create | Single component: closed / card / editor states     |
+| `src/domains/itinerary/composables/useItemForm.ts`     | Create | Form state, dirty tracking, validation, toPayload() |
+| `src/domains/itinerary/composables/useItemCrud.ts`     | Create | CRUD ops via ItemRepository + store refresh         |
+| `src/domains/itinerary/components/ItemRow.vue`         | Modify | Add `@click` emit for opening modal                 |
+| `src/domains/itinerary/components/DayCardExpanded.vue` | Modify | Add "+" button that emits create event              |
+| `src/domains/itinerary/views/TripDetailView.vue`       | Modify | Mount `ItemModal`, add global FAB, wire events      |
 
 **Data Model Changes**: None. `PersistedItem` interface and `items` table already have all required fields.
 
 **Dependencies**:
+
 - F2.1 (`useTripContextStore`, `useTripViewportStore`) — merged to `epic/3-epic-itinerary-planner`
 - F2.2 (`ItemRow`, `DayCardExpanded`, `TripDetailView`, `DayList`) — on `feature/117`, pending council merge
 - `ItemRepository` (Epic 1) — `create()`, `update()`, `delete()`, `findByDayId()` all available
@@ -79,13 +84,13 @@
 interface PersistedItem {
   readonly id: string
   readonly day_id: string
-  readonly type: ItemType        // 'activity' | 'meal' | 'transport' | 'stay' | 'shopping' | 'rest'
+  readonly type: ItemType // 'activity' | 'meal' | 'transport' | 'stay' | 'shopping' | 'rest'
   readonly name: string
-  readonly time_start?: string   // HH:MM:SS
+  readonly time_start?: string // HH:MM:SS
   readonly time_end?: string
-  readonly duration?: number     // minutes
-  readonly location?: Location   // { name, address?, lat?, lng?, place_id? }
-  readonly cost?: Cost           // { amount, currency }
+  readonly duration?: number // minutes
+  readonly location?: Location // { name, address?, lat?, lng?, place_id? }
+  readonly cost?: Cost // { amount, currency }
   readonly category?: string
   readonly booked?: boolean
   readonly sort_order: number
@@ -99,11 +104,11 @@ async function refresh(
 
 **Risks**:
 
-| Risk | Likelihood | Mitigation |
-|:-----|:-----------|:-----------|
-| F2.2 not merged before F2.3 starts | Medium | Spec notes branch prerequisite; rebase when ready |
-| CSS morph animation complexity | Low | Start with simple scale/opacity transition; polish later |
-| `refresh()` requires passing `findWithEverything` callback | Low | `useItemCrud` captures the repo reference from injection at setup time |
+| Risk                                                       | Likelihood | Mitigation                                                             |
+| :--------------------------------------------------------- | :--------- | :--------------------------------------------------------------------- |
+| F2.2 not merged before F2.3 starts                         | Medium     | Spec notes branch prerequisite; rebase when ready                      |
+| CSS morph animation complexity                             | Low        | Start with simple scale/opacity transition; polish later               |
+| `refresh()` requires passing `findWithEverything` callback | Low        | `useItemCrud` captures the repo reference from injection at setup time |
 
 ---
 
@@ -231,23 +236,23 @@ Feature: Item CRUD & Editor
 
 ## Task Breakdown
 
-| ID   | Task | Priority | Dependencies | Status  |
-|:-----|:-----|:---------|:-------------|:--------|
-| T1   | Rebase `feature/119` onto `epic/3` after F2.2 is merged | High | F2.2 merge | pending |
-| T2   | Implement `useItemForm` composable (form state, dirty tracking, validation, toPayload) | High | T1 | pending |
-| T2.1 | Unit tests for `useItemForm` | High | T2 | pending |
-| T3   | Implement `useItemCrud` composable (create/update/delete + store refresh) | High | T1 | pending |
-| T3.1 | Unit tests for `useItemCrud` | High | T3 | pending |
-| T4   | Implement `ItemModal.vue` — card state (read-only modal with backdrop) | High | T2, T3 | pending |
-| T4.1 | Implement `ItemModal.vue` — editor state (full-screen form) | High | T4 | pending |
-| T4.2 | Implement morph animation (card to editor transition) | Med | T4.1 | pending |
-| T4.3 | Implement inline delete confirmation on card | High | T4 | pending |
-| T4.4 | Implement discard confirmation on editor | High | T4.1 | pending |
-| T4.5 | Component tests for `ItemModal` (card, editor, delete, discard flows) | High | T4.4 | pending |
-| T5   | Modify `ItemRow.vue` — add click emit to open modal | High | T4 | pending |
-| T6   | Modify `DayCardExpanded.vue` — add "+" button with create emit | High | T4.1 | pending |
-| T7   | Modify `TripDetailView.vue` — mount ItemModal, add global FAB, wire events | High | T5, T6 | pending |
-| T8   | E2E tests (Playwright): view, edit, create, delete flows | High | T7 | pending |
+| ID   | Task                                                                                   | Priority | Dependencies | Status  |
+| :--- | :------------------------------------------------------------------------------------- | :------- | :----------- | :------ |
+| T1   | Rebase `feature/119` onto `epic/3` after F2.2 is merged                                | High     | F2.2 merge   | pending |
+| T2   | Implement `useItemForm` composable (form state, dirty tracking, validation, toPayload) | High     | T1           | pending |
+| T2.1 | Unit tests for `useItemForm`                                                           | High     | T2           | pending |
+| T3   | Implement `useItemCrud` composable (create/update/delete + store refresh)              | High     | T1           | pending |
+| T3.1 | Unit tests for `useItemCrud`                                                           | High     | T3           | pending |
+| T4   | Implement `ItemModal.vue` — card state (read-only modal with backdrop)                 | High     | T2, T3       | pending |
+| T4.1 | Implement `ItemModal.vue` — editor state (full-screen form)                            | High     | T4           | pending |
+| T4.2 | Implement morph animation (card to editor transition)                                  | Med      | T4.1         | pending |
+| T4.3 | Implement inline delete confirmation on card                                           | High     | T4           | pending |
+| T4.4 | Implement discard confirmation on editor                                               | High     | T4.1         | pending |
+| T4.5 | Component tests for `ItemModal` (card, editor, delete, discard flows)                  | High     | T4.4         | pending |
+| T5   | Modify `ItemRow.vue` — add click emit to open modal                                    | High     | T4           | pending |
+| T6   | Modify `DayCardExpanded.vue` — add "+" button with create emit                         | High     | T4.1         | pending |
+| T7   | Modify `TripDetailView.vue` — mount ItemModal, add global FAB, wire events             | High     | T5, T6       | pending |
+| T8   | E2E tests (Playwright): view, edit, create, delete flows                               | High     | T7           | pending |
 
 ---
 
@@ -274,4 +279,4 @@ Feature: Item CRUD & Editor
 
 ---
 
-*Authored by: Clault KiperS 4.6*
+_Authored by: Clault KiperS 4.6_

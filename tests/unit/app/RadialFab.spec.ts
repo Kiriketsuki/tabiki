@@ -18,8 +18,16 @@ function makeRouter(): Router {
   return createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/', name: 'home', component: defineComponent({ render: () => h('div') }) },
-      { path: '/elsewhere', name: 'elsewhere', component: defineComponent({ render: () => h('div') }) },
+      {
+        path: '/',
+        name: 'home',
+        component: defineComponent({ render: () => h('div') }),
+      },
+      {
+        path: '/elsewhere',
+        name: 'elsewhere',
+        component: defineComponent({ render: () => h('div') }),
+      },
     ],
   })
 }

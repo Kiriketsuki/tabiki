@@ -155,9 +155,15 @@ describe('buildHeatmapCollection', () => {
     expect(result.summary.mode).toBe('coverage')
     expect(result.summary.coverageCount).toBe(1)
     expect(result.summary.pointCount).toBeGreaterThan(0)
-    expect(result.dataset.features.every((feature) => feature.properties.mode === 'coverage')).toBe(true)
     expect(
-      result.dataset.features.every((feature) => feature.properties.dayId === 'day-1'),
+      result.dataset.features.every(
+        (feature) => feature.properties.mode === 'coverage',
+      ),
+    ).toBe(true)
+    expect(
+      result.dataset.features.every(
+        (feature) => feature.properties.dayId === 'day-1',
+      ),
     ).toBe(true)
   })
 

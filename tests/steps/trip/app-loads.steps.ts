@@ -3,9 +3,12 @@ import { expect } from '@playwright/test'
 import type { TrKipWorld } from '../support/world'
 
 Given('I open the app', async function (this: TrKipWorld) {
-  await this.page.goto('http://localhost:4173')
+  await this.goto('/')
 })
 
 Then('I should see the trips page', async function (this: TrKipWorld) {
-  await expect(this.page.locator('h1')).toHaveText('Trips')
+  await expect(
+    this.page.getByRole('region', { name: 'Field Journal' }),
+  ).toBeVisible()
+  await expect(this.page.getByRole('link', { name: 'Trips' })).toBeVisible()
 })

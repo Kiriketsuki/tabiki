@@ -12,10 +12,15 @@ const prefs = usePreferencesStore()
 <template>
   <div v-if="trips.length === 0" class="trip-list__empty">
     <p class="trip-list__empty-title">No trips yet</p>
-    <p class="trip-list__empty-subtitle">Create your first trip to get started</p>
+    <p class="trip-list__empty-subtitle">
+      Create your first trip to get started
+    </p>
   </div>
 
-  <div v-else-if="prefs.tripCardStyle === 'compact'" class="trip-list trip-list--compact">
+  <div
+    v-else-if="prefs.tripCardStyle === 'compact'"
+    class="trip-list trip-list--compact"
+  >
     <TripCardCompact
       v-for="trip in trips"
       :key="trip.id"

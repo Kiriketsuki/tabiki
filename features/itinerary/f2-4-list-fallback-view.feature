@@ -1,3 +1,5 @@
+@legacy
+# Retired by F10.1, which removed the Cards/List toggle and fallback panel.
 Feature: List Fallback View
   As a trip planner
   I want a full-screen list editor with a persistent map strip

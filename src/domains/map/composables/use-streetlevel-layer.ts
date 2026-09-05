@@ -143,17 +143,20 @@ function buildMapillaryWebUrl(imageKey: string): string {
   return `https://www.mapillary.com/app/?pKey=${encodeURIComponent(imageKey)}`
 }
 
-function extractNodes(payload: MapillaryCoveragePayload): MapillaryCoverageNode[] {
+function extractNodes(
+  payload: MapillaryCoveragePayload,
+): MapillaryCoverageNode[] {
   const direct = payload.data
   if (Array.isArray(direct)) return [...direct]
 
   if (direct && typeof direct === 'object') {
-    const edges = 'edges' in direct ? direct.edges ?? [] : []
+    const edges = 'edges' in direct ? (direct.edges ?? []) : []
     return edges
       .map((edge: { readonly node?: MapillaryCoverageNode }) => edge.node)
       .filter(
-        (node: MapillaryCoverageNode | undefined): node is MapillaryCoverageNode =>
-          node != null,
+        (
+          node: MapillaryCoverageNode | undefined,
+        ): node is MapillaryCoverageNode => node != null,
       )
   }
 
@@ -196,9 +199,7 @@ function toPoint(node: MapillaryCoverageNode): StreetLevelCoveragePoint | null {
   }
 }
 
-function toFeature(
-  point: StreetLevelCoveragePoint,
-): {
+function toFeature(point: StreetLevelCoveragePoint): {
   readonly type: 'Feature'
   readonly id: string
   readonly geometry: {
@@ -515,13 +516,7 @@ export function useStreetlevelLayer(
       collection.value = buildCollection(nextPoints)
       status.value = 'ready'
       options.onUpdate?.(nextPoints)
-      syncMap(
-        map.value,
-        sourceId,
-        layerId,
-        enabled.value,
-        collection.value,
-      )
+      syncMap(map.value, sourceId, layerId, enabled.value, collection.value)
       ensureClickHandler(map.value)
     } catch (reason) {
       if (latestRequestId !== thisRequest) return

@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import type { PersistedItem } from '../models/persisted';
+import { computed } from 'vue'
+import type { PersistedItem } from '../models/persisted'
 
 interface DayInkStripProps {
-  items: ReadonlyArray<PersistedItem>;
-  dayStart?: number; // hour 0-24
-  dayEnd?: number;
-  pxPerHour?: number;
-  now?: Date | string | null;
-  selectedItemId?: string | null;
-  dayLabel?: string;
+  items: ReadonlyArray<PersistedItem>
+  dayStart?: number // hour 0-24
+  dayEnd?: number
+  pxPerHour?: number
+  now?: Date | string | null
+  selectedItemId?: string | null
+  dayLabel?: string
 }
 
 const props = withDefaults(defineProps<DayInkStripProps>(), {
@@ -19,83 +19,90 @@ const props = withDefaults(defineProps<DayInkStripProps>(), {
   now: null,
   selectedItemId: null,
   dayLabel: '',
-});
+})
 
 const emit = defineEmits<{
-  (e: 'selectItem', id: string): void;
-}>();
+  (e: 'selectItem', id: string): void
+}>()
 
-const STRIP_X = 28;
-const RIGHT_PAD = 12;
-const TOP_PAD = 16;
-const BOTTOM_PAD = 24;
+const STRIP_X = 28
+const RIGHT_PAD = 12
+const TOP_PAD = 16
+const BOTTOM_PAD = 24
 
-const spanHours = computed(() => Math.max(1, props.dayEnd - props.dayStart));
+const spanHours = computed(() => Math.max(1, props.dayEnd - props.dayStart))
 
 const heightPx = computed(
   () => spanHours.value * props.pxPerHour + TOP_PAD + BOTTOM_PAD,
-);
+)
 
 const hourTicks = computed(() => {
-  const ticks: Array<{ y: number; label: string }> = [];
+  const ticks: Array<{ y: number; label: string }> = []
   for (let h = props.dayStart; h <= props.dayEnd; h += 1) {
-    const y = TOP_PAD + (h - props.dayStart) * props.pxPerHour;
-    const hour = String(h).padStart(2, '0');
-    ticks.push({ y, label: `${hour}:00` });
+    const y = TOP_PAD + (h - props.dayStart) * props.pxPerHour
+    const hour = String(h).padStart(2, '0')
+    ticks.push({ y, label: `${hour}:00` })
   }
-  return ticks;
-});
+  return ticks
+})
 
 const categoryColor = (category?: string): string => {
-  const c = (category ?? '').toLowerCase();
-  if (c.includes('transport') || c.includes('transit')) return 'var(--color-accent-info)';
+  const c = (category ?? '').toLowerCase()
+  if (c.includes('transport') || c.includes('transit'))
+    return 'var(--color-accent-info)'
   if (c.includes('lodging') || c.includes('hotel') || c.includes('stay'))
-    return 'var(--color-accent-decorative)';
+    return 'var(--color-accent-decorative)'
   if (c.includes('food') || c.includes('meal') || c.includes('eat'))
-    return 'var(--color-accent-primary)';
+    return 'var(--color-accent-primary)'
   if (c.includes('hike') || c.includes('outdoor') || c.includes('trail'))
-    return 'var(--color-accent-success)';
-  if (c.includes('warning') || c.includes('danger')) return 'var(--color-accent-danger)';
-  return 'var(--color-accent-primary)';
-};
+    return 'var(--color-accent-success)'
+  if (c.includes('warning') || c.includes('danger'))
+    return 'var(--color-accent-danger)'
+  return 'var(--color-accent-primary)'
+}
 
 const parseTime = (hhmm?: string): number | null => {
-  if (!hhmm) return null;
-  const match = /^([0-9]{1,2}):([0-9]{2})$/.exec(hhmm);
-  if (!match) return null;
-  const hours = Number(match[1]);
-  const minutes = Number(match[2]);
-  if (Number.isNaN(hours) || Number.isNaN(minutes)) return null;
-  return hours + minutes / 60;
-};
+  if (!hhmm) return null
+  const match = /^([0-9]{1,2}):([0-9]{2})$/.exec(hhmm)
+  if (!match) return null
+  const hours = Number(match[1])
+  const minutes = Number(match[2])
+  if (Number.isNaN(hours) || Number.isNaN(minutes)) return null
+  return hours + minutes / 60
+}
 
 const hourToY = (hour: number): number =>
-  TOP_PAD + (hour - props.dayStart) * props.pxPerHour;
+  TOP_PAD + (hour - props.dayStart) * props.pxPerHour
 
 interface Segment {
-  id: string;
-  name: string;
-  y1: number;
-  y2: number;
-  color: string;
-  dotY: number;
-  selected: boolean;
-  timeLabel: string;
-  category: string;
+  id: string
+  name: string
+  y1: number
+  y2: number
+  color: string
+  dotY: number
+  selected: boolean
+  timeLabel: string
+  category: string
 }
 
 const segments = computed<Segment[]>(() => {
-  const out: Segment[] = [];
+  const out: Segment[] = []
   for (const item of props.items) {
-    const startHour = parseTime(item.time_start);
-    if (startHour == null) continue;
-    const duration = typeof item.duration === 'number' ? item.duration / 60 : null;
+    const startHour = parseTime(item.time_start)
+    if (startHour == null) continue
+    const duration =
+      typeof item.duration === 'number' ? item.duration / 60 : null
     const endHour =
-      parseTime(item.time_end) ?? (duration != null ? startHour + duration : startHour + 0.5);
-    const clampedStart = Math.max(props.dayStart, Math.min(props.dayEnd, startHour));
-    const clampedEnd = Math.max(props.dayStart, Math.min(props.dayEnd, endHour));
-    const y1 = hourToY(clampedStart);
-    const y2 = Math.max(y1 + 6, hourToY(clampedEnd));
+      parseTime(item.time_end) ??
+      (duration != null ? startHour + duration : startHour + 0.5)
+    const clampedStart = Math.max(
+      props.dayStart,
+      Math.min(props.dayEnd, startHour),
+    )
+    const clampedEnd = Math.max(props.dayStart, Math.min(props.dayEnd, endHour))
+    const y1 = hourToY(clampedStart)
+    const y2 = Math.max(y1 + 6, hourToY(clampedEnd))
     out.push({
       id: item.id,
       name: item.name,
@@ -106,23 +113,23 @@ const segments = computed<Segment[]>(() => {
       selected: props.selectedItemId === item.id,
       timeLabel: item.time_start ?? '',
       category: item.category ?? item.type,
-    });
+    })
   }
-  return out;
-});
+  return out
+})
 
 const nowY = computed((): number | null => {
-  if (!props.now) return null;
-  const d = typeof props.now === 'string' ? new Date(props.now) : props.now;
-  if (Number.isNaN(d.getTime())) return null;
-  const hour = d.getHours() + d.getMinutes() / 60;
-  if (hour < props.dayStart || hour > props.dayEnd) return null;
-  return hourToY(hour);
-});
+  if (!props.now) return null
+  const d = typeof props.now === 'string' ? new Date(props.now) : props.now
+  if (Number.isNaN(d.getTime())) return null
+  const hour = d.getHours() + d.getMinutes() / 60
+  if (hour < props.dayStart || hour > props.dayEnd) return null
+  return hourToY(hour)
+})
 
-const widthPx = 280;
+const widthPx = 280
 
-const handleSelect = (id: string) => emit('selectItem', id);
+const handleSelect = (id: string) => emit('selectItem', id)
 </script>
 
 <template>

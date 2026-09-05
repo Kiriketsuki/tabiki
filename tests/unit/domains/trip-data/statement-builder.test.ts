@@ -198,12 +198,16 @@ describe('buildInsertStatements()', () => {
 
   it('includes booking rows, links, and attachment rows when bookings are present', () => {
     const stmts = buildInsertStatements(bookingEntities)
-    expect(stmts.some((stmt) => stmt.sql.includes('INSERT INTO bookings'))).toBe(true)
+    expect(
+      stmts.some((stmt) => stmt.sql.includes('INSERT INTO bookings')),
+    ).toBe(true)
     expect(
       stmts.some((stmt) => stmt.sql.includes('INSERT INTO booking_item_links')),
     ).toBe(true)
     expect(
-      stmts.some((stmt) => stmt.sql.includes('INSERT INTO booking_attachments')),
+      stmts.some((stmt) =>
+        stmt.sql.includes('INSERT INTO booking_attachments'),
+      ),
     ).toBe(true)
   })
 

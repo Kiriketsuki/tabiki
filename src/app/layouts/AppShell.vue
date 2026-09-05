@@ -86,9 +86,10 @@ async function onModalSubmit(payload: {
     await router.push({
       name: 'trip-detail',
       params: { slug: trip.slug },
-      query: createdDayNumbers.length > 0
-        ? { scaffolded: createdDayNumbers.join(',') }
-        : undefined,
+      query:
+        createdDayNumbers.length > 0
+          ? { scaffolded: createdDayNumbers.join(',') }
+          : undefined,
     })
   } catch (error) {
     createError.value = 'Could not create that trip. Please try again.'

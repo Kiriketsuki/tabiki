@@ -3,13 +3,16 @@ import { ref } from 'vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedPin } from '@/domains/map/models/persisted'
 
-const props = withDefaults(defineProps<{
-  pins: readonly PersistedPin[]
-  days: readonly PersistedDay[]
-  assigningPinId?: string | null
-}>(), {
-  assigningPinId: null,
-})
+const props = withDefaults(
+  defineProps<{
+    pins: readonly PersistedPin[]
+    days: readonly PersistedDay[]
+    assigningPinId?: string | null
+  }>(),
+  {
+    assigningPinId: null,
+  },
+)
 
 const emit = defineEmits<{
   (e: 'assign', payload: { pin: PersistedPin; dayId: string }): void
@@ -19,9 +22,9 @@ const draggingPinId = ref<string | null>(null)
 
 function pinLabel(pin: PersistedPin, index: number): string {
   return (
-    pin.location.name?.trim()
-    || pin.location.address?.trim()
-    || `Pinned place ${index + 1}`
+    pin.location.name?.trim() ||
+    pin.location.address?.trim() ||
+    `Pinned place ${index + 1}`
   )
 }
 
@@ -93,10 +96,7 @@ function handleDrop(dayId: string, event: DragEvent): void {
           <p class="unscheduled-swimlane__row-title">
             {{ pinLabel(pin, index) }}
           </p>
-          <p
-            v-if="pin.location.address"
-            class="unscheduled-swimlane__row-meta"
-          >
+          <p v-if="pin.location.address" class="unscheduled-swimlane__row-meta">
             {{ pin.location.address }}
           </p>
         </div>
@@ -108,7 +108,8 @@ function handleDrop(dayId: string, event: DragEvent): void {
             type="button"
             class="unscheduled-swimlane__day-chip"
             :class="{
-              'unscheduled-swimlane__day-chip--drop-target': draggingPinId !== null,
+              'unscheduled-swimlane__day-chip--drop-target':
+                draggingPinId !== null,
             }"
             :disabled="assigningPinId === pin.id"
             :data-day-id="day.id"
@@ -132,7 +133,11 @@ function handleDrop(dayId: string, event: DragEvent): void {
   padding: 12px;
   border: 1px dashed var(--color-accent-info);
   border-radius: var(--radius-paper);
-  background: color-mix(in srgb, var(--color-accent-info) 6%, var(--color-surface));
+  background: color-mix(
+    in srgb,
+    var(--color-accent-info) 6%,
+    var(--color-surface)
+  );
 }
 
 .unscheduled-swimlane__header {

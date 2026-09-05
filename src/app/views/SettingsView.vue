@@ -57,7 +57,9 @@ const guidedPlanningOptions = [
           v-for="option in themeOptions"
           :key="option.value"
           class="settings__segment"
-          :class="{ 'settings__segment--active': theme.currentTheme === option.value }"
+          :class="{
+            'settings__segment--active': theme.currentTheme === option.value,
+          }"
           @click="theme.setTheme(option.value)"
         >
           {{ option.label }}
@@ -67,12 +69,18 @@ const guidedPlanningOptions = [
 
     <section class="settings__section">
       <h2 class="settings__section-title">Trip Cards</h2>
-      <div class="settings__segmented" role="group" aria-label="Trip card style">
+      <div
+        class="settings__segmented"
+        role="group"
+        aria-label="Trip card style"
+      >
         <button
           v-for="option in cardStyleOptions"
           :key="option.value"
           class="settings__segment"
-          :class="{ 'settings__segment--active': prefs.tripCardStyle === option.value }"
+          :class="{
+            'settings__segment--active': prefs.tripCardStyle === option.value,
+          }"
           @click="prefs.setTripCardStyle(option.value)"
         >
           {{ option.label }}
@@ -92,7 +100,8 @@ const guidedPlanningOptions = [
           :key="String(option.value)"
           class="settings__segment"
           :class="{
-            'settings__segment--active': prefs.guidedPlanningEnabled === option.value,
+            'settings__segment--active':
+              prefs.guidedPlanningEnabled === option.value,
           }"
           @click="prefs.setGuidedPlanningEnabled(option.value)"
         >
@@ -100,7 +109,8 @@ const guidedPlanningOptions = [
         </button>
       </div>
       <p class="settings__hint">
-        Re-enables the first-trip planning hints, including the first-drop prompt and auto-rise behavior.
+        Re-enables the first-trip planning hints, including the first-drop
+        prompt and auto-rise behavior.
       </p>
     </section>
 
@@ -113,7 +123,9 @@ const guidedPlanningOptions = [
           @update:model-value="prefs.setDefaultHomeCurrency($event)"
         />
       </label>
-      <p class="settings__hint">New trips start in this currency unless you change them later.</p>
+      <p class="settings__hint">
+        New trips start in this currency unless you change them later.
+      </p>
     </section>
 
     <section class="settings__section">
@@ -192,7 +204,9 @@ const guidedPlanningOptions = [
   border: none;
   border-radius: var(--radius-stamp);
   cursor: pointer;
-  transition: background 150ms ease, color 150ms ease;
+  transition:
+    background 150ms ease,
+    color 150ms ease;
   min-height: 36px;
 }
 

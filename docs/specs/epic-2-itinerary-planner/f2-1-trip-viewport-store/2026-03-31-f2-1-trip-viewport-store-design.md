@@ -20,15 +20,15 @@ Every downstream component (timeline, list view, item editor, route layer) subsc
 
 ## Design Decisions
 
-| # | Decision | Rationale |
-|:--|:---------|:----------|
-| 1 | Two stores, not one | Separation of concerns: trip identity/data vs. viewport state. Prevents a god store. |
-| 2 | Composition API style (`defineStore('name', () => {...})`) | Matches existing codebase pattern (export-store, import-store). |
-| 3 | Viewport uses absolute timestamps, not day-relative offsets | Free-sliding viewport that can span partial days requires a continuous time axis. |
-| 4 | Items grouped by day_id lookup, not by time range | An item's day membership is authoritative (FK). The viewport filters by day overlap + item time within day. |
-| 5 | Repository injected via function params, not imported directly | Matches existing pattern (export-store passes `findWithEverything` as a callback). Enables testing without module mocks. |
-| 6 | Playhead clamped to trip bounds | Prevents playhead from drifting outside `[tripStart, tripEnd]`. |
-| 7 | Zoom level is a numeric scale factor, not discrete steps | Allows smooth pinch-to-zoom. UI can snap to discrete levels if desired. |
+| #   | Decision                                                       | Rationale                                                                                                                |
+| :-- | :------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------- |
+| 1   | Two stores, not one                                            | Separation of concerns: trip identity/data vs. viewport state. Prevents a god store.                                     |
+| 2   | Composition API style (`defineStore('name', () => {...})`)     | Matches existing codebase pattern (export-store, import-store).                                                          |
+| 3   | Viewport uses absolute timestamps, not day-relative offsets    | Free-sliding viewport that can span partial days requires a continuous time axis.                                        |
+| 4   | Items grouped by day_id lookup, not by time range              | An item's day membership is authoritative (FK). The viewport filters by day overlap + item time within day.              |
+| 5   | Repository injected via function params, not imported directly | Matches existing pattern (export-store passes `findWithEverything` as a callback). Enables testing without module mocks. |
+| 6   | Playhead clamped to trip bounds                                | Prevents playhead from drifting outside `[tripStart, tripEnd]`.                                                          |
+| 7   | Zoom level is a numeric scale factor, not discrete steps       | Allows smooth pinch-to-zoom. UI can snap to discrete levels if desired.                                                  |
 
 ---
 
@@ -68,9 +68,7 @@ export const useTripContextStore = defineStore('trip-context', () => {
   const destinations = computed<readonly PersistedDestination[]>(
     () => fullTrip.value?.destinations ?? [],
   )
-  const tags = computed<readonly string[]>(
-    () => fullTrip.value?.tags ?? [],
-  )
+  const tags = computed<readonly string[]>(() => fullTrip.value?.tags ?? [])
   const isLoaded = computed(() => fullTrip.value !== null)
 
   // Items indexed by day_id for O(1) lookup
@@ -175,15 +173,15 @@ import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 /** Absolute timestamp range (ms since epoch) */
 export interface TimeWindow {
   readonly start: number // ms since epoch
-  readonly end: number   // ms since epoch
+  readonly end: number // ms since epoch
 }
 
 export type PlaybackSpeed = 1 | 2 | 4
 
 export interface ViewportState {
   readonly window: TimeWindow
-  readonly playhead: number    // ms since epoch
-  readonly zoom: number        // 1.0 = full trip, higher = zoomed in
+  readonly playhead: number // ms since epoch
+  readonly zoom: number // 1.0 = full trip, higher = zoomed in
   readonly isPlaying: boolean
   readonly playbackSpeed: PlaybackSpeed
   readonly followPlayhead: boolean
@@ -202,11 +200,19 @@ export function dayEndMs(day: PersistedDay): number {
 }
 
 /** Convert item time_start "HH:MM" or "HH:MM:SS" within a day to epoch ms. */
-export function itemTimeToMs(dayDate: string, time: string | undefined): number | null {
+export function itemTimeToMs(
+  dayDate: string,
+  time: string | undefined,
+): number | null {
   if (!time) return null
   const parts = time.split(':').map(Number)
   const [h, m, s = 0] = parts
-  return new Date(dayDate + 'T00:00:00Z').getTime() + h * 3_600_000 + m * 60_000 + s * 1_000
+  return (
+    new Date(dayDate + 'T00:00:00Z').getTime() +
+    h * 3_600_000 +
+    m * 60_000 +
+    s * 1_000
+  )
 }
 
 /** Clamp a value between min and max. */
@@ -516,6 +522,7 @@ TripRepository.findWithEverything(slug)
 ### Unit Tests (Vitest)
 
 **`trip-context-store.test.ts`**:
+
 - Load trip — success path (sets fullTrip, isLoaded = true)
 - Load trip — not found (sets error)
 - Load trip — reject during load (loading guard)
@@ -525,6 +532,7 @@ TripRepository.findWithEverything(slug)
 - `itemsByDayId` — correctly groups items by day_id
 
 **`trip-viewport-store.test.ts`**:
+
 - `initializeToFullTrip` — sets window to [tripStart, tripEnd], playhead to tripStart
 - `setWindow` — clamps to trip bounds, swaps if start > end
 - `slideWindow` — moves window, clamps at trip bounds while preserving width
@@ -574,12 +582,12 @@ beforeEach(() => {
 
 ## File Manifest
 
-| File | Action | Description |
-|:-----|:-------|:------------|
-| `src/domains/trip/stores/trip-context-store.ts` | Create | Trip context Pinia store |
-| `src/domains/itinerary/stores/trip-viewport-store.ts` | Create | Viewport Pinia store |
-| `tests/unit/domains/trip/stores/trip-context-store.test.ts` | Create | Context store tests |
-| `tests/unit/domains/itinerary/stores/trip-viewport-store.test.ts` | Create | Viewport store tests |
+| File                                                              | Action | Description              |
+| :---------------------------------------------------------------- | :----- | :----------------------- |
+| `src/domains/trip/stores/trip-context-store.ts`                   | Create | Trip context Pinia store |
+| `src/domains/itinerary/stores/trip-viewport-store.ts`             | Create | Viewport Pinia store     |
+| `tests/unit/domains/trip/stores/trip-context-store.test.ts`       | Create | Context store tests      |
+| `tests/unit/domains/itinerary/stores/trip-viewport-store.test.ts` | Create | Viewport store tests     |
 
 ---
 
@@ -603,4 +611,4 @@ No new packages required.
 
 ---
 
-*Authored by: Clault KiperS 4.6*
+_Authored by: Clault KiperS 4.6_

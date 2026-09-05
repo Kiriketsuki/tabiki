@@ -26,27 +26,35 @@ export class BookingBudgetOverrideRepository extends BaseRepository<PersistedBoo
   }
 
   /** Not applicable for this table — use findByBookingId() instead. */
-  override findById(_id: string): Promise<PersistedBookingBudgetOverride | null> {
+  override findById(
+    _id: string,
+  ): Promise<PersistedBookingBudgetOverride | null> {
     throw new Error(
       'BookingBudgetOverrideRepository.findById() is not supported. Use findByBookingId(bookingId) instead.',
     )
   }
 
   /** Use upsert() to create booking budget overrides — PK is booking_id, not id. */
-  override create(_entity: PersistedBookingBudgetOverride): Promise<PersistedBookingBudgetOverride> {
+  override create(
+    _entity: PersistedBookingBudgetOverride,
+  ): Promise<PersistedBookingBudgetOverride> {
     throw new Error(
       'BookingBudgetOverrideRepository.create() is not supported. Use upsert() instead.',
     )
   }
 
   /** Use upsert() to update booking budget overrides — PK is booking_id, not id. */
-  override update(_entity: PersistedBookingBudgetOverride): Promise<PersistedBookingBudgetOverride> {
+  override update(
+    _entity: PersistedBookingBudgetOverride,
+  ): Promise<PersistedBookingBudgetOverride> {
     throw new Error(
       'BookingBudgetOverrideRepository.update() is not supported. Use upsert() instead.',
     )
   }
 
-  async findByBookingId(bookingId: string): Promise<PersistedBookingBudgetOverride | null> {
+  async findByBookingId(
+    bookingId: string,
+  ): Promise<PersistedBookingBudgetOverride | null> {
     const rows = await this.db.execute(
       `SELECT * FROM ${this.tableName} WHERE booking_id = ? LIMIT 1`,
       [bookingId],

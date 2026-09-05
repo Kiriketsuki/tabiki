@@ -27,7 +27,9 @@ if (typeof globalThis.IntersectionObserver === 'undefined') {
     observe(): void {}
     unobserve(): void {}
     disconnect(): void {}
-    takeRecords(): [] { return [] }
+    takeRecords(): [] {
+      return []
+    }
   }
 }
 
@@ -148,7 +150,13 @@ describe('NewTripModal — edit mode', () => {
     document.body.innerHTML = ''
   })
 
-  async function mountEditModal(initialValues: { name?: string; start_date?: string; end_date?: string } = {}) {
+  async function mountEditModal(
+    initialValues: {
+      name?: string
+      start_date?: string
+      end_date?: string
+    } = {},
+  ) {
     const wrapper = mount(NewTripModal, {
       props: {
         open: true,
@@ -163,7 +171,11 @@ describe('NewTripModal — edit mode', () => {
   }
 
   it('shows "Edit trip" title and "Save" button in edit mode', async () => {
-    await mountEditModal({ name: 'Japan', start_date: '2026-06-01', end_date: '2026-06-10' })
+    await mountEditModal({
+      name: 'Japan',
+      start_date: '2026-06-01',
+      end_date: '2026-06-10',
+    })
     const p = panel()!
     expect(p.textContent).toContain('Edit trip')
     expect(p.textContent).toContain('Save')
@@ -172,7 +184,11 @@ describe('NewTripModal — edit mode', () => {
   })
 
   it('pre-fills form fields from initialValues', async () => {
-    await mountEditModal({ name: 'Japan', start_date: '2026-06-01', end_date: '2026-06-10' })
+    await mountEditModal({
+      name: 'Japan',
+      start_date: '2026-06-01',
+      end_date: '2026-06-10',
+    })
     const p = panel()!
     const inputs = p.querySelectorAll<HTMLInputElement>('input')
 
@@ -182,7 +198,11 @@ describe('NewTripModal — edit mode', () => {
   })
 
   it('emits submit with edited values', async () => {
-    const wrapper = await mountEditModal({ name: 'Japan', start_date: '2026-06-01', end_date: '2026-06-10' })
+    const wrapper = await mountEditModal({
+      name: 'Japan',
+      start_date: '2026-06-01',
+      end_date: '2026-06-10',
+    })
     const p = panel()!
     const inputs = p.querySelectorAll<HTMLInputElement>('input')
 

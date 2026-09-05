@@ -1,9 +1,4 @@
-export type TransitMode =
-  | 'walk'
-  | 'drive'
-  | 'transit'
-  | 'flight'
-  | 'cycle'
+export type TransitMode = 'walk' | 'drive' | 'transit' | 'flight' | 'cycle'
 
 export type RouteSource = 'ors' | 'haversine'
 

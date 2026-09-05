@@ -1,63 +1,63 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed } from 'vue'
 
 export interface SheetBookingRow {
-  id: string;
-  type: string;
-  title: string;
-  meta?: string;
-  amount: number;
-  currency: string;
-  confirmed?: boolean;
-  dateLabel?: string;
+  id: string
+  type: string
+  title: string
+  meta?: string
+  amount: number
+  currency: string
+  confirmed?: boolean
+  dateLabel?: string
 }
 
 interface Props {
-  bookings: ReadonlyArray<SheetBookingRow>;
-  currency?: string;
+  bookings: ReadonlyArray<SheetBookingRow>
+  currency?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
   currency: 'USD',
-});
+})
 
 const emit = defineEmits<{
-  (e: 'openBooking', id: string): void;
-}>();
+  (e: 'openBooking', id: string): void
+}>()
 
 const GROUP_ORDER: ReadonlyArray<{ key: string; label: string }> = [
   { key: 'flight', label: 'Flights' },
   { key: 'lodging', label: 'Lodging' },
   { key: 'transport', label: 'Transport' },
   { key: 'activity', label: 'Activities' },
-];
+]
 
 interface Group {
-  key: string;
-  label: string;
-  rows: SheetBookingRow[];
-  subtotal: number;
+  key: string
+  label: string
+  rows: SheetBookingRow[]
+  subtotal: number
 }
 
 const groups = computed<Group[]>(() => {
-  const buckets = new Map<string, SheetBookingRow[]>();
+  const buckets = new Map<string, SheetBookingRow[]>()
   for (const row of props.bookings) {
-    const key = row.type ?? 'other';
-    const arr = buckets.get(key) ?? [];
-    arr.push(row);
-    buckets.set(key, arr);
+    const key = row.type ?? 'other'
+    const arr = buckets.get(key) ?? []
+    arr.push(row)
+    buckets.set(key, arr)
   }
-  const ordered: Group[] = [];
+  const ordered: Group[] = []
   for (const meta of GROUP_ORDER) {
-    const rows = buckets.get(meta.key);
-    if (!rows) continue;
+    const rows = buckets.get(meta.key)
+    if (!rows) continue
     ordered.push({
       key: meta.key,
       label: meta.label,
       rows,
       subtotal: rows.reduce((acc, r) => acc + (r.amount ?? 0), 0),
-    });
-    buckets.delete(meta.key);
+    })
+    buckets.delete(meta.key)
   }
   for (const [key, rows] of buckets.entries()) {
     ordered.push({
@@ -65,12 +65,14 @@ const groups = computed<Group[]>(() => {
       label: key.charAt(0).toUpperCase() + key.slice(1),
       rows,
       subtotal: rows.reduce((acc, r) => acc + (r.amount ?? 0), 0),
-    });
+    })
   }
-  return ordered;
-});
+  return ordered
+})
 
-const total = computed(() => props.bookings.reduce((acc, r) => acc + (r.amount ?? 0), 0));
+const total = computed(() =>
+  props.bookings.reduce((acc, r) => acc + (r.amount ?? 0), 0),
+)
 
 const formatMoney = (value: number, ccy: string): string => {
   try {
@@ -78,11 +80,11 @@ const formatMoney = (value: number, ccy: string): string => {
       style: 'currency',
       currency: ccy,
       maximumFractionDigits: 0,
-    }).format(value);
+    }).format(value)
   } catch {
-    return `${ccy} ${Math.round(value)}`;
+    return `${ccy} ${Math.round(value)}`
   }
-};
+}
 </script>
 
 <template>
@@ -90,18 +92,29 @@ const formatMoney = (value: number, ccy: string): string => {
     <header class="bookings-tab__head">
       <div>
         <h2 class="bookings-tab__title">Bookings</h2>
-        <p class="bookings-tab__subtitle">{{ bookings.length }} confirmed or tentative</p>
+        <p class="bookings-tab__subtitle">
+          {{ bookings.length }} confirmed or tentative
+        </p>
       </div>
-      <div class="bookings-tab__total">
-        <span class="bookings-tab__total-label">Running total</span>
-        <span class="bookings-tab__total-amount mono">
-          {{ formatMoney(total, currency) }}
-        </span>
+      <div class="bookings-tab__head-actions">
+        <div class="bookings-tab__total">
+          <span class="bookings-tab__total-label">Running total</span>
+          <span class="bookings-tab__total-amount mono">
+            {{ formatMoney(total, currency) }}
+          </span>
+        </div>
+        <button
+          type="button"
+          class="bookings-tab__add"
+          @click="emit('openBooking', 'new')"
+        >
+          Add booking
+        </button>
       </div>
     </header>
 
     <div v-if="!bookings.length" class="bookings-tab__empty">
-      No bookings yet — attach flights, lodging, or activities to your day items.
+      No bookings yet — add a flight, hotel, activity, restaurant, or reference.
     </div>
 
     <div v-for="group in groups" :key="group.key" class="bookings-tab__group">
@@ -127,7 +140,9 @@ const formatMoney = (value: number, ccy: string): string => {
           </span>
           <span class="bookings-tab__row-body">
             <span class="bookings-tab__row-title">{{ row.title }}</span>
-            <span v-if="row.meta" class="bookings-tab__row-meta">{{ row.meta }}</span>
+            <span v-if="row.meta" class="bookings-tab__row-meta">{{
+              row.meta
+            }}</span>
           </span>
           <span class="bookings-tab__row-right">
             <span v-if="row.dateLabel" class="bookings-tab__row-date mono">
@@ -176,11 +191,35 @@ const formatMoney = (value: number, ccy: string): string => {
   letter-spacing: 0.06em;
 }
 
+.bookings-tab__head-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 .bookings-tab__total {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 2px;
+}
+
+.bookings-tab__add {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-ink);
+  border-radius: var(--radius-stamp);
+  background: var(--color-ink);
+  color: var(--color-on-accent);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bookings-tab__add:focus-visible {
+  outline: 2px solid var(--color-accent-primary);
+  outline-offset: 2px;
 }
 
 .bookings-tab__total-label {

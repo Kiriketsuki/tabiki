@@ -53,12 +53,12 @@ const DEFAULT_PREFERENCES: Preferences = {
 
 function isFieldJournalPosition(value: unknown): value is FieldJournalPosition {
   return (
-    typeof value === 'object'
-    && value !== null
-    && typeof (value as FieldJournalPosition).x === 'number'
-    && typeof (value as FieldJournalPosition).y === 'number'
-    && Number.isFinite((value as FieldJournalPosition).x)
-    && Number.isFinite((value as FieldJournalPosition).y)
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as FieldJournalPosition).x === 'number' &&
+    typeof (value as FieldJournalPosition).y === 'number' &&
+    Number.isFinite((value as FieldJournalPosition).x) &&
+    Number.isFinite((value as FieldJournalPosition).y)
   )
 }
 
@@ -103,21 +103,21 @@ function readStoredPreferences(): Partial<Preferences> | null {
       result.tripCardStyle = obj.tripCardStyle
     }
     if (
-      obj.listViewportMode === 'highlight'
-      || obj.listViewportMode === 'filter'
+      obj.listViewportMode === 'highlight' ||
+      obj.listViewportMode === 'filter'
     ) {
       result.listViewportMode = obj.listViewportMode
     }
     if (
-      typeof obj.mapStripHeight === 'number'
-      && Number.isFinite(obj.mapStripHeight)
-      && obj.mapStripHeight >= 0
+      typeof obj.mapStripHeight === 'number' &&
+      Number.isFinite(obj.mapStripHeight) &&
+      obj.mapStripHeight >= 0
     ) {
       result.mapStripHeight = obj.mapStripHeight
     }
     if (
-      typeof obj.defaultHomeCurrency === 'string'
-      && obj.defaultHomeCurrency.length > 0
+      typeof obj.defaultHomeCurrency === 'string' &&
+      obj.defaultHomeCurrency.length > 0
     ) {
       result.defaultHomeCurrency = obj.defaultHomeCurrency
     }
@@ -137,9 +137,9 @@ function readStoredPreferences(): Partial<Preferences> | null {
       result.waveformWindow = obj.waveformWindow
     }
     if (
-      obj.waveformVisibility === 'expanded'
-      || obj.waveformVisibility === 'minimized'
-      || obj.waveformVisibility === 'hidden'
+      obj.waveformVisibility === 'expanded' ||
+      obj.waveformVisibility === 'minimized' ||
+      obj.waveformVisibility === 'hidden'
     ) {
       result.waveformVisibility = obj.waveformVisibility
     }
@@ -184,8 +184,8 @@ export const usePreferencesStore = defineStore('preferences', () => {
     stored?.guidedPlanningEnabled ?? DEFAULT_PREFERENCES.guidedPlanningEnabled,
   )
   const fieldJournalPosition = ref<FieldJournalPosition>({
-    ...(stored?.fieldJournalPosition
-      ?? DEFAULT_PREFERENCES.fieldJournalPosition),
+    ...(stored?.fieldJournalPosition ??
+      DEFAULT_PREFERENCES.fieldJournalPosition),
   })
   const fieldJournalCollapsed = ref<boolean>(
     stored?.fieldJournalCollapsed ?? DEFAULT_PREFERENCES.fieldJournalCollapsed,
@@ -200,8 +200,8 @@ export const usePreferencesStore = defineStore('preferences', () => {
     ...(stored?.sheetDetentByTrip ?? DEFAULT_PREFERENCES.sheetDetentByTrip),
   })
   const onboardingDismissedTrips = ref<Record<string, boolean>>({
-    ...(stored?.onboardingDismissedTrips
-      ?? DEFAULT_PREFERENCES.onboardingDismissedTrips),
+    ...(stored?.onboardingDismissedTrips ??
+      DEFAULT_PREFERENCES.onboardingDismissedTrips),
   })
 
   function persist(): void {

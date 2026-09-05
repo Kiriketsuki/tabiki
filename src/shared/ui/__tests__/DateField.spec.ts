@@ -22,7 +22,9 @@ describe('DateField', () => {
   it('opens the picker when the surface is clicked', async () => {
     const wrapper = mountField()
 
-    expect(wrapper.find('[data-testid="date-field-panel"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="date-field-panel"]').exists()).toBe(
+      false,
+    )
     await wrapper.find('[data-testid="date-field-surface"]').trigger('click')
     await nextTick()
 
@@ -86,6 +88,8 @@ describe('DateField', () => {
     await nextTick()
 
     expect(wrapper.emitted('update:modelValue')).toEqual([['2026-04-01']])
-    expect(wrapper.find('[data-testid="date-field-panel"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="date-field-panel"]').exists()).toBe(
+      false,
+    )
   })
 })

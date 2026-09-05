@@ -27,7 +27,9 @@ export class BookingAttachmentRepository extends BaseRepository<PersistedBooking
     })
   }
 
-  async findByBookingId(bookingId: string): Promise<PersistedBookingAttachment[]> {
+  async findByBookingId(
+    bookingId: string,
+  ): Promise<PersistedBookingAttachment[]> {
     const rows = await this.db.execute(
       `SELECT * FROM booking_attachments WHERE booking_id = ? ORDER BY created_at, id`,
       [bookingId],

@@ -6,18 +6,10 @@ import type { ExchangeRateCacheRepository } from '@/domains/budget/repositories/
 import type { BookingRepository } from '@/domains/booking/repositories/BookingRepository'
 import type { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { CurrencyService } from './CurrencyService'
-import {
-  BudgetPlanRepository as BudgetPlanRepo,
-} from '@/domains/budget/repositories/BudgetPlanRepository'
-import {
-  BudgetCategoryRepository as BudgetCategoryRepo,
-} from '@/domains/budget/repositories/BudgetCategoryRepository'
-import {
-  BookingBudgetOverrideRepository as BookingBudgetOverrideRepo,
-} from '@/domains/budget/repositories/BookingBudgetOverrideRepository'
-import {
-  ExchangeRateCacheRepository as ExchangeRateCacheRepo,
-} from '@/domains/budget/repositories/ExchangeRateCacheRepository'
+import { BudgetPlanRepository as BudgetPlanRepo } from '@/domains/budget/repositories/BudgetPlanRepository'
+import { BudgetCategoryRepository as BudgetCategoryRepo } from '@/domains/budget/repositories/BudgetCategoryRepository'
+import { BookingBudgetOverrideRepository as BookingBudgetOverrideRepo } from '@/domains/budget/repositories/BookingBudgetOverrideRepository'
+import { ExchangeRateCacheRepository as ExchangeRateCacheRepo } from '@/domains/budget/repositories/ExchangeRateCacheRepository'
 import { BookingRepository as BookingRepo } from '@/domains/booking/repositories/BookingRepository'
 import { TripRepository as TripRepo } from '@/domains/trip/repositories/TripRepository'
 import {
@@ -25,7 +17,10 @@ import {
   inferCategoryFromBookingType,
   type BudgetCategory,
 } from '@/domains/budget/models/budget-types'
-import { generateBudgetPlanId, generateBudgetCategoryId } from '@/domains/budget/models/ids'
+import {
+  generateBudgetPlanId,
+  generateBudgetCategoryId,
+} from '@/domains/budget/models/ids'
 import type {
   PersistedBudgetPlan,
   PersistedBudgetCategory,
@@ -118,7 +113,9 @@ export class BudgetService {
 
     const actual = makeZeroActual()
     const cachedRates = await this.rateRepo.findAllForBase(plan.home_currency)
-    let hasStaleRates = cachedRates.some((r) => this.currency.isStale(r.fetched_at))
+    let hasStaleRates = cachedRates.some((r) =>
+      this.currency.isStale(r.fetched_at),
+    )
     const skippedBookingIds: string[] = []
 
     for (const booking of bookings) {
@@ -126,8 +123,9 @@ export class BudgetService {
 
       if (override && override.excluded === 1) continue
 
-      const effectiveCategory: BudgetCategory = override?.override_category
-        ?? inferCategoryFromBookingType(booking.type)
+      const effectiveCategory: BudgetCategory =
+        override?.override_category ??
+        inferCategoryFromBookingType(booking.type)
 
       if (!booking.cost_amount || booking.cost_amount === 0) continue
 
@@ -145,7 +143,8 @@ export class BudgetService {
 
       if (result.stale) hasStaleRates = true
 
-      actual[effectiveCategory] = (actual[effectiveCategory] ?? 0) + result.value
+      actual[effectiveCategory] =
+        (actual[effectiveCategory] ?? 0) + result.value
     }
 
     const trip = await this.tripRepo.findById(tripId)
@@ -153,9 +152,9 @@ export class BudgetService {
     if (trip && trip.start_date && trip.end_date) {
       const days = tripLengthInDays(trip.start_date, trip.end_date)
       const discretionary =
-        (allocated['food'] ?? 0)
-        + (allocated['activities'] ?? 0)
-        + (allocated['misc'] ?? 0)
+        (allocated['food'] ?? 0) +
+        (allocated['activities'] ?? 0) +
+        (allocated['misc'] ?? 0)
       dailyBurnRate = days > 0 ? discretionary / days : 0
     }
 
@@ -250,7 +249,9 @@ export class BudgetService {
     return this.planRepo.findByTripId(tripId)
   }
 
-  async getCategoriesForPlan(planId: string): Promise<PersistedBudgetCategory[]> {
+  async getCategoriesForPlan(
+    planId: string,
+  ): Promise<PersistedBudgetCategory[]> {
     return this.categoryRepo.findByPlanId(planId)
   }
 }

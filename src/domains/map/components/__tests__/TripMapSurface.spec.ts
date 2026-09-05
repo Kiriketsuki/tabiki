@@ -22,9 +22,15 @@ import { DB_KEY } from '@/domains/trip-data/injection-keys'
 
 vi.mock('maplibre-gl', () => {
   class Marker {
-    setLngLat() { return this }
-    addTo() { return this }
-    remove() { return this }
+    setLngLat() {
+      return this
+    }
+    addTo() {
+      return this
+    }
+    remove() {
+      return this
+    }
   }
   return { Marker, default: { Marker } }
 })

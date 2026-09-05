@@ -42,7 +42,9 @@ function cloneTables(tables: SeedTables): SeedTables {
   ) as SeedTables
 }
 
-export function buildSeedTables(seed: Partial<SeedData> | SeedTables): SeedTables {
+export function buildSeedTables(
+  seed: Partial<SeedData> | SeedTables,
+): SeedTables {
   return {
     trips: [...(seed.trips ?? [])].map(cloneRow),
     days: [...(seed.days ?? [])].map(cloneRow),
@@ -55,7 +57,9 @@ export function buildSeedTables(seed: Partial<SeedData> | SeedTables): SeedTable
     pins: [...(seed.pins ?? [])].map(cloneRow),
     budget_plans: [...(seed.budget_plans ?? [])].map(cloneRow),
     budget_categories: [...(seed.budget_categories ?? [])].map(cloneRow),
-    booking_budget_overrides: [...(seed.booking_budget_overrides ?? [])].map(cloneRow),
+    booking_budget_overrides: [...(seed.booking_budget_overrides ?? [])].map(
+      cloneRow,
+    ),
     exchange_rate_cache: [...(seed.exchange_rate_cache ?? [])].map(cloneRow),
   }
 }
@@ -103,9 +107,9 @@ function parseLiteral(raw: string): unknown {
 function compareText(value: unknown): string {
   if (typeof value === 'string') return value
   if (
-    typeof value === 'number'
-    || typeof value === 'boolean'
-    || typeof value === 'bigint'
+    typeof value === 'number' ||
+    typeof value === 'boolean' ||
+    typeof value === 'bigint'
   ) {
     return String(value)
   }
@@ -128,7 +132,9 @@ function buildPredicate(
   whereClause: string,
   params: readonly unknown[],
 ): (row: SeedRow) => boolean {
-  const conditions = whereClause.split(/\s+AND\s+/i).map((condition) => condition.trim())
+  const conditions = whereClause
+    .split(/\s+AND\s+/i)
+    .map((condition) => condition.trim())
   let cursor = 0
 
   const predicates = conditions.map((condition) => {
@@ -227,12 +233,16 @@ function applyCascadeDelete(
   }
 }
 
-function hasDuplicateRow(tableName: string, rows: readonly SeedRow[], row: SeedRow): boolean {
+function hasDuplicateRow(
+  tableName: string,
+  rows: readonly SeedRow[],
+  row: SeedRow,
+): boolean {
   if (tableName === 'booking_item_links') {
     return rows.some(
       (existing) =>
-        existing['booking_id'] === row['booking_id']
-        && existing['item_id'] === row['item_id'],
+        existing['booking_id'] === row['booking_id'] &&
+        existing['item_id'] === row['item_id'],
     )
   }
 
@@ -243,8 +253,8 @@ function hasDuplicateRow(tableName: string, rows: readonly SeedRow[], row: SeedR
   if (tableName === 'exchange_rate_cache') {
     return rows.some(
       (existing) =>
-        existing['base_currency'] === row['base_currency']
-        && existing['target_currency'] === row['target_currency'],
+        existing['base_currency'] === row['base_currency'] &&
+        existing['target_currency'] === row['target_currency'],
     )
   }
 
@@ -255,22 +265,34 @@ function hasDuplicateRow(tableName: string, rows: readonly SeedRow[], row: SeedR
   return false
 }
 
-function removeConflictingRow(tableName: string, rows: SeedRow[], row: SeedRow): SeedRow[] {
+function removeConflictingRow(
+  tableName: string,
+  rows: SeedRow[],
+  row: SeedRow,
+): SeedRow[] {
   if (tableName === 'booking_item_links') {
     return rows.filter(
       (existing) =>
-        !(existing['booking_id'] === row['booking_id'] && existing['item_id'] === row['item_id']),
+        !(
+          existing['booking_id'] === row['booking_id'] &&
+          existing['item_id'] === row['item_id']
+        ),
     )
   }
 
   if (tableName === 'booking_budget_overrides') {
-    return rows.filter((existing) => existing['booking_id'] !== row['booking_id'])
+    return rows.filter(
+      (existing) => existing['booking_id'] !== row['booking_id'],
+    )
   }
 
   if (tableName === 'exchange_rate_cache') {
     return rows.filter(
       (existing) =>
-        !(existing['base_currency'] === row['base_currency'] && existing['target_currency'] === row['target_currency']),
+        !(
+          existing['base_currency'] === row['base_currency'] &&
+          existing['target_currency'] === row['target_currency']
+        ),
     )
   }
 
@@ -362,7 +384,9 @@ function executeUpdate(
   if (!tableMatch || !setMatch || !whereMatch) return
 
   const tableName = tableMatch[1].toLowerCase()
-  const setColumns = setMatch[1].split(',').map((part) => part.split('=')[0].trim())
+  const setColumns = setMatch[1]
+    .split(',')
+    .map((part) => part.split('=')[0].trim())
   const setValues = params.slice(0, setColumns.length)
   const whereValues = params.slice(setColumns.length)
   const rows = tables[tableName] ?? []
@@ -431,10 +455,7 @@ export class InMemorySqliteAdapter implements ISqliteAdapter {
     // No-op: tables are ready immediately.
   }
 
-  execute(
-    sql: string,
-    params: unknown[] = [],
-  ): Promise<SqliteAdapterRow[]> {
+  execute(sql: string, params: unknown[] = []): Promise<SqliteAdapterRow[]> {
     return Promise.resolve(executeSql(this.#tables, sql, params))
   }
 

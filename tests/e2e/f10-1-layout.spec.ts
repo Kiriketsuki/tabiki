@@ -32,7 +32,9 @@ for (const viewport of VIEWPORTS) {
       viewport: { width: viewport.width, height: viewport.height },
     })
 
-    test('shell + trips list + texture render correctly', async ({ seededPage: page }) => {
+    test('shell + trips list + texture render correctly', async ({
+      seededPage: page,
+    }) => {
       await page.goto('/')
 
       const tabBar = page.locator('.tab-bar')
@@ -60,12 +62,8 @@ for (const viewport of VIEWPORTS) {
 
       await expect(page.locator('[data-view-mode="cards"]')).toHaveCount(0)
       await expect(page.locator('[data-view-mode="list"]')).toHaveCount(0)
-      await expect(
-        page.getByRole('button', { name: /^Cards$/ }),
-      ).toHaveCount(0)
-      await expect(
-        page.getByRole('button', { name: /^List$/ }),
-      ).toHaveCount(0)
+      await expect(page.getByRole('button', { name: /^Cards$/ })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: /^List$/ })).toHaveCount(0)
 
       await page.screenshot({
         path: `playwright-report/f10-1-trips-${viewport.name}.png`,
@@ -73,10 +71,14 @@ for (const viewport of VIEWPORTS) {
       })
     })
 
-    test('trip detail is map-first with three sheet tabs', async ({ seededPage: page }) => {
+    test('trip detail is map-first with three sheet tabs', async ({
+      seededPage: page,
+    }) => {
       await page.goto(`/trips/${TRIP_SLUG}`)
 
-      const mapSurface = page.locator('.trip-map-surface, [data-trip-map-surface]').first()
+      const mapSurface = page
+        .locator('.trip-map-surface, [data-trip-map-surface]')
+        .first()
       await expect(mapSurface).toBeVisible()
 
       await expect(
@@ -86,21 +88,13 @@ for (const viewport of VIEWPORTS) {
       await expect(page.locator('[data-view-mode="cards"]')).toHaveCount(0)
       await expect(page.locator('[data-view-mode="list"]')).toHaveCount(0)
 
-      const compass = page.locator(
-        '.compass-rosette, [data-compass-rosette]',
-      )
+      const compass = page.locator('.compass-rosette, [data-compass-rosette]')
       await expect(compass.first()).toBeVisible()
 
       const tabs = page.locator('[data-sheet-tab], [role="tab"]')
-      await expect(
-        tabs.filter({ hasText: /Plan/i }).first(),
-      ).toBeVisible()
-      await expect(
-        tabs.filter({ hasText: /Bookings/i }).first(),
-      ).toBeVisible()
-      await expect(
-        tabs.filter({ hasText: /Budget/i }).first(),
-      ).toBeVisible()
+      await expect(tabs.filter({ hasText: /Plan/i }).first()).toBeVisible()
+      await expect(tabs.filter({ hasText: /Bookings/i }).first()).toBeVisible()
+      await expect(tabs.filter({ hasText: /Budget/i }).first()).toBeVisible()
 
       await page.screenshot({
         path: `playwright-report/f10-1-trip-detail-${viewport.name}.png`,
@@ -108,7 +102,9 @@ for (const viewport of VIEWPORTS) {
       })
     })
 
-    test('deprecated routes redirect into the sheet', async ({ seededPage: page }) => {
+    test('deprecated routes redirect into the sheet', async ({
+      seededPage: page,
+    }) => {
       await page.goto(`/trips/${TRIP_SLUG}/bookings`)
       await expect(page).toHaveURL(
         new RegExp(`/trips/${TRIP_SLUG}\\?sheet=bookings$`),

@@ -1,8 +1,13 @@
 # Feature: New Trip Flow — Radial FAB + Fresh-Trip Empty State
 
-**Epic**: 9 — Full Flow Stabilization (branch `epic/10-full-flow-stabilization`, PR #146)
+**Epic**: 10 — Full Flow Stabilization (branch `epic/10-full-flow-stabilization`, PR #146)
 **Feature ID**: F10.2
-**Target spec path (post-approval)**: `docs/specs/epic-10-full-flow-stabilization/f10-2-new-trip-flow/2026-04-13-f10-2-new-trip-flow-design.md`
+**Status**: Implemented; the empty-state checklist was superseded by F10.3 guided planning.
+
+> This is the original approved design record. For current behavior and
+> acceptance, use `2026-04-13-f10-2-happy-path-walkthrough.md` and the F10.3
+> design.
+> **Target spec path (post-approval)**: `docs/specs/epic-10-full-flow-stabilization/f10-2-new-trip-flow/2026-04-13-f10-2-new-trip-flow-design.md`
 
 ---
 
@@ -24,6 +29,7 @@ This feature replaces the one-tap auto-create with an explicit intent surface (r
 **Problem**: The `+` FAB auto-creates a blank trip and routes to a trip-detail screen whose overlays collide (MapLayerControl vs banner vs rosette) and whose Plan tab has no empty state. There is no path to the existing Import flow.
 
 **Out of Scope**:
+
 - Changing the `.trkip` import pipeline itself (already shipped)
 - Redesigning `MapLayerControl`'s expanded form
 - Template/duplication/AI-draft trip creation (future slices on the same radial)
@@ -40,6 +46,7 @@ This feature replaces the one-tap auto-create with an explicit intent surface (r
 ## Approved Design Summary (from brainstorm)
 
 ### Radial FAB
+
 - `+` rotates 135° into `×` on open (280ms cubic-bezier)
 - Semicircle fans above the FAB via `conic-gradient` mask driven by `@property --sweep` animating `0deg → 180deg` over 420ms; **same timing on close** (no opacity fade)
 - Two slices divided by a thin ink `divider` line above the FAB
@@ -51,6 +58,7 @@ This feature replaces the one-tap auto-create with an explicit intent surface (r
 - Extensible: more slices = more future options (Duplicate, From template, AI-draft)
 
 ### Fresh-trip empty state
+
 - `MapLayerControl` defaults to **collapsed 44px pill** top-right; tap to expand into current panel; expanded state persists per-session (not per-trip)
 - `CompassRosette` moves to **bottom-right of the map**, sitting above the sheet's collapsed peek edge (matches Apple/Google Maps convention)
 - `SheetPlanTab` shows an empty-state card when `days.length === 0`:
@@ -61,6 +69,7 @@ This feature replaces the one-tap auto-create with an explicit intent surface (r
 - `.trip-detail__body` gets `overflow-y: auto` and `touch-action: pan-y` so the sheet scrolls at **any detent**, with drag-to-resize still landing only on the handle
 
 ### Brainstorm reference mockups (copy into `references/` during implementation)
+
 - `.brainstorm/2972085-1776065318/content/radial-fab.html` — initial A/B
 - `.brainstorm/2972085-1776065318/content/radial-fab-v2.html` — split + curved text
 - `.brainstorm/2972085-1776065318/content/radial-fab-v3.html` — half size + sweep
@@ -72,6 +81,7 @@ This feature replaces the one-tap auto-create with an explicit intent surface (r
 ## Scope
 
 ### Must-Have
+
 - Radial FAB replaces direct auto-create: tapping `+` reveals two options, never creates a trip alone.
 - Radial geometry, animation, and labels match v4 mockup (symmetric 420ms conic sweep, curved text via textPath).
 - Outside-tap, `×` tap, route change, and `Escape` all close the fan.
@@ -84,11 +94,13 @@ This feature replaces the one-tap auto-create with an explicit intent surface (r
 - `.trip-detail__body` is independently scrollable at every detent without hijacking the drag-resize gesture.
 
 ### Should-Have
+
 - Reduced-motion: `@media (prefers-reduced-motion: reduce)` disables the conic sweep, fades opacity instead.
 - FAB ring radius scales with viewport width (compact phones < 360px).
 - Onboarding-card "dismiss" decision persists per-trip (so returning users don't see it again if they chose to skip).
 
 ### Nice-to-Have
+
 - Third slice in the radial reserved for a future "From template" option (no-op placeholder).
 - Keyboard nav: focus trap inside open radial; left/right arrow keys move focus between halves.
 
@@ -97,36 +109,41 @@ This feature replaces the one-tap auto-create with an explicit intent surface (r
 ## Technical Plan
 
 ### Affected Components
-| File | Change |
-|:--|:--|
-| `src/app/layouts/AppShell.vue` | Remove `createNewTrip` body; replace FAB button with new `<RadialFab />` component. |
-| `src/app/components/RadialFab.vue` | **New.** Semicircle, conic mask sweep, two tappable halves, slot-compatible for future slices. |
-| `src/domains/trip/components/NewTripModal.vue` | **New.** Headless UI `Dialog` or existing modal pattern; fields: name, start, end; submits via `TripRepository.create`. |
-| `src/domains/map/components/MapLayerControl.vue` | Add `collapsed` state (default `true`); render as 44px pill when collapsed; emit expand/collapse. Session persistence via `sessionStorage` or `usePreferencesStore`. |
-| `src/domains/itinerary/views/TripDetailView.vue` | Move `.trip-detail__rosette` CSS anchor top-right → bottom-right; add `overflow-y: auto` + `touch-action: pan-y` to `.trip-detail__body`; guard `banner-range` copy. |
-| `src/domains/itinerary/components/SheetPlanTab.vue` | Add empty-state `TripEmptyOnboarding` slot when `days.length === 0`. |
-| `src/domains/itinerary/components/TripEmptyOnboarding.vue` | **New.** 3-step card, dismissible, emits `trigger-step`. |
-| `src/app/router.ts` | No route change — `NewTripModal` is in-shell. |
+
+| File                                                       | Change                                                                                                                                                               |
+| :--------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/app/layouts/AppShell.vue`                             | Remove `createNewTrip` body; replace FAB button with new `<RadialFab />` component.                                                                                  |
+| `src/app/components/RadialFab.vue`                         | **New.** Semicircle, conic mask sweep, two tappable halves, slot-compatible for future slices.                                                                       |
+| `src/domains/trip/components/NewTripModal.vue`             | **New.** Headless UI `Dialog` or existing modal pattern; fields: name, start, end; submits via `TripRepository.create`.                                              |
+| `src/domains/map/components/MapLayerControl.vue`           | Add `collapsed` state (default `true`); render as 44px pill when collapsed; emit expand/collapse. Session persistence via `sessionStorage` or `usePreferencesStore`. |
+| `src/domains/itinerary/views/TripDetailView.vue`           | Move `.trip-detail__rosette` CSS anchor top-right → bottom-right; add `overflow-y: auto` + `touch-action: pan-y` to `.trip-detail__body`; guard `banner-range` copy. |
+| `src/domains/itinerary/components/SheetPlanTab.vue`        | Add empty-state `TripEmptyOnboarding` slot when `days.length === 0`.                                                                                                 |
+| `src/domains/itinerary/components/TripEmptyOnboarding.vue` | **New.** 3-step card, dismissible, emits `trigger-step`.                                                                                                             |
+| `src/app/router.ts`                                        | No route change — `NewTripModal` is in-shell.                                                                                                                        |
 
 ### Data Model Changes
+
 None. `NewTripModal` uses existing `TripRepository.create` with explicit user-provided fields instead of random defaults.
 
 New (optional, Should-Have): `trip.onboarding_dismissed_at` — could live in `PersistedTrip` or in a lightweight `trip_ui_state` preferences map. **Decision for spec review:** prefer preferences map (no schema migration).
 
 ### API Contracts
+
 N/A (offline-first; uses existing SQLite repository).
 
 ### Dependencies
+
 - No new libraries. `@property` custom property + `conic-gradient` mask are both supported in current browser targets (Safari 15.4+, Chrome 110+). Fallback behaviour via `prefers-reduced-motion`.
 
 ### Risks
-| Risk | Likelihood | Mitigation |
-|:--|:--|:--|
-| `conic-gradient` mask rendering differs Safari vs Chromium | Low | Test on WebKit; fall back to two rotating half-divs if mask misbehaves. |
-| Drag-to-resize on sheet conflicts with inner scroll | Med | Attach pointer handler only to `.trip-detail__handle`; give body `touch-action: pan-y`; verify on iOS Safari. |
-| FAB outside-tap detection closes modal prematurely when NewTripModal is open | Low | Close radial *before* opening modal; gate outside-tap on `!isModalOpen`. |
-| Layer-pill placement conflicts with future rosette placement at bottom-right of map | Low | Rosette moves to bottom-right, pill stays top-right — no collision. |
-| Collapsed MapLayerControl hides existing expanded-by-default flows for non-empty trips | Med | Collapse-by-default everywhere (empty or not); expanded state persists per session so power users only open once per session. |
+
+| Risk                                                                                   | Likelihood | Mitigation                                                                                                                    |
+| :------------------------------------------------------------------------------------- | :--------- | :---------------------------------------------------------------------------------------------------------------------------- |
+| `conic-gradient` mask rendering differs Safari vs Chromium                             | Low        | Test on WebKit; fall back to two rotating half-divs if mask misbehaves.                                                       |
+| Drag-to-resize on sheet conflicts with inner scroll                                    | Med        | Attach pointer handler only to `.trip-detail__handle`; give body `touch-action: pan-y`; verify on iOS Safari.                 |
+| FAB outside-tap detection closes modal prematurely when NewTripModal is open           | Low        | Close radial _before_ opening modal; gate outside-tap on `!isModalOpen`.                                                      |
+| Layer-pill placement conflicts with future rosette placement at bottom-right of map    | Low        | Rosette moves to bottom-right, pill stays top-right — no collision.                                                           |
+| Collapsed MapLayerControl hides existing expanded-by-default flows for non-empty trips | Med        | Collapse-by-default everywhere (empty or not); expanded state persists per session so power users only open once per session. |
 
 ---
 
@@ -225,20 +242,20 @@ Feature: New Trip Flow
 
 ## Task Breakdown
 
-| ID   | Task | Priority | Dependencies | Status |
-|:--|:--|:--|:--|:--|
-| T1   | `RadialFab.vue` — geometry, conic mask sweep, `×` rotation, outside-tap/Escape close | High | None | pending |
-| T1.1 | SVG `textPath` labels with inline glyphs; reduced-motion fallback | High | T1 | pending |
-| T1.2 | Slot API for future slices; keyboard left/right focus | Med | T1 | pending |
-| T2   | `NewTripModal.vue` — fields, validation, submit via `TripRepository.create` | High | None | pending |
-| T3   | Wire `AppShell.vue`: replace `createNewTrip` with `<RadialFab>` emitting `new`/`import`; mount modal | High | T1, T2 | pending |
-| T4   | `MapLayerControl` — collapsed pill state, session persistence | High | None | pending |
-| T5   | `TripDetailView` — move rosette bottom-right; banner-range fallback; body scroll + `touch-action` | High | None | pending |
-| T6   | `TripEmptyOnboarding.vue` — card + 3 step actions; wire into `SheetPlanTab` | High | None | pending |
-| T6.1 | Onboarding dismiss persistence (preferences map) | Med | T6 | pending |
-| T7   | Copy brainstorm HTMLs into `docs/specs/epic-10-full-flow-stabilization/f10-2-new-trip-flow/references/` | Low | None | pending |
-| T8   | Tests: unit (radial events, modal submit), component (empty-state render), Playwright (FAB → modal → detail flow) | High | T1-T6 | pending |
-| T9   | Manual QA checklist on iOS Safari + Chrome mobile emulation | High | T8 | pending |
+| ID   | Task                                                                                                              | Priority | Dependencies | Status  |
+| :--- | :---------------------------------------------------------------------------------------------------------------- | :------- | :----------- | :------ |
+| T1   | `RadialFab.vue` — geometry, conic mask sweep, `×` rotation, outside-tap/Escape close                              | High     | None         | pending |
+| T1.1 | SVG `textPath` labels with inline glyphs; reduced-motion fallback                                                 | High     | T1           | pending |
+| T1.2 | Slot API for future slices; keyboard left/right focus                                                             | Med      | T1           | pending |
+| T2   | `NewTripModal.vue` — fields, validation, submit via `TripRepository.create`                                       | High     | None         | pending |
+| T3   | Wire `AppShell.vue`: replace `createNewTrip` with `<RadialFab>` emitting `new`/`import`; mount modal              | High     | T1, T2       | pending |
+| T4   | `MapLayerControl` — collapsed pill state, session persistence                                                     | High     | None         | pending |
+| T5   | `TripDetailView` — move rosette bottom-right; banner-range fallback; body scroll + `touch-action`                 | High     | None         | pending |
+| T6   | `TripEmptyOnboarding.vue` — card + 3 step actions; wire into `SheetPlanTab`                                       | High     | None         | pending |
+| T6.1 | Onboarding dismiss persistence (preferences map)                                                                  | Med      | T6           | pending |
+| T7   | Copy brainstorm HTMLs into `docs/specs/epic-10-full-flow-stabilization/f10-2-new-trip-flow/references/`           | Low      | None         | pending |
+| T8   | Tests: unit (radial events, modal submit), component (empty-state render), Playwright (FAB → modal → detail flow) | High     | T1-T6        | pending |
+| T9   | Manual QA checklist on iOS Safari + Chrome mobile emulation                                                       | High     | T8           | pending |
 
 ---
 
@@ -266,6 +283,7 @@ Feature: New Trip Flow
 ## Post-approval steps (blocked by plan mode)
 
 When the plan is approved:
+
 1. Copy this file into `docs/specs/epic-10-full-flow-stabilization/f10-2-new-trip-flow/2026-04-13-f10-2-new-trip-flow-design.md`.
 2. Copy the five brainstorm HTMLs into `.../f10-2-new-trip-flow/references/`.
 3. Update the daily note with a spec pointer.
@@ -273,4 +291,4 @@ When the plan is approved:
 
 ---
 
-*Authored by: Clault KiperS 4.6*
+_Authored by: Clault KiperS 4.6_

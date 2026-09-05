@@ -23,13 +23,18 @@ withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<{
   (e: 'selectItem', id: string): void
-  (e: 'updateItem', payload: { itemId: string; patch: Record<string, unknown> }): void
+  (
+    e: 'updateItem',
+    payload: { itemId: string; patch: Record<string, unknown> },
+  ): void
   (e: 'escalateItem', id: string): void
   (e: 'collapseItem'): void
   (e: 'addDay'): void
 }>()
 
-const expandedItemId = defineModel<string | null>('expandedItemId', { default: null })
+const expandedItemId = defineModel<string | null>('expandedItemId', {
+  default: null,
+})
 
 const rowRefs = new Map<string, HTMLElement>()
 const setRowRef = (id: string) => (el: unknown) => {
@@ -69,7 +74,9 @@ const handleSelect = (itemId: string) => {
           >
             <ItemInlineEditor
               :item="item"
-              @update="(patch) => emit('updateItem', { itemId: item.id, patch })"
+              @update="
+                (patch) => emit('updateItem', { itemId: item.id, patch })
+              "
               @escalate="() => emit('escalateItem', item.id)"
               @close="expandedItemId = null"
             />
@@ -154,7 +161,9 @@ const handleSelect = (itemId: string) => {
   font-family: var(--font-body);
   font-size: var(--text-sm);
   cursor: pointer;
-  transition: border-color 160ms ease, color 160ms ease;
+  transition:
+    border-color 160ms ease,
+    color 160ms ease;
 }
 
 .plan-day-stack__add-day:hover {

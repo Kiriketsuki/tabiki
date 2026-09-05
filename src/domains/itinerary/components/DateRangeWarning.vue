@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed } from 'vue'
 
 const props = defineProps<{
-  outOfRangeDayCount: number;
-}>();
+  outOfRangeDayCount: number
+}>()
 
 const label = computed(() => {
-  const n = props.outOfRangeDayCount;
+  const n = props.outOfRangeDayCount
   return n === 1
     ? '1 day falls outside the trip date range.'
-    : `${n} days fall outside the trip date range.`;
-});
+    : `${n} days fall outside the trip date range.`
+})
 </script>
 
 <template>
@@ -21,7 +21,9 @@ const label = computed(() => {
     aria-live="polite"
   >
     <span class="date-range-warning__icon" aria-hidden="true">⚠</span>
-    <span class="date-range-warning__text">{{ label }} No data was changed.</span>
+    <span class="date-range-warning__text"
+      >{{ label }} No data was changed.</span
+    >
   </div>
 </template>
 
@@ -34,7 +36,11 @@ const label = computed(() => {
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-accent-danger);
   border-radius: var(--radius-paper);
-  background: color-mix(in oklab, var(--color-accent-danger) 8%, var(--color-surface));
+  background: color-mix(
+    in oklab,
+    var(--color-accent-danger) 8%,
+    var(--color-surface)
+  );
   font-family: var(--font-body);
   font-size: var(--text-xs);
   color: var(--color-accent-danger);

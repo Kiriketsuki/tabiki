@@ -13,9 +13,7 @@ const emit = defineEmits<{
   'update:modelValue': [value: string[]]
 }>()
 
-const dayById = computed(
-  () => new Map(props.days.map((day) => [day.id, day])),
-)
+const dayById = computed(() => new Map(props.days.map((day) => [day.id, day])))
 
 const orderedItems = computed(() =>
   [...props.items].sort((left, right) => {
@@ -49,9 +47,7 @@ function toggle(itemId: string): void {
         <p class="text-xs text-slate-500">
           Day {{ dayById.get(item.day_id)?.day_number ?? '–' }} ·
           {{ item.type }}
-          <template v-if="item.time_start">
-            · {{ item.time_start }}
-          </template>
+          <template v-if="item.time_start"> · {{ item.time_start }} </template>
         </p>
       </div>
 

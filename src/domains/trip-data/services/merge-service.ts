@@ -264,7 +264,10 @@ export async function applyMergePlan(
         params: Object.values(row),
       })
     }
-    for (const attachment of mapBookingAttachments(booking.id, source.attachments)) {
+    for (const attachment of mapBookingAttachments(
+      booking.id,
+      source.attachments,
+    )) {
       const row = bookingAttachmentToRow(attachment)
       const cols = Object.keys(row)
       bookingStatements.push({

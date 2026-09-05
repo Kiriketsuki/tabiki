@@ -54,6 +54,7 @@ const props = defineProps<{
   days: readonly PersistedDay[]
   submitLabel?: string
   statusOptions?: readonly BookingStatus[]
+  defaultCurrency?: string
 }>()
 
 const emit = defineEmits<{
@@ -104,10 +105,12 @@ function buildState(): FormState {
     date_end: booking?.date_end ?? '',
     cost_amount:
       booking?.cost_amount != null ? String(booking.cost_amount) : '',
-    cost_currency: booking?.cost_currency ?? '',
+    cost_currency:
+      booking?.cost_currency ?? (booking ? '' : (props.defaultCurrency ?? '')),
     notes: booking?.notes ?? '',
-    details: (booking?.details as MutableBookingDetails | undefined)
-      ?? defaultDetails(booking?.type ?? 'generic'),
+    details:
+      (booking?.details as MutableBookingDetails | undefined) ??
+      defaultDetails(booking?.type ?? 'generic'),
     linkedItemIds: [...(props.linkedItemIds ?? [])],
   }
 }
@@ -115,7 +118,7 @@ function buildState(): FormState {
 const state = reactive<FormState>(buildState())
 
 watch(
-  () => [props.booking, props.linkedItemIds],
+  () => [props.booking, props.linkedItemIds, props.defaultCurrency],
   () => {
     Object.assign(state, buildState())
   },
@@ -142,21 +145,25 @@ const canSubmit = computed(
 function handleSubmit(): void {
   if (!canSubmit.value) return
 
-  emit('save', {
-    id: props.booking?.id,
-    trip_id: props.tripId,
-    type: state.type,
-    status: state.status,
-    name: state.name.trim(),
-    confirmation_code: state.confirmation_code || undefined,
-    provider: state.provider || undefined,
-    date_start: state.date_start || undefined,
-    date_end: state.date_end || undefined,
-    cost_amount: state.cost_amount ? Number(state.cost_amount) : undefined,
-    cost_currency: state.cost_currency || undefined,
-    notes: state.notes || undefined,
-    details: state.details,
-  }, [...state.linkedItemIds])
+  emit(
+    'save',
+    {
+      id: props.booking?.id,
+      trip_id: props.tripId,
+      type: state.type,
+      status: state.status,
+      name: state.name.trim(),
+      confirmation_code: state.confirmation_code || undefined,
+      provider: state.provider || undefined,
+      date_start: state.date_start || undefined,
+      date_end: state.date_end || undefined,
+      cost_amount: state.cost_amount ? Number(state.cost_amount) : undefined,
+      cost_currency: state.cost_currency || undefined,
+      notes: state.notes || undefined,
+      details: state.details,
+    },
+    [...state.linkedItemIds],
+  )
 }
 </script>
 
@@ -183,11 +190,7 @@ function handleSubmit(): void {
           v-model="state.status"
           class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
         >
-          <option
-            v-for="status in statusOptions"
-            :key="status"
-            :value="status"
-          >
+          <option v-for="status in statusOptions" :key="status" :value="status">
             {{ status }}
           </option>
         </select>
@@ -211,7 +214,9 @@ function handleSubmit(): void {
       </label>
 
       <label class="space-y-1">
-        <span class="text-sm font-medium text-slate-700">Confirmation Code</span>
+        <span class="text-sm font-medium text-slate-700"
+          >Confirmation Code</span
+        >
         <input
           v-model="state.confirmation_code"
           class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
@@ -256,7 +261,9 @@ function handleSubmit(): void {
     </div>
 
     <div class="space-y-3">
-      <h3 class="text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">
+      <h3
+        class="text-sm font-semibold uppercase tracking-[0.18em] text-slate-500"
+      >
         Type Details
       </h3>
 
@@ -288,7 +295,9 @@ function handleSubmit(): void {
     </div>
 
     <div class="space-y-3">
-      <h3 class="text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">
+      <h3
+        class="text-sm font-semibold uppercase tracking-[0.18em] text-slate-500"
+      >
         Linked Items
       </h3>
       <BookingLinkPicker

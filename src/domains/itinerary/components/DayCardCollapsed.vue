@@ -105,9 +105,7 @@ const timelineSegments = computed<readonly TimelineSegment[]>(() => {
   >
     <!-- Top row: Day N + weekday -->
     <div class="flex items-baseline gap-2">
-      <span class="text-2xl font-bold text-ink"
-        >Day {{ day.day_number }}</span
-      >
+      <span class="text-2xl font-bold text-ink">Day {{ day.day_number }}</span>
       <span class="text-sm text-pencil">{{ weekday }}</span>
     </div>
 

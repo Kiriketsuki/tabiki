@@ -10,9 +10,7 @@ const emit = defineEmits<{
   'update:modelValue': [value: GenericDetails]
 }>()
 
-const entries = computed(() =>
-  Object.entries(props.modelValue.custom_fields),
-)
+const entries = computed(() => Object.entries(props.modelValue.custom_fields))
 
 function updatePair(previousKey: string, nextKey: string, value: string): void {
   const updated = { ...props.modelValue.custom_fields }
@@ -47,7 +45,9 @@ function removePair(key: string): void {
         class="rounded-xl border border-slate-200 px-3 py-2 text-sm"
         :value="key"
         placeholder="Field"
-        @input="updatePair(key, ($event.target as HTMLInputElement).value, value)"
+        @input="
+          updatePair(key, ($event.target as HTMLInputElement).value, value)
+        "
       />
       <input
         class="rounded-xl border border-slate-200 px-3 py-2 text-sm"

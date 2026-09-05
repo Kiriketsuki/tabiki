@@ -22,8 +22,10 @@ import {
   type OverpassSearchParams,
 } from '@/domains/map/services/OverpassClient'
 
-export interface PinStoreSearchParams
-  extends Omit<OverpassSearchParams, 'limit'> {
+export interface PinStoreSearchParams extends Omit<
+  OverpassSearchParams,
+  'limit'
+> {
   readonly tripId: string
   readonly limit?: number
 }
@@ -144,7 +146,9 @@ function candidateToPin(
       lat: candidate.location.lat,
       lng: candidate.location.lng,
       name: candidate.location.name,
-      ...(candidate.location.address ? { address: candidate.location.address } : {}),
+      ...(candidate.location.address
+        ? { address: candidate.location.address }
+        : {}),
       ...(candidate.location.place_id
         ? { place_id: candidate.location.place_id }
         : {}),
@@ -186,9 +190,7 @@ function chooseLocationName(pin: PersistedPin): string {
   return pin.location.name?.trim() || pin.poi_data?.name || 'POI'
 }
 
-export function createPinStore(
-  deps: PinStoreDependencies = {},
-): PinStoreApi {
+export function createPinStore(deps: PinStoreDependencies = {}): PinStoreApi {
   const injectedDb =
     deps.db ?? (hasInjectionContext() ? inject(DB_KEY, null) : null)
 
@@ -209,7 +211,9 @@ export function createPinStore(
   let searchId = 0
   let pinsLoadedForTrip: string | null = null
 
-  function resolvePinRepository(): NonNullable<PinStoreDependencies['pinRepository']> {
+  function resolvePinRepository(): NonNullable<
+    PinStoreDependencies['pinRepository']
+  > {
     if (deps.pinRepository) return deps.pinRepository
     if (!injectedDb) {
       throw new Error('Database not available')
@@ -217,7 +221,9 @@ export function createPinStore(
     return new PinRepository(injectedDb)
   }
 
-  function resolveItemRepository(): NonNullable<PinStoreDependencies['itemRepository']> {
+  function resolveItemRepository(): NonNullable<
+    PinStoreDependencies['itemRepository']
+  > {
     if (deps.itemRepository) return deps.itemRepository
     if (!injectedDb) {
       throw new Error('Database not available')
@@ -254,7 +260,10 @@ export function createPinStore(
     }
   }
 
-  function replacePin(list: readonly PersistedPin[], pin: PersistedPin): PersistedPin[] {
+  function replacePin(
+    list: readonly PersistedPin[],
+    pin: PersistedPin,
+  ): PersistedPin[] {
     const next = [...list]
     const index = next.findIndex((candidate) => candidate.id === pin.id)
     if (index >= 0) {
@@ -265,7 +274,10 @@ export function createPinStore(
     return next
   }
 
-  function removePin(list: readonly PersistedPin[], pinId: string): PersistedPin[] {
+  function removePin(
+    list: readonly PersistedPin[],
+    pinId: string,
+  ): PersistedPin[] {
     return list.filter((candidate) => candidate.id !== pinId).map(clonePin)
   }
 
@@ -409,7 +421,8 @@ export function createPinStore(
 
     const cacheKey = buildPoiCacheKey(pin)
     const enrichment = pin.poi_data ?? enrichmentCache.get(cacheKey) ?? null
-    const tips = enrichment?.tips ?? tipsCache.get(enrichment?.fsq_id ?? '') ?? []
+    const tips =
+      enrichment?.tips ?? tipsCache.get(enrichment?.fsq_id ?? '') ?? []
 
     return {
       pin,
@@ -436,8 +449,7 @@ export function createPinStore(
       const itemRepo = resolveItemRepository()
       const pinRepo = resolvePinRepository()
       const existingItems = await itemRepo.findByDayId(params.dayId)
-      const sortOrder =
-        params.sortOrder ?? existingItems.filter(Boolean).length
+      const sortOrder = params.sortOrder ?? existingItems.filter(Boolean).length
       const name = chooseLabel(pin)
       const locationName = chooseLocationName(pin)
       const locationAddress = pin.location.address ?? undefined
@@ -477,10 +489,7 @@ export function createPinStore(
         poi_data: pin.poi_data ?? null,
       })
 
-      persistedPins.value = replacePin(
-        persistedPins.value,
-        savedPin,
-      )
+      persistedPins.value = replacePin(persistedPins.value, savedPin)
       poiPins.value = removePin(poiPins.value, savedPin.id)
 
       const savedCacheKey = buildPoiCacheKey(savedPin)
@@ -504,7 +513,9 @@ export function createPinStore(
     }
   }
 
-  const allPins = computed(() => mergePinLists(persistedPins.value, poiPins.value))
+  const allPins = computed(() =>
+    mergePinLists(persistedPins.value, poiPins.value),
+  )
 
   function reportSearchError(message: string): void {
     hasSearched.value = true

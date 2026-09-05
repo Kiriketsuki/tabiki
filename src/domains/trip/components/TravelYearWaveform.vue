@@ -5,8 +5,8 @@ import { usePreferencesStore } from '@/shared/stores/preferences-store'
 
 interface TravelYearWaveformProps {
   trips: readonly PersistedTrip[]
-  /** Zoom modes — all-time, single year, 6-month window. */
-  zoom?: 'all-time' | 'year' | 'six-months'
+  /** Zoom modes — all-time or single year. */
+  zoom?: 'all-time' | 'year'
 }
 
 const props = withDefaults(defineProps<TravelYearWaveformProps>(), {
@@ -19,9 +19,12 @@ const emit = defineEmits<{
 
 const preferences = usePreferencesStore()
 
-const currentZoom = ref<'all-time' | 'year' | 'six-months'>(props.zoom)
+const currentZoom = ref<'all-time' | 'year'>(props.zoom)
 
-watch(() => props.zoom, (next) => (currentZoom.value = next))
+watch(
+  () => props.zoom,
+  (next) => (currentZoom.value = next),
+)
 
 const minimized = computed(() => preferences.waveformVisibility === 'minimized')
 
@@ -32,7 +35,6 @@ function minimize(): void {
 function expand(): void {
   preferences.setWaveformVisibility('expanded')
 }
-
 
 interface TripMark {
   readonly id: string
@@ -74,51 +76,45 @@ const yearBounds = computed(() => {
 
 const thisYear = new Date().getFullYear()
 
-const window = ref<{ startYear: number; endYear: number }>({
-  startYear:
-    preferences.waveformWindow.startYear ?? thisYear,
+const yearWindow = ref<{ startYear: number; endYear: number }>({
+  startYear: preferences.waveformWindow.startYear ?? thisYear,
   endYear: preferences.waveformWindow.endYear ?? thisYear,
 })
 
-function applyZoom(zoom: 'all-time' | 'year' | 'six-months'): void {
+function applyZoom(zoom: 'all-time' | 'year'): void {
   currentZoom.value = zoom
   if (zoom === 'all-time') {
-    window.value = {
+    yearWindow.value = {
       startYear: yearBounds.value.min,
       endYear: yearBounds.value.max,
     }
-  } else if (zoom === 'year') {
-    window.value = { startYear: thisYear, endYear: thisYear }
   } else {
-    window.value = { startYear: thisYear, endYear: thisYear }
+    yearWindow.value = { startYear: thisYear, endYear: thisYear }
   }
   preferences.setWaveformWindow({
     mode: zoom === 'year' ? 'current' : 'all',
-    startYear: window.value.startYear,
-    endYear: window.value.endYear,
+    startYear: yearWindow.value.startYear,
+    endYear: yearWindow.value.endYear,
   })
-  emit('window-change', { ...window.value })
+  emit('window-change', { ...yearWindow.value })
 }
 
 /* Map a (year, month) into SVG x ∈ [0, 1000] over the current window. */
 function xFor(year: number, month: number): number {
-  const span =
-    (window.value.endYear - window.value.startYear) * 12 + 12
-  const offset = (year - window.value.startYear) * 12 + month
+  const span = (yearWindow.value.endYear - yearWindow.value.startYear) * 12 + 12
+  const offset = (year - yearWindow.value.startYear) * 12 + month
   return (offset / span) * 1000
 }
 
 /* Build a wave whose amplitude tracks per-month trip density within the window. */
 const wavePath = computed(() => {
-  const span =
-    (window.value.endYear - window.value.startYear) * 12 + 12
+  const span = (yearWindow.value.endYear - yearWindow.value.startYear) * 12 + 12
   if (span <= 0) return ''
 
   const counts = new Array<number>(span).fill(0)
   for (const m of marks.value) {
-    const s =
-      (m.startYear - window.value.startYear) * 12 + m.startMonth
-    const e = (m.endYear - window.value.startYear) * 12 + m.endMonth
+    const s = (m.startYear - yearWindow.value.startYear) * 12 + m.startMonth
+    const e = (m.endYear - yearWindow.value.startYear) * 12 + m.endMonth
     const lo = Math.max(0, Math.min(span - 1, s))
     const hi = Math.max(0, Math.min(span - 1, e))
     for (let k = lo; k <= hi; k += 1) counts[k] += 1
@@ -156,8 +152,8 @@ const wavePath = computed(() => {
 const yearLabels = computed(() => {
   const labels: { x: number; year: number }[] = []
   for (
-    let y = window.value.startYear;
-    y <= window.value.endYear;
+    let y = yearWindow.value.startYear;
+    y <= yearWindow.value.endYear;
     y += 1
   ) {
     labels.push({ x: xFor(y, 6), year: y })
@@ -175,7 +171,7 @@ const yearLabels = computed(() => {
   >
     <div class="waveform__controls">
       <button
-        v-for="mode in ['all-time', 'year', 'six-months'] as const"
+        v-for="mode in ['all-time', 'year'] as const"
         :key="mode"
         type="button"
         class="waveform__zoom"
@@ -184,7 +180,7 @@ const yearLabels = computed(() => {
         :disabled="minimized"
         @click="applyZoom(mode)"
       >
-        {{ mode === 'all-time' ? 'All-time' : mode === 'year' ? 'Year' : '6mo' }}
+        {{ mode === 'all-time' ? 'All-time' : 'Year' }}
       </button>
 
       <div class="waveform__spacer" />
@@ -209,78 +205,78 @@ const yearLabels = computed(() => {
           <path v-else d="m6 9 6 6 6-6" />
         </svg>
       </button>
-
     </div>
 
     <div class="waveform__collapse">
       <div class="waveform__collapse-inner">
-    <svg
-      class="waveform__svg"
-      viewBox="0 0 1000 60"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <defs>
-        <linearGradient id="waveform-fill" x1="0" x2="0" y1="0" y2="1">
-          <stop
-            offset="0%"
-            stop-color="var(--color-accent-primary)"
-            stop-opacity="0.6"
+        <svg
+          class="waveform__svg"
+          viewBox="0 0 1000 60"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <defs>
+            <linearGradient id="waveform-fill" x1="0" x2="0" y1="0" y2="1">
+              <stop
+                offset="0%"
+                stop-color="var(--color-accent-primary)"
+                stop-opacity="0.6"
+              />
+              <stop
+                offset="100%"
+                stop-color="var(--color-accent-primary)"
+                stop-opacity="0.12"
+              />
+            </linearGradient>
+          </defs>
+
+          <path
+            :d="wavePath"
+            fill="url(#waveform-fill)"
+            stroke="var(--color-accent-primary)"
+            stroke-width="1"
+            stroke-opacity="0.55"
           />
-          <stop
-            offset="100%"
-            stop-color="var(--color-accent-primary)"
-            stop-opacity="0.12"
-          />
-        </linearGradient>
-      </defs>
 
-      <path
-        :d="wavePath"
-        fill="url(#waveform-fill)"
-        stroke="var(--color-accent-primary)"
-        stroke-width="1"
-        stroke-opacity="0.55"
-      />
+          <!-- Year ticks -->
+          <g stroke="var(--color-rule)" stroke-width="0.5">
+            <line
+              v-for="l in yearLabels"
+              :key="`tick-${l.year}`"
+              :x1="l.x"
+              :x2="l.x"
+              y1="0"
+              y2="60"
+              stroke-dasharray="2 3"
+            />
+          </g>
 
-      <!-- Year ticks -->
-      <g stroke="var(--color-rule)" stroke-width="0.5">
-        <line
-          v-for="l in yearLabels"
-          :key="`tick-${l.year}`"
-          :x1="l.x"
-          :x2="l.x"
-          y1="0"
-          y2="60"
-          stroke-dasharray="2 3"
-        />
-      </g>
+          <!-- Trip markers -->
+          <g>
+            <line
+              v-for="m in marks"
+              :key="m.id"
+              :x1="xFor(m.startYear, m.startMonth)"
+              :x2="xFor(m.endYear, m.endMonth + 1)"
+              :y1="36"
+              :y2="36"
+              stroke="var(--color-accent-primary)"
+              stroke-width="3"
+              stroke-linecap="round"
+            />
+          </g>
+        </svg>
 
-      <!-- Trip markers -->
-      <g>
-        <line
-          v-for="m in marks"
-          :key="m.id"
-          :x1="xFor(m.startYear, m.startMonth)"
-          :x2="xFor(m.endYear, m.endMonth + 1)"
-          :y1="36"
-          :y2="36"
-          stroke="var(--color-accent-primary)"
-          stroke-width="3"
-          stroke-linecap="round"
-        />
-      </g>
-    </svg>
-
-    <div class="waveform__labels" aria-hidden="true">
-      <span
-        v-for="l in yearLabels"
-        :key="`label-${l.year}`"
-        class="waveform__label"
-        :style="{ left: `${(l.x / 1000) * 100}%` }"
-      >{{ l.year }}</span>
-    </div>
+        <div class="waveform__labels" aria-hidden="true">
+          <span
+            v-for="l in yearLabels"
+            :key="`label-${l.year}`"
+            class="waveform__label"
+            :style="{ left: `${(l.x / 1000) * 100}%` }"
+            >{{ l.year }}</span
+          >
+        </div>
       </div>
     </div>
   </section>
@@ -332,7 +328,11 @@ const yearLabels = computed(() => {
 .waveform__icon-btn:hover {
   transform: translateY(-1px);
   background: color-mix(in srgb, var(--color-card) 84%, white 16%);
-  border-color: color-mix(in srgb, var(--color-accent-primary) 24%, var(--color-border) 76%);
+  border-color: color-mix(
+    in srgb,
+    var(--color-accent-primary) 24%,
+    var(--color-border) 76%
+  );
   box-shadow:
     0 14px 32px rgba(15, 23, 42, 0.24),
     0 6px 12px rgba(15, 23, 42, 0.16);

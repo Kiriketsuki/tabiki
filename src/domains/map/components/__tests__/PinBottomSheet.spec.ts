@@ -44,7 +44,8 @@ describe('PinBottomSheet focus management', () => {
     await wrapper.setProps({ visible: true } as any)
     await nextTick()
     await nextTick()
-    const sheet = wrapper.find('[data-testid="pin-bottom-sheet"]').element as HTMLElement
+    const sheet = wrapper.find('[data-testid="pin-bottom-sheet"]')
+      .element as HTMLElement
     expect(document.activeElement).toBe(sheet)
     wrapper.unmount()
   })

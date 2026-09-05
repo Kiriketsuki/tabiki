@@ -39,7 +39,11 @@ function dayChipStyle(
 <template>
   <div
     class="flex flex-wrap gap-2 border p-3 shadow-[var(--shadow-md)]"
-    style="border-radius: var(--radius-card); border-color: var(--color-border); background-color: var(--color-surface);"
+    style="
+      border-radius: var(--radius-card);
+      border-color: var(--color-border);
+      background-color: var(--color-surface);
+    "
     role="toolbar"
     aria-label="Select visible trip day"
   >
@@ -51,7 +55,7 @@ function dayChipStyle(
           ? 'bg-[color:var(--color-accent-primary)] text-[color:var(--color-surface)] border-[color:var(--color-accent-primary)]'
           : 'border-[color:var(--color-border)] bg-[color:var(--color-surface)] text-[color:var(--color-ink)] hover:bg-[color:var(--color-bg)]'
       "
-      style="font-family: var(--font-body);"
+      style="font-family: var(--font-body)"
       :aria-pressed="activeDayId === null"
       data-testid="day-chip-all"
       @click="emit('select-day', null)"
@@ -64,7 +68,7 @@ function dayChipStyle(
       :key="day.id"
       type="button"
       class="rounded-[var(--radius-pill)] border px-4 py-2 text-sm font-semibold transition-colors"
-      style="font-family: var(--font-body);"
+      style="font-family: var(--font-body)"
       :style="dayChipStyle(day, activeDayId === day.id)"
       :aria-pressed="activeDayId === day.id"
       :data-testid="`day-chip-${day.id}`"

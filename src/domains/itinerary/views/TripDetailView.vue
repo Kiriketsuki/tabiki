@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import {
+  computed,
+  inject,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  ref,
+  watch,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
@@ -105,12 +113,12 @@ async function refreshTripContext(): Promise<void> {
   }
 
   const tripRepository = new TripRepository(db)
-  await context.refresh((currentSlug) => tripRepository.findWithEverything(currentSlug))
+  await context.refresh((currentSlug) =>
+    tripRepository.findWithEverything(currentSlug),
+  )
 }
 
-async function runScaffoldRepair(
-  message: string,
-): Promise<void> {
+async function runScaffoldRepair(message: string): Promise<void> {
   if (!db || !context.trip) {
     return
   }
@@ -196,6 +204,13 @@ const setTab = (tab: SheetTab) => {
   })
 }
 
+function openBooking(bookingId: string): void {
+  void router.push({
+    name: 'booking-detail',
+    params: { slug, bookingId },
+  })
+}
+
 const viewportHeight = () =>
   typeof window === 'undefined' ? 800 : window.innerHeight
 
@@ -221,7 +236,9 @@ const dragStartY = ref<number | null>(null)
 const dragStartHeight = ref(0)
 const dragCurrentPx = ref<number | null>(null)
 
-const sheetHeightPx = computed(() => dragCurrentPx.value ?? sheetRestingPx.value)
+const sheetHeightPx = computed(
+  () => dragCurrentPx.value ?? sheetRestingPx.value,
+)
 const sheetHeightRatio = computed(() =>
   Math.round((sheetHeightPx.value / Math.max(1, viewportHeight())) * 100),
 )
@@ -294,16 +311,14 @@ const outOfRangeDayNumbers = computed(() =>
 )
 
 const unscheduledPins = computed(() =>
-  context.pins.filter(
-    (pin) => pin.source === 'user' && pin.day_id === null,
-  ),
+  context.pins.filter((pin) => pin.source === 'user' && pin.day_id === null),
 )
 
 const guidedDropEnabled = computed(
   () =>
-    isGuidedMode.value
-    && context.trip !== null
-    && context.destinations.length === 0,
+    isGuidedMode.value &&
+    context.trip !== null &&
+    context.destinations.length === 0,
 )
 
 const showFirstRunOverlay = computed(
@@ -394,7 +409,9 @@ const pinDropError = ref<string | null>(null)
 const addDayError = ref<string | null>(null)
 
 function scrollPlanToUnscheduled(): void {
-  const anchor = sheetBodyRef.value?.querySelector('[data-unscheduled-swimlane]')
+  const anchor = sheetBodyRef.value?.querySelector(
+    '[data-unscheduled-swimlane]',
+  )
   if (!(anchor instanceof HTMLElement)) {
     return
   }
@@ -423,7 +440,10 @@ const getNextDayDate = (
     return tripStartDate
   }
 
-  const latestDate = existingDays.map((day) => day.date).sort().at(-1)
+  const latestDate = existingDays
+    .map((day) => day.date)
+    .sort()
+    .at(-1)
   if (!latestDate) {
     throw new Error('Existing days must include a date')
   }
@@ -489,12 +509,7 @@ const handleAddDay = async (): Promise<AddDayResult> => {
     const nextDate = getNextDayDate(existingDays, context.trip.start_date)
 
     await repo.create(
-      buildNextDay(
-        context.trip.id,
-        nextDate,
-        nextDayNumber,
-        generateNanoid(),
-      ),
+      buildNextDay(context.trip.id, nextDate, nextDayNumber, generateNanoid()),
     )
 
     await refreshTripContext()
@@ -854,9 +869,11 @@ const handleEditSubmit = async (payload: {
           v-else-if="activeTab === 'bookings'"
           :bookings="bookingRows"
           :currency="displayCurrency"
+          @open-booking="openBooking"
         />
         <SheetBudgetTab
           v-else-if="activeTab === 'budget'"
+          :trip-id="context.trip?.id"
           :spent="budgetSpent"
           :currency="displayCurrency"
           :categories="budgetCategories"

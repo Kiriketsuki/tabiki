@@ -85,7 +85,6 @@ const mockContext = {
 }
 
 const setSheetDetentSpy = vi.fn()
-const setOnboardingDismissedSpy = vi.fn()
 
 const mockPreferences = {
   getSheetDetent: vi.fn(() => 'half'),
@@ -94,8 +93,6 @@ const mockPreferences = {
   guidedPlanningEnabled: false,
   setFirstTripCompleted: vi.fn(),
   setGuidedPlanningEnabled: vi.fn(),
-  isOnboardingDismissed: vi.fn(() => false),
-  setOnboardingDismissed: setOnboardingDismissedSpy,
 }
 
 const mockViewport = {
@@ -169,7 +166,7 @@ vi.mock('@/domains/trip/components/NewTripModal.vue', () => ({
     emits: ['close', 'submit'],
     template:
       '<div data-testid="new-trip-modal" :data-open="open" :data-error="errorMessage ?? \'\'">' +
-      '<button data-testid="new-trip-modal-submit" @click="$emit(\'submit\', { name: \'Updated\', start_date: \'2026-06-02\', end_date: \'2026-06-11\' })" />' +
+      "<button data-testid=\"new-trip-modal-submit\" @click=\"$emit('submit', { name: 'Updated', start_date: '2026-06-02', end_date: '2026-06-11' })\" />" +
       '</div>',
   },
 }))
@@ -185,7 +182,17 @@ vi.mock('@/domains/map/components/CompassRosette.vue', () => ({
 vi.mock('../../components/SheetPlanTab.vue', () => ({
   default: {
     name: 'SheetPlanTab',
-    props: ['days', 'itemsByDayId', 'todayId', 'tripTitle', 'outOfRangeDayCount', 'unscheduledPins', 'assigningPinId', 'highlightedDayNumbers', 'isAddingDay'],
+    props: [
+      'days',
+      'itemsByDayId',
+      'todayId',
+      'tripTitle',
+      'outOfRangeDayCount',
+      'unscheduledPins',
+      'assigningPinId',
+      'highlightedDayNumbers',
+      'isAddingDay',
+    ],
     emits: ['createItem', 'selectItem', 'addDay', 'assignPin'],
     template:
       '<div data-testid="sheet-plan-tab" :data-is-adding-day="String(Boolean(isAddingDay))" :data-unscheduled-count="String(unscheduledPins?.length ?? 0)" :data-warning-count="String(outOfRangeDayCount ?? 0)">' +
@@ -208,7 +215,8 @@ vi.mock('../../components/SheetBookingsTab.vue', () => ({
 vi.mock('../../components/SheetBudgetTab.vue', () => ({
   default: {
     props: ['spent', 'currency', 'categories'],
-    template: '<div data-testid="sheet-budget-tab" :data-currency="currency" />',
+    template:
+      '<div data-testid="sheet-budget-tab" :data-currency="currency" />',
   },
 }))
 
@@ -265,7 +273,9 @@ describe('TripDetailView', () => {
     findWithEverythingSpy.mockReset()
     findWithEverythingSpy.mockResolvedValue(null)
     findDaysByTripIdSpy.mockReset()
-    findDaysByTripIdSpy.mockImplementation(() => Promise.resolve(mockContext.days))
+    findDaysByTripIdSpy.mockImplementation(() =>
+      Promise.resolve(mockContext.days),
+    )
     getNextDayNumberSpy.mockReset()
     getNextDayNumberSpy.mockResolvedValue(1)
     createDaySpy.mockReset()
@@ -429,7 +439,9 @@ describe('TripDetailView', () => {
 
       await wrapper.find('.trip-detail__banner').trigger('click')
       await wrapper.vm.$nextTick()
-      await wrapper.find('[data-testid="new-trip-modal-submit"]').trigger('click')
+      await wrapper
+        .find('[data-testid="new-trip-modal-submit"]')
+        .trigger('click')
       await wrapper.vm.$nextTick()
 
       expect(patchTripSpy).toHaveBeenCalledOnce()
@@ -441,27 +453,32 @@ describe('TripDetailView', () => {
       })
       expect(typeof updateFn).toBe('function')
 
-      expect(wrapper.find('[data-testid="new-trip-modal"]').attributes('data-open')).toBe('false')
+      expect(
+        wrapper.find('[data-testid="new-trip-modal"]').attributes('data-open'),
+      ).toBe('false')
     })
 
     it.each([
       ['Enter', 'keydown.enter'],
       [' ', 'keydown.space'],
-    ])('opens the edit modal when the banner receives %s key activation', async (key) => {
-      mockContext.isLoaded = true
-      mockContext.trip = loadedTrip
+    ])(
+      'opens the edit modal when the banner receives %s key activation',
+      async (key) => {
+        mockContext.isLoaded = true
+        mockContext.trip = loadedTrip
 
-      const wrapper = mountView('japan-2026')
-      await Promise.resolve()
+        const wrapper = mountView('japan-2026')
+        await Promise.resolve()
 
-      const modal = wrapper.find('[data-testid="new-trip-modal"]')
-      expect(modal.attributes('data-open')).toBe('false')
+        const modal = wrapper.find('[data-testid="new-trip-modal"]')
+        expect(modal.attributes('data-open')).toBe('false')
 
-      await wrapper.find('.trip-detail__banner').trigger('keydown', { key })
-      await wrapper.vm.$nextTick()
+        await wrapper.find('.trip-detail__banner').trigger('keydown', { key })
+        await wrapper.vm.$nextTick()
 
-      expect(modal.attributes('data-open')).toBe('true')
-    })
+        expect(modal.attributes('data-open')).toBe('true')
+      },
+    )
 
     it('surfaces a user-visible error and keeps the modal open when patchTrip rejects', async () => {
       mockContext.isLoaded = true
@@ -474,7 +491,9 @@ describe('TripDetailView', () => {
 
       await wrapper.find('.trip-detail__banner').trigger('click')
       await wrapper.vm.$nextTick()
-      await wrapper.find('[data-testid="new-trip-modal-submit"]').trigger('click')
+      await wrapper
+        .find('[data-testid="new-trip-modal-submit"]')
+        .trigger('click')
       await wrapper.vm.$nextTick()
       await wrapper.vm.$nextTick()
 
@@ -587,7 +606,9 @@ describe('TripDetailView', () => {
       const wrapper = mountView('japan-2026')
       await flushPromises()
 
-      await wrapper.get('[data-testid="sheet-plan-tab-add-day"]').trigger('click')
+      await wrapper
+        .get('[data-testid="sheet-plan-tab-add-day"]')
+        .trigger('click')
       await flushPromises()
 
       expect(getNextDayNumberSpy).toHaveBeenCalledWith('trip-1')
@@ -616,14 +637,20 @@ describe('TripDetailView', () => {
       const wrapper = mountView('idea-trip')
       await flushPromises()
 
-      expect(wrapper.find('[data-testid="new-trip-modal"]').attributes('data-open')).toBe('false')
+      expect(
+        wrapper.find('[data-testid="new-trip-modal"]').attributes('data-open'),
+      ).toBe('false')
 
-      await wrapper.get('[data-testid="sheet-plan-tab-add-day"]').trigger('click')
+      await wrapper
+        .get('[data-testid="sheet-plan-tab-add-day"]')
+        .trigger('click')
       await flushPromises()
 
       expect(createDaySpy).not.toHaveBeenCalled()
       expect(refreshSpy).not.toHaveBeenCalled()
-      expect(wrapper.find('[data-testid="new-trip-modal"]').attributes('data-open')).toBe('true')
+      expect(
+        wrapper.find('[data-testid="new-trip-modal"]').attributes('data-open'),
+      ).toBe('true')
     })
 
     it('shows a local alert and does not open the edit modal when add-day creation fails', async () => {
@@ -641,13 +668,17 @@ describe('TripDetailView', () => {
       const wrapper = mountView('japan-2026')
       await flushPromises()
 
-      await wrapper.get('[data-testid="sheet-plan-tab-add-day"]').trigger('click')
+      await wrapper
+        .get('[data-testid="sheet-plan-tab-add-day"]')
+        .trigger('click')
       await flushPromises()
 
       expect(wrapper.get('.trip-detail__add-day-error').text()).toBe(
         'Could not add that day. Please try again.',
       )
-      expect(wrapper.find('[data-testid="new-trip-modal"]').attributes('data-open')).toBe('false')
+      expect(
+        wrapper.find('[data-testid="new-trip-modal"]').attributes('data-open'),
+      ).toBe('false')
       expect(refreshSpy).not.toHaveBeenCalled()
     })
 
@@ -671,14 +702,24 @@ describe('TripDetailView', () => {
       planTab.vm.$emit('addDay')
       await wrapper.vm.$nextTick()
 
-      expect(wrapper.get('[data-testid="sheet-plan-tab"]').attributes('data-is-adding-day')).toBe('true')
-      expect(wrapper.get('[data-testid="sheet-plan-tab-add-day"]').attributes('disabled')).toBeDefined()
+      expect(
+        wrapper
+          .get('[data-testid="sheet-plan-tab"]')
+          .attributes('data-is-adding-day'),
+      ).toBe('true')
+      expect(
+        wrapper
+          .get('[data-testid="sheet-plan-tab-add-day"]')
+          .attributes('disabled'),
+      ).toBeDefined()
 
       planTab.vm.$emit('addDay')
       await flushPromises()
 
       expect(createDaySpy).toHaveBeenCalledOnce()
-      expect(wrapper.find('[data-testid="new-trip-modal"]').attributes('data-open')).toBe('false')
+      expect(
+        wrapper.find('[data-testid="new-trip-modal"]').attributes('data-open'),
+      ).toBe('false')
 
       pendingCreate.resolve(undefined)
       await flushPromises()
@@ -777,7 +818,9 @@ describe('TripDetailView', () => {
       const wrapper = mountView('japan-2026')
       await flushPromises()
 
-      await wrapper.get('[data-testid="sheet-plan-tab-assign-pin"]').trigger('click')
+      await wrapper
+        .get('[data-testid="sheet-plan-tab-assign-pin"]')
+        .trigger('click')
       await flushPromises()
 
       expect(promotePoiToItinerarySpy).toHaveBeenCalledWith({
@@ -824,7 +867,9 @@ describe('TripDetailView', () => {
       const wrapper = mountView('japan-2026')
       await flushPromises()
 
-      await wrapper.get('[data-testid="sheet-plan-tab-assign-pin"]').trigger('click')
+      await wrapper
+        .get('[data-testid="sheet-plan-tab-assign-pin"]')
+        .trigger('click')
       await flushPromises()
 
       expect(wrapper.get('.trip-detail__follow-up-error').text()).toBe(
@@ -853,7 +898,9 @@ describe('TripDetailView', () => {
       const wrapper = mountView('japan-2026')
       await Promise.resolve()
 
-      await wrapper.get('[data-testid="sheet-plan-tab-create-item"]').trigger('click')
+      await wrapper
+        .get('[data-testid="sheet-plan-tab-create-item"]')
+        .trigger('click')
       await wrapper.vm.$nextTick()
 
       const modal = wrapper.get('[data-testid="item-modal"]')
@@ -880,7 +927,9 @@ describe('TripDetailView', () => {
       const wrapper = mountView('japan-2026')
       await Promise.resolve()
 
-      await wrapper.get('[data-testid="sheet-plan-tab-select-item"]').trigger('click')
+      await wrapper
+        .get('[data-testid="sheet-plan-tab-select-item"]')
+        .trigger('click')
       await wrapper.vm.$nextTick()
 
       const modal = wrapper.get('[data-testid="item-modal"]')
@@ -921,18 +970,22 @@ describe('TripDetailView', () => {
         pointerType: 'mouse',
       })
 
-      window.dispatchEvent(Object.assign(new Event('pointermove'), {
-        clientY: 350,
-        pointerId: 1,
-      }))
+      window.dispatchEvent(
+        Object.assign(new Event('pointermove'), {
+          clientY: 350,
+          pointerId: 1,
+        }),
+      )
       await wrapper.vm.$nextTick()
 
       expect(sheet.attributes('style')).toContain('height: 900px')
 
-      window.dispatchEvent(Object.assign(new Event('pointerup'), {
-        clientY: 350,
-        pointerId: 1,
-      }))
+      window.dispatchEvent(
+        Object.assign(new Event('pointerup'), {
+          clientY: 350,
+          pointerId: 1,
+        }),
+      )
       await wrapper.vm.$nextTick()
 
       expect(sheet.attributes('style')).toContain('height: 900px')

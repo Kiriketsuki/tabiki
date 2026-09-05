@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { computed, inject, markRaw, onUnmounted, ref, shallowRef, watch } from 'vue'
+import {
+  computed,
+  inject,
+  markRaw,
+  onUnmounted,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue'
 import { Marker as MapLibreMarker, type Map as MapLibreMap } from 'maplibre-gl'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type {
@@ -22,10 +30,7 @@ import {
   useRouteLayer,
   type RouteThreadTooltipData,
 } from '@/domains/map/composables/use-route-layer'
-import {
-  usePinStore,
-  type PinView,
-} from '@/domains/map/stores/use-pin-store'
+import { usePinStore, type PinView } from '@/domains/map/stores/use-pin-store'
 import {
   usePoiSearch,
   type PoiSearchSubmission,
@@ -98,7 +103,9 @@ const tripTitle = computed(
 const tripEndDate = computed(
   () => props.tripEndDate ?? context.trip?.end_date ?? '',
 )
-const archiveUrl = computed(() => import.meta.env.VITE_PMTILES_URL?.trim() || '')
+const archiveUrl = computed(
+  () => import.meta.env.VITE_PMTILES_URL?.trim() || '',
+)
 const usesArchive = computed(
   () => archiveUrl.value.length > 0 && !/\.json($|\?)/i.test(archiveUrl.value),
 )
@@ -159,9 +166,7 @@ const selectedRouteDayLabel = computed(
   () => selectedRoute.value?.day_label ?? '',
 )
 const poiPins = computed(() => pinStore.poiPins)
-const visiblePoiPins = computed(() =>
-  poiEnabled.value ? poiPins.value : [],
-)
+const visiblePoiPins = computed(() => (poiEnabled.value ? poiPins.value : []))
 const poiResultCount = computed(() => visiblePoiPins.value.length)
 
 const mapCenter = computed<{ lat: number; lng: number } | null>(() => {
@@ -178,12 +183,16 @@ const poiResultRows = computed(() =>
     const lng = pin.location.lng ?? 0
     const center = mapCenter.value
     const distance =
-      center && (pin.location.lat != null && pin.location.lng != null)
+      center && pin.location.lat != null && pin.location.lng != null
         ? formatDistanceM(haversineKm(center, { lat, lng }))
         : undefined
     return {
       id: pin.id,
-      name: pin.poi_data?.name?.trim() || pin.location.name?.trim() || pin.location.address?.trim() || 'Place',
+      name:
+        pin.poi_data?.name?.trim() ||
+        pin.location.name?.trim() ||
+        pin.location.address?.trim() ||
+        'Place',
       category: pin.poi_data?.categories[0]?.name ?? '',
       lat,
       lng,
@@ -391,27 +400,24 @@ watch(
   { immediate: true },
 )
 
-watch(
-  [mapInstance, previewCoords],
-  ([map, coords]) => {
-    if (!map) return
-    if (!coords) {
-      previewMarker.value?.remove()
-      previewMarker.value = null
-      return
-    }
-    // onPointerMove updates the marker imperatively when it already exists,
-    // so this watcher only needs to handle creation. Coords-without-marker
-    // only occurs on (re)activation of pin-drop mode.
-    if (!previewMarker.value) {
-      previewMarker.value = markRaw(
-        new MapLibreMarker({ element: buildPreviewElement(), anchor: 'bottom' })
-          .setLngLat([coords.lng, coords.lat])
-          .addTo(map),
-      )
-    }
-  },
-)
+watch([mapInstance, previewCoords], ([map, coords]) => {
+  if (!map) return
+  if (!coords) {
+    previewMarker.value?.remove()
+    previewMarker.value = null
+    return
+  }
+  // onPointerMove updates the marker imperatively when it already exists,
+  // so this watcher only needs to handle creation. Coords-without-marker
+  // only occurs on (re)activation of pin-drop mode.
+  if (!previewMarker.value) {
+    previewMarker.value = markRaw(
+      new MapLibreMarker({ element: buildPreviewElement(), anchor: 'bottom' })
+        .setLngLat([coords.lng, coords.lat])
+        .addTo(map),
+    )
+  }
+})
 
 // ------- destination markers (Fix 5) -------
 
@@ -453,7 +459,10 @@ watch(
         existing.delete(dest.id)
       } else {
         const marker = markRaw(
-          new MapLibreMarker({ element: buildDestinationElement(dest.name), anchor: 'bottom' })
+          new MapLibreMarker({
+            element: buildDestinationElement(dest.name),
+            anchor: 'bottom',
+          })
             .setLngLat([dest.lng, dest.lat])
             .addTo(map),
         )
@@ -486,16 +495,11 @@ onUnmounted(() => {
 
 // M3: keep map padding in sync with the bottom sheet height so that
 // MapLibre's visual centre accounts for the sheet overlay at any detent.
-watch(
-  [mapInstance, () => props.sheetHeightPx],
-  ([map, height]) => {
-    map?.setPadding({ bottom: height ?? 0 })
-  },
-)
+watch([mapInstance, () => props.sheetHeightPx], ([map, height]) => {
+  map?.setPadding({ bottom: height ?? 0 })
+})
 
-function getSearchBbox():
-  | readonly [number, number, number, number]
-  | null {
+function getSearchBbox(): readonly [number, number, number, number] | null {
   const bounds = mapInstance.value?.getBounds()
   if (!bounds) return null
 
@@ -525,7 +529,9 @@ async function refreshTripContext(): Promise<void> {
   await context.refresh((slug) => repository.findWithEverything(slug))
 }
 
-async function handlePoiSearch(submission?: PoiSearchSubmission): Promise<void> {
+async function handlePoiSearch(
+  submission?: PoiSearchSubmission,
+): Promise<void> {
   poiEnabled.value = true
 
   const search: PoiSearchSubmission = submission ?? {
@@ -556,7 +562,11 @@ function handleSelectResult(pinId: string): void {
   if (!pin) return
 
   // Fly map to pin
-  if (mapInstance.value && pin.location.lat != null && pin.location.lng != null) {
+  if (
+    mapInstance.value &&
+    pin.location.lat != null &&
+    pin.location.lng != null
+  ) {
     mapInstance.value.flyTo({
       center: [pin.location.lng, pin.location.lat],
       zoom: Math.max(mapInstance.value.getZoom(), 15),
@@ -815,7 +825,7 @@ usePoiLayer({
   <div
     class="relative h-full min-h-0 overflow-hidden rounded-[inherit] trip-map-surface"
     data-trip-map-surface
-    style="background-color: var(--color-bg);"
+    style="background-color: var(--color-bg)"
   >
     <MapCanvas
       :trip-key="tripKey"
@@ -824,21 +834,36 @@ usePoiLayer({
       @ready="handleMapReady"
     />
 
-    <MapFirstRunOverlay :visible="showFirstRunOverlay" />
+    <MapFirstRunOverlay
+      :visible="showFirstRunOverlay"
+      :bottom-offset-px="props.sheetHeightPx"
+    />
 
     <!-- Pin-drop mode banner -->
     <div
       v-if="pinDropActive"
       class="absolute top-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3 px-4 py-2 text-sm shadow-md"
-      style="border-radius: var(--radius-card); background-color: var(--color-surface); border: 1px solid var(--color-accent-primary); color: var(--color-ink); font-family: var(--font-body);"
+      style="
+        border-radius: var(--radius-card);
+        background-color: var(--color-surface);
+        border: 1px solid var(--color-accent-primary);
+        color: var(--color-ink);
+        font-family: var(--font-body);
+      "
       role="status"
       aria-live="polite"
     >
-      <span>Tap the map to drop your first destination · <kbd>Esc</kbd> to cancel</span>
+      <span
+        >Tap the map to drop your first destination · <kbd>Esc</kbd> to
+        cancel</span
+      >
       <button
         type="button"
         class="ml-2 rounded px-2 py-0.5 text-xs font-medium transition-colors"
-        style="background-color: var(--color-accent-primary); color: var(--color-surface);"
+        style="
+          background-color: var(--color-accent-primary);
+          color: var(--color-surface);
+        "
         aria-label="Cancel pin drop"
         @click="emit('cancelPinDrop')"
       >
@@ -863,7 +888,9 @@ usePoiLayer({
         :street-level-enabled="streetLevelEnabled"
         :search-query="searchQuery"
         :selected-category="selectedCategory"
-        :disabled="tripKey === null || mapInstance === null || pinStore.promoting"
+        :disabled="
+          tripKey === null || mapInstance === null || pinStore.promoting
+        "
         :results="poiResultRows"
         :results-loading="pinStore.searching"
         :has-searched="pinStore.hasSearched"
@@ -886,11 +913,17 @@ usePoiLayer({
     <div
       v-if="shouldShowPoiStatus"
       class="pointer-events-none absolute right-4 top-[17.25rem] z-20 w-[min(92vw,22rem)] border px-4 py-3 text-sm shadow-[var(--shadow-md)]"
-      style="border-radius: var(--radius-card); border-color: var(--color-border); background-color: var(--color-surface); color: var(--color-ink); font-family: var(--font-body);"
+      style="
+        border-radius: var(--radius-card);
+        border-color: var(--color-border);
+        background-color: var(--color-surface);
+        color: var(--color-ink);
+        font-family: var(--font-body);
+      "
     >
       <p
         class="text-[11px] font-semibold uppercase tracking-[0.22em]"
-        style="color: var(--color-accent-primary);"
+        style="color: var(--color-accent-primary)"
       >
         Discovery
       </p>
@@ -905,11 +938,17 @@ usePoiLayer({
         'pointer-events-none absolute right-4 z-20 w-[min(92vw,22rem)] border px-4 py-3 text-sm shadow-[var(--shadow-md)]',
         heatmapStatusTopClass,
       ]"
-      style="border-radius: var(--radius-card); border-color: var(--color-border); background-color: var(--color-surface); color: var(--color-ink); font-family: var(--font-body);"
+      style="
+        border-radius: var(--radius-card);
+        border-color: var(--color-border);
+        background-color: var(--color-surface);
+        color: var(--color-ink);
+        font-family: var(--font-body);
+      "
     >
       <p
         class="text-[11px] font-semibold uppercase tracking-[0.22em]"
-        style="color: var(--color-accent-primary);"
+        style="color: var(--color-accent-primary)"
       >
         {{ heatmapModeLabel }} Heatmap
       </p>
@@ -924,11 +963,17 @@ usePoiLayer({
         'pointer-events-none absolute right-4 z-20 w-[min(92vw,22rem)] border px-4 py-3 text-sm shadow-[var(--shadow-md)]',
         streetLevelStatusTopClass,
       ]"
-      style="border-radius: var(--radius-card); border-color: var(--color-border); background-color: var(--color-surface); color: var(--color-ink); font-family: var(--font-body);"
+      style="
+        border-radius: var(--radius-card);
+        border-color: var(--color-border);
+        background-color: var(--color-surface);
+        color: var(--color-ink);
+        font-family: var(--font-body);
+      "
     >
       <p
         class="text-[11px] font-semibold uppercase tracking-[0.22em]"
-        style="color: var(--color-accent-primary);"
+        style="color: var(--color-accent-primary)"
       >
         Street Level
       </p>
@@ -940,20 +985,37 @@ usePoiLayer({
     <div
       v-if="selectedRoute"
       class="pointer-events-none absolute inset-x-4 bottom-24 z-10 border px-4 py-3 text-sm shadow-[var(--shadow-md)]"
-      style="border-radius: var(--radius-card); border-color: var(--color-border); background-color: var(--color-surface); color: var(--color-ink); font-family: var(--font-body);"
+      style="
+        border-radius: var(--radius-card);
+        border-color: var(--color-border);
+        background-color: var(--color-surface);
+        color: var(--color-ink);
+        font-family: var(--font-body);
+      "
     >
       <p
         class="text-[11px] font-semibold uppercase tracking-[0.24em]"
-        style="color: var(--color-accent-primary);"
+        style="color: var(--color-accent-primary)"
       >
         Route Thread
       </p>
-      <p class="mt-1 font-semibold" style="color: var(--color-ink);">
-        <span style="font-family: var(--font-mono); color: var(--color-pencil);">{{ selectedRoute.mode }}</span> ·
-        <span style="font-family: var(--font-mono); color: var(--color-pencil);">{{ formatDistance(selectedRoute.distance_m) }}</span> ·
-        <span style="font-family: var(--font-mono); color: var(--color-pencil);">{{ formatDuration(selectedRoute.duration_s) }}</span>
+      <p class="mt-1 font-semibold" style="color: var(--color-ink)">
+        <span
+          style="font-family: var(--font-mono); color: var(--color-pencil)"
+          >{{ selectedRoute.mode }}</span
+        >
+        ·
+        <span
+          style="font-family: var(--font-mono); color: var(--color-pencil)"
+          >{{ formatDistance(selectedRoute.distance_m) }}</span
+        >
+        ·
+        <span
+          style="font-family: var(--font-mono); color: var(--color-pencil)"
+          >{{ formatDuration(selectedRoute.duration_s) }}</span
+        >
       </p>
-      <p class="mt-1" style="color: var(--color-ink-dim);">
+      <p class="mt-1" style="color: var(--color-ink-dim)">
         {{ selectedRouteDayLabel }}
         <span v-if="selectedRoute.stale"> · stale</span>
         <span v-else-if="selectedRoute.is_fallback"> · fallback line</span>
@@ -1006,7 +1068,13 @@ usePoiLayer({
     <div
       v-if="needsTileConsent"
       class="absolute inset-x-4 bottom-24 z-10 border px-4 py-3 text-sm leading-6 shadow-[var(--shadow-md)]"
-      style="border-radius: var(--radius-card); border-color: var(--color-border); background-color: var(--color-surface); color: var(--color-ink); font-family: var(--font-body);"
+      style="
+        border-radius: var(--radius-card);
+        border-color: var(--color-border);
+        background-color: var(--color-surface);
+        color: var(--color-ink);
+        font-family: var(--font-body);
+      "
     >
       <div class="flex flex-wrap items-center justify-between gap-3">
         <p>
@@ -1016,13 +1084,22 @@ usePoiLayer({
         <button
           type="button"
           class="border px-4 py-2 text-sm font-semibold transition-colors"
-          style="border-radius: var(--radius-stamp); border-color: var(--color-accent-primary); background-color: var(--color-accent-primary); color: var(--color-surface);"
+          style="
+            border-radius: var(--radius-stamp);
+            border-color: var(--color-accent-primary);
+            background-color: var(--color-accent-primary);
+            color: var(--color-surface);
+          "
           @click="downloadTiles"
         >
           Download Tiles
         </button>
       </div>
-      <p v-if="tileManager.currentError" class="mt-2" style="color: var(--color-accent-danger);">
+      <p
+        v-if="tileManager.currentError"
+        class="mt-2"
+        style="color: var(--color-accent-danger)"
+      >
         {{ tileManager.currentError }}
       </p>
     </div>
@@ -1030,7 +1107,13 @@ usePoiLayer({
     <div
       v-if="mappedStopCount === 0"
       class="absolute inset-x-4 bottom-4 z-10 border border-dashed px-4 py-3 text-sm leading-6 shadow-[var(--shadow-sm)]"
-      style="border-radius: var(--radius-card); border-color: var(--color-rule); background-color: var(--color-surface); color: var(--color-ink-dim); font-family: var(--font-body);"
+      style="
+        border-radius: var(--radius-card);
+        border-color: var(--color-rule);
+        background-color: var(--color-surface);
+        color: var(--color-ink-dim);
+        font-family: var(--font-body);
+      "
     >
       This surface is ready for itinerary markers, route threads, and discovery
       pins. Add coordinates to itinerary items or destinations to anchor the
@@ -1041,8 +1124,13 @@ usePoiLayer({
 
 <style>
 @keyframes trkipPinPulse {
-  0%, 100% { opacity: 0.55; }
-  50% { opacity: 0.85; }
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.85;
+  }
 }
 </style>
 

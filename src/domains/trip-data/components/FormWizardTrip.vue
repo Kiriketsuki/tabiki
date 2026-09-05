@@ -357,7 +357,8 @@ function confirmAddDestination(): void {
 
 .form-input:focus {
   border-color: var(--color-accent-primary);
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-accent-primary) 18%, transparent);
+  box-shadow: 0 0 0 3px
+    color-mix(in oklch, var(--color-accent-primary) 18%, transparent);
 }
 
 .form-input-sm {

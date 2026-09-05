@@ -104,13 +104,11 @@ function makeFlightInput(
 
 describe('booking integration lifecycle', () => {
   it('persists booking CRUD and replaces linked items end-to-end', async () => {
-    const {
-      bookingRepository,
-      linkRepository,
-      service,
-    } = makeBookingService()
+    const { bookingRepository, linkRepository, service } = makeBookingService()
 
-    const created = await service.createBooking(makeFlightInput(), ['item-flight'])
+    const created = await service.createBooking(makeFlightInput(), [
+      'item-flight',
+    ])
     expect(await bookingRepository.findByTripId('japan-2026')).toHaveLength(1)
     expect(await linkRepository.findByBookingId(created.id)).toEqual([
       { booking_id: created.id, item_id: 'item-flight' },
@@ -178,7 +176,9 @@ describe('booking integration lifecycle', () => {
       }),
     })
 
-    expect(await attachmentRepository.findByBookingId(booking.id)).toHaveLength(2)
+    expect(await attachmentRepository.findByBookingId(booking.id)).toHaveLength(
+      2,
+    )
     expect(attachmentService.savedPaths.size).toBe(2)
 
     await service.deleteAttachment(documentAttachment.id)
@@ -193,7 +193,10 @@ describe('booking integration lifecycle', () => {
     expect(await linkRepository.findByBookingId(booking.id)).toEqual([])
     expect(await attachmentRepository.findByBookingId(booking.id)).toEqual([])
     expect(attachmentService.savedPaths.size).toBe(0)
-    expect(attachmentService.deletedAttachments.map((attachment) => attachment.id))
-      .toEqual(expect.arrayContaining([documentAttachment.id, photoAttachment.id]))
+    expect(
+      attachmentService.deletedAttachments.map((attachment) => attachment.id),
+    ).toEqual(
+      expect.arrayContaining([documentAttachment.id, photoAttachment.id]),
+    )
   })
 })

@@ -3,20 +3,12 @@ import type { WatchStopHandle } from 'vue'
 import { defineStore } from 'pinia'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import { ItemRepository } from '@/domains/itinerary/repositories/ItemRepository'
-import type {
-  FullTrip,
-  PersistedDay,
-} from '@/domains/trip/models/persisted'
+import type { FullTrip, PersistedDay } from '@/domains/trip/models/persisted'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
-import type {
-  PersistedRoute,
-  RouteGap,
-} from '@/domains/route/models/persisted'
+import type { PersistedRoute, RouteGap } from '@/domains/route/models/persisted'
 import { makeRouteId } from '@/domains/route/models/persisted'
-import {
-  RouteRepository,
-} from '@/domains/route/repositories/RouteRepository'
+import { RouteRepository } from '@/domains/route/repositories/RouteRepository'
 import {
   RouteComputeService,
   type RouteCandidate,
@@ -75,7 +67,9 @@ function orderedDayItems(
     readonly item: PersistedItem
   }> = []
 
-  for (const day of [...days].sort((left, right) => left.day_number - right.day_number)) {
+  for (const day of [...days].sort(
+    (left, right) => left.day_number - right.day_number,
+  )) {
     const items = [...(itemsByDayId.get(day.id) ?? [])].sort(
       (left, right) => left.sort_order - right.sort_order,
     )
@@ -97,7 +91,9 @@ function serializeLocation(item: PersistedItem): string {
   ].join('~')
 }
 
-export function buildRouteCandidateSignature(candidate: RouteCandidate): string {
+export function buildRouteCandidateSignature(
+  candidate: RouteCandidate,
+): string {
   return [
     candidate.from_day_id,
     candidate.to_day_id,
@@ -116,12 +112,9 @@ export function buildRouteCandidateSignature(candidate: RouteCandidate): string 
     serializeLocation(candidate.to_item),
     candidate.transport_items
       .map((item) =>
-        [
-          item.id,
-          item.name,
-          item.category ?? '',
-          serializeLocation(item),
-        ].join('~'),
+        [item.id, item.name, item.category ?? '', serializeLocation(item)].join(
+          '~',
+        ),
       )
       .join('|'),
   ].join('::')
@@ -192,26 +185,30 @@ function applyUpdatedItems(
   }
 }
 
-function buildContextKey(context: ReturnType<typeof useTripContextStore>): string {
+function buildContextKey(
+  context: ReturnType<typeof useTripContextStore>,
+): string {
   const tripId = context.trip?.id ?? ''
   const destinations = context.destinations
-    .map((destination) => `${destination.id}:${destination.lat}:${destination.lng}`)
+    .map(
+      (destination) =>
+        `${destination.id}:${destination.lat}:${destination.lng}`,
+    )
     .join('|')
   const days = context.days
     .map((day) => `${day.id}:${day.day_number}:${day.date}`)
     .join('|')
   const items = context.items
-    .map(
-      (item) =>
-        [
-          item.id,
-          item.day_id,
-          item.sort_order,
-          item.type,
-          item.name,
-          item.category ?? '',
-          serializeLocation(item),
-        ].join(':'),
+    .map((item) =>
+      [
+        item.id,
+        item.day_id,
+        item.sort_order,
+        item.type,
+        item.name,
+        item.category ?? '',
+        serializeLocation(item),
+      ].join(':'),
     )
     .join('|')
 
@@ -222,7 +219,9 @@ function sortRoutes(
   routes: readonly PersistedRoute[],
   candidates: readonly PlannedRouteCandidate[],
 ): PersistedRoute[] {
-  const order = new Map(candidates.map((candidate) => [candidate.id, candidate.order]))
+  const order = new Map(
+    candidates.map((candidate) => [candidate.id, candidate.order]),
+  )
   return [...routes].sort((left, right) => {
     const leftOrder = order.get(left.id)
     const rightOrder = order.get(right.id)
@@ -240,10 +239,13 @@ function sortGaps(
   gaps: readonly RouteGap[],
   candidates: readonly PlannedRouteCandidate[],
 ): RouteGap[] {
-  const order = new Map(candidates.map((candidate) => [candidate.id, candidate.order]))
+  const order = new Map(
+    candidates.map((candidate) => [candidate.id, candidate.order]),
+  )
   return [...gaps].sort(
-    (left, right) => (order.get(left.id) ?? Number.MAX_SAFE_INTEGER)
-      - (order.get(right.id) ?? Number.MAX_SAFE_INTEGER),
+    (left, right) =>
+      (order.get(left.id) ?? Number.MAX_SAFE_INTEGER) -
+      (order.get(right.id) ?? Number.MAX_SAFE_INTEGER),
   )
 }
 
@@ -291,7 +293,9 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
     clearTimer()
   }
 
-  function defaultFindTrip(db: ISqliteAdapter): (slug: string) => Promise<FullTrip | null> {
+  function defaultFindTrip(
+    db: ISqliteAdapter,
+  ): (slug: string) => Promise<FullTrip | null> {
     const repository = new TripRepository(db)
     return (slug) => repository.findWithEverything(slug)
   }
@@ -335,24 +339,24 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
 
     for (const candidate of candidates) {
       const existing = persistedById.get(candidate.id)
-      const metadataChanged = existing != null
-        && (
-          existing.from_day_id !== candidate.from_day_id
-          || existing.to_day_id !== candidate.to_day_id
-          || existing.cross_day !== candidate.cross_day
-        )
+      const metadataChanged =
+        existing != null &&
+        (existing.from_day_id !== candidate.from_day_id ||
+          existing.to_day_id !== candidate.to_day_id ||
+          existing.cross_day !== candidate.cross_day)
 
       if (
-        tripChanged
-        && existing
-        && !existing.stale
-        && !metadataChanged
-        && !knownSignatures.has(candidate.id)
+        tripChanged &&
+        existing &&
+        !existing.stale &&
+        !metadataChanged &&
+        !knownSignatures.has(candidate.id)
       ) {
         knownSignatures.set(candidate.id, candidate.signature)
       }
 
-      const signatureChanged = knownSignatures.get(candidate.id) !== candidate.signature
+      const signatureChanged =
+        knownSignatures.get(candidate.id) !== candidate.signature
       if (!existing || existing.stale || metadataChanged || signatureChanged) {
         toCompute.push(candidate)
         if (existing) {
@@ -417,7 +421,9 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
     const tripId = currentTripId
     const destinations = context.destinations
     const candidates = [...activeCandidates]
-    const workingRoutes = new Map(routes.value.map((route) => [route.id, route]))
+    const workingRoutes = new Map(
+      routes.value.map((route) => [route.id, route]),
+    )
     const gapMap = new Map(gaps.value.map((gap) => [gap.id, gap]))
 
     let refreshContext = false
@@ -426,9 +432,9 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
     for (const candidate of candidates) {
       const route = workingRoutes.get(candidate.id) ?? null
       if (
-        knownSignatures.get(candidate.id) === candidate.signature
-        && route
-        && !route.stale
+        knownSignatures.get(candidate.id) === candidate.signature &&
+        route &&
+        !route.stale
       ) {
         continue
       }
@@ -444,7 +450,10 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
           return
         }
 
-        const resolvedCandidate = applyUpdatedItems(candidate, result.updated_items)
+        const resolvedCandidate = applyUpdatedItems(
+          candidate,
+          result.updated_items,
+        )
         knownSignatures.set(candidate.id, resolvedCandidate.signature)
         if (result.updated_items.length > 0) {
           refreshContext = true
@@ -461,7 +470,9 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
         }
       } catch (reason) {
         errors.push(
-          reason instanceof Error ? reason.message : 'Failed to recompute routes',
+          reason instanceof Error
+            ? reason.message
+            : 'Failed to recompute routes',
         )
       }
     }
@@ -477,7 +488,9 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
         obsoleteRouteIds = new Set()
       } catch (reason) {
         errors.push(
-          reason instanceof Error ? reason.message : 'Failed to clean up obsolete routes',
+          reason instanceof Error
+            ? reason.message
+            : 'Failed to clean up obsolete routes',
         )
       }
     }
@@ -503,8 +516,9 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
 
     debounceMs = options.debounceMs ?? 2000
     routeRepository = options.routeRepository ?? new RouteRepository(options.db)
-    computeService = options.computeService
-      ?? new RouteComputeService({
+    computeService =
+      options.computeService ??
+      new RouteComputeService({
         itemRepository: new ItemRepository(options.db),
       })
     findTrip = options.findTrip ?? defaultFindTrip(options.db)

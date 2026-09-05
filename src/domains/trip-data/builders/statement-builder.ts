@@ -98,7 +98,9 @@ export function buildInsertStatements(
 
   // 10. Budget plan
   if (entities.budget_plan) {
-    statements.push(buildInsert('budget_plans', budgetPlanToRow(entities.budget_plan)))
+    statements.push(
+      buildInsert('budget_plans', budgetPlanToRow(entities.budget_plan)),
+    )
   }
 
   // 11. Budget categories

@@ -27,7 +27,9 @@ function update<K extends keyof HotelDetails>(
       <input
         class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
         :value="modelValue.property_name"
-        @input="update('property_name', ($event.target as HTMLInputElement).value)"
+        @input="
+          update('property_name', ($event.target as HTMLInputElement).value)
+        "
       />
     </label>
 
@@ -37,7 +39,12 @@ function update<K extends keyof HotelDetails>(
         type="time"
         class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
         :value="modelValue.check_in_time ?? ''"
-        @input="update('check_in_time', ($event.target as HTMLInputElement).value || undefined)"
+        @input="
+          update(
+            'check_in_time',
+            ($event.target as HTMLInputElement).value || undefined,
+          )
+        "
       />
     </label>
 
@@ -47,7 +54,12 @@ function update<K extends keyof HotelDetails>(
         type="time"
         class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
         :value="modelValue.check_out_time ?? ''"
-        @input="update('check_out_time', ($event.target as HTMLInputElement).value || undefined)"
+        @input="
+          update(
+            'check_out_time',
+            ($event.target as HTMLInputElement).value || undefined,
+          )
+        "
       />
     </label>
 
@@ -56,7 +68,12 @@ function update<K extends keyof HotelDetails>(
       <input
         class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
         :value="modelValue.room_type ?? ''"
-        @input="update('room_type', ($event.target as HTMLInputElement).value || undefined)"
+        @input="
+          update(
+            'room_type',
+            ($event.target as HTMLInputElement).value || undefined,
+          )
+        "
       />
     </label>
 
@@ -65,7 +82,12 @@ function update<K extends keyof HotelDetails>(
       <input
         class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
         :value="modelValue.phone ?? ''"
-        @input="update('phone', ($event.target as HTMLInputElement).value || undefined)"
+        @input="
+          update(
+            'phone',
+            ($event.target as HTMLInputElement).value || undefined,
+          )
+        "
       />
     </label>
 
@@ -75,7 +97,12 @@ function update<K extends keyof HotelDetails>(
         rows="2"
         class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
         :value="modelValue.address ?? ''"
-        @input="update('address', ($event.target as HTMLTextAreaElement).value || undefined)"
+        @input="
+          update(
+            'address',
+            ($event.target as HTMLTextAreaElement).value || undefined,
+          )
+        "
       />
     </label>
   </div>

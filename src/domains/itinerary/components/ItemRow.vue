@@ -73,7 +73,9 @@ function dotColor(type: ItemType): string | null {
         v-if="linkedBookingCount > 0"
         class="ml-2 inline-block rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
       >
-        {{ linkedBookingCount }} booking{{ linkedBookingCount === 1 ? '' : 's' }}
+        {{ linkedBookingCount }} booking{{
+          linkedBookingCount === 1 ? '' : 's'
+        }}
       </span>
     </div>
   </div>

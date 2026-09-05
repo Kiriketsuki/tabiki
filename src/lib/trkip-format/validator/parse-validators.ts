@@ -189,7 +189,7 @@ export function validateTripFields(
         ),
       )
     } else {
-      (data.bookings as unknown[]).forEach((booking, index) => {
+      ;(data.bookings as unknown[]).forEach((booking, index) => {
         const b = booking as Record<string, unknown>
         if (typeof b !== 'object' || b === null || Array.isArray(b)) {
           errors.push(
@@ -236,8 +236,8 @@ export function validateTripFields(
         }
         if (b.item_ids !== undefined) {
           if (
-            !Array.isArray(b.item_ids)
-            || !b.item_ids.every((id) => typeof id === 'string')
+            !Array.isArray(b.item_ids) ||
+            !b.item_ids.every((id) => typeof id === 'string')
           ) {
             errors.push(
               makeIssue(

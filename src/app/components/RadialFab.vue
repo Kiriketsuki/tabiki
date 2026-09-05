@@ -76,12 +76,8 @@ defineExpose({ close })
 </script>
 
 <template>
-  <div
-    ref="rootRef"
-    class="radial-fab"
-    :class="{ 'radial-fab--open': open }"
-  >
-    <div class="radial-fab__radial" aria-hidden="true">
+  <div ref="rootRef" class="radial-fab" :class="{ 'radial-fab--open': open }">
+    <div class="radial-fab__radial" :aria-hidden="!open">
       <svg viewBox="0 0 140 70" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <path id="rfab-arcL" d="M 18 70 A 52 52 0 0 1 70 18" />
@@ -92,7 +88,7 @@ defineExpose({ close })
           ref="leftRef"
           class="radial-fab__slice"
           d="M 70 70 L 0 70 A 70 70 0 0 1 70 0 Z"
-          tabindex="0"
+          :tabindex="open ? 0 : -1"
           role="button"
           aria-label="Start a new trip"
           @click="selectNew"
@@ -103,7 +99,7 @@ defineExpose({ close })
           ref="rightRef"
           class="radial-fab__slice"
           d="M 70 70 L 70 0 A 70 70 0 0 1 140 70 Z"
-          tabindex="0"
+          :tabindex="open ? 0 : -1"
           role="button"
           aria-label="Import a trip"
           @click="selectImport"
@@ -112,17 +108,33 @@ defineExpose({ close })
         />
 
         <line class="radial-fab__divider" x1="70" y1="16" x2="70" y2="0" />
-        <line class="radial-fab__divider" x1="0" y1="70" x2="16" y2="70" opacity="0.5" />
-        <line class="radial-fab__divider" x1="124" y1="70" x2="140" y2="70" opacity="0.5" />
+        <line
+          class="radial-fab__divider"
+          x1="0"
+          y1="70"
+          x2="16"
+          y2="70"
+          opacity="0.5"
+        />
+        <line
+          class="radial-fab__divider"
+          x1="124"
+          y1="70"
+          x2="140"
+          y2="70"
+          opacity="0.5"
+        />
 
         <text class="radial-fab__label">
           <textPath href="#rfab-arcL" startOffset="50%" text-anchor="middle">
-            <tspan class="radial-fab__glyph">+</tspan><tspan dx="3">New Trip</tspan>
+            <tspan class="radial-fab__glyph">+</tspan>
+            <tspan dx="3">New Trip</tspan>
           </textPath>
         </text>
         <text class="radial-fab__label">
           <textPath href="#rfab-arcR" startOffset="50%" text-anchor="middle">
-            <tspan>Import</tspan><tspan class="radial-fab__glyph" dx="3">↑</tspan>
+            <tspan>Import</tspan>
+            <tspan class="radial-fab__glyph" dx="3">↑</tspan>
           </textPath>
         </text>
       </svg>

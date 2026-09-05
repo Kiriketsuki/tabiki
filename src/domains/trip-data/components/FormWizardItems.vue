@@ -411,7 +411,8 @@ function confirmAddItem(dayIndex: number): void {
 
 .form-input:focus {
   border-color: var(--color-accent-primary);
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-accent-primary) 18%, transparent);
+  box-shadow: 0 0 0 3px
+    color-mix(in oklch, var(--color-accent-primary) 18%, transparent);
 }
 
 .form-input[readonly] {
@@ -545,7 +546,11 @@ function confirmAddItem(dayIndex: number): void {
   color: var(--color-accent-primary);
 }
 .item-type-badge--meal {
-  background: color-mix(in oklch, var(--color-accent-decorative) 18%, transparent);
+  background: color-mix(
+    in oklch,
+    var(--color-accent-decorative) 18%,
+    transparent
+  );
   color: var(--color-accent-decorative);
 }
 .item-type-badge--transport {

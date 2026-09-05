@@ -187,14 +187,16 @@ describe('RouteComputeService', () => {
   })
 
   it('geocodes missing coordinates and writes them back before computing', async () => {
-    const updateLocation = vi.fn().mockImplementation((itemId, location) => Promise.resolve({
-      id: itemId,
-      day_id: 'day-1',
-      type: 'activity',
-      name: 'Meiji Shrine',
-      sort_order: 0,
-      location,
-    }))
+    const updateLocation = vi.fn().mockImplementation((itemId, location) =>
+      Promise.resolve({
+        id: itemId,
+        day_id: 'day-1',
+        type: 'activity',
+        name: 'Meiji Shrine',
+        sort_order: 0,
+        location,
+      }),
+    )
     const service = new RouteComputeService({
       geocoding: {
         needsGeocoding: vi.fn().mockReturnValue(true),

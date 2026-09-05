@@ -1,41 +1,47 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue'
+import BudgetDashboard from '@/domains/budget/components/BudgetDashboard.vue'
+import BudgetSetupForm from '@/domains/budget/components/BudgetSetupForm.vue'
 
 export interface BudgetCategory {
-  key: string;
-  label: string;
-  spent: number;
-  limit?: number;
-  color?: string; // token var name, e.g. 'var(--color-accent-info)'
+  key: string
+  label: string
+  spent: number
+  limit?: number
+  color?: string // token var name, e.g. 'var(--color-accent-info)'
 }
 
 interface Props {
-  spent: number;
-  limit?: number;
-  currency?: string;
-  categories?: ReadonlyArray<BudgetCategory>;
+  spent: number
+  limit?: number
+  currency?: string
+  categories?: ReadonlyArray<BudgetCategory>
+  tripId?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
   limit: 0,
   currency: 'USD',
   categories: () => [] as ReadonlyArray<BudgetCategory>,
-});
+  tripId: undefined,
+})
+
+const showSetupForm = ref(false)
 
 const totalForRatio = computed(() => {
-  if (props.limit && props.limit > 0) return props.limit;
-  const sum = props.categories.reduce((acc, c) => acc + c.spent, 0);
-  return sum > 0 ? sum : 1;
-});
+  if (props.limit && props.limit > 0) return props.limit
+  const sum = props.categories.reduce((acc, c) => acc + c.spent, 0)
+  return sum > 0 ? sum : 1
+})
 
 const percentOfLimit = computed(() => {
-  if (!props.limit || props.limit <= 0) return null;
-  return Math.min(100, Math.round((props.spent / props.limit) * 100));
-});
+  if (!props.limit || props.limit <= 0) return null
+  return Math.min(100, Math.round((props.spent / props.limit) * 100))
+})
 
 const overLimit = computed(() =>
   props.limit ? props.spent > props.limit : false,
-);
+)
 
 const formatMoney = (value: number): string => {
   try {
@@ -43,41 +49,58 @@ const formatMoney = (value: number): string => {
       style: 'currency',
       currency: props.currency,
       maximumFractionDigits: 0,
-    }).format(value);
+    }).format(value)
   } catch {
-    return `${props.currency} ${Math.round(value)}`;
+    return `${props.currency} ${Math.round(value)}`
   }
-};
+}
 
 const catSpentTotal = computed(() =>
   props.categories.reduce((acc, c) => acc + c.spent, 0),
-);
+)
 
 const categoryRows = computed(() =>
   props.categories.map((cat) => {
-    const denom = props.limit && props.limit > 0 ? props.limit : catSpentTotal.value || 1;
-    const share = Math.min(100, Math.round((cat.spent / denom) * 100));
+    const denom =
+      props.limit && props.limit > 0 ? props.limit : catSpentTotal.value || 1
+    const share = Math.min(100, Math.round((cat.spent / denom) * 100))
     return {
       ...cat,
       share,
       overLimit: cat.limit != null && cat.spent > cat.limit,
       color: cat.color ?? 'var(--color-accent-primary)',
-    };
+    }
   }),
-);
+)
 
 const headProgressColor = computed(() =>
-  overLimit.value ? 'var(--color-accent-danger)' : 'var(--color-accent-primary)',
-);
+  overLimit.value
+    ? 'var(--color-accent-danger)'
+    : 'var(--color-accent-primary)',
+)
 </script>
 
 <template>
-  <section class="budget-tab" aria-label="Budget">
+  <BudgetSetupForm
+    v-if="tripId && showSetupForm"
+    :trip-id="tripId"
+    :home-currency="currency"
+    @saved="showSetupForm = false"
+    @cancel="showSetupForm = false"
+  />
+  <BudgetDashboard
+    v-else-if="tripId"
+    :trip-id="tripId"
+    @setup-clicked="showSetupForm = true"
+  />
+  <section v-else class="budget-tab" aria-label="Budget">
     <header class="budget-tab__head">
       <h2 class="budget-tab__title">Budget</h2>
       <div class="budget-tab__headline">
         <span class="budget-tab__spent mono">{{ formatMoney(spent) }}</span>
-        <span v-if="limit" class="budget-tab__limit mono">/ {{ formatMoney(limit) }}</span>
+        <span v-if="limit" class="budget-tab__limit mono"
+          >/ {{ formatMoney(limit) }}</span
+        >
         <span v-if="percentOfLimit != null" class="budget-tab__pct mono">
           · {{ percentOfLimit }}%
         </span>
@@ -112,12 +135,17 @@ const headProgressColor = computed(() =>
       <ul v-else class="budget-tab__cats">
         <li v-for="cat in categoryRows" :key="cat.key" class="budget-tab__cat">
           <div class="budget-tab__cat-head">
-            <span class="budget-tab__cat-dot" :style="{ background: cat.color }" />
+            <span
+              class="budget-tab__cat-dot"
+              :style="{ background: cat.color }"
+            />
             <span class="budget-tab__cat-label">{{ cat.label }}</span>
             <span class="budget-tab__cat-amount mono">
               {{ formatMoney(cat.spent) }}
               <template v-if="cat.limit != null">
-                <span class="budget-tab__cat-limit">/ {{ formatMoney(cat.limit) }}</span>
+                <span class="budget-tab__cat-limit"
+                  >/ {{ formatMoney(cat.limit) }}</span
+                >
               </template>
             </span>
           </div>
@@ -132,7 +160,9 @@ const headProgressColor = computed(() =>
               class="budget-tab__cat-fill"
               :style="{
                 width: `${cat.share}%`,
-                background: cat.overLimit ? 'var(--color-accent-danger)' : cat.color,
+                background: cat.overLimit
+                  ? 'var(--color-accent-danger)'
+                  : cat.color,
               }"
             />
           </div>

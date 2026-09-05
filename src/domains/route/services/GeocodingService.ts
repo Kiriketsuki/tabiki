@@ -4,7 +4,12 @@ import type { Coordinates } from '@/domains/route/services/HaversineService'
 import { OrsClient } from '@/domains/route/services/OrsClient'
 
 export class GeocodingService {
-  constructor(private readonly orsClient: Pick<OrsClient, 'geocodeSearch'> = new OrsClient()) {}
+  constructor(
+    private readonly orsClient: Pick<
+      OrsClient,
+      'geocodeSearch'
+    > = new OrsClient(),
+  ) {}
 
   buildQuery(item: PersistedItem): string | null {
     const locationName = item.location?.name?.trim()

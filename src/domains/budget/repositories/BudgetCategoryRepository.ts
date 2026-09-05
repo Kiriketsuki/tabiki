@@ -1,7 +1,10 @@
 import { BaseRepository } from '@/shared/db/BaseRepository'
 import type { SqliteAdapterRow } from '@/shared/db/SqliteAdapter'
 import type { PersistedBudgetCategory } from '@/domains/budget/models/persisted'
-import { isBudgetCategory, type BudgetCategory } from '@/domains/budget/models/budget-types'
+import {
+  isBudgetCategory,
+  type BudgetCategory,
+} from '@/domains/budget/models/budget-types'
 
 export class BudgetCategoryRepository extends BaseRepository<PersistedBudgetCategory> {
   readonly tableName = 'budget_categories'
@@ -21,7 +24,9 @@ export class BudgetCategoryRepository extends BaseRepository<PersistedBudgetCate
     return {
       id: row['id'] as string,
       plan_id: row['plan_id'] as string,
-      category: isBudgetCategory(category) ? category : ('misc' as BudgetCategory),
+      category: isBudgetCategory(category)
+        ? category
+        : ('misc' as BudgetCategory),
       allocated_amount: (row['allocated_amount'] as number) ?? 0,
       currency: (row['currency'] as string) ?? 'USD',
     }

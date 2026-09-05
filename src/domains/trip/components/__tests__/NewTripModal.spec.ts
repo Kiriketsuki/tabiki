@@ -62,12 +62,14 @@ describe('NewTripModal', () => {
     await textInputs[2].trigger('keydown', { key: 'Enter' })
     await wrapper.find('form').trigger('submit.prevent')
 
-    expect(wrapper.emitted('submit')).toEqual([[
-      {
-        name: 'Kyoto Winter',
-        start_date: '2026-06-10',
-        end_date: '2026-06-14',
-      },
-    ]])
+    expect(wrapper.emitted('submit')).toEqual([
+      [
+        {
+          name: 'Kyoto Winter',
+          start_date: '2026-06-10',
+          end_date: '2026-06-14',
+        },
+      ],
+    ])
   })
 })

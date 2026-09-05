@@ -163,13 +163,14 @@ export class TripRepository extends BaseRepository<PersistedTrip> {
       ),
       pins: pinRows.map((row) => pinFromRow(row)),
       tags: tagRows.map((r) => r['tag'] as string),
-      ...await this.loadBudget(slug),
+      ...(await this.loadBudget(slug)),
     }
   }
 
-  private async loadBudget(
-    tripId: string,
-  ): Promise<{ budget_plan?: PersistedBudgetPlan; budget_categories?: readonly PersistedBudgetCategory[] }> {
+  private async loadBudget(tripId: string): Promise<{
+    budget_plan?: PersistedBudgetPlan
+    budget_categories?: readonly PersistedBudgetCategory[]
+  }> {
     const planRows = await this.db.execute(
       `SELECT * FROM budget_plans WHERE trip_id = ? LIMIT 1`,
       [tripId],
@@ -275,7 +276,9 @@ function budgetCategoryFromRow(row: SqliteAdapterRow): PersistedBudgetCategory {
   return {
     id: row['id'] as string,
     plan_id: row['plan_id'] as string,
-    category: isBudgetCategory(rawCategory) ? rawCategory : ('misc' as BudgetCategory),
+    category: isBudgetCategory(rawCategory)
+      ? rawCategory
+      : ('misc' as BudgetCategory),
     allocated_amount: row['allocated_amount'] as number,
     currency: row['currency'] as string,
   }

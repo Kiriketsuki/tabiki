@@ -1,83 +1,83 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import type { PersistedItem } from '../models/persisted';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import type { PersistedItem } from '../models/persisted'
 
 interface BookingRef {
-  id: string;
-  label: string;
-  type?: string;
+  id: string
+  label: string
+  type?: string
 }
 
 interface Props {
-  item: PersistedItem;
-  anchor: HTMLElement | null;
-  bookings?: ReadonlyArray<BookingRef>;
+  item: PersistedItem
+  anchor: HTMLElement | null
+  bookings?: ReadonlyArray<BookingRef>
 }
 
 const props = withDefaults(defineProps<Props>(), {
   bookings: () => [] as ReadonlyArray<BookingRef>,
-});
+})
 
 const emit = defineEmits<{
-  (e: 'close'): void;
-  (e: 'delete', id: string): void;
-  (e: 'move', id: string): void;
-  (e: 'schedule', id: string): void;
-  (e: 'editNotes', id: string): void;
-}>();
+  (e: 'close'): void
+  (e: 'delete', id: string): void
+  (e: 'move', id: string): void
+  (e: 'schedule', id: string): void
+  (e: 'editNotes', id: string): void
+}>()
 
-const popoverEl = ref<HTMLElement | null>(null);
+const popoverEl = ref<HTMLElement | null>(null)
 
-const position = ref({ top: 0, left: 0, width: 320 });
+const position = ref({ top: 0, left: 0, width: 320 })
 
 const updatePosition = () => {
-  const anchor = props.anchor;
-  if (!anchor) return;
-  const rect = anchor.getBoundingClientRect();
-  const vw = window.innerWidth;
-  const width = Math.min(360, vw - 24);
-  const left = Math.max(12, Math.min(vw - width - 12, rect.left));
-  const top = rect.bottom + 8;
-  position.value = { top, left, width };
-};
+  const anchor = props.anchor
+  if (!anchor) return
+  const rect = anchor.getBoundingClientRect()
+  const vw = window.innerWidth
+  const width = Math.min(360, vw - 24)
+  const left = Math.max(12, Math.min(vw - width - 12, rect.left))
+  const top = rect.bottom + 8
+  position.value = { top, left, width }
+}
 
 const handleKey = (event: KeyboardEvent) => {
-  if (event.key === 'Escape') emit('close');
-};
+  if (event.key === 'Escape') emit('close')
+}
 
 const handleClickOutside = (event: MouseEvent) => {
-  const el = popoverEl.value;
-  if (!el) return;
-  if (el.contains(event.target as Node)) return;
-  if (props.anchor && props.anchor.contains(event.target as Node)) return;
-  emit('close');
-};
+  const el = popoverEl.value
+  if (!el) return
+  if (el.contains(event.target as Node)) return
+  if (props.anchor && props.anchor.contains(event.target as Node)) return
+  emit('close')
+}
 
 onMounted(() => {
-  updatePosition();
-  window.addEventListener('resize', updatePosition);
-  window.addEventListener('scroll', updatePosition, true);
-  window.addEventListener('keydown', handleKey);
-  window.addEventListener('mousedown', handleClickOutside);
-});
+  updatePosition()
+  window.addEventListener('resize', updatePosition)
+  window.addEventListener('scroll', updatePosition, true)
+  window.addEventListener('keydown', handleKey)
+  window.addEventListener('mousedown', handleClickOutside)
+})
 
 onBeforeUnmount(() => {
-  window.removeEventListener('resize', updatePosition);
-  window.removeEventListener('scroll', updatePosition, true);
-  window.removeEventListener('keydown', handleKey);
-  window.removeEventListener('mousedown', handleClickOutside);
-});
+  window.removeEventListener('resize', updatePosition)
+  window.removeEventListener('scroll', updatePosition, true)
+  window.removeEventListener('keydown', handleKey)
+  window.removeEventListener('mousedown', handleClickOutside)
+})
 
 const coordLabel = computed(() => {
-  const loc = props.item.location;
-  if (!loc) return null;
-  const lat = typeof loc.lat === 'number' ? loc.lat.toFixed(4) : null;
-  const lng = typeof loc.lng === 'number' ? loc.lng.toFixed(4) : null;
-  if (!lat || !lng) return null;
-  return `${lat}, ${lng}`;
-});
+  const loc = props.item.location
+  if (!loc) return null
+  const lat = typeof loc.lat === 'number' ? loc.lat.toFixed(4) : null
+  const lng = typeof loc.lng === 'number' ? loc.lng.toFixed(4) : null
+  if (!lat || !lng) return null
+  return `${lat}, ${lng}`
+})
 
-const placeLabel = computed(() => props.item.location?.name ?? null);
+const placeLabel = computed(() => props.item.location?.name ?? null)
 </script>
 
 <template>
@@ -118,7 +118,8 @@ const placeLabel = computed(() => props.item.location?.name ?? null);
         <template v-if="item.time_start">
           <dt>Time</dt>
           <dd class="mono">
-            {{ item.time_start }}<template v-if="item.time_end"> → {{ item.time_end }}</template>
+            {{ item.time_start
+            }}<template v-if="item.time_end"> → {{ item.time_end }}</template>
           </dd>
         </template>
       </dl>
@@ -127,7 +128,9 @@ const placeLabel = computed(() => props.item.location?.name ?? null);
         <h4>Attached bookings</h4>
         <ul>
           <li v-for="b in bookings" :key="b.id">
-            <span v-if="b.type" class="item-popover__booking-type">{{ b.type }}</span>
+            <span v-if="b.type" class="item-popover__booking-type">{{
+              b.type
+            }}</span>
             {{ b.label }}
           </li>
         </ul>
@@ -139,13 +142,25 @@ const placeLabel = computed(() => props.item.location?.name ?? null);
       </section>
 
       <footer class="item-popover__actions">
-        <button type="button" class="btn btn--ghost" @click="emit('schedule', item.id)">
+        <button
+          type="button"
+          class="btn btn--ghost"
+          @click="emit('schedule', item.id)"
+        >
           Reschedule
         </button>
-        <button type="button" class="btn btn--ghost" @click="emit('move', item.id)">
+        <button
+          type="button"
+          class="btn btn--ghost"
+          @click="emit('move', item.id)"
+        >
           Move day
         </button>
-        <button type="button" class="btn btn--danger" @click="emit('delete', item.id)">
+        <button
+          type="button"
+          class="btn btn--danger"
+          @click="emit('delete', item.id)"
+        >
           Delete
         </button>
       </footer>
@@ -310,6 +325,10 @@ const placeLabel = computed(() => props.item.location?.name ?? null);
 }
 
 .btn--danger:hover {
-  background: color-mix(in oklch, var(--color-accent-danger) 10%, var(--color-surface));
+  background: color-mix(
+    in oklch,
+    var(--color-accent-danger) 10%,
+    var(--color-surface)
+  );
 }
 </style>

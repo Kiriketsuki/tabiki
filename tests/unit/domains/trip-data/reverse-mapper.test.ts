@@ -163,9 +163,7 @@ describe('reverseMapTrip()', () => {
     expect(result).toHaveLength(1)
     expect(result[0].item_ids).toEqual(['visit-temple'])
     expect(result[0].attachments).toHaveLength(1)
-    expect(result[0].attachments?.[0].filename).toBe(
-      'ana-confirmation.pdf',
-    )
+    expect(result[0].attachments?.[0].filename).toBe('ana-confirmation.pdf')
   })
 
   it('injects tags when tags.length > 0', () => {

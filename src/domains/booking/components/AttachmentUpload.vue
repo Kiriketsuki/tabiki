@@ -2,16 +2,19 @@
 import { ref } from 'vue'
 import type { PersistedBookingAttachment } from '@/domains/booking/models/persisted'
 
-const props = withDefaults(defineProps<{
-  kind: PersistedBookingAttachment['kind']
-  label?: string
-  accept?: string
-  capture?: 'user' | 'environment'
-}>(), {
-  label: 'Attach File',
-  accept: '*/*',
-  capture: undefined,
-})
+const props = withDefaults(
+  defineProps<{
+    kind: PersistedBookingAttachment['kind']
+    label?: string
+    accept?: string
+    capture?: 'user' | 'environment'
+  }>(),
+  {
+    label: 'Attach File',
+    accept: '*/*',
+    capture: undefined,
+  },
+)
 
 const emit = defineEmits<{
   select: [file: File]

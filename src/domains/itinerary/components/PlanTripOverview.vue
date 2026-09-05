@@ -39,7 +39,9 @@ const emit = defineEmits<{
       <header class="plan-trip-overview__head">
         <span class="plan-trip-overview__label">{{ day.label }}</span>
         <span class="plan-trip-overview__date mono">{{ day.dateISO }}</span>
-        <span class="plan-trip-overview__count mono">{{ day.items.length }} items</span>
+        <span class="plan-trip-overview__count mono"
+          >{{ day.items.length }} items</span
+        >
       </header>
       <div class="plan-trip-overview__strip">
         <DayInkStrip

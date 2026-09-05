@@ -33,7 +33,7 @@ function onAmountInput(event: Event) {
   <div class="flex items-center gap-3">
     <label
       class="w-36 shrink-0 text-sm font-medium"
-      style="color: var(--color-ink); font-family: var(--font-body);"
+      style="color: var(--color-ink); font-family: var(--font-body)"
     >
       {{ CATEGORY_LABELS[props.category] }}
     </label>

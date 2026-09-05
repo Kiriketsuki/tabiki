@@ -71,7 +71,10 @@ function formatDate(date: string): string {
       <div class="flex flex-col gap-[var(--space-2)]">
         <div
           class="mb-[var(--space-1)] text-[length:var(--text-sm)] font-semibold"
-          style="color: var(--color-accent-decorative); font-family: var(--font-body)"
+          style="
+            color: var(--color-accent-decorative);
+            font-family: var(--font-body);
+          "
         >
           Incoming
         </div>

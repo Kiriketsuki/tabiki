@@ -76,16 +76,23 @@ function item(
   }
 }
 
-function makeRoute(candidate: {
-  readonly trip_id: string
-  readonly from_day_id: string
-  readonly to_day_id: string
-  readonly from_item: PersistedItem
-  readonly to_item: PersistedItem
-  readonly cross_day: boolean
-}, mode: PersistedRoute['mode'] = 'drive'): PersistedRoute {
+function makeRoute(
+  candidate: {
+    readonly trip_id: string
+    readonly from_day_id: string
+    readonly to_day_id: string
+    readonly from_item: PersistedItem
+    readonly to_item: PersistedItem
+    readonly cross_day: boolean
+  },
+  mode: PersistedRoute['mode'] = 'drive',
+): PersistedRoute {
   return {
-    id: makeRouteId(candidate.trip_id, candidate.from_item.id, candidate.to_item.id),
+    id: makeRouteId(
+      candidate.trip_id,
+      candidate.from_item.id,
+      candidate.to_item.id,
+    ),
     trip_id: candidate.trip_id,
     from_item_id: candidate.from_item.id,
     to_item_id: candidate.to_item.id,
@@ -127,9 +134,7 @@ function makeInMemoryRouteRepository(initial: readonly PersistedRoute[] = []) {
     }),
     markStale: vi.fn((ids: readonly string[], stale: boolean) => {
       routes = routes.map((route) =>
-        ids.includes(route.id)
-          ? { ...route, stale }
-          : route,
+        ids.includes(route.id) ? { ...route, stale } : route,
       )
       return Promise.resolve()
     }),
@@ -193,9 +198,9 @@ describe('buildRouteCandidates', () => {
     expect(candidates).toHaveLength(2)
     expect(candidates[0].from_item.id).toBe('tokyo-station')
     expect(candidates[0].to_item.id).toBe('kyoto-station')
-    expect(candidates[0].transport_items.map((transport) => transport.id)).toEqual([
-      'shinkansen',
-    ])
+    expect(
+      candidates[0].transport_items.map((transport) => transport.id),
+    ).toEqual(['shinkansen'])
     expect(candidates[0].cross_day).toBe(false)
     expect(candidates[1].from_item.id).toBe('kyoto-station')
     expect(candidates[1].to_item.id).toBe('fushimi-inari')
@@ -235,9 +240,15 @@ describe('useRouteLayerStore', () => {
 
     await context.loadTrip(
       'japan-2026',
-      vi.fn().mockResolvedValue(
-        makeFullTrip([item('item-1', 0), item('item-2', 1), item('item-3', 2)]),
-      ),
+      vi
+        .fn()
+        .mockResolvedValue(
+          makeFullTrip([
+            item('item-1', 0),
+            item('item-2', 1),
+            item('item-3', 2),
+          ]),
+        ),
     )
 
     await flushWatchers()
@@ -340,9 +351,15 @@ describe('useRouteLayerStore', () => {
 
     await context.loadTrip(
       'japan-2026',
-      vi.fn().mockResolvedValue(
-        makeFullTrip([item('item-1', 0), item('item-2', 1), item('item-3', 2)]),
-      ),
+      vi
+        .fn()
+        .mockResolvedValue(
+          makeFullTrip([
+            item('item-1', 0),
+            item('item-2', 1),
+            item('item-3', 2),
+          ]),
+        ),
     )
 
     await flushWatchers()
@@ -361,24 +378,48 @@ describe('useRouteLayerStore', () => {
       vi
         .fn()
         .mockResolvedValueOnce(
-          makeFullTrip([item('item-1', 0), item('item-3', 1), item('item-2', 2)]),
+          makeFullTrip([
+            item('item-1', 0),
+            item('item-3', 1),
+            item('item-2', 2),
+          ]),
         )
         .mockResolvedValueOnce(
-          makeFullTrip([item('item-2', 0), item('item-1', 1), item('item-3', 2)]),
+          makeFullTrip([
+            item('item-2', 0),
+            item('item-1', 1),
+            item('item-3', 2),
+          ]),
         )
         .mockResolvedValueOnce(
-          makeFullTrip([item('item-1', 0), item('item-3', 1), item('item-2', 2)]),
+          makeFullTrip([
+            item('item-1', 0),
+            item('item-3', 1),
+            item('item-2', 2),
+          ]),
         ),
     )
     await context.refresh(
-      vi.fn().mockResolvedValue(
-        makeFullTrip([item('item-2', 0), item('item-1', 1), item('item-3', 2)]),
-      ),
+      vi
+        .fn()
+        .mockResolvedValue(
+          makeFullTrip([
+            item('item-2', 0),
+            item('item-1', 1),
+            item('item-3', 2),
+          ]),
+        ),
     )
     await context.refresh(
-      vi.fn().mockResolvedValue(
-        makeFullTrip([item('item-1', 0), item('item-3', 1), item('item-2', 2)]),
-      ),
+      vi
+        .fn()
+        .mockResolvedValue(
+          makeFullTrip([
+            item('item-1', 0),
+            item('item-3', 1),
+            item('item-2', 2),
+          ]),
+        ),
     )
 
     await flushWatchers()
@@ -410,7 +451,10 @@ describe('useRouteLayerStore', () => {
       Promise.resolve({
         kind: 'route' as const,
         route: {
-          ...makeRoute(candidate, existingRoute?.mode_override ? existingRoute.mode : 'drive'),
+          ...makeRoute(
+            candidate,
+            existingRoute?.mode_override ? existingRoute.mode : 'drive',
+          ),
           mode_override: existingRoute?.mode_override ?? false,
         },
         updated_items: [],
@@ -427,9 +471,11 @@ describe('useRouteLayerStore', () => {
 
     await context.loadTrip(
       'japan-2026',
-      vi.fn().mockResolvedValue(
-        makeFullTrip([item('item-1', 0), item('item-2', 1)]),
-      ),
+      vi
+        .fn()
+        .mockResolvedValue(
+          makeFullTrip([item('item-1', 0), item('item-2', 1)]),
+        ),
     )
 
     await flushWatchers()
@@ -466,9 +512,11 @@ describe('useRouteLayerStore', () => {
 
     await context.loadTrip(
       'japan-2026',
-      vi.fn().mockResolvedValue(
-        makeFullTrip([item('item-1', 0), item('item-2', 1)]),
-      ),
+      vi
+        .fn()
+        .mockResolvedValue(
+          makeFullTrip([item('item-1', 0), item('item-2', 1)]),
+        ),
     )
 
     await flushWatchers()
@@ -480,9 +528,11 @@ describe('useRouteLayerStore', () => {
 
     // Trigger a context refresh with identical items — no routes need recomputing
     await context.refresh(
-      vi.fn().mockResolvedValue(
-        makeFullTrip([item('item-1', 0), item('item-2', 1)]),
-      ),
+      vi
+        .fn()
+        .mockResolvedValue(
+          makeFullTrip([item('item-1', 0), item('item-2', 1)]),
+        ),
     )
 
     await flushWatchers()

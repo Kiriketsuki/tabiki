@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils'
 import SheetPlanTab from '../SheetPlanTab.vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
+import type { PersistedPin } from '@/domains/map/models/persisted'
 
 function makeDay(id: string, dayNumber: number): PersistedDay {
   return {
@@ -13,6 +14,20 @@ function makeDay(id: string, dayNumber: number): PersistedDay {
     day_number: dayNumber,
     title: `Day ${dayNumber}`,
     body: '',
+  }
+}
+
+function makePin(id: string): PersistedPin {
+  return {
+    id,
+    trip_id: 'trip-1',
+    source: 'user',
+    day_id: null,
+    sort_order: null,
+    location: { lat: 0, lng: 0, name: 'Test' },
+    poi_data: null,
+    created_at: '2026-04-24T00:00:00Z',
+    updated_at: '2026-04-24T00:00:00Z',
   }
 }
 
@@ -67,7 +82,30 @@ vi.mock('../DayList.vue', () => ({
 vi.mock('../PlanHourColumn.vue', () => ({
   DEFAULT_HOUR_START: 6,
   DEFAULT_HOUR_END: 22,
-  default: { name: 'PlanHourColumn', props: ['day'], template: '<div data-testid="hour-column">{{ day?.id }}</div>' },
+  default: {
+    name: 'PlanHourColumn',
+    props: ['day'],
+    template: '<div data-testid="hour-column">{{ day?.id }}</div>',
+  },
+}))
+
+vi.mock('../UnscheduledSwimlane.vue', () => ({
+  default: {
+    name: 'UnscheduledSwimlane',
+    props: ['pins', 'days', 'assigningPinId'],
+    emits: ['assign'],
+    template: `
+      <div data-testid="unscheduled-swimlane">
+        <button
+          type="button"
+          data-testid="assign-pin"
+          @click="$emit('assign', { pin: pins[0], dayId: 'day-1' })"
+        >
+          Assign
+        </button>
+      </div>
+    `,
+  },
 }))
 
 vi.mock('../PlanTripOverview.vue', () => ({
@@ -155,8 +193,12 @@ describe('SheetPlanTab', () => {
       },
     })
 
-    expect(wrapper.get('[data-testid="day-list"]').attributes('data-is-adding-day')).toBe('true')
-    expect(wrapper.get('[data-testid="add-day"]').attributes('disabled')).toBeDefined()
+    expect(
+      wrapper.get('[data-testid="day-list"]').attributes('data-is-adding-day'),
+    ).toBe('true')
+    expect(
+      wrapper.get('[data-testid="add-day"]').attributes('disabled'),
+    ).toBeDefined()
 
     await wrapper.get('[data-testid="add-day"]').trigger('click')
 
@@ -175,6 +217,62 @@ describe('SheetPlanTab', () => {
     await wrapper.get('.plan-tab__scrubber-toggle').trigger('click')
     await wrapper.findAll('.plan-tab__zoom-btn')[0].trigger('click')
 
-    expect(wrapper.get('.plan-tab__hour-empty-btn').attributes('disabled')).toBeDefined()
+    expect(
+      wrapper.get('.plan-tab__hour-empty-btn').attributes('disabled'),
+    ).toBeDefined()
+  })
+
+  it('shows inline empty state when no itinerary items and no unscheduled pins', () => {
+    const wrapper = mount(SheetPlanTab, {
+      props: {
+        days: [makeDay('day-1', 1)],
+        itemsByDayId: new Map([['day-1', []]]),
+        unscheduledPins: [],
+      },
+    })
+
+    const emptyState = wrapper.find('.plan-tab__inline-empty')
+    expect(emptyState.exists()).toBe(true)
+    expect(emptyState.text()).toContain('Drop a pin')
+  })
+
+  it('hides inline empty state when unscheduled pins exist', () => {
+    const wrapper = mount(SheetPlanTab, {
+      props: {
+        days: [makeDay('day-1', 1)],
+        itemsByDayId: new Map([['day-1', []]]),
+        unscheduledPins: [makePin('pin-1')],
+      },
+    })
+
+    expect(wrapper.find('.plan-tab__inline-empty').exists()).toBe(false)
+  })
+
+  it('hides inline empty state when itinerary items exist', () => {
+    const wrapper = mount(SheetPlanTab, {
+      props: {
+        days: [makeDay('day-1', 1)],
+        itemsByDayId: new Map([['day-1', [makeItem('item-1', 'day-1', 0)]]]),
+        unscheduledPins: [],
+      },
+    })
+
+    expect(wrapper.find('.plan-tab__inline-empty').exists()).toBe(false)
+  })
+
+  it('forwards assign from UnscheduledSwimlane as assignPin', async () => {
+    const wrapper = mount(SheetPlanTab, {
+      props: {
+        days: [makeDay('day-1', 1)],
+        itemsByDayId: new Map([['day-1', []]]),
+        unscheduledPins: [makePin('pin-1')],
+      },
+    })
+
+    await wrapper.get('[data-testid="assign-pin"]').trigger('click')
+
+    expect(wrapper.emitted('assignPin')).toEqual([
+      [{ pin: makePin('pin-1'), dayId: 'day-1' }],
+    ])
   })
 })

@@ -67,7 +67,10 @@ const scheduledItems = computed<PositionedItem[]>(() => {
     const clampStart = Math.max(props.dayStart, Math.min(props.dayEnd, start))
     const clampEnd = Math.max(props.dayStart, Math.min(props.dayEnd, end))
     const top = (clampStart - props.dayStart) * PX_PER_HOUR + GRID_TOP
-    const height = Math.max(PX_PER_HOUR * 0.4, (clampEnd - clampStart) * PX_PER_HOUR)
+    const height = Math.max(
+      PX_PER_HOUR * 0.4,
+      (clampEnd - clampStart) * PX_PER_HOUR,
+    )
     out.push({ item, top, height })
   }
   return out
@@ -118,10 +121,14 @@ const hourLabels = computed(() => {
 
 const categoryColor = (category?: string): string => {
   const c = (category ?? '').toLowerCase()
-  if (c.includes('transport') || c.includes('transit')) return 'var(--color-accent-info)'
-  if (c.includes('lodging') || c.includes('hotel') || c.includes('stay')) return 'var(--color-accent-decorative)'
-  if (c.includes('food') || c.includes('meal') || c.includes('eat')) return 'var(--color-accent-primary)'
-  if (c.includes('hike') || c.includes('outdoor') || c.includes('trail')) return 'var(--color-accent-success)'
+  if (c.includes('transport') || c.includes('transit'))
+    return 'var(--color-accent-info)'
+  if (c.includes('lodging') || c.includes('hotel') || c.includes('stay'))
+    return 'var(--color-accent-decorative)'
+  if (c.includes('food') || c.includes('meal') || c.includes('eat'))
+    return 'var(--color-accent-primary)'
+  if (c.includes('hike') || c.includes('outdoor') || c.includes('trail'))
+    return 'var(--color-accent-success)'
   return 'var(--color-accent-primary)'
 }
 </script>
@@ -133,7 +140,10 @@ const categoryColor = (category?: string): string => {
       <span class="plan-hour-column__date mono">{{ day.dateISO }}</span>
     </header>
 
-    <div class="plan-hour-column__grid" :style="{ height: `${gridHeight + GRID_TOP}px` }">
+    <div
+      class="plan-hour-column__grid"
+      :style="{ height: `${gridHeight + GRID_TOP}px` }"
+    >
       <!-- Hour lines -->
       <div
         v-for="tick in hourLabels"
@@ -160,14 +170,22 @@ const categoryColor = (category?: string): string => {
         @click="emit('selectItem', pos.item.id)"
       >
         <span class="plan-hour-column__item-name">{{ pos.item.name }}</span>
-        <span v-if="pos.item.time_start" class="plan-hour-column__item-time mono">
-          {{ pos.item.time_start }}{{ pos.item.time_end ? ` – ${pos.item.time_end}` : '' }}
+        <span
+          v-if="pos.item.time_start"
+          class="plan-hour-column__item-time mono"
+        >
+          {{ pos.item.time_start
+          }}{{ pos.item.time_end ? ` – ${pos.item.time_end}` : '' }}
         </span>
       </button>
     </div>
 
     <!-- Unscheduled bucket -->
-    <section v-if="unscheduledItems.length > 0" class="plan-hour-column__unscheduled" aria-label="Unscheduled items">
+    <section
+      v-if="unscheduledItems.length > 0"
+      class="plan-hour-column__unscheduled"
+      aria-label="Unscheduled items"
+    >
       <h4 class="plan-hour-column__unscheduled-title">Unscheduled</h4>
       <ul class="plan-hour-column__unscheduled-list">
         <li
@@ -180,12 +198,15 @@ const categoryColor = (category?: string): string => {
             class="plan-hour-column__unscheduled-btn"
             @click="emit('selectItem', entry.item.id)"
           >
-            <span class="plan-hour-column__unscheduled-name">{{ entry.item.name }}</span>
+            <span class="plan-hour-column__unscheduled-name">{{
+              entry.item.name
+            }}</span>
             <span
               class="plan-hour-column__unscheduled-reason"
               :data-reason="entry.reason"
               :title="REASON_LABEL[entry.reason]"
-            >{{ REASON_LABEL[entry.reason] }}</span>
+              >{{ REASON_LABEL[entry.reason] }}</span
+            >
           </button>
         </li>
       </ul>
@@ -263,7 +284,11 @@ const categoryColor = (category?: string): string => {
   padding: 4px 10px;
   border: 0;
   border-left: 3px solid var(--item-color, var(--color-accent-primary));
-  background: color-mix(in oklch, var(--item-color, var(--color-accent-primary)) 8%, var(--color-surface));
+  background: color-mix(
+    in oklch,
+    var(--item-color, var(--color-accent-primary)) 8%,
+    var(--color-surface)
+  );
   border-radius: var(--radius-stamp);
   cursor: pointer;
   text-align: left;
@@ -273,7 +298,11 @@ const categoryColor = (category?: string): string => {
 }
 
 .plan-hour-column__item:hover {
-  background: color-mix(in oklch, var(--item-color, var(--color-accent-primary)) 14%, var(--color-surface));
+  background: color-mix(
+    in oklch,
+    var(--item-color, var(--color-accent-primary)) 14%,
+    var(--color-surface)
+  );
 }
 
 .plan-hour-column__item:focus-visible {

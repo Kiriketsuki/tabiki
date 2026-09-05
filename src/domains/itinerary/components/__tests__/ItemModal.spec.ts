@@ -29,7 +29,10 @@ vi.mock('@/domains/itinerary/composables/use-item-crud', () => ({
 }))
 
 const mockItemsByDayId = new Map<string, readonly PersistedItem[]>()
-const mockBookingLinksByItemId = new Map<string, readonly { booking_id: string; item_id: string }[]>()
+const mockBookingLinksByItemId = new Map<
+  string,
+  readonly { booking_id: string; item_id: string }[]
+>()
 const mockReplaceLinkedItems = vi.fn()
 const mockBookings: PersistedBooking[] = []
 const mockDestinations: PersistedDestination[] = []
@@ -97,7 +100,10 @@ function makeDestination(
   }
 }
 
-const defaultDays: readonly PersistedDay[] = [makeDay(), makeDay({ id: 'day-2', day_number: 2, title: 'Kyoto' })]
+const defaultDays: readonly PersistedDay[] = [
+  makeDay(),
+  makeDay({ id: 'day-2', day_number: 2, title: 'Kyoto' }),
+]
 
 function mountModal(props: {
   item?: PersistedItem | null
@@ -265,7 +271,9 @@ describe('ItemModal', () => {
 
     await wrapper.find('button.bg-indigo-600').trigger('click')
     await wrapper.find('select').setValue('day-2')
-    await wrapper.find('input[placeholder="Item name"]').setValue('Visit temple moved')
+    await wrapper
+      .find('input[placeholder="Item name"]')
+      .setValue('Visit temple moved')
     await wrapper.find('button.bg-indigo-600').trigger('click')
 
     expect(mockUpdateItem).toHaveBeenCalledWith(
@@ -382,7 +390,9 @@ describe('ItemModal', () => {
     await picker.setValue('destination-2')
 
     const locationInput = wrapper.get('[data-testid="location-input"]')
-    expect((locationInput.element as HTMLInputElement).value).toBe('Tokyo Tower')
+    expect((locationInput.element as HTMLInputElement).value).toBe(
+      'Tokyo Tower',
+    )
   })
 
   it('does not wipe a manual location when the picker is cleared', async () => {
@@ -437,7 +447,9 @@ describe('ItemModal', () => {
     await wrapper.find('button.bg-indigo-600').trigger('click')
 
     // Make a change so save is enabled
-    await wrapper.find('input[placeholder="Item name"]').setValue('Updated name')
+    await wrapper
+      .find('input[placeholder="Item name"]')
+      .setValue('Updated name')
 
     // Set error ref as the composable would
     mockError.value = 'Failed to update item'
@@ -463,7 +475,9 @@ describe('ItemModal', () => {
 
     // Transition to editor
     await wrapper.find('button.bg-indigo-600').trigger('click')
-    await wrapper.find('input[placeholder="Item name"]').setValue('Updated name')
+    await wrapper
+      .find('input[placeholder="Item name"]')
+      .setValue('Updated name')
 
     // Set error and trigger save failure
     mockError.value = 'Failed to update item'

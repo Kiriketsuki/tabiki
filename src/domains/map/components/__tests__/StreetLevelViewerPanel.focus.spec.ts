@@ -53,7 +53,8 @@ describe('StreetLevelViewerPanel focus management', () => {
     await wrapper.setProps({ visible: true } as any)
     await nextTick()
     await nextTick()
-    const panel = wrapper.find('[data-testid="street-level-viewer-panel"]').element as HTMLElement
+    const panel = wrapper.find('[data-testid="street-level-viewer-panel"]')
+      .element as HTMLElement
     expect(document.activeElement).toBe(panel)
     wrapper.unmount()
   })

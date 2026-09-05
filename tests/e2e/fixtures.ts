@@ -1,15 +1,12 @@
 import { test as base, type Page } from '@playwright/test'
-import {
-  installSeededDb,
-  type SeedData,
-} from '@test/helpers/seeded-db'
+import { installSeededDb, type SeedData } from '@test/helpers/seeded-db'
 export { expect } from '@playwright/test'
 
 // ---------------------------------------------------------------------------
 // Test seed: japan-2026 trip with five seeded days for cards, list mode, and CRUD flows
 // ---------------------------------------------------------------------------
 
-const SEED: SeedData = {
+export const SEED: SeedData = {
   trips: [
     {
       id: 'japan-2026',
@@ -24,6 +21,71 @@ const SEED: SeedData = {
       created_at: '2026-01-01T00:00:00Z',
       updated_at: '2026-01-01T00:00:00Z',
     },
+    {
+      id: 'london-2025',
+      format_version: '1.0',
+      name: 'London 2025',
+      start_date: '2025-08-10',
+      end_date: '2025-08-16',
+      home_currency: 'GBP',
+      status: 'completed',
+      body: '',
+      extra_fields: null,
+      created_at: '2025-01-01T00:00:00Z',
+      updated_at: '2025-01-01T00:00:00Z',
+    },
+    {
+      id: 'california-2027',
+      format_version: '1.0',
+      name: 'California 2027',
+      start_date: '2027-03-05',
+      end_date: '2027-03-12',
+      home_currency: 'USD',
+      status: 'active',
+      body: '',
+      extra_fields: null,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    },
+  ],
+  destinations: [
+    {
+      id: 'destination-tokyo',
+      trip_id: 'japan-2026',
+      name: 'Tokyo',
+      lat: 35.6762,
+      lng: 139.6503,
+      country: 'Japan',
+      sort_order: 0,
+      extra_fields: null,
+    },
+    {
+      id: 'destination-london',
+      trip_id: 'london-2025',
+      name: 'London',
+      lat: 51.5072,
+      lng: -0.1276,
+      country: 'United Kingdom',
+      sort_order: 0,
+      extra_fields: null,
+    },
+    {
+      id: 'destination-california',
+      trip_id: 'california-2027',
+      name: 'San Francisco',
+      lat: 37.7749,
+      lng: -122.4194,
+      country: 'United States',
+      sort_order: 0,
+      extra_fields: null,
+    },
+  ],
+  trip_tags: [
+    { trip_id: 'japan-2026', tag: 'food' },
+    { trip_id: 'japan-2026', tag: 'road-trip' },
+    { trip_id: 'london-2025', tag: 'city' },
+    { trip_id: 'london-2025', tag: 'road-trip' },
+    { trip_id: 'california-2027', tag: 'city' },
   ],
   days: [
     {
@@ -331,13 +393,19 @@ const SEED: SeedData = {
 // ---------------------------------------------------------------------------
 
 interface Fixtures {
-  /** Page with mock in-memory DB pre-seeded with the japan-2026 trip. */
+  /** Page with mock in-memory DB pre-seeded with the Epic 10 trip set. */
   seededPage: Page
+  /** Page with the same mock DB adapter and no persisted trips. */
+  emptyPage: Page
 }
 
 export const test = base.extend<Fixtures>({
   seededPage: async ({ page }, use) => {
     await installSeededDb(page, SEED)
+    await use(page)
+  },
+  emptyPage: async ({ page }, use) => {
+    await installSeededDb(page, {})
     await use(page)
   },
 })

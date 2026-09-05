@@ -103,10 +103,10 @@ export class OrsClient {
     const geometry = feature?.geometry
 
     if (
-      typeof distance !== 'number'
-      || typeof duration !== 'number'
-      || geometry?.type !== 'LineString'
-      || !Array.isArray(geometry.coordinates)
+      typeof distance !== 'number' ||
+      typeof duration !== 'number' ||
+      geometry?.type !== 'LineString' ||
+      !Array.isArray(geometry.coordinates)
     ) {
       throw new Error('ORS directions response was missing summary geometry')
     }

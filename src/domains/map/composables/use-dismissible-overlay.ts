@@ -1,10 +1,4 @@
-import {
-  watch,
-  toValue,
-  onScopeDispose,
-  type Ref,
-  type ComputedRef,
-} from 'vue'
+import { watch, toValue, onScopeDispose, type Ref, type ComputedRef } from 'vue'
 
 export interface UseDismissibleOverlayOptions {
   readonly isOpen: Ref<boolean> | ComputedRef<boolean>
@@ -74,8 +68,8 @@ export function useDismissibleOverlay(
         onClose()
       }
       document.addEventListener('pointerdown', onPointerdown)
-      cleanups.push(
-        () => document.removeEventListener('pointerdown', onPointerdown),
+      cleanups.push(() =>
+        document.removeEventListener('pointerdown', onPointerdown),
       )
     }
   }

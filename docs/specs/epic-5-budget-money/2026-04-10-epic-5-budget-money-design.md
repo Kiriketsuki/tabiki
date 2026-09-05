@@ -7,6 +7,7 @@
 **Problem**: trKip currently lets users plan itineraries and book travel, but there is no way to set a budget, see what big-ticket bookings are costing in a single currency, or know how much discretionary money is available per day. Without budget tools, trip planning stops at "what to do" and never answers "can I afford this?".
 
 **Out of Scope**:
+
 - F5.6 Live expense tracking — deferred to Phase 3, implemented alongside Epic 6 (Live Trip Mode)
 - Actual-vs-planned spending reconciliation (no "actuals" concept in this epic)
 - Receipt/menu photo capture (belongs with F4.6b / F6.4)
@@ -24,11 +25,11 @@
 
 ## Open Questions
 
-| #  | Question | Raised By | Resolved |
-|:---|:---------|:----------|:---------|
-| 1  | Should the app-level default home currency be set during first-run onboarding or deferred to settings with an implicit default (e.g., USD)? | spec | [ ] |
-| 2  | When a booking's `cost_currency` differs from the home currency and rates are stale (>7 days), should totals display the stale conversion or fall back to showing only the original currency on the affected line item? | spec | [ ] |
-| 3  | If a user reassigns a booking from "flights" to "misc", should that override persist across the `.trkip` export/import cycle? | spec | [ ] |
+| #   | Question                                                                                                                                                                                                                | Raised By | Resolved |
+| :-- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------- | :------- |
+| 1   | Should the app-level default home currency be set during first-run onboarding or deferred to settings with an implicit default (e.g., USD)?                                                                             | spec      | [ ]      |
+| 2   | When a booking's `cost_currency` differs from the home currency and rates are stale (>7 days), should totals display the stale conversion or fall back to showing only the original currency on the affected line item? | spec      | [ ]      |
+| 3   | If a user reassigns a booking from "flights" to "misc", should that override persist across the `.trkip` export/import cycle?                                                                                           | spec      | [ ]      |
 
 ---
 
@@ -37,23 +38,27 @@
 ### Must-Have
 
 **F5.1 — Trip budget creation**
+
 - User can create a `BudgetPlan` for a trip with a total amount, a home currency, and allocations for the five fixed categories (`flights`, `hotels`, `food`, `activities`, `misc`).
 - Allocations can be entered in any currency; they are stored in the trip's home currency after conversion via `CurrencyService`.
 - Sum of category allocations does not need to equal total — the delta is shown as "unallocated".
 - Acceptance: creating a budget persists a row in `budget_plans` and five rows in `budget_categories`, one per category.
 
 **F5.2 — Booking cost integration**
+
 - Bookings with a `cost_amount` and `cost_currency` are automatically counted against a category inferred from `booking.type` (flight→flights, hotel→hotels, activity→activities, restaurant→food, generic→misc).
 - User can override per-booking: exclude a booking from the budget entirely, or reassign it to a different category.
 - Overrides are stored in a new `booking_budget_overrides` table keyed by `booking_id`, so changing a booking's type doesn't lose the manual assignment.
 - Acceptance: `BudgetService.computeCategoryActuals(tripId)` returns a per-category sum that respects overrides.
 
 **F5.3 — Daily spending (computed view only)**
+
 - No separate input. Daily discretionary budget is computed as `(food + activities + misc allocations) / tripLength` where `tripLength` is `end_date - start_date + 1` in whole days.
 - Displayed on the dashboard and on each day view.
 - Acceptance: changing a discretionary category allocation or trip date range recomputes the daily figure reactively.
 
 **F5.4 — Multi-currency support**
+
 - `CurrencyService` fetches rates from `https://api.frankfurter.app/latest` when online; caches rows in `exchange_rate_cache`.
 - App-level default home currency stored in app settings; each trip may override at creation or anytime via Budget settings.
 - Every monetary input (category allocation, booking cost) has a currency picker defaulting to the trip's home currency.
@@ -61,6 +66,7 @@
 - Acceptance: when offline with stale cache, the dashboard still renders; stale indicator is visible on any converted figure.
 
 **F5.5 — Budget dashboard**
+
 - Layout B (confirmed in brainstorm): donut chart on the left showing category breakdown (allocated vs actual), stats panel on the right showing Total Budget / Remaining / Daily Burn Rate.
 - Reachable as a top-level tab within a trip alongside Itinerary, Map, Bookings.
 - Also shows inline budget context on each booking card:
@@ -70,6 +76,7 @@
 - Acceptance: the dashboard opens on a trip with a budget and renders donut + stats in under 200ms on mid-range mobile (perceived instant).
 
 **F5.1b — Budget setup entry points**
+
 - Optional "Set budget" step in the trip creation flow, skippable.
 - If skipped, the Budget tab shows a "Set up your budget" empty state with a single CTA rather than empty charts.
 
@@ -88,6 +95,7 @@
 ## Technical Plan
 
 **Affected Components**:
+
 - `src/domains/budget/` — entire domain (currently scaffolded, all `.gitkeep`)
   - `models/` — `budget-types.ts`, `persisted.ts`, `ids.ts`
   - `repositories/` — `BudgetPlanRepository.ts`, `BudgetCategoryRepository.ts`, `BookingBudgetOverrideRepository.ts`, `ExchangeRateCacheRepository.ts`
@@ -158,9 +166,9 @@ App settings (existing settings mechanism) gains a single key: `default_home_cur
 interface BudgetSummary {
   readonly total: number
   readonly allocated: Record<BudgetCategory, number>
-  readonly actual: Record<BudgetCategory, number>   // from bookings, respecting overrides
-  readonly remaining: number                         // total - sum(actual)
-  readonly dailyBurnRate: number                     // discretionary / tripLength
+  readonly actual: Record<BudgetCategory, number> // from bookings, respecting overrides
+  readonly remaining: number // total - sum(actual)
+  readonly dailyBurnRate: number // discretionary / tripLength
   readonly homeCurrency: string
   readonly hasStaleRates: boolean
 }
@@ -168,13 +176,25 @@ interface BudgetSummary {
 class BudgetService {
   computeSummary(tripId: string): Promise<BudgetSummary>
   createPlan(tripId: string, plan: BudgetPlanInput): Promise<BudgetPlan>
-  updateAllocation(planId: string, category: BudgetCategory, amount: number, currency: string): Promise<void>
-  setBookingOverride(bookingId: string, override: BookingBudgetOverride): Promise<void>
+  updateAllocation(
+    planId: string,
+    category: BudgetCategory,
+    amount: number,
+    currency: string,
+  ): Promise<void>
+  setBookingOverride(
+    bookingId: string,
+    override: BookingBudgetOverride,
+  ): Promise<void>
 }
 
 class CurrencyService {
-  convert(amount: number, from: string, to: string): Promise<{ value: number, stale: boolean }>
-  refreshRates(base: string): Promise<void>           // best-effort, silent on network failure
+  convert(
+    amount: number,
+    from: string,
+    to: string,
+  ): Promise<{ value: number; stale: boolean }>
+  refreshRates(base: string): Promise<void> // best-effort, silent on network failure
   getRate(base: string, target: string): Promise<CachedRate | null>
 }
 ```
@@ -184,19 +204,20 @@ Both services extend the existing repository pattern: they depend on `BaseReposi
 **API Contracts**: None — fully offline domain. The only external HTTP call is to `https://api.frankfurter.app/latest?from=<base>`.
 
 **Dependencies**:
+
 - frankfurter.app (free, no API key, ~30 currencies) — external network
 - No new npm packages beyond what Epic 0 pulled in (fetch via native `fetch` API; donut chart using existing styling system or a minimal inline SVG — to be confirmed in implementation, not this spec)
 - Migration 005 — must run after 004
 
 **Risks**:
 
-| Risk | Likelihood | Mitigation |
-|:-----|:-----------|:-----------|
-| frankfurter.app is unreachable when a user first sets up a budget (no cache to fall back to) | Medium | Show a clear "Rates unavailable — conversions will use 1:1 until we can fetch rates" state; let the user proceed; retry on next app open |
-| Booking cost currency doesn't match any cached pair and we're offline | Medium | Render the booking cost in its original currency only; exclude from rolled-up totals with a badge on the dashboard listing skipped bookings |
-| Live `BookingRepository` queries become slow at scale (>500 bookings per trip) | Low | Not a concern at realistic trip sizes; if it becomes one later, add `booking_budget_snapshots` in a follow-up (Approach B was considered and rejected for now) |
-| `frankfurter.app` changes its API shape | Low | Isolate all external calls in `CurrencyService.fetchRates()`; schema-validate with Zod; fall back to cache on parse failure |
-| Category rename / addition drift between `budget-types.ts` enum, SQL CHECK constraint, and UI list | Medium | Single `BUDGET_CATEGORIES` const exported from `models/budget-types.ts`; migration SQL hand-written once and tested |
+| Risk                                                                                               | Likelihood | Mitigation                                                                                                                                                     |
+| :------------------------------------------------------------------------------------------------- | :--------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| frankfurter.app is unreachable when a user first sets up a budget (no cache to fall back to)       | Medium     | Show a clear "Rates unavailable — conversions will use 1:1 until we can fetch rates" state; let the user proceed; retry on next app open                       |
+| Booking cost currency doesn't match any cached pair and we're offline                              | Medium     | Render the booking cost in its original currency only; exclude from rolled-up totals with a badge on the dashboard listing skipped bookings                    |
+| Live `BookingRepository` queries become slow at scale (>500 bookings per trip)                     | Low        | Not a concern at realistic trip sizes; if it becomes one later, add `booking_budget_snapshots` in a follow-up (Approach B was considered and rejected for now) |
+| `frankfurter.app` changes its API shape                                                            | Low        | Isolate all external calls in `CurrencyService.fetchRates()`; schema-validate with Zod; fall back to cache on parse failure                                    |
+| Category rename / addition drift between `budget-types.ts` enum, SQL CHECK constraint, and UI list | Medium     | Single `BUDGET_CATEGORIES` const exported from `models/budget-types.ts`; migration SQL hand-written once and tested                                            |
 
 ---
 
@@ -302,28 +323,28 @@ Feature: Epic 5 — Budget & Money
 
 ## Task Breakdown
 
-| ID    | Task | Priority | Dependencies | Status  |
-|:------|:-----|:---------|:-------------|:--------|
-| T1    | Domain models & types (BudgetCategory enum, ids, persisted interfaces, BUDGET_CATEGORIES const) | High | None | pending |
-| T2    | Migration 005 — create `budget_plans`, `budget_categories`, `booking_budget_overrides`, `exchange_rate_cache`; register in `migrations/index.ts` | High | T1 | pending |
-| T3    | Repositories — BudgetPlanRepository, BudgetCategoryRepository, BookingBudgetOverrideRepository, ExchangeRateCacheRepository | High | T1, T2 | pending |
-| T4    | CurrencyService — fetch from frankfurter.app, cache writes, stale detection, offline fallback, Zod schema validation | High | T3 | pending |
-| T4.1  | CurrencyService unit tests — rate conversion, staleness logic, offline fallback | High | T4 | pending |
-| T5    | BudgetService — computeSummary aggregating bookings + overrides, createPlan, updateAllocation, setBookingOverride | High | T3, T4 | pending |
-| T5.1  | BudgetService unit tests — category inference from booking type, override logic, daily burn rate computation | High | T5 | pending |
-| T6    | Pinia budget-store — load/save plan, reactive summary, override actions | High | T5 | pending |
-| T7    | App settings — `default_home_currency` key, used as default when creating a trip | Med  | None | pending |
-| T8    | Budget feature Gherkin files under `features/budget/` — one per Rule from the Acceptance Scenarios section | High | None | pending |
-| T9    | UI: CurrencyPicker component | Med  | T1 | pending |
-| T10   | UI: CategoryAllocationInput component (amount + CurrencyPicker) | Med  | T9 | pending |
-| T11   | UI: BudgetSetupForm component | Med  | T10, T6 | pending |
-| T12   | UI: BudgetDashboard component (Layout B: donut + stats panel) | Med  | T6 | pending |
-| T13   | UI: BookingBudgetPill component + integration into booking card | Med  | T6 | pending |
-| T14   | UI: EmptyBudgetState component for the "no plan yet" path | Low  | T11 | pending |
-| T15   | UI: StaleRateBadge component; wire into all converted figures | Low  | T4 | pending |
-| T16   | Routing: add Budget tab route under trip view; trip creation flow gets optional budget step | Med  | T11, T12 | pending |
-| T17   | Wire acceptance scenarios to step definitions; get BDD tests green | High | T8, T16 | pending |
-| T18   | Code review pass (`code-reviewer` agent) and fix CRITICAL/HIGH findings | High | T17 | pending |
+| ID   | Task                                                                                                                                             | Priority | Dependencies | Status  |
+| :--- | :----------------------------------------------------------------------------------------------------------------------------------------------- | :------- | :----------- | :------ |
+| T1   | Domain models & types (BudgetCategory enum, ids, persisted interfaces, BUDGET_CATEGORIES const)                                                  | High     | None         | pending |
+| T2   | Migration 005 — create `budget_plans`, `budget_categories`, `booking_budget_overrides`, `exchange_rate_cache`; register in `migrations/index.ts` | High     | T1           | pending |
+| T3   | Repositories — BudgetPlanRepository, BudgetCategoryRepository, BookingBudgetOverrideRepository, ExchangeRateCacheRepository                      | High     | T1, T2       | pending |
+| T4   | CurrencyService — fetch from frankfurter.app, cache writes, stale detection, offline fallback, Zod schema validation                             | High     | T3           | pending |
+| T4.1 | CurrencyService unit tests — rate conversion, staleness logic, offline fallback                                                                  | High     | T4           | pending |
+| T5   | BudgetService — computeSummary aggregating bookings + overrides, createPlan, updateAllocation, setBookingOverride                                | High     | T3, T4       | pending |
+| T5.1 | BudgetService unit tests — category inference from booking type, override logic, daily burn rate computation                                     | High     | T5           | pending |
+| T6   | Pinia budget-store — load/save plan, reactive summary, override actions                                                                          | High     | T5           | pending |
+| T7   | App settings — `default_home_currency` key, used as default when creating a trip                                                                 | Med      | None         | pending |
+| T8   | Budget feature Gherkin files under `features/budget/` — one per Rule from the Acceptance Scenarios section                                       | High     | None         | pending |
+| T9   | UI: CurrencyPicker component                                                                                                                     | Med      | T1           | pending |
+| T10  | UI: CategoryAllocationInput component (amount + CurrencyPicker)                                                                                  | Med      | T9           | pending |
+| T11  | UI: BudgetSetupForm component                                                                                                                    | Med      | T10, T6      | pending |
+| T12  | UI: BudgetDashboard component (Layout B: donut + stats panel)                                                                                    | Med      | T6           | pending |
+| T13  | UI: BookingBudgetPill component + integration into booking card                                                                                  | Med      | T6           | pending |
+| T14  | UI: EmptyBudgetState component for the "no plan yet" path                                                                                        | Low      | T11          | pending |
+| T15  | UI: StaleRateBadge component; wire into all converted figures                                                                                    | Low      | T4           | pending |
+| T16  | Routing: add Budget tab route under trip view; trip creation flow gets optional budget step                                                      | Med      | T11, T12     | pending |
+| T17  | Wire acceptance scenarios to step definitions; get BDD tests green                                                                               | High     | T8, T16      | pending |
+| T18  | Code review pass (`code-reviewer` agent) and fix CRITICAL/HIGH findings                                                                          | High     | T17          | pending |
 
 ---
 
@@ -350,4 +371,4 @@ Feature: Epic 5 — Budget & Money
 
 ---
 
-*Authored by: Clault KiperS 4.6*
+_Authored by: Clault KiperS 4.6_

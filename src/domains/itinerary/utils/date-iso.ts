@@ -23,10 +23,14 @@ const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/
 
 export function addDaysISO(dateISO: string, n: number): string {
   if (typeof dateISO !== 'string' || !ISO_DATE_RE.test(dateISO)) {
-    throw new TypeError(`addDaysISO: expected 'YYYY-MM-DD', got ${JSON.stringify(dateISO)}`)
+    throw new TypeError(
+      `addDaysISO: expected 'YYYY-MM-DD', got ${JSON.stringify(dateISO)}`,
+    )
   }
   if (!Number.isFinite(n) || !Number.isInteger(n)) {
-    throw new TypeError(`addDaysISO: expected integer offset, got ${JSON.stringify(n)}`)
+    throw new TypeError(
+      `addDaysISO: expected integer offset, got ${JSON.stringify(n)}`,
+    )
   }
   const [year, month, day] = dateISO.split('-').map(Number)
   const ms = Date.UTC(year, month - 1, day + n)

@@ -10,7 +10,7 @@ export function exportToZip(result: ExportResult): Blob {
   }
 
   const zipped = zipSync(zipData)
-  return new Blob([zipped.buffer as ArrayBuffer], { type: 'application/zip' })
+  return new Blob([zipped.buffer], { type: 'application/zip' })
 }
 
 export function downloadZip(blob: Blob, filename?: string): void {

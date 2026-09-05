@@ -4,9 +4,7 @@ import type {
   SqliteAdapterRow,
 } from '@/shared/db/SqliteAdapter'
 import { makeMockAdapter } from '@test/helpers/makeMockAdapter'
-import {
-  RouteRepository,
-} from '@/domains/route/repositories/RouteRepository'
+import { RouteRepository } from '@/domains/route/repositories/RouteRepository'
 import { routeToRow, routeFromRow } from '@/domains/route/mappers/row-fns'
 import type { PersistedRoute } from '@/domains/route/models/persisted'
 
@@ -46,7 +44,8 @@ const sampleRow: SqliteAdapterRow = {
   mode_override: 0,
   distance_m: 1200,
   duration_s: 900,
-  geometry: '{"type":"LineString","coordinates":[[139.7454,35.6586],[139.7044,35.6932]]}',
+  geometry:
+    '{"type":"LineString","coordinates":[[139.7454,35.6586],[139.7044,35.6932]]}',
   source: 'ors',
   cross_day: 0,
   stale: 0,
@@ -100,7 +99,10 @@ describe('RouteRepository', () => {
     })
 
     it('drops invalid geometry payloads', () => {
-      const entity = repo.fromRow({ ...sampleRow, geometry: '{"type":"Point"}' })
+      const entity = repo.fromRow({
+        ...sampleRow,
+        geometry: '{"type":"Point"}',
+      })
       expect(entity.geometry).toBeNull()
     })
   })

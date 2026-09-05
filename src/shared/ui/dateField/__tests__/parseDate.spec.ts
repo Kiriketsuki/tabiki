@@ -31,8 +31,12 @@ describe('parseDate', () => {
     const plusFive = parseDate('+5d')
 
     expect(today.ok && format(today.date, 'yyyy-MM-dd')).toBe('2026-04-15')
-    expect(tomorrow.ok && format(tomorrow.date, 'yyyy-MM-dd')).toBe('2026-04-16')
-    expect(plusFive.ok && format(plusFive.date, 'yyyy-MM-dd')).toBe('2026-04-20')
+    expect(tomorrow.ok && format(tomorrow.date, 'yyyy-MM-dd')).toBe(
+      '2026-04-16',
+    )
+    expect(plusFive.ok && format(plusFive.date, 'yyyy-MM-dd')).toBe(
+      '2026-04-20',
+    )
   })
 
   it.each([

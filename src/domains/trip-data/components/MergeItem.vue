@@ -28,7 +28,10 @@ const TYPE_COLORS: Record<string, string> = {
 }
 
 function typeBg(type: string): string {
-  return TYPE_COLORS[type] ?? 'color-mix(in oklch, var(--color-accent-decorative) 10%, transparent)'
+  return (
+    TYPE_COLORS[type] ??
+    'color-mix(in oklch, var(--color-accent-decorative) 10%, transparent)'
+  )
 }
 </script>
 

@@ -36,7 +36,12 @@ function update<K extends keyof ActivityDetails>(
       <input
         class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
         :value="modelValue.time_slot ?? ''"
-        @input="update('time_slot', ($event.target as HTMLInputElement).value || undefined)"
+        @input="
+          update(
+            'time_slot',
+            ($event.target as HTMLInputElement).value || undefined,
+          )
+        "
       />
     </label>
 
@@ -47,17 +52,29 @@ function update<K extends keyof ActivityDetails>(
         min="1"
         class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
         :value="modelValue.ticket_count ?? ''"
-        @input="update('ticket_count', Number(($event.target as HTMLInputElement).value) || undefined)"
+        @input="
+          update(
+            'ticket_count',
+            Number(($event.target as HTMLInputElement).value) || undefined,
+          )
+        "
       />
     </label>
 
     <label class="space-y-1 md:col-span-2">
-      <span class="text-sm font-medium text-slate-700">Special Instructions</span>
+      <span class="text-sm font-medium text-slate-700"
+        >Special Instructions</span
+      >
       <textarea
         rows="2"
         class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
         :value="modelValue.special_instructions ?? ''"
-        @input="update('special_instructions', ($event.target as HTMLTextAreaElement).value || undefined)"
+        @input="
+          update(
+            'special_instructions',
+            ($event.target as HTMLTextAreaElement).value || undefined,
+          )
+        "
       />
     </label>
   </div>

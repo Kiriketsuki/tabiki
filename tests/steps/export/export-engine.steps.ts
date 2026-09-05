@@ -13,7 +13,10 @@ import { exportToZip } from '@/domains/trip-data/adapters/zip-adapter'
 import { reverseMapFolder } from '@/domains/trip-data/mappers/reverse-mapper'
 import { serializeFolder } from '@/lib/trkip-format/serializer/folder-serializer'
 import { parseFolder } from '@/lib/trkip-format/parser/folder-parser'
-import type { ExportResult, FieldMismatch } from '@/domains/trip-data/types/export-types'
+import type {
+  ExportResult,
+  FieldMismatch,
+} from '@/domains/trip-data/types/export-types'
 
 interface ExportWorld {
   db: ISqliteAdapter
@@ -321,25 +324,35 @@ function getBody(content: string): string {
 // Background steps
 // ---------------------------------------------------------------------------
 
-Given('the SQLite database is initialized with the F1.2 schema', async function () {
-  const world = this as unknown as ExportWorld
-  const db = new InMemorySqliteAdapter()
-  const runner = new MigrationRunner(db)
-  await runner.run(migrations)
-  world.db = db
-  world.exportResult = null
-  world.exportError = null
-  world.corruptTripName = false
-  world.zipBlob = null
-  world.importedFiles = null
-  world.reimportedFullTrip = null
-  world.originalFullTrip = null
-  world.costItemId = null
-})
+Given(
+  'the SQLite database is initialized with the F1.2 schema',
+  async function () {
+    const world = this as unknown as ExportWorld
+    const db = new InMemorySqliteAdapter()
+    const runner = new MigrationRunner(db)
+    await runner.run(migrations)
+    world.db = db
+    world.exportResult = null
+    world.exportError = null
+    world.corruptTripName = false
+    world.zipBlob = null
+    world.importedFiles = null
+    world.reimportedFullTrip = null
+    world.originalFullTrip = null
+    world.costItemId = null
+  },
+)
 
 Given(
   'a trip {string} exists with {int} days, {int} items, {int} destinations, and tags {string} and {string}',
-  async function (slug: string, _dayCount: number, _itemCount: number, _destCount: number, tag1: string, tag2: string) {
+  async function (
+    slug: string,
+    _dayCount: number,
+    _itemCount: number,
+    _destCount: number,
+    tag1: string,
+    tag2: string,
+  ) {
     const world = this as unknown as ExportWorld
     const seed = buildJapanSeed()
     const db = world.db as InMemorySqliteAdapter
@@ -348,7 +361,19 @@ Given(
       const t = trip as Record<string, unknown>
       await db.execute(
         `INSERT INTO trips (id, format_version, name, start_date, end_date, home_currency, status, body, extra_fields, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [t.id, t.format_version, t.name, t.start_date, t.end_date, t.home_currency, t.status, t.body, t.extra_fields, t.created_at, t.updated_at],
+        [
+          t.id,
+          t.format_version,
+          t.name,
+          t.start_date,
+          t.end_date,
+          t.home_currency,
+          t.status,
+          t.body,
+          t.extra_fields,
+          t.created_at,
+          t.updated_at,
+        ],
       )
     }
 
@@ -356,7 +381,17 @@ Given(
       const d = day as Record<string, unknown>
       await db.execute(
         `INSERT INTO days (id, trip_id, format_version, date, day_number, title, cities, body, extra_fields) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [d.id, d.trip_id, d.format_version, d.date, d.day_number, d.title, d.cities, d.body, d.extra_fields],
+        [
+          d.id,
+          d.trip_id,
+          d.format_version,
+          d.date,
+          d.day_number,
+          d.title,
+          d.cities,
+          d.body,
+          d.extra_fields,
+        ],
       )
     }
 
@@ -364,7 +399,26 @@ Given(
       const i = item as Record<string, unknown>
       await db.execute(
         `INSERT INTO items (id, day_id, type, name, time_start, time_end, duration, category, booked, sort_order, location_name, location_address, location_lat, location_lng, location_place_id, cost_amount, cost_currency, extra_fields) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [i.id, i.day_id, i.type, i.name, i.time_start, i.time_end, i.duration, i.category, i.booked, i.sort_order, i.location_name, i.location_address, i.location_lat, i.location_lng, i.location_place_id, i.cost_amount, i.cost_currency, i.extra_fields],
+        [
+          i.id,
+          i.day_id,
+          i.type,
+          i.name,
+          i.time_start,
+          i.time_end,
+          i.duration,
+          i.category,
+          i.booked,
+          i.sort_order,
+          i.location_name,
+          i.location_address,
+          i.location_lat,
+          i.location_lng,
+          i.location_place_id,
+          i.cost_amount,
+          i.cost_currency,
+          i.extra_fields,
+        ],
       )
     }
 
@@ -378,10 +432,10 @@ Given(
 
     for (const tt of seed.trip_tags ?? []) {
       const t = tt as Record<string, unknown>
-      await db.execute(
-        `INSERT INTO trip_tags (trip_id, tag) VALUES (?, ?)`,
-        [t.trip_id, t.tag],
-      )
+      await db.execute(`INSERT INTO trip_tags (trip_id, tag) VALUES (?, ?)`, [
+        t.trip_id,
+        t.tag,
+      ])
     }
 
     world.tripSlug = slug
@@ -413,89 +467,110 @@ Then('the result contains a file {string}', function (filename: string) {
   expect(world.exportResult!.files.has(filename)).toBe(true)
 })
 
-Then('the result contains files {string}, {string}, {string}', function (f1: string, f2: string, f3: string) {
-  const world = this as unknown as ExportWorld
-  for (const f of [f1, f2, f3]) {
-    expect(world.exportResult!.files.has(f)).toBe(true)
-  }
-})
+Then(
+  'the result contains files {string}, {string}, {string}',
+  function (f1: string, f2: string, f3: string) {
+    const world = this as unknown as ExportWorld
+    for (const f of [f1, f2, f3]) {
+      expect(world.exportResult!.files.has(f)).toBe(true)
+    }
+  },
+)
 
-Then('each file contains valid YAML frontmatter and markdown body', function () {
-  const world = this as unknown as ExportWorld
-  for (const [filename, content] of world.exportResult!.files) {
-    const hasFrontmatter = /^---\n[\s\S]*?\n---/.test(content)
-    expect(hasFrontmatter).toBe(true)
-    // Body section exists (may be empty)
-    const body = getBody(content)
-    expect(body).toBeDefined()
-    void filename
-  }
-})
+Then(
+  'each file contains valid YAML frontmatter and markdown body',
+  function () {
+    const world = this as unknown as ExportWorld
+    for (const [filename, content] of world.exportResult!.files) {
+      const hasFrontmatter = /^---\n[\s\S]*?\n---/.test(content)
+      expect(hasFrontmatter).toBe(true)
+      // Body section exists (may be empty)
+      const body = getBody(content)
+      expect(body).toBeDefined()
+      void filename
+    }
+  },
+)
 
 // ---------------------------------------------------------------------------
 // Metadata preservation
 // ---------------------------------------------------------------------------
 
-Then('the trip file contains the correct name, slug, start_date, end_date, home_currency, and status', function () {
-  const world = this as unknown as ExportWorld
-  const tripContent = world.exportResult!.files.get('trip.trkip')!
-  const fm = parseFrontmatter(tripContent)
-  expect(fm['name']).toBe('Japan 2026')
-  expect(fm['slug']).toBe('japan-2026')
-  expect(fm['start_date']).toBe('2026-04-01')
-  expect(fm['end_date']).toBe('2026-04-03')
-  expect(fm['home_currency']).toBe('JPY')
-  expect(fm['status']).toBe('planning')
-})
+Then(
+  'the trip file contains the correct name, slug, start_date, end_date, home_currency, and status',
+  function () {
+    const world = this as unknown as ExportWorld
+    const tripContent = world.exportResult!.files.get('trip.trkip')!
+    const fm = parseFrontmatter(tripContent)
+    expect(fm['name']).toBe('Japan 2026')
+    expect(fm['slug']).toBe('japan-2026')
+    expect(fm['start_date']).toBe('2026-04-01')
+    expect(fm['end_date']).toBe('2026-04-03')
+    expect(fm['home_currency']).toBe('JPY')
+    expect(fm['status']).toBe('planning')
+  },
+)
 
-Then('the trip file contains {int} destinations in sort_order', function (count: number) {
-  const world = this as unknown as ExportWorld
-  const tripContent = world.exportResult!.files.get('trip.trkip')!
-  // Destinations appear in the frontmatter — check for destination names
-  expect(tripContent).toContain('Tokyo')
-  expect(tripContent).toContain('Kyoto')
-  void count
-})
+Then(
+  'the trip file contains {int} destinations in sort_order',
+  function (count: number) {
+    const world = this as unknown as ExportWorld
+    const tripContent = world.exportResult!.files.get('trip.trkip')!
+    // Destinations appear in the frontmatter — check for destination names
+    expect(tripContent).toContain('Tokyo')
+    expect(tripContent).toContain('Kyoto')
+    void count
+  },
+)
 
-Then('the trip file contains tags {string} and {string} in the frontmatter', function (tag1: string, tag2: string) {
-  const world = this as unknown as ExportWorld
-  const tripContent = world.exportResult!.files.get('trip.trkip')!
-  expect(tripContent).toContain(tag1)
-  expect(tripContent).toContain(tag2)
-})
+Then(
+  'the trip file contains tags {string} and {string} in the frontmatter',
+  function (tag1: string, tag2: string) {
+    const world = this as unknown as ExportWorld
+    const tripContent = world.exportResult!.files.get('trip.trkip')!
+    expect(tripContent).toContain(tag1)
+    expect(tripContent).toContain(tag2)
+  },
+)
 
 // ---------------------------------------------------------------------------
 // Day and item data
 // ---------------------------------------------------------------------------
 
-Then('each day file contains the correct date, day_number, title, and cities', function () {
-  const world = this as unknown as ExportWorld
-  const seed = buildJapanSeed()
+Then(
+  'each day file contains the correct date, day_number, title, and cities',
+  function () {
+    const world = this as unknown as ExportWorld
+    const seed = buildJapanSeed()
 
-  for (const seedDay of seed.days) {
-    const d = seedDay as Record<string, unknown>
-    const filename = `day-${String(d.day_number)}.trkip`
-    const content = world.exportResult!.files.get(filename)
-    expect(content).toBeDefined()
-    expect(content).toContain(String(d.date))
-    expect(content).toContain(String(d.title))
-  }
-})
+    for (const seedDay of seed.days) {
+      const d = seedDay as Record<string, unknown>
+      const filename = `day-${String(d.day_number)}.trkip`
+      const content = world.exportResult!.files.get(filename)
+      expect(content).toBeDefined()
+      expect(content).toContain(String(d.date))
+      expect(content).toContain(String(d.title))
+    }
+  },
+)
 
-Then('each day file contains items with preserved IDs, types, names, times, locations, and costs', function () {
-  const world = this as unknown as ExportWorld
+Then(
+  'each day file contains items with preserved IDs, types, names, times, locations, and costs',
+  function () {
+    const world = this as unknown as ExportWorld
 
-  for (const [filename, content] of world.exportResult!.files) {
-    if (!filename.startsWith('day-')) continue
-    // Each day file should contain at least one item marker
-    expect(content.length).toBeGreaterThan(0)
-  }
+    for (const [filename, content] of world.exportResult!.files) {
+      if (!filename.startsWith('day-')) continue
+      // Each day file should contain at least one item marker
+      expect(content.length).toBeGreaterThan(0)
+    }
 
-  // Spot-check: item-1 should appear in day-1
-  const day1 = world.exportResult!.files.get('day-1.trkip')!
-  expect(day1).toContain('Fly to Tokyo')
-  expect(day1).toContain('transport')
-})
+    // Spot-check: item-1 should appear in day-1
+    const day1 = world.exportResult!.files.get('day-1.trkip')!
+    expect(day1).toContain('Fly to Tokyo')
+    expect(day1).toContain('transport')
+  },
+)
 
 // ---------------------------------------------------------------------------
 // Extra fields
@@ -505,32 +580,57 @@ Given(
   'trip {string} was imported with extra frontmatter key {string} set to {string}',
   async function (slug: string, key: string, value: string) {
     const world = this as unknown as ExportWorld
-    await world.db.execute(
-      `UPDATE trips SET extra_fields = ? WHERE id = ?`,
-      [JSON.stringify({ [key]: value }), slug],
-    )
+    await world.db.execute(`UPDATE trips SET extra_fields = ? WHERE id = ?`, [
+      JSON.stringify({ [key]: value }),
+      slug,
+    ])
   },
 )
 
-Then('the trip file frontmatter contains {string}', function (expected: string) {
-  const world = this as unknown as ExportWorld
-  const tripContent = world.exportResult!.files.get('trip.trkip')!
-  expect(tripContent).toContain(expected)
-})
+Then(
+  'the trip file frontmatter contains {string}',
+  function (expected: string) {
+    const world = this as unknown as ExportWorld
+    const tripContent = world.exportResult!.files.get('trip.trkip')!
+    expect(tripContent).toContain(expected)
+  },
+)
 
 // ---------------------------------------------------------------------------
 // Cost preservation
 // ---------------------------------------------------------------------------
 
-Given('an item has cost amount {int} and currency {string}', async function (amount: number, currency: string) {
-  const world = this as unknown as ExportWorld
-  const itemId = 'item-cost-test'
-  await world.db.execute(
-    `INSERT INTO items (id, day_id, type, name, time_start, time_end, duration, category, booked, sort_order, location_name, location_address, location_lat, location_lng, location_place_id, cost_amount, cost_currency, extra_fields) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [itemId, 'day-1', 'meal', 'Cost Test Item', '12:00', null, null, null, 0, 99, null, null, null, null, null, amount, currency, null],
-  )
-  world.costItemId = itemId
-})
+Given(
+  'an item has cost amount {int} and currency {string}',
+  async function (amount: number, currency: string) {
+    const world = this as unknown as ExportWorld
+    const itemId = 'item-cost-test'
+    await world.db.execute(
+      `INSERT INTO items (id, day_id, type, name, time_start, time_end, duration, category, booked, sort_order, location_name, location_address, location_lat, location_lng, location_place_id, cost_amount, cost_currency, extra_fields) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        itemId,
+        'day-1',
+        'meal',
+        'Cost Test Item',
+        '12:00',
+        null,
+        null,
+        null,
+        0,
+        99,
+        null,
+        null,
+        null,
+        null,
+        null,
+        amount,
+        currency,
+        null,
+      ],
+    )
+    world.costItemId = itemId
+  },
+)
 
 When('I export the trip containing that item', async function () {
   const world = this as unknown as ExportWorld
@@ -555,28 +655,37 @@ Then('all filenames end with {string}', function (ext: string) {
   }
 })
 
-When('I export trip {string} with option md set to true', async function (slug: string) {
-  const world = this as unknown as ExportWorld
-  const service = buildExportService(world)
-  world.exportResult = await service.exportTrip(slug, { md: true })
-})
+When(
+  'I export trip {string} with option md set to true',
+  async function (slug: string) {
+    const world = this as unknown as ExportWorld
+    const service = buildExportService(world)
+    world.exportResult = await service.exportTrip(slug, { md: true })
+  },
+)
 
 // ---------------------------------------------------------------------------
 // Day filtering
 // ---------------------------------------------------------------------------
 
-When('I export trip {string} with option days set to [{int}, {int}]', async function (slug: string, d1: number, d2: number) {
-  const world = this as unknown as ExportWorld
-  const service = buildExportService(world)
-  world.exportResult = await service.exportTrip(slug, { days: [d1, d2] })
-})
+When(
+  'I export trip {string} with option days set to [{int}, {int}]',
+  async function (slug: string, d1: number, d2: number) {
+    const world = this as unknown as ExportWorld
+    const service = buildExportService(world)
+    world.exportResult = await service.exportTrip(slug, { days: [d1, d2] })
+  },
+)
 
-Then('the result contains {string}, {string}, and {string}', function (f1: string, f2: string, f3: string) {
-  const world = this as unknown as ExportWorld
-  for (const f of [f1, f2, f3]) {
-    expect(world.exportResult!.files.has(f)).toBe(true)
-  }
-})
+Then(
+  'the result contains {string}, {string}, and {string}',
+  function (f1: string, f2: string, f3: string) {
+    const world = this as unknown as ExportWorld
+    for (const f of [f1, f2, f3]) {
+      expect(world.exportResult!.files.has(f)).toBe(true)
+    }
+  },
+)
 
 Then('the result does not contain {string}', function (filename: string) {
   const world = this as unknown as ExportWorld
@@ -588,11 +697,14 @@ Then('dayCount is {int}', function (count: number) {
   expect(world.exportResult!.dayCount).toBe(count)
 })
 
-When('I export trip {string} with option days set to []', async function (slug: string) {
-  const world = this as unknown as ExportWorld
-  const service = buildExportService(world)
-  world.exportResult = await service.exportTrip(slug, { days: [] })
-})
+When(
+  'I export trip {string} with option days set to []',
+  async function (slug: string) {
+    const world = this as unknown as ExportWorld
+    const service = buildExportService(world)
+    world.exportResult = await service.exportTrip(slug, { days: [] })
+  },
+)
 
 Then('the result contains only {string}', function (filename: string) {
   const world = this as unknown as ExportWorld
@@ -604,51 +716,57 @@ Then('the result contains only {string}', function (filename: string) {
 // Verification
 // ---------------------------------------------------------------------------
 
-When('I export trip {string} with option verify set to true', async function (slug: string) {
-  const world = this as unknown as ExportWorld
+When(
+  'I export trip {string} with option verify set to true',
+  async function (slug: string) {
+    const world = this as unknown as ExportWorld
 
-  if (world.corruptTripName) {
-    // Simulate a reverse-mapper bug: the TripFolder has a corrupted name but the
-    // serialized files have the correct name. We build both sides independently so
-    // the verification comparison has something to catch.
-    const repo = new TripRepository(world.db)
-    const fullTrip = await repo.findWithEverything(slug)
-    if (!fullTrip) throw new Error(`Trip "${slug}" not found`)
+    if (world.corruptTripName) {
+      // Simulate a reverse-mapper bug: the TripFolder has a corrupted name but the
+      // serialized files have the correct name. We build both sides independently so
+      // the verification comparison has something to catch.
+      const repo = new TripRepository(world.db)
+      const fullTrip = await repo.findWithEverything(slug)
+      if (!fullTrip) throw new Error(`Trip "${slug}" not found`)
 
-    // Files come from the CORRECT TripFolder (what the real serializer would produce)
-    const correctFolder = reverseMapFolder(fullTrip, {})
-    const files = serializeFolder(correctFolder)
+      // Files come from the CORRECT TripFolder (what the real serializer would produce)
+      const correctFolder = reverseMapFolder(fullTrip, {})
+      const files = serializeFolder(correctFolder)
 
-    // "Original" TripFolder has a corrupted name (simulates reverse-mapper bug)
-    const corruptedFolder = { ...correctFolder, trip: { ...correctFolder.trip, name: 'CORRUPTED-NAME' } }
+      // "Original" TripFolder has a corrupted name (simulates reverse-mapper bug)
+      const corruptedFolder = {
+        ...correctFolder,
+        trip: { ...correctFolder.trip, name: 'CORRUPTED-NAME' },
+      }
 
-    // Replicate the verify comparison: corruptedFolder.trip.name vs parseFolder(files).trip.name
-    const parseResult = parseFolder(files)
-    const mismatches: FieldMismatch[] = []
-    const parsedName = parseResult.data?.trip.name
-    if (corruptedFolder.trip.name !== parsedName) {
-      mismatches.push({
-        file: 'trip.trkip',
-        field: 'name',
-        expected: corruptedFolder.trip.name,
-        actual: parsedName,
-      })
+      // Replicate the verify comparison: corruptedFolder.trip.name vs parseFolder(files).trip.name
+      const parseResult = parseFolder(files)
+      const mismatches: FieldMismatch[] = []
+      const parsedName = parseResult.data?.trip.name
+      if (corruptedFolder.trip.name !== parsedName) {
+        mismatches.push({
+          file: 'trip.trkip',
+          field: 'name',
+          expected: corruptedFolder.trip.name,
+          actual: parsedName,
+        })
+      }
+
+      world.exportResult = {
+        files,
+        tripSlug: slug,
+        exportedAt: new Date().toISOString(),
+        dayCount: correctFolder.days.length,
+        itemCount: correctFolder.days.reduce((s, d) => s + d.items.length, 0),
+        verification: { passed: mismatches.length === 0, mismatches },
+      }
+      return
     }
 
-    world.exportResult = {
-      files,
-      tripSlug: slug,
-      exportedAt: new Date().toISOString(),
-      dayCount: correctFolder.days.length,
-      itemCount: correctFolder.days.reduce((s, d) => s + d.items.length, 0),
-      verification: { passed: mismatches.length === 0, mismatches },
-    }
-    return
-  }
-
-  const service = buildExportService(world)
-  world.exportResult = await service.exportTrip(slug, { verify: true })
-})
+    const service = buildExportService(world)
+    world.exportResult = await service.exportTrip(slug, { verify: true })
+  },
+)
 
 Then('the verification result passed is true', function () {
   const world = this as unknown as ExportWorld
@@ -672,13 +790,16 @@ Then('the verification result passed is false', function () {
   expect(world.exportResult!.verification!.passed).toBe(false)
 })
 
-Then('mismatches contains an entry for field {string} in file {string}', function (field: string, file: string) {
-  const world = this as unknown as ExportWorld
-  const match = world.exportResult!.verification!.mismatches.find(
-    (m) => m.field === field && m.file === file,
-  )
-  expect(match).toBeDefined()
-})
+Then(
+  'mismatches contains an entry for field {string} in file {string}',
+  function (field: string, file: string) {
+    const world = this as unknown as ExportWorld
+    const match = world.exportResult!.verification!.mismatches.find(
+      (m) => m.field === field && m.file === file,
+    )
+    expect(match).toBeDefined()
+  },
+)
 
 // ---------------------------------------------------------------------------
 // Zip download
@@ -709,24 +830,32 @@ Then('the zip contains a folder {string}', function (folderName: string) {
   expect(folderName).toBe(`${world.exportResult!.tripSlug}/`)
 })
 
-Then('the folder contains {string} and all day files', function (tripFile: string) {
-  const world = this as unknown as ExportWorld
-  // Verify the export result has the trip file and day files
-  expect(world.exportResult!.files.has(tripFile)).toBe(true)
-  const dayFiles = [...world.exportResult!.files.keys()].filter((k) => k.startsWith('day-'))
-  expect(dayFiles.length).toBeGreaterThan(0)
-})
+Then(
+  'the folder contains {string} and all day files',
+  function (tripFile: string) {
+    const world = this as unknown as ExportWorld
+    // Verify the export result has the trip file and day files
+    expect(world.exportResult!.files.has(tripFile)).toBe(true)
+    const dayFiles = [...world.exportResult!.files.keys()].filter((k) =>
+      k.startsWith('day-'),
+    )
+    expect(dayFiles.length).toBeGreaterThan(0)
+  },
+)
 
 // ---------------------------------------------------------------------------
 // Round-trip fidelity
 // ---------------------------------------------------------------------------
 
-Given('a .trkip folder with a trip and {int} days', function (_dayCount: number) {
-  const world = this as unknown as ExportWorld
-  // Seed data is already in the database from the Background step
-  // We will use it for the round-trip test
-  world.importedFiles = null
-})
+Given(
+  'a .trkip folder with a trip and {int} days',
+  function (_dayCount: number) {
+    const world = this as unknown as ExportWorld
+    // Seed data is already in the database from the Background step
+    // We will use it for the round-trip test
+    world.importedFiles = null
+  },
+)
 
 Given('the folder is imported into the database', async function () {
   const world = this as unknown as ExportWorld
@@ -764,21 +893,24 @@ When('I re-import the exported files into a fresh database', async function () {
   world.reimportedFullTrip = await freshRepo.findWithEverything(world.tripSlug)
 })
 
-Then('the re-imported trip matches the original import field-by-field', function () {
-  const world = this as unknown as ExportWorld
-  expect(world.reimportedFullTrip).not.toBeNull()
-  expect(world.originalFullTrip).not.toBeNull()
+Then(
+  'the re-imported trip matches the original import field-by-field',
+  function () {
+    const world = this as unknown as ExportWorld
+    expect(world.reimportedFullTrip).not.toBeNull()
+    expect(world.originalFullTrip).not.toBeNull()
 
-  const original = world.originalFullTrip!
-  const reimported = world.reimportedFullTrip!
+    const original = world.originalFullTrip!
+    const reimported = world.reimportedFullTrip!
 
-  expect(reimported.trip.name).toBe(original.trip.name)
-  expect(reimported.trip.slug).toBe(original.trip.slug)
-  expect(reimported.trip.start_date).toBe(original.trip.start_date)
-  expect(reimported.trip.end_date).toBe(original.trip.end_date)
-  expect(reimported.trip.home_currency).toBe(original.trip.home_currency)
-  expect(reimported.trip.status).toBe(original.trip.status)
-})
+    expect(reimported.trip.name).toBe(original.trip.name)
+    expect(reimported.trip.slug).toBe(original.trip.slug)
+    expect(reimported.trip.start_date).toBe(original.trip.start_date)
+    expect(reimported.trip.end_date).toBe(original.trip.end_date)
+    expect(reimported.trip.home_currency).toBe(original.trip.home_currency)
+    expect(reimported.trip.status).toBe(original.trip.status)
+  },
+)
 
 Then('all destinations, days, items, and tags are identical', function () {
   const world = this as unknown as ExportWorld
@@ -788,7 +920,9 @@ Then('all destinations, days, items, and tags are identical', function () {
   expect(reimported.destinations.length).toBe(original.destinations.length)
   for (let i = 0; i < original.destinations.length; i++) {
     expect(reimported.destinations[i].name).toBe(original.destinations[i].name)
-    expect(reimported.destinations[i].sort_order).toBe(original.destinations[i].sort_order)
+    expect(reimported.destinations[i].sort_order).toBe(
+      original.destinations[i].sort_order,
+    )
   }
 
   expect(reimported.days.length).toBe(original.days.length)
@@ -827,21 +961,27 @@ Then('an error is thrown with message indicating trip not found', function () {
 // Pinia store — export phases
 // ---------------------------------------------------------------------------
 
-When('I trigger exportTrip via the store for {string}', async function (slug: string) {
-  const world = this as unknown as ExportWorld
-  setActivePinia(createPinia())
-  const store = useExportStore()
+When(
+  'I trigger exportTrip via the store for {string}',
+  async function (slug: string) {
+    const world = this as unknown as ExportWorld
+    setActivePinia(createPinia())
+    const store = useExportStore()
 
-  expect(store.phase).toBe('idle')
+    expect(store.phase).toBe('idle')
 
-  const repo = new TripRepository(world.db)
-  await store.exportTrip(slug, undefined, (s) => repo.findWithEverything(s))
-})
+    const repo = new TripRepository(world.db)
+    await store.exportTrip(slug, undefined, (s) => repo.findWithEverything(s))
+  },
+)
 
-Then('the phase transitions through {string} to {string}', function (_intermediate: string, final: string) {
-  const store = useExportStore()
-  expect(store.phase).toBe(final)
-})
+Then(
+  'the phase transitions through {string} to {string}',
+  function (_intermediate: string, final: string) {
+    const store = useExportStore()
+    expect(store.phase).toBe(final)
+  },
+)
 
 Then('the result is stored in state', function () {
   const store = useExportStore()
@@ -858,7 +998,9 @@ Given('an export result is stored in the store', async function () {
   setActivePinia(createPinia())
   const store = useExportStore()
   const repo = new TripRepository(world.db)
-  await store.exportTrip(world.tripSlug, undefined, (s) => repo.findWithEverything(s))
+  await store.exportTrip(world.tripSlug, undefined, (s) =>
+    repo.findWithEverything(s),
+  )
   expect(store.phase).toBe('complete')
 })
 
@@ -871,16 +1013,30 @@ When('I trigger downloadAsZip via the store', function () {
   const origUrl = g['URL']
   const origDocument = g['document']
 
-  g['URL'] = { createObjectURL: () => 'blob:test-stub', revokeObjectURL: () => {} }
-  const el = { href: '', download: '', click: () => {}, appendChild: () => {}, removeChild: () => {} }
-  g['document'] = { createElement: () => el, body: { appendChild: () => {}, removeChild: () => {} } }
+  g['URL'] = {
+    createObjectURL: () => 'blob:test-stub',
+    revokeObjectURL: () => {},
+  }
+  const el = {
+    href: '',
+    download: '',
+    click: () => {},
+    appendChild: () => {},
+    removeChild: () => {},
+  }
+  g['document'] = {
+    createElement: () => el,
+    body: { appendChild: () => {}, removeChild: () => {} },
+  }
 
   try {
     const store = useExportStore()
     store.downloadAsZip()
   } finally {
-    if (hadUrl) g['URL'] = origUrl; else delete g['URL']
-    if (hadDocument) g['document'] = origDocument; else delete g['document']
+    if (hadUrl) g['URL'] = origUrl
+    else delete g['URL']
+    if (hadDocument) g['document'] = origDocument
+    else delete g['document']
   }
 })
 
@@ -893,7 +1049,9 @@ Given('an export is complete', async function () {
   setActivePinia(createPinia())
   const store = useExportStore()
   const repo = new TripRepository(world.db)
-  await store.exportTrip(world.tripSlug, undefined, (s) => repo.findWithEverything(s))
+  await store.exportTrip(world.tripSlug, undefined, (s) =>
+    repo.findWithEverything(s),
+  )
   expect(store.phase).toBe('complete')
 })
 

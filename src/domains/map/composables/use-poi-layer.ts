@@ -64,15 +64,15 @@ function isFiniteCoordinate(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
 }
 
-function hasCoordinates(
-  pin: PersistedPin,
-): pin is PersistedPin & {
+function hasCoordinates(pin: PersistedPin): pin is PersistedPin & {
   readonly location: PersistedPin['location'] & {
     readonly lat: number
     readonly lng: number
   }
 } {
-  return isFiniteCoordinate(pin.location.lat) && isFiniteCoordinate(pin.location.lng)
+  return (
+    isFiniteCoordinate(pin.location.lat) && isFiniteCoordinate(pin.location.lng)
+  )
 }
 
 function getPinColour(pin: PersistedPin): string {
@@ -173,7 +173,10 @@ export function usePoiLayer(options: PoiLayerOptions) {
     return toValue(options.map)
   }
 
-  function clearFeatureStates(map: MapLibreMap, featureIds: ReadonlySet<string>) {
+  function clearFeatureStates(
+    map: MapLibreMap,
+    featureIds: ReadonlySet<string>,
+  ) {
     for (const featureId of featureIds) {
       map.removeFeatureState?.({
         source: sourceId,

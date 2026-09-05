@@ -65,19 +65,24 @@ watch(
 
 const currentBooking = computed<PersistedBooking | null>(() => {
   if (bookingId.value === 'new') return null
-  return bookingStore.bookings.find((booking) => booking.id === bookingId.value) ?? null
+  return (
+    bookingStore.bookings.find((booking) => booking.id === bookingId.value) ??
+    null
+  )
 })
 
 const currentBookingId = computed(() => currentBooking.value?.id ?? '')
 
 const linkedItems = computed<readonly PersistedItem[]>(() => {
   if (!currentBooking.value) return []
-  const linkedIds = new Set(bookingStore.getLinkedItemIds(currentBooking.value.id))
+  const linkedIds = new Set(
+    bookingStore.getLinkedItemIds(currentBooking.value.id),
+  )
   return context.items.filter((item) => linkedIds.has(item.id))
 })
 
-const linkedItemIds = computed<readonly string[]>(
-  () => bookingStore.getLinkedItemIds(currentBooking.value?.id ?? ''),
+const linkedItemIds = computed<readonly string[]>(() =>
+  bookingStore.getLinkedItemIds(currentBooking.value?.id ?? ''),
 )
 
 function itemDayLabel(item: PersistedItem): string {
@@ -114,7 +119,11 @@ async function handleSave(
 async function deleteCurrentBooking(): Promise<void> {
   if (!currentBooking.value) return
   await bookingStore.deleteBooking(currentBooking.value.id)
-  await router.push({ name: 'bookings', params: { slug: slug.value } })
+  await router.push({
+    name: 'trip-detail',
+    params: { slug: slug.value },
+    query: { sheet: 'bookings' },
+  })
 }
 
 async function setLinkedItemIds(itemIds: readonly string[]): Promise<void> {
@@ -132,7 +141,6 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
   }
   await setLinkedItemIds([...next])
 }
-
 </script>
 
 <template>
@@ -142,7 +150,9 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
         class="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-slate-200 bg-white px-5 py-5 shadow-sm"
       >
         <div>
-          <p class="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
+          <p
+            class="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500"
+          >
             Booking detail
           </p>
           <h1 class="text-2xl font-semibold text-slate-900">
@@ -153,7 +163,11 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
         <div class="flex gap-2">
           <router-link
             class="rounded-full border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700"
-            :to="{ name: 'bookings', params: { slug } }"
+            :to="{
+              name: 'trip-detail',
+              params: { slug },
+              query: { sheet: 'bookings' },
+            }"
           >
             Back to bookings
           </router-link>
@@ -168,23 +182,35 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
         </div>
       </header>
 
-      <div v-if="context.loading || bookingStore.loading" class="rounded-3xl border border-slate-200 bg-white p-8 text-slate-500">
+      <div
+        v-if="context.loading || bookingStore.loading"
+        class="rounded-3xl border border-slate-200 bg-white p-8 text-slate-500"
+      >
         Loading booking...
       </div>
 
-      <div v-else-if="context.error || bookingStore.error" class="rounded-3xl border border-rose-200 bg-rose-50 p-6 text-rose-700">
+      <div
+        v-else-if="context.error || bookingStore.error"
+        class="rounded-3xl border border-rose-200 bg-rose-50 p-6 text-rose-700"
+      >
         {{ context.error ?? bookingStore.error }}
       </div>
 
       <template v-else>
-        <div v-if="editing" class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div
+          v-if="editing"
+          class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm"
+        >
           <BookingForm
             :booking="currentBooking"
             :trip-id="context.trip?.id ?? ''"
             :items="context.items"
             :days="context.days"
             :linked-item-ids="linkedItemIds"
-            :status-options="bookingStore.allowedStatuses(currentBooking?.status ?? 'pending')"
+            :default-currency="context.trip?.home_currency ?? ''"
+            :status-options="
+              bookingStore.allowedStatuses(currentBooking?.status ?? 'pending')
+            "
             @save="handleSave"
             @cancel="editing = false"
           />
@@ -194,13 +220,19 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
           <BookingCard
             :booking="currentBooking"
             :linked-item-count="linkedItems.length"
-            :attachment-count="bookingStore.getAttachments(currentBooking.id).length"
+            :attachment-count="
+              bookingStore.getAttachments(currentBooking.id).length
+            "
           />
 
-          <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+          <section
+            class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm"
+          >
             <div class="flex items-center justify-between gap-3">
               <div>
-                <h2 class="text-lg font-semibold text-slate-900">Linked items</h2>
+                <h2 class="text-lg font-semibold text-slate-900">
+                  Linked items
+                </h2>
                 <p class="text-sm text-slate-500">
                   Link this booking to one or more itinerary items.
                 </p>
@@ -214,7 +246,9 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
                 class="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-2"
               >
                 <div>
-                  <p class="text-sm font-medium text-slate-900">{{ item.name }}</p>
+                  <p class="text-sm font-medium text-slate-900">
+                    {{ item.name }}
+                  </p>
                   <p class="text-xs text-slate-500">
                     {{ itemDayLabel(item) }} · {{ item.type }}
                   </p>
@@ -233,25 +267,26 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
             </div>
 
             <div class="mt-5 space-y-3">
-              <h3 class="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">
+              <h3
+                class="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500"
+              >
                 Available items
               </h3>
-              <div
-                v-for="day in context.days"
-                :key="day.id"
-                class="space-y-2"
-              >
+              <div v-for="day in context.days" :key="day.id" class="space-y-2">
                 <p class="text-sm font-medium text-slate-700">
-                  Day {{ day.day_number }}{{ day.title ? ` · ${day.title}` : '' }}
+                  Day {{ day.day_number
+                  }}{{ day.title ? ` · ${day.title}` : '' }}
                 </p>
                 <div
-                  v-for="item in (context.itemsByDayId.get(day.id) ?? [])"
+                  v-for="item in context.itemsByDayId.get(day.id) ?? []"
                   :key="item.id"
                   class="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-2"
                 >
                   <div>
                     <p class="text-sm text-slate-900">{{ item.name }}</p>
-                    <p class="text-xs text-slate-500">{{ item.time_start ?? 'All day' }}</p>
+                    <p class="text-xs text-slate-500">
+                      {{ item.time_start ?? 'All day' }}
+                    </p>
                   </div>
                   <button
                     type="button"
@@ -270,10 +305,14 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
             </div>
           </section>
 
-          <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+          <section
+            class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm"
+          >
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 class="text-lg font-semibold text-slate-900">Attachments</h2>
+                <h2 class="text-lg font-semibold text-slate-900">
+                  Attachments
+                </h2>
                 <p class="text-sm text-slate-500">
                   Store confirmation emails, PDFs, and photos with the booking.
                 </p>
@@ -283,14 +322,28 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
                   kind="document"
                   label="Attach document"
                   accept=".pdf,image/*,message/rfc822"
-                  @select="(file: File) => bookingStore.addAttachment(currentBookingId, 'document', file)"
+                  @select="
+                    (file: File) =>
+                      bookingStore.addAttachment(
+                        currentBookingId,
+                        'document',
+                        file,
+                      )
+                  "
                 />
                 <AttachmentUpload
                   kind="photo"
                   label="Take photo"
                   accept="image/*"
                   capture="environment"
-                  @select="(file: File) => bookingStore.addAttachment(currentBookingId, 'photo', file)"
+                  @select="
+                    (file: File) =>
+                      bookingStore.addAttachment(
+                        currentBookingId,
+                        'photo',
+                        file,
+                      )
+                  "
                 />
               </div>
             </div>
@@ -298,7 +351,9 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
             <AttachmentList
               class="mt-4"
               :attachments="bookingStore.getAttachments(currentBookingId)"
-              @delete="(attachmentId) => bookingStore.deleteAttachment(attachmentId)"
+              @delete="
+                (attachmentId) => bookingStore.deleteAttachment(attachmentId)
+              "
             />
           </section>
 
@@ -313,7 +368,10 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
           </div>
         </div>
 
-        <div v-else class="rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center text-slate-500">
+        <div
+          v-else
+          class="rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center text-slate-500"
+        >
           Booking not found.
         </div>
       </template>

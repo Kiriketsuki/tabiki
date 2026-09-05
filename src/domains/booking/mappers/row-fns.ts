@@ -68,7 +68,9 @@ function readBookingDetails(
   }
 }
 
-export function bookingToRow(entity: PersistedBooking): Record<string, unknown> {
+export function bookingToRow(
+  entity: PersistedBooking,
+): Record<string, unknown> {
   return {
     id: entity.id,
     trip_id: entity.trip_id,
@@ -107,10 +109,7 @@ export function bookingFromRow(row: SqliteAdapterRow): PersistedBooking {
     cost_amount: (row['cost_amount'] as number | null) ?? undefined,
     cost_currency: (row['cost_currency'] as string | null) ?? undefined,
     notes: (row['notes'] as string | null) ?? undefined,
-    details: readBookingDetails(
-      isBookingType(type) ? type : 'generic',
-      extra,
-    ),
+    details: readBookingDetails(isBookingType(type) ? type : 'generic', extra),
     created_at: row['created_at'] as string,
     updated_at: row['updated_at'] as string,
   }

@@ -4,23 +4,37 @@
 ![Type Check](https://github.com/Kiriketsuki/trKip-planner/actions/workflows/ci-type-check.yml/badge.svg?branch=main)
 ![Unit Tests](https://github.com/Kiriketsuki/trKip-planner/actions/workflows/ci-unit.yml/badge.svg?branch=main)
 ![BDD Tests](https://github.com/Kiriketsuki/trKip-planner/actions/workflows/ci-bdd.yml/badge.svg?branch=main)
-![Version](https://img.shields.io/badge/version-26.6.2.0-blue)
+![E2E Tests](https://github.com/Kiriketsuki/trKip-planner/actions/workflows/ci-e2e.yml/badge.svg?branch=main)
+![Version](https://img.shields.io/badge/version-26.6.4.0-blue)
 
-An offline-first trip planning app targeting iOS and Android. Built around the `.trkip` interchange format — Obsidian-compatible markdown with YAML frontmatter. AI-agnostic: no cloud account required, your data stays local.
+An offline-first trip-planning PWA built around the `.trkip` interchange
+format: Obsidian-compatible Markdown with YAML frontmatter. Core trip data stays
+in the browser and does not require a cloud account.
+
+> **Project stage:** alpha. The local planning flow is implemented; native
+> Capacitor packaging, Live Trip Mode, cloud sync, sharing, and rehearsal mode
+> are not yet product features.
 
 ---
 
-## Features
+## Implemented Features
 
-| Domain | What it does |
-|--------|-------------|
-| **Itinerary** | Day-by-day planning with time slots, multi-city support, drag-and-drop reordering |
-| **Interactive Map** | Embedded MapLibre map with route overlays and location pins per item |
-| **Bookings** | Flight, hotel, activity, and restaurant booking management with reference tracking |
-| **Budget & Money** | Multi-currency budget plans, per-category allocation, exchange-rate caching, booking cost rollups |
-| **Live Trip Mode** | Active-trip dashboard with GPS position, next-item countdown, and offline outbox for mutations |
-| **Import / Export** | `.trkip` file import/export, Obsidian-compatible, per-day files or single bundle |
-| **Sharing** | Shareable trip links, PDF export _(Epic 8 — planned)_ |
+| Domain              | What it does                                                                                                          |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| **Trips**           | World-map canvas, trip pins, Field Journal filters, persisted card position, and travel-year waveform                 |
+| **Itinerary**       | Map-first Plan sheet, inclusive day scaffolding, day/item CRUD, Hour/Day/Trip views, and guided first-drop assignment |
+| **Interactive Map** | MapLibre map, user and POI pins, route overlays, map tools, PMTiles support, and optional street-level imagery        |
+| **Bookings**        | Flight, hotel, activity, restaurant, and generic booking management with item links and attachments                   |
+| **Budget & Money**  | Multi-currency plans, category allocation, exchange-rate caching, and booking cost rollups                            |
+| **Import / Export** | `.trkip` folder and bundle import/export, validation, merge handling, and AI skill-package export                     |
+
+## Planned Features
+
+- Trip Rehearsal Mode ([#164](https://github.com/Kiriketsuki/trKip-planner/issues/164))
+- Live Trip Mode ([#7](https://github.com/Kiriketsuki/trKip-planner/issues/7))
+- Cloud Sync & Accounts ([#8](https://github.com/Kiriketsuki/trKip-planner/issues/8))
+- Sharing & Community ([#9](https://github.com/Kiriketsuki/trKip-planner/issues/9))
+- Native iOS/Android packaging
 
 ---
 
@@ -28,56 +42,44 @@ An offline-first trip planning app targeting iOS and Android. Built around the `
 
 ### Tech Stack
 
-| Layer | Technology |
-|-------|-----------|
-| UI Framework | Vue 3 + TypeScript |
-| Build | Vite |
-| State | Pinia |
-| Styling | TailwindCSS + Headless UI |
-| Map | MapLibre GL JS + PMTiles |
-| Database | wa-sqlite (browser) / @capacitor-community/sqlite (native) |
-| Testing | Vitest (unit) + Playwright (e2e) + Cucumber.js (BDD) |
-| Mobile | Capacitor (iOS / Android) |
+| Layer         | Technology                        |
+| ------------- | --------------------------------- |
+| UI            | Vue 3 + TypeScript                |
+| Build and PWA | Vite + `vite-plugin-pwa`          |
+| State         | Pinia                             |
+| Styling       | Tailwind CSS + Headless UI        |
+| Map           | MapLibre GL JS + optional PMTiles |
+| Database      | `wa-sqlite` in the browser        |
+| Testing       | Vitest + Playwright + Cucumber.js |
 
 ### Domain Structure
 
-```
+```text
 src/
+  app/             — router, root shell, and settings
   domains/
-    trip/          — trip CRUD, TripRepository, viewport store
-    itinerary/     — day/item management, ItemRepository
-    booking/       — flight/hotel/activity bookings, BookingRepository
-    budget/        — BudgetPlan, CurrencyService, ExchangeRateCache
-    map/           — MapLibre integration, route layer
+    trip/          — trip CRUD and world-canvas UI
+    itinerary/     — day/item planning and guided flow
+    booking/       — booking management and attachments
+    budget/        — plans, currencies, and cost rollups
+    map/           — MapLibre, pins, POI search, and map tools
+    route/         — route computation and overlays
+    trip-data/     — import, export, merge, and skill packages
   lib/
-    trkip-format/  — .trkip parser, serialiser, type definitions
+    trkip-format/  — .trkip parser, serializer, and validation
   shared/
-    db/            — SQLite connection, BaseRepository, migrations
-    stores/        — preferences store
-  app/             — router, App.vue, root layout
+    db/            — SQLite adapter, repositories, and migrations
+    stores/        — persisted preferences
 ```
 
-Business logic never touches SQL directly — all data access goes through Repository classes. Immutable data patterns throughout.
+Data access is kept behind repository and service classes. The browser database
+is initialized at app startup and injected into the domain stores and views.
 
 ### Database Migrations
 
-Migrations live in `src/shared/db/migrations/` and run in sequence on app start. Current schema version: **005** (budget tables).
-
----
-
-## Epic Roadmap
-
-| # | Epic | Status | Branch | PR |
-|---|------|--------|--------|----|
-| 0 | Foundation | ✅ Merged | `epic/1-epic-foundation` | #10 |
-| 1 | Data Model & Structured Language | ✅ Merged | `epic/2-epic-trip-data-model-structured-language` | #11 |
-| 2 | Itinerary Planner | ✅ Merged | `epic/3-epic-itinerary-planner` | #12 |
-| 3 | Interactive Map | ✅ Merged | `epic/4-epic-interactive-map` | #13 |
-| 4 | Booking Management | ✅ Merged | `epic/5-epic-booking-management` | #14 |
-| 5 | Budget & Money | ✅ Merged | `epic/6-epic-budget-money` | #15 |
-| 6 | Live Trip Mode | 🚧 In progress | `epic/7-epic-live-trip-mode` | #16 |
-| 7 | Cloud Sync & Accounts | 📋 Planned | `epic/8-epic-cloud-sync-accounts` | #17 |
-| 8 | Sharing & Community | 📋 Planned | `epic/9-epic-sharing-community` | #18 |
+Migrations live in `src/shared/db/migrations/` and run in sequence at startup.
+The current schema version is **006**, which makes `(trip_id, day_number)` unique
+for scaffolded itinerary days.
 
 ---
 
@@ -85,55 +87,95 @@ Migrations live in `src/shared/db/migrations/` and run in sequence on app start.
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 22 or 24
 - npm 10+
 
-### Install & run
+### Install and Run
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
+The default map uses OpenFreeMap. Create `.env.local` only when optional map
+services are needed:
+
+```dotenv
+# MapLibre style JSON URL or PMTiles archive URL
+VITE_PMTILES_URL=
+
+# Optional enriched POI results
+VITE_FSQ_API_KEY=
+
+# Optional street-level imagery
+VITE_MAPILLARY_TOKEN=
+
+# Optional OpenRouteService routing; the app retains offline fallbacks
+VITE_ORS_API_KEY=
+```
+
+All `VITE_*` values are bundled into client code. Do not use credentials that
+must remain secret.
+
 ### Scripts
 
-| Command | Description |
-|---------|-------------|
-| `npm run dev` | Start dev server |
-| `npm run build` | Type-check + production build |
-| `npm run lint` | ESLint with auto-fix |
-| `npm run lint:check` | ESLint check only |
-| `npm run type-check` | vue-tsc type check |
-| `npm run test` | Vitest unit tests |
-| `npm run test:bdd` | Cucumber.js BDD tests |
-| `npm run test:all` | Lint + unit + BDD |
+| Command                | Description                                                 |
+| ---------------------- | ----------------------------------------------------------- |
+| `npm run dev`          | Start the development server                                |
+| `npm run build`        | Type-check and build the production PWA                     |
+| `npm run preview`      | Serve the existing production build                         |
+| `npm run lint`         | Run ESLint with auto-fix                                    |
+| `npm run lint:check`   | Run ESLint without changing files                           |
+| `npm run format`       | Format tracked source and documentation with Prettier       |
+| `npm run format:check` | Check Prettier formatting                                   |
+| `npm run type-check`   | Run `vue-tsc --noEmit`                                      |
+| `npm test`             | Run the Vitest suite                                        |
+| `npm run test:e2e`     | Build, serve, and run Playwright against production preview |
+| `npm run test:bdd`     | Build, serve, and run active Cucumber scenarios             |
+| `npm run test:all`     | Run lint, formatting, unit, E2E, and BDD gates              |
 
-### Testing
-
-Unit tests: `tests/unit/`. BDD feature files: `features/` with step definitions in `tests/steps/`.
+Cucumber features are under `features/`, with step definitions under
+`tests/steps/`. Scenarios tagged `@legacy` preserve superseded product intent
+but are excluded from the default acceptance gate. Set `BDD_TAGS` to override
+the default `not @legacy` expression.
 
 ---
 
 ## Versioning
 
-Year-prefixed semver: `YY.Major.Minor.Patch[hotfix]` (e.g. `26.1.0.0`). The `VERSION` file at repo root is the source of truth. CI auto-bumps on PR merge:
+`VERSION` is the canonical release version and uses
+`YY.Major.Minor.Patch` (for example, `26.6.4.0`). npm requires three numeric
+components, so `package.json` and `package-lock.json` project the final component
+as a prerelease (`26.6.4-0`). Version workflows validate and maintain both forms.
 
-| Branch type | Bump |
-|------------|------|
-| `epic/*` | Major |
-| `feature/*` | Minor, Patch → 0 |
-| `task/*` / `bug/*` | Patch |
-| `hotfix/*` | Suffix letter |
+| Branch type        | Canonical bump           |
+| ------------------ | ------------------------ |
+| `epic/*`           | Major                    |
+| `feature/*`        | Minor; patch resets to 0 |
+| `task/*` / `bug/*` | Patch                    |
+| `hotfix/*`         | Hotfix component         |
+
+---
+
+## Roadmap
+
+| Epic                                                                                               | Status               |
+| -------------------------------------------------------------------------------------------------- | -------------------- |
+| Foundation through Budget & Money (Epics 0–5)                                                      | Merged               |
+| Full Flow Stabilization (Epic 10, [#144](https://github.com/Kiriketsuki/trKip-planner/issues/144)) | Closeout in progress |
+| Trip Rehearsal Mode (Epic 5.5)                                                                     | Planned              |
+| Live Trip Mode (Epic 6)                                                                            | Planned              |
+| Cloud Sync & Accounts (Epic 7)                                                                     | Planned              |
+| Sharing & Community (Epic 8)                                                                       | Planned              |
 
 ---
 
 ## Documentation
 
-```
+```text
 docs/specs/
   project/               — project-wide design
-  epic-N-<slug>/         — per-epic specs
-    fN-M-<slug>/         — feature specs (nested under their epic)
+  epic-N-<slug>/         — epic and feature design records
   CONVENTIONS.md         — spec naming rules
 docs/trkip-format.md     — .trkip format reference
 docs/trkip-format-cheatsheet.md

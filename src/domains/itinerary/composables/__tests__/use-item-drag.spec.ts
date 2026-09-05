@@ -3,7 +3,10 @@ import { computed, createApp, ref } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { FullTrip, PersistedDay } from '@/domains/trip/models/persisted'
-import { DB_KEY, FIND_EXISTING_TRIP_KEY } from '@/domains/trip-data/injection-keys'
+import {
+  DB_KEY,
+  FIND_EXISTING_TRIP_KEY,
+} from '@/domains/trip-data/injection-keys'
 import { useItemDrag } from '@/domains/itinerary/composables/use-item-drag'
 
 const mockReorder = vi.fn()
@@ -33,7 +36,9 @@ vi.mock('@/domains/trip/stores/trip-context-store', () => ({
   }),
 }))
 
-function makeItemsByDay(items: readonly PersistedItem[]): ReadonlyMap<string, readonly PersistedItem[]> {
+function makeItemsByDay(
+  items: readonly PersistedItem[],
+): ReadonlyMap<string, readonly PersistedItem[]> {
   const next = new Map<string, PersistedItem[]>()
 
   for (const item of items) {
@@ -49,22 +54,61 @@ function makeItemsByDay(items: readonly PersistedItem[]): ReadonlyMap<string, re
 }
 
 const days: readonly PersistedDay[] = [
-  { id: 'day-1', trip_id: 'trip-1', format_version: '1.0', date: '2026-04-01', day_number: 1, body: '' },
-  { id: 'day-2', trip_id: 'trip-1', format_version: '1.0', date: '2026-04-02', day_number: 2, body: '' },
+  {
+    id: 'day-1',
+    trip_id: 'trip-1',
+    format_version: '1.0',
+    date: '2026-04-01',
+    day_number: 1,
+    body: '',
+  },
+  {
+    id: 'day-2',
+    trip_id: 'trip-1',
+    format_version: '1.0',
+    date: '2026-04-02',
+    day_number: 2,
+    body: '',
+  },
 ]
 
 const items: readonly PersistedItem[] = [
-  { id: 'item-a', day_id: 'day-1', type: 'activity', name: 'Alpha', time_start: '09:00', sort_order: 0 },
-  { id: 'item-b', day_id: 'day-1', type: 'meal', name: 'Bravo', time_start: '12:00', sort_order: 1 },
-  { id: 'item-c', day_id: 'day-2', type: 'activity', name: 'Charlie', time_start: '10:00', sort_order: 0 },
+  {
+    id: 'item-a',
+    day_id: 'day-1',
+    type: 'activity',
+    name: 'Alpha',
+    time_start: '09:00',
+    sort_order: 0,
+  },
+  {
+    id: 'item-b',
+    day_id: 'day-1',
+    type: 'meal',
+    name: 'Bravo',
+    time_start: '12:00',
+    sort_order: 1,
+  },
+  {
+    id: 'item-c',
+    day_id: 'day-2',
+    type: 'activity',
+    name: 'Charlie',
+    time_start: '10:00',
+    sort_order: 0,
+  },
 ]
 
-function mountDrag(findExistingTrip?: ((slug: string) => Promise<FullTrip | null>)) {
+function mountDrag(
+  findExistingTrip?: (slug: string) => Promise<FullTrip | null>,
+) {
   const mounted = mountDragWithRefs(findExistingTrip)
   return mounted.drag
 }
 
-function mountDragWithRefs(findExistingTrip?: ((slug: string) => Promise<FullTrip | null>)) {
+function mountDragWithRefs(
+  findExistingTrip?: (slug: string) => Promise<FullTrip | null>,
+) {
   let result: ReturnType<typeof useItemDrag> | undefined
 
   const pinia = createPinia()
@@ -102,7 +146,14 @@ describe('useItemDrag', () => {
     mockRefresh.mockResolvedValue(undefined)
     mockReorder.mockResolvedValue(undefined)
     mockMoveToDay.mockResolvedValue(undefined)
-    mockMoveBetweenDays.mockResolvedValue({ id: 'item-b', day_id: 'day-2', type: 'meal', name: 'Bravo', time_start: '12:00', sort_order: 0 })
+    mockMoveBetweenDays.mockResolvedValue({
+      id: 'item-b',
+      day_id: 'day-2',
+      type: 'meal',
+      name: 'Bravo',
+      time_start: '12:00',
+      sort_order: 0,
+    })
     mockFindWithEverything.mockResolvedValue(null)
     setActivePinia(createPinia())
   })
@@ -129,13 +180,10 @@ describe('useItemDrag', () => {
 
     destinationItems.splice(0, 0, movedItem)
 
-    await drag.handleDayAdd(
-      'day-2',
-      {
-        from: sourceContainer,
-        data: movedItem,
-      } as never,
-    )
+    await drag.handleDayAdd('day-2', {
+      from: sourceContainer,
+      data: movedItem,
+    } as never)
 
     expect(mockMoveBetweenDays).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'item-b', day_id: 'day-2', sort_order: 0 }),
@@ -159,16 +207,16 @@ describe('useItemDrag', () => {
 
     destinationItems.splice(0, 0, movedItem)
 
-    await drag.handleDayAdd(
-      'day-2',
-      {
-        from: sourceContainer,
-        data: movedItem,
-      } as never,
-    )
+    await drag.handleDayAdd('day-2', {
+      from: sourceContainer,
+      data: movedItem,
+    } as never)
 
     expect(drag.error.value).toBe('move failed')
-    expect(drag.getDayItems('day-1').map((item) => item.id)).toEqual(['item-a', 'item-b'])
+    expect(drag.getDayItems('day-1').map((item) => item.id)).toEqual([
+      'item-a',
+      'item-b',
+    ])
     expect(drag.getDayItems('day-2').map((item) => item.id)).toEqual(['item-c'])
     expect(mockRefresh).toHaveBeenCalledOnce()
   })
@@ -191,8 +239,22 @@ describe('useItemDrag', () => {
     drag.handleDragStart()
 
     const reorderedItems: PersistedItem[] = [
-      { id: 'item-b', day_id: 'day-1', type: 'meal', name: 'Bravo', time_start: '12:00', sort_order: 0 },
-      { id: 'item-a', day_id: 'day-1', type: 'activity', name: 'Alpha', time_start: '09:00', sort_order: 1 },
+      {
+        id: 'item-b',
+        day_id: 'day-1',
+        type: 'meal',
+        name: 'Bravo',
+        time_start: '12:00',
+        sort_order: 0,
+      },
+      {
+        id: 'item-a',
+        day_id: 'day-1',
+        type: 'activity',
+        name: 'Alpha',
+        time_start: '09:00',
+        sort_order: 1,
+      },
     ]
     itemsByDayIdRef.value = new Map([
       ['day-1', reorderedItems],
@@ -201,6 +263,9 @@ describe('useItemDrag', () => {
 
     await vi.dynamicImportSettled()
 
-    expect(drag.getDayItems('day-1').map((item) => item.id)).toEqual(['item-a', 'item-b'])
+    expect(drag.getDayItems('day-1').map((item) => item.id)).toEqual([
+      'item-a',
+      'item-b',
+    ])
   })
 })

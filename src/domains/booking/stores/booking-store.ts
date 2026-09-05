@@ -44,7 +44,10 @@ export interface BookingStoreApi {
     linkedItemIds?: readonly string[],
   ): Promise<PersistedBooking>
   deleteBooking(bookingId: string): Promise<void>
-  replaceLinkedItems(bookingId: string, itemIds: readonly string[]): Promise<void>
+  replaceLinkedItems(
+    bookingId: string,
+    itemIds: readonly string[],
+  ): Promise<void>
   addAttachment(
     bookingId: string,
     kind: PersistedBookingAttachment['kind'],
@@ -59,11 +62,15 @@ export interface BookingStoreApi {
 
 export interface BookingStoreDependencies {
   readonly db?: ISqliteAdapter | null
-  readonly findTrip?: (slug: string) => Promise<import('@/domains/trip/models/persisted').FullTrip | null>
+  readonly findTrip?: (
+    slug: string,
+  ) => Promise<import('@/domains/trip/models/persisted').FullTrip | null>
   readonly service?: BookingService
 }
 
-function sortBookings(bookings: readonly PersistedBooking[]): PersistedBooking[] {
+function sortBookings(
+  bookings: readonly PersistedBooking[],
+): PersistedBooking[] {
   return [...bookings].sort((left, right) => {
     const leftKey = left.date_start ?? left.date_end ?? left.name
     const rightKey = right.date_start ?? right.date_end ?? right.name
@@ -78,8 +85,8 @@ export function createBookingStore(
   const injectedDb =
     deps.db ?? (hasInjectionContext() ? inject(DB_KEY, null) : null)
   const injectedFindTrip =
-    deps.findTrip
-    ?? (hasInjectionContext() ? inject(FIND_EXISTING_TRIP_KEY, null) : null)
+    deps.findTrip ??
+    (hasInjectionContext() ? inject(FIND_EXISTING_TRIP_KEY, null) : null)
 
   const typeFilter = ref<BookingType | 'all'>('all')
   const statusFilter = ref<BookingStatus | 'all'>('all')
@@ -87,7 +94,11 @@ export function createBookingStore(
   const error = ref<string | null>(null)
 
   let _service: BookingService | null = null
-  let _finder: ((slug: string) => Promise<import('@/domains/trip/models/persisted').FullTrip | null>) | null = null
+  let _finder:
+    | ((
+        slug: string,
+      ) => Promise<import('@/domains/trip/models/persisted').FullTrip | null>)
+    | null = null
   function resolveService(): BookingService {
     if (deps.service) return deps.service
     if (_service) return _service
@@ -104,7 +115,9 @@ export function createBookingStore(
     return _service
   }
 
-  function resolveFinder(): (slug: string) => Promise<import('@/domains/trip/models/persisted').FullTrip | null> {
+  function resolveFinder(): (
+    slug: string,
+  ) => Promise<import('@/domains/trip/models/persisted').FullTrip | null> {
     if (injectedFindTrip) return injectedFindTrip
     if (_finder) return _finder
     if (!injectedDb) {
@@ -205,7 +218,9 @@ export function createBookingStore(
       await refreshContext()
     } catch (reason) {
       error.value =
-        reason instanceof Error ? reason.message : 'Failed to update linked items'
+        reason instanceof Error
+          ? reason.message
+          : 'Failed to update linked items'
       throw reason
     } finally {
       loading.value = false
@@ -294,4 +309,6 @@ export function createBookingStore(
   }
 }
 
-export const useBookingStore = defineStore('booking', () => createBookingStore())
+export const useBookingStore = defineStore('booking', () =>
+  createBookingStore(),
+)

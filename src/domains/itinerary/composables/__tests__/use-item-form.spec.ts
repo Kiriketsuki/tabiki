@@ -30,8 +30,16 @@ describe('useItemForm — create mode defaults', () => {
   })
 
   it('defaults all string fields to empty string', () => {
-    const { dayId, name, category, timeStart, timeEnd, locationName, costCurrency, notes } =
-      useItemForm()
+    const {
+      dayId,
+      name,
+      category,
+      timeStart,
+      timeEnd,
+      locationName,
+      costCurrency,
+      notes,
+    } = useItemForm()
     expect(dayId.value).toBe('')
     expect(name.value).toBe('')
     expect(category.value).toBe('')
@@ -51,8 +59,17 @@ describe('useItemForm — create mode defaults', () => {
 
 describe('useItemForm — edit mode pre-population', () => {
   it('pre-fills all scalar fields from PersistedItem', () => {
-    const { dayId, name, type, category, timeStart, timeEnd, duration, booked, notes } =
-      useItemForm(baseItem)
+    const {
+      dayId,
+      name,
+      type,
+      category,
+      timeStart,
+      timeEnd,
+      duration,
+      booked,
+      notes,
+    } = useItemForm(baseItem)
     expect(dayId.value).toBe('day-42')
     expect(name.value).toBe('Dinner at Trattoria')
     expect(type.value).toBe('meal')
@@ -268,8 +285,12 @@ describe('useItemForm — toPayload', () => {
 
   it('does not include id or sort_order in payload', () => {
     const payload = useItemForm(baseItem).toPayload()
-    expect((payload as unknown as Record<string, unknown>)['id']).toBeUndefined()
-    expect((payload as unknown as Record<string, unknown>)['sort_order']).toBeUndefined()
+    expect(
+      (payload as unknown as Record<string, unknown>)['id'],
+    ).toBeUndefined()
+    expect(
+      (payload as unknown as Record<string, unknown>)['sort_order'],
+    ).toBeUndefined()
   })
 })
 

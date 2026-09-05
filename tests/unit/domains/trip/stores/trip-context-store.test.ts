@@ -171,9 +171,11 @@ describe('useTripContextStore — loadTrip', () => {
     const store = useTripContextStore()
     const fullTrip = makeFullTrip()
     // Slow finder that takes time
-    const finder = vi.fn().mockImplementation(
-      () => new Promise((resolve) => setTimeout(() => resolve(fullTrip), 50)),
-    )
+    const finder = vi
+      .fn()
+      .mockImplementation(
+        () => new Promise((resolve) => setTimeout(() => resolve(fullTrip), 50)),
+      )
 
     const p1 = store.loadTrip('japan-2026', finder)
     const p2 = store.loadTrip('japan-2026', finder)

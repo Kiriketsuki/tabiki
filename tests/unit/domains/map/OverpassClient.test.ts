@@ -4,10 +4,11 @@ import { OverpassClient } from '@/domains/map/services/OverpassClient'
 describe('OverpassClient', () => {
   it('builds bbox text/category queries and returns candidate pins', async () => {
     const fetchImpl = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
-      const body =
-        typeof init?.body === 'string' ? init.body : ''
+      const body = typeof init?.body === 'string' ? init.body : ''
       const query = new URLSearchParams(body).get('data') ?? ''
-      expect(query).toContain('node["amenity"~"restaurant|cafe|bar|fast_food|food_court|biergarten",i]')
+      expect(query).toContain(
+        'node["amenity"~"restaurant|cafe|bar|fast_food|food_court|biergarten",i]',
+      )
       expect(query).toContain('["name"~".*ramen.*",i]')
 
       return Promise.resolve({
@@ -62,8 +63,7 @@ describe('OverpassClient', () => {
 
   it('skips unknown categories instead of building freeform selectors', async () => {
     const fetchImpl = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
-      const body =
-        typeof init?.body === 'string' ? init.body : ''
+      const body = typeof init?.body === 'string' ? init.body : ''
       const query = new URLSearchParams(body).get('data') ?? ''
       // Unknown category must not appear as a freeform key selector
       expect(query).not.toContain('"unknown_category"')
@@ -92,7 +92,9 @@ describe('OverpassClient', () => {
 
   it('degrades gracefully when fetch fails', async () => {
     const client = new OverpassClient({
-      fetchImpl: vi.fn(() => Promise.reject(new Error('offline'))) as unknown as typeof fetch,
+      fetchImpl: vi.fn(() =>
+        Promise.reject(new Error('offline')),
+      ) as unknown as typeof fetch,
     })
 
     await expect(

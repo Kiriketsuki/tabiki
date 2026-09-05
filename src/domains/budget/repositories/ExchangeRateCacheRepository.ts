@@ -31,14 +31,18 @@ export class ExchangeRateCacheRepository extends BaseRepository<PersistedExchang
   }
 
   /** Use upsert() to create exchange rate entries — composite PK prevents standard create(). */
-  override create(_entity: PersistedExchangeRateCache): Promise<PersistedExchangeRateCache> {
+  override create(
+    _entity: PersistedExchangeRateCache,
+  ): Promise<PersistedExchangeRateCache> {
     throw new Error(
       'ExchangeRateCacheRepository.create() is not supported. Use upsert() instead.',
     )
   }
 
   /** Use upsert() to update exchange rate entries — composite PK prevents standard update(). */
-  override update(_entity: PersistedExchangeRateCache): Promise<PersistedExchangeRateCache> {
+  override update(
+    _entity: PersistedExchangeRateCache,
+  ): Promise<PersistedExchangeRateCache> {
     throw new Error(
       'ExchangeRateCacheRepository.update() is not supported. Use upsert() instead.',
     )

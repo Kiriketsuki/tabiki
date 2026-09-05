@@ -88,7 +88,9 @@ function isFiniteCoordinate(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
 }
 
-function isHeatmapWorkerMessage(value: unknown): value is HeatmapComputeRequest {
+function isHeatmapWorkerMessage(
+  value: unknown,
+): value is HeatmapComputeRequest {
   if (typeof value !== 'object' || value === null) return false
   const candidate = value as Record<string, unknown>
   return candidate.type === 'compute' && typeof candidate.requestId === 'number'
@@ -104,13 +106,16 @@ function degrees(value: number): number {
 
 function project(lng: number, lat: number): readonly [number, number] {
   const x = EARTH_RADIUS_METERS * radians(lng)
-  const y = EARTH_RADIUS_METERS * Math.log(Math.tan(Math.PI / 4 + radians(lat) / 2))
+  const y =
+    EARTH_RADIUS_METERS * Math.log(Math.tan(Math.PI / 4 + radians(lat) / 2))
   return [x, y]
 }
 
 function unproject(x: number, y: number): readonly [number, number] {
   const lng = degrees(x / EARTH_RADIUS_METERS)
-  const lat = degrees(2 * Math.atan(Math.exp(y / EARTH_RADIUS_METERS)) - Math.PI / 2)
+  const lat = degrees(
+    2 * Math.atan(Math.exp(y / EARTH_RADIUS_METERS)) - Math.PI / 2,
+  )
   return [lng, lat]
 }
 
@@ -123,10 +128,7 @@ function getCellCenter(
   cellY: number,
   cellSizeMeters: number,
 ): readonly [number, number] {
-  return [
-    (cellX + 0.5) * cellSizeMeters,
-    (cellY + 0.5) * cellSizeMeters,
-  ]
+  return [(cellX + 0.5) * cellSizeMeters, (cellY + 0.5) * cellSizeMeters]
 }
 
 function getKernelWeight(distanceMeters: number, radiusMeters: number): number {
@@ -149,7 +151,9 @@ function hasPinCoordinates(pin: PersistedPin): boolean {
   )
 }
 
-function mapDays(days: readonly PersistedDay[]): ReadonlyMap<string, PersistedDay> {
+function mapDays(
+  days: readonly PersistedDay[],
+): ReadonlyMap<string, PersistedDay> {
   return new Map(days.map((day) => [day.id, day]))
 }
 
@@ -160,14 +164,19 @@ function buildCoverageContributions(params: {
 }): HeatmapContribution[] {
   return params.items
     .filter(
-      (item): item is PersistedItem & {
+      (
+        item,
+      ): item is PersistedItem & {
         readonly location: NonNullable<PersistedItem['location']> & {
           readonly lat: number
           readonly lng: number
         }
       } => hasItemCoordinates(item),
     )
-    .filter((item) => params.activeDayId == null || item.day_id === params.activeDayId)
+    .filter(
+      (item) =>
+        params.activeDayId == null || item.day_id === params.activeDayId,
+    )
     .map((item) => {
       const [x, y] = project(item.location.lng, item.location.lat)
       return {
@@ -187,7 +196,9 @@ function buildDiscoveryContributions(params: {
 }): HeatmapContribution[] {
   const coverageItems = params.items
     .filter(
-      (item): item is PersistedItem & {
+      (
+        item,
+      ): item is PersistedItem & {
         readonly location: NonNullable<PersistedItem['location']> & {
           readonly lat: number
           readonly lng: number
@@ -226,7 +237,9 @@ function buildDiscoveryContributions(params: {
   return contributions
 }
 
-function buildContributions(params: HeatmapComputePayload): HeatmapContribution[] {
+function buildContributions(
+  params: HeatmapComputePayload,
+): HeatmapContribution[] {
   const activeDayId = params.activeDayId ?? null
   if (params.mode === 'coverage') {
     return buildCoverageContributions({
@@ -255,7 +268,10 @@ function aggregateContributions(
     params.kernelRadiusMeters ?? DEFAULT_KERNEL_RADIUS_METERS,
     cellSizeMeters,
   )
-  const radiusCells = Math.max(1, Math.ceil(kernelRadiusMeters / cellSizeMeters))
+  const radiusCells = Math.max(
+    1,
+    Math.ceil(kernelRadiusMeters / cellSizeMeters),
+  )
   const cells = new Map<string, HeatmapCellAggregate>()
 
   for (const contribution of contributions) {
@@ -303,7 +319,9 @@ function aggregateContributions(
 
   const positiveCells = [...cells.entries()]
     .map(([cellId, aggregate]) => {
-      const [cellX, cellY] = cellId.split(':').map((part) => Number.parseInt(part, 10))
+      const [cellX, cellY] = cellId
+        .split(':')
+        .map((part) => Number.parseInt(part, 10))
       const [centerX, centerY] = getCellCenter(cellX, cellY, cellSizeMeters)
       const [lng, lat] = unproject(centerX, centerY)
       const netWeight = Math.max(0, aggregate.weight)
@@ -338,7 +356,8 @@ function aggregateContributions(
       sampleCount: cell.aggregate.sampleCount,
       dayId: cell.aggregate.dayId,
       isActiveDay:
-        params.activeDayId == null || cell.aggregate.dayId === params.activeDayId,
+        params.activeDayId == null ||
+        cell.aggregate.dayId === params.activeDayId,
     },
   }))
 
@@ -351,8 +370,9 @@ function aggregateContributions(
       mode: params.mode,
       activeDayId: params.activeDayId ?? null,
       pointCount: features.length,
-      poiCount: contributions.filter((contribution) => contribution.source === 'poi')
-        .length,
+      poiCount: contributions.filter(
+        (contribution) => contribution.source === 'poi',
+      ).length,
       coverageCount: contributions.filter(
         (contribution) => contribution.source === 'coverage',
       ).length,
@@ -387,7 +407,8 @@ function handleWorkerMessage(
     const response: HeatmapComputeErrorResponse = {
       type: 'error',
       requestId: event.data.requestId,
-      error: reason instanceof Error ? reason.message : 'Heatmap compute failed',
+      error:
+        reason instanceof Error ? reason.message : 'Heatmap compute failed',
     }
     postMessage(response)
   }

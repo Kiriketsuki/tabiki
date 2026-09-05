@@ -11,7 +11,15 @@ import {
   startOfMonth,
 } from 'date-fns'
 
-const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
+const WEEKDAY_LABELS = [
+  'Sun',
+  'Mon',
+  'Tue',
+  'Wed',
+  'Thu',
+  'Fri',
+  'Sat',
+] as const
 
 const props = defineProps<{
   month: Date
@@ -48,7 +56,10 @@ const minDay = computed(() => {
 })
 
 const leadingEmptyCells = computed(() =>
-  Array.from({ length: monthStart.value.getDay() }, (_, index) => `leading-${index}`),
+  Array.from(
+    { length: monthStart.value.getDay() },
+    (_, index) => `leading-${index}`,
+  ),
 )
 
 const trailingEmptyCells = computed(() => {
@@ -59,7 +70,10 @@ const trailingEmptyCells = computed(() => {
     return [] as string[]
   }
 
-  return Array.from({ length: 7 - remainder }, (_, index) => `trailing-${index}`)
+  return Array.from(
+    { length: 7 - remainder },
+    (_, index) => `trailing-${index}`,
+  )
 })
 
 function isSelected(date: Date): boolean {

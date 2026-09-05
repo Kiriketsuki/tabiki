@@ -51,8 +51,10 @@ describe('BookingService', () => {
           kind: 'document',
           filename: 'confirmation.pdf',
           mime_type: 'application/pdf',
-          file_path: 'bookings/japan-2026/booking-1/attachment-1-confirmation.pdf',
-          thumbnail_path: 'bookings/japan-2026/booking-1/attachment-1-thumb.jpg',
+          file_path:
+            'bookings/japan-2026/booking-1/attachment-1-confirmation.pdf',
+          thumbnail_path:
+            'bookings/japan-2026/booking-1/attachment-1-thumb.jpg',
           size_bytes: 12345,
           created_at: '2026-04-01T00:00:00.000Z',
         },
@@ -67,10 +69,7 @@ describe('BookingService', () => {
       readAttachmentUrl: vi.fn(),
     }
 
-    const service = new BookingService(
-      adapter,
-      attachmentFiles as never,
-    )
+    const service = new BookingService(adapter, attachmentFiles as never)
     await service.deleteBooking('booking-1')
 
     expect(attachmentFiles.deleteAttachmentFiles).toHaveBeenCalledWith({
@@ -120,7 +119,8 @@ describe('BookingService', () => {
           kind: 'document',
           filename: 'confirmation.pdf',
           mime_type: 'application/pdf',
-          file_path: 'bookings/japan-2026/booking-1/attachment-1-confirmation.pdf',
+          file_path:
+            'bookings/japan-2026/booking-1/attachment-1-confirmation.pdf',
           thumbnail_path: null,
           size_bytes: 12345,
           created_at: '2026-04-01T00:00:00.000Z',
@@ -142,10 +142,7 @@ describe('BookingService', () => {
       readAttachmentUrl: vi.fn(),
     }
 
-    const service = new BookingService(
-      adapter,
-      attachmentFiles as never,
-    )
+    const service = new BookingService(adapter, attachmentFiles as never)
 
     const attachment = await service.addAttachment({
       tripId: 'japan-2026',

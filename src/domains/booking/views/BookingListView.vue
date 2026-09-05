@@ -68,14 +68,18 @@ const displayedBookings = computed(() => {
         class="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-slate-200 bg-white px-5 py-5 shadow-sm"
       >
         <div>
-          <p class="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
+          <p
+            class="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500"
+          >
             Bookings
           </p>
           <h1 class="text-2xl font-semibold text-slate-900">
             {{ context.trip?.name ?? slug }}
           </h1>
           <p class="mt-1 text-sm text-slate-600">
-            {{ bookingStore.filteredBookings.length }} booking{{ bookingStore.filteredBookings.length === 1 ? '' : 's' }}
+            {{ bookingStore.filteredBookings.length }} booking{{
+              bookingStore.filteredBookings.length === 1 ? '' : 's'
+            }}
           </p>
         </div>
 
@@ -96,7 +100,9 @@ const displayedBookings = computed(() => {
         </div>
       </header>
 
-      <section class="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
+      <section
+        class="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm"
+      >
         <div class="grid gap-4 md:grid-cols-3">
           <label class="space-y-1 text-sm">
             <span class="font-medium text-slate-700">Type</span>
@@ -137,11 +143,17 @@ const displayedBookings = computed(() => {
         </div>
       </section>
 
-      <div v-if="context.loading || bookingStore.loading" class="rounded-3xl border border-slate-200 bg-white p-8 text-slate-500">
+      <div
+        v-if="context.loading || bookingStore.loading"
+        class="rounded-3xl border border-slate-200 bg-white p-8 text-slate-500"
+      >
         Loading bookings...
       </div>
 
-      <div v-else-if="context.error || bookingStore.error" class="rounded-3xl border border-rose-200 bg-rose-50 p-6 text-rose-700">
+      <div
+        v-else-if="context.error || bookingStore.error"
+        class="rounded-3xl border border-rose-200 bg-rose-50 p-6 text-rose-700"
+      >
         {{ context.error ?? bookingStore.error }}
       </div>
 
@@ -150,7 +162,9 @@ const displayedBookings = computed(() => {
           v-for="booking in displayedBookings"
           :key="booking.id"
           :booking="booking"
-          :linked-item-count="context.bookingLinksByBookingId.get(booking.id)?.length ?? 0"
+          :linked-item-count="
+            context.bookingLinksByBookingId.get(booking.id)?.length ?? 0
+          "
           :attachment-count="bookingStore.getAttachments(booking.id).length"
           class="cursor-pointer"
           @select="openBooking"

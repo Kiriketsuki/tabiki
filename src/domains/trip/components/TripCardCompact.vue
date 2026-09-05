@@ -22,11 +22,7 @@ function formatDateRange(start: string, end: string): string {
 </script>
 
 <template>
-  <button
-    type="button"
-    class="trip-card-compact"
-    @click="emit('click')"
-  >
+  <button type="button" class="trip-card-compact" @click="emit('click')">
     <span class="trip-card-compact__name">
       {{ props.trip.name }}
     </span>
@@ -35,10 +31,7 @@ function formatDateRange(start: string, end: string): string {
       {{ formatDateRange(props.trip.start_date, props.trip.end_date) }}
     </span>
 
-    <span
-      class="trip-card-compact__status"
-      :data-status="props.trip.status"
-    >
+    <span class="trip-card-compact__status" :data-status="props.trip.status">
       {{ props.trip.status }}
     </span>
   </button>
@@ -58,7 +51,9 @@ function formatDateRange(start: string, end: string): string {
   font-family: var(--font-body);
   color: var(--color-ink);
   cursor: pointer;
-  transition: box-shadow 150ms ease, border-color 150ms ease;
+  transition:
+    box-shadow 150ms ease,
+    border-color 150ms ease;
 }
 
 .trip-card-compact:hover {

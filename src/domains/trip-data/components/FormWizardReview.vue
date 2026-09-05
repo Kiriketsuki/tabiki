@@ -246,7 +246,11 @@ function formatDate(dateStr: string): string {
 .dest-tag {
   font-family: var(--font-body);
   font-size: var(--text-xs);
-  background: color-mix(in oklch, var(--color-accent-decorative) 12%, transparent);
+  background: color-mix(
+    in oklch,
+    var(--color-accent-decorative) 12%,
+    transparent
+  );
   color: var(--color-accent-decorative);
   padding: 2px var(--space-2);
   border-radius: var(--radius-pill);

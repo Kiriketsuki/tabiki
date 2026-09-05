@@ -21,8 +21,18 @@ const makeDays = () => [
     dateISO: '2026-07-01',
     label: 'Day 1',
     items: [
-      makeItem({ id: 'i-1', day_id: 'day-1', name: 'Hike', time_start: '08:00' }),
-      makeItem({ id: 'i-2', day_id: 'day-1', name: 'Lunch', time_start: '12:00' }),
+      makeItem({
+        id: 'i-1',
+        day_id: 'day-1',
+        name: 'Hike',
+        time_start: '08:00',
+      }),
+      makeItem({
+        id: 'i-2',
+        day_id: 'day-1',
+        name: 'Lunch',
+        time_start: '12:00',
+      }),
       makeItem({ id: 'i-3', day_id: 'day-1', name: 'Museum' }),
     ],
   },
@@ -31,7 +41,12 @@ const makeDays = () => [
     dateISO: '2026-07-02',
     label: 'Day 2',
     items: [
-      makeItem({ id: 'i-4', day_id: 'day-2', name: 'Beach', time_start: '09:00' }),
+      makeItem({
+        id: 'i-4',
+        day_id: 'day-2',
+        name: 'Beach',
+        time_start: '09:00',
+      }),
     ],
   },
 ]
@@ -55,9 +70,13 @@ describe('PlanTripOverview', () => {
 
     const articles = wrapper.findAll('article.plan-trip-overview__day')
     expect(articles[0].find('.plan-trip-overview__label').text()).toBe('Day 1')
-    expect(articles[0].find('.plan-trip-overview__date').text()).toBe('2026-07-01')
+    expect(articles[0].find('.plan-trip-overview__date').text()).toBe(
+      '2026-07-01',
+    )
     expect(articles[1].find('.plan-trip-overview__label').text()).toBe('Day 2')
-    expect(articles[1].find('.plan-trip-overview__date').text()).toBe('2026-07-02')
+    expect(articles[1].find('.plan-trip-overview__date').text()).toBe(
+      '2026-07-02',
+    )
   })
 
   it('shows item count (e.g., "3 items")', () => {
@@ -76,7 +95,9 @@ describe('PlanTripOverview', () => {
     })
 
     const articles = wrapper.findAll('article.plan-trip-overview__day')
-    expect(articles[0].classes()).not.toContain('plan-trip-overview__day--today')
+    expect(articles[0].classes()).not.toContain(
+      'plan-trip-overview__day--today',
+    )
     expect(articles[1].classes()).toContain('plan-trip-overview__day--today')
   })
 

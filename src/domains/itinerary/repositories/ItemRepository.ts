@@ -89,7 +89,8 @@ export class ItemRepository extends BaseRepository<PersistedItem> {
     await this.db.executeBatch(statements)
 
     const result = await this.findById(item.id)
-    if (!result) throw new Error(`Item ${item.id} not found after moveBetweenDays`)
+    if (!result)
+      throw new Error(`Item ${item.id} not found after moveBetweenDays`)
     return result
   }
 
@@ -110,7 +111,8 @@ export class ItemRepository extends BaseRepository<PersistedItem> {
     )
 
     const result = await this.findById(itemId)
-    if (!result) throw new Error(`Item ${itemId} not found after location update`)
+    if (!result)
+      throw new Error(`Item ${itemId} not found after location update`)
     return result
   }
 }

@@ -186,7 +186,9 @@ function statusDot(trip: PersistedTrip): string {
       <button
         type="button"
         class="field-journal__collapse"
-        :aria-label="collapsed ? 'Expand Field Journal' : 'Collapse Field Journal'"
+        :aria-label="
+          collapsed ? 'Expand Field Journal' : 'Collapse Field Journal'
+        "
         @click.stop="toggleCollapsed"
       >
         <svg
@@ -303,8 +305,6 @@ function statusDot(trip: PersistedTrip): string {
   font-family: var(--font-body);
   z-index: 5;
 }
-
-
 
 .field-journal__handle {
   display: grid;
@@ -453,11 +453,7 @@ function statusDot(trip: PersistedTrip): string {
 }
 
 .field-journal__row--active {
-  background: color-mix(
-    in oklch,
-    var(--color-accent-primary) 15%,
-    transparent
-  );
+  background: color-mix(in oklch, var(--color-accent-primary) 15%, transparent);
 }
 
 .field-journal__row-button {

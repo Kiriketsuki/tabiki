@@ -4,11 +4,15 @@
 **Feature ID**: F10.3  
 **Date**: 2026-04-16  
 **Spec path**: `docs/specs/epic-10-full-flow-stabilization/f10-3-guided-planning/2026-04-16-f10-3-guided-planning-design.md`  
-**Status**: Draft
+**Status**: Implemented; validated during Epic 10 closeout
 
 ## Context
 
-Current repo behavior is close to the desired planning flow, but the key pieces are still disconnected:
+> The problem statements below describe the pre-implementation state. The
+> feature shipped via PR #168; current browser coverage lives in
+> `tests/e2e/new-trip-guided.spec.ts`.
+
+At design time, repo behavior was close to the desired planning flow, but the key pieces were still disconnected:
 
 - `src/app/layouts/AppShell.vue` creates a trip and routes immediately. It does not scaffold day rows from the submitted date range.
 - `src/domains/itinerary/views/TripDetailView.vue` still treats planning as a checklist flow: onboarding card, explicit pin-drop step, and manual `handleAddDay`.
@@ -169,26 +173,26 @@ Help copy:
 
 ### Implementation Touchpoints
 
-| File | Change |
-|:--|:--|
-| `src/app/layouts/AppShell.vue` | After `TripRepository.create`, scaffold days before routing to the detail view. |
-| `src/app/layouts/__tests__/AppShell.spec.ts` | Add coverage for create-with-dates auto-scaffold behavior. |
-| `src/domains/itinerary/services/scaffoldDays.ts` | New idempotent day-scaffold helper. |
-| `src/domains/itinerary/services/__tests__/scaffoldDays.spec.ts` | New focused unit tests for scaffold behavior and out-of-range detection. |
-| `src/domains/itinerary/composables/use-guided-mode.ts` | New composable exposing `isGuidedMode` and `markFirstTripComplete`. |
-| `src/domains/itinerary/views/TripDetailView.vue` | Integrate scaffold-on-load/edit, derive date mismatch warning, rewrite pin-drop flow, remove onboarding behavior, wire guided auto-rise. |
-| `src/domains/itinerary/views/__tests__/TripDetailView.spec.ts` | Replace onboarding assertions with scaffold, warning, guided-flow, and unscheduled-flow coverage. |
-| `src/domains/itinerary/components/SheetPlanTab.vue` | Remove onboarding card, render warning + swimlane + inline empty state. |
-| `src/domains/itinerary/components/UnscheduledSwimlane.vue` | New component for unscheduled user pins and day assignment chips. |
-| `src/domains/itinerary/components/UnscheduledChip.vue` | New floating chip for unscheduled-count discoverability. |
-| `src/domains/itinerary/components/DateRangeWarning.vue` | New non-blocking warning component for out-of-range days. |
-| `src/domains/itinerary/components/__tests__/SheetPlanTab.spec.ts` | Update expectations for no onboarding card, warning rendering, swimlane rendering, and empty-state behavior. |
-| `src/domains/map/components/TripMapSurface.vue` | Add a guided first-drop activation path and render the first-drop overlay in the map layer stack. |
-| `src/domains/map/components/MapFirstRunOverlay.vue` | New guided first-drop overlay component. |
-| `src/domains/map/components/__tests__/TripMapSurface.spec.ts` | Add coverage for guided overlay visibility and first-drop activation behavior. |
-| `src/shared/stores/preferences-store.ts` | Add guided-mode booleans and persistence wiring. |
-| `src/app/views/SettingsView.vue` | Add `Planning` section and toggle. |
-| `src/app/views/__tests__/SettingsView.spec.ts` | Add persistence coverage for the Planning toggle. |
+| File                                                              | Change                                                                                                                                   |
+| :---------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/app/layouts/AppShell.vue`                                    | After `TripRepository.create`, scaffold days before routing to the detail view.                                                          |
+| `src/app/layouts/__tests__/AppShell.spec.ts`                      | Add coverage for create-with-dates auto-scaffold behavior.                                                                               |
+| `src/domains/itinerary/services/scaffoldDays.ts`                  | New idempotent day-scaffold helper.                                                                                                      |
+| `src/domains/itinerary/services/__tests__/scaffoldDays.spec.ts`   | New focused unit tests for scaffold behavior and out-of-range detection.                                                                 |
+| `src/domains/itinerary/composables/use-guided-mode.ts`            | New composable exposing `isGuidedMode` and `markFirstTripComplete`.                                                                      |
+| `src/domains/itinerary/views/TripDetailView.vue`                  | Integrate scaffold-on-load/edit, derive date mismatch warning, rewrite pin-drop flow, remove onboarding behavior, wire guided auto-rise. |
+| `src/domains/itinerary/views/__tests__/TripDetailView.spec.ts`    | Replace onboarding assertions with scaffold, warning, guided-flow, and unscheduled-flow coverage.                                        |
+| `src/domains/itinerary/components/SheetPlanTab.vue`               | Remove onboarding card, render warning + swimlane + inline empty state.                                                                  |
+| `src/domains/itinerary/components/UnscheduledSwimlane.vue`        | New component for unscheduled user pins and day assignment chips.                                                                        |
+| `src/domains/itinerary/components/UnscheduledChip.vue`            | New floating chip for unscheduled-count discoverability.                                                                                 |
+| `src/domains/itinerary/components/DateRangeWarning.vue`           | New non-blocking warning component for out-of-range days.                                                                                |
+| `src/domains/itinerary/components/__tests__/SheetPlanTab.spec.ts` | Update expectations for no onboarding card, warning rendering, swimlane rendering, and empty-state behavior.                             |
+| `src/domains/map/components/TripMapSurface.vue`                   | Add a guided first-drop activation path and render the first-drop overlay in the map layer stack.                                        |
+| `src/domains/map/components/MapFirstRunOverlay.vue`               | New guided first-drop overlay component.                                                                                                 |
+| `src/domains/map/components/__tests__/TripMapSurface.spec.ts`     | Add coverage for guided overlay visibility and first-drop activation behavior.                                                           |
+| `src/shared/stores/preferences-store.ts`                          | Add guided-mode booleans and persistence wiring.                                                                                         |
+| `src/app/views/SettingsView.vue`                                  | Add `Planning` section and toggle.                                                                                                       |
+| `src/app/views/__tests__/SettingsView.spec.ts`                    | Add persistence coverage for the Planning toggle.                                                                                        |
 
 ### 1. Day Scaffold Helper
 
@@ -316,13 +320,13 @@ Requirements:
 
 ## Risks And Mitigations
 
-| Risk | Severity | Mitigation |
-|:--|:--|:--|
-| Start-date edits after planning would require day-date reflow, which this slice does not handle | Medium | Make it explicit out of scope. Preserve data, show the warning, and avoid silent rewrites. |
-| Trip update and day scaffold are separate writes | Medium | Treat scaffold as best-effort follow-up work. Keep the trip save, show a non-blocking error, and let the load path repair missing days later. |
-| Guided first drop conflicts with the existing explicit pin-drop mode | Medium | Model guided drop as an alternate activation path for the same map interaction, then fall back to the explicit pin-drop path once the trip has a destination. |
-| Floating unscheduled chip appears while another tab is active | Low | Tapping the chip must first switch to `plan`, then scroll the plan body to the swimlane anchor. |
-| First pin can require both a pin write and a destination seed write | Low | Write the user pin first so the planning flow is never blocked by destination seeding. |
+| Risk                                                                                            | Severity | Mitigation                                                                                                                                                    |
+| :---------------------------------------------------------------------------------------------- | :------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Start-date edits after planning would require day-date reflow, which this slice does not handle | Medium   | Make it explicit out of scope. Preserve data, show the warning, and avoid silent rewrites.                                                                    |
+| Trip update and day scaffold are separate writes                                                | Medium   | Treat scaffold as best-effort follow-up work. Keep the trip save, show a non-blocking error, and let the load path repair missing days later.                 |
+| Guided first drop conflicts with the existing explicit pin-drop mode                            | Medium   | Model guided drop as an alternate activation path for the same map interaction, then fall back to the explicit pin-drop path once the trip has a destination. |
+| Floating unscheduled chip appears while another tab is active                                   | Low      | Tapping the chip must first switch to `plan`, then scroll the plan body to the swimlane anchor.                                                               |
+| First pin can require both a pin write and a destination seed write                             | Low      | Write the user pin first so the planning flow is never blocked by destination seeding.                                                                        |
 
 ## Acceptance Scenarios
 
@@ -419,32 +423,32 @@ Feature: Onboarding removal
 
 ## Task Breakdown
 
-| ID | Task | Priority | Dependencies | Status |
-|:--|:--|:--|:--|:--|
-| T1.1 | Add `hasCompletedFirstTrip` and `guidedPlanningEnabled` to `preferences-store.ts` and persistence wiring | High | None | pending |
-| T1.2 | Create `use-guided-mode.ts` | High | T1.1 | pending |
-| T1.3 | Implement `scaffoldDays.ts` and focused unit tests | High | None | pending |
-| T2.1 | Wire day scaffolding into `AppShell.onModalSubmit` | High | T1.3 | pending |
-| T2.2 | Wire scaffold-on-load and scaffold-on-edit into `TripDetailView.vue` | High | T1.3 | pending |
-| T2.3 | Derive out-of-range warning state from persisted trip + day data | High | T2.2 | pending |
-| T2.4 | Add or update `AppShell` and `TripDetailView` tests for create/edit/load scaffold behavior | High | T2.1, T2.2, T2.3 | pending |
-| T3.1 | Update `handlePinDropDestination` to persist a user pin and best-effort seed the first destination | High | None | pending |
-| T3.2 | Build `UnscheduledSwimlane.vue` and `UnscheduledChip.vue` | High | T1.2 | pending |
-| T3.3 | Integrate the swimlane into `SheetPlanTab.vue` and wire assignment to `promotePoiToItinerary` | High | T3.1, T3.2 | pending |
-| T3.4 | Mark first-trip completion after successful assignment | High | T1.2, T3.3 | pending |
-| T3.5 | Add or update `SheetPlanTab` and `TripDetailView` tests for swimlane and unscheduled chip behavior | High | T3.3, T3.4 | pending |
-| T4.1 | Build `MapFirstRunOverlay.vue` | Medium | T1.2 | pending |
-| T4.2 | Add guided first-drop activation behavior in `TripMapSurface.vue` | High | T4.1 | pending |
-| T4.3 | Wire guided auto-switch and auto-rise after first user pin | Medium | T3.1, T4.2 | pending |
-| T4.4 | Add or update `TripMapSurface` and `TripDetailView` tests for guided overlay and direct-drop behavior | Medium | T4.2, T4.3 | pending |
-| T4.5 | Add guided-only day reveal animation | Low | T2.2 | pending |
-| T5.1 | Delete `TripEmptyOnboarding.vue` | High | T3.3 | pending |
-| T5.2 | Remove onboarding props, emits, and mount-time branches from `TripDetailView.vue` and `SheetPlanTab.vue` | High | T5.1 | pending |
-| T5.3 | Replace the old checklist with a single inline empty-state line | High | T5.2 | pending |
-| T5.4 | Update stale onboarding-based tests in `TripDetailView.spec.ts` and `SheetPlanTab.spec.ts` | High | T5.2 | pending |
-| T6.1 | Add the `Planning` settings section and segmented toggle | Medium | T1.1 | pending |
-| T6.2 | Add `SettingsView` persistence tests for the Planning toggle | Medium | T6.1 | pending |
-| T7.1 | Add drag-to-assign from the swimlane if it can reuse existing drag/drop primitives cleanly | Low | T3.3 | pending |
+| ID   | Task                                                                                                     | Priority | Dependencies     | Status   |
+| :--- | :------------------------------------------------------------------------------------------------------- | :------- | :--------------- | :------- |
+| T1.1 | Add `hasCompletedFirstTrip` and `guidedPlanningEnabled` to `preferences-store.ts` and persistence wiring | High     | None             | complete |
+| T1.2 | Create `use-guided-mode.ts`                                                                              | High     | T1.1             | complete |
+| T1.3 | Implement `scaffoldDays.ts` and focused unit tests                                                       | High     | None             | complete |
+| T2.1 | Wire day scaffolding into `AppShell.onModalSubmit`                                                       | High     | T1.3             | complete |
+| T2.2 | Wire scaffold-on-load and scaffold-on-edit into `TripDetailView.vue`                                     | High     | T1.3             | complete |
+| T2.3 | Derive out-of-range warning state from persisted trip + day data                                         | High     | T2.2             | complete |
+| T2.4 | Add or update `AppShell` and `TripDetailView` tests for create/edit/load scaffold behavior               | High     | T2.1, T2.2, T2.3 | complete |
+| T3.1 | Update `handlePinDropDestination` to persist a user pin and best-effort seed the first destination       | High     | None             | complete |
+| T3.2 | Build `UnscheduledSwimlane.vue` and `UnscheduledChip.vue`                                                | High     | T1.2             | complete |
+| T3.3 | Integrate the swimlane into `SheetPlanTab.vue` and wire assignment to `promotePoiToItinerary`            | High     | T3.1, T3.2       | complete |
+| T3.4 | Mark first-trip completion after successful assignment                                                   | High     | T1.2, T3.3       | complete |
+| T3.5 | Add or update `SheetPlanTab` and `TripDetailView` tests for swimlane and unscheduled chip behavior       | High     | T3.3, T3.4       | complete |
+| T4.1 | Build `MapFirstRunOverlay.vue`                                                                           | Medium   | T1.2             | complete |
+| T4.2 | Add guided first-drop activation behavior in `TripMapSurface.vue`                                        | High     | T4.1             | complete |
+| T4.3 | Wire guided auto-switch and auto-rise after first user pin                                               | Medium   | T3.1, T4.2       | complete |
+| T4.4 | Add or update `TripMapSurface` and `TripDetailView` tests for guided overlay and direct-drop behavior    | Medium   | T4.2, T4.3       | complete |
+| T4.5 | Add guided-only day reveal animation                                                                     | Low      | T2.2             | complete |
+| T5.1 | Delete `TripEmptyOnboarding.vue`                                                                         | High     | T3.3             | complete |
+| T5.2 | Remove onboarding props, emits, and mount-time branches from `TripDetailView.vue` and `SheetPlanTab.vue` | High     | T5.1             | complete |
+| T5.3 | Replace the old checklist with a single inline empty-state line                                          | High     | T5.2             | complete |
+| T5.4 | Update stale onboarding-based tests in `TripDetailView.spec.ts` and `SheetPlanTab.spec.ts`               | High     | T5.2             | complete |
+| T6.1 | Add the `Planning` settings section and segmented toggle                                                 | Medium   | T1.1             | complete |
+| T6.2 | Add `SettingsView` persistence tests for the Planning toggle                                             | Medium   | T6.1             | complete |
+| T7.1 | Add drag-to-assign from the swimlane if it can reuse existing drag/drop primitives cleanly               | Low      | T3.3             | complete |
 
 ## Exit Criteria
 

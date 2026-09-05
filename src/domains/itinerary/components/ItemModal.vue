@@ -27,7 +27,7 @@ const emit = defineEmits<{
 type ModalState = 'closed' | 'card' | 'editor'
 
 const state = ref<ModalState>(
-  props.mode === 'create' ? 'editor' : props.item ? 'card' : 'closed'
+  props.mode === 'create' ? 'editor' : props.item ? 'card' : 'closed',
 )
 
 const showDeleteConfirm = ref(false)
@@ -59,7 +59,14 @@ const { error: crudError } = crud
 const context = useTripContextStore()
 const bookingStore = useBookingStore()
 
-const ITEM_TYPES: ItemType[] = ['activity', 'meal', 'transport', 'stay', 'shopping', 'rest']
+const ITEM_TYPES: ItemType[] = [
+  'activity',
+  'meal',
+  'transport',
+  'stay',
+  'shopping',
+  'rest',
+]
 
 const TYPE_BADGE_CLASSES: Record<ItemType, string> = {
   activity: 'bg-blue-100 text-blue-700',
@@ -88,7 +95,9 @@ function findUniqueDestinationIdByName(locationName: string): string {
   return matches.length === 1 ? matches[0].id : ''
 }
 
-function findDestinationById(destinationId: string): PersistedDestination | undefined {
+function findDestinationById(
+  destinationId: string,
+): PersistedDestination | undefined {
   return destinationOptions.value.find(
     (destination) => destination.id === destinationId,
   )
@@ -113,7 +122,9 @@ const linkedBookings = computed(() => {
   if (!props.item) return []
   const links = context.bookingLinksByItemId.get(props.item.id) ?? []
   return links
-    .map((link) => bookingStore.bookings.find((booking) => booking.id === link.booking_id))
+    .map((link) =>
+      bookingStore.bookings.find((booking) => booking.id === link.booking_id),
+    )
     .filter((booking): booking is PersistedBooking => booking !== undefined)
 })
 
@@ -179,7 +190,8 @@ async function handleSave() {
       const movedToNewDay = payload.day_id !== props.item.day_id
       const targetDayItems = context.itemsByDayId.get(payload.day_id) ?? []
       const nextSortOrder = movedToNewDay
-        ? targetDayItems.filter(candidate => candidate.id !== props.item!.id).length
+        ? targetDayItems.filter((candidate) => candidate.id !== props.item!.id)
+            .length
         : props.item.sort_order
 
       await crud.updateItem({
@@ -234,7 +246,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
         <div class="px-5 pt-5 pb-3">
           <div class="flex items-start justify-between gap-3">
             <div>
-              <h2 class="text-lg font-semibold text-gray-900">{{ item?.name }}</h2>
+              <h2 class="text-lg font-semibold text-gray-900">
+                {{ item?.name }}
+              </h2>
               <span
                 class="mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-medium capitalize"
                 :class="typeBadge(item?.type ?? 'activity')"
@@ -256,8 +270,12 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
         <div class="px-5 pb-4 space-y-2 text-sm text-gray-600">
           <div v-if="item?.time_start || item?.time_end" class="flex gap-1">
             <span class="font-medium text-gray-700">Time:</span>
-            <span>{{ item?.time_start ?? '—' }} – {{ item?.time_end ?? '—' }}</span>
-            <span v-if="item?.duration" class="text-gray-400">({{ item.duration }}min)</span>
+            <span
+              >{{ item?.time_start ?? '—' }} – {{ item?.time_end ?? '—' }}</span
+            >
+            <span v-if="item?.duration" class="text-gray-400"
+              >({{ item.duration }}min)</span
+            >
           </div>
           <div v-if="item?.location?.name" class="flex gap-1">
             <span class="font-medium text-gray-700">Location:</span>
@@ -281,7 +299,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
           <div class="flex items-center justify-between gap-3">
             <div>
               <h3 class="text-sm font-semibold text-gray-900">Bookings</h3>
-              <p class="text-xs text-gray-500">Link this item to one or more bookings.</p>
+              <p class="text-xs text-gray-500">
+                Link this item to one or more bookings.
+              </p>
             </div>
           </div>
 
@@ -292,8 +312,12 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
               class="flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2"
             >
               <div>
-                <p class="text-sm font-medium text-gray-900">{{ booking.name }}</p>
-                <p class="text-xs text-gray-500">{{ booking.type }} · {{ booking.status }}</p>
+                <p class="text-sm font-medium text-gray-900">
+                  {{ booking.name }}
+                </p>
+                <p class="text-xs text-gray-500">
+                  {{ booking.type }} · {{ booking.status }}
+                </p>
               </div>
               <button
                 class="rounded-lg px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
@@ -307,7 +331,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
           <p v-else class="text-sm text-gray-500">No bookings linked yet.</p>
 
           <div v-if="availableBookings.length > 0" class="space-y-2">
-            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-gray-400">
+            <p
+              class="text-xs font-semibold uppercase tracking-[0.18em] text-gray-400"
+            >
               Available bookings
             </p>
             <div
@@ -316,8 +342,12 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
               class="flex items-center justify-between rounded-lg border border-dashed border-gray-200 px-3 py-2"
             >
               <div>
-                <p class="text-sm font-medium text-gray-900">{{ booking.name }}</p>
-                <p class="text-xs text-gray-500">{{ booking.type }} · {{ booking.status }}</p>
+                <p class="text-sm font-medium text-gray-900">
+                  {{ booking.name }}
+                </p>
+                <p class="text-xs text-gray-500">
+                  {{ booking.type }} · {{ booking.status }}
+                </p>
               </div>
               <button
                 class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white"
@@ -338,7 +368,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
         </div>
 
         <!-- Actions -->
-        <div class="flex items-center justify-between border-t border-gray-100 px-5 py-3">
+        <div
+          class="flex items-center justify-between border-t border-gray-100 px-5 py-3"
+        >
           <template v-if="!showDeleteConfirm">
             <button
               class="rounded-lg bg-red-50 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-100 transition-colors"
@@ -390,7 +422,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
         @click.stop
       >
         <!-- Editor header -->
-        <div class="flex items-center justify-between border-b border-gray-100 px-5 py-3 shrink-0">
+        <div
+          class="flex items-center justify-between border-b border-gray-100 px-5 py-3 shrink-0"
+        >
           <button
             class="flex items-center gap-1 rounded-lg px-2 py-1 text-sm text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors"
             @click="tryClose"
@@ -449,7 +483,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
         <div class="flex-1 overflow-y-auto px-5 py-4 space-y-4">
           <!-- Day -->
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Day</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1"
+              >Day</label
+            >
             <select
               v-model="formDayId"
               class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 focus:border-indigo-400 focus:outline-none"
@@ -466,7 +502,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
 
           <!-- Name -->
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Name</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1"
+              >Name</label
+            >
             <input
               v-model="formName"
               type="text"
@@ -480,16 +518,20 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
 
           <!-- Type -->
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Type</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1"
+              >Type</label
+            >
             <div class="flex flex-wrap gap-1.5">
               <button
                 v-for="t in ITEM_TYPES"
                 :key="t"
                 type="button"
                 class="rounded-full px-3 py-1 text-xs font-medium capitalize transition-colors"
-                :class="formType === t
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
+                :class="
+                  formType === t
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                "
                 @click="formType = t"
               >
                 {{ t }}
@@ -499,7 +541,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
 
           <!-- Category -->
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Category</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1"
+              >Category</label
+            >
             <input
               v-model="formCategory"
               type="text"
@@ -511,7 +555,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
           <!-- Time range -->
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Time Start</label>
+              <label class="block text-sm font-medium text-gray-700 mb-1"
+                >Time Start</label
+              >
               <input
                 v-model="formTimeStart"
                 type="time"
@@ -519,7 +565,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
               />
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Time End</label>
+              <label class="block text-sm font-medium text-gray-700 mb-1"
+                >Time End</label
+              >
               <input
                 v-model="formTimeEnd"
                 type="time"
@@ -533,7 +581,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
 
           <!-- Duration -->
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Duration (minutes)</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1"
+              >Duration (minutes)</label
+            >
             <input
               v-model.number="formDuration"
               type="number"
@@ -545,7 +595,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
 
           <!-- Location -->
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Destination pin</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1"
+              >Destination pin</label
+            >
             <select
               v-model="selectedDestinationId"
               data-testid="destination-picker"
@@ -561,7 +613,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
                 {{ destination.name }}
               </option>
             </select>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Location</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1"
+              >Location</label
+            >
             <input
               v-model="formLocationName"
               data-testid="location-input"
@@ -574,7 +628,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
           <!-- Cost -->
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Cost Amount</label>
+              <label class="block text-sm font-medium text-gray-700 mb-1"
+                >Cost Amount</label
+              >
               <input
                 v-model.number="formCostAmount"
                 type="number"
@@ -582,12 +638,17 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
                 placeholder="0"
                 class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 focus:border-indigo-400 focus:outline-none"
               />
-              <p v-if="formErrors['costAmount']" class="mt-1 text-xs text-red-500">
+              <p
+                v-if="formErrors['costAmount']"
+                class="mt-1 text-xs text-red-500"
+              >
                 {{ formErrors['costAmount'] }}
               </p>
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Currency</label>
+              <label class="block text-sm font-medium text-gray-700 mb-1"
+                >Currency</label
+              >
               <input
                 v-model="formCostCurrency"
                 type="text"
@@ -606,12 +667,16 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
               type="checkbox"
               class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
             />
-            <label for="booked-toggle" class="text-sm font-medium text-gray-700">Booked</label>
+            <label for="booked-toggle" class="text-sm font-medium text-gray-700"
+              >Booked</label
+            >
           </div>
 
           <!-- Notes -->
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Notes</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1"
+              >Notes</label
+            >
             <textarea
               v-model="formNotes"
               rows="3"
@@ -628,7 +693,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
 <style scoped>
 .modal-fade-enter-active,
 .modal-fade-leave-active {
-  transition: opacity 200ms ease-out, transform 200ms ease-out;
+  transition:
+    opacity 200ms ease-out,
+    transform 200ms ease-out;
 }
 
 .modal-fade-enter-from,

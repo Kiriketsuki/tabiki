@@ -20,7 +20,10 @@ import type { MapPinCandidate } from '@/domains/map/services/OverpassClient'
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-function makeFakePin(id: string, source: 'poi' | 'itinerary' = 'poi'): PersistedPin {
+function makeFakePin(
+  id: string,
+  source: 'poi' | 'itinerary' = 'poi',
+): PersistedPin {
   return {
     id,
     trip_id: 'trip-1',
@@ -34,7 +37,9 @@ function makeFakePin(id: string, source: 'poi' | 'itinerary' = 'poi'): Persisted
   }
 }
 
-function makeCandidate(overrides: Partial<MapPinCandidate> = {}): MapPinCandidate {
+function makeCandidate(
+  overrides: Partial<MapPinCandidate> = {},
+): MapPinCandidate {
   return {
     id: 'osm:node/12345',
     location: {
@@ -53,7 +58,9 @@ function makeCandidate(overrides: Partial<MapPinCandidate> = {}): MapPinCandidat
   }
 }
 
-function makeTestDeps(overrides: Partial<PinStoreDependencies> = {}): PinStoreDependencies {
+function makeTestDeps(
+  overrides: Partial<PinStoreDependencies> = {},
+): PinStoreDependencies {
   return {
     db: null,
     pinRepository: {

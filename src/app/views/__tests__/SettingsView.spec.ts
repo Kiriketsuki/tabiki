@@ -56,7 +56,9 @@ describe('SettingsView', () => {
   it('renders the planning section between trip cards and trip defaults', () => {
     const wrapper = mount(SettingsView)
 
-    const sectionTitles = wrapper.findAll('.settings__section-title').map((node) => node.text())
+    const sectionTitles = wrapper
+      .findAll('.settings__section-title')
+      .map((node) => node.text())
 
     expect(sectionTitles).toEqual([
       'Appearance',
@@ -71,7 +73,9 @@ describe('SettingsView', () => {
     mockPrefs.guidedPlanningEnabled = true
 
     const wrapper = mount(SettingsView)
-    const guidedGroup = wrapper.get('[aria-label="Show guided hints when planning"]')
+    const guidedGroup = wrapper.get(
+      '[aria-label="Show guided hints when planning"]',
+    )
     const buttons = guidedGroup.findAll('button')
 
     expect(buttons[0]?.text()).toBe('On')
@@ -81,7 +85,9 @@ describe('SettingsView', () => {
 
   it('persists guided planning changes through the preferences store', async () => {
     const wrapper = mount(SettingsView)
-    const guidedGroup = wrapper.get('[aria-label="Show guided hints when planning"]')
+    const guidedGroup = wrapper.get(
+      '[aria-label="Show guided hints when planning"]',
+    )
     const buttons = guidedGroup.findAll('button')
 
     await buttons[0]?.trigger('click')

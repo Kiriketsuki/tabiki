@@ -1,5 +1,13 @@
 # Feature: F10.1 · Layout & Design Depth
 
+**Status:** Implemented; closeout validation in progress on Epic 10.
+
+> **Supersession note:** This document preserves the approved F10.1 design. Later
+> slices intentionally replaced rigid sheet detents with free-drag behavior,
+> restored modal item CRUD instead of inline/popover editing, and retained day
+> cards rather than making `DayInkStrip` the primary editor. Current acceptance
+> is encoded in `features/design`, `features/trip`, and `tests/e2e`.
+
 ## Overview
 
 **User Story**: As a trKip Planner user, I want the app to always surface the map as the primary canvas and present a consistent, tactile "parchment + graph" shell so that planning feels like using a well-made field journal instead of a generic dashboard.
@@ -25,9 +33,9 @@
 
 ## Open Questions
 
-| # | Question | Raised By | Resolved |
-|:--|:---------|:----------|:---------|
-| — | None at spec-authoring time. | — | [x] |
+| #   | Question                     | Raised By | Resolved |
+| :-- | :--------------------------- | :-------- | :------- |
+| —   | None at spec-authoring time. | —         | [x]      |
 
 ---
 
@@ -62,16 +70,16 @@
 
 **Affected Components**
 
-| Area | File(s) | Change |
-|:-----|:--------|:-------|
-| Shell | `src/app/layouts/AppShell.vue` | Remove desktop sidebar block + 1024px media query; tab bar always full-width bottom. |
-| Router | `src/app/router.ts` | Delete `/map` route; add redirect guards for `/trips/:slug/bookings` and `/trips/:slug/budget` → `?sheet=…`. |
-| Tokens / base CSS | `src/styles/tokens.css`, `src/styles/base.css` | Move `--texture-bg` application to `html, body`. |
-| Page wrappers | `src/domains/trip/views/TripsView.vue`, `src/app/views/SettingsView.vue`, `src/domains/itinerary/views/TripDetailView.vue`, form wizard views | Strip opaque `var(--color-bg)` from view roots. |
-| Trips list | `src/domains/trip/views/TripsView.vue` (rewrite) | World map canvas host, pins, Field Journal card mount, waveform strip mount. |
-| Trip detail | `src/domains/itinerary/views/TripDetailView.vue` (rewrite) | Remove Cards/List toggle, `ItemListFallbackView`, `MapResizablePanel`; mount `<TripMapSurface>` fullscreen, overlay banner + rosette, mount sheet with tabs. |
-| New components | `src/domains/trip/components/FieldJournalCard.vue`, `TravelYearWaveform.vue`, `src/domains/map/components/CompassRosette.vue`, `src/domains/itinerary/components/DayInkStrip.vue`, `SheetPlanTab.vue`, `SheetBookingsTab.vue`, `SheetBudgetTab.vue`, `ItemInlineEditor.vue`, `ItemExpandedPopover.vue`, `src/shared/ui/AmbientContour.vue`, `DashedDivider.vue` | Implement the approved mockup components. |
-| Preferences | `src/domains/trip-data/stores/preferences.ts` (or equivalent) | Persist Field Journal card position + collapsed state; deprecate `tripViewMode`. |
+| Area              | File(s)                                                                                                                                                                                                                                                                                                                                                         | Change                                                                                                                                                       |
+| :---------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shell             | `src/app/layouts/AppShell.vue`                                                                                                                                                                                                                                                                                                                                  | Remove desktop sidebar block + 1024px media query; tab bar always full-width bottom.                                                                         |
+| Router            | `src/app/router.ts`                                                                                                                                                                                                                                                                                                                                             | Delete `/map` route; add redirect guards for `/trips/:slug/bookings` and `/trips/:slug/budget` → `?sheet=…`.                                                 |
+| Tokens / base CSS | `src/styles/tokens.css`, `src/styles/base.css`                                                                                                                                                                                                                                                                                                                  | Move `--texture-bg` application to `html, body`.                                                                                                             |
+| Page wrappers     | `src/domains/trip/views/TripsView.vue`, `src/app/views/SettingsView.vue`, `src/domains/itinerary/views/TripDetailView.vue`, form wizard views                                                                                                                                                                                                                   | Strip opaque `var(--color-bg)` from view roots.                                                                                                              |
+| Trips list        | `src/domains/trip/views/TripsView.vue` (rewrite)                                                                                                                                                                                                                                                                                                                | World map canvas host, pins, Field Journal card mount, waveform strip mount.                                                                                 |
+| Trip detail       | `src/domains/itinerary/views/TripDetailView.vue` (rewrite)                                                                                                                                                                                                                                                                                                      | Remove Cards/List toggle, `ItemListFallbackView`, `MapResizablePanel`; mount `<TripMapSurface>` fullscreen, overlay banner + rosette, mount sheet with tabs. |
+| New components    | `src/domains/trip/components/FieldJournalCard.vue`, `TravelYearWaveform.vue`, `src/domains/map/components/CompassRosette.vue`, `src/domains/itinerary/components/DayInkStrip.vue`, `SheetPlanTab.vue`, `SheetBookingsTab.vue`, `SheetBudgetTab.vue`, `ItemInlineEditor.vue`, `ItemExpandedPopover.vue`, `src/shared/ui/AmbientContour.vue`, `DashedDivider.vue` | Implement the approved mockup components.                                                                                                                    |
+| Preferences       | `src/domains/trip-data/stores/preferences.ts` (or equivalent)                                                                                                                                                                                                                                                                                                   | Persist Field Journal card position + collapsed state; deprecate `tripViewMode`.                                                                             |
 
 **Data Model Changes**
 
@@ -92,14 +100,14 @@
 
 **Risks**
 
-| Risk | Likelihood | Mitigation |
-|:-----|:-----------|:-----------|
-| World map at `/` adds tile-load cost / offline failure surface. | Medium | Reuse existing MapLibre style; add a plain-parchment fallback layer when tiles fail; keep the Field Journal card fully functional without tiles. |
-| Sheet gesture conflicts with MapLibre pan on the trip view. | Medium | Reserve the top `44px` of the sheet (grab handle) as the drag surface; delegate interior scroll to the sheet body; pointer-events tuning. |
-| Deleting Cards/List toggle breaks deep links / saved state. | Low | Router redirects cover `/bookings` and `/budget`; stale `viewMode` preference is ignored gracefully. |
-| Performance of ink-line strip with 50+ items over a 30-day trip. | Low | Virtualise the scroll inside the sheet body; keep SVG paths segment-per-day, not one giant path. |
-| Compass rosette rotating with bearing fights MapLibre rotate UI. | Low | Rosette is presentational only; listen to `map.on("rotate")` and apply CSS transform. |
-| Playwright run time balloons on three viewports + screenshots. | Low | Keep spec count minimal (one spec, three viewport projects); capture one screenshot per viewport. |
+| Risk                                                             | Likelihood | Mitigation                                                                                                                                       |
+| :--------------------------------------------------------------- | :--------- | :----------------------------------------------------------------------------------------------------------------------------------------------- |
+| World map at `/` adds tile-load cost / offline failure surface.  | Medium     | Reuse existing MapLibre style; add a plain-parchment fallback layer when tiles fail; keep the Field Journal card fully functional without tiles. |
+| Sheet gesture conflicts with MapLibre pan on the trip view.      | Medium     | Reserve the top `44px` of the sheet (grab handle) as the drag surface; delegate interior scroll to the sheet body; pointer-events tuning.        |
+| Deleting Cards/List toggle breaks deep links / saved state.      | Low        | Router redirects cover `/bookings` and `/budget`; stale `viewMode` preference is ignored gracefully.                                             |
+| Performance of ink-line strip with 50+ items over a 30-day trip. | Low        | Virtualise the scroll inside the sheet body; keep SVG paths segment-per-day, not one giant path.                                                 |
+| Compass rosette rotating with bearing fights MapLibre rotate UI. | Low        | Rosette is presentational only; listen to `map.on("rotate")` and apply CSS transform.                                                            |
+| Playwright run time balloons on three viewports + screenshots.   | Low        | Keep spec count minimal (one spec, three viewport projects); capture one screenshot per viewport.                                                |
 
 ---
 
@@ -224,28 +232,28 @@ Gherkin files to author (one per rule domain, under `features/<domain>/`):
 
 ## Task Breakdown
 
-| ID    | Task | Priority | Dependencies | Status |
-|:------|:-----|:---------|:-------------|:-------|
-| T1    | Shell: strip desktop sidebar from `AppShell.vue`; tab bar always bottom full-width | High | None | pending |
-| T2    | Router: delete `/map`; add redirect guards for `/trips/:slug/bookings` and `/budget` to `?sheet=` query | High | None | pending |
-| T3    | Texture: move `--texture-bg` painting to `html, body`; strip `var(--color-bg)` from view roots (`TripsView`, `SettingsView`, `TripDetailView`, form wizards) | High | None | pending |
-| T4    | New component: `CompassRosette.vue` (pure SVG, rotates via MapLibre bearing prop) | High | None | pending |
-| T5    | New component: `DayInkStrip.vue` (SVG ink line + dots + NOW rule, reads items-by-day) | High | None | pending |
-| T6    | New component: `ItemInlineEditor.vue` (inline row expansion with quick fields) | High | T5 | pending |
-| T7    | New component: `ItemExpandedPopover.vue` (escalated detail popover anchored to row) | High | T6 | pending |
-| T8    | New component: `SheetPlanTab.vue` (trip-centric scroll wrapper, waveform + scrubber + DayInkStrip list) | High | T5, T6 | pending |
-| T9    | New component: `SheetBookingsTab.vue` (grouped list + total) | High | None | pending |
-| T10   | New component: `SheetBudgetTab.vue` (progress bar + breakdown) | High | None | pending |
-| T11   | Trip detail rewrite: `TripDetailView.vue` mounts `<TripMapSurface>` fullscreen, overlays banner + rosette, mounts sheet with three tabs; drop Cards/List toggle, `ItemListFallbackView`, `MapResizablePanel` | High | T4, T8, T9, T10 | pending |
-| T12   | New component: `TravelYearWaveform.vue` (all-time waveform with trip markers + year window + scrubber) | High | None | pending |
-| T13   | New component: `FieldJournalCard.vue` (draggable, collapsible, continent + tag filters, scrollable trip rows; pointer-event drag + persisted position) | High | None | pending |
-| T14   | Trips list rewrite: `TripsView.vue` mounts world-map canvas, trip pins, `FieldJournalCard`, `TravelYearWaveform` strip | High | T12, T13 | pending |
-| T15   | Preferences store: add Field Journal position + collapsed, waveform window, sheet detent; drop `tripViewMode` | High | None | pending |
-| T16   | New components: `AmbientContour.vue`, `DashedDivider.vue`; drop into empty corners of Trips + Settings, replace straight dividers | Med | T3 | pending |
-| T17   | BDD `.feature` files in `features/<domain>/` covering every rule above | Med | T1–T14 | pending |
-| T18   | Playwright e2e spec `tests/e2e/f10-1-layout.spec.ts` asserting viewports, texture, no toggle, no sidebar, full-canvas map, rosette, banner, tabs; three viewport projects at 375 / 768 / 1440 | High | T1–T14 | pending |
-| T19   | Manual dev-server QA at `/` and `/trips/portugal-sample` across viewports; capture one screenshot per viewport into `playwright-report/` | High | T18 | pending |
-| T20   | Update `CLAUDE.md` Active Epics table if needed; run `npx gitnexus analyze` to re-index | Med | all | pending |
+| ID  | Task                                                                                                                                                                                                         | Priority | Dependencies    | Status  |
+| :-- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------- | :-------------- | :------ |
+| T1  | Shell: strip desktop sidebar from `AppShell.vue`; tab bar always bottom full-width                                                                                                                           | High     | None            | pending |
+| T2  | Router: delete `/map`; add redirect guards for `/trips/:slug/bookings` and `/budget` to `?sheet=` query                                                                                                      | High     | None            | pending |
+| T3  | Texture: move `--texture-bg` painting to `html, body`; strip `var(--color-bg)` from view roots (`TripsView`, `SettingsView`, `TripDetailView`, form wizards)                                                 | High     | None            | pending |
+| T4  | New component: `CompassRosette.vue` (pure SVG, rotates via MapLibre bearing prop)                                                                                                                            | High     | None            | pending |
+| T5  | New component: `DayInkStrip.vue` (SVG ink line + dots + NOW rule, reads items-by-day)                                                                                                                        | High     | None            | pending |
+| T6  | New component: `ItemInlineEditor.vue` (inline row expansion with quick fields)                                                                                                                               | High     | T5              | pending |
+| T7  | New component: `ItemExpandedPopover.vue` (escalated detail popover anchored to row)                                                                                                                          | High     | T6              | pending |
+| T8  | New component: `SheetPlanTab.vue` (trip-centric scroll wrapper, waveform + scrubber + DayInkStrip list)                                                                                                      | High     | T5, T6          | pending |
+| T9  | New component: `SheetBookingsTab.vue` (grouped list + total)                                                                                                                                                 | High     | None            | pending |
+| T10 | New component: `SheetBudgetTab.vue` (progress bar + breakdown)                                                                                                                                               | High     | None            | pending |
+| T11 | Trip detail rewrite: `TripDetailView.vue` mounts `<TripMapSurface>` fullscreen, overlays banner + rosette, mounts sheet with three tabs; drop Cards/List toggle, `ItemListFallbackView`, `MapResizablePanel` | High     | T4, T8, T9, T10 | pending |
+| T12 | New component: `TravelYearWaveform.vue` (all-time waveform with trip markers + year window + scrubber)                                                                                                       | High     | None            | pending |
+| T13 | New component: `FieldJournalCard.vue` (draggable, collapsible, continent + tag filters, scrollable trip rows; pointer-event drag + persisted position)                                                       | High     | None            | pending |
+| T14 | Trips list rewrite: `TripsView.vue` mounts world-map canvas, trip pins, `FieldJournalCard`, `TravelYearWaveform` strip                                                                                       | High     | T12, T13        | pending |
+| T15 | Preferences store: add Field Journal position + collapsed, waveform window, sheet detent; drop `tripViewMode`                                                                                                | High     | None            | pending |
+| T16 | New components: `AmbientContour.vue`, `DashedDivider.vue`; drop into empty corners of Trips + Settings, replace straight dividers                                                                            | Med      | T3              | pending |
+| T17 | BDD `.feature` files in `features/<domain>/` covering every rule above                                                                                                                                       | Med      | T1–T14          | pending |
+| T18 | Playwright e2e spec `tests/e2e/f10-1-layout.spec.ts` asserting viewports, texture, no toggle, no sidebar, full-canvas map, rosette, banner, tabs; three viewport projects at 375 / 768 / 1440                | High     | T1–T14          | pending |
+| T19 | Manual dev-server QA at `/` and `/trips/portugal-sample` across viewports; capture one screenshot per viewport into `playwright-report/`                                                                | High     | T18             | pending |
+| T20 | Update `CLAUDE.md` Active Epics table if needed; run `npx gitnexus analyze` to re-index                                                                                                                      | Med      | all             | pending |
 
 ---
 
@@ -273,4 +281,4 @@ Gherkin files to author (one per rule domain, under `features/<domain>/`):
 
 ---
 
-*Authored by: Clault KiperS 4.6*
+_Authored by: Clault KiperS 4.6_

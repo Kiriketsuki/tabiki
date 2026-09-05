@@ -128,9 +128,7 @@ describe('TimelineStrip', () => {
     const wrapper = mount(TimelineStrip, {
       props: {
         days,
-        itemsByDayId: new Map([
-          ['day-1', untimedItems],
-        ]),
+        itemsByDayId: new Map([['day-1', untimedItems]]),
         scrollTarget: null,
       },
     })

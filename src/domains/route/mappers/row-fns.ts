@@ -1,9 +1,7 @@
 import type { SqliteAdapterRow } from '@/shared/db/SqliteAdapter'
 import type { PersistedRoute } from '@/domains/route/models/persisted'
 
-function parseGeometry(
-  value: string | null,
-): PersistedRoute['geometry'] {
+function parseGeometry(value: string | null): PersistedRoute['geometry'] {
   if (!value) return null
 
   try {
@@ -16,10 +14,10 @@ function parseGeometry(
       coordinates: parsed.coordinates
         .filter(
           (coordinate): coordinate is [number, number] =>
-            Array.isArray(coordinate)
-            && coordinate.length === 2
-            && typeof coordinate[0] === 'number'
-            && typeof coordinate[1] === 'number',
+            Array.isArray(coordinate) &&
+            coordinate.length === 2 &&
+            typeof coordinate[0] === 'number' &&
+            typeof coordinate[1] === 'number',
         )
         .map((coordinate) => [coordinate[0], coordinate[1]] as const),
     }

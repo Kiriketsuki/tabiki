@@ -14,19 +14,34 @@ class MemoryCache {
   private readonly entries = new Map<string, Response>()
 
   async put(request: RequestInfo | URL, response: Response): Promise<void> {
-    const key = typeof request === 'string' ? request : request instanceof URL ? request.href : request.url
+    const key =
+      typeof request === 'string'
+        ? request
+        : request instanceof URL
+          ? request.href
+          : request.url
     await Promise.resolve()
     this.entries.set(key, response)
   }
 
   async match(request: RequestInfo | URL): Promise<Response | undefined> {
-    const key = typeof request === 'string' ? request : request instanceof URL ? request.href : request.url
+    const key =
+      typeof request === 'string'
+        ? request
+        : request instanceof URL
+          ? request.href
+          : request.url
     await Promise.resolve()
     return this.entries.get(key)
   }
 
   async delete(request: RequestInfo | URL): Promise<boolean> {
-    const key = typeof request === 'string' ? request : request instanceof URL ? request.href : request.url
+    const key =
+      typeof request === 'string'
+        ? request
+        : request instanceof URL
+          ? request.href
+          : request.url
     await Promise.resolve()
     return this.entries.delete(key)
   }

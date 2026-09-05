@@ -6,8 +6,7 @@ export function useGuidedMode() {
 
   const isGuidedMode = computed(
     () =>
-      !preferences.hasCompletedFirstTrip
-      || preferences.guidedPlanningEnabled,
+      !preferences.hasCompletedFirstTrip || preferences.guidedPlanningEnabled,
   )
 
   function markFirstTripComplete(): void {

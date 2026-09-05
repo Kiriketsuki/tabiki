@@ -65,7 +65,9 @@ describe('DayList', () => {
       },
     })
 
-    expect(wrapper.get('[data-testid="add-day"]').attributes('disabled')).toBeDefined()
+    expect(
+      wrapper.get('[data-testid="add-day"]').attributes('disabled'),
+    ).toBeDefined()
 
     await wrapper.get('[data-testid="add-day"]').trigger('click')
 

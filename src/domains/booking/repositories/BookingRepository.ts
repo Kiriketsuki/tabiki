@@ -1,10 +1,7 @@
 import { BaseRepository } from '@/shared/db/BaseRepository'
 import type { SqliteAdapterRow } from '@/shared/db/SqliteAdapter'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
-import {
-  bookingFromRow,
-  bookingToRow,
-} from '@/domains/booking/mappers/row-fns'
+import { bookingFromRow, bookingToRow } from '@/domains/booking/mappers/row-fns'
 
 export class BookingRepository extends BaseRepository<PersistedBooking> {
   readonly tableName = 'bookings'

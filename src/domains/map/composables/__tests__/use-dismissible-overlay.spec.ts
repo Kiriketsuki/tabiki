@@ -5,11 +5,12 @@ import { useDismissibleOverlay } from '../use-dismissible-overlay'
 
 /* jsdom does not implement PointerEvent — polyfill with MouseEvent */
 if (typeof globalThis.PointerEvent === 'undefined') {
-  ;(globalThis as Record<string, unknown>).PointerEvent = class PointerEvent extends MouseEvent {
-    constructor(type: string, params?: PointerEventInit) {
-      super(type, params)
+  ;(globalThis as Record<string, unknown>).PointerEvent =
+    class PointerEvent extends MouseEvent {
+      constructor(type: string, params?: PointerEventInit) {
+        super(type, params)
+      }
     }
-  }
 }
 
 function mountHarness(options?: {
@@ -31,8 +32,7 @@ function mountHarness(options?: {
         })
         return { rootRef }
       },
-      template:
-        '<div ref="rootRef" data-testid="overlay-root"><slot /></div>',
+      template: '<div ref="rootRef" data-testid="overlay-root"><slot /></div>',
     }),
   )
 
@@ -40,9 +40,7 @@ function mountHarness(options?: {
 }
 
 function pressEscape(): void {
-  document.dispatchEvent(
-    new KeyboardEvent('keydown', { key: 'Escape' }),
-  )
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
 }
 
 function clickOutside(): void {
@@ -91,9 +89,7 @@ describe('use-dismissible-overlay', () => {
     await nextTick()
 
     const root = wrapper.find('[data-testid="overlay-root"]').element
-    root.dispatchEvent(
-      new PointerEvent('pointerdown', { bubbles: true }),
-    )
+    root.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
 
     expect(onClose).not.toHaveBeenCalled()
   })

@@ -94,8 +94,7 @@ export function reverseMapBooking(
     notes: booking.notes,
     details: booking.details,
     item_ids: itemIds.length > 0 ? itemIds : undefined,
-    attachments:
-      bookingAttachments.length > 0 ? bookingAttachments : undefined,
+    attachments: bookingAttachments.length > 0 ? bookingAttachments : undefined,
     created_at: booking.created_at,
     updated_at: booking.updated_at,
   }

@@ -7,6 +7,7 @@
 **Problem**: Items exist as isolated points with optional coordinates. There is no concept of the journey between them -- no distance, no travel time, no geometry. The map layer (Epic 3) needs this data to render meaningful paths, and the itinerary views could eventually surface travel estimates between activities.
 
 **Out of Scope**:
+
 - Map rendering / route visualization (Epic 3)
 - UI for route connectors between items in list/card views (future feature)
 - Multi-modal route alternatives (showing walk AND drive for the same leg)
@@ -23,16 +24,17 @@
 
 ## Open Questions
 
-| # | Question | Raised By | Resolved |
-|:--|:---------|:----------|:---------|
-| 1 | ORS API key management -- env var, user settings, or bundled? | spec | [ ] |
-| 2 | Rate limiting strategy for ORS free tier (40 req/min) | spec | [ ] |
+| #   | Question                                                      | Raised By | Resolved |
+| :-- | :------------------------------------------------------------ | :-------- | :------- |
+| 1   | ORS API key management -- env var, user settings, or bundled? | spec      | [ ]      |
+| 2   | Rate limiting strategy for ORS free tier (40 req/min)         | spec      | [ ]      |
 
 ---
 
 ## Scope
 
 ### Must-Have
+
 - **Route model and persistence**: `routes` table in SQLite, `PersistedRoute` interface, `RouteRepository` extending `BaseRepository` -- acceptance: routes can be CRUD'd and survive app restart
 - **Displacement vector computation**: Given two items with lat/lng, compute haversine distance and bearing -- acceptance: correct within 0.1% of reference for known coordinate pairs
 - **ORS integration with offline fallback**: When online, fetch real route geometry from OpenRouteService; when offline or ORS fails, fall back to haversine straight-line vectors -- acceptance: routes are computed regardless of network state
@@ -46,10 +48,12 @@
 - **RouteLayerStore (Pinia)**: Reactive store that subscribes to TripContextStore changes, manages route state, and exposes routes/gaps to consumers -- acceptance: store updates reactively when items change
 
 ### Should-Have
+
 - **Batch ORS requests**: Group multiple route queries into a single ORS matrix/directions request where possible to reduce API calls
 - **Cache-aware recomputation**: Skip ORS call if both items' coordinates and mode haven't changed since last computation
 
 ### Nice-to-Have
+
 - **Transport item name-to-mode mapping**: A configurable dictionary (e.g., "Shinkansen" -> transit, "Uber" -> drive, "walking tour" -> walk) for smarter inference
 
 ---
@@ -58,25 +62,26 @@
 
 **Affected Components**:
 
-| Path | Change |
-|:-----|:-------|
-| `src/domains/route/` (new) | New domain: models, repository, services, store |
-| `src/domains/route/models/persisted.ts` | `PersistedRoute`, `TransitMode`, `RouteSource` types |
-| `src/domains/route/repositories/RouteRepository.ts` | `RouteRepository` extending `BaseRepository` |
-| `src/domains/route/services/RouteComputeService.ts` | Orchestrates ORS + haversine + geocoding |
-| `src/domains/route/services/HaversineService.ts` | Pure math: distance, bearing, duration estimate |
-| `src/domains/route/services/OrsClient.ts` | OpenRouteService HTTP client |
-| `src/domains/route/services/GeocodingService.ts` | Geocode location names to lat/lng via ORS |
-| `src/domains/route/services/TransitClassifier.ts` | Distance heuristic + transport item inference |
-| `src/domains/route/stores/route-layer-store.ts` | Pinia store: reactive routes, gaps, recomputation |
-| `src/shared/db/migrations/002-routes-table.ts` | New migration: `routes` table |
-| `src/shared/db/migrations/index.ts` | Register migration 002 |
+| Path                                                   | Change                                                |
+| :----------------------------------------------------- | :---------------------------------------------------- |
+| `src/domains/route/` (new)                             | New domain: models, repository, services, store       |
+| `src/domains/route/models/persisted.ts`                | `PersistedRoute`, `TransitMode`, `RouteSource` types  |
+| `src/domains/route/repositories/RouteRepository.ts`    | `RouteRepository` extending `BaseRepository`          |
+| `src/domains/route/services/RouteComputeService.ts`    | Orchestrates ORS + haversine + geocoding              |
+| `src/domains/route/services/HaversineService.ts`       | Pure math: distance, bearing, duration estimate       |
+| `src/domains/route/services/OrsClient.ts`              | OpenRouteService HTTP client                          |
+| `src/domains/route/services/GeocodingService.ts`       | Geocode location names to lat/lng via ORS             |
+| `src/domains/route/services/TransitClassifier.ts`      | Distance heuristic + transport item inference         |
+| `src/domains/route/stores/route-layer-store.ts`        | Pinia store: reactive routes, gaps, recomputation     |
+| `src/shared/db/migrations/002-routes-table.ts`         | New migration: `routes` table                         |
+| `src/shared/db/migrations/index.ts`                    | Register migration 002                                |
 | `src/domains/itinerary/repositories/ItemRepository.ts` | Add `updateLocation()` method for geocoding writeback |
-| `src/domains/trip/stores/trip-context-store.ts` | No changes -- RouteLayerStore subscribes to it |
+| `src/domains/trip/stores/trip-context-store.ts`        | No changes -- RouteLayerStore subscribes to it        |
 
 **Data Model Changes**:
 
 New `routes` table (migration 002):
+
 ```sql
 CREATE TABLE IF NOT EXISTS routes (
   id TEXT PRIMARY KEY,
@@ -108,18 +113,19 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_routes_pair ON routes(from_item_id, to_ite
 **API Contracts**: None -- this is a local data layer. ORS is the only external HTTP dependency.
 
 **Dependencies**:
+
 - OpenRouteService API (free tier: 40 req/min, 2000 req/day for directions)
 - ORS Geocoding API (for location name resolution)
 - No new npm packages required (fetch API for HTTP, all math is hand-rolled)
 
 **Risks**:
 
-| Risk | Likelihood | Mitigation |
-|:-----|:-----------|:-----------|
-| ORS rate limit exceeded during bulk trip import | Medium | Queue requests with rate limiter (max 30 req/min headroom); batch where possible |
-| Geocoding returns wrong location for ambiguous name | Medium | Prefer items that have `place_id`; for name-only items, bias search toward trip destination coordinates |
-| Stale routes accumulate if recomputation fails repeatedly | Low | Cap retry attempts per route; expose error state in gap list |
-| Large trips (50+ items) cause slow initial computation | Low | Compute visible routes first (viewport-aware priority), background-fill the rest |
+| Risk                                                      | Likelihood | Mitigation                                                                                              |
+| :-------------------------------------------------------- | :--------- | :------------------------------------------------------------------------------------------------------ |
+| ORS rate limit exceeded during bulk trip import           | Medium     | Queue requests with rate limiter (max 30 req/min headroom); batch where possible                        |
+| Geocoding returns wrong location for ambiguous name       | Medium     | Prefer items that have `place_id`; for name-only items, bias search toward trip destination coordinates |
+| Stale routes accumulate if recomputation fails repeatedly | Low        | Cap retry attempts per route; expose error state in gap list                                            |
+| Large trips (50+ items) cause slow initial computation    | Low        | Compute visible routes first (viewport-aware priority), background-fill the rest                        |
 
 ---
 
@@ -248,25 +254,25 @@ Feature: Route Data Layer
 
 ## Task Breakdown
 
-| ID   | Task | Priority | Dependencies | Status  |
-|:-----|:-----|:---------|:-------------|:--------|
-| T1   | Define `PersistedRoute`, `TransitMode`, `RouteSource` types in `src/domains/route/models/persisted.ts` | High | None | pending |
-| T1.1 | Add `routeToRow` / `routeFromRow` mapper functions in `src/domains/route/mappers/row-fns.ts` | High | T1 | pending |
-| T2   | Create migration 002: `routes` table with indexes | High | T1 | pending |
-| T2.1 | Register migration 002 in `src/shared/db/migrations/index.ts` | High | T2 | pending |
-| T3   | Implement `RouteRepository` extending `BaseRepository` with `findByTripId`, `findByItemPair`, `markStaleByItemId`, `deleteByTripId` | High | T1, T2 | pending |
-| T4   | Implement `HaversineService`: distance, bearing, estimated duration by mode | High | T1 | pending |
-| T5   | Implement `TransitClassifier`: distance heuristic + transport item inference | High | T4 | pending |
-| T6   | Implement `GeocodingService`: ORS geocode API client, coordinate writeback to item | High | None | pending |
-| T6.1 | Add `updateLocation()` method to `ItemRepository` for geocoding writeback | High | T6 | pending |
-| T7   | Implement `OrsClient`: directions API client, geometry extraction, error handling | High | T1 | pending |
-| T8   | Implement `RouteComputeService`: orchestrates item pair extraction, geocoding, classification, ORS/haversine, persistence | High | T3-T7 | pending |
-| T8.1 | Item pair extraction logic: consecutive within-day + cross-day pairs | High | T8 | pending |
-| T8.2 | Stale route management: mark stale, skip unchanged pairs, respect mode overrides | High | T8 | pending |
-| T9   | Implement `RouteLayerStore` (Pinia): subscribe to TripContextStore, debounced watcher, expose routes/gaps | High | T8 | pending |
-| T10  | Unit tests: HaversineService, TransitClassifier, route pair extraction | High | T4, T5, T8.1 | pending |
-| T11  | Integration tests: RouteRepository CRUD, migration 002, RouteComputeService with mock ORS | High | T3, T8 | pending |
-| T12  | Integration tests: RouteLayerStore reactivity, debounce behavior, gap tracking | High | T9 | pending |
+| ID   | Task                                                                                                                                | Priority | Dependencies | Status  |
+| :--- | :---------------------------------------------------------------------------------------------------------------------------------- | :------- | :----------- | :------ |
+| T1   | Define `PersistedRoute`, `TransitMode`, `RouteSource` types in `src/domains/route/models/persisted.ts`                              | High     | None         | pending |
+| T1.1 | Add `routeToRow` / `routeFromRow` mapper functions in `src/domains/route/mappers/row-fns.ts`                                        | High     | T1           | pending |
+| T2   | Create migration 002: `routes` table with indexes                                                                                   | High     | T1           | pending |
+| T2.1 | Register migration 002 in `src/shared/db/migrations/index.ts`                                                                       | High     | T2           | pending |
+| T3   | Implement `RouteRepository` extending `BaseRepository` with `findByTripId`, `findByItemPair`, `markStaleByItemId`, `deleteByTripId` | High     | T1, T2       | pending |
+| T4   | Implement `HaversineService`: distance, bearing, estimated duration by mode                                                         | High     | T1           | pending |
+| T5   | Implement `TransitClassifier`: distance heuristic + transport item inference                                                        | High     | T4           | pending |
+| T6   | Implement `GeocodingService`: ORS geocode API client, coordinate writeback to item                                                  | High     | None         | pending |
+| T6.1 | Add `updateLocation()` method to `ItemRepository` for geocoding writeback                                                           | High     | T6           | pending |
+| T7   | Implement `OrsClient`: directions API client, geometry extraction, error handling                                                   | High     | T1           | pending |
+| T8   | Implement `RouteComputeService`: orchestrates item pair extraction, geocoding, classification, ORS/haversine, persistence           | High     | T3-T7        | pending |
+| T8.1 | Item pair extraction logic: consecutive within-day + cross-day pairs                                                                | High     | T8           | pending |
+| T8.2 | Stale route management: mark stale, skip unchanged pairs, respect mode overrides                                                    | High     | T8           | pending |
+| T9   | Implement `RouteLayerStore` (Pinia): subscribe to TripContextStore, debounced watcher, expose routes/gaps                           | High     | T8           | pending |
+| T10  | Unit tests: HaversineService, TransitClassifier, route pair extraction                                                              | High     | T4, T5, T8.1 | pending |
+| T11  | Integration tests: RouteRepository CRUD, migration 002, RouteComputeService with mock ORS                                           | High     | T3, T8       | pending |
+| T12  | Integration tests: RouteLayerStore reactivity, debounce behavior, gap tracking                                                      | High     | T9           | pending |
 
 ---
 
@@ -294,4 +300,4 @@ Feature: Route Data Layer
 
 ---
 
-*Authored by: Clault KiperS 4.6*
+_Authored by: Clault KiperS 4.6_

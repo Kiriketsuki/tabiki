@@ -16,14 +16,11 @@ const emit = defineEmits<{ 'setup-clicked': [] }>()
     <span class="text-5xl" aria-hidden="true">💰</span>
     <h2
       class="mt-4 text-xl"
-      style="font-family: var(--font-display); color: var(--color-ink);"
+      style="font-family: var(--font-display); color: var(--color-ink)"
     >
       No budget set up yet
     </h2>
-    <p
-      class="mt-2 max-w-xs text-sm"
-      style="color: var(--color-ink-dim);"
-    >
+    <p class="mt-2 max-w-xs text-sm" style="color: var(--color-ink-dim)">
       Track your spending by setting up a budget for this trip.
     </p>
     <button

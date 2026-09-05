@@ -1,17 +1,15 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed } from 'vue'
 
 const props = defineProps<{
-  count: number;
-}>();
+  count: number
+}>()
 
 const emit = defineEmits<{
-  (e: 'click'): void;
-}>();
+  (e: 'click'): void
+}>()
 
-const label = computed(() =>
-  `${props.count} unscheduled`,
-);
+const label = computed(() => `${props.count} unscheduled`)
 </script>
 
 <template>
@@ -35,7 +33,11 @@ const label = computed(() =>
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-accent-info);
   border-radius: var(--radius-pill);
-  background: color-mix(in oklab, var(--color-accent-info) 10%, var(--color-surface));
+  background: color-mix(
+    in oklab,
+    var(--color-accent-info) 10%,
+    var(--color-surface)
+  );
   font-family: var(--font-body);
   font-size: var(--text-xs);
   font-weight: 600;
@@ -50,7 +52,11 @@ const label = computed(() =>
 }
 
 .unscheduled-chip:hover {
-  background: color-mix(in oklab, var(--color-accent-info) 18%, var(--color-surface));
+  background: color-mix(
+    in oklab,
+    var(--color-accent-info) 18%,
+    var(--color-surface)
+  );
 }
 
 .unscheduled-chip:active {

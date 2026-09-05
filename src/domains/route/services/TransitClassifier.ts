@@ -26,7 +26,9 @@ export class TransitClassifier {
     return 'drive'
   }
 
-  inferFromTransportItem(item: PersistedItem | null | undefined): TransitMode | null {
+  inferFromTransportItem(
+    item: PersistedItem | null | undefined,
+  ): TransitMode | null {
     if (!item || item.type !== 'transport') {
       return null
     }
@@ -56,10 +58,13 @@ export class TransitClassifier {
     return null
   }
 
-  classify(distanceMeters: number, transportItems: readonly PersistedItem[] = []): TransitMode {
+  classify(
+    distanceMeters: number,
+    transportItems: readonly PersistedItem[] = [],
+  ): TransitMode {
     return (
-      this.inferFromTransportItems(transportItems)
-      ?? this.classifyDistance(distanceMeters)
+      this.inferFromTransportItems(transportItems) ??
+      this.classifyDistance(distanceMeters)
     )
   }
 }

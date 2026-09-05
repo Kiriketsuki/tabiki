@@ -1,6 +1,11 @@
 import type { BookingType } from '@/domains/booking/models/booking-types'
 
-export type BudgetCategory = 'flights' | 'hotels' | 'food' | 'activities' | 'misc'
+export type BudgetCategory =
+  | 'flights'
+  | 'hotels'
+  | 'food'
+  | 'activities'
+  | 'misc'
 
 export const BUDGET_CATEGORIES: readonly BudgetCategory[] = [
   'flights',
@@ -10,7 +15,9 @@ export const BUDGET_CATEGORIES: readonly BudgetCategory[] = [
   'misc',
 ] as const
 
-export function inferCategoryFromBookingType(type: BookingType): BudgetCategory {
+export function inferCategoryFromBookingType(
+  type: BookingType,
+): BudgetCategory {
   switch (type) {
     case 'flight':
       return 'flights'
@@ -28,7 +35,7 @@ export function inferCategoryFromBookingType(type: BookingType): BudgetCategory 
 
 export function isBudgetCategory(value: unknown): value is BudgetCategory {
   return (
-    typeof value === 'string'
-    && (BUDGET_CATEGORIES as readonly string[]).includes(value)
+    typeof value === 'string' &&
+    (BUDGET_CATEGORIES as readonly string[]).includes(value)
   )
 }

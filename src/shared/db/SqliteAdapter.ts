@@ -54,15 +54,12 @@ export class SqliteAdapter implements ISqliteAdapter {
 
     // Dynamic imports keep the WASM bundle out of the main chunk and allow
     // unit tests to substitute a mock before init() is called.
-    const [
-      SQLite,
-      { default: SQLiteESMFactory },
-      { IDBMinimalVFS },
-    ] = await Promise.all([
-      import('wa-sqlite'),
-      import('wa-sqlite/dist/wa-sqlite-async.mjs'),
-      import('@/shared/db/vfs/IDBMinimalVFS.js'),
-    ])
+    const [SQLite, { default: SQLiteESMFactory }, { IDBMinimalVFS }] =
+      await Promise.all([
+        import('wa-sqlite'),
+        import('wa-sqlite/dist/wa-sqlite-async.mjs'),
+        import('@/shared/db/vfs/IDBMinimalVFS.js'),
+      ])
 
     const module = await SQLiteESMFactory()
     this.#sqlite3 = SQLite.Factory(module)

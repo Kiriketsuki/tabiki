@@ -1,3 +1,5 @@
+@legacy
+# Superseded by the Epic 10 map-first Plan sheet. Kept as historical product intent.
 Feature: Day-by-Day View
   As a trip planner
   I want a day-by-day itinerary view

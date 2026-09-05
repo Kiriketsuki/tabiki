@@ -1,8 +1,6 @@
 import { addDays, format, isValid, parse } from 'date-fns'
 
-export type ParseDateResult =
-  | { ok: true; date: Date }
-  | { ok: false }
+export type ParseDateResult = { ok: true; date: Date } | { ok: false }
 
 function normalizeWhitespace(value: string): string {
   return value.trim().replace(/\s+/g, ' ')
@@ -61,7 +59,10 @@ export function parseDate(input: string): ParseDateResult {
 
   const relative = /^\+(\d+)d$/.exec(lowered)
   if (relative) {
-    return { ok: true, date: addDays(today, Number.parseInt(relative[1] ?? '0', 10)) }
+    return {
+      ok: true,
+      date: addDays(today, Number.parseInt(relative[1] ?? '0', 10)),
+    }
   }
 
   const namedMonthPatterns = ['d MMM yyyy', 'MMM d yyyy'] as const

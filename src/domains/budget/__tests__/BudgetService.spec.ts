@@ -7,12 +7,19 @@ import type { ExchangeRateCacheRepository } from '../repositories/ExchangeRateCa
 import type { BookingRepository } from '@/domains/booking/repositories/BookingRepository'
 import type { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import type { CurrencyService } from '../services/CurrencyService'
-import type { PersistedBudgetPlan, PersistedBudgetCategory, PersistedBookingBudgetOverride, PersistedExchangeRateCache } from '../models/persisted'
+import type {
+  PersistedBudgetPlan,
+  PersistedBudgetCategory,
+  PersistedBookingBudgetOverride,
+  PersistedExchangeRateCache,
+} from '../models/persisted'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
 import type { PersistedTrip } from '@/domains/trip/models/persisted'
 import type { ConversionResult } from '../services/CurrencyService'
 
-function makePlan(overrides: Partial<PersistedBudgetPlan> = {}): PersistedBudgetPlan {
+function makePlan(
+  overrides: Partial<PersistedBudgetPlan> = {},
+): PersistedBudgetPlan {
   return {
     id: 'budget-test-plan-abcd',
     trip_id: 'trip-abc',
@@ -71,22 +78,33 @@ function makeTrip(startDate: string, endDate: string): PersistedTrip {
   }
 }
 
-function makeDeps(overrides: {
-  plan?: PersistedBudgetPlan | null
-  categories?: PersistedBudgetCategory[]
-  bookings?: PersistedBooking[]
-  overrides?: Record<string, PersistedBookingBudgetOverride | null>
-  trip?: PersistedTrip | null
-  convertResult?: ConversionResult | ((amount: number, from: string, to: string) => ConversionResult)
-  cachedRates?: PersistedExchangeRateCache[]
-  isStale?: boolean
-} = {}) {
+function makeDeps(
+  overrides: {
+    plan?: PersistedBudgetPlan | null
+    categories?: PersistedBudgetCategory[]
+    bookings?: PersistedBooking[]
+    overrides?: Record<string, PersistedBookingBudgetOverride | null>
+    trip?: PersistedTrip | null
+    convertResult?:
+      | ConversionResult
+      | ((amount: number, from: string, to: string) => ConversionResult)
+    cachedRates?: PersistedExchangeRateCache[]
+    isStale?: boolean
+  } = {},
+) {
   const plan = overrides.plan !== undefined ? overrides.plan : makePlan()
   const categories = overrides.categories ?? []
   const bookings = overrides.bookings ?? []
   const overrideMap = overrides.overrides ?? {}
-  const trip = overrides.trip !== undefined ? overrides.trip : makeTrip('2026-07-10', '2026-07-17')
-  const defaultConvert: ConversionResult = { value: 500, stale: false, missing: false }
+  const trip =
+    overrides.trip !== undefined
+      ? overrides.trip
+      : makeTrip('2026-07-10', '2026-07-17')
+  const defaultConvert: ConversionResult = {
+    value: 500,
+    stale: false,
+    missing: false,
+  }
 
   const planRepo = {
     findByTripId: vi.fn().mockResolvedValue(plan),
@@ -102,9 +120,9 @@ function makeDeps(overrides: {
   } as unknown as BudgetCategoryRepository
 
   const overrideRepo = {
-    findByBookingId: vi.fn().mockImplementation(
-      (id: string) => overrideMap[id] ?? null,
-    ),
+    findByBookingId: vi
+      .fn()
+      .mockImplementation((id: string) => overrideMap[id] ?? null),
     upsert: vi.fn().mockResolvedValue(undefined),
   } as unknown as BookingBudgetOverrideRepository
 
@@ -121,18 +139,26 @@ function makeDeps(overrides: {
   } as unknown as TripRepository
 
   const currencyService = {
-    convert: vi.fn().mockImplementation(
-      (amount: number, from: string, to: string) => {
+    convert: vi
+      .fn()
+      .mockImplementation((amount: number, from: string, to: string) => {
         if (typeof overrides.convertResult === 'function') {
           return overrides.convertResult(amount, from, to)
         }
         return overrides.convertResult ?? defaultConvert
-      },
-    ),
+      }),
     isStale: vi.fn().mockReturnValue(overrides.isStale ?? false),
   } as unknown as CurrencyService
 
-  return { planRepo, categoryRepo, overrideRepo, rateRepo, bookingRepo, tripRepo, currencyService }
+  return {
+    planRepo,
+    categoryRepo,
+    overrideRepo,
+    rateRepo,
+    bookingRepo,
+    tripRepo,
+    currencyService,
+  }
 }
 
 describe('BudgetService', () => {
@@ -140,8 +166,13 @@ describe('BudgetService', () => {
     it('returns zero-summary when no plan exists', async () => {
       const deps = makeDeps({ plan: null })
       const svc = new BudgetService(
-        deps.planRepo, deps.categoryRepo, deps.overrideRepo,
-        deps.rateRepo, deps.bookingRepo, deps.tripRepo, deps.currencyService,
+        deps.planRepo,
+        deps.categoryRepo,
+        deps.overrideRepo,
+        deps.rateRepo,
+        deps.bookingRepo,
+        deps.tripRepo,
+        deps.currencyService,
       )
       const summary = await svc.computeSummary('trip-abc')
       expect(summary.total).toBe(0)
@@ -157,8 +188,13 @@ describe('BudgetService', () => {
         convertResult: { value: 500, stale: false, missing: false },
       })
       const svc = new BudgetService(
-        deps.planRepo, deps.categoryRepo, deps.overrideRepo,
-        deps.rateRepo, deps.bookingRepo, deps.tripRepo, deps.currencyService,
+        deps.planRepo,
+        deps.categoryRepo,
+        deps.overrideRepo,
+        deps.rateRepo,
+        deps.bookingRepo,
+        deps.tripRepo,
+        deps.currencyService,
       )
       const summary = await svc.computeSummary('trip-abc')
       expect(summary.actual['flights']).toBeCloseTo(500)
@@ -176,8 +212,13 @@ describe('BudgetService', () => {
         overrides: { 'booking-1': override },
       })
       const svc = new BudgetService(
-        deps.planRepo, deps.categoryRepo, deps.overrideRepo,
-        deps.rateRepo, deps.bookingRepo, deps.tripRepo, deps.currencyService,
+        deps.planRepo,
+        deps.categoryRepo,
+        deps.overrideRepo,
+        deps.rateRepo,
+        deps.bookingRepo,
+        deps.tripRepo,
+        deps.currencyService,
       )
       const summary = await svc.computeSummary('trip-abc')
       expect(summary.actual['flights']).toBe(0)
@@ -198,8 +239,13 @@ describe('BudgetService', () => {
         convertResult: { value: 200, stale: false, missing: false },
       })
       const svc = new BudgetService(
-        deps.planRepo, deps.categoryRepo, deps.overrideRepo,
-        deps.rateRepo, deps.bookingRepo, deps.tripRepo, deps.currencyService,
+        deps.planRepo,
+        deps.categoryRepo,
+        deps.overrideRepo,
+        deps.rateRepo,
+        deps.bookingRepo,
+        deps.tripRepo,
+        deps.currencyService,
       )
       const summary = await svc.computeSummary('trip-abc')
       expect(summary.actual['food']).toBeCloseTo(200)
@@ -212,8 +258,13 @@ describe('BudgetService', () => {
         convertResult: { value: 0, stale: false, missing: true },
       })
       const svc = new BudgetService(
-        deps.planRepo, deps.categoryRepo, deps.overrideRepo,
-        deps.rateRepo, deps.bookingRepo, deps.tripRepo, deps.currencyService,
+        deps.planRepo,
+        deps.categoryRepo,
+        deps.overrideRepo,
+        deps.rateRepo,
+        deps.bookingRepo,
+        deps.tripRepo,
+        deps.currencyService,
       )
       const summary = await svc.computeSummary('trip-abc')
       expect(summary.skippedBookingIds).toContain('booking-1')
@@ -225,8 +276,13 @@ describe('BudgetService', () => {
         convertResult: { value: 500, stale: true, missing: false },
       })
       const svc = new BudgetService(
-        deps.planRepo, deps.categoryRepo, deps.overrideRepo,
-        deps.rateRepo, deps.bookingRepo, deps.tripRepo, deps.currencyService,
+        deps.planRepo,
+        deps.categoryRepo,
+        deps.overrideRepo,
+        deps.rateRepo,
+        deps.bookingRepo,
+        deps.tripRepo,
+        deps.currencyService,
       )
       const summary = await svc.computeSummary('trip-abc')
       expect(summary.hasStaleRates).toBe(true)
@@ -239,10 +295,19 @@ describe('BudgetService', () => {
         rate: 0.74,
         fetched_at: '2026-01-01T00:00:00.000Z',
       }
-      const deps = makeDeps({ bookings: [], cachedRates: [staleRate], isStale: true })
+      const deps = makeDeps({
+        bookings: [],
+        cachedRates: [staleRate],
+        isStale: true,
+      })
       const svc = new BudgetService(
-        deps.planRepo, deps.categoryRepo, deps.overrideRepo,
-        deps.rateRepo, deps.bookingRepo, deps.tripRepo, deps.currencyService,
+        deps.planRepo,
+        deps.categoryRepo,
+        deps.overrideRepo,
+        deps.rateRepo,
+        deps.bookingRepo,
+        deps.tripRepo,
+        deps.currencyService,
       )
       const summary = await svc.computeSummary('trip-abc')
       expect(summary.hasStaleRates).toBe(true)
@@ -259,8 +324,13 @@ describe('BudgetService', () => {
         trip: makeTrip('2026-07-10', '2026-07-17'),
       })
       const svc = new BudgetService(
-        deps.planRepo, deps.categoryRepo, deps.overrideRepo,
-        deps.rateRepo, deps.bookingRepo, deps.tripRepo, deps.currencyService,
+        deps.planRepo,
+        deps.categoryRepo,
+        deps.overrideRepo,
+        deps.rateRepo,
+        deps.bookingRepo,
+        deps.tripRepo,
+        deps.currencyService,
       )
       const summary = await svc.computeSummary('trip-abc')
       expect(summary.dailyBurnRate).toBeCloseTo(157.5)
@@ -276,8 +346,13 @@ describe('BudgetService', () => {
         trip: makeTrip('2026-07-10', '2026-07-10'),
       })
       const svc = new BudgetService(
-        deps.planRepo, deps.categoryRepo, deps.overrideRepo,
-        deps.rateRepo, deps.bookingRepo, deps.tripRepo, deps.currencyService,
+        deps.planRepo,
+        deps.categoryRepo,
+        deps.overrideRepo,
+        deps.rateRepo,
+        deps.bookingRepo,
+        deps.tripRepo,
+        deps.currencyService,
       )
       const summary = await svc.computeSummary('trip-abc')
       expect(summary.dailyBurnRate).toBeCloseTo(200)
@@ -288,8 +363,13 @@ describe('BudgetService', () => {
         categories: [makeCategory('flights', 3000)],
       })
       const svc = new BudgetService(
-        deps.planRepo, deps.categoryRepo, deps.overrideRepo,
-        deps.rateRepo, deps.bookingRepo, deps.tripRepo, deps.currencyService,
+        deps.planRepo,
+        deps.categoryRepo,
+        deps.overrideRepo,
+        deps.rateRepo,
+        deps.bookingRepo,
+        deps.tripRepo,
+        deps.currencyService,
       )
       const summary = await svc.computeSummary('trip-abc')
       expect(summary.dailyBurnRate).toBe(0)
@@ -300,8 +380,13 @@ describe('BudgetService', () => {
     it('creates a plan row and 5 category rows', async () => {
       const deps = makeDeps()
       const svc = new BudgetService(
-        deps.planRepo, deps.categoryRepo, deps.overrideRepo,
-        deps.rateRepo, deps.bookingRepo, deps.tripRepo, deps.currencyService,
+        deps.planRepo,
+        deps.categoryRepo,
+        deps.overrideRepo,
+        deps.rateRepo,
+        deps.bookingRepo,
+        deps.tripRepo,
+        deps.currencyService,
       )
       const plan = await svc.createPlan({
         tripId: 'trip-abc',
@@ -322,11 +407,20 @@ describe('BudgetService', () => {
         new Error('DB write failed'),
       )
       const svc = new BudgetService(
-        deps.planRepo, deps.categoryRepo, deps.overrideRepo,
-        deps.rateRepo, deps.bookingRepo, deps.tripRepo, deps.currencyService,
+        deps.planRepo,
+        deps.categoryRepo,
+        deps.overrideRepo,
+        deps.rateRepo,
+        deps.bookingRepo,
+        deps.tripRepo,
+        deps.currencyService,
       )
       await expect(
-        svc.createPlan({ tripId: 'trip-abc', homeCurrency: 'SGD', totalAmount: 1000 }),
+        svc.createPlan({
+          tripId: 'trip-abc',
+          homeCurrency: 'SGD',
+          totalAmount: 1000,
+        }),
       ).rejects.toThrow('DB write failed')
     })
   })
@@ -334,41 +428,63 @@ describe('BudgetService', () => {
   describe('computeSummary() — error paths', () => {
     it('propagates repository errors from computeSummary', async () => {
       const deps = makeDeps()
-      ;(deps.planRepo.findByTripId as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
-        new Error('DB read failed'),
-      )
+      ;(
+        deps.planRepo.findByTripId as ReturnType<typeof vi.fn>
+      ).mockRejectedValueOnce(new Error('DB read failed'))
       const svc = new BudgetService(
-        deps.planRepo, deps.categoryRepo, deps.overrideRepo,
-        deps.rateRepo, deps.bookingRepo, deps.tripRepo, deps.currencyService,
+        deps.planRepo,
+        deps.categoryRepo,
+        deps.overrideRepo,
+        deps.rateRepo,
+        deps.bookingRepo,
+        deps.tripRepo,
+        deps.currencyService,
       )
-      await expect(svc.computeSummary('trip-abc')).rejects.toThrow('DB read failed')
+      await expect(svc.computeSummary('trip-abc')).rejects.toThrow(
+        'DB read failed',
+      )
     })
   })
 
   describe('deletePlan()', () => {
     it('delegates to planRepo.delete', async () => {
       const deps = makeDeps()
-      ;(deps.planRepo as unknown as Record<string, ReturnType<typeof vi.fn>>).delete =
-        vi.fn().mockResolvedValue(undefined)
+      ;(
+        deps.planRepo as unknown as Record<string, ReturnType<typeof vi.fn>>
+      ).delete = vi.fn().mockResolvedValue(undefined)
       const svc = new BudgetService(
-        deps.planRepo, deps.categoryRepo, deps.overrideRepo,
-        deps.rateRepo, deps.bookingRepo, deps.tripRepo, deps.currencyService,
+        deps.planRepo,
+        deps.categoryRepo,
+        deps.overrideRepo,
+        deps.rateRepo,
+        deps.bookingRepo,
+        deps.tripRepo,
+        deps.currencyService,
       )
       await svc.deletePlan('budget-test-plan-abcd')
       expect(
-        (deps.planRepo as unknown as Record<string, ReturnType<typeof vi.fn>>).delete,
+        (deps.planRepo as unknown as Record<string, ReturnType<typeof vi.fn>>)
+          .delete,
       ).toHaveBeenCalledWith('budget-test-plan-abcd')
     })
 
     it('propagates repository errors from deletePlan', async () => {
       const deps = makeDeps()
-      ;(deps.planRepo as unknown as Record<string, ReturnType<typeof vi.fn>>).delete =
-        vi.fn().mockRejectedValueOnce(new Error('DB delete failed'))
+      ;(
+        deps.planRepo as unknown as Record<string, ReturnType<typeof vi.fn>>
+      ).delete = vi.fn().mockRejectedValueOnce(new Error('DB delete failed'))
       const svc = new BudgetService(
-        deps.planRepo, deps.categoryRepo, deps.overrideRepo,
-        deps.rateRepo, deps.bookingRepo, deps.tripRepo, deps.currencyService,
+        deps.planRepo,
+        deps.categoryRepo,
+        deps.overrideRepo,
+        deps.rateRepo,
+        deps.bookingRepo,
+        deps.tripRepo,
+        deps.currencyService,
       )
-      await expect(svc.deletePlan('budget-test-plan-abcd')).rejects.toThrow('DB delete failed')
+      await expect(svc.deletePlan('budget-test-plan-abcd')).rejects.toThrow(
+        'DB delete failed',
+      )
     })
   })
 
@@ -378,8 +494,13 @@ describe('BudgetService', () => {
         convertResult: { value: 370, stale: false, missing: false },
       })
       const svc = new BudgetService(
-        deps.planRepo, deps.categoryRepo, deps.overrideRepo,
-        deps.rateRepo, deps.bookingRepo, deps.tripRepo, deps.currencyService,
+        deps.planRepo,
+        deps.categoryRepo,
+        deps.overrideRepo,
+        deps.rateRepo,
+        deps.bookingRepo,
+        deps.tripRepo,
+        deps.currencyService,
       )
       await svc.updateAllocation('budget-test-plan-abcd', 'flights', 500, 'USD')
       // eslint-disable-next-line @typescript-eslint/unbound-method
@@ -396,8 +517,13 @@ describe('BudgetService', () => {
         convertResult: { value: 0, stale: false, missing: true },
       })
       const svc = new BudgetService(
-        deps.planRepo, deps.categoryRepo, deps.overrideRepo,
-        deps.rateRepo, deps.bookingRepo, deps.tripRepo, deps.currencyService,
+        deps.planRepo,
+        deps.categoryRepo,
+        deps.overrideRepo,
+        deps.rateRepo,
+        deps.bookingRepo,
+        deps.tripRepo,
+        deps.currencyService,
       )
       await svc.updateAllocation('budget-test-plan-abcd', 'flights', 500, 'USD')
       // eslint-disable-next-line @typescript-eslint/unbound-method
@@ -409,8 +535,13 @@ describe('BudgetService', () => {
     it('stores amount as-is when currency matches home currency', async () => {
       const deps = makeDeps()
       const svc = new BudgetService(
-        deps.planRepo, deps.categoryRepo, deps.overrideRepo,
-        deps.rateRepo, deps.bookingRepo, deps.tripRepo, deps.currencyService,
+        deps.planRepo,
+        deps.categoryRepo,
+        deps.overrideRepo,
+        deps.rateRepo,
+        deps.bookingRepo,
+        deps.tripRepo,
+        deps.currencyService,
       )
       await svc.updateAllocation('budget-test-plan-abcd', 'flights', 500, 'SGD')
       // eslint-disable-next-line @typescript-eslint/unbound-method
@@ -426,8 +557,13 @@ describe('BudgetService', () => {
     it('upserts an override row', async () => {
       const deps = makeDeps()
       const svc = new BudgetService(
-        deps.planRepo, deps.categoryRepo, deps.overrideRepo,
-        deps.rateRepo, deps.bookingRepo, deps.tripRepo, deps.currencyService,
+        deps.planRepo,
+        deps.categoryRepo,
+        deps.overrideRepo,
+        deps.rateRepo,
+        deps.bookingRepo,
+        deps.tripRepo,
+        deps.currencyService,
       )
       await svc.setBookingOverride({
         bookingId: 'booking-1',
@@ -436,7 +572,8 @@ describe('BudgetService', () => {
       })
       // eslint-disable-next-line @typescript-eslint/unbound-method
       expect(vi.mocked(deps.overrideRepo.upsert)).toHaveBeenCalledTimes(1)
-      const arg = (deps.overrideRepo.upsert as ReturnType<typeof vi.fn>).mock.calls[0][0]
+      const arg = (deps.overrideRepo.upsert as ReturnType<typeof vi.fn>).mock
+        .calls[0][0]
       expect(arg.booking_id).toBe('booking-1')
       expect(arg.excluded).toBe(1)
       expect(arg.override_category).toBe('food')

@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createApp } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
-import { DB_KEY, FIND_EXISTING_TRIP_KEY } from '@/domains/trip-data/injection-keys'
+import {
+  DB_KEY,
+  FIND_EXISTING_TRIP_KEY,
+} from '@/domains/trip-data/injection-keys'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { useItemCrud } from '../use-item-crud'
@@ -52,10 +55,7 @@ vi.mock('@/lib/trkip-format/ids/generate-id', () => ({
 
 // ── Test helpers ─────────────────────────────────────────────────────────────
 
-function withProvide(
-  provides: Array<[symbol, unknown]>,
-  setup: () => unknown,
-) {
+function withProvide(provides: Array<[symbol, unknown]>, setup: () => unknown) {
   let result: unknown
   const pinia = createPinia()
   setActivePinia(pinia)
@@ -135,7 +135,9 @@ describe('useItemCrud', () => {
       await crud.createItem(basePayload, 0)
 
       expect(basePayload).toEqual(originalPayload)
-      expect((basePayload as unknown as Record<string, unknown>)['id']).toBeUndefined()
+      expect(
+        (basePayload as unknown as Record<string, unknown>)['id'],
+      ).toBeUndefined()
     })
 
     it('uses FIND_EXISTING_TRIP_KEY directly when injected', async () => {
@@ -171,7 +173,11 @@ describe('useItemCrud', () => {
     })
 
     it('reorders both days when updating an item across days', async () => {
-      const existingItem = { ...persistedItem, day_id: 'day-001', sort_order: 2 }
+      const existingItem = {
+        ...persistedItem,
+        day_id: 'day-001',
+        sort_order: 2,
+      }
       const movedItem = { ...persistedItem, day_id: 'day-002', sort_order: 1 }
 
       mockFindById.mockResolvedValue(existingItem)
@@ -267,7 +273,9 @@ describe('useItemCrud', () => {
       mockUpdate.mockRejectedValue(new Error('update failed'))
       const crud = mountCrud()
 
-      await expect(crud.updateItem(persistedItem)).rejects.toThrow('update failed')
+      await expect(crud.updateItem(persistedItem)).rejects.toThrow(
+        'update failed',
+      )
       expect(crud.error.value).toBe('update failed')
     })
 

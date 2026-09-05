@@ -19,9 +19,15 @@ describe('MapLayerControl', () => {
     })
 
     await wrapper.get('[data-testid="map-layer-control-pill"]').trigger('click')
-    await wrapper.get('[data-testid="map-layer-control-search"]').setValue('Senso')
-    await wrapper.get('[data-testid="map-layer-control-category"]').setValue('food')
-    await wrapper.get('[data-testid="map-layer-control-poi-toggle"]').trigger('click')
+    await wrapper
+      .get('[data-testid="map-layer-control-search"]')
+      .setValue('Senso')
+    await wrapper
+      .get('[data-testid="map-layer-control-category"]')
+      .setValue('food')
+    await wrapper
+      .get('[data-testid="map-layer-control-poi-toggle"]')
+      .trigger('click')
     await wrapper
       .get('[data-testid="map-layer-control-heatmap-toggle"]')
       .trigger('click')
@@ -57,7 +63,9 @@ describe('MapLayerControl', () => {
 
     await wrapper.get('[data-testid="map-layer-control-pill"]').trigger('click')
     await wrapper.get('form').trigger('submit')
-    await wrapper.get('[data-testid="map-layer-control-clear"]').trigger('click')
+    await wrapper
+      .get('[data-testid="map-layer-control-clear"]')
+      .trigger('click')
 
     expect(wrapper.emitted('search')).toEqual([
       [

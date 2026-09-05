@@ -4,9 +4,7 @@ import type {
   SqliteAdapterRow,
 } from '@/shared/db/SqliteAdapter'
 import { makeMockAdapter } from '@test/helpers/makeMockAdapter'
-import {
-  PinRepository,
-} from '@/domains/map/repositories/PinRepository'
+import { PinRepository } from '@/domains/map/repositories/PinRepository'
 import { pinFromRow, pinToRow } from '@/domains/map/mappers/pin-row-fns'
 import type { PersistedPin } from '@/domains/map/models/persisted'
 
@@ -128,27 +126,27 @@ describe('PinRepository', () => {
     it('throws when trip_id field is missing', () => {
       const rowWithoutTripId = { ...sampleRow } as Record<string, unknown>
       delete rowWithoutTripId['trip_id']
-      expect(() =>
-        repo.fromRow(rowWithoutTripId as SqliteAdapterRow),
-      ).toThrow("Invalid pin row: missing or malformed 'trip_id' field")
+      expect(() => repo.fromRow(rowWithoutTripId as SqliteAdapterRow)).toThrow(
+        "Invalid pin row: missing or malformed 'trip_id' field",
+      )
     })
 
     it('throws when lat field is not a number', () => {
-      expect(() =>
-        repo.fromRow({ ...sampleRow, lat: 'not-a-number' }),
-      ).toThrow("Invalid pin row: missing or malformed 'lat' field")
+      expect(() => repo.fromRow({ ...sampleRow, lat: 'not-a-number' })).toThrow(
+        "Invalid pin row: missing or malformed 'lat' field",
+      )
     })
 
     it('throws when lng field is not a number', () => {
-      expect(() =>
-        repo.fromRow({ ...sampleRow, lng: null }),
-      ).toThrow("Invalid pin row: missing or malformed 'lng' field")
+      expect(() => repo.fromRow({ ...sampleRow, lng: null })).toThrow(
+        "Invalid pin row: missing or malformed 'lng' field",
+      )
     })
 
     it('throws when created_at field is missing', () => {
-      expect(() =>
-        repo.fromRow({ ...sampleRow, created_at: 42 }),
-      ).toThrow("Invalid pin row: missing or malformed 'created_at' field")
+      expect(() => repo.fromRow({ ...sampleRow, created_at: 42 })).toThrow(
+        "Invalid pin row: missing or malformed 'created_at' field",
+      )
     })
   })
 

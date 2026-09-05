@@ -35,7 +35,11 @@ export class CurrencyService {
     }
   }
 
-  async convert(amount: number, from: string, to: string): Promise<ConversionResult> {
+  async convert(
+    amount: number,
+    from: string,
+    to: string,
+  ): Promise<ConversionResult> {
     if (from === to) {
       return { value: amount, stale: false, missing: false }
     }
@@ -64,22 +68,31 @@ export class CurrencyService {
     }
 
     if (
-      typeof data !== 'object'
-      || data === null
-      || typeof (data as Record<string, unknown>)['base'] !== 'string'
-      || typeof (data as Record<string, unknown>)['rates'] !== 'object'
-      || (data as Record<string, unknown>)['rates'] === null
+      typeof data !== 'object' ||
+      data === null ||
+      typeof (data as Record<string, unknown>)['base'] !== 'string' ||
+      typeof (data as Record<string, unknown>)['rates'] !== 'object' ||
+      (data as Record<string, unknown>)['rates'] === null
     ) {
-      console.warn('[CurrencyService] refreshRates: invalid response shape', data)
+      console.warn(
+        '[CurrencyService] refreshRates: invalid response shape',
+        data,
+      )
       return
     }
 
-    const rates = (data as Record<string, unknown>)['rates'] as Record<string, unknown>
+    const rates = (data as Record<string, unknown>)['rates'] as Record<
+      string,
+      unknown
+    >
     const fetchedAt = new Date().toISOString()
 
     for (const [target, rate] of Object.entries(rates)) {
       if (typeof rate !== 'number') {
-        console.warn(`[CurrencyService] refreshRates: non-numeric rate for ${target}`, rate)
+        console.warn(
+          `[CurrencyService] refreshRates: non-numeric rate for ${target}`,
+          rate,
+        )
         continue
       }
       await this.rateRepo.upsert({

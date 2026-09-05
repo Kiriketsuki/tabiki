@@ -119,7 +119,10 @@ function buildAddress(tags: Record<string, string>): string | undefined {
     tags['addr:city'],
     tags['addr:postcode'],
     tags['addr:country'],
-  ].filter((line): line is string => typeof line === 'string' && line.trim().length > 0)
+  ].filter(
+    (line): line is string =>
+      typeof line === 'string' && line.trim().length > 0,
+  )
 
   if (lines.length === 0) return undefined
   return lines.join(', ')
@@ -209,8 +212,7 @@ export class OverpassClient {
     const textFields = query
       ? ['name', 'brand', 'operator', 'alt_name']
       : [null]
-    const selectorList =
-      categorySelectors.length > 0 ? categorySelectors : ['']
+    const selectorList = categorySelectors.length > 0 ? categorySelectors : ['']
     const elementTypes = ['node', 'way', 'relation']
 
     const queryBlocks: string[] = []
@@ -225,9 +227,7 @@ export class OverpassClient {
 
           if (filters.length === 0) continue
 
-          queryBlocks.push(
-            `${elementType}${filters.join('')}(${bboxString});`,
-          )
+          queryBlocks.push(`${elementType}${filters.join('')}(${bboxString});`)
         }
       }
     }

@@ -6,7 +6,10 @@ import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
-import { FIND_EXISTING_TRIP_KEY, DB_KEY } from '@/domains/trip-data/injection-keys'
+import {
+  FIND_EXISTING_TRIP_KEY,
+  DB_KEY,
+} from '@/domains/trip-data/injection-keys'
 import { sortItemsForList } from '@/domains/itinerary/composables/use-viewport-highlight'
 
 interface UseItemDragOptions {
@@ -23,7 +26,10 @@ interface DragState {
   handleDragStart(): void
   handleDragEnd(): void
   handleDayReorder(dayId: string): Promise<void>
-  handleDayAdd(dayId: string, event: DraggableEvent<PersistedItem>): Promise<void>
+  handleDayAdd(
+    dayId: string,
+    event: DraggableEvent<PersistedItem>,
+  ): Promise<void>
 }
 
 function toMessage(error: unknown, fallback: string): string {
@@ -31,7 +37,7 @@ function toMessage(error: unknown, fallback: string): string {
 }
 
 function readDayId(target: EventTarget | null): string | null {
-  return target instanceof HTMLElement ? target.dataset.dayId ?? null : null
+  return target instanceof HTMLElement ? (target.dataset.dayId ?? null) : null
 }
 
 export function useItemDrag(options: UseItemDragOptions): DragState {
@@ -69,10 +75,7 @@ export function useItemDrag(options: UseItemDragOptions): DragState {
   }
 
   watch(
-    [
-      () => getDays(),
-      () => getItemsByDayId(),
-    ],
+    [() => getDays(), () => getItemsByDayId()],
     () => {
       if (isDragging.value || isSaving.value) return
       syncFromSource()
@@ -85,7 +88,9 @@ export function useItemDrag(options: UseItemDragOptions): DragState {
     return new ItemRepository(db)
   }
 
-  function getRefreshResolver(): (slug: string) => Promise<import('@/domains/trip/models/persisted').FullTrip | null> {
+  function getRefreshResolver(): (
+    slug: string,
+  ) => Promise<import('@/domains/trip/models/persisted').FullTrip | null> {
     if (findExistingTrip) return findExistingTrip
     if (!db) throw new Error('Database not available')
     const tripRepository = new TripRepository(db)
@@ -158,8 +163,8 @@ export function useItemDrag(options: UseItemDragOptions): DragState {
         .filter((item) => item.id !== movedItemId)
         .map((item) => item.id)
 
-      const movedItem = targetItems.find((item) => item.id === movedItemId)
-        ?? event.data
+      const movedItem =
+        targetItems.find((item) => item.id === movedItemId) ?? event.data
       if (!movedItem) {
         throw new Error('Moved item data not available')
       }

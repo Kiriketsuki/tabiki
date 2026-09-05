@@ -4,7 +4,10 @@ import { ItemRepository } from '@/domains/itinerary/repositories/ItemRepository'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
 import { generateItemId } from '@/lib/trkip-format/ids/generate-id'
-import { DB_KEY, FIND_EXISTING_TRIP_KEY } from '@/domains/trip-data/injection-keys'
+import {
+  DB_KEY,
+  FIND_EXISTING_TRIP_KEY,
+} from '@/domains/trip-data/injection-keys'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { ItemPayload } from './useItemForm'
 
@@ -25,7 +28,9 @@ export function useItemCrud(): UseItemCrud {
 
   const context = useTripContextStore()
 
-  function getRefresh(): (slug: string) => Promise<import('@/domains/trip/models/persisted').FullTrip | null> {
+  function getRefresh(): (
+    slug: string,
+  ) => Promise<import('@/domains/trip/models/persisted').FullTrip | null> {
     if (findExistingTrip) return findExistingTrip
     if (!db) throw new Error('Database not available')
     const tripRepo = new TripRepository(db)
@@ -37,7 +42,10 @@ export function useItemCrud(): UseItemCrud {
     return new ItemRepository(db)
   }
 
-  async function createItem(payload: ItemPayload, dayItemCount: number): Promise<PersistedItem> {
+  async function createItem(
+    payload: ItemPayload,
+    dayItemCount: number,
+  ): Promise<PersistedItem> {
     loading.value = true
     error.value = null
     try {

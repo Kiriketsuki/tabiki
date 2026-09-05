@@ -21,7 +21,11 @@ const expanded = ref(false)
     v-if="props.overlaps.length > 0"
     class="rounded-[var(--radius-paper)] p-[var(--space-2)]"
     style="
-      background: color-mix(in oklch, var(--color-accent-danger) 8%, transparent);
+      background: color-mix(
+        in oklch,
+        var(--color-accent-danger) 8%,
+        transparent
+      );
       border: 1px solid var(--color-accent-danger);
     "
     role="alert"

@@ -14,6 +14,8 @@ export default [
       '**/coverage/**',
       '**/node_modules/**',
       '.claude/**',
+      '.gitnexus/**',
+      'tests/steps/support/raw-require.cjs',
       '**/*.vue.js',
       '**/*.vue.d.ts',
       'playwright.config.ts',
@@ -52,6 +54,14 @@ export default [
     files: ['tests/**/*.ts'],
     rules: {
       '@typescript-eslint/unbound-method': 'off',
+      'vue/one-component-per-file': 'off',
+    },
+  },
+  {
+    name: 'app/vue-component-test-overrides',
+    files: ['src/**/__tests__/**/*.ts'],
+    rules: {
+      'vue/one-component-per-file': 'off',
     },
   },
   prettierConfig,

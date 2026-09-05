@@ -72,11 +72,7 @@ describe('BookingRepository', () => {
     })
 
     const [, params] = vi.mocked(adapter.execute).mock.calls[0]
-    expect((params as unknown[]).at(-2)).toMatch(
-      /^\d{4}-\d{2}-\d{2}T.*Z$/,
-    )
-    expect((params as unknown[]).at(-1)).toMatch(
-      /^\d{4}-\d{2}-\d{2}T.*Z$/,
-    )
+    expect((params as unknown[]).at(-2)).toMatch(/^\d{4}-\d{2}-\d{2}T.*Z$/)
+    expect((params as unknown[]).at(-1)).toMatch(/^\d{4}-\d{2}-\d{2}T.*Z$/)
   })
 })

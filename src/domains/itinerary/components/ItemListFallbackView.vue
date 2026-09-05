@@ -73,10 +73,9 @@ function handleSelectItem(item: PersistedItem): void {
 }
 
 const sortedDays = computed(() =>
-  viewportHighlight
-    .getRenderedDays(
-      props.days.slice().sort((a, b) => a.day_number - b.day_number),
-    ),
+  viewportHighlight.getRenderedDays(
+    props.days.slice().sort((a, b) => a.day_number - b.day_number),
+  ),
 )
 
 const sections = computed<DaySection[]>(() =>
@@ -90,16 +89,20 @@ const sections = computed<DaySection[]>(() =>
   })),
 )
 
-const showFilteredEmptyState = computed(() =>
-  viewportHighlight.mode.value === 'filter'
-  && sections.value.every((section) => section.items.length === 0),
+const showFilteredEmptyState = computed(
+  () =>
+    viewportHighlight.mode.value === 'filter' &&
+    sections.value.every((section) => section.items.length === 0),
 )
 
 const dragHandleSelector = computed(() =>
   usesTouchLongPress.value ? undefined : '.drag-handle',
 )
 
-function handleDayAdd(dayId: string, event: DraggableEvent<PersistedItem>): Promise<void> {
+function handleDayAdd(
+  dayId: string,
+  event: DraggableEvent<PersistedItem>,
+): Promise<void> {
   return itemDrag.handleDayAdd(dayId, event)
 }
 
@@ -108,7 +111,8 @@ function handleDayReorder(dayId: string): Promise<void> {
 }
 
 onMounted(() => {
-  usesTouchLongPress.value = window.matchMedia?.('(pointer: coarse)').matches ?? false
+  usesTouchLongPress.value =
+    window.matchMedia?.('(pointer: coarse)').matches ?? false
 })
 </script>
 
@@ -120,7 +124,9 @@ onMounted(() => {
       class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-slate-50/90 px-4 py-4"
     >
       <div>
-        <p class="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
+        <p
+          class="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500"
+        >
           List Editor
         </p>
         <h2 class="text-lg font-semibold text-slate-900">
@@ -173,13 +179,17 @@ onMounted(() => {
         class="flex h-full min-h-56 items-center justify-center rounded-[1.5rem] border border-dashed border-slate-300 bg-slate-50/70 px-6 text-center"
       >
         <div class="max-w-sm space-y-2">
-          <p class="text-sm font-semibold uppercase tracking-[0.22em] text-slate-500">
+          <p
+            class="text-sm font-semibold uppercase tracking-[0.22em] text-slate-500"
+          >
             Empty Window
           </p>
-          <h3 class="text-xl font-semibold text-slate-900">No items in this window</h3>
+          <h3 class="text-xl font-semibold text-slate-900">
+            No items in this window
+          </h3>
           <p class="text-sm text-slate-600">
-            Slide the viewport or switch back to highlight mode to edit days outside the
-            current window.
+            Slide the viewport or switch back to highlight mode to edit days
+            outside the current window.
           </p>
         </div>
       </div>
@@ -205,8 +215,8 @@ onMounted(() => {
               :style="
                 section.state.highlighted
                   ? {
-                    backgroundImage: `linear-gradient(135deg, ${accentForDay(section.day.day_number)} 0%, #0f172a 68%)`,
-                  }
+                      backgroundImage: `linear-gradient(135deg, ${accentForDay(section.day.day_number)} 0%, #0f172a 68%)`,
+                    }
                   : undefined
               "
             >
@@ -229,7 +239,11 @@ onMounted(() => {
                   </div>
                   <div
                     class="mt-1 flex flex-wrap items-center gap-2 text-sm"
-                    :class="section.state.highlighted ? 'text-white/80' : 'text-slate-600'"
+                    :class="
+                      section.state.highlighted
+                        ? 'text-white/80'
+                        : 'text-slate-600'
+                    "
                   >
                     <span>{{ section.formattedDate }}</span>
                     <span v-if="section.cityName">•</span>
@@ -239,7 +253,9 @@ onMounted(() => {
 
                 <div
                   class="h-2.5 w-24 overflow-hidden rounded-full"
-                  :style="{ backgroundColor: `${accentForDay(section.day.day_number)}26` }"
+                  :style="{
+                    backgroundColor: `${accentForDay(section.day.day_number)}26`,
+                  }"
                 >
                   <div
                     class="h-full rounded-full"
@@ -309,7 +325,9 @@ onMounted(() => {
                       />
 
                       <div class="min-w-0 flex-1">
-                        <div class="truncate text-sm font-semibold text-slate-900">
+                        <div
+                          class="truncate text-sm font-semibold text-slate-900"
+                        >
                           {{ item.name }}
                         </div>
                         <div class="mt-1 text-xs capitalize text-slate-500">

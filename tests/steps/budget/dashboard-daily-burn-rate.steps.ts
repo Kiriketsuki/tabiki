@@ -15,36 +15,54 @@ interface BudgetWorld {
   lastComputedSummary: BudgetSummary
 }
 
-Given('a trip with start_date {string} and end_date {string}', async function (start: string, end: string) {
-  const db = new InMemorySqliteAdapter()
-  const runner = new MigrationRunner(db)
-  await runner.run(migrations)
-  const tripId = `trip-burn-${start}`
-  await db.execute(
-    `INSERT INTO trips (id, format_version, name, start_date, end_date, home_currency, status, body, extra_fields, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [tripId, '1.0', 'Burn Rate Test', start, end, 'SGD', 'planning', '', null, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z'],
-  )
-  const world = this as unknown as BudgetWorld
-  world.db = db
-  world.currentTripId = tripId
-  world.budgetService = BudgetService.fromDb(db)
-})
+Given(
+  'a trip with start_date {string} and end_date {string}',
+  async function (start: string, end: string) {
+    const db = new InMemorySqliteAdapter()
+    const runner = new MigrationRunner(db)
+    await runner.run(migrations)
+    const tripId = `trip-burn-${start}`
+    await db.execute(
+      `INSERT INTO trips (id, format_version, name, start_date, end_date, home_currency, status, body, extra_fields, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        tripId,
+        '1.0',
+        'Burn Rate Test',
+        start,
+        end,
+        'SGD',
+        'planning',
+        '',
+        null,
+        '2026-01-01T00:00:00.000Z',
+        '2026-01-01T00:00:00.000Z',
+      ],
+    )
+    const world = this as unknown as BudgetWorld
+    world.db = db
+    world.currentTripId = tripId
+    world.budgetService = BudgetService.fromDb(db)
+  },
+)
 
-Given('allocations of food {string}, activities {string}, misc {string}, all in home currency', async function (food: string, activities: string, misc: string) {
-  const world = this as unknown as BudgetWorld
-  const total = Number(food) + Number(activities) + Number(misc)
-  const plan = await world.budgetService.createPlan({
-    tripId: world.currentTripId,
-    homeCurrency: 'SGD',
-    totalAmount: total,
-    allocations: {
-      food: Number(food),
-      activities: Number(activities),
-      misc: Number(misc),
-    },
-  })
-  world.currentPlanId = plan.id
-})
+Given(
+  'allocations of food {string}, activities {string}, misc {string}, all in home currency',
+  async function (food: string, activities: string, misc: string) {
+    const world = this as unknown as BudgetWorld
+    const total = Number(food) + Number(activities) + Number(misc)
+    const plan = await world.budgetService.createPlan({
+      tripId: world.currentTripId,
+      homeCurrency: 'SGD',
+      totalAmount: total,
+      allocations: {
+        food: Number(food),
+        activities: Number(activities),
+        misc: Number(misc),
+      },
+    })
+    world.currentPlanId = plan.id
+  },
+)
 
 When('I compute the daily burn rate', async function () {
   const world = this as unknown as BudgetWorld

@@ -8,7 +8,9 @@ import {
 export class BookingItemLinkRepository {
   constructor(private readonly db: ISqliteAdapter) {}
 
-  async link(link: PersistedBookingItemLink): Promise<PersistedBookingItemLink> {
+  async link(
+    link: PersistedBookingItemLink,
+  ): Promise<PersistedBookingItemLink> {
     const row = bookingItemLinkToRow(link)
     await this.db.execute(
       `INSERT OR IGNORE INTO booking_item_links (booking_id, item_id) VALUES (?, ?)`,
@@ -42,7 +44,9 @@ export class BookingItemLinkRepository {
     await this.db.executeBatch(statements)
   }
 
-  async findByBookingId(bookingId: string): Promise<PersistedBookingItemLink[]> {
+  async findByBookingId(
+    bookingId: string,
+  ): Promise<PersistedBookingItemLink[]> {
     const rows = await this.db.execute(
       `SELECT * FROM booking_item_links WHERE booking_id = ? ORDER BY item_id`,
       [bookingId],

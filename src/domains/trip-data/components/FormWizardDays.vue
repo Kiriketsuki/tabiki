@@ -193,7 +193,8 @@ function handleCityBackspace(index: number, event: KeyboardEvent): void {
 
 .form-input:focus {
   border-color: var(--color-accent-primary);
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-accent-primary) 18%, transparent);
+  box-shadow: 0 0 0 3px
+    color-mix(in oklch, var(--color-accent-primary) 18%, transparent);
 }
 
 .day-card {
@@ -269,7 +270,8 @@ function handleCityBackspace(index: number, event: KeyboardEvent): void {
 
 .tag-input-container:focus-within {
   border-color: var(--color-accent-primary);
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-accent-primary) 18%, transparent);
+  box-shadow: 0 0 0 3px
+    color-mix(in oklch, var(--color-accent-primary) 18%, transparent);
 }
 
 .city-tag {

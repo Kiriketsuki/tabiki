@@ -24,7 +24,14 @@ const DEFAULT_PROPS = {
   streetLevelEnabled: false,
   searchQuery: '',
   selectedCategory: 'all',
-  results: [] as readonly { id: string; name: string; category: string; lat: number; lng: number; distance?: string }[],
+  results: [] as readonly {
+    id: string
+    name: string
+    category: string
+    lat: number
+    lng: number
+    distance?: string
+  }[],
   resultsLoading: false,
 }
 
@@ -38,7 +45,14 @@ function mountControl(props: Record<string, unknown> = {}) {
 }
 
 function makeResult(
-  overrides: Partial<{ id: string; name: string; category: string; lat: number; lng: number; distance: string }> = {},
+  overrides: Partial<{
+    id: string
+    name: string
+    category: string
+    lat: number
+    lng: number
+    distance: string
+  }> = {},
 ) {
   return {
     id: 'p1',
@@ -126,7 +140,14 @@ describe('MapLayerControl – results list', () => {
 
   it('renders distance when provided on the row', () => {
     const wrapper = mountControl({
-      results: [makeResult({ id: 'p1', name: 'Ramen Shop', category: 'Restaurant', distance: '1.2 km' })],
+      results: [
+        makeResult({
+          id: 'p1',
+          name: 'Ramen Shop',
+          category: 'Restaurant',
+          distance: '1.2 km',
+        }),
+      ],
     })
 
     const row = wrapper.find('[data-testid="map-layer-control-result-row"]')
@@ -172,6 +193,8 @@ describe('MapLayerControl – results list', () => {
       lastSearchState: 'idle',
     })
 
-    expect(wrapper.find('[data-testid="map-layer-control-empty-state"]').exists()).toBe(false)
+    expect(
+      wrapper.find('[data-testid="map-layer-control-empty-state"]').exists(),
+    ).toBe(false)
   })
 })

@@ -7,6 +7,7 @@
 **Problem**: The current Cards and List views show items day-by-day but provide no at-a-glance view of the full trip timeline. Users cannot see scheduling conflicts (overlapping items) or large gaps (wasted time) without mentally reconstructing the timeline from individual day cards. There is also no way to "walk through" a trip preview to see how the itinerary flows.
 
 **Out of Scope**:
+
 - Drag-to-reschedule items on the timeline (future enhancement)
 - Travel time estimates in route connectors (depends on F3.3 / OpenRouteService)
 - Live trip tracking (Epic 6 — but playhead infrastructure is shared)
@@ -22,10 +23,10 @@
 
 ## Open Questions
 
-| # | Question | Raised By | Resolved |
-|:--|:---------|:----------|:---------|
-| 1 | Should the zoom scrubber be a continuous slider or discrete steps? | Brainstorm | Scrubber-style (video editing), discrete rendered levels internally |
-| 2 | Exact auto-hide timeout — 5s confirmed or configurable? | Design | 5s default, not user-configurable in v1 |
+| #   | Question                                                           | Raised By  | Resolved                                                            |
+| :-- | :----------------------------------------------------------------- | :--------- | :------------------------------------------------------------------ |
+| 1   | Should the zoom scrubber be a continuous slider or discrete steps? | Brainstorm | Scrubber-style (video editing), discrete rendered levels internally |
+| 2   | Exact auto-hide timeout — 5s confirmed or configurable?            | Design     | 5s default, not user-configurable in v1                             |
 
 ---
 
@@ -33,18 +34,18 @@
 
 ### Must-Have
 
-- **Waveform rendering**: SVG bezier path where height represents activity density. Trip gradient fill (indigo to pink) with vertical opacity mask. Each day has 15-20 control points for a dynamic, clustered look. — *Acceptance: waveform renders for any trip with 1+ items, shape matches item density per time window.*
-- **Overlap detection and display**: Diagonal striped red texture (hatched pattern) fills the area under the curve where items share time. Red stroke on top edge. — *Acceptance: any two items with overlapping time_start/time_end ranges produce a visible striped zone.*
-- **Gap detection and display**: Waveform drops to baseline and is absent where no items are scheduled. — *Acceptance: a gap of 2+ hours between consecutive items within a day results in the waveform returning to baseline.*
-- **Dashed tick marks**: White dashed vertical lines at each item's time position, extending from baseline to waveform height. — *Acceptance: one tick per item, positioned proportionally to time_start.*
-- **Tap to open modal**: Tapping near a tick mark opens the existing ItemModal in view mode for the nearest item. — *Acceptance: tap within a reasonable hit zone opens the correct item's modal.*
-- **Hover tooltip**: Hovering near a tick shows tooltip with item name and time range. — *Acceptance: tooltip appears within 150ms of hover, disappears on mouse leave.*
-- **Playhead and playback**: Vertical white line (no dot) that advances through the timeline on play. Play/pause, skip-back/forward, speed toggle (1x/1.5x/2x/0.5x). Time readout shows current day, time, and nearest item name. — *Acceptance: playhead moves smoothly, auto-scrolls the main itinerary view to follow.*
-- **Auto-hide behavior**: Strip shows on page load, hides after 5s of inactivity OR on fast scroll of main content. Reappears on hover near bottom edge or tap of trigger handle. Pin button locks it open. — *Acceptance: strip hides and reappears correctly, pin state persists during session.*
-- **Scrollable x-axis with drag**: Waveform and day labels scroll horizontally. Users can drag/swipe left-right to pan. Neighboring days are visible but faded at edges (70-80px fade gradients). — *Acceptance: dragging pans smoothly, edge fade is visible.*
-- **Zoom control**: Scrubber-style width control adjusting px-per-day. At least 4 levels from "all days visible" to "sub-day detail". Waveform re-renders at each zoom level. — *Acceptance: zoom in/out changes the visible time window, waveform recalculates control points.*
-- **Day labels and dividers**: Day labels scroll with waveform as x-axis. Subtle dashed vertical dividers between days. — *Acceptance: labels align with their day's waveform region at all zoom levels.*
-- **Playback controls row**: Fixed below day labels (does not scroll). Contains play/pause, skip, speed, readout, zoom scrubber, pin. — *Acceptance: controls remain visible and functional while scrolling the waveform.*
+- **Waveform rendering**: SVG bezier path where height represents activity density. Trip gradient fill (indigo to pink) with vertical opacity mask. Each day has 15-20 control points for a dynamic, clustered look. — _Acceptance: waveform renders for any trip with 1+ items, shape matches item density per time window._
+- **Overlap detection and display**: Diagonal striped red texture (hatched pattern) fills the area under the curve where items share time. Red stroke on top edge. — _Acceptance: any two items with overlapping time_start/time_end ranges produce a visible striped zone._
+- **Gap detection and display**: Waveform drops to baseline and is absent where no items are scheduled. — _Acceptance: a gap of 2+ hours between consecutive items within a day results in the waveform returning to baseline._
+- **Dashed tick marks**: White dashed vertical lines at each item's time position, extending from baseline to waveform height. — _Acceptance: one tick per item, positioned proportionally to time_start._
+- **Tap to open modal**: Tapping near a tick mark opens the existing ItemModal in view mode for the nearest item. — _Acceptance: tap within a reasonable hit zone opens the correct item's modal._
+- **Hover tooltip**: Hovering near a tick shows tooltip with item name and time range. — _Acceptance: tooltip appears within 150ms of hover, disappears on mouse leave._
+- **Playhead and playback**: Vertical white line (no dot) that advances through the timeline on play. Play/pause, skip-back/forward, speed toggle (1x/1.5x/2x/0.5x). Time readout shows current day, time, and nearest item name. — _Acceptance: playhead moves smoothly, auto-scrolls the main itinerary view to follow._
+- **Auto-hide behavior**: Strip shows on page load, hides after 5s of inactivity OR on fast scroll of main content. Reappears on hover near bottom edge or tap of trigger handle. Pin button locks it open. — _Acceptance: strip hides and reappears correctly, pin state persists during session._
+- **Scrollable x-axis with drag**: Waveform and day labels scroll horizontally. Users can drag/swipe left-right to pan. Neighboring days are visible but faded at edges (70-80px fade gradients). — _Acceptance: dragging pans smoothly, edge fade is visible._
+- **Zoom control**: Scrubber-style width control adjusting px-per-day. At least 4 levels from "all days visible" to "sub-day detail". Waveform re-renders at each zoom level. — _Acceptance: zoom in/out changes the visible time window, waveform recalculates control points._
+- **Day labels and dividers**: Day labels scroll with waveform as x-axis. Subtle dashed vertical dividers between days. — _Acceptance: labels align with their day's waveform region at all zoom levels._
+- **Playback controls row**: Fixed below day labels (does not scroll). Contains play/pause, skip, speed, readout, zoom scrubber, pin. — _Acceptance: controls remain visible and functional while scrolling the waveform._
 
 ### Should-Have
 
@@ -63,37 +64,38 @@
 
 **Affected Components**:
 
-| Component | Path | Change |
-|:----------|:-----|:-------|
-| TripDetailView | `src/domains/itinerary/views/TripDetailView.vue` | Mount TimelineStrip, wire item modal events |
-| TimelineStrip (new) | `src/domains/itinerary/components/TimelineStrip.vue` | Main container: dock, auto-hide, scroll, fade edges |
-| TimelineWaveform (new) | `src/domains/itinerary/components/TimelineWaveform.vue` | SVG rendering: waveform path, ticks, overlaps, gaps, playhead |
-| TimelinePlaybackBar (new) | `src/domains/itinerary/components/TimelinePlaybackBar.vue` | Fixed controls: play/pause, speed, readout, zoom, pin |
-| TimelineTooltip (new) | `src/domains/itinerary/components/TimelineTooltip.vue` | Hover tooltip positioned near tick marks |
-| useTimelineVisibility (new) | `src/domains/itinerary/composables/use-timeline-visibility.ts` | Auto-hide logic: idle timer, fast-scroll detection, pin state, hover reveal |
-| useWaveformPath (new) | `src/domains/itinerary/composables/use-waveform-path.ts` | Bezier path generation from items/days, overlap zone detection, gap detection |
-| useTimelineZoom (new) | `src/domains/itinerary/composables/use-timeline-zoom.ts` | Zoom level state, px-per-day calculation, scroll position management |
-| trip-viewport-store | `src/domains/itinerary/stores/trip-viewport-store.ts` | Already has playhead, zoom, playback — wire to UI |
-| route-layer-store | `src/domains/route/stores/route-layer-store.ts` | Read-only — consume gaps/routes for overlap detection |
-| trip-context-store | `src/domains/trip/stores/trip-context-store.ts` | Read-only — consume days, items, itemsByDayId |
+| Component                   | Path                                                           | Change                                                                        |
+| :-------------------------- | :------------------------------------------------------------- | :---------------------------------------------------------------------------- |
+| TripDetailView              | `src/domains/itinerary/views/TripDetailView.vue`               | Mount TimelineStrip, wire item modal events                                   |
+| TimelineStrip (new)         | `src/domains/itinerary/components/TimelineStrip.vue`           | Main container: dock, auto-hide, scroll, fade edges                           |
+| TimelineWaveform (new)      | `src/domains/itinerary/components/TimelineWaveform.vue`        | SVG rendering: waveform path, ticks, overlaps, gaps, playhead                 |
+| TimelinePlaybackBar (new)   | `src/domains/itinerary/components/TimelinePlaybackBar.vue`     | Fixed controls: play/pause, speed, readout, zoom, pin                         |
+| TimelineTooltip (new)       | `src/domains/itinerary/components/TimelineTooltip.vue`         | Hover tooltip positioned near tick marks                                      |
+| useTimelineVisibility (new) | `src/domains/itinerary/composables/use-timeline-visibility.ts` | Auto-hide logic: idle timer, fast-scroll detection, pin state, hover reveal   |
+| useWaveformPath (new)       | `src/domains/itinerary/composables/use-waveform-path.ts`       | Bezier path generation from items/days, overlap zone detection, gap detection |
+| useTimelineZoom (new)       | `src/domains/itinerary/composables/use-timeline-zoom.ts`       | Zoom level state, px-per-day calculation, scroll position management          |
+| trip-viewport-store         | `src/domains/itinerary/stores/trip-viewport-store.ts`          | Already has playhead, zoom, playback — wire to UI                             |
+| route-layer-store           | `src/domains/route/stores/route-layer-store.ts`                | Read-only — consume gaps/routes for overlap detection                         |
+| trip-context-store          | `src/domains/trip/stores/trip-context-store.ts`                | Read-only — consume days, items, itemsByDayId                                 |
 
 **Data Model Changes**: None. All data is derived from existing `PersistedItem` (time_start, time_end, duration, sort_order) and `PersistedDay` (date, day_number) models.
 
 **API Contracts**: None — this is a purely client-side rendering feature.
 
 **Dependencies**:
+
 - `trip-viewport-store` (F2.1) — playhead, playback speed, window management
 - `route-layer-store` (F2.5) — gap and route data for overlap detection
 - `trip-context-store` — days, items, itemsByDayId
 
 **Risks**:
 
-| Risk | Likelihood | Mitigation |
-|:-----|:-----------|:-----------|
-| SVG path generation perf on large trips (30+ days) | Medium | Debounce waveform recalculation; only compute visible window + 1 day buffer; memoize path strings |
-| Auto-hide conflicts with mobile touch events | Medium | Separate touch vs mouse event handlers; longer timeout on touch devices |
-| Playhead sync drift during playback | Low | Use requestAnimationFrame tied to viewport store's advancePlayhead; stop on blur |
-| Overlap detection false positives (items without time_start) | Low | Items without time_start are excluded from waveform; only timed items participate |
+| Risk                                                         | Likelihood | Mitigation                                                                                        |
+| :----------------------------------------------------------- | :--------- | :------------------------------------------------------------------------------------------------ |
+| SVG path generation perf on large trips (30+ days)           | Medium     | Debounce waveform recalculation; only compute visible window + 1 day buffer; memoize path strings |
+| Auto-hide conflicts with mobile touch events                 | Medium     | Separate touch vs mouse event handlers; longer timeout on touch devices                           |
+| Playhead sync drift during playback                          | Low        | Use requestAnimationFrame tied to viewport store's advancePlayhead; stop on blur                  |
+| Overlap detection false positives (items without time_start) | Low        | Items without time_start are excluded from waveform; only timed items participate                 |
 
 ---
 
@@ -235,25 +237,25 @@ Feature: F2.6 Trip Overview Navigation — Timeline Strip
 
 ## Task Breakdown
 
-| ID   | Task | Priority | Dependencies | Status  |
-|:-----|:-----|:---------|:-------------|:--------|
-| T1   | Create `useWaveformPath` composable — bezier path generation from items/days, overlap zone detection, gap detection, control point density calculation | High | None | pending |
-| T1.1 | Unit tests for waveform path generation — verify paths for empty trips, single-day, multi-day, overlap zones, gap zones | High | T1 | pending |
-| T2   | Create `useTimelineZoom` composable — zoom level state, px-per-day, scroll position management, scrubber-style control | High | None | pending |
-| T2.1 | Unit tests for zoom composable — level transitions, scroll position preservation on zoom change | High | T2 | pending |
-| T3   | Create `useTimelineVisibility` composable — idle timer, fast-scroll detection, pin state, hover-reveal, show/hide transitions | High | None | pending |
-| T3.1 | Unit tests for visibility composable — timer-based hide, scroll-speed hide, pin override, hover reveal | High | T3 | pending |
-| T4   | Create `TimelineWaveform.vue` — SVG rendering: gradient defs, waveform fill+stroke, striped overlap pattern, dashed ticks, playhead line, day dividers | High | T1, T2 | pending |
-| T4.1 | Unit tests for TimelineWaveform — renders correct number of ticks, overlap zones present, playhead positioned correctly | High | T4 | pending |
-| T5   | Create `TimelineTooltip.vue` — positioned tooltip with item name and time range | Med | T4 | pending |
-| T6   | Create `TimelinePlaybackBar.vue` — play/pause, skip, speed toggle, time readout, zoom scrubber, pin button | High | T2, T3 | pending |
-| T6.1 | Unit tests for PlaybackBar — button states, speed cycling, zoom interaction, pin toggle | High | T6 | pending |
-| T7   | Create `TimelineStrip.vue` — container: dock positioning, scroll area, fade edges, wires sub-components together | High | T4, T5, T6 | pending |
-| T7.1 | Wire playhead to `trip-viewport-store` — connect play/pause/speed/advancePlayhead to the existing store actions | High | T7 | pending |
-| T7.2 | Wire item tap to ItemModal — nearest-item detection on tap, emit select-item event to TripDetailView | High | T7 | pending |
-| T8   | Mount TimelineStrip in `TripDetailView.vue` — add component, wire modal events, handle drag-to-pan | Med | T7 | pending |
-| T9   | Integration tests — full strip renders in trip detail, tap opens modal, playback advances, auto-hide works | Med | T8 | pending |
-| T10  | Playwright E2E — timeline visible on trip load, tap item opens modal, pin toggle, zoom in/out | Low | T9 | pending |
+| ID   | Task                                                                                                                                                   | Priority | Dependencies | Status  |
+| :--- | :----------------------------------------------------------------------------------------------------------------------------------------------------- | :------- | :----------- | :------ |
+| T1   | Create `useWaveformPath` composable — bezier path generation from items/days, overlap zone detection, gap detection, control point density calculation | High     | None         | pending |
+| T1.1 | Unit tests for waveform path generation — verify paths for empty trips, single-day, multi-day, overlap zones, gap zones                                | High     | T1           | pending |
+| T2   | Create `useTimelineZoom` composable — zoom level state, px-per-day, scroll position management, scrubber-style control                                 | High     | None         | pending |
+| T2.1 | Unit tests for zoom composable — level transitions, scroll position preservation on zoom change                                                        | High     | T2           | pending |
+| T3   | Create `useTimelineVisibility` composable — idle timer, fast-scroll detection, pin state, hover-reveal, show/hide transitions                          | High     | None         | pending |
+| T3.1 | Unit tests for visibility composable — timer-based hide, scroll-speed hide, pin override, hover reveal                                                 | High     | T3           | pending |
+| T4   | Create `TimelineWaveform.vue` — SVG rendering: gradient defs, waveform fill+stroke, striped overlap pattern, dashed ticks, playhead line, day dividers | High     | T1, T2       | pending |
+| T4.1 | Unit tests for TimelineWaveform — renders correct number of ticks, overlap zones present, playhead positioned correctly                                | High     | T4           | pending |
+| T5   | Create `TimelineTooltip.vue` — positioned tooltip with item name and time range                                                                        | Med      | T4           | pending |
+| T6   | Create `TimelinePlaybackBar.vue` — play/pause, skip, speed toggle, time readout, zoom scrubber, pin button                                             | High     | T2, T3       | pending |
+| T6.1 | Unit tests for PlaybackBar — button states, speed cycling, zoom interaction, pin toggle                                                                | High     | T6           | pending |
+| T7   | Create `TimelineStrip.vue` — container: dock positioning, scroll area, fade edges, wires sub-components together                                       | High     | T4, T5, T6   | pending |
+| T7.1 | Wire playhead to `trip-viewport-store` — connect play/pause/speed/advancePlayhead to the existing store actions                                        | High     | T7           | pending |
+| T7.2 | Wire item tap to ItemModal — nearest-item detection on tap, emit select-item event to TripDetailView                                                   | High     | T7           | pending |
+| T8   | Mount TimelineStrip in `TripDetailView.vue` — add component, wire modal events, handle drag-to-pan                                                     | Med      | T7           | pending |
+| T9   | Integration tests — full strip renders in trip detail, tap opens modal, playback advances, auto-hide works                                             | Med      | T8           | pending |
+| T10  | Playwright E2E — timeline visible on trip load, tap item opens modal, pin toggle, zoom in/out                                                          | Low      | T9           | pending |
 
 ---
 
@@ -281,4 +283,4 @@ Feature: F2.6 Trip Overview Navigation — Timeline Strip
 
 ---
 
-*Authored by: Clault KiperS 4.6*
+_Authored by: Clault KiperS 4.6_

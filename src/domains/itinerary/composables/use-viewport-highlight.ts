@@ -17,9 +17,9 @@ export interface ViewportDayState {
   readonly shouldRender: boolean
 }
 
-export function sortItemsForList<T extends { time_start?: string; sort_order: number }>(
-  items: readonly T[],
-): T[] {
+export function sortItemsForList<
+  T extends { time_start?: string; sort_order: number },
+>(items: readonly T[]): T[] {
   return items.slice().sort((a, b) => {
     if (a.time_start && b.time_start) {
       if (a.time_start === b.time_start) {
@@ -39,9 +39,9 @@ export function useViewportHighlight() {
 
   const mode = computed<ListViewportMode>(() => preferences.listViewportMode)
 
-  const visibleDayIds = computed(() => new Set(
-    viewport.visibleDays.map((day) => day.id),
-  ))
+  const visibleDayIds = computed(
+    () => new Set(viewport.visibleDays.map((day) => day.id)),
+  )
 
   const hasVisibleDays = computed(() => visibleDayIds.value.size > 0)
 

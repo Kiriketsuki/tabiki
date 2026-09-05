@@ -38,9 +38,7 @@ export const useTripContextStore = defineStore('trip-context', () => {
     () => fullTrip.value?.destinations ?? [],
   )
 
-  const pins = computed(
-    () => fullTrip.value?.pins ?? [],
-  )
+  const pins = computed(() => fullTrip.value?.pins ?? [])
 
   const bookings = computed<readonly PersistedBooking[]>(
     () => fullTrip.value?.bookings ?? [],
@@ -54,9 +52,7 @@ export const useTripContextStore = defineStore('trip-context', () => {
     () => fullTrip.value?.booking_attachments ?? [],
   )
 
-  const tags = computed<readonly string[]>(
-    () => fullTrip.value?.tags ?? [],
-  )
+  const tags = computed<readonly string[]>(() => fullTrip.value?.tags ?? [])
 
   const isLoaded = computed(() => fullTrip.value !== null)
 

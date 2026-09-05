@@ -24,21 +24,21 @@ The hierarchy is intentionally flexible — you can skip levels or add them as n
 YYYY-MM-DD-<scope>-<slug>-design.md
 ```
 
-| Level | Scope format | Example filename |
-|-------|-------------|-----------------|
-| Project | _(omit scope)_ | `2026-03-22-trkip-planner-design.md` |
-| Epic | `epic-N` | `2026-04-12-epic-6-live-trip-mode-design.md` |
-| Feature | `fN-M` | `2026-03-24-f1-1-trkip-format-design.md` |
-| Task | `fN-M-tK` or `tK` | `2026-04-15-f6-1-t1-gps-polling-design.md` |
+| Level   | Scope format      | Example filename                             |
+| ------- | ----------------- | -------------------------------------------- |
+| Project | _(omit scope)_    | `2026-03-22-trkip-planner-design.md`         |
+| Epic    | `epic-N`          | `2026-04-12-epic-6-live-trip-mode-design.md` |
+| Feature | `fN-M`            | `2026-03-24-f1-1-trkip-format-design.md`     |
+| Task    | `fN-M-tK` or `tK` | `2026-04-15-f6-1-t1-gps-polling-design.md`   |
 
 ## Naming Parts
 
-| Part | Rule |
-|------|------|
+| Part         | Rule                                            |
+| ------------ | ----------------------------------------------- |
 | `YYYY-MM-DD` | Date the spec was authored (not the merge date) |
-| Scope | Level-specific format above |
-| `<slug>` | kebab-case description of the subject |
-| `-design.md` | Fixed suffix — always present |
+| Scope        | Level-specific format above                     |
+| `<slug>`     | kebab-case description of the subject           |
+| `-design.md` | Fixed suffix — always present                   |
 
 ## Rules
 

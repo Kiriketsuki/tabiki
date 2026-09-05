@@ -51,7 +51,9 @@ export class ExportService {
 
     // 3. Reverse map to TripFolder (day filtering handled by reverseMapFolder)
     const tripFolder = reverseMapFolder(fullTrip, options)
-    const existingMap = this.#mapExportService.normalizeMapBlock(tripFolder.trip.map)
+    const existingMap = this.#mapExportService.normalizeMapBlock(
+      tripFolder.trip.map,
+    )
     const persistedPins =
       fullTrip.pins ??
       this.#mapExportService.mapBlockToPins(existingMap, fullTrip.trip.id)

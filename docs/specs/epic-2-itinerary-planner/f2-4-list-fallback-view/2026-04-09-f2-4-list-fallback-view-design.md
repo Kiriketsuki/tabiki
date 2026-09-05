@@ -7,6 +7,7 @@
 **Problem**: After F2.3, items can be created and edited but the day-by-day view is the only surface — it can't reorder, it can't move items between days, and it has no persistent map context. The viewport window introduced by F2.1 has no UI surface consuming it. Users need a focused list mode for heavy editing and reordering, with the map always within reach.
 
 **Out of Scope**:
+
 - The real map renderer — delivered by Epic 3 (F2.4 uses a placeholder for the map strip).
 - Timeline component (F2.2 scrub bar / expanded timeline) — separate feature.
 - Location-based sorting, proximity hints, or route-aware reordering — Epic 3.
@@ -23,11 +24,11 @@
 
 ## Open Questions
 
-| # | Question | Raised By | Resolved |
-|:--|:---------|:----------|:---------|
-| 1 | D&D library: `vue-draggable-plus` (Vue-native Sortable.js wrapper, smaller bundle, native cross-list `group` option) vs `@dnd-kit/vue` (more flexible, heavier, React-first port). | Spec | [x] `vue-draggable-plus` confirmed. |
-| 2 | After `ItemRepository.moveToDay()`, the moved item retains its original `sort_order`. To land at the drop position, follow `moveToDay()` with `reorder()` on the destination day. | Brainstorm | [x] Confirmed during brainstorm. |
-| 3 | Map strip fullscreen state — for F2.4 (before Epic 3), fullscreen shows a placeholder with the same header chrome as the eventual map view, or does fullscreen exit list mode back to cards? | Spec | [x] Placeholder with same map header chrome confirmed. |
+| #   | Question                                                                                                                                                                                     | Raised By  | Resolved                                               |
+| :-- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------- | :----------------------------------------------------- |
+| 1   | D&D library: `vue-draggable-plus` (Vue-native Sortable.js wrapper, smaller bundle, native cross-list `group` option) vs `@dnd-kit/vue` (more flexible, heavier, React-first port).           | Spec       | [x] `vue-draggable-plus` confirmed.                    |
+| 2   | After `ItemRepository.moveToDay()`, the moved item retains its original `sort_order`. To land at the drop position, follow `moveToDay()` with `reorder()` on the destination day.            | Brainstorm | [x] Confirmed during brainstorm.                       |
+| 3   | Map strip fullscreen state — for F2.4 (before Epic 3), fullscreen shows a placeholder with the same header chrome as the eventual map view, or does fullscreen exit list mode back to cards? | Spec       | [x] Placeholder with same map header chrome confirmed. |
 
 ---
 
@@ -67,15 +68,15 @@
 
 **Affected Components**:
 
-| File | Action | Notes |
-|:-----|:-------|:------|
-| `src/domains/itinerary/components/ItemListFallbackView.vue` | Create | Main list: day sections, item rows, dim/highlight, drag zones, drop zone visuals |
-| `src/domains/itinerary/components/MapResizablePanel.vue` | Create | Bottom map strip — collapsed/partial/fullscreen states, drag to resize |
-| `src/domains/itinerary/composables/use-viewport-highlight.ts` | Create | Computes day highlight/dim classification, handles A/C mode toggle, persists to preferences |
-| `src/domains/itinerary/composables/use-item-drag.ts` | Create | D&D: within-day reorder + cross-day move, calls repository, triggers refresh, exposes `isDragging` / `isSaving` refs |
-| `src/domains/itinerary/views/TripDetailView.vue` | Modify | Add `viewMode` ref wired to preferences, mount `MapResizablePanel`, swap `DayList` ↔ `ItemListFallbackView`, add header toggle button |
-| `src/shared/stores/preferences-store.ts` | Modify | Add `tripViewMode`, `listViewportMode`, `mapStripHeight` keys |
-| `package.json` | Modify | Add `vue-draggable-plus` dependency |
+| File                                                          | Action | Notes                                                                                                                                 |
+| :------------------------------------------------------------ | :----- | :------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/domains/itinerary/components/ItemListFallbackView.vue`   | Create | Main list: day sections, item rows, dim/highlight, drag zones, drop zone visuals                                                      |
+| `src/domains/itinerary/components/MapResizablePanel.vue`      | Create | Bottom map strip — collapsed/partial/fullscreen states, drag to resize                                                                |
+| `src/domains/itinerary/composables/use-viewport-highlight.ts` | Create | Computes day highlight/dim classification, handles A/C mode toggle, persists to preferences                                           |
+| `src/domains/itinerary/composables/use-item-drag.ts`          | Create | D&D: within-day reorder + cross-day move, calls repository, triggers refresh, exposes `isDragging` / `isSaving` refs                  |
+| `src/domains/itinerary/views/TripDetailView.vue`              | Modify | Add `viewMode` ref wired to preferences, mount `MapResizablePanel`, swap `DayList` ↔ `ItemListFallbackView`, add header toggle button |
+| `src/shared/stores/preferences-store.ts`                      | Modify | Add `tripViewMode`, `listViewportMode`, `mapStripHeight` keys                                                                         |
+| `package.json`                                                | Modify | Add `vue-draggable-plus` dependency                                                                                                   |
 
 **Data Model Changes**: None. All data flows through `useTripViewportStore.visibleDays` / `visibleItems` and `useTripContextStore`.
 
@@ -132,14 +133,15 @@ onDrop(itemId, sourceDayId, destDayId, destIndex):
 
 ```typescript
 {
-  tripCardStyle: 'compact' | 'cover'     // existing
-  tripViewMode: 'cards' | 'list'          // NEW
+  tripCardStyle: 'compact' | 'cover' // existing
+  tripViewMode: 'cards' | 'list' // NEW
   listViewportMode: 'highlight' | 'filter' // NEW
-  mapStripHeight: number                   // NEW — pixel height, default 240
+  mapStripHeight: number // NEW — pixel height, default 240
 }
 ```
 
 **Dependencies**:
+
 - F2.1 (`useTripViewportStore.visibleDays`, `visibleItems`) — merged to `epic/3`.
 - F2.2 (`DayList`, `ItemRow` format reference, `use-day-expansion.ts` pattern) — merged to `epic/3`.
 - F2.3 (`ItemModal`, `useItemCrud`) — merged to `epic/3`.
@@ -150,13 +152,13 @@ onDrop(itemId, sourceDayId, destDayId, destIndex):
 
 **Risks**:
 
-| Risk | Likelihood | Mitigation |
-|:-----|:-----------|:-----------|
-| `moveToDay` leaves stale `sort_order`, placing item at wrong slot | Medium | Always follow `moveToDay` with `reorder` on destination day (see cross-day move sequence above) |
-| D&D library conflicts with Vue 3 reactivity on `visibleDays` (readonly computed) | Medium | Keep a local mutable copy of item arrays inside the D&D slot; reconcile with store on drop |
-| Long-press delay conflicts with list scroll on mobile | Medium | Use `delay-on-touch-only` so desktop drags start instantly; tune 400ms threshold during implementation |
-| Viewport window moves during an active drag (e.g. playhead advancing) | Low | Freeze viewport updates while `isDragging` is true; flush queued update after drop |
-| Resizing map strip fights list scroll gestures | Low | Dedicated drag handle strip at the top of `MapResizablePanel`; pointer events on handle only |
+| Risk                                                                             | Likelihood | Mitigation                                                                                             |
+| :------------------------------------------------------------------------------- | :--------- | :----------------------------------------------------------------------------------------------------- |
+| `moveToDay` leaves stale `sort_order`, placing item at wrong slot                | Medium     | Always follow `moveToDay` with `reorder` on destination day (see cross-day move sequence above)        |
+| D&D library conflicts with Vue 3 reactivity on `visibleDays` (readonly computed) | Medium     | Keep a local mutable copy of item arrays inside the D&D slot; reconcile with store on drop             |
+| Long-press delay conflicts with list scroll on mobile                            | Medium     | Use `delay-on-touch-only` so desktop drags start instantly; tune 400ms threshold during implementation |
+| Viewport window moves during an active drag (e.g. playhead advancing)            | Low        | Freeze viewport updates while `isDragging` is true; flush queued update after drop                     |
+| Resizing map strip fights list scroll gestures                                   | Low        | Dedicated drag handle strip at the top of `MapResizablePanel`; pointer events on handle only           |
 
 ---
 
@@ -316,22 +318,22 @@ Feature: F2.4 List Fallback View
 
 ## Task Breakdown
 
-| ID   | Task | Priority | Dependencies | Status  |
-|:-----|:-----|:---------|:-------------|:--------|
-| T4.0 | Install `vue-draggable-plus`; resolve OQ #1 and OQ #3 | High | None | pending |
-| T4.1 | Extend `usePreferencesStore` with `tripViewMode`, `listViewportMode`, `mapStripHeight` keys + tests | High | None | pending |
-| T4.2 | Create `use-viewport-highlight.ts` composable — highlight/filter classification + persisted mode toggle | High | T4.1 | pending |
-| T4.3 | Create `ItemListFallbackView.vue` — day sections, item rows, dim/highlight, empty state (no drag yet) | High | T4.0, T4.2 | pending |
-| T4.4 | Create `use-item-drag.ts` composable — within-day reorder + cross-day move sequence + error rollback | High | T4.0 | pending |
-| T4.5 | Wire D&D into `ItemListFallbackView` using `use-item-drag.ts`; grip handle + long-press delay | High | T4.3, T4.4 | pending |
-| T4.6 | Create `MapResizablePanel.vue` — three-state resize, persisted height, F2.4 placeholder content | High | T4.1 | pending |
-| T4.7 | Modify `TripDetailView.vue` — add view-mode toggle, swap DayList ↔ ItemListFallbackView, mount map strip | High | T4.3, T4.6 | pending |
-| T4.8 | Unit tests: `use-viewport-highlight.ts` (highlight/filter switching, persistence) | High | T4.2 | pending |
-| T4.9 | Unit tests: `use-item-drag.ts` (within-day reorder, cross-day move, failure rollback) | High | T4.4 | pending |
-| T4.10 | Component tests: `ItemListFallbackView.vue` (grouping, sort, tap vs handle, empty state, dim/highlight) | High | T4.5 | pending |
-| T4.11 | Component tests: `MapResizablePanel.vue` (resize states, persistence) | High | T4.6 | pending |
-| T4.12 | E2E: toggle to list mode, drag-reorder within day, cross-day move, resize map strip on real SQLite fixture | High | T4.7 | pending |
-| T4.13 | BDD `.feature` file: `features/itinerary/f2-4-list-fallback-view.feature` mirroring acceptance scenarios | Med | T4.7 | pending |
+| ID    | Task                                                                                                       | Priority | Dependencies | Status  |
+| :---- | :--------------------------------------------------------------------------------------------------------- | :------- | :----------- | :------ |
+| T4.0  | Install `vue-draggable-plus`; resolve OQ #1 and OQ #3                                                      | High     | None         | pending |
+| T4.1  | Extend `usePreferencesStore` with `tripViewMode`, `listViewportMode`, `mapStripHeight` keys + tests        | High     | None         | pending |
+| T4.2  | Create `use-viewport-highlight.ts` composable — highlight/filter classification + persisted mode toggle    | High     | T4.1         | pending |
+| T4.3  | Create `ItemListFallbackView.vue` — day sections, item rows, dim/highlight, empty state (no drag yet)      | High     | T4.0, T4.2   | pending |
+| T4.4  | Create `use-item-drag.ts` composable — within-day reorder + cross-day move sequence + error rollback       | High     | T4.0         | pending |
+| T4.5  | Wire D&D into `ItemListFallbackView` using `use-item-drag.ts`; grip handle + long-press delay              | High     | T4.3, T4.4   | pending |
+| T4.6  | Create `MapResizablePanel.vue` — three-state resize, persisted height, F2.4 placeholder content            | High     | T4.1         | pending |
+| T4.7  | Modify `TripDetailView.vue` — add view-mode toggle, swap DayList ↔ ItemListFallbackView, mount map strip   | High     | T4.3, T4.6   | pending |
+| T4.8  | Unit tests: `use-viewport-highlight.ts` (highlight/filter switching, persistence)                          | High     | T4.2         | pending |
+| T4.9  | Unit tests: `use-item-drag.ts` (within-day reorder, cross-day move, failure rollback)                      | High     | T4.4         | pending |
+| T4.10 | Component tests: `ItemListFallbackView.vue` (grouping, sort, tap vs handle, empty state, dim/highlight)    | High     | T4.5         | pending |
+| T4.11 | Component tests: `MapResizablePanel.vue` (resize states, persistence)                                      | High     | T4.6         | pending |
+| T4.12 | E2E: toggle to list mode, drag-reorder within day, cross-day move, resize map strip on real SQLite fixture | High     | T4.7         | pending |
+| T4.13 | BDD `.feature` file: `features/itinerary/f2-4-list-fallback-view.feature` mirroring acceptance scenarios   | Med      | T4.7         | pending |
 
 ---
 
@@ -358,4 +360,4 @@ Feature: F2.4 List Fallback View
 
 ---
 
-*Authored by: Clault KiperS 4.6*
+_Authored by: Clault KiperS 4.6_

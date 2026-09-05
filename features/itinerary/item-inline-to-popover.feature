@@ -1,3 +1,5 @@
+@legacy
+# Superseded by the restored modal CRUD flow in F10.2.
 Feature: Item tap expands inline, escalates to popover
   As a trKip Planner user
   I want tapping an item to expand its fields in place

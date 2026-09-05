@@ -69,7 +69,9 @@ describe('router', () => {
   })
 
   it('has a catch-all redirect to /', () => {
-    const catchAll = router.getRoutes().find((r) => r.path === '/:pathMatch(.*)*')
+    const catchAll = router
+      .getRoutes()
+      .find((r) => r.path === '/:pathMatch(.*)*')
     expect(catchAll).toBeDefined()
     expect(catchAll!.redirect).toBe('/')
   })

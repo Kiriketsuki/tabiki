@@ -31,10 +31,16 @@ describe('Migration v4: bookings table', () => {
       expect(statements[0].sql).toMatch(/CREATE TABLE IF NOT EXISTS bookings/)
       expect(statements[0].sql).toMatch(/trip_id TEXT NOT NULL/)
       expect(statements[0].sql).toMatch(/extra_fields TEXT/)
-      expect(statements[4].sql).toMatch(/CREATE TABLE IF NOT EXISTS booking_item_links/)
-      expect(statements[6].sql).toMatch(/CREATE TABLE IF NOT EXISTS booking_attachments/)
+      expect(statements[4].sql).toMatch(
+        /CREATE TABLE IF NOT EXISTS booking_item_links/,
+      )
+      expect(statements[6].sql).toMatch(
+        /CREATE TABLE IF NOT EXISTS booking_attachments/,
+      )
       expect(statements[6].sql).toMatch(/kind TEXT NOT NULL CHECK/)
-      expect(statements[6].sql).toMatch(/FOREIGN KEY.*booking_id.*REFERENCES bookings.*id/)
+      expect(statements[6].sql).toMatch(
+        /FOREIGN KEY.*booking_id.*REFERENCES bookings.*id/,
+      )
     })
   })
 

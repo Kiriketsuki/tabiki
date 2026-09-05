@@ -80,12 +80,12 @@
   --space-16: 64px;
 
   /* Border radii — notebook scale (.impeccable.md) */
-  --radius-ink: 0;         /* rules, grid lines */
-  --radius-stamp: 2px;     /* buttons, tab cells, badges */
-  --radius-paper: 3px;     /* inputs, banners */
-  --radius-card: 4px;      /* itinerary cards, sheets (top edge) */
-  --radius-modal: 6px;     /* dialogs, large paper surfaces */
-  --radius-pill: 999px;    /* status chips only */
+  --radius-ink: 0; /* rules, grid lines */
+  --radius-stamp: 2px; /* buttons, tab cells, badges */
+  --radius-paper: 3px; /* inputs, banners */
+  --radius-card: 4px; /* itinerary cards, sheets (top edge) */
+  --radius-modal: 6px; /* dialogs, large paper surfaces */
+  --radius-pill: 999px; /* status chips only */
 
   /* Legacy aliases — keep existing consumers valid, remap to notebook scale */
   --radius-sm: var(--radius-stamp);

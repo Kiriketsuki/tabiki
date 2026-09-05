@@ -11,9 +11,10 @@
 
 **User story**: As a trip planner using the map, I want overlays, the discovery banner, the Mapillary warning, POI Search, and panel spacing to feel consistent and functional, so I can discover and save places without friction.
 
-**Problem statement**: The map tools panel and its popups have accumulated inconsistencies. Overlays dismiss differently (some lack X, some lack Esc), the discovery banner is visible before any search runs, the Mapillary warning reads as developer jargon, POI Search has wiring gaps between `MapLayerControl` and the pin store, and section spacing inside the tools panel is uneven. These together block Epic 9 exit criteria.
+**Problem statement**: The map tools panel and its popups have accumulated inconsistencies. Overlays dismiss differently (some lack X, some lack Esc), the discovery banner is visible before any search runs, the Mapillary warning reads as developer jargon, POI Search has wiring gaps between `MapLayerControl` and the pin store, and section spacing inside the tools panel is uneven. These together block Epic 10 exit criteria.
 
 **Out of scope**
+
 - Sheet / FAB / compass / date / currency polish (PR5 — M15–M22).
 - Additional search providers beyond Overpass.
 - Changes to pin save/persist model beyond reusing the existing PinBottomSheet flow.
@@ -22,6 +23,7 @@
 ## Success Condition
 
 PR4 is complete when:
+
 - Every map-tools overlay dismisses via X / tap-outside / Esc and never occludes actionable controls.
 - The discovery status banner only appears after a search has been run, and then reflects live state (loading / results / empty / error).
 - The Mapillary warning shows only inside `StreetLevelViewerPanel`, uses user-friendly copy, and is hidden when a token is configured.
@@ -31,9 +33,9 @@ PR4 is complete when:
 
 ## Open Questions
 
-| # | Question | Owner | Blocking? |
-|---|---|---|---|
-| — | None at spec time. | — | No |
+| #   | Question           | Owner | Blocking? |
+| --- | ------------------ | ----- | --------- |
+| —   | None at spec time. | —     | No        |
 
 ## Scope (MoSCoW)
 
@@ -91,17 +93,17 @@ See Out of Scope above.
 
 ### Affected Components
 
-| File | Change |
-|---|---|
-| `src/domains/map/composables/use-dismissible-overlay.ts` | NEW — composable (M10) |
-| `src/domains/map/composables/use-poi-search.ts` | NEW — composable (M13) |
-| `src/domains/map/components/MapLayerControl.vue` | Overlay contract, results list, `SECTION_SPACING` constant (M10, M13, M14) |
-| `src/domains/map/components/StreetLevelViewerPanel.vue` | Overlay contract + inline Mapillary warning (M10, M12) |
-| `src/domains/map/components/PinBottomSheet.vue` | Overlay contract (M10) |
-| `src/domains/map/components/TripMapSurface.vue` | Banner state (M11), POI search wiring (M13), remove dev Mapillary string (M12) |
-| `src/domains/map/stores/use-pin-store.ts` | Expose `lastSearchState` if state is lifted here |
-| `src/domains/map/composables/use-poi-layer.ts` | Optional — distinct `searchResultSource` variant |
-| `src/domains/map/components/__tests__/*.spec.ts` | New test files |
+| File                                                     | Change                                                                         |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `src/domains/map/composables/use-dismissible-overlay.ts` | NEW — composable (M10)                                                         |
+| `src/domains/map/composables/use-poi-search.ts`          | NEW — composable (M13)                                                         |
+| `src/domains/map/components/MapLayerControl.vue`         | Overlay contract, results list, `SECTION_SPACING` constant (M10, M13, M14)     |
+| `src/domains/map/components/StreetLevelViewerPanel.vue`  | Overlay contract + inline Mapillary warning (M10, M12)                         |
+| `src/domains/map/components/PinBottomSheet.vue`          | Overlay contract (M10)                                                         |
+| `src/domains/map/components/TripMapSurface.vue`          | Banner state (M11), POI search wiring (M13), remove dev Mapillary string (M12) |
+| `src/domains/map/stores/use-pin-store.ts`                | Expose `lastSearchState` if state is lifted here                               |
+| `src/domains/map/composables/use-poi-layer.ts`           | Optional — distinct `searchResultSource` variant                               |
+| `src/domains/map/components/__tests__/*.spec.ts`         | New test files                                                                 |
 
 ### Existing Utilities to Reuse
 
@@ -112,12 +114,12 @@ See Out of Scope above.
 
 ### Risks
 
-| Risk | Mitigation |
-|---|---|
-| Refactoring three overlays at once regresses existing behaviour | Land `use-dismissible-overlay` unit tests first; refactor one overlay at a time |
+| Risk                                                                            | Mitigation                                                                                              |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Refactoring three overlays at once regresses existing behaviour                 | Land `use-dismissible-overlay` unit tests first; refactor one overlay at a time                         |
 | Lifting search state into pin store touches Epic 3 code outside this PR's remit | Keep state local to `TripMapSurface` if pin store scope feels wrong after reading; decide on inspection |
-| Search result pins visually clash with discovery heatmap | Distinct marker style + z-order; reuse existing accent token |
-| Mapillary warning anchor to Settings doesn't exist | Confirm settings route; if missing, link to Settings root and add anchor in a trivial edit |
+| Search result pins visually clash with discovery heatmap                        | Distinct marker style + z-order; reuse existing accent token                                            |
+| Mapillary warning anchor to Settings doesn't exist                              | Confirm settings route; if missing, link to Settings root and add anchor in a trivial edit              |
 
 ## Acceptance Scenarios
 
@@ -186,20 +188,20 @@ Scenario: Tools panel spacing
 
 ## Task Breakdown
 
-| ID | Task | Priority | Depends on |
-|---|---|---|---|
-| T1 | `use-dismissible-overlay` composable + unit tests | P0 | — |
-| T2 | Refactor `MapLayerControl` to T1; z-index audit | P0 | T1 |
-| T3 | Refactor `StreetLevelViewerPanel` to T1 | P0 | T1 |
-| T4 | Refactor `PinBottomSheet` to T1 | P0 | T1 |
-| T5 | Banner state machine + wiring in `TripMapSurface` | P0 | — |
-| T6 | Mapillary warning: remove old banner, add inline user-friendly block | P0 | — |
-| T7 | `use-poi-search` composable + unit tests | P0 | — |
-| T8 | Wire composable through `TripMapSurface`; result pins on map | P0 | T7 |
-| T9 | Results list in `MapLayerControl`; row-tap fly + PinBottomSheet | P0 | T7, T8 |
-| T10 | `SECTION_SPACING` constant + refactor sections | P0 | T2 |
-| T11 | Remaining Vitest coverage (banner, warning) | P1 | T5, T6 |
-| T12 | Self-review, `gitnexus_detect_changes`, push | P1 | all |
+| ID  | Task                                                                 | Priority | Depends on |
+| --- | -------------------------------------------------------------------- | -------- | ---------- |
+| T1  | `use-dismissible-overlay` composable + unit tests                    | P0       | —          |
+| T2  | Refactor `MapLayerControl` to T1; z-index audit                      | P0       | T1         |
+| T3  | Refactor `StreetLevelViewerPanel` to T1                              | P0       | T1         |
+| T4  | Refactor `PinBottomSheet` to T1                                      | P0       | T1         |
+| T5  | Banner state machine + wiring in `TripMapSurface`                    | P0       | —          |
+| T6  | Mapillary warning: remove old banner, add inline user-friendly block | P0       | —          |
+| T7  | `use-poi-search` composable + unit tests                             | P0       | —          |
+| T8  | Wire composable through `TripMapSurface`; result pins on map         | P0       | T7         |
+| T9  | Results list in `MapLayerControl`; row-tap fly + PinBottomSheet      | P0       | T7, T8     |
+| T10 | `SECTION_SPACING` constant + refactor sections                       | P0       | T2         |
+| T11 | Remaining Vitest coverage (banner, warning)                          | P1       | T5, T6     |
+| T12 | Self-review, `gitnexus_detect_changes`, push                         | P1       | all        |
 
 ## Exit Criteria
 
@@ -212,13 +214,14 @@ Scenario: Tools panel spacing
 
 ## References
 
-| Ref | Link / Path |
-|---|---|
-| Parent spec | `docs/specs/epic-10-full-flow-stabilization/f10-2-new-trip-flow/2026-04-13-f10-2-stabilization-spec.md` §PR 4 |
-| Task issue | #155 |
-| Feature issue | #149 |
-| Epic issue | #144 |
-| Prior PRs | #156 (PR1), #157 (PR2), #159 (PR3) |
+| Ref           | Link / Path                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------------- |
+| Parent spec   | `docs/specs/epic-10-full-flow-stabilization/f10-2-new-trip-flow/2026-04-13-f10-2-stabilization-spec.md` §PR 4 |
+| Task issue    | #155                                                                                                          |
+| Feature issue | #149                                                                                                          |
+| Epic issue    | #144                                                                                                          |
+| Prior PRs     | #156 (PR1), #157 (PR2), #159 (PR3)                                                                            |
 
 ---
-*Authored by: Clault KiperS 4.6*
+
+_Authored by: Clault KiperS 4.6_

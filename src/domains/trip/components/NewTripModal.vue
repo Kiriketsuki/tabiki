@@ -57,7 +57,9 @@ const modalSubtitle = computed(() =>
     : 'Give it a name and a rough window — edit later.',
 )
 const submitLabel = computed(() => (isEditMode.value ? 'Save' : 'Create trip'))
-const submittingLabel = computed(() => (isEditMode.value ? 'Saving…' : 'Creating…'))
+const submittingLabel = computed(() =>
+  isEditMode.value ? 'Saving…' : 'Creating…',
+)
 
 watch(
   () => props.open,
@@ -134,7 +136,9 @@ function confirm(): void {
           leave-to="nt-panel-leave-to"
         >
           <DialogPanel class="new-trip-modal__panel">
-            <DialogTitle class="new-trip-modal__title">{{ modalTitle }}</DialogTitle>
+            <DialogTitle class="new-trip-modal__title">{{
+              modalTitle
+            }}</DialogTitle>
             <p class="new-trip-modal__subtitle">{{ modalSubtitle }}</p>
 
             <p
@@ -162,18 +166,11 @@ function confirm(): void {
               <div class="new-trip-modal__row">
                 <label class="new-trip-modal__field">
                   <span class="new-trip-modal__label">Start</span>
-                  <DateField
-                    v-model="startDate"
-                    required
-                  />
+                  <DateField v-model="startDate" required />
                 </label>
                 <label class="new-trip-modal__field">
                   <span class="new-trip-modal__label">End</span>
-                  <DateField
-                    v-model="endDate"
-                    :min="startDate"
-                    required
-                  />
+                  <DateField v-model="endDate" :min="startDate" required />
                 </label>
               </div>
 

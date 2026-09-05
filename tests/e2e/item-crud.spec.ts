@@ -1,53 +1,55 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { test, expect } from './fixtures'
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 const TRIP_URL = '/trips/japan-2026'
 
-/**
- * Navigate to the seeded trip and wait for the item list to be ready.
- * Both items from the Background seed must be visible before tests proceed.
- */
-async function gotoTrip(page: Page) {
+async function gotoTrip(page: Page): Promise<void> {
   await page.goto(TRIP_URL)
-  // Day cards start collapsed — expand all before asserting item visibility
   await page.getByRole('button', { name: 'Expand all' }).click()
   await expect(page.getByText('Lunch at Ichiran')).toBeVisible()
   await expect(page.getByText('Senso-ji Temple')).toBeVisible()
 }
 
-// ---------------------------------------------------------------------------
-// Test suite
-// ---------------------------------------------------------------------------
+async function openItemCard(
+  page: Page,
+  itemName = 'Lunch at Ichiran',
+): Promise<void> {
+  await page.getByText(itemName, { exact: true }).click()
+  await expect(page.getByRole('heading', { name: itemName })).toBeVisible()
+}
+
+async function openItemEditor(
+  page: Page,
+  itemName = 'Lunch at Ichiran',
+): Promise<void> {
+  await openItemCard(page, itemName)
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await expect(page.getByText('Edit Item', { exact: true })).toBeVisible()
+}
+
+function dayPicker(page: Page): Locator {
+  return page.locator('select').first()
+}
 
 test.describe('Item CRUD', () => {
-  // ── 1. View item details ─────────────────────────────────────────────────
+  test.beforeEach(async ({ seededPage }) => {
+    await gotoTrip(seededPage)
+  })
 
   test.describe('View item details', () => {
-    test('opens modal card on item row click showing name, type, time, and cost', async ({
+    test('opens the item card with its persisted details', async ({
       seededPage,
     }) => {
-      await gotoTrip(seededPage)
+      await openItemCard(seededPage)
 
-      await seededPage.getByText('Lunch at Ichiran').click()
-
-      // Modal card should be visible
-      await expect(seededPage.getByRole('heading', { name: 'Lunch at Ichiran' })).toBeVisible()
-      // Type badge
-      await expect(seededPage.getByText('meal')).toBeVisible()
-      // Cost
-      await expect(seededPage.getByText('1200 JPY')).toBeVisible()
+      await expect(seededPage.getByText('meal', { exact: true })).toBeVisible()
+      await expect(
+        seededPage.getByText('1200 JPY', { exact: true }),
+      ).toBeVisible()
     })
 
-    test('closes modal card when backdrop is clicked', async ({ seededPage }) => {
-      await gotoTrip(seededPage)
-      await seededPage.getByText('Lunch at Ichiran').click()
-      await expect(seededPage.getByRole('heading', { name: 'Lunch at Ichiran' })).toBeVisible()
-
-      // Click the top-left corner of the viewport — always outside the centered panel
+    test('closes the item card from its backdrop', async ({ seededPage }) => {
+      await openItemCard(seededPage)
       await seededPage.mouse.click(20, 20)
 
       await expect(
@@ -55,11 +57,8 @@ test.describe('Item CRUD', () => {
       ).not.toBeVisible()
     })
 
-    test('closes modal card when Escape key is pressed', async ({ seededPage }) => {
-      await gotoTrip(seededPage)
-      await seededPage.getByText('Lunch at Ichiran').click()
-      await expect(seededPage.getByRole('heading', { name: 'Lunch at Ichiran' })).toBeVisible()
-
+    test('closes the item card with Escape', async ({ seededPage }) => {
+      await openItemCard(seededPage)
       await seededPage.keyboard.press('Escape')
 
       await expect(
@@ -68,255 +67,193 @@ test.describe('Item CRUD', () => {
     })
   })
 
-  // ── 2. Edit an item ──────────────────────────────────────────────────────
-
   test.describe('Edit an item', () => {
-    test('opens full editor from modal card with pre-populated fields', async ({
+    test('opens a pre-populated editor with a clean form', async ({
       seededPage,
     }) => {
-      await gotoTrip(seededPage)
-      await seededPage.getByText('Lunch at Ichiran').click()
-      await seededPage.getByRole('button', { name: 'Edit' }).click()
+      await openItemEditor(seededPage)
 
-      await expect(seededPage.getByText('Edit Item')).toBeVisible()
-      await expect(seededPage.getByPlaceholder('Item name')).toHaveValue('Lunch at Ichiran')
+      await expect(seededPage.getByPlaceholder('Item name')).toHaveValue(
+        'Lunch at Ichiran',
+      )
+      await expect(
+        seededPage.getByRole('button', { name: 'Save', exact: true }),
+      ).toBeDisabled()
     })
 
-    test('Save button is disabled when the editor first opens (form is clean)', async ({
-      seededPage,
-    }) => {
-      await gotoTrip(seededPage)
-      await seededPage.getByText('Lunch at Ichiran').click()
-      await seededPage.getByRole('button', { name: 'Edit' }).click()
-
-      await expect(seededPage.getByRole('button', { name: 'Save' })).toBeDisabled()
-    })
-
-    test('Save button enables after the name field is changed', async ({ seededPage }) => {
-      await gotoTrip(seededPage)
-      await seededPage.getByText('Lunch at Ichiran').click()
-      await seededPage.getByRole('button', { name: 'Edit' }).click()
-
+    test('enables Save after a valid change', async ({ seededPage }) => {
+      await openItemEditor(seededPage)
       await seededPage.getByPlaceholder('Item name').fill('Ramen at Ichiran')
 
-      await expect(seededPage.getByRole('button', { name: 'Save' })).toBeEnabled()
+      await expect(
+        seededPage.getByRole('button', { name: 'Save', exact: true }),
+      ).toBeEnabled()
     })
 
-    test('saves edited name and shows updated name in the day list', async ({ seededPage }) => {
-      await gotoTrip(seededPage)
-      await seededPage.getByText('Lunch at Ichiran').click()
-      await seededPage.getByRole('button', { name: 'Edit' }).click()
-
+    test('persists an edited name across reload', async ({ seededPage }) => {
+      await openItemEditor(seededPage)
       await seededPage.getByPlaceholder('Item name').fill('Ramen at Ichiran')
-      await seededPage.getByRole('button', { name: 'Save' }).click()
+      await seededPage
+        .getByRole('button', { name: 'Save', exact: true })
+        .click()
 
-      // Editor closes; updated name visible in list
       await expect(seededPage.getByText('Ramen at Ichiran')).toBeVisible()
-      await expect(seededPage.getByText('Lunch at Ichiran')).not.toBeVisible()
+      await seededPage.reload()
+      await seededPage.getByRole('button', { name: 'Expand all' }).click()
+      await expect(seededPage.getByText('Ramen at Ichiran')).toBeVisible()
+      await expect(seededPage.getByText('Lunch at Ichiran')).toHaveCount(0)
     })
 
-    test('moves an item to a different day and shows it in the destination day list', async ({
+    test('moves an item to a different day', async ({ seededPage }) => {
+      await openItemEditor(seededPage)
+      await dayPicker(seededPage).selectOption('day-2')
+      await seededPage
+        .getByRole('button', { name: 'Save', exact: true })
+        .click()
+
+      const day1 = seededPage.locator('[data-day-id="day-1"]')
+      const day2 = seededPage.locator('[data-day-id="day-2"]')
+      await expect(day1.getByText('Lunch at Ichiran')).toHaveCount(0)
+      await expect(day2.getByText('Lunch at Ichiran')).toBeVisible()
+    })
+
+    test('disables Save when the item name is empty', async ({
       seededPage,
     }) => {
-      await gotoTrip(seededPage)
-      await seededPage.getByText('Lunch at Ichiran').click()
-      await seededPage.getByRole('button', { name: 'Edit' }).click()
-
-      await seededPage.locator('select').selectOption('day-2')
-      await seededPage.getByRole('button', { name: 'Save' }).click()
-
-      const day1Card = seededPage.locator('div.rounded-xl.border').filter({ hasText: 'Day 1' })
-      const day2Card = seededPage.locator('div.rounded-xl.border').filter({ hasText: 'Day 2' })
-
-      await expect(day1Card.getByText('Lunch at Ichiran')).not.toBeVisible()
-      await expect(day2Card.getByText('Lunch at Ichiran')).toBeVisible()
-    })
-  })
-
-  // ── 3. Validation ────────────────────────────────────────────────────────
-
-  test.describe('Validation', () => {
-    test('Save is disabled when name is cleared', async ({ seededPage }) => {
-      await gotoTrip(seededPage)
-      await seededPage.getByText('Lunch at Ichiran').click()
-      await seededPage.getByRole('button', { name: 'Edit' }).click()
-
+      await openItemEditor(seededPage)
       await seededPage.getByPlaceholder('Item name').fill('')
 
-      await expect(seededPage.getByRole('button', { name: 'Save' })).toBeDisabled()
+      await expect(
+        seededPage.getByRole('button', { name: 'Save', exact: true }),
+      ).toBeDisabled()
     })
 
-    test('shows validation error and disables Save when time_end is before time_start', async ({
+    test('rejects an end time before the start time', async ({
       seededPage,
     }) => {
-      await gotoTrip(seededPage)
-      await seededPage.getByText('Lunch at Ichiran').click()
-      await seededPage.getByRole('button', { name: 'Edit' }).click()
-
+      await openItemEditor(seededPage)
       const timeInputs = seededPage.locator('input[type="time"]')
       await timeInputs.nth(0).fill('14:00')
       await timeInputs.nth(1).fill('12:00')
 
-      await expect(seededPage.getByText('End time must be after start time')).toBeVisible()
-      await expect(seededPage.getByRole('button', { name: 'Save' })).toBeDisabled()
+      await expect(
+        seededPage.getByText('End time must be after start time'),
+      ).toBeVisible()
+      await expect(
+        seededPage.getByRole('button', { name: 'Save', exact: true }),
+      ).toBeDisabled()
     })
   })
 
-  // ── 4. Create from day card ──────────────────────────────────────────────
-
-  test.describe('Create from day card', () => {
-    test('opens create editor with day pre-filled', async ({ seededPage }) => {
-      await gotoTrip(seededPage)
-
-      // The first "Add item" button is the day card's "+" button
+  test.describe('Create from a day card', () => {
+    test('opens the editor with the source day selected', async ({
+      seededPage,
+    }) => {
       await seededPage.getByRole('button', { name: 'Add item' }).first().click()
 
-      await expect(seededPage.getByText('New Item')).toBeVisible()
-      // Day selector should have Day 1 pre-selected
-      await expect(seededPage.locator('select')).toHaveValue('day-1')
+      await expect(
+        seededPage.getByText('New Item', { exact: true }),
+      ).toBeVisible()
+      await expect(dayPicker(seededPage)).toHaveValue('day-1')
     })
 
-    test('creates a new item and shows it in the day list', async ({ seededPage }) => {
-      await gotoTrip(seededPage)
+    test('creates an item and persists it across reload', async ({
+      seededPage,
+    }) => {
       await seededPage.getByRole('button', { name: 'Add item' }).first().click()
-
       await seededPage.getByPlaceholder('Item name').fill('Dinner at Gonpachi')
-      // Select 'meal' type (default is 'activity'; click 'meal' pill)
-      await seededPage.getByRole('button', { name: 'meal' }).click()
-      await seededPage.getByRole('button', { name: 'Save' }).click()
+      await seededPage
+        .getByRole('button', { name: 'meal', exact: true })
+        .click()
+      await seededPage
+        .getByRole('button', { name: 'Save', exact: true })
+        .click()
 
       await expect(seededPage.getByText('Dinner at Gonpachi')).toBeVisible()
-    })
-  })
-
-  // ── 5. Create from global FAB ────────────────────────────────────────────
-
-  test.describe('Create from global FAB', () => {
-    test('opens create editor with empty day selector', async ({ seededPage }) => {
-      await gotoTrip(seededPage)
-
-      // The global FAB is the last "Add item" button (fixed, rendered after DayList)
-      await seededPage.getByRole('button', { name: 'Add item' }).last().click()
-
-      await expect(seededPage.getByText('New Item')).toBeVisible()
-      // Day selector should be empty (no pre-fill from FAB)
-      await expect(seededPage.locator('select')).toHaveValue('')
+      await seededPage.reload()
+      await seededPage.getByRole('button', { name: 'Expand all' }).click()
+      await expect(seededPage.getByText('Dinner at Gonpachi')).toBeVisible()
     })
 
-    test('Save is disabled until a day is selected and name is entered', async ({
+    test('copies a destination pin into the location field', async ({
       seededPage,
     }) => {
-      await gotoTrip(seededPage)
-      await seededPage.getByRole('button', { name: 'Add item' }).last().click()
+      await seededPage.getByRole('button', { name: 'Add item' }).first().click()
+      await seededPage.getByPlaceholder('Item name').fill('Tokyo walk')
+      await seededPage
+        .getByTestId('destination-picker')
+        .selectOption('destination-tokyo')
 
-      await seededPage.getByPlaceholder('Item name').fill('New Activity')
-
-      // No day selected → Save disabled
-      await expect(seededPage.getByRole('button', { name: 'Save' })).toBeDisabled()
-
-      await seededPage.locator('select').selectOption('day-1')
-
-      // Day + name → Save enabled
-      await expect(seededPage.getByRole('button', { name: 'Save' })).toBeEnabled()
-    })
-
-    test('creates an item in the selected day after saving', async ({ seededPage }) => {
-      await gotoTrip(seededPage)
-      await seededPage.getByRole('button', { name: 'Add item' }).last().click()
-
-      await seededPage.locator('select').selectOption('day-1')
-      await seededPage.getByPlaceholder('Item name').fill('Tea Ceremony')
-      await seededPage.getByRole('button', { name: 'Save' }).click()
-
-      await expect(seededPage.getByText('Tea Ceremony')).toBeVisible()
+      await expect(seededPage.getByTestId('location-input')).toHaveValue(
+        'Tokyo',
+      )
     })
   })
-
-  // ── 6. Delete with confirmation ──────────────────────────────────────────
 
   test.describe('Delete with confirmation', () => {
-    test('Delete button shows inline Cancel and Confirm Delete', async ({ seededPage }) => {
-      await gotoTrip(seededPage)
-      await seededPage.getByText('Senso-ji Temple').click()
-      await seededPage.getByRole('button', { name: 'Delete' }).click()
-
+    test('can cancel deletion', async ({ seededPage }) => {
+      await openItemCard(seededPage, 'Senso-ji Temple')
+      await seededPage
+        .getByRole('button', { name: 'Delete', exact: true })
+        .click()
       await expect(seededPage.getByText('Delete this item?')).toBeVisible()
-      await expect(seededPage.getByRole('button', { name: 'Cancel' })).toBeVisible()
-      await expect(seededPage.getByRole('button', { name: 'Confirm Delete' })).toBeVisible()
+
+      await seededPage
+        .getByRole('button', { name: 'Cancel', exact: true })
+        .click()
+      await expect(
+        seededPage.getByRole('button', { name: 'Edit', exact: true }),
+      ).toBeVisible()
+      await expect(seededPage.getByText('Delete this item?')).toHaveCount(0)
     })
 
-    test('Cancel returns card to its normal state', async ({ seededPage }) => {
-      await gotoTrip(seededPage)
-      await seededPage.getByText('Senso-ji Temple').click()
-      await seededPage.getByRole('button', { name: 'Delete' }).click()
-      await seededPage.getByRole('button', { name: 'Cancel' }).click()
-
-      await expect(seededPage.getByRole('button', { name: 'Delete' })).toBeVisible()
-      await expect(seededPage.getByRole('button', { name: 'Edit' })).toBeVisible()
-      await expect(seededPage.getByText('Delete this item?')).not.toBeVisible()
-    })
-
-    test('Confirm Delete closes modal and removes item from the day list', async ({
+    test('deletes an item and keeps it deleted after reload', async ({
       seededPage,
     }) => {
-      await gotoTrip(seededPage)
-      await seededPage.getByText('Senso-ji Temple').click()
-      await seededPage.getByRole('button', { name: 'Delete' }).click()
-      await seededPage.getByRole('button', { name: 'Confirm Delete' }).click()
+      await openItemCard(seededPage, 'Senso-ji Temple')
+      await seededPage
+        .getByRole('button', { name: 'Delete', exact: true })
+        .click()
+      await seededPage
+        .getByRole('button', { name: 'Confirm Delete', exact: true })
+        .click()
 
-      // Modal closes
-      await expect(seededPage.getByText('Delete this item?')).not.toBeVisible()
-      // Item removed from list
-      await expect(seededPage.getByText('Senso-ji Temple')).not.toBeVisible()
+      await expect(seededPage.getByText('Senso-ji Temple')).toHaveCount(0)
+      await seededPage.reload()
+      await seededPage.getByRole('button', { name: 'Expand all' }).click()
+      await expect(seededPage.getByText('Senso-ji Temple')).toHaveCount(0)
     })
   })
 
-  // ── 7. Discard unsaved changes ───────────────────────────────────────────
-
   test.describe('Discard unsaved changes', () => {
-    test('shows Discard confirmation when back is clicked with unsaved changes', async ({
-      seededPage,
-    }) => {
-      await gotoTrip(seededPage)
-      await seededPage.getByText('Lunch at Ichiran').click()
-      await seededPage.getByRole('button', { name: 'Edit' }).click()
-
+    test('keeps changes when discard is cancelled', async ({ seededPage }) => {
+      await openItemEditor(seededPage)
       await seededPage.getByPlaceholder('Item name').fill('Modified Name')
       await seededPage.getByText('← Back').click()
-
       await expect(seededPage.getByText('Discard changes?')).toBeVisible()
+
+      await seededPage
+        .getByRole('button', { name: 'Cancel', exact: true })
+        .click()
+      await expect(seededPage.getByPlaceholder('Item name')).toHaveValue(
+        'Modified Name',
+      )
     })
 
-    test('Cancel discard keeps editor open with unsaved changes intact', async ({
+    test('returns to the original card when changes are discarded', async ({
       seededPage,
     }) => {
-      await gotoTrip(seededPage)
-      await seededPage.getByText('Lunch at Ichiran').click()
-      await seededPage.getByRole('button', { name: 'Edit' }).click()
-
+      await openItemEditor(seededPage)
       await seededPage.getByPlaceholder('Item name').fill('Modified Name')
       await seededPage.getByText('← Back').click()
-      // Cancel appears in the discard bar
-      await seededPage.getByRole('button', { name: 'Cancel' }).click()
+      await seededPage
+        .getByRole('button', { name: 'Discard', exact: true })
+        .click()
 
-      // Editor is still open with the modified value
-      await expect(seededPage.getByPlaceholder('Item name')).toHaveValue('Modified Name')
-    })
-
-    test('Discard closes editor and original name is shown in the card', async ({
-      seededPage,
-    }) => {
-      await gotoTrip(seededPage)
-      await seededPage.getByText('Lunch at Ichiran').click()
-      await seededPage.getByRole('button', { name: 'Edit' }).click()
-
-      await seededPage.getByPlaceholder('Item name').fill('Modified Name')
-      await seededPage.getByText('← Back').click()
-      await seededPage.getByRole('button', { name: 'Discard' }).click()
-
-      // Returns to card state; original name visible, modified name gone
-      await expect(seededPage.getByRole('heading', { name: 'Lunch at Ichiran' })).toBeVisible()
-      await expect(seededPage.getByText('Modified Name')).not.toBeVisible()
+      await expect(
+        seededPage.getByRole('heading', { name: 'Lunch at Ichiran' }),
+      ).toBeVisible()
+      await expect(seededPage.getByText('Modified Name')).toHaveCount(0)
     })
   })
 })

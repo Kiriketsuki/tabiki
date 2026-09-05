@@ -4,6 +4,16 @@ node_modules/
 .claude/
 .github/
 .superpowers/
+
+# Agent/design constitutions are externally managed; preserve them byte-for-byte.
+CLAUDE.md
+.impeccable.md
+
+# Generated visual explainers and frozen design-reference HTML.
+docs/visual-explainer/
+docs/specs/**/assets/mockups/
+docs/specs/**/references/*.html
+
 *.stackdump
 *.gitkeep
 package-lock.json

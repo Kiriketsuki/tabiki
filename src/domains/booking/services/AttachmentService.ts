@@ -122,10 +122,7 @@ export class AttachmentService {
     try {
       await parent.removeEntry(parts.at(-1) as string)
     } catch (error) {
-      if (
-        !(error instanceof DOMException)
-        || error.name !== 'NotFoundError'
-      ) {
+      if (!(error instanceof DOMException) || error.name !== 'NotFoundError') {
         throw error
       }
     }

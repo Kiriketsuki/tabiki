@@ -32,13 +32,13 @@ function onSaved() {
     <header class="mb-6">
       <p
         class="text-xs font-semibold uppercase tracking-[0.24em]"
-        style="color: var(--color-pencil); font-family: var(--font-body);"
+        style="color: var(--color-pencil); font-family: var(--font-body)"
       >
         Budget
       </p>
       <h1
         class="text-2xl"
-        style="font-family: var(--font-display); color: var(--color-ink);"
+        style="font-family: var(--font-display); color: var(--color-ink)"
       >
         Trip Budget
       </h1>
@@ -51,10 +51,6 @@ function onSaved() {
       @saved="onSaved"
       @cancel="onCancel"
     />
-    <BudgetDashboard
-      v-else
-      :trip-id="slug"
-      @setup-clicked="onSetupClicked"
-    />
+    <BudgetDashboard v-else :trip-id="slug" @setup-clicked="onSetupClicked" />
   </div>
 </template>

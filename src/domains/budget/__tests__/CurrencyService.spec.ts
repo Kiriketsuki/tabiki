@@ -9,7 +9,12 @@ function makeRate(
   rate: number,
   fetchedAt: string,
 ): PersistedExchangeRateCache {
-  return { base_currency: base, target_currency: target, rate, fetched_at: fetchedAt }
+  return {
+    base_currency: base,
+    target_currency: target,
+    rate,
+    fetched_at: fetchedAt,
+  }
 }
 
 function freshDate(): string {
@@ -96,7 +101,9 @@ describe('CurrencyService', () => {
       // eslint-disable-next-line @typescript-eslint/unbound-method
       expect(vi.mocked(repo.upsert)).toHaveBeenCalledTimes(3)
       const calls = (repo.upsert as ReturnType<typeof vi.fn>).mock.calls
-      const targets = calls.map((c: unknown[]) => (c[0] as PersistedExchangeRateCache).target_currency)
+      const targets = calls.map(
+        (c: unknown[]) => (c[0] as PersistedExchangeRateCache).target_currency,
+      )
       expect(targets).toContain('USD')
       expect(targets).toContain('JPY')
       expect(targets).toContain('EUR')
@@ -108,7 +115,10 @@ describe('CurrencyService', () => {
       const repo = makeRepo()
       const svc = new CurrencyService(repo)
 
-      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network error')))
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockRejectedValue(new Error('network error')),
+      )
 
       await expect(svc.refreshRates('SGD')).resolves.toBeUndefined()
       // eslint-disable-next-line @typescript-eslint/unbound-method
@@ -121,10 +131,13 @@ describe('CurrencyService', () => {
       const repo = makeRepo()
       const svc = new CurrencyService(repo)
 
-      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-        ok: true,
-        json: vi.fn().mockResolvedValue({ base: 'SGD' }),
-      }))
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue({
+          ok: true,
+          json: vi.fn().mockResolvedValue({ base: 'SGD' }),
+        }),
+      )
 
       await expect(svc.refreshRates('SGD')).resolves.toBeUndefined()
       // eslint-disable-next-line @typescript-eslint/unbound-method
@@ -137,10 +150,13 @@ describe('CurrencyService', () => {
       const repo = makeRepo()
       const svc = new CurrencyService(repo)
 
-      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-        ok: true,
-        json: vi.fn().mockResolvedValue('invalid'),
-      }))
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue({
+          ok: true,
+          json: vi.fn().mockResolvedValue('invalid'),
+        }),
+      )
 
       await expect(svc.refreshRates('SGD')).resolves.toBeUndefined()
       // eslint-disable-next-line @typescript-eslint/unbound-method

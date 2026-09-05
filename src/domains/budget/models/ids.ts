@@ -5,6 +5,9 @@ export function generateBudgetPlanId(tripId: string): string {
   return `budget-${slug}-${generateNanoid(4)}`
 }
 
-export function generateBudgetCategoryId(planId: string, category: string): string {
+export function generateBudgetCategoryId(
+  planId: string,
+  category: string,
+): string {
   return `${planId}-${category}`
 }

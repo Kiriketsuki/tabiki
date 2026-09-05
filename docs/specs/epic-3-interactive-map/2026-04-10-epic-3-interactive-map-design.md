@@ -7,6 +7,7 @@
 **Problem**: The app currently has no map. Trip planning is purely list-based, making it impossible to understand spatial relationships between stops, discover nearby POIs, or visualize travel routes. The map is the missing hub that ties discovery to planning.
 
 **Out of Scope**:
+
 - Turn-by-turn navigation (that is Epic 6: Live Trip Mode)
 - Collaborative real-time map editing (Epic 8: Sharing & Community)
 - Native mobile map SDK (Capacitor MapLibre plugin) — this epic uses the web GL canvas only
@@ -22,11 +23,11 @@
 
 ## Open Questions
 
-| # | Question | Raised By | Resolved |
-|:--|:---------|:----------|:---------|
-| 1 | QGIS tile authoring pipeline — how will PMTiles shards be built and hosted? | Brainstorm | [ ] Deferred to content pipeline work |
-| 2 | Foursquare API key management for production — proxy vs client-side restricted key? | Design | [ ] |
-| 3 | PMTiles regional shard granularity — per-country, per-city, or per-destination bbox? | Design | [ ] Will prototype and measure sizes |
+| #   | Question                                                                             | Raised By  | Resolved                              |
+| :-- | :----------------------------------------------------------------------------------- | :--------- | :------------------------------------ |
+| 1   | QGIS tile authoring pipeline — how will PMTiles shards be built and hosted?          | Brainstorm | [ ] Deferred to content pipeline work |
+| 2   | Foursquare API key management for production — proxy vs client-side restricted key?  | Design     | [ ]                                   |
+| 3   | PMTiles regional shard granularity — per-country, per-city, or per-destination bbox? | Design     | [ ] Will prototype and measure sizes  |
 
 ---
 
@@ -35,27 +36,27 @@
 ### Must-Have (Phase 1 — MVP)
 
 - **F3.1 MapLibre GL base map**: MapLibre GL JS renders inside `MapResizablePanel` with PMTiles tile source from CDN. Viewport fitted to trip destinations on first open, persisted per-trip on subsequent opens. Graceful offline banner when no tile cache exists. Trip-scoped regional tile download with user consent, auto-delete after trip end date.
-  - *AC*: Map renders at all panel states; tiles load from `VITE_PMTILES_URL`; no Google dependencies.
+  - _AC_: Map renders at all panel states; tiles load from `VITE_PMTILES_URL`; no Google dependencies.
 
 - **F3.2 Itinerary markers**: Every `PersistedItem` with coordinates renders as a coloured pin marker (day-coloured, pegboard style). Clustered at low zoom. Tap opens a floating bottom-sheet card. Day selection highlights active day's pins and dims others. Reactive to item changes.
-  - *AC*: Items with coords show as pins; items without coords are omitted; cluster at zoom < 10; day filter works; edits update position reactively.
+  - _AC_: Items with coords show as pins; items without coords are omitted; cluster at zoom < 10; day filter works; edits update position reactively.
 
 - **F3.3 Route visualization**: Existing computed routes render as coloured polylines ("threads"). Active day full-opacity at close zoom; all days muted at distant zoom. Stale routes shown dashed. Null-geometry routes show great-circle fallback dotted line. Tap route for tooltip (mode, distance, duration).
-  - *AC*: Non-null geometry routes render; stale = dashed; zoom-based day scoping; gap fallback visible.
+  - _AC_: Non-null geometry routes render; stale = dashed; zoom-based day scoping; gap fallback visible.
 
 ### Must-Have (Phase 2 — Full Planning)
 
 - **F3.4 POI discovery**: Text search and category filters via Overpass API. Foursquare enrichment (rating, photos, hours). Pin-as-primitive: POI results are `source: 'poi'` pins. "Add to Day" promotes to itinerary item. `PoiDataSource` interface for future ad sources. Offline degrades to cached/OSM-only data.
-  - *AC*: Search returns POI pins; enrichment shown when online; add-to-day creates item; offline uses cache.
+  - _AC_: Search returns POI pins; enrichment shown when online; add-to-day creates item; offline uses cache.
 
 - **F3.5 Coverage heatmap**: Toggle between "discovery" mode (POI density for areas you haven't planned) and "coverage" mode (your itinerary item density). Computed in Web Worker. Respects day filter.
-  - *AC*: Two modes render distinct heatmaps; toggle in layer control; doesn't block main thread.
+  - _AC_: Two modes render distinct heatmaps; toggle in layer control; doesn't block main thread.
 
 - **F3.6 Reviews integration**: Foursquare tips and aggregate rating shown in pin bottom sheet for POIs with a `place_id`. Session-cached in memory. Hidden when offline.
-  - *AC*: Up to 3 tips shown; online-only; no error state when offline.
+  - _AC_: Up to 3 tips shown; online-only; no error state when offline.
 
 - **F3.8 Map data in .trkip**: Export gains a `map` block with pins, routes, POI metadata, and tile region references. Import upserts pins and stores tile references. Validated with Zod schema. Legacy files without `map` block remain valid.
-  - *AC*: Exported file includes map block; imported file creates pins; legacy import unaffected.
+  - _AC_: Exported file includes map block; imported file creates pins; legacy import unaffected.
 
 ### Should-Have
 
@@ -218,24 +219,29 @@ export interface TileRegion {
 ### API Contracts
 
 **Overpass API** (POI geometry):
+
 - `POST https://overpass-api.de/api/interpreter`
 - Body: `data=[out:json][timeout:10];(node["amenity"~"..."](bbox););out center 50;`
 - Response: `{ elements: OverpassElement[] }` where each element has `id, lat, lon, tags`
 
 **Foursquare Places API** (POI enrichment):
+
 - `GET https://api.foursquare.com/v3/places/search?ll={lat},{lng}&query={text}&limit=20`
 - Header: `Authorization: ${VITE_FSQ_API_KEY}`
 - Response: `{ results: FoursquarePlace[] }` with `fsq_id, name, categories, rating, hours, photos`
 
 **Foursquare Tips API** (reviews):
+
 - `GET https://api.foursquare.com/v3/places/{fsq_id}/tips?limit=3`
 - Response: `{ results: FoursquareTip[] }` with `id, text, created_at`
 
 **Mapillary Graph API** (street-level coverage):
+
 - `GET https://graph.mapillary.com/images?fields=id,geometry,captured_at&bbox={bbox}&access_token={VITE_MAPILLARY_TOKEN}`
 - Response: GeoJSON FeatureCollection of image points
 
 **PoiDataSource interface** (extensible for ads):
+
 ```typescript
 export interface PoiDataSource {
   readonly priority: number
@@ -255,15 +261,15 @@ export interface PoiDataSource {
 
 ### Risks
 
-| Risk | Severity | Mitigation |
-|:-----|:---------|:-----------|
-| MapLibre GL bundle size (~800KB gz) inflates initial load | High | Lazy-import only when map route is activated via dynamic import |
-| Foursquare API key exposed in client bundle | High | Restrict key to app origin in Foursquare console; document proxy route option for production |
-| MapLibre `Map` object conflicts with Vue reactivity (non-serialisable) | Medium | Use `shallowRef<Map | null>` — never `ref` — to prevent Vue proxying internals |
-| Overpass API rate limiting / downtime | Medium | 10s timeout; "search unavailable" state; configurable self-hosted URL via env var |
-| OPFS not available in Safari < 17.4 for tile storage | Medium | Detect support; fall back to Cache API; inform user if neither available |
-| PMTiles CDN latency on first tile load | Medium | Service Worker with `staleWhileRevalidate` strategy for tile bytes |
-| Heatmap computation blocking main thread | Low | Offload to Web Worker via Vite `?worker` import |
+| Risk                                                                   | Severity | Mitigation                                                                                   |
+| :--------------------------------------------------------------------- | :------- | :------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| MapLibre GL bundle size (~800KB gz) inflates initial load              | High     | Lazy-import only when map route is activated via dynamic import                              |
+| Foursquare API key exposed in client bundle                            | High     | Restrict key to app origin in Foursquare console; document proxy route option for production |
+| MapLibre `Map` object conflicts with Vue reactivity (non-serialisable) | Medium   | Use `shallowRef<Map                                                                          | null>`— never`ref` — to prevent Vue proxying internals |
+| Overpass API rate limiting / downtime                                  | Medium   | 10s timeout; "search unavailable" state; configurable self-hosted URL via env var            |
+| OPFS not available in Safari < 17.4 for tile storage                   | Medium   | Detect support; fall back to Cache API; inform user if neither available                     |
+| PMTiles CDN latency on first tile load                                 | Medium   | Service Worker with `staleWhileRevalidate` strategy for tile bytes                           |
+| Heatmap computation blocking main thread                               | Low      | Offload to Web Worker via Vite `?worker` import                                              |
 
 ---
 
@@ -496,68 +502,68 @@ Feature: Map data in .trkip export (F3.8)
 
 ## Task Breakdown
 
-| ID | Task | Priority | Dependencies | Status |
-|:---|:-----|:---------|:-------------|:-------|
-| **Phase 1 — MVP** | | | | |
-| T1 | **Database foundation** | | | |
-| T1.1 | Write migration `003-pins-table.ts`, register in index | High | None | pending |
-| T1.2 | Create `map/models/persisted.ts` — PersistedPin, PinSource, PinLocation, PoiEnrichment | High | None | pending |
-| T1.3 | Create `map/models/tile-region.ts` — TileRegion, TileRegionStatus | High | None | pending |
-| T1.4 | Create `map/repositories/PinRepository.ts` extending BaseRepository | High | T1.1, T1.2 | pending |
-| T1.5 | Create `map/mappers/pin-row-fns.ts` — pinToRow / pinFromRow | High | T1.2 | pending |
-| T2 | **MapLibre GL core (F3.1)** | | | |
-| T2.1 | Add `maplibre-gl` and `pmtiles` npm packages | High | None | pending |
-| T2.2 | Create `map/stores/use-map-core.ts` — Pinia store with shallowRef Map, PMTiles protocol | High | T2.1 | pending |
-| T2.3 | Create `map/components/MapCanvas.vue` — mount/destroy lifecycle | High | T2.2 | pending |
-| T2.4 | Implement viewport persistence — localStorage per-trip, restore on open | High | T2.2 | pending |
-| T2.5 | Implement offline detection — isOnline ref, OfflineBanner component | Med | T2.2 | pending |
-| T2.6 | Replace `MapView.vue` placeholder with full layout composition | High | T2.3 | pending |
-| T2.7 | Wire `MapCanvas` into `MapResizablePanel` slot, connect resize observer | High | T2.3 | pending |
-| T3 | **Pin store and marker layer (F3.2)** | | | |
-| T3.1 | Create `map/stores/use-pin-store.ts` — Pinia store, Pin CRUD, pinboard, promoteToItem | High | T1.4 | pending |
-| T3.2 | Create `map/utils/day-colours.ts` — 12-colour palette utility | High | None | pending |
-| T3.3 | Create `map/composables/use-marker-layer.ts` — GeoJSON source + layers | High | T2.2, T3.1 | pending |
-| T3.4 | Implement clustering in marker layer — MapLibre built-in cluster | High | T3.3 | pending |
-| T3.5 | Create `DayChipBar.vue` — day chips with colour, active selection | High | T3.2 | pending |
-| T3.6 | Create `PinBottomSheet.vue` — pin detail card on tap | High | T3.3 | pending |
-| T3.7 | Create `ItinerarySlideOver.vue` — reuse DayList + ItemRow | High | T3.5 | pending |
-| T4 | **Route layer (F3.3)** | | | |
-| T4.1 | Create `map/composables/use-route-layer.ts` — reads route-layer-store, renders lines | High | T2.2 | pending |
-| T4.2 | Implement zoom-based layer switching — active day vs all days | High | T4.1 | pending |
-| T4.3 | Add stale-route dashed paint via MapLibre data-driven properties | Med | T4.1 | pending |
-| T4.4 | Implement great-circle fallback for null-geometry routes | Med | T4.1 | pending |
-| T4.5 | Wire tap handler — route tooltip with mode, distance, duration | Med | T4.1 | pending |
-| | **--- Phase 1 MVP complete at T4 ---** | | | |
-| **Phase 2 — Full Planning** | | | | |
-| T5 | **POI discovery (F3.4)** | | | |
-| T5.1 | Create `map/services/OverpassClient.ts` — bbox query, tag filtering, offline handling | High | None | pending |
-| T5.2 | Create `map/services/FoursquarePoiSource.ts` — PoiDataSource impl, request queue | High | T1.2 | pending |
-| T5.3 | Add `POI_SOURCES_KEY` injection key, provide in App.vue | Med | T5.2 | pending |
-| T5.4 | Create `map/composables/use-poi-layer.ts` — viewport query, enrichment, POI pins layer | High | T3.1, T5.1, T5.2 | pending |
-| T5.5 | Add category filter UI to `MapLayerControl.vue` | Med | T5.4 | pending |
-| T5.6 | Add "Add to Day" flow in `PinBottomSheet.vue` — day selector, promoteToItem | High | T3.6, T5.4 | pending |
-| T6 | **Coverage heatmap (F3.5)** | | | |
-| T6.1 | Create `map/workers/heatmap.worker.ts` — kernel density in Web Worker | Med | None | pending |
-| T6.2 | Create `map/composables/use-heatmap-layer.ts` — toggle, worker messaging, layer render | Med | T2.2, T6.1 | pending |
-| T6.3 | Wire heatmap toggle in `MapLayerControl.vue` | Med | T6.2 | pending |
-| T7 | **Tile manager (F3.1 download flow)** | | | |
-| T7.1 | Create `map/stores/use-tile-manager.ts` — Pinia store, regions in localStorage | Med | T1.3 | pending |
-| T7.2 | Implement download flow — fetch PMTiles shard, stream into OPFS/Cache API | Med | T7.1 | pending |
-| T7.3 | Implement expiry check — prompt deletion after trip end date | Med | T7.1 | pending |
-| T7.4 | Wire tile manager into `use-map-core.ts` — prefer local tiles over CDN | Med | T2.2, T7.1 | pending |
-| T8 | **Map data in .trkip export (F3.8)** | | | |
-| T8.1 | Create `map/services/MapExportService.ts` — buildMapBlock | Med | T1.4, T7.1 | pending |
-| T8.2 | Extend .trkip export builder to include map block | Med | T8.1 | pending |
-| T8.3 | Extend .trkip import adapter to process map block | Med | T8.1 | pending |
-| T8.4 | Add Zod schema for map block validation | Med | T8.1 | pending |
-| T9 | **Street-level view (F3.7, nice-to-have)** | | | |
-| T9.1 | Add `VITE_MAPILLARY_TOKEN` env var documentation | Low | None | pending |
-| T9.2 | Create `map/composables/use-streetlevel-layer.ts` — lazy Mapillary import | Low | T2.2 | pending |
-| T9.3 | Add street-level toggle to `MapLayerControl.vue` | Low | T9.2 | pending |
-| T10 | **Reviews integration (F3.6)** | | | |
-| T10.1 | Create `PinReviews.vue` — Foursquare tips in bottom sheet | Med | T5.2 | pending |
-| T10.2 | Wire reviews into `PinBottomSheet.vue` when fsq_id present | Med | T10.1, T3.6 | pending |
-| T10.3 | Offline handling — hide reviews section when disconnected | Low | T10.1 | pending |
+| ID                          | Task                                                                                    | Priority | Dependencies     | Status  |
+| :-------------------------- | :-------------------------------------------------------------------------------------- | :------- | :--------------- | :------ |
+| **Phase 1 — MVP**           |                                                                                         |          |                  |         |
+| T1                          | **Database foundation**                                                                 |          |                  |         |
+| T1.1                        | Write migration `003-pins-table.ts`, register in index                                  | High     | None             | pending |
+| T1.2                        | Create `map/models/persisted.ts` — PersistedPin, PinSource, PinLocation, PoiEnrichment  | High     | None             | pending |
+| T1.3                        | Create `map/models/tile-region.ts` — TileRegion, TileRegionStatus                       | High     | None             | pending |
+| T1.4                        | Create `map/repositories/PinRepository.ts` extending BaseRepository                     | High     | T1.1, T1.2       | pending |
+| T1.5                        | Create `map/mappers/pin-row-fns.ts` — pinToRow / pinFromRow                             | High     | T1.2             | pending |
+| T2                          | **MapLibre GL core (F3.1)**                                                             |          |                  |         |
+| T2.1                        | Add `maplibre-gl` and `pmtiles` npm packages                                            | High     | None             | pending |
+| T2.2                        | Create `map/stores/use-map-core.ts` — Pinia store with shallowRef Map, PMTiles protocol | High     | T2.1             | pending |
+| T2.3                        | Create `map/components/MapCanvas.vue` — mount/destroy lifecycle                         | High     | T2.2             | pending |
+| T2.4                        | Implement viewport persistence — localStorage per-trip, restore on open                 | High     | T2.2             | pending |
+| T2.5                        | Implement offline detection — isOnline ref, OfflineBanner component                     | Med      | T2.2             | pending |
+| T2.6                        | Replace `MapView.vue` placeholder with full layout composition                          | High     | T2.3             | pending |
+| T2.7                        | Wire `MapCanvas` into `MapResizablePanel` slot, connect resize observer                 | High     | T2.3             | pending |
+| T3                          | **Pin store and marker layer (F3.2)**                                                   |          |                  |         |
+| T3.1                        | Create `map/stores/use-pin-store.ts` — Pinia store, Pin CRUD, pinboard, promoteToItem   | High     | T1.4             | pending |
+| T3.2                        | Create `map/utils/day-colours.ts` — 12-colour palette utility                           | High     | None             | pending |
+| T3.3                        | Create `map/composables/use-marker-layer.ts` — GeoJSON source + layers                  | High     | T2.2, T3.1       | pending |
+| T3.4                        | Implement clustering in marker layer — MapLibre built-in cluster                        | High     | T3.3             | pending |
+| T3.5                        | Create `DayChipBar.vue` — day chips with colour, active selection                       | High     | T3.2             | pending |
+| T3.6                        | Create `PinBottomSheet.vue` — pin detail card on tap                                    | High     | T3.3             | pending |
+| T3.7                        | Create `ItinerarySlideOver.vue` — reuse DayList + ItemRow                               | High     | T3.5             | pending |
+| T4                          | **Route layer (F3.3)**                                                                  |          |                  |         |
+| T4.1                        | Create `map/composables/use-route-layer.ts` — reads route-layer-store, renders lines    | High     | T2.2             | pending |
+| T4.2                        | Implement zoom-based layer switching — active day vs all days                           | High     | T4.1             | pending |
+| T4.3                        | Add stale-route dashed paint via MapLibre data-driven properties                        | Med      | T4.1             | pending |
+| T4.4                        | Implement great-circle fallback for null-geometry routes                                | Med      | T4.1             | pending |
+| T4.5                        | Wire tap handler — route tooltip with mode, distance, duration                          | Med      | T4.1             | pending |
+|                             | **--- Phase 1 MVP complete at T4 ---**                                                  |          |                  |         |
+| **Phase 2 — Full Planning** |                                                                                         |          |                  |         |
+| T5                          | **POI discovery (F3.4)**                                                                |          |                  |         |
+| T5.1                        | Create `map/services/OverpassClient.ts` — bbox query, tag filtering, offline handling   | High     | None             | pending |
+| T5.2                        | Create `map/services/FoursquarePoiSource.ts` — PoiDataSource impl, request queue        | High     | T1.2             | pending |
+| T5.3                        | Add `POI_SOURCES_KEY` injection key, provide in App.vue                                 | Med      | T5.2             | pending |
+| T5.4                        | Create `map/composables/use-poi-layer.ts` — viewport query, enrichment, POI pins layer  | High     | T3.1, T5.1, T5.2 | pending |
+| T5.5                        | Add category filter UI to `MapLayerControl.vue`                                         | Med      | T5.4             | pending |
+| T5.6                        | Add "Add to Day" flow in `PinBottomSheet.vue` — day selector, promoteToItem             | High     | T3.6, T5.4       | pending |
+| T6                          | **Coverage heatmap (F3.5)**                                                             |          |                  |         |
+| T6.1                        | Create `map/workers/heatmap.worker.ts` — kernel density in Web Worker                   | Med      | None             | pending |
+| T6.2                        | Create `map/composables/use-heatmap-layer.ts` — toggle, worker messaging, layer render  | Med      | T2.2, T6.1       | pending |
+| T6.3                        | Wire heatmap toggle in `MapLayerControl.vue`                                            | Med      | T6.2             | pending |
+| T7                          | **Tile manager (F3.1 download flow)**                                                   |          |                  |         |
+| T7.1                        | Create `map/stores/use-tile-manager.ts` — Pinia store, regions in localStorage          | Med      | T1.3             | pending |
+| T7.2                        | Implement download flow — fetch PMTiles shard, stream into OPFS/Cache API               | Med      | T7.1             | pending |
+| T7.3                        | Implement expiry check — prompt deletion after trip end date                            | Med      | T7.1             | pending |
+| T7.4                        | Wire tile manager into `use-map-core.ts` — prefer local tiles over CDN                  | Med      | T2.2, T7.1       | pending |
+| T8                          | **Map data in .trkip export (F3.8)**                                                    |          |                  |         |
+| T8.1                        | Create `map/services/MapExportService.ts` — buildMapBlock                               | Med      | T1.4, T7.1       | pending |
+| T8.2                        | Extend .trkip export builder to include map block                                       | Med      | T8.1             | pending |
+| T8.3                        | Extend .trkip import adapter to process map block                                       | Med      | T8.1             | pending |
+| T8.4                        | Add Zod schema for map block validation                                                 | Med      | T8.1             | pending |
+| T9                          | **Street-level view (F3.7, nice-to-have)**                                              |          |                  |         |
+| T9.1                        | Add `VITE_MAPILLARY_TOKEN` env var documentation                                        | Low      | None             | pending |
+| T9.2                        | Create `map/composables/use-streetlevel-layer.ts` — lazy Mapillary import               | Low      | T2.2             | pending |
+| T9.3                        | Add street-level toggle to `MapLayerControl.vue`                                        | Low      | T9.2             | pending |
+| T10                         | **Reviews integration (F3.6)**                                                          |          |                  |         |
+| T10.1                       | Create `PinReviews.vue` — Foursquare tips in bottom sheet                               | Med      | T5.2             | pending |
+| T10.2                       | Wire reviews into `PinBottomSheet.vue` when fsq_id present                              | Med      | T10.1, T3.6      | pending |
+| T10.3                       | Offline handling — hide reviews section when disconnected                               | Low      | T10.1            | pending |
 
 ### Dependency Graph
 
@@ -615,4 +621,4 @@ T9 depends only on T2 (standalone)
 
 ---
 
-*Authored by: Clault KiperS 4.6*
+_Authored by: Clault KiperS 4.6_

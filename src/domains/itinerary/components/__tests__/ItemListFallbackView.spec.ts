@@ -65,9 +65,29 @@ function makeFullTrip(): FullTrip {
       },
     ],
     items: [
-      { id: 'item-1', day_id: 'day-1', type: 'meal', name: 'Timeless Snack', sort_order: 1 },
-      { id: 'item-2', day_id: 'day-1', type: 'activity', name: 'Morning Walk', time_start: '09:00', sort_order: 0 },
-      { id: 'item-3', day_id: 'day-2', type: 'activity', name: 'Temple Visit', time_start: '10:00', sort_order: 0 },
+      {
+        id: 'item-1',
+        day_id: 'day-1',
+        type: 'meal',
+        name: 'Timeless Snack',
+        sort_order: 1,
+      },
+      {
+        id: 'item-2',
+        day_id: 'day-1',
+        type: 'activity',
+        name: 'Morning Walk',
+        time_start: '09:00',
+        sort_order: 0,
+      },
+      {
+        id: 'item-3',
+        day_id: 'day-2',
+        type: 'activity',
+        name: 'Temple Visit',
+        time_start: '10:00',
+        sort_order: 0,
+      },
     ],
     tags: [],
   }
@@ -76,7 +96,10 @@ function makeFullTrip(): FullTrip {
 async function setup() {
   const context = useTripContextStore()
   const fullTrip = makeFullTrip()
-  await context.loadTrip(fullTrip.trip.slug, vi.fn().mockResolvedValue(fullTrip))
+  await context.loadTrip(
+    fullTrip.trip.slug,
+    vi.fn().mockResolvedValue(fullTrip),
+  )
   const viewport = useTripViewportStore()
   return { context, viewport }
 }
@@ -112,7 +135,9 @@ describe('ItemListFallbackView', () => {
     expect(dayOneRows?.[0]).toContain('Morning Walk')
     expect(dayOneRows?.[1]).toContain('—')
     expect(dayOneRows?.[1]).toContain('Timeless Snack')
-    expect(wrapper.get('[data-day-id="day-1"]').classes()).toContain('opacity-45')
+    expect(wrapper.get('[data-day-id="day-1"]').classes()).toContain(
+      'opacity-45',
+    )
   })
 
   it('shows the filter-mode empty state when the visible window has no items', async () => {

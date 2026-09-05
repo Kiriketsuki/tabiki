@@ -84,7 +84,9 @@ describe('trip-context-store > patchTrip', () => {
 
     const updateFn = vi.fn(() => Promise.reject(new Error('DB write failed')))
 
-    await expect(store.patchTrip({ name: 'Fail' }, updateFn)).rejects.toThrow('DB write failed')
+    await expect(store.patchTrip({ name: 'Fail' }, updateFn)).rejects.toThrow(
+      'DB write failed',
+    )
 
     expect(store.error).toBe('DB write failed')
     // Trip should remain unchanged on failure
@@ -114,7 +116,14 @@ describe('trip-context-store > patchTrip', () => {
     const full: FullTrip = {
       ...makeFullTrip(),
       destinations: [
-        { id: 'd1', trip_id: 'japan-2026', name: 'Tokyo', lat: 35.6, lng: 139.7, sort_order: 0 },
+        {
+          id: 'd1',
+          trip_id: 'japan-2026',
+          name: 'Tokyo',
+          lat: 35.6,
+          lng: 139.7,
+          sort_order: 0,
+        },
       ],
       tags: ['asia', 'summer'],
     }

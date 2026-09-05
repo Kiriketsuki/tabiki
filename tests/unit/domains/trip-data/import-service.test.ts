@@ -246,11 +246,15 @@ describe('ImportService.importTrip()', () => {
     const [statements] = (db.executeBatch as ReturnType<typeof vi.fn>).mock
       .calls[0] as [Array<{ sql: string; params: unknown[] }>]
 
-    expect(statements.some((stmt) => stmt.sql.startsWith('INSERT INTO pins'))).toBe(true)
+    expect(
+      statements.some((stmt) => stmt.sql.startsWith('INSERT INTO pins')),
+    ).toBe(true)
     const tripInsert = statements.find((stmt) =>
       stmt.sql.startsWith('INSERT INTO trips'),
     )
-    expect(tripInsert?.params.some((param) => String(param).includes('"map"'))).toBe(true)
+    expect(
+      tripInsert?.params.some((param) => String(param).includes('"map"')),
+    ).toBe(true)
   })
 
   it('booking input — inserts bookings, links, attachments, and keeps bookings out of trip extra_fields', async () => {
@@ -269,7 +273,9 @@ describe('ImportService.importTrip()', () => {
     const [statements] = (db.executeBatch as ReturnType<typeof vi.fn>).mock
       .calls[0] as [Array<{ sql: string; params: unknown[] }>]
 
-    expect(statements.some((stmt) => stmt.sql.startsWith('INSERT INTO bookings'))).toBe(true)
+    expect(
+      statements.some((stmt) => stmt.sql.startsWith('INSERT INTO bookings')),
+    ).toBe(true)
     expect(
       statements.some((stmt) =>
         stmt.sql.startsWith('INSERT INTO booking_item_links'),
@@ -284,7 +290,9 @@ describe('ImportService.importTrip()', () => {
     const tripInsert = statements.find((stmt) =>
       stmt.sql.startsWith('INSERT INTO trips'),
     )
-    expect(tripInsert?.params.some((param) => String(param).includes('"bookings"'))).toBe(false)
+    expect(
+      tripInsert?.params.some((param) => String(param).includes('"bookings"')),
+    ).toBe(false)
   })
 
   it('parse error — malformed lat value → status error, executeBatch never called', async () => {

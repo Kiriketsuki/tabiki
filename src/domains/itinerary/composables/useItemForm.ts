@@ -48,7 +48,10 @@ function calcDurationMinutes(start: string, end: string): number | null {
   return diff > 0 ? diff : null
 }
 
-function buildInitials(item?: PersistedItem, prefillDayId?: string): InitialValues {
+function buildInitials(
+  item?: PersistedItem,
+  prefillDayId?: string,
+): InitialValues {
   return {
     dayId: item?.day_id ?? prefillDayId ?? '',
     name: item?.name ?? '',

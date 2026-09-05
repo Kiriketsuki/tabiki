@@ -1,0 +1,449 @@
+import { Given, Then, When } from '@cucumber/cucumber'
+import { expect, type Locator } from '@playwright/test'
+import { SEED } from '@test/e2e/fixtures'
+import type { TrKipWorld } from '../support/world'
+
+interface ScenarioState {
+  lastElement?: Locator
+  draggedJournalX?: number
+}
+
+const scenarioState = new WeakMap<TrKipWorld, ScenarioState>()
+
+function stateFor(world: TrKipWorld): ScenarioState {
+  const existing = scenarioState.get(world)
+  if (existing) return existing
+  const created: ScenarioState = {}
+  scenarioState.set(world, created)
+  return created
+}
+
+function tripIdForLabel(label: string): string {
+  const normalized = label.toLowerCase()
+  if (normalized.includes('japan')) return 'japan-2026'
+  if (normalized.includes('london') || normalized.includes('europe')) {
+    return 'london-2025'
+  }
+  if (normalized.includes('california')) return 'california-2027'
+  throw new Error(`No seeded trip matches ${label}`)
+}
+
+Given('the dev server is running', async function () {
+  const response = await fetch(
+    process.env.BDD_BASE_URL ?? 'http://127.0.0.1:4173',
+  )
+  expect(response.ok).toBe(true)
+})
+
+Given(
+  'a trip {string} exists in the local database',
+  async function (this: TrKipWorld, slug: string) {
+    expect(SEED.trips.some((trip) => trip['id'] === slug)).toBe(true)
+    await this.seedTables(SEED)
+  },
+)
+
+Given('trips exist in the local database', async function (this: TrKipWorld) {
+  await this.seedTables(SEED)
+})
+
+Given(
+  'the trips include a {string} trip in Europe and one in Asia',
+  function (tag: string) {
+    const normalizedTag = tag.replace(/^#/, '')
+    const matchingTripIds = new Set(
+      SEED.trip_tags
+        ?.filter((row) => row['tag'] === normalizedTag)
+        .map((row) => row['trip_id']),
+    )
+    expect(matchingTripIds.has('london-2025')).toBe(true)
+    expect(matchingTripIds.has('japan-2026')).toBe(true)
+  },
+)
+
+Given(
+  'the viewport is {int} pixels wide',
+  async function (this: TrKipWorld, width: number) {
+    await this.page.setViewportSize({
+      width,
+      height: width <= 375 ? 812 : width <= 768 ? 1024 : 900,
+    })
+  },
+)
+
+Given(
+  'three trip pins are visible on the world canvas',
+  async function (this: TrKipWorld) {
+    await this.goto('/')
+    await expect(
+      this.page.getByRole('list', { name: 'Trip pins' }).locator('button'),
+    ).toHaveCount(3)
+  },
+)
+
+When(
+  'the user visits {string}',
+  async function (this: TrKipWorld, path: string) {
+    await this.goto(path)
+  },
+)
+
+When(
+  'the user navigates to {string}',
+  async function (this: TrKipWorld, path: string) {
+    await this.goto(path)
+  },
+)
+
+When(
+  'the user selects the {string} continent chip and the {string} tag',
+  async function (this: TrKipWorld, continent: string, tag: string) {
+    await this.goto('/')
+    const journal = this.page.getByRole('region', { name: 'Field Journal' })
+    await journal.getByRole('button', { name: continent, exact: true }).click()
+    await journal.getByRole('button', { name: tag, exact: true }).click()
+  },
+)
+
+When(
+  'the user taps the {string} pin',
+  async function (this: TrKipWorld, label: string) {
+    const tripId = tripIdForLabel(label)
+    await this.page.getByRole('button', { name: `Trip pin ${tripId}` }).click()
+  },
+)
+
+When(
+  'the user drags the Field Journal card {int} pixels to the right',
+  async function (this: TrKipWorld, distance: number) {
+    if (new URL(this.page.url()).pathname !== '/') await this.goto('/')
+
+    const card = this.page.getByRole('region', { name: 'Field Journal' })
+    const handle = card.locator('.field-journal__handle')
+    const box = await handle.boundingBox()
+    if (!box) throw new Error('Field Journal drag handle is not visible')
+
+    await this.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await this.page.mouse.down()
+    await this.page.mouse.move(
+      box.x + box.width / 2 + distance,
+      box.y + box.height / 2,
+      { steps: 10 },
+    )
+    await this.page.mouse.up()
+
+    const draggedBox = await card.boundingBox()
+    if (!draggedBox) throw new Error('Field Journal disappeared after drag')
+    stateFor(this).draggedJournalX = draggedBox.x
+  },
+)
+
+When('the user reloads the page', async function (this: TrKipWorld) {
+  await this.page.reload()
+})
+
+Then(
+  'the {string} element is visible',
+  async function (this: TrKipWorld, selector: string) {
+    const element = this.page.locator(selector)
+    stateFor(this).lastElement = element
+    await expect(element).toBeVisible()
+  },
+)
+
+Then('it is anchored to the bottom edge', async function (this: TrKipWorld) {
+  const element = stateFor(this).lastElement
+  if (!element) throw new Error('No element was selected by the previous step')
+  const box = await element.boundingBox()
+  const viewport = this.page.viewportSize()
+  if (!box || !viewport)
+    throw new Error('Element or viewport has no dimensions')
+  expect(Math.abs(box.y + box.height - viewport.height)).toBeLessThanOrEqual(2)
+})
+
+Then('it spans the full width', async function (this: TrKipWorld) {
+  const element = stateFor(this).lastElement
+  if (!element) throw new Error('No element was selected by the previous step')
+  const box = await element.boundingBox()
+  const viewport = this.page.viewportSize()
+  if (!box || !viewport)
+    throw new Error('Element or viewport has no dimensions')
+  expect(Math.abs(box.x)).toBeLessThanOrEqual(1)
+  expect(Math.abs(box.width - viewport.width)).toBeLessThanOrEqual(2)
+})
+
+Then(
+  'no {string} is rendered',
+  async function (this: TrKipWorld, selector: string) {
+    await expect(this.page.locator(selector)).toHaveCount(0)
+  },
+)
+
+Then(
+  'the computed {string} on the {string} element is non-empty',
+  async function (this: TrKipWorld, property: string, rawSelector: string) {
+    const selector = rawSelector.replace(/[<>]/g, '')
+    const value = await this.page
+      .locator(selector)
+      .evaluate(
+        (element, cssProperty) =>
+          getComputedStyle(element).getPropertyValue(cssProperty),
+        property,
+      )
+    expect(value.trim()).not.toBe('')
+    expect(value.trim()).not.toBe('none')
+  },
+)
+
+Then(
+  'the {string} root element does not set a solid {string}',
+  async function (this: TrKipWorld, rootClass: string, property: string) {
+    const value = await this.page
+      .locator(`.${rootClass}`)
+      .evaluate(
+        (element, cssProperty) =>
+          getComputedStyle(element).getPropertyValue(cssProperty),
+        property,
+      )
+    expect(['transparent', 'rgba(0, 0, 0, 0)', '']).toContain(value.trim())
+  },
+)
+
+Then(
+  'a horizontal planning waveform SVG renders inside the sheet',
+  async function (this: TrKipWorld) {
+    await expect(
+      this.page.locator('.trip-detail__sheet svg.plan-tab__waveform'),
+    ).toBeVisible()
+  },
+)
+
+Then(
+  'a {string} SVG is overlaid on the map',
+  async function (this: TrKipWorld, component: string) {
+    expect(component).toBe('CompassRosette')
+    await expect(this.page.locator('.compass-rosette__svg')).toBeVisible()
+  },
+)
+
+Then(
+  'ambient contour-line SVGs render in empty corners of the Trips screen',
+  async function (this: TrKipWorld) {
+    await expect(
+      this.page.locator('.trips-view svg.ambient-contour'),
+    ).toHaveCount(2)
+  },
+)
+
+Then(
+  '{string} fills the viewport',
+  async function (this: TrKipWorld, component: string) {
+    expect(component).toBe('TripMapSurface')
+    const surfaceBox = await this.page
+      .locator('[data-trip-map-surface]')
+      .boundingBox()
+    const contentBox = await this.page
+      .locator('.app-shell__content')
+      .boundingBox()
+    if (!surfaceBox || !contentBox)
+      throw new Error('Map surface is not laid out')
+    expect(Math.abs(surfaceBox.x - contentBox.x)).toBeLessThanOrEqual(1)
+    expect(Math.abs(surfaceBox.y - contentBox.y)).toBeLessThanOrEqual(1)
+    expect(Math.abs(surfaceBox.width - contentBox.width)).toBeLessThanOrEqual(2)
+    expect(Math.abs(surfaceBox.height - contentBox.height)).toBeLessThanOrEqual(
+      2,
+    )
+  },
+)
+
+Then(
+  'a parchment banner is overlaid at the top-left',
+  async function (this: TrKipWorld) {
+    const banner = this.page.locator('.trip-detail__banner')
+    await expect(banner).toBeVisible()
+    const box = await banner.boundingBox()
+    if (!box) throw new Error('Trip banner has no dimensions')
+    expect(box.x).toBeLessThanOrEqual(20)
+    expect(box.y).toBeLessThanOrEqual(20)
+  },
+)
+
+Then(
+  'a {string} is kept in the right-side rail above the sheet',
+  async function (this: TrKipWorld, component: string) {
+    expect(component).toBe('CompassRosette')
+    const compass = this.page.locator('.compass-rosette')
+    const sheet = this.page.getByRole('region', { name: 'Trip sheet' })
+    await expect(compass).toBeVisible()
+    const compassBox = await compass.boundingBox()
+    const sheetBox = await sheet.boundingBox()
+    if (!compassBox || !sheetBox)
+      throw new Error('Compass or sheet has no dimensions')
+    expect(compassBox.y + compassBox.height).toBeLessThanOrEqual(sheetBox.y)
+  },
+)
+
+Then(
+  'the bottom sheet exposes the tabs {string}, {string}, and {string}',
+  async function (
+    this: TrKipWorld,
+    first: string,
+    second: string,
+    third: string,
+  ) {
+    for (const tab of [first, second, third]) {
+      await expect(
+        this.page.getByRole('tab', { name: new RegExp(`^${tab}$`, 'i') }),
+      ).toBeVisible()
+    }
+  },
+)
+
+Then(
+  'no heading with text {string} is rendered',
+  async function (this: TrKipWorld, heading: string) {
+    await expect(
+      this.page.getByRole('heading', { name: heading, exact: true }),
+    ).toHaveCount(0)
+  },
+)
+
+Then(
+  /^the Cards\/List toggle is not rendered$/,
+  async function (this: TrKipWorld) {
+    await expect(this.page.locator('[data-view-mode]')).toHaveCount(0)
+  },
+)
+
+Then(
+  'the URL becomes {string}',
+  async function (this: TrKipWorld, expectedPath: string) {
+    await expect(this.page).toHaveURL(
+      `${process.env.BDD_BASE_URL ?? 'http://127.0.0.1:4173'}${expectedPath}`,
+    )
+  },
+)
+
+Then(
+  'the {word} tab is the active sheet tab',
+  async function (this: TrKipWorld, tab: string) {
+    await expect(
+      this.page.getByRole('tab', { name: new RegExp(`^${tab}$`, 'i') }),
+    ).toHaveAttribute('aria-selected', 'true')
+  },
+)
+
+Then(
+  'the router redirects to {string}',
+  async function (this: TrKipWorld, path: string) {
+    await expect(this.page).toHaveURL(
+      `${process.env.BDD_BASE_URL ?? 'http://127.0.0.1:4173'}${path}`,
+    )
+  },
+)
+
+Then(
+  'a world-map canvas is rendered behind the tab bar',
+  async function (this: TrKipWorld) {
+    const canvas = this.page.locator('.trips-view__canvas .maplibregl-canvas')
+    await expect(canvas).toBeVisible()
+    const canvasBox = await canvas.boundingBox()
+    const tabBox = await this.page.locator('.tab-bar').boundingBox()
+    if (!canvasBox || !tabBox)
+      throw new Error('Canvas or tab bar has no dimensions')
+    expect(canvasBox.y).toBeLessThan(tabBox.y)
+  },
+)
+
+Then(
+  'a {string} is rendered with filter chips and a trip list',
+  async function (this: TrKipWorld, component: string) {
+    expect(component).toBe('FieldJournalCard')
+    const journal = this.page.getByRole('region', { name: 'Field Journal' })
+    await expect(journal).toBeVisible()
+    await expect(
+      journal.getByRole('group', { name: 'Continent filters' }),
+    ).toBeVisible()
+    await expect(journal.locator('.field-journal__list')).toBeVisible()
+  },
+)
+
+Then(
+  'a {string} strip is rendered above the tab bar',
+  async function (this: TrKipWorld, component: string) {
+    expect(component).toBe('TravelYearWaveform')
+    const waveform = this.page.getByRole('group', {
+      name: 'Travel year waveform',
+    })
+    const tabBar = this.page.locator('.tab-bar')
+    await expect(waveform).toBeVisible()
+    const waveformBox = await waveform.boundingBox()
+    const tabBox = await tabBar.boundingBox()
+    if (!waveformBox || !tabBox)
+      throw new Error('Waveform or tab bar has no dimensions')
+    expect(waveformBox.y + waveformBox.height).toBeLessThanOrEqual(tabBox.y)
+  },
+)
+
+Then(
+  'the {string} and {string} toggle is not present anywhere',
+  async function (this: TrKipWorld, first: string, second: string) {
+    await expect(
+      this.page.getByRole('button', { name: first, exact: true }),
+    ).toHaveCount(0)
+    await expect(
+      this.page.getByRole('button', { name: second, exact: true }),
+    ).toHaveCount(0)
+  },
+)
+
+Then(
+  'the list shows only the European road trip',
+  async function (this: TrKipWorld) {
+    const journal = this.page.getByRole('region', { name: 'Field Journal' })
+    await expect(
+      journal.getByText('London 2025', { exact: true }),
+    ).toBeVisible()
+    await expect(journal.getByText('Japan 2026', { exact: true })).toHaveCount(
+      0,
+    )
+    await expect(
+      journal.getByText('California 2027', { exact: true }),
+    ).toHaveCount(0)
+  },
+)
+
+Then(
+  'the {string} row is highlighted and scrolled into view inside the card',
+  async function (this: TrKipWorld, label: string) {
+    const tripId = tripIdForLabel(label)
+    const row = this.page.locator(`[data-trip-id="${tripId}"]`)
+    const list = this.page.locator('.field-journal__list')
+    await expect(row).toHaveClass(/field-journal__row--active/)
+    await expect
+      .poll(async () => {
+        const rowBox = await row.boundingBox()
+        const listBox = await list.boundingBox()
+        if (!rowBox || !listBox) return false
+        return (
+          rowBox.y >= listBox.y &&
+          rowBox.y + rowBox.height <= listBox.y + listBox.height
+        )
+      })
+      .toBe(true)
+  },
+)
+
+Then(
+  'the card appears at the dragged position',
+  async function (this: TrKipWorld) {
+    const expectedX = stateFor(this).draggedJournalX
+    if (expectedX === undefined)
+      throw new Error('No dragged position was recorded')
+    const box = await this.page
+      .getByRole('region', { name: 'Field Journal' })
+      .boundingBox()
+    if (!box) throw new Error('Field Journal has no dimensions after reload')
+    expect(Math.abs(box.x - expectedX)).toBeLessThanOrEqual(2)
+  },
+)

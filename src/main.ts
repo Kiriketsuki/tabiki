@@ -15,7 +15,9 @@ import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import './styles/tokens.css'
 import './styles/base.css'
 
-async function provideDatabase(app: ReturnType<typeof createApp>): Promise<void> {
+async function provideDatabase(
+  app: ReturnType<typeof createApp>,
+): Promise<void> {
   // E2E test hook — Playwright injects a mock in-memory DB via window.__e2e_db__
   // before any page scripts run, allowing full UI testing without real OPFS/wa-sqlite.
   const e2eDb = (window as unknown as Record<string, unknown>)['__e2e_db__'] as

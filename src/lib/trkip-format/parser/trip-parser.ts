@@ -82,7 +82,9 @@ export function parseTrip(
     end_date: fm.data.end_date as string,
     home_currency: fm.data.home_currency as string,
     destinations: fm.data.destinations as Trip['destinations'],
-    ...(fm.data.budget !== undefined ? { budget: fm.data.budget as TrkipBudgetPlan } : {}),
+    ...(fm.data.budget !== undefined
+      ? { budget: fm.data.budget as TrkipBudgetPlan }
+      : {}),
     body: fm.body,
   }
 
