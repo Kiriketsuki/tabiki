@@ -5,7 +5,7 @@
 ![Unit Tests](https://github.com/Kiriketsuki/trKip-planner/actions/workflows/ci-unit.yml/badge.svg?branch=main)
 ![BDD Tests](https://github.com/Kiriketsuki/trKip-planner/actions/workflows/ci-bdd.yml/badge.svg?branch=main)
 ![E2E Tests](https://github.com/Kiriketsuki/trKip-planner/actions/workflows/ci-e2e.yml/badge.svg?branch=main)
-![Version](https://img.shields.io/badge/version-26.7.0.1-blue)
+![Version](https://img.shields.io/badge/version-26.7.0.2-blue)
 
 An offline-first trip-planning PWA built around the `.trkip` interchange
 format: Obsidian-compatible Markdown with YAML frontmatter. Core trip data stays
