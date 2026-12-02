@@ -151,10 +151,10 @@ function dayActionLabel(day: PersistedDay): string {
 
 <template>
   <Transition
-    enter-active-class="transition duration-200 ease-out"
+    enter-active-class="transition duration-(--motion-panel) ease-(--ease-enter)"
     enter-from-class="translate-y-4 opacity-0"
     enter-to-class="translate-y-0 opacity-100"
-    leave-active-class="transition duration-150 ease-in"
+    leave-active-class="transition duration-(--motion-feedback) ease-(--ease-exit)"
     leave-from-class="translate-y-0 opacity-100"
     leave-to-class="translate-y-4 opacity-0"
   >

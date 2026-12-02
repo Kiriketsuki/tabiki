@@ -38,3 +38,12 @@ svg {
   flex-shrink: 0;
 }
 </style>
+<style>
+@media (prefers-reduced-motion: no-preference) {
+  .icon-trigger:is(:hover, :focus-visible) .kim-compass-0,
+  svg:hover .kim-compass-0 {
+    animation-duration: var(--motion-reveal);
+    animation-timing-function: var(--ease-enter);
+  }
+}
+</style>

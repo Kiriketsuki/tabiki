@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cameraDuration } from '@/shared/motion'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import {
   computed,
@@ -344,7 +345,8 @@ function buildPreviewElement(): HTMLElement {
     border: '2px solid rgba(255,255,255,0.9)',
     boxShadow: '0 2px 4px rgba(0,0,0,0.25)',
     pointerEvents: 'none',
-    animation: 'trkipPinPulse 1.2s ease-in-out infinite',
+    animation:
+      'trkipPinPulse var(--motion-pulse) var(--ease-standard) infinite',
   } as CSSStyleDeclaration)
   return el
 }
@@ -571,7 +573,7 @@ function handleSelectResult(pinId: string): void {
     mapInstance.value.flyTo({
       center: [pin.location.lng, pin.location.lat],
       zoom: Math.max(mapInstance.value.getZoom(), 15),
-      duration: 800,
+      duration: cameraDuration('travel'),
     })
   }
 
@@ -905,8 +907,8 @@ usePoiLayer({
         @search="handlePoiSearch"
         @clear="clearPoiSearch"
         @select-result="handleSelectResult"
-        @zoom-in="mapInstance?.zoomIn()"
-        @zoom-out="mapInstance?.zoomOut()"
+        @zoom-in="mapInstance?.zoomIn({ duration: cameraDuration('orient') })"
+        @zoom-out="mapInstance?.zoomOut({ duration: cameraDuration('orient') })"
       />
       <CompassRosette :map="mapInstance" :size="44" />
     </div>
@@ -1144,6 +1146,8 @@ usePoiLayer({
 <style scoped>
 .trip-map-surface__right-rail {
   position: absolute;
+  width: min(92vw, 22rem);
+  max-width: calc(100% - 32px);
   top: 16px;
   right: 16px;
   bottom: 16px;
@@ -1154,6 +1158,12 @@ usePoiLayer({
   gap: 12px;
   pointer-events: none;
   overflow: hidden;
+}
+
+/* Anchor north reset above the expandable layer panel. */
+.trip-map-surface__right-rail > :deep(.compass-rosette) {
+  order: -1;
+  flex: none;
 }
 
 .trip-map-surface__right-rail > * {

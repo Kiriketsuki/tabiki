@@ -352,8 +352,8 @@ function confirmAddDestination(): void {
   color: var(--color-ink);
   outline: none;
   transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
+    border-color var(--motion-feedback),
+    box-shadow var(--motion-feedback);
 }
 
 .form-input:focus {
@@ -396,8 +396,8 @@ function confirmAddDestination(): void {
   font-size: var(--text-xs);
   cursor: pointer;
   transition:
-    color 0.15s,
-    background 0.15s;
+    color var(--motion-feedback),
+    background var(--motion-feedback);
 }
 
 .remove-btn:hover {
@@ -414,7 +414,7 @@ function confirmAddDestination(): void {
   font-family: var(--font-body);
   font-size: var(--text-sm);
   cursor: pointer;
-  transition: opacity 0.15s;
+  transition: opacity var(--motion-feedback);
 }
 
 .btn-primary:disabled {
@@ -431,7 +431,7 @@ function confirmAddDestination(): void {
   font-family: var(--font-body);
   font-size: var(--text-sm);
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background var(--motion-feedback);
 }
 
 .btn-secondary:hover {

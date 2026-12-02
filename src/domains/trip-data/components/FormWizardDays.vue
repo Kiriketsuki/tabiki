@@ -175,8 +175,8 @@ function handleCityBackspace(index: number, event: KeyboardEvent): void {
   color: var(--color-ink);
   outline: none;
   transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
+    border-color var(--motion-feedback),
+    box-shadow var(--motion-feedback);
 }
 
 .form-input:focus {
@@ -231,8 +231,8 @@ function handleCityBackspace(index: number, event: KeyboardEvent): void {
   color: var(--color-ink-dim);
   cursor: pointer;
   transition:
-    color 0.15s,
-    background 0.15s;
+    color var(--motion-feedback),
+    background var(--motion-feedback);
 }
 
 .remove-day-btn:hover {
@@ -252,8 +252,8 @@ function handleCityBackspace(index: number, event: KeyboardEvent): void {
   cursor: text;
   min-height: 38px;
   transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
+    border-color var(--motion-feedback),
+    box-shadow var(--motion-feedback);
 }
 
 .tag-input-container:focus-within {
@@ -285,7 +285,7 @@ function handleCityBackspace(index: number, event: KeyboardEvent): void {
   padding: 0;
   line-height: 1;
   opacity: 0.7;
-  transition: opacity 0.1s;
+  transition: opacity var(--motion-feedback);
 }
 
 .city-tag-remove:hover {
@@ -333,9 +333,9 @@ function handleCityBackspace(index: number, event: KeyboardEvent): void {
   cursor: pointer;
   justify-content: center;
   transition:
-    border-color 0.15s,
-    color 0.15s,
-    background 0.15s;
+    border-color var(--motion-feedback),
+    color var(--motion-feedback),
+    background var(--motion-feedback);
 }
 
 .add-day-btn:hover {

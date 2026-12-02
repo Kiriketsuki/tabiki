@@ -208,8 +208,8 @@ const guidedPlanningOptions = [
   border-radius: var(--radius-stamp);
   cursor: pointer;
   transition:
-    background 150ms ease,
-    color 150ms ease;
+    background var(--motion-feedback) var(--ease-standard),
+    color var(--motion-feedback) var(--ease-standard);
   min-height: 36px;
 }
 

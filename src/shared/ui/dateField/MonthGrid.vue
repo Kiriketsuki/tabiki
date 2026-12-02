@@ -220,9 +220,9 @@ function isBeforeMin(date: Date): boolean {
   font: inherit;
   cursor: pointer;
   transition:
-    border-color 160ms ease,
-    background 160ms ease,
-    color 160ms ease;
+    border-color var(--motion-feedback) var(--ease-standard),
+    background var(--motion-feedback) var(--ease-standard),
+    color var(--motion-feedback) var(--ease-standard);
 }
 
 .month-grid__day:hover:not(:disabled) {

@@ -38,7 +38,7 @@ function typeBg(type: string): string {
 
 <template>
   <div
-    class="flex cursor-pointer items-center gap-[var(--space-2)] rounded-[var(--radius-paper)] p-[var(--space-3)] transition-all duration-200 ease-in-out select-none"
+    class="flex cursor-pointer items-center gap-[var(--space-2)] rounded-[var(--radius-paper)] p-[var(--space-3)] transition-all duration-(--motion-panel) ease-(--ease-standard) select-none"
     :style="{
       opacity: props.kept ? 1 : 0.4,
       background: props.kept ? typeBg(props.item.type) : 'transparent',
@@ -123,7 +123,7 @@ function typeBg(type: string): string {
 
     <!-- Toggle switch -->
     <button
-      class="shrink-0 flex h-5 w-9 items-center rounded-full transition-colors duration-200"
+      class="shrink-0 flex h-5 w-9 items-center rounded-full transition-colors duration-(--motion-panel)"
       :style="{
         background: props.kept
           ? 'var(--color-accent-primary)'
@@ -134,7 +134,7 @@ function typeBg(type: string): string {
       @click.stop="emit('toggle')"
     >
       <span
-        class="block size-4 rounded-full bg-white shadow-sm transition-transform duration-200"
+        class="block size-4 rounded-full bg-white shadow-sm transition-transform duration-(--motion-panel)"
         :style="{
           transform: props.kept ? 'translateX(18px)' : 'translateX(2px)',
         }"

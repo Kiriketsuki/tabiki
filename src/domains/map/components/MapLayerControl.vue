@@ -558,9 +558,16 @@ useDismissibleOverlay({
 .map-control-pill-enter-active,
 .map-control-pill-leave-active {
   transition:
-    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 140ms ease;
+    transform var(--motion-panel) var(--ease-standard),
+    opacity var(--motion-feedback) var(--ease-standard);
   transform-origin: top right;
+}
+
+.map-control-pill-leave-active {
+  position: absolute;
+  top: 56px;
+  right: 0;
+  pointer-events: none;
 }
 
 .map-control-pill-enter-from,

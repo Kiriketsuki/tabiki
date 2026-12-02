@@ -135,7 +135,7 @@ async function onApplyMerge(
       <button
         v-if="showBack"
         type="button"
-        class="transition-colors duration-200"
+        class="transition-colors duration-(--motion-panel)"
         style="
           padding: var(--space-2) var(--space-4);
           border-radius: var(--radius-stamp);
@@ -157,7 +157,7 @@ async function onApplyMerge(
         v-if="flow.step.value === 2"
         type="button"
         :disabled="!flow.canAdvance.value"
-        class="transition-colors duration-200"
+        class="transition-colors duration-(--motion-panel)"
         style="
           padding: var(--space-2) var(--space-6);
           border-radius: var(--radius-stamp);
@@ -181,7 +181,7 @@ async function onApplyMerge(
         v-else-if="flow.step.value === 1"
         type="button"
         :disabled="!flow.canAdvance.value"
-        class="transition-colors duration-200"
+        class="transition-colors duration-(--motion-panel)"
         style="
           padding: var(--space-2) var(--space-6);
           border-radius: var(--radius-stamp);
@@ -210,8 +210,8 @@ async function onApplyMerge(
 .slide-enter-active,
 .slide-leave-active {
   transition:
-    opacity 0.2s ease,
-    transform 0.2s ease;
+    opacity var(--motion-panel) var(--ease-standard),
+    transform var(--motion-panel) var(--ease-standard);
 }
 .slide-enter-from {
   opacity: 0;

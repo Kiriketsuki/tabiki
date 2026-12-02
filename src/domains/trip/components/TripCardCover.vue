@@ -78,8 +78,8 @@ function countryCodeToFlag(code: string): string {
   color: var(--color-ink);
   cursor: pointer;
   transition:
-    box-shadow 150ms ease,
-    border-color 150ms ease;
+    box-shadow var(--motion-feedback) var(--ease-standard),
+    border-color var(--motion-feedback) var(--ease-standard);
 }
 
 .trip-card-cover:hover {

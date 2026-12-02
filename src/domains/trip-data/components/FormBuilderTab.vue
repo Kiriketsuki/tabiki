@@ -312,8 +312,8 @@ watch(
   font-weight: 600;
   cursor: pointer;
   transition:
-    background 0.15s,
-    color 0.15s;
+    background var(--motion-feedback),
+    color var(--motion-feedback);
   white-space: nowrap;
   background: var(--color-border);
   color: var(--color-ink-dim);
@@ -374,8 +374,8 @@ watch(
   font-weight: 500;
   cursor: pointer;
   transition:
-    opacity 0.15s,
-    background 0.15s;
+    opacity var(--motion-feedback),
+    background var(--motion-feedback);
   border: none;
 }
 
@@ -455,8 +455,8 @@ watch(
   overflow-y: auto;
   padding: var(--space-3);
   transition:
-    filter 0.3s,
-    opacity 0.3s;
+    filter var(--motion-reveal),
+    opacity var(--motion-reveal);
 }
 
 .preview-content--blurred {
@@ -539,7 +539,7 @@ watch(
   font-size: var(--text-xs);
   color: var(--color-ink-dim);
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background var(--motion-feedback);
   margin-top: var(--space-3);
 }
 
@@ -555,7 +555,7 @@ watch(
 
 .toggle-icon {
   font-size: 10px;
-  transition: transform 0.2s;
+  transition: transform var(--motion-panel);
 }
 
 .toggle-icon--open {

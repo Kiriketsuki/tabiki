@@ -113,6 +113,7 @@ function isHighlightedDay(dayNumber: number): boolean {
 }
 
 .day-list__entry--highlighted {
-  animation: day-list-entry-reveal 320ms ease both;
+  animation: day-list-entry-reveal var(--motion-reveal) var(--ease-standard)
+    both;
 }
 </style>

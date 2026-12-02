@@ -337,7 +337,7 @@ function confirm(): void {
 
 .nt-enter,
 .nt-leave {
-  transition: opacity 180ms ease;
+  transition: opacity var(--motion-panel) var(--ease-standard);
 }
 .nt-enter-from,
 .nt-leave-to {
@@ -350,13 +350,13 @@ function confirm(): void {
 
 .nt-panel-enter {
   transition:
-    opacity 220ms ease,
-    transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    opacity var(--motion-panel) var(--ease-standard),
+    transform var(--motion-panel) var(--ease-standard);
 }
 .nt-panel-leave {
   transition:
-    opacity 160ms ease,
-    transform 160ms ease;
+    opacity var(--motion-feedback) var(--ease-standard),
+    transform var(--motion-feedback) var(--ease-standard);
 }
 .nt-panel-enter-from,
 .nt-panel-leave-to {
@@ -372,7 +372,7 @@ function confirm(): void {
 @media (prefers-reduced-motion: reduce) {
   .nt-panel-enter,
   .nt-panel-leave {
-    transition: opacity 150ms ease;
+    transition: opacity var(--motion-feedback) var(--ease-standard);
   }
   .nt-panel-enter-from,
   .nt-panel-leave-to {

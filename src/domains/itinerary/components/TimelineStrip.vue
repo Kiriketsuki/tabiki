@@ -399,7 +399,7 @@ onUnmounted(() => {
     @mouseleave="visibility.setHovered(false)"
   >
     <section
-      class="overflow-hidden rounded-[2rem] border border-white/70 bg-[linear-gradient(180deg,rgba(15,23,42,0.02),rgba(255,255,255,0.96)_12%,rgba(255,255,255,0.94)_100%)] shadow-[0_24px_70px_rgba(15,23,42,0.18)] ring-1 ring-slate-900/6 backdrop-blur-xl transition-transform duration-300"
+      class="overflow-hidden rounded-[2rem] border border-white/70 bg-[linear-gradient(180deg,rgba(15,23,42,0.02),rgba(255,255,255,0.96)_12%,rgba(255,255,255,0.94)_100%)] shadow-[0_24px_70px_rgba(15,23,42,0.18)] ring-1 ring-slate-900/6 backdrop-blur-xl transition-transform duration-(--motion-panel)"
       :style="{ transform: stripTransform }"
     >
       <div class="flex justify-center pt-1">

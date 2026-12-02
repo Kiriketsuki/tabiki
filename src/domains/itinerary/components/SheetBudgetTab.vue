@@ -232,7 +232,7 @@ const headProgressColor = computed(() =>
 
 .budget-tab__bar-fill {
   height: 100%;
-  transition: width 200ms linear;
+  transition: width var(--motion-panel) var(--ease-linear);
 }
 
 .budget-tab__warn {
@@ -298,7 +298,7 @@ const headProgressColor = computed(() =>
 
 .budget-tab__cat-fill {
   height: 100%;
-  transition: width 200ms linear;
+  transition: width var(--motion-panel) var(--ease-linear);
 }
 
 .budget-tab__empty {

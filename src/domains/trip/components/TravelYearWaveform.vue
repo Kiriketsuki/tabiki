@@ -308,10 +308,10 @@ const yearLabels = computed(() => {
   cursor: pointer;
   border-radius: 999px;
   transition:
-    transform 160ms ease,
-    box-shadow 160ms ease,
-    background-color 160ms ease,
-    border-color 160ms ease;
+    transform var(--motion-feedback) var(--ease-standard),
+    box-shadow var(--motion-feedback) var(--ease-standard),
+    background-color var(--motion-feedback) var(--ease-standard),
+    border-color var(--motion-feedback) var(--ease-standard);
 }
 
 .waveform__icon-btn:hover {
@@ -348,7 +348,7 @@ const yearLabels = computed(() => {
 .waveform__collapse {
   display: grid;
   grid-template-rows: 1fr;
-  transition: grid-template-rows 220ms ease;
+  transition: grid-template-rows var(--motion-panel) var(--ease-standard);
 }
 
 .waveform--minimized .waveform__collapse {

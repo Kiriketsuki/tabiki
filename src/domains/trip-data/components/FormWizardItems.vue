@@ -393,8 +393,8 @@ function confirmAddItem(dayIndex: number): void {
   color: var(--color-ink);
   outline: none;
   transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
+    border-color var(--motion-feedback),
+    box-shadow var(--motion-feedback);
 }
 
 .form-input:focus {
@@ -437,7 +437,7 @@ function confirmAddItem(dayIndex: number): void {
   border: none;
   cursor: pointer;
   text-align: left;
-  transition: background 0.15s;
+  transition: background var(--motion-feedback);
 }
 
 .day-section-header:hover {
@@ -476,7 +476,7 @@ function confirmAddItem(dayIndex: number): void {
 
 .chevron {
   color: var(--color-ink-dim);
-  transition: transform 0.2s;
+  transition: transform var(--motion-panel);
   flex-shrink: 0;
 }
 
@@ -502,7 +502,7 @@ function confirmAddItem(dayIndex: number): void {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-paper);
   padding: var(--space-2) var(--space-3);
-  transition: opacity 0.3s;
+  transition: opacity var(--motion-reveal);
 }
 
 .item-card--blurred {
@@ -591,7 +591,7 @@ function confirmAddItem(dayIndex: number): void {
   cursor: pointer;
   padding: 2px;
   border-radius: var(--radius-stamp);
-  transition: color 0.15s;
+  transition: color var(--motion-feedback);
   flex-shrink: 0;
 }
 
@@ -612,7 +612,7 @@ function confirmAddItem(dayIndex: number): void {
 
 @media (prefers-reduced-motion: no-preference) {
   .add-item-form--animated {
-    animation: form-pop-in 0.3s ease-out;
+    animation: form-pop-in var(--motion-reveal) var(--ease-enter);
   }
 }
 
@@ -647,9 +647,9 @@ function confirmAddItem(dayIndex: number): void {
   color: var(--color-ink-dim);
   cursor: pointer;
   transition:
-    border-color 0.15s,
-    color 0.15s,
-    background 0.15s;
+    border-color var(--motion-feedback),
+    color var(--motion-feedback),
+    background var(--motion-feedback);
   text-align: center;
 }
 
@@ -677,7 +677,7 @@ function confirmAddItem(dayIndex: number): void {
   font-size: var(--text-sm);
   cursor: pointer;
   font-weight: 500;
-  transition: opacity 0.15s;
+  transition: opacity var(--motion-feedback);
 }
 
 .btn-primary:disabled {
@@ -694,7 +694,7 @@ function confirmAddItem(dayIndex: number): void {
   font-family: var(--font-body);
   font-size: var(--text-sm);
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background var(--motion-feedback);
 }
 
 .btn-ghost:hover {

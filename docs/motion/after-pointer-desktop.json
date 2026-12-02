@@ -1,0 +1,352 @@
+[
+  {
+    "action": "compass hover",
+    "first": 0.9699999988079071,
+    "settled": 245.59999999403954,
+    "shift": 0,
+    "fps": 114.843525693946
+  },
+  {
+    "action": "press menu",
+    "first": 2.705000013113022,
+    "settled": 2.705000013113022,
+    "shift": 0,
+    "fps": 181.69147294485393
+  },
+  {
+    "action": "keyboard focus",
+    "first": 7.004999995231628,
+    "settled": 245.74000000953674,
+    "shift": 0,
+    "fps": 182.04715769306833
+  },
+  {
+    "action": "pin to journal row",
+    "first": 0.6299999952316284,
+    "settled": 445.5949999988079,
+    "shift": 0,
+    "fps": 181.6415325444267
+  },
+  {
+    "action": "loading trips",
+    "first": 43.0450000166893,
+    "settled": 234.96000000834465,
+    "shift": 0.006771398096908758,
+    "fps": 176.56000052486047
+  },
+  {
+    "action": "compass hover",
+    "first": 11.634999990463257,
+    "settled": 238.95500001311302,
+    "shift": 0,
+    "fps": 182.58981444873257
+  },
+  {
+    "action": "press menu",
+    "first": 0.4350000023841858,
+    "settled": 0.4350000023841858,
+    "shift": 0,
+    "fps": 182.6551643322397
+  },
+  {
+    "action": "keyboard focus",
+    "first": 7.9000000059604645,
+    "settled": 239.86500000953674,
+    "shift": 0,
+    "fps": 182.10619534821774
+  },
+  {
+    "action": "pin to journal row",
+    "first": 0.6749999821186066,
+    "settled": 0.6749999821186066,
+    "shift": 0,
+    "fps": 182.3518391361364
+  },
+  {
+    "action": "loading trips",
+    "first": 45.14999997615814,
+    "settled": 236.57499998807907,
+    "shift": 0.006790804647647141,
+    "fps": 178.68014929916487
+  },
+  {
+    "action": "compass hover",
+    "first": 6.215000003576279,
+    "settled": 233.4200000166893,
+    "shift": 0,
+    "fps": 182.47262910454668
+  },
+  {
+    "action": "press menu",
+    "first": 4.439999997615814,
+    "settled": 4.439999997615814,
+    "shift": 0,
+    "fps": 180.50318352685474
+  },
+  {
+    "action": "keyboard focus",
+    "first": 3.560000002384186,
+    "settled": 236.92999997735023,
+    "shift": 0,
+    "fps": 180.87887310945956
+  },
+  {
+    "action": "pin to journal row",
+    "first": 0.5250000059604645,
+    "settled": 441.99000000953674,
+    "shift": 0,
+    "fps": 183.02934854135665
+  },
+  {
+    "action": "loading trips",
+    "first": 52.45000001788139,
+    "settled": 245.29000002145767,
+    "shift": 0.006798429244764873,
+    "fps": 180.91361374713952
+  },
+  {
+    "action": "compass hover",
+    "first": 11.66499999165535,
+    "settled": 238.96000000834465,
+    "shift": 0,
+    "fps": 182.5762996214372
+  },
+  {
+    "action": "press menu",
+    "first": 4.245000004768372,
+    "settled": 4.245000004768372,
+    "shift": 0,
+    "fps": 180.57908993299048
+  },
+  {
+    "action": "keyboard focus",
+    "first": 4.03999999165535,
+    "settled": 237.4350000023842,
+    "shift": 0,
+    "fps": 180.66400207993945
+  },
+  {
+    "action": "pin to journal row",
+    "first": 0.4749999940395355,
+    "settled": 0.4749999940395355,
+    "shift": 0,
+    "fps": 183.9057607258734
+  },
+  {
+    "action": "loading trips",
+    "first": 72.3449999988079,
+    "settled": 262.02000001072884,
+    "shift": 0.0067802952561031825,
+    "fps": 180.15869862175575
+  },
+  {
+    "action": "compass hover",
+    "first": 11.714999973773956,
+    "settled": 238.9350000023842,
+    "shift": 0,
+    "fps": 182.47490971024737
+  },
+  {
+    "action": "press menu",
+    "first": 1.655000001192093,
+    "settled": 1.655000001192093,
+    "shift": 0,
+    "fps": 181.92693017428846
+  },
+  {
+    "action": "keyboard focus",
+    "first": 4.615000009536743,
+    "settled": 237.99000000953674,
+    "shift": 0,
+    "fps": 182.87860815197732
+  },
+  {
+    "action": "pin to journal row",
+    "first": 0.5499999821186066,
+    "settled": 441.4350000023842,
+    "shift": 0,
+    "fps": 178.9957062353157
+  },
+  {
+    "action": "loading trips",
+    "first": 58.00999999046326,
+    "settled": 247.1899999976158,
+    "shift": 0.006807477099676356,
+    "fps": 179.58814452218124
+  },
+  {
+    "action": "compass hover",
+    "first": 11.699999988079071,
+    "settled": 238.92999997735023,
+    "shift": 0,
+    "fps": 182.45925487907155
+  },
+  {
+    "action": "press menu",
+    "first": 1.3400000035762787,
+    "settled": 1.3400000035762787,
+    "shift": 0,
+    "fps": 181.88840025468568
+  },
+  {
+    "action": "keyboard focus",
+    "first": 1.7150000035762787,
+    "settled": 235.09000000357628,
+    "shift": 0,
+    "fps": 181.70730189332426
+  },
+  {
+    "action": "pin to journal row",
+    "first": 0.5049999952316284,
+    "settled": 0.5049999952316284,
+    "shift": 0,
+    "fps": 182.43158815172467
+  },
+  {
+    "action": "loading trips",
+    "first": 36.3299999833107,
+    "settled": 226.13499999046326,
+    "shift": 0.006795292163320364,
+    "fps": 179.46280799359818
+  },
+  {
+    "action": "compass hover",
+    "first": 11.715000003576279,
+    "settled": 239.0600000023842,
+    "shift": 0,
+    "fps": 182.49543760481393
+  },
+  {
+    "action": "press menu",
+    "first": 1.8100000023841858,
+    "settled": 1.8100000023841858,
+    "shift": 0,
+    "fps": 181.67338609650946
+  },
+  {
+    "action": "keyboard focus",
+    "first": 0.7899999916553497,
+    "settled": 234.1449999809265,
+    "shift": 0,
+    "fps": 182.13572855104002
+  },
+  {
+    "action": "pin to journal row",
+    "first": 0.4699999988079071,
+    "settled": 440.6350000202656,
+    "shift": 0,
+    "fps": 183.57828226088068
+  },
+  {
+    "action": "loading trips",
+    "first": 36.86500000953674,
+    "settled": 228.9200000166893,
+    "shift": 0.006797780940889165,
+    "fps": 179.3864981768056
+  },
+  {
+    "action": "compass hover",
+    "first": 11.715000003576279,
+    "settled": 238.98500001430511,
+    "shift": 0,
+    "fps": 182.54477279448957
+  },
+  {
+    "action": "press menu",
+    "first": 0.6099999845027924,
+    "settled": 0.6099999845027924,
+    "shift": 0,
+    "fps": 182.21528861154445
+  },
+  {
+    "action": "keyboard focus",
+    "first": 1.1100000143051147,
+    "settled": 234.47500002384186,
+    "shift": 0,
+    "fps": 181.9904268027827
+  },
+  {
+    "action": "pin to journal row",
+    "first": 4.875,
+    "settled": 4.875,
+    "shift": 0,
+    "fps": 180.29365638854227
+  },
+  {
+    "action": "loading trips",
+    "first": 72.92500001192093,
+    "settled": 261.6350000202656,
+    "shift": 0.006805170071239496,
+    "fps": 180
+  },
+  {
+    "action": "compass hover",
+    "first": 11.73999997973442,
+    "settled": 238.9399999976158,
+    "shift": 0,
+    "fps": 182.56729085694846
+  },
+  {
+    "action": "press menu",
+    "first": 0.804999977350235,
+    "settled": 0.804999977350235,
+    "shift": 0,
+    "fps": 182.12664039045623
+  },
+  {
+    "action": "keyboard focus",
+    "first": 5.435000002384186,
+    "settled": 238.80500000715256,
+    "shift": 0,
+    "fps": 182.52676236237423
+  },
+  {
+    "action": "pin to journal row",
+    "first": 0.4349999725818634,
+    "settled": 444.0049999952316,
+    "shift": 0,
+    "fps": 182.25551800555988
+  },
+  {
+    "action": "loading trips",
+    "first": 36.92499998211861,
+    "settled": 228.73999997973442,
+    "shift": 0.006801190344623411,
+    "fps": 179.34836759914842
+  },
+  {
+    "action": "compass hover",
+    "first": 11.649999976158142,
+    "settled": 238.8449999988079,
+    "shift": 0,
+    "fps": 182.6191034373034
+  },
+  {
+    "action": "press menu",
+    "first": 1.895000010728836,
+    "settled": 1.895000010728836,
+    "shift": 0,
+    "fps": 181.63948294467764
+  },
+  {
+    "action": "keyboard focus",
+    "first": 4.6500000059604645,
+    "settled": 238.0450000166893,
+    "shift": 0,
+    "fps": 180.39167232433326
+  },
+  {
+    "action": "pin to journal row",
+    "first": 4.979999989271164,
+    "settled": 4.979999989271164,
+    "shift": 0,
+    "fps": 180.2580406224444
+  },
+  {
+    "action": "loading trips",
+    "first": 51.33499997854233,
+    "settled": 239.70999997854233,
+    "shift": 0.006795462149160878,
+    "fps": 179.84892690254532
+  }
+]

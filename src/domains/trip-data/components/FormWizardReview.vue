@@ -494,8 +494,8 @@ function formatDate(dateStr: string): string {
   font-weight: 600;
   cursor: pointer;
   transition:
-    opacity 0.15s,
-    transform 0.1s;
+    opacity var(--motion-feedback),
+    transform var(--motion-feedback);
 }
 
 .import-btn:hover {

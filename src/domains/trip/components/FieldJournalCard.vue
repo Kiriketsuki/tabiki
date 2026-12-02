@@ -368,10 +368,10 @@ function statusDot(trip: PersistedTrip): string {
   max-height: 70vh;
   opacity: 1;
   transition:
-    max-height 220ms ease,
-    padding-top 220ms ease,
-    padding-bottom 220ms ease,
-    opacity 160ms ease;
+    max-height var(--motion-panel) var(--ease-standard),
+    padding-top var(--motion-panel) var(--ease-standard),
+    padding-bottom var(--motion-panel) var(--ease-standard),
+    opacity var(--motion-feedback) var(--ease-standard);
 }
 
 .field-journal--collapsed .field-journal__body {
@@ -398,9 +398,9 @@ function statusDot(trip: PersistedTrip): string {
   border-radius: 2px;
   cursor: pointer;
   transition:
-    background 150ms ease,
-    color 150ms ease,
-    border-color 150ms ease;
+    background var(--motion-feedback) var(--ease-standard),
+    color var(--motion-feedback) var(--ease-standard),
+    border-color var(--motion-feedback) var(--ease-standard);
   min-height: 44px;
 }
 

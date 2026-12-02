@@ -232,8 +232,8 @@ const onNotes = (event: Event) => {
   justify-content: center;
   cursor: pointer;
   transition:
-    color 120ms ease,
-    border-color 120ms ease;
+    color var(--motion-feedback) var(--ease-standard),
+    border-color var(--motion-feedback) var(--ease-standard);
 }
 
 .inline-editor__chevron:hover,
@@ -310,9 +310,9 @@ const onNotes = (event: Event) => {
   cursor: pointer;
   text-transform: capitalize;
   transition:
-    color 120ms ease,
-    border-color 120ms ease,
-    background 120ms ease;
+    color var(--motion-feedback) var(--ease-standard),
+    border-color var(--motion-feedback) var(--ease-standard),
+    background var(--motion-feedback) var(--ease-standard);
 }
 
 .inline-editor__chip:hover {

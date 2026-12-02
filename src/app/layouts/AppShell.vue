@@ -165,8 +165,14 @@ async function onModalSubmit(payload: {
 .slide-right-enter-active,
 .slide-right-leave-active {
   transition:
-    transform 220ms cubic-bezier(0.4, 0, 0.2, 1),
-    opacity 220ms ease;
+    transform var(--motion-panel) var(--ease-standard),
+    opacity var(--motion-panel) var(--ease-standard);
+}
+
+.slide-left-leave-active,
+.slide-right-leave-active {
+  transition-duration: var(--motion-exit);
+  transition-timing-function: var(--ease-exit);
 }
 
 .slide-left-enter-from {
@@ -196,7 +202,7 @@ async function onModalSubmit(payload: {
   .slide-left-leave-active,
   .slide-right-enter-active,
   .slide-right-leave-active {
-    transition: opacity 150ms ease;
+    transition: opacity var(--motion-feedback) var(--ease-standard);
     transform: none !important;
   }
 }
@@ -247,7 +253,7 @@ async function onModalSubmit(payload: {
   padding: 10px 4px;
   text-decoration: none;
   color: var(--color-ink-dim);
-  transition: color 150ms ease;
+  transition: color var(--motion-feedback) var(--ease-standard);
   min-height: 60px;
   -webkit-tap-highlight-color: transparent;
 }

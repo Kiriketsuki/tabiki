@@ -53,7 +53,7 @@ const expanded = ref(false)
       </span>
       <span
         aria-hidden="true"
-        class="shrink-0 transition-transform duration-150"
+        class="shrink-0 transition-transform duration-(--motion-feedback)"
         :style="{ transform: expanded ? 'rotate(180deg)' : 'none' }"
         ><FieldIcon name="down"
       /></span>

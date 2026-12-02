@@ -188,7 +188,7 @@ defineExpose({ close })
   cursor: pointer;
   pointer-events: auto;
   z-index: 2;
-  transition: transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform var(--motion-reveal) var(--ease-spring);
 }
 
 .radial-fab__button svg {
@@ -219,7 +219,7 @@ defineExpose({ close })
     #000 var(--rfab-sweep),
     transparent 0
   );
-  transition: --rfab-sweep 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: --rfab-sweep var(--motion-reveal) var(--ease-enter);
   z-index: 1;
 }
 
@@ -241,7 +241,7 @@ defineExpose({ close })
   stroke: var(--color-border);
   stroke-width: 0.6;
   cursor: pointer;
-  transition: fill 160ms ease;
+  transition: fill var(--motion-feedback) var(--ease-standard);
   outline: none;
 }
 
@@ -280,7 +280,7 @@ defineExpose({ close })
 
 @media (prefers-reduced-motion: reduce) {
   .radial-fab__radial {
-    transition: opacity 180ms ease;
+    transition: opacity var(--motion-panel) var(--ease-standard);
     -webkit-mask-image: none;
     mask-image: none;
     opacity: 0;
@@ -289,7 +289,7 @@ defineExpose({ close })
     opacity: 1;
   }
   .radial-fab__button {
-    transition: transform 180ms ease;
+    transition: transform var(--motion-panel) var(--ease-standard);
   }
 }
 </style>

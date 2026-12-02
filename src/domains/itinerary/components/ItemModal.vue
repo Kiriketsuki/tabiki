@@ -578,10 +578,18 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
               >
               <input
                 v-model="formTimeEnd"
+                :aria-invalid="Boolean(formErrors['timeEnd'])"
+                :aria-describedby="
+                  formErrors['timeEnd'] ? 'item-time-end-error' : undefined
+                "
                 type="time"
                 class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 focus:border-indigo-400 focus:outline-none"
               />
-              <p v-if="formErrors['timeEnd']" class="mt-1 text-xs text-red-500">
+              <p
+                id="item-time-end-error"
+                aria-live="polite"
+                class="mt-1 min-h-[2lh] text-xs text-red-500"
+              >
                 {{ formErrors['timeEnd'] }}
               </p>
             </div>
@@ -702,8 +710,8 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
 .modal-fade-enter-active,
 .modal-fade-leave-active {
   transition:
-    opacity 200ms ease-out,
-    transform 200ms ease-out;
+    opacity var(--motion-panel) var(--ease-enter),
+    transform var(--motion-panel) var(--ease-enter);
 }
 
 .modal-fade-enter-from,
