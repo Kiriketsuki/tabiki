@@ -7,8 +7,10 @@ export function prefersReducedMotion(): boolean {
 
 export function cameraDuration(kind: 'travel' | 'orient'): number {
   if (prefersReducedMotion()) return 0
-  const value = getComputedStyle(document.documentElement).getPropertyValue(
-    `--motion-camera-${kind}`,
-  )
-  return Number.parseFloat(value) || 0
+  const value = getComputedStyle(document.documentElement)
+    .getPropertyValue(`--motion-camera-${kind}`)
+    .trim()
+  const duration = Number.parseFloat(value)
+  if (!Number.isFinite(duration)) return 0
+  return value.endsWith('ms') ? duration : duration * 1000
 }

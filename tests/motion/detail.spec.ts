@@ -99,6 +99,14 @@ for (const [device, width, height] of [
         )
       }
     }
+    for (const zoom of rows.filter((row) =>
+      row.action.startsWith('camera zoom'),
+    )) {
+      expect(zoom.first).not.toBeNull()
+      // An accidentally near-zero duration looks fast but removes the spatial cue.
+      if (phase === 'reduced') expect(zoom.settled).toBeLessThan(100)
+      else expect(zoom.settled).toBeGreaterThan(100)
+    }
     writeFileSync(
       'docs/motion/' + phase + '-detail-' + device + '.json',
       JSON.stringify(rows, null, 2),

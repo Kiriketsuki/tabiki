@@ -57,6 +57,8 @@ The phone map-tools panel originally displaced its rail as it expanded. Chromium
 
 The delayed-load case favors early feedback. On the phone, the median time to the loading indicator fell from 165 ms to 26 ms. The 21-entry journal then replaces the loading state inside the measurement window. Its median raw displacement rose from 0.0007 to 0.0101. These interaction-local values include recent input. Keep the short exit for its earlier acknowledgement and inspect the journal mount separately if evaluating field CLS.
 
+A production-build check also caught camera moves settling in a single frame. CSS minification serialized the 240 ms camera token as 0.24 s. The JavaScript adapter now converts either unit to milliseconds. The unit test covers both forms and the camera benchmark checks that ordinary zoom visibly travels while reduced-motion zoom settles promptly.
+
 The slowest individual frame-cadence sample in each tuned viewport was the first compass hover after loading the extended journal. Desktop recorded 115 callbacks/s in that trial and about 182 at the median. The measurement window includes initial rendering and map work. It does not isolate the compass as the cause. The largest remaining shift occurred while the user dragged the sheet, which intentionally changes the height available to the map and itinerary.
 
 ## Reading the comparisons
