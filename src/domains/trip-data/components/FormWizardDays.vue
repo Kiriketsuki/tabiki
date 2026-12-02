@@ -1,7 +1,8 @@
 <template>
   <div class="space-y-4">
     <div v-if="days.length === 0" class="empty-state">
-      No days added yet. Click "+ Add Day" to start building your itinerary.
+      <FieldIcon name="empty" /> No days added yet. Click "+ Add Day" to start
+      building your itinerary.
     </div>
 
     <div v-for="(day, index) in days" :key="index" class="day-card">
@@ -17,20 +18,7 @@
           :aria-label="`Remove day ${index + 1}`"
           @click="emit('removeDay', index)"
         >
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 14 14"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M2 4h10M5 4V2.5a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 .5.5V4M5.5 6.5v4M8.5 6.5v4M3 4l.7 7a.5.5 0 0 0 .5.5h5.6a.5.5 0 0 0 .5-.5L11 4"
-              stroke="currentColor"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
+          <FieldIcon name="delete" width="14" height="14" />
         </button>
       </div>
 
@@ -63,7 +51,7 @@
               :aria-label="`Remove ${city}`"
               @click.stop="removeCity(index, ci)"
             >
-              ✕
+              <FieldIcon name="close" />
             </button>
           </span>
           <input
@@ -80,13 +68,13 @@
     </div>
 
     <button type="button" class="add-day-btn" @click="emit('addDay')">
-      <span class="add-day-icon">+</span>
-      Add Day
+      <FieldIcon name="add" class="add-day-icon" /> Add Day
     </button>
   </div>
 </template>
 
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref } from 'vue'
 
 interface DayForm {

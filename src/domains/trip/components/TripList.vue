@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
 import TripCardCompact from './TripCardCompact.vue'
 import TripCardCover from './TripCardCover.vue'
@@ -11,9 +12,11 @@ const prefs = usePreferencesStore()
 
 <template>
   <div v-if="trips.length === 0" class="trip-list__empty">
-    <p class="trip-list__empty-title">No trips yet</p>
+    <p class="trip-list__empty-title">
+      <FieldIcon name="empty" /> No trips yet
+    </p>
     <p class="trip-list__empty-subtitle">
-      Create your first trip to get started
+      <FieldIcon name="add" /> Create your first trip to get started
     </p>
   </div>
 

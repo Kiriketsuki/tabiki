@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, nextTick, onScopeDispose, ref, useId, watch } from 'vue'
 import {
   buildMapillaryWebUrl,
@@ -157,7 +158,7 @@ function openWeb(): void {
           aria-label="Close street-level panel"
           @click="emit('close')"
         >
-          Close
+          <FieldIcon name="close" /> Close
         </button>
       </div>
 
@@ -288,7 +289,7 @@ function openWeb(): void {
             class="underline transition-colors hover:text-[color:var(--color-accent-primary)]"
             style="color: var(--color-accent-primary)"
           >
-            Set up in Settings →
+            Set up in Settings <FieldIcon name="next" />
           </a>
         </p>
       </div>

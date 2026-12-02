@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 interface ItemShape {
   id: string
   name: string
@@ -92,7 +93,7 @@ function typeBg(type: string): string {
         <span
           class="rounded-[var(--radius-full)] bg-[color-mix(in_oklch,var(--color-accent-decorative)_15%,transparent)] px-[var(--space-2)] py-px text-[length:var(--text-xs)] text-[var(--color-accent-decorative)] capitalize"
         >
-          {{ props.item.type }}
+          <FieldIcon :name="props.item.type" /> {{ props.item.type }}
         </span>
         <span
           v-if="props.item.category"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import {
   computed,
   inject,
@@ -867,7 +868,7 @@ usePoiLayer({
         aria-label="Cancel pin drop"
         @click="emit('cancelPinDrop')"
       >
-        Cancel
+        <FieldIcon name="close" /> Cancel
       </button>
     </div>
 
@@ -997,12 +998,18 @@ usePoiLayer({
         class="text-[11px] font-semibold uppercase tracking-[0.24em]"
         style="color: var(--color-accent-primary)"
       >
-        Route Thread
+        <FieldIcon name="route" /> Route Thread
       </p>
       <p class="mt-1 font-semibold" style="color: var(--color-ink)">
-        <span
-          style="font-family: var(--font-mono); color: var(--color-pencil)"
-          >{{ selectedRoute.mode }}</span
+        <span style="font-family: var(--font-mono); color: var(--color-pencil)"
+          ><FieldIcon
+            :name="
+              selectedRoute.mode === 'transit'
+                ? 'transport'
+                : selectedRoute.mode
+            "
+          />
+          {{ selectedRoute.mode }}</span
         >
         ·
         <span
@@ -1010,9 +1017,9 @@ usePoiLayer({
           >{{ formatDistance(selectedRoute.distance_m) }}</span
         >
         ·
-        <span
-          style="font-family: var(--font-mono); color: var(--color-pencil)"
-          >{{ formatDuration(selectedRoute.duration_s) }}</span
+        <span style="font-family: var(--font-mono); color: var(--color-pencil)"
+          ><FieldIcon name="clock" />
+          {{ formatDuration(selectedRoute.duration_s) }}</span
         >
       </p>
       <p class="mt-1" style="color: var(--color-ink-dim)">
@@ -1092,7 +1099,7 @@ usePoiLayer({
           "
           @click="downloadTiles"
         >
-          Download Tiles
+          <FieldIcon name="download" /> Download Tiles
         </button>
       </div>
       <p

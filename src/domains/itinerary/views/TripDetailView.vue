@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import {
   computed,
   inject,
@@ -838,6 +839,11 @@ const handleEditSubmit = async (payload: {
           :class="{ 'trip-detail__tab--active': activeTab === tab }"
           @click="setTab(tab)"
         >
+          <FieldIcon
+            :name="
+              { plan: 'journal', bookings: 'booking', budget: 'budget' }[tab]
+            "
+          />
           {{ tab }}
         </button>
       </nav>

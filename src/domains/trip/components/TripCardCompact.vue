@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import type { PersistedTrip } from '@/domains/trip/models/persisted'
 
 const props = defineProps<{
@@ -32,6 +33,15 @@ function formatDateRange(start: string, end: string): string {
     </span>
 
     <span class="trip-card-compact__status" :data-status="props.trip.status">
+      <FieldIcon
+        :name="
+          props.trip.status === 'completed'
+            ? 'check'
+            : props.trip.status === 'active'
+              ? 'active'
+              : 'journal'
+        "
+      />
       {{ props.trip.status }}
     </span>
   </button>

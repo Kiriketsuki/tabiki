@@ -203,7 +203,7 @@
             aria-label="Remove destination"
             @click="emit('removeDestination', i)"
           >
-            ✕
+            <FieldIcon name="close" />
           </button>
         </div>
       </div>
@@ -246,7 +246,7 @@
               class="btn-ghost text-xs"
               @click="cancelAddDestination"
             >
-              Cancel
+              <FieldIcon name="close" /> Cancel
             </button>
             <button
               type="button"
@@ -254,7 +254,7 @@
               :disabled="!newDest.name.trim()"
               @click="confirmAddDestination"
             >
-              Add
+              <FieldIcon name="add" /> Add
             </button>
           </div>
         </div>
@@ -264,6 +264,7 @@
 </template>
 
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref, computed, nextTick } from 'vue'
 import { COMMON_CURRENCIES } from '../../../lib/trkip-format'
 import type {

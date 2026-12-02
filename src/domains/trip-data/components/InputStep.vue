@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref } from 'vue'
 import PasteTab from './PasteTab.vue'
 import UploadTab from './UploadTab.vue'
@@ -64,74 +65,33 @@ function onNext() {
         @click="selectTab(tab.id)"
       >
         <!-- Clipboard icon (paste) -->
-        <svg
+        <FieldIcon
           v-if="tab.id === 'paste'"
-          xmlns="http://www.w3.org/2000/svg"
+          name="paste"
           width="14"
           height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path
-            d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"
-          />
-          <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
-        </svg>
+        />
         <!-- Upload-cloud icon (upload) -->
-        <svg
+        <FieldIcon
           v-else-if="tab.id === 'upload'"
-          xmlns="http://www.w3.org/2000/svg"
+          name="upload"
           width="14"
           height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <polyline points="16 16 12 12 8 16" />
-          <line x1="12" y1="12" x2="12" y2="21" />
-          <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3" />
-        </svg>
+        />
         <!-- Folder icon (drop) -->
-        <svg
+        <FieldIcon
           v-else-if="tab.id === 'drop'"
-          xmlns="http://www.w3.org/2000/svg"
+          name="folder"
           width="14"
           height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path
-            d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"
-          />
-        </svg>
+        />
         <!-- Wrench icon (builder) -->
-        <svg
+        <FieldIcon
           v-else-if="tab.id === 'builder'"
-          xmlns="http://www.w3.org/2000/svg"
+          name="builder"
           width="14"
           height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path
-            d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"
-          />
-        </svg>
+        />
 
         {{ tab.label }}
       </button>
@@ -163,7 +123,7 @@ function onNext() {
         }"
         @click="onNext"
       >
-        Next →
+        <FieldIcon name="next" /> Next
       </button>
     </div>
   </div>

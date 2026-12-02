@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, onMounted, ref } from 'vue'
 import { VueDraggable, type DraggableEvent } from 'vue-draggable-plus'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
@@ -157,7 +158,7 @@ onMounted(() => {
           "
           @click="viewportHighlight.setMode('filter')"
         >
-          Filter Window
+          <FieldIcon name="search" /> Filter Window
         </button>
       </div>
     </header>
@@ -185,7 +186,7 @@ onMounted(() => {
             Empty Window
           </p>
           <h3 class="text-xl font-semibold text-slate-900">
-            No items in this window
+            <FieldIcon name="empty" /> No items in this window
           </h3>
           <p class="text-sm text-slate-600">
             Slide the viewport or switch back to highlight mode to edit days
@@ -331,7 +332,7 @@ onMounted(() => {
                           {{ item.name }}
                         </div>
                         <div class="mt-1 text-xs capitalize text-slate-500">
-                          {{ item.type }}
+                          <FieldIcon :name="item.type" /> {{ item.type }}
                         </div>
                       </div>
                     </button>
@@ -343,7 +344,7 @@ onMounted(() => {
                 v-else
                 class="rounded-2xl border border-dashed border-slate-200 bg-slate-50/80 px-4 py-6 text-center text-sm text-slate-500"
               >
-                No items planned for this day
+                <FieldIcon name="empty" /> No items planned for this day
               </p>
             </div>
           </div>

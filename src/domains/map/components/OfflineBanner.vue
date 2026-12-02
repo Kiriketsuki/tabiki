@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 const props = withDefaults(
   defineProps<{
     visible: boolean
@@ -32,6 +33,7 @@ const props = withDefaults(
       role="status"
       aria-live="polite"
     >
+      <FieldIcon name="offline" />
       <span v-if="props.hasOfflineRegion">
         Offline mode active. Using downloaded map coverage.
       </span>

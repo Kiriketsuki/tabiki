@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref } from 'vue'
 import { adaptFolder } from '../adapters/folder-adapter'
 
@@ -146,26 +147,16 @@ function readFileEntry(entry: FileSystemFileEntry): Promise<string> {
     @drop="onDrop"
   >
     <!-- Folder icon -->
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
+    <FieldIcon
+      name="folder"
       width="40"
       height="40"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.5"
-      stroke-linecap="round"
-      stroke-linejoin="round"
       :style="{
         color: isDragOver
           ? 'var(--color-accent-primary)'
           : 'var(--color-ink-dim)',
       }"
-    >
-      <path
-        d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"
-      />
-    </svg>
+    />
 
     <div class="flex flex-col items-center gap-1 text-center">
       <span
@@ -193,20 +184,12 @@ function readFileEntry(entry: FileSystemFileEntry): Promise<string> {
 
     <!-- Success state -->
     <div v-if="droppedFileCount !== null" class="flex items-center gap-2">
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
+      <FieldIcon
+        name="check"
         width="16"
         height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
         style="color: var(--color-accent-success)"
-      >
-        <polyline points="20 6 9 17 4 12" />
-      </svg>
+      />
       <span
         style="
           font-size: var(--text-sm);

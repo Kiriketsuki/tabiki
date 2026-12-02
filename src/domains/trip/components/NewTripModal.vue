@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import {
   Dialog,
   DialogPanel,
@@ -181,7 +182,7 @@ function confirm(): void {
                   :disabled="submitting"
                   @click="close"
                 >
-                  Cancel
+                  <FieldIcon name="close" /> Cancel
                 </button>
                 <button
                   type="submit"

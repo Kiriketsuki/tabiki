@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
@@ -71,7 +72,7 @@ const displayedBookings = computed(() => {
           <p
             class="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500"
           >
-            Bookings
+            <FieldIcon name="booking" /> Bookings
           </p>
           <h1 class="text-2xl font-semibold text-slate-900">
             {{ context.trip?.name ?? slug }}
@@ -95,7 +96,7 @@ const displayedBookings = computed(() => {
             class="rounded-full bg-slate-900 px-4 py-2 text-sm font-medium text-white"
             @click="createBooking"
           >
-            Add booking
+            <FieldIcon name="add" /> Add booking
           </button>
         </div>
       </header>
@@ -174,7 +175,7 @@ const displayedBookings = computed(() => {
           v-if="displayedBookings.length === 0"
           class="rounded-3xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-500 md:col-span-2 xl:col-span-3"
         >
-          No bookings match the current filters.
+          <FieldIcon name="empty" /> No bookings match the current filters.
         </div>
       </div>
     </div>

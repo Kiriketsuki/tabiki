@@ -1,7 +1,8 @@
 <template>
   <div class="space-y-4">
     <div v-if="days.length === 0" class="empty-state">
-      Add days in the previous step to start adding items.
+      <FieldIcon name="add" /> Add days in the previous step to start adding
+      items.
     </div>
 
     <!-- Day sections -->
@@ -24,21 +25,7 @@
           class="chevron"
           :class="{ 'chevron--open': expandedDays.has(dayIndex) }"
         >
-          <svg
-            width="12"
-            height="12"
-            viewBox="0 0 12 12"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M2 4l4 4 4-4"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
+          <FieldIcon name="down" width="12" height="12" />
         </span>
       </button>
 
@@ -56,7 +43,7 @@
               <span
                 class="item-type-badge"
                 :class="`item-type-badge--${item.type}`"
-                >{{ item.type }}</span
+                ><FieldIcon :name="item.type" /> {{ item.type }}</span
               >
               <span class="item-name">{{ item.name }}</span>
               <span v-if="item.time_start" class="item-time"
@@ -74,7 +61,7 @@
                 :aria-label="`Remove ${item.name}`"
                 @click="emit('removeItem', dayIndex, itemIndex)"
               >
-                ✕
+                <FieldIcon name="close" />
               </button>
             </div>
           </div>
@@ -231,7 +218,7 @@
 
           <div class="add-item-form-actions">
             <button type="button" class="btn-ghost" @click="cancelAddItem">
-              Cancel
+              <FieldIcon name="close" /> Cancel
             </button>
             <button
               type="button"
@@ -239,7 +226,7 @@
               :disabled="!newItem.name.trim()"
               @click="confirmAddItem(dayIndex)"
             >
-              Save item
+              <FieldIcon name="check" /> Save item
             </button>
           </div>
         </div>
@@ -259,6 +246,7 @@
 </template>
 
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref, computed, nextTick } from 'vue'
 import {
   ITEM_TYPES,

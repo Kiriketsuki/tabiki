@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref, computed } from 'vue'
 import type { ValidationIssue } from '@/lib/trkip-format'
 
@@ -35,7 +36,7 @@ function toggle() {
 }
 
 function severityIcon(severity: ValidationIssue['severity']): string {
-  return severity === 'error' ? '✕' : '⚠'
+  return severity === 'error' ? 'close' : 'warning'
 }
 </script>
 
@@ -98,7 +99,7 @@ function severityIcon(severity: ValidationIssue['severity']): string {
               : 'text-[var(--color-accent-danger)]',
           ]"
         >
-          {{ severityIcon(issue.severity) }}
+          <FieldIcon :name="severityIcon(issue.severity)" />
         </span>
         <span class="flex flex-wrap gap-x-[var(--space-2)]">
           <span

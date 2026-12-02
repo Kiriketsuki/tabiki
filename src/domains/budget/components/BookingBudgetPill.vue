@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref } from 'vue'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
 import type { BudgetSummary } from '@/domains/budget/models/persisted'
@@ -80,14 +81,7 @@ function formatAmount(val: number, currency: string): string {
         </span>
         over {{ getRemaining()!.category }} budget
       </span>
-      <svg
-        class="h-3 w-3"
-        viewBox="0 0 12 12"
-        fill="currentColor"
-        aria-hidden="true"
-      >
-        <path d="M6 8L2 4h8L6 8z" />
-      </svg>
+      <FieldIcon name="down" class="h-3 w-3" />
     </button>
 
     <!-- Expanded state -->
@@ -157,7 +151,7 @@ function formatAmount(val: number, currency: string): string {
           style="color: var(--color-ink-dim)"
           @click="expanded = false"
         >
-          ✕
+          <FieldIcon name="close" />
         </button>
       </div>
     </div>

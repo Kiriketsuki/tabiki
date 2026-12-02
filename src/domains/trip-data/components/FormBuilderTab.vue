@@ -28,8 +28,8 @@
                 v-if="isCompleted(step)"
                 class="pill-check"
                 aria-hidden="true"
-                >✓</span
-              >
+                ><FieldIcon name="check"
+              /></span>
               {{ STEP_LABELS[step] }}
             </button>
             <div
@@ -83,7 +83,7 @@
             class="nav-btn nav-btn--back"
             @click="goBack"
           >
-            ← Back
+            <FieldIcon name="back" /> Back
           </button>
           <div class="nav-spacer" />
           <button
@@ -93,7 +93,7 @@
             :disabled="!canAdvance"
             @click="goNext"
           >
-            Next →
+            <FieldIcon name="next" /> Next
           </button>
         </div>
       </div>
@@ -111,7 +111,7 @@
             aria-label="Hide preview"
             @click="mobilePreviewOpen = false"
           >
-            ✕
+            <FieldIcon name="close" />
           </button>
         </div>
         <div
@@ -156,6 +156,7 @@
 </template>
 
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref, watch } from 'vue'
 import { useFormBuilder } from '../composables/use-form-builder'
 import FormWizardTrip from './FormWizardTrip.vue'

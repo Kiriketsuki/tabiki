@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, ref } from 'vue'
 import { useDismissibleOverlay } from '@/domains/map/composables/use-dismissible-overlay'
 
@@ -197,21 +198,7 @@ useDismissibleOverlay({
       data-testid="map-layer-control-pill"
       @click="expandPanel"
     >
-      <svg
-        aria-hidden="true"
-        width="20"
-        height="20"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.75"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      >
-        <polygon points="12 3 3 8 12 13 21 8 12 3" />
-        <polyline points="3 13 12 18 21 13" />
-        <polyline points="3 18 12 23 21 18" />
-      </svg>
+      <FieldIcon name="layers" width="20" height="20" />
     </button>
 
     <aside
@@ -260,20 +247,7 @@ useDismissibleOverlay({
           data-testid="map-layer-control-collapse"
           @click="collapsePanel"
         >
-          <svg
-            aria-hidden="true"
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <line x1="6" y1="6" x2="18" y2="18" />
-            <line x1="18" y1="6" x2="6" y2="18" />
-          </svg>
+          <FieldIcon name="close" width="14" height="14" />
         </button>
       </div>
 
@@ -353,7 +327,7 @@ useDismissibleOverlay({
             "
             data-testid="map-layer-control-search-submit"
           >
-            Search
+            <FieldIcon name="search" /> Search
           </button>
 
           <button
@@ -397,7 +371,7 @@ useDismissibleOverlay({
           class="mt-2 text-sm"
           style="color: var(--color-ink-dim)"
         >
-          Searching…
+          <FieldIcon name="pending" /> Searching…
         </p>
 
         <p
@@ -410,7 +384,7 @@ useDismissibleOverlay({
           style="color: var(--color-ink-dim)"
           data-testid="map-layer-control-empty-state"
         >
-          No places found.
+          <FieldIcon name="empty" /> No places found.
         </p>
 
         <ul v-else class="mt-2 max-h-48 space-y-1 overflow-y-auto" role="list">
@@ -427,7 +401,12 @@ useDismissibleOverlay({
               data-testid="map-layer-control-result-row"
               @click="emit('select-result', result.id)"
             >
-              <p class="truncate font-medium">{{ result.name }}</p>
+              <p class="truncate font-medium">
+                <FieldIcon
+                  :name="result.category === 'food' ? 'food' : 'pin'"
+                />
+                {{ result.name }}
+              </p>
               <p
                 class="mt-0.5 truncate text-xs"
                 style="color: var(--color-ink-dim)"
@@ -517,7 +496,7 @@ useDismissibleOverlay({
             data-testid="map-layer-control-zoom-in"
             @click="emit('zoom-in')"
           >
-            +
+            <FieldIcon name="add" />
           </button>
           <button
             type="button"
@@ -532,7 +511,7 @@ useDismissibleOverlay({
             data-testid="map-layer-control-zoom-out"
             @click="emit('zoom-out')"
           >
-            −
+            <FieldIcon name="minus" />
           </button>
         </div>
       </div>

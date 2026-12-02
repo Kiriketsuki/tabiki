@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref, onMounted, onUnmounted } from 'vue'
 import type {
   MergePlan,
@@ -162,7 +163,7 @@ function formatDate(date: string): string {
         class="rounded-[var(--radius-stamp)] bg-[var(--color-accent-primary)] px-[var(--space-6)] py-[var(--space-3)] text-[length:var(--text-sm)] font-semibold text-white shadow-[var(--shadow-sm)] transition-opacity hover:opacity-90 active:opacity-80"
         @click="handleApply"
       >
-        Apply Merge
+        <FieldIcon name="check" /> Apply Merge
       </button>
     </div>
   </div>

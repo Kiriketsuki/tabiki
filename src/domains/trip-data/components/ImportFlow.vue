@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, inject } from 'vue'
 import { useRouter } from 'vue-router'
 import type { DayResolution } from '@/domains/trip-data/types/import-types'
@@ -147,7 +148,7 @@ async function onApplyMerge(
         "
         @click="goBack"
       >
-        Back
+        <FieldIcon name="back" /> Back
       </button>
       <div v-else />
 
@@ -173,7 +174,7 @@ async function onApplyMerge(
         }"
         @click="onNext"
       >
-        Import
+        <FieldIcon name="upload" /> Import
       </button>
 
       <button
@@ -197,7 +198,7 @@ async function onApplyMerge(
         }"
         @click="onNext"
       >
-        Next
+        <FieldIcon name="next" /> Next
       </button>
 
       <div v-else />

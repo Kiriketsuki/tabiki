@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref } from 'vue'
 
 interface OverlapEntry {
@@ -41,7 +42,9 @@ const expanded = ref(false)
       :aria-expanded="expanded"
       @click="expanded = !expanded"
     >
-      <span aria-hidden="true" class="shrink-0">⚠</span>
+      <span aria-hidden="true" class="shrink-0"
+        ><FieldIcon name="warning"
+      /></span>
       <span class="flex-1 font-medium">
         {{ props.overlaps.length }} time overlap{{
           props.overlaps.length === 1 ? '' : 's'
@@ -52,8 +55,8 @@ const expanded = ref(false)
         aria-hidden="true"
         class="shrink-0 transition-transform duration-150"
         :style="{ transform: expanded ? 'rotate(180deg)' : 'none' }"
-        >▾</span
-      >
+        ><FieldIcon name="down"
+      /></span>
     </button>
 
     <ul

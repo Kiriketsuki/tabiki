@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, ref, watch } from 'vue'
 import type { PersistedTrip } from '@/domains/trip/models/persisted'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
@@ -191,19 +192,7 @@ const yearLabels = computed(() => {
         :aria-label="minimized ? 'Expand waveform' : 'Minimize waveform'"
         @click="minimized ? expand() : minimize()"
       >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.75"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path v-if="minimized" d="m18 15-6-6-6 6" />
-          <path v-else d="m6 9 6 6 6-6" />
-        </svg>
+        <FieldIcon :name="minimized ? 'up' : 'down'" />
       </button>
     </div>
 

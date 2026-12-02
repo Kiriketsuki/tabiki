@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -127,14 +128,12 @@ defineExpose({ close })
 
         <text class="radial-fab__label">
           <textPath href="#rfab-arcL" startOffset="50%" text-anchor="middle">
-            <tspan class="radial-fab__glyph">+</tspan>
-            <tspan dx="3">New Trip</tspan>
+            <tspan>New Trip</tspan>
           </textPath>
         </text>
         <text class="radial-fab__label">
           <textPath href="#rfab-arcR" startOffset="50%" text-anchor="middle">
             <tspan>Import</tspan>
-            <tspan class="radial-fab__glyph" dx="3">↑</tspan>
           </textPath>
         </text>
       </svg>
@@ -147,16 +146,7 @@ defineExpose({ close })
       :aria-expanded="open"
       @click="toggle"
     >
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2.5"
-        stroke-linecap="round"
-        aria-hidden="true"
-      >
-        <path d="M12 5v14M5 12h14" />
-      </svg>
+      <FieldIcon name="add" />
     </button>
   </div>
 </template>

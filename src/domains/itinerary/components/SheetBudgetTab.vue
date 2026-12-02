@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, ref } from 'vue'
 import BudgetDashboard from '@/domains/budget/components/BudgetDashboard.vue'
 import BudgetSetupForm from '@/domains/budget/components/BudgetSetupForm.vue'
@@ -95,7 +96,7 @@ const headProgressColor = computed(() =>
   />
   <section v-else class="budget-tab" aria-label="Budget">
     <header class="budget-tab__head">
-      <h2 class="budget-tab__title">Budget</h2>
+      <h2 class="budget-tab__title"><FieldIcon name="budget" /> Budget</h2>
       <div class="budget-tab__headline">
         <span class="budget-tab__spent mono">{{ formatMoney(spent) }}</span>
         <span v-if="limit" class="budget-tab__limit mono"

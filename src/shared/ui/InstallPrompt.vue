@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref, onMounted, onUnmounted } from 'vue'
 
 const DISMISSED_KEY = 'trkip:install-prompt-dismissed'
@@ -71,7 +72,7 @@ onUnmounted(() => {
       aria-label="Dismiss install prompt"
       @click="dismiss"
     >
-      ×
+      <FieldIcon name="close" />
     </button>
   </div>
 </template>

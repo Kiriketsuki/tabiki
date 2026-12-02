@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, ref, watch } from 'vue'
 import type { PersistedItem } from '../models/persisted'
 
@@ -112,16 +113,7 @@ const onNotes = (event: Event) => {
         aria-label="Expand item details"
         @click="emit('escalate', item.id)"
       >
-        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-          <path
-            d="M3 5 L7 9 L11 5"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.4"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
+        <FieldIcon name="down" width="14" height="14" />
       </button>
     </div>
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import type { DayConflict } from '@/domains/trip-data/types/import-types'
 import MergeItem from './MergeItem.vue'
 import OverlapWarning from './OverlapWarning.vue'
@@ -63,7 +64,7 @@ function formatDate(date: string): string {
           class="text-[length:var(--text-sm)] text-[var(--color-ink-dim)] italic"
           :style="{ fontFamily: 'var(--font-body)' }"
         >
-          No items
+          <FieldIcon name="empty" /> No items
         </div>
       </div>
 
@@ -91,7 +92,7 @@ function formatDate(date: string): string {
           class="text-[length:var(--text-sm)] text-[var(--color-ink-dim)] italic"
           :style="{ fontFamily: 'var(--font-body)' }"
         >
-          No items
+          <FieldIcon name="empty" /> No items
         </div>
       </div>
     </div>
