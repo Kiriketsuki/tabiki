@@ -23,3 +23,8 @@ src/**/*.d.ts
 src/**/*.js
 *.vue.d.ts
 *.vue.js
+
+# kTemplate generated files
+.ktemplate/
+hierarchy.json
+ktemplate.json

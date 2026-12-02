@@ -4,11 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-trKip Planner — an offline-first trip planning app targeting App Store and Play Store. AI-agnostic with `.trkip` structured interchange format (Obsidian-compatible). Full design spec: `docs/specs/project/2026-03-22-trkip-planner-design.md`.
+trKip Planner is an offline-first trip planning app targeting App Store and Play Store. AI-agnostic with `.trkip` structured interchange format (Obsidian-compatible). Full design spec: `docs/specs/project/2026-03-22-trkip-planner-design.md`.
 
 ## Specs & Documentation
 
-All design specs live under `docs/specs/` with a flexible nested hierarchy: `project/` for project-wide, `epic-N-<slug>/` per epic, feature specs nested under their epic as `fN-M-<slug>/`, tasks optionally under features. Naming convention: `YYYY-MM-DD-<scope>-<slug>-design.md` — full rules in `docs/specs/CONVENTIONS.md`. Never place specs in `docs/superpowers/` or the repo root.
+All design specs live under `docs/specs/` with a flexible nested hierarchy: `project/` for project-wide, `epic-N-<slug>/` per epic, feature specs nested under their epic as `fN-M-<slug>/`, tasks optionally under features. Naming convention: `YYYY-MM-DD-<scope>-<slug>-design.md`. Full rules in `docs/specs/CONVENTIONS.md`. Never place specs in `docs/superpowers/` or the repo root.
 
 ## Tech Stack
 
@@ -35,14 +35,13 @@ BDD + TDD. Write Gherkin `.feature` files first, then red-green-refactor. Domain
 
 ## Versioning
 
-Year-prefixed semver in the `VERSION` file at repo root: `YY.Major.Minor.Patch[hotfix]` (e.g., `26.0.0.0`). This is the single source of truth — CI auto-bumps it on merge.
+The release version is the latest Git tag `vYY.Major.Minor.Patch[hotfix]` (for example, `v26.7.0.3`). No file holds it. kTemplate v0.1.1 owns the release flow (`ktemplate.json`, scheme `calver`). The bump comes from the Conventional Commit types of the squash commits since the last tag.
 
 ## Branch Strategy
 
 ```
-main              ← protected, requires PR + validate-version check
-release           ← production releases (rebase from main)
-visual-explainer  ← GitHub Pages (CI-managed, never commit directly)
+main              ← protected, requires PR
+release           ← old release branch from the previous flow, kept and unused
 epic/{n}-...      ← large work units (from main)
 feature/{n}-...   ← features (from epic or main)
 task/{n}-...      ← tasks (from feature/epic or main)
@@ -50,42 +49,45 @@ bug/{n}-...       ← bug fixes (from main)
 hotfix/{n}-...    ← emergency fixes (from main)
 ```
 
-Branches and draft PRs are auto-created by `issue-branch-handler.yml` when issues are labeled (`epic`, `feature`, `task`, `bug`, `hotfix`). Sub-issues branch from their parent's branch.
+The kTemplate branch handler (`issue-branch-handler.yml`) makes the branch and a draft PR when an issue has a type label (`epic`, `feature`, `task`, `bug`, `hotfix`) and the `start` label. A new issue gets no branch until someone adds `start`. Sub-issues branch from their parent's branch.
 
 ### Issue-Branch Handler Gotchas
 
-- Workflow fires twice per issue (opened + labeled events). Only the first run creates the branch and PR.
+- Link the parent issue before you add `start`. The handler reads the parent link once.
 - Repo setting "Allow GitHub Actions to create and approve pull requests" must be enabled (Settings > Actions > General > Workflow permissions).
-- If PRs are missing after issue creation, create them manually with `gh pr create --head <branch> --base main --draft`.
+- If PRs are missing after you add `start`, create them manually with `gh pr create --head <branch> --base main --draft`.
 
-## Version Bump Rules (automatic on merge to main)
+## Version Bump Rules
 
-| Branch type         | Bump                      |
-| ------------------- | ------------------------- |
-| `epic/*`            | Major +1                  |
-| `feature/*`         | Minor +1, Patch → 0       |
-| `task/*` or `bug/*` | Patch +1                  |
-| `hotfix/*`          | Suffix letter (a, b, ...) |
+| Commit type                                   | Bump                      |
+| --------------------------------------------- | ------------------------- |
+| `epic`, `saga`, `type!:` or `BREAKING CHANGE` | Major +1                  |
+| `feat`                                        | Minor +1, Patch → 0       |
+| `hotfix`                                      | Suffix letter (a, b, ...) |
+| Any other type                                | Patch +1                  |
 
 Year rollover resets to `YY.0.0.0`.
 
 ## CI/CD Workflows
 
-| Workflow                   | Trigger                                         |
-| -------------------------- | ----------------------------------------------- |
-| `version-validation.yml`   | PR to `main` or `release`                       |
-| `version-bump.yml`         | PR merged to `main`                             |
-| `manual-version-bump.yml`  | Manual dispatch                                 |
-| `release.yml`              | PR merged to `release`                          |
-| `issue-branch-handler.yml` | Issue labeled                                   |
-| `deploy-docs.yml`          | Changes to `docs/visual-explainer/**` on `main` |
+| Workflow                   | Trigger                                      |
+| -------------------------- | -------------------------------------------- |
+| `ci.yml`                   | PR or push to `main` (kTemplate checks)      |
+| `ste-lint.yml`             | PR (kilint on the title, body and Markdown)  |
+| `release.yml`              | Push of a tag `vYY.Major.Minor.Patch`        |
+| `issue-branch-handler.yml` | Issue labeled `start` with a type label      |
+| `ci-lint.yml`              | PR or push (ESLint and Prettier)             |
+| `ci-type-check.yml`        | PR or push (`vue-tsc`)                       |
+| `ci-unit.yml`              | PR or push (Vitest)                          |
+| `ci-bdd.yml`               | PR or push (Cucumber.js)                     |
+| `ci-e2e.yml`               | PR or push (Playwright)                      |
 
 ## Required GitHub Labels
 
-`task`, `feature`, `bug`, `epic`, `hotfix`, `implementation`, `addition`, `fix`.
+`task`, `feature`, `bug`, `epic`, `hotfix`, `start`, `implementation`, `addition`, `fix`.
 
 ## Release Process
 
-1. Create PR from `main` → `release` (use rebase)
-2. `version-validation.yml` checks format and uniqueness
-3. After merge, `release.yml` creates tag `v{VERSION}` and GitHub Release
+1. Run `npx github:Kiriketsuki/kTemplate#v0.1.1 release --dry-run` on `main`.
+2. Push the tag that it prints.
+3. The `Release` workflow makes the GitHub Release.

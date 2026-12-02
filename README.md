@@ -5,13 +5,13 @@
 ![Unit Tests](https://github.com/Kiriketsuki/trKip-planner/actions/workflows/ci-unit.yml/badge.svg?branch=main)
 ![BDD Tests](https://github.com/Kiriketsuki/trKip-planner/actions/workflows/ci-bdd.yml/badge.svg?branch=main)
 ![E2E Tests](https://github.com/Kiriketsuki/trKip-planner/actions/workflows/ci-e2e.yml/badge.svg?branch=main)
-![Version](https://img.shields.io/badge/version-26.7.0.2-blue)
+![Release](https://img.shields.io/github/v/release/Kiriketsuki/trKip-planner)
 
 An offline-first trip-planning PWA built around the `.trkip` interchange
 format: Obsidian-compatible Markdown with YAML frontmatter. Core trip data stays
 in the browser and does not require a cloud account.
 
-> **Project stage:** alpha. The local planning flow is implemented; native
+> **Project stage:** alpha. The local planning flow works. Native
 > Capacitor packaging, Live Trip Mode, cloud sync, sharing, and rehearsal mode
 > are not yet product features.
 
@@ -72,8 +72,8 @@ src/
     stores/        — persisted preferences
 ```
 
-Data access is kept behind repository and service classes. The browser database
-is initialized at app startup and injected into the domain stores and views.
+Repository and service classes wrap data access. The app initializes the browser
+database at startup and injects it into the domain stores and views.
 
 ### Database Migrations
 
@@ -97,8 +97,8 @@ npm ci
 npm run dev
 ```
 
-The default map uses OpenFreeMap. Create `.env.local` only when optional map
-services are needed:
+The default map uses OpenFreeMap. Create `.env.local` only when you need optional map
+services:
 
 ```dotenv
 # MapLibre style JSON URL or PMTiles archive URL
@@ -114,7 +114,7 @@ VITE_MAPILLARY_TOKEN=
 VITE_ORS_API_KEY=
 ```
 
-All `VITE_*` values are bundled into client code. Do not use credentials that
+Vite bundles all `VITE_*` values into client code. Do not use credentials that
 must remain secret.
 
 ### Scripts
@@ -136,24 +136,28 @@ must remain secret.
 
 Cucumber features are under `features/`, with step definitions under
 `tests/steps/`. Scenarios tagged `@legacy` preserve superseded product intent
-but are excluded from the default acceptance gate. Set `BDD_TAGS` to override
+but the default acceptance gate excludes them. Set `BDD_TAGS` to override
 the default `not @legacy` expression.
 
 ---
 
 ## Versioning
 
-`VERSION` is the canonical release version and uses
-`YY.Major.Minor.Patch` (for example, `26.6.4.0`). npm requires three numeric
-components, so `package.json` and `package-lock.json` project the final component
-as a prerelease (`26.6.4-0`). Version workflows validate and maintain both forms.
+The release version is the latest Git tag, `vYY.Major.Minor.Patch` (for
+example, `v26.7.0.3`). No file holds the version. A maintainer runs
+`npx github:Kiriketsuki/kTemplate#v0.1.1 release --dry-run` on `main`, then
+pushes the tag that it prints. The `Release` workflow makes the GitHub release.
+The bump comes from the Conventional Commit types of the squash commits since
+the last tag. The highest bump wins.
 
-| Branch type        | Canonical bump           |
-| ------------------ | ------------------------ |
-| `epic/*`           | Major                    |
-| `feature/*`        | Minor; patch resets to 0 |
-| `task/*` / `bug/*` | Patch                    |
-| `hotfix/*`         | Hotfix component         |
+| Commit type                                   | Bump                 |
+| --------------------------------------------- | -------------------- |
+| `epic`, `saga`, `type!:` or `BREAKING CHANGE` | Major                |
+| `feat`                                        | Minor                |
+| `hotfix`                                      | Suffix letter (a, b) |
+| Any other type                                | Patch                |
+
+The `package.json` version is not the release version. Nothing reads it.
 
 ---
 
@@ -161,7 +165,7 @@ as a prerelease (`26.6.4-0`). Version workflows validate and maintain both forms
 
 | Epic                                                                                               | Status               |
 | -------------------------------------------------------------------------------------------------- | -------------------- |
-| Foundation through Budget & Money (Epics 0–5)                                                      | Merged               |
+| Foundation through Budget & Money (Epics 0 to 5)                                                   | Merged               |
 | Full Flow Stabilization (Epic 10, [#144](https://github.com/Kiriketsuki/trKip-planner/issues/144)) | Closeout in progress |
 | Trip Rehearsal Mode (Epic 5.5)                                                                     | Planned              |
 | Live Trip Mode (Epic 6)                                                                            | Planned              |

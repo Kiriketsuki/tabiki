@@ -1,11 +1,15 @@
 ## PR Naming Convention
-| Type | PR Title Format |
-|------|----------------|
-| Feature | `Adding [Feature]: Name of Feature` |
-| Task | `Implementing [Task]: Name of Task` |
-| Bug | `Fixing [Bug]: Name of Bug` |
 
-> All PRs are **squash merged**. Keep individual commits on your branch descriptive — they'll be squashed into one on main.
+The title form is `<type>[(scope)]: <Description>`. The `checks` job rejects any other form.
+
+| Type | Use |
+|------|-----|
+| `feat` | A feature |
+| `fix` | A bug fix |
+| `docs`, `test`, `refactor`, `perf`, `chore`, `ci` | Other work |
+| `epic`, `saga` | A major release bump |
+
+> All PRs are **squash merged**. Keep individual commits on your branch descriptive. GitHub squashes them into one commit on main.
 
 ---
 
