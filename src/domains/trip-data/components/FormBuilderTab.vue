@@ -149,8 +149,8 @@
       <span
         class="toggle-icon"
         :class="{ 'toggle-icon--open': mobilePreviewOpen }"
-        >▲</span
-      >
+        ><FieldIcon name="up"
+      /></span>
     </button>
   </div>
 </template>

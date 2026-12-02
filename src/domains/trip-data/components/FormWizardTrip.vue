@@ -127,7 +127,7 @@
           class="btn-secondary text-xs"
           @click="startAddingDestination"
         >
-          + Add destination
+          <FieldIcon name="add" /> Add destination
         </button>
       </div>
 

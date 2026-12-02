@@ -92,7 +92,7 @@ function formatDate(date: string): string {
         aria-label="Previous conflict"
         @click="prevDay"
       >
-        ‹
+        <FieldIcon name="back" />
       </button>
 
       <div class="text-center">
@@ -115,7 +115,7 @@ function formatDate(date: string): string {
         aria-label="Next conflict"
         @click="nextDay"
       >
-        ›
+        <FieldIcon name="next" />
       </button>
     </div>
 

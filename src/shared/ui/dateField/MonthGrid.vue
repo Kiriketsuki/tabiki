@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed } from 'vue'
 import {
   eachDayOfInterval,
@@ -94,7 +95,7 @@ function isBeforeMin(date: Date): boolean {
         aria-label="Previous month"
         @click="emit('previousMonth')"
       >
-        <span aria-hidden="true">‹</span>
+        <span aria-hidden="true"><FieldIcon name="back" /></span>
       </button>
       <p class="month-grid__label">{{ format(month, 'MMMM yyyy') }}</p>
       <button
@@ -103,7 +104,7 @@ function isBeforeMin(date: Date): boolean {
         aria-label="Next month"
         @click="emit('nextMonth')"
       >
-        <span aria-hidden="true">›</span>
+        <span aria-hidden="true"><FieldIcon name="next" /></span>
       </button>
     </header>
 

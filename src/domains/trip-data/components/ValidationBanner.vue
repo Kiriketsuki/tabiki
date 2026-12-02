@@ -76,7 +76,8 @@ function severityIcon(severity: ValidationIssue['severity']): string {
         class="text-[length:var(--text-xs)] text-[var(--color-ink-dim)] select-none"
         :style="{ fontFamily: 'var(--font-body)' }"
       >
-        {{ expanded ? '▲ hide' : '▼ details' }}
+        <FieldIcon :name="expanded ? 'up' : 'down'" />
+        {{ expanded ? 'hide' : 'details' }}
       </span>
     </div>
 

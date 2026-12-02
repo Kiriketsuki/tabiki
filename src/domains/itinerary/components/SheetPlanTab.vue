@@ -296,7 +296,7 @@ const focusedDay = computed(() => {
         :disabled="isAddingDay"
         @click="emit('addDay')"
       >
-        + Add day
+        <FieldIcon name="add" /> Add day
       </button>
     </div>
 

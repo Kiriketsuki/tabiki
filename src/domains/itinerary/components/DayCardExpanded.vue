@@ -76,7 +76,7 @@ const sortedItems = computed(() => {
           aria-label="Collapse day"
           @click="emit('toggle')"
         >
-          ▲
+          <FieldIcon name="up" />
         </button>
       </div>
     </div>

@@ -238,7 +238,7 @@
           class="add-item-btn"
           @click="startAddingItem(dayIndex)"
         >
-          + Add item
+          <FieldIcon name="add" /> Add item
         </button>
       </div>
     </div>
