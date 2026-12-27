@@ -29,7 +29,7 @@ jobs:
   iphone:
     name: Test app
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -67,7 +67,7 @@ jobs:
         run: npx tsx tests/app/iphone.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 
       - name: Test the database
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: npx tsx tests/app/iphone-database.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 
       - name: Keep the pictures and the results

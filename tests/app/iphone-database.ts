@@ -5,9 +5,8 @@
 import { cpSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
-import { setTimeout as wait } from 'node:timers/promises'
 import { bundlePage, testDatabase } from './database/kill-test'
-import { APP, launch, PHONE, simctl } from './iphone-phone'
+import { APP, launch, PHONE, simctl, untilAppRuns } from './iphone-phone'
 
 const PAGE = `<!doctype html>
 <meta charset="UTF-8" />
@@ -15,7 +14,6 @@ const PAGE = `<!doctype html>
 <script src="/page.js"></script>
 `
 const HALF_SAVE = 'Library/Application Support/database/tabiki.db-journal'
-const START_LIMIT = 60_000
 const [built] = process.argv.slice(2)
 if (!built) throw new Error('Name the folder of the built App.app.')
 
@@ -32,23 +30,10 @@ const home = simctl('get_app_container', PHONE, APP, 'data').trim()
 
 let app = 0
 
-/** The log of the app does not name its process, so the phone itself must do that. */
-function processOfApp(): number {
-  const line = simctl('spawn', PHONE, 'launchctl', 'list')
-    .split('\n')
-    .find((text) => text.includes(`UIKitApplication:${APP}[`))
-  return Number(/^\d+/.exec(line ?? '')?.[0] ?? 0)
-}
-
 async function start(onLine: (line: string) => void): Promise<void> {
   const log = createInterface({ input: launch().stdout })
   log.on('line', onLine)
-  const end = Date.now() + START_LIMIT
-  do {
-    if (Date.now() > end) throw new Error('The app did not start.')
-    await wait(200)
-    app = processOfApp()
-  } while (app === 0)
+  app = await untilAppRuns()
 }
 
 function hasHalfSave(): boolean {
