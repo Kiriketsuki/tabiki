@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
+import { savedMapOf } from '@/domains/map/services/saved-map'
 import { phoneTimeZone } from '@/shared/clock'
+import { isPoint } from '@/shared/point'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { addContextOf } from '../add-stop-plan'
 import AddStopSheet from '../components/AddStopSheet.vue'
@@ -9,6 +12,7 @@ import ChangeBar from '../components/ChangeBar.vue'
 import DetailsSheet from '../components/DetailsSheet.vue'
 import MoveSheet from '../components/MoveSheet.vue'
 import NextStop from '../components/NextStop.vue'
+import SaveMapOffer from '../components/SaveMapOffer.vue'
 import SmallMap from '../components/SmallMap.vue'
 import type { StopAction } from '../components/StopActions.vue'
 import StopList from '../components/StopList.vue'
@@ -18,6 +22,7 @@ import { useNow } from '../composables/use-now'
 import { useQuickChanges } from '../composables/use-quick-changes'
 import { useAddStopStore } from '../stores/add-stop-store'
 import { useSavedTrip } from '../composables/use-saved-trip'
+import { firstDate, lastDate } from '../timeline'
 import { describeToday } from '../today-screen'
 import {
   canMove,
@@ -41,6 +46,26 @@ const phoneZone = computed(() => (now.value ? phoneTimeZone() : ''))
 const screen = computed(
   () => trip.value && describeToday(trip.value, now.value, phoneZone.value),
 )
+
+// The list of the saved map lies outside Vue, so the page reads it again after
+// each change.
+const savedMap = shallowRef(savedMapOf(slug))
+const readSavedMap = () => (savedMap.value = savedMapOf(slug))
+onMounted(() => window.addEventListener('tabiki:map-removed', readSavedMap))
+onUnmounted(() =>
+  window.removeEventListener('tabiki:map-removed', readSavedMap),
+)
+
+/** From the day before the trip until its last day, a saved map can still help. */
+const needsMap = computed(() => {
+  if (!trip.value || !screen.value) return false
+  const { date } = screen.value
+  return (
+    addDaysISO(firstDate(trip.value), -1) <= date &&
+    date <= lastDate(trip.value) &&
+    trip.value.items.some((item) => isPoint(item.location))
+  )
+})
 
 /** One sheet is open at a time. */
 type Sheet =
@@ -188,6 +213,13 @@ function setFixed(stop: StopCard, isFixed: boolean): void {
         :next="screen.next"
         :current="screen.current[0]?.stop"
         :slug="slug"
+        :saved-map="savedMap"
+      />
+      <SaveMapOffer
+        v-if="trip && needsMap"
+        :trip="trip"
+        :saved-map="savedMap"
+        @saved="readSavedMap"
       />
       <StopList
         v-for="list in screen.lists"

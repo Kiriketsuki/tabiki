@@ -14,7 +14,7 @@
  *   await runner.run(migrations)
  */
 
-import type { ISqliteAdapter } from './SqliteAdapter'
+import type { ISqliteAdapter, SqliteReader } from './SqliteAdapter'
 
 // ---- Migration interface -----------------------------------------------
 
@@ -70,8 +70,6 @@ export class MigrationRunner {
    * @param migrations - Full list of migrations the app knows about
    */
   async run(migrations: readonly Migration[]): Promise<void> {
-    await this.#ensureMigrationsTable()
-
     const applied = await this.#getAppliedVersions()
     const pending = [...migrations]
       .sort((a, b) => a.version - b.version)
@@ -103,10 +101,26 @@ export class MigrationRunner {
     `)
   }
 
+  /**
+   * Each start of the app asks this. One transaction needs only one lock, and a
+   * CREATE statement would need one more, also when it changes nothing.
+   */
   async #getAppliedVersions(): Promise<Set<number>> {
-    const rows = await this.db.execute(
-      `SELECT version FROM ${MIGRATIONS_TABLE}`,
-    )
+    const readVersions = (db: SqliteReader) =>
+      db.execute(`SELECT version FROM ${MIGRATIONS_TABLE}`)
+    const read = async (db: SqliteReader) => {
+      const tables = await db.execute(
+        `SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?`,
+        [MIGRATIONS_TABLE],
+      )
+      return tables.length > 0 ? readVersions(db) : null
+    }
+    let rows = await (this.db.transaction?.(read) ?? read(this.db))
+    if (rows === null) {
+      await this.#ensureMigrationsTable()
+      // Another window can start for the first time too, and be faster.
+      rows = await readVersions(this.db)
+    }
     return new Set(rows.map((row) => row['version'] as number))
   }
 

@@ -26,6 +26,7 @@
     "src/**/*.vue",
     "tests/**/*.ts",
     "env.d.ts",
+    "capacitor.config.ts",
     "vite.config.ts",
     "vitest.config.ts"
   ],

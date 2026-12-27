@@ -30,7 +30,12 @@ export async function serveTiles(
     }
     if (answer() === 'fail') return route.abort()
     if (answer() === 'wait') return
-    return route.fulfill({ headers, body: Buffer.from(TILE, 'base64') })
+    // WebKit gives the size of a made-up answer only when the answer names it.
+    const body = Buffer.from(TILE, 'base64')
+    return route.fulfill({
+      headers: { ...headers, 'Content-Length': String(body.length) },
+      body,
+    })
   })
   return requests
 }
