@@ -97,6 +97,15 @@ Then(
   },
 )
 
+Then(
+  'nobody can import the previewed trip',
+  async function (this: ImportWorld) {
+    await expect(
+      this.page.getByRole('button', { name: 'Import', exact: true }),
+    ).toBeDisabled()
+  },
+)
+
 When('I import the previewed trip', async function (this: ImportWorld) {
   await this.page.getByRole('button', { name: 'Import', exact: true }).click()
 })
