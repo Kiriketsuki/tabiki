@@ -263,7 +263,7 @@ describe('TripDetailView', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
-    addTripDaySpy.mockResolvedValue('no-dates')
+    addTripDaySpy.mockResolvedValue(null)
 
     mockContext.loading = false
     mockContext.error = null
@@ -687,7 +687,7 @@ describe('TripDetailView', () => {
         ['day-1', [makeItem()]],
         ['day-2', []],
       ])
-      addTripDaySpy.mockResolvedValue('added')
+      addTripDaySpy.mockResolvedValue({ end_date: '2026-06-03' })
       refreshSpy.mockImplementation(
         async (findWithEverything: (slug: string) => Promise<unknown>) => {
           await findWithEverything('japan-2026')
@@ -703,6 +703,10 @@ describe('TripDetailView', () => {
       await flushPromises()
 
       expect(addTripDaySpy).toHaveBeenCalledWith(expect.anything(), 'trip-1')
+      expect(patchTripSpy).toHaveBeenCalledWith(
+        { end_date: '2026-06-03' },
+        expect.any(Function),
+      )
       expect(createDaySpy).not.toHaveBeenCalled()
       expect(refreshSpy).toHaveBeenCalledOnce()
       expect(findWithEverythingSpy).toHaveBeenCalledWith('japan-2026')
@@ -776,10 +780,10 @@ describe('TripDetailView', () => {
         end_date: '2026-06-01',
       }
       mockContext.days = [makeDay()]
-      const first = createDeferred<string>()
+      const first = createDeferred<{ end_date: string }>()
       addTripDaySpy
         .mockReturnValueOnce(first.promise)
-        .mockResolvedValue('added')
+        .mockResolvedValue({ end_date: '2026-06-03' })
 
       const wrapper = mountView('japan-2026')
       await flushPromises()
@@ -790,9 +794,44 @@ describe('TripDetailView', () => {
       await flushPromises()
       expect(addTripDaySpy).toHaveBeenCalledOnce()
 
-      first.resolve('added')
+      first.resolve({ end_date: '2026-06-02' })
       await flushPromises()
       expect(addTripDaySpy).toHaveBeenCalledTimes(2)
+    })
+
+    it('keeps a slow add-day on its own trip after the person leaves', async () => {
+      mockContext.isLoaded = true
+      mockContext.trip = {
+        id: 'trip-1',
+        slug: 'japan-2026',
+        name: 'Japan 2026',
+        start_date: '2026-06-01',
+        end_date: '2026-06-01',
+      }
+      mockContext.days = [makeDay()]
+      const first = createDeferred<{ end_date: string }>()
+      addTripDaySpy
+        .mockReturnValueOnce(first.promise)
+        .mockResolvedValue({ end_date: '2026-06-03' })
+
+      const wrapper = mountView('japan-2026')
+      await flushPromises()
+      const planTab = wrapper.getComponent({ name: 'SheetPlanTab' })
+      planTab.vm.$emit('addDay')
+      planTab.vm.$emit('addDay')
+      await flushPromises()
+
+      // The store now holds the trip that the person opened next.
+      mockContext.trip = { ...mockContext.trip, id: 'trip-2' }
+      first.resolve({ end_date: '2026-06-02' })
+      await flushPromises()
+
+      expect(addTripDaySpy.mock.calls.map((call) => call[1])).toEqual([
+        'trip-1',
+        'trip-1',
+      ])
+      expect(patchTripSpy).not.toHaveBeenCalled()
+      expect(refreshSpy).not.toHaveBeenCalled()
     })
 
     it('repairs missing scaffolded days on mount when the trip has dates', async () => {

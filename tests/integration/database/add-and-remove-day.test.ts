@@ -65,8 +65,8 @@ describe('addTripDay', () => {
     await makeTrip('2027-05-10', '2027-05-10')
     await makeDay('a', '2027-05-10', 1)
 
-    expect(await addTripDay(db, TRIP)).toBe('added')
-    expect(await addTripDay(db, TRIP)).toBe('added')
+    expect((await addTripDay(db, TRIP))?.end_date).toBe('2027-05-11')
+    expect((await addTripDay(db, TRIP))?.end_date).toBe('2027-05-12')
 
     expect(await endDate()).toBe('2027-05-12')
     expect((await dayList()).map((line) => line.trim())).toEqual([
@@ -79,7 +79,7 @@ describe('addTripDay', () => {
   it('writes nothing for a trip without dates', async () => {
     await makeTrip('', '')
 
-    expect(await addTripDay(db, TRIP)).toBe('no-dates')
+    expect(await addTripDay(db, TRIP)).toBeNull()
     expect(await dayList()).toEqual([])
   })
 })

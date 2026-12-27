@@ -32,21 +32,22 @@ async function findTrip(
  * is the same way as a new end date in the trip form. It reads the trip from the
  * database, so that a second call sees the dates of the first.
  *
- * @returns 'no-dates' for a trip without dates, which has no end to move.
+ * @returns The saved trip, or null for a trip without dates, which has no end
+ * to move.
  */
 export async function addTripDay(
   db: ISqliteAdapter,
   tripId: string,
-): Promise<'added' | 'no-dates'> {
+): Promise<PersistedTrip | null> {
   const trip = await findTrip(db, tripId)
-  if (!hasDates(trip)) return 'no-dates'
+  if (!hasDates(trip)) return null
   const { name, start_date, end_date } = trip
-  await changeTrip(
+  const changed = await changeTrip(
     db,
     { ...trip, end_date: addDaysISO(end_date, 1) },
     { name, start_date, end_date },
   )
-  return 'added'
+  return changed.trip
 }
 
 /**

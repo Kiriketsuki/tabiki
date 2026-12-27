@@ -607,7 +607,11 @@ const reportAddDayError = (
   return 'error'
 }
 
-const addOneDay = async (): Promise<AddDayResult> => {
+// A save can take seconds, and the store is shared. A person can open another
+// trip before it ends, so each change keeps the trip of its tap.
+const isOnScreen = (tripId: string) => context.trip?.id === tripId
+
+const addOneDay = async (tripId?: string): Promise<AddDayResult> => {
   addDayError.value = null
 
   if (!db) {
@@ -616,23 +620,31 @@ const addOneDay = async (): Promise<AddDayResult> => {
       '[add-day] database unavailable',
     )
   }
-  if (!context.trip) {
+  if (!tripId) {
     return reportAddDayError(
       'Tabiki could not add the day. Reload the page.',
       '[add-day] trip unavailable',
     )
   }
 
-  const existingDays = context.days
-  if (existingDays.length === 0 && !context.trip.start_date) {
-    return 'missing-dates'
-  }
-
   try {
     // A longer trip gets its new day from the change of the dates.
-    if ((await addTripDay(db, context.trip.id)) === 'added') {
+    const longer = await addTripDay(db, tripId)
+    if (longer) {
+      if (!isOnScreen(tripId)) return 'added'
+      // The dates change now. The read of the whole trip can take seconds.
+      await context.patchTrip({ end_date: longer.end_date }, () =>
+        Promise.resolve(longer),
+      )
       await refreshTripContext()
       return 'added'
+    }
+
+    // Only a trip without dates comes here. It gets one more day.
+    if (!context.trip || !isOnScreen(tripId)) return 'added'
+    const existingDays = context.days
+    if (existingDays.length === 0 && !context.trip.start_date) {
+      return 'missing-dates'
     }
 
     const { DayRepository } =
@@ -666,7 +678,10 @@ function inTurn<T>(change: () => Promise<T>): Promise<T> {
   return run
 }
 
-const handleAddDay = () => inTurn(addOneDay)
+const handleAddDay = () => {
+  const tripId = context.trip?.id
+  return inTurn(() => addOneDay(tripId))
+}
 
 const removableDayCount = computed(() => {
   if (!context.trip) return 0
@@ -680,19 +695,21 @@ const removableDayCount = computed(() => {
   }).length
 })
 
-const handleRemoveEmptyDays = () =>
-  inTurn(async () => {
-    if (!db || !context.trip) return
+const handleRemoveEmptyDays = () => {
+  const tripId = context.trip?.id
+  return inTurn(async () => {
+    if (!db || !tripId) return
     addDayError.value = null
     try {
-      await removeEmptyDays(db, context.trip.id)
-      await refreshTripContext()
+      await removeEmptyDays(db, tripId)
+      if (isOnScreen(tripId)) await refreshTripContext()
     } catch (err) {
       addDayError.value =
         storageAdvice(err) ?? 'Tabiki could not remove the day. Try again.'
       logger.error('[remove-day] remove or refresh failed', err)
     }
   })
+}
 
 const promptForTripDates = () => {
   if (hasNameAndDates.value) return
