@@ -80,6 +80,7 @@ function specialValues(
     'bookings.status': 'confirmed',
     'booking_attachments.kind': 'document',
     'budget_categories.category': 'hotels',
+    'plan_snapshots.kind': 'undo',
     'booking_budget_overrides.excluded': 1,
     'booking_budget_overrides.override_category': 'misc',
   }
