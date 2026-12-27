@@ -225,7 +225,7 @@ export class RouteComputeService {
       }
     }
 
-    if (!this.#ors.hasApiKey) {
+    if (!this.#isOnline() || !this.#ors.hasApiKey) {
       return {
         item,
         coordinates: null,
