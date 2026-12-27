@@ -254,7 +254,7 @@ describe('useRouteLayer', () => {
 
     expect(api).not.toBeNull()
     expect(map.addSource).toHaveBeenCalledOnce()
-    expect(map.layers.size).toBe(8)
+    expect(map.layers.size).toBe(9)
     expect(map.getLayer('trkip-route-threads-edge')).toMatchObject({
       type: 'line',
     })
