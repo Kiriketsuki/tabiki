@@ -177,30 +177,35 @@ test('a stop outside the saved map has its own reason', async ({ page }) => {
   )
 })
 
-test('one tap opens the panel with the size, and the save ends the offer', async ({
-  page,
-}) => {
-  test.setTimeout(90_000)
-  const checks: string[] = []
-  page.on('request', (request) => {
-    if (request.method() === 'HEAD') checks.push(request.url())
+test.describe('The offer to save the map', () => {
+  // In WebKit, a request passes the service worker and misses the made-up tiles.
+  test.use({ serviceWorkers: 'block' })
+
+  test('one tap opens the panel with the size, and the save ends the offer', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    const checks: string[] = []
+    page.on('request', (request) => {
+      if (request.method() === 'HEAD') checks.push(request.url())
+    })
+    await serveTiles(page)
+    await checkIn(page)
+    await page.goto(TODAY)
+    const buttons = page.getByRole('link', { name: 'Open in Maps' })
+    const low = (await buttons.boundingBox())!.y
+    expect((await offer(page).boundingBox())!.y).toBeGreaterThan(low)
+
+    await offer(page).tap()
+    const panel = page.getByRole('dialog', { name: 'Map without a signal' })
+    await expect(panel).toContainText(/About \d+ MB/)
+    expect(checks).toEqual([])
+
+    await panel.getByRole('button', { name: 'Save map', exact: true }).tap()
+    await expect(panel).toContainText('Map saved', { timeout: 60_000 })
+    await panel.getByRole('button', { name: 'Close' }).tap()
+    await expect(offer(page)).toHaveCount(0)
   })
-  await serveTiles(page)
-  await checkIn(page)
-  await page.goto(TODAY)
-  const buttons = page.getByRole('link', { name: 'Open in Maps' })
-  const low = (await buttons.boundingBox())!.y
-  expect((await offer(page).boundingBox())!.y).toBeGreaterThan(low)
-
-  await offer(page).tap()
-  const panel = page.getByRole('dialog', { name: 'Map without a signal' })
-  await expect(panel).toContainText(/About \d+ MB/)
-  expect(checks).toEqual([])
-
-  await panel.getByRole('button', { name: 'Save map', exact: true }).tap()
-  await expect(panel).toContainText('Map saved', { timeout: 60_000 })
-  await panel.getByRole('button', { name: 'Close' }).tap()
-  await expect(offer(page)).toHaveCount(0)
 })
 
 for (const [name, date, count] of [
