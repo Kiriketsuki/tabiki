@@ -1,8 +1,11 @@
 import type { Item, TripFolder } from '@/lib/trkip-format'
 
-/** Older versions wrote 0, 0 for a place that nobody knows. It lies in the ocean. */
-const isNowhere = ({ lat, lng }: { lat?: number; lng?: number }): boolean =>
-  lat === 0 && lng === 0
+/**
+ * Older versions wrote 0, 0 for a place that nobody knows. It lies in the ocean.
+ * A file can also have no place at all, whatever its type says.
+ */
+const isNowhere = (place?: { lat?: number; lng?: number }): boolean =>
+  place?.lat === 0 && place.lng === 0
 
 function withKnownPlace(item: Item): Item {
   if (!item.location || !isNowhere(item.location)) return item
