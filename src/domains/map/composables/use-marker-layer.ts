@@ -15,6 +15,7 @@ import type {
 import type { FeatureCollection, Point } from 'geojson'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
+import { PERSON_MOVE } from '@/domains/map/utils/person-move'
 import { getDayColour } from '@/domains/map/utils/day-colours'
 
 export interface MarkerLayerSelection {
@@ -259,11 +260,14 @@ export function useMarkerLayer(options: MarkerLayerOptions) {
             : null
         if (!coordinates) return
 
-        map.easeTo({
-          center: coordinates,
-          zoom,
-          duration: cameraDuration('orient'),
-        })
+        map.easeTo(
+          {
+            center: coordinates,
+            zoom,
+            duration: cameraDuration('orient'),
+          },
+          PERSON_MOVE,
+        )
       })
     }
 

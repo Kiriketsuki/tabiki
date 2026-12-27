@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
+import type { Map as MapLibreMap } from 'maplibre-gl'
 import {
   useMapCoreStore,
   type MapViewportState,
 } from '@/domains/map/stores/use-map-core'
+import { PERSON_MOVE } from '@/domains/map/utils/person-move'
 
 const storage = new Map<string, string>()
 const mockLocalStorage = {
@@ -14,6 +16,50 @@ const mockLocalStorage = {
 Object.defineProperty(window, 'localStorage', {
   value: mockLocalStorage,
 })
+
+const STOPS: [number, number][] = [
+  [-9.14, 38.72],
+  [-8.63, 41.16],
+]
+
+/** Like MapLibre: each camera call stops the flight before it and fires moveend. */
+function fakeMap(height: number) {
+  const state = {
+    easing: false,
+    padding: 0,
+    bearing: 0,
+    center: { lng: -8.9, lat: 39.9 },
+  }
+  const store = useMapCoreStore()
+  const stop = () => {
+    if (!state.easing) return
+    state.easing = false
+    store.handleMoveEnd({ type: 'moveend' })
+  }
+  const map = {
+    state,
+    stop,
+    getContainer: () => ({ clientHeight: height }),
+    getPadding: () => ({ bottom: state.padding }),
+    getCenter: () => state.center,
+    getZoom: () => 6,
+    getBearing: () => state.bearing,
+    getPitch: () => 0,
+    isEasing: () => state.easing,
+    setPadding: vi.fn(({ bottom }: { bottom: number }) => {
+      stop()
+      state.padding = bottom
+      store.handleMoveEnd({ type: 'moveend' })
+    }),
+    fitBounds: vi.fn((_bounds: unknown, _options: { padding: number }) => {
+      stop()
+      state.easing = true
+    }),
+  }
+  store.setActiveTripKey('portugal')
+  store.attachMap(map as unknown as MapLibreMap)
+  return { map, store }
+}
 
 describe('useMapCoreStore', () => {
   beforeEach(() => {
@@ -60,5 +106,65 @@ describe('useMapCoreStore', () => {
     })
 
     expect(store.hasSavedViewport()).toBe(true)
+  })
+
+  it.each([
+    ['a gesture', { originalEvent: {} }, true],
+    ['a button of the app', PERSON_MOVE, true],
+    ['a flight, a resize or a new sheet height', {}, false],
+  ])('after %s, saves the position: %s', (_name, eventData, saves) => {
+    const { store } = fakeMap(600)
+    store.handleMoveEnd({ type: 'moveend', ...eventData })
+    expect(store.hasSavedViewport()).toBe(saves)
+  })
+
+  it('saves north when MapLibre is about to turn the map to north', () => {
+    const { map, store } = fakeMap(600)
+    map.state.bearing = 5
+    store.handleMoveEnd({ originalEvent: {} })
+    expect(store.getSavedViewport()?.bearing).toBe(0)
+
+    map.state.bearing = 40
+    store.handleMoveEnd({ originalEvent: {} })
+    expect(store.getSavedViewport()?.bearing).toBe(40)
+  })
+
+  it('reads a saved start position as no position', () => {
+    const store = useMapCoreStore()
+    const { center, zoom } = store.defaults
+    store.saveViewport({ center, zoom, bearing: 0, pitch: 0 }, 'portugal')
+    expect(store.hasSavedViewport('portugal')).toBe(false)
+
+    store.saveViewport({ center, zoom: 11, bearing: 0, pitch: 0 }, 'singapore')
+    expect(store.hasSavedViewport('singapore')).toBe(true)
+  })
+
+  it('starts the fit again when the sheet changes during the flight', () => {
+    const { map, store } = fakeMap(600)
+    store.fitToCoordinates(STOPS)
+    store.setBottomInset(330)
+
+    expect(map.setPadding).toHaveBeenCalledWith({ bottom: 330 })
+    expect(map.fitBounds).toHaveBeenCalledTimes(2)
+    expect(map.state.easing).toBe(true)
+  })
+
+  it('does not move the map to the stops when the sheet changes later', () => {
+    const { map, store } = fakeMap(600)
+    store.fitToCoordinates(STOPS)
+    map.stop()
+    store.setBottomInset(330)
+
+    expect(map.fitBounds).toHaveBeenCalledOnce()
+    expect(store.hasSavedViewport()).toBe(false)
+  })
+
+  it('leaves room for the stops under a full sheet', () => {
+    const { map, store } = fakeMap(600)
+    store.setBottomInset(600)
+    store.fitToCoordinates(STOPS)
+
+    const { padding } = map.fitBounds.mock.calls[0][1]
+    expect(map.state.padding + 2 * padding).toBeLessThan(600)
   })
 })
