@@ -1,5 +1,5 @@
 import { isFollowedTripId } from '@/domains/sharing/models/followed-trip'
-import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
+import type { ISqliteAdapter, SqliteReader } from '@/shared/db/SqliteAdapter'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { RouteRepository } from '@/domains/route/repositories/RouteRepository'
 import type { PersistedRoute } from '@/domains/route/models/persisted'
@@ -44,13 +44,12 @@ export class BackupRepository {
     skippedTrip?: (name: string) => void,
   ): Promise<TripBackup[]> {
     const result: TripBackup[] = []
-    const overrides = await this.overrides.findAll()
     for (const { id, name } of await this.trips.findAll()) {
       if (only && !only.has(id)) continue
       // The trip belongs to another person, and the link brings it back.
       if (isFollowedTripId(id)) continue
       try {
-        result.push(await this.readTrip(id, overrides))
+        result.push(await this.readTrip(id))
       } catch (error) {
         // During restore a failed read must never look like an empty device.
         if (!skippedTrip) throw error
@@ -60,14 +59,14 @@ export class BackupRepository {
     return result
   }
 
-  private async readTrip(
-    id: string,
-    overrides: PersistedBookingBudgetOverride[],
-  ): Promise<TripBackup> {
+  /**
+   * Reads the trip row with its date first. If another window saves a change during
+   * the other reads, the date here is the old one, and a later check sees the change.
+   */
+  private async readTrip(id: string): Promise<TripBackup> {
     const saved = await this.trips.findWithEverything(id)
     if (!saved) throw new Error('The trip changed during backup.')
-    const { booking_budget_overrides: _overrides, ...full } = saved
-    void _overrides
+    const { booking_budget_overrides: overrides = [], ...full } = saved
     const bookings = full.bookings ?? []
     const ids = new Set(bookings.map((booking) => booking.id))
     // Deletes and imports can leave references to old days and stops.
@@ -99,6 +98,7 @@ export class BackupRepository {
     trips: TripBackup[],
     replacements: Set<string>,
     rates: PersistedExchangeRateCache[],
+    check?: (reader: SqliteReader) => Promise<void>,
   ) {
     const changes: SqlStatement[] = []
     for (const trip of trips) {
@@ -149,7 +149,7 @@ export class BackupRepository {
         ],
       })
     }
-    await this.db.executeBatch(changes)
+    await this.db.executeBatch(changes, check)
   }
 }
 

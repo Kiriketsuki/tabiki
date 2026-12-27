@@ -55,6 +55,7 @@ import {
 } from '@/domains/map/utils/stop-groups'
 import { haversineKm, formatDistanceM } from '@/domains/map/utils/geo'
 import type { HeatmapMode } from '@/domains/map/workers/heatmap.worker'
+import type { OverpassBbox } from '@/domains/map/services/OverpassClient'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { PERSON_MOVE } from '@/domains/map/utils/person-move'
 import MapCanvas from '@/domains/map/components/MapCanvas.vue'
@@ -259,6 +260,8 @@ const poiStatusCopy = computed(() => {
       return `${poiResultCount.value} ${poiResultCount.value === 1 ? 'place' : 'places'}`
     case 'empty':
       return 'No places found.'
+    case 'offline':
+      return 'The search needs a signal.'
     case 'error':
       return 'The search did not work. Try again.'
     default:
@@ -271,7 +274,9 @@ const mapillaryToken = computed(
 )
 const streetLevelBbox = computed(() => {
   void mapViewportVersion.value
-  return getSearchBbox()
+  const area = getSearchBbox()
+  // The photo server reads the sides in this order.
+  return area && ([area.west, area.south, area.east, area.north] as const)
 })
 
 function closeCards(): void {
@@ -640,16 +645,16 @@ onUnmounted(() => {
   destinationMarkers.value = new Map()
 })
 
-function getSearchBbox(): readonly [number, number, number, number] | null {
+function getSearchBbox(): OverpassBbox | null {
   const bounds = mapInstance.value?.getBounds()
   if (!bounds) return null
 
-  return [
-    bounds.getWest(),
-    bounds.getSouth(),
-    bounds.getEast(),
-    bounds.getNorth(),
-  ]
+  return {
+    south: bounds.getSouth(),
+    west: bounds.getWest(),
+    north: bounds.getNorth(),
+    east: bounds.getEast(),
+  }
 }
 
 function resolvePoiCategories(category: string): readonly string[] {
@@ -919,6 +924,7 @@ usePoiLayer({
     style="background-color: var(--color-bg)"
   >
     <MapCanvas
+      :style="{ '--sheet-height': `${sheetHeightPx}px` }"
       :trip-key="tripKey"
       :saved-map="savedMap"
       :fit-coordinates="fitCoordinates"
@@ -1131,6 +1137,11 @@ usePoiLayer({
 </style>
 
 <style scoped>
+/* The day buttons and open cards leave 16 px above the sheet. */
+.trip-map-surface :deep(.maplibregl-ctrl-bottom-right) {
+  bottom: var(--sheet-height);
+}
+
 .trip-map-surface__right-rail {
   position: absolute;
   width: min(92vw, 22rem);

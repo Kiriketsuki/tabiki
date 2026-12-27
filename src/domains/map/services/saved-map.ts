@@ -138,12 +138,25 @@ export async function restoreMap(
   }
 }
 
+async function isKept(): Promise<boolean> {
+  return (await navigator.storage?.persisted?.().catch(() => false)) ?? false
+}
+
+/**
+ * Asks the browser to keep the map. Firefox shows a question and gives no answer
+ * until the person decides, so the save must never wait for this.
+ */
+function askToKeep(): () => Promise<boolean> {
+  let allowed = false
+  void navigator.storage
+    ?.persist?.()
+    .then((answer) => (allowed = answer))
+    .catch(() => false)
+  return async () => allowed || (await isKept())
+}
+
 async function checkSpace(bytes: number) {
   const storage = navigator.storage
-  const persistent =
-    (await storage?.persisted?.().catch(() => false)) ||
-    (await storage?.persist?.().catch(() => false)) ||
-    false
   const { quota, usage } =
     (await storage?.estimate?.().catch(() => undefined)) ?? {}
   if (quota !== undefined && usage !== undefined && quota - usage < bytes)
@@ -151,7 +164,6 @@ async function checkSpace(bytes: number) {
       'Remove a saved map to free space.',
       'QuotaExceededError',
     )
-  return persistent
 }
 
 export class MapBusy extends Error {}
@@ -220,7 +232,8 @@ async function downloadMap(
     if (name.startsWith(prefix(trip)) && name !== current(trip)?.cache)
       await caches.delete(name)
   }
-  const persistent = await checkSpace(area.storageBytes)
+  const keptByBrowser = askToKeep()
+  await checkSpace(area.storageBytes)
   const previous = current(trip)
   const name = prefix(trip) + crypto.randomUUID()
   const cache = await caches.open(name)
@@ -243,7 +256,7 @@ async function downloadMap(
     const map: SavedMap = {
       trip,
       cache: name,
-      persistent,
+      persistent: await keptByBrowser(),
       tiles,
       stops: area.stops,
       maxZoom: area.maxZoom,
