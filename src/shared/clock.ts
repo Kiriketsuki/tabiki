@@ -1,4 +1,5 @@
 import { tzOffset } from '@date-fns/tz'
+import { readonly, shallowRef } from 'vue'
 
 const MS_PER_MINUTE = 60_000
 const MINUTES_PER_DAY = 24 * 60
@@ -12,7 +13,17 @@ export interface Clock {
  * Saved records keep `new Date()`, because a test day must not change them.
  */
 export const clock: Clock = {
-  now: () => new Date(),
+  now: () => new Date(Date.now() + offset.value),
+}
+
+const offset = shallowRef(0)
+
+/** How far the clock is from the real time. Zero, except during a test day. */
+export const clockOffset = readonly(offset)
+
+/** Only the test day calls this. */
+export function setClockOffset(milliseconds: number): void {
+  offset.value = milliseconds
 }
 
 export function phoneTimeZone(): string {
