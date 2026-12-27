@@ -46,8 +46,9 @@ async function withAttachmentStore<T>(
 ): Promise<T> {
   if (isPageAway()) return never()
   const db = await openDB<AttachmentDatabase>('tabiki-attachments', 1, {
-    upgrade(store) {
+    upgrade(store, _from, _to, transaction) {
       store.createObjectStore('files')
+      transaction.commit()
     },
   })
   const stopWatching = onPageAway(() => db.close())

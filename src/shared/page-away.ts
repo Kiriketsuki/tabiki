@@ -4,8 +4,6 @@
 // gives back all that other pages need, and it loads anew when the person comes back.
 
 let isAway = false
-let tellAway: () => void
-const away = new Promise<void>((resolve) => (tellAway = resolve))
 const waiting = new AbortController()
 const listeners = new Set<() => void>()
 
@@ -26,12 +24,28 @@ export function onPageAway(run: () => void): () => void {
 /** The browser gives no more time after this, so nothing here may wait. */
 export function leavePage(): void {
   isAway = true
-  tellAway()
   waiting.abort()
   for (const run of listeners) run()
 }
 
 const LOST = Symbol('lost')
+
+/**
+ * Waits for the work or for the end of the page. Each call makes its own promise. One
+ * common promise for all calls would keep every result in memory, such as a backup.
+ */
+async function untilDoneOrAway<T>(work: T | Promise<T>) {
+  let stop: () => void = () => undefined
+  const gone = new Promise<typeof LOST>((resolve) => {
+    if (isAway) resolve(LOST)
+    else stop = onPageAway(() => resolve(LOST))
+  })
+  try {
+    return await Promise.race([work, gone])
+  } finally {
+    stop()
+  }
+}
 
 /**
  * Holds a lock between the windows of the app, but never while the page is away. Use
@@ -48,7 +62,7 @@ export async function requestLock<T>(
     const result = await navigator.locks.request(
       name,
       signal ? { ...options, signal } : options,
-      (lock) => Promise.race([work(lock), away.then(() => LOST)]),
+      async (lock) => untilDoneOrAway(work(lock)),
     )
     return result === LOST ? never<T>() : (result as T)
   } catch (error) {
