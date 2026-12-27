@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './app/App.vue'
 import { router } from './app/router'
+import { watchAppCopy } from './app/app-copy'
 import { updateBeforeStartup } from './app/app-update'
 import { announceBoot } from './app/boot-announcer'
 import { loadPagesEarly, watchPageFiles } from './app/page-files'
@@ -101,6 +102,7 @@ async function bootstrap(): Promise<void> {
 
   stopAnnouncing()
   app.mount('#app')
+  void watchAppCopy()
   loadPagesEarly(router)
 }
 
