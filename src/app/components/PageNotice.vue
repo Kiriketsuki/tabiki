@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { updateApp, updateReady, updating } from '@/app/app-update'
 import { loadWantedPage, pageState } from '@/app/page-files'
 </script>
 
@@ -15,6 +16,17 @@ import { loadWantedPage, pageState } from '@/app/page-files'
       <span>This page did not open. Check your signal, then try again.</span>
       <button type="button" class="page-notice__button" @click="loadWantedPage">
         Try again
+      </button>
+    </div>
+    <div v-else-if="updateReady" class="page-notice__bar" role="status">
+      <span>A new version of Tabiki is ready.</span>
+      <button
+        type="button"
+        class="page-notice__button"
+        :disabled="updating"
+        @click="updateApp"
+      >
+        Update
       </button>
     </div>
   </div>
