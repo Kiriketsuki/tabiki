@@ -42,6 +42,9 @@ const SEED_WITH_STOPS: SeedData = {
   }),
 }
 
+// In WebKit, a request passes the service worker and misses the made-up answer.
+test.use({ serviceWorkers: 'block' })
+
 async function openTrip(page: Page): Promise<void> {
   await installSeededDb(page, SEED_WITH_STOPS)
   await page.addInitScript(
