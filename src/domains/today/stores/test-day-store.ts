@@ -14,6 +14,8 @@ export const TEST_DAY_KEY = 'tabiki:test-day'
 export const useTestDayStore = defineStore('test-day', () => {
   const test = shallowRef<TestDay>()
   const isSheetOpen = ref(false)
+  /** The test is over, and the person chooses which plan stays. */
+  const isQuestionOpen = ref(false)
   /** The trip page asks for a test of this trip. The frame of the app starts it. */
   const wantedTripId = ref<string>()
   /** Counts the plans that came back, so that the open page reads the trip again. */
@@ -50,6 +52,12 @@ export const useTestDayStore = defineStore('test-day', () => {
     writeText(undefined)
   }
 
+  /** Ends a test that runs, and asks about its changes. No change means no question. */
+  function endAndAsk(): void {
+    isQuestionOpen.value = true
+    if (test.value) end()
+  }
+
   function endWhenOver(): void {
     if (test.value && isTestOver(test.value, Date.now())) end()
   }
@@ -58,11 +66,13 @@ export const useTestDayStore = defineStore('test-day', () => {
   return {
     test,
     isSheetOpen,
+    isQuestionOpen,
     wantedTripId,
     planVersion,
     load,
     show,
     end,
+    endAndAsk,
     endWhenOver,
   }
 })
