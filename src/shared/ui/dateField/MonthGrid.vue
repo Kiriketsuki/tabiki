@@ -29,6 +29,8 @@ const props = defineProps<{
   month: Date
   selectedDate?: string
   min?: string
+  /** The first day of the trip, when the person chooses the last one. */
+  tripStart?: string
 }>()
 
 const emit = defineEmits<{
@@ -57,6 +59,21 @@ const minDay = computed(() => {
   const parsed = parse(props.min, 'yyyy-MM-dd', new Date())
   return isValid(parsed) ? parsed : null
 })
+
+const startDay = computed(() => {
+  if (!props.tripStart) return null
+  const parsed = parse(props.tripStart, 'yyyy-MM-dd', new Date())
+  return isValid(parsed) ? parsed : null
+})
+
+const isTripStart = (date: Date): boolean =>
+  startDay.value !== null && isSameDay(date, startDay.value)
+
+const isBetween = (date: Date): boolean =>
+  startDay.value !== null &&
+  selectedDay.value !== null &&
+  startDay.value < date &&
+  date < selectedDay.value
 
 const leadingEmptyCells = computed(() =>
   Array.from(
@@ -183,6 +200,8 @@ async function handleDayKeydown(event: KeyboardEvent, day: Date) {
         type="button"
         class="month-grid__day"
         :class="{
+          'month-grid__day--start': isTripStart(date),
+          'month-grid__day--between': isBetween(date),
           'month-grid__day--selected': isSelected(date),
           'month-grid__day--disabled': isBeforeMin(date),
         }"
@@ -210,89 +229,80 @@ async function handleDayKeydown(event: KeyboardEvent, day: Date) {
 <style scoped>
 .month-grid {
   display: grid;
-  gap: 12px;
+  gap: var(--paper-gap);
 }
 
 .month-grid__header {
   display: grid;
-  grid-template-columns: var(--tap-target) 1fr var(--tap-target);
+  grid-template-columns: var(--paper-hit) 1fr var(--paper-hit);
   align-items: center;
-  gap: 8px;
 }
 
 .month-grid__label {
-  margin: 0;
   text-align: center;
-  font-family: var(--font-display);
-  font-size: var(--text-base);
-  font-weight: 600;
-  color: var(--color-ink);
+  font: var(--paper-text);
+  font-weight: 700;
 }
 
 .month-grid__nav {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--tap-target);
-  height: var(--tap-target);
-  border: 1px solid var(--color-edge);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  color: var(--color-ink);
+  display: grid;
+  place-items: center;
+  width: var(--paper-hit);
+  height: var(--paper-hit);
+  color: var(--paper-ink);
   cursor: pointer;
+}
+
+.month-grid__nav svg {
+  width: var(--paper-section);
+  height: var(--paper-section);
 }
 
 .month-grid__weekdays,
 .month-grid__days {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 2px;
-}
-
-.month-grid__weekday,
-.month-grid__empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 28px;
 }
 
 .month-grid__weekday {
-  font-size: var(--text-xs);
-  color: var(--color-ink-dim);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  color: var(--paper-quiet);
+  font: var(--paper-small);
+  text-align: center;
 }
 
 .month-grid__day {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--tap-target);
-  border: 1px solid var(--color-edge);
-  border-radius: var(--radius-paper);
-  background: var(--color-surface);
-  color: var(--color-ink);
-  font: inherit;
+  min-height: var(--paper-hit);
+  color: var(--paper-ink);
+  font: var(--paper-text);
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
-  transition:
-    border-color var(--motion-feedback) var(--ease-standard),
-    background var(--motion-feedback) var(--ease-standard),
-    color var(--motion-feedback) var(--ease-standard);
 }
 
-.month-grid__day:hover:not(:disabled) {
-  border-color: var(--color-accent-primary);
+.month-grid__day--start {
+  border: var(--paper-line);
+  border-color: var(--paper-ink);
 }
 
-.month-grid__day--selected {
-  border-color: var(--color-accent-primary);
-  background: var(--color-accent-primary);
-  color: var(--color-surface);
+.month-grid__day--between {
+  border-block-end: var(--paper-line);
+  border-color: var(--paper-ink);
 }
 
-.month-grid__day--disabled {
-  opacity: 0.45;
+.month-grid__day:hover:enabled {
+  background: var(--paper-panel);
+}
+
+.month-grid__day--selected,
+.month-grid__day--selected:hover:enabled {
+  background: var(--paper-ink);
+  color: var(--paper-bg);
+  font-weight: 700;
+}
+
+.month-grid .month-grid__day--disabled {
+  background: none;
+  color: var(--paper-quiet);
+  text-decoration: line-through;
   cursor: not-allowed;
 }
 </style>

@@ -51,6 +51,7 @@ class Firestore {
   fault: 'no signal' | 404 | 429 | null = null
   /** Each address that a page asked for outside the app. */
   readonly asked: string[] = []
+  writes = 0
 
   async connect(page: Page): Promise<void> {
     await page.route(/^https:/, (route) => {
@@ -84,6 +85,7 @@ class Firestore {
     if (route.request().method() === 'PATCH') {
       const { fields } = route.request().postDataJSON() as { fields: unknown }
       this.documents.set(id, fields)
+      this.writes += 1
       return answer({ fields })
     }
     if (this.fault) {
@@ -220,15 +222,18 @@ test('the group opens the link, reads the trip and cannot change it', async ({
     const checkNow = second.getByRole('button', { name: 'Check now' })
     await expect(checkNow).toBeVisible({ timeout: 20_000 })
     await viewer.bringToFront()
-    firestore.asked.length = 0
+    const { writes } = firestore
     await viewer.getByRole('button', { name: 'Remove trip' }).tap()
     await expect(viewer.getByText('No trips yet.')).toBeVisible()
-    // The start page draws a map, so only the map server gets a request.
-    expect(firestore.asked.join()).not.toContain('googleapis')
+    // The app can check for a new version in the same moment, but it writes nothing.
+    expect(firestore.writes).toBe(writes)
 
-    // The second window learns that the trip is gone, and it blames nobody.
+    // The second window learns it by itself when the person returns to it, and it
+    // blames nobody.
     await second.bringToFront()
-    await checkNow.tap()
+    await second.evaluate(() =>
+      document.dispatchEvent(new Event('visibilitychange')),
+    )
     const gone = { name: 'This trip is not on this phone any more' }
     await expect(second.getByRole('heading', gone)).toBeVisible()
     await expect(second.getByText('Shared with you')).toHaveCount(0)
@@ -441,7 +446,8 @@ test('the group gets a change, keeps the trip with no signal and loses it after 
     await planner.getByRole('button', { name: 'Stop sharing…' }).tap()
     await planner.getByRole('button', { name: 'Stop the link now' }).tap()
     await expect(planner.getByText('You stopped this link.')).toBeVisible()
-    await checkNow()
+    // The phone also checks by itself, and then the button is gone before a tap.
+    await viewer.evaluate(() => window.dispatchEvent(new Event('online')))
     const stopped = viewer.getByRole('heading', {
       name: 'The planner stopped this link',
     })
