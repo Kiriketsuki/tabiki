@@ -49,6 +49,8 @@ export interface PublishDependencies {
   readonly now?: () => Date
   readonly sealing?: Sealing
   readonly gate?: ActGate
+  /** Runs after the work for a trip ends, so that the other windows can read again. */
+  readonly onWorkEnd?: (tripId: string) => void
 }
 
 export const NOTHING_EXTRA: ShareSwitches = {
@@ -380,6 +382,7 @@ export class PublishService {
     this.#working.set(tripId, entry)
     const forget = () => {
       if (this.#working.get(tripId) === entry) this.#working.delete(tripId)
+      this.#deps.onWorkEnd?.(tripId)
     }
     result.then(forget, forget)
     return result

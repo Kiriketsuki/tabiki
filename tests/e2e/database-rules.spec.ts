@@ -67,7 +67,7 @@ test.describe('Rules of the real database', () => {
     page,
   }, testInfo) => {
     await uploadSample(page, removeBookings)
-    await page.getByRole('button', { name: /apply/i }).click()
+    await page.getByRole('button', { name: 'Save this trip' }).click()
     await page.waitForURL(/\/trips\/portugal/)
 
     expect(await readCounts(page, testInfo)).toEqual({
@@ -118,7 +118,7 @@ test.describe('Rules of the real database', () => {
           .replace(/^name: Portugal Sample$/m, 'name: Lisbon again'),
       )
       await page.waitForURL(/\/trips\/lisbon-again/)
-      await page.getByRole('button', { name: 'Expand all' }).tap()
+      await page.getByRole('button', { name: 'Open all days' }).tap()
       await expect(page.getByText(STOP, { exact: true }).first()).toBeVisible()
 
       // The old stop is still there, and each trip has its own bookings and links.

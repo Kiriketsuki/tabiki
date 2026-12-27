@@ -5,7 +5,8 @@ export function useTabDirection() {
   const transitionName = ref<string>('none')
   const router = useRouter()
 
-  const removeGuard = router.beforeEach((to, from) => {
+  // The name changes together with the page, so the old page never moves.
+  const removeGuard = router.afterEach((to, from) => {
     const toIndex = (to.meta.tabIndex as number) ?? -1
     const fromIndex = (from.meta.tabIndex as number) ?? -1
 

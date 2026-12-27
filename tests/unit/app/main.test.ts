@@ -26,9 +26,15 @@ vi.mock('@/domains/today/open-on-today', () => ({ openOnToday }))
 
 vi.mock('@/app/App.vue', () => ({ default: {} }))
 
-vi.mock('@/app/router', () => ({
-  router: { install: vi.fn() },
-}))
+const router = {
+  install: vi.fn(),
+  isReady: vi.fn().mockResolvedValue(undefined),
+}
+vi.mock('@/app/router', () => ({ router }))
+
+const watchPageFiles = vi.fn()
+const loadPagesEarly = vi.fn()
+vi.mock('@/app/page-files', () => ({ watchPageFiles, loadPagesEarly }))
 
 vi.mock('@/shared/db/SqliteAdapter', () => ({
   SqliteAdapter: vi.fn(() => ({
@@ -55,10 +61,12 @@ vi.mock('@/domains/sharing/sharing', () => ({ startSharing }))
 describe('main.ts', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    // The start runs once for each import.
+    vi.resetModules()
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
   })
 
   it('creates the app, installs pinia and router, and mounts to #app', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined)
     await import('@/main')
     await vi.waitFor(() => expect(mockApp.mount).toHaveBeenCalled())
 
@@ -72,5 +80,21 @@ describe('main.ts', () => {
     expect(startTheme).toHaveBeenCalledBefore(mockApp.mount)
     expect(openOnToday).toHaveBeenCalledBefore(mockApp.mount)
     await vi.waitFor(() => expect(startSharing).toHaveBeenCalledTimes(1))
+  })
+
+  it('watches the page files before the router opens the first page', async () => {
+    await import('@/main')
+    await vi.waitFor(() => expect(loadPagesEarly).toHaveBeenCalled())
+
+    expect(watchPageFiles).toHaveBeenCalledBefore(router.isReady)
+    expect(mockApp.mount).toHaveBeenCalledBefore(loadPagesEarly)
+  })
+
+  it('starts when the first page has no file', async () => {
+    router.isReady.mockRejectedValueOnce(new Error('No file'))
+    await import('@/main')
+    await vi.waitFor(() => expect(mockApp.mount).toHaveBeenCalled())
+
+    expect(openOnToday).not.toHaveBeenCalled()
   })
 })

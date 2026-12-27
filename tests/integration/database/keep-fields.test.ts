@@ -508,7 +508,7 @@ describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
   const duplicates: Array<[string, Fields]> = [
     ['booking "b"', { bookings: [booking, { ...booking, name: 'C' }] }],
     [
-      'attachment "f"',
+      'file "f"',
       {
         bookings: [
           { ...booking, attachments: [file] },
@@ -526,7 +526,7 @@ describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
         },
       },
     ],
-    ['pin "p"', { map: { pins: [{ id: 'p' }, { id: 'p' }] } }],
+    ['place "p"', { map: { pins: [{ id: 'p' }, { id: 'p' }] } }],
   ]
 
   it.each(duplicates)(
@@ -535,7 +535,7 @@ describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
       const batch = vi.spyOn(app.db, 'executeBatch')
       await expect(
         run(app.db, changeTrip(readSampleFolder(), change)),
-      ).rejects.toThrow(`The file holds the ${name} twice`)
+      ).rejects.toThrow(`The trip file holds the ${name} twice`)
       expect(batch).not.toHaveBeenCalled()
       expect(await app.tables()).toEqual(before)
     },

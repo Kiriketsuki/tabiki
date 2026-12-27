@@ -52,7 +52,7 @@ async function uploadSample(
   change: ChangeFile = (_name, text) => text,
 ): Promise<void> {
   await page.goto('/import')
-  await page.getByRole('button', { name: 'Upload', exact: true }).tap()
+  await page.getByRole('button', { name: 'File', exact: true }).tap()
   await page.locator('input[type=file]').setInputFiles({
     name: 'portugal-sample.zip',
     mimeType: 'application/zip',
@@ -88,7 +88,7 @@ test.describe('Merge of a changed trip at 390 by 664', () => {
 
   async function openMerge(page: Page, change: ChangeFile): Promise<void> {
     await uploadSample(page, change)
-    await expect(page.getByText('Conflict 1 of 1')).toBeVisible()
+    await expect(page.getByText('Day 1 of 1 to compare')).toBeVisible()
   }
 
   test('keeps all 40 stops when the person leaves the choice as it is', async ({
@@ -98,7 +98,7 @@ test.describe('Merge of a changed trip at 390 by 664', () => {
     await expect(stop(page, 'Arrive in Lisbon on EX101')).toBeChecked()
     await expect(stop(page, 'Land in Lisbon')).not.toBeChecked()
 
-    await page.getByRole('button', { name: 'Apply Merge' }).tap()
+    await page.getByRole('button', { name: 'Save this trip' }).tap()
     await expectStops(page, [6, 6, 6, 6, 6, 6, 4])
 
     await page.reload()
@@ -111,7 +111,7 @@ test.describe('Merge of a changed trip at 390 by 664', () => {
     await expect(stop(page, 'Land in Lisbon')).toBeChecked()
     await expect(stop(page, 'Arrive in Lisbon on EX101')).toBeChecked()
 
-    await page.getByRole('button', { name: 'Apply Merge' }).tap()
+    await page.getByRole('button', { name: 'Save this trip' }).tap()
     await expectStops(page, [7, 6, 6, 6, 6, 6, 4])
   })
 
@@ -123,7 +123,7 @@ test.describe('Merge of a changed trip at 390 by 664', () => {
     await expect(stops).toHaveCount(6)
     for (const one of await stops.all()) await one.tap()
 
-    await page.getByRole('button', { name: 'Apply Merge' }).tap()
+    await page.getByRole('button', { name: 'Save this trip' }).tap()
 
     await expect(
       page.getByText('Keep at least one stop on this day.'),
@@ -133,10 +133,12 @@ test.describe('Merge of a changed trip at 390 by 664', () => {
     await expectStops(page, [6, 6, 6, 6, 6, 6, 4])
   })
 
-  test('"Take incoming" takes a day that has no stops', async ({ page }) => {
+  test('"Take from the file" takes a day that has no stops', async ({
+    page,
+  }) => {
     await openMerge(page, emptyDay1)
-    await page.getByRole('button', { name: 'Take incoming' }).tap()
-    await page.getByRole('button', { name: 'Apply Merge' }).tap()
+    await page.getByRole('button', { name: 'Take from the file' }).tap()
+    await page.getByRole('button', { name: 'Save this trip' }).tap()
     await expectStops(page, [0, 6, 6, 6, 6, 6, 4])
   })
 
@@ -144,8 +146,8 @@ test.describe('Merge of a changed trip at 390 by 664', () => {
     page,
   }) => {
     await openMerge(page, nameDay1)
-    await page.getByRole('button', { name: 'Take incoming' }).tap()
-    await page.getByRole('button', { name: 'Apply Merge' }).tap()
+    await page.getByRole('button', { name: 'Take from the file' }).tap()
+    await page.getByRole('button', { name: 'Save this trip' }).tap()
     await expectStops(page, [6, 6, 6, 6, 6, 6, 4])
     await expect(page.getByText(OWN_TITLE, { exact: true })).toBeVisible()
 
@@ -153,7 +155,7 @@ test.describe('Merge of a changed trip at 390 by 664', () => {
     const stops = page.getByRole('checkbox')
     await expect(stops).toHaveCount(11)
     for (const one of await stops.all()) await one.tap()
-    await page.getByRole('button', { name: 'Apply Merge' }).tap()
+    await page.getByRole('button', { name: 'Save this trip' }).tap()
 
     await expectStops(page, [5, 6, 6, 6, 6, 6, 4])
     await expect(page.getByText(OWN_TITLE, { exact: true })).toBeVisible()

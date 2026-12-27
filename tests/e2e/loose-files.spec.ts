@@ -30,7 +30,7 @@ test('one drop imports the trip and both loose day files', async ({
   } else {
     await target.drop({ files })
   }
-  await expect(page.getByText('Dropped 3 files')).toBeVisible()
+  await expect(page.getByText('3 files found')).toBeVisible()
   await page.getByRole('button', { name: 'Next' }).click()
   await expect(
     page.getByRole('heading', { name: 'Portugal Sample' }),

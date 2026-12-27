@@ -328,6 +328,23 @@ describe('SharePanel', () => {
       expect(switches.bookingCodes).toBe(false)
     })
 
+    it('shows the end of a publish that the other window did', async () => {
+      plannerSessions.save(SESSION)
+      const phone = await sampleDevice()
+      const screen = await openScreen(server, phone)
+      const other = await openScreen(server, phone)
+      other.store.online = false
+      await other.tap('Publish the trip')
+      await vi.waitFor(() =>
+        expect(screen.wrapper.text()).toContain('did not confirm'),
+      )
+      other.store.online = true
+      await other.sharing.publisher.resumeAll()
+      await vi.waitFor(() =>
+        expect(screen.wrapper.text()).toContain('no changes since then'),
+      )
+    })
+
     it('reads the switches again when the person comes back', async () => {
       plannerSessions.save(SESSION)
       const phone = await sampleDevice()

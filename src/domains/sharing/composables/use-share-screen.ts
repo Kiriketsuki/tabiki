@@ -56,7 +56,7 @@ function problemOf(result: PublishResult, isStop: boolean): string {
 /** The state and the actions of the share screen for one trip. */
 export function useShareScreen(
   tripId: string,
-  { publisher, store, sessions }: Sharing,
+  { publisher, store, sessions, windows }: Sharing,
   findTrip: (tripId: string) => Promise<FullTrip | null>,
 ) {
   const trip = shallowRef<FullTrip | null>(null)
@@ -133,6 +133,18 @@ export function useShareScreen(
     session.value = sessions.load()
   }
 
+  /** Another window changed the share while this one was busy. */
+  let isOutdated = false
+
+  /** It does not count as an action, because a tap can come in the same moment. */
+  function readAgain(): void {
+    isOutdated = !loaded.value || busy.value
+    if (isOutdated) return
+    read().catch((error: unknown) => {
+      console.error('The share screen could not read again', error)
+    })
+  }
+
   /** One action at a time. A second tap does nothing. */
   async function run(work: () => Promise<void>): Promise<void> {
     if (busy.value) return
@@ -147,6 +159,7 @@ export function useShareScreen(
       problem.value = messageOf(error)
     } finally {
       busy.value = false
+      if (isOutdated) readAgain()
     }
   }
 
@@ -216,13 +229,11 @@ export function useShareScreen(
 
   // Another window can change the switches while this one is out of sight.
   const comeBack = () => {
-    const isIdle = loaded.value && !busy.value
-    if (document.visibilityState !== 'visible' || !isIdle) return
-    // It does not count as an action, because a tap can come in the same moment.
-    read().catch((error: unknown) => {
-      console.error('The share screen could not read again', error)
-    })
+    if (document.visibilityState === 'visible') readAgain()
   }
+  const forgetWindows = windows.listen((changedTrip) => {
+    if (changedTrip === tripId) readAgain()
+  })
   document.addEventListener('visibilitychange', comeBack)
   window.addEventListener('focus', comeBack)
 
@@ -232,6 +243,7 @@ export function useShareScreen(
   })
   onUnmounted(() => {
     forget()
+    forgetWindows()
     document.removeEventListener('visibilitychange', comeBack)
     window.removeEventListener('focus', comeBack)
   })

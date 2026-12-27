@@ -81,7 +81,7 @@ function savedPosition(page: Page): Promise<string | null> {
 
 async function importSample(page: Page): Promise<void> {
   await page.goto('/import')
-  await page.getByRole('button', { name: 'Upload', exact: true }).click()
+  await page.getByRole('button', { name: 'File', exact: true }).click()
   await page.locator('input[type=file]').setInputFiles({
     name: 'portugal-sample.zip',
     mimeType: 'application/zip',

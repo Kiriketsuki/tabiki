@@ -20,6 +20,7 @@ import ActivityFields from './ActivityFields.vue'
 import RestaurantFields from './RestaurantFields.vue'
 import GenericFields from './GenericFields.vue'
 import BookingLinkPicker from './BookingLinkPicker.vue'
+import { toCurrencyCode } from '@/shared/currency-options'
 
 type Mutable<T> = {
   -readonly [K in keyof T]: T[K]
@@ -159,7 +160,7 @@ function handleSubmit(): void {
       date_start: state.date_start || undefined,
       date_end: state.date_end || undefined,
       cost_amount: state.cost_amount ? Number(state.cost_amount) : undefined,
-      cost_currency: state.cost_currency || undefined,
+      cost_currency: toCurrencyCode(state.cost_currency) || undefined,
       notes: state.notes || undefined,
       details: state.details,
     },
@@ -254,6 +255,7 @@ function handleSubmit(): void {
         <span class="text-sm font-medium text-ink">Cost Currency</span>
         <input
           v-model="state.cost_currency"
+          autocapitalize="characters"
           class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
         />
       </label>

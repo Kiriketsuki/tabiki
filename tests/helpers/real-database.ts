@@ -40,7 +40,7 @@ export async function uploadSample(
   change: ChangeFile = (_name, text) => text,
 ): Promise<void> {
   await page.goto('/import')
-  await page.getByRole('button', { name: /^upload$/i }).click()
+  await page.getByRole('button', { name: /^file$/i }).click()
   await page.locator('input[type=file]').setInputFiles({
     name: 'portugal-sample.zip',
     mimeType: 'application/zip',

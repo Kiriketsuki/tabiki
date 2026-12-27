@@ -4,8 +4,9 @@ import { computed, onMounted, watch } from 'vue'
 import { useBudgetStore } from '@/domains/budget/stores/budget-store'
 import { BUDGET_CATEGORIES } from '@/domains/budget/models/budget-types'
 import type { BudgetCategory } from '@/domains/budget/models/budget-types'
+import { formatMoney } from '@/domains/budget/format-money'
 import EmptyBudgetState from './EmptyBudgetState.vue'
-import StaleRateBadge from './StaleRateBadge.vue'
+import RateNotes from './RateNotes.vue'
 
 const props = defineProps<{ tripId: string }>()
 
@@ -13,11 +14,14 @@ const emit = defineEmits<{ 'setup-clicked': [] }>()
 
 const budgetStore = useBudgetStore()
 
-onMounted(() => budgetStore.loadForTrip(props.tripId))
-watch(
-  () => props.tripId,
-  (id) => budgetStore.loadForTrip(id),
-)
+async function openBudget(tripId: string): Promise<void> {
+  await budgetStore.loadForTrip(tripId)
+  // The budget is on the screen now. New rates change the sums later.
+  await budgetStore.updateRates(tripId)
+}
+
+onMounted(() => openBudget(props.tripId))
+watch(() => props.tripId, openBudget)
 
 // ─── Donut chart ──────────────────────────────────────────────────────────────
 
@@ -101,10 +105,6 @@ const hasAllocations = computed(() => donutArcs.value.length > 0)
 
 // ─── Stats ────────────────────────────────────────────────────────────────────
 
-function formatMoney(amount: number, currency: string): string {
-  return `${currency} ${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-}
-
 const overBudgetCategories = computed(() => {
   const summary = budgetStore.summary
   if (!summary) return []
@@ -174,27 +174,7 @@ const isOverBudget = computed(() => overBudgetCategories.value.length > 0)
         One or more categories are over budget.
       </div>
 
-      <!-- Skipped bookings warning -->
-      <div
-        v-if="
-          budgetStore.summary &&
-          budgetStore.summary.skippedBookingIds.length > 0
-        "
-        class="flex items-center gap-2 px-4 py-3 text-sm"
-        style="
-          border-radius: var(--radius-paper);
-          border: 1px solid var(--color-accent-info);
-          background: var(--color-surface);
-          color: var(--color-accent-info);
-        "
-      >
-        <span aria-hidden="true"><FieldIcon name="warning" /></span>
-        {{ budgetStore.summary.skippedBookingIds.length }}
-        booking{{
-          budgetStore.summary.skippedBookingIds.length !== 1 ? 's' : ''
-        }}
-        excluded — no exchange rate available.
-      </div>
+      <RateNotes v-if="budgetStore.summary" :summary="budgetStore.summary" />
 
       <!-- Main layout: donut + stats -->
       <div
@@ -290,7 +270,7 @@ const isOverBudget = computed(() => overBudgetCategories.value.length > 0)
           <!-- Right: stats panel -->
           <div class="flex-1 space-y-6">
             <!-- Key figures -->
-            <div class="grid gap-4 sm:grid-cols-3">
+            <div class="grid gap-4 sm:grid-cols-2">
               <div>
                 <p
                   class="text-xs font-semibold uppercase tracking-wide"
@@ -309,6 +289,32 @@ const isOverBudget = computed(() => overBudgetCategories.value.length > 0)
                     {{
                       formatMoney(
                         budgetStore.summary.total,
+                        budgetStore.summary.homeCurrency,
+                      )
+                    }}
+                  </template>
+                </p>
+              </div>
+              <div>
+                <p
+                  class="text-xs font-semibold uppercase tracking-wide"
+                  style="
+                    color: var(--color-pencil);
+                    font-family: var(--font-body);
+                  "
+                >
+                  Booked
+                </p>
+                <p
+                  class="mt-1 text-xl"
+                  style="font-family: var(--font-mono); color: var(--color-ink)"
+                  data-testid="budget-booked"
+                >
+                  <template v-if="budgetStore.summary">
+                    {{
+                      formatMoney(
+                        budgetStore.summary.total -
+                          budgetStore.summary.remaining,
                         budgetStore.summary.homeCurrency,
                       )
                     }}
@@ -342,10 +348,6 @@ const isOverBudget = computed(() => overBudgetCategories.value.length > 0)
                         budgetStore.summary.homeCurrency,
                       )
                     }}
-                    <StaleRateBadge
-                      v-if="budgetStore.summary.hasStaleRates"
-                      class="ml-1"
-                    />
                   </template>
                 </p>
               </div>
@@ -370,10 +372,6 @@ const isOverBudget = computed(() => overBudgetCategories.value.length > 0)
                         budgetStore.summary.homeCurrency,
                       )
                     }}
-                    <StaleRateBadge
-                      v-if="budgetStore.summary.hasStaleRates"
-                      class="ml-1"
-                    />
                   </template>
                 </p>
               </div>

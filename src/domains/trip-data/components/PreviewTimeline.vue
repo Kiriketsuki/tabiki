@@ -71,7 +71,7 @@ const destinations = computed(
       class="rounded-[var(--radius-paper)] border border-dashed border-[var(--color-border)] p-[var(--space-8)] text-center text-[length:var(--text-sm)] text-[var(--color-ink-dim)]"
       :style="{ fontFamily: 'var(--font-body)' }"
     >
-      No data to preview
+      Nothing to show yet
     </div>
 
     <!-- Trip content -->

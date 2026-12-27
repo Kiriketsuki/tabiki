@@ -3,14 +3,13 @@
     <!-- Trip header -->
     <div class="trip-header">
       <div class="trip-header-top">
-        <h2 class="trip-name">{{ tripData.name || 'Untitled Trip' }}</h2>
+        <h2 class="trip-name">{{ tripData.name || 'Trip without a name' }}</h2>
         <span
           class="status-badge"
           :class="`status-badge--${tripData.status}`"
-          >{{ tripData.status }}</span
+          >{{ TRIP_STAGES[tripData.status] ?? tripData.status }}</span
         >
       </div>
-      <p class="trip-slug">{{ tripData.slug }}</p>
 
       <div class="trip-meta">
         <div v-if="tripData.start_date" class="meta-item">
@@ -49,7 +48,7 @@
       <div class="stat">
         <span class="stat-value">{{ totalItems }}</span>
         <span class="stat-label">{{
-          totalItems === 1 ? 'item' : 'items'
+          totalItems === 1 ? 'stop' : 'stops'
         }}</span>
       </div>
       <div class="stat-divider" />
@@ -63,7 +62,7 @@
 
     <!-- Day sections -->
     <div v-if="days.length === 0" class="empty-days">
-      <FieldIcon name="empty" /> No days added. Go back to add days and items.
+      <FieldIcon name="empty" /> No days yet. Go back to add days and stops.
     </div>
 
     <div v-for="(day, dayIndex) in days" :key="dayIndex" class="review-day">
@@ -77,7 +76,7 @@
             city
           }}</span>
           <span class="item-count-chip"
-            >{{ day.items.length }} item{{
+            >{{ day.items.length }} stop{{
               day.items.length !== 1 ? 's' : ''
             }}</span
           >
@@ -85,7 +84,7 @@
       </div>
 
       <div v-if="day.items.length === 0" class="no-items">
-        <FieldIcon name="empty" /> No items.
+        <FieldIcon name="empty" /> No stops.
       </div>
 
       <div v-else class="review-items">
@@ -111,12 +110,9 @@
 
     <!-- Import button -->
     <div class="import-action">
-      <p class="import-hint">
-        Review your trip above. Once you import, it will be processed and
-        available in the preview.
-      </p>
+      <p class="import-hint">Check your trip. Then tap "Import trip".</p>
       <button type="button" class="import-btn" @click="emit('import')">
-        <FieldIcon name="upload" /> Import Trip
+        <FieldIcon name="upload" /> Import trip
       </button>
     </div>
   </div>
@@ -125,6 +121,7 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed } from 'vue'
+import { TRIP_STAGES } from '../composables/use-form-builder'
 import type { TripFormData, FormDay } from '../composables/use-form-builder'
 
 interface Props {
@@ -205,13 +202,6 @@ function formatDate(dateStr: string): string {
 .status-badge--completed {
   background: var(--color-border);
   color: var(--color-ink-dim);
-}
-
-.trip-slug {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--color-ink-dim);
-  margin: 0 0 var(--space-3);
 }
 
 .trip-meta {

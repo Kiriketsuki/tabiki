@@ -3,6 +3,7 @@ import { storageAdvice } from '@/shared/db/storage-full'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { ShareRepository } from './repositories/ShareRepository'
 import { FirebaseShareStore } from './services/firebase-share-store'
+import { otherWindows, type OtherWindows } from './services/other-windows'
 import { plannerSessions } from './services/planner-session'
 import { PublishService, type SessionStorage } from './services/publish-service'
 import type { ShareStore } from './services/share-store'
@@ -12,6 +13,7 @@ export interface Sharing {
   readonly publisher: PublishService
   readonly store: ShareStore
   readonly sessions: SessionStorage
+  readonly windows: OtherWindows
 }
 
 /** The tests put their own server here. */
@@ -22,13 +24,15 @@ export function createSharing(
   store: ShareStore,
   sessions: SessionStorage,
 ): Sharing {
+  const windows = otherWindows()
   const publisher = new PublishService({
     shares: new ShareRepository(db),
     store,
     sessions,
+    onWorkEnd: (tripId) => windows.tell(tripId),
   })
   // A Vue proxy cannot reach the private fields of these classes.
-  return markRaw({ publisher, store, sessions })
+  return markRaw({ publisher, store, sessions, windows })
 }
 
 const perDatabase = new WeakMap<ISqliteAdapter, Sharing>()
