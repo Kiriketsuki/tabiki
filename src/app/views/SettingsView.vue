@@ -1,4 +1,10 @@
 <script setup lang="ts">
+import {
+  areTripsKept,
+  askAgainToKeepTrips,
+  askToKeepTrips,
+  canKeepTrips,
+} from '@/shared/db/persistent-storage'
 import { deleteDatabases } from '@/shared/db/delete-databases'
 import { storageAdvice } from '@/shared/db/storage-full'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
@@ -33,6 +39,20 @@ const givenSharing = inject(SHARING_KEY, null)
 const picker = ref<HTMLInputElement>()
 const busy = ref<'save' | 'restore' | null>(null)
 const last = ref(lastBackup())
+const kept = ref(true)
+const keeping = ref<'waiting' | 'refused' | null>(null)
+
+async function readKept() {
+  kept.value = !canKeepTrips() || (await areTripsKept())
+}
+void readKept()
+
+async function keepTrips() {
+  keeping.value = 'waiting'
+  const allowed = await askAgainToKeepTrips()
+  kept.value = allowed
+  keeping.value = allowed ? null : 'refused'
+}
 const message = ref('')
 const error = ref('')
 const skipped = ref<string[]>([])
@@ -111,6 +131,7 @@ async function restore() {
       message.value = 'Your trips already match this backup.'
       return
     }
+    if (count) void askToKeepTrips().then(readKept)
     message.value =
       count === 1
         ? 'Tabiki restored one trip.'
@@ -249,6 +270,26 @@ const guidedPlanningOptions = [
       </div>
       <p aria-live="polite" :role="message ? 'status' : undefined">
         {{ message }}
+      </p>
+      <template v-if="!kept">
+        <p class="settings__hint">
+          This browser can delete your trips when the device has no more space.
+        </p>
+        <button
+          type="button"
+          class="settings__keep"
+          :disabled="keeping === 'waiting'"
+          @click="keepTrips"
+        >
+          Keep my trips on this device
+        </button>
+      </template>
+      <p v-if="keeping" class="settings__hint" role="status">
+        {{
+          keeping === 'waiting'
+            ? 'Answer the question of your browser.'
+            : 'The browser does not promise to keep your trips. Save a backup.'
+        }}
       </p>
     </section>
 
@@ -428,7 +469,8 @@ const guidedPlanningOptions = [
   margin-top: var(--space-3);
 }
 
-.settings__backup button {
+.settings__backup button,
+.settings__keep {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
@@ -443,12 +485,17 @@ const guidedPlanningOptions = [
   cursor: pointer;
 }
 
+.settings__keep {
+  margin-top: var(--space-2);
+}
+
 .settings__backup button:first-child {
   background: var(--color-ink);
   color: var(--color-surface);
 }
 
-.settings__backup button:disabled {
+.settings__backup button:disabled,
+.settings__keep:disabled {
   opacity: 0.6;
   cursor: wait;
 }

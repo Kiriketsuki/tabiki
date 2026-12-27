@@ -1,3 +1,4 @@
+import { areTripsKept, askToKeepTrips } from '@/shared/db/persistent-storage'
 import {
   MAX_OVERVIEW_ZOOM,
   MAX_TILES,
@@ -138,21 +139,14 @@ export async function restoreMap(
   }
 }
 
-async function isKept(): Promise<boolean> {
-  return (await navigator.storage?.persisted?.().catch(() => false)) ?? false
-}
-
 /**
- * Asks the browser to keep the map. Firefox shows a question and gives no answer
- * until the person decides, so the save must never wait for this.
+ * Asks the browser to keep the map. The answer can come late or never, so the
+ * save reads it only at the end.
  */
 function askToKeep(): () => Promise<boolean> {
   let allowed = false
-  void navigator.storage
-    ?.persist?.()
-    .then((answer) => (allowed = answer))
-    .catch(() => false)
-  return async () => allowed || (await isKept())
+  void askToKeepTrips().then((answer) => (allowed = answer))
+  return async () => allowed || (await areTripsKept())
 }
 
 async function checkSpace(bytes: number) {
