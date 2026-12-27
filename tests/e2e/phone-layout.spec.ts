@@ -153,7 +153,7 @@ for (const viewport of PHONES) {
       emptyPage,
     }) => {
       await emptyPage.goto('/import')
-      for (const name of ['File', 'Text', 'New']) {
+      for (const name of ['File', 'Text']) {
         const tab = emptyPage.getByRole('button', { name, exact: true })
         await expectInsideWidth(emptyPage, tab)
         await expectUncovered(tab)
@@ -170,21 +170,33 @@ for (const viewport of PHONES) {
       }
     })
 
-    test('the builder steps and its preview cover nothing', async ({
+    test('"New" in the import opens the form of a new trip', async ({
       emptyPage,
     }) => {
       await emptyPage.goto('/import')
-      await emptyPage.getByRole('button', { name: 'New', exact: true }).tap()
-      await emptyPage.getByRole('tab', { name: 'Check' }).tap()
-      for (const step of await emptyPage.getByRole('tab').all()) {
-        await expectUncovered(step)
-      }
-      await emptyPage.getByRole('button', { name: 'Show the trip file' }).tap()
+      await emptyPage.getByRole('button', { name: 'Text', exact: true }).tap()
+      await emptyPage.getByRole('textbox').fill('type: trip')
+      const choice = emptyPage.getByRole('button', { name: 'New', exact: true })
+      await expectInsideWidth(emptyPage, choice)
+      await expectUncovered(choice)
+      await expectTapTarget(choice)
+      await choice.tap()
+
+      const form = emptyPage.getByRole('dialog')
       await expect(
-        emptyPage.getByText('Trip file', { exact: true }),
+        form.getByRole('heading', { name: 'New trip' }),
       ).toBeVisible()
-      await expectUncovered(plusButton(emptyPage))
-      await expectUncovered(emptyPage.getByLabel('Hide the trip file'))
+      await form.getByRole('button', { name: 'Cancel' }).tap()
+      await expect(form).toHaveCount(0)
+      await expect(choice).toBeFocused()
+      await expect(emptyPage.getByRole('textbox')).toHaveValue('type: trip')
+
+      await choice.tap()
+      await form.getByLabel('Name').fill('Porto in May')
+      await form.getByRole('button', { name: 'Create trip' }).tap()
+      await expect(
+        emptyPage.getByRole('heading', { name: 'Porto in May' }),
+      ).toBeVisible()
     })
 
     test('no day in the import preview hides behind the + button', async ({

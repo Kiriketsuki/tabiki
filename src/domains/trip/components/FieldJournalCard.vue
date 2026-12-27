@@ -161,7 +161,7 @@ defineExpose({ reveal })
         <PaperButton
           kind="primary"
           aria-haspopup="dialog"
-          @click="actions.newTrip"
+          @click="actions.newTrip($event.currentTarget)"
         >
           New trip
         </PaperButton>
