@@ -2,10 +2,10 @@
 import { storageAdvice } from '@/shared/db/storage-full'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperBar, PaperButton, PaperPage } from '@/shared/ui/paper'
-import { inject, nextTick, ref } from 'vue'
+import { inject, nextTick, provide, ref } from 'vue'
 import { RouterView, RouterLink, useRoute, useRouter } from 'vue-router'
 import { useTabDirection } from '../composables/useTabDirection'
-import { DB_KEY } from '@/domains/trip-data/injection-keys'
+import { DB_KEY, TRIP_ACTIONS_KEY } from '@/domains/trip-data/injection-keys'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
 import { askToKeepTrips } from '@/shared/db/persistent-storage'
@@ -30,31 +30,36 @@ const testDay = useTestDayStore()
 const isModalOpen = ref(false)
 const createError = ref<string | null>(null)
 const radialRef = ref<InstanceType<typeof RadialFab> | null>(null)
-let returnToAction = false
+const importPage = { name: 'import' }
+provide(TRIP_ACTIONS_KEY, { newTrip: openNewTrip, importPage })
+let restoreFocus: (() => void) | undefined
 
-function onRadialNew(): void {
+function openNewTrip(event?: MouseEvent): void {
   radialRef.value?.close()
-  returnToAction = false
+  const opener = event?.currentTarget
+  restoreFocus = () => {
+    if (opener instanceof HTMLElement && opener.isConnected)
+      opener.focus({ preventScroll: true })
+    else radialRef.value?.focus()
+  }
   createError.value = null
   isModalOpen.value = true
 }
 
 async function onRadialImport(): Promise<void> {
   radialRef.value?.close()
-  await router.push({ name: 'import' })
+  await router.push(importPage)
 }
 
 function onModalClose(): void {
-  returnToAction = true
   createError.value = null
   isModalOpen.value = false
 }
 
 // Wait until the dialog releases the page. A successful save opens another page.
 function onModalLeave(): void {
-  if (!returnToAction) return
-  returnToAction = false
-  void nextTick(() => radialRef.value?.focus())
+  if (restoreFocus) void nextTick(restoreFocus)
+  restoreFocus = undefined
 }
 
 async function onModalSubmit(payload: {
@@ -87,6 +92,7 @@ async function onModalSubmit(payload: {
     })
 
     void askToKeepTrips()
+    restoreFocus = undefined
     isModalOpen.value = false
     await router.push({
       name: 'trip-detail',
@@ -156,7 +162,7 @@ async function onModalSubmit(payload: {
           v-else
           ref="radialRef"
           :suppress-close="isModalOpen"
-          @new="onRadialNew"
+          @new="openNewTrip"
           @import="onRadialImport"
         />
 

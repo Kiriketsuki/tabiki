@@ -1,6 +1,59 @@
 import { installSeededDb } from '@test/helpers/seeded-db'
 import { test, expect, SEED } from './fixtures'
 
+test.describe('Empty Trips', () => {
+  test.use({ viewport: { width: 320, height: 568 }, hasTouch: true })
+
+  test('the first actions fit at double text size and lead to the form and import', async ({
+    emptyPage: page,
+  }) => {
+    await page.goto('/')
+    const index = page.getByRole('region', { name: 'Your trips' })
+    const start = index.getByRole('button', { name: 'New trip', exact: true })
+    const load = index.getByRole('link', { name: 'Import', exact: true })
+    await expect(index.getByText('No trips yet.')).toBeVisible()
+    await page.evaluate(async () => {
+      document.documentElement.style.fontSize = '200%'
+      await document.fonts.ready
+    })
+    for (const control of [start, load]) {
+      await expect(control).toBeInViewport({ ratio: 1 })
+      const box = await control.boundingBox()
+      expect(box?.height).toBeGreaterThanOrEqual(48)
+      expect(box?.width).toBeGreaterThanOrEqual(48)
+    }
+    await start.tap()
+    const form = page.getByRole('dialog', { name: 'New trip' })
+    await expect(form.getByLabel('Name')).toBeFocused()
+    await form.getByRole('button', { name: 'Cancel' }).tap()
+    await expect(form).toHaveCount(0)
+    await expect(start).toBeFocused()
+    await load.tap()
+    await expect(page).toHaveURL(/\/import$/)
+    await expect(
+      page.getByRole('heading', { name: 'Import trip' }),
+    ).toBeVisible()
+  })
+
+  test('Cancel returns to Add when the menu opened the form', async ({
+    emptyPage: page,
+  }) => {
+    await page.goto('/')
+    const add = page.getByRole('button', { name: 'New trip or import' })
+    await add.press('Enter')
+    const load = page.getByRole('button', { name: 'Import a trip' })
+    await expect(load).toBeVisible()
+    await page.getByRole('button', { name: 'Start a new trip' }).press('Enter')
+    const form = page.getByRole('dialog', { name: 'New trip' })
+    await form.getByRole('button', { name: 'Cancel' }).press('Enter')
+    await expect(form).toHaveCount(0)
+    await expect(add).toBeFocused()
+    await add.tap()
+    await load.tap()
+    await expect(page).toHaveURL(/\/import$/)
+  })
+})
+
 test.describe('Trips world canvas', () => {
   test('loads tag metadata and composes continent and tag filters', async ({
     seededPage,
@@ -36,6 +89,10 @@ test.describe('Trips world canvas', () => {
     await expect(
       journal.getByText('No trips match these filters.'),
     ).toBeVisible()
+    await expect(journal.getByRole('button', { name: 'New trip' })).toHaveCount(
+      0,
+    )
+    await expect(journal.getByRole('link', { name: 'Import' })).toHaveCount(0)
 
     await journal.getByRole('button', { name: 'Asia', exact: true }).click()
     await expect(
