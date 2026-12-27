@@ -1,6 +1,5 @@
-import type { FullTrip } from '@/domains/trip/models/persisted'
+import type { TripFolder } from '@/lib/trkip-format'
 import { findCodeLines } from './booking-codes'
-import { buildSharedCopy, type ShareSwitches } from './shared-copy'
 
 export interface CodeLine {
   /** Where the planner finds the line, such as "Note of day 2". */
@@ -9,14 +8,13 @@ export interface CodeLine {
 }
 
 /**
- * Finds the lines that look like a code in the names and the notes that go out. It
- * reads the shared copy, so it shows no line that the group does not get.
+ * Finds the lines that look like a code in the names and the notes of a shared copy.
+ * It takes the copy and not the trip, so that it reads exactly what the group gets.
  */
-export function findCodesToCheck(
-  source: FullTrip,
-  switches: ShareSwitches,
-): readonly CodeLine[] {
-  const { trip, days } = buildSharedCopy(source, switches)
+export function findCodesToCheck({
+  trip,
+  days,
+}: TripFolder): readonly CodeLine[] {
   const texts: readonly (readonly [string, unknown])[] = [
     ['Name of the trip', trip.name],
     ['Note of the trip', trip.body],

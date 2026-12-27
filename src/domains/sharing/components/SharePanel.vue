@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import {
@@ -29,30 +29,28 @@ const {
   status,
   switches,
   codeLines,
+  accepted,
   link,
   signedIn,
+  otherPlanner,
   askToReplace,
   load,
   publish,
   stop,
   replaceOther,
-  keepOther,
+  dropWaiting,
   setSwitches,
   signIn,
 } = useShareScreen(props.slug, props.sharing, (id) =>
   trips.findWithEverything(id),
 )
 
-const accepted = ref(false)
-// A new line needs a new look.
-watch(codeLines, () => {
-  accepted.value = false
-})
-
 const ICONS: Readonly<Record<ShareStatus, string>> = {
   'not-shared': 'pin',
   published: 'check',
   changed: 'pending',
+  'from-other': 'pending',
+  unsure: 'warning',
   waiting: 'offline',
   stopping: 'warning',
   stopped: 'close',
@@ -75,9 +73,13 @@ const statusText = computed(() => {
     case 'not-shared':
       return 'Only you can see this trip.'
     case 'published':
-      return `${published} The group can see the latest version.`
+      return `${published} The trip has no changes since then.`
     case 'changed':
       return `${published} Not published yet: your changes since then.`
+    case 'from-other':
+      return 'Another phone published the last version. This phone does not know what it holds.'
+    case 'unsure':
+      return 'The server did not confirm your last publish. The group can already see it. Publish again to be sure.'
     case 'waiting':
       return `${published} The server did not confirm your last publish yet.`.trim()
     case 'stopping':
@@ -93,7 +95,10 @@ const isOver = computed(
 )
 const canStop = computed(
   () =>
-    !isOver.value && Boolean(share.value?.published ?? share.value?.pending),
+    !isOver.value &&
+    otherPlanner.value === null &&
+    share.value !== null &&
+    (share.value.version > 0 || share.value.pending !== null),
 )
 const asksToStop = ref(false)
 
@@ -102,13 +107,13 @@ async function confirmStop(): Promise<void> {
   await stop()
 }
 
+/** Nothing goes out before the planner looked at the lines. */
+const linesAreFine = computed(
+  () => codeLines.value.length === 0 || accepted.value,
+)
+const canChange = computed(() => signedIn.value && otherPlanner.value === null)
 const canPublish = computed(
-  () =>
-    signedIn.value &&
-    !busy.value &&
-    status.value !== 'published' &&
-    !isOver.value &&
-    (codeLines.value.length === 0 || accepted.value),
+  () => !busy.value && status.value !== 'published' && linesAreFine.value,
 )
 
 onMounted(load)
@@ -154,7 +159,7 @@ onMounted(load)
     </section>
 
     <section
-      v-if="!signedIn && status !== 'stopped'"
+      v-if="!canChange && status !== 'stopped'"
       aria-labelledby="share-sign-in-title"
     >
       <h2 id="share-sign-in-title">
@@ -164,23 +169,39 @@ onMounted(load)
             : 'Sign in to publish'
         }}
       </h2>
+      <p v-if="otherPlanner" class="share-panel__owner" role="alert">
+        This link belongs to {{ otherPlanner }}. Only this person can publish or
+        stop it.
+      </p>
       <PlannerSignIn :busy="busy" @submit="signIn" />
+      <div
+        v-if="otherPlanner && status === 'waiting'"
+        class="share-panel__actions"
+      >
+        <button type="button" :disabled="busy" @click="dropWaiting">
+          Drop the publish that waits
+        </button>
+      </div>
     </section>
 
-    <section v-if="askToReplace" class="share-panel__question" role="alert">
+    <section
+      v-if="canChange && askToReplace"
+      class="share-panel__question"
+      role="alert"
+    >
       <h2>Another phone published a newer version</h2>
       <p>The group sees that version now. You can replace it with this trip.</p>
       <div class="share-panel__actions">
-        <button type="button" :disabled="busy" @click="keepOther">
+        <button type="button" :disabled="busy" @click="dropWaiting">
           Keep the newer version
         </button>
         <button
           type="button"
           class="share-panel__replace"
-          :disabled="busy"
+          :disabled="busy || !linesAreFine"
           @click="replaceOther"
         >
-          Replace it with this trip
+          {{ busy ? 'Please wait…' : 'Replace it with this trip' }}
         </button>
       </div>
     </section>
@@ -190,7 +211,7 @@ onMounted(load)
     </p>
 
     <button
-      v-if="signedIn && !askToReplace && !isOver"
+      v-if="canChange && !askToReplace && !isOver"
       type="button"
       class="share-panel__publish"
       :disabled="!canPublish"
@@ -199,7 +220,7 @@ onMounted(load)
       {{
         busy
           ? 'Please wait…'
-          : share?.published
+          : share && share.version > 0
             ? 'Publish changes'
             : 'Publish the trip'
       }}
@@ -264,6 +285,12 @@ onMounted(load)
 
 .share-panel__switches {
   margin-top: var(--space-4);
+}
+
+.share-panel__owner {
+  margin-bottom: var(--space-3);
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .share-panel__question {

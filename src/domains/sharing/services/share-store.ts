@@ -24,6 +24,8 @@ export type Share = LiveShare | StoppedShare
 /** The phone keeps this and never the password. It must stay out of each export. */
 export interface PlannerSession {
   readonly plannerId: string
+  /** The screen names it when another person signed in. */
+  readonly email: string
   readonly refreshToken: string
 }
 
@@ -35,6 +37,7 @@ export type ShareStoreReason =
   | 'wrong-password'
   | 'sign-in-needed'
   | 'too-large'
+  | 'cancelled'
 
 const MESSAGES: Readonly<Record<ShareStoreReason, string>> = {
   offline: 'Tabiki cannot reach the server. Check the signal and try again.',
@@ -45,6 +48,7 @@ const MESSAGES: Readonly<Record<ShareStoreReason, string>> = {
   'wrong-password': 'The email address or the password is wrong.',
   'sign-in-needed': 'Sign in again. The server does not know this phone.',
   'too-large': 'This trip is too large to share.',
+  cancelled: 'A newer change replaced this one.',
 }
 
 export class ShareStoreError extends Error {
@@ -52,6 +56,14 @@ export class ShareStoreError extends Error {
     super(MESSAGES[reason])
     this.name = 'ShareStoreError'
   }
+}
+
+/** Keeps bytes on the phone that the planner does not want to send any more. */
+export interface PutGuard {
+  /** Cancels the request, also while it runs. */
+  readonly signal?: AbortSignal
+  /** The store asks right before the bytes leave the phone. */
+  readonly isStillWanted?: () => Promise<boolean>
 }
 
 /**
@@ -76,5 +88,6 @@ export interface ShareStore {
     session: PlannerSession,
     shareId: string,
     share: Share,
+    guard?: PutGuard,
   ): Promise<PlannerSession>
 }

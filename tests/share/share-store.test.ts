@@ -110,11 +110,8 @@ describe('ShareStore on the emulator', () => {
   })
 
   it('publishes with a saved session and no password', async () => {
-    const { plannerId, refreshToken } = await newStore().signIn(
-      planner.email,
-      planner.password,
-    )
-    const saved = { plannerId, refreshToken }
+    const session = await newStore().signIn(planner.email, planner.password)
+    const saved = JSON.parse(JSON.stringify(session)) as typeof session
     const id = newShareId()
     const next = await newStore().put(saved, id, {
       version: 1,
@@ -152,7 +149,7 @@ describe('ShareStore on the emulator', () => {
     expect(
       await reasonOf(
         store.put(
-          { plannerId: planner.id, refreshToken: 'old' },
+          { plannerId: planner.id, email: planner.email, refreshToken: 'old' },
           newShareId(),
           { version: 1, state: 'stopped' },
         ),

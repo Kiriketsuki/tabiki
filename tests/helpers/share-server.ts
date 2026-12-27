@@ -1,6 +1,7 @@
 import {
   ShareStoreError,
   type PlannerSession,
+  type PutGuard,
   type Share,
   type ShareHead,
   type ShareStore,
@@ -11,12 +12,17 @@ import {
 export class ShareServer {
   readonly shares = new Map<string, Share>()
   readonly writes: Share[] = []
+  /** The planner who made each share. The rules refuse each other planner. */
+  readonly owners = new Map<string, string>()
 
-  accept(id: string, share: Share): boolean {
+  /** With no planner, the write comes from another phone of the same person. */
+  accept(id: string, share: Share, planner = this.owners.get(id)): boolean {
     const old = this.shares.get(id)
+    if (planner !== (this.owners.get(id) ?? planner)) return false
     const isNext = share.version === (old?.version ?? 0) + 1
     if (!isNext || old?.state === 'stopped') return false
     this.shares.set(id, share)
+    if (planner) this.owners.set(id, planner)
     this.writes.push(share)
     return true
   }
@@ -31,12 +37,17 @@ export class FakeShareStore implements ShareStore {
   online = true
   /** A slow network holds each answer until this ends. */
   delay: Promise<void> = Promise.resolve()
+  /** A write first waits for its token. The bytes are still on the phone then. */
+  tokenDelay: Promise<void> = Promise.resolve()
+  lastSignal: AbortSignal | undefined
 
   constructor(private readonly server: ShareServer) {}
 
-  signIn(_email: string, _password: string): Promise<PlannerSession> {
+  /** The part before the @ is the planner id. */
+  signIn(email: string, _password: string): Promise<PlannerSession> {
     return this.#answer(() => ({
-      plannerId: 'planner',
+      plannerId: email.split('@')[0],
+      email,
       refreshToken: 'refresh',
     }))
   }
@@ -56,21 +67,26 @@ export class FakeShareStore implements ShareStore {
     session: PlannerSession,
     shareId: string,
     share: Share,
+    { signal, isStillWanted }: PutGuard = {},
   ): Promise<PlannerSession> {
-    return this.#answer(() => {
-      if (!this.server.accept(shareId, share)) {
+    this.lastSignal = signal
+    return this.#answer(async () => {
+      await this.tokenDelay
+      const isWanted = (await isStillWanted?.()) ?? true
+      if (!isWanted || signal?.aborted) throw new ShareStoreError('cancelled')
+      if (!this.server.accept(shareId, share, session.plannerId)) {
         throw new ShareStoreError('refused')
       }
       return session
     })
   }
 
-  async #answer<T>(work: () => T): Promise<T> {
+  async #answer<T>(work: () => T | Promise<T>): Promise<T> {
     await this.delay
     const fault = this.faults.shift() ?? (this.online ? null : 'no signal')
     if (fault === 'no signal') throw new ShareStoreError('offline')
     if (fault && fault !== 'lost answer') throw new ShareStoreError(fault)
-    const result = work()
+    const result = await work()
     if (fault === 'lost answer') throw new ShareStoreError('unconfirmed')
     return result
   }

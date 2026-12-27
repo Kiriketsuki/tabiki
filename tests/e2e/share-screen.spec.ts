@@ -107,7 +107,7 @@ test('the planner publishes, gets a link, publishes a change and stops', async (
     page.getByRole('button', { name: 'Publish the trip' }),
   ).toBeEnabled()
   await page.getByRole('button', { name: 'Publish the trip' }).click()
-  await expect(page.getByText('The group can see the latest')).toBeVisible()
+  await expect(page.getByText('The trip has no changes')).toBeVisible()
   const first = await link(page)
   expect(first).toMatch(/^https:\/\/tabiki\.example\/s#[\w-]{43}$/)
 
@@ -124,7 +124,7 @@ test('the planner publishes, gets a link, publishes a change and stops', async (
   await page.getByRole('switch', { name: 'Costs' }).click()
   await expect(page.getByText('Not published yet')).toBeVisible()
   await page.getByRole('button', { name: 'Publish changes' }).click()
-  await expect(page.getByText('The group can see the latest')).toBeVisible()
+  await expect(page.getByText('The trip has no changes')).toBeVisible()
   expect(server.writes).toBe(2)
   expect(await link(page)).toBe(first)
 
