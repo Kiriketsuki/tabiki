@@ -2,6 +2,8 @@
 import type { StopCard } from '../today-screen'
 import BookingLine from './BookingLine.vue'
 import MapsButton from './MapsButton.vue'
+import StopActions from './StopActions.vue'
+import type { StopAction } from './StopActions.vue'
 
 defineProps<{
   label?: string
@@ -9,8 +11,9 @@ defineProps<{
   slug: string
   /** Missing on a day without notes. */
   notesTitle?: string
+  busy: boolean
 }>()
-const emit = defineEmits<{ openNotes: [] }>()
+const emit = defineEmits<{ openNotes: []; act: [action: StopAction] }>()
 </script>
 
 <template>
@@ -44,6 +47,12 @@ const emit = defineEmits<{ openNotes: [] }>()
       >
         Open the booking
       </RouterLink>
+      <StopActions
+        v-if="stop.hasItem"
+        :stop="stop"
+        :busy="busy"
+        @act="emit('act', $event)"
+      />
       <button
         v-if="notesTitle"
         type="button"

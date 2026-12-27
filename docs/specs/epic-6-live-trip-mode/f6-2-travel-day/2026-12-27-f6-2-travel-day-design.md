@@ -215,11 +215,15 @@ The planner can move a fixed stop with **Later** on that stop. The sheet first s
 
 The sheet names the fixed stop and the delay. It then offers three ways:
 
-- **Skip** the one movable stop that solves the clash. If no single stop solves it, the sheet does not offer this.
+- **Skip** the one movable stop that solves the clash. This tap also saves the new times, and one **Undo** takes back both. If no single stop solves it, the sheet does not offer this.
 - **Save anyway.** The fixed stop keeps its time, and the plan shows an overlap.
 - **Cancel**, or a shorter delay.
 
 A stop cannot move past midnight. The sheet shows "No room today", and the planner skips that stop or picks a shorter delay.
+
+### Time or place
+
+**Add time or place** opens a sheet with a field for each part that the stop lacks. The planner types the place as text, so it also works with no signal.
 
 ### After another stop
 
@@ -227,7 +231,7 @@ A long delay often means a new order, such as the tower after lunch. **After ano
 
 ### Skip
 
-**Skip** takes one tap and shows no question, because **Undo** is there. The stop stays in the list with a line through it and **Put back** in its sheet. No other stop moves. If the stop has a booking, the message says "Skipped. The booking still stands."
+**Skip** takes one tap and shows no question, because **Undo** is there. The stop stays in the list with a line through it and **Put back** in its sheet. The full plan shows it in the same way. No other stop moves. If the stop has a booking, the message says "Skipped. The booking still stands."
 
 ### Add a stop
 
