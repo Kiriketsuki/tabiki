@@ -2,7 +2,7 @@ import type { TripFolder, ValidationIssue } from '@/lib/trkip-format'
 import type { ImportValidation } from '@/domains/trip-data/types/import-types'
 import {
   readBudget,
-  readPins,
+  readMap,
 } from '@/domains/trip-data/mappers/readable-blocks'
 
 export function validateForImport(folder: TripFolder): ImportValidation {
@@ -102,7 +102,7 @@ export function validateForImport(folder: TripFolder): ImportValidation {
   // Check 6: Entries of the budget and the map that the import leaves out
   const skippedEntries = [
     { field: 'budget', skipped: readBudget(folder.trip.budget).skipped },
-    { field: 'map', skipped: readPins(folder.trip.map).skipped },
+    { field: 'map', skipped: readMap(folder.trip.map).skipped },
   ]
   for (const { field, skipped } of skippedEntries) {
     if (skipped > 0) {

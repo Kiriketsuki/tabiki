@@ -1,4 +1,9 @@
-import type { MapPin } from '@/lib/trkip-format/types/common'
+import type {
+  MapPin,
+  MapPoiEnrichment,
+  MapTileRegion,
+  TripMapBlock,
+} from '@/lib/trkip-format/types/common'
 import type { TrkipBudgetPlan } from '@/lib/trkip-format/types/budget'
 import { isBudgetCategory } from '@/domains/budget/models/budget-types'
 
@@ -26,19 +31,62 @@ function isPin(value: unknown): value is MapPin {
   )
 }
 
-export function readPins(map: unknown): { pins: MapPin[]; skipped: number } {
-  const source = listOf(map, 'pins')
+function readPlace(value: unknown): MapPoiEnrichment | null {
+  if (!isRecord(value) || !Array.isArray(value['categories'])) return null
+  const { tips, ...place } = value
+  // The app adds the tips later, so a place without readable tips is still good.
+  return {
+    ...place,
+    ...(Array.isArray(tips) ? { tips } : {}),
+  } as unknown as MapPoiEnrichment
+}
+
+const isTileRegion = (value: unknown): value is MapTileRegion =>
+  isRecord(value) &&
+  typeof value['id'] === 'string' &&
+  Array.isArray(value['bbox']) &&
+  value['bbox'].length === 4 &&
+  value['bbox'].every((side) => Number.isFinite(side))
+
+/** Returns a complete map block and the number of entries that it left out. */
+export function readMap(source: unknown): {
+  map: TripMapBlock
+  skipped: number
+} {
+  const allPins = listOf(source, 'pins')
   // The last pin with an ID wins.
-  const byId = new Map(source.filter(isPin).map((pin) => [pin.id, pin]))
-  const pins = [...byId.values()].map((pin) => ({
+  const pinById = new Map(allPins.filter(isPin).map((pin) => [pin.id, pin]))
+  const pins = [...pinById.values()].map((pin) => ({
     ...pin,
     day_id: pin.day_id ?? null,
     sort_order: pin.sort_order ?? null,
-    poi_data: Array.isArray(pin.poi_data?.categories) ? pin.poi_data : null,
+    poi_data: readPlace(pin.poi_data),
     created_at: pin.created_at ?? '',
     updated_at: pin.updated_at ?? '',
   }))
-  return { pins, skipped: source.length - pins.length }
+
+  const allRegions = listOf(source, 'tile_regions')
+  const regions = allRegions.filter(isTileRegion)
+
+  const cache = isRecord(source) ? source['poi_cache'] : undefined
+  const allPlaces = Object.entries(isRecord(cache) ? cache : {})
+  const places = allPlaces.flatMap(([key, value]) => {
+    const place = readPlace(value)
+    return place ? [[key, place] as const] : []
+  })
+
+  return {
+    map: {
+      pins,
+      tile_regions: regions,
+      poi_cache: Object.fromEntries(places),
+    },
+    skipped:
+      allPins.length -
+      pins.length +
+      (allRegions.length - regions.length) +
+      (allPlaces.length - places.length),
+  }
 }
 
 export function readBudget(source: unknown): {

@@ -26,7 +26,7 @@ import {
 } from '@/domains/trip-data/mappers/booking-mapper'
 import {
   readBudget,
-  readPins,
+  readMap,
 } from '@/domains/trip-data/mappers/readable-blocks'
 import { pinDate } from '@/domains/trip-data/mappers/pin-day'
 import {
@@ -45,7 +45,6 @@ import {
   budgetPlanToRow,
   mapBudget,
 } from '@/domains/budget/mappers/budget-mapper'
-import { ExtraFieldsError } from '@/shared/db/errors'
 import { MapExportService } from '@/domains/map/services/MapExportService'
 
 type Row = Record<string, unknown>
@@ -116,31 +115,13 @@ const without = (row: Row, column: string): Row =>
 
 // ---- parts of the trip -------------------------------------------------
 
-function fitsInRow(trip: PersistedTrip): boolean {
-  try {
-    tripToRow(trip)
-    return true
-  } catch (error) {
-    if (error instanceof ExtraFieldsError) return false
-    throw error
-  }
-}
-
 function mergeTrip({ existing, incoming, now }: TripUpdate): PersistedTrip {
-  const old = existing.trip
-  const fromFile: PersistedTrip = {
+  return {
+    ...existing.trip,
     ...mapTrip(incoming, now),
-    status: incoming.status ?? old.status,
-    created_at: old.created_at,
+    status: incoming.status ?? existing.trip.status,
+    created_at: existing.trip.created_at,
   }
-  // The column for unknown fields has a size limit. An old field that no longer
-  // fits next to the fields of the file goes, so that the merge can finish.
-  return Object.keys(old)
-    .filter((key) => !(key in fromFile))
-    .reduce<PersistedTrip>((trip, key) => {
-      const next = { ...trip, [key]: old[key] }
-      return fitsInRow(next) ? next : trip
-    }, fromFile)
 }
 
 function destinationStatements(update: TripUpdate): SqlStatement[] {
@@ -324,9 +305,8 @@ function pinStatements({
     ...days.map(({ day }): [string, string] => [day.date, day.id]),
   ])
   const liveIds = new Set(idByDate.values())
-  const { pins: source } = readPins(incoming.map)
   const pins = mapExportService.mapBlockToPins(
-    { pins: source, tile_regions: [], poi_cache: {} },
+    readMap(incoming.map).map,
     incoming.slug,
   )
 
@@ -334,7 +314,10 @@ function pinStatements({
     const old = oldPins.get(pin.id)
     const date =
       oldDates.get(pin.day_id ?? '') ?? pinDate(pin.day_id, incoming.slug)
-    if (date && keptDates.has(date)) return []
+    // The user kept this day, so the file does not touch its pins. The file can
+    // also name another day, or none, for a pin that is on this day now.
+    const oldDate = oldDates.get(old?.day_id ?? '')
+    if ([date, oldDate].some((day) => day && keptDates.has(day))) return []
 
     // A day ID without a match says nothing, so the pin keeps the day it has.
     const isUnknownDay = pin.day_id !== null && date === null

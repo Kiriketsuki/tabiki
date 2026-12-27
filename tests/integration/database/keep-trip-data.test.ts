@@ -10,6 +10,7 @@ import {
   applyMergePlan,
   computeMergePlan,
 } from '@/domains/trip-data/services/merge-service'
+import { ExportService } from '@/domains/trip-data/services/export-service'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { openAppDatabase, type AppDatabase } from '@test/helpers/app-database'
 import {
@@ -275,10 +276,14 @@ describe('A merge keeps what the incoming file does not mention', () => {
     await merge(app.db, incoming, { [DAY_1]: 'keep-existing' })
     expect(await linksOfFlight()).toEqual(['arrive-lisbon'])
 
-    await merge(app.db, incoming, {
-      [DAY_1]: { cherryPick: ['arrive-lisbon', 'new-stop'] },
-    }).catch(() => undefined)
-    expect(await linksOfFlight()).toEqual(['arrive-lisbon'])
+    const onlyNewStop = changeDay(incoming, DAY_1, (day) => ({
+      ...day,
+      items: day.items.filter((item) => item.id === 'new-stop'),
+    }))
+    await merge(app.db, onlyNewStop, {
+      [DAY_1]: { cherryPick: ['arrive-lisbon', 'metro-to-hotel', 'new-stop'] },
+    })
+    expect(await linksOfFlight()).toEqual(['arrive-lisbon', 'new-stop'])
 
     await merge(app.db, incoming, { [DAY_1]: 'take-incoming' })
     expect(await linksOfFlight()).toEqual(['new-stop'])
@@ -337,15 +342,48 @@ describe('A merge keeps what the incoming file does not mention', () => {
     })
   })
 
-  it('finishes when the old and the new extra fields do not fit together', async () => {
+  it('keeps the unknown fields that the file does not mention', async () => {
     const folder = withoutBookings(readSampleFolder())
-    await merge(app.db, changeTrip(folder, { old: 'x'.repeat(2500), small: 1 }))
-    await merge(app.db, changeTrip(folder, { new: 'y'.repeat(2500) }))
+    await merge(app.db, changeTrip(folder, { diary: 'x'.repeat(2500) }))
+    await merge(app.db, changeTrip(folder, { packing: 'y'.repeat(2500) }))
 
     const extra = rowOf(await app.tables(), 'trips', TRIP)['extra_fields']
     const fields = JSON.parse(String(extra)) as Record<string, unknown>
-    expect(Object.keys(fields).sort()).toEqual(['new', 'small'])
+    expect(Object.keys(fields).sort()).toEqual(['diary', 'packing'])
   })
+
+  it.each([
+    ['another day', `${TRIP}/${DAY_2}-old`],
+    ['no day', null],
+    ['an unknown day', 'day-of-another-phone'],
+  ])(
+    'does not touch the pin of a kept day when the file names %s',
+    async (_name, dayId) => {
+      const pin = {
+        id: 'day-pin',
+        trip_id: TRIP,
+        source: 'user' as const,
+        day_id: dayId,
+        sort_order: 9,
+        location: { lat: 50, lng: 2, name: 'Moved' },
+        poi_data: null,
+        created_at: '',
+        updated_at: '',
+      }
+      const incoming = changeDay(
+        changeTrip(readSampleFolder(), {
+          map: { pins: [pin], tile_regions: [], poi_cache: {} },
+        }),
+        DAY_1,
+        (day) => ({ ...day, title: 'New' }),
+      )
+      await merge(app.db, incoming, { [DAY_1]: 'keep-existing' })
+
+      expect(rowOf(await app.tables(), 'pins', 'day-pin')).toEqual(
+        rowOf(before, 'pins', 'day-pin'),
+      )
+    },
+  )
 
   it('moves a pin of a day that has no other change', async () => {
     const day = rowOf(before, 'pins', 'day-pin')['day_id'] as string
@@ -533,5 +571,58 @@ describe('A first import works with the rules of the database', () => {
     expect(tables['booking_item_links']).toEqual([
       { booking_id: flight.id, item_id: 'arrive-lisbon' },
     ])
+  })
+})
+
+describe('A trip with a broken map block still exports', () => {
+  // The files hold the time of the save, and the test compares whole files.
+  beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: 0 }))
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  const place = { fsq_id: 'a', name: 'A', categories: [], fetched_at: '' }
+  const pin = { id: 'p', source: 'poi', location: { lat: 1, lng: 2 } }
+  const blocks: Array<[string, Record<string, unknown>]> = [
+    ['without lists', {}],
+    ['without tile regions', { pins: [pin] }],
+    ['with a place without categories', { pins: [{ ...pin, poi_data: {} }] }],
+    [
+      'with unreadable entries',
+      {
+        pins: [{ ...pin, poi_data: { ...place, tips: 'many' } }],
+        tile_regions: [{ id: 'r', bbox: 'here' }],
+        poi_cache: { good: place, bad: { name: 'B' }, worse: null },
+      },
+    ],
+  ]
+
+  const exportTrip = (db: ISqliteAdapter) =>
+    new ExportService((slug) =>
+      new TripRepository(db).findWithEverything(slug),
+    ).exportTrip(TRIP)
+
+  it.each(blocks)('%s', async (_name, map) => {
+    const app = await openAppDatabase()
+    const { serializeFolder } = await import('@/lib/trkip-format')
+    const broken: Record<string, unknown> = { map }
+    const folder = changeTrip(readSampleFolder(), broken)
+    const files = serializeFolder(folder)
+    expect((await importService(app.db).importTrip(files)).status).toBe(
+      'success',
+    )
+    const first = await exportTrip(app.db)
+
+    // A merge saves the block again.
+    await merge(app.db, folder)
+    expect((await exportTrip(app.db)).files).toEqual(first.files)
+
+    // An older version saved the block as it was in the file.
+    await app.db.execute('UPDATE trips SET extra_fields = ? WHERE id = ?', [
+      JSON.stringify(broken),
+      TRIP,
+    ])
+    expect((await exportTrip(app.db)).files).toEqual(first.files)
   })
 })

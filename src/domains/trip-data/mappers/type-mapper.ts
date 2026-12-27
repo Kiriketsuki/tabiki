@@ -5,7 +5,7 @@ import { mapDestination } from './dest-mapper'
 import { mapDay } from './day-mapper'
 import { mapItem } from './item-mapper'
 import { assignPinDays } from './pin-day'
-import { readBudget, readPins } from './readable-blocks'
+import { readBudget, readMap } from './readable-blocks'
 import {
   mapBooking,
   mapBookingLinks,
@@ -58,12 +58,9 @@ export function mapTripFolder(folder: TripFolder, now: string): MappedEntities {
   )
 
   const tags = extractTags(folder.trip)
-  const map = folder.trip.map
+  const map = folder.trip.map ? readMap(folder.trip.map).map : undefined
   const pins = assignPinDays(
-    mapExportService.mapBlockToPins(
-      { pins: readPins(map).pins, tile_regions: [], poi_cache: {} },
-      trip.slug,
-    ),
+    mapExportService.mapBlockToPins(map, trip.slug),
     days,
     trip.slug,
   )
