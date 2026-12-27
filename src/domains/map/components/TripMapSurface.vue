@@ -924,6 +924,7 @@ usePoiLayer({
     style="background-color: var(--color-bg)"
   >
     <MapCanvas
+      :style="{ '--sheet-height': `${sheetHeightPx}px` }"
       :trip-key="tripKey"
       :saved-map="savedMap"
       :fit-coordinates="fitCoordinates"
@@ -1136,6 +1137,11 @@ usePoiLayer({
 </style>
 
 <style scoped>
+/* The day buttons and open cards leave 16 px above the sheet. */
+.trip-map-surface :deep(.maplibregl-ctrl-bottom-right) {
+  bottom: var(--sheet-height);
+}
+
 .trip-map-surface__right-rail {
   position: absolute;
   width: min(92vw, 22rem);

@@ -68,6 +68,11 @@ describe('a publish in two windows', () => {
   })
 
   const find = async () => (await shares.find(TRIP))!
+  /** The delete button does the same. */
+  const deleteTrip = async ({ app }: typeof a) => {
+    await phone.db.execute('DELETE FROM trips WHERE id = ?', [TRIP])
+    await app.endLinkOf(TRIP)
+  }
   const rename = (name: string) =>
     phone.sql.prepare('UPDATE trips SET name = ? WHERE id = ?').run(name, TRIP)
   /** The publish waits for its token now. The next step is to send the bytes. */
@@ -188,7 +193,7 @@ describe('a publish in two windows', () => {
     const release = hold(a.store, 'tokenDelay')
     const tap = a.app.publish(TRIP)
     await waitsForToken(a.store)
-    await b.app.deleteTrip(TRIP)
+    await deleteTrip(b)
     release()
     expect(await tap).toEqual({ kind: 'replaced' })
     expect(server.writes).toHaveLength(0)
@@ -258,7 +263,7 @@ describe('a publish in two windows', () => {
 
     it('after a delete: the row waits until the server confirms the stop', async () => {
       a.store.online = false
-      await a.app.deleteTrip(TRIP)
+      await deleteTrip(a)
       expect((await find()).stop).toBe('waiting')
       a.store.online = true
       await a.app.resumeAll()
@@ -314,7 +319,6 @@ describe('a publish in two windows', () => {
           () => a.app.saveSwitches(TRIP, CODES),
           () => a.app.stop(TRIP),
           () => a.app.dropWaiting(TRIP),
-          () => a.app.deleteTrip(TRIP),
           () => a.app.signOut(),
         ]) {
           await expect(act()).rejects.toThrow(ActsClosedError)

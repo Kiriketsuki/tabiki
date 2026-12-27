@@ -2,14 +2,14 @@
 
 Firebase Hosting serves Tabiki from the project `tabiki-app`, on the free Spark plan. The project has no billing account.
 
-| Item            | Value                                                                   |
-| --------------- | ----------------------------------------------------------------------- |
-| Address         | `https://tabiki.tetsuhiro.dev`                                          |
-| Firebase name   | `https://tabiki-app.web.app`                                            |
-| Settings        | `firebase.json`                                                         |
-| Workflow        | `.github/workflows/publish.yml`                                         |
-| Switch          | The repository variable `PUBLISH_LIVE`                                  |
-| Firestore place | `asia-southeast1`, for the share link later. No database exists so far. |
+| Item            | Value                                  |
+| --------------- | -------------------------------------- |
+| Address         | `https://tabiki.tetsuhiro.dev`         |
+| Firebase name   | `https://tabiki-app.web.app`           |
+| Settings        | `firebase.json`                        |
+| Workflow        | `.github/workflows/publish.yml`        |
+| Switch          | The repository variable `PUBLISH_LIVE` |
+| Firestore place | `asia-southeast1`, for the share link  |
 
 ## How a merge gets online
 
@@ -67,18 +67,148 @@ The service account `tabiki-publisher` has one role in the project, `roles/fireb
 
 ## Settings for the share link
 
-The build reads the server for the share link from two settings:
+The build reads the server for the share link from two repository variables:
 
-| Setting                    | Value                                          |
+| Variable                   | Value                                          |
 | -------------------------- | ---------------------------------------------- |
 | `VITE_FIREBASE_PROJECT_ID` | The name of the Firebase project               |
 | `VITE_FIREBASE_API_KEY`    | The web key of the project. It is not a secret |
 
-`publish.yml` does not set them yet. Until then, the share screen says that this version cannot share trips.
+`publish.yml` gives both to the build. If one is empty, the app has no share link.
+
+A [Firebase web key](https://firebase.google.com/docs/projects/api-keys) names the project and gives no access to data. The rules decide who can read and write.
+
+## Turn the share link on
+
+Only the host owner does these steps, in this order. The strangers stay out at each point, because the rules come first. Use made-up trips until step 7 is done.
+
+### 1. Send the rules
+
+1. Open the `main` branch with the newest commit.
+2. Check the rules first. This sends no rules, but it can turn on a Google API of the project:
+
+   ```bash
+   npx --yes firebase-tools@16.0.1 deploy --config firebase.emulators.json --only firestore:rules --project tabiki-app --dry-run
+   ```
+
+3. Run the same command without `--dry-run`.
+4. Wait some minutes. New rules [do not work everywhere at once](https://firebase.google.com/docs/rules/manage-deploy).
+
+These rules replace the rules in the console. Do not edit rules in the console.
+
+### 2. Check that strangers stay out
+
+```bash
+DOCS="https://firestore.googleapis.com/v1/projects/tabiki-app/databases/(default)/documents"
+ID=00000000000000000000000000000000
+curl -s -o /dev/null -w "%{http_code}\n" "$DOCS/shares/$ID"
+curl -s -o /dev/null -w "%{http_code}\n" "$DOCS/shares"
+curl -s -o /dev/null -w "%{http_code}\n" "$DOCS/planners/$ID"
+curl -s -o /dev/null -w "%{http_code}\n" -X PATCH -H "Content-Type: application/json" -d '{"fields":{}}' "$DOCS/shares/$ID"
+```
+
+| Request            | Answer | Meaning                                         |
+| ------------------ | ------ | ----------------------------------------------- |
+| Read one share     | `404`  | Reading is open, and this share does not exist  |
+| List all shares    | `403`  | Nobody can list the shares                      |
+| Read a planner     | `403`  | Nobody can read who is a planner                |
+| Write with no name | `403`  | Nobody can write without a sign-in as a planner |
+
+If an answer differs, stop here.
+
+### 3. Turn the email sign-in on
+
+1. Open **Authentication** in the Firebase console.
+2. Open the tab **Sign-in method**.
+3. Turn on **Email/Password**. Leave **Email link** off.
+4. Save.
+
+### 4. Switch the public sign-up off
+
+1. Open **Authentication**, then **Settings**, then **User actions**.
+2. Turn off **Enable create (sign-up)** and **Enable delete**.
+3. Leave the protection against email enumeration on.
+4. Save.
+5. Get the web key from **Project settings**, **General**, **Your apps**.
+6. Try to make an account. Put the web key in place of `WEB_KEY`:
+
+   ```bash
+   curl -s -H "Content-Type: application/json" -d '{"email":"stranger@example.com","password":"made-up-password","returnSecureToken":true}' "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=WEB_KEY"
+   ```
+
+7. Make sure that the answer is an error.
+8. Make sure that the list **Users** is empty. If the account exists, delete it and stop here.
+
+The [Firebase guide](https://firebase.google.com/docs/auth/users) describes this switch. If the console does not show it, stop and decide first. The rules still refuse each account that has no document in `planners`.
+
+### 5. Make two temporary accounts
+
+1. Open **Authentication**, then **Users**, then **Add user**.
+2. Add `planner-test@example.com` and `stranger-test@example.com`, each with a long random password.
+3. Copy the **User UID** of `planner-test`.
+4. Open **Firestore Database** and start the collection `planners`.
+5. Use the copied UID as the document ID.
+6. Add one field: `note`, type string, value `temporary`.
+7. Do not add a document for `stranger-test`.
+
+The rules only ask if the document exists. The field has no other use.
+
+### 6. Test with a made-up trip
+
+This build runs on your PC and uses the real project. The live site does not change.
+
+```bash
+VITE_FIREBASE_PROJECT_ID=tabiki-app VITE_FIREBASE_API_KEY=WEB_KEY npm run build
+npm run preview -- --host 127.0.0.1
+```
+
+1. Import `tests/fixtures/portugal-sample` in the app.
+2. Do the same in a private window. There, open `/trips/portugal-sample/share`, sign in as `stranger-test` and publish. The app must ask for a new sign-in, and `shares` must stay empty.
+3. Close the private window. After a refused planner, another one cannot share the same trip in that window ([#217](https://github.com/Kiriketsuki/tabiki/issues/217)).
+4. In the normal window, open the same address, sign in as `planner-test` and publish. The screen must show a link.
+5. Look at the document in `shares`. It must have only `owner`, `v`, `state` and `body`. You must not find a word of the trip in it.
+6. Open the link in a private window with no sign-in. The trip must open, with no booking code.
+7. Stop the link. In the document, `state` must be `stopped`, and `body` must be gone.
+8. Open the link again. The page must say that the planner stopped it.
+
+Steps 6 and 8 need the page for the link from step 5 of the [share link design](specs/epic-8-sharing-community/f8-1-locked-share-link/2026-12-27-f8-1-locked-share-link-design.md).
+
+### 7. Delete the test data
+
+1. Stop the preview.
+2. Delete the test documents in `shares`.
+3. Delete the document in `planners`.
+4. Delete both accounts in **Authentication**, **Users**.
+5. Delete the folder `dist`.
+
+### 8. Add the real planner
+
+1. Add the account of the planner in **Authentication**, **Users**.
+2. Add the document `planners/{uid}` with the UID of this account, as in step 5 above.
+3. Give the password to the planner in person. Never write the address, the UID or the password into the repository.
+
+### 9. Turn it on for everybody
+
+```bash
+gh variable set VITE_FIREBASE_PROJECT_ID --body tabiki-app -R Kiriketsuki/tabiki
+gh variable set VITE_FIREBASE_API_KEY --body WEB_KEY -R Kiriketsuki/tabiki
+gh workflow run publish.yml --ref main -R Kiriketsuki/tabiki
+```
+
+Then open the live site, publish a made-up trip and stop its link.
+
+### Turn it off again
+
+| Goal                               | Step                                                                                                              |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| One planner cannot publish         | Delete the document in `planners`                                                                                 |
+| The app shows no share screen      | Delete both variables with `gh variable delete` and run `publish.yml`                                             |
+| All links stop at once             | Send rules with `allow get: if false`. The viewers keep their saved copies                                        |
+| One link stops without its planner | Delete its document in `shares`. The viewers keep their saved copies, because only a stopped share deletes a copy |
 
 ## Rules for shared trips
 
-`firestore.rules` holds the rules for the shared trips. No workflow deploys them yet, and no database exists.
+`firestore.rules` holds the rules for the shared trips. No workflow sends them. After each change of this file, do steps 1 and 2 above again.
 
 `firebase.emulators.json` starts the Firestore and the sign-in emulators for the tests. It is a separate file, so that a deploy with `firebase.json` can never send the rules by accident. Run the tests with Java 21 or later:
 

@@ -13,7 +13,6 @@ export interface ShareStep<T> {
   readonly result: T
   readonly save?: PlannedShare
   readonly remove?: boolean
-  readonly deleteTrip?: boolean
 }
 
 /** Reads inside the same transaction. */
@@ -149,12 +148,6 @@ export class ShareRepository implements ShareTable {
       if (step.remove) {
         statements.push({
           sql: `DELETE FROM shares WHERE id = ?`,
-          params: [tripId],
-        })
-      }
-      if (step.deleteTrip) {
-        statements.push({
-          sql: `DELETE FROM trips WHERE id = ?`,
           params: [tripId],
         })
       }

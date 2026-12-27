@@ -144,7 +144,7 @@ async function mountMap(
       zoom: viewport?.zoom ?? mapCore.defaults.zoom,
       bearing: viewport?.bearing ?? 0,
       pitch: viewport?.pitch ?? 0,
-      attributionControl: local ? { compact: false } : false,
+      attributionControl: paper ? false : { compact: false },
     })
 
     // Before the first tile shows, so that a dark map never starts light.
@@ -284,3 +284,17 @@ onUnmounted(() => {
     </div>
   </div>
 </template>
+
+<style scoped>
+[data-map-canvas] :deep(.maplibregl-ctrl-attrib) {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: var(--text-xs) / 16px var(--font-body);
+}
+
+[data-map-canvas] :deep(.maplibregl-ctrl-attrib a) {
+  display: inline-block;
+  color: inherit;
+  text-decoration: underline;
+}
+</style>

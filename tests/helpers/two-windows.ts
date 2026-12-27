@@ -264,7 +264,9 @@ export class Sequence {
       case 'keep':
         return start(() => service.dropWaiting(TRIP, planner))
       case 'delete':
-        return start(() => service.deleteTrip(TRIP))
+        await this.phone.removeTrip()
+        this.#current.run(act, () => this.#commit(null))
+        return start(() => service.endLinkOf(TRIP))
       case 'sign-out':
         return start(() => service.signOut(planner))
       case 'direct-delete':
@@ -679,10 +681,9 @@ export function tableInMemory(makeTrip: (edit: number) => FullTrip): TripTable {
       findAll: () => Promise.resolve(row ? [row] : []),
       findOrphans: () => Promise.resolve(row && !trip ? [TRIP] : []),
       async transact(_tripId, decide) {
-        const { result, save, remove, deleteTrip } = await decide(row, reader)
+        const { result, save, remove } = await decide(row, reader)
         if (save) row = save
         if (remove) row = null
-        if (deleteTrip) trip = null
         return result
       },
       withdrawAll() {
