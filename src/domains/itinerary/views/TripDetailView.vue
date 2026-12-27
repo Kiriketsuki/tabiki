@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { plainReason } from '@/domains/trip-data/services/plain-error'
 import { storageAdvice } from '@/shared/db/storage-full'
 import { prefersReducedMotion } from '@/shared/motion'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
@@ -930,9 +931,7 @@ const handleEditSubmit = async ({
   } catch (e) {
     editError.value =
       context.error ??
-      (e instanceof Error
-        ? e.message
-        : 'Tabiki could not save the trip. Try again.')
+      plainReason(e, 'Tabiki could not save the trip. Try again.')
   }
 }
 </script>

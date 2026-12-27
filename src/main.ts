@@ -36,6 +36,24 @@ function sendWaitingPublishes(db: ISqliteAdapter): void {
     })
 }
 
+/** Gets the font maps of PDF tickets, so that they also open in the plane. */
+function prepareTicketsBeforeTrips(db: ISqliteAdapter): void {
+  import('@/domains/booking/services/ticket-preparation')
+    .then(({ keepTicketsReady }) => {
+      const openTripId = () => {
+        const { slug } = router.currentRoute.value.params
+        return typeof slug === 'string' ? slug : undefined
+      }
+      const prepare = keepTicketsReady(db, openTripId)
+      router.afterEach((to, from) => {
+        if (to.params.slug !== from.params.slug) prepare()
+      })
+    })
+    .catch((error: unknown) => {
+      logger.error('[tickets] the preparation did not start', error)
+    })
+}
+
 async function provideDatabase(
   app: ReturnType<typeof createApp>,
 ): Promise<ISqliteAdapter> {
@@ -90,6 +108,7 @@ async function bootstrap(): Promise<void> {
   try {
     const db = await provideDatabase(app)
     sendWaitingPublishes(db)
+    prepareTicketsBeforeTrips(db)
     await firstPage
       .then(() => openOnToday(router, db))
       .catch((error: unknown) => {

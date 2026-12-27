@@ -1,0 +1,62 @@
+/**
+ * Issue 188: a person opens and closes a stop with the keyboard only.
+ */
+import { test, expect, type Locator, type Page } from '@playwright/test'
+import { importSample, stubNetwork } from '@test/helpers/real-database'
+
+test.use({ viewport: { width: 390, height: 664 }, serviceWorkers: 'block' })
+
+/** Tabs until the control has the focus, as a person without a mouse does. */
+async function tabTo(page: Page, control: Locator): Promise<void> {
+  await control.waitFor()
+  for (let presses = 0; presses < 60; presses++) {
+    if (await control.evaluate((el) => el === document.activeElement)) return
+    await page.keyboard.press('Tab')
+  }
+  throw new Error('Tab never reached the control')
+}
+
+const holdsFocus = (dialog: Locator) =>
+  dialog.evaluate((el) => el.contains(document.activeElement))
+
+test('a stop opens, keeps the focus and closes with the keyboard', async ({
+  page,
+}) => {
+  await stubNetwork(page)
+  await importSample(page)
+  await tabTo(page, page.getByRole('button', { name: 'Open all days' }))
+  await page.keyboard.press('Enter')
+  const row = page.getByRole('button', { name: /Arrive in Lisbon on EX101/ })
+  await tabTo(page, row)
+  await page.keyboard.press('Enter')
+
+  const dialog = page.getByRole('dialog', {
+    name: 'Arrive in Lisbon on EX101',
+  })
+  await expect(dialog).toBeVisible()
+  for (let presses = 0; presses < 12; presses++) {
+    await page.keyboard.press('Tab')
+    expect(await holdsFocus(dialog)).toBe(true)
+  }
+
+  await tabTo(page, dialog.getByRole('button', { name: 'Edit', exact: true }))
+  await page.keyboard.press('Enter')
+  const editor = page.getByRole('dialog', { name: 'Edit stop' })
+  await expect(editor).toBeVisible()
+  await expect(editor.getByRole('button', { name: 'Back' })).toBeFocused()
+  await expect(
+    editor.getByRole('button', { name: 'Edit', exact: true }),
+  ).toHaveCount(0)
+
+  // Escape leaves the editor, and then the window.
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeVisible()
+  await tabTo(page, dialog.getByRole('button', { name: 'Delete' }))
+  await page.keyboard.press('Enter')
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(dialog.getByRole('button', { name: 'Delete' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(row).toBeFocused()
+})
