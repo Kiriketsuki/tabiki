@@ -246,4 +246,46 @@ describe('A merge of a changed copy of the sample trip', () => {
     expect((await stopsOf(DAY_2)).slice(1)).toEqual(day2Stops)
     expect(await countStops()).toBe(41)
   })
+
+  it('takes a stop that the file moves to an earlier day', async () => {
+    const files = readSample()
+    const day2 = files.get('day-2.trkip')!
+    const moved = itemBlocks(day2).at(-1)!
+    files.set('day-2.trkip', day2.replace(moved, ''))
+    files.set(
+      'day-1.trkip',
+      files.get('day-1.trkip')!.replace('items:\n', `items:\n${moved}`),
+    )
+    await mergeFiles(files, (merge) => {
+      merge.takeIncoming()
+      merge.nextDay()
+      merge.takeIncoming()
+    })
+    expect(await stopsOf(DAY_1)).toHaveLength(7)
+    expect(await stopsOf(DAY_2)).toHaveLength(5)
+    expect(await countStops()).toBe(40)
+  })
+
+  it.each(['none', 'keepYours', 'keepBoth', 'takeIncoming'] as const)(
+    'keeps a booking that only the app has, with the choice "%s"',
+    async (choice) => {
+      await db.executeBatch([
+        {
+          sql: `INSERT INTO bookings (id, trip_id, type, name, extra_fields, created_at, updated_at)
+                VALUES ('own', 'portugal-sample', 'generic', 'Own', '{"details":{"custom_fields":{}}}', '', '')`,
+        },
+        {
+          sql: `INSERT INTO booking_item_links VALUES ('own', 'metro-to-hotel')`,
+        },
+      ])
+      const linksBefore = await linksOf(ownStops)
+      expect(linksBefore).toHaveLength(ownLinks.length + 1)
+
+      await mergeFiles(changeDay1(readSample()), (merge) => {
+        if (choice !== 'none') merge[choice]()
+      })
+
+      expect(await linksOf(ownStops)).toEqual(linksBefore)
+    },
+  )
 })
