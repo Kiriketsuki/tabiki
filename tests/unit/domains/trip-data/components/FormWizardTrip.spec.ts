@@ -49,3 +49,101 @@ describe('the first step of the trip builder', () => {
     ])
   })
 })
+
+describe('a coordinate in the list of destinations', () => {
+  // The form gets a new list from its parent after each change.
+  function mountList() {
+    const wrapper = mount(FormWizardTrip, {
+      props: {
+        tripData: {
+          name: 'Sample trip',
+          slug: 'sample',
+          start_date: '',
+          end_date: '',
+          home_currency: 'EUR',
+          destinations: [{ name: 'London', lat: 0, lng: 0 }],
+          status: 'active',
+        },
+        onUpdate: (partial: object) =>
+          wrapper.setProps({
+            tripData: { ...wrapper.props('tripData'), ...partial },
+          }),
+      } as never,
+    })
+    const field = wrapper.get('[placeholder="Longitude"]')
+    const element = field.element as HTMLInputElement
+    const type = async (text: string) => {
+      element.value = ''
+      for (const sign of text) {
+        element.value += sign
+        await field.trigger('input')
+      }
+    }
+    const stored = () => wrapper.props('tripData').destinations[0].lng
+    return { wrapper, field, element, type, stored }
+  }
+
+  it.each([
+    ['-0.12', -0.12],
+    ['-9.1', -9.1],
+    ['-9,1', -9.1],
+    ['0', 0],
+    ['', 0],
+  ])('keeps the typed text "%s" and stores %d', async (text, value) => {
+    const { field, element, type, stored } = mountList()
+
+    await type(text)
+    expect(element.value).toBe(text)
+    await field.trigger('change')
+
+    expect(element.value).toBe(text)
+    expect(stored()).toBe(value)
+  })
+
+  it('says so when the text is not a number, and keeps the number', async () => {
+    const { wrapper, field, type, stored } = mountList()
+    await type('-9.14')
+    await field.trigger('change')
+
+    await type('nine')
+    await field.trigger('change')
+
+    // 0 is a real place in the ocean, so a wrong text never becomes 0.
+    expect(stored()).toBe(-9.14)
+    expect(field.attributes('aria-invalid')).toBe('true')
+    expect(wrapper.text()).toContain('Type a number')
+  })
+
+  it('takes the minus sign of a map app', async () => {
+    const { field, type, stored } = mountList()
+
+    await type('\u22129.14')
+    await field.trigger('change')
+
+    expect(stored()).toBe(-9.14)
+  })
+
+  it('drops the mark of a new destination that the person cancels', async () => {
+    const { wrapper, press, field } = await openDestinationForm()
+    await field('Longitude').setValue('nine')
+    await field('Longitude').trigger('change')
+    expect(wrapper.text()).toContain('Type a number')
+
+    await press('Cancel')
+
+    expect(wrapper.text()).not.toContain('Type a number')
+  })
+
+  it('takes a comma in the form for a new destination', async () => {
+    const { wrapper, press, field } = await openDestinationForm()
+
+    await field('Name *').setValue('Lisbon')
+    await field('Latitude').setValue('38,72')
+    await field('Longitude').setValue('-9,14')
+    await press('Add')
+
+    expect(wrapper.emitted('addDestination')).toEqual([
+      [{ name: 'Lisbon', lat: 38.72, lng: -9.14 }],
+    ])
+  })
+})
