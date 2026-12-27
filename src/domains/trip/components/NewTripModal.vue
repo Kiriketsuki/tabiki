@@ -71,11 +71,20 @@ const deleting = ref(false)
 const panel = ref<InstanceType<typeof DeleteTripPanel>>()
 const deleteButton = ref<HTMLButtonElement>()
 const container = ref<HTMLElement>()
+const body = ref<HTMLElement>()
 
 function revealName() {
-  const input = container.value?.querySelector('input[autofocus]:focus')
+  const input = body.value?.querySelector('input[autofocus]:focus')
   input?.closest('.paper-field')?.scrollIntoView?.({ block: 'nearest' })
 }
+
+// The keyboard can shrink the scroll area after the viewport event.
+watch(body, (element, _, onCleanup) => {
+  if (!element || typeof ResizeObserver === 'undefined') return
+  const observer = new ResizeObserver(revealName)
+  observer.observe(element)
+  onCleanup(() => observer.disconnect())
+})
 
 // The phone keyboard can cover part of the layout viewport. Keep the actions
 // inside the visible area, even when the browser pans to the name field.
@@ -88,11 +97,9 @@ watch(container, (element, _, onCleanup) => {
   }
   fit()
   view.addEventListener('resize', fit)
-  view.addEventListener('resize', revealName)
   view.addEventListener('scroll', fit)
   onCleanup(() => {
     view.removeEventListener('resize', fit)
-    view.removeEventListener('resize', revealName)
     view.removeEventListener('scroll', fit)
   })
 })
@@ -265,7 +272,7 @@ async function confirm(): Promise<void> {
               novalidate
               @submit.prevent="confirm"
             >
-              <div class="paper-body">
+              <div ref="body" class="paper-body">
                 <div class="new-trip-modal__intro">
                   <DialogTitle as="h2" class="new-trip-modal__title">
                     {{ modalTitle }}
