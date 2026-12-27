@@ -1,0 +1,134 @@
+import { afterEach, beforeEach, it, expect, vi } from 'vitest'
+import { selectArea } from '@/domains/map/services/saved-area'
+import { saveMap, restoreMap, readTile } from '@/domains/map/services/saved-map'
+
+const area = selectArea([], [{ lat: 38.7742, lng: -9.1342 }])
+const version = '20261220_080001_pt'
+const trip = 'sample'
+const stores = new Map<string, Map<string, Response>>()
+const persist = vi.fn(() => Promise.resolve(true))
+const estimate = vi.fn(() => Promise.resolve({ quota: 1e9, usage: 1000 }))
+const request = vi.fn((url: string, options: RequestInit) => {
+  if (url.endsWith('/planet'))
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          tiles: [url + '/' + version + '/{z}/{x}/{y}.pbf'],
+        }),
+      ),
+    )
+  return Promise.resolve(
+    new Response(options.method === 'HEAD' ? null : 'abc', {
+      headers: { 'Content-Length': '3' },
+    }),
+  )
+})
+let full = false
+beforeEach(() => {
+  stores.clear()
+  full = false
+  localStorage.clear()
+  vi.clearAllMocks()
+  vi.stubGlobal('navigator', {
+    storage: { persist, estimate, persisted: () => Promise.resolve(false) },
+  })
+  vi.stubGlobal('caches', {
+    open: (name: string) => {
+      const entries = stores.get(name) ?? new Map<string, Response>()
+      stores.set(name, entries)
+      return Promise.resolve({
+        put: (key: string, value: Response) => {
+          if (full) throw new DOMException('Storage full', 'QuotaExceededError')
+          entries.set(key, value)
+          return Promise.resolve()
+        },
+        match: (key: string) => Promise.resolve(entries.get(key)?.clone()),
+      })
+    },
+    has: (name: string) => Promise.resolve(stores.has(name)),
+    delete: (name: string) => Promise.resolve(stores.delete(name)),
+  })
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+  localStorage.clear()
+})
+
+it('restores a verified manifest and clears readiness when a tile disappears', async () => {
+  const manifest = await saveMap(trip, area, { request })
+  expect(manifest).toMatchObject({
+    trip,
+    version,
+    stops: area.stops,
+    tiles: area.tiles,
+    storageBytes: 3 * area.tiles.length,
+  })
+  expect(persist).toHaveBeenCalledOnce()
+  expect(estimate).toHaveBeenCalledOnce()
+  request.mockClear()
+  expect(await restoreMap(trip)).toEqual(manifest)
+  expect(await restoreMap('different')).toBeNull()
+  expect((await readTile(manifest, area.tiles[0]))?.byteLength).toBe(3)
+  const cache = stores.get(manifest.cache)!
+  cache.delete([...cache.keys()][0])
+  expect(await restoreMap(trip)).toBeNull()
+  expect(request).not.toHaveBeenCalled()
+})
+
+it.each(['cancel', 'network', 'quota', 'denied', 'space', 'manifest'])(
+  'keeps the last map after %s',
+  async (reason) => {
+    const old = await saveMap(trip, area, { request })
+    const controller = new AbortController()
+    const progress = () => {
+      if (reason === 'cancel') controller.abort()
+      if (reason === 'network')
+        request.mockRejectedValueOnce(new Error('No signal'))
+      if (reason === 'quota') full = true
+    }
+    if (reason === 'denied') persist.mockResolvedValueOnce(false)
+    if (reason === 'space')
+      estimate.mockResolvedValueOnce({ usage: 999, quota: 1000 })
+    if (reason === 'manifest')
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
+        throw new DOMException('Full', 'QuotaExceededError')
+      })
+    await expect(
+      saveMap(trip, area, { request, progress, signal: controller.signal }),
+    ).rejects.toThrow()
+    vi.restoreAllMocks()
+    expect([...stores.keys()]).toEqual([old.cache])
+    expect(await restoreMap(trip)).toEqual(old)
+  },
+)
+
+it('retires only the previous copy after successful verification', async () => {
+  const old = await saveMap(trip, area, { request })
+  const next = await saveMap(trip, area, { request })
+  expect(next.cache).not.toBe(old.cache)
+  expect([...stores.keys()]).toEqual([next.cache])
+  expect(await restoreMap(trip)).toEqual(next)
+})
+
+it('refuses malformed metadata and missing cache support', async () => {
+  await saveMap(trip, area, { request })
+  const key = localStorage.key(0)!
+  localStorage.setItem(key, '{')
+  expect(await restoreMap(trip)).toBeNull()
+  vi.stubGlobal('caches', undefined)
+  await expect(saveMap(trip, area, { request })).rejects.toThrow()
+})
+
+it('rejects a partial cache before the switch', async () => {
+  const old = await saveMap(trip, area, { request })
+  const progress = (done: number, total: number) => {
+    if (done === total) {
+      for (const [key, cache] of stores) if (key !== old.cache) cache.clear()
+    }
+  }
+  await expect(saveMap(trip, area, { request, progress })).rejects.toThrow(
+    'lacks a tile',
+  )
+  expect([...stores.keys()]).toEqual([old.cache])
+  expect(await restoreMap(trip)).toEqual(old)
+})
