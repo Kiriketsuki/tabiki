@@ -18,6 +18,9 @@ const adb = (...args: readonly string[]) =>
   execFileSync('adb', ['shell', ...args], { timeout: 30_000 })
 
 mkdirSync(OUT, { recursive: true })
+// A slow virtual phone shows a warning about its own start screen on each picture.
+adb('settings', 'put', 'global', 'hide_error_dialogs', '1')
+adb('am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS')
 const [phone] = await android.devices()
 if (!phone) throw new Error('No Android phone is connected.')
 
@@ -79,7 +82,11 @@ try {
     adb('cmd', 'connectivity', 'airplane-mode', 'enable')
     page = await openApp()
     await picture('3-flight-mode')
-    await page.getByRole('button', { name: 'Portugal Sample' }).first().click()
+    // The map has a pin with the same name.
+    await page
+      .locator('.field-journal')
+      .getByRole('button', { name: 'Portugal Sample' })
+      .click()
     await countStops(page)
     await picture('4-trip-in-flight-mode')
   })

@@ -12,7 +12,7 @@ on:
     paths:
       - android/**
       - capacitor.config.ts
-      - tests/app/**
+      - tests/app/android.ts
       - .github/workflows/android-app.yml
 
 permissions:
