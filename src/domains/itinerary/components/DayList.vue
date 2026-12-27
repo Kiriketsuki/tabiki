@@ -71,7 +71,7 @@ function isHighlightedDay(dayNumber: number): boolean {
     </div>
 
     <!-- Day cards -->
-    <div class="space-y-3">
+    <div class="space-y-2">
       <template v-for="day in sortedDays" :key="day.id">
         <div
           class="day-list__entry"
