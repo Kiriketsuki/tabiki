@@ -42,7 +42,7 @@ export interface DayZones {
   readonly end: string
 }
 
-interface Point {
+export interface Point {
   readonly lat: number
   readonly lng: number
 }
@@ -182,7 +182,7 @@ function sameName(a: string, b: string): boolean {
 }
 
 /** The trip form stores 0, 0 for a place that it does not know. */
-function pointOf(
+export function pointOf(
   place: { readonly lat?: number; readonly lng?: number } | undefined,
 ): Point | undefined {
   const { lat, lng } = place ?? {}
