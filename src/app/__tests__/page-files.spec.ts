@@ -78,8 +78,10 @@ describe('page files', () => {
   })
 
   it('does not load again when the storage of the browser is closed', async () => {
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-      throw new DOMException('denied', 'SecurityError')
+    vi.stubGlobal('sessionStorage', {
+      getItem: () => {
+        throw new DOMException('denied', 'SecurityError')
+      },
     })
     const router = routerWith(missingFile)
     const load = await start(router)
