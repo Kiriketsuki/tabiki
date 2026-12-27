@@ -1,0 +1,90 @@
+name: Phone Check
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - task/219-check-tabiki-on-a-virtual-iphone-and-android-phone
+
+permissions:
+  contents: read
+
+env:
+  SITE: https://tabiki.tetsuhiro.dev
+
+jobs:
+  android:
+    name: Firefox on Android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Get Firefox for Android
+        run: |
+          version=$(curl -fsS https://product-details.mozilla.org/1.0/mobile_versions.json | jq -r .version)
+          curl -fsS -o "$RUNNER_TEMP/firefox.apk" "https://archive.mozilla.org/pub/fenix/releases/$version/android/fenix-$version-android-x86_64/fenix-$version.multi.android-x86_64.apk"
+
+      - name: Run
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          cores: 4
+          ram-size: 4096M
+          script: |
+            adb shell wm size 1080x2370
+            adb shell wm density 306
+            adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton
+            adb shell cmd uimode night yes
+            adb install -r "$RUNNER_TEMP/firefox.apk"
+            node tests/phone/probe.ts android
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: android
+          path: phone-check
+          retention-days: 14
+
+  iphone:
+    name: Safari on iPhone
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Start the iPhone
+        run: |
+          xcrun simctl list devices available
+          udid=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries | sort_by(.key) | reverse[] | select(.key | contains("iOS")) | .value[] | select(.name == "iPhone 17")][0].udid')
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          time xcrun simctl bootstatus "$udid" -b
+          xcrun simctl ui "$udid" appearance dark
+
+      - name: Run
+        run: |
+          sudo safaridriver --enable
+          node tests/phone/probe.ts iphone
+
+      - name: Keep the driver logs
+        if: always()
+        run: cp -R ~/Library/Logs/com.apple.WebDriver phone-check/ || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: iphone
+          path: phone-check
+          retention-days: 14
