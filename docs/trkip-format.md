@@ -118,9 +118,11 @@ Each entry in the `destinations` array describes a place the trip visits.
 | Field     | Type     | Required | Description                     | Constraints                                        |
 | --------- | -------- | -------- | ------------------------------- | -------------------------------------------------- |
 | `name`    | `string` | Required | Destination name                | Non-empty string                                   |
-| `lat`     | `number` | Required | Latitude                        | Latitude as number (range not enforced by parser)  |
-| `lng`     | `number` | Required | Longitude                       | Longitude as number (range not enforced by parser) |
+| `lat`     | `number` | Optional | Latitude                        | Latitude as number (range not enforced by parser)  |
+| `lng`     | `number` | Optional | Longitude                       | Longitude as number (range not enforced by parser) |
 | `country` | `string` | Optional | ISO 3166-1 alpha-2 country code | Two uppercase letters (e.g. `"JP"`, `"US"`)        |
+
+Leave out `lat` and `lng` for a destination without a known place. Tabiki then does not show it on the map. It reads `0, 0` as no place too.
 
 Destination objects also accept additional fields via the `[key: string]: unknown` index signature.
 
@@ -396,8 +398,8 @@ The parser checks trip fields, day fields and item fields. It also checks the fo
 | `end_date`             | Required valid `YYYY-MM-DD` date | error    |
 | `destinations`         | Must be an array                 | error    |
 | `destinations[n].name` | Required string                  | error    |
-| `destinations[n].lat`  | Required number                  | error    |
-| `destinations[n].lng`  | Required number                  | error    |
+| `destinations[n].lat`  | Must be a number, if present     | error    |
+| `destinations[n].lng`  | Must be a number, if present     | error    |
 
 ### Day Errors
 

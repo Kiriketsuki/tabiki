@@ -5,6 +5,7 @@ import type { Locator, Page } from '@playwright/test'
 import { stubPlaceServer } from '@test/helpers/place-server'
 import { installSeededDb, type SeedData } from '@test/helpers/seeded-db'
 import { test, expect, SEED } from './fixtures'
+import { isMobile } from '@test/helpers/is-mobile'
 
 const VIEWPORTS = [
   { width: 390, height: 664 },
@@ -185,7 +186,7 @@ test('the sheet keeps the height that a person chooses over a card', async ({
 })
 
 test.describe('Map cards with a finger', () => {
-  test.use({ viewport: VIEWPORTS[0], hasTouch: true, isMobile: true })
+  test.use({ viewport: VIEWPORTS[0], hasTouch: true, isMobile })
 
   test('one tap on a stop opens its place card', async ({ page }) => {
     await openTrip(page)
