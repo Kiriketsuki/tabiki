@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { isPoint, pointOf } from '@/shared/point'
 import { cameraDuration } from '@/shared/motion'
+import { FULL_MESSAGE, isStorageFull } from '@/shared/db/storage-full'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton } from '@/shared/ui/paper'
 import {
@@ -191,6 +192,7 @@ const selectedItem = ref<PersistedItem | null>(null)
 const selectedDay = ref<PersistedDay | null>(null)
 const selectedRoute = ref<RouteThreadTooltipData | null>(null)
 const selectedPoiView = ref<PinView | null>(null)
+const addProblem = ref('')
 const activePoiId = ref<string | null>(null)
 const poiEnabled = ref(true)
 const heatmapEnabled = ref(false)
@@ -298,6 +300,7 @@ const streetLevelBbox = computed(() => {
 })
 
 function closeCards(): void {
+  addProblem.value = ''
   selectedItem.value = null
   selectedDay.value = null
   activePoiId.value = null
@@ -738,6 +741,7 @@ async function handleAddPoiToDay(dayId: string): Promise<void> {
   const key = tripKey.value
   const pin = selectedPoiView.value?.pin
   if (!key || !pin) return
+  addProblem.value = ''
 
   try {
     const result = await pinStore.promotePoiToItinerary({
@@ -753,8 +757,12 @@ async function handleAddPoiToDay(dayId: string): Promise<void> {
       context.items.find((item) => item.id === result.item.id) ?? result.item,
       dayMap.value.get(dayId) ?? null,
     )
-  } catch {
-    // The bottom sheet keeps the pin selected so the user can retry.
+  } catch (reason) {
+    // The card of another place must not show the problem of this one.
+    if (selectedPoiView.value?.pin.id !== pin.id) return
+    addProblem.value = isStorageFull(reason)
+      ? FULL_MESSAGE
+      : 'This place is not in the plan. Try again.'
   }
 }
 
@@ -1138,6 +1146,7 @@ usePoiLayer({
         :active-day-id="activeDayId"
         :is-online="mapCore.isOnline"
         :promoting="pinStore.promoting"
+        :problem="addProblem"
         @close="closeCards"
         @add-to-day="handleAddPoiToDay"
       />

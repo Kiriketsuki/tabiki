@@ -141,4 +141,25 @@ describe('PinBottomSheet', () => {
 
     expect(wrapper.emitted('add-to-day')).toEqual([[day.id]])
   })
+
+  it('says beside the days that the place is not in the plan', async () => {
+    const wrapper = mount(PinBottomSheet, {
+      props: {
+        visible: true,
+        item: null,
+        day: null,
+        pinView: poiView,
+        days: [day],
+      },
+    })
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+
+    await wrapper.setProps({ problem: 'This place is not in the plan.' })
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      'This place is not in the plan.',
+    )
+    expect(
+      wrapper.get('button[aria-label="Add to day 1 · Tokyo"]').attributes(),
+    ).not.toHaveProperty('disabled')
+  })
 })

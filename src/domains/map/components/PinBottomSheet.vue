@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { PaperButton } from '@/shared/ui/paper'
+import './map-tools.css'
 import { computed, nextTick, onScopeDispose, ref, useId, watch } from 'vue'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { useDismissibleOverlay } from '@/domains/map/composables/use-dismissible-overlay'
@@ -17,6 +19,8 @@ const props = withDefaults(
     readonly activeDayId?: string | null
     readonly isOnline?: boolean
     readonly promoting?: boolean
+    /** Says that the place is not in the plan. */
+    readonly problem?: string
   }>(),
   {
     pinView: null,
@@ -24,6 +28,7 @@ const props = withDefaults(
     activeDayId: null,
     isOnline: true,
     promoting: false,
+    problem: '',
   },
 )
 
@@ -145,284 +150,92 @@ function dayActionLabel(day: PersistedDay): string {
 </script>
 
 <template>
-  <Transition
-    enter-active-class="transition duration-(--motion-panel) ease-(--ease-enter)"
-    enter-from-class="translate-y-4 opacity-0"
-    enter-to-class="translate-y-0 opacity-100"
-    leave-active-class="transition duration-(--motion-feedback) ease-(--ease-exit)"
-    leave-from-class="translate-y-0 opacity-100"
-    leave-to-class="translate-y-4 opacity-0"
-  >
+  <Transition name="map-leaf">
     <section
       v-if="visible && (item || pinView)"
       ref="sheetRef"
       data-map-card="place"
-      class="pointer-events-auto border p-4 shadow-[var(--shadow-lg)] focus:outline-none"
-      style="
-        border-radius: var(--radius-modal);
-        border-color: var(--color-border);
-        background-color: var(--color-surface);
-        color: var(--color-ink);
-        font-family: var(--font-body);
-      "
+      class="map-leaf"
       data-testid="pin-bottom-sheet"
       role="dialog"
       :aria-labelledby="titleId"
       tabindex="-1"
     >
-      <div class="flex items-start justify-between gap-4">
+      <header>
         <div>
-          <p
-            class="text-[11px] font-semibold uppercase tracking-[0.26em]"
-            style="color: var(--color-accent-primary)"
-          >
-            {{ sheetEyebrow }}
-          </p>
-          <h3
-            :id="titleId"
-            class="mt-2 text-xl font-semibold"
-            style="font-family: var(--font-display); color: var(--color-ink)"
-          >
-            {{ sheetTitle }}
-          </h3>
-          <p class="mt-1 text-sm" style="color: var(--color-ink-dim)">
-            {{ isPoi ? 'Result of your search' : dayLabel }}
-          </p>
+          <small>{{ sheetEyebrow }}</small>
+          <h3 :id="titleId">{{ sheetTitle }}</h3>
+          <small>{{ isPoi ? 'Result of your search' : dayLabel }}</small>
         </div>
+        <PaperButton kind="quiet" aria-label="Close" @click="emit('close')">
+          <FieldIcon name="close" />
+        </PaperButton>
+      </header>
 
-        <button
-          type="button"
-          class="border px-3 py-1.5 text-sm transition-colors hover:bg-[color:var(--color-bg)]"
-          style="
-            border-radius: var(--radius-stamp);
-            border-color: var(--color-edge);
-            background-color: var(--color-surface);
-            color: var(--color-ink);
-          "
-          aria-label="Close"
-          @click="emit('close')"
-        >
-          <FieldIcon name="close" /> Close
-        </button>
+      <div v-if="showPromotionActions" class="map-part">
+        <strong>Add to a day</strong>
+        <p v-if="problem" role="alert">{{ problem }}</p>
+        <small v-if="promoting">Adding…</small>
+        <div class="map-actions">
+          <PaperButton
+            v-for="promotionDay in promotionDays"
+            :key="promotionDay.id"
+            :kind="activeDayId === promotionDay.id ? 'primary' : undefined"
+            :disabled="promoting"
+            :aria-label="dayActionLabel(promotionDay)"
+            @click="emit('add-to-day', promotionDay.id)"
+          >
+            Day {{ promotionDay.day_number }}
+          </PaperButton>
+        </div>
       </div>
 
-      <div
+      <img
         v-if="pinView?.enrichment?.photo_url"
-        class="mt-4 overflow-hidden border"
-        style="
-          border-radius: var(--radius-card);
-          border-color: var(--color-border);
-          background-color: var(--color-bg);
-        "
-      >
-        <img
-          :src="pinView.enrichment.photo_url"
-          :alt="sheetTitle"
-          class="h-40 w-full object-cover"
-          loading="lazy"
-        />
-      </div>
+        :src="pinView.enrichment.photo_url"
+        :alt="sheetTitle"
+        loading="lazy"
+      />
 
-      <dl class="mt-4 grid gap-3 text-sm" style="color: var(--color-ink)">
-        <div
-          class="border px-3 py-2"
-          style="
-            border-radius: var(--radius-card);
-            border-color: var(--color-border);
-            background-color: var(--color-bg);
-          "
-        >
-          <dt
-            class="text-[11px] font-semibold uppercase tracking-[0.22em]"
-            style="color: var(--color-ink-dim)"
-          >
-            Kind
-          </dt>
-          <dd class="mt-1">
-            {{ typeLine }}
-          </dd>
+      <dl class="map-facts">
+        <div>
+          <dt>Kind</dt>
+          <dd>{{ typeLine }}</dd>
         </div>
-
-        <div
-          v-if="item && (item.time_start || item.time_end)"
-          class="border px-3 py-2"
-          style="
-            border-radius: var(--radius-card);
-            border-color: var(--color-border);
-            background-color: var(--color-bg);
-          "
-        >
-          <dt
-            class="text-[11px] font-semibold uppercase tracking-[0.22em]"
-            style="color: var(--color-ink-dim)"
-          >
-            Time
-          </dt>
-          <dd
-            class="mt-1"
-            style="font-family: var(--font-mono); color: var(--color-pencil)"
-          >
+        <div v-if="item && (item.time_start || item.time_end)">
+          <dt>Time</dt>
+          <dd>
             {{ item.time_start ?? 'Until'
             }}<span v-if="item.time_end"
               >{{ item.time_start ? ' - ' : ' ' }}{{ item.time_end }}</span
             >
           </dd>
         </div>
-
-        <div
-          v-if="pinView?.enrichment?.rating != null"
-          class="border px-3 py-2"
-          style="
-            border-radius: var(--radius-card);
-            border-color: var(--color-border);
-            background-color: var(--color-bg);
-          "
-        >
-          <dt
-            class="text-[11px] font-semibold uppercase tracking-[0.22em]"
-            style="color: var(--color-ink-dim)"
-          >
-            Rating
-          </dt>
-          <dd class="mt-1" style="font-family: var(--font-mono)">
-            {{ pinView.enrichment.rating.toFixed(1) }}
+        <div v-if="pinView?.enrichment?.rating != null">
+          <dt>Rating</dt>
+          <dd>{{ pinView.enrichment.rating.toFixed(1) }}</dd>
+        </div>
+        <div v-if="pinView?.enrichment?.hours">
+          <dt>Opening hours</dt>
+          <dd>{{ pinView.enrichment.hours.display }}</dd>
+        </div>
+        <div v-if="locationLines.length > 0">
+          <dt>Place</dt>
+          <dd>
+            <p v-for="line in locationLines" :key="line">{{ line }}</p>
           </dd>
         </div>
-
-        <div
-          v-if="pinView?.enrichment?.hours"
-          class="border px-3 py-2"
-          style="
-            border-radius: var(--radius-card);
-            border-color: var(--color-border);
-            background-color: var(--color-bg);
-          "
-        >
-          <dt
-            class="text-[11px] font-semibold uppercase tracking-[0.22em]"
-            style="color: var(--color-ink-dim)"
-          >
-            Opening hours
-          </dt>
-          <dd class="mt-1">
-            {{ pinView.enrichment.hours.display }}
-          </dd>
-        </div>
-
-        <div
-          v-if="locationLines.length > 0"
-          class="border px-3 py-2"
-          style="
-            border-radius: var(--radius-card);
-            border-color: var(--color-border);
-            background-color: var(--color-bg);
-          "
-        >
-          <dt
-            class="text-[11px] font-semibold uppercase tracking-[0.22em]"
-            style="color: var(--color-ink-dim)"
-          >
-            <FieldIcon name="location" /> Place
-          </dt>
-          <dd class="mt-1 space-y-1">
-            <p v-for="line in locationLines" :key="line">
-              {{ line }}
-            </p>
-          </dd>
-        </div>
-
-        <div
-          v-if="pinView && !isOnline && pinView.enrichment"
-          class="border px-3 py-2"
-          style="
-            border-radius: var(--radius-card);
-            border-color: var(--color-accent-danger);
-            background-color: var(--color-surface);
-            color: var(--color-accent-danger);
-          "
-        >
-          <dt class="text-[11px] font-semibold uppercase tracking-[0.22em]">
-            No signal
-          </dt>
-          <dd class="mt-1">You see saved details. Reviews need a signal.</dd>
+        <div v-if="pinView && !isOnline && pinView.enrichment">
+          <dt>No signal</dt>
+          <dd>You see saved details. Reviews need a signal.</dd>
         </div>
       </dl>
 
-      <div
-        v-if="reviewTips.length > 0"
-        class="mt-4 border p-3"
-        style="
-          border-radius: var(--radius-card);
-          border-color: var(--color-border);
-          background-color: var(--color-bg);
-        "
-      >
-        <p
-          class="text-[11px] font-semibold uppercase tracking-[0.22em]"
-          style="color: var(--color-ink-dim)"
-        >
-          Reviews
-        </p>
-        <ul class="mt-2 space-y-2 text-sm" style="color: var(--color-ink)">
-          <li
-            v-for="tip in reviewTips"
-            :key="tip.id"
-            class="border px-3 py-2"
-            style="
-              border-radius: var(--radius-paper);
-              border-color: var(--color-border);
-              background-color: var(--color-surface);
-            "
-          >
-            {{ tip.text }}
-          </li>
+      <div v-if="reviewTips.length > 0" class="map-part">
+        <strong>Reviews</strong>
+        <ul class="map-part">
+          <li v-for="tip in reviewTips" :key="tip.id">{{ tip.text }}</li>
         </ul>
-      </div>
-
-      <div
-        v-if="showPromotionActions"
-        class="mt-4 border p-3"
-        style="
-          border-radius: var(--radius-card);
-          border-color: var(--color-border);
-          background-color: var(--color-bg);
-        "
-      >
-        <div class="flex items-center justify-between gap-3">
-          <p
-            class="text-[11px] font-semibold uppercase tracking-[0.22em]"
-            style="color: var(--color-ink-dim)"
-          >
-            <FieldIcon name="add" /> Add to a day
-          </p>
-          <p
-            v-if="promoting"
-            class="text-xs"
-            style="color: var(--color-ink-dim)"
-          >
-            Adding…
-          </p>
-        </div>
-
-        <div class="mt-3 flex flex-wrap gap-2">
-          <button
-            v-for="promotionDay in promotionDays"
-            :key="promotionDay.id"
-            type="button"
-            :disabled="promoting"
-            class="border px-3 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-            style="border-radius: var(--radius-pill)"
-            :class="
-              activeDayId === promotionDay.id
-                ? 'border-[color:var(--color-accent-primary)] bg-[color:var(--color-accent-primary)] text-[color:var(--color-surface)]'
-                : 'border-[color:var(--color-edge)] bg-[color:var(--color-surface)] text-[color:var(--color-ink)] hover:bg-[color:var(--color-bg)]'
-            "
-            :aria-label="dayActionLabel(promotionDay)"
-            @click="emit('add-to-day', promotionDay.id)"
-          >
-            Day {{ promotionDay.day_number }}
-          </button>
-        </div>
       </div>
     </section>
   </Transition>

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { PaperButton } from '@/shared/ui/paper'
+import './map-tools.css'
 import { computed, nextTick, onScopeDispose, ref, useId, watch } from 'vue'
 import {
   buildMapillaryWebUrl,
@@ -78,11 +80,16 @@ const viewerUrl = computed(() =>
     : '',
 )
 const title = 'Street photo'
-const capturedLabel = computed(() =>
-  point.value?.captured_at
-    ? new Date(point.value.captured_at).toLocaleString()
-    : 'Tabiki does not know the date',
-)
+const dateAndTime = new Intl.DateTimeFormat(undefined, {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+})
+const capturedLabel = computed(() => {
+  const date = new Date(point.value?.captured_at || NaN)
+  return Number.isNaN(date.getTime())
+    ? 'Tabiki does not know the date'
+    : dateAndTime.format(date)
+})
 const statusLabel = computed(() => {
   if (!props.online) return 'No signal'
   if (props.status === 'loading') return 'Looking for street photos…'
@@ -97,169 +104,63 @@ function openWeb(): void {
 </script>
 
 <template>
-  <Transition
-    enter-active-class="transition duration-(--motion-panel) ease-(--ease-enter)"
-    enter-from-class="translate-y-3 opacity-0"
-    enter-to-class="translate-y-0 opacity-100"
-    leave-active-class="transition duration-(--motion-feedback) ease-(--ease-exit)"
-    leave-from-class="translate-y-0 opacity-100"
-    leave-to-class="translate-y-3 opacity-0"
-  >
+  <Transition name="map-leaf">
     <section
       v-if="visible"
       ref="panelRef"
       data-map-card="street-level"
-      class="pointer-events-auto border p-4 shadow-[var(--shadow-lg)] focus:outline-none"
-      style="
-        border-radius: var(--radius-modal);
-        border-color: var(--color-border);
-        background-color: var(--color-surface);
-        color: var(--color-ink);
-        font-family: var(--font-body);
-      "
+      class="map-leaf"
       role="dialog"
       :aria-labelledby="titleId"
       tabindex="-1"
       data-testid="street-level-viewer-panel"
     >
-      <div class="flex items-start justify-between gap-4">
+      <header>
         <div>
-          <p
-            class="text-[11px] font-semibold uppercase tracking-[0.26em]"
-            style="color: var(--color-accent-primary)"
-          >
-            Photos by Mapillary
-          </p>
-          <h3
-            :id="titleId"
-            class="mt-2 text-xl font-semibold"
-            style="font-family: var(--font-display); color: var(--color-ink)"
-          >
-            {{ title }}
-          </h3>
-          <p
-            v-if="statusLabel"
-            class="mt-1 text-sm"
-            style="color: var(--color-ink-dim)"
-          >
-            {{ statusLabel }}
-          </p>
+          <small>Photos by Mapillary</small>
+          <h3 :id="titleId">{{ title }}</h3>
+          <small v-if="statusLabel">{{ statusLabel }}</small>
         </div>
+        <PaperButton kind="quiet" aria-label="Close" @click="emit('close')">
+          <FieldIcon name="close" />
+        </PaperButton>
+      </header>
 
-        <button
-          type="button"
-          class="border px-3 py-1.5 text-sm transition-colors hover:bg-[color:var(--color-bg)]"
-          style="
-            border-radius: var(--radius-stamp);
-            border-color: var(--color-edge);
-            background-color: var(--color-surface);
-            color: var(--color-ink);
-          "
-          aria-label="Close"
-          @click="emit('close')"
-        >
-          <FieldIcon name="close" /> Close
-        </button>
-      </div>
-
-      <div
+      <img
         v-if="selection?.point?.thumbnail_url"
-        class="mt-4 overflow-hidden border"
-        style="
-          border-radius: var(--radius-card);
-          border-color: var(--color-border);
-          background-color: var(--color-bg);
-        "
-      >
-        <img
-          :src="selection.point.thumbnail_url"
-          :alt="title"
-          class="h-40 w-full object-cover"
-          loading="lazy"
-        />
-      </div>
+        :src="selection.point.thumbnail_url"
+        :alt="title"
+        loading="lazy"
+      />
 
-      <dl class="mt-4 grid gap-3 text-sm" style="color: var(--color-ink)">
-        <div
-          class="border px-3 py-2"
-          style="
-            border-radius: var(--radius-card);
-            border-color: var(--color-border);
-            background-color: var(--color-bg);
-          "
-        >
-          <dt
-            class="text-[11px] font-semibold uppercase tracking-[0.22em]"
-            style="color: var(--color-ink-dim)"
-          >
-            Date of the photo
-          </dt>
-          <dd
-            class="mt-1"
-            style="font-family: var(--font-mono); color: var(--color-pencil)"
-          >
-            {{ capturedLabel }}
-          </dd>
-        </div>
-
-        <div
-          v-if="error"
-          class="border px-3 py-2"
-          style="
-            border-radius: var(--radius-card);
-            border-color: var(--color-accent-danger);
-            background-color: var(--color-surface);
-            color: var(--color-accent-danger);
-          "
-        >
-          {{ error }}
-        </div>
-
-        <div
-          v-else-if="!selection"
-          class="border px-3 py-2"
-          style="
-            border-radius: var(--radius-card);
-            border-color: var(--color-border);
-            background-color: var(--color-bg);
-            color: var(--color-ink-dim);
-          "
-        >
-          Tap a point on the map to see its photo.
+      <dl class="map-facts">
+        <div>
+          <dt>Date of the photo</dt>
+          <dd>{{ capturedLabel }}</dd>
         </div>
       </dl>
+      <p v-if="error" class="street-level__error">{{ error }}</p>
+      <p v-else-if="!selection">Tap a point on the map to see its photo.</p>
+      <p v-if="showTokenWarning" data-testid="street-level-token-warning">
+        Street photos are not available yet.
+      </p>
 
-      <div
-        v-if="showTokenWarning"
-        class="mt-4 border px-3 py-3 text-sm"
-        style="
-          border-radius: var(--radius-card);
-          border-color: var(--color-accent-warning, var(--color-border));
-          background-color: var(--color-bg);
-          color: var(--color-ink);
-        "
-        data-testid="street-level-token-warning"
-      >
-        <p class="font-semibold">Street photos are not available yet.</p>
-      </div>
-
-      <div class="mt-4 flex flex-wrap gap-2">
-        <button
-          type="button"
+      <div class="map-actions">
+        <PaperButton
+          kind="primary"
           :disabled="!viewerUrl"
-          class="border px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-          style="
-            border-radius: var(--radius-stamp);
-            border-color: var(--color-accent-primary);
-            background-color: var(--color-accent-primary);
-            color: var(--color-surface);
-          "
           data-testid="street-level-open-web"
           @click="openWeb"
         >
           Open the photo in Mapillary
-        </button>
+        </PaperButton>
       </div>
     </section>
   </Transition>
 </template>
+
+<style scoped>
+.street-level__error {
+  color: var(--paper-pen);
+}
+</style>
