@@ -1,0 +1,102 @@
+---
+type: day
+format_version: '1.0'
+trip: portugal-sample
+date: '2027-05-10'
+day_number: 1
+title: 'Arrive in Lisbon'
+cities:
+  - Lisbon
+items:
+  - id: arrive-lisbon
+    type: transport
+    name: 'Arrive in Lisbon on EX101'
+    time_start: '09:10'
+    time_end: '10:00'
+    duration: 50
+    location:
+      name: 'Lisbon Airport'
+      lat: 38.7742
+      lng: -9.1342
+    cost:
+      amount: 0
+      currency: EUR
+    category: flight
+    booked: true
+
+  - id: metro-to-hotel
+    type: transport
+    name: 'Metro to the hotel'
+    time_start: '10:20'
+    time_end: '11:00'
+    duration: 40
+    location:
+      name: 'Rossio Square'
+      lat: 38.7139
+      lng: -9.1394
+    cost:
+      amount: 2
+      currency: EUR
+    category: train
+
+  - id: drop-bags
+    type: stay
+    name: 'Leave bags at Sample House Lisbon'
+    time_start: '11:10'
+    time_end: '11:30'
+    duration: 20
+    location:
+      name: 'Sample House Lisbon'
+      lat: 38.7131
+      lng: -9.1371
+    cost:
+      amount: 0
+      currency: EUR
+    category: hotel
+    booked: true
+
+  - id: lunch-market
+    type: meal
+    name: 'Lunch at the food market'
+    time_start: '12:15'
+    time_end: '13:30'
+    duration: 75
+    location:
+      name: 'Time Out Market'
+      lat: 38.707
+      lng: -9.1459
+    cost:
+      amount: 18
+      currency: EUR
+    category: lunch
+
+  - id: river-square
+    type: activity
+    name: 'Walk along the river to the square'
+    time_start: '14:00'
+    time_end: '15:30'
+    duration: 90
+    location:
+      name: 'Praça do Comércio'
+      lat: 38.7076
+      lng: -9.1365
+    cost:
+      amount: 0
+      currency: EUR
+    category: sightseeing
+
+  - id: sunset-view
+    type: activity
+    name: 'Sunset from the viewpoint'
+    time_start: '19:45'
+    time_end: '20:45'
+    duration: 60
+    location:
+      name: 'Miradouro da Senhora do Monte'
+      lat: 38.719
+      lng: -9.1327
+    cost:
+      amount: 0
+      currency: EUR
+    category: sightseeing
+---

@@ -1,0 +1,101 @@
+---
+type: day
+format_version: '1.0'
+trip: portugal-sample
+date: '2027-05-15'
+day_number: 6
+title: 'Bridges and gardens'
+cities:
+  - Porto
+items:
+  - id: bookshop
+    type: activity
+    name: 'Livraria Lello'
+    time_start: '09:00'
+    time_end: '10:00'
+    duration: 60
+    location:
+      name: 'Livraria Lello'
+      lat: 41.1469
+      lng: -8.6148
+    cost:
+      amount: 10
+      currency: EUR
+    category: sightseeing
+    booked: true
+
+  - id: market-snack
+    type: meal
+    name: 'Snack at the market'
+    time_start: '10:20'
+    time_end: '11:00'
+    duration: 40
+    location:
+      name: 'Mercado do Bolhão'
+      lat: 41.1496
+      lng: -8.6066
+    cost:
+      amount: 7
+      currency: EUR
+    category: snack
+
+  - id: bridge-walk
+    type: activity
+    name: 'Walk across the bridge'
+    time_start: '11:20'
+    time_end: '12:00'
+    duration: 40
+    location:
+      name: 'Dom Luís I Bridge'
+      lat: 41.1399
+      lng: -8.6094
+    cost:
+      amount: 0
+      currency: EUR
+    category: sightseeing
+
+  - id: lunch-gaia
+    type: meal
+    name: 'Lunch across the river'
+    time_start: '12:15'
+    time_end: '13:30'
+    duration: 75
+    location:
+      name: 'Vila Nova de Gaia Riverside'
+      lat: 41.1375
+      lng: -8.613
+    cost:
+      amount: 20
+      currency: EUR
+    category: lunch
+
+  - id: serralves
+    type: activity
+    name: 'Serralves Park'
+    time_start: '14:30'
+    time_end: '17:00'
+    duration: 150
+    location:
+      name: 'Serralves Park'
+      lat: 41.1597
+      lng: -8.6598
+    cost:
+      amount: 24
+      currency: EUR
+    category: museum
+
+  - id: dinner-porto
+    type: meal
+    name: 'Dinner near the hotel'
+    time_start: '19:30'
+    time_end: '21:00'
+    duration: 90
+    location:
+      name: 'Sample House Porto'
+      lat: 41.1462
+      lng: -8.6119
+    cost:
+      amount: 22
+      currency: EUR
+    category: dinner
+---

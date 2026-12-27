@@ -1,0 +1,69 @@
+---
+type: day
+format_version: '1.0'
+trip: portugal-sample
+date: '2027-05-16'
+day_number: 7
+title: 'Fly home'
+cities:
+  - Porto
+items:
+  - id: last-breakfast
+    type: meal
+    name: 'Last breakfast'
+    time_start: '08:30'
+    time_end: '09:15'
+    duration: 45
+    location:
+      name: 'Mercado do Bolhão'
+      lat: 41.1496
+      lng: -8.6066
+    cost:
+      amount: 9
+      currency: EUR
+    category: breakfast
+
+  - id: checkout-porto
+    type: stay
+    name: 'Check out of Sample House Porto'
+    time_start: '10:00'
+    time_end: '10:30'
+    duration: 30
+    location:
+      name: 'Sample House Porto'
+      lat: 41.1462
+      lng: -8.6119
+    cost:
+      amount: 0
+      currency: EUR
+    category: hotel
+
+  - id: metro-airport
+    type: transport
+    name: 'Metro to the airport'
+    time_start: '10:45'
+    time_end: '11:25'
+    duration: 40
+    location:
+      name: 'Porto Airport'
+      lat: 41.2481
+      lng: -8.6814
+    cost:
+      amount: 3
+      currency: EUR
+    category: train
+
+  - id: fly-home
+    type: transport
+    name: 'Fly home on EX102'
+    time_start: '13:40'
+    location:
+      name: 'Porto Airport'
+      lat: 41.2481
+      lng: -8.6814
+    cost:
+      amount: 0
+      currency: EUR
+    category: flight
+    booked: true
+---
