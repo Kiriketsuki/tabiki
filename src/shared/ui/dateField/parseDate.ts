@@ -34,7 +34,14 @@ function parseExact(
   return normalize(format(parsed, token)) === normalized ? parsed : null
 }
 
-export function parseDate(input: string): ParseDateResult {
+/**
+ * @param yearFrom A text without a year, such as "18/5", gets the year of this
+ *                 date. A form passes the date that the field has now.
+ */
+export function parseDate(
+  input: string,
+  yearFrom: Date = new Date(),
+): ParseDateResult {
   const trimmed = normalizeWhitespace(input)
 
   if (trimmed.length === 0) {
@@ -88,7 +95,7 @@ export function parseDate(input: string): ParseDateResult {
   const partialPatterns = ['d/M', 'M/d'] as const
   for (const token of partialPatterns) {
     const parsed = parseExact(trimmed, token, {
-      referenceDate: today,
+      referenceDate: yearFrom,
       normalize: normalizeSlashValue,
     })
     if (parsed) {

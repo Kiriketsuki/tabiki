@@ -7,6 +7,12 @@ vi.mock('@/shared/ui/DateField.vue', () => ({
   default: {
     props: ['modelValue', 'min', 'required'],
     emits: ['update:modelValue'],
+    methods: {
+      commit(this: { modelValue: string }, min = '') {
+        return this.modelValue >= min ? this.modelValue : null
+      },
+      focus() {},
+    },
     template:
       '<input type="text" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
   },
@@ -116,8 +122,8 @@ describe('NewTripModal (F10.2) — New Trip requires explicit name and dates', (
     expect(submit.disabled).toBe(true)
   })
 
-  it('Submit button is disabled when end_date is before start_date', async () => {
-    await mountModal(true)
+  it('does not submit when end_date is before start_date', async () => {
+    const wrapper = await mountModal(true)
     const p = panel()!
     const inputs = p.querySelectorAll<HTMLInputElement>('input')
 
@@ -130,7 +136,11 @@ describe('NewTripModal (F10.2) — New Trip requires explicit name and dates', (
     await nextTick()
 
     const submit = p.querySelector<HTMLButtonElement>('button[type="submit"]')!
-    expect(submit.disabled).toBe(true)
+    // A button that is off could not say what is wrong.
+    expect(submit.disabled).toBe(false)
+    submit.click()
+    await nextTick()
+    expect(wrapper.emitted('submit')).toBeUndefined()
   })
 
   it('Scenario: Cancelling the modal creates nothing and emits close', async () => {
@@ -255,7 +265,14 @@ describe('NewTripModal — edit mode', () => {
     ])('asks, and option %i means %s', async (index, _name, expected) => {
       const wrapper = await mountAndSet('2027-05-17', '2027-05-19')
       expect(panel()!.textContent).toContain('Your trip moves 7 days later.')
-      expect(submitButton().disabled).toBe(true)
+      submitButton().click()
+      await nextTick()
+      await nextTick()
+      expect(wrapper.emitted('submit')).toBeUndefined()
+      expect(panel()!.textContent).toContain(
+        'Choose what happens with your stops.',
+      )
+      expect(document.activeElement).toBe(options()[0])
 
       options()[index].click()
       await nextTick()

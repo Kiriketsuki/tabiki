@@ -118,7 +118,7 @@ test.describe('Rules of the real database', () => {
           .replace(/^name: Portugal Sample$/m, 'name: Lisbon again'),
       )
       await page.waitForURL(/\/trips\/lisbon-again/)
-      await page.getByRole('button', { name: 'Expand all' }).tap()
+      await page.getByRole('button', { name: 'Open all days' }).tap()
       await expect(page.getByText(STOP, { exact: true }).first()).toBeVisible()
 
       // The old stop is still there, and each trip has its own bookings and links.
@@ -145,9 +145,12 @@ test.describe('Rules of the real database', () => {
         await expect(
           page.getByText('Your trip moves 7 days later.'),
         ).toBeVisible()
-        await expect(save).toBeDisabled()
+        await save.tap()
+        await expect(page.getByRole('alert')).toContainText(
+          'Choose what happens with your stops.',
+        )
         await page.getByText(choice, { exact: true }).tap()
-        await save.click()
+        await save.tap()
         await expect(page.getByRole('dialog')).toHaveCount(0)
 
         const file = testInfo.outputPath('moved.db')
