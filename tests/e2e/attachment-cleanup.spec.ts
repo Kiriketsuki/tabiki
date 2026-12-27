@@ -69,5 +69,26 @@ test('startup waits for another tab and only removes files with no row', async (
   }
   await expect.poll(() => oldFileExists(page)).toBe(false)
   await next.reload()
-  await expect(next.getByText('ticket.pdf')).toBeVisible()
+  await expect(
+    next.getByRole('link', { name: 'Download ticket.pdf' }),
+  ).toBeVisible()
+  await next.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(next.getByText('No attachments yet.')).toBeVisible()
+  const remaining = await next.evaluate(
+    () =>
+      new Promise<number>((resolve, reject) => {
+        const open = indexedDB.open('tabiki-attachments')
+        open.onerror = () =>
+          reject(open.error ?? new Error('Cannot open attachments'))
+        open.onsuccess = () => {
+          const db = open.result
+          const count = db.transaction('files').objectStore('files').count()
+          count.onsuccess = () => resolve(count.result)
+          count.onerror = () =>
+            reject(count.error ?? new Error('Cannot count attachments'))
+          db.close()
+        }
+      }),
+  )
+  expect(remaining).toBe(0)
 })
