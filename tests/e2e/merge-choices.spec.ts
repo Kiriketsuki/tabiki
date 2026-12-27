@@ -52,13 +52,11 @@ async function uploadSample(
   change: ChangeFile = (_name, text) => text,
 ): Promise<void> {
   await page.goto('/import')
-  await page.getByRole('button', { name: 'File', exact: true }).tap()
   await page.locator('input[type=file]').setInputFiles({
     name: 'portugal-sample.zip',
     mimeType: 'application/zip',
     buffer: zipSample(change),
   })
-  await page.getByRole('button', { name: 'Next' }).tap()
   await page.getByRole('button', { name: 'Import', exact: true }).tap()
 }
 

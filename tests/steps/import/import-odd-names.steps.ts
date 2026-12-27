@@ -66,13 +66,11 @@ Given(
 
 When('I upload the zip on the import page', async function (this: ImportWorld) {
   await this.goto('/import')
-  await this.page.getByRole('button', { name: 'File', exact: true }).click()
   await this.page.locator('input[type="file"]').setInputFiles({
     name: 'portugal-sample.zip',
     mimeType: 'application/zip',
     buffer: Buffer.from(this.zip),
   })
-  await this.page.getByRole('button', { name: 'Next' }).first().click()
 })
 
 Then('the import preview opens', async function (this: ImportWorld) {

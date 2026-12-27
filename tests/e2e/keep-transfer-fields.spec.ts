@@ -44,14 +44,12 @@ function readable(data: Buffer, rename = false) {
 
 async function upload(page: Page, buffer: Buffer) {
   await page.goto('/import')
-  await tap(page, /^file$/i)
   await page.locator('input[type=file]').setInputFiles({
     name: 'portugal-sample.zip',
     mimeType: 'application/zip',
     buffer,
   })
-  for (const name of [/^next/i, /^import/i])
-    await page.getByRole('button', { name, disabled: false }).last().tap()
+  await page.getByRole('button', { name: 'Import', exact: true }).tap()
 }
 
 async function remove(page: Page) {
@@ -280,8 +278,8 @@ test('import the readable export into an empty trip slot', async ({ page }) => {
   const original = await snapshot(page)
   await remove(page)
   await upload(page, file)
-  // A trip file holds no tickets, so the import first names the missing ones.
-  await page.getByRole('button', { name: 'Open the trip' }).click()
+  // The export holds only the name of the ticket, so the import says so first.
+  await tap(page, 'Open the trip')
   await expect(page.locator('.trip-detail__banner')).toBeVisible()
   await waitForRoutes(page, 31)
   const actual = await snapshot(page)

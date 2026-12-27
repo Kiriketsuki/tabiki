@@ -6,6 +6,7 @@ import { useRouter } from 'vue-router'
 import type {
   DayChoice,
   ImportFileError,
+  InputWay,
 } from '@/domains/trip-data/types/import-types'
 import DynamicStepper from './DynamicStepper.vue'
 import InputStep from './InputStep.vue'
@@ -27,6 +28,7 @@ import {
 
 const router = useRouter()
 const flow = useImportFlow()
+const inputWay = ref<InputWay>('upload')
 const importStore = useImportStore()
 
 const db = inject(DB_KEY)
@@ -161,6 +163,7 @@ async function onApplyMerge(choices: Map<string, DayChoice>): Promise<void> {
         <!-- Step 1: Input -->
         <InputStep
           v-if="flow.step.value === 1"
+          v-model:way="inputWay"
           @submit="onInputSubmit"
           @change="flow.clearErrors"
         />
@@ -200,8 +203,14 @@ async function onApplyMerge(choices: Map<string, DayChoice>): Promise<void> {
       advice="Try once more. If your files are wrong, correct them, press Back and add your trip again."
     />
 
-    <!-- Navigation buttons -->
-    <div class="flex items-center justify-between mt-4">
+    <!-- A long trip must not push "Import" out of view. -->
+    <div
+      class="flex items-center justify-between mt-4"
+      :class="
+        flow.step.value === 2 &&
+        'sticky bottom-0 -mx-4 border-t border-border bg-bg px-4 py-3'
+      "
+    >
       <!-- Back -->
       <button
         v-if="showBack"
@@ -256,6 +265,11 @@ async function onApplyMerge(choices: Map<string, DayChoice>): Promise<void> {
 <style scoped>
 .import-step {
   animation: import-step var(--motion-panel) var(--ease-standard);
+}
+
+/* A day that gets the focus must stop above the bar with "Import". */
+.import-step :deep(:is(button, [role='button'])) {
+  scroll-margin-bottom: 6rem;
 }
 
 @keyframes import-step {
