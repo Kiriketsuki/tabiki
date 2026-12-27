@@ -44,6 +44,20 @@ describe('findTapTarget', () => {
     expect(target?.kind).toBe('stop')
   })
 
+  it('finds the printed number beside an address shared by two stops', () => {
+    const map = mapWith([], [])
+    map.queryRenderedFeatures = (() => [
+      {
+        geometry: stop(24, 24),
+        properties: { itemId: 'tram-ride', shiftX: 48, shiftY: 10 },
+      },
+    ]) as unknown as MapLibreMap['queryRenderedFeatures']
+    expect(findTapTarget(map, { x: 72, y: 58 }, LAYERS)).toEqual({
+      kind: 'stop',
+      point: { x: 72, y: 34 },
+    })
+  })
+
   it('takes the nearest point of a route beside the tap', () => {
     const map = mapWith([], [ROUTE])
     expect(findTapTarget(map, { x: 60, y: 120 }, LAYERS)).toEqual({
@@ -52,12 +66,12 @@ describe('findTapTarget', () => {
     })
   })
 
-  it('finds nothing more than 22px away', () => {
+  it('finds nothing more than 24px away', () => {
     const map = mapWith([stop(100, 100)], [ROUTE])
-    expect(findTapTarget(map, { x: 100, y: 123 }, LAYERS)).toBeNull()
-    // The corner of the search box is 31px away.
+    expect(findTapTarget(map, { x: 100, y: 125 }, LAYERS)).toBeNull()
+    // The corner of the search box is about 34px away.
     expect(
-      findTapTarget(mapWith([stop(0, 0)], []), { x: 20, y: 20 }, LAYERS),
+      findTapTarget(mapWith([stop(0, 0)], []), { x: 24, y: 24 }, LAYERS),
     ).toBeNull()
   })
 })

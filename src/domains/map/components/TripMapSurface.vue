@@ -18,6 +18,9 @@ import type {
   PersistedDestination,
 } from '@/domains/trip/models/persisted'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
+import { phoneTimeZone } from '@/shared/clock'
+import { useNow } from '@/domains/today/composables/use-now'
+import { findNextStop } from '@/domains/today/next-stop'
 import { useRouteLayerStore } from '@/domains/route/stores/route-layer-store'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
 import {
@@ -476,10 +479,10 @@ function buildPreviewElement(): HTMLElement {
     height: '18px',
     borderRadius: '50% 50% 50% 0',
     transform: 'rotate(-45deg)',
-    background: 'var(--color-accent-primary, #2f6fd6)',
+    background: 'var(--paper-pen)',
     opacity: '0.55',
-    border: '2px solid rgba(255,255,255,0.9)',
-    boxShadow: '0 2px 4px rgba(0,0,0,0.25)',
+    border: 'var(--paper-frame)',
+    borderColor: 'var(--paper-bg)',
     pointerEvents: 'none',
     animation:
       'trkipPinPulse var(--motion-pulse) var(--ease-standard) infinite',
@@ -583,9 +586,9 @@ function buildDestinationElement(label: string): HTMLElement {
     height: '16px',
     borderRadius: '50% 50% 50% 0',
     transform: 'rotate(-45deg)',
-    background: 'var(--color-accent-primary, #2f6fd6)',
-    border: '2px solid rgba(255,255,255,0.95)',
-    boxShadow: '0 2px 4px rgba(0,0,0,0.3)',
+    background: 'var(--paper-pen)',
+    border: 'var(--paper-frame)',
+    borderColor: 'var(--paper-bg)',
     cursor: 'pointer',
   } as CSSStyleDeclaration)
   return el
@@ -895,8 +898,16 @@ useRouteLayer({
   },
 })
 
+const now = useNow()
+const nextItemId = computed(() =>
+  context.fullTrip
+    ? findNextStop(context.fullTrip, now.value, phoneTimeZone()).next?.item?.id
+    : undefined,
+)
 useMarkerLayer({
   map: mapInstance,
+  nextItemId,
+  coveredCorner: () => props.coveredCorner,
   items: computed(() => context.items),
   days: computed(() => context.days),
   activeDayId,

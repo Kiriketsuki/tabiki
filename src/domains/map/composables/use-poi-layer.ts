@@ -12,7 +12,7 @@ import type {
   MapGeoJSONFeature,
 } from 'maplibre-gl'
 import type { FeatureCollection, Point } from 'geojson'
-import { ONLINE_MAP_FONT } from '@/domains/map/services/saved-style'
+import { MAP_FONT, ONLINE_MAP_FONT } from '@/domains/map/services/saved-style'
 import type {
   PersistedPin,
   PoiEnrichment,
@@ -308,7 +308,9 @@ export function usePoiLayer(options: PoiLayerOptions) {
       source: sourceId,
       layout: {
         'text-field': ['get', 'name'],
-        'text-font': [ONLINE_MAP_FONT],
+        'text-font': map.getLayer('paper')
+          ? [MAP_FONT, 'sans-serif']
+          : [ONLINE_MAP_FONT],
         'text-size': 11,
         'text-offset': [0, 1.35],
         'text-anchor': 'top',
