@@ -11,6 +11,13 @@ import {
   removeMap,
 } from '@/domains/map/services/saved-map'
 
+vi.mock('@/shared/db/persistent-storage', () => ({
+  areTripsKept: () =>
+    navigator.storage?.persisted?.() ?? Promise.resolve(false),
+  askToKeepTrips: () =>
+    navigator.storage?.persist?.().catch(() => false) ?? Promise.resolve(false),
+}))
+
 const area = selectArea([], [{ lat: 38.7742, lng: -9.1342 }])
 const version = '20261220_080001_pt'
 const trip = 'sample'
