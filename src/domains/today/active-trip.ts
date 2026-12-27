@@ -9,6 +9,7 @@ import type { TodayTrip } from './timeline'
 
 /** No two places on Earth differ by more than two dates. */
 const DATES_OF_DOUBT = 2
+const QUARTER_HOUR_MS = 15 * 60_000
 
 /**
  * The trip whose Today screen counts now: from the start of the day before the
@@ -37,21 +38,48 @@ export function pickActiveTrip<Trip extends TodayTrip>(
   return (running ?? tomorrow)?.trip
 }
 
-/** Reads only the trips whose dates are near today, and picks one of them. */
-export async function findActiveTrip(
+export interface NearTrips {
+  readonly slugs: readonly string[]
+  /** The same text means the same answer, so nobody must read the trips again. */
+  readonly key: string
+}
+
+/** Finds the trips whose dates are near today. It reads only the list of trips. */
+export async function findNearTrips(
   db: ISqliteAdapter,
   now: Date,
   phoneZone: string,
-): Promise<string | undefined> {
-  const repository = new TripRepository(db)
+): Promise<NearTrips> {
   const phoneDate = localDate(now, phoneZone)
-  const near = (await repository.findAll()).filter(
+  const near = (await new TripRepository(db).findAll()).filter(
     (trip) =>
       trip.start_date <= addDaysISO(phoneDate, DATES_OF_DOUBT) &&
       trip.end_date >= addDaysISO(phoneDate, -DATES_OF_DOUBT),
   )
+  // Each time zone changes its date at a full, half or quarter hour.
+  const quarter = Math.floor(now.getTime() / QUARTER_HOUR_MS)
+  const heads = near.map(({ slug, start_date, end_date, updated_at }) => [
+    slug,
+    start_date,
+    end_date,
+    updated_at,
+  ])
+  return {
+    slugs: near.map(({ slug }) => slug),
+    key: JSON.stringify([quarter, phoneZone, heads]),
+  }
+}
+
+/** Reads the near trips in full and picks the one that runs now. */
+export async function findActiveTrip(
+  db: ISqliteAdapter,
+  { slugs }: NearTrips,
+  now: Date,
+  phoneZone: string,
+): Promise<string | undefined> {
+  const repository = new TripRepository(db)
   const trips: FullTrip[] = []
-  for (const { slug } of near) {
+  for (const slug of slugs) {
     const trip = await repository.findWithEverything(slug)
     if (trip) trips.push(trip)
   }

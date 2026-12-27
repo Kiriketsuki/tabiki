@@ -902,7 +902,7 @@ describe('TripDetailView', () => {
       await flushPromises()
 
       expect(wrapper.get('.trip-detail__follow-up-error').text()).toBe(
-        'Some days are missing. Reload to add them.',
+        'Tabiki could not add 2026-06-01 and 2026-06-02. Reload to try again.',
       )
       expect(refreshSpy).not.toHaveBeenCalled()
     })

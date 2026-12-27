@@ -260,7 +260,18 @@ describe('ImportService.importTrip()', () => {
   it('booking input — inserts bookings, links, attachments, and keeps bookings out of trip extra_fields', async () => {
     const db = makeMockAdapter()
     const findExistingTrip = vi.fn().mockResolvedValue(null)
-    const service = new ImportService(db, findExistingTrip, existsBySlug)
+    const noFiles = {
+      readAttachment: () =>
+        Promise.reject(new DOMException('No file', 'NotFoundError')),
+      writeAttachment: vi.fn(),
+      deleteAttachment: vi.fn(),
+    }
+    const service = new ImportService(
+      db,
+      findExistingTrip,
+      existsBySlug,
+      noFiles,
+    )
 
     const result = await service.importTrip(
       new Map([
