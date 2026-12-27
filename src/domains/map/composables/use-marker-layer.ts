@@ -314,6 +314,8 @@ export function useMarkerLayer(options: MarkerLayerOptions) {
     map.addSource(sourceId, {
       type: 'geojson',
       data,
+      // MapLibre drops a text id, so taps and colours need this property.
+      promoteId: 'itemId',
       cluster: true,
       clusterRadius,
       clusterMaxZoom,

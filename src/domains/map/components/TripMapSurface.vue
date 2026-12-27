@@ -46,6 +46,7 @@ import MapLayerControl from '@/domains/map/components/MapLayerControl.vue'
 import { createSteppedZoom } from '@/domains/map/composables/use-stepped-zoom'
 import CompassRosette from '@/domains/map/components/CompassRosette.vue'
 import OfflineBanner from '@/domains/map/components/OfflineBanner.vue'
+import RouteCard from '@/domains/map/components/RouteCard.vue'
 import PinBottomSheet from '@/domains/map/components/PinBottomSheet.vue'
 import StreetLevelViewerPanel from '@/domains/map/components/StreetLevelViewerPanel.vue'
 import MapFirstRunOverlay from '@/domains/map/components/MapFirstRunOverlay.vue'
@@ -81,6 +82,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'pinDropDestination', coords: { lat: number; lng: number }): void
   (e: 'cancelPinDrop'): void
+  (e: 'cardOpenChange', isOpen: boolean): void
 }>()
 
 const CATEGORY_LOOKUP: Record<string, readonly string[]> = {
@@ -115,13 +117,6 @@ const usesArchive = computed(
 const hasOfflineRegion = computed(() =>
   tileManager.hasCachedTiles(tripKey.value ?? ''),
 )
-const needsTileConsent = computed(
-  () =>
-    tripKey.value !== null &&
-    usesArchive.value &&
-    tileManager.needsConsent(tripKey.value),
-)
-
 const fitCoordinates = computed<readonly [number, number][]>(() => {
   const coordinates: [number, number][] = []
   const destinations =
@@ -147,7 +142,6 @@ const fitCoordinates = computed<readonly [number, number][]>(() => {
   return coordinates
 })
 
-const mappedStopCount = computed(() => fitCoordinates.value.length)
 const mapInstance = shallowRef<MapLibreMap | null>(null)
 const steppedZoom = createSteppedZoom()
 const mapViewportVersion = ref(0)
@@ -166,9 +160,6 @@ const searchQuery = ref('')
 const selectedCategory = ref('all')
 
 const dayMap = computed(() => new Map(context.days.map((day) => [day.id, day])))
-const selectedRouteDayLabel = computed(
-  () => selectedRoute.value?.day_label ?? '',
-)
 const poiPins = computed(() => pinStore.poiPins)
 const visiblePoiPins = computed(() => (poiEnabled.value ? poiPins.value : []))
 const poiResultCount = computed(() => visiblePoiPins.value.length)
@@ -204,9 +195,18 @@ const poiResultRows = computed(() =>
     }
   }),
 )
-const selectedPinVisible = computed(
-  () => selectedItem.value !== null || selectedPoiView.value !== null,
-)
+type MapCard = 'place' | 'route' | 'street-level'
+
+const openCard = computed<MapCard | null>(() => {
+  if (selectedItem.value || selectedPoiView.value) return 'place'
+  if (selectedRoute.value) return 'route'
+  if (selectedStreetLevel.value) return 'street-level'
+  return null
+})
+const isCardOpen = computed(() => openCard.value !== null)
+
+watch(isCardOpen, (isOpen) => emit('cardOpenChange', isOpen))
+
 const shouldShowPoiStatus = computed(() => pinStore.hasSearched)
 const dropModeActive = computed(
   () => props.pinDropActive || props.guidedDropEnabled,
@@ -294,19 +294,42 @@ function ensureTileRegion(): void {
   })
 }
 
-async function downloadTiles(): Promise<void> {
-  const key = tripKey.value
-  if (!key) return
-
-  ensureTileRegion()
-  await tileManager.downloadRegion(key)
-}
-
-function closePinSheet(): void {
+function closeCards(): void {
   selectedItem.value = null
   selectedDay.value = null
   activePoiId.value = null
   selectedPoiView.value = null
+  selectedRoute.value = null
+  selectedStreetLevel.value = null
+}
+
+defineExpose({ closeCards })
+
+function showItemCard(item: PersistedItem, day: PersistedDay | null): void {
+  closeCards()
+  selectedItem.value = item
+  selectedDay.value = day
+}
+
+function showPoiCard(pinId: string): void {
+  closeCards()
+  activePoiId.value = pinId
+  selectedPoiView.value = pinStore.getPinView(pinId)
+}
+
+// The map reports one tap to each layer below it and to the map itself, in any
+// order. A place wins over the route or the street view that lies under it.
+let tapHitCard = false
+
+function markTapAsHit(): void {
+  tapHitCard = true
+}
+
+function closeCardsOnEmptyTap(): void {
+  queueMicrotask(() => {
+    if (!tapHitCard) closeCards()
+    tapHitCard = false
+  })
 }
 
 function onMoveEnd(): void {
@@ -316,9 +339,11 @@ function onMoveEnd(): void {
 function handleMapReady(map: MapLibreMap): void {
   if (mapInstance.value) {
     mapInstance.value.off('moveend', onMoveEnd)
+    mapInstance.value.off('click', closeCardsOnEmptyTap)
   }
   mapInstance.value = markRaw(map)
   map.on('moveend', onMoveEnd)
+  map.on('click', closeCardsOnEmptyTap)
 }
 
 // ------- pin-drop mode -------
@@ -486,6 +511,7 @@ watch(
 onUnmounted(() => {
   if (mapInstance.value) {
     mapInstance.value.off('moveend', onMoveEnd)
+    mapInstance.value.off('click', closeCardsOnEmptyTap)
     mapInstance.value.off('click', handlePinDropClick)
     mapInstance.value.off('mousemove', onPointerMove)
     mapInstance.value.off('touchmove', onPointerMove)
@@ -500,9 +526,14 @@ onUnmounted(() => {
 
 // M3: keep map padding in sync with the bottom sheet height so that
 // MapLibre's visual centre accounts for the sheet overlay at any detent.
-watch([mapInstance, () => props.sheetHeightPx], ([map, height]) => {
-  map?.setPadding({ bottom: height ?? 0 })
-})
+// An open card takes the space that the sheet leaves, so the map stays still.
+watch(
+  [mapInstance, () => props.sheetHeightPx, isCardOpen],
+  ([map, height, cardOpen]) => {
+    if (cardOpen) return
+    map?.setPadding({ bottom: height ?? 0 })
+  },
+)
 
 function getSearchBbox(): readonly [number, number, number, number] | null {
   const bounds = mapInstance.value?.getBounds()
@@ -579,13 +610,7 @@ function handleSelectResult(pinId: string): void {
     })
   }
 
-  // Open PinBottomSheet
-  activePoiId.value = pin.id
-  selectedPoiView.value = pinStore.getPinView(pin.id)
-  selectedItem.value = null
-  selectedDay.value = null
-  selectedStreetLevel.value = null
-  selectedRoute.value = null
+  showPoiCard(pin.id)
 }
 
 function handleZoomStep(delta: 1 | -1): void {
@@ -608,35 +633,13 @@ async function handleAddPoiToDay(dayId: string): Promise<void> {
     await refreshTripContext()
 
     activeDayId.value = dayId
-    selectedItem.value =
-      context.items.find((item) => item.id === result.item.id) ?? result.item
-    selectedDay.value = dayMap.value.get(dayId) ?? null
-    activePoiId.value = null
-    selectedPoiView.value = null
-    selectedRoute.value = null
+    showItemCard(
+      context.items.find((item) => item.id === result.item.id) ?? result.item,
+      dayMap.value.get(dayId) ?? null,
+    )
   } catch {
     // The bottom sheet keeps the pin selected so the user can retry.
   }
-}
-
-function formatDistance(distanceM: number): string {
-  if (distanceM >= 1000) {
-    return `${(distanceM / 1000).toFixed(distanceM >= 10000 ? 0 : 1)} km`
-  }
-  return `${Math.round(distanceM)} m`
-}
-
-function formatDuration(durationS: number): string {
-  const minutes = Math.max(1, Math.round(durationS / 60))
-  if (minutes < 60) {
-    return `${minutes} min`
-  }
-  const hours = Math.floor(minutes / 60)
-  const remainingMinutes = minutes % 60
-  if (remainingMinutes === 0) {
-    return `${hours} hr`
-  }
-  return `${hours} hr ${remainingMinutes} min`
 }
 
 const heatmap = useHeatmapLayer({
@@ -690,9 +693,10 @@ const streetLevel = useStreetLevelLayer({
   token: mapillaryToken,
   isOnline: () => mapCore.isOnline,
   onSelect: (selection) => {
+    if (tapHitCard) return
+    markTapAsHit()
+    closeCards()
     selectedStreetLevel.value = selection
-    closePinSheet()
-    selectedRoute.value = null
   },
 })
 const streetLevelStatusValue = computed(() => streetLevel.status.value)
@@ -739,9 +743,7 @@ watch(
   tripKey,
   (key) => {
     activeDayId.value = null
-    selectedRoute.value = null
-    selectedStreetLevel.value = null
-    closePinSheet()
+    closeCards()
     searchQuery.value = ''
     selectedCategory.value = 'all'
 
@@ -795,9 +797,10 @@ useRouteLayer({
   days: computed(() => context.days),
   activeDayId,
   onRouteClick: (payload) => {
+    if (tapHitCard) return
+    markTapAsHit()
+    closeCards()
     selectedRoute.value = payload
-    selectedStreetLevel.value = null
-    closePinSheet()
   },
 })
 
@@ -807,12 +810,8 @@ useMarkerLayer({
   days: computed(() => context.days),
   activeDayId,
   onSelect: ({ item, day }) => {
-    selectedItem.value = item
-    selectedDay.value = day
-    activePoiId.value = null
-    selectedPoiView.value = null
-    selectedStreetLevel.value = null
-    selectedRoute.value = null
+    markTapAsHit()
+    showItemCard(item, day)
   },
 })
 
@@ -821,12 +820,8 @@ usePoiLayer({
   pins: visiblePoiPins,
   activePinId: activePoiId,
   onSelect: ({ pin }) => {
-    activePoiId.value = pin.id
-    selectedPoiView.value = pinStore.getPinView(pin.id)
-    selectedItem.value = null
-    selectedDay.value = null
-    selectedStreetLevel.value = null
-    selectedRoute.value = null
+    markTapAsHit()
+    showPoiCard(pin.id)
   },
 })
 </script>
@@ -905,6 +900,7 @@ usePoiLayer({
         :results-loading="pinStore.searching"
         :has-searched="pinStore.hasSearched"
         :last-search-state="pinStore.lastSearchState"
+        :suspended="isCardOpen"
         @update:poi-enabled="poiEnabled = $event"
         @update:heatmap-enabled="heatmapEnabled = $event"
         @update:heatmap-mode="heatmapMode = $event"
@@ -913,6 +909,7 @@ usePoiLayer({
         @update:selected-category="selectedCategory = $event"
         @search="handlePoiSearch"
         @clear="clearPoiSearch"
+        @expand="closeCards"
         @select-result="handleSelectResult"
         @zoom-in="handleZoomStep(1)"
         @zoom-out="handleZoomStep(-1)"
@@ -921,7 +918,7 @@ usePoiLayer({
     </div>
 
     <div
-      v-if="shouldShowPoiStatus"
+      v-if="shouldShowPoiStatus && !isCardOpen"
       class="pointer-events-none absolute right-4 top-[17.25rem] z-20 w-[min(92vw,22rem)] border px-4 py-3 text-sm shadow-[var(--shadow-md)]"
       style="
         border-radius: var(--radius-card);
@@ -943,7 +940,7 @@ usePoiLayer({
     </div>
 
     <div
-      v-if="shouldShowHeatmapStatus"
+      v-if="shouldShowHeatmapStatus && !isCardOpen"
       :class="[
         'pointer-events-none absolute right-4 z-20 w-[min(92vw,22rem)] border px-4 py-3 text-sm shadow-[var(--shadow-md)]',
         heatmapStatusTopClass,
@@ -968,7 +965,7 @@ usePoiLayer({
     </div>
 
     <div
-      v-if="shouldShowStreetLevelStatus"
+      v-if="shouldShowStreetLevelStatus && !isCardOpen"
       :class="[
         'pointer-events-none absolute right-4 z-20 w-[min(92vw,22rem)] border px-4 py-3 text-sm shadow-[var(--shadow-md)]',
         streetLevelStatusTopClass,
@@ -993,53 +990,7 @@ usePoiLayer({
     </div>
 
     <div
-      v-if="selectedRoute"
-      class="pointer-events-none absolute inset-x-4 bottom-24 z-10 border px-4 py-3 text-sm shadow-[var(--shadow-md)]"
-      style="
-        border-radius: var(--radius-card);
-        border-color: var(--color-border);
-        background-color: var(--color-surface);
-        color: var(--color-ink);
-        font-family: var(--font-body);
-      "
-    >
-      <p
-        class="text-[11px] font-semibold uppercase tracking-[0.24em]"
-        style="color: var(--color-accent-primary)"
-      >
-        <FieldIcon name="route" /> Route Thread
-      </p>
-      <p class="mt-1 font-semibold" style="color: var(--color-ink)">
-        <span style="font-family: var(--font-mono); color: var(--color-pencil)"
-          ><FieldIcon
-            :name="
-              selectedRoute.mode === 'transit'
-                ? 'transport'
-                : selectedRoute.mode
-            "
-          />
-          {{ selectedRoute.mode }}</span
-        >
-        ·
-        <span
-          style="font-family: var(--font-mono); color: var(--color-pencil)"
-          >{{ formatDistance(selectedRoute.distance_m) }}</span
-        >
-        ·
-        <span style="font-family: var(--font-mono); color: var(--color-pencil)"
-          ><FieldIcon name="clock" />
-          {{ formatDuration(selectedRoute.duration_s) }}</span
-        >
-      </p>
-      <p class="mt-1" style="color: var(--color-ink-dim)">
-        {{ selectedRouteDayLabel }}
-        <span v-if="selectedRoute.stale"> · stale</span>
-        <span v-else-if="selectedRoute.is_fallback"> · fallback line</span>
-      </p>
-    </div>
-
-    <div
-      v-if="context.days.length > 0 && !showFirstRunOverlay"
+      v-if="context.days.length > 0 && !showFirstRunOverlay && !isCardOpen"
       class="absolute inset-x-4 z-10 flex justify-center"
       :style="{ bottom: `${props.sheetHeightPx + 16}px` }"
     >
@@ -1050,11 +1001,13 @@ usePoiLayer({
       />
     </div>
 
+    <!-- One card at a time, between the trip banner and the trip sheet -->
     <div
-      class="absolute inset-x-4 bottom-24 z-20 md:left-auto md:right-4 md:w-[24rem]"
+      class="trip-map-surface__cards"
+      :style="{ bottom: `${props.sheetHeightPx + 16}px` }"
     >
       <PinBottomSheet
-        :visible="selectedPinVisible"
+        :visible="openCard === 'place'"
         :item="selectedItem"
         :day="selectedDay"
         :pin-view="selectedPoiView"
@@ -1062,79 +1015,20 @@ usePoiLayer({
         :active-day-id="activeDayId"
         :is-online="mapCore.isOnline"
         :promoting="pinStore.promoting"
-        @close="closePinSheet"
+        @close="closeCards"
         @add-to-day="handleAddPoiToDay"
       />
-    </div>
-
-    <div
-      class="absolute inset-x-4 bottom-24 z-20 md:left-4 md:right-auto md:w-[24rem]"
-    >
+      <RouteCard :route="selectedRoute" @close="closeCards" />
       <StreetLevelViewerPanel
-        :visible="selectedStreetLevel !== null"
+        :visible="openCard === 'street-level'"
         :selection="selectedStreetLevel"
         :status="streetLevelStatusValue"
         :online="mapCore.isOnline"
         :error="streetLevelErrorValue"
         :mapillary-token="mapillaryToken"
-        @close="selectedStreetLevel = null"
+        @close="closeCards"
         @open-web="openExternalUrl"
       />
-    </div>
-
-    <div
-      v-if="needsTileConsent"
-      class="absolute inset-x-4 bottom-24 z-10 border px-4 py-3 text-sm leading-6 shadow-[var(--shadow-md)]"
-      style="
-        border-radius: var(--radius-card);
-        border-color: var(--color-border);
-        background-color: var(--color-surface);
-        color: var(--color-ink);
-        font-family: var(--font-body);
-      "
-    >
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <p>
-          Download this trip's PMTiles region now to keep the map available
-          offline later.
-        </p>
-        <button
-          type="button"
-          class="border px-4 py-2 text-sm font-semibold transition-colors"
-          style="
-            border-radius: var(--radius-stamp);
-            border-color: var(--color-accent-primary);
-            background-color: var(--color-accent-primary);
-            color: var(--color-surface);
-          "
-          @click="downloadTiles"
-        >
-          <FieldIcon name="download" /> Download Tiles
-        </button>
-      </div>
-      <p
-        v-if="tileManager.currentError"
-        class="mt-2"
-        style="color: var(--color-accent-danger)"
-      >
-        {{ tileManager.currentError }}
-      </p>
-    </div>
-
-    <div
-      v-if="mappedStopCount === 0"
-      class="absolute inset-x-4 bottom-4 z-10 border border-dashed px-4 py-3 text-sm leading-6 shadow-[var(--shadow-sm)]"
-      style="
-        border-radius: var(--radius-card);
-        border-color: var(--color-rule);
-        background-color: var(--color-surface);
-        color: var(--color-ink-dim);
-        font-family: var(--font-body);
-      "
-    >
-      This surface is ready for itinerary markers, route threads, and discovery
-      pins. Add coordinates to itinerary items or destinations to anchor the
-      viewport.
     </div>
   </div>
 </template>
@@ -1166,6 +1060,33 @@ usePoiLayer({
   gap: 12px;
   pointer-events: none;
   overflow: hidden;
+}
+
+/* The cards share one grid cell, so a card that leaves never moves the next one.
+   The top keeps the trip banner, the compass and a strip of map in view. */
+.trip-map-surface__cards {
+  position: absolute;
+  top: max(124px, 30%);
+  right: 16px;
+  left: 16px;
+  z-index: 20;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  pointer-events: none;
+}
+
+.trip-map-surface__cards > :deep(*) {
+  grid-area: 1 / 1;
+  align-self: end;
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+@media (min-width: 768px) {
+  .trip-map-surface__cards {
+    left: auto;
+    width: 24rem;
+  }
 }
 
 /* Anchor north reset above the expandable layer panel. */

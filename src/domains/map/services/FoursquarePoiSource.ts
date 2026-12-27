@@ -1,3 +1,4 @@
+import { browserFetch } from '@/shared/browser-fetch'
 import type {
   PinLocation,
   PersistedPin,
@@ -303,7 +304,7 @@ export class FoursquarePoiSource implements PoiDataSource {
   constructor(options: FoursquarePoiSourceOptions = {}) {
     this.#apiKey = options.apiKey ?? import.meta.env.VITE_FSQ_API_KEY ?? null
     this.#baseUrl = options.baseUrl ?? DEFAULT_BASE_URL
-    this.#fetchImpl = options.fetchImpl ?? fetch
+    this.#fetchImpl = options.fetchImpl ?? browserFetch
     this.#tipsLimit = Math.max(options.tipsLimit ?? DEFAULT_TIPS_LIMIT, 0)
     this.#timeoutMs = Math.max(options.timeoutMs ?? DEFAULT_TIMEOUT_MS, 1000)
   }

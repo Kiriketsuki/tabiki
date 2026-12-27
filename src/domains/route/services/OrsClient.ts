@@ -1,3 +1,4 @@
+import { browserFetch } from '@/shared/browser-fetch'
 import type { RouteGeometryLineString } from '@/domains/route/models/persisted'
 import type { Coordinates } from '@/domains/route/services/HaversineService'
 
@@ -41,7 +42,7 @@ export class OrsClient {
   constructor(options: OrsClientOptions = {}) {
     this.#apiKey = options.apiKey ?? import.meta.env.VITE_ORS_API_KEY ?? null
     this.#baseUrl = options.baseUrl ?? 'https://api.openrouteservice.org'
-    this.#fetchImpl = options.fetchImpl ?? fetch
+    this.#fetchImpl = options.fetchImpl ?? browserFetch
     this.#minIntervalMs = Math.max(options.minIntervalMs ?? 1600, 0)
   }
 

@@ -211,8 +211,15 @@ vi.mock('@/domains/map/composables/use-heatmap-layer', () => ({
   }),
 }))
 
+const layers = vi.hoisted(() => ({
+  selectItem: (_: unknown) => {},
+  clickRoute: (_: unknown) => {},
+}))
+
 vi.mock('@/domains/map/composables/use-marker-layer', () => ({
-  useMarkerLayer: vi.fn(),
+  useMarkerLayer: (options: { onSelect: (_: unknown) => void }) => {
+    layers.selectItem = options.onSelect
+  },
 }))
 
 vi.mock('@/domains/map/composables/use-poi-layer', () => ({
@@ -229,7 +236,9 @@ vi.mock('@/domains/map/composables/use-streetlevel-layer', () => ({
 }))
 
 vi.mock('@/domains/map/composables/use-route-layer', () => ({
-  useRouteLayer: vi.fn(),
+  useRouteLayer: (options: { onRouteClick: (_: unknown) => void }) => {
+    layers.clickRoute = options.onRouteClick
+  },
 }))
 
 vi.mock('@/domains/trip/repositories/TripRepository', () => ({
@@ -436,5 +445,86 @@ describe('TripMapSurface — M3 sheet padding', () => {
     await wrapper.vm.$nextTick()
 
     expect(wrapper.text()).toContain('Search failed — tap to retry')
+  })
+})
+
+describe('TripMapSurface — one map card at a time', () => {
+  const ITEM = { item: { id: 'item-1', name: 'Museum' }, day: null }
+  const ROUTE = { mode: 'walk', distance_m: 900, duration_s: 600 }
+
+  async function mountWithMap() {
+    setActivePinia(createPinia())
+    const map = makeMockMap()
+    const wrapper = mount(TripMapSurface, {
+      props: { sheetHeightPx: 300 },
+      global: { provide: { [DB_KEY as symbol]: null } },
+    })
+    await wrapper.findComponent({ name: 'MapCanvas' }).vm.$emit('ready', map)
+    await wrapper.vm.$nextTick()
+    const tapMap = map.on.mock.calls.find(([name]) => name === 'click')![1]
+    const isPlaceOpen = () =>
+      wrapper.findComponent({ name: 'PinBottomSheet' }).props('visible')
+    const isRouteOpen = () =>
+      wrapper.find('[data-testid="route-card"]').exists()
+    const settle = async () => {
+      await new Promise((resolve) => setTimeout(resolve))
+      await wrapper.vm.$nextTick()
+    }
+    return { wrapper, map, tapMap, isPlaceOpen, isRouteOpen, settle }
+  }
+
+  it.each(['route first', 'place first'])(
+    'opens the place when a tap also hits a route (%s)',
+    async (order) => {
+      const { tapMap, isPlaceOpen, isRouteOpen, settle } = await mountWithMap()
+      const hits = [
+        () => layers.clickRoute(ROUTE),
+        () => layers.selectItem(ITEM),
+      ]
+      if (order === 'place first') hits.reverse()
+      tapMap()
+      for (const hit of hits) hit()
+      await settle()
+
+      expect(isPlaceOpen()).toBe(true)
+      expect(isRouteOpen()).toBe(false)
+    },
+  )
+
+  it('swaps the card without a close in between', async () => {
+    const { wrapper, tapMap, isRouteOpen, settle } = await mountWithMap()
+    tapMap()
+    layers.selectItem(ITEM)
+    await settle()
+    layers.clickRoute(ROUTE)
+    tapMap()
+    await settle()
+
+    expect(isRouteOpen()).toBe(true)
+    expect(wrapper.emitted('cardOpenChange')).toEqual([[true]])
+  })
+
+  it('closes the card on a tap that hits nothing', async () => {
+    const { wrapper, tapMap, isPlaceOpen, settle } = await mountWithMap()
+    tapMap()
+    layers.selectItem(ITEM)
+    await settle()
+    tapMap()
+    await settle()
+
+    expect(isPlaceOpen()).toBe(false)
+    expect(wrapper.emitted('cardOpenChange')).toEqual([[true], [false]])
+  })
+
+  it('keeps the map still while a card is open', async () => {
+    const { wrapper, map, settle } = await mountWithMap()
+    map.setPadding.mockClear()
+    layers.selectItem(ITEM)
+    await settle()
+    await (
+      wrapper.setProps as (props: Record<string, unknown>) => Promise<void>
+    )({ sheetHeightPx: 96 })
+
+    expect(map.setPadding).not.toHaveBeenCalled()
   })
 })

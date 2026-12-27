@@ -39,6 +39,7 @@ useDismissibleOverlay({
   isOpen: computed(() => props.visible),
   onClose: () => emit('close'),
   rootRef: sheetRef,
+  dismissOn: ['esc'],
 })
 
 watch(
