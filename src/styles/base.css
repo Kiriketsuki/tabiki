@@ -45,14 +45,14 @@ body {
   min-height: 100dvh;
 }
 
-/* Headings use the cartographic display font for warmth */
+/* Only the traveller writes by hand. Everything else is printed in one font. */
 h1,
 h2,
 h3,
 h4,
 h5,
 h6 {
-  font-family: var(--font-display);
+  font-family: var(--font-body);
   line-height: 1.25;
   color: var(--color-ink);
 }

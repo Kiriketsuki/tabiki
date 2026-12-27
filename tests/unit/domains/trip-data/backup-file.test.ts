@@ -5,6 +5,7 @@ import {
   saveBackup,
 } from '@/domains/trip-data/adapters/backup-file'
 import { downloadZip } from '@/domains/trip-data/adapters/zip-adapter'
+import { PHONES, resetPhone, setPhone } from '@test/helpers/phone-time'
 
 vi.mock('@/domains/trip-data/adapters/zip-adapter', () => ({
   downloadZip: vi.fn(),
@@ -82,3 +83,20 @@ it('does not reset the reminder for all trips after a single trip backup', async
   expect(await saveBackup(new Uint8Array(), 'trip')).toBe('download')
   expect(lastBackup()).toBeNull()
 })
+
+it.each(PHONES)(
+  'names the file after the date of the phone, $place',
+  async (phone) => {
+    setPhone(phone)
+    vi.stubGlobal('navigator', {})
+    try {
+      await saveBackup(new Uint8Array())
+      await saveBackup(new Uint8Array(), 'trip')
+      expect(vi.mocked(downloadZip).mock.calls.map(([, name]) => name)).toEqual(
+        [`tabiki-${phone.today}.zip`, `tabiki-trip-${phone.today}.zip`],
+      )
+    } finally {
+      resetPhone()
+    }
+  },
+)

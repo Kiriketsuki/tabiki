@@ -1,3 +1,4 @@
+import { stopSign } from '@/shared/stop-sign'
 import type { FlightDetails } from '@/domains/booking/models/booking-types'
 import { localTime } from '@/shared/clock'
 import { isFixedStop } from './fixed-stops'
@@ -123,7 +124,7 @@ function toCard(stop: TodayStop, isRunning = false): StopCard {
 
 function kindOf({ item }: TodayStop): string {
   // Only a flight can lie in a booking without a stop.
-  return !item || item.category === 'flight' ? 'flight' : item.type
+  return item ? stopSign(item) : 'flight'
 }
 
 /** No stop holds a flight before the trip, so the booking names the plane. */

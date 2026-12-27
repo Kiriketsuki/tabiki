@@ -1,10 +1,11 @@
 import { expect, type Page } from '@playwright/test'
 import { stubPlaceServer } from '@test/helpers/place-server'
 import { readSeededTables } from '@test/helpers/seeded-db'
+import { localDate, phoneTimeZone } from '@/shared/clock'
 import { test } from './fixtures'
 
 const TRIP_NAME = 'Singapore Day Trip'
-const TRIP_DATE = new Date().toISOString().slice(0, 10)
+const TRIP_DATE = localDate(new Date(), phoneTimeZone())
 
 async function stubMapAndPoiRequests(page: Page): Promise<void> {
   await page.route(
@@ -248,12 +249,14 @@ test.describe('F10.2/F10.3 new-trip guided flow', () => {
     })
 
     await planning.getByRole('button', { name: 'On' }).click()
-    await expect(planning.getByRole('button', { name: 'On' })).toHaveClass(
-      /settings__segment--active/,
+    await expect(planning.getByRole('button', { name: 'On' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
     )
     await page.reload()
-    await expect(planning.getByRole('button', { name: 'On' })).toHaveClass(
-      /settings__segment--active/,
+    await expect(planning.getByRole('button', { name: 'On' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
     )
 
     const stored = await page.evaluate(

@@ -49,92 +49,95 @@ function severityIcon(severity: ValidationIssue['severity']): string {
 
 <template>
   <div
+    class="answer"
+    :data-state="state"
     :role="state === 'error' ? 'alert' : undefined"
-    :class="[
-      'rounded-[var(--radius-paper)] border transition-colors',
-      state === 'success' &&
-        'bg-[color-mix(in_oklch,var(--color-accent-success)_10%,transparent)] border-[var(--color-accent-success)]',
-      state === 'warning' &&
-        'bg-[color-mix(in_oklch,var(--color-accent-danger)_8%,transparent)] border-[var(--color-accent-danger)]',
-      state === 'error' &&
-        'bg-[color-mix(in_oklch,var(--color-accent-danger)_10%,transparent)] border-[var(--color-accent-danger)]',
-    ]"
   >
-    <!-- Summary row -->
     <!-- The rows stay outside the button: screen readers flatten its content. -->
     <component
       :is="allIssues.length > 0 ? 'button' : 'div'"
       :type="allIssues.length > 0 ? 'button' : undefined"
-      class="flex w-full items-center justify-between gap-2 p-[var(--space-3)] text-left"
-      :class="allIssues.length > 0 && 'cursor-pointer'"
+      class="answer__summary"
       :aria-expanded="allIssues.length > 0 ? expanded : undefined"
       @click="toggle"
     >
-      <div class="flex items-center gap-2">
-        <span
-          :class="[
-            'text-[length:var(--text-sm)] font-semibold',
-            state === 'success' && 'text-[var(--color-accent-success)]',
-            state === 'warning' && 'text-[var(--color-accent-danger)]',
-            state === 'error' && 'text-[var(--color-accent-danger)]',
-          ]"
-          :style="{ fontFamily: 'var(--font-body)' }"
-        >
-          {{ summary }}
-        </span>
-      </div>
-      <span
-        v-if="allIssues.length > 0"
-        class="text-[length:var(--text-xs)] text-[var(--color-ink-dim)] select-none"
-        :style="{ fontFamily: 'var(--font-body)' }"
-      >
-        <FieldIcon :name="expanded ? 'up' : 'down'" />
+      <FieldIcon :name="state === 'success' ? 'check' : 'warning'" />
+      <strong>{{ summary }}</strong>
+      <small v-if="allIssues.length > 0">
         {{ expanded ? 'Hide' : 'Show' }}
-      </span>
+        <FieldIcon :name="expanded ? 'up' : 'down'" />
+      </small>
     </component>
 
-    <p
-      v-if="state === 'error'"
-      class="px-[var(--space-3)] pb-[var(--space-2)] text-[length:var(--text-sm)] text-[var(--color-ink)]"
-      :style="{ fontFamily: 'var(--font-body)' }"
-    >
+    <p v-if="state === 'error'">
       Tabiki cannot import this trip yet. Correct your files, tap Back and add
       them again.
     </p>
 
-    <!-- Issue list (expanded) -->
-    <ul
-      v-if="expanded && allIssues.length > 0"
-      class="flex flex-col gap-[var(--space-1)] px-[var(--space-3)] pb-[var(--space-3)]"
-    >
-      <li
-        v-for="(issue, i) in allIssues"
-        :key="i"
-        class="flex items-start gap-[var(--space-2)] text-[length:var(--text-sm)] text-[var(--color-ink)]"
-        :style="{ fontFamily: 'var(--font-body)' }"
-      >
-        <span
-          :class="[
-            'mt-0.5 shrink-0 text-[length:var(--text-xs)] font-bold',
-            issue.severity === 'error'
-              ? 'text-[var(--color-accent-danger)]'
-              : 'text-[var(--color-accent-danger)]',
-          ]"
-        >
-          <FieldIcon :name="severityIcon(issue.severity)" />
-          <span class="sr-only">{{
-            issue.severity === 'error' ? 'To correct:' : 'To check:'
-          }}</span>
-        </span>
-        <span class="flex flex-wrap gap-x-[var(--space-2)]">
-          <span>{{ issue.message }}</span>
-          <span
-            v-if="issue.file"
-            class="text-[length:var(--text-xs)] text-[var(--color-ink-dim)] italic"
-            >{{ issue.file }}</span
-          >
+    <ul v-if="expanded && allIssues.length > 0">
+      <li v-for="(issue, i) in allIssues" :key="i">
+        <FieldIcon :name="severityIcon(issue.severity)" />
+        <span class="sr-only">{{
+          issue.severity === 'error' ? 'To correct:' : 'To check:'
+        }}</span>
+        <span>
+          {{ issue.message }}
+          <small v-if="issue.file">{{ issue.file }}</small>
         </span>
       </li>
     </ul>
   </div>
 </template>
+
+<style scoped>
+.answer {
+  display: grid;
+  gap: var(--paper-gap);
+}
+
+.answer__summary {
+  display: flex;
+  align-items: center;
+  gap: var(--paper-gap);
+  inline-size: 100%;
+  min-block-size: var(--paper-hit);
+  color: var(--paper-pen);
+  text-align: start;
+}
+
+.answer[data-state='success'] .answer__summary {
+  color: var(--paper-stamp);
+}
+
+.answer__summary strong {
+  flex: 1;
+  font: var(--paper-title);
+}
+
+.answer__summary small {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--paper-unit);
+}
+
+.answer svg {
+  flex: none;
+  inline-size: var(--paper-section);
+  block-size: var(--paper-section);
+}
+
+.answer li {
+  display: flex;
+  gap: var(--paper-gap);
+  padding-block: var(--paper-gap);
+  border-block-start: var(--paper-line);
+}
+
+.answer li > svg {
+  color: var(--paper-pen);
+}
+
+.answer li small {
+  display: block;
+}
+</style>

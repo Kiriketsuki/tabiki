@@ -10,7 +10,7 @@ The [locked share design](../../epic-8-sharing-community/f8-1-locked-share-link/
 
 1. Show **Save map**, the area, tile count and estimated download before the tap. For the sample, show **About 21 MB. Allow about 34 MB on this phone, plus storage overhead.**
 2. Explain that OpenFreeMap sees the requested areas. Show the maximum download of 50 MB. The tap starts the save. Show progress and **Cancel**.
-3. Show **Ready for flight mode** only when the app can read the trip, bookings, included attachments and complete map. List any missing files. A viewer sees **Not shared** for files the planner excluded.
+3. Show **Ready for flight mode** only when the app can read the trip, bookings, included attachments and complete map. The device must also hold the offline copy of the app. List any missing files. A viewer sees **Not shared** for files the planner excluded.
 4. Show the date and local time of the last successful trip save. For viewers, keep **Published** and **Checked** from the share design. Show **Map saved** separately. A failed check changes none of these times.
 5. In flight mode, open any day. Show its stops, names, saved route lines and bookings. Outside street coverage, offer **Show overview**. Keep the list and pins usable if a tile fails.
 

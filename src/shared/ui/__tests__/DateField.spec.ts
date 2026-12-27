@@ -68,6 +68,45 @@ describe('DateField', () => {
   const inputOf = (wrapper: ReturnType<typeof mountField>) =>
     wrapper.get<HTMLInputElement>('[data-testid="date-field-input"]')
 
+  const wordsOf = (wrapper: ReturnType<typeof mountField>) =>
+    wrapper.find('[data-testid="date-field-words"]')
+
+  it('shows a saved date in words and keeps the ISO text in the input', async () => {
+    const wrapper = mountField({ modelValue: '2027-05-10' })
+    expect(wordsOf(wrapper).text()).toBe('Mon 10 May 2027')
+    expect(wordsOf(wrapper).attributes('aria-hidden')).toBe('true')
+    expect(inputOf(wrapper).element.value).toBe('2027-05-10')
+
+    await inputOf(wrapper).setValue('12/05/2027')
+    expect(wordsOf(wrapper).exists()).toBe(false)
+    await inputOf(wrapper).trigger('keydown', { key: 'Enter' })
+    expect(wordsOf(wrapper).text()).toBe('Wed 12 May 2027')
+  })
+
+  it('marks the first day of the trip and the days up to the chosen one', async () => {
+    const wrapper = mountField({
+      modelValue: '2026-04-15',
+      min: '2026-04-12',
+      tripStart: '2026-04-12',
+    })
+    await wrapper.get('[data-testid="date-field-surface"]').trigger('click')
+    const marked = (kind: string) =>
+      wrapper
+        .findAll(`.month-grid__day--${kind}`)
+        .map((day) => day.attributes('data-iso'))
+    expect(marked('start')).toEqual(['2026-04-12'])
+    expect(marked('between')).toEqual(['2026-04-13', '2026-04-14'])
+    expect(marked('selected')).toEqual(['2026-04-15'])
+  })
+
+  it.each([
+    ['no date', { modelValue: '' }],
+    ['a text that is no date', { modelValue: '2027-02-30' }],
+    ['a date that is too early', { min: '2026-04-16' }],
+  ])('shows no words for %s', (_, props) => {
+    expect(wordsOf(mountField(props)).exists()).toBe(false)
+  })
+
   it.each([
     ['2027-02-30', 'Tabiki cannot read this date. Write it like 2027-05-10.'],
     ['', 'Tabiki cannot read this date.'],
@@ -303,6 +342,22 @@ describe('DateField', () => {
 
       await day.trigger('click')
       expect(wrapper.emitted('update:modelValue')).toEqual([['2026-04-20']])
+      expect(panelOf(wrapper).exists()).toBe(false)
+    })
+
+    it('never when the page moves between the press and the click', async () => {
+      const { wrapper, input } = await openField()
+      await input.trigger('pointerdown')
+      await wrapper.get('[data-iso="2026-04-20"]').trigger('click')
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+
+      await input.trigger('pointerdown')
+      document.body.click()
+      await nextTick()
+      expect(panelOf(wrapper).exists()).toBe(true)
+
+      document.body.click()
+      await nextTick()
       expect(panelOf(wrapper).exists()).toBe(false)
     })
 

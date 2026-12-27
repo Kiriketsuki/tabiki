@@ -52,6 +52,8 @@ jobs:
         env:
           VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
           VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          # docs/hosting.md says when this one gets a value. It starts the move.
+          VITE_NEW_ADDRESS: ${{ vars.VITE_NEW_ADDRESS }}
 
       - name: Keep the built app
         uses: actions/upload-artifact@v4

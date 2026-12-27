@@ -31,6 +31,7 @@ export function savedStyle(lib: typeof import('maplibre-gl'), map: SavedMap) {
   const available = new Set(map.tiles)
   const overview = atlasLayers('overview')
   const detail = atlasLayers('detail')
+  const printed = [...overview, ...detail]
   const style: StyleSpecification = {
     version: 8,
     sources: {
@@ -47,7 +48,12 @@ export function savedStyle(lib: typeof import('maplibre-gl'), map: SavedMap) {
         attribution: MAP_CREDIT,
       },
     },
-    layers: [land, ...overview, ...detail],
+    // The names of both sources stand on top, so a route can lie below them.
+    layers: [
+      land,
+      ...printed.filter(({ type }) => type !== 'symbol'),
+      ...printed.filter(({ type }) => type === 'symbol'),
+    ],
   }
   let instance: MapLibreMap | undefined
   let showingDetail = false

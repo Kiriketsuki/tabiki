@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { PaperButton } from '@/shared/ui/paper'
 import { ref } from 'vue'
 import { unzipSync } from 'fflate'
 import { adaptFiles } from '../adapters/file-adapter'
@@ -105,7 +106,7 @@ function readAsArrayBuffer(file: File): Promise<ArrayBuffer> {
 </script>
 
 <template>
-  <div class="flex flex-col gap-3">
+  <div class="upload-tab">
     <input
       ref="fileInputRef"
       type="file"
@@ -114,89 +115,22 @@ function readAsArrayBuffer(file: File): Promise<ArrayBuffer> {
       @change="onFileChange"
     />
 
-    <button
-      type="button"
-      class="flex min-h-[300px] w-full flex-col items-center justify-center gap-3 rounded-[var(--radius-paper)] border-2 border-dashed transition-colors"
-      :class="
-        readError
-          ? 'border-[var(--color-accent-danger)] bg-[var(--color-surface)]'
-          : 'border-[var(--color-edge)] bg-[var(--color-surface)] hover:border-[var(--color-accent-primary)]'
-      "
+    <PaperButton
+      kind="primary"
+      aria-describedby="upload-kinds"
       @click="triggerFileInput"
     >
-      <!-- Upload icon -->
-      <FieldIcon
-        name="upload"
-        width="40"
-        height="40"
-        :style="{
-          color: readError
-            ? 'var(--color-accent-danger)'
-            : 'var(--color-ink-dim)',
-        }"
-      />
+      <FieldIcon name="upload" /> Choose a file
+    </PaperButton>
+    <small id="upload-kinds">Trip file (.trkip) or ZIP file</small>
 
-      <div class="flex flex-col items-center gap-1">
-        <span
-          class="font-medium"
-          :style="{
-            color: readError
-              ? 'var(--color-accent-danger)'
-              : 'var(--color-ink)',
-            fontFamily: 'var(--font-body)',
-            fontSize: 'var(--text-sm)',
-          }"
-        >
-          Choose a file
-        </span>
-        <span
-          style="
-            font-size: var(--text-xs);
-            color: var(--color-ink-dim);
-            font-family: var(--font-body);
-          "
-        >
-          Trip file (.trkip) or ZIP file
-        </span>
-      </div>
-    </button>
-
-    <!-- File info -->
-    <div
-      v-if="selectedFileName && !readError"
-      class="flex items-center gap-2 rounded-[var(--radius-paper)] px-3 py-2"
-      style="
-        background: var(--color-surface);
-        border: 1px solid var(--color-edge);
-      "
-    >
-      <FieldIcon
-        name="check"
-        width="16"
-        height="16"
-        style="color: var(--color-accent-success); flex-shrink: 0"
-      />
-      <span
-        style="
-          font-size: var(--text-sm);
-          color: var(--color-ink);
-          font-family: var(--font-body);
-        "
-      >
-        {{ selectedFileName }}
-      </span>
-      <span
-        v-if="selectedFileSize !== null"
-        style="
-          font-size: var(--text-xs);
-          color: var(--color-ink-dim);
-          font-family: var(--font-body);
-          margin-left: auto;
-        "
-      >
+    <p v-if="selectedFileName && !readError" class="upload-tab__file">
+      <FieldIcon name="check" />
+      <bdi>{{ selectedFileName }}</bdi>
+      <small v-if="selectedFileSize !== null">
         {{ formatBytes(selectedFileSize) }}
-      </span>
-    </div>
+      </small>
+    </p>
 
     <ImportErrors
       v-if="readError"
@@ -205,3 +139,22 @@ function readAsArrayBuffer(file: File): Promise<ArrayBuffer> {
     />
   </div>
 </template>
+
+<style scoped>
+.upload-tab {
+  display: grid;
+  gap: var(--paper-gap);
+}
+
+.upload-tab__file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--paper-gap);
+}
+
+.upload-tab__file svg {
+  inline-size: var(--paper-section);
+  block-size: var(--paper-section);
+}
+</style>

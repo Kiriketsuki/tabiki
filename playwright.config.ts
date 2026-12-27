@@ -13,6 +13,7 @@ const FIREFOX_WALK = [
   'app-copy',
   'today-screen',
   'backup-dialog',
+  'address-move',
 ].map((name) => `**/${name}.spec.ts`)
 
 export default defineConfig({
@@ -47,10 +48,12 @@ export default defineConfig({
       },
     },
   ],
-  webServer: {
-    command: 'npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
-    url: 'http://127.0.0.1:4173',
+  // A browser keeps the data of each port apart. The test of the move to a new address
+  // uses the second one as the new address.
+  webServer: [4173, 4174].map((port) => ({
+    command: `npm run preview -- --host 127.0.0.1 --port ${port} --strictPort`,
+    url: `http://127.0.0.1:${port}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
-  },
+  })),
 })

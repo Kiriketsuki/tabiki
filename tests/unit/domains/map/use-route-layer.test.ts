@@ -70,8 +70,16 @@ class MockMap {
     return this.layers.get(id)
   }
 
-  addLayer(layer: { id: string }): void {
+  readonly printed: { id: string; type: string; 'source-layer'?: string }[] = []
+  readonly below = new Map<string, string | undefined>()
+
+  getStyle() {
+    return { layers: this.printed }
+  }
+
+  addLayer(layer: { id: string }, beforeId?: string): void {
     this.layers.set(layer.id, layer)
+    this.below.set(layer.id, beforeId)
   }
 
   removeLayer(id: string): void {
@@ -289,6 +297,25 @@ describe('useRouteLayer', () => {
       expect.objectContaining({ route_id: 'route-1' }),
     )
 
+    scope.stop()
+  })
+
+  it('draws the route above the roads and below the names of the map', () => {
+    const map = new MockMap()
+    map.printed.push(
+      { id: 'land', type: 'background' },
+      { id: 'overview-names', type: 'symbol', 'source-layer': 'place' },
+      { id: 'roads', type: 'line', 'source-layer': 'transportation' },
+      { id: 'streets', type: 'symbol', 'source-layer': 'transportation_name' },
+      { id: 'towns', type: 'symbol', 'source-layer': 'place' },
+      { id: 'our-own-pins', type: 'symbol' },
+    )
+    const scope = effectScope()
+    scope.run(() =>
+      useRouteLayer({ map: map as never, routes: [], items: [], days: [] }),
+    )
+    expect(map.below.size).toBeGreaterThan(0)
+    expect(new Set(map.below.values())).toEqual(new Set(['streets']))
     scope.stop()
   })
 })
