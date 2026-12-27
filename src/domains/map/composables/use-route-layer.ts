@@ -10,6 +10,7 @@ import type { Map as MapLibreMap, GeoJSONSource } from 'maplibre-gl'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedRoute, RouteGap } from '@/domains/route/models/persisted'
+import { ROUTE_LAYER_IDS } from '@/domains/map/utils/layer-ids'
 
 type RouteLayerMap = MapLibreMap & {
   getSource(sourceId: string): GeoJSONSource | undefined
@@ -91,15 +92,6 @@ interface RouteItemLookup {
 }
 
 const SOURCE_ID = 'trkip-route-threads'
-
-const LAYER_IDS = {
-  activeSolid: `${SOURCE_ID}-active-solid`,
-  activeStale: `${SOURCE_ID}-active-stale`,
-  activeFallback: `${SOURCE_ID}-active-fallback`,
-  inactiveSolid: `${SOURCE_ID}-inactive-solid`,
-  inactiveStale: `${SOURCE_ID}-inactive-stale`,
-  inactiveFallback: `${SOURCE_ID}-inactive-fallback`,
-} as const
 
 function isFiniteCoordinate(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
@@ -270,19 +262,19 @@ export function buildRouteThreadDataset(params: {
 function routeLayerId(feature: RouteThreadFeature): string {
   if (feature.properties.layer_kind === 'fallback') {
     return feature.properties.is_active_day
-      ? LAYER_IDS.activeFallback
-      : LAYER_IDS.inactiveFallback
+      ? ROUTE_LAYER_IDS.activeFallback
+      : ROUTE_LAYER_IDS.inactiveFallback
   }
 
   if (feature.properties.layer_kind === 'stale') {
     return feature.properties.is_active_day
-      ? LAYER_IDS.activeStale
-      : LAYER_IDS.inactiveStale
+      ? ROUTE_LAYER_IDS.activeStale
+      : ROUTE_LAYER_IDS.inactiveStale
   }
 
   return feature.properties.is_active_day
-    ? LAYER_IDS.activeSolid
-    : LAYER_IDS.inactiveSolid
+    ? ROUTE_LAYER_IDS.activeSolid
+    : ROUTE_LAYER_IDS.inactiveSolid
 }
 
 function buildSourceData(dataset: RouteThreadDataset): {
@@ -381,32 +373,32 @@ function ensureSource(map: RouteLayerMap, dataset: RouteThreadDataset): void {
 
   ensureLayer(
     map,
-    LAYER_IDS.activeSolid,
+    ROUTE_LAYER_IDS.activeSolid,
     layerStyle(layerFilter('solid', true), 'solid', true),
   )
   ensureLayer(
     map,
-    LAYER_IDS.activeStale,
+    ROUTE_LAYER_IDS.activeStale,
     layerStyle(layerFilter('stale', true), 'stale', true),
   )
   ensureLayer(
     map,
-    LAYER_IDS.activeFallback,
+    ROUTE_LAYER_IDS.activeFallback,
     layerStyle(layerFilter('fallback', true), 'fallback', true),
   )
   ensureLayer(
     map,
-    LAYER_IDS.inactiveSolid,
+    ROUTE_LAYER_IDS.inactiveSolid,
     layerStyle(layerFilter('solid', false), 'solid', false),
   )
   ensureLayer(
     map,
-    LAYER_IDS.inactiveStale,
+    ROUTE_LAYER_IDS.inactiveStale,
     layerStyle(layerFilter('stale', false), 'stale', false),
   )
   ensureLayer(
     map,
-    LAYER_IDS.inactiveFallback,
+    ROUTE_LAYER_IDS.inactiveFallback,
     layerStyle(layerFilter('fallback', false), 'fallback', false),
   )
 }
@@ -454,7 +446,7 @@ export function useRouteLayer(options: RouteLayerPayload) {
   function attachClickHandlers(map: RouteLayerMap): void {
     detachMapListeners?.()
 
-    const layerIds = Object.values(LAYER_IDS)
+    const layerIds = Object.values(ROUTE_LAYER_IDS)
     const clickHandlers = new Map<string, (event: unknown) => void>()
     const enterHandlers = new Map<string, () => void>()
     const leaveHandlers = new Map<string, () => void>()
@@ -519,7 +511,7 @@ export function useRouteLayer(options: RouteLayerPayload) {
     const map = toValue(options.map) as RouteLayerMap | null | undefined
     if (!map || typeof map.getLayer !== 'function') return
 
-    for (const layerId of Object.values(LAYER_IDS)) {
+    for (const layerId of Object.values(ROUTE_LAYER_IDS)) {
       if (map.getLayer(layerId)) {
         map.removeLayer(layerId)
       }
@@ -537,7 +529,7 @@ export function useRouteLayer(options: RouteLayerPayload) {
 
   return {
     sourceId: SOURCE_ID,
-    layerIds: LAYER_IDS,
+    layerIds: ROUTE_LAYER_IDS,
     dataset,
     selectedRoute,
     refresh: syncMap,

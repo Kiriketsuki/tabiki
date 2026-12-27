@@ -13,6 +13,7 @@ import type {
   MapGeoJSONFeature,
 } from 'maplibre-gl'
 import type { FeatureCollection, Point } from 'geojson'
+import { STREET_LEVEL_LAYER_ID } from '@/domains/map/utils/layer-ids'
 
 export interface StreetLevelCoveragePoint {
   readonly id: string
@@ -75,7 +76,6 @@ export interface StreetLevelLayerApi {
 
 const DEFAULT_BASE_URL = 'https://graph.mapillary.com'
 const DEFAULT_SOURCE_ID = 'trkip-streetlevel'
-const DEFAULT_LAYER_ID = 'trkip-streetlevel-layer'
 const DEFAULT_LIMIT = 100
 const EMPTY_COLLECTION: FeatureCollection<Point, StreetLevelFeatureProperties> =
   {
@@ -382,7 +382,7 @@ export function useStreetlevelLayer(
   options: StreetLevelLayerOptions,
 ): StreetLevelLayerApi {
   const sourceId = options.sourceId ?? DEFAULT_SOURCE_ID
-  const layerId = options.layerId ?? DEFAULT_LAYER_ID
+  const layerId = options.layerId ?? STREET_LEVEL_LAYER_ID
 
   const points = ref<readonly StreetLevelCoveragePoint[]>([])
   const collection = ref(EMPTY_COLLECTION)
