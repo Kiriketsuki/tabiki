@@ -468,7 +468,7 @@ describe('computeMergePlan', () => {
     expect(plan.conflictingDays).toHaveLength(1)
   })
 
-  it('different day_number — conflict detected', () => {
+  it('different day_number — no conflict, because the number follows from the date', () => {
     const dayId = 'japan-2026/2026-04-01-abc'
     const existing = makeFullTrip({
       days: [
@@ -481,7 +481,8 @@ describe('computeMergePlan', () => {
     })
 
     const plan = computeMergePlan(incoming, existing)
-    expect(plan.conflictingDays).toHaveLength(1)
+    expect(plan.conflictingDays).toEqual([])
+    expect(plan.unchangedDays).toHaveLength(1)
   })
 
   it('different cities — conflict detected', () => {

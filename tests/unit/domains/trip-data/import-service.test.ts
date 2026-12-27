@@ -325,10 +325,12 @@ describe('ImportService.importTrip()', () => {
     expect(db.executeBatch).not.toHaveBeenCalled()
   })
 
-  it('validation error — duplicate dates → status error, executeBatch never called', async () => {
+  it('validation error — duplicate dates for an existing trip → status error, executeBatch never called', async () => {
     const db = makeMockAdapter()
-    const findExistingTrip = vi.fn().mockResolvedValue(null)
-    const service = new ImportService(db, findExistingTrip, existsBySlug)
+    const findExistingTrip = vi.fn().mockResolvedValue(EXISTING_FULL_TRIP)
+    const service = new ImportService(db, findExistingTrip, () =>
+      Promise.resolve(true),
+    )
 
     const result = await service.importTrip(makeDuplicateDateInput())
 

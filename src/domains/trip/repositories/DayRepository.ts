@@ -1,10 +1,45 @@
 import { BaseRepository } from '@/shared/db/BaseRepository'
-import type { SqliteAdapterRow } from '@/shared/db/SqliteAdapter'
-import type { PersistedDay } from '@/domains/trip/models/persisted'
+import type {
+  ISqliteAdapter,
+  SqliteAdapterRow,
+} from '@/shared/db/SqliteAdapter'
+import type {
+  PersistedDay,
+  PersistedTrip,
+} from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
+import type {
+  DayContent,
+  DayPlan,
+} from '@/domains/itinerary/services/plan-days'
 import { deserializeExtraFields } from '@/shared/db/extraFields'
 import { itemFromRow } from '@/domains/trip/repositories/TripRepository'
 import { dayToRow } from '@/domains/trip-data/mappers/row-fns'
+
+interface Statement {
+  readonly sql: string
+  readonly params: unknown[]
+}
+
+/** What the screen read before it made a plan for the days. */
+export interface PlannedFrom {
+  readonly trip: Pick<PersistedTrip, 'start_date' | 'end_date'> &
+    Partial<Pick<PersistedTrip, 'name'>>
+  readonly days: readonly PersistedDay[]
+}
+
+const HAS_STOPS = `EXISTS (SELECT 1 FROM items WHERE items.day_id = days.id)`
+const HAS_PINS = `EXISTS (SELECT 1 FROM pins WHERE pins.day_id = days.id)`
+
+/** Compares each field of the days, the extra fields too. */
+function isSameDays(
+  a: readonly PersistedDay[],
+  b: readonly PersistedDay[],
+): boolean {
+  const describe = (days: readonly PersistedDay[]): string =>
+    JSON.stringify([...days].sort((x, y) => x.id.localeCompare(y.id)))
+  return describe(a) === describe(b)
+}
 
 export class DayRepository extends BaseRepository<PersistedDay> {
   readonly tableName = 'days'
@@ -43,6 +78,93 @@ export class DayRepository extends BaseRepository<PersistedDay> {
       [tripId],
     )
     return rows.map((r) => this.fromRow(r))
+  }
+
+  /** The days of the trip that hold a stop, and those that hold a pin. */
+  async findContent(tripId: string): Promise<DayContent> {
+    const idsWith = async (condition: string): Promise<Set<string>> => {
+      const rows = await this.db.execute(
+        `SELECT id FROM days WHERE trip_id = ? AND ${condition}`,
+        [tripId],
+      )
+      return new Set(rows.map((row) => row['id'] as string))
+    }
+    return {
+      withStops: await idsWith(HAS_STOPS),
+      withPins: await idsWith(HAS_PINS),
+    }
+  }
+
+  /**
+   * Saves a plan for the days in one transaction, after the given statements.
+   * Nothing changes if another tab changed the trip or its days since the screen
+   * read them. The check covers each field of a day, because a text can make an
+   * empty day a used day.
+   */
+  async saveDays(
+    tripId: string,
+    plannedFrom: PlannedFrom,
+    plan: DayPlan,
+    before: readonly Statement[] = [],
+  ): Promise<void> {
+    await this.db.executeBatch(
+      [...before, ...this.#planStatements(plan)],
+      async (reader) => {
+        const [trip] = await reader.execute(
+          `SELECT name, start_date, end_date FROM trips WHERE id = ?`,
+          [tripId],
+        )
+        const { name, start_date, end_date } = plannedFrom.trip
+        const isSameTrip =
+          trip?.['start_date'] === start_date &&
+          trip['end_date'] === end_date &&
+          (name === undefined || trip['name'] === name)
+        const inTransaction = new DayRepository(reader as ISqliteAdapter)
+        const saved = await inTransaction.findByTripId(tripId)
+        const { withStops, withPins } = await inTransaction.findContent(tripId)
+        const givesPinsAway = new Set(plan.movePins.map(({ fromId }) => fromId))
+        const removesUsedDay = plan.removeIds.some(
+          (id) =>
+            withStops.has(id) || (withPins.has(id) && !givesPinsAway.has(id)),
+        )
+        const isUnchanged = isSameTrip && isSameDays(saved, plannedFrom.days)
+        if (removesUsedDay || !isUnchanged) {
+          throw new Error('This trip changed. Reload the page.')
+        }
+      },
+    )
+  }
+
+  #planStatements(plan: DayPlan): Statement[] {
+    const { create, change, removeIds, movePins } = plan
+    return [
+      ...movePins.map(({ fromId, toId }) => ({
+        sql: `UPDATE pins SET day_id = ? WHERE day_id = ?`,
+        params: [toId, fromId],
+      })),
+      // The check for content is here again, so a used day can never go away.
+      ...removeIds.map((id) => ({
+        sql: `DELETE FROM days WHERE id = ? AND NOT ${HAS_STOPS} AND NOT ${HAS_PINS}`,
+        params: [id],
+      })),
+      // A trip can hold each number once, so the old numbers go first.
+      ...change.map((day) => ({
+        sql: `UPDATE days SET day_number = -day_number WHERE id = ?`,
+        params: [day.id],
+      })),
+      ...change.map((day) => ({
+        sql: `UPDATE days SET date = ?, day_number = ? WHERE id = ?`,
+        params: [day.date, day.day_number, day.id],
+      })),
+      ...create.map((day) => {
+        const row = this.toRow(day)
+        const columns = Object.keys(row)
+        return {
+          sql: `INSERT INTO days (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`,
+          params: Object.values(row),
+        }
+      }),
+    ]
   }
 
   /**

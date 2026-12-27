@@ -37,8 +37,9 @@ export class ImportService {
 
     const folder = parseResult.data
 
-    // Step 2: Validate
-    const validation = validateForImport(folder)
+    // Step 2: Validate. The rules for a trip that is already here are stricter.
+    const exists = await this.existsBySlug(folder.trip.slug)
+    const validation = validateForImport(folder, { isNewTrip: !exists })
     const allWarnings = [
       ...parseResult.validation.warnings,
       ...validation.warnings,
@@ -53,8 +54,6 @@ export class ImportService {
     }
 
     // Step 3: Check for slug conflict
-    const exists = await this.existsBySlug(folder.trip.slug)
-
     if (exists) {
       const existingTrip = await this.findExistingTrip(folder.trip.slug)
 
