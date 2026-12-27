@@ -100,6 +100,12 @@ export function useShareScreen(
       share.value.stop === null &&
       isMaybeOpen(share.value),
   )
+  /** The next planner can drop work that the server never took. */
+  const canDrop = computed(
+    () =>
+      otherPlanner.value !== null &&
+      (status.value === 'waiting' || share.value?.version === 0),
+  )
   /** The address of the planner who must sign in for this link. */
   const otherPlanner = computed<string | null>(() => {
     const planner = share.value?.planner
@@ -293,6 +299,7 @@ export function useShareScreen(
     publishedAt,
     canStop,
     otherPlanner,
+    canDrop,
     askToReplace,
     load,
     publish,

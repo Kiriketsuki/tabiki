@@ -23,7 +23,7 @@ import {
 } from './publish-work'
 import { webCryptoSealing, type Sealing } from './sealing'
 import { createLinkSecret } from './share-lock'
-import type { ShareStore } from './share-store'
+import type { PlannerSession, ShareStore } from './share-store'
 import { buildSharedCopy, type ShareSwitches } from './shared-copy'
 
 export { SHARE_INFO_FILE, type SessionStorage } from './publish-work'
@@ -73,6 +73,13 @@ const newShare = (tripId: string): PlannedShare => ({
   pending: null,
   stop: null,
 })
+
+/** The old link is closed, or nobody ever sent a byte of it. */
+const withNewLink = ({
+  tripId,
+  ticket,
+  switches,
+}: PlannedShare): PlannedShare => ({ ...newShare(tripId), ticket, switches })
 
 /** The start of each act: the next ticket, and nothing waits any more. */
 const nextTicket = (share: PlannedShare): PlannedShare => ({
@@ -215,18 +222,41 @@ export class PublishService {
     tripId: string,
     planner?: string,
   ): Promise<PublishResult | null> {
-    const result = await this.#act<PublishResult | null>(tripId, (row) => {
-      const refusal = this.#refuseSignIn(planner)
-      if (!row || row.stop || refusal) return { result: refusal }
-      const next = nextTicket(row)
-      // Nothing of the other planner ever left this phone, so the trip is free again.
-      const save = isMaybeOpen(row)
-        ? next
-        : { ...newShare(tripId), ticket: next.ticket, switches: next.switches }
-      return { save, result: null }
-    })
+    const session = this.#deps.sessions.load()
+    const act = await this.#act<Ticket | PublishResult | null>(
+      tripId,
+      (row) => {
+        const refusal = this.#refuseSignIn(planner)
+        if (!row || row.stop === 'done' || refusal) return { result: refusal }
+        const isUnused =
+          row.version === 0 && row.planner?.id !== session?.plannerId
+        // A stop stays, but nobody else could ever end the stop of a refused person.
+        if (row.stop && !isUnused) return { result: null }
+        const next = nextTicket(row)
+        // Nothing of the other planner ever left this phone, so the trip is free.
+        if (!isMaybeOpen(row)) return { save: withNewLink(next), result: null }
+        return { save: next, result: isUnused ? ticketOf(next) : null }
+      },
+    )
     this.#cancelOlder(tripId, null)
-    return result
+    if (!act || 'kind' in act) return act
+    return session ? this.#replaceUnused(act, session) : null
+  }
+
+  /** The server refused the first planner, or never got the publish. */
+  async #replaceUnused(
+    ticket: Ticket,
+    session: PlannerSession,
+  ): Promise<PublishResult | null> {
+    const { signal } = new AbortController()
+    const work = new PublishWork(this.#workDeps(), ticket, signal)
+    const problem = await work.closeUnused(session)
+    if (problem) return problem
+    return this.#act<PublishResult | null>(ticket.tripId, (row) =>
+      row?.ticket === ticket.number && row.linkSecret === ticket.linkSecret
+        ? { save: withNewLink(nextTicket(row)), result: null }
+        : { result: { kind: 'replaced' } },
+    )
   }
 
   /**

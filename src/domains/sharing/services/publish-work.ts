@@ -308,6 +308,59 @@ export class PublishWork {
     })
   }
 
+  /**
+   * Closes a link that never had a version on the server, for a planner who did not
+   * make it. The stopped document takes version 1, so the bytes of the first person
+   * can never arrive. Returns null after that, or the reason why the link stays.
+   */
+  async closeUnused(planner: PlannerSession): Promise<PublishResult | null> {
+    try {
+      const { store, sealing } = this.deps
+      const share = await this.#read()
+      const shareId = await sealing.shareId(share.linkSecret)
+      const isClosed = async (): Promise<boolean | null> => {
+        const head = await store.check(shareId)
+        return head && head.state === 'stopped'
+      }
+      const before = await isClosed()
+      if (before === null) {
+        try {
+          await this.#putClosed(shareId, planner)
+        } catch (error) {
+          if (!isRefusal(error)) throw error
+          const now = await isClosed()
+          if (now === null) throw new ShareStoreError('sign-in-needed')
+          if (!now) return this.#belongsToFirst(shareId)
+        }
+      } else if (!before) return await this.#belongsToFirst(shareId)
+      return null
+    } catch (error) {
+      return this.#explain(error)
+    }
+  }
+
+  async #putClosed(shareId: string, planner: PlannerSession): Promise<void> {
+    this.#used = planner
+    const closed = { version: 1, state: 'stopped' } as const
+    const renewed = await this.deps.store.put(planner, shareId, closed, {
+      signal: this.signal,
+      leave: (send) =>
+        this.#step(() => {
+          if (!this.#isStillUsed()) throw REPLACED
+          send()
+          return { result: undefined }
+        }),
+    })
+    if (this.#isStillUsed()) this.deps.sessions.save(renewed)
+  }
+
+  /** The first publish did arrive, so the link is in use. */
+  async #belongsToFirst(shareId: string): Promise<PublishResult> {
+    await this.#learn(shareId)
+    const { planner } = await this.#read()
+    return { kind: 'other-planner', email: planner?.email ?? '' }
+  }
+
   /** A stop replaces each version, also one from another phone. */
   async #stop(share: PlannedShare): Promise<PublishResult | null> {
     if (share.stop === 'done') return { kind: 'stopped' }

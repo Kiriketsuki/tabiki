@@ -360,6 +360,78 @@ describe('a publish in two windows', () => {
     })
   })
 
+  describe('a link that the server never took', () => {
+    const accepts = (known: string) => {
+      const accept = server.accept.bind(server)
+      server.accept = (id, share, who) =>
+        who === known && accept(id, share, who)
+    }
+
+    it('gives the trip a new link for the next planner', async () => {
+      accepts('ben')
+      expect(await a.app.publish(TRIP)).toEqual({ kind: 'sign-in-needed' })
+      const { linkSecret } = await find()
+      session = planner('ben')
+      const other = { kind: 'other-planner', email: 'anna@example.com' }
+      expect(await a.app.publish(TRIP)).toEqual(other)
+      expect(await a.app.dropWaiting(TRIP, 'ben')).toBeNull()
+      expect(await a.app.publish(TRIP)).toEqual({ kind: 'published' })
+      expect((await find()).linkSecret).not.toBe(linkSecret)
+      // The old link is closed, so nobody can open it later.
+      const states = [...server.shares.values()].map(({ state }) => state)
+      expect(states).toEqual(['stopped', 'live'])
+    })
+
+    it('frees the trip also after a stop of the refused person', async () => {
+      accepts('ben')
+      await a.app.publish(TRIP)
+      session = planner('anna')
+      expect(await a.app.stop(TRIP)).toEqual({ kind: 'sign-in-needed' })
+      session = planner('ben')
+      expect(await a.app.dropWaiting(TRIP, 'ben')).toBeNull()
+      expect(await a.app.publish(TRIP)).toEqual({ kind: 'published' })
+    })
+
+    it('keeps the link when the first publish did arrive', async () => {
+      a.store.givesUp = true
+      await a.app.publish(TRIP)
+      session = planner('ben')
+      expect(a.store.underway[0]()).toBe(true)
+      expect(await b.app.dropWaiting(TRIP, 'ben')).toMatchObject({
+        kind: 'other-planner',
+      })
+      expect((await find()).version).toBe(1)
+    })
+
+    it('refuses bytes that come after the new link', async () => {
+      a.store.givesUp = true
+      await a.app.publish(TRIP)
+      session = planner('ben')
+      expect(await b.app.dropWaiting(TRIP, 'ben')).toBeNull()
+      expect(a.store.underway[0]()).toBe(false)
+      expect(await b.app.publish(TRIP)).toEqual({ kind: 'published' })
+    })
+
+    it.each(['no signal', 'a second stranger'])(
+      'changes no link with %s, and works later',
+      async (problem) => {
+        accepts('cleo')
+        await a.app.publish(TRIP)
+        const before = await find()
+        session = planner('ben')
+        a.store.online = problem !== 'no signal'
+        expect((await a.app.dropWaiting(TRIP, 'ben'))?.kind).toBe(
+          problem === 'no signal' ? 'waiting' : 'sign-in-needed',
+        )
+        expect((await find()).linkSecret).toBe(before.linkSecret)
+        a.store.online = true
+        session = planner('cleo')
+        expect(await a.app.dropWaiting(TRIP, 'cleo')).toBeNull()
+        expect(await a.app.publish(TRIP)).toEqual({ kind: 'published' })
+      },
+    )
+  })
+
   describe('an old answer about the sign-in', () => {
     // The Auth emulator gave one token to two sign-ins, so the token stays the same.
     it('does not sign out a newer sign-in, and the stop goes out', async () => {
