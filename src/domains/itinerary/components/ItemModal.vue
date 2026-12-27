@@ -10,7 +10,9 @@ import type { ItemType } from '@/lib/trkip-format/types/day'
 import { useItemForm } from '../composables/useItemForm'
 import type { ItemPayload } from '../composables/useItemForm'
 import { useItemCrud } from '../composables/use-item-crud'
+import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
+import BookingCode from '@/domains/booking/components/BookingCode.vue'
 import { useBookingStore } from '@/domains/booking/stores/booking-store'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
 
@@ -58,6 +60,7 @@ const {
 const crud = useItemCrud()
 const { error: crudError } = crud
 const context = useTripContextStore()
+const readOnly = useTripReadOnly()
 const bookingStore = useBookingStore()
 
 const ITEM_TYPES: ItemType[] = [
@@ -282,6 +285,10 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
             <span class="font-medium text-ink">Location:</span>
             <span>{{ item.location.name }}</span>
           </div>
+          <div v-if="item?.location?.address" class="flex gap-1">
+            <span class="font-medium text-ink">Address:</span>
+            <span>{{ item.location.address }}</span>
+          </div>
           <div v-if="item?.cost" class="flex gap-1">
             <span class="font-medium text-ink">Cost:</span>
             <span>{{ item.cost.amount }} {{ item.cost.currency }}</span>
@@ -297,6 +304,10 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
             <span class="font-medium text-ink">Category:</span>
             <span>{{ item.category }}</span>
           </div>
+          <div v-if="item?.notes">
+            <span class="font-medium text-ink">Notes:</span>
+            <p class="whitespace-pre-line text-ink">{{ item.notes }}</p>
+          </div>
         </div>
 
         <div class="border-t border-border px-5 py-4 space-y-3">
@@ -305,7 +316,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
               <h3 class="text-sm font-semibold text-ink">
                 <FieldIcon name="booking" /> Bookings
               </h3>
-              <p class="text-xs text-ink-dim">
+              <p v-if="!readOnly" class="text-xs text-ink-dim">
                 Link this item to one or more bookings.
               </p>
             </div>
@@ -324,8 +335,10 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
                 <p class="text-xs text-ink-dim">
                   {{ booking.type }} · {{ booking.status }}
                 </p>
+                <BookingCode v-if="readOnly" :booking="booking" />
               </div>
               <button
+                v-if="!readOnly"
                 class="rounded-lg px-3 py-1.5 text-xs font-medium text-accent-danger hover:bg-accent-danger/10"
                 @click="toggleBookingLink(booking)"
               >
@@ -338,7 +351,10 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
             <FieldIcon name="empty" /> No bookings linked yet.
           </p>
 
-          <div v-if="availableBookings.length > 0" class="space-y-2">
+          <div
+            v-if="!readOnly && availableBookings.length > 0"
+            class="space-y-2"
+          >
             <p
               class="text-xs font-semibold uppercase tracking-[0.18em] text-ink-dim"
             >
@@ -377,6 +393,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
 
         <!-- Actions -->
         <div
+          v-if="!readOnly"
           class="flex items-center justify-between border-t border-border px-5 py-3"
         >
           <template v-if="!showDeleteConfirm">

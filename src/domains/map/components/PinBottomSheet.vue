@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, nextTick, onScopeDispose, ref, useId, watch } from 'vue'
+import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { useDismissibleOverlay } from '@/domains/map/composables/use-dismissible-overlay'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
@@ -31,6 +32,7 @@ const emit = defineEmits<{
   (event: 'add-to-day', dayId: string): void
 }>()
 
+const readOnly = useTripReadOnly()
 const titleId = useId()
 const sheetRef = ref<HTMLElement | null>(null)
 const previouslyFocused = ref<HTMLElement | null>(null)
@@ -140,7 +142,7 @@ const reviewTips = computed(() => {
 })
 
 const showPromotionActions = computed(
-  () => isPoi.value && promotionDays.value.length > 0,
+  () => !readOnly.value && isPoi.value && promotionDays.value.length > 0,
 )
 
 function dayActionLabel(day: PersistedDay): string {

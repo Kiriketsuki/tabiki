@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed } from 'vue'
+import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 
 export interface SheetBookingRow {
   id: string
@@ -16,11 +17,14 @@ export interface SheetBookingRow {
 interface Props {
   bookings: ReadonlyArray<SheetBookingRow>
   currency?: string
+  showCosts?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   currency: 'USD',
+  showCosts: true,
 })
+const readOnly = useTripReadOnly()
 
 const emit = defineEmits<{
   (e: 'openBooking', id: string): void
@@ -100,13 +104,14 @@ const formatMoney = (value: number, ccy: string): string => {
         </p>
       </div>
       <div class="bookings-tab__head-actions">
-        <div class="bookings-tab__total">
+        <div v-if="showCosts" class="bookings-tab__total">
           <span class="bookings-tab__total-label">Running total</span>
           <span class="bookings-tab__total-amount mono">
             {{ formatMoney(total, currency) }}
           </span>
         </div>
         <button
+          v-if="!readOnly"
           type="button"
           class="bookings-tab__add"
           @click="emit('openBooking', 'new')"
@@ -117,14 +122,20 @@ const formatMoney = (value: number, ccy: string): string => {
     </header>
 
     <div v-if="!bookings.length" class="bookings-tab__empty">
-      <FieldIcon name="empty" /> No bookings yet — add a flight, hotel,
-      activity, restaurant, or reference.
+      <FieldIcon name="empty" />
+      {{
+        readOnly
+          ? 'This trip has no bookings.'
+          : 'No bookings yet — add a flight, hotel, activity, restaurant, or reference.'
+      }}
     </div>
 
     <div v-for="group in groups" :key="group.key" class="bookings-tab__group">
       <div class="bookings-tab__group-head">
         <h3>{{ group.label }}</h3>
-        <span class="mono">{{ formatMoney(group.subtotal, currency) }}</span>
+        <span v-if="showCosts" class="mono">
+          {{ formatMoney(group.subtotal, currency) }}
+        </span>
       </div>
       <ul class="bookings-tab__list">
         <li
@@ -152,7 +163,7 @@ const formatMoney = (value: number, ccy: string): string => {
             <span v-if="row.dateLabel" class="bookings-tab__row-date mono">
               {{ row.dateLabel }}
             </span>
-            <span class="bookings-tab__row-amount mono">
+            <span v-if="showCosts" class="bookings-tab__row-amount mono">
               {{ formatMoney(row.amount, row.currency || currency) }}
             </span>
           </span>

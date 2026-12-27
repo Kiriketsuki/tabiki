@@ -7,9 +7,9 @@ describe('migrations registry', () => {
   })
 
   it('registers schema migrations in ascending order', () => {
-    expect(migrations).toHaveLength(9)
+    expect(migrations).toHaveLength(10)
     expect(migrations.map((migration) => migration.version)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
     ])
   })
 })

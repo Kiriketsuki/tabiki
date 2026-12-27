@@ -12,6 +12,7 @@ import {
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
+import { provideTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { DayRepository } from '@/domains/trip/repositories/DayRepository'
 import type {
@@ -61,6 +62,7 @@ type AddDayResult = 'added' | 'missing-dates' | 'busy' | 'error'
 const route = useRoute()
 const router = useRouter()
 const context = useTripContextStore()
+provideTripReadOnly(computed(() => context.readOnly))
 const preferences = usePreferencesStore()
 const viewport = useTripViewportStore()
 const routeLayer = useRouteLayerStore()
@@ -124,7 +126,7 @@ async function refreshTripContext(): Promise<void> {
 }
 
 async function runScaffoldRepair(message: string): Promise<void> {
-  if (!db || !context.trip) {
+  if (!db || !context.trip || context.readOnly) {
     return
   }
 
@@ -199,6 +201,10 @@ watch(
       activeTab.value = q
     }
   },
+)
+
+const tabs = computed<readonly SheetTab[]>(() =>
+  context.hasCosts ? ['plan', 'bookings', 'budget'] : ['plan', 'bookings'],
 )
 
 const setTab = (tab: SheetTab) => {
@@ -417,6 +423,7 @@ const unscheduledPins = computed(() =>
 const guidedDropEnabled = computed(
   () =>
     isGuidedMode.value &&
+    !context.readOnly &&
     context.trip !== null &&
     context.destinations.length === 0,
 )
@@ -768,7 +775,7 @@ const editInitialValues = computed(() => ({
 const editError = ref<string | null>(null)
 
 const openEditModal = () => {
-  if (context.trip) {
+  if (context.trip && !context.readOnly) {
     editError.value = null
     showEditModal.value = true
   }
@@ -881,15 +888,20 @@ const handleEditSubmit = async (payload: {
     <header
       v-if="context.trip"
       ref="bannerRef"
-      class="trip-detail__banner trip-detail__banner--tappable"
-      :aria-label="`Trip ${tripTitle} — tap to edit`"
-      tabindex="0"
-      role="button"
+      class="trip-detail__banner"
+      :class="{ 'trip-detail__banner--tappable': !context.readOnly }"
+      :aria-label="
+        context.readOnly ? undefined : `Trip ${tripTitle} — tap to edit`
+      "
+      :tabindex="context.readOnly ? undefined : 0"
+      :role="context.readOnly ? undefined : 'button'"
       @click="openEditModal"
       @keydown.enter="openEditModal"
       @keydown.space.prevent="openEditModal"
     >
-      <p class="trip-detail__banner-eyebrow">Field journal</p>
+      <p class="trip-detail__banner-eyebrow">
+        {{ context.readOnly ? 'Shared with you' : 'Field journal' }}
+      </p>
       <h1 class="trip-detail__banner-title">{{ tripTitle }}</h1>
       <p v-if="tripRangeLabel" class="trip-detail__banner-range mono">
         {{ tripRangeLabel }}
@@ -942,7 +954,7 @@ const handleEditSubmit = async (payload: {
 
       <nav class="trip-detail__tabs" role="tablist" aria-label="Sheet tabs">
         <button
-          v-for="tab in ['plan', 'bookings', 'budget'] as const"
+          v-for="tab in tabs"
           :id="`sheet-tab-${tab}`"
           :key="tab"
           type="button"
@@ -990,10 +1002,11 @@ const handleEditSubmit = async (payload: {
           v-else-if="activeTab === 'bookings'"
           :bookings="bookingRows"
           :currency="displayCurrency"
+          :show-costs="context.hasCosts"
           @open-booking="openBooking"
         />
         <SheetBudgetTab
-          v-else-if="activeTab === 'budget'"
+          v-else-if="activeTab === 'budget' && context.hasCosts"
           :trip-id="context.trip?.id"
           :spent="budgetSpent"
           :currency="displayCurrency"

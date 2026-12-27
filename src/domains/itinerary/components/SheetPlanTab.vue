@@ -2,6 +2,7 @@
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, ref } from 'vue'
 import DayList from './DayList.vue'
+import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { useDayExpansion } from '../composables/use-day-expansion'
 import DateRangeWarning from './DateRangeWarning.vue'
 import PlanHourColumn, {
@@ -42,6 +43,8 @@ const props = withDefaults(defineProps<Props>(), {
   highlightedDayNumbers: () => [],
   isAddingDay: false,
 })
+
+const readOnly = useTripReadOnly()
 
 const emit = defineEmits<{
   (e: 'createItem', dayId: string): void
@@ -255,7 +258,11 @@ const focusedDay = computed(() => {
     />
 
     <p v-if="showInlineEmptyState" class="plan-tab__inline-empty" role="status">
-      Drop a pin on the map or add an item to start shaping this trip.
+      {{
+        readOnly
+          ? 'This trip has no stops yet.'
+          : 'Drop a pin on the map or add an item to start shaping this trip.'
+      }}
     </p>
 
     <DayList
@@ -287,10 +294,11 @@ const focusedDay = computed(() => {
       <p class="plan-tab__hour-empty-title">
         <FieldIcon name="empty" /> No days yet
       </p>
-      <p class="plan-tab__hour-empty-hint">
+      <p v-if="!readOnly" class="plan-tab__hour-empty-hint">
         <FieldIcon name="add" /> Add a day to see the hour-by-hour view.
       </p>
       <button
+        v-if="!readOnly"
         type="button"
         class="plan-tab__hour-empty-btn"
         :disabled="isAddingDay"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { computed } from 'vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
@@ -15,6 +16,8 @@ const emit = defineEmits<{
   'create-item': [dayId: string]
   'select-item': [item: PersistedItem]
 }>()
+
+const readOnly = useTripReadOnly()
 
 const weekday = computed(() =>
   new Date(props.day.date + 'T00:00:00').toLocaleDateString('en-US', {
@@ -65,6 +68,7 @@ const sortedItems = computed(() => {
       </div>
       <div class="flex items-center gap-1">
         <button
+          v-if="!readOnly"
           class="flex h-11 w-11 items-center justify-center rounded-md border border-border bg-surface text-accent-primary transition-colors hover:border-accent-primary hover:bg-surface"
           aria-label="Add item"
           @click="emit('create-item', day.id)"

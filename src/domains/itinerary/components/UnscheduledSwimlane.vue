@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { ref } from 'vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedPin } from '@/domains/map/models/persisted'
@@ -13,6 +14,8 @@ const props = withDefaults(
     assigningPinId: null,
   },
 )
+
+const readOnly = useTripReadOnly()
 
 const emit = defineEmits<{
   (e: 'assign', payload: { pin: PersistedPin; dayId: string }): void
@@ -69,9 +72,13 @@ function handleDrop(dayId: string, event: DragEvent): void {
   >
     <header class="unscheduled-swimlane__header">
       <div>
-        <p class="unscheduled-swimlane__eyebrow">Unscheduled</p>
+        <p v-if="!readOnly" class="unscheduled-swimlane__eyebrow">
+          Unscheduled
+        </p>
         <h2 class="unscheduled-swimlane__title">
-          Assign your map drops to a day
+          {{
+            readOnly ? 'Places without a day' : 'Assign your map drops to a day'
+          }}
         </h2>
       </div>
       <p class="unscheduled-swimlane__count">
@@ -88,7 +95,7 @@ function handleDrop(dayId: string, event: DragEvent): void {
           'unscheduled-swimlane__row--dragging': draggingPinId === pin.id,
         }"
         :data-pin-id="pin.id"
-        draggable="true"
+        :draggable="!readOnly"
         @dragstart="handleDragStart(pin.id, $event)"
         @dragend="handleDragEnd"
       >
@@ -101,7 +108,7 @@ function handleDrop(dayId: string, event: DragEvent): void {
           </p>
         </div>
 
-        <div class="unscheduled-swimlane__targets">
+        <div v-if="!readOnly" class="unscheduled-swimlane__targets">
           <button
             v-for="day in days"
             :key="`${pin.id}-${day.id}`"
