@@ -292,6 +292,7 @@ async function confirm(): Promise<void> {
                   <PaperField
                     v-model="name"
                     label="Name"
+                    hand
                     type="text"
                     placeholder="for example Kyoto in winter"
                     required
@@ -350,7 +351,7 @@ async function confirm(): Promise<void> {
 
               <PaperSheet class="new-trip-modal__actions">
                 <PaperButton :disabled="submitting" @click="close">
-                  <FieldIcon name="close" /> Cancel
+                  Cancel
                 </PaperButton>
                 <PaperButton
                   type="submit"
@@ -459,24 +460,6 @@ async function confirm(): Promise<void> {
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--paper-hit);
   gap: var(--paper-gap);
-}
-
-.new-trip-modal .paper-field .date-field__input {
-  padding: 0 var(--paper-gap);
-  background: var(--paper-bg);
-  color: var(--paper-ink);
-  border: var(--paper-line);
-  border-color: var(--paper-quiet);
-  border-radius: 0;
-}
-
-.new-trip-modal .date-field__input[aria-invalid='true'] {
-  border-color: var(--paper-pen);
-}
-
-.new-trip-modal .paper-field .date-field__input:focus {
-  outline: var(--paper-focus);
-  outline-offset: calc(var(--paper-unit) / 2);
 }
 
 .new-trip-modal .paper-field .date-field__icon-button {
