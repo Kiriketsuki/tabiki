@@ -214,7 +214,7 @@ function confirm(): void {
 .new-trip-modal__backdrop {
   position: fixed;
   inset: 0;
-  background: color-mix(in srgb, var(--color-ink) 45%, transparent);
+  background: var(--color-scrim);
 }
 
 .new-trip-modal__container {
