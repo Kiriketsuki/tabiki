@@ -43,13 +43,11 @@ jobs:
           node-version: 'lts/*'
           cache: npm
 
-      # The same line as in publish.yml, so that Settings says the same on each device.
       - name: Name the version
         id: version
         run: |
-          version=$(git log -1 --abbrev=7 --date='format:%d %B %Y' --format='%cd, %h' -- src public index.html vite.config.ts package-lock.json)
-          echo "VITE_APP_VERSION=$version" >> "$GITHUB_ENV"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          bash scripts/app-version.sh >> "$GITHUB_ENV"
+          bash scripts/app-version.sh | sed -n 's/^VITE_APP_VERSION=/version=/p' >> "$GITHUB_OUTPUT"
 
       - name: Build the pages and copy them into the shell
         env:
