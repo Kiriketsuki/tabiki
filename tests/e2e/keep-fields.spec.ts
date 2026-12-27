@@ -39,7 +39,7 @@ test('rename a trip', async ({ page }) => {
   )
 })
 
-test('change the end date of a trip without changing its days', async ({
+test('extend the trip by two empty days and keep the original plan', async ({
   page,
 }) => {
   await page.goto(trip)
@@ -54,8 +54,28 @@ test('change the end date of a trip without changing its days', async ({
         '2027-05-10 → 2027-05-18',
       )
     },
-    (db) => {
+    (db, after) => {
       db.trips['portugal-sample'].end_date = '2027-05-18'
+      for (const [day, date] of [
+        [8, '2027-05-17'],
+        [9, '2027-05-18'],
+      ] as const) {
+        const id = Object.keys(after.days).find(
+          (key) => !db.days[key] && after.days[key].date === date,
+        )
+        if (!id) throw new Error('Missing day for ' + date)
+        db.days[id] = {
+          id,
+          trip_id: 'portugal-sample',
+          format_version: '1.0',
+          date,
+          day_number: day,
+          title: null,
+          cities: null,
+          body: '',
+          extra_fields: null,
+        }
+      }
     },
   )
 })
