@@ -12,14 +12,44 @@ interface ImportWorld extends TrKipWorld {
   zip: Uint8Array
 }
 
+type Edit = (name: string, content: string) => string
+
+function sampleZip(
+  edit: Edit,
+  prefix = '',
+  extra: Record<string, Uint8Array> = {},
+): Uint8Array {
+  const entries = readdirSync(SAMPLE_DIR).map((name) => {
+    const content = readFileSync(resolve(SAMPLE_DIR, name), 'utf-8')
+    return [`${prefix}${name}`, strToU8(edit(name, content))] as const
+  })
+  return zipSync({ ...Object.fromEntries(entries), ...extra })
+}
+
 Given(
   'a zip of the sample trip where one stop has the line {string}',
   function (this: ImportWorld, line: string) {
-    const entries = readdirSync(SAMPLE_DIR).map((name) => {
-      const content = readFileSync(resolve(SAMPLE_DIR, name), 'utf-8')
-      return [name, strToU8(content.replace(STOP, line))] as const
+    this.zip = sampleZip((_name, content) => content.replace(STOP, line))
+  },
+)
+
+Given(
+  'a zip of the sample trip as macOS makes it',
+  function (this: ImportWorld) {
+    this.zip = sampleZip((_name, content) => content, 'trips/portugal/', {
+      '__MACOSX/trips/portugal/._day-1.trkip': new Uint8Array([0, 5, 22, 7]),
     })
-    this.zip = zipSync(Object.fromEntries(entries))
+  },
+)
+
+Given(
+  'a zip of the sample trip where two days have the same date',
+  function (this: ImportWorld) {
+    this.zip = sampleZip((name, content) =>
+      name === 'day-2.trkip'
+        ? content.replace('2027-05-11', '2027-05-10')
+        : content,
+    )
   },
 )
 
@@ -47,5 +77,23 @@ Then(
     await expect(this.page.getByRole('alert')).toContainText(
       `${file}, line ${line}`,
     )
+  },
+)
+
+When('I import the previewed trip', async function (this: ImportWorld) {
+  await this.page.getByRole('button', { name: 'Import', exact: true }).click()
+})
+
+Then(
+  'the trip {string} opens',
+  async function (this: ImportWorld, slug: string) {
+    await expect(this.page).toHaveURL(new RegExp(`/trips/${slug}$`))
+  },
+)
+
+Then(
+  'the page shows the reason {string}',
+  async function (this: ImportWorld, reason: string) {
+    await expect(this.page.getByRole('alert')).toContainText(reason)
   },
 )

@@ -2,6 +2,7 @@
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref } from 'vue'
 import { adaptFolder } from '../adapters/folder-adapter'
+import { isTripEntry } from '../adapters/trip-entry'
 
 const emit = defineEmits<{
   data: [result: Map<string, string> | null]
@@ -41,7 +42,7 @@ async function onDrop(event: DragEvent) {
       for (const [path, content] of dirMap) {
         filesMap.set(path, content)
       }
-    } else if (entry.isFile && isTrkipFile(entry.name)) {
+    } else if (entry.isFile && isTripEntry(entry.name)) {
       const content = await readFileEntry(entry as FileSystemFileEntry)
       filesMap.set(entry.name, content)
     }
@@ -56,10 +57,6 @@ async function onDrop(event: DragEvent) {
   droppedFileCount.value = filesMap.size
   const result = adaptFolder(filesMap)
   emit('data', result)
-}
-
-function isTrkipFile(name: string): boolean {
-  return name.endsWith('.trkip') || name.endsWith('.trkip.md')
 }
 
 async function readDirectory(
@@ -80,7 +77,7 @@ async function readDirectory(
       for (const [path, content] of nested) {
         result.set(path, content)
       }
-    } else if (child.isFile && isTrkipFile(child.name)) {
+    } else if (child.isFile && isTripEntry(relativePath)) {
       const content = await readFileEntry(child as FileSystemFileEntry)
       result.set(relativePath, content)
     }

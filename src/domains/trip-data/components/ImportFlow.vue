@@ -2,7 +2,10 @@
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, inject } from 'vue'
 import { useRouter } from 'vue-router'
-import type { DayResolution } from '@/domains/trip-data/types/import-types'
+import type {
+  DayResolution,
+  ImportFileError,
+} from '@/domains/trip-data/types/import-types'
 import DynamicStepper from './DynamicStepper.vue'
 import InputStep from './InputStep.vue'
 import ImportErrors from './ImportErrors.vue'
@@ -32,13 +35,33 @@ const stepLabels = computed<string[]>(() =>
 
 const showBack = computed<boolean>(() => flow.step.value > 1)
 
+const importErrors = computed<ImportFileError[]>(() => {
+  if (flow.step.value === 1 || importStore.phase !== 'error') return []
+  const result = importStore.importResult
+  const reasons =
+    result?.status === 'error'
+      ? result.errors.map((e) => e.message)
+      : [importStore.error ?? 'Import failed']
+  return reasons.map((error) => ({ error }))
+})
+
+// Drops the last attempt, so that the next one can start. A running import stays.
+function resetImport(): void {
+  if (importStore.phase === 'validating' || importStore.phase === 'applying') {
+    return
+  }
+  importStore.reset()
+}
+
 function onInputSubmit(data: Map<string, string>): void {
+  resetImport()
   flow.setInputData(data)
   // processInput() is called inside setInputData; on success, step advances to 2
 }
 
 function goBack(): void {
   if (flow.step.value > 1) {
+    resetImport()
     flow.step.value = (flow.step.value - 1) as 1 | 2 | 3
   }
 }
@@ -48,6 +71,7 @@ async function onNext(): Promise<void> {
     if (!flow.inputData.value || !db || !findExistingTrip || !existsBySlug)
       return
 
+    resetImport()
     await importStore.startImport(
       flow.inputData.value,
       db,
@@ -131,6 +155,13 @@ async function onApplyMerge(
     <ImportErrors
       v-if="flow.step.value === 1 && flow.parseErrors.value.length > 0"
       :errors="flow.parseErrors.value"
+    />
+
+    <ImportErrors
+      v-if="importErrors.length > 0"
+      :errors="importErrors"
+      title="Tabiki cannot import your trip."
+      advice="Try once more. If your files are wrong, correct them, press Back and add your trip again."
     />
 
     <!-- Navigation buttons -->
