@@ -207,7 +207,7 @@ export class PublishWork {
       const now = await this.#read()
       if (now.version !== version - 1) return null
       // The number is right, so the server does not accept this planner.
-      throw new ShareStoreError('sign-in-needed')
+      throw new ShareStoreError('not-a-planner')
     }
     return this.#step<PublishResult | null>((share) =>
       // A late answer says nothing about what the server holds now.
@@ -269,11 +269,11 @@ export class PublishWork {
   }
 
   /** The server refused a sign-in. Only that one goes, and not a newer one. */
-  #refuseSignIn(): PublishResult {
+  #refuseSignIn(kind: 'sign-in-needed' | 'not-a-planner'): PublishResult {
     if (this.#isStillUsed()) this.deps.sessions.save(null)
     return this.deps.sessions.load()
       ? { kind: 'waiting', reason: 'unavailable' }
-      : { kind: 'sign-in-needed' }
+      : { kind }
   }
 
   /** Only the planner who tapped sends the work. */
@@ -332,7 +332,7 @@ export class PublishWork {
         } catch (error) {
           if (!isRefusal(error)) throw error
           const now = await isClosed()
-          if (now === null) throw new ShareStoreError('sign-in-needed')
+          if (now === null) throw new ShareStoreError('not-a-planner')
           if (!now) return this.#belongsToFirst(shareId)
         }
       } else if (!before) return await this.#belongsToFirst(shareId)
@@ -391,7 +391,7 @@ export class PublishWork {
       if (now?.state === 'stopped') return this.#stopIsDone()
       // Late bytes arrived first. The next try stops them too.
       if ((now?.version ?? 0) !== before) return null
-      throw new ShareStoreError('sign-in-needed')
+      throw new ShareStoreError('not-a-planner')
     }
     return this.#stopIsDone()
   }
@@ -439,7 +439,8 @@ export class PublishWork {
       case 'too-large':
         return { kind: 'too-large' }
       case 'sign-in-needed':
-        return this.#refuseSignIn()
+      case 'not-a-planner':
+        return this.#refuseSignIn(error.reason)
       default:
         return { kind: 'waiting', reason: error.reason }
     }

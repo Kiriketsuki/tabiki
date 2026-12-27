@@ -77,7 +77,7 @@ function report(results: Readonly<Record<string, Result>>): void {
 
 if (!built) throw new Error('Name the folder of the built App.app.')
 mkdirSync(OUT, { recursive: true })
-startPhone()
+await startPhone()
 
 // The same shell, with the test page in the place of Tabiki.
 const probe = join(OUT, 'Stores.app')

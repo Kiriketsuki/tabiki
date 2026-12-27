@@ -235,6 +235,7 @@ The app can be open in two windows, and each window can wait for a slow network.
 - After a changed switch, a copy that waits stays on the phone. The planner then taps again.
 - Each waiting publish holds the planner who tapped. Another sign-in never sends it. The screen names the address that must sign in, and the second planner can drop the publish.
 - The check for lines that look like a code reads the exact copy that goes out. If it finds a new line, the app sends nothing and shows the line.
+- A test day keeps the real plan outside the trip. If the test changed the plan, a tap on publish sends nothing, and the screen says why.
 - After another phone published, this phone claims nothing about the content. The screen says "Another phone published the last version."
 
 1. The app makes the shared copy and locks it with the next version number.
@@ -247,8 +248,8 @@ If Firestore refuses the write, the app reads the share again:
 
 - **The same bytes are there:** the earlier write arrived, but its answer did not. The publish is done.
 - **A newer version is there:** the app shows "Another phone published a newer version". It asks before it replaces that version.
-- **The planner stopped the share:** the app offers **New link**.
-- **Nothing changed:** the app asks the planner to sign in again.
+- **The planner stopped the share:** the app offers a new link.
+- **Nothing changed:** the server does not accept this account. The app says "This account cannot publish trips" and asks for the account of a planner.
 
 ### Get a new version
 

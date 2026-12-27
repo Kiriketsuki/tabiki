@@ -4,6 +4,7 @@ import type {
   SqliteReader,
 } from '@/shared/db/SqliteAdapter'
 import type { FullTrip } from '@/domains/trip/models/persisted'
+import { PlanSnapshotRepository } from '@/domains/today/repositories/PlanSnapshotRepository'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import type { PlannedShare } from '@/domains/sharing/models/planned-share'
 import { fromBase64, toBase64 } from '@/domains/sharing/services/base64'
@@ -18,6 +19,8 @@ export interface ShareStep<T> {
 /** Reads inside the same transaction. */
 export interface TripReader {
   exists(): Promise<boolean>
+  /** A test day changed the plan, and the real one lies outside the trip. */
+  holdsTestPlan(): Promise<boolean>
   read(): Promise<FullTrip | null>
 }
 
@@ -138,6 +141,10 @@ export class ShareRepository implements ShareTable {
         exists: async () =>
           (await db.execute(`SELECT 1 FROM trips WHERE id = ?`, [tripId]))
             .length > 0,
+        holdsTestPlan: () =>
+          new PlanSnapshotRepository(db as ISqliteAdapter).holdsTestPlan(
+            tripId,
+          ),
         read: () =>
           new TripRepository(db as ISqliteAdapter).findWithEverything(tripId),
       })

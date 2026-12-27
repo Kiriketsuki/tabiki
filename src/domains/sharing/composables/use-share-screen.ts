@@ -26,12 +26,16 @@ import {
 import { ActsClosedError } from '@/domains/sharing/services/act-gate'
 import type { Sharing } from '@/domains/sharing/sharing'
 
+const CANNOT_STOP =
+  'This account cannot stop the link. Sign in with the account that published it.'
 const WAITING =
   'Tabiki keeps this publish on the phone and tries again by itself.'
 const NEW_LINES =
   'Tabiki sent nothing, because the trip has new lines to check. Look at them and publish again.'
 const NOT_DROPPED =
   'Tabiki could not drop the publish, because the server did not answer. Check the signal and try again.'
+const TEST_DAY =
+  'A test day changed the plan of this trip, so Tabiki sent nothing. End the test day and choose which plan to keep. Then publish again.'
 const UNEXPECTED = 'Tabiki could not do this. Try again.'
 
 const messageOf = (error: unknown): string =>
@@ -46,11 +50,15 @@ function problemOf(result: PublishResult, isStop: boolean): string {
       return isStop ? '' : WAITING
     case 'check-lines':
       return NEW_LINES
+    case 'test-day':
+      return TEST_DAY
     case 'other-sign-in':
       return `${result.email} is signed in on this phone now. Tabiki changed nothing. Look at the screen again before you go on.`
     case 'sign-in-needed':
       // The status already asks for the sign-in.
       return isStop ? '' : new ShareStoreError(result.kind).message
+    case 'not-a-planner':
+      return isStop ? CANNOT_STOP : new ShareStoreError(result.kind).message
     case 'too-large':
       return new ShareStoreError(result.kind).message
     default:
