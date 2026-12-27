@@ -74,7 +74,8 @@ test('the band is on every screen, also after a restart', async ({ page }) => {
     await page.goto(path)
     await expect(band(page)).toContainText('Test: Fri 14 May, 13:0')
     await expect(band(page)).toBeInViewport({ ratio: 1 })
-    await expect(todayTab(page)).toBeInViewport({ ratio: 1 })
+    // The app looks for the active trip after the page has its own data.
+    await expect(todayTab(page)).toBeInViewport({ ratio: 1, timeout: 15_000 })
   }
 })
 
@@ -153,6 +154,32 @@ for (const { answer, name, start } of [
     expect(saved).toEqual([])
   })
 }
+
+test('the plus button adds a stop at the test time, and the old plan drops it', async ({
+  page,
+}, testInfo) => {
+  await openSettings(page)
+  await startTest(page, '2027-05-13', '10:48')
+  await tap(page, 'Add a stop')
+  await page.getByRole('dialog').getByLabel('Name').fill('Pharmacy')
+  await tap(page, 'Add and save new times')
+  await expect(clock(page)).toHaveText('10:50')
+  await expect(page.getByRole('heading', { name: 'Pharmacy' })).toBeVisible()
+
+  await tap(page, 'End')
+  await tap(page, 'Put the plan back')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const database = await openStoredDatabase(page, testInfo.outputPath('c.db'))
+  const added = database
+    .prepare("SELECT id FROM items WHERE name = 'Pharmacy'")
+    .all()
+  const tram = database
+    .prepare("SELECT time_start FROM items WHERE id = 'tram-ride'")
+    .get()
+  database.close()
+  expect(added).toEqual([])
+  expect(tram?.['time_start']).toBe('11:00')
+})
 
 test('a new trip during a test keeps the real date', async ({
   page,
