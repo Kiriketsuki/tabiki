@@ -220,7 +220,7 @@ async function onApplyMerge(
           font-size: var(--text-sm);
           font-weight: 600;
           background: var(--color-accent-success);
-          color: white;
+          color: var(--color-on-accent);
         "
         :style="{
           opacity: flow.canAdvance.value ? '1' : '0.4',

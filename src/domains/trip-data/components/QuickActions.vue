@@ -34,7 +34,7 @@ const emit = defineEmits<{
     </button>
 
     <button
-      class="rounded-[var(--radius-stamp)] bg-[var(--color-accent-primary)] px-[var(--space-4)] py-[var(--space-2)] text-[length:var(--text-sm)] text-white transition-opacity hover:opacity-90"
+      class="rounded-[var(--radius-stamp)] bg-[var(--color-accent-primary)] px-[var(--space-4)] py-[var(--space-2)] text-[length:var(--text-sm)] text-on-accent transition-opacity hover:opacity-90"
       style="font-family: var(--font-body)"
       @click="emit('keepBoth')"
     >

@@ -51,7 +51,9 @@ function isCompletedConnector(index: number): boolean {
                 ? '2px solid var(--color-border)'
                 : 'none',
             color:
-              stepState(index) === 'future' ? 'var(--color-ink-dim)' : 'white',
+              stepState(index) === 'future'
+                ? 'var(--color-ink-dim)'
+                : 'var(--color-on-accent)',
             flexShrink: '0',
           }"
           :aria-current="stepState(index) === 'active' ? 'step' : undefined"

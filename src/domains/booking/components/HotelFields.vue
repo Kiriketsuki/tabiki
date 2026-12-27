@@ -23,9 +23,9 @@ function update<K extends keyof HotelDetails>(
 <template>
   <div class="grid gap-3 md:grid-cols-2">
     <label class="space-y-1 md:col-span-2">
-      <span class="text-sm font-medium text-slate-700">Property Name</span>
+      <span class="text-sm font-medium text-ink">Property Name</span>
       <input
-        class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+        class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
         :value="modelValue.property_name"
         @input="
           update('property_name', ($event.target as HTMLInputElement).value)
@@ -34,10 +34,10 @@ function update<K extends keyof HotelDetails>(
     </label>
 
     <label class="space-y-1">
-      <span class="text-sm font-medium text-slate-700">Check-in Time</span>
+      <span class="text-sm font-medium text-ink">Check-in Time</span>
       <input
         type="time"
-        class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+        class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
         :value="modelValue.check_in_time ?? ''"
         @input="
           update(
@@ -49,10 +49,10 @@ function update<K extends keyof HotelDetails>(
     </label>
 
     <label class="space-y-1">
-      <span class="text-sm font-medium text-slate-700">Check-out Time</span>
+      <span class="text-sm font-medium text-ink">Check-out Time</span>
       <input
         type="time"
-        class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+        class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
         :value="modelValue.check_out_time ?? ''"
         @input="
           update(
@@ -64,9 +64,9 @@ function update<K extends keyof HotelDetails>(
     </label>
 
     <label class="space-y-1">
-      <span class="text-sm font-medium text-slate-700">Room Type</span>
+      <span class="text-sm font-medium text-ink">Room Type</span>
       <input
-        class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+        class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
         :value="modelValue.room_type ?? ''"
         @input="
           update(
@@ -78,9 +78,9 @@ function update<K extends keyof HotelDetails>(
     </label>
 
     <label class="space-y-1">
-      <span class="text-sm font-medium text-slate-700">Phone</span>
+      <span class="text-sm font-medium text-ink">Phone</span>
       <input
-        class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+        class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
         :value="modelValue.phone ?? ''"
         @input="
           update(
@@ -92,10 +92,10 @@ function update<K extends keyof HotelDetails>(
     </label>
 
     <label class="space-y-1 md:col-span-2">
-      <span class="text-sm font-medium text-slate-700">Address</span>
+      <span class="text-sm font-medium text-ink">Address</span>
       <textarea
         rows="2"
-        class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+        class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
         :value="modelValue.address ?? ''"
         @input="
           update(

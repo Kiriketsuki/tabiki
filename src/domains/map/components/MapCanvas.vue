@@ -4,6 +4,8 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useMapCoreStore } from '@/domains/map/stores/use-map-core'
+import { restoreMap } from '@/domains/map/services/saved-map'
+import { loadMapFont, savedStyle } from '@/domains/map/services/saved-style'
 
 const props = withDefaults(
   defineProps<{
@@ -33,6 +35,17 @@ const mapCore = useMapCoreStore()
 
 let mapInstance: MapLibreMap | null = null
 let resizeObserver: ResizeObserver | null = null
+let local: ReturnType<typeof savedStyle> | undefined
+let generation = 0
+
+function releaseMap() {
+  generation++
+  mapCore.detachMap()
+  mapInstance?.remove()
+  mapInstance = null
+  local?.dispose()
+  local = undefined
+}
 
 function normalizeMessage(reason: unknown): string {
   if (reason instanceof Error) return reason.message
@@ -69,20 +82,32 @@ async function mountMap(): Promise<void> {
     return
   }
 
+  const mount = ++generation
   try {
-    const maplibre = await import('maplibre-gl')
-    await ensurePmtilesProtocol(maplibre)
+    const [maplibre, saved] = await Promise.all([
+      import('maplibre-gl'),
+      props.tripKey ? restoreMap(props.tripKey) : null,
+    ])
+    if (saved) await loadMapFont()
+    else await ensurePmtilesProtocol(maplibre)
+    if (mount !== generation || !containerRef.value) return
+    if (saved) local = savedStyle(maplibre, saved)
 
     mapInstance = new maplibre.Map({
       container: containerRef.value,
-      style: mapCore.styleUrl,
+      style:
+        local?.style ??
+        (mapCore.isOnline
+          ? mapCore.styleUrl
+          : { version: 8, sources: {}, layers: [] }),
       center: mapCore.defaults.center,
       zoom: mapCore.defaults.zoom,
-      attributionControl: false,
+      attributionControl: local ? { compact: false } : false,
     })
 
     mapInstance.on('load', () => {
       if (!mapInstance) return
+      local?.bind(mapInstance)
       mapCore.attachMap(mapInstance)
       mapCore.setBottomInset(props.bottomInsetPx)
       maybeFitMap()
@@ -97,11 +122,14 @@ async function mountMap(): Promise<void> {
       emit('error', message)
     })
   } catch (reason) {
+    if (mount !== generation) return
+    releaseMap()
+    mapCore.setBooting(false)
     const message = normalizeMessage(reason)
     mapCore.setError(message)
     emit('error', message)
   } finally {
-    mapCore.setBooting(false)
+    if (mount === generation) mapCore.setBooting(false)
   }
 }
 
@@ -120,9 +148,9 @@ onMounted(() => {
 
 watch(
   () => props.tripKey,
-  (tripKey) => {
-    mapCore.setActiveTripKey(tripKey ?? null)
-    maybeFitMap()
+  () => {
+    releaseMap()
+    void mountMap()
   },
 )
 
@@ -141,9 +169,7 @@ onUnmounted(() => {
   resizeObserver?.disconnect()
   resizeObserver = null
   mapCore.stopConnectivity()
-  mapCore.detachMap()
-  mapInstance?.remove()
-  mapInstance = null
+  releaseMap()
 })
 </script>
 

@@ -250,42 +250,48 @@ describe('RouteComputeService', () => {
     expect(result.updated_items).toHaveLength(1)
   })
 
-  it('skips geocoding and returns a gap when hasApiKey is false', async () => {
-    const geocodeItem = vi.fn()
-    const service = new RouteComputeService({
-      geocoding: {
-        needsGeocoding: vi.fn().mockReturnValue(true),
-        hasLocationData: vi.fn().mockReturnValue(true),
-        geocodeItem,
-      },
-      isOnline: () => true,
-      ors: {
-        directions: vi.fn(),
-        hasApiKey: false,
-      },
-    })
-
-    const result = await service.computeRoute({
-      candidate: makeCandidate({
-        from_item: {
-          id: 'item-1',
-          day_id: 'day-1',
-          type: 'activity',
-          name: 'Meiji Shrine',
-          sort_order: 0,
-          location: {
-            name: 'Meiji Shrine',
-            address: '1-1 Yoyogikamizonocho, Shibuya',
-          },
+  it.each([
+    { online: true, hasApiKey: false },
+    { online: false, hasApiKey: true },
+  ])(
+    'skips geocoding when online=$online and hasApiKey=$hasApiKey',
+    async ({ online, hasApiKey }) => {
+      const geocodeItem = vi.fn()
+      const service = new RouteComputeService({
+        geocoding: {
+          needsGeocoding: vi.fn().mockReturnValue(true),
+          hasLocationData: vi.fn().mockReturnValue(true),
+          geocodeItem,
         },
-      }),
-    })
+        isOnline: () => online,
+        ors: {
+          directions: vi.fn(),
+          hasApiKey,
+        },
+      })
 
-    expect(geocodeItem).not.toHaveBeenCalled()
-    expect(result.kind).toBe('gap')
-    if (result.kind !== 'gap') return
-    expect(result.gap.reason).toBe('missing_from_coordinates')
-  })
+      const result = await service.computeRoute({
+        candidate: makeCandidate({
+          from_item: {
+            id: 'item-1',
+            day_id: 'day-1',
+            type: 'activity',
+            name: 'Meiji Shrine',
+            sort_order: 0,
+            location: {
+              name: 'Meiji Shrine',
+              address: '1-1 Yoyogikamizonocho, Shibuya',
+            },
+          },
+        }),
+      })
+
+      expect(geocodeItem).not.toHaveBeenCalled()
+      expect(result.kind).toBe('gap')
+      if (result.kind !== 'gap') return
+      expect(result.gap.reason).toBe('missing_from_coordinates')
+    },
+  )
 
   it('returns a geocoding gap when coordinates remain unresolved', async () => {
     const service = new RouteComputeService({

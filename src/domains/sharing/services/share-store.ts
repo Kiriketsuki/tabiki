@@ -1,0 +1,80 @@
+/** The rules on the server refuse more bytes than this. */
+export const MAX_SHARE_BYTES = 900_000
+
+/** What a check needs. It costs less transfer than the whole share. */
+export interface ShareHead {
+  readonly version: number
+  readonly state: 'live' | 'stopped'
+}
+
+export interface LiveShare {
+  readonly version: number
+  readonly state: 'live'
+  readonly body: Uint8Array
+}
+
+/** The planner stopped the link. This state is final. */
+export interface StoppedShare {
+  readonly version: number
+  readonly state: 'stopped'
+}
+
+export type Share = LiveShare | StoppedShare
+
+/** The phone keeps this and never the password. It must stay out of each export. */
+export interface PlannerSession {
+  readonly plannerId: string
+  readonly refreshToken: string
+}
+
+export type ShareStoreReason =
+  | 'offline'
+  | 'unavailable'
+  | 'unconfirmed'
+  | 'refused'
+  | 'wrong-password'
+  | 'sign-in-needed'
+  | 'too-large'
+
+const MESSAGES: Readonly<Record<ShareStoreReason, string>> = {
+  offline: 'Tabiki cannot reach the server. Check the signal and try again.',
+  unavailable: 'The server cannot answer now. Try again later.',
+  unconfirmed:
+    'The server did not confirm this change. The group can still see the old version.',
+  refused: 'The server refused this change.',
+  'wrong-password': 'The email address or the password is wrong.',
+  'sign-in-needed': 'Sign in again to publish.',
+  'too-large': 'This trip is too large to share.',
+}
+
+export class ShareStoreError extends Error {
+  constructor(readonly reason: ShareStoreReason) {
+    super(MESSAGES[reason])
+    this.name = 'ShareStoreError'
+  }
+}
+
+/**
+ * The only way to the server. A move to another host needs a second version of this
+ * interface and nothing else. Each function throws a `ShareStoreError`.
+ */
+export interface ShareStore {
+  signIn(email: string, password: string): Promise<PlannerSession>
+  /** Returns null when the share does not exist. */
+  check(shareId: string): Promise<ShareHead | null>
+  /** Returns null when the share does not exist. */
+  get(shareId: string): Promise<Share | null>
+  /**
+   * Replaces the whole share or changes nothing. The version must be exactly one
+   * higher than the stored one. Returns the session to keep.
+   *
+   * Returns only after the server confirms the new version. After `offline` and
+   * `unconfirmed`, the server can have the old or the new version. The change then
+   * stays pending, and a stop must not show as done.
+   */
+  put(
+    session: PlannerSession,
+    shareId: string,
+    share: Share,
+  ): Promise<PlannerSession>
+}

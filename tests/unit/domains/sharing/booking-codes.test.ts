@@ -28,6 +28,19 @@ describe('createCodeFilter', () => {
     expect(filterFor('ABC-123')('Code ABC123')).toBe('Code [code not shared]')
   })
 
+  it.each(['EXA - MP1', 'exa  -  mp1', 'EXAMP1', 'EXA-MP1'])(
+    'finds the code "EXA - MP1" in the text "%s"',
+    (text) => {
+      expect(filterFor('EXA - MP1')(`Arrive ${text}`)).toBe(
+        'Arrive [code not shared]',
+      )
+    },
+  )
+
+  it('finds a short code with spaces around a dash', () => {
+    expect(filterFor('A - 12')('Gate A - 12')).toBe('Gate [code not shared]')
+  })
+
   it('finds each code of a field with two codes or a word', () => {
     const filter = filterFor('ABC123 / DEF456', 'Room 7 GHI789')
     expect(filter('DEF456, ABC123, GHI789, Room')).toBe(

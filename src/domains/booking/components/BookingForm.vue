@@ -172,10 +172,10 @@ function handleSubmit(): void {
   <form class="space-y-6" @submit.prevent="handleSubmit">
     <div class="grid gap-3 md:grid-cols-2">
       <label class="space-y-1">
-        <span class="text-sm font-medium text-slate-700">Booking Type</span>
+        <span class="text-sm font-medium text-ink">Booking Type</span>
         <select
           v-model="state.type"
-          class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+          class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
         >
           <option value="flight">Flight</option>
           <option value="hotel">Hotel</option>
@@ -186,10 +186,10 @@ function handleSubmit(): void {
       </label>
 
       <label class="space-y-1">
-        <span class="text-sm font-medium text-slate-700">Status</span>
+        <span class="text-sm font-medium text-ink">Status</span>
         <select
           v-model="state.status"
-          class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+          class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
         >
           <option v-for="status in statusOptions" :key="status" :value="status">
             {{ status }}
@@ -198,72 +198,70 @@ function handleSubmit(): void {
       </label>
 
       <label class="space-y-1 md:col-span-2">
-        <span class="text-sm font-medium text-slate-700">Display Name</span>
+        <span class="text-sm font-medium text-ink">Display Name</span>
         <input
           v-model="state.name"
-          class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+          class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
           placeholder="ANA NH203"
         />
       </label>
 
       <label class="space-y-1">
-        <span class="text-sm font-medium text-slate-700">Provider</span>
+        <span class="text-sm font-medium text-ink">Provider</span>
         <input
           v-model="state.provider"
-          class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+          class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
         />
       </label>
 
       <label class="space-y-1">
-        <span class="text-sm font-medium text-slate-700"
-          >Confirmation Code</span
-        >
+        <span class="text-sm font-medium text-ink">Confirmation Code</span>
         <input
           v-model="state.confirmation_code"
-          class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+          class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
         />
       </label>
 
       <label class="space-y-1">
-        <span class="text-sm font-medium text-slate-700">Start</span>
+        <span class="text-sm font-medium text-ink">Start</span>
         <input
           v-model="state.date_start"
           type="datetime-local"
-          class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+          class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
         />
       </label>
 
       <label class="space-y-1">
-        <span class="text-sm font-medium text-slate-700">End</span>
+        <span class="text-sm font-medium text-ink">End</span>
         <input
           v-model="state.date_end"
           type="datetime-local"
-          class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+          class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
         />
       </label>
 
       <label class="space-y-1">
-        <span class="text-sm font-medium text-slate-700">Cost Amount</span>
+        <span class="text-sm font-medium text-ink">Cost Amount</span>
         <input
           v-model="state.cost_amount"
           type="number"
           step="0.01"
-          class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+          class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
         />
       </label>
 
       <label class="space-y-1">
-        <span class="text-sm font-medium text-slate-700">Cost Currency</span>
+        <span class="text-sm font-medium text-ink">Cost Currency</span>
         <input
           v-model="state.cost_currency"
-          class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+          class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
         />
       </label>
     </div>
 
     <div class="space-y-3">
       <h3
-        class="text-sm font-semibold uppercase tracking-[0.18em] text-slate-500"
+        class="text-sm font-semibold uppercase tracking-[0.18em] text-ink-dim"
       >
         Type Details
       </h3>
@@ -297,7 +295,7 @@ function handleSubmit(): void {
 
     <div class="space-y-3">
       <h3
-        class="text-sm font-semibold uppercase tracking-[0.18em] text-slate-500"
+        class="text-sm font-semibold uppercase tracking-[0.18em] text-ink-dim"
       >
         Linked Items
       </h3>
@@ -309,25 +307,25 @@ function handleSubmit(): void {
     </div>
 
     <label class="space-y-1">
-      <span class="text-sm font-medium text-slate-700">Notes</span>
+      <span class="text-sm font-medium text-ink">Notes</span>
       <textarea
         v-model="state.notes"
         rows="3"
-        class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+        class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
       />
     </label>
 
     <div class="flex flex-wrap justify-end gap-3">
       <button
         type="button"
-        class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700"
+        class="rounded-xl border border-ink-dim px-4 py-2 text-sm font-medium text-ink"
         @click="emit('cancel')"
       >
         <FieldIcon name="close" /> Cancel
       </button>
       <button
         type="submit"
-        class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-slate-300"
+        class="rounded-xl bg-accent-primary px-4 py-2 text-sm font-medium text-on-accent disabled:cursor-not-allowed disabled:opacity-60"
         :disabled="!canSubmit"
       >
         {{ submitLabel ?? 'Save Booking' }}

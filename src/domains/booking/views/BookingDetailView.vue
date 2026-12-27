@@ -145,25 +145,25 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
 </script>
 
 <template>
-  <div class="min-h-full bg-slate-50">
+  <div class="min-h-full bg-bg">
     <div class="mx-auto max-w-5xl space-y-6 px-4 py-6">
       <header
-        class="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-slate-200 bg-white px-5 py-5 shadow-sm"
+        class="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-border bg-card px-5 py-5 shadow-sm"
       >
         <div>
           <p
-            class="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500"
+            class="text-xs font-semibold uppercase tracking-[0.24em] text-ink-dim"
           >
             Booking detail
           </p>
-          <h1 class="text-2xl font-semibold text-slate-900">
+          <h1 class="text-2xl font-semibold text-ink">
             {{ currentBooking?.name ?? 'New booking' }}
           </h1>
         </div>
 
         <div class="flex gap-2">
           <router-link
-            class="inline-flex min-h-11 items-center rounded-full border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700"
+            class="inline-flex min-h-11 items-center rounded-full border border-ink-dim px-4 py-2 text-sm font-medium text-ink"
             :to="{
               name: 'trip-detail',
               params: { slug },
@@ -175,7 +175,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
           <button
             v-if="currentBooking && !editing"
             type="button"
-            class="rounded-full bg-slate-900 px-4 py-2 text-sm font-medium text-white"
+            class="rounded-full bg-accent-primary px-4 py-2 text-sm font-medium text-on-accent"
             @click="editing = true"
           >
             <FieldIcon name="builder" /> Edit
@@ -185,14 +185,14 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
 
       <div
         v-if="context.loading || bookingStore.loading"
-        class="rounded-3xl border border-slate-200 bg-white p-8 text-slate-500"
+        class="rounded-3xl border border-border bg-card p-8 text-ink-dim"
       >
         Loading booking...
       </div>
 
       <div
         v-else-if="context.error || bookingStore.error"
-        class="rounded-3xl border border-rose-200 bg-rose-50 p-6 text-rose-700"
+        class="rounded-3xl border border-rule bg-accent-danger/10 p-6 text-accent-danger"
       >
         {{ context.error ?? bookingStore.error }}
       </div>
@@ -200,7 +200,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
       <template v-else>
         <div
           v-if="editing"
-          class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm"
+          class="rounded-3xl border border-border bg-card p-5 shadow-sm"
         >
           <BookingForm
             :booking="currentBooking"
@@ -227,14 +227,12 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
           />
 
           <section
-            class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm"
+            class="rounded-3xl border border-border bg-card p-5 shadow-sm"
           >
             <div class="flex items-center justify-between gap-3">
               <div>
-                <h2 class="text-lg font-semibold text-slate-900">
-                  Linked items
-                </h2>
-                <p class="text-sm text-slate-500">
+                <h2 class="text-lg font-semibold text-ink">Linked items</h2>
+                <p class="text-sm text-ink-dim">
                   Link this booking to one or more itinerary items.
                 </p>
               </div>
@@ -244,58 +242,58 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
               <div
                 v-for="item in linkedItems"
                 :key="item.id"
-                class="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-2"
+                class="flex items-center justify-between rounded-xl border border-border px-3 py-2"
               >
                 <div>
-                  <p class="text-sm font-medium text-slate-900">
+                  <p class="text-sm font-medium text-ink">
                     {{ item.name }}
                   </p>
-                  <p class="text-xs text-slate-500">
+                  <p class="text-xs text-ink-dim">
                     {{ itemDayLabel(item) }} · {{ item.type }}
                   </p>
                 </div>
                 <button
                   type="button"
-                  class="rounded-full px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                  class="rounded-full px-3 py-1 text-xs font-semibold text-accent-danger hover:bg-accent-danger/10"
                   @click="toggleItemLink(item)"
                 >
                   Unlink
                 </button>
               </div>
-              <p v-if="linkedItems.length === 0" class="text-sm text-slate-500">
+              <p v-if="linkedItems.length === 0" class="text-sm text-ink-dim">
                 No linked items yet.
               </p>
             </div>
 
             <div class="mt-5 space-y-2">
               <h3
-                class="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500"
+                class="text-sm font-semibold uppercase tracking-[0.2em] text-ink-dim"
               >
                 Available items
               </h3>
               <div v-for="day in context.days" :key="day.id" class="space-y-2">
-                <p class="text-sm font-medium text-slate-700">
+                <p class="text-sm font-medium text-ink">
                   Day {{ day.day_number
                   }}{{ day.title ? ` · ${day.title}` : '' }}
                 </p>
                 <div
                   v-for="item in context.itemsByDayId.get(day.id) ?? []"
                   :key="item.id"
-                  class="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-2"
+                  class="flex items-center justify-between rounded-xl border border-border px-3 py-2"
                 >
                   <div>
-                    <p class="text-sm text-slate-900">{{ item.name }}</p>
-                    <p class="text-xs text-slate-500">
+                    <p class="text-sm text-ink">{{ item.name }}</p>
+                    <p class="text-xs text-ink-dim">
                       {{ item.time_start ?? 'All day' }}
                     </p>
                   </div>
                   <button
                     type="button"
-                    class="rounded-full px-3 py-1 text-xs font-semibold"
+                    class="rounded-full border px-3 py-1 text-xs font-semibold"
                     :class="
                       linkedItemIds.includes(item.id)
-                        ? 'bg-slate-100 text-slate-700'
-                        : 'bg-slate-900 text-white'
+                        ? 'border-ink-dim bg-bg text-ink'
+                        : 'border-accent-primary bg-accent-primary text-on-accent'
                     "
                     @click="toggleItemLink(item)"
                   >
@@ -307,14 +305,12 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
           </section>
 
           <section
-            class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm"
+            class="rounded-3xl border border-border bg-card p-5 shadow-sm"
           >
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 class="text-lg font-semibold text-slate-900">
-                  Attachments
-                </h2>
-                <p class="text-sm text-slate-500">
+                <h2 class="text-lg font-semibold text-ink">Attachments</h2>
+                <p class="text-sm text-ink-dim">
                   Store confirmation emails, PDFs, and photos with the booking.
                 </p>
               </div>
@@ -361,7 +357,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
           <div class="flex justify-end">
             <button
               type="button"
-              class="rounded-full border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700"
+              class="rounded-full border border-ink-dim bg-accent-danger/10 px-4 py-2 text-sm font-semibold text-accent-danger"
               @click="deleteCurrentBooking"
             >
               <FieldIcon name="delete" /> Delete booking
@@ -371,7 +367,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
 
         <div
           v-else
-          class="rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center text-slate-500"
+          class="rounded-3xl border border-dashed border-border bg-card p-8 text-center text-ink-dim"
         >
           Booking not found.
         </div>

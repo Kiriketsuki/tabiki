@@ -123,7 +123,7 @@ function onNext() {
         class="rounded-[var(--radius-stamp)] px-5 py-2 font-medium shadow-[var(--shadow-sm)] transition-opacity"
         style="
           background: var(--color-accent-primary);
-          color: white;
+          color: var(--color-on-accent);
           font-family: var(--font-body);
           font-size: var(--text-sm);
         "
