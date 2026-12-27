@@ -33,7 +33,7 @@ test('a longitude keeps its sign when a person types it', async ({ page }) => {
 test('the check step shows why the import cannot start', async ({ page }) => {
   await stubNetwork(page)
   await page.goto('/import')
-  await page.getByRole('button', { name: /^upload$/i }).tap()
+  await page.getByRole('button', { name: /^file$/i }).tap()
   await page.locator('input[type=file]').setInputFiles({
     name: 'portugal-sample.zip',
     mimeType: 'application/zip',

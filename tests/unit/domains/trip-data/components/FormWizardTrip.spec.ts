@@ -111,6 +111,26 @@ describe('a coordinate in the list of destinations', () => {
     expect(wrapper.text()).toContain('Type a number')
   })
 
+  it('takes the minus sign of a map app', async () => {
+    const { field, type, stored } = mountList()
+
+    await type('\u22129.14')
+    await field.trigger('change')
+
+    expect(stored()).toBe(-9.14)
+  })
+
+  it('drops the mark of a new destination that the person cancels', async () => {
+    const { wrapper, press, field } = await openDestinationForm()
+    await field('Longitude').setValue('nine')
+    await field('Longitude').trigger('change')
+    expect(wrapper.text()).toContain('Type a number')
+
+    await press('Cancel')
+
+    expect(wrapper.text()).not.toContain('Type a number')
+  })
+
   it('takes a comma in the form for a new destination', async () => {
     const { wrapper, press, field } = await openDestinationForm()
 

@@ -309,7 +309,8 @@ function updateDest(index: number, partial: Partial<DestinationForm>): void {
 
 /** An empty field reads as 0. Text that is no number reads as null. */
 function readCoordinate(text = ''): number | null {
-  const value = Number(text.trim().replace(',', '.'))
+  // A pasted text can hold the minus sign of a map app, U+2212.
+  const value = Number(text.trim().replace(',', '.').replace('\u2212', '-'))
   return Number.isFinite(value) ? value : null
 }
 
@@ -333,14 +334,21 @@ const newCoordinatesRead = computed(
     readCoordinate(newDest.value.lng) !== null,
 )
 
+/** The marks of the list rows stay, because their texts stay too. */
+function clearNewMarks(): void {
+  delete wrong.value['new:lat']
+  delete wrong.value['new:lng']
+}
+
 function startAddingDestination(): void {
   newDest.value = { name: '' }
-  wrong.value = {}
+  clearNewMarks()
   showDestForm.value = true
   void nextTick(() => newDestNameRef.value?.focus())
 }
 
 function cancelAddDestination(): void {
+  clearNewMarks()
   showDestForm.value = false
 }
 
