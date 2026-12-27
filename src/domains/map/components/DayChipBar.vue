@@ -45,7 +45,7 @@ function dayChipStyle(
       background-color: var(--color-surface);
     "
     role="toolbar"
-    aria-label="Select visible trip day"
+    aria-label="Show the stops of one day"
   >
     <button
       type="button"

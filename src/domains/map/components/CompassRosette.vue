@@ -28,7 +28,7 @@ const props = withDefaults(
     map: null,
     bearing: 0,
     size: 56,
-    ariaLabel: 'Compass rosette — points to true north',
+    ariaLabel: 'Turn the map to north',
   },
 )
 
@@ -87,7 +87,7 @@ const resetNorth = () => {
     class="compass-rosette"
     :style="{ width: `${size}px`, height: `${size}px` }"
     :aria-label="ariaLabel"
-    :title="'Reset bearing to north'"
+    title="Turn the map to north"
     @click="resetNorth"
   >
     <svg

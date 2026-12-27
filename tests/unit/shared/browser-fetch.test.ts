@@ -13,9 +13,10 @@ describe('browserFetch', () => {
     vi.stubGlobal('fetch', strictFetch)
 
     const client = new OverpassClient()
-    await client.search({ bbox: [0, 0, 1, 1], query: 'museum' })
+    const area = { south: 0, west: 0, north: 1, east: 1 }
+    const places = await client.search({ bbox: area, query: 'museum' })
 
     expect(strictFetch).toHaveBeenCalledOnce()
-    expect(client.lastError).toBeNull()
+    expect(places).toEqual([])
   })
 })

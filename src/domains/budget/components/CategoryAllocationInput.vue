@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { BudgetCategory } from '@/domains/budget/models/budget-types'
+import { BUDGET_CATEGORY_WORDS } from '@/domains/budget/budget-words'
 import CurrencyPicker from './CurrencyPicker.vue'
 
 const props = defineProps<{
@@ -14,14 +15,6 @@ const emit = defineEmits<{
   'update:currency': [currency: string]
 }>()
 
-const CATEGORY_LABELS: Record<BudgetCategory, string> = {
-  flights: 'Flights',
-  hotels: 'Hotels',
-  food: 'Food & Dining',
-  activities: 'Activities',
-  misc: 'Miscellaneous',
-}
-
 function onAmountInput(event: Event) {
   const raw = (event.target as HTMLInputElement).value
   const parsed = parseFloat(raw)
@@ -35,7 +28,7 @@ function onAmountInput(event: Event) {
       class="w-24 shrink-0 sm:w-36 text-sm font-medium"
       style="color: var(--color-ink); font-family: var(--font-body)"
     >
-      {{ CATEGORY_LABELS[props.category] }}
+      {{ BUDGET_CATEGORY_WORDS[props.category] }}
     </label>
     <input
       type="number"

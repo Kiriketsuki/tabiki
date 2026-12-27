@@ -32,6 +32,13 @@ async function removeOldFiles() {
   cleaned = true
 }
 
+// A server can answer with a web page in place of a missing file. The type does
+// not tell, because Firebase sends a compressed font map as text/html.
+function isWebPage(bytes: Uint8Array): boolean {
+  const start = new TextDecoder().decode(bytes.subarray(0, 100))
+  return /^\s*<(?:!doctype|html)/i.test(start)
+}
+
 // The first tab can add a ticket before a service worker controls the page.
 // Only library files enter this cache. Ticket bytes stay in the attachment store.
 async function loadResource(
@@ -52,18 +59,15 @@ async function loadResource(
     uncached()
   }
   const response = await fetch(url)
-  if (
-    !response.ok ||
-    response.headers.get('Content-Type')?.includes('text/html')
-  )
-    throw new Error('Missing PDF resource')
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  if (!response.ok || isWebPage(bytes)) throw new Error('Missing PDF resource')
   if (cache) {
-    await cache.put(url, response.clone()).catch((error) => {
+    await cache.put(url, new Response(bytes)).catch((error) => {
       storageAdvice(error)
       uncached()
     })
   }
-  return new Uint8Array(await response.arrayBuffer())
+  return bytes
 }
 
 export async function openTicket(

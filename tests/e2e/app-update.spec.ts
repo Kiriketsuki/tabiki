@@ -185,7 +185,7 @@ test('a waiting version starts before the database and loads at most once more',
 test('only the window that taps Update reloads', async ({ page, context }) => {
   await restoreTrips(page)
   await page.goto(origin + '/trips/portugal-sample/bookings/new')
-  const name = page.getByLabel('Display Name')
+  const name = page.getByLabel('Name', { exact: true })
   await name.fill('Lisbon walking tour')
   const other = await context.newPage()
   await other.goto(origin + '/settings')

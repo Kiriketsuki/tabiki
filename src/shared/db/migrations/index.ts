@@ -7,6 +7,7 @@ import { budgetTablesMigration } from './005-budget-tables'
 import { daysUniqueDayNumberMigration } from './006-days-unique-day-number'
 import { removeRowsWithoutParentMigration } from './007-remove-rows-without-parent'
 import { planSnapshotsMigration } from './008-plan-snapshots'
+import { sharesTableMigration } from './009-shares-table'
 import { tripDateMigration } from './011-trip-date'
 
 export const migrations: readonly Migration[] = [
@@ -18,5 +19,6 @@ export const migrations: readonly Migration[] = [
   daysUniqueDayNumberMigration,
   removeRowsWithoutParentMigration,
   planSnapshotsMigration,
+  sharesTableMigration,
   tripDateMigration,
 ]

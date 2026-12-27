@@ -110,9 +110,9 @@ describe('PinBottomSheet', () => {
     expect(wrapper.text()).toContain('Day 1 · Tokyo')
     expect(wrapper.text()).toContain('sightseeing')
     expect(wrapper.text()).toContain('Senso-ji Temple')
-    expect(wrapper.text()).toContain('Place ID: place-123')
+    expect(wrapper.text()).not.toContain('place-123')
 
-    await wrapper.get('button[aria-label="Close pin details"]').trigger('click')
+    await wrapper.get('button[aria-label="Close"]').trigger('click')
     expect(wrapper.emitted('close')).toEqual([[]])
   })
 
@@ -129,14 +129,14 @@ describe('PinBottomSheet', () => {
       },
     })
 
-    expect(wrapper.text()).toContain('POI Details')
+    expect(wrapper.text()).toContain('Result of your search')
     expect(wrapper.text()).toContain('Ichiran Ramen')
     expect(wrapper.text()).toContain('8.5')
     expect(wrapper.text()).toContain('Open now')
     expect(wrapper.text()).toContain('Go early before the queue builds.')
 
     await wrapper
-      .get('button[aria-label="Add to Day 1 · Tokyo"]')
+      .get('button[aria-label="Add to day 1 · Tokyo"]')
       .trigger('click')
 
     expect(wrapper.emitted('add-to-day')).toEqual([[day.id]])

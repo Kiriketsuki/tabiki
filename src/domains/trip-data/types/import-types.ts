@@ -62,6 +62,8 @@ export interface ImportValidation {
 export interface FileCopy {
   /** The first path with a file wins. */
   readonly from: readonly string[]
+  /** The paths of `from` that this trip already saved on this device. */
+  readonly saved: readonly string[]
   readonly to: string
   readonly filename: string
 }

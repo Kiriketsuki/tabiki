@@ -24,7 +24,14 @@ export type Share = LiveShare | StoppedShare
 /** The phone keeps this and never the password. It must stay out of each export. */
 export interface PlannerSession {
   readonly plannerId: string
+  /** The screen names it when another person signed in. */
+  readonly email: string
   readonly refreshToken: string
+  /**
+   * Names one sign-in. A renewal keeps it, and each new sign-in gets a new one. The
+   * server can give the same refresh token to two sign-ins of one planner.
+   */
+  readonly signInId: string
 }
 
 export type ShareStoreReason =
@@ -35,6 +42,7 @@ export type ShareStoreReason =
   | 'wrong-password'
   | 'sign-in-needed'
   | 'too-large'
+  | 'cancelled'
 
 const MESSAGES: Readonly<Record<ShareStoreReason, string>> = {
   offline: 'Tabiki cannot reach the server. Check the signal and try again.',
@@ -43,8 +51,9 @@ const MESSAGES: Readonly<Record<ShareStoreReason, string>> = {
     'The server did not confirm this change. The group can still see the old version.',
   refused: 'The server refused this change.',
   'wrong-password': 'The email address or the password is wrong.',
-  'sign-in-needed': 'Sign in again to publish.',
+  'sign-in-needed': 'Sign in again. The server does not know this phone.',
   'too-large': 'This trip is too large to share.',
+  cancelled: 'A newer change replaced this one.',
 }
 
 export class ShareStoreError extends Error {
@@ -52,6 +61,17 @@ export class ShareStoreError extends Error {
     super(MESSAGES[reason])
     this.name = 'ShareStoreError'
   }
+}
+
+export interface PutGuard {
+  /** Cancels the request, also while it runs. */
+  readonly signal?: AbortSignal
+  /**
+   * Decides at the last moment, after each renewal of the sign-in. It calls `send` when
+   * the bytes may leave the phone. If it throws, they stay, and the caller gets that
+   * error. `send` starts the request at once and does not wait for the answer.
+   */
+  readonly leave?: (send: () => void) => Promise<void>
 }
 
 /**
@@ -76,5 +96,6 @@ export interface ShareStore {
     session: PlannerSession,
     shareId: string,
     share: Share,
+    guard?: PutGuard,
   ): Promise<PlannerSession>
 }

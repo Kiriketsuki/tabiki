@@ -58,7 +58,12 @@ function groups(data: TripBackup) {
     bookings: group('booking', data.bookings, (row) => [row.id, row.name]),
     booking_attachments: group(
       'attachment',
-      data.booking_attachments,
+      // A restore may choose new paths. changedFiles checks the bytes at each path.
+      data.booking_attachments.map((file) => ({
+        ...file,
+        file_path: undefined,
+        thumbnail_path: undefined,
+      })),
       (row) => [row.id, row.filename],
     ),
     pins: group('saved place', data.pins, (row) => [
@@ -124,6 +129,8 @@ export interface RestoreQuestion {
   backup: string
   position: number
   total: number
+  /** Another window changed the trip after the person answered. */
+  isRepeat: boolean
   sections: ComparisonSection[]
 }
 
@@ -149,6 +156,18 @@ function compare(
     if (!local.rows.has(id)) added.push(row.name)
   }
   return { removed, different, added }
+}
+
+/** Compares all parts of two trips. The app computes the routes by itself. */
+export function hasSameContent(a: TripBackup, b: TripBackup): boolean {
+  const before = groups(a)
+  const after = groups(b)
+  return (Object.keys(before) as (keyof TripBackup)[])
+    .filter((key) => key !== 'routes')
+    .every((key) => {
+      const { removed, different, added } = compare(before[key], after[key])
+      return removed.length + different.length + added.length === 0
+    })
 }
 
 export function replacementQuestion(

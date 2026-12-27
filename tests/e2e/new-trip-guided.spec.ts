@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { stubPlaceServer } from '@test/helpers/place-server'
 import { readSeededTables } from '@test/helpers/seeded-db'
 import { test } from './fixtures'
 
@@ -15,15 +16,7 @@ async function stubMapAndPoiRequests(page: Page): Promise<void> {
       })
     },
   )
-  await page.route(
-    'https://overpass-api.de/api/interpreter**',
-    async (route) => {
-      await route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({ elements: [] }),
-      })
-    },
-  )
+  await stubPlaceServer(page, [])
 }
 
 async function setBaseCurrency(page: Page, currency: string): Promise<void> {
@@ -63,6 +56,9 @@ async function createSameDayTrip(page: Page): Promise<string> {
 }
 
 test.describe('F10.2/F10.3 new-trip guided flow', () => {
+  // In WebKit, a request passes the service worker and misses the made-up answer.
+  test.use({ serviceWorkers: 'block' })
+
   test('completes the cold-cache planning walkthrough without remounting the map', async ({
     emptyPage: page,
   }) => {
@@ -96,7 +92,7 @@ test.describe('F10.2/F10.3 new-trip guided flow', () => {
     await expect(page.locator('.day-list__entry--highlighted')).toHaveCount(1)
 
     const firstDropPrompt = page.getByText(
-      'Tap anywhere to drop your first destination.',
+      'Tap the map to add your first place.',
     )
     await expect(firstDropPrompt).toBeVisible()
     const promptBox = await firstDropPrompt.boundingBox()
@@ -200,17 +196,15 @@ test.describe('F10.2/F10.3 new-trip guided flow', () => {
     expect(afterDrag.height - beforeDrag.height).toBeGreaterThan(75)
     expect(afterDrag.height - beforeDrag.height).toBeLessThan(100)
 
-    await page
-      .getByRole('button', { name: 'Open map layers and POI search' })
-      .click()
+    await page.getByRole('button', { name: 'Find a place' }).click()
     const tools = page.getByRole('region', {
-      name: 'Map layers and POI search',
+      name: 'Find a place',
     })
     await expect(tools).toBeVisible()
     await tools.getByTestId('map-layer-control-category').selectOption('food')
     await tools.getByRole('button', { name: 'Search', exact: true }).click()
     await expect(tools.getByText('No places found.')).toBeVisible()
-    await tools.getByRole('button', { name: 'Collapse map tools' }).click()
+    await tools.getByRole('button', { name: 'Close' }).click()
 
     const scrubber = page.locator('.plan-tab__scrubber')
     await scrubber.locator('.plan-tab__scrubber-toggle').click()
@@ -230,9 +224,9 @@ test.describe('F10.2/F10.3 new-trip guided flow', () => {
     await page.getByRole('tab', { name: /^bookings$/i }).click()
     await page.getByRole('button', { name: 'Add booking' }).click()
     await expect(page).toHaveURL(/\/bookings\/new$/)
-    await expect(
-      page.getByRole('textbox', { name: 'Cost Currency' }),
-    ).toHaveValue('SGD')
+    await expect(page.getByRole('textbox', { name: 'Currency' })).toHaveValue(
+      'SGD',
+    )
     await page.getByRole('link', { name: 'Back to bookings' }).click()
     await expect(
       page.getByRole('tab', { name: /^bookings$/i }),

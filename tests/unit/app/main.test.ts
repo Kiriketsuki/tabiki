@@ -58,6 +58,9 @@ vi.mock('@/domains/trip/repositories/TripRepository', () => ({
   })),
 }))
 
+const startSharing = vi.fn()
+vi.mock('@/domains/sharing/sharing', () => ({ startSharing }))
+
 describe('main.ts', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -88,6 +91,7 @@ describe('main.ts', () => {
     expect(mockApp.mount).toHaveBeenCalledWith('#app')
     expect(startTheme).toHaveBeenCalledBefore(mockApp.mount)
     expect(openOnToday).toHaveBeenCalledBefore(mockApp.mount)
+    await vi.waitFor(() => expect(startSharing).toHaveBeenCalledTimes(1))
   })
 
   it('watches the page files before the router opens the first page', async () => {

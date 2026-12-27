@@ -66,6 +66,10 @@ const panel = ref<InstanceType<typeof DeleteTripPanel>>()
 const deleteButton = ref<HTMLButtonElement>()
 
 const planChoice = ref<'move' | 'stay' | null>(null)
+const needsChoice = ref(false)
+const startField = ref<InstanceType<typeof DateField>>()
+const endField = ref<InstanceType<typeof DateField>>()
+const firstChoice = ref<HTMLInputElement>()
 
 const isEditMode = computed(() => props.mode === 'edit')
 const modalTitle = computed(() => (isEditMode.value ? 'Edit trip' : 'New trip'))
@@ -95,6 +99,7 @@ watch(
       submitting.value = false
       question.value = undefined
       planChoice.value = null
+      needsChoice.value = false
     }
   },
   { immediate: true },
@@ -114,6 +119,18 @@ const movedBy = computed(() => {
   return isSameLength || isApart ? start : 0
 })
 
+// An answer belongs to the dates that the person saw. A save reads the dates and
+// checks the answer in one step, so the old answer must go at once and not with the
+// next update of the page.
+watch(
+  [startDate, endDate],
+  () => {
+    planChoice.value = null
+    needsChoice.value = false
+  },
+  { flush: 'sync' },
+)
+
 const moveQuestion = computed(() => {
   const count = Math.abs(movedBy.value)
   const days = count === 1 ? '1 day' : `${count} days`
@@ -129,13 +146,6 @@ watch(
   },
 )
 
-const isValid = computed(() => {
-  if (name.value.trim().length === 0) return false
-  if (!startDate.value || !endDate.value) return false
-  if (movedBy.value !== 0 && planChoice.value === null) return false
-  return endDate.value >= startDate.value
-})
-
 function close(): void {
   if (submitting.value || deleting.value) return
   if (panel.value?.removed) return emit('deleted')
@@ -147,8 +157,27 @@ function close(): void {
   emit('close')
 }
 
-function confirm(): void {
-  if (!isValid.value || submitting.value) return
+/**
+ * Reads both dates at the moment of the save, so the trip gets what the person
+ * sees. A field with a wrong date shows its own message and stops the save.
+ */
+function readDates(): boolean {
+  const start = startField.value?.commit()
+  const end = endField.value?.commit(start ?? undefined)
+  if (start && end) return true
+  const wrongField = start ? endField.value : startField.value
+  wrongField?.focus()
+  return false
+}
+
+async function confirm(): Promise<void> {
+  if (submitting.value || !name.value.trim() || !readDates()) return
+  if (movedBy.value !== 0 && planChoice.value === null) {
+    needsChoice.value = true
+    await nextTick()
+    firstChoice.value?.focus()
+    return
+  }
   submitting.value = true
   emit('submit', {
     name: name.value.trim(),
@@ -210,7 +239,11 @@ function confirm(): void {
               {{ errorMessage }}
             </p>
 
-            <form class="new-trip-modal__form" @submit.prevent="confirm">
+            <form
+              class="new-trip-modal__form"
+              novalidate
+              @submit.prevent="confirm"
+            >
               <label class="new-trip-modal__field">
                 <span class="new-trip-modal__label">Name</span>
                 <input
@@ -224,14 +257,32 @@ function confirm(): void {
               </label>
 
               <div class="new-trip-modal__row">
-                <label class="new-trip-modal__field">
-                  <span class="new-trip-modal__label">Start</span>
-                  <DateField v-model="startDate" required />
-                </label>
-                <label class="new-trip-modal__field">
-                  <span class="new-trip-modal__label">End</span>
-                  <DateField v-model="endDate" :min="startDate" required />
-                </label>
+                <!-- A label around the whole field also reads the calendar. -->
+                <div class="new-trip-modal__field">
+                  <label class="new-trip-modal__label" for="trip-start">
+                    Start
+                  </label>
+                  <DateField
+                    ref="startField"
+                    v-model="startDate"
+                    input-id="trip-start"
+                    label="Start"
+                    required
+                  />
+                </div>
+                <div class="new-trip-modal__field">
+                  <label class="new-trip-modal__label" for="trip-end">
+                    End
+                  </label>
+                  <DateField
+                    ref="endField"
+                    v-model="endDate"
+                    input-id="trip-end"
+                    label="End"
+                    :min="startDate"
+                    required
+                  />
+                </div>
               </div>
 
               <fieldset v-if="movedBy !== 0" class="new-trip-modal__choice">
@@ -239,13 +290,25 @@ function confirm(): void {
                   {{ moveQuestion }}
                 </legend>
                 <label class="new-trip-modal__option">
-                  <input v-model="planChoice" type="radio" value="move" />
+                  <input
+                    ref="firstChoice"
+                    v-model="planChoice"
+                    type="radio"
+                    value="move"
+                  />
                   <span>Move all stops with the trip</span>
                 </label>
                 <label class="new-trip-modal__option">
                   <input v-model="planChoice" type="radio" value="stay" />
                   <span>Keep each stop on its date</span>
                 </label>
+                <p
+                  v-if="needsChoice && planChoice === null"
+                  class="new-trip-modal__error"
+                  role="alert"
+                >
+                  Choose what happens with your stops. Then save again.
+                </p>
                 <p class="new-trip-modal__hint">
                   Your bookings keep their own dates.
                 </p>
@@ -263,7 +326,7 @@ function confirm(): void {
                 <button
                   type="submit"
                   class="new-trip-modal__btn new-trip-modal__btn--primary"
-                  :disabled="!isValid || submitting"
+                  :disabled="!name.trim() || submitting"
                 >
                   {{ submitting ? submittingLabel : submitLabel }}
                 </button>

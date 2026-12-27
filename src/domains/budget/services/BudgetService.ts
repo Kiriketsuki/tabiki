@@ -1,3 +1,4 @@
+import { PlainError } from '@/domains/trip-data/services/plain-error'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import type { BudgetPlanRepository } from '@/domains/budget/repositories/BudgetPlanRepository'
 import type { BudgetCategoryRepository } from '@/domains/budget/repositories/BudgetCategoryRepository'
@@ -293,7 +294,7 @@ export class BudgetService {
       homeCurrency,
     )
     if (missing) {
-      throw new Error(
+      throw new PlainError(
         `Tabiki has no exchange rate for ${toCurrencyCode(from)}. Write the amount in ${toCurrencyCode(homeCurrency)}, or try again with a signal.`,
       )
     }
