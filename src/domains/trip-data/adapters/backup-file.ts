@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { localDate, phoneTimeZone } from '@/shared/clock'
 import { isStorageFull } from '@/shared/db/storage-full'
 import { downloadZip } from './zip-adapter'
 
@@ -63,7 +64,7 @@ export async function saveBackup(
   scope: 'all' | 'trip' = 'all',
 ) {
   const now = new Date()
-  const filename = `tabiki-${scope === 'trip' ? 'trip-' : ''}${now.toISOString().slice(0, 10)}.zip`
+  const filename = `tabiki-${scope === 'trip' ? 'trip-' : ''}${localDate(now, phoneTimeZone())}.zip`
   const file = new File([bytes as Uint8Array<ArrayBuffer>], filename, {
     type: 'application/zip',
   })
