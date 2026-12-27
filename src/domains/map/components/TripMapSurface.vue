@@ -1022,45 +1022,50 @@ usePoiLayer({
     />
 
     <div
-      class="trip-map-surface__frame"
-      :class="{ 'trip-map-surface__frame--covered': isCovered }"
+      class="trip-map-surface__sheet"
       :style="{ bottom: `${props.sheetHeightPx}px` }"
     >
-      <Teleport :to="marginTarget" :disabled="!marginTarget">
-        <MapMargin
-          class="trip-map-surface__margin"
-          :class="{ 'trip-map-surface__margin--below': !marginTarget }"
-          :map="mapInstance"
-          @height="emit('marginHeight', $event)"
-        />
+      <Teleport :to="messagesTarget" :disabled="!messagesTarget">
+        <div class="trip-map-surface__messages">
+          <div
+            v-if="pinDropActive"
+            class="trip-map-surface__message"
+            role="status"
+            aria-live="polite"
+          >
+            <span>Tap the map to add your first place</span>
+            <PaperButton
+              kind="quiet"
+              aria-label="Cancel"
+              @click="emit('cancelPinDrop')"
+            >
+              <FieldIcon name="close" /> Cancel
+            </PaperButton>
+          </div>
+          <div
+            v-if="messages.length > 0 && !isCardOpen"
+            class="trip-map-surface__message"
+          >
+            <p v-for="message in messages" :key="message.title">
+              <strong>{{ message.title }}</strong> {{ message.text }}
+            </p>
+          </div>
+        </div>
       </Teleport>
+      <div
+        class="trip-map-surface__frame"
+        :class="{ 'trip-map-surface__frame--covered': isCovered }"
+      >
+        <Teleport :to="marginTarget" :disabled="!marginTarget">
+          <MapMargin
+            class="trip-map-surface__margin"
+            :class="{ 'trip-map-surface__margin--below': !marginTarget }"
+            :map="mapInstance"
+            @height="emit('marginHeight', $event)"
+          />
+        </Teleport>
+      </div>
     </div>
-
-    <Teleport :to="messagesTarget" :disabled="!messagesTarget">
-      <div
-        v-if="pinDropActive"
-        class="trip-map-surface__message"
-        role="status"
-        aria-live="polite"
-      >
-        <span>Tap the map to add your first place</span>
-        <PaperButton
-          kind="quiet"
-          aria-label="Cancel"
-          @click="emit('cancelPinDrop')"
-        >
-          <FieldIcon name="close" /> Cancel
-        </PaperButton>
-      </div>
-      <div
-        v-if="messages.length > 0 && !isCardOpen"
-        class="trip-map-surface__message"
-      >
-        <p v-for="message in messages" :key="message.title">
-          <strong>{{ message.title }}</strong> {{ message.text }}
-        </p>
-      </div>
-    </Teleport>
 
     <Teleport :to="toolsTarget" :disabled="!toolsTarget">
       <div
@@ -1164,11 +1169,19 @@ usePoiLayer({
 }
 
 /* The double line of a printed map. The map lies inside it. */
-.trip-map-surface__frame {
+.trip-map-surface__sheet {
   position: absolute;
   inset: 0;
-  border: var(--paper-frame);
+  display: flex;
+  flex-direction: column;
   pointer-events: none;
+}
+
+.trip-map-surface__frame {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border: var(--paper-frame);
 }
 
 .trip-map-surface__frame::before,
@@ -1205,12 +1218,19 @@ usePoiLayer({
   padding-inline-start: calc(var(--paper-hit) + var(--paper-gap));
 }
 
+/* The messages stand above the frame and take their line from the map. */
+.trip-map-surface__messages {
+  flex: none;
+  background: var(--paper-bg);
+  pointer-events: auto;
+}
+
 .trip-map-surface__message {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 var(--paper-margin);
-  padding: var(--paper-unit) var(--paper-margin);
+  padding-block: var(--paper-unit);
   font: var(--paper-small);
 }
 

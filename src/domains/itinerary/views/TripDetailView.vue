@@ -1002,7 +1002,6 @@ const handleEditSubmit = async ({
           {{ tripRangeLabel }}
         </p>
       </header>
-      <div ref="toolsEl" class="trip-detail__tools" />
       <TripMapSave
         v-if="context.fullTrip"
         :key="context.trip.id"
@@ -1015,6 +1014,7 @@ const handleEditSubmit = async ({
         :count="unscheduledPins.length"
         @click="handleOpenUnscheduled"
       />
+      <div ref="toolsEl" class="trip-detail__tools" />
     </div>
     <div ref="messagesEl" class="trip-detail__map-messages" />
 
@@ -1071,7 +1071,7 @@ const handleEditSubmit = async ({
           :is-strip="stripSpace !== null"
           :is-covered="!stripSpace && isMapCovered"
           :tools-target="toolsEl"
-          :messages-target="messagesEl"
+          :messages-target="stripSpace && messagesEl"
           :margin-target="stripSpace?.margin"
           :guided-drop-enabled="guidedDropEnabled"
           :show-first-run-overlay="showFirstRunOverlay"
@@ -1355,6 +1355,7 @@ const handleEditSubmit = async ({
 
 .trip-detail__map-messages {
   flex: none;
+  padding-inline: var(--paper-margin);
 }
 
 .trip-detail__loading,

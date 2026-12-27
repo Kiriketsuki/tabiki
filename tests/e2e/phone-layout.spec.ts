@@ -247,12 +247,14 @@ for (const viewport of PHONES) {
       seededPage,
     }) => {
       await seededPage.goto('/trips/japan-2026')
-      const margin = await seededPage.locator('.map-margin').boundingBox()
-      const sheet = await seededPage
-        .getByRole('region', { name: 'Plan and bookings' })
-        .boundingBox()
-      if (!margin || !sheet) throw new Error('A part has no dimensions')
-      expect(margin.y + margin.height).toBeLessThanOrEqual(sheet.y + 1)
+      await expect(async () => {
+        const margin = await seededPage.locator('.map-margin').boundingBox()
+        const sheet = await seededPage
+          .getByRole('region', { name: 'Plan and bookings' })
+          .boundingBox()
+        if (!margin || !sheet) throw new Error('A part has no dimensions')
+        expect(margin.y + margin.height).toBeLessThanOrEqual(sheet.y + 1)
+      }).toPass({ timeout: 5000 })
       const handle = seededPage.getByRole('slider', {
         name: 'Drag to change the height',
       })

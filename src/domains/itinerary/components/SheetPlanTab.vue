@@ -144,6 +144,30 @@ function showNextStopOf(day: HTMLElement): void {
     behavior: 'instant',
   })
 }
+const PERSON_ACTS = ['pointerdown', 'wheel', 'keydown'] as const
+let stopFollowing = () => {}
+onBeforeUnmount(() => stopFollowing())
+
+/** The title, the save line and the handwriting come later and move the list. */
+function keepNextStopInSight(day: HTMLElement): void {
+  stopFollowing()
+  showNextStopOf(day)
+  const page = pageOf(day)
+  if (!page || typeof ResizeObserver === 'undefined') return
+
+  const observer = new ResizeObserver(() => showNextStopOf(day))
+  observer.observe(page)
+  observer.observe(day)
+  // From the first act on, the person decides what is in sight.
+  stopFollowing = () => {
+    observer.disconnect()
+    for (const act of PERSON_ACTS)
+      window.removeEventListener(act, stopFollowing)
+  }
+  for (const act of PERSON_ACTS)
+    window.addEventListener(act, stopFollowing, { passive: true })
+}
+
 watch(
   () => props.openDayId,
   async (dayId) => {
@@ -151,13 +175,7 @@ watch(
     expand(dayId)
     await showDay(dayId)
     const day = dayElement(dayId)
-    if (!day) return
-    showNextStopOf(day)
-    // The handwriting comes later and can give the heading one more line.
-    const page = pageOf(day)
-    const top = page?.scrollTop
-    await document.fonts?.ready
-    if (day.isConnected && page?.scrollTop === top) showNextStopOf(day)
+    if (day) keepNextStopInSight(day)
   },
   { immediate: true, flush: 'post' },
 )

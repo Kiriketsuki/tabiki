@@ -200,7 +200,14 @@ test('the compass and the zoom buttons save a position', async ({ page }) => {
   await importSample(page)
   await restingCamera(page)
 
-  await page.getByTitle('Turn the map to north').click()
+  // The arrow shows only on a turned map. The turn saves a position too.
+  const north = page.getByTitle('Turn the map to north')
+  await expect(north).toBeHidden()
+  await page.locator('.maplibregl-canvas').focus()
+  await page.keyboard.press('Shift+ArrowRight')
+  await restingCamera(page)
+  await page.evaluate((key) => localStorage.removeItem(key), VIEWPORT_KEY)
+  await north.click()
   await expect.poll(() => savedPosition(page)).not.toBeNull()
 
   await page.evaluate((key) => localStorage.removeItem(key), VIEWPORT_KEY)
