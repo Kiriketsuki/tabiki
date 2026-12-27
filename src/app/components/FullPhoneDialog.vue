@@ -26,13 +26,16 @@ function open() {
 
 async function loadMaps() {
   try {
-    const { savedMaps } = await import('@/domains/map/services/saved-map')
+    const [{ savedMaps }, { format }] = await Promise.all([
+      import('@/domains/map/services/saved-map'),
+      import('date-fns'),
+    ])
     const maps = await savedMaps()
     const trips = db && new TripRepository(db)
     choices.value = await Promise.all(
       maps.map(async (map) => {
         const trip = await trips?.findById(map.trip).catch(() => null)
-        const date = new Date(map.savedAt).toLocaleDateString()
+        const date = format(new Date(map.savedAt), 'EEE d MMM yyyy')
         return { map, label: (trip?.name ?? 'Saved map') + ' · ' + date }
       }),
     )
