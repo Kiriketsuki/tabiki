@@ -71,7 +71,6 @@ function resetImport(): void {
 function onInputSubmit(data: Map<string, string>): void {
   resetImport()
   flow.setInputData(data)
-  if (existsBySlug) void flow.checkAgainstSaved(existsBySlug)
   // processInput() is called inside setInputData; on success, step advances to 2
 }
 

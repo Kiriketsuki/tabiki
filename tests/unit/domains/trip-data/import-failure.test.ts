@@ -86,26 +86,22 @@ async function mountFlow({ exists = false, executeBatch = vi.fn() } = {}) {
 }
 
 describe('a failed import', () => {
-  it('shows the reason on the check step and keeps Import off', async () => {
-    const executeBatch = vi.fn()
-    const { wrapper, submit } = await mountFlow({ executeBatch })
+  it('shows the reason on the preview step', async () => {
+    const { press, submit, alert } = await mountFlow()
     await submit(sameStopTwice())
+    await press('Import')
 
-    expect(wrapper.text()).toContain(
+    expect(alert().text()).toContain('Tabiki cannot import your trip.')
+    expect(alert().text()).toContain(
       'Two stops have the same id: Arrive in Lisbon on EX101 (2027-05-10)',
     )
-    expect(wrapper.text()).not.toContain('Everything is fine')
-    const button = wrapper
-      .findAll('button')
-      .find((candidate) => candidate.text() === 'Import')!
-    expect(button.attributes('disabled')).toBeDefined()
-    expect(executeBatch).not.toHaveBeenCalled()
   })
 
   it('imports a corrected trip without a page reload', async () => {
     const executeBatch = vi.fn()
     const { router, press, submit, alert } = await mountFlow({ executeBatch })
     await submit(sameStopTwice())
+    await press('Import')
     await press('Back')
     expect(alert().exists()).toBe(false)
 

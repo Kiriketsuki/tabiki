@@ -100,13 +100,16 @@ describe('a coordinate in the list of destinations', () => {
     expect(stored()).toBe(value)
   })
 
-  it('says so when the text is not a number', async () => {
+  it('says so when the text is not a number, and keeps the number', async () => {
     const { wrapper, field, type, stored } = mountList()
+    await type('-9.14')
+    await field.trigger('change')
 
     await type('nine')
     await field.trigger('change')
 
-    expect(stored()).toBe(0)
+    // 0 is a real place in the ocean, so a wrong text never becomes 0.
+    expect(stored()).toBe(-9.14)
     expect(field.attributes('aria-invalid')).toBe('true')
     expect(wrapper.text()).toContain('Type a number')
   })

@@ -318,7 +318,8 @@ function leaveCoordinate(index: number, axis: Axis): void {
   const key = `${index}:${axis}`
   const value = readCoordinate(typed.value[key])
   wrong.value[key] = value === null
-  updateDest(index, { [axis]: value ?? 0 })
+  // A wrong text keeps the number from before. 0 is a real place.
+  if (value !== null) updateDest(index, { [axis]: value })
 }
 
 function removeDestination(index: number): void {

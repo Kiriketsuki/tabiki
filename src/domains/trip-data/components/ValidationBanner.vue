@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { ref, computed, watch } from 'vue'
+import { ref, computed } from 'vue'
 import type { ValidationIssue } from '@/lib/trkip-format'
 
 interface Props {
@@ -10,15 +10,6 @@ interface Props {
 
 const props = defineProps<Props>()
 const expanded = ref(false)
-
-// An error stops the import, so the person sees it without a tap.
-watch(
-  () => props.errors.length,
-  (count) => {
-    if (count > 0) expanded.value = true
-  },
-  { immediate: true },
-)
 
 const state = computed<'success' | 'warning' | 'error'>(() => {
   if (props.errors.length > 0) return 'error'
