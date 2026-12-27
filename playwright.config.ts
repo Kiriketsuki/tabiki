@@ -1,5 +1,21 @@
 import { defineConfig, devices } from '@playwright/test'
 
+/** Import, edit, a save that stops, a load without a signal, Today and backup. */
+const FIREFOX_WALK = [
+  'import-on-a-phone',
+  'keep-fields',
+  'close-during-save',
+  'save-safety',
+  'app-copy',
+  'page-files',
+  'save-trip-map',
+  'pdf-ticket',
+  'today-screen',
+  'quick-changes',
+  'backup-dialog',
+  'keep-transfer-fields',
+].map((name) => `**/${name}.spec.ts`)
+
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: true,
@@ -16,6 +32,20 @@ export default defineConfig({
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      // The main walk of a traveller, on a large phone with Firefox.
+      name: 'firefox',
+      testMatch: FIREFOX_WALK,
+      timeout: 60_000,
+      use: {
+        browserName: 'firefox',
+        viewport: { width: 565, height: 1030 },
+        hasTouch: true,
+        // A headless Firefox has no WebGL on GitHub, so the map needs a screen.
+        headless: !process.env.CI,
+        launchOptions: { firefoxUserPrefs: { 'webgl.force-enabled': true } },
+      },
     },
   ],
   webServer: {

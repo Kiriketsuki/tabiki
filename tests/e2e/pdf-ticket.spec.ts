@@ -413,6 +413,8 @@ test('gets the font maps of 30 tickets before it says Ready for flight mode', as
     timeout: 30_000,
   })
 
+  // With a route, Firefox in Playwright skips the service worker.
+  await page.unrouteAll()
   await context.setOffline(true)
   await page.goto('/trips/portugal-sample/bookings/sample-hotel-porto')
   await page.getByRole('button', { name: 'Open japan-30.pdf' }).click()
