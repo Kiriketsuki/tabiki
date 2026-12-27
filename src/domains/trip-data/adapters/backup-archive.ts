@@ -1,3 +1,4 @@
+import { fromStoredPoint, toStoredPoint } from '@/shared/point'
 import { isStorageFull } from '@/shared/db/storage-full'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import type { PersistedExchangeRateCache } from '@/domains/budget/models/persisted'
@@ -150,7 +151,15 @@ async function packTrip(
   for (const [name, content] of result.files)
     files[folder + name] = strToU8(content)
   // The readable export makes new IDs. It has no routes and no timestamps.
-  await add(folder + 'records.json', strToU8(JSON.stringify(data, null, 2)))
+  // An older version needs the coordinates of each destination in the records.
+  const records = {
+    ...data,
+    destinations: data.destinations.map((destination) => ({
+      ...destination,
+      ...toStoredPoint(destination),
+    })),
+  }
+  await add(folder + 'records.json', strToU8(JSON.stringify(records, null, 2)))
   return { files, checksums }
 }
 
@@ -234,10 +243,17 @@ export async function unpackBackup(archive: Uint8Array) {
   const hashes = new Map<string, string>()
   for (const id of manifest.trips) {
     const folder = id + '.trkip/'
-    const data: TripBackup = JSON.parse(
+    const records: TripBackup = JSON.parse(
       strFromU8(await verified(folder + 'records.json')),
     )
-    checkTrip(data, id)
+    checkTrip(records, id)
+    const data = {
+      ...records,
+      destinations: records.destinations.map(({ lat, lng, ...rest }) => ({
+        ...rest,
+        ...fromStoredPoint(toStoredPoint({ lat, lng })),
+      })),
+    }
     for (const file of data.booking_attachments) {
       for (const path of [file.file_path, file.thumbnail_path]) {
         if (!path) continue

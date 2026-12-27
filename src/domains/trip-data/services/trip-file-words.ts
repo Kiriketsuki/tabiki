@@ -77,6 +77,9 @@ function wrongType(issue: ValidationIssue, { file, field }: Place): string {
   if (field === 'status') {
     return `Tabiki does not know the stage "${String(issue.value)}" of the trip.`
   }
+  if (field === 'destinations.lat' || field === 'destinations.lng') {
+    return `The ${NAMES[field]} must be a number.`
+  }
   return `Tabiki cannot read ${UNREADABLE[field] ?? `the line "${field}"`}.`
 }
 

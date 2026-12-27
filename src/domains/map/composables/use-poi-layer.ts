@@ -1,3 +1,4 @@
+import { isPoint } from '@/shared/point'
 import {
   computed,
   onScopeDispose,
@@ -61,19 +62,13 @@ interface PoiFeature {
 const DEFAULT_SOURCE_ID = 'trkip-poi-pins'
 const DEFAULT_LABEL_LAYER_ID = 'trkip-poi-pins-label'
 
-function isFiniteCoordinate(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value)
-}
-
 function hasCoordinates(pin: PersistedPin): pin is PersistedPin & {
   readonly location: PersistedPin['location'] & {
     readonly lat: number
     readonly lng: number
   }
 } {
-  return (
-    isFiniteCoordinate(pin.location.lat) && isFiniteCoordinate(pin.location.lng)
-  )
+  return isPoint(pin.location)
 }
 
 function getPinColour(pin: PersistedPin): string {
