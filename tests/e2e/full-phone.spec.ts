@@ -141,12 +141,13 @@ test('offers to remove only a saved map and keeps the new booking open', async (
     )
   expect(await saved()).toHaveLength(1)
   await dialog.getByRole('button', { name: 'Remove map' }).click()
-  await expect(dialog).toContainText('Map removed')
+  const result = page.getByRole('dialog', { name: 'Saved map' })
+  await expect(result).toContainText('Map removed')
   expect(await saved()).toHaveLength(0)
   expect(await sql(page, 'SELECT name FROM trips')).toEqual([
     { name: 'Portugal Sample' },
   ])
-  await dialog.getByRole('button', { name: 'Back' }).click()
+  await result.getByRole('button', { name: 'Back' }).click()
   await expect(name).toHaveValue('Lisbon walking tour')
   expect(
     await sql(
