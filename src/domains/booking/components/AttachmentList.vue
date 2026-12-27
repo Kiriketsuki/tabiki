@@ -153,7 +153,7 @@ async function open(attachment: PersistedBookingAttachment) {
           class="w-full bg-card"
           :class="
             opened.pdf
-              ? 'flex h-dvh flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]'
+              ? 'flex h-dvh flex-col pt-[env(safe-area-inset-top)] pb-(--safe-bottom)'
               : 'max-w-2xl rounded-xl p-4'
           "
         >
