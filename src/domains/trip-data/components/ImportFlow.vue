@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { FULL_MESSAGE } from '@/shared/db/storage-full'
+import { askToKeepTrips } from '@/shared/db/persistent-storage'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, inject, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -89,6 +90,7 @@ const missingFiles = ref<readonly string[]>([])
 async function finishImport(): Promise<void> {
   const result = importStore.importResult
   if (importStore.phase !== 'done' || result?.status !== 'success') return
+  void askToKeepTrips()
   if (missingFiles.value.length === 0 && result.missingFiles?.length) {
     missingFiles.value = result.missingFiles
     return

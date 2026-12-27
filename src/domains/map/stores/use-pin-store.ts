@@ -190,12 +190,12 @@ function chooseLabel(pin: PersistedPin): string {
     pin.poi_data?.name?.trim() ||
     pin.location.name?.trim() ||
     pin.location.address?.trim() ||
-    'POI'
+    'Place'
   )
 }
 
 function chooseLocationName(pin: PersistedPin): string {
-  return pin.location.name?.trim() || pin.poi_data?.name || 'POI'
+  return pin.location.name?.trim() || pin.poi_data?.name || 'Place'
 }
 
 export function createPinStore(deps: PinStoreDependencies = {}): PinStoreApi {

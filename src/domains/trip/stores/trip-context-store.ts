@@ -1,4 +1,4 @@
-import { saveError } from '@/shared/db/storage-full'
+import { plainReason } from '@/domains/trip-data/services/plain-error'
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 import { logger } from '@/shared/logger'
@@ -176,7 +176,7 @@ export const useTripContextStore = defineStore('trip-context', () => {
       const result = await updateFn(updatedTrip)
       fullTrip.value = { ...fullTrip.value, trip: result }
     } catch (e: unknown) {
-      error.value = saveError(e, 'Tabiki could not save the trip. Try again.')
+      error.value = plainReason(e, 'Tabiki could not save the trip. Try again.')
       throw e
     }
   }

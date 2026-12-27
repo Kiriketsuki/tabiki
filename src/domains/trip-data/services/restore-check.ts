@@ -1,7 +1,7 @@
 import type { ISqliteAdapter, SqliteReader } from '@/shared/db/SqliteAdapter'
 import type { AttachmentService } from '@/domains/booking/services/AttachmentService'
 import { PlanSnapshotRepository } from '@/domains/today/repositories/PlanSnapshotRepository'
-import { BackupError } from '../adapters/backup-archive'
+import { BackupError, digest } from '../adapters/backup-archive'
 import {
   BackupRepository,
   type TripBackup,
@@ -23,14 +23,20 @@ export interface TripState {
 /** Another window changed a trip, so the restore wrote nothing. */
 export class TripChangedError extends Error {}
 
-async function hashOf(files: Files, path: string): Promise<string> {
+/** The device does not have the file. */
+export const NO_FILE = 'no file'
+
+/** Another error, so a file can be there. The restore must not use its path. */
+const UNREADABLE = 'unreadable'
+
+export async function hashOf(files: Files, path: string): Promise<string> {
   try {
-    const bytes = await (await files.readAttachment(path)).arrayBuffer()
-    const hash = await crypto.subtle.digest('SHA-256', bytes)
-    return Array.from(new Uint8Array(hash)).join()
-  } catch {
+    return await digest(await (await files.readAttachment(path)).arrayBuffer())
+  } catch (error) {
     // The restore replaces a file that nobody can open, as the question says.
-    return 'no file'
+    const isAbsent =
+      error instanceof DOMException && error.name === 'NotFoundError'
+    return isAbsent ? NO_FILE : UNREADABLE
   }
 }
 

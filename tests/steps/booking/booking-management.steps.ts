@@ -34,7 +34,7 @@ const FIELD_LABELS: Record<string, string> = {
   ticket_count: 'Number of tickets',
   special_instructions: 'Good to know',
   restaurant_name: 'Name of the restaurant',
-  reservation_time: 'Time of the table',
+  reservation_time: 'Time',
   party_size: 'Number of people',
   dietary_notes: 'Food wishes',
 }

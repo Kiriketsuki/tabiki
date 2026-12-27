@@ -3,6 +3,7 @@
  *
  * Provides:
  *   - execute()       parameterized query → rows
+ *   - transaction()   queries under one lock → result
  *   - executeBatch()  multiple statements in a single transaction
  *   - getDatabase()   raw db handle (migration runner only)
  *   - init()          initializes wa-sqlite with IDBAtomicVFS
@@ -26,6 +27,8 @@ export type SqliteReader = Pick<ISqliteAdapter, 'execute'>
 export interface ISqliteAdapter {
   init(): Promise<void>
   execute(sql: string, params?: unknown[]): Promise<SqliteAdapterRow[]>
+  /** A reader inside a transaction cannot start another one. */
+  transaction?<T>(run: (db: SqliteReader) => Promise<T>): Promise<T>
   /**
    * The check runs inside the transaction, before the first statement. If it
    * throws, nothing changes. No other tab can write between the check and the end.
@@ -109,17 +112,27 @@ export class SqliteAdapter implements ISqliteAdapter {
     statements: Array<{ sql: string; params?: unknown[] }>,
     check?: (db: SqliteReader) => Promise<void>,
   ): Promise<void> {
+    return this.transaction(async (db) => {
+      await check?.(db)
+      for (const { sql, params = [] } of statements) {
+        await this.#sqlite3.execWithParams(this.#db, sql, params)
+      }
+    })
+  }
+
+  /** Use the supplied reader for all queries so they hold one SQLite lock. */
+  async transaction<T>(run: (db: SqliteReader) => Promise<T>): Promise<T> {
     this.#assertReady()
 
     return this.#enqueue(async () => {
       await this.#sqlite3.exec(this.#db, 'BEGIN')
       try {
         // This read must not wait in the queue, because the queue waits for it.
-        await check?.({ execute: (sql, params) => this.#run(sql, params) })
-        for (const { sql, params = [] } of statements) {
-          await this.#sqlite3.execWithParams(this.#db, sql, params)
-        }
+        const result = await run({
+          execute: (sql, params) => this.#run(sql, params),
+        })
         await this.#sqlite3.exec(this.#db, 'COMMIT')
+        return result
       } catch (err) {
         await this.#rollBack()
         throw err
@@ -131,7 +144,7 @@ export class SqliteAdapter implements ISqliteAdapter {
    * Return the raw wa-sqlite database handle.
    *
    * Intended for migration `up()` implementations that need direct handle
-   * access for operations not supported through `execute` / `executeBatch`.
+   * access for operations that the adapter does not support.
    * Domain repositories must use `execute` / `executeBatch` and never
    * interact with the handle directly.
    */
