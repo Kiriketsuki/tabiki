@@ -34,7 +34,7 @@ describe('import page errors', () => {
 
     const alert = wrapper.get('[role="alert"]').text()
     expect(alert).toContain('trip.trkip, line 3')
-    expect(alert).toContain('choose the file again')
+    expect(alert).toContain('add your trip again')
     expect(alert).not.toContain('No valid trip file')
   })
 

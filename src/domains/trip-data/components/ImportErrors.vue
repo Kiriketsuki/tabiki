@@ -40,7 +40,7 @@ function place({ file, line }: ImportFileError): string {
       </li>
     </ul>
     <p class="mt-2">
-      Correct the file in a text editor. Then choose the file again. If the line
+      Correct that line in a text editor. Then add your trip again. If the line
       holds a name with symbols, put quotes around the name.
     </p>
   </div>
