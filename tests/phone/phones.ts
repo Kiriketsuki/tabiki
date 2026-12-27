@@ -11,6 +11,8 @@ const DRIVER_PORT = 4444
 const DRIVER_START_LIMIT = 20_000
 const FIREFOX = 'org.mozilla.firefox'
 const MAP_HOSTS = ['tiles.openfreemap.org']
+/** A broken emulator answers never, and the run must still end. */
+const COMMAND_LIMIT = 60_000
 const BIG_ANSWER = 64 * 1024 * 1024
 
 /** The folder for the pictures and the results. */
@@ -35,7 +37,10 @@ export interface Phone {
 }
 
 const shell = (command: string, ...args: readonly string[]): Buffer =>
-  execFileSync(command, args, { maxBuffer: BIG_ANSWER })
+  execFileSync(command, args, {
+    maxBuffer: BIG_ANSWER,
+    timeout: COMMAND_LIMIT,
+  })
 
 function onSimulator(script: string): string {
   const text = `tell application "System Events" to tell process "Simulator"
@@ -152,6 +157,8 @@ export class AndroidPhone implements Phone {
   async #downloads(): Promise<string> {
     this.picture('backup-question')
     await this.#tapOnScreen(/^Download$/)
+    // The first download asks for the right to send notices.
+    await this.#tapOnScreen(/^Don.t allow$/)
     for (let turn = 0; turn < 10; turn++) {
       const files = shell('adb', 'shell', 'ls', '-s', '/sdcard/Download')
       if (files.includes('.zip')) return files.toString().trim()

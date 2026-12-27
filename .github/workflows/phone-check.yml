@@ -30,7 +30,7 @@ jobs:
     name: Firefox on Android
     if: inputs.phone != 'iphone'
     env:
-      BRANCH: ${{ inputs.branch || 'bug/206-bug-empty-strip-below-the-tabs-on-android' }}
+      BRANCH: ${{ inputs.branch }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -92,7 +92,7 @@ jobs:
 
   iphone:
     name: Safari on iPhone
-    if: inputs.phone != 'android'
+    if: inputs.phone != 'android' && github.event_name != 'push'
     strategy:
       fail-fast: false
       matrix:
