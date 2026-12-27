@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { FULL_MESSAGE } from '@/shared/db/storage-full'
 import { askToKeepTrips } from '@/shared/db/persistent-storage'
-import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { PaperButton, PaperMessage } from '@/shared/ui/paper'
 import { computed, inject, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type {
@@ -134,56 +134,40 @@ async function onApplyMerge(choices: Map<string, DayChoice>): Promise<void> {
 </script>
 
 <template>
-  <div
-    v-if="missingFiles.length > 0"
-    class="import-flow mx-auto w-full py-2 sm:p-8"
-    style="max-width: 720px"
-  >
+  <div v-if="missingFiles.length > 0" class="import-flow">
     <MissingFiles :names="missingFiles" @close="finishImport" />
   </div>
-  <div
-    v-else
-    class="import-flow mx-auto w-full py-2 sm:p-8"
-    style="max-width: 720px"
-  >
-    <!-- Stepper -->
+  <div v-else class="import-flow">
     <DynamicStepper :steps="stepLabels" :active-step="flow.step.value - 1" />
 
-    <p
-      v-for="notice in mergeNotices"
-      :key="notice"
-      role="status"
-      class="mt-[var(--space-4)] rounded-[var(--radius-paper)] border border-[var(--color-border)] bg-[var(--color-surface)] px-[var(--space-4)] py-[var(--space-3)] text-[length:var(--text-sm)] text-[var(--color-ink)]"
-    >
+    <PaperMessage v-for="notice in mergeNotices" :key="notice">
       {{ notice }}
-    </p>
+    </PaperMessage>
 
-    <div class="mt-3 relative overflow-hidden">
-      <!-- Each step gets a new element at once, and only CSS moves it in. So a step
-           never waits for the motion of the step before it. -->
-      <div :key="flow.step.value" class="import-step">
-        <!-- Step 1: Input -->
-        <InputStep
-          v-if="flow.step.value === 1"
-          v-model:way="inputWay"
-          @submit="onInputSubmit"
-          @change="flow.clearErrors"
-        />
+    <!-- Each step gets a new element at once, and only CSS moves it in. So a step
+         never waits for the motion of the step before it. -->
+    <div :key="flow.step.value" class="import-step">
+      <!-- Step 1: Input -->
+      <InputStep
+        v-if="flow.step.value === 1"
+        v-model:way="inputWay"
+        @submit="onInputSubmit"
+        @change="flow.clearErrors"
+      />
 
-        <!-- Step 2: Preview -->
-        <PreviewTimeline
-          v-else-if="flow.step.value === 2"
-          :folder="flow.parsedFolder.value"
-          :validation="flow.validationResult.value"
-        />
+      <!-- Step 2: Preview -->
+      <PreviewTimeline
+        v-else-if="flow.step.value === 2"
+        :folder="flow.parsedFolder.value"
+        :validation="flow.validationResult.value"
+      />
 
-        <!-- Step 3: Merge (conflict only) -->
-        <MergeView
-          v-else-if="flow.step.value === 3 && importStore.mergePlan !== null"
-          :merge-plan="importStore.mergePlan"
-          @apply="onApplyMerge"
-        />
-      </div>
+      <!-- Step 3: Merge (conflict only) -->
+      <MergeView
+        v-else-if="flow.step.value === 3 && importStore.mergePlan !== null"
+        :merge-plan="importStore.mergePlan"
+        @apply="onApplyMerge"
+      />
     </div>
 
     <ImportErrors
@@ -191,13 +175,12 @@ async function onApplyMerge(choices: Map<string, DayChoice>): Promise<void> {
       :errors="flow.parseErrors.value"
     />
 
-    <p
+    <PaperMessage
       v-if="importStore.phase === 'error' && importStore.error === FULL_MESSAGE"
-      role="alert"
-      class="mt-4 text-ink"
+      kind="alert"
     >
       {{ FULL_MESSAGE }}
-    </p>
+    </PaperMessage>
     <ImportErrors
       v-else-if="importErrors.length > 0"
       :errors="importErrors"
@@ -205,78 +188,61 @@ async function onApplyMerge(choices: Map<string, DayChoice>): Promise<void> {
       advice="Try once more. If your files are wrong, correct them, press Back and add your trip again."
     />
 
-    <!-- A long trip must not push "Import" out of view. -->
+    <!-- A long trip must not push "Import" out of view. InputStep has its own Next,
+         and MergeView its own button to save. -->
     <div
-      class="flex items-center justify-between mt-4"
-      :class="
-        flow.step.value === 2 &&
-        'sticky bottom-0 -mx-4 border-t border-border bg-bg px-4 py-3'
-      "
+      v-if="showBack"
+      class="import-flow__actions"
+      :data-sticky="flow.step.value === 2 || undefined"
     >
-      <!-- Back -->
-      <button
-        v-if="showBack"
-        type="button"
-        class="transition-colors duration-(--motion-panel)"
-        style="
-          padding: var(--space-2) var(--space-4);
-          border-radius: var(--radius-stamp);
-          border: 1px solid var(--color-edge);
-          font-family: var(--font-body);
-          font-size: var(--text-sm);
-          color: var(--color-ink-dim);
-          background: transparent;
-          cursor: pointer;
-        "
-        @click="goBack"
-      >
-        <FieldIcon name="back" /> Back
-      </button>
-      <div v-else />
-
-      <!-- Step 2: Import. InputStep has its own Next, and MergeView its own Apply. -->
-      <button
+      <PaperButton @click="goBack">Back</PaperButton>
+      <PaperButton
         v-if="flow.step.value === 2"
-        type="button"
+        kind="primary"
         :disabled="!flow.canAdvance.value"
-        class="transition-colors duration-(--motion-panel)"
-        style="
-          padding: var(--space-2) var(--space-6);
-          border-radius: var(--radius-stamp);
-          border: none;
-          font-family: var(--font-body);
-          font-size: var(--text-sm);
-          font-weight: 600;
-          background: var(--color-accent-success);
-          color: var(--color-on-accent);
-        "
-        :style="{
-          opacity: flow.canAdvance.value ? '1' : '0.4',
-          cursor: flow.canAdvance.value ? 'pointer' : 'not-allowed',
-        }"
         @click="onNext"
       >
-        <FieldIcon name="upload" /> Import
-      </button>
-
-      <div v-else />
+        Import
+      </PaperButton>
     </div>
   </div>
 </template>
 
 <style scoped>
+.import-flow {
+  display: grid;
+  align-content: start;
+  gap: var(--paper-margin);
+  min-inline-size: 0;
+}
+
+.import-flow__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--paper-gap);
+  padding-block: var(--paper-gap);
+}
+
+.import-flow__actions[data-sticky] {
+  position: sticky;
+  inset-block-end: 0;
+  background: var(--paper-bg);
+  border-block-start: var(--paper-line);
+}
+
 .import-step {
+  min-inline-size: 0;
   animation: import-step var(--motion-panel) var(--ease-standard);
 }
 
 /* A day that gets the focus must stop above the bar with "Import". */
-.import-step :deep(:is(button, [role='button'])) {
-  scroll-margin-bottom: 6rem;
+.import-step :deep(button) {
+  scroll-margin-block-end: calc(2 * var(--paper-hit));
 }
 
 @keyframes import-step {
   from {
-    transform: translateX(16px);
+    transform: translateX(var(--paper-margin));
     opacity: 0;
   }
 }

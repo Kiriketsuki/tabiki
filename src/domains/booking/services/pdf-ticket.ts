@@ -1,6 +1,7 @@
 import type { PDFPageProxy } from 'pdfjs-dist'
 import viewerUrl from 'pdfjs-dist/legacy/build/pdf.min.mjs?url'
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
+import { cacheKey } from '@/shared/cache-key'
 import { storageAdvice } from '@/shared/db/storage-full'
 
 type Resource = {
@@ -52,7 +53,7 @@ async function loadResource(
   let cache: Cache | undefined
   try {
     cache = await caches.open(cacheName)
-    const saved = await cache.match(url)
+    const saved = await cache.match(cacheKey(url))
     if (saved) return new Uint8Array(await saved.arrayBuffer())
   } catch (error) {
     storageAdvice(error)
@@ -62,7 +63,7 @@ async function loadResource(
   const bytes = new Uint8Array(await response.arrayBuffer())
   if (!response.ok || isWebPage(bytes)) throw new Error('Missing PDF resource')
   if (cache) {
-    await cache.put(url, new Response(bytes)).catch((error) => {
+    await cache.put(cacheKey(url), new Response(bytes)).catch((error) => {
       storageAdvice(error)
       uncached()
     })

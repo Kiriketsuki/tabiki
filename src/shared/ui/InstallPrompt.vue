@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { PaperButton } from '@/shared/ui/paper'
 import { computed, ref } from 'vue'
 import { installEvent } from '@/shared/install-prompt'
 
@@ -42,64 +43,28 @@ function dismiss() {
     role="banner"
     aria-label="Put Tabiki on the home screen"
   >
-    <span class="install-prompt__text">
+    <span>
       Put Tabiki on your home screen. Then it also opens without a signal.
     </span>
-    <button class="install-prompt__install-btn" @click="install">
-      Install
-    </button>
-    <button
-      class="install-prompt__dismiss-btn"
-      aria-label="Not now"
-      @click="dismiss"
-    >
+    <PaperButton @click="install">Install</PaperButton>
+    <PaperButton kind="quiet" aria-label="Not now" @click="dismiss">
       <FieldIcon name="close" />
-    </button>
+    </PaperButton>
   </div>
 </template>
 
 <style scoped>
 .install-prompt {
-  flex: none;
-  position: relative;
-  z-index: 10;
   display: flex;
+  flex: none;
+  gap: var(--paper-gap);
   align-items: center;
-  justify-content: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-surface);
-  border-top: 1px solid var(--color-border);
-  font-family: var(--font-body);
-  color: var(--color-ink);
+  padding: var(--paper-gap) var(--paper-margin);
+  border-block-start: var(--paper-line);
 }
 
-.install-prompt__text {
-  font-size: var(--text-sm);
-}
-
-.install-prompt__install-btn {
-  min-height: var(--tap-target);
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-accent-primary);
-  color: var(--color-surface);
-  border: none;
-  border-radius: var(--radius-stamp);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.install-prompt__dismiss-btn {
-  min-width: var(--tap-target);
-  min-height: var(--tap-target);
-  background: transparent;
-  border: none;
-  color: var(--color-ink-dim);
-  font-size: var(--text-lg);
-  cursor: pointer;
-  line-height: 1;
-  flex-shrink: 0;
+.install-prompt > span {
+  flex: 1;
+  min-inline-size: 0;
 }
 </style>

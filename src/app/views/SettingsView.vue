@@ -8,7 +8,7 @@ import {
 import { deleteDatabases } from '@/shared/db/delete-databases'
 import { storageAdvice } from '@/shared/db/storage-full'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { inject, ref, shallowRef, onBeforeUnmount } from 'vue'
+import { computed, inject, ref, shallowRef, onBeforeUnmount } from 'vue'
 import RestoreDialog from '@/domains/trip-data/components/RestoreDialog.vue'
 import type { RestoreQuestion } from '@/domains/trip-data/services/backup-comparison'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
@@ -23,14 +23,20 @@ import { ActsClosedError } from '@/domains/sharing/services/act-gate'
 import { SHARING_KEY, sharingFor } from '@/domains/sharing/sharing'
 import { useThemeStore } from '@/shared/theme/useThemeStore'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
-import AmbientContour from '@/shared/ui/AmbientContour.vue'
-import DashedDivider from '@/shared/ui/DashedDivider.vue'
+import {
+  PaperButton,
+  PaperChoice,
+  PaperSheet,
+  PaperTitle,
+} from '@/shared/ui/paper'
 import { appCopy } from '@/app/app-copy'
 import { homeScreenSteps, isOnHomeScreen } from '@/app/home-screen'
 import TestDaySetting from '@/domains/today/components/TestDaySetting.vue'
+import { dayWords } from '@/domains/itinerary/utils/date-words'
+import { localDate, phoneTimeZone } from '@/shared/clock'
 import { useTestDayStore } from '@/domains/today/stores/test-day-store'
 import { TestDayOpenError } from '@/domains/trip-data/services/test-day-open-error'
-import CurrencyPicker from '@/domains/budget/components/CurrencyPicker.vue'
+import { COMMON_CURRENCY_OPTIONS } from '@/shared/currency-options'
 import type { ThemeChoice } from '@/shared/theme/useThemeStore'
 
 const version = import.meta.env.VITE_APP_VERSION || 'local build'
@@ -43,6 +49,10 @@ const givenSharing = inject(SHARING_KEY, null)
 const picker = ref<HTMLInputElement>()
 const busy = ref<'save' | 'restore' | null>(null)
 const last = ref(lastBackup())
+function dateWords(moment: number): string {
+  const date = localDate(new Date(moment), phoneTimeZone())
+  return `${dayWords(date)} ${date.slice(0, 4)}`
+}
 const homeScreen = isOnHomeScreen() ? [] : homeScreenSteps(navigator)
 const kept = ref(true)
 const keeping = ref<'waiting' | 'refused' | null>(null)
@@ -233,40 +243,59 @@ const themeOptions: { value: ThemeChoice; label: string }[] = [
 ]
 
 const guidedPlanningOptions = [
-  { value: true, label: 'On' },
-  { value: false, label: 'Off' },
+  { value: 'on', label: 'On' },
+  { value: 'off', label: 'Off' },
 ]
+const colours = computed({
+  get: () => theme.currentTheme as string,
+  set: (choice) => theme.setTheme(choice as ThemeChoice),
+})
+const tips = computed({
+  get: () => (prefs.guidedPlanningEnabled ? 'on' : 'off'),
+  set: (choice) => prefs.setGuidedPlanningEnabled(choice === 'on'),
+})
+const currency = computed({
+  get: () => prefs.defaultHomeCurrency,
+  set: (choice) => prefs.setDefaultHomeCurrency(choice),
+})
 </script>
 
 <template>
-  <div class="settings">
+  <PaperSheet class="settings" split>
     <RestoreDialog
       v-if="pending"
       :question="pending.question"
       @answer="answer"
     />
-    <AmbientContour corner="bottom-right" size="220px" :opacity="0.45" />
-    <AmbientContour corner="top-left" size="160px" :opacity="0.35" />
-    <h1 class="settings__title">Settings</h1>
-    <DashedDivider variant="waved" />
+    <PaperTitle title="Settings" />
 
     <section class="settings__section" aria-labelledby="backup-title">
       <h2 id="backup-title" class="settings__section-title">Backup</h2>
-      <p class="settings__hint">
-        Save all trips, bookings, budgets and files in one ZIP file. It also
-        holds your booking codes, the links that you shared and the email
-        address of your sign-in. A person with the file can open your shared
-        trips, also later versions, until you stop the link. Keep it private.
+      <p v-if="!db" role="alert">Storage is unavailable. Reload Tabiki.</p>
+      <p v-else>
+        {{
+          last
+            ? 'Last backup on this device: ' + dateWords(last)
+            : 'No backup on this device yet.'
+        }}
+        <strong v-if="backupDue(last)">Save a new backup this week.</strong>
       </p>
       <div class="settings__backup">
-        <button :disabled="!db || !!busy || wiping" @click="backUp">
+        <PaperButton
+          kind="primary"
+          :disabled="!db || !!busy || wiping"
+          @click="backUp"
+        >
           <FieldIcon name="download" />
           {{ busy === 'save' ? 'Saving…' : 'Back up everything' }}
-        </button>
-        <button :disabled="!db || !!busy || wiping" @click="picker?.click()">
+        </PaperButton>
+        <PaperButton
+          :disabled="!db || !!busy || wiping"
+          @click="picker?.click()"
+        >
           <FieldIcon name="upload" />
           {{ busy === 'restore' ? 'Restoring…' : 'Restore' }}
-        </button>
+        </PaperButton>
         <input
           ref="picker"
           hidden
@@ -276,61 +305,53 @@ const guidedPlanningOptions = [
           @change="restore"
         />
       </div>
-      <p v-if="!db" role="alert">Storage is unavailable. Reload Tabiki.</p>
-      <p v-else class="settings__hint">
-        {{
-          last
-            ? 'Last backup on this device: ' +
-              new Date(last).toLocaleDateString()
-            : 'No backup on this device yet.'
-        }}
-        <strong v-if="backupDue(last)">Save a new backup this week.</strong>
-      </p>
       <p v-if="error" role="alert">{{ error }}</p>
-      <button
-        v-if="isTestDayOpen"
-        type="button"
-        class="settings__keep"
-        @click="endTestDay"
-      >
+      <p>
+        Save all trips, bookings, budgets and files in one ZIP file. It also
+        holds your booking codes, the links that you shared and the email
+        address of your sign-in. A person with the file can open your shared
+        trips, also later versions, until you stop the link. Keep it private.
+      </p>
+      <PaperButton v-if="isTestDayOpen" @click="endTestDay">
         End the test day
-      </button>
-      <div v-if="skippedTrips.length" role="alert" class="settings__skipped">
+      </PaperButton>
+      <div v-if="skippedTrips.length" role="alert">
         Tabiki could not back up these trips.
         <ul>
-          <li v-for="(name, index) in skippedTrips" :key="index">{{ name }}</li>
+          <li v-for="(name, index) in skippedTrips" :key="index">
+            <bdi>{{ name }}</bdi>
+          </li>
         </ul>
       </div>
-      <div v-if="skipped.length" role="alert" class="settings__skipped">
+      <div v-if="skipped.length" role="alert">
         Tabiki could not copy these files.
         <ul>
-          <li v-for="(name, index) in skipped" :key="index">{{ name }}</li>
+          <li v-for="(name, index) in skipped" :key="index">
+            <bdi>{{ name }}</bdi>
+          </li>
         </ul>
       </div>
-      <div v-if="otherLinks.length" role="alert" class="settings__skipped">
+      <div v-if="otherLinks.length" role="alert">
         These trips already have a link on this device. Tabiki kept it, and the
         link in the backup did not come back.
         <ul>
-          <li v-for="(name, index) in otherLinks" :key="index">{{ name }}</li>
+          <li v-for="(name, index) in otherLinks" :key="index">
+            <bdi>{{ name }}</bdi>
+          </li>
         </ul>
       </div>
       <p aria-live="polite" :role="message ? 'status' : undefined">
         {{ message }}
       </p>
       <template v-if="!kept">
-        <p class="settings__hint">
+        <p>
           This browser can delete your trips when the device has no more space.
         </p>
-        <button
-          type="button"
-          class="settings__keep"
-          :disabled="keeping === 'waiting'"
-          @click="keepTrips"
-        >
+        <PaperButton :disabled="keeping === 'waiting'" @click="keepTrips">
           Keep my trips on this device
-        </button>
+        </PaperButton>
       </template>
-      <p v-if="keeping" class="settings__hint" role="status">
+      <p v-if="keeping" role="status">
         {{
           keeping === 'waiting'
             ? 'Answer the question of your browser.'
@@ -339,260 +360,149 @@ const guidedPlanningOptions = [
       </p>
     </section>
 
-    <section class="settings__section">
-      <h2 class="settings__section-title">Colours</h2>
-      <div class="settings__segmented" role="group" aria-label="Colours">
-        <button
-          v-for="option in themeOptions"
-          :key="option.value"
-          class="settings__segment"
-          :class="{
-            'settings__segment--active': theme.currentTheme === option.value,
-          }"
-          @click="theme.setTheme(option.value)"
-        >
-          <FieldIcon :name="option.value === 'dark' ? 'rest' : option.value" />
-          {{ option.label }}
-        </button>
-      </div>
-    </section>
-
-    <section class="settings__section">
-      <h2 class="settings__section-title">Tips for the first trip</h2>
-      <div
-        class="settings__segmented"
-        role="group"
-        aria-label="Tips for the first trip"
-      >
-        <button
-          v-for="option in guidedPlanningOptions"
-          :key="String(option.value)"
-          class="settings__segment"
-          :class="{
-            'settings__segment--active':
-              prefs.guidedPlanningEnabled === option.value,
-          }"
-          @click="prefs.setGuidedPlanningEnabled(option.value)"
-        >
-          <FieldIcon :name="option.value ? 'check' : 'close'" />
-          {{ option.label }}
-        </button>
-      </div>
-      <p class="settings__hint">
-        Shows the tips again that help you to plan your first trip.
-      </p>
-    </section>
-
-    <section class="settings__section">
-      <h2 class="settings__section-title">New trips</h2>
-      <label class="settings__control">
-        <span class="settings__control-label">Your currency</span>
-        <CurrencyPicker
-          :model-value="prefs.defaultHomeCurrency"
-          @update:model-value="prefs.setDefaultHomeCurrency($event)"
-        />
-      </label>
-      <p class="settings__hint">New trips start in this currency.</p>
-    </section>
-
-    <section class="settings__section">
+    <section class="settings__section paper-fold">
       <h2 class="settings__section-title">Without a signal</h2>
       <p>{{ APP_COPY_TEXT[appCopy] }}</p>
     </section>
 
-    <section v-if="homeScreen.length > 0" class="settings__section">
+    <section v-if="homeScreen.length > 0" class="settings__section paper-fold">
       <h2 class="settings__section-title">Home screen</h2>
-      <p class="settings__hint">
-        Put Tabiki on your home screen. Then it opens like an app.
-      </p>
+      <p>Put Tabiki on your home screen. Then it opens like an app.</p>
       <ol class="settings__steps">
         <li v-for="step in homeScreen" :key="step">{{ step }}</li>
       </ol>
     </section>
 
-    <section class="settings__section">
-      <h2 class="settings__section-title">Test a travel day</h2>
-      <TestDaySetting />
-      <p class="settings__hint">
-        Shows any day of a trip on the Today screen, as if it is now.
-      </p>
+    <section class="settings__section paper-fold">
+      <h2 class="settings__section-title">Colours</h2>
+      <PaperChoice
+        v-model="colours"
+        class="settings__colours"
+        aria-label="Colours"
+        :items="themeOptions"
+      />
     </section>
 
-    <section class="settings__section">
+    <section class="settings__section paper-fold">
+      <h2 class="settings__section-title">New trips</h2>
+      <label class="settings__currency">
+        <small>Your currency</small>
+        <select v-model="currency">
+          <option
+            v-for="option in COMMON_CURRENCY_OPTIONS"
+            :key="option"
+            :value="option"
+          >
+            {{ option }}
+          </option>
+        </select>
+      </label>
+      <small>New trips start in this currency.</small>
+    </section>
+
+    <section class="settings__section paper-fold">
+      <h2 class="settings__section-title">Tips for the first trip</h2>
+      <PaperChoice
+        v-model="tips"
+        class="settings__tips"
+        aria-label="Tips for the first trip"
+        :items="guidedPlanningOptions"
+      />
+      <small>Shows the tips again that help you to plan your first trip.</small>
+    </section>
+
+    <section class="settings__section paper-fold">
+      <h2 class="settings__section-title">Test a travel day</h2>
+      <TestDaySetting />
+      <small>
+        Shows any day of a trip on the Today screen, as if it is now.
+      </small>
+    </section>
+
+    <section class="settings__section paper-fold">
       <h2 class="settings__section-title">Delete everything</h2>
-      <button
+      <p>
+        Deletes all trips, bookings and files on this device. Each link for a
+        group ends too. Save a backup first.
+      </p>
+      <PaperButton
         class="settings__danger-btn"
         :disabled="wiping || !!busy"
         @click="wipeDatabase"
       >
         {{ wiping ? 'Deleting…' : 'Delete all trips' }}
-      </button>
+      </PaperButton>
       <p v-if="wipeError" role="alert">{{ wipeError }}</p>
-      <p class="settings__hint">
-        Deletes all trips, bookings and files on this device. Each link for a
-        group ends too. Save a backup first.
-      </p>
     </section>
-    <p class="settings__hint">Version {{ version }}</p>
-  </div>
+    <small class="paper-fold settings__version">Version {{ version }}</small>
+  </PaperSheet>
 </template>
 
 <style scoped>
 .settings {
-  position: relative;
-  max-width: 32rem;
-  margin: 0 auto;
-  padding: var(--space-8) var(--space-4);
-  color: var(--color-ink);
-  font-family: var(--font-body);
-  min-height: 100%;
-}
-
-.settings__title {
-  font-family: var(--font-display);
-  font-size: var(--text-3xl);
-  font-weight: 700;
-  color: var(--color-ink);
-  margin: 0 0 var(--space-8);
+  row-gap: var(--paper-section);
+  padding-block-end: var(--paper-section);
 }
 
 .settings__section {
-  margin-bottom: var(--space-8);
+  display: grid;
+  gap: var(--paper-gap);
+  align-content: start;
+  justify-items: start;
+}
+
+.settings__section.paper-fold,
+.settings__version {
+  padding-block-start: var(--paper-margin);
 }
 
 .settings__section-title {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 600;
-  color: var(--color-ink);
-  margin: 0 0 var(--space-3);
+  font-weight: 700;
 }
 
-.settings__control {
-  display: grid;
-  gap: var(--space-2);
-  max-width: 12rem;
+.settings [role='alert'] {
+  color: var(--paper-pen);
 }
 
-.settings__control-label {
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--color-ink);
+.settings p:empty {
+  display: none;
 }
 
-.settings__segmented {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  background: var(--color-bg);
-  border: 1px solid var(--color-edge);
-  border-radius: var(--radius-card);
-}
-
-.settings__segment {
-  padding: var(--space-2) clamp(var(--space-2), 3vw, var(--space-4));
-  white-space: nowrap;
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--color-ink-dim);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-stamp);
-  cursor: pointer;
-  transition:
-    background var(--motion-feedback) var(--ease-standard),
-    color var(--motion-feedback) var(--ease-standard);
-  min-height: var(--tap-target);
-}
-
-.settings__segment:hover {
-  color: var(--color-ink);
-}
-
-.settings__segment--active {
-  border-color: var(--color-edge);
-  background: var(--color-surface);
-  color: var(--color-accent-primary);
-  font-weight: 600;
-  box-shadow: var(--shadow-sm);
-}
-
-.settings__skipped {
-  overflow-wrap: anywhere;
-  margin-top: var(--space-3);
-}
-
-.settings__backup {
+.settings__backup,
+.settings__colours,
+.settings__tips {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
+  gap: var(--paper-gap);
+  inline-size: 100%;
 }
 
-.settings__backup button,
-.settings__keep {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 44px;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-edge);
-  border-radius: var(--radius-stamp);
-  background: var(--color-surface);
-  color: var(--color-ink);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
+.settings__backup > *,
+.settings__colours > :deep(*),
+.settings__tips > :deep(*) {
+  flex: 1 1 auto;
 }
 
-.settings__keep {
-  margin-top: var(--space-2);
+.settings__steps,
+.settings ul {
+  padding-inline-start: var(--paper-section);
+  list-style: revert;
 }
 
-.settings__backup button:first-child {
-  background: var(--color-ink);
-  color: var(--color-surface);
+.settings__currency {
+  display: grid;
+  inline-size: 100%;
 }
 
-.settings__backup button:disabled,
-.settings__keep:disabled {
-  opacity: 0.6;
-  cursor: wait;
+.settings__currency select {
+  min-block-size: var(--paper-hit);
+  border-block-end: var(--paper-line);
+  border-color: currentColor;
+  background: var(--paper-bg);
+  color: inherit;
 }
 
-.settings__danger-btn {
-  padding: var(--space-2) var(--space-4);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-surface);
-  background: var(--color-accent-danger);
-  border: 1px solid var(--color-accent-danger);
-  border-radius: var(--radius-stamp);
-  cursor: pointer;
-  min-height: 44px;
-}
-
-.settings__danger-btn:hover:not(:disabled) {
-  filter: brightness(0.92);
-}
-
-.settings__danger-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.settings__steps {
-  margin: var(--space-2) 0 0;
-  padding-left: var(--space-6);
-  font-size: var(--text-sm);
-  list-style: decimal;
-}
-
-.settings__hint {
-  margin: var(--space-2) 0 0;
-  font-size: var(--text-xs);
-  color: var(--color-ink-dim);
+.settings > .paper-title {
+  grid-column: 1 / -1;
 }
 </style>

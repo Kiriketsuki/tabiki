@@ -1,4 +1,5 @@
 import { readonly, ref } from 'vue'
+import { isPhoneApp } from '@/shared/phone-app'
 
 /**
  * - `none`: this browser keeps no copy, for example in a private window
@@ -34,7 +35,9 @@ export async function watchAppCopy(
     ? navigator.serviceWorker
     : undefined,
 ): Promise<void> {
-  if (!worker) return
+  // A phone app holds every page from the start, so this is no news for a person.
+  if (isPhoneApp()) copy.value = 'saved'
+  if (!worker || isPhoneApp()) return
   copy.value = 'saving'
   await worker.ready
   copy.value = 'saved'

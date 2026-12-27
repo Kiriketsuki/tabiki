@@ -15,13 +15,14 @@ GitHub makes a new signing key for each run. So Android refuses a newer test app
 
 ## Where things are
 
-| What                      | Where                                                        |
-| ------------------------- | ------------------------------------------------------------ |
-| Name of the app           | `capacitor.config.ts`, and only there                        |
-| Version                   | `package.json`. The number of the run makes each build newer |
-| Android versions          | `android/variables.gradle`                                   |
-| Icon and start picture    | `android/app/src/main/res`                                   |
-| Walk on the virtual phone | `tests/app/android.ts`                                       |
+| What                      | Where                                                                      |
+| ------------------------- | -------------------------------------------------------------------------- |
+| Name of the app           | `capacitor.config.ts`, and only there                                      |
+| Version                   | `package.json`. The number of the run makes each build newer               |
+| Android versions          | `android/variables.gradle`                                                 |
+| Source of the packages    | `android/settings.gradle`. The mirror of Google comes before Maven Central |
+| Icon and start picture    | `android/app/src/main/res`                                                 |
+| Walk on the virtual phone | `tests/app/android.ts`                                                     |
 
 `npx cap sync android` copies the built pages and the name into the shell. Git does not keep these copies.
 

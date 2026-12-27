@@ -68,29 +68,25 @@ onUnmounted(
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1) var(--space-2);
-  min-height: var(--tap-target);
-  margin: var(--space-3) var(--space-3) 0;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-card);
-  background: var(--color-card);
-  color: var(--color-ink);
+  gap: var(--paper-unit) var(--paper-gap);
+  min-block-size: var(--paper-hit);
+  margin-inline: var(--paper-margin);
+  border-block-end: var(--paper-line);
+  color: var(--paper-ink);
   text-decoration: none;
 }
 
 .share-row__label {
   flex: 1 1 auto;
-  font-weight: 600;
 }
 
 .share-row__state {
-  font-size: var(--text-sm);
+  font: var(--paper-small);
+  color: var(--paper-quiet);
 }
 
 .share-row__state--open {
-  padding: 0 var(--space-2);
-  border: 1px dashed var(--color-ink);
-  border-radius: var(--radius-stamp);
+  color: var(--paper-ink);
+  font-weight: 700;
 }
 </style>

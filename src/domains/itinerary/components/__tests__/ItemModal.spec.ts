@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, type DOMWrapper } from '@vue/test-utils'
 import { ref } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import ItemModal from '../ItemModal.vue'
@@ -100,6 +100,35 @@ function makeDestination(
   }
 }
 
+function makeBooking(
+  overrides: Partial<PersistedBooking> = {},
+): PersistedBooking {
+  return {
+    id: 'booking-1',
+    trip_id: 'trip-1',
+    type: 'flight',
+    status: 'confirmed',
+    name: 'Flight to Lisbon',
+    confirmation_code: 'EXAMPLE1',
+    details: {
+      airline: 'Example Air',
+      flight_number: 'EX101',
+      departure_time: '2027-05-10T06:00',
+      arrival_time: '2027-05-10T09:10',
+    },
+    created_at: '',
+    updated_at: '',
+    ...overrides,
+  }
+}
+
+type Part = Pick<DOMWrapper<Element>, 'findAll'>
+const button = (part: Part, name: string) => {
+  const found = part.findAll('button').find((one) => one.text() === name)
+  if (!found) throw new Error(`There is no button ${name}`)
+  return found
+}
+
 const defaultDays: readonly PersistedDay[] = [
   makeDay(),
   makeDay({ id: 'day-2', day_number: 2, title: 'Kyoto' }),
@@ -143,6 +172,7 @@ describe('ItemModal', () => {
     mockItemsByDayId.clear()
     mockBookingLinksByItemId.clear()
     mockDestinations.splice(0, mockDestinations.length)
+    mockBookings.splice(0, mockBookings.length)
     setActivePinia(createPinia())
   })
 
@@ -159,30 +189,71 @@ describe('ItemModal', () => {
     expect(wrapper.text()).toContain('JPY')
   })
 
-  it('has a 44 px close button with an icon that reaches 3:1 on the card', () => {
+  it('starts with the name, the day, the time and the way to the map', () => {
     const wrapper = mountModal({ item: makeItem(), mode: 'view' })
+    const text = wrapper.text()
+    const order = ['Day 1 · Wed 1 Apr', 'Visit temple', '09:00', 'Senso-ji']
+    const places = [
+      ...order,
+      'Open in Maps',
+      'Bookings',
+      'activity, sightseeing',
+    ].map((part) => text.indexOf(part))
+    expect(places).not.toContain(-1)
+    expect(places).toEqual([...places].sort((x, y) => x - y))
+  })
 
-    const close = wrapper.find('button[aria-label="Close"]')
-    expect(close.classes()).toEqual(
-      expect.arrayContaining(['h-11', 'w-11', 'text-ink-dim']),
+  it('shows a linked booking as a ticket with its code', async () => {
+    mockBookings.push(
+      makeBooking(),
+      makeBooking({ id: 'other', name: 'Museum' }),
     )
-  })
-
-  // base.css colours headings outside a layer, so only an important utility wins.
-  it('keeps the headings in the ink colour on the card', () => {
+    mockBookingLinksByItemId.set('item-1', [
+      { booking_id: 'booking-1', item_id: 'item-1' },
+    ])
     const wrapper = mountModal({ item: makeItem(), mode: 'view' })
+    const ticket = wrapper.get('.paper-ticket')
+    expect(ticket.text()).toContain('Flight to Lisbon')
+    expect(ticket.text()).toContain('Confirmed')
+    expect(ticket.get('code').text()).toBe('EXAMPLE1')
 
-    for (const heading of wrapper.findAll('h2, h3')) {
-      expect(heading.classes()).toContain('text-ink')
-    }
+    // The other bookings wait behind their heading.
+    const others = wrapper.get('details')
+    expect(others.attributes('open')).toBeUndefined()
+    expect(others.get('summary').text()).toBe('Other bookings')
+    await button(others, 'Add').trigger('click')
+    expect(mockReplaceLinkedItems).toHaveBeenCalledWith('other', ['item-1'])
   })
 
-  // 2. Card dismiss: backdrop click emits 'close'
+  it('says how long a stop takes in hours and minutes', () => {
+    const text = mountModal({
+      item: makeItem({ duration: 150 }),
+      mode: 'view',
+    }).text()
+    expect(text).toContain('2 h 30 min')
+    expect(text).not.toContain('150')
+  })
+
+  it('says nothing about a price of zero', () => {
+    const item = makeItem({ cost: { amount: 0, currency: 'EUR' } })
+    expect(mountModal({ item, mode: 'view' }).text()).not.toContain('Price')
+  })
+
+  it('pastes the note on tape, and only when there is one', () => {
+    const withNote = mountModal({
+      item: makeItem({ notes: 'Leave the bags' }),
+      mode: 'view',
+    })
+    expect(withNote.get('.paper-note').text()).toBe('Leave the bags')
+    const without = mountModal({ item: makeItem(), mode: 'view' })
+    expect(without.find('.paper-note').exists()).toBe(false)
+  })
+
   it('emits close when backdrop is clicked in card state', async () => {
     const item = makeItem()
     const wrapper = mountModal({ item, mode: 'view' })
 
-    const backdrop = wrapper.find('.absolute.inset-0.bg-scrim')
+    const backdrop = wrapper.find('.stop-window__backdrop')
     await backdrop.trigger('click')
 
     expect(wrapper.emitted('close')).toHaveLength(1)
@@ -206,7 +277,7 @@ describe('ItemModal', () => {
     const item = makeItem()
     const wrapper = mountModal({ item, mode: 'view' })
 
-    const editBtn = wrapper.find('button.bg-accent-primary')
+    const editBtn = button(wrapper, 'Edit')
     await editBtn.trigger('click')
 
     // Editor header should now be visible
@@ -220,7 +291,7 @@ describe('ItemModal', () => {
     const wrapper = mountModal({ item, mode: 'view' })
 
     // Transition to editor
-    await wrapper.find('button.bg-accent-primary').trigger('click')
+    await button(wrapper, 'Edit').trigger('click')
 
     const nameInput = wrapper.find('input[placeholder="Name of the stop"]')
     expect((nameInput.element as HTMLInputElement).value).toBe('Visit temple')
@@ -231,9 +302,9 @@ describe('ItemModal', () => {
     const item = makeItem()
     const wrapper = mountModal({ item, mode: 'view' })
 
-    await wrapper.find('button.bg-accent-primary').trigger('click')
+    await button(wrapper, 'Edit').trigger('click')
 
-    const saveBtn = wrapper.find('button.bg-accent-primary')
+    const saveBtn = button(wrapper, 'Save')
     expect((saveBtn.element as HTMLButtonElement).disabled).toBe(true)
   })
 
@@ -242,12 +313,12 @@ describe('ItemModal', () => {
     const item = makeItem()
     const wrapper = mountModal({ item, mode: 'view' })
 
-    await wrapper.find('button.bg-accent-primary').trigger('click')
+    await button(wrapper, 'Edit').trigger('click')
 
     const nameInput = wrapper.find('input[placeholder="Name of the stop"]')
     await nameInput.setValue('')
 
-    const saveBtn = wrapper.find('button.bg-accent-primary')
+    const saveBtn = button(wrapper, 'Save')
     expect((saveBtn.element as HTMLButtonElement).disabled).toBe(true)
   })
 
@@ -256,12 +327,12 @@ describe('ItemModal', () => {
     const item = makeItem()
     const wrapper = mountModal({ item, mode: 'view' })
 
-    await wrapper.find('button.bg-accent-primary').trigger('click')
+    await button(wrapper, 'Edit').trigger('click')
 
     const nameInput = wrapper.find('input[placeholder="Name of the stop"]')
     await nameInput.setValue('Updated temple name')
 
-    const saveBtn = wrapper.find('button.bg-accent-primary')
+    const saveBtn = button(wrapper, 'Save')
     expect((saveBtn.element as HTMLButtonElement).disabled).toBe(false)
   })
 
@@ -270,7 +341,7 @@ describe('ItemModal', () => {
     const item = makeItem()
     const wrapper = mountModal({ item, mode: 'view' })
 
-    const deleteBtn = wrapper.find('button.bg-accent-danger\\/10')
+    const deleteBtn = button(wrapper, 'Delete')
     await deleteBtn.trigger('click')
 
     expect(wrapper.text()).toContain('Cancel')
@@ -282,8 +353,8 @@ describe('ItemModal', () => {
     const item = makeItem()
     const wrapper = mountModal({ item, mode: 'view' })
 
-    await wrapper.find('button.bg-accent-danger\\/10').trigger('click')
-    const confirmBtn = wrapper.find('button.bg-accent-danger')
+    await button(wrapper, 'Delete').trigger('click')
+    const confirmBtn = button(wrapper, 'Delete stop')
     await confirmBtn.trigger('click')
 
     expect(mockDeleteItem).toHaveBeenCalledWith('item-1')
@@ -300,12 +371,12 @@ describe('ItemModal', () => {
 
     const wrapper = mountModal({ item: makeItem(), mode: 'view' })
 
-    await wrapper.find('button.bg-accent-primary').trigger('click')
+    await button(wrapper, 'Edit').trigger('click')
     await wrapper.find('select').setValue('day-2')
     await wrapper
       .find('input[placeholder="Name of the stop"]')
       .setValue('Visit temple moved')
-    await wrapper.find('button.bg-accent-primary').trigger('click')
+    await button(wrapper, 'Save').trigger('click')
 
     expect(mockUpdateItem).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -321,14 +392,14 @@ describe('ItemModal', () => {
     const item = makeItem()
     const wrapper = mountModal({ item, mode: 'view' })
 
-    await wrapper.find('button.bg-accent-danger\\/10').trigger('click')
+    await button(wrapper, 'Delete').trigger('click')
     expect(wrapper.text()).toContain('Delete stop')
 
-    const cancelBtn = wrapper.find('button.text-ink')
+    const cancelBtn = button(wrapper, 'Cancel')
     await cancelBtn.trigger('click')
 
     expect(wrapper.text()).not.toContain('Delete stop')
-    expect(wrapper.find('button.bg-accent-danger\\/10').exists()).toBe(true)
+    expect(wrapper.text()).toContain('Delete')
   })
 
   // 11. Discard confirmation appears when closing dirty editor
@@ -336,12 +407,12 @@ describe('ItemModal', () => {
     const item = makeItem()
     const wrapper = mountModal({ item, mode: 'view' })
 
-    await wrapper.find('button.bg-accent-primary').trigger('click')
+    await button(wrapper, 'Edit').trigger('click')
 
     const nameInput = wrapper.find('input[placeholder="Name of the stop"]')
     await nameInput.setValue('Changed name')
 
-    const backBtn = wrapper.find('button:first-child')
+    const backBtn = button(wrapper, 'Back')
     await backBtn.trigger('click')
 
     expect(wrapper.text()).toContain('Leave without saving?')
@@ -352,14 +423,14 @@ describe('ItemModal', () => {
     const item = makeItem()
     const wrapper = mountModal({ item, mode: 'view' })
 
-    await wrapper.find('button.bg-accent-primary').trigger('click')
+    await button(wrapper, 'Edit').trigger('click')
     await wrapper
       .find('input[placeholder="Name of the stop"]')
       .setValue('Changed')
-    await wrapper.find('button:first-child').trigger('click')
+    await button(wrapper, 'Back').trigger('click')
 
     // Click Discard button (amber)
-    const discardBtn = wrapper.find('button.bg-accent-danger')
+    const discardBtn = button(wrapper, 'Leave')
     await discardBtn.trigger('click')
 
     expect(mockUpdateItem).not.toHaveBeenCalled()
@@ -373,15 +444,15 @@ describe('ItemModal', () => {
     const item = makeItem()
     const wrapper = mountModal({ item, mode: 'view' })
 
-    await wrapper.find('button.bg-accent-primary').trigger('click')
+    await button(wrapper, 'Edit').trigger('click')
     await wrapper
       .find('input[placeholder="Name of the stop"]')
       .setValue('Changed')
-    await wrapper.find('button:first-child').trigger('click')
+    await button(wrapper, 'Back').trigger('click')
 
     expect(wrapper.text()).toContain('Leave without saving?')
 
-    const cancelBtn = wrapper.find('button.text-ink')
+    const cancelBtn = button(wrapper, 'Cancel')
     await cancelBtn.trigger('click')
 
     expect(wrapper.text()).not.toContain('Leave without saving?')
@@ -457,14 +528,14 @@ describe('ItemModal', () => {
     const wrapper = mountModal({ item, mode: 'view' })
 
     // Enter delete confirmation
-    await wrapper.find('button.bg-accent-danger\\/10').trigger('click')
+    await button(wrapper, 'Delete').trigger('click')
     expect(wrapper.text()).toContain('Delete stop')
 
     // Set error ref as the composable would
     mockError.value = 'Failed to delete item'
 
     // Click Delete stop
-    const confirmBtn = wrapper.find('button.bg-accent-danger')
+    const confirmBtn = button(wrapper, 'Delete stop')
     await confirmBtn.trigger('click')
     await wrapper.vm.$nextTick()
 
@@ -483,7 +554,7 @@ describe('ItemModal', () => {
     const wrapper = mountModal({ item, mode: 'view' })
 
     // Transition to editor
-    await wrapper.find('button.bg-accent-primary').trigger('click')
+    await button(wrapper, 'Edit').trigger('click')
 
     // Make a change so save is enabled
     await wrapper
@@ -494,7 +565,7 @@ describe('ItemModal', () => {
     mockError.value = 'Failed to update item'
 
     // Click Save
-    const saveBtn = wrapper.find('button.bg-accent-primary')
+    const saveBtn = button(wrapper, 'Save')
     await saveBtn.trigger('click')
     await wrapper.vm.$nextTick()
 
@@ -513,20 +584,20 @@ describe('ItemModal', () => {
     const wrapper = mountModal({ item, mode: 'view' })
 
     // Transition to editor
-    await wrapper.find('button.bg-accent-primary').trigger('click')
+    await button(wrapper, 'Edit').trigger('click')
     await wrapper
       .find('input[placeholder="Name of the stop"]')
       .setValue('Updated name')
 
     // Set error and trigger save failure
     mockError.value = 'Failed to update item'
-    await wrapper.find('button.bg-accent-primary').trigger('click')
+    await button(wrapper, 'Save').trigger('click')
     await wrapper.vm.$nextTick()
 
     expect(wrapper.text()).toContain('Failed to update item')
 
     // Click Dismiss
-    const dismissBtn = wrapper.find('button.text-accent-danger')
+    const dismissBtn = button(wrapper, 'Close')
     await dismissBtn.trigger('click')
     await wrapper.vm.$nextTick()
 

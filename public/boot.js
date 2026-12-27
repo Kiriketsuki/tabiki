@@ -48,4 +48,23 @@
       window.matchMedia &&
       window.matchMedia('(prefers-color-scheme: dark)').matches)
   root.setAttribute('data-theme', dark ? 'dark' : 'light')
+
+  // Tabiki moved, and a chat still holds a link with the old address. The trip would
+  // stay at the old address, so the new one opens the link. The browser keeps the part
+  // after the # to itself, so no server gets the secret.
+  var move = document.querySelector('meta[name="tabiki-new-address"]')
+  var address = move && move.getAttribute('content')
+  // The phone app opens the link itself.
+  var shell = window.Capacitor
+  var isApp = !!(shell && shell.isNativePlatform && shell.isNativePlatform())
+  if (
+    address &&
+    !isApp &&
+    address !== location.origin &&
+    /^\/s\/?$/.test(location.pathname) &&
+    location.hash.length > 1
+  ) {
+    root.setAttribute('data-moving', '')
+    location.replace(address + '/s' + location.hash)
+  }
 })()

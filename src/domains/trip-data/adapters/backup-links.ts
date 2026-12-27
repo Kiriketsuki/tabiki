@@ -33,6 +33,24 @@ const toLink = (share: PlannedShare): BackupLink => ({
   stop: share.stop,
 })
 
+// Nobody ever got a link from a row that nobody used.
+const isUsed = (share: PlannedShare): boolean =>
+  isMaybeOpen(share) || share.stop !== null
+
+/**
+ * Says what the link of a trip is like now. Each act of the planner and each answer of
+ * the server gives another text, so two equal texts mean that nothing happened.
+ */
+export function linkStateOf(
+  shares: readonly PlannedShare[],
+  tripId: string,
+): string | null {
+  const share = shares.find((row) => row.tripId === tripId)
+  if (!share || !isUsed(share)) return null
+  const { ticket, version, sent, stop } = share
+  return [ticket, version, sent.length, stop].join()
+}
+
 /**
  * Chooses the links for a backup.
  *
@@ -49,9 +67,7 @@ export function linksForBackup(
     if (orphans.includes(share.tripId)) {
       return isMaybeOpen(share) ? [{ ...toLink(share), stop: 'waiting' }] : []
     }
-    // Nobody ever got a link from a row that nobody used.
-    const isUsed = isMaybeOpen(share) || share.stop !== null
-    return isUsed && saved.includes(share.tripId) ? [toLink(share)] : []
+    return isUsed(share) && saved.includes(share.tripId) ? [toLink(share)] : []
   })
 }
 

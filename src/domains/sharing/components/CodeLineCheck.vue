@@ -13,7 +13,7 @@ const accepted = defineModel<boolean>({ required: true })
     </p>
     <ul>
       <li v-for="(line, index) in lines" :key="index">
-        <span>{{ line.place }}</span>
+        <small>{{ line.place }}</small>
         <bdi>{{ line.text }}</bdi>
       </li>
     </ul>
@@ -26,48 +26,38 @@ const accepted = defineModel<boolean>({ required: true })
 
 <style scoped>
 .code-check {
-  padding: var(--space-4);
-  border: 1px solid var(--color-accent-danger);
-  border-radius: var(--radius-card);
-  background: var(--color-card);
+  display: grid;
+  gap: var(--paper-gap);
 }
 
 .code-check ul {
-  list-style: none;
-  margin: var(--space-3) 0;
-  padding: 0;
-  max-height: 16rem;
+  max-block-size: calc(5 * var(--paper-hit));
   overflow-y: auto;
+  border-block-end: var(--paper-line);
 }
 
 .code-check li {
-  padding: var(--space-2) 0;
-  border-top: 1px dashed var(--color-rule);
-  overflow-wrap: anywhere;
+  padding-block: var(--paper-gap);
+  border-block-start: var(--paper-line);
 }
 
-.code-check li span {
+.code-check li small {
   display: block;
-  font-size: var(--text-sm);
-}
-
-.code-check li bdi {
-  font-weight: 600;
 }
 
 .code-check label {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  min-height: var(--tap-target);
-  font-weight: 600;
+  gap: var(--paper-gap);
+  min-block-size: var(--paper-hit);
+  font-weight: 700;
   cursor: pointer;
 }
 
 .code-check input {
   flex: none;
-  width: 1.25rem;
-  height: 1.25rem;
-  accent-color: var(--color-accent-primary);
+  inline-size: var(--paper-section);
+  block-size: var(--paper-section);
+  accent-color: var(--paper-ink);
 }
 </style>

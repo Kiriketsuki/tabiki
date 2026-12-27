@@ -99,7 +99,7 @@ test.describe('Cost of a stop at 390 by 664', () => {
     await previewSample(page, threeCurrencies)
 
     await expect(
-      page.getByRole('button', { name: 'Open Arrive in Lisbon' }),
+      page.getByRole('button', { name: /Arrive in Lisbon/ }),
     ).toContainText('EUR 18.00 + BHD 1.234 + JPY 1200')
   })
 
