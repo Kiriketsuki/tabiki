@@ -68,14 +68,20 @@ async function bootstrap(): Promise<void> {
   useThemeStore(pinia)
   watchPageFiles(router)
   app.use(router)
+  // The router reports a first page without a file only once, and the database
+  // often opens later. A question after that report never gets an answer.
+  const firstPage = router.isReady()
+  void firstPage.catch(() => undefined)
   const stopAnnouncing = announceBoot()
 
   try {
     const db = await provideDatabase(app)
-    await openOnToday(router, db).catch((error: unknown) => {
-      // The app then starts on its normal first page.
-      logger.error('[today] the app did not open on Today', error)
-    })
+    await firstPage
+      .then(() => openOnToday(router, db))
+      .catch((error: unknown) => {
+        // The app then starts on its normal first page.
+        logger.error('[today] the app did not open on Today', error)
+      })
   } catch (error) {
     console.error('Failed to initialize SQLite adapter at startup', error)
     app.provide(DATABASE_FAILED_KEY, true)

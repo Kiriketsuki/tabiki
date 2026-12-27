@@ -12,8 +12,16 @@ test.use({
   isMobile: true,
 })
 
-const importPage = (page: Page) =>
-  page.getByRole('button', { name: 'Builder', exact: true })
+/** Waits until the database is open, because its files also come from the server. */
+async function openApp(page: Page): Promise<void> {
+  await page.goto('/')
+  // WebKit on Windows needs up to ten seconds for the real database.
+  await expect(page.getByText('Your trips', { exact: true })).toBeVisible({
+    timeout: 20_000,
+  })
+}
+
+const importPage = (page: Page) => page.locator('.import-flow')
 
 async function tapImport(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'New trip or import' }).tap()
@@ -40,7 +48,7 @@ test.describe('without the offline copy', () => {
     const early = ['ImportView', 'SettingsView', 'TripDetailView'].map((name) =>
       page.waitForResponse((r) => r.url().includes(`/assets/${name}`)),
     )
-    await page.goto('/')
+    await openApp(page)
     await Promise.all(early)
     const loads = countLoads(page)
     await page.route('**/assets/**', (route) => route.fulfill({ status: 404 }))
@@ -57,7 +65,7 @@ test.describe('without the offline copy', () => {
     await page.route(IMPORT_FILE, (route) =>
       isGone ? route.fulfill({ status: 404 }) : route.continue(),
     )
-    await page.goto('/')
+    await openApp(page)
     const loads = countLoads(page)
     // The new version answers the load of the whole page.
     page.on('request', (request) => {
@@ -76,7 +84,7 @@ test.describe('without the offline copy', () => {
     await page.route(IMPORT_FILE, (route) =>
       isGone ? route.fulfill({ status: 404 }) : route.continue(),
     )
-    await page.goto('/')
+    await openApp(page)
     const loads = countLoads(page)
 
     await tapImport(page)
@@ -95,7 +103,7 @@ test.describe('without the offline copy', () => {
     context,
   }) => {
     await page.route(IMPORT_FILE, (route) => route.abort())
-    await page.goto('/')
+    await openApp(page)
     const loads = countLoads(page)
     await context.setOffline(true)
 
@@ -112,7 +120,7 @@ test.describe('without the offline copy', () => {
       await answered
       await route.continue()
     })
-    await page.goto('/')
+    await openApp(page)
 
     await tapImport(page)
     await expect(page.getByText('Loading…', { exact: true })).toBeVisible()
@@ -123,7 +131,7 @@ test.describe('without the offline copy', () => {
 })
 
 test('the offline copy controls the first visit', async ({ page, context }) => {
-  await page.goto('/')
+  await openApp(page)
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
   await context.setOffline(true)
 
