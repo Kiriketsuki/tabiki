@@ -60,13 +60,11 @@ async function expectPortugal(page: Page): Promise<void> {
   expect(camera.zoom).toBeGreaterThan(4)
 }
 
-/** The day filter is above the trip sheet, so stops above it are above both. */
+/** The margin of the map is above the trip sheet, so stops above it are above both. */
 async function expectStopsInView(page: Page): Promise<void> {
   const map = await page.locator('[data-map-canvas]').boundingBox()
-  const filter = await page
-    .getByRole('toolbar', { name: 'Show the stops of one day' })
-    .boundingBox()
-  if (!map || !filter) throw new Error('The map or the day filter has no size')
+  const margin = await page.locator('.map-margin').boundingBox()
+  if (!map || !margin) throw new Error('The map or its margin has no size')
   const markers = page.getByTestId('destination-marker')
   await expect(markers).toHaveCount(2)
   for (const marker of await markers.all()) {
@@ -75,7 +73,7 @@ async function expectStopsInView(page: Page): Promise<void> {
     expect(box.x).toBeGreaterThanOrEqual(map.x)
     expect(box.x + box.width).toBeLessThanOrEqual(map.x + map.width)
     expect(box.y).toBeGreaterThanOrEqual(map.y)
-    expect(box.y + box.height).toBeLessThanOrEqual(filter.y)
+    expect(box.y + box.height).toBeLessThanOrEqual(margin.y)
   }
 }
 

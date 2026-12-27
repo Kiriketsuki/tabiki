@@ -2,6 +2,7 @@
 import { isPoint, pointOf } from '@/shared/point'
 import { cameraDuration } from '@/shared/motion'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { PaperButton } from '@/shared/ui/paper'
 import {
   computed,
   inject,
@@ -26,7 +27,7 @@ import { useRouteLayerStore } from '@/domains/route/stores/route-layer-store'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
 import {
   useMapCoreStore,
-  type MapCorner,
+  type MapViewportState,
 } from '@/domains/map/stores/use-map-core'
 import type { SavedMap } from '../services/saved-map'
 import { useHeatmapLayer } from '@/domains/map/composables/use-heatmap-layer'
@@ -63,10 +64,10 @@ import type { OverpassBbox } from '@/domains/map/services/OverpassClient'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { PERSON_MOVE } from '@/domains/map/utils/person-move'
 import MapCanvas from '@/domains/map/components/MapCanvas.vue'
-import DayChipBar from '@/domains/map/components/DayChipBar.vue'
 import MapLayerControl from '@/domains/map/components/MapLayerControl.vue'
 import { createSteppedZoom } from '@/domains/map/composables/use-stepped-zoom'
-import CompassRosette from '@/domains/map/components/CompassRosette.vue'
+import MapMargin from '@/domains/map/components/MapMargin.vue'
+import { stripCamera } from '@/domains/map/utils/strip-camera'
 import RouteCard from '@/domains/map/components/RouteCard.vue'
 import PinBottomSheet from '@/domains/map/components/PinBottomSheet.vue'
 import StreetLevelViewerPanel from '@/domains/map/components/StreetLevelViewerPanel.vue'
@@ -80,9 +81,18 @@ const props = withDefaults(
     destinations?: readonly PersistedDestination[]
     emptyTitle?: string
     emptyCopy?: string
+    /** The trip sheet and the margin of the map cover this part. */
     sheetHeightPx?: number
-    /** The part that the trip banner covers, from the top left. */
-    coveredCorner?: MapCorner | null
+    /** The open day of the list. The map shows its stops and its way. */
+    shownDayId?: string | null
+    /** The map stands as a strip beside the list of the open day. */
+    isStrip?: boolean
+    /** The page has its own places for these parts of the map. */
+    toolsTarget?: HTMLElement | null
+    messagesTarget?: HTMLElement | null
+    marginTarget?: HTMLElement | null
+    /** The sheet covers the whole map, so its margin says nothing. */
+    isCovered?: boolean
     pinDropActive?: boolean
     guidedDropEnabled?: boolean
     showFirstRunOverlay?: boolean
@@ -99,7 +109,12 @@ const props = withDefaults(
     emptyTitle: 'Map',
     emptyCopy: 'Add a place to see your trip on the map.',
     sheetHeightPx: 0,
-    coveredCorner: null,
+    shownDayId: null,
+    isStrip: false,
+    toolsTarget: null,
+    messagesTarget: null,
+    marginTarget: null,
+    isCovered: false,
     pinDropActive: false,
     guidedDropEnabled: false,
     showFirstRunOverlay: false,
@@ -114,6 +129,7 @@ const emit = defineEmits<{
   (e: 'paper', visible: boolean): void
   (e: 'cancelPinDrop'): void
   (e: 'cardOpenChange', isOpen: boolean): void
+  (e: 'marginHeight', px: number): void
 }>()
 
 const CATEGORY_LOOKUP: Record<string, readonly string[]> = {
@@ -133,10 +149,6 @@ interface LngLat {
 /** Keeps a whole pin in view, not only its centre. */
 const PIN_CLEARANCE_PX = 20
 
-// The day filter and the line under it sit above the trip sheet and hide the map too.
-const DAY_FILTER_PX = 62
-const SMALLEST_LINE_PX = 16
-
 const context = useTripContextStore()
 const mapCore = useMapCoreStore()
 const routeLayer = useRouteLayerStore()
@@ -152,6 +164,7 @@ function coordinatesOf(dayId?: string): [number, number][] {
 }
 
 /** A day without a place would open an empty map, so it does not count. */
+const hasPlace = (dayId: string) => coordinatesOf(dayId).length > 0
 const dayOnOpen = ref<string | null>(null)
 const fitCoordinates = computed<readonly [number, number][]>(() => {
   if (dayOnOpen.value) return coordinatesOf(dayOnOpen.value)
@@ -233,37 +246,13 @@ const isCardOpen = computed(() => openCard.value !== null)
 
 watch(isCardOpen, (isOpen) => emit('cardOpenChange', isOpen))
 
-// An open card takes the space that the sheet and the day filter leave, so the
-// map keeps its padding and stays still.
+// An open card takes the space that the sheet leaves, so the map keeps its
+// padding and stays still.
 const bottomInsetPx = ref(0)
-// The map credits need two lines on a small phone, and a finger must reach them.
-const creditLinePx = ref(SMALLEST_LINE_PX)
-let creditObserver: ResizeObserver | undefined
-
-function watchCredits(map: MapLibreMap): void {
-  creditObserver?.disconnect()
-  const credits = map
-    .getContainer?.()
-    ?.querySelector<HTMLElement>('.maplibregl-ctrl-bottom-right')
-  if (!credits || typeof ResizeObserver === 'undefined') return
-  creditObserver = new ResizeObserver(() => {
-    creditLinePx.value = Math.max(SMALLEST_LINE_PX, credits.offsetHeight)
-  })
-  creditObserver.observe(credits)
-}
-onUnmounted(() => creditObserver?.disconnect())
-
 watch(
-  [
-    () => props.sheetHeightPx,
-    () => context.days.length,
-    isCardOpen,
-    creditLinePx,
-  ],
-  ([sheetHeightPx, dayCount, isOpen]) => {
-    if (isOpen) return
-    bottomInsetPx.value =
-      sheetHeightPx + (dayCount > 0 ? DAY_FILTER_PX + creditLinePx.value : 0)
+  [() => props.sheetHeightPx, isCardOpen],
+  ([sheetHeightPx, isOpen]) => {
+    if (!isOpen) bottomInsetPx.value = sheetHeightPx
   },
   { immediate: true },
 )
@@ -400,9 +389,7 @@ function freeRows(pointX: number): { top: number; bottom: number } | null {
 
   const isBesideCard = pointX < area.offsetLeft - PIN_CLEARANCE_PX
   const end = isBesideCard ? area.offsetHeight : card.offsetTop
-  const corner = props.coveredCorner
-  const isUnderBanner = corner && pointX < corner.rightPx + PIN_CLEARANCE_PX
-  const top = (isUnderBanner ? corner.bottomPx : 0) + PIN_CLEARANCE_PX
+  const top = PIN_CLEARANCE_PX
   return {
     top,
     bottom: Math.max(top, area.offsetTop + end - PIN_CLEARANCE_PX),
@@ -415,7 +402,7 @@ async function cardLayout(): Promise<void> {
   await nextTick()
 }
 
-/** Pans only when the card or the trip banner covers the tapped place. */
+/** Pans only when the card covers the tapped place. */
 async function keepInSight(lngLat: LngLat): Promise<void> {
   await cardLayout()
   const map = mapInstance.value
@@ -464,7 +451,6 @@ function handleMapReady(map: MapLibreMap): void {
   map.on('moveend', onMoveEnd)
   map.on('click', handleMapTap)
   map.on('idle', liftDestinationMarkers)
-  watchCredits(map)
 }
 
 // ------- the stop from the address -------
@@ -783,9 +769,6 @@ const heatmap = useHeatmapLayer({
 const shouldShowHeatmapStatus = computed(
   () => heatmapEnabled.value || heatmap.error.value !== null,
 )
-const heatmapStatusTopClass = computed(() =>
-  shouldShowPoiStatus.value ? 'top-[22.75rem]' : 'top-[17.25rem]',
-)
 const heatmapStatusCopy = computed(() => {
   if (!heatmapEnabled.value && !heatmap.error.value) {
     return ''
@@ -827,11 +810,6 @@ const streetLevelErrorValue = computed(() => streetLevel.error.value)
 const shouldShowStreetLevelStatus = computed(
   () => streetLevelEnabled.value || streetLevel.error.value !== null,
 )
-const streetLevelStatusTopClass = computed(() => {
-  if (shouldShowHeatmapStatus.value) return 'top-[28.25rem]'
-  if (shouldShowPoiStatus.value) return 'top-[22.75rem]'
-  return 'top-[17.25rem]'
-})
 const streetLevelStatusCopy = computed(() => {
   if (!streetLevelEnabled.value && !streetLevel.error.value) {
     return ''
@@ -857,6 +835,23 @@ const streetLevelStatusCopy = computed(() => {
   return `${pointCount} street ${pointCount === 1 ? 'photo' : 'photos'} here`
 })
 
+const messages = computed(() =>
+  [
+    shouldShowPoiStatus.value && {
+      title: 'Places',
+      text: poiStatusCopy.value,
+    },
+    shouldShowHeatmapStatus.value && {
+      title: 'Busy areas',
+      text: heatmapStatusCopy.value,
+    },
+    shouldShowStreetLevelStatus.value && {
+      title: 'Street photos',
+      text: streetLevelStatusCopy.value,
+    },
+  ].filter((message) => message !== false),
+)
+
 function openExternalUrl(url: string): void {
   window.open(url, '_blank', 'noopener,noreferrer')
 }
@@ -865,7 +860,7 @@ watch(
   tripKey,
   (key) => {
     const day = props.openDayId
-    dayOnOpen.value = day && coordinatesOf(day).length > 0 ? day : null
+    dayOnOpen.value = day && hasPlace(day) ? day : null
     activeDayId.value = dayOnOpen.value
     // The place that a person looked at yesterday must not hide today.
     if (key && dayOnOpen.value) mapCore.forgetViewport(key)
@@ -877,6 +872,58 @@ watch(
     void pinStore.loadPins(key).catch(() => null)
   },
   { immediate: true },
+)
+
+watch(
+  () => props.shownDayId,
+  (dayId) => {
+    activeDayId.value = dayId && hasPlace(dayId) ? dayId : null
+  },
+)
+
+// ------- the strip of one day -------
+
+const surface = ref<HTMLElement | null>(null)
+let viewOfTrip: MapViewportState | null = null
+
+/** The frame changed its shape, and MapLibre notices that only later. */
+function fitStrip(map: MapLibreMap, dayId: string): void {
+  const box = surface.value
+  if (!box) return
+  const camera = stripCamera(coordinatesOf(dayId), {
+    width: box.clientWidth,
+    height: box.clientHeight,
+  })
+  map.resize()
+  if (!camera) return
+  const padding = { top: 0, right: 0, bottom: 0, left: 0 }
+  map.jumpTo({ ...camera, padding })
+}
+
+watch(
+  [mapInstance, () => props.isStrip, () => props.shownDayId],
+  ([map, isStrip, dayId]) => {
+    if (!map) return
+    if (isStrip && dayId) {
+      viewOfTrip ??= mapCore.captureViewport()
+      fitStrip(map, dayId)
+      return
+    }
+    if (!viewOfTrip) return
+    map.resize()
+    // A card shows a stop of this day, so the map stays there.
+    if (dayId) return
+    // A drag in the strip must not replace the place of the whole trip.
+    if (mapCore.hasSavedViewport(tripKey.value)) {
+      mapCore.saveViewport(viewOfTrip)
+    }
+    map.jumpTo(viewOfTrip)
+    viewOfTrip = null
+    if (!mapCore.hasSavedViewport(tripKey.value)) {
+      mapCore.fitToCoordinates(coordinatesOf())
+    }
+  },
+  { flush: 'post' },
 )
 
 watch(activeDayId, () => {
@@ -937,7 +984,6 @@ const nextItemId = computed(() =>
 useMarkerLayer({
   map: mapInstance,
   nextItemId,
-  coveredCorner: () => props.coveredCorner,
   items: computed(() => context.items),
   days: computed(() => context.days),
   activeDayId,
@@ -959,18 +1005,12 @@ usePoiLayer({
 </script>
 
 <template>
-  <div
-    class="relative h-full min-h-0 overflow-hidden rounded-[inherit] trip-map-surface"
-    data-trip-map-surface
-    style="background-color: var(--color-bg)"
-  >
+  <div ref="surface" class="trip-map-surface" data-trip-map-surface>
     <MapCanvas
-      :style="{ '--sheet-height': `${sheetHeightPx}px` }"
       :trip-key="tripKey"
       :saved-map="savedMap"
       :fit-coordinates="fitCoordinates"
       :bottom-inset-px="bottomInsetPx"
-      :covered-corner="coveredCorner"
       aria-label="Map of the trip"
       @paper="emit('paper', $event)"
       @ready="handleMapReady"
@@ -981,158 +1021,86 @@ usePoiLayer({
       :bottom-offset-px="props.sheetHeightPx"
     />
 
-    <!-- Pin-drop mode banner -->
     <div
-      v-if="pinDropActive"
-      class="absolute top-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3 px-4 py-2 text-sm shadow-md"
-      style="
-        border-radius: var(--radius-card);
-        background-color: var(--color-surface);
-        border: 1px solid var(--color-accent-primary);
-        color: var(--color-ink);
-        font-family: var(--font-body);
-      "
-      role="status"
-      aria-live="polite"
+      class="trip-map-surface__frame"
+      :class="{ 'trip-map-surface__frame--covered': isCovered }"
+      :style="{ bottom: `${props.sheetHeightPx}px` }"
     >
-      <span>Tap the map to add your first place</span>
-      <button
-        type="button"
-        class="ml-2 rounded px-2 py-0.5 text-xs font-medium transition-colors"
-        style="
-          background-color: var(--color-accent-primary);
-          color: var(--color-surface);
-        "
-        aria-label="Cancel"
-        @click="emit('cancelPinDrop')"
+      <Teleport :to="marginTarget" :disabled="!marginTarget">
+        <MapMargin
+          class="trip-map-surface__margin"
+          :class="{ 'trip-map-surface__margin--below': !marginTarget }"
+          :map="mapInstance"
+          @height="emit('marginHeight', $event)"
+        />
+      </Teleport>
+    </div>
+
+    <Teleport :to="messagesTarget" :disabled="!messagesTarget">
+      <div
+        v-if="pinDropActive"
+        class="trip-map-surface__message"
+        role="status"
+        aria-live="polite"
       >
-        <FieldIcon name="close" /> Cancel
-      </button>
-    </div>
-
-    <div
-      class="trip-map-surface__right-rail"
-      :style="{ bottom: `${props.sheetHeightPx + 16}px` }"
-      data-testid="trip-map-surface-right-rail"
-    >
-      <MapLayerControl
-        :save-label="saveLabel"
-        :poi-enabled="poiEnabled"
-        :heatmap-enabled="heatmapEnabled"
-        :heatmap-mode="heatmapMode"
-        :street-level-enabled="streetLevelEnabled"
-        :search-query="searchQuery"
-        :selected-category="selectedCategory"
-        :disabled="
-          tripKey === null || mapInstance === null || pinStore.promoting
-        "
-        :results="poiResultRows"
-        :results-loading="pinStore.searching"
-        :has-searched="pinStore.hasSearched"
-        :last-search-state="pinStore.lastSearchState"
-        :suspended="isCardOpen"
-        @open-save="emit('open-save')"
-        @update:poi-enabled="poiEnabled = $event"
-        @update:heatmap-enabled="heatmapEnabled = $event"
-        @update:heatmap-mode="heatmapMode = $event"
-        @update:street-level-enabled="streetLevelEnabled = $event"
-        @update:search-query="searchQuery = $event"
-        @update:selected-category="selectedCategory = $event"
-        @search="handlePoiSearch"
-        @clear="clearPoiSearch"
-        @expand="closeCards"
-        @select-result="handleSelectResult"
-        @zoom-in="handleZoomStep(1)"
-        @zoom-out="handleZoomStep(-1)"
-      />
-      <CompassRosette :map="mapInstance" :size="44" />
-    </div>
-
-    <div
-      v-if="shouldShowPoiStatus && !isCardOpen"
-      class="pointer-events-none absolute right-4 top-[17.25rem] z-20 w-[min(92vw,22rem)] border px-4 py-3 text-sm shadow-[var(--shadow-md)]"
-      style="
-        border-radius: var(--radius-card);
-        border-color: var(--color-border);
-        background-color: var(--color-surface);
-        color: var(--color-ink);
-        font-family: var(--font-body);
-      "
-    >
-      <p
-        class="text-[11px] font-semibold uppercase tracking-[0.22em]"
-        style="color: var(--color-accent-primary)"
+        <span>Tap the map to add your first place</span>
+        <PaperButton
+          kind="quiet"
+          aria-label="Cancel"
+          @click="emit('cancelPinDrop')"
+        >
+          <FieldIcon name="close" /> Cancel
+        </PaperButton>
+      </div>
+      <div
+        v-if="messages.length > 0 && !isCardOpen"
+        class="trip-map-surface__message"
       >
-        Places
-      </p>
-      <p class="mt-1 leading-6">
-        {{ poiStatusCopy }}
-      </p>
-    </div>
+        <p v-for="message in messages" :key="message.title">
+          <strong>{{ message.title }}</strong> {{ message.text }}
+        </p>
+      </div>
+    </Teleport>
 
-    <div
-      v-if="shouldShowHeatmapStatus && !isCardOpen"
-      :class="[
-        'pointer-events-none absolute right-4 z-20 w-[min(92vw,22rem)] border px-4 py-3 text-sm shadow-[var(--shadow-md)]',
-        heatmapStatusTopClass,
-      ]"
-      style="
-        border-radius: var(--radius-card);
-        border-color: var(--color-border);
-        background-color: var(--color-surface);
-        color: var(--color-ink);
-        font-family: var(--font-body);
-      "
-    >
-      <p
-        class="text-[11px] font-semibold uppercase tracking-[0.22em]"
-        style="color: var(--color-accent-primary)"
+    <Teleport :to="toolsTarget" :disabled="!toolsTarget">
+      <div
+        class="trip-map-surface__right-rail"
+        data-testid="trip-map-surface-right-rail"
       >
-        Busy areas
-      </p>
-      <p class="mt-1 leading-6">
-        {{ heatmapStatusCopy }}
-      </p>
-    </div>
+        <MapLayerControl
+          :save-label="saveLabel"
+          :poi-enabled="poiEnabled"
+          :heatmap-enabled="heatmapEnabled"
+          :heatmap-mode="heatmapMode"
+          :street-level-enabled="streetLevelEnabled"
+          :search-query="searchQuery"
+          :selected-category="selectedCategory"
+          :disabled="
+            tripKey === null || mapInstance === null || pinStore.promoting
+          "
+          :results="poiResultRows"
+          :results-loading="pinStore.searching"
+          :has-searched="pinStore.hasSearched"
+          :last-search-state="pinStore.lastSearchState"
+          :suspended="isCardOpen"
+          @open-save="emit('open-save')"
+          @update:poi-enabled="poiEnabled = $event"
+          @update:heatmap-enabled="heatmapEnabled = $event"
+          @update:heatmap-mode="heatmapMode = $event"
+          @update:street-level-enabled="streetLevelEnabled = $event"
+          @update:search-query="searchQuery = $event"
+          @update:selected-category="selectedCategory = $event"
+          @search="handlePoiSearch"
+          @clear="clearPoiSearch"
+          @expand="closeCards"
+          @select-result="handleSelectResult"
+          @zoom-in="handleZoomStep(1)"
+          @zoom-out="handleZoomStep(-1)"
+        />
+      </div>
+    </Teleport>
 
-    <div
-      v-if="shouldShowStreetLevelStatus && !isCardOpen"
-      :class="[
-        'pointer-events-none absolute right-4 z-20 w-[min(92vw,22rem)] border px-4 py-3 text-sm shadow-[var(--shadow-md)]',
-        streetLevelStatusTopClass,
-      ]"
-      style="
-        border-radius: var(--radius-card);
-        border-color: var(--color-border);
-        background-color: var(--color-surface);
-        color: var(--color-ink);
-        font-family: var(--font-body);
-      "
-    >
-      <p
-        class="text-[11px] font-semibold uppercase tracking-[0.22em]"
-        style="color: var(--color-accent-primary)"
-      >
-        Street photos
-      </p>
-      <p class="mt-1 leading-6">
-        {{ streetLevelStatusCopy }}
-      </p>
-    </div>
-
-    <div
-      v-if="context.days.length > 0 && !showFirstRunOverlay && !isCardOpen"
-      class="absolute inset-x-4 z-10 flex justify-center"
-      :style="{ bottom: `${props.sheetHeightPx + creditLinePx}px` }"
-    >
-      <DayChipBar
-        :days="context.days"
-        :active-day-id="activeDayId"
-        @select-day="activeDayId = $event"
-      />
-    </div>
-
-    <!-- One card at a time, between the trip banner and the trip sheet -->
+    <!-- One card at a time, above the margin of the map -->
     <div
       ref="cardAreaRef"
       class="trip-map-surface__cards"
@@ -1175,40 +1143,87 @@ usePoiLayer({
     opacity: 0.85;
   }
 }
+
+/* The open tools take the space of the map and leave the title in sight. */
+.trip-map-surface__right-rail:has(> .map-tools-panel) {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline: var(--paper-margin);
+  z-index: 22;
+  display: flex;
+  justify-content: end;
+  height: var(--stage-height, 100%);
+  pointer-events: none;
+}
 </style>
 
 <style scoped>
-/* The day buttons leave this line free. Open cards leave 16 px above the sheet. */
-.trip-map-surface :deep(.maplibregl-ctrl-bottom-right) {
-  bottom: var(--sheet-height);
+.trip-map-surface {
+  overflow: hidden;
+  background: var(--paper-panel);
 }
 
-.trip-map-surface__right-rail {
+/* The double line of a printed map. The map lies inside it. */
+.trip-map-surface__frame {
   position: absolute;
-  width: min(92vw, 22rem);
-  max-width: calc(100% - 32px);
-  top: 16px;
-  right: 16px;
-  bottom: 16px;
-  z-index: 22;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 12px;
+  inset: 0;
+  border: var(--paper-frame);
   pointer-events: none;
-  overflow: hidden;
+}
+
+.trip-map-surface__frame::before,
+.trip-map-surface__frame::after {
+  content: '';
+  position: absolute;
+  border: var(--paper-line);
+}
+
+.trip-map-surface__frame::before {
+  inset: 0;
+  border-color: var(--paper-bg);
+}
+
+.trip-map-surface__frame::after {
+  inset: calc(var(--paper-unit) / 4);
+  border-color: var(--paper-quiet);
+}
+
+.trip-map-surface__frame--covered {
+  visibility: hidden;
+}
+
+.trip-map-surface__margin {
+  pointer-events: auto;
+}
+
+/* The margin starts below the outer line and keeps the edges of the frame. */
+.trip-map-surface__margin--below {
+  position: absolute;
+  inset-block-start: calc(100% + var(--paper-unit) / 2);
+  inset-inline: calc(var(--paper-unit) / -2);
+  /* The handle of the trip sheet stands here. */
+  padding-inline-start: calc(var(--paper-hit) + var(--paper-gap));
+}
+
+.trip-map-surface__message {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--paper-margin);
+  padding: var(--paper-unit) var(--paper-margin);
+  font: var(--paper-small);
 }
 
 /* The cards share one grid cell, so a card that leaves never moves the next one.
-   The top keeps the trip banner, the compass and a strip of map in view. */
+   The top keeps a strip of the map in view. */
 .trip-map-surface__cards {
   position: absolute;
-  top: max(124px, 30%);
-  right: 16px;
-  left: 16px;
+  inset-block-start: 30%;
+  inset-inline: var(--paper-margin);
   z-index: 20;
   display: grid;
-  grid-template-rows: minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) / minmax(0, calc(8 * var(--paper-hit)));
+  justify-content: end;
   pointer-events: none;
 }
 
@@ -1217,22 +1232,5 @@ usePoiLayer({
   align-self: end;
   max-height: 100%;
   overflow-y: auto;
-}
-
-@media (min-width: 768px) {
-  .trip-map-surface__cards {
-    left: auto;
-    width: 24rem;
-  }
-}
-
-/* Anchor north reset above the expandable layer panel. */
-.trip-map-surface__right-rail > :deep(.compass-rosette) {
-  order: -1;
-  flex: none;
-}
-
-.trip-map-surface__right-rail > * {
-  pointer-events: auto;
 }
 </style>

@@ -215,19 +215,14 @@ useDismissibleOverlay({
     <button
       v-if="!isPanelOpen"
       type="button"
-      class="pointer-events-auto flex h-11 w-11 items-center justify-center border shadow-[var(--shadow-sm)] transition-colors hover:bg-[color:var(--color-bg)]"
-      style="
-        border-radius: var(--radius-pill);
-        border-color: var(--color-edge);
-        background-color: var(--color-surface);
-        color: var(--color-ink);
-      "
+      class="paper-button pointer-events-auto"
+      data-kind="quiet"
       aria-label="Find a place"
       aria-expanded="false"
       data-testid="map-layer-control-pill"
       @click="expandPanel"
     >
-      <FieldIcon name="layers" width="20" height="20" />
+      <FieldIcon name="search" />
     </button>
 
     <aside

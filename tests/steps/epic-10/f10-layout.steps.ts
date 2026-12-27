@@ -231,10 +231,16 @@ Then(
 )
 
 Then(
-  'a {string} SVG is overlaid on the map',
-  async function (this: TrKipWorld, component: string) {
-    expect(component).toBe('CompassRosette')
-    await expect(this.page.locator('.compass-rosette__svg')).toBeVisible()
+  'the map stands in a frame with its scale and credits below',
+  async function (this: TrKipWorld) {
+    const frame = this.page.locator('.trip-map-surface__frame')
+    expect(
+      await frame.evaluate((part) => getComputedStyle(part).borderTopWidth),
+    ).toBe('2px')
+    const box = await frame.boundingBox()
+    const margin = await this.page.locator('.map-margin').boundingBox()
+    if (!box || !margin) throw new Error('A part of the map has no dimensions')
+    expect(margin.y).toBeGreaterThanOrEqual(box.y + box.height - 1)
   },
 )
 
@@ -263,7 +269,7 @@ Then(
 )
 
 Then(
-  '{string} fills the space below the trip name',
+  '{string} stands below the trip name',
   async function (this: TrKipWorld, component: string) {
     expect(component).toBe('TripMapSurface')
     const surfaceBox = await this.page
@@ -279,9 +285,9 @@ Then(
       throw new Error('Map surface is not laid out')
     const top = bannerBox.y + bannerBox.height
     const bottom = contentBox.y + contentBox.height
-    expect(Math.abs(surfaceBox.x - contentBox.x)).toBeLessThanOrEqual(1)
-    expect(Math.abs(surfaceBox.width - contentBox.width)).toBeLessThanOrEqual(2)
-    // One line of two pixels parts the name and the map.
+    // The page keeps 16 pixels free on both sides.
+    expect(surfaceBox.x - contentBox.x).toBeCloseTo(16, 0)
+    expect(contentBox.width - surfaceBox.width).toBeCloseTo(32, 0)
     expect(Math.abs(surfaceBox.y - top)).toBeLessThanOrEqual(2)
     expect(
       Math.abs(surfaceBox.y + surfaceBox.height - bottom),
@@ -290,17 +296,19 @@ Then(
 )
 
 Then(
-  'a {string} is kept in the right-side rail above the sheet',
-  async function (this: TrKipWorld, component: string) {
-    expect(component).toBe('CompassRosette')
-    const compass = this.page.locator('.compass-rosette')
-    const sheet = this.page.getByRole('region', { name: 'Plan and bookings' })
-    await expect(compass).toBeVisible()
-    const compassBox = await compass.boundingBox()
-    const sheetBox = await sheet.boundingBox()
-    if (!compassBox || !sheetBox)
-      throw new Error('Compass or sheet has no dimensions')
-    expect(compassBox.y + compassBox.height).toBeLessThanOrEqual(sheetBox.y)
+  'the arrow to the north shows only on a turned map',
+  async function (this: TrKipWorld) {
+    const north = this.page.getByRole('button', {
+      name: 'Turn the map to north',
+    })
+    await expect(this.page.locator('.map-margin__scale')).toBeVisible()
+    await expect(north).toHaveCount(0)
+    const canvas = this.page.locator('.maplibregl-canvas')
+    await canvas.focus()
+    await this.page.keyboard.press('Shift+ArrowRight')
+    await expect(north).toBeVisible()
+    await north.click()
+    await expect(north).toHaveCount(0)
   },
 )
 

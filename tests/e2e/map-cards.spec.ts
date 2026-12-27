@@ -80,8 +80,8 @@ const placeCard = (page: Page) => page.getByTestId('pin-bottom-sheet')
 const routeCard = (page: Page) => page.getByTestId('route-card')
 const tripSheet = (page: Page) =>
   page.getByRole('region', { name: 'Plan and bookings' })
-const dayFilter = (page: Page) =>
-  page.getByRole('toolbar', { name: 'Show the stops of one day' })
+/** The scale and the credits stand below the frame of the map. */
+const mapMargin = (page: Page) => page.locator('.map-margin')
 
 async function heightOf(locator: Locator): Promise<number> {
   return Math.round((await locator.boundingBox())?.height ?? 0)
@@ -90,7 +90,6 @@ async function heightOf(locator: Locator): Promise<number> {
 async function expectAboveSheet(page: Page, card: Locator): Promise<void> {
   await expect(card).toBeVisible()
   await expect.poll(() => heightOf(tripSheet(page))).toBe(SMALLEST_SHEET_PX)
-  await expect(dayFilter(page)).toHaveCount(0)
   await expect(async () => {
     const cardBox = await card.boundingBox()
     const sheetBox = await tripSheet(page).boundingBox()
@@ -148,7 +147,7 @@ for (const viewport of VIEWPORTS) {
       await placeCard(page).getByRole('button', { name: 'Close' }).click()
       await expect(placeCard(page)).toHaveCount(0)
       await expect.poll(() => heightOf(tripSheet(page))).toBe(before)
-      await expect(dayFilter(page)).toBeVisible()
+      await expect(mapMargin(page)).toBeVisible()
     })
 
     test('a route card sits above the sheet, and a tap on the map closes it', async ({
@@ -277,15 +276,13 @@ for (const viewport of VIEWPORTS) {
 
     await expect(async () => {
       const banner = await page.locator('.trip-detail__banner').boundingBox()
-      const filter = await dayFilter(page).boundingBox()
-      if (!banner || !filter) throw new Error('A part has no dimensions')
+      const margin = await mapMargin(page).boundingBox()
+      if (!banner || !margin) throw new Error('A part has no dimensions')
       for (const marker of await markers.all()) {
         const box = await marker.boundingBox()
         if (!box) throw new Error('A stop has no dimensions')
-        const isBelow = box.y >= banner.y + banner.height
-        const isBeside = box.x >= banner.x + banner.width
-        expect(isBelow || isBeside).toBe(true)
-        expect(box.y + box.height).toBeLessThanOrEqual(filter.y)
+        expect(box.y).toBeGreaterThanOrEqual(banner.y + banner.height)
+        expect(box.y + box.height).toBeLessThanOrEqual(margin.y)
       }
     }).toPass({ timeout: 10_000 })
   })

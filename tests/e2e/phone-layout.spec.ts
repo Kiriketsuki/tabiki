@@ -243,18 +243,31 @@ for (const viewport of PHONES) {
       }
     })
 
-    test('the day filter stays above the trip sheet', async ({
+    test('the margin of the map stays above the trip sheet', async ({
       seededPage,
     }) => {
       await seededPage.goto('/trips/japan-2026')
-      const filter = seededPage.getByRole('toolbar', {
-        name: 'Show the stops of one day',
+      const margin = await seededPage.locator('.map-margin').boundingBox()
+      const sheet = await seededPage
+        .getByRole('region', { name: 'Plan and bookings' })
+        .boundingBox()
+      if (!margin || !sheet) throw new Error('A part has no dimensions')
+      expect(margin.y + margin.height).toBeLessThanOrEqual(sheet.y + 1)
+      const handle = seededPage.getByRole('slider', {
+        name: 'Drag to change the height',
       })
-      for (const name of ['All', /^Day 14$/]) {
-        const chip = filter.getByRole('button', { name })
-        await expectUncovered(chip)
-        await expectTapTarget(chip)
-      }
+      await expectUncovered(handle)
+      await expectTapTarget(handle)
+    })
+
+    test('a tap on a day row opens the day', async ({ seededPage }) => {
+      await seededPage.goto('/trips/japan-2026')
+      const row = seededPage.getByRole('button', { name: /^Day 1 / })
+      await expectTapTarget(row)
+      await row.tap()
+      const close = seededPage.getByRole('button', { name: 'Close this day' })
+      await expectUncovered(close)
+      await expectTapTarget(close)
     })
 
     test('the budget form fits the width', async ({ seededPage }) => {

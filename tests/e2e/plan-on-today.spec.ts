@@ -50,10 +50,12 @@ async function open(
 
 const plan = (page: Page) =>
   page.getByRole('region', { name: 'Plan', exact: true })
-const chosenDay = (page: Page) =>
-  page
-    .getByRole('toolbar', { name: 'Show the stops of one day' })
-    .getByRole('button', { pressed: true })
+const map = (page: Page) => page.locator('[data-map-canvas]')
+/** The open day that shows its way on the map beside its list. */
+const shownDay = (page: Page) =>
+  plan(page)
+    .locator('.day-list__entry')
+    .filter({ has: map(page) })
 
 test('the plan opens on today, and the other days stay closed', async ({
   page,
@@ -98,8 +100,8 @@ test('the map opens on the stops of today, also with a slow font', async ({
   })
   await open(page, DAY_3)
 
-  await expect(chosenDay(page)).toHaveText(/^Day 3/)
-  await expect(chosenDay(page)).toBeInViewport({ ratio: 1 })
+  await expect(shownDay(page)).toContainText('Day 3')
+  await expect(map(page)).toBeInViewport()
   const camera = await restingCamera(page)
   expect(camera.lng).toBeGreaterThan(SINTRA.west)
   expect(camera.lng).toBeLessThan(SINTRA.east)
@@ -118,13 +120,14 @@ test('a day without a place shows the whole trip on the map', async ({
   await open(page, DAY_3, { seed: seedOf({ ...trip, items }) })
 
   await expect(plan(page).getByText('Pena Palace')).toBeVisible()
-  await expect(chosenDay(page)).toHaveText('All')
+  await expect(map(page)).toBeInViewport()
+  await expect(shownDay(page)).toHaveCount(0)
 })
 
 test('a link to a stop opens that stop', async ({ page }) => {
   await open(page, DAY_3, { path: `${TRIP}?stop=arrive-lisbon` })
 
-  await expect(chosenDay(page)).toHaveCount(0)
+  await expect(shownDay(page)).toHaveCount(0)
   await expect(page.getByTestId('pin-bottom-sheet')).toContainText(
     'Arrive in Lisbon',
   )
@@ -134,16 +137,42 @@ test('one tap opens all days, and one more closes them', async ({ page }) => {
   await open(page, DAY_3)
   await plan(page).getByRole('button', { name: 'Open all days' }).tap()
   await expect(plan(page).getByText('Belém Tower')).toBeVisible()
+  await expect(shownDay(page)).toHaveCount(0)
   await expect(plan(page).getByText('Pena Palace')).toBeVisible()
 
   await plan(page).getByRole('button', { name: 'Close all days' }).tap()
   await expect(plan(page).getByText('Pena Palace')).toHaveCount(0)
 })
 
+test('the map follows the day that a person opens and closes', async ({
+  page,
+}) => {
+  await open(page, DAY_BEFORE)
+  const view = await restingCamera(page)
+  const canvas = page.locator('.maplibregl-canvas')
+  await canvas.evaluate((element) => element.setAttribute('data-same', ''))
+
+  await plan(page)
+    .getByRole('button', { name: /^Day 3/ })
+    .tap()
+  await expect(shownDay(page)).toContainText('Day 3')
+  const camera = await restingCamera(page)
+  expect(camera.lat).toBeGreaterThan(SINTRA.south)
+  expect(camera.lat).toBeLessThan(SINTRA.north)
+
+  await plan(page).getByRole('button', { name: 'Close this day' }).tap()
+  await expect(shownDay(page)).toHaveCount(0)
+  const back = await restingCamera(page)
+  expect(back.lat).toBeCloseTo(view.lat, 2)
+  expect(back.lng).toBeCloseTo(view.lng, 2)
+  // One map moves between the places, so it never loads twice.
+  await expect(page.locator('.maplibregl-canvas[data-same]')).toHaveCount(1)
+})
+
 test('the day before the trip changes nothing', async ({ page }) => {
   await open(page, DAY_BEFORE)
 
-  await expect(chosenDay(page)).toHaveText('All')
+  await expect(shownDay(page)).toHaveCount(0)
   await expect(plan(page).getByText('Pena Palace')).toHaveCount(0)
   expect((await restingCamera(page)).lat).toBeCloseTo(LAST_VIEW.center[1], 1)
 })
