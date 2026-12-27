@@ -164,6 +164,11 @@ const pins = computed(() =>
   ),
 )
 
+/** The first trip gets its pin on this map, so it stands here before that trip. */
+const isEmpty = computed(
+  () => !loading.value && !error.value && !trips.value.length,
+)
+
 function pinClass(status: PersistedTrip['status']): string {
   if (status === 'active') return 'trips-pin--upcoming'
   if (status === 'completed') return 'trips-pin--past'
@@ -205,6 +210,15 @@ function fitPins() {
 
 watch(pins, fitPins)
 
+/** Without a trip, the map shows the continents, from south-west to north-east. */
+const CONTINENTS: [[number, number], [number, number]] = [
+  [-105, -57],
+  [135, 80],
+]
+function showWorld() {
+  map.value?.fitBounds(CONTINENTS, { animate: false })
+}
+
 async function onMapReady(instance: MapLibreMap) {
   map.value = instance
   instance.on('move', () => triggerRef(map))
@@ -212,7 +226,8 @@ async function onMapReady(instance: MapLibreMap) {
   void instance.once('remove', () => {
     if (map.value === instance) map.value = undefined
   })
-  fitPins()
+  if (isEmpty.value) showWorld()
+  else fitPins()
 
   // Keep MapLibre's live links and scale, including changes of source or zoom.
   const frame = instance.getContainer()
@@ -229,8 +244,11 @@ async function onMapReady(instance: MapLibreMap) {
 <template>
   <PaperSheet
     class="trips-view"
-    :class="{ 'trips-view--short': pins.length && trips.length <= 2 }"
-    :split="pins.length > 0"
+    :class="{
+      'trips-view--short': pins.length && trips.length <= 2,
+      'trips-view--empty': isEmpty,
+    }"
+    :split="isEmpty || pins.length > 0"
   >
     <PaperTitle
       title="Your trips"
@@ -272,15 +290,16 @@ async function onMapReady(instance: MapLibreMap) {
       error
     }}</PaperMessage>
     <template v-else>
-      <PaperMap v-if="pins.length">
+      <PaperMap v-if="isEmpty || pins.length">
         <div class="trips-view__canvas">
           <MapCanvas
-            aria-label="World map of your trips"
+            :aria-label="isEmpty ? 'World map' : 'World map of your trips'"
             @ready="onMapReady"
             @error="mapError = $event"
             @paper="mapError = ''"
           />
           <ul
+            v-if="pins.length"
             ref="pinList"
             class="trips-view__pins"
             aria-label="Trips on the map"
@@ -364,6 +383,34 @@ async function onMapReady(instance: MapLibreMap) {
 
 .trips-view--short :deep(.paper-map > div) {
   flex: 1 0 auto;
+}
+
+/* The frame is a square, with and without a signal. On a small phone it gives way,
+   so that both actions stay in sight. */
+.trips-view--empty {
+  height: 100%;
+  grid-template-rows: auto minmax(calc(5 * var(--paper-hit)), max-content);
+}
+
+.trips-view--empty .paper-map {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.trips-view--empty :deep(.paper-map > div) {
+  flex: 0 1 auto;
+  aspect-ratio: 1;
+  block-size: auto;
+  min-block-size: var(--paper-row);
+}
+
+.trips-view--empty :deep(figcaption) {
+  flex: none;
+}
+
+.trips-view--empty :deep([data-paper]) {
+  background-image: url('@/assets/pen/grid.svg');
 }
 
 .trips-view > .paper-title,

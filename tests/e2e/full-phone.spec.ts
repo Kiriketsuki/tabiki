@@ -154,7 +154,7 @@ test('offers to remove only a saved map and keeps the new booking open', async (
   await page.getByRole('button', { name: 'Save booking' }).tap()
   const dialog = page.getByRole('dialog', { name: 'This phone is full' })
   await dialog.getByRole('button', { name: 'Remove a saved map' }).tap()
-  await expect(dialog).toContainText('Portugal Sample')
+  await expect(dialog).toContainText('Portugal Sample · Sun 27 Dec 2026')
   await page.screenshot({ path: info.outputPath('remove-map.png') })
   const saved = () =>
     page.evaluate(() =>

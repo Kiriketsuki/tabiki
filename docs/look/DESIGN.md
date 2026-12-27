@@ -171,7 +171,8 @@ The shared value handles the [Firefox issue](https://bugzilla.mozilla.org/show_b
 
 ## Changes of state
 
-- Start an empty library with New trip and Import. Keep dates and Add stop when a trip has no places.
+- Start an empty library with the framed world map, New trip and Import. The first trip gets its pin on this map. Draw no pin and no route before that.
+- Keep dates and Add stop when a trip has no places.
 - Show the plan while a map loads. Keep the times, route marks and list when a tile fails.
 - In a saved area, keep the map offline. Tell the traveller what still works outside that area.
 - Reserve a line for an update. Give a test day its own band and a way to end the test.
@@ -193,7 +194,7 @@ With reduced motion, change panels in place. Never require a swipe to reach anot
 
 - Never cover a place with the trip title, day selector or map tools.
 - Never add hills, a permanent compass, a texture or a colour for each kind of stop.
-- Never add an empty ticket, stamp, note, map or row as decoration.
+- Never add an empty ticket, stamp, note, map or row as decoration. The empty library is the one exception.
 - Never round a corner except on a road sign or stamp. Only paper on paper casts a shadow.
 - Never use handwriting for a warning, price, clock, booking code or action.
 - Never shrink a label to fit. Wrap it or move a secondary fact one tap deeper.

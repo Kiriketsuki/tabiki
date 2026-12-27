@@ -140,7 +140,40 @@ describe('PlanTripOverview', () => {
     expect(strips).toHaveLength(2)
     // Each strip should contain the DayInkStrip SVG
     for (const strip of strips) {
-      expect(strip.find('svg').exists()).toBe(true)
+      expect(strip.find('[role="img"]').exists()).toBe(true)
     }
+  })
+
+  it('draws the evening too, on the same hours for every day', () => {
+    const days = [
+      {
+        ...makeDays()[0],
+        items: [
+          makeItem({ id: 'noon', time_start: '12:00', time_end: '15:00' }),
+          makeItem({ id: 'late', time_start: '21:00', time_end: '01:00' }),
+          makeItem({ id: 'open' }),
+        ],
+      },
+      makeDays()[1],
+    ]
+    const wrapper = mount(PlanTripOverview, { props: { days } })
+    const [first, second] = wrapper.findAll('[role="img"]')
+    expect(first.attributes('aria-label')).toBe('Times of Day 1')
+
+    const marks = first
+      .findAll('.day-hours__stop')
+      .map(({ element }) => (element as HTMLElement).style)
+    expect(marks).toHaveLength(2)
+    expect(Number.parseFloat(marks[0].width)).toBeCloseTo(100 / 6)
+    // The second stop ends after midnight, so its mark ends with the day.
+    const { insetInlineStart, width } = marks[1]
+    expect(
+      Number.parseFloat(insetInlineStart) + Number.parseFloat(width),
+    ).toBeCloseTo(100)
+
+    const hours = (strip: typeof first) =>
+      strip.findAll('.day-hours__hour').map((hour) => hour.text())
+    expect(hours(first)).toEqual(['06', '09', '12', '15', '18', '21'])
+    expect(hours(second)).toEqual(hours(first))
   })
 })

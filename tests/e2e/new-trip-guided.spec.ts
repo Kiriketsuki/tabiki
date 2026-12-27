@@ -5,7 +5,10 @@ import { localDate, phoneTimeZone } from '@/shared/clock'
 import { test } from './fixtures'
 
 const TRIP_NAME = 'Singapore Day Trip'
-const TRIP_DATE = localDate(new Date(), phoneTimeZone())
+// The trip starts in three days. A trip of today opens its day at once, and the handle for
+// the height of the plan then hides. So the hour of the test would decide the result.
+const THREE_DAYS = 3 * 86_400_000
+const TRIP_DATE = localDate(new Date(Date.now() + THREE_DAYS), phoneTimeZone())
 
 async function stubMapAndPoiRequests(page: Page): Promise<void> {
   await page.route(
@@ -38,8 +41,10 @@ async function createSameDayTrip(page: Page): Promise<string> {
   await dialog.getByLabel('Name').fill(TRIP_NAME)
 
   const dateInputs = dialog.getByTestId('date-field-input')
-  await dateInputs.nth(1).fill(TRIP_DATE)
-  await dateInputs.nth(1).press('Enter')
+  for (const field of [dateInputs.nth(0), dateInputs.nth(1)]) {
+    await field.fill(TRIP_DATE)
+    await field.press('Enter')
+  }
   await expect(dateInputs.nth(0)).toHaveValue(TRIP_DATE)
   await expect(dateInputs.nth(1)).toHaveValue(TRIP_DATE)
 

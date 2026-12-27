@@ -11,7 +11,10 @@ import {
 } from 'vue'
 import DayList from './DayList.vue'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
-import { useDayExpansion } from '../composables/use-day-expansion'
+import {
+  useDayExpansion,
+  type DayExpansion,
+} from '../composables/use-day-expansion'
 import DateRangeWarning from './DateRangeWarning.vue'
 import PlanHourColumn from './PlanHourColumn.vue'
 import PlanTripOverview from './PlanTripOverview.vue'
@@ -43,6 +46,8 @@ interface Props {
   nextItemId?: string
   /** Empty days outside the trip dates or without a date. */
   removableDayCount?: number
+  /** The page keeps the open days while a person looks at another tab. */
+  expansion?: DayExpansion
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -56,6 +61,7 @@ const props = withDefaults(defineProps<Props>(), {
   highlightedDayNumbers: () => [],
   nextItemId: undefined,
   removableDayCount: 0,
+  expansion: undefined,
 })
 
 const readOnly = useTripReadOnly()
@@ -81,9 +87,8 @@ const ZOOM_LABELS = {
   trip: 'Whole trip',
 } as const
 
-const { isExpanded, toggle, expand, expandAll, collapseAll } = useDayExpansion()
-
-onBeforeUnmount(() => emit('showDay', null))
+const { isExpanded, openedByPlan, toggle, expand, expandAll, collapseAll } =
+  props.expansion ?? useDayExpansion()
 
 const root = useTemplateRef<HTMLElement>('root')
 
@@ -171,7 +176,8 @@ function keepNextStopInSight(day: HTMLElement): void {
 watch(
   () => props.openDayId,
   async (dayId) => {
-    if (!dayId) return
+    if (!dayId || openedByPlan.value === dayId) return
+    openedByPlan.value = dayId
     expand(dayId)
     await showDay(dayId)
     const day = dayElement(dayId)

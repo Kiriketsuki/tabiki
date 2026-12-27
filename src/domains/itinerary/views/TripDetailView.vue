@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { whenWords } from '@/domains/booking/services/ticket-words'
 import { plainReason } from '@/domains/trip-data/services/plain-error'
 import { storageAdvice } from '@/shared/db/storage-full'
 import { prefersReducedMotion } from '@/shared/motion'
@@ -35,6 +36,7 @@ import { useNow } from '@/domains/today/composables/use-now'
 import { PaperMessage } from '@/shared/ui/paper'
 import { isPoint } from '@/shared/point'
 import { provideDayMap } from '@/domains/itinerary/composables/use-day-map'
+import { useDayExpansion } from '@/domains/itinerary/composables/use-day-expansion'
 import { tripDatesWords } from '@/shared/date-words'
 import {
   changeTrip,
@@ -432,17 +434,20 @@ const toolsEl = ref<HTMLElement | null>(null)
 const messagesEl = ref<HTMLElement | null>(null)
 
 const shownDayId = ref<string | null>(null)
+/** The list of bookings and the budget need the height, so the map waits below. */
+const isMapAway = computed(() => activeTab.value !== 'plan')
 /** A day without a place has no way, and a card or a first place needs a wide map. */
-const stripDayId = computed(() => {
+const wantedStripId = computed(() => {
   const needsWideMap =
     isMapCardOpen.value || pinDrop.active || guidedDropEnabled.value
   const hasPlace = context.items.some(
     (item) => item.day_id === shownDayId.value && isPoint(item.location),
   )
-  return activeTab.value === 'plan' && hasPlace && !needsWideMap
-    ? shownDayId.value
-    : null
+  return hasPlace && !needsWideMap ? shownDayId.value : null
 })
+const stripDayId = computed(() =>
+  isMapAway.value ? null : wantedStripId.value,
+)
 const dayMapSpace = provideDayMap(stripDayId)
 const stripSpace = computed(() => (stripDayId.value ? dayMapSpace.value : null))
 
@@ -550,11 +555,12 @@ const bookingRows = computed<SheetBookingRow[]>(() =>
     id: b.id,
     type: b.type,
     title: b.name,
-    meta: b.provider ?? b.confirmation_code ?? undefined,
+    meta: b.provider,
+    code: b.confirmation_code,
     amount: b.cost_amount ?? 0,
     currency: b.cost_currency ?? displayCurrency.value,
     status: b.status,
-    dateLabel: b.date_start ?? undefined,
+    dateLabel: whenWords(b),
   })),
 )
 
@@ -579,6 +585,47 @@ const budgetCategories = computed<BudgetCategory[]>(() => {
     spent,
     color: palette[key] ?? 'var(--color-accent-primary)',
   }))
+})
+
+// ------- the map while another tab is open -------
+
+// The strip stays a strip while a person looks at another tab. So the map keeps
+// its place and its zoom, and nothing moves when the person comes back.
+const isStripKept = ref(false)
+watch(
+  stripSpace,
+  (space, before) => {
+    if (space) isStripKept.value = false
+    else if (before && isMapAway.value) isStripKept.value = true
+  },
+  { flush: 'sync' },
+)
+const isStrip = computed(
+  () =>
+    stripSpace.value !== null ||
+    (isStripKept.value && wantedStripId.value !== null),
+)
+
+const dayExpansion = useDayExpansion()
+let planTopPx = 0
+/** Another tab opens at once. Only a person or a card moves the sheet slowly. */
+const isTabChanging = ref(false)
+watch(activeTab, async (tab, before) => {
+  const { value: page } = sheetBodyRef
+  if (before === 'plan') planTopPx = page?.scrollTop ?? 0
+  if (tab !== 'plan') mapSurfaceRef.value?.closeCards?.()
+  isTabChanging.value = true
+  // The map moves back beside its day in the second update.
+  await nextTick()
+  await nextTick()
+  await nextTick()
+  if (activeTab.value !== tab) return
+  isTabChanging.value = false
+  if (tab === 'plan') isStripKept.value = false
+  page?.scrollTo?.({
+    top: tab === 'plan' ? planTopPx : 0,
+    behavior: 'instant',
+  })
 })
 
 // ------- item modal -------
@@ -1018,7 +1065,13 @@ const handleEditSubmit = async ({
         :count="unscheduledPins.length"
         @click="handleOpenUnscheduled"
       />
-      <div ref="toolsEl" class="trip-detail__tools" />
+      <!-- The search looks on the map, so it waits with the map. It keeps its
+           space, because a lower title would change the size of the map. -->
+      <div
+        ref="toolsEl"
+        class="trip-detail__tools"
+        :class="{ 'trip-detail__tools--away': isMapAway }"
+      />
     </div>
     <div ref="messagesEl" class="trip-detail__map-messages" />
 
@@ -1069,10 +1122,14 @@ const handleEditSubmit = async ({
           :saved-map="offline?.map"
           :save-label="offline?.label"
           :destinations="context.destinations"
-          :class="{ 'trip-detail__map--strip': stripSpace }"
-          :sheet-height-px="stripSpace ? 0 : sheetHeightPx + marginPx"
+          :class="{
+            'trip-detail__map--strip': stripSpace,
+            'trip-detail__map--away':
+              isMapAway || (!stripSpace && isMapCovered),
+          }"
+          :sheet-height-px="isStrip ? 0 : sheetHeightPx + marginPx"
           :shown-day-id="shownDayId"
-          :is-strip="stripSpace !== null"
+          :is-strip="isStrip"
           :is-covered="!stripSpace && isMapCovered"
           :tools-target="toolsEl"
           :messages-target="stripSpace && messagesEl"
@@ -1125,7 +1182,7 @@ const handleEditSubmit = async ({
         </RouterLink>
       </div>
       <div
-        v-if="context.trip && !stripSpace"
+        v-if="context.trip && !stripSpace && !isMapAway"
         class="trip-detail__handle"
         :style="{ bottom: `${sheetHeightPx}px`, height: `${marginPx}px` }"
         role="slider"
@@ -1155,8 +1212,11 @@ const handleEditSubmit = async ({
         class="trip-detail__sheet"
         :class="[`trip-detail__sheet--${sheetBucket}`]"
         :style="{
-          height: stripSpace ? '100%' : `${sheetHeightPx}px`,
-          transition: isDragging || stripSpace ? 'none' : undefined,
+          height: stripSpace || isMapAway ? '100%' : `${sheetHeightPx}px`,
+          transition:
+            isDragging || stripSpace || isMapAway || isTabChanging
+              ? 'none'
+              : undefined,
         }"
         role="region"
         aria-label="Plan and bookings"
@@ -1220,6 +1280,7 @@ const handleEditSubmit = async ({
             :highlighted-day-numbers="scaffoldedDayNumbers"
             :next-item-id="nextItemId"
             :removable-day-count="removableDayCount"
+            :expansion="dayExpansion"
             @create-item="handleCreateItem"
             @select-item="handleSelectItem"
             @add-day="handlePlanAddDay"
@@ -1375,6 +1436,12 @@ const handleEditSubmit = async ({
 
 .trip-detail__map--strip {
   inset: 0;
+}
+
+/* The map keeps its size and its view, and the keyboard passes it. */
+.trip-detail__map--away,
+.trip-detail__tools--away {
+  visibility: hidden;
 }
 
 .trip-detail__map-messages {
