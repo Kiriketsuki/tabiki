@@ -22,6 +22,9 @@ export async function connect(): Promise<AndroidDevice> {
   return phone
 }
 
+/** Without a wait, so that a test can end the app at once. */
+export const startApp = () => adb('am', 'start', '-n', ACTIVITY)
+
 /** Opens the app and waits for its first page. */
 export async function openApp(phone: AndroidDevice): Promise<Page> {
   adb('am', 'start', '-W', '-n', ACTIVITY)

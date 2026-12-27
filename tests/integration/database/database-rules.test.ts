@@ -7,6 +7,8 @@ import {
   PhoneSqliteAdapter,
   type TripDatabase,
 } from '@/shared/db/PhoneSqliteAdapter'
+import { MigrationRunner } from '@/shared/db/MigrationRunner'
+import { migrations } from '@/shared/db/migrations'
 import { openAppDatabase } from '@test/helpers/app-database'
 import { fakeTripDatabase } from '@test/helpers/phone-database'
 import { DATABASE_RULES, PHONE_RULES, prepare } from '../../app/database/rules'
@@ -85,15 +87,17 @@ describe('the database of the phone', () => {
     await expect(db.execute('SELECT 1')).rejects.toThrow('init()')
   })
 
-  it('stores a yes as 1', async () => {
+  it('gets each step of a new database as one statement', async () => {
     const { db } = await phoneDatabase()
-    const rows = await db.execute('SELECT ? AS yes', [true])
-    expect(rows).toEqual([{ yes: 1 }])
+    await new MigrationRunner(db).run(migrations)
+    const rows = await db.execute('SELECT count(*) AS trips FROM trips')
+    expect(rows).toEqual([{ trips: 0 }])
+    await expect(db.execute('SELECT 1; SELECT 2')).rejects.toThrow('alone')
   })
 
   it('refuses a value that SQLite cannot hold', async () => {
     const { db } = await phoneDatabase()
-    for (const value of [Number.NaN, {}, new Uint8Array(1)]) {
+    for (const value of [Number.NaN, true, {}, new Uint8Array(1)]) {
       await expect(db.execute('SELECT ?', [value])).rejects.toThrow('type')
     }
   })

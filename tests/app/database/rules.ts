@@ -1,3 +1,5 @@
+import { MigrationRunner } from '@/shared/db/MigrationRunner'
+import { migrations } from '@/shared/db/migrations'
 import { isStorageFull } from '@/shared/db/storage-full'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 
@@ -96,6 +98,18 @@ export const DATABASE_RULES: readonly Rule[] = [
     },
   },
   {
+    name: 'keeps a whole number whole, also in a column for text',
+    async check({ db }) {
+      await db.execute('UPDATE rule_stops SET name = ?', [1])
+      const row = await one(
+        db,
+        'SELECT name, typeof(?) AS whole, typeof(?) AS part FROM rule_stops',
+        [1, 0.5],
+      )
+      same(row, { name: '1', whole: 'integer', part: 'real' })
+    },
+  },
+  {
     name: 'knows the statements that Tabiki uses',
     async check({ db }) {
       await db.execute(
@@ -108,6 +122,21 @@ export const DATABASE_RULES: readonly Rule[] = [
          SELECT json_extract(stop, '$.name') AS name FROM found`,
       )
       same(row, { name: 'Bus' })
+    },
+  },
+  {
+    name: 'takes the last step of a new version twice',
+    async check({ db }) {
+      const runner = new MigrationRunner(db)
+      await runner.run(migrations)
+      // The app can end after a step and before the note about it.
+      await db.execute(
+        `DELETE FROM _migrations
+         WHERE version = (SELECT max(version) FROM _migrations)`,
+      )
+      await runner.run(migrations)
+      const row = await one(db, 'SELECT count(*) AS steps FROM _migrations')
+      same(row, { steps: migrations.length })
     },
   },
   {
@@ -209,6 +238,14 @@ export const DATABASE_RULES: readonly Rule[] = [
  * when a page ends, and only a real browser shows that.
  */
 export const PHONE_RULES: readonly Rule[] = [
+  {
+    name: 'waits for the disk at the end of each save',
+    async check({ db }) {
+      // 3 is EXTRA. FULL can lose the last save when the power goes.
+      same(await one(db, 'PRAGMA synchronous'), { synchronous: 3 })
+      same(await one(db, 'PRAGMA journal_mode'), { journal_mode: 'delete' })
+    },
+  },
   {
     name: 'takes back a half save after a new start of the page',
     async check({ db, startAgain }) {

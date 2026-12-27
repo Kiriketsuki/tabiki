@@ -6,13 +6,17 @@
 import { execFileSync } from 'node:child_process'
 import { setTimeout as wait } from 'node:timers/promises'
 import { expect } from '@playwright/test'
-import { adb, APP, connect, openApp, stopApp } from './android-phone'
+import { adb, APP, connect, openApp, startApp, stopApp } from './android-phone'
 import { bundlePage, testDatabase } from './database/kill-test'
 
-const HALF_SAVE = `/data/data/${APP}/databases/tabiki.db-journal`
+const DATABASE = `/data/data/${APP}/databases/tabiki.db`
+const HALF_SAVE = `${DATABASE}-journal`
 const BOOT_ID = '/proc/sys/kernel/random/boot_id'
 const RESTART_LIMIT = 180_000
 const STOPS = 40
+const FIRST_STARTS = 8
+/** The app makes its database within this time after a tap on its icon. */
+const FIRST_START_MS = 2500
 
 /** Only the root user of a virtual phone can look into the app and cut the power. */
 function becomeRoot(): void {
@@ -49,6 +53,29 @@ async function cutThePower(): Promise<void> {
   phone = await connect()
 }
 
+/** A new app makes its tables at the first start, and a kill can hit each step. */
+async function killFirstStarts(): Promise<void> {
+  await stopApp(phone)
+  let half = 0
+  for (let index = 0; index < FIRST_STARTS; index++) {
+    adb('pm', 'clear', APP)
+    startApp()
+    await wait(Math.random() * FIRST_START_MS)
+    await stopApp(phone)
+    if (answerOf('stat', '-c', '%s', DATABASE)) half++
+    const tabiki = await openApp(phone)
+    await expect(
+      tabiki.getByRole('button', { name: 'New trip or import' }),
+    ).toBeEnabled()
+    await expect(tabiki.getByText('Your trips did not open')).toHaveCount(0)
+    await stopApp(phone)
+  }
+  console.log(
+    `OK  Kill the first start: ${FIRST_STARTS} times, ` +
+      `${half} of them with a new database, each next start works`,
+  )
+}
+
 try {
   await testDatabase(
     {
@@ -74,6 +101,7 @@ try {
   await tabiki.getByRole('button', { name: 'Open all days' }).click()
   await expect(tabiki.locator('[data-item-id]')).toHaveCount(STOPS)
   console.log(`OK  The trip of the walk still has its ${STOPS} stops`)
+  await killFirstStarts()
 } catch (error) {
   await phone
     .screenshot({ path: 'app-check/database-fault.png' })

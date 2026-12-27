@@ -78,8 +78,19 @@ public class TripDatabasePlugin: CAPPlugin, CAPBridgedPlugin {
             guard connection != nil else { throw DatabaseError(text: "The database is not open.") }
             guard let sql = call.getString("sql") else { throw DatabaseError(text: "The statement is missing.") }
             var statement: OpaquePointer?
-            guard sqlite3_prepare_v2(connection, sql, -1, &statement, nil) == SQLITE_OK else { throw lastError() }
+            var rest = ""
+            let result = sql.withCString { text in
+                var tail: UnsafePointer<CChar>?
+                let result = sqlite3_prepare_v2(connection, text, -1, &statement, &tail)
+                rest = tail.map { String(cString: $0) } ?? ""
+                return result
+            }
+            guard result == SQLITE_OK else { throw lastError() }
             defer { sqlite3_finalize(statement) }
+            // SQLite skips the rest without a word, and a part of a save would be gone.
+            guard rest.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw DatabaseError(text: "Send each statement alone.")
+            }
             for (index, value) in (call.getArray("values") ?? []).enumerated() {
                 try bind(statement, Int32(index + 1), value)
             }
@@ -102,10 +113,13 @@ public class TripDatabasePlugin: CAPPlugin, CAPBridgedPlugin {
             result = sqlite3_bind_null(statement, place)
         case let text as String:
             result = sqlite3_bind_text(statement, place, text, Int32(text.utf8.count), copyText)
-        case let number as NSNumber where CFNumberIsFloatType(number):
-            result = sqlite3_bind_double(statement, place, number.doubleValue)
+        // A page has only one kind of number, so 1 can arrive here as 1.0.
         case let number as NSNumber:
-            result = sqlite3_bind_int64(statement, place, number.int64Value)
+            if let whole = Int64(exactly: number.doubleValue) {
+                result = sqlite3_bind_int64(statement, place, whole)
+            } else {
+                result = sqlite3_bind_double(statement, place, number.doubleValue)
+            }
         default:
             throw DatabaseError(text: "Value \(place) has a wrong type.")
         }
@@ -137,7 +151,9 @@ public class TripDatabasePlugin: CAPPlugin, CAPBridgedPlugin {
         case SQLITE_FLOAT:
             return sqlite3_column_double(statement, index)
         case SQLITE_TEXT:
-            return String(cString: sqlite3_column_text(statement, index))
+            guard let text = sqlite3_column_text(statement, index) else { throw lastError() }
+            let length = Int(sqlite3_column_bytes(statement, index))
+            return String(decoding: UnsafeBufferPointer(start: text, count: length), as: UTF8.self)
         default:
             throw DatabaseError(text: "Column \(index) holds bytes, which no table of Tabiki has.")
         }

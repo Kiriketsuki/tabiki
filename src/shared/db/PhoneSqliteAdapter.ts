@@ -28,19 +28,22 @@ export const tripDatabase = registerPlugin<TripDatabase>('TripDatabase')
 /**
  * The rules of the connection. They stay outside of a transaction, because SQLite
  * ignores the first one inside it. The others make each save safe when the phone
- * loses its power: SQLite waits until the save is really on the disk. Android ignores
- * the last one, which is for the iPhone.
+ * loses its power: SQLite waits until the save is really on the disk. FULL is not
+ * enough with this journal, because the end of a save removes a file, and only EXTRA
+ * also waits for that (https://sqlite.org/pragma.html#pragma_synchronous). Android
+ * ignores the last one, which is for the iPhone.
  */
 const RULES = [
+  // Android can start a new screen before the old one closed its connection.
+  'PRAGMA busy_timeout = 5000',
   'PRAGMA foreign_keys = ON',
   'PRAGMA journal_mode = DELETE',
-  'PRAGMA synchronous = FULL',
+  'PRAGMA synchronous = EXTRA',
   'PRAGMA fullfsync = ON',
 ]
 
 function toPhone(value: unknown): PhoneValue {
   if (value === undefined || value === null) return null
-  if (typeof value === 'boolean') return Number(value)
   if (typeof value === 'string') return value
   if (typeof value === 'number' && Number.isFinite(value)) return value
   throw new TypeError(
