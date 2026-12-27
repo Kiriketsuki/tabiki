@@ -105,7 +105,13 @@ watch(
     const day = root.value?.querySelector<HTMLElement>(
       `[data-day-id="${CSS.escape(dayId)}"]`,
     )
-    if (day) showNextStopOf(day)
+    if (!day) return
+    showNextStopOf(day)
+    // The handwriting comes later and can give the heading one more line.
+    const page = day.closest('[role="tabpanel"]')
+    const top = page?.scrollTop
+    await document.fonts?.ready
+    if (day.isConnected && page?.scrollTop === top) showNextStopOf(day)
   },
   { immediate: true, flush: 'post' },
 )
