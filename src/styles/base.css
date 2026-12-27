@@ -6,6 +6,7 @@
 /* Design tokens must be imported before Tailwind to ensure custom properties are available */
 @import './tokens.css';
 @import './motion.css';
+@import './paper.css';
 
 @import 'tailwindcss';
 
