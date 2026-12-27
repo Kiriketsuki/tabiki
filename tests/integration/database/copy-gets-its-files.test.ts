@@ -100,16 +100,11 @@ async function importNew(app: AppDatabase, files: Map<string, string>) {
 async function importAgain(
   app: AppDatabase,
   files: Map<string, string>,
-  way: 'merge' | 'replace',
 ): Promise<void> {
   const service = importService(app.db)
   const result = await service.importTrip(files)
   if (result.status !== 'conflict') throw new Error(JSON.stringify(result))
   const { incoming, existing, fileCopies } = result
-  if (way === 'replace') {
-    await service.replaceTrip(COPY, incoming, fileCopies)
-    return
-  }
   const plan = computeMergePlan(incoming, existing)
   await applyMergePlan(plan, new Map(), app.db, { fileCopies })
 }
@@ -170,53 +165,44 @@ describe('A copy whose files come later', () => {
   const restore = () =>
     new BackupService(device.db).restore(archive, () => true)
 
-  it.each(['merge', 'replace'] as const)(
-    'gets them in a second import with %s, and keeps them without the old trip',
-    async (way) => {
-      await restore()
-      expect(contentOf(store, TRIP)).toMatchObject(CONTENT)
-      expect(contentOf(store, COPY)).toEqual({})
+  it('gets them in a second import with a merge, and keeps them without the old trip', async () => {
+    await restore()
+    expect(contentOf(store, TRIP)).toMatchObject(CONTENT)
+    expect(contentOf(store, COPY)).toEqual({})
 
-      await importAgain(device, renameTrip(await exportTrip(device)), way)
-      expect(contentOf(store, COPY)).toEqual(CONTENT)
-      expect(contentOf(store, TRIP)).toMatchObject(CONTENT)
+    await importAgain(device, renameTrip(await exportTrip(device)))
+    expect(contentOf(store, COPY)).toEqual(CONTENT)
+    expect(contentOf(store, TRIP)).toMatchObject(CONTENT)
 
-      await new TripRepository(device.db).delete(TRIP)
-      expect(contentOf(store, COPY)).toEqual(CONTENT)
-      const copy = await new TripRepository(device.db).findWithEverything(COPY)
-      const paths = (copy?.booking_attachments ?? []).flatMap((file) =>
-        [file.file_path, file.thumbnail_path].filter(Boolean),
-      )
-      expect(paths.sort()).toEqual(
-        [...store.keys()].filter((path) => path.includes(COPY)).sort(),
-      )
-      expect(paths).toHaveLength(4)
-    },
-  )
+    await new TripRepository(device.db).delete(TRIP)
+    expect(contentOf(store, COPY)).toEqual(CONTENT)
+    const copy = await new TripRepository(device.db).findWithEverything(COPY)
+    const paths = (copy?.booking_attachments ?? []).flatMap((file) =>
+      [file.file_path, file.thumbnail_path].filter(Boolean),
+    )
+    expect(paths.sort()).toEqual(
+      [...store.keys()].filter((path) => path.includes(COPY)).sort(),
+    )
+    expect(paths).toHaveLength(4)
+  })
 
-  it.each(['merge', 'replace'] as const)(
-    'keeps the file that it already has, with %s',
-    async (way) => {
-      await restore()
-      const path = `${COPY_FLIGHT}/ticket.pdf`
-      store.set(path, new Uint8Array([7, 7]))
-      await importAgain(device, renameTrip(await exportTrip(device)), way)
-      expect(contentOf(store, COPY)).toEqual({
-        ...CONTENT,
-        'ticket.pdf': [7, 7],
-      })
-    },
-  )
+  it('keeps the file that it already has', async () => {
+    await restore()
+    const path = `${COPY_FLIGHT}/ticket.pdf`
+    store.set(path, new Uint8Array([7, 7]))
+    await importAgain(device, renameTrip(await exportTrip(device)))
+    expect(contentOf(store, COPY)).toEqual({
+      ...CONTENT,
+      'ticket.pdf': [7, 7],
+    })
+  })
 
-  it.each(['merge', 'replace'] as const)(
-    'keeps its rows when no file is on the device, with %s',
-    async (way) => {
-      const rows = () =>
-        device.db.execute('SELECT * FROM booking_attachments ORDER BY id')
-      const before = await rows()
-      await importAgain(device, renameTrip(await exportTrip(device)), way)
-      expect(await rows()).toEqual(before)
-      expect(store.size).toBe(0)
-    },
-  )
+  it('keeps its rows when no file is on the device', async () => {
+    const rows = () =>
+      device.db.execute('SELECT * FROM booking_attachments ORDER BY id')
+    const before = await rows()
+    await importAgain(device, renameTrip(await exportTrip(device)))
+    expect(await rows()).toEqual(before)
+    expect(store.size).toBe(0)
+  })
 })

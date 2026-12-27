@@ -1,3 +1,4 @@
+import { routeStop } from '@/domains/route/services/route-stop'
 import { saveError } from '@/shared/db/storage-full'
 import { computed, ref, watch } from 'vue'
 import type { WatchStopHandle } from 'vue'
@@ -82,43 +83,18 @@ function orderedDayItems(
   return ordered
 }
 
-function serializeLocation(item: PersistedItem): string {
-  return [
-    item.location?.name ?? '',
-    item.location?.address ?? '',
-    item.location?.lat ?? '',
-    item.location?.lng ?? '',
-    item.location?.place_id ?? '',
-  ].join('~')
-}
-
 export function buildRouteCandidateSignature(
   candidate: RouteCandidate,
 ): string {
-  return [
+  return JSON.stringify([
     candidate.from_day_id,
     candidate.to_day_id,
-    candidate.cross_day ? '1' : '0',
-    candidate.from_item.id,
     candidate.from_item.sort_order,
-    candidate.from_item.type,
-    candidate.from_item.name,
-    candidate.from_item.category ?? '',
-    serializeLocation(candidate.from_item),
-    candidate.to_item.id,
     candidate.to_item.sort_order,
-    candidate.to_item.type,
-    candidate.to_item.name,
-    candidate.to_item.category ?? '',
-    serializeLocation(candidate.to_item),
-    candidate.transport_items
-      .map((item) =>
-        [item.id, item.name, item.category ?? '', serializeLocation(item)].join(
-          '~',
-        ),
-      )
-      .join('|'),
-  ].join('::')
+    routeStop(candidate.from_item),
+    routeStop(candidate.to_item),
+    candidate.transport_items.map(routeStop),
+  ])
 }
 
 export function buildRouteCandidates(params: {
@@ -199,19 +175,14 @@ function buildContextKey(
   const days = context.days
     .map((day) => `${day.id}:${day.day_number}:${day.date}`)
     .join('|')
-  const items = context.items
-    .map((item) =>
-      [
-        item.id,
-        item.day_id,
-        item.sort_order,
-        item.type,
-        item.name,
-        item.category ?? '',
-        serializeLocation(item),
-      ].join(':'),
-    )
-    .join('|')
+  const items = JSON.stringify(
+    context.items.map((item) => [
+      item.day_id,
+      item.sort_order,
+      item.name,
+      routeStop(item),
+    ]),
+  )
 
   return `${tripId}::${destinations}::${days}::${items}`
 }

@@ -1,22 +1,14 @@
-import { rethrowSaveError } from '@/shared/db/storage-full'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
-import { cleanAttachments } from '@/domains/booking/services/attachment-cleanup'
-import type { TripFolder } from '@/lib/trkip-format'
-import type { PersistedTrip, FullTrip } from '@/domains/trip/models/persisted'
-import type {
-  FileCopy,
-  ImportResult,
-} from '@/domains/trip-data/types/import-types'
+import type { FullTrip } from '@/domains/trip/models/persisted'
+import type { ImportResult } from '@/domains/trip-data/types/import-types'
 import { parseFolder } from '@/lib/trkip-format'
 import { validateForImport } from '@/domains/trip-data/validators/import-validator'
 import { findBudgetConflict } from '@/domains/trip-data/validators/budget-currency'
 import { explainTripFiles } from './trip-file-words'
 import { saveWithFiles, type AttachmentFiles } from './file-copies'
 import { withOwnIds } from './foreign-ids'
-import { requireUnchanged } from './unchanged-trip'
 import { mapTripFolder } from '@/domains/trip-data/mappers/type-mapper'
 import { buildInsertStatements } from '@/domains/trip-data/builders/statement-builder'
-import { buildImportReplace } from '@/domains/trip-data/builders/import-replace-builder'
 
 export class ImportService {
   constructor(
@@ -116,39 +108,5 @@ export class ImportService {
       trip: entities.trip,
       warnings: [...allWarnings, ...warnings],
     }
-  }
-
-  async replaceTrip(
-    slug: string,
-    folder: TripFolder,
-    fileCopies: readonly FileCopy[] = [],
-  ): Promise<PersistedTrip> {
-    if (slug !== folder.trip.slug) {
-      throw new Error(
-        `replaceTrip: slug mismatch — expected "${folder.trip.slug}", got "${slug}"`,
-      )
-    }
-    const validation = validateForImport(folder)
-    if (validation.errors.length > 0) {
-      throw new Error(
-        `replaceTrip: validation failed — ${validation.errors.map((e) => e.message).join(', ')}`,
-      )
-    }
-    const existing = await this.findExistingTrip(slug)
-    if (existing === null) {
-      throw new Error(`replaceTrip: trip "${slug}" does not exist`)
-    }
-    const { trip, statements } = buildImportReplace(
-      existing,
-      folder,
-      new Date().toISOString(),
-    )
-    await saveWithFiles(this.db, statements, {
-      fileCopies,
-      files: this.files,
-      check: requireUnchanged(existing),
-    }).catch(rethrowSaveError)
-    await cleanAttachments(this.db)
-    return trip
   }
 }
