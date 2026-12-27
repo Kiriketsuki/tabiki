@@ -65,11 +65,14 @@ function prepareTicketsBeforeTrips(db: ISqliteAdapter): void {
     })
 }
 
-function listenToBackButton(): void {
-  import('./app/phone-back')
-    .then(({ watchBackButton }) => watchBackButton(router))
+/** The back button and the files of other apps. The web app never loads this. */
+function startPhoneParts(): void {
+  Promise.all([import('./app/phone-back'), import('./app/phone-incoming')])
+    .then(([{ watchBackButton }, { receiveFiles }]) =>
+      Promise.all([watchBackButton(router), receiveFiles(router)]),
+    )
     .catch((error: unknown) => {
-      logger.error('[back] the app cannot hear the back button', error)
+      logger.error('[phone] a part of the phone app did not start', error)
     })
 }
 
@@ -165,7 +168,7 @@ async function bootstrap(): Promise<void> {
   stopAnnouncing()
   app.mount('#app')
   void watchAppCopy()
-  if (isPhoneApp()) listenToBackButton()
+  if (isPhoneApp()) startPhoneParts()
   loadPagesEarly(router)
 }
 

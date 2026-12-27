@@ -20,6 +20,7 @@
 		7AB1C1D000000000000000A2 /* TripDatabasePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AB1C1D000000000000000A1 /* TripDatabasePlugin.swift */; };
 		7AB1C1D000000000000000C2 /* PhoneBackupPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AB1C1D000000000000000C1 /* PhoneBackupPlugin.swift */; };
 		7AB1C1D000000000000000B2 /* TripFilesPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AB1C1D000000000000000B1 /* TripFilesPlugin.swift */; };
+		7AB1C1D000000000000000C2 /* IncomingFilesPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AB1C1D000000000000000C1 /* IncomingFilesPlugin.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -37,6 +38,7 @@
 		7AB1C1D000000000000000A1 /* TripDatabasePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripDatabasePlugin.swift; sourceTree = "<group>"; };
 		7AB1C1D000000000000000C1 /* PhoneBackupPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneBackupPlugin.swift; sourceTree = "<group>"; };
 		7AB1C1D000000000000000B1 /* TripFilesPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripFilesPlugin.swift; sourceTree = "<group>"; };
+		7AB1C1D000000000000000C1 /* IncomingFilesPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IncomingFilesPlugin.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -78,6 +80,7 @@
 				7AB1C1D000000000000000A1 /* TripDatabasePlugin.swift */,
 				7AB1C1D000000000000000C1 /* PhoneBackupPlugin.swift */,
 				7AB1C1D000000000000000B1 /* TripFilesPlugin.swift */,
+				7AB1C1D000000000000000C1 /* IncomingFilesPlugin.swift */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
 				504EC3131FED79650016851F /* Info.plist */,
@@ -174,6 +177,7 @@
 				7AB1C1D000000000000000A2 /* TripDatabasePlugin.swift in Sources */,
 				7AB1C1D000000000000000C2 /* PhoneBackupPlugin.swift in Sources */,
 				7AB1C1D000000000000000B2 /* TripFilesPlugin.swift in Sources */,
+				7AB1C1D000000000000000C2 /* IncomingFilesPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

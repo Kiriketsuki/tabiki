@@ -2,10 +2,12 @@
  * Walks through the test app on a virtual Android phone.
  * Install the app first, then run: npx tsx tests/app/android.ts
  */
+import { execFileSync } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { expect, type Page } from '@playwright/test'
 import { zipSample } from '../helpers/real-database'
 import {
+  ACTIVITY,
   adb,
   APP,
   connect,
@@ -211,6 +213,38 @@ try {
     // The page sleeps after this press, so it cannot count any more.
     adb('input', 'keyevent', 'KEYCODE_BACK')
     await expect.poll(isInFront).toBe(false)
+  })
+
+  await step('Take a ticket from another app into a booking', async () => {
+    const name = 'from-an-email.pdf'
+    const files = 'content://media/external/file'
+    execFileSync('adb', [
+      'push',
+      'tests/fixtures/ticket.pdf',
+      `/sdcard/Download/${name}`,
+    ])
+    adb(
+      'content call --method scan_volume --uri content://media --arg external_primary',
+    )
+    const found = adb(
+      `content query --uri ${files} --projection _id --where "_display_name='${name}'"`,
+    )
+    const id = /_id=(\d+)/.exec(found)?.[1]
+    expect(id, found).toBeDefined()
+    adb(
+      `am start -a android.intent.action.SEND -t application/pdf ` +
+        `--eu android.intent.extra.STREAM ${files}/${id} ` +
+        `--grant-read-uri-permission -n ${ACTIVITY}`,
+    )
+    page = await openApp(phone)
+    await expect(
+      page.getByRole('heading', { name: 'Which booking gets this file?' }),
+    ).toBeVisible({ timeout: START_LIMIT })
+    await picture('6-which-booking')
+    await page.getByRole('button', { name: /Flight to Lisbon/ }).click()
+    await expect(
+      page.getByRole('button', { name: `Open ${name}` }),
+    ).toBeVisible({ timeout: START_LIMIT })
   })
 } catch (error) {
   await picture('fault').catch(() => undefined)

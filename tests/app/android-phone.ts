@@ -11,7 +11,7 @@ import config from '../../capacitor.config'
 export const APP = config.appId ?? ''
 /** The first start makes all tables, and a phone at GitHub can need a minute for it. */
 export const START_LIMIT = 150_000
-const ACTIVITY = `${APP}/app.tabiki.shell.MainActivity`
+export const ACTIVITY = `${APP}/app.tabiki.shell.MainActivity`
 
 /** Runs one command on the phone and gives its answer. */
 export const adb = (...args: readonly string[]): string =>
