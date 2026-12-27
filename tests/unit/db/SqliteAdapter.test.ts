@@ -74,6 +74,16 @@ describe('SqliteAdapter', () => {
       expect(mockSqlite3.vfs_register).toHaveBeenCalledTimes(1)
       expect(mockSqlite3.open_v2).toHaveBeenCalledWith('trkip.db')
     })
+
+    it('turns the foreign keys of the connection on', async () => {
+      const adapter = new SqliteAdapter()
+      await adapter.init()
+
+      expect(mockSqlite3.exec).toHaveBeenCalledWith(
+        1,
+        'PRAGMA foreign_keys = ON',
+      )
+    })
   })
 
   // ---- pre-init guards --------------------------------------------------
@@ -164,6 +174,7 @@ describe('SqliteAdapter', () => {
     beforeEach(async () => {
       adapter = new SqliteAdapter()
       await adapter.init()
+      mockSqlite3.exec.mockClear()
     })
 
     it('wraps statements in BEGIN … COMMIT', async () => {

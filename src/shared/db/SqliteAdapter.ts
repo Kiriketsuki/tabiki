@@ -71,7 +71,11 @@ export class SqliteAdapter implements ISqliteAdapter {
     const vfs = new IDBAtomicVFS(IDB_NAME)
     await this.#sqlite3.vfs_register(vfs, true)
 
-    this.#db = await this.#sqlite3.open_v2('trkip.db')
+    const db = await this.#sqlite3.open_v2('trkip.db')
+    // SQLite ignores all REFERENCES and ON DELETE rules without this. It is a
+    // setting of the connection, not of the file, so each start sets it again.
+    await this.#sqlite3.exec(db, 'PRAGMA foreign_keys = ON')
+    this.#db = db
   }
 
   /**
