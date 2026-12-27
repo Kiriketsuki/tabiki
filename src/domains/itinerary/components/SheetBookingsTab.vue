@@ -78,21 +78,26 @@ function totalText(rows: ReadonlyArray<SheetBookingRow>): string {
   const sums = new Map<string, number>()
   for (const { amount, currency } of rows) {
     if (!amount) continue
-    const code = currency || props.currency
+    // A person can type "eur" in the booking form.
+    const code = (currency || props.currency).toUpperCase()
     sums.set(code, (sums.get(code) ?? 0) + amount)
   }
+  if (sums.size === 0) return formatMoney(0, props.currency)
   return [...sums].map(([code, sum]) => formatMoney(sum, code)).join(' + ')
 }
 
+/** Shows the cents only when there are some. */
 function formatMoney(value: number, ccy: string): string {
+  // A sum such as 0.3 - 0.1 - 0.2 is not exactly zero.
+  const amount = Math.round(value * 1000) / 1000 || 0
   try {
     return new Intl.NumberFormat(undefined, {
       style: 'currency',
       currency: ccy,
-      maximumFractionDigits: 0,
-    }).format(value)
+      ...(Number.isInteger(amount) && { maximumFractionDigits: 0 }),
+    }).format(amount)
   } catch {
-    return `${ccy} ${Math.round(value)}`
+    return `${ccy} ${amount}`
   }
 }
 </script>
@@ -109,7 +114,7 @@ function formatMoney(value: number, ccy: string): string {
         </p>
       </div>
       <div class="bookings-tab__head-actions">
-        <div v-if="total" class="bookings-tab__total">
+        <div class="bookings-tab__total">
           <span class="bookings-tab__total-label">Running total</span>
           <span class="bookings-tab__total-amount mono">{{ total }}</span>
         </div>
@@ -131,7 +136,7 @@ function formatMoney(value: number, ccy: string): string {
     <div v-for="group in groups" :key="group.key" class="bookings-tab__group">
       <div class="bookings-tab__group-head">
         <h3>{{ group.label }}</h3>
-        <span v-if="group.total" class="mono">{{ group.total }}</span>
+        <span class="mono">{{ group.total }}</span>
       </div>
       <ul class="bookings-tab__list">
         <li

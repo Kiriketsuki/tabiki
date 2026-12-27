@@ -69,12 +69,20 @@ describe('SheetBookingsTab — currency prop', () => {
 })
 
 describe('SheetBookingsTab totals', () => {
-  const money = (amount: number, currency: string) =>
+  const money = (amount: number, currency: string, digits = 0) =>
     new Intl.NumberFormat(undefined, {
       style: 'currency',
       currency,
-      maximumFractionDigits: 0,
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
     }).format(amount)
+  const costs = (...prices: readonly [number, string][]) =>
+    prices.map(([amount, currency], index) => ({
+      ...rows[0],
+      id: `c${index}`,
+      amount,
+      currency,
+    }))
 
   const show = (bookings: SheetBookingRow[]) => {
     const wrapper = mount(SheetBookingsTab, {
@@ -118,11 +126,28 @@ describe('SheetBookingsTab totals', () => {
     ])
   })
 
-  it('shows no total without a cost', () => {
-    expect(show([]).total.exists()).toBe(false)
+  it('counts a currency in small letters as the same currency', () => {
+    const { total } = show(costs([240, 'EUR'], [480, 'eur'], [220, 'EUR']))
+    expect(total.text()).toBe(money(940, 'EUR'))
+  })
 
-    const free = show([{ ...rows[0], amount: 0, currency: '' }])
-    expect(free.total.exists()).toBe(false)
-    expect(free.groups).toEqual(['Flights'])
+  it('shows the cents when there are some', () => {
+    const cents = show(costs([0.24, 'EUR'], [0.24, 'EUR'], [0.01, 'EUR']))
+    expect(cents.total.text()).toBe(money(0.49, 'EUR', 2))
+
+    const refund = show(costs([240, 'EUR'], [-240.05, 'EUR']))
+    expect(refund.total.text()).toBe(money(-0.05, 'EUR', 2))
+
+    const nothing = show(costs([0.3, 'EUR'], [-0.1, 'EUR'], [-0.2, 'EUR']))
+    expect(nothing.total.text()).toBe(money(0, 'EUR'))
+  })
+
+  it('shows zero in the currency of the trip without a cost', () => {
+    const zero = money(0, 'SGD')
+    expect(show([]).total.text()).toBe(zero)
+
+    const free = show([{ ...rows[0], amount: 0 }])
+    expect(free.total.text()).toBe(zero)
+    expect(free.groups).toEqual([`Flights${zero}`])
   })
 })
