@@ -46,21 +46,6 @@ const hourTicks = computed(() => {
   return ticks
 })
 
-const categoryColor = (category?: string): string => {
-  const c = (category ?? '').toLowerCase()
-  if (c.includes('transport') || c.includes('transit'))
-    return 'var(--color-accent-info)'
-  if (c.includes('lodging') || c.includes('hotel') || c.includes('stay'))
-    return 'var(--color-accent-decorative)'
-  if (c.includes('food') || c.includes('meal') || c.includes('eat'))
-    return 'var(--color-accent-primary)'
-  if (c.includes('hike') || c.includes('outdoor') || c.includes('trail'))
-    return 'var(--color-accent-success)'
-  if (c.includes('warning') || c.includes('danger'))
-    return 'var(--color-accent-danger)'
-  return 'var(--color-accent-primary)'
-}
-
 const parseTime = (hhmm?: string): number | null => {
   if (!hhmm) return null
   const match = /^([0-9]{1,2}):([0-9]{2})$/.exec(hhmm)
@@ -79,7 +64,6 @@ interface Segment {
   name: string
   y1: number
   y2: number
-  color: string
   dotY: number
   selected: boolean
   timeLabel: string
@@ -109,7 +93,6 @@ const segments = computed<Segment[]>(() => {
       y1,
       y2,
       dotY: y1,
-      color: categoryColor(item.category ?? item.type),
       selected: props.selectedItemId === item.id,
       timeLabel: item.time_start ?? '',
       category: item.category ?? item.type,
@@ -151,7 +134,7 @@ const handleSelect = (id: string) => emit('selectItem', id)
           :x2="STRIP_X + 4"
           :y1="tick.y"
           :y2="tick.y"
-          stroke="var(--color-rule)"
+          stroke="var(--paper-rule)"
           stroke-width="0.5"
         />
         <text
@@ -160,9 +143,9 @@ const handleSelect = (id: string) => emit('selectItem', id)
           :x="STRIP_X - 8"
           :y="tick.y + 3"
           text-anchor="end"
-          font-family="JetBrains Mono, monospace"
+          font-family="var(--font-body)"
           font-size="9"
-          fill="var(--color-pencil)"
+          fill="var(--paper-quiet)"
         >
           {{ tick.label }}
         </text>
@@ -174,7 +157,7 @@ const handleSelect = (id: string) => emit('selectItem', id)
         :x2="STRIP_X"
         :y1="TOP_PAD"
         :y2="heightPx - BOTTOM_PAD"
-        stroke="var(--color-ink)"
+        stroke="var(--paper-ink)"
         stroke-width="1"
         stroke-linecap="round"
       />
@@ -201,13 +184,13 @@ const handleSelect = (id: string) => emit('selectItem', id)
             :height="Math.max(24, seg.y2 - seg.y1 + 12)"
             fill="transparent"
           />
-          <!-- tinted segment line (3px, category color) -->
+          <!-- tinted segment line (3px, ink) -->
           <line
             :x1="STRIP_X"
             :x2="STRIP_X"
             :y1="seg.y1"
             :y2="seg.y2"
-            :stroke="seg.color"
+            stroke="var(--paper-pen)"
             stroke-width="3"
             stroke-linecap="round"
           />
@@ -216,17 +199,17 @@ const handleSelect = (id: string) => emit('selectItem', id)
             :cx="STRIP_X"
             :cy="seg.dotY"
             r="4"
-            :fill="seg.color"
-            stroke="var(--color-surface)"
+            fill="var(--paper-ink)"
+            stroke="var(--paper-bg)"
             stroke-width="1.2"
           />
           <!-- name -->
           <text
             :x="STRIP_X + 12"
             :y="seg.dotY + 4"
-            font-family="Georgia, 'Palatino Linotype', serif"
+            font-family="var(--font-body)"
             font-size="13"
-            fill="var(--color-ink)"
+            fill="var(--paper-ink)"
           >
             {{ seg.name }}
           </text>
@@ -235,9 +218,9 @@ const handleSelect = (id: string) => emit('selectItem', id)
             v-if="seg.timeLabel"
             :x="STRIP_X + 12"
             :y="seg.dotY + 18"
-            font-family="JetBrains Mono, monospace"
+            font-family="var(--font-body)"
             font-size="10"
-            fill="var(--color-pencil)"
+            fill="var(--paper-quiet)"
           >
             {{ seg.timeLabel }}
           </text>
@@ -248,7 +231,7 @@ const handleSelect = (id: string) => emit('selectItem', id)
             :cy="seg.dotY"
             r="7"
             fill="none"
-            stroke="var(--color-accent-primary)"
+            stroke="var(--paper-pen)"
             stroke-width="1.2"
             stroke-dasharray="2 2"
           />
@@ -262,15 +245,15 @@ const handleSelect = (id: string) => emit('selectItem', id)
           :x2="widthPx - RIGHT_PAD"
           :y1="nowY"
           :y2="nowY"
-          stroke="var(--color-accent-danger)"
+          stroke="var(--paper-pen)"
           stroke-width="1"
         />
         <circle
           :cx="STRIP_X"
           :cy="nowY"
           r="3.5"
-          fill="var(--color-accent-danger)"
-          stroke="var(--color-surface)"
+          fill="var(--paper-pen)"
+          stroke="var(--paper-bg)"
           stroke-width="1"
         />
       </g>
@@ -295,10 +278,10 @@ const handleSelect = (id: string) => emit('selectItem', id)
 }
 
 .segment:focus-visible rect {
-  fill: color-mix(in oklch, var(--color-accent-primary) 8%, transparent);
+  fill: color-mix(in oklch, var(--paper-pen) 8%, transparent);
 }
 
 .segment:hover rect {
-  fill: color-mix(in oklch, var(--color-accent-primary) 5%, transparent);
+  fill: color-mix(in oklch, var(--paper-pen) 5%, transparent);
 }
 </style>

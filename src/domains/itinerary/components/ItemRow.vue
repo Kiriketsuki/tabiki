@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import ring from '@/assets/pen/ring.svg?raw'
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
-import type { ItemType } from '@/lib/trkip-format/types/day'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
 
 const props = defineProps<{
   item: PersistedItem
+  /** The place of the stop in its day. The map shows the same number. */
+  number?: number
+  mark?: 'next' | 'past'
 }>()
 const context = useTripContextStore()
 
@@ -17,6 +21,29 @@ const linkedBookingCount = computed(
   () => context.bookingLinksByItemId.get(props.item.id)?.length ?? 0,
 )
 
+/** The name of the stop often holds the place already. */
+const place = computed(() => {
+  const name = props.item.location?.name?.trim()
+  if (!name) return undefined
+  const known = props.item.name.toLowerCase()
+  const words = name.toLowerCase()
+  return known.includes(words) || words.includes(known) ? undefined : name
+})
+
+const until = computed(() =>
+  props.item.time_start ? props.item.time_end : undefined,
+)
+
+const facts = computed(() => {
+  const count = linkedBookingCount.value
+  return [
+    place.value,
+    // The end time already says how long a stop takes.
+    !until.value && props.item.duration && formatDuration(props.item.duration),
+    count > 0 && `${count} ${count === 1 ? 'booking' : 'bookings'}`,
+  ].filter((fact): fact is string => Boolean(fact))
+})
+
 function formatDuration(minutes: number): string {
   const h = Math.floor(minutes / 60)
   const m = minutes % 60
@@ -24,70 +51,176 @@ function formatDuration(minutes: number): string {
   if (h > 0) return `${h}h`
   return `${m}m`
 }
-
-function dotColor(type: ItemType): string | null {
-  switch (type) {
-    case 'transport':
-    case 'activity':
-      return '#7c6af7'
-    case 'stay':
-      return '#52c4a0'
-    case 'meal':
-      return '#e86d6d'
-    default:
-      return null
-  }
-}
 </script>
 
 <template>
   <button
     type="button"
-    class="flex w-full items-center gap-3 py-2 px-1 text-left cursor-pointer hover:bg-bg transition-colors"
-    :class="{ 'opacity-50': !props.item.time_start }"
-    :data-item-id="props.item.id"
-    @click="emit('select', props.item)"
+    class="stop"
+    :data-mark="mark"
+    :data-item-id="item.id"
+    @click="emit('select', item)"
   >
-    <span class="w-16 flex-shrink-0 text-sm text-ink-dim tabular-nums">
-      {{ props.item.time_start ?? '—' }}
+    <span class="stop__number">
+      <!-- The ring comes from the checked-in pen marks. -->
+      <!-- eslint-disable-next-line vue/no-v-html -->
+      <span v-if="mark === 'next'" class="stop__ring" v-html="ring" />
+      <b v-if="number">{{ number }}</b>
     </span>
 
-    <span
-      class="w-3 h-3 rounded-full flex-shrink-0"
-      :class="{ 'bg-ink-dim': !dotColor(props.item.type) }"
-      :style="
-        dotColor(props.item.type)
-          ? { backgroundColor: dotColor(props.item.type)! }
-          : undefined
-      "
-    />
-
-    <span class="block flex-1 min-w-0">
-      <span
-        class="text-sm text-ink"
-        :class="{ 'line-through': props.item.skipped === true }"
-        >{{ props.item.name }}</span
-      >
-      <span
-        v-if="props.item.skipped === true"
-        class="ml-2 inline-block rounded-full bg-bg px-2 py-0.5 text-xs font-medium text-ink"
-      >
-        Skipped
+    <span class="stop__words">
+      <span class="stop__when">
+        <FieldIcon :name="item.type" />
+        <b class="stop__start">{{ item.time_start || '—' }}</b>
+        <small v-if="until">to {{ until }}</small>
+        <strong v-if="mark === 'next'" class="stop__next">Next</strong>
       </span>
-      <span
-        v-if="props.item.duration"
-        class="ml-2 inline-block rounded-full bg-bg px-2 py-0.5 text-xs text-ink-dim"
-      >
-        {{ formatDuration(props.item.duration) }}
+      <span class="stop__name" :class="{ 'stop__name--skipped': item.skipped }">
+        {{ item.name }}
       </span>
-      <span
-        v-if="linkedBookingCount > 0"
-        class="ml-2 inline-block rounded-full bg-bg px-2 py-0.5 text-xs font-medium text-ink"
-      >
-        {{ linkedBookingCount }} booking{{
-          linkedBookingCount === 1 ? '' : 's'
-        }}
-      </span>
+      <small v-if="facts.length > 0 || item.skipped" class="stop__facts">
+        <strong v-if="item.skipped === true">Skipped</strong>
+        <bdi v-for="fact in facts" :key="fact" dir="auto">{{ fact }}</bdi>
+      </small>
     </span>
   </button>
 </template>
+
+<style scoped>
+/* One line joins the numbers. Each row draws the part to the next number. */
+.stop {
+  --disc: var(--paper-section);
+  --disc-middle: calc(var(--paper-unit) + var(--paper-section) / 2);
+  position: relative;
+  display: grid;
+  grid-template-columns: calc(2 * var(--paper-margin)) minmax(0, 1fr);
+  gap: var(--paper-gap);
+  width: 100%;
+  min-height: var(--paper-hit);
+  padding-block: var(--paper-unit) var(--paper-gap);
+  color: inherit;
+  font: var(--paper-text);
+  text-align: start;
+  cursor: pointer;
+}
+
+li:not(:last-child) > .stop::before {
+  content: '';
+  position: absolute;
+  inset-block: var(--disc-middle) calc(-1 * var(--disc-middle));
+  inset-inline-start: calc(var(--paper-margin) - var(--paper-unit) / 4);
+  width: calc(var(--paper-unit) / 2);
+  background: var(--paper-pen);
+}
+
+.stop__number {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  align-self: start;
+  height: var(--disc);
+}
+
+.stop__number > b {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--paper-section);
+  height: var(--paper-section);
+  border-radius: var(--radius-pill);
+  background: var(--paper-ink);
+  color: var(--paper-bg);
+  font: var(--paper-small);
+  font-weight: 700;
+  box-shadow: 0 0 0 var(--paper-unit) var(--paper-bg);
+}
+
+.stop[data-mark='past'] .stop__number > b {
+  background: var(--paper-quiet);
+}
+
+.stop[data-mark='next'] .stop__number > b {
+  background: var(--paper-pen);
+}
+
+.stop__ring {
+  position: absolute;
+  z-index: 1;
+  width: calc(var(--paper-hit) - var(--paper-gap));
+  height: calc(var(--paper-hit) - var(--paper-gap));
+  color: var(--paper-pen);
+}
+
+.stop__ring > :deep(svg) {
+  width: 100%;
+  height: 100%;
+}
+
+.stop__words {
+  min-width: 0;
+}
+
+.stop__when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--paper-gap);
+}
+
+.stop__when > svg {
+  align-self: center;
+  width: var(--space-5);
+  height: var(--space-5);
+}
+
+.stop__name,
+.stop__facts {
+  display: block;
+}
+
+.stop__name {
+  overflow-wrap: anywhere;
+}
+
+.stop__name--skipped {
+  text-decoration: line-through;
+}
+
+.stop__facts > * + *::before {
+  content: '·';
+  margin-inline: var(--paper-unit);
+}
+
+.stop[data-mark='past'] {
+  color: var(--paper-quiet);
+}
+
+/* A light stroke says that the time went by. It does not prove a visit. */
+.stop[data-mark='past'] .stop__start {
+  text-decoration: line-through;
+}
+
+.stop[data-mark='next'] .stop__when {
+  color: var(--paper-pen);
+}
+
+.stop[data-mark='next'] {
+  --disc: calc(var(--paper-hit) - var(--paper-gap));
+  --disc-middle: calc(var(--paper-unit) + var(--disc) / 2);
+}
+
+.stop[data-mark='next'] .stop__start {
+  font: var(--paper-title);
+}
+
+.stop[data-mark='next'] .stop__name {
+  font-weight: 700;
+}
+
+.stop__next {
+  font: var(--paper-small);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+</style>
