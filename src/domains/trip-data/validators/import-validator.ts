@@ -5,6 +5,7 @@ import {
   readMap,
   readTags,
 } from '@/domains/trip-data/mappers/readable-blocks'
+import { hasUnreadableBudget } from '@/domains/budget/mappers/booking-budget'
 import { describeDuplicate, findDuplicateIds } from './duplicate-ids'
 
 interface ImportTarget {
@@ -133,7 +134,12 @@ export function validateForImport(
 
   // Check 6: Entries of the budget and the map that the import leaves out
   const skippedEntries = [
-    { field: 'budget', skipped: readBudget(folder.trip.budget).skipped },
+    {
+      field: 'budget',
+      skipped:
+        readBudget(folder.trip.budget).skipped +
+        (folder.trip.bookings ?? []).filter(hasUnreadableBudget).length,
+    },
     { field: 'map', skipped: readMap(folder.trip.map).skipped },
     {
       field: 'tags',

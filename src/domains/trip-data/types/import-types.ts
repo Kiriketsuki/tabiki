@@ -19,6 +19,7 @@ import type {
   PersistedBookingAttachment,
 } from '@/domains/booking/models/persisted'
 import type {
+  PersistedBookingBudgetOverride,
   PersistedBudgetPlan,
   PersistedBudgetCategory,
 } from '@/domains/budget/models/persisted'
@@ -49,6 +50,7 @@ export interface MappedEntities {
   readonly map?: TripMapBlock | undefined
   readonly budget_plan?: PersistedBudgetPlan | undefined
   readonly budget_categories?: readonly PersistedBudgetCategory[] | undefined
+  readonly booking_budget_overrides?: readonly PersistedBookingBudgetOverride[]
 }
 
 export interface ImportValidation {

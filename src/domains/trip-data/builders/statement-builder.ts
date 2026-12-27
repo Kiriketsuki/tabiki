@@ -96,6 +96,11 @@ export function buildInsertStatements(
     )
   }
 
+  // 9b. How a booking counts in the budget
+  for (const override of entities.booking_budget_overrides ?? []) {
+    statements.push(buildInsert('booking_budget_overrides', { ...override }))
+  }
+
   // 10. Budget plan
   if (entities.budget_plan) {
     statements.push(

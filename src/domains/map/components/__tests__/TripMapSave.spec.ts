@@ -102,7 +102,9 @@ it('checks included files on each open and keeps both save times when one goes m
     w.findAll('time').map((time) => time.attributes('datetime'))
   expect(times()).toEqual(['2027-04-26T16:44:00Z', sample.trip.updated_at])
   vi.mocked(restoreMap).mockResolvedValueOnce(w.vm.map ?? null)
-  w.vm.open()
+  // Plain tsc does not know the methods of a Vue component.
+  const card = w.vm as unknown as { open: () => void }
+  card.open()
   await flushPromises()
   expect(w.text()).toContain('ticket.pdf')
   expect(w.text()).not.toContain('Ready for flight mode')
