@@ -190,7 +190,7 @@ A share can start in the state `stopped`. A planner can stop a link while the fi
 
 The phone keeps the tap until the server confirms the stop. Until then, the screen says "Not stopped yet. The group can still open the trip." The app tries again when the signal comes back, when the planner returns to the app and each minute.
 
-**New link** stops the old link and makes a new share. Use it when the link reached the wrong person. The group needs the new link.
+**Make a new link** gives a stopped trip a new share. Use it when the link reached the wrong person. First stop the old link. The app shows the button only after the server confirms the stop, because an open link must stay visible to the planner. The new link opens nothing until the planner publishes. The group needs the new link.
 
 A stop is done only when the server holds the stopped document. If no bytes of the link ever left the phone, the app needs no document.
 
@@ -235,6 +235,7 @@ The app can be open in two windows, and each window can wait for a slow network.
 - After a changed switch, a copy that waits stays on the phone. The planner then taps again.
 - Each waiting publish holds the planner who tapped. Another sign-in never sends it. The screen names the address that must sign in, and the second planner can drop the publish.
 - The check for lines that look like a code reads the exact copy that goes out. If it finds a new line, the app sends nothing and shows the line.
+- A test day keeps the real plan outside the trip. If the test changed the plan, a tap on publish sends nothing, and the screen says why.
 - After another phone published, this phone claims nothing about the content. The screen says "Another phone published the last version."
 
 1. The app makes the shared copy and locks it with the next version number.
@@ -247,8 +248,8 @@ If Firestore refuses the write, the app reads the share again:
 
 - **The same bytes are there:** the earlier write arrived, but its answer did not. The publish is done.
 - **A newer version is there:** the app shows "Another phone published a newer version". It asks before it replaces that version.
-- **The planner stopped the share:** the app offers **New link**.
-- **Nothing changed:** the app asks the planner to sign in again.
+- **The planner stopped the share:** the app offers a new link.
+- **Nothing changed:** the server does not accept this account. The app says "This account cannot publish trips" and asks for the account of a planner.
 
 ### Get a new version
 

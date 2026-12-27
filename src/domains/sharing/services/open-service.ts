@@ -41,7 +41,7 @@ export type OpenResult =
 
 /** After `kept`, the phone still has the last good copy. */
 export type CheckResult =
-  | { readonly kind: 'updated' | 'same' | 'stopped' }
+  | { readonly kind: 'updated' | 'same' | 'stopped' | 'removed' }
   | { readonly kind: 'kept'; readonly problem: OpenProblem }
 
 export interface OpenDependencies {
@@ -136,7 +136,7 @@ export class OpenService {
         await followed.remove(tripId)
         return { kind: 'problem', problem: 'stopped' }
       }
-      await this.#take(linkSecret, keys, share)
+      await this.#take(linkSecret, keys, share, false)
       return { kind: 'opened', tripId }
     } catch (error) {
       const problem = problemOf(error)
@@ -159,10 +159,15 @@ export class OpenService {
     return this.#deps.followed.findAll()
   }
 
+  /** Takes the trip off this phone. The link still opens it again. */
+  async remove(tripId: string): Promise<void> {
+    await this.#deps.followed.remove(tripId)
+  }
+
   async #check(tripId: string): Promise<CheckResult> {
     const { followed, store } = this.#deps
     const saved = await followed.find(tripId)
-    if (!saved) return { kind: 'stopped' }
+    if (!saved) return { kind: 'removed' }
     try {
       const keys = await deriveShareKeys(saved.linkSecret)
       const head = await store.check(keys.shareId)
@@ -182,7 +187,7 @@ export class OpenService {
         await followed.remove(tripId)
         return { kind: 'stopped' }
       }
-      const isNew = await this.#take(saved.linkSecret, keys, share)
+      const isNew = await this.#take(saved.linkSecret, keys, share, true)
       return { kind: isNew ? 'updated' : 'same' }
     } catch (error) {
       return { kind: 'kept', problem: problemOf(error) }
@@ -194,6 +199,7 @@ export class OpenService {
     linkSecret: string,
     keys: ShareKeys,
     { version, body }: LiveShare,
+    isUpdate: boolean,
   ): Promise<boolean> {
     const { followed } = this.#deps
     const tripId = followedTripId(keys.shareId)
@@ -210,6 +216,7 @@ export class OpenService {
       await followed.replace(
         { tripId, linkSecret, version, publishedAt, checkedAt },
         withStableDays(mapTripFolder(trip, checkedAt)),
+        { isUpdate },
       )
       return true
     } catch (error) {

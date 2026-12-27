@@ -1,4 +1,6 @@
 import { isFollowedTripId } from '@/domains/sharing/models/followed-trip'
+import { restoreLink } from '@/domains/sharing/repositories/ShareRepository'
+import type { BackupLink } from '../adapters/backup-links'
 import type { ISqliteAdapter, SqliteReader } from '@/shared/db/SqliteAdapter'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { RouteRepository } from '@/domains/route/repositories/RouteRepository'
@@ -98,6 +100,7 @@ export class BackupRepository {
     trips: TripBackup[],
     replacements: Set<string>,
     rates: PersistedExchangeRateCache[],
+    links: readonly BackupLink[] = [],
     check?: (reader: SqliteReader) => Promise<void>,
   ) {
     const changes: SqlStatement[] = []
@@ -149,6 +152,8 @@ export class BackupRepository {
         ],
       })
     }
+    // A link needs its trip, so the links come last.
+    changes.push(...links.map(restoreLink))
     await this.db.executeBatch(changes, check)
   }
 }

@@ -109,6 +109,7 @@ describe('two windows, in any order', () => {
     expect(count(/server refuses/g)).toBeGreaterThan(100)
     expect(count(/server takes stopped 1\n/g)).toBeGreaterThan(20)
     expect(count(/server takes stopped/g)).toBeGreaterThan(500)
+    expect(count(/ a new link\n/g)).toBeGreaterThan(200)
     expect(count(/all trips are gone/g)).toBeGreaterThan(100)
     expect(count(/the server refuses/g)).toBeGreaterThan(100)
   }, 60_000)

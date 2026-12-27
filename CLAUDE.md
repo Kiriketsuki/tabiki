@@ -61,10 +61,13 @@ The kTemplate branch handler (`issue-branch-handler.yml`) makes the branch and a
 | `ci-lint.yml`              | PR or push (ESLint and Prettier)             |
 | `ci-type-check.yml`        | PR or push (`vue-tsc`)                       |
 | `ci-unit.yml`              | PR or push (Vitest)                          |
-| `ci-bdd.yml`               | PR or push (Cucumber.js)                     |
-| `ci-e2e.yml`               | PR or push (Playwright)                      |
+| `ci-bdd.yml`               | Ready PR or push (Cucumber.js)               |
+| `ci-e2e.yml`               | Ready PR or push (Playwright)                |
+| `nightly-firefox.yml`      | Each night (complete Playwright suite in Firefox) |
 | `phone-check.yml`          | By hand (`docs/phone-check.md`)              |
 | `android-app.yml`          | By hand, or PR to the shell (`docs/android-app.md`) |
+
+A push to a draft pull request starts no browser test. Run `gh pr ready <number>` to start them. Then wait for `Playwright` and `Cucumber + Playwright`, because GitHub counts a skipped check as passed.
 
 ## Required GitHub Labels
 

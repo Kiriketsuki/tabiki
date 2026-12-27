@@ -7,6 +7,7 @@ import { instantAt } from '@/shared/clock'
 import { restingCamera } from '@test/helpers/map-camera'
 import { sampleTrip, seedOf } from '@test/helpers/sample-trip'
 import { installSeededDb } from '@test/helpers/seeded-db'
+import { isMobile } from '@test/helpers/is-mobile'
 
 const LISBON = 'Europe/Lisbon'
 const TRIP = '/trips/portugal-sample'
@@ -20,7 +21,7 @@ test.use({
   timezoneId: LISBON,
   viewport: { width: 390, height: 844 },
   hasTouch: true,
-  isMobile: true,
+  isMobile,
   serviceWorkers: 'block',
 })
 

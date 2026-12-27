@@ -47,6 +47,24 @@ export interface Migration {
 
 const MIGRATIONS_TABLE = '_migrations'
 
+/** Lets a migration use the open transaction, because SQLite cannot nest two. */
+function insideTransaction(
+  outside: ISqliteAdapter,
+  reader: SqliteReader,
+): ISqliteAdapter {
+  return {
+    init: () => Promise.resolve(),
+    getDatabase: () => outside.getDatabase(),
+    execute: (sql, params) => reader.execute(sql, params),
+    transaction: (run) => run(reader),
+    async executeBatch(statements, check) {
+      await check?.(reader)
+      for (const { sql, params } of statements)
+        await reader.execute(sql, params)
+    },
+  }
+}
+
 export class MigrationRunner {
   constructor(private readonly db: ISqliteAdapter) {}
 
@@ -70,10 +88,9 @@ export class MigrationRunner {
    * @param migrations - Full list of migrations the app knows about
    */
   async run(migrations: readonly Migration[]): Promise<void> {
-    const applied = await this.#getAppliedVersions()
-    const pending = [...migrations]
-      .sort((a, b) => a.version - b.version)
-      .filter((m) => !applied.has(m.version))
+    const inOrder = [...migrations].sort((a, b) => a.version - b.version)
+    const applied = await this.#getAppliedVersions(inOrder)
+    const pending = inOrder.filter((m) => !applied.has(m.version))
 
     // WARNING: up() and #recordMigration() are NOT wrapped in a shared
     // transaction. If up() commits successfully but #recordMigration()
@@ -83,16 +100,18 @@ export class MigrationRunner {
     // (e.g., CREATE TABLE IF NOT EXISTS, INSERT OR IGNORE) to survive
     // re-application. A SAVEPOINT-based atomic wrapper is planned for
     // Epic 1 before the first real migration is added.
+    //
+    // A new database has no such gap. #fillNewDatabase() needs one transaction.
     for (const migration of pending) {
       await migration.up(this.db)
-      await this.#recordMigration(migration)
+      await this.#recordMigration(this.db, migration)
     }
   }
 
   // ---- private helpers -------------------------------------------------
 
-  async #ensureMigrationsTable(): Promise<void> {
-    await this.db.execute(`
+  async #ensureMigrationsTable(db: SqliteReader): Promise<void> {
+    await db.execute(`
       CREATE TABLE IF NOT EXISTS ${MIGRATIONS_TABLE} (
         version   INTEGER PRIMARY KEY NOT NULL,
         name      TEXT    NOT NULL,
@@ -105,9 +124,13 @@ export class MigrationRunner {
    * Each start of the app asks this. One transaction needs only one lock, and a
    * CREATE statement would need one more, also when it changes nothing.
    */
-  async #getAppliedVersions(): Promise<Set<number>> {
-    const readVersions = (db: SqliteReader) =>
-      db.execute(`SELECT version FROM ${MIGRATIONS_TABLE}`)
+  async #getAppliedVersions(
+    migrations: readonly Migration[],
+  ): Promise<Set<number>> {
+    const readVersions = async (db: SqliteReader) => {
+      const rows = await db.execute(`SELECT version FROM ${MIGRATIONS_TABLE}`)
+      return new Set(rows.map((row) => row['version'] as number))
+    }
     const read = async (db: SqliteReader) => {
       const tables = await db.execute(
         `SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?`,
@@ -115,18 +138,46 @@ export class MigrationRunner {
       )
       return tables.length > 0 ? readVersions(db) : null
     }
-    let rows = await (this.db.transaction?.(read) ?? read(this.db))
-    if (rows === null) {
-      await this.#ensureMigrationsTable()
-      // Another window can start for the first time too, and be faster.
-      rows = await readVersions(this.db)
-    }
-    return new Set(rows.map((row) => row['version'] as number))
+    const applied = this.db.transaction
+      ? await this.db.transaction(
+          async (db) =>
+            (await read(db)) ?? (await this.#fillNewDatabase(db, migrations)),
+        )
+      : await read(this.db)
+    if (applied) return applied
+    await this.#ensureMigrationsTable(this.db)
+    // Another window can start for the first time too, and be faster.
+    return readVersions(this.db)
   }
 
-  async #recordMigration(migration: Migration): Promise<void> {
+  /**
+   * Runs all migrations of a new database in the transaction of the caller. WebKit
+   * needs many milliseconds for each lock and each commit, and a new phone needed about
+   * 30 of them. A page that dies here leaves an empty database.
+   *
+   * @returns The versions, or null if the database already has something.
+   */
+  async #fillNewDatabase(
+    db: SqliteReader,
+    migrations: readonly Migration[],
+  ): Promise<Set<number> | null> {
+    const anything = await db.execute(`SELECT 1 FROM sqlite_master LIMIT 1`)
+    if (anything.length > 0) return null
+    await this.#ensureMigrationsTable(db)
+    const inside = insideTransaction(this.db, db)
+    for (const migration of migrations) {
+      await migration.up(inside)
+      await this.#recordMigration(db, migration)
+    }
+    return new Set(migrations.map(({ version }) => version))
+  }
+
+  async #recordMigration(
+    db: SqliteReader,
+    migration: Migration,
+  ): Promise<void> {
     // Two tabs can start at once and both run the same migration.
-    await this.db.execute(
+    await db.execute(
       `INSERT INTO ${MIGRATIONS_TABLE} (version, name, applied_at) VALUES (?, ?, ?)
        ON CONFLICT(version) DO NOTHING`,
       [migration.version, migration.name, new Date().toISOString()],
