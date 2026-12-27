@@ -25,7 +25,7 @@ interface Props {
   days: ReadonlyArray<PersistedDay>
   itemsByDayId: ReadonlyMap<string, ReadonlyArray<PersistedItem>>
   todayId?: string | null
-  /** The day that opens by itself, such as today after a tap on Plan. */
+  /** The day that opens by itself, such as today on a travel day. */
   openDayId?: string | null
   tripTitle?: string
   outOfRangeDayCount?: number
@@ -107,12 +107,19 @@ const showInlineEmptyState = computed(
   () => !hasItineraryItems.value && props.unscheduledPins.length === 0,
 )
 
+/** The day that a person sees before they choose one. */
+const firstDay = computed(
+  () =>
+    adaptedDays.value.find((day) => day.id === props.todayId) ??
+    adaptedDays.value[0],
+)
+
 const windowLabel = computed(() => {
   if (zoom.value === 'trip') return 'Trip'
   const day =
     adaptedDays.value.find((candidate) =>
       candidate.items.some((item) => item.id === expandedItemId.value),
-    ) ?? adaptedDays.value[0]
+    ) ?? firstDay.value
 
   if (!day) return '—'
 
@@ -163,7 +170,7 @@ const focusedDay = computed(() => {
     day.items.some((item) => item.id === expandedItemId.value),
   )
 
-  return expanded ?? adaptedDays.value[0]
+  return expanded ?? firstDay.value ?? null
 })
 </script>
 
