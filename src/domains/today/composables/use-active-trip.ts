@@ -5,7 +5,7 @@ import { useActiveTripStore } from '../stores/active-trip-store'
 import { isNewVisit, rememberVisit } from '../visit'
 
 /** A page or a dialog where the person can lose what they typed. */
-const OPEN_FORM = 'form, textarea, [role="dialog"]'
+const OPEN_FORM = 'form, textarea, [role="dialog"], dialog[open]'
 
 /**
  * Keeps the Today tab right while the app is open, and opens Today when the
