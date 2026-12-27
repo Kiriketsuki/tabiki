@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { PersistedItem } from '../models/persisted'
 
@@ -102,7 +103,7 @@ const placeLabel = computed(() => props.item.location?.name ?? null)
           aria-label="Close details"
           @click="emit('close')"
         >
-          ×
+          <FieldIcon name="close" />
         </button>
       </div>
 
@@ -161,7 +162,7 @@ const placeLabel = computed(() => props.item.location?.name ?? null)
           class="btn btn--danger"
           @click="emit('delete', item.id)"
         >
-          Delete
+          <FieldIcon name="delete" /> Delete
         </button>
       </footer>
     </div>

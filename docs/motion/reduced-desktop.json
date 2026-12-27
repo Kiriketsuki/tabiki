@@ -1,0 +1,37 @@
+[
+  {
+    "action": "open menu",
+    "first": 0.675000011920929,
+    "settled": 6.314999997615814,
+    "fps": 198.39301656112482,
+    "shift": 0
+  },
+  {
+    "action": "close menu",
+    "first": 5.769999980926514,
+    "settled": 9.394999980926514,
+    "fps": 183.00905414476,
+    "shift": 0
+  },
+  {
+    "action": "settings route",
+    "first": 4.965000003576279,
+    "settled": 26.395000010728836,
+    "fps": 182.51681071708416,
+    "shift": 0
+  },
+  {
+    "action": "trips route",
+    "first": 4.080000013113022,
+    "settled": 32.63500002026558,
+    "fps": 178.0679625910282,
+    "shift": 0
+  },
+  {
+    "action": "compass focus",
+    "first": 2,
+    "settled": 2,
+    "fps": 194.28793466750523,
+    "shift": 0
+  }
+]

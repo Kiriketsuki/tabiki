@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed } from 'vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
@@ -46,7 +47,7 @@ function toggle(itemId: string): void {
         <p class="text-sm font-medium text-slate-900">{{ item.name }}</p>
         <p class="text-xs text-slate-500">
           Day {{ dayById.get(item.day_id)?.day_number ?? '–' }} ·
-          {{ item.type }}
+          <FieldIcon :name="item.type" /> {{ item.type }}
           <template v-if="item.time_start"> · {{ item.time_start }} </template>
         </p>
       </div>

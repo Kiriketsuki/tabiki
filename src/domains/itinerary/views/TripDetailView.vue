@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { prefersReducedMotion } from '@/shared/motion'
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import {
   computed,
   inject,
@@ -416,7 +418,10 @@ function scrollPlanToUnscheduled(): void {
     return
   }
 
-  anchor.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  anchor.scrollIntoView({
+    behavior: prefersReducedMotion() ? 'instant' : 'smooth',
+    block: 'start',
+  })
 }
 
 async function handleOpenUnscheduled(): Promise<void> {
@@ -838,6 +843,11 @@ const handleEditSubmit = async (payload: {
           :class="{ 'trip-detail__tab--active': activeTab === tab }"
           @click="setTab(tab)"
         >
+          <FieldIcon
+            :name="
+              { plan: 'journal', bookings: 'booking', budget: 'budget' }[tab]
+            "
+          />
           {{ tab }}
         </button>
       </nav>
@@ -979,8 +989,8 @@ const handleEditSubmit = async (payload: {
 .trip-detail__banner--tappable {
   cursor: pointer;
   transition:
-    box-shadow 160ms ease,
-    border-color 160ms ease;
+    box-shadow var(--motion-feedback) var(--ease-standard),
+    border-color var(--motion-feedback) var(--ease-standard);
 }
 
 .trip-detail__banner--tappable:hover {
@@ -1035,7 +1045,7 @@ const handleEditSubmit = async (payload: {
   display: flex;
   flex-direction: column;
   min-height: 64px;
-  transition: height 180ms ease;
+  transition: height var(--motion-panel) var(--ease-standard);
   touch-action: none;
 }
 

@@ -114,7 +114,7 @@ test.describe('F10.2/F10.3 new-trip guided flow', () => {
 
     const mapBox = await mapCanvas.boundingBox()
     if (!mapBox) throw new Error('Map canvas has no dimensions')
-    await page.mouse.click(mapBox.x + mapBox.width / 2, mapBox.y + 180)
+    await mapCanvas.click({ position: { x: mapBox.width / 2, y: 180 } })
 
     const swimlane = page.locator('[data-unscheduled-swimlane]')
     await expect(

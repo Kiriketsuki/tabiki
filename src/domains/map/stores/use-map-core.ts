@@ -1,3 +1,4 @@
+import { cameraDuration } from '@/shared/motion'
 import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import type { Map as MapLibreMap } from 'maplibre-gl'
@@ -191,7 +192,7 @@ export const useMapCoreStore = defineStore('map-core', () => {
       instance.easeTo({
         center: validCoordinates[0],
         zoom: maxZoom,
-        duration: 800,
+        duration: cameraDuration('travel'),
       })
       return true
     }
@@ -220,7 +221,7 @@ export const useMapCoreStore = defineStore('map-core', () => {
       {
         padding,
         maxZoom,
-        duration: 800,
+        duration: cameraDuration('travel'),
       },
     )
 

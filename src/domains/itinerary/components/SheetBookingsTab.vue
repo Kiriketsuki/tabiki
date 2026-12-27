@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed } from 'vue'
 
 export interface SheetBookingRow {
@@ -91,7 +92,9 @@ const formatMoney = (value: number, ccy: string): string => {
   <section class="bookings-tab" aria-label="Bookings">
     <header class="bookings-tab__head">
       <div>
-        <h2 class="bookings-tab__title">Bookings</h2>
+        <h2 class="bookings-tab__title">
+          <FieldIcon name="booking" /> Bookings
+        </h2>
         <p class="bookings-tab__subtitle">
           {{ bookings.length }} confirmed or tentative
         </p>
@@ -108,13 +111,14 @@ const formatMoney = (value: number, ccy: string): string => {
           class="bookings-tab__add"
           @click="emit('openBooking', 'new')"
         >
-          Add booking
+          <FieldIcon name="add" /> Add booking
         </button>
       </div>
     </header>
 
     <div v-if="!bookings.length" class="bookings-tab__empty">
-      No bookings yet — add a flight, hotel, activity, restaurant, or reference.
+      <FieldIcon name="empty" /> No bookings yet — add a flight, hotel,
+      activity, restaurant, or reference.
     </div>
 
     <div v-for="group in groups" :key="group.key" class="bookings-tab__group">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref, watch } from 'vue'
 import { useBudgetStore } from '@/domains/budget/stores/budget-store'
 import { BUDGET_CATEGORIES } from '@/domains/budget/models/budget-types'
@@ -168,7 +169,7 @@ async function onSubmit() {
           :disabled="budgetStore.loading"
           @click="emit('cancel')"
         >
-          Cancel
+          <FieldIcon name="close" /> Cancel
         </button>
         <button
           type="submit"

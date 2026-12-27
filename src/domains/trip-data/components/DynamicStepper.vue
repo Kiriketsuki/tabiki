@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 interface Props {
   steps: string[]
   activeStep: number // 0-indexed
@@ -28,13 +29,13 @@ function isCompletedConnector(index: number): boolean {
         style="
           min-width: 64px;
           transition:
-            opacity 0.3s ease,
-            transform 0.3s ease;
+            opacity var(--motion-reveal) var(--ease-standard),
+            transform var(--motion-reveal) var(--ease-standard);
         "
       >
         <!-- Circle -->
         <div
-          class="flex items-center justify-center transition-all duration-300"
+          class="flex items-center justify-center transition-all duration-(--motion-panel)"
           :style="{
             width: '32px',
             height: '32px',
@@ -56,21 +57,11 @@ function isCompletedConnector(index: number): boolean {
           :aria-current="stepState(index) === 'active' ? 'step' : undefined"
         >
           <!-- Checkmark for completed -->
-          <svg
+          <FieldIcon
             v-if="stepState(index) === 'completed'"
-            viewBox="0 0 16 16"
-            fill="none"
-            aria-hidden="true"
+            name="check"
             style="width: 14px; height: 14px"
-          >
-            <path
-              d="M3 8l3.5 3.5L13 5"
-              stroke="currentColor"
-              stroke-width="2.2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
+          />
           <!-- Step number -->
           <span
             v-else
@@ -87,7 +78,7 @@ function isCompletedConnector(index: number): boolean {
 
         <!-- Step label -->
         <span
-          class="mt-1 text-center whitespace-nowrap transition-colors duration-300"
+          class="mt-1 text-center whitespace-nowrap transition-colors duration-(--motion-panel)"
           :style="{
             fontFamily: 'var(--font-body)',
             fontSize: 'var(--text-sm)',
@@ -104,7 +95,7 @@ function isCompletedConnector(index: number): boolean {
       <!-- Connector line between steps -->
       <div
         v-if="index < steps.length - 1"
-        class="flex-1 transition-all duration-300"
+        class="flex-1 transition-all duration-(--motion-panel)"
         style="
           max-width: 80px;
           min-width: 32px;

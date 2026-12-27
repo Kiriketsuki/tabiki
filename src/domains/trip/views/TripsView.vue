@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { prefersReducedMotion } from '@/shared/motion'
 import { computed, inject, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type { Map as MapLibreMap } from 'maplibre-gl'
@@ -183,7 +184,10 @@ function onPinTap(tripId: string): void {
   const row = document.querySelector<HTMLElement>(
     `.field-journal [data-trip-id="${tripId}"]`,
   )
-  row?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  row?.scrollIntoView({
+    behavior: prefersReducedMotion() ? 'instant' : 'smooth',
+    block: 'center',
+  })
 }
 
 function onFilterChange(filters: { continents: string[]; tags: string[] }) {
@@ -262,8 +266,14 @@ function onMapReady(map: MapLibreMap) {
       :trips="trips"
     />
 
-    <div v-if="loading" class="trips-view__state">Loading trips…</div>
-    <div v-else-if="error" class="trips-view__state trips-view__state--error">
+    <div v-if="loading" role="status" class="trips-view__state">
+      Loading trips…
+    </div>
+    <div
+      v-else-if="error"
+      role="alert"
+      class="trips-view__state trips-view__state--error"
+    >
       {{ error }}
     </div>
   </div>
@@ -330,8 +340,8 @@ function onMapReady(map: MapLibreMap) {
   background: var(--color-accent-primary);
   box-shadow: var(--shadow-sm);
   transition:
-    transform 120ms ease,
-    box-shadow 120ms ease;
+    transform var(--motion-feedback) var(--ease-standard),
+    box-shadow var(--motion-feedback) var(--ease-standard);
 }
 
 .trips-pin:hover::before,

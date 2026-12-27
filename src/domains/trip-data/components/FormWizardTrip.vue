@@ -127,7 +127,7 @@
           class="btn-secondary text-xs"
           @click="startAddingDestination"
         >
-          + Add destination
+          <FieldIcon name="add" /> Add destination
         </button>
       </div>
 
@@ -203,7 +203,7 @@
             aria-label="Remove destination"
             @click="emit('removeDestination', i)"
           >
-            ✕
+            <FieldIcon name="close" />
           </button>
         </div>
       </div>
@@ -246,7 +246,7 @@
               class="btn-ghost text-xs"
               @click="cancelAddDestination"
             >
-              Cancel
+              <FieldIcon name="close" /> Cancel
             </button>
             <button
               type="button"
@@ -254,7 +254,7 @@
               :disabled="!newDest.name.trim()"
               @click="confirmAddDestination"
             >
-              Add
+              <FieldIcon name="add" /> Add
             </button>
           </div>
         </div>
@@ -264,6 +264,7 @@
 </template>
 
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref, computed, nextTick } from 'vue'
 import { COMMON_CURRENCIES } from '../../../lib/trkip-format'
 import type {
@@ -351,8 +352,8 @@ function confirmAddDestination(): void {
   color: var(--color-ink);
   outline: none;
   transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
+    border-color var(--motion-feedback),
+    box-shadow var(--motion-feedback);
 }
 
 .form-input:focus {
@@ -395,8 +396,8 @@ function confirmAddDestination(): void {
   font-size: var(--text-xs);
   cursor: pointer;
   transition:
-    color 0.15s,
-    background 0.15s;
+    color var(--motion-feedback),
+    background var(--motion-feedback);
 }
 
 .remove-btn:hover {
@@ -413,7 +414,7 @@ function confirmAddDestination(): void {
   font-family: var(--font-body);
   font-size: var(--text-sm);
   cursor: pointer;
-  transition: opacity 0.15s;
+  transition: opacity var(--motion-feedback);
 }
 
 .btn-primary:disabled {
@@ -430,7 +431,7 @@ function confirmAddDestination(): void {
   font-family: var(--font-body);
   font-size: var(--text-sm);
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background var(--motion-feedback);
 }
 
 .btn-secondary:hover {

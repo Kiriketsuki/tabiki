@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
@@ -177,7 +178,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
             class="rounded-full bg-slate-900 px-4 py-2 text-sm font-medium text-white"
             @click="editing = true"
           >
-            Edit
+            <FieldIcon name="builder" /> Edit
           </button>
         </div>
       </header>
@@ -363,7 +364,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
               class="rounded-full border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700"
               @click="deleteCurrentBooking"
             >
-              Delete booking
+              <FieldIcon name="delete" /> Delete booking
             </button>
           </div>
         </div>

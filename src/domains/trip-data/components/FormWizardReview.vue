@@ -63,7 +63,7 @@
 
     <!-- Day sections -->
     <div v-if="days.length === 0" class="empty-days">
-      No days added. Go back to add days and items.
+      <FieldIcon name="empty" /> No days added. Go back to add days and items.
     </div>
 
     <div v-for="(day, dayIndex) in days" :key="dayIndex" class="review-day">
@@ -84,7 +84,9 @@
         </div>
       </div>
 
-      <div v-if="day.items.length === 0" class="no-items">No items.</div>
+      <div v-if="day.items.length === 0" class="no-items">
+        <FieldIcon name="empty" /> No items.
+      </div>
 
       <div v-else class="review-items">
         <div v-for="item in day.items" :key="item.id" class="review-item">
@@ -100,7 +102,9 @@
             >{{ item.cost.currency }} {{ item.cost.amount }}</span
           >
           <span v-if="item.booked" class="booked-chip">Booked</span>
-          <span class="review-item-type">{{ item.type }}</span>
+          <span class="review-item-type"
+            ><FieldIcon :name="item.type" /> {{ item.type }}</span
+          >
         </div>
       </div>
     </div>
@@ -112,13 +116,14 @@
         available in the preview.
       </p>
       <button type="button" class="import-btn" @click="emit('import')">
-        Import Trip
+        <FieldIcon name="upload" /> Import Trip
       </button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed } from 'vue'
 import type { TripFormData, FormDay } from '../composables/use-form-builder'
 
@@ -489,8 +494,8 @@ function formatDate(dateStr: string): string {
   font-weight: 600;
   cursor: pointer;
   transition:
-    opacity 0.15s,
-    transform 0.1s;
+    opacity var(--motion-feedback),
+    transform var(--motion-feedback);
 }
 
 .import-btn:hover {

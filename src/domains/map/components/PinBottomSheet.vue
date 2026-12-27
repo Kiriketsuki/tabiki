@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, nextTick, onScopeDispose, ref, useId, watch } from 'vue'
 import { useDismissibleOverlay } from '@/domains/map/composables/use-dismissible-overlay'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
@@ -150,10 +151,10 @@ function dayActionLabel(day: PersistedDay): string {
 
 <template>
   <Transition
-    enter-active-class="transition duration-200 ease-out"
+    enter-active-class="transition duration-(--motion-panel) ease-(--ease-enter)"
     enter-from-class="translate-y-4 opacity-0"
     enter-to-class="translate-y-0 opacity-100"
-    leave-active-class="transition duration-150 ease-in"
+    leave-active-class="transition duration-(--motion-feedback) ease-(--ease-exit)"
     leave-from-class="translate-y-0 opacity-100"
     leave-to-class="translate-y-4 opacity-0"
   >
@@ -205,7 +206,7 @@ function dayActionLabel(day: PersistedDay): string {
           aria-label="Close pin details"
           @click="emit('close')"
         >
-          Close
+          <FieldIcon name="close" /> Close
         </button>
       </div>
 
@@ -323,7 +324,7 @@ function dayActionLabel(day: PersistedDay): string {
             class="text-[11px] font-semibold uppercase tracking-[0.22em]"
             style="color: var(--color-ink-dim)"
           >
-            Location
+            <FieldIcon name="location" /> Location
           </dt>
           <dd class="mt-1 space-y-1">
             <p v-for="line in locationLines" :key="line">
@@ -396,7 +397,7 @@ function dayActionLabel(day: PersistedDay): string {
             class="text-[11px] font-semibold uppercase tracking-[0.22em]"
             style="color: var(--color-ink-dim)"
           >
-            Add To Day
+            <FieldIcon name="add" /> Add To Day
           </p>
           <p
             v-if="promoting"

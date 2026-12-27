@@ -225,9 +225,9 @@ function handleDrop(dayId: string, event: DragEvent): void {
   font-weight: 600;
   cursor: pointer;
   transition:
-    border-color 150ms ease,
-    background 150ms ease,
-    color 150ms ease;
+    border-color var(--motion-feedback) var(--ease-standard),
+    background var(--motion-feedback) var(--ease-standard),
+    color var(--motion-feedback) var(--ease-standard);
 }
 
 .unscheduled-swimlane__day-chip:hover:not(:disabled),

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed } from 'vue'
 import DayCardCollapsed from './DayCardCollapsed.vue'
 import DayCardExpanded from './DayCardExpanded.vue'
@@ -58,7 +59,7 @@ function isHighlightedDay(dayNumber: number): boolean {
         :disabled="isAddingDay"
         @click="emit('add-day')"
       >
-        + Add day
+        <FieldIcon name="add" /> Add day
       </button>
       <button
         type="button"
@@ -112,6 +113,7 @@ function isHighlightedDay(dayNumber: number): boolean {
 }
 
 .day-list__entry--highlighted {
-  animation: day-list-entry-reveal 320ms ease both;
+  animation: day-list-entry-reveal var(--motion-reveal) var(--ease-standard)
+    both;
 }
 </style>

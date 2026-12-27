@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" data-waive="gap ink" data-waive-why="The tapered magnetic needle sits inside a separate bezel. The enclosing outline and internal divisions distinguish this silhouette." data-metaphor="compass needle turning in its bezel">
+  <path d="M12 3A9 9 0 1 1 12 21A9 9 0 1 1 12 3Z"/>
+  <g data-motion="rotate(30)" data-motion-origin="12 12" data-motion-kind="swing"><path d="M14 7L14 13L10 17L10 11Z"/></g>
+</svg>

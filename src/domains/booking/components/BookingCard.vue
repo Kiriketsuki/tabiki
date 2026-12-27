@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed } from 'vue'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
 import type { BudgetSummary } from '@/domains/budget/models/persisted'
@@ -56,6 +57,18 @@ const statusLabel = computed(
   () => props.booking.status[0].toUpperCase() + props.booking.status.slice(1),
 )
 
+const typeIcon = {
+  flight: 'flight',
+  hotel: 'stay',
+  restaurant: 'meal',
+  activity: 'activity',
+  generic: 'booking',
+}
+const statusIcon = {
+  pending: 'pending',
+  confirmed: 'check',
+  cancelled: 'close',
+}
 const typeLabel = computed(() => {
   switch (props.booking.type) {
     case 'flight':
@@ -149,7 +162,7 @@ const detailBadges = computed(() => {
         <p
           class="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500"
         >
-          {{ typeLabel }}
+          <FieldIcon :name="typeIcon[booking.type]" /> {{ typeLabel }}
         </p>
         <h3 class="text-lg font-semibold text-slate-900">
           {{ booking.name }}
@@ -163,7 +176,7 @@ const detailBadges = computed(() => {
         class="rounded-full px-3 py-1 text-xs font-semibold capitalize"
         :class="statusClass"
       >
-        {{ statusLabel }}
+        <FieldIcon :name="statusIcon[booking.status]" /> {{ statusLabel }}
       </span>
     </div>
 

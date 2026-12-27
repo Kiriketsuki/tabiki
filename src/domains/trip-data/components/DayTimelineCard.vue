@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed } from 'vue'
 import type { Day } from '@/lib/trkip-format'
 
@@ -82,7 +83,7 @@ const totalCost = computed(() => {
 
     <!-- Chevron -->
     <span class="shrink-0 text-[var(--color-ink-dim)]" aria-hidden="true"
-      >›</span
-    >
+      ><FieldIcon name="next"
+    /></span>
   </div>
 </template>

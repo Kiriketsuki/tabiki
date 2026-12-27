@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 defineProps<{ tripId: string }>()
 const emit = defineEmits<{ 'setup-clicked': [] }>()
 </script>
@@ -13,7 +14,7 @@ const emit = defineEmits<{ 'setup-clicked': [] }>()
       box-shadow: var(--shadow-sm);
     "
   >
-    <span class="text-5xl" aria-hidden="true">💰</span>
+    <span class="text-5xl" aria-hidden="true"><FieldIcon name="budget" /></span>
     <h2
       class="mt-4 text-xl"
       style="font-family: var(--font-display); color: var(--color-ink)"

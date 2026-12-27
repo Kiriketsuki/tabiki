@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, reactive, watch } from 'vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
@@ -322,7 +323,7 @@ function handleSubmit(): void {
         class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700"
         @click="emit('cancel')"
       >
-        Cancel
+        <FieldIcon name="close" /> Cancel
       </button>
       <button
         type="submit"

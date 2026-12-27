@@ -28,8 +28,8 @@
                 v-if="isCompleted(step)"
                 class="pill-check"
                 aria-hidden="true"
-                >✓</span
-              >
+                ><FieldIcon name="check"
+              /></span>
               {{ STEP_LABELS[step] }}
             </button>
             <div
@@ -83,7 +83,7 @@
             class="nav-btn nav-btn--back"
             @click="goBack"
           >
-            ← Back
+            <FieldIcon name="back" /> Back
           </button>
           <div class="nav-spacer" />
           <button
@@ -93,7 +93,7 @@
             :disabled="!canAdvance"
             @click="goNext"
           >
-            Next →
+            <FieldIcon name="next" /> Next
           </button>
         </div>
       </div>
@@ -111,7 +111,7 @@
             aria-label="Hide preview"
             @click="mobilePreviewOpen = false"
           >
-            ✕
+            <FieldIcon name="close" />
           </button>
         </div>
         <div
@@ -149,14 +149,15 @@
       <span
         class="toggle-icon"
         :class="{ 'toggle-icon--open': mobilePreviewOpen }"
-        >▲</span
-      >
+        ><FieldIcon name="up"
+      /></span>
     </button>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { ref, watch, onUnmounted } from 'vue'
 import { useFormBuilder } from '../composables/use-form-builder'
 import FormWizardTrip from './FormWizardTrip.vue'
 import FormWizardDays from './FormWizardDays.vue'
@@ -264,6 +265,10 @@ watch(
   },
   { deep: true },
 )
+
+onUnmounted(() => {
+  if (debounceTimer !== null) clearTimeout(debounceTimer)
+})
 </script>
 
 <style scoped>
@@ -311,8 +316,8 @@ watch(
   font-weight: 600;
   cursor: pointer;
   transition:
-    background 0.15s,
-    color 0.15s;
+    background var(--motion-feedback),
+    color var(--motion-feedback);
   white-space: nowrap;
   background: var(--color-border);
   color: var(--color-ink-dim);
@@ -373,8 +378,8 @@ watch(
   font-weight: 500;
   cursor: pointer;
   transition:
-    opacity 0.15s,
-    background 0.15s;
+    opacity var(--motion-feedback),
+    background var(--motion-feedback);
   border: none;
 }
 
@@ -454,8 +459,8 @@ watch(
   overflow-y: auto;
   padding: var(--space-3);
   transition:
-    filter 0.3s,
-    opacity 0.3s;
+    filter var(--motion-reveal),
+    opacity var(--motion-reveal);
 }
 
 .preview-content--blurred {
@@ -538,7 +543,7 @@ watch(
   font-size: var(--text-xs);
   color: var(--color-ink-dim);
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background var(--motion-feedback);
   margin-top: var(--space-3);
 }
 
@@ -554,7 +559,7 @@ watch(
 
 .toggle-icon {
   font-size: 10px;
-  transition: transform 0.2s;
+  transition: transform var(--motion-panel);
 }
 
 .toggle-icon--open {

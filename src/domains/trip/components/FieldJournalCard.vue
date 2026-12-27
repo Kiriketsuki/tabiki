@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { PersistedTrip } from '@/domains/trip/models/persisted'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
@@ -191,19 +192,7 @@ function statusDot(trip: PersistedTrip): string {
         "
         @click.stop="toggleCollapsed"
       >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.75"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path v-if="collapsed" d="m6 9 6 6 6-6" />
-          <path v-else d="m18 15-6-6-6 6" />
-        </svg>
+        <FieldIcon :name="collapsed ? 'down' : 'up'" />
       </button>
     </header>
 
@@ -379,10 +368,10 @@ function statusDot(trip: PersistedTrip): string {
   max-height: 70vh;
   opacity: 1;
   transition:
-    max-height 220ms ease,
-    padding-top 220ms ease,
-    padding-bottom 220ms ease,
-    opacity 160ms ease;
+    max-height var(--motion-panel) var(--ease-standard),
+    padding-top var(--motion-panel) var(--ease-standard),
+    padding-bottom var(--motion-panel) var(--ease-standard),
+    opacity var(--motion-feedback) var(--ease-standard);
 }
 
 .field-journal--collapsed .field-journal__body {
@@ -409,9 +398,9 @@ function statusDot(trip: PersistedTrip): string {
   border-radius: 2px;
   cursor: pointer;
   transition:
-    background 150ms ease,
-    color 150ms ease,
-    border-color 150ms ease;
+    background var(--motion-feedback) var(--ease-standard),
+    color var(--motion-feedback) var(--ease-standard),
+    border-color var(--motion-feedback) var(--ease-standard);
   min-height: 44px;
 }
 

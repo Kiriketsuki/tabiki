@@ -229,7 +229,9 @@ test.describe('Item CRUD', () => {
     test('keeps changes when discard is cancelled', async ({ seededPage }) => {
       await openItemEditor(seededPage)
       await seededPage.getByPlaceholder('Item name').fill('Modified Name')
-      await seededPage.getByText('← Back').click()
+      await seededPage
+        .getByRole('button', { name: 'Back', exact: true })
+        .click()
       await expect(seededPage.getByText('Discard changes?')).toBeVisible()
 
       await seededPage
@@ -245,7 +247,9 @@ test.describe('Item CRUD', () => {
     }) => {
       await openItemEditor(seededPage)
       await seededPage.getByPlaceholder('Item name').fill('Modified Name')
-      await seededPage.getByText('← Back').click()
+      await seededPage
+        .getByRole('button', { name: 'Back', exact: true })
+        .click()
       await seededPage
         .getByRole('button', { name: 'Discard', exact: true })
         .click()

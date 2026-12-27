@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { cameraDuration } from '@/shared/motion'
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import {
   computed,
   inject,
@@ -41,6 +43,7 @@ import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import MapCanvas from '@/domains/map/components/MapCanvas.vue'
 import DayChipBar from '@/domains/map/components/DayChipBar.vue'
 import MapLayerControl from '@/domains/map/components/MapLayerControl.vue'
+import { createSteppedZoom } from '@/domains/map/composables/use-stepped-zoom'
 import CompassRosette from '@/domains/map/components/CompassRosette.vue'
 import OfflineBanner from '@/domains/map/components/OfflineBanner.vue'
 import PinBottomSheet from '@/domains/map/components/PinBottomSheet.vue'
@@ -146,6 +149,7 @@ const fitCoordinates = computed<readonly [number, number][]>(() => {
 
 const mappedStopCount = computed(() => fitCoordinates.value.length)
 const mapInstance = shallowRef<MapLibreMap | null>(null)
+const steppedZoom = createSteppedZoom()
 const mapViewportVersion = ref(0)
 const activeDayId = ref<string | null>(null)
 const selectedItem = ref<PersistedItem | null>(null)
@@ -343,7 +347,8 @@ function buildPreviewElement(): HTMLElement {
     border: '2px solid rgba(255,255,255,0.9)',
     boxShadow: '0 2px 4px rgba(0,0,0,0.25)',
     pointerEvents: 'none',
-    animation: 'trkipPinPulse 1.2s ease-in-out infinite',
+    animation:
+      'trkipPinPulse var(--motion-pulse) var(--ease-standard) infinite',
   } as CSSStyleDeclaration)
   return el
 }
@@ -570,7 +575,7 @@ function handleSelectResult(pinId: string): void {
     mapInstance.value.flyTo({
       center: [pin.location.lng, pin.location.lat],
       zoom: Math.max(mapInstance.value.getZoom(), 15),
-      duration: 800,
+      duration: cameraDuration('travel'),
     })
   }
 
@@ -581,6 +586,11 @@ function handleSelectResult(pinId: string): void {
   selectedDay.value = null
   selectedStreetLevel.value = null
   selectedRoute.value = null
+}
+
+function handleZoomStep(delta: 1 | -1): void {
+  if (!mapInstance.value) return
+  steppedZoom(mapInstance.value, delta, cameraDuration('orient'))
 }
 
 async function handleAddPoiToDay(dayId: string): Promise<void> {
@@ -867,7 +877,7 @@ usePoiLayer({
         aria-label="Cancel pin drop"
         @click="emit('cancelPinDrop')"
       >
-        Cancel
+        <FieldIcon name="close" /> Cancel
       </button>
     </div>
 
@@ -904,8 +914,8 @@ usePoiLayer({
         @search="handlePoiSearch"
         @clear="clearPoiSearch"
         @select-result="handleSelectResult"
-        @zoom-in="mapInstance?.zoomIn()"
-        @zoom-out="mapInstance?.zoomOut()"
+        @zoom-in="handleZoomStep(1)"
+        @zoom-out="handleZoomStep(-1)"
       />
       <CompassRosette :map="mapInstance" :size="44" />
     </div>
@@ -997,12 +1007,18 @@ usePoiLayer({
         class="text-[11px] font-semibold uppercase tracking-[0.24em]"
         style="color: var(--color-accent-primary)"
       >
-        Route Thread
+        <FieldIcon name="route" /> Route Thread
       </p>
       <p class="mt-1 font-semibold" style="color: var(--color-ink)">
-        <span
-          style="font-family: var(--font-mono); color: var(--color-pencil)"
-          >{{ selectedRoute.mode }}</span
+        <span style="font-family: var(--font-mono); color: var(--color-pencil)"
+          ><FieldIcon
+            :name="
+              selectedRoute.mode === 'transit'
+                ? 'transport'
+                : selectedRoute.mode
+            "
+          />
+          {{ selectedRoute.mode }}</span
         >
         ·
         <span
@@ -1010,9 +1026,9 @@ usePoiLayer({
           >{{ formatDistance(selectedRoute.distance_m) }}</span
         >
         ·
-        <span
-          style="font-family: var(--font-mono); color: var(--color-pencil)"
-          >{{ formatDuration(selectedRoute.duration_s) }}</span
+        <span style="font-family: var(--font-mono); color: var(--color-pencil)"
+          ><FieldIcon name="clock" />
+          {{ formatDuration(selectedRoute.duration_s) }}</span
         >
       </p>
       <p class="mt-1" style="color: var(--color-ink-dim)">
@@ -1092,7 +1108,7 @@ usePoiLayer({
           "
           @click="downloadTiles"
         >
-          Download Tiles
+          <FieldIcon name="download" /> Download Tiles
         </button>
       </div>
       <p
@@ -1137,6 +1153,8 @@ usePoiLayer({
 <style scoped>
 .trip-map-surface__right-rail {
   position: absolute;
+  width: min(92vw, 22rem);
+  max-width: calc(100% - 32px);
   top: 16px;
   right: 16px;
   bottom: 16px;
@@ -1147,6 +1165,12 @@ usePoiLayer({
   gap: 12px;
   pointer-events: none;
   overflow: hidden;
+}
+
+/* Anchor north reset above the expandable layer panel. */
+.trip-map-surface__right-rail > :deep(.compass-rosette) {
+  order: -1;
+  flex: none;
 }
 
 .trip-map-surface__right-rail > * {
