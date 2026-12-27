@@ -70,11 +70,11 @@ const ITEM_TYPES: ItemType[] = [
 ]
 
 const TYPE_BADGE_CLASSES: Record<ItemType, string> = {
-  activity: 'bg-accent-info/10 text-accent-info',
-  meal: 'bg-accent-primary/10 text-accent-primary',
-  transport: 'bg-pencil/10 text-pencil',
-  stay: 'bg-accent-success/10 text-accent-success',
-  shopping: 'bg-accent-decorative/10 text-accent-decorative',
+  activity: 'bg-bg text-accent-info',
+  meal: 'bg-bg text-accent-primary',
+  transport: 'bg-bg text-pencil',
+  stay: 'bg-bg text-accent-success',
+  shopping: 'bg-bg text-accent-decorative',
   rest: 'bg-bg text-ink-dim',
 }
 
@@ -381,7 +381,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
         >
           <template v-if="!showDeleteConfirm">
             <button
-              class="rounded-lg border border-accent-danger bg-accent-danger/10 px-3 py-1.5 text-sm font-medium text-accent-danger hover:bg-accent-danger/20 transition-colors"
+              class="rounded-lg border border-accent-danger bg-accent-danger/10 px-3 py-1.5 text-sm font-medium text-accent-danger hover:bg-bg transition-colors"
               @click="showDeleteConfirm = true"
             >
               <FieldIcon name="delete" /> Delete

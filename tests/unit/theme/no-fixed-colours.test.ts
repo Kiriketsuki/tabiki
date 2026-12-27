@@ -20,7 +20,7 @@ const UNUSED = [
 const PALETTE =
   'slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose'
 const FIXED = new RegExp(
-  `\\b(?:bg|text|border|ring|from|via|to|divide|placeholder|accent|outline|fill|stroke|caret|decoration)-(?:(?:${PALETTE})-\\d+|white\\b|black\\b)|(?:^|[\\s;"'])color:\\s*(?:white|black)\\b|[?:]\\s*'(?:white|black)'`,
+  `\\b(?:bg|text|border|ring|from|via|to|divide|placeholder|accent|outline|fill|stroke|caret|decoration)-(?:(?:${PALETTE})-\\d+|white\\b|black\\b)|(?:^|[\\s;"'])color:\\s*(?:white|black)\\b|[?:]\\s*'(?:white|black)'|(?<![-\\w])color:\\s*'?oklch\\(|^\\s*color:\\s*(?:#|rgb|var\\([^)]*,\\s*#)|(?:bg|text|border)-\\[#`,
 )
 
 describe('fixed colours', () => {
