@@ -32,6 +32,12 @@ import type { BudgetCategory } from '@/domains/budget/models/budget-types'
 import { BookingBudgetOverrideRepository } from '@/domains/budget/repositories/BookingBudgetOverrideRepository'
 import { isBudgetCategory } from '@/domains/budget/models/budget-types'
 
+export interface TripOverview {
+  readonly trip: PersistedTrip
+  readonly destinations: readonly PersistedDestination[]
+  readonly tags: readonly string[]
+}
+
 export class TripRepository extends BaseRepository<PersistedTrip> {
   readonly tableName = 'trips'
 
@@ -157,6 +163,31 @@ export class TripRepository extends BaseRepository<PersistedTrip> {
       trip: this.fromRow(tripRows[0]),
       destinations: destRows.map((r) => destinationFromRow(r)),
     }
+  }
+
+  /**
+   * Reads what the list of trips shows. One transaction covers all trips, because
+   * each one costs a lock and several slow requests in Safari.
+   */
+  async findOverviews(): Promise<TripOverview[]> {
+    const read = async (db: SqliteReader): Promise<TripOverview[]> => {
+      const trips = await db.execute(`SELECT * FROM trips`)
+      if (trips.length === 0) return []
+      const destinations = await db.execute(
+        `SELECT * FROM destinations ORDER BY trip_id, sort_order`,
+      )
+      const tags = await db.execute(
+        `SELECT * FROM trip_tags ORDER BY trip_id, tag`,
+      )
+      const ofTrip = (rows: readonly SqliteAdapterRow[], id: unknown) =>
+        rows.filter((row) => row['trip_id'] === id)
+      return trips.map((row) => ({
+        trip: this.fromRow(row),
+        destinations: ofTrip(destinations, row['id']).map(destinationFromRow),
+        tags: ofTrip(tags, row['id']).map((tag) => tag['tag'] as string),
+      }))
+    }
+    return this.db.transaction ? this.db.transaction(read) : read(this.db)
   }
 
   async findWithEverything(slug: string): Promise<FullTrip | null> {
