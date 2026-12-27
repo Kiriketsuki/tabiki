@@ -8,7 +8,6 @@ import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { clock, setClockOffset } from '@/shared/clock'
 import { sampleDevice } from '@test/helpers/backup-device'
 
-const TRIP = 'portugal-sample'
 let phone: Awaited<ReturnType<typeof sampleDevice>>
 let unmount: () => void = () => undefined
 
@@ -26,7 +25,7 @@ async function tap(name: string): Promise<void> {
 }
 
 /** Shows the frame part of the test day on a real day. */
-async function openApp(realDay: string): Promise<void> {
+function openApp(realDay: string): void {
   vi.useFakeTimers({
     toFake: ['Date', 'setTimeout', 'clearTimeout'],
     now: new Date(realDay),
@@ -90,14 +89,14 @@ afterEach(() => {
 
 describe('the start of a test', () => {
   it('begins at 09:00 on the first day and saves the plan', async () => {
-    await openApp('2027-12-01T10:00:00Z')
+    openApp('2027-12-01T10:00:00Z')
     await startTest()
     expect(band()).toContain('Test: Mon 10 May, 09:00')
     expect(savedPlans()).toBe(1)
   })
 
   it('refuses while a real trip runs, and changes nothing', async () => {
-    await openApp('2027-05-12T10:00:00Z')
+    openApp('2027-05-12T10:00:00Z')
     await openSheet()
     await tap('Start the test')
     await vi.waitFor(() =>
@@ -109,7 +108,7 @@ describe('the start of a test', () => {
   })
 
   it('does not start when the phone cannot save the plan', async () => {
-    await openApp('2027-12-01T10:00:00Z')
+    openApp('2027-12-01T10:00:00Z')
     await openSheet()
     vi.spyOn(phone.db, 'executeBatch').mockRejectedValue(new Error('broken'))
     await tap('Start the test')
@@ -121,7 +120,7 @@ describe('the start of a test', () => {
   })
 
   it('keeps the saved plan when the first read of the app comes late', async () => {
-    await openApp('2027-12-01T10:00:00Z')
+    openApp('2027-12-01T10:00:00Z')
     await openSheet()
     // The read starts between the saved plan and the new clock.
     const write = phone.db.executeBatch.bind(phone.db)
@@ -141,7 +140,7 @@ describe('the start of a test', () => {
 
 describe('the end of a test', () => {
   it('needs one tap and no answer when the plan is the same', async () => {
-    await openApp('2027-12-01T10:00:00Z')
+    openApp('2027-12-01T10:00:00Z')
     await startTest()
     await tap('End')
     expect(clock.now()).toEqual(new Date())
@@ -151,7 +150,7 @@ describe('the end of a test', () => {
   })
 
   it('has the real clock before the database answers', async () => {
-    await openApp('2027-12-01T10:00:00Z')
+    openApp('2027-12-01T10:00:00Z')
     await startTest()
     vi.spyOn(phone.db, 'execute').mockReturnValue(new Promise(() => undefined))
     await tap('End')
@@ -160,7 +159,7 @@ describe('the end of a test', () => {
   })
 
   it('asks about the changes when the test ends by itself', async () => {
-    await openApp('2027-12-01T10:00:00Z')
+    openApp('2027-12-01T10:00:00Z')
     await startTest()
     editPlan()
     vi.setSystemTime(new Date('2027-12-02T10:00:00Z'))
@@ -173,7 +172,7 @@ describe('the end of a test', () => {
   })
 
   it('explains why the old plan cannot come back, and keeps both ways open', async () => {
-    await openApp('2027-12-01T10:00:00Z')
+    openApp('2027-12-01T10:00:00Z')
     await startTest()
     phone.sql.exec("DELETE FROM days WHERE date = '2027-05-16'")
     await tap('End')
