@@ -284,6 +284,15 @@ const persistSheetBucket = (next: SheetDetent) => {
 }
 
 let measuredViewHeight = 0
+/** The next stop of today needs this height until a person moves the sheet. */
+let smallestSheetPx = 0
+const fitNextStop = () => {
+  sheetRestingPx.value = Math.min(
+    viewportHeight(),
+    Math.max(sheetRestingPx.value, smallestSheetPx),
+  )
+}
+
 let stageResizeObserver: ResizeObserver | null = null
 
 // Keeps the share of the screen that the user chose when the phone rotates.
@@ -304,6 +313,7 @@ const refitSheet = () => {
     }
   }
   measuredViewHeight = nextHeight
+  if (sheetBucket.value === 'half') fitNextStop()
 }
 
 onMounted(() => {
@@ -347,6 +357,7 @@ const handleCardOpenChange = (isOpen: boolean) => {
 
 // A person who moves the sheet wants that height, not the one from before.
 const keepChosenSheetHeight = () => {
+  smallestSheetPx = 0
   sheetBeforeCard = null
   if (sheetBucket.value !== 'peek') mapSurfaceRef.value?.closeCards?.()
 }
@@ -390,12 +401,12 @@ watch(openDayId, (dayId) => {
 })
 
 // The next stop must be in sight on a small phone. The stored height stays.
-const raiseSheet = (missingPx: number) => {
-  if (sheetBucket.value !== 'half') return
-  sheetRestingPx.value = Math.min(
-    viewportHeight(),
-    sheetRestingPx.value + missingPx,
-  )
+const raiseSheet = (planPx: number) => {
+  const { value: sheet } = sheetEl
+  const { value: page } = sheetBodyRef
+  if (!sheet || !page || sheetBucket.value !== 'half') return
+  smallestSheetPx = sheet.offsetHeight - page.clientHeight + planPx
+  fitNextStop()
 }
 
 // The day filter sits between the sheet and the chip for unscheduled places.

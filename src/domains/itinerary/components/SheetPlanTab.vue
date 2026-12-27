@@ -58,8 +58,8 @@ const emit = defineEmits<{
   (e: 'selectItem', item: PersistedItem): void
   (e: 'addDay'): void
   (e: 'removeEmptyDays'): void
-  /** The next stop of today needs so many pixels more. */
-  (e: 'needsHeight', missingPx: number): void
+  /** The day and its next stop fit into so many pixels of the page. */
+  (e: 'needsHeight', px: number): void
   (e: 'assignPin', payload: { pin: PersistedPin; dayId: string }): void
 }>()
 
@@ -85,17 +85,14 @@ function showNextStopOf(day: HTMLElement): void {
     day.scrollIntoView({ block: 'start', behavior: 'instant' })
     return
   }
-  const missing = Math.max(
-    0,
-    heading.offsetHeight + stop.offsetHeight - page.clientHeight,
-  )
-  if (missing > 0) emit('needsHeight', missing)
+  const needed = heading.offsetHeight + stop.offsetHeight
+  emit('needsHeight', needed)
 
   const origin = page.getBoundingClientRect().top - page.scrollTop
   const dayTop = day.getBoundingClientRect().top - origin
   const stopEnd = stop.getBoundingClientRect().bottom - origin
   page.scrollTo({
-    top: Math.max(dayTop, stopEnd - page.clientHeight - missing),
+    top: Math.max(dayTop, stopEnd - Math.max(page.clientHeight, needed)),
     behavior: 'instant',
   })
 }
