@@ -19,6 +19,7 @@ const KNOWN_TRIP_FIELDS = new Set([
   'map',
   'status',
   'budget',
+  'tags',
 ])
 
 /**
@@ -27,7 +28,7 @@ const KNOWN_TRIP_FIELDS = new Set([
  * The returned Trip may contain extra fields beyond the typed properties,
  * accessible via the `[key: string]: unknown` index signature. These fields
  * are unvalidated and MUST be routed through the F1.2 repository layer
- * (which isolates them into `extra_fields` with a 4KB cap) before being
+ * (which isolates them into `extra_fields` with a size limit) before being
  * treated as trusted application data.
  */
 export function parseTrip(

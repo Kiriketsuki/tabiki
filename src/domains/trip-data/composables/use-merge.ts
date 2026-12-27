@@ -1,17 +1,34 @@
 import { ref, computed } from 'vue'
 import type {
   MergePlan,
+  MergeSide,
+  DayChoice,
   DayConflict,
-  DayResolution,
+  OverlapEntry,
 } from '@/domains/trip-data/types/import-types'
 
 type SelectionState = 'keep' | 'discard'
+type Selection = Map<string, SelectionState>
 
-export interface OverlapEntry {
-  itemA: string
-  itemB: string
-  overlapStart: string
-  overlapEnd: string
+/** The same stop ID can be on both sides, so a key names the side too. */
+export const stopKey = (side: MergeSide, itemId: string): string =>
+  `${side}:${itemId}`
+
+function selectSides(
+  { existingItems, incomingItems }: DayConflict,
+  yours: SelectionState,
+  incoming: SelectionState,
+): [string, SelectionState][] {
+  return [
+    ...existingItems.map((item): [string, SelectionState] => [
+      stopKey('yours', item.id),
+      yours,
+    ]),
+    ...incomingItems.map((item): [string, SelectionState] => [
+      stopKey('incoming', item.id),
+      incoming,
+    ]),
+  ]
 }
 
 function timeToMinutes(time: string): number {
@@ -47,73 +64,57 @@ function computeOverlapBetween(
 }
 
 export function useMerge() {
-  const selectionMap = ref<Map<string, SelectionState>>(new Map())
+  const selectionMap = ref<Selection>(new Map())
+  // Without own stops, "Take incoming" and "Keep both" select the same stops.
+  // Only "Take incoming" also takes the title and the notes of the file.
+  const takenDates = ref<ReadonlySet<string>>(new Set())
   const activeDayIndex = ref(0)
   const _plan = ref<MergePlan | null>(null)
 
   function initFromPlan(plan: MergePlan): void {
     _plan.value = plan
     activeDayIndex.value = 0
+    takenDates.value = new Set()
 
-    const map = new Map<string, SelectionState>()
-    for (const conflict of plan.conflictingDays) {
-      for (const item of conflict.existingItems) {
-        map.set(item.id, 'keep')
-      }
-      for (const item of conflict.incomingItems) {
-        map.set(item.id, 'discard')
-      }
-    }
-    selectionMap.value = map
+    selectionMap.value = new Map(
+      plan.conflictingDays.flatMap((conflict) =>
+        selectSides(conflict, 'keep', 'discard'),
+      ),
+    )
   }
 
-  function toggleItem(itemId: string): void {
-    const current = selectionMap.value.get(itemId)
+  function toggleItem(side: MergeSide, itemId: string): void {
+    const key = stopKey(side, itemId)
+    const current = selectionMap.value.get(key)
     if (current === undefined) return
-    const next = new Map(selectionMap.value)
-    next.set(itemId, current === 'keep' ? 'discard' : 'keep')
-    selectionMap.value = next
+    selectionMap.value = new Map(selectionMap.value).set(
+      key,
+      current === 'keep' ? 'discard' : 'keep',
+    )
   }
 
-  function keepYours(): void {
-    if (!_plan.value) return
+  function selectActiveDay(
+    yours: SelectionState,
+    incoming: SelectionState,
+  ): void {
     const conflict = activeConflict.value
     if (!conflict) return
-    const next = new Map(selectionMap.value)
-    for (const item of conflict.existingItems) next.set(item.id, 'keep')
-    for (const item of conflict.incomingItems) next.set(item.id, 'discard')
-    selectionMap.value = next
+    selectionMap.value = new Map([
+      ...selectionMap.value,
+      ...selectSides(conflict, yours, incoming),
+    ])
+    const otherDates = [...takenDates.value].filter(
+      (date) => date !== conflict.date,
+    )
+    takenDates.value = new Set(
+      yours === 'discard' ? [...otherDates, conflict.date] : otherDates,
+    )
   }
 
-  function takeIncoming(): void {
-    if (!_plan.value) return
-    const conflict = activeConflict.value
-    if (!conflict) return
-    const next = new Map(selectionMap.value)
-    for (const item of conflict.existingItems) next.set(item.id, 'discard')
-    for (const item of conflict.incomingItems) next.set(item.id, 'keep')
-    selectionMap.value = next
-  }
-
-  function keepBoth(): void {
-    if (!_plan.value) return
-    const conflict = activeConflict.value
-    if (!conflict) return
-    const next = new Map(selectionMap.value)
-    for (const item of conflict.existingItems) next.set(item.id, 'keep')
-    for (const item of conflict.incomingItems) next.set(item.id, 'keep')
-    selectionMap.value = next
-  }
-
-  function resetSelections(): void {
-    if (!_plan.value) return
-    const conflict = activeConflict.value
-    if (!conflict) return
-    const next = new Map(selectionMap.value)
-    for (const item of conflict.existingItems) next.set(item.id, 'keep')
-    for (const item of conflict.incomingItems) next.set(item.id, 'discard')
-    selectionMap.value = next
-  }
+  const keepYours = (): void => selectActiveDay('keep', 'discard')
+  const takeIncoming = (): void => selectActiveDay('discard', 'keep')
+  const keepBoth = (): void => selectActiveDay('keep', 'keep')
+  const resetSelections = keepYours
 
   function nextDay(): void {
     if (!_plan.value) return
@@ -125,8 +126,8 @@ export function useMerge() {
     if (activeDayIndex.value > 0) activeDayIndex.value--
   }
 
-  function isKept(itemId: string): boolean {
-    return selectionMap.value.get(itemId) === 'keep'
+  function isKept(side: MergeSide, itemId: string): boolean {
+    return selectionMap.value.get(stopKey(side, itemId)) === 'keep'
   }
 
   function getOverlaps(): OverlapEntry[] {
@@ -134,19 +135,9 @@ export function useMerge() {
     if (!conflict) return []
 
     const allItems = [
-      ...conflict.existingItems.map((i) => ({
-        id: i.id,
-        time_start: i.time_start,
-        time_end: i.time_end,
-        name: i.name,
-      })),
-      ...conflict.incomingItems.map((i) => ({
-        id: i.id,
-        time_start: i.time_start,
-        time_end: i.time_end,
-        name: i.name,
-      })),
-    ].filter((i) => isKept(i.id) && i.time_start && i.time_end)
+      ...conflict.existingItems.filter((i) => isKept('yours', i.id)),
+      ...conflict.incomingItems.filter((i) => isKept('incoming', i.id)),
+    ]
 
     const overlaps: OverlapEntry[] = []
 
@@ -177,45 +168,44 @@ export function useMerge() {
     return overlaps
   }
 
-  function buildResolutions(): Map<string, DayResolution> {
-    if (!_plan.value) return new Map()
+  function chooseDay(conflict: DayConflict): DayChoice {
+    const { existingItems, incomingItems } = conflict
+    const yours = existingItems
+      .map((item) => item.id)
+      .filter((id) => isKept('yours', id))
+    const incoming = incomingItems
+      .map((item) => item.id)
+      .filter((id) => isKept('incoming', id))
 
-    const resolutions = new Map<string, DayResolution>()
+    const isFileDay =
+      yours.length === 0 && incoming.length === incomingItems.length
+    const canBeFileDay =
+      existingItems.length > 0 || takenDates.value.has(conflict.date)
 
-    for (const conflict of _plan.value.conflictingDays) {
-      const allExistingKept = conflict.existingItems.every(
-        (i) => selectionMap.value.get(i.id) === 'keep',
-      )
-      const allIncomingDiscarded = conflict.incomingItems.every(
-        (i) => selectionMap.value.get(i.id) === 'discard',
-      )
-
-      const allIncomingKept = conflict.incomingItems.every(
-        (i) => selectionMap.value.get(i.id) === 'keep',
-      )
-      const allExistingDiscarded = conflict.existingItems.every(
-        (i) => selectionMap.value.get(i.id) === 'discard',
-      )
-
-      if (allExistingKept && allIncomingDiscarded) {
-        resolutions.set(conflict.date, 'keep-existing')
-      } else if (allIncomingKept && allExistingDiscarded) {
-        resolutions.set(conflict.date, 'take-incoming')
-      } else {
-        const keptIds = [
-          ...conflict.existingItems
-            .filter((i) => selectionMap.value.get(i.id) === 'keep')
-            .map((i) => i.id),
-          ...conflict.incomingItems
-            .filter((i) => selectionMap.value.get(i.id) === 'keep')
-            .map((i) => i.id),
-        ]
-        resolutions.set(conflict.date, { cherryPick: keptIds })
-      }
+    if (isFileDay && canBeFileDay) return 'take-incoming'
+    if (yours.length === existingItems.length && incoming.length === 0) {
+      return 'keep-existing'
     }
-
-    return resolutions
+    return { yours, incoming }
   }
+
+  function buildChoices(): Map<string, DayChoice> {
+    return new Map(
+      (_plan.value?.conflictingDays ?? []).map((conflict) => [
+        conflict.date,
+        chooseDay(conflict),
+      ]),
+    )
+  }
+
+  /** A day needs a stop, unless the person takes a file day that has none. */
+  const emptyDayIndex = computed(() =>
+    [...buildChoices().values()].findIndex(
+      (choice) =>
+        typeof choice === 'object' &&
+        choice.yours.length + choice.incoming.length === 0,
+    ),
+  )
 
   const activeConflict = computed<DayConflict | null>(() => {
     if (!_plan.value) return null
@@ -231,6 +221,7 @@ export function useMerge() {
     activeDayIndex,
     activeConflict,
     hasOverlaps,
+    emptyDayIndex,
     conflictCount,
     initFromPlan,
     toggleItem,
@@ -242,6 +233,6 @@ export function useMerge() {
     prevDay,
     isKept,
     getOverlaps,
-    buildResolutions,
+    buildChoices,
   }
 }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { onUnmounted, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
+import { Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
 import type { PersistedBookingAttachment } from '@/domains/booking/models/persisted'
 import { AttachmentService } from '@/domains/booking/services/AttachmentService'
 
@@ -10,49 +11,43 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   delete: [attachmentId: string]
-  open: [attachment: PersistedBookingAttachment]
 }>()
 
 const attachmentService = new AttachmentService()
 const previewUrls = ref<Record<string, string>>({})
 
-async function loadPreviews(): Promise<void> {
-  const next: Record<string, string> = {}
-
-  for (const attachment of props.attachments) {
-    if (attachment.kind !== 'photo') continue
-    try {
-      next[attachment.id] = await attachmentService.createObjectUrl(
-        attachment.file_path,
-      )
-    } catch {
-      // Skip broken previews and keep the list functional.
-    }
-  }
-
-  for (const url of Object.values(previewUrls.value)) {
-    URL.revokeObjectURL(url)
-  }
-  previewUrls.value = next
-}
+const opened = ref<PersistedBookingAttachment>()
 
 watch(
   () => props.attachments,
-  () => {
-    void loadPreviews()
+  async (attachments, _, onCleanup) => {
+    let active = true
+    opened.value = undefined
+    previewUrls.value = {}
+    onCleanup(() => {
+      active = false
+      for (const url of Object.values(previewUrls.value)) {
+        URL.revokeObjectURL(url)
+      }
+    })
+    for (const attachment of attachments) {
+      try {
+        const url = await attachmentService.createObjectUrl(
+          attachment.file_path,
+        )
+        if (!active) {
+          URL.revokeObjectURL(url)
+          return
+        }
+        previewUrls.value[attachment.id] = url
+      } catch {
+        if (!active) return
+        previewUrls.value[attachment.id] = ''
+      }
+    }
   },
   { immediate: true },
 )
-
-onUnmounted(() => {
-  for (const url of Object.values(previewUrls.value)) {
-    URL.revokeObjectURL(url)
-  }
-})
-
-function openAttachment(attachment: PersistedBookingAttachment): void {
-  emit('open', attachment)
-}
 </script>
 
 <template>
@@ -60,7 +55,7 @@ function openAttachment(attachment: PersistedBookingAttachment): void {
     <div
       v-for="attachment in attachments"
       :key="attachment.id"
-      class="flex items-center gap-3 rounded-xl border border-border px-3 py-3"
+      class="flex flex-wrap items-center gap-3 rounded-xl border border-border px-3 py-3"
     >
       <div
         class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-bg text-ink-dim"
@@ -79,7 +74,7 @@ function openAttachment(attachment: PersistedBookingAttachment): void {
         </span>
       </div>
 
-      <div class="min-w-0 flex-1">
+      <div class="min-w-28 flex-1">
         <p class="truncate text-sm font-medium text-ink">
           {{ attachment.filename }}
         </p>
@@ -89,16 +84,35 @@ function openAttachment(attachment: PersistedBookingAttachment): void {
       </div>
 
       <div class="flex gap-2">
+        <span
+          v-if="previewUrls[attachment.id] === ''"
+          class="text-sm text-accent-danger"
+        >
+          File unavailable
+        </span>
         <button
+          v-else-if="
+            previewUrls[attachment.id] &&
+            attachment.mime_type.startsWith('image/')
+          "
           type="button"
-          class="rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink"
-          @click="openAttachment(attachment)"
+          :aria-label="`Open ${attachment.filename}`"
+          class="min-h-11 rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink"
+          @click="opened = attachment"
         >
           Open
         </button>
+        <a
+          v-else-if="previewUrls[attachment.id]"
+          :href="previewUrls[attachment.id]"
+          :download="attachment.filename"
+          :aria-label="`Download ${attachment.filename}`"
+          class="inline-flex min-h-11 items-center rounded-lg border border-ink-dim px-3 text-sm text-ink"
+          >Download</a
+        >
         <button
           type="button"
-          class="rounded-lg border border-ink-dim px-3 py-2 text-sm text-accent-danger"
+          class="min-h-11 rounded-lg border border-ink-dim px-3 py-2 text-sm text-accent-danger"
           @click="emit('delete', attachment.id)"
         >
           <FieldIcon name="delete" /> Delete
@@ -106,6 +120,32 @@ function openAttachment(attachment: PersistedBookingAttachment): void {
       </div>
     </div>
 
+    <Dialog :open="!!opened" class="relative z-50" @close="opened = undefined">
+      <div class="fixed inset-0 flex items-center justify-center bg-scrim p-4">
+        <DialogPanel
+          v-if="opened"
+          class="w-full max-w-2xl rounded-xl bg-card p-4"
+        >
+          <div class="flex items-center justify-between gap-3">
+            <DialogTitle class="truncate font-medium text-ink">{{
+              opened.filename
+            }}</DialogTitle>
+            <button
+              type="button"
+              class="min-h-11 px-3 text-ink"
+              @click="opened = undefined"
+            >
+              Close
+            </button>
+          </div>
+          <img
+            :src="previewUrls[opened.id]"
+            :alt="opened.filename"
+            class="mx-auto max-h-[70dvh] object-contain"
+          />
+        </DialogPanel>
+      </div>
+    </Dialog>
     <p v-if="attachments.length === 0" class="text-sm text-ink-dim">
       <FieldIcon name="empty" /> No attachments yet.
     </p>

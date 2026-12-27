@@ -7,6 +7,11 @@ on:
       - release
   pull_request:
 
+# A new push replaces the run of the version before it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   type-check:
     name: vue-tsc

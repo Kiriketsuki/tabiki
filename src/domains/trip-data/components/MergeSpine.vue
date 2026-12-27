@@ -1,16 +1,14 @@
 <script setup lang="ts">
-import type { DayConflict } from '@/domains/trip-data/types/import-types'
+import type {
+  DayConflict,
+  MergeSide,
+  OverlapEntry,
+} from '@/domains/trip-data/types/import-types'
+import { stopKey } from '@/domains/trip-data/composables/use-merge'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { Item } from '@/lib/trkip-format'
 import MergeItem from './MergeItem.vue'
 import OverlapWarning from './OverlapWarning.vue'
-
-interface OverlapEntry {
-  itemA: string
-  itemB: string
-  overlapStart: string
-  overlapEnd: string
-}
 
 interface Props {
   conflict: DayConflict
@@ -23,7 +21,7 @@ type SidedItem =
   | { source: 'incoming'; item: Item }
 
 const props = defineProps<Props>()
-const emit = defineEmits<{ toggleItem: [id: string] }>()
+const emit = defineEmits<{ toggleItem: [side: MergeSide, id: string] }>()
 
 function formatDate(date: string): string {
   const d = new Date(date + 'T00:00:00')
@@ -94,7 +92,7 @@ function interleaved(): SidedItem[] {
       <div class="flex flex-col gap-[var(--space-2)]">
         <div
           v-for="sided in interleaved()"
-          :key="sided.item.id"
+          :key="stopKey(sided.source, sided.item.id)"
           class="w-[calc(50%-var(--space-3))]"
           :class="sided.source === 'yours' ? 'self-start' : 'self-end'"
         >
@@ -117,9 +115,12 @@ function interleaved(): SidedItem[] {
           >
             <MergeItem
               :item="sided.item"
-              :side="sided.source === 'yours' ? 'yours' : 'incoming'"
-              :kept="props.selectionMap.get(sided.item.id) === 'keep'"
-              @toggle="emit('toggleItem', sided.item.id)"
+              :side="sided.source"
+              :kept="
+                props.selectionMap.get(stopKey(sided.source, sided.item.id)) ===
+                'keep'
+              "
+              @toggle="emit('toggleItem', sided.source, sided.item.id)"
             />
           </div>
         </div>
