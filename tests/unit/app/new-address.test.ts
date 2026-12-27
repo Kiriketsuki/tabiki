@@ -26,7 +26,7 @@ function startAt(url: string): string[] {
   runInNewContext(boot, {
     location: { origin, pathname, hash, replace },
     document,
-    localStorage,
+    localStorage: { getItem: () => null },
     navigator,
     window,
   })

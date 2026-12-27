@@ -9,6 +9,7 @@ import {
 } from '@/domains/trip-data/adapters/backup-file'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import AddressMove from '../components/AddressMove.vue'
+import { stubLocalStorage } from '@test/helpers/fake-local-storage'
 
 const push = vi.hoisted(() => vi.fn(() => Promise.resolve()))
 const page = reactive({ name: 'trips' })
@@ -56,7 +57,7 @@ async function show() {
 }
 
 beforeEach(() => {
-  localStorage.clear()
+  stubLocalStorage()
   URL.createObjectURL = () => 'blob:backup'
   URL.revokeObjectURL = () => undefined
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue()

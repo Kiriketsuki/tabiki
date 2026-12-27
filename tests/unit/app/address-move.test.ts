@@ -8,12 +8,13 @@ import {
 } from '@/domains/trip-data/adapters/backup-file'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { sampleDevice } from '@test/helpers/backup-device'
+import { stubLocalStorage } from '@test/helpers/fake-local-storage'
 
 type Device = Awaited<ReturnType<typeof sampleDevice>>
 
 beforeEach(() => {
   vi.restoreAllMocks()
-  localStorage.clear()
+  stubLocalStorage()
   URL.createObjectURL = () => 'blob:backup'
   URL.revokeObjectURL = () => undefined
   // The files of jsdom cannot give their bytes, and jsdom has no downloads.
