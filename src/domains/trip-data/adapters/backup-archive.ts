@@ -9,6 +9,36 @@ interface Manifest {
   checksums: Record<string, string>
 }
 
+export class BackupError extends Error {}
+
+// Keep file references only when the copy succeeds. A thumbnail is optional.
+export async function copyAttachments(
+  data: TripBackup,
+  copy: (path: string, size?: number) => Promise<string>,
+  skipped?: (name: string) => void,
+): Promise<TripBackup> {
+  const files = []
+  for (const file of data.booking_attachments) {
+    let file_path: string
+    try {
+      file_path = await copy(file.file_path, file.size_bytes)
+    } catch {
+      skipped?.(file.filename)
+      continue
+    }
+    let thumbnail_path: string | undefined
+    if (file.thumbnail_path) {
+      try {
+        thumbnail_path = await copy(file.thumbnail_path)
+      } catch {
+        skipped?.(file.thumbnail_path.split('/').at(-1) ?? file.filename)
+      }
+    }
+    files.push({ ...file, file_path, thumbnail_path })
+  }
+  return { ...data, booking_attachments: files }
+}
+
 function check(valid: unknown): asserts valid {
   if (!valid) throw new Error('The backup is incomplete or invalid.')
 }
@@ -91,7 +121,9 @@ export async function packBackup(
   trips: TripBackup[],
   rates: PersistedExchangeRateCache[],
   read: (path: string) => Promise<Blob>,
+  skipped?: (name: string) => void,
 ) {
+  if (!trips.length) throw new BackupError('There are no trips to back up.')
   const files: Record<string, Uint8Array> = {}
   const manifest: Manifest = { version: 1, trips: [], checksums: {} }
   async function add(name: string, bytes: Uint8Array) {
@@ -99,11 +131,21 @@ export async function packBackup(
     files[name] = bytes
   }
   await add('rates.json', strToU8(JSON.stringify(rates)))
-  for (const data of trips) {
-    const id = data.trip.id
-    checkTrip(data, id)
+  for (const trip of trips) {
+    const id = trip.trip.id
+    checkTrip(trip, id)
     manifest.trips.push(id)
     const folder = id + '.trkip/'
+    const data = await copyAttachments(
+      trip,
+      async (path, size) => {
+        const bytes = new Uint8Array(await (await read(path)).arrayBuffer())
+        if (size !== undefined) check(bytes.length === size)
+        await add(folder + 'attachments/' + path, bytes)
+        return path
+      },
+      skipped,
+    )
     const result = await new ExportService(() =>
       Promise.resolve(data),
     ).exportTrip(id)
@@ -111,17 +153,6 @@ export async function packBackup(
       files[folder + name] = strToU8(content)
     // The readable export regenerates IDs and omits routes, overrides and timestamps.
     await add(folder + 'records.json', strToU8(JSON.stringify(data, null, 2)))
-    for (const file of data.booking_attachments) {
-      for (const path of [file.file_path, file.thumbnail_path]) {
-        if (!path) continue
-        const blob = await read(path)
-        if (path === file.file_path) check(blob.size === file.size_bytes)
-        await add(
-          folder + 'attachments/' + path,
-          new Uint8Array(await blob.arrayBuffer()),
-        )
-      }
-    }
   }
   files['manifest.json'] = strToU8(JSON.stringify(manifest, null, 2))
   // Store files directly. Photos and PDFs usually have their own compression.
@@ -129,27 +160,39 @@ export async function packBackup(
 }
 
 export async function unpackBackup(archive: Uint8Array) {
-  let remaining = archive.length
+  // Allow ZIP tools to compress the backup, with a bound on extra memory.
+  let remaining = archive.length + 256 * 1024 * 1024
+  const names = new Set<string>()
   const files = unzipSync(archive, {
     filter(entry) {
+      if (entry.name.endsWith('/') || entry.name.startsWith('__MACOSX/'))
+        return false
+      for (const part of entry.name.split('/')) safeName(part)
+      check(!names.has(entry.name))
+      names.add(entry.name)
       remaining -= entry.originalSize
       check(
         remaining >= 0 &&
-          entry.compression === 0 &&
-          entry.size === entry.originalSize,
+          (entry.compression === 8 ||
+            (entry.compression === 0 && entry.size === entry.originalSize)),
       )
       return true
     },
   })
-  const manifest: Manifest = JSON.parse(strFromU8(files['manifest.json']))
+  const manifests = Object.keys(files).filter((name) =>
+    /^(?:[^/]+\/)?manifest\.json$/.test(name),
+  )
+  check(manifests.length === 1)
+  const root = manifests[0].slice(0, -'manifest.json'.length)
+  const manifest: Manifest = JSON.parse(strFromU8(files[manifests[0]]))
   if (manifest.version !== 1)
-    throw new Error('This backup version needs a different version of Tabiki.')
+    throw new BackupError('This backup needs a different version of Tabiki.')
   check(
     Array.isArray(manifest.trips) &&
       new Set(manifest.trips).size === manifest.trips.length,
   )
   async function verified(name: string) {
-    const bytes = files[name]
+    const bytes = files[root + name]
     check(bytes && (await digest(bytes)) === manifest.checksums[name])
     return bytes
   }

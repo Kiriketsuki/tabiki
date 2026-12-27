@@ -3,6 +3,7 @@ import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { inject, ref } from 'vue'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { BackupService } from '@/domains/trip-data/services/backup-service'
+import { BackupError } from '@/domains/trip-data/adapters/backup-archive'
 import {
   backupDue,
   lastBackup,
@@ -25,13 +26,18 @@ const busy = ref<'save' | 'restore' | null>(null)
 const last = ref(lastBackup())
 const message = ref('')
 const error = ref('')
+const skipped = ref<string[]>([])
 
 async function backUp() {
   if (!db || busy.value) return
   busy.value = 'save'
+  skipped.value = []
   error.value = message.value = ''
   try {
-    const result = await saveBackup(await new BackupService(db).create())
+    const archive = await new BackupService(db).create((name) =>
+      skipped.value.push(name),
+    )
+    const result = await saveBackup(archive)
     last.value = lastBackup()
     message.value =
       result === 'download'
@@ -39,9 +45,11 @@ async function backUp() {
         : result === 'shared'
           ? 'You shared the backup.'
           : 'You cancelled the backup.'
-  } catch {
+  } catch (reason) {
     error.value =
-      'Tabiki could not save a complete backup. Check your attachments and free space, then try again.'
+      reason instanceof BackupError
+        ? reason.message
+        : 'Tabiki could not save a complete backup. Check your attachments and free space, then try again.'
   } finally {
     busy.value = null
   }
@@ -51,11 +59,13 @@ async function restore() {
   const file = picker.value?.files?.[0]
   if (!db || !file || busy.value) return
   busy.value = 'restore'
+  skipped.value = []
   error.value = message.value = ''
   try {
     const count = await new BackupService(db).restore(
       new Uint8Array(await file.arrayBuffer()),
       (question) => window.confirm(question),
+      (name) => skipped.value.push(name),
     )
     message.value =
       count === 1
@@ -63,9 +73,11 @@ async function restore() {
         : count
           ? `Tabiki restored ${count} trips.`
           : 'Tabiki restored no trips.'
-  } catch {
+  } catch (reason) {
     error.value =
-      'Tabiki could not restore the backup. Check the ZIP file and free space, then try again.'
+      reason instanceof BackupError
+        ? reason.message
+        : 'Tabiki could not restore the backup. Check the ZIP file and free space, then try again.'
   } finally {
     if (picker.value) picker.value.value = ''
     busy.value = null
@@ -145,6 +157,12 @@ const guidedPlanningOptions = [
         <strong v-if="backupDue(last)">Save a new backup this week.</strong>
       </p>
       <p v-if="error" role="alert">{{ error }}</p>
+      <div v-if="skipped.length" role="alert" class="settings__skipped">
+        Tabiki could not copy these files.
+        <ul>
+          <li v-for="(name, index) in skipped" :key="index">{{ name }}</li>
+        </ul>
+      </div>
       <p role="status">{{ message }}</p>
     </section>
 
@@ -319,6 +337,11 @@ const guidedPlanningOptions = [
   color: var(--color-accent-primary);
   font-weight: 600;
   box-shadow: var(--shadow-sm);
+}
+
+.settings__skipped {
+  overflow-wrap: anywhere;
+  margin-top: var(--space-3);
 }
 
 .settings__backup {

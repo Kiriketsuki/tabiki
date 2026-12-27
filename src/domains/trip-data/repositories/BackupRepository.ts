@@ -22,7 +22,7 @@ export interface TripBackup extends MappedEntities {
 }
 
 export class BackupRepository {
-  readonly trips: TripRepository
+  private readonly trips: TripRepository
   readonly rates: ExchangeRateCacheRepository
   private readonly routes: RouteRepository
   private readonly overrides: BookingBudgetOverrideRepository
@@ -34,21 +34,36 @@ export class BackupRepository {
     this.overrides = new BookingBudgetOverrideRepository(db)
   }
 
-  async readTrips(): Promise<TripBackup[]> {
+  async readTrips(only?: ReadonlySet<string>): Promise<TripBackup[]> {
     const result: TripBackup[] = []
     const overrides = await this.overrides.findAll()
     for (const { id } of await this.trips.findAll()) {
+      if (only && !only.has(id)) continue
       const full = await this.trips.findWithEverything(id)
       if (!full) throw new Error('The trip changed during backup.')
       const bookings = full.bookings ?? []
       const ids = new Set(bookings.map((booking) => booking.id))
+      // Deletes and imports can leave references to old days and stops.
+      const days = new Set(full.days.map((day) => day.id))
+      const items = new Set(full.items.map((item) => item.id))
+      const routes = await this.routes.findByTripId(id)
       result.push({
         ...full,
         bookings,
-        pins: full.pins ?? [],
-        booking_links: full.booking_links ?? [],
+        pins: (full.pins ?? []).filter(
+          (pin) => pin.day_id === null || days.has(pin.day_id),
+        ),
+        booking_links: (full.booking_links ?? []).filter((link) =>
+          items.has(link.item_id),
+        ),
         booking_attachments: full.booking_attachments ?? [],
-        routes: await this.routes.findByTripId(id),
+        routes: routes.filter(
+          (route) =>
+            items.has(route.from_item_id) &&
+            items.has(route.to_item_id) &&
+            days.has(route.from_day_id) &&
+            days.has(route.to_day_id),
+        ),
         overrides: overrides.filter((row) => ids.has(row.booking_id)),
       })
     }
@@ -63,6 +78,7 @@ export class BackupRepository {
     const changes: SqlStatement[] = []
     for (const trip of trips) {
       const id = trip.trip.id
+      changes.push(...orphanDeletes(trip))
       if (replacements.has(id)) {
         // Some adapters do not enable cascading deletes.
         changes.push(
@@ -104,4 +120,41 @@ export class BackupRepository {
     }
     await this.db.executeBatch(changes)
   }
+}
+
+// Only remove collisions with rows whose parent no longer exists.
+// An ID that belongs to another live trip must still fail the transaction.
+function orphanDeletes(trip: TripBackup): SqlStatement[] {
+  const deletes: SqlStatement[] = []
+  for (const booking of trip.bookings) {
+    for (const table of [
+      'booking_item_links',
+      'booking_attachments',
+      'booking_budget_overrides',
+    ]) {
+      deletes.push({
+        sql: `DELETE FROM ${table} WHERE booking_id = ? AND NOT EXISTS (SELECT 1 FROM bookings WHERE id = ?)`,
+        params: [booking.id, booking.id],
+      })
+    }
+  }
+  for (const file of trip.booking_attachments) {
+    deletes.push({
+      sql: 'DELETE FROM booking_attachments WHERE id = ? AND NOT EXISTS (SELECT 1 FROM bookings WHERE id = booking_attachments.booking_id)',
+      params: [file.id],
+    })
+  }
+  for (const item of trip.items) {
+    deletes.push({
+      sql: 'DELETE FROM items WHERE id = ? AND NOT EXISTS (SELECT 1 FROM days WHERE id = items.day_id)',
+      params: [item.id],
+    })
+  }
+  for (const category of trip.budget_categories ?? []) {
+    deletes.push({
+      sql: 'DELETE FROM budget_categories WHERE id = ? AND NOT EXISTS (SELECT 1 FROM budget_plans WHERE id = budget_categories.plan_id)',
+      params: [category.id],
+    })
+  }
+  return deletes
 }

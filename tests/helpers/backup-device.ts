@@ -7,7 +7,9 @@ import { ImportService } from '@/domains/trip-data/services/import-service'
 import { BackupService } from '@/domains/trip-data/services/backup-service'
 
 export async function device() {
-  const sql = new DatabaseSync(':memory:')
+  const sql = new DatabaseSync(':memory:', {
+    enableForeignKeyConstraints: false,
+  })
   const db: ISqliteAdapter = {
     async init() {},
     getDatabase() {
