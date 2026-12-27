@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import ring from '@/assets/pen/ring.svg?raw'
+import { stopSign } from '@/shared/stop-sign'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
@@ -70,7 +71,7 @@ function formatDuration(minutes: number): string {
 
     <span class="stop__words">
       <span class="stop__when">
-        <FieldIcon :name="item.type" />
+        <FieldIcon :name="stopSign(item)" />
         <b class="stop__start">{{ item.time_start || '—' }}</b>
         <small v-if="until">to {{ until }}</small>
         <strong v-if="mark === 'next'" class="stop__next">Next</strong>

@@ -1135,6 +1135,7 @@ const handleEditSubmit = async ({
         :aria-valuemax="100"
         :aria-valuenow="sheetHeightRatio"
         aria-label="Drag to change the height"
+        title="Drag to change the height"
         @pointerdown="onHandlePointerDown"
         @keydown.arrow-up.prevent="
           setSheetBucket(sheetBucket === 'peek' ? 'half' : 'full')
@@ -1143,7 +1144,8 @@ const handleEditSubmit = async ({
           setSheetBucket(sheetBucket === 'full' ? 'half' : 'peek')
         "
       >
-        <span class="trip-detail__grip" aria-hidden="true" />
+        <FieldIcon name="up" />
+        <FieldIcon name="down" />
       </div>
 
       <!-- Bottom sheet with free-drag + bucket restore -->
@@ -1437,7 +1439,9 @@ const handleEditSubmit = async ({
   inset-inline-start: var(--paper-margin);
   z-index: 4;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: start;
+  justify-content: center;
   width: var(--paper-hit);
   transition: bottom var(--motion-panel) var(--ease-standard);
   cursor: grab;
@@ -1448,10 +1452,13 @@ const handleEditSubmit = async ({
   cursor: grabbing;
 }
 
-.trip-detail__grip {
-  width: calc(2 * var(--paper-margin));
-  height: var(--paper-gap);
-  border-block: var(--paper-frame);
+.trip-detail__handle > svg {
+  width: var(--space-5);
+  height: var(--space-5);
+}
+
+.trip-detail__handle > svg + svg {
+  margin-block-start: calc(-1 * var(--paper-gap));
 }
 
 .trip-detail__tabs {
