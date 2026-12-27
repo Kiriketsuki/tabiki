@@ -5,6 +5,7 @@ import {
   stubNetwork,
   type ChangeFile,
 } from '@test/helpers/real-database'
+import { isMobile } from '@test/helpers/is-mobile'
 
 const LISBON = 'Europe/Lisbon'
 const TODAY = '/trips/portugal-sample/today'
@@ -13,7 +14,7 @@ test.use({
   timezoneId: LISBON,
   viewport: { width: 390, height: 844 },
   hasTouch: true,
-  isMobile: true,
+  isMobile,
   serviceWorkers: 'block',
 })
 

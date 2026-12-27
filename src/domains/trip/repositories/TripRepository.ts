@@ -1,3 +1,4 @@
+import { fromStoredPoint } from '@/shared/point'
 import { PlainError } from '@/domains/trip-data/services/plain-error'
 import { BaseRepository } from '@/shared/db/BaseRepository'
 import {
@@ -271,8 +272,10 @@ function destinationFromRow(row: SqliteAdapterRow): PersistedDestination {
     id: row['id'] as string,
     trip_id: row['trip_id'] as string,
     name: row['name'] as string,
-    lat: row['lat'] as number,
-    lng: row['lng'] as number,
+    ...fromStoredPoint({
+      lat: row['lat'] as number,
+      lng: row['lng'] as number,
+    }),
     country: row['country'] as string | undefined,
     sort_order: row['sort_order'] as number,
   }

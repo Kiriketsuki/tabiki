@@ -314,7 +314,7 @@
   width: min(100%, 34rem);
   max-height: calc(100% - env(safe-area-inset-top) - var(--space-6));
   padding: var(--space-3) var(--space-5)
-    calc(var(--space-6) + env(safe-area-inset-bottom));
+    calc(var(--space-6) + var(--safe-bottom));
   border-radius: var(--radius-modal) var(--radius-modal) 0 0;
   background: var(--color-surface);
   overflow-y: auto;

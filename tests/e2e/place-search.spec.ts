@@ -1,5 +1,6 @@
 /** Issue 211: the search asks for the part of the map that the person sees. */
 import { PLACE_SERVER, stubPlaceServer } from '@test/helpers/place-server'
+import { isMobile } from '@test/helpers/is-mobile'
 import { devices } from '@playwright/test'
 import { expect, test } from './fixtures'
 
@@ -14,7 +15,7 @@ const FAR_AWAY = { lat: 38.71, lon: -9.14, tags: { name: 'Far away' } }
 test.use({
   viewport: { width: 390, height: 664 },
   hasTouch: true,
-  isMobile: true,
+  isMobile,
   userAgent: devices['Pixel 7'].userAgent,
   // In WebKit, a request passes the service worker and misses the made-up answer.
   serviceWorkers: 'block',

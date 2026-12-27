@@ -27,11 +27,11 @@ export const tripDatabase = registerPlugin<TripDatabase>('TripDatabase')
 
 /**
  * The rules of the connection. They stay outside of a transaction, because SQLite
- * ignores the first one inside it. The others make each save safe when the phone
+ * ignores `foreign_keys` inside it. The three rules after it make each save safe when the phone
  * loses its power: SQLite waits until the save is really on the disk. FULL is not
  * enough with this journal, because the end of a save removes a file, and only EXTRA
  * also waits for that (https://sqlite.org/pragma.html#pragma_synchronous). Android
- * ignores the last one, which is for the iPhone.
+ * ignores `fullfsync`, which is for the iPhone.
  */
 const RULES = [
   // Android can start a new screen before the old one closed its connection.
