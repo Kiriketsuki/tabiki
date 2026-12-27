@@ -190,7 +190,7 @@ A share can start in the state `stopped`. A planner can stop a link while the fi
 
 The phone keeps the tap until the server confirms the stop. Until then, the screen says "Not stopped yet. The group can still open the trip." The app tries again when the signal comes back, when the planner returns to the app and each minute.
 
-**New link** stops the old link and makes a new share. Use it when the link reached the wrong person. The group needs the new link.
+**Make a new link** gives a stopped trip a new share. Use it when the link reached the wrong person. First stop the old link. The app shows the button only after the server confirms the stop, because an open link must stay visible to the planner. The new link opens nothing until the planner publishes. The group needs the new link.
 
 A stop is done only when the server holds the stopped document. If no bytes of the link ever left the phone, the app needs no document.
 

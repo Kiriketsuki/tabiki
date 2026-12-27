@@ -41,6 +41,8 @@ export const SECRETS: Readonly<Record<keyof ShareSwitches, string>> = {
 }
 const SWITCHES = Object.keys(SECRETS) as (keyof ShareSwitches)[]
 const MAX_ACTS = 12
+/** After a stop, the planner often wants a new link and goes on with it. */
+const GOES_ON = { chance: 0.8, acts: 4 }
 /** How often the next act comes before the next wait ends. */
 const PACES = [0, 0.02, 0.05, 0.1, 0.3]
 const SLOW = { chance: 0.1, most: 15 }
@@ -58,6 +60,7 @@ const ACTS = [
   ...['publish', 'publish', 'publish', 'publish'],
   ...['publish', 'publish', 'publish', 'publish', 'switch', 'switch'],
   ...['edit', 'edit', 'stop', 'keep', 'sign-out', 'sign-in', 'sign-in'],
+  'new-link',
   ...['delete', 'direct-delete', 'delete-all'],
   ...['reload', 'retry', 'come-back', 'come-back', 'other-phone'],
 ] as const
@@ -179,6 +182,8 @@ export class Sequence {
   readonly #stopped = new Set<string>()
   /** The person deleted all trips, and knew that these links stay open. */
   readonly #leftOpen = new Set<string>()
+  /** The planner already thought about a new link for these. */
+  readonly #offered = new Set<string>()
   readonly #gate = gateInMemory()
   /** The server refused these sign-ins. */
   readonly #refused = new Set<string>()
@@ -212,7 +217,13 @@ export class Sequence {
     const isLong = this.#random() < 0.6
     let left = 4 + Math.floor(this.#random() * (MAX_ACTS - 3))
     while (!this.#broken && (left > 0 || this.#waits.length > 0)) {
-      if (left > 0 && (this.#waits.length === 0 || this.#random() < pace)) {
+      if (await this.#wantsNewLink()) {
+        left += GOES_ON.acts
+        await this.#act('new-link', this.#pick(this.#windows))
+      } else if (
+        left > 0 &&
+        (this.#waits.length === 0 || this.#random() < pace)
+      ) {
         left -= 1
         pace = this.#pick(PACES)
         const acts =
@@ -231,6 +242,16 @@ export class Sequence {
   }
 
   // ---- The planner ----------------------------------------------------------
+
+  /** Asks once for each link that is stopped. */
+  async #wantsNewLink(): Promise<boolean> {
+    const share = await this.phone.table.find(TRIP)
+    if (share?.stop !== 'done' || this.#offered.has(share.linkSecret)) {
+      return false
+    }
+    this.#offered.add(share.linkSecret)
+    return this.#random() < GOES_ON.chance
+  }
 
   async #act(name: ActName, window: Window): Promise<void> {
     const { service } = window
@@ -264,6 +285,9 @@ export class Sequence {
       }
       case 'stop':
         return start(() => service.stop(TRIP, planner))
+      case 'new-link':
+        // A screen that is out of date can still show the button.
+        return start(() => service.newLink(TRIP))
       case 'keep':
         return start(() => service.dropWaiting(TRIP, planner))
       case 'delete':
@@ -411,7 +435,10 @@ export class Sequence {
             this.#checkRow(share, step.save ?? null)
             const { kind } = (step.result ?? {}) as { kind?: string }
             // The app refused this act, so nothing changed.
-            if (!REFUSALS.includes(kind ?? '')) {
+            const isNewLink = this.#current.getStore()?.name === 'new-link'
+            if (isNewLink && step.save) this.steps.push('   a new link')
+            const isRefused = isNewLink && !step.save
+            if (!isRefused && !REFUSALS.includes(kind ?? '')) {
               const isHeld = kind === 'newer' || kind === 'check-lines'
               this.#commit(step.save ?? share, isHeld)
             }
@@ -429,7 +456,7 @@ export class Sequence {
     const isAct =
       act !== undefined &&
       [
-        ...['publish', 'switch', 'stop', 'keep', 'sign-out'],
+        ...['publish', 'switch', 'stop', 'keep', 'sign-out', 'new-link'],
         ...['delete', 'direct-delete', 'delete-all'],
       ].includes(act.name)
     if (!isAct || act.edit !== undefined) return

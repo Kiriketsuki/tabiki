@@ -6,6 +6,7 @@ import { migrations } from '@/shared/db/migrations'
 import { findNearTrips } from '@/domains/today/active-trip'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { openAppDatabase, type AppDatabase } from '@test/helpers/app-database'
+import { stepByStep } from '@test/helpers/step-by-step'
 import {
   OTHER_TRIP,
   saveFullSampleTrip,
@@ -74,6 +75,8 @@ describe('The start of the app with a saved trip', () => {
   it('takes the migrations of a window that is faster at the first start', async () => {
     const empty = await openAppDatabase({ migrations: [] })
     await empty.db.execute(`DROP TABLE _migrations`)
+    // An empty database takes one transaction, and nobody can come between.
+    await empty.db.execute(`CREATE TABLE leftover (id TEXT)`)
     const { SqliteAdapter } = await import('@/shared/db/SqliteAdapter')
     const second = new SqliteAdapter()
     await second.init()
@@ -99,7 +102,9 @@ describe('The start of the app with a saved trip', () => {
   })
 
   it('continues after a page that died in the middle of the first start', async () => {
-    const died = await openAppDatabase({ migrations: migrations.slice(0, 4) })
+    // Only an older version makes a database in steps.
+    const died = await openAppDatabase({ migrations: [] })
+    await new MigrationRunner(stepByStep(died.db)).run(migrations.slice(0, 4))
     for (const state of died.storage.commits) {
       const next = await openAppDatabase({ state })
       await saveFullSampleTrip(next.db)

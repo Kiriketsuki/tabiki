@@ -93,7 +93,7 @@ function countSteps(): number {
   }
 }
 
-/** A new app makes its tables at the first start, and a kill can hit each step. */
+/** A new app makes its tables at the first start, and a kill can come before the end. */
 async function killFirstStarts(): Promise<void> {
   const steps: number[] = []
   for (let index = 0; index < FIRST_STARTS; index++) {
@@ -102,7 +102,7 @@ async function killFirstStarts(): Promise<void> {
     // The phone itself waits for the file, because each question to it is slow.
     const seconds = ((index / FIRST_STARTS) * LONGEST_FIRST_SAVE_S).toFixed(2)
     adb(
-      `while [ ! -s ${DATABASE} ]; do sleep 0.01; done; ` +
+      `while [ ! -e ${DATABASE} ]; do sleep 0.01; done; ` +
         `sleep ${seconds}; am force-stop ${APP}`,
     )
     steps.push(countSteps())
@@ -118,8 +118,10 @@ async function killFirstStarts(): Promise<void> {
     `OK  Kill the first start: ready steps ${steps.join(', ')} ` +
       `of ${migrations.length}, each next start works`,
   )
-  // If no kill came between two steps, this test proves nothing.
-  expect(steps.some((count) => count < migrations.length)).toBe(true)
+  // One transaction makes all tables, so a kill leaves none of them or all.
+  expect([0, migrations.length]).toEqual(expect.arrayContaining(steps))
+  // If each kill came after the last step, this test proves nothing.
+  expect(steps).toContain(0)
 }
 
 try {
