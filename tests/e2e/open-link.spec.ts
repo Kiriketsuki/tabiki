@@ -24,8 +24,8 @@ const CORS = {
 const EDIT =
   /\b(add|edit|delete|remove|skip|later|longer|put back|undo|unlink|link|attach|assign|save|set up|move|rename|new booking|share with)\b/i
 const SAVE_MAP = 'Save the map for use without a signal'
-/** The map stays on this phone, so everybody can save it. */
-const ALLOWED = ['Copy link', SAVE_MAP]
+/** These change only what this phone keeps, so everybody can use them. */
+const ALLOWED = ['Copy link', SAVE_MAP, 'Remove this trip from my phone']
 
 let site = ''
 
@@ -202,6 +202,24 @@ test('the group opens the link, reads the trip and cannot change it', async ({
 
   await test.step('the list says that the trip is shared', async () => {
     await viewer.goto(SITE)
+    await expect(viewer.getByText('Shared with you')).toBeVisible()
+  })
+
+  await test.step('the viewer removes the trip, and the link brings it back', async () => {
+    const open = viewer.getByRole('button', { name: 'Open trip' })
+    await viewer.goto(link)
+    await open.tap()
+    const start = { name: 'Remove this trip from my phone' }
+    await viewer.getByRole('button', start).tap()
+    await expect(viewer.getByText('The link still works.')).toBeVisible()
+    await viewer.getByRole('button', { name: 'Keep trip' }).tap()
+    await viewer.getByRole('button', start).tap()
+    firestore.asked.length = 0
+    await viewer.getByRole('button', { name: 'Remove trip' }).tap()
+    await expect(viewer.getByText('No trips yet.')).toBeVisible()
+    expect(firestore.asked).toEqual([])
+    await viewer.goto(link)
+    await open.tap()
     await expect(viewer.getByText('Shared with you')).toBeVisible()
   })
 })

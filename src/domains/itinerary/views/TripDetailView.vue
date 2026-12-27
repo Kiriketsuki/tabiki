@@ -80,6 +80,9 @@ const TripShareRow = readShareConfig()
       () => import('@/domains/sharing/components/TripShareRow.vue'),
     )
   : null
+const RemoveFollowedTrip = defineAsyncComponent(
+  () => import('@/domains/sharing/components/RemoveFollowedTrip.vue'),
+)
 const FollowedTripRow = defineAsyncComponent(
   () => import('@/domains/sharing/components/FollowedTripRow.vue'),
 )
@@ -1187,6 +1190,12 @@ const handleEditSubmit = async ({
           :spent="budgetSpent"
           :currency="displayCurrency"
           :categories="budgetCategories"
+        />
+        <RemoveFollowedTrip
+          v-if="db && context.trip && context.readOnly && activeTab === 'plan'"
+          :db="db"
+          :trip-id="context.trip.id"
+          @removed="afterDelete"
         />
       </div>
     </section>

@@ -9,6 +9,12 @@ const clearTraces = async (opener: OpenService): Promise<void> => {
   await forgetGoneTrips(new Set(trips.map(({ tripId }) => tripId)))
 }
 
+/** The next check tries again, so a failure must not hide that the trip is gone. */
+const clearTracesNowOrLater = (opener: OpenService): Promise<void> =>
+  clearTraces(opener).catch((error: unknown) => {
+    console.error('Tabiki could not clear a trip that is gone', error)
+  })
+
 /** Checks one trip and tells the pages when it changed. */
 export async function checkFollowedTrip(
   opener: OpenService,
@@ -18,13 +24,17 @@ export async function checkFollowedTrip(
   if (result.kind === 'updated' || result.kind === 'stopped') {
     tellFollowedChange(tripId, result.kind)
   }
-  if (result.kind === 'stopped') {
-    // The next check tries again, so a failure must not hide the stop.
-    await clearTraces(opener).catch((error: unknown) => {
-      console.error('Tabiki could not clear a stopped trip', error)
-    })
-  }
+  if (result.kind === 'stopped') await clearTracesNowOrLater(opener)
   return result
+}
+
+/** Takes the trip and its saved map off this phone. The server learns nothing. */
+export async function removeFollowedTrip(
+  opener: OpenService,
+  tripId: string,
+): Promise<void> {
+  await opener.remove(tripId)
+  await clearTracesNowOrLater(opener)
 }
 
 /**
