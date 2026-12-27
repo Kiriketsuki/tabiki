@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { storageAdvice } from '@/shared/db/storage-full'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -87,11 +88,12 @@ async function attach(kind: BookingAttachmentKind, file: File) {
   attachmentError.value = ''
   try {
     await bookingStore.addAttachment(currentBookingId.value, kind, file)
-  } catch {
+  } catch (error) {
     attachmentError.value =
-      file.size > MAX_ATTACHMENT_BYTES
+      storageAdvice(error) ??
+      (file.size > MAX_ATTACHMENT_BYTES
         ? 'Choose a file of 25 MB or less.'
-        : 'Tabiki could not save the attachment. Check the free space on this device and try again.'
+        : 'Tabiki could not save the attachment. Check the free space on this device and try again.')
   }
 }
 
@@ -110,6 +112,15 @@ const linkedItemIds = computed<readonly string[]>(() =>
 function itemDayLabel(item: PersistedItem): string {
   const day = context.days.find((candidate) => candidate.id === item.day_id)
   return day ? `Day ${day.day_number}` : 'Unknown day'
+}
+
+// The store records write errors. Keep the editor mounted for another attempt.
+async function write(action: Promise<unknown>) {
+  try {
+    await action
+  } catch (error) {
+    if (!bookingStore.error) throw error
+  }
 }
 
 async function handleSave(
@@ -205,22 +216,26 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
       </header>
 
       <div
-        v-if="context.loading || bookingStore.loading"
+        v-if="context.loading"
         class="rounded-3xl border border-border bg-card p-8 text-ink-dim"
       >
         Loading booking...
       </div>
 
       <div
-        v-else-if="context.error || bookingStore.error"
+        v-else-if="context.error"
         class="rounded-3xl border border-rule bg-accent-danger/10 p-6 text-accent-danger"
       >
-        {{ context.error ?? bookingStore.error }}
+        {{ context.error }}
       </div>
 
       <template v-else>
-        <div
+        <p v-if="bookingStore.error" role="alert" class="text-accent-danger">
+          {{ bookingStore.error }}
+        </p>
+        <fieldset
           v-if="editing"
+          :disabled="bookingStore.loading"
           class="rounded-3xl border border-border bg-card p-5 shadow-sm"
         >
           <BookingForm
@@ -233,10 +248,10 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
             :status-options="
               bookingStore.allowedStatuses(currentBooking?.status ?? 'pending')
             "
-            @save="handleSave"
+            @save="(payload, ids) => write(handleSave(payload, ids))"
             @cancel="editing = false"
           />
-        </div>
+        </fieldset>
 
         <div v-else-if="currentBooking" class="space-y-6">
           <BookingCard
@@ -276,7 +291,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
                 <button
                   type="button"
                   class="rounded-full px-3 py-1 text-xs font-semibold text-accent-danger hover:bg-accent-danger/10"
-                  @click="toggleItemLink(item)"
+                  @click="write(toggleItemLink(item))"
                 >
                   Unlink
                 </button>
@@ -316,7 +331,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
                         ? 'border-edge bg-bg text-ink'
                         : 'border-accent-primary bg-accent-primary text-on-accent'
                     "
-                    @click="toggleItemLink(item)"
+                    @click="write(toggleItemLink(item))"
                   >
                     {{ linkedItemIds.includes(item.id) ? 'Linked' : 'Link' }}
                   </button>
@@ -367,7 +382,8 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
               class="mt-4"
               :attachments="bookingStore.getAttachments(currentBookingId)"
               @delete="
-                (attachmentId) => bookingStore.deleteAttachment(attachmentId)
+                (attachmentId) =>
+                  write(bookingStore.deleteAttachment(attachmentId))
               "
             />
           </section>
@@ -376,7 +392,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
             <button
               type="button"
               class="rounded-full border border-edge bg-accent-danger/10 px-4 py-2 text-sm font-semibold text-accent-danger"
-              @click="deleteCurrentBooking"
+              @click="write(deleteCurrentBooking())"
             >
               <FieldIcon name="delete" /> Delete booking
             </button>

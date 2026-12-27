@@ -1,3 +1,4 @@
+import { storageAdvice } from '@/shared/db/storage-full'
 import { logger } from '@/shared/logger'
 import { ref, inject } from 'vue'
 import type { Ref } from 'vue'
@@ -60,7 +61,8 @@ export function useItemCrud(): UseItemCrud {
       await context.refresh(getRefresh())
       return created
     } catch (e: unknown) {
-      error.value = 'Tabiki could not save the stop. Try again.'
+      error.value =
+        storageAdvice(e) ?? 'Tabiki could not save the stop. Try again.'
       logger.error('[stop] create failed', e)
       throw e
     } finally {
@@ -106,7 +108,8 @@ export function useItemCrud(): UseItemCrud {
       await context.refresh(getRefresh())
       return updated
     } catch (e: unknown) {
-      error.value = 'Tabiki could not save the stop. Try again.'
+      error.value =
+        storageAdvice(e) ?? 'Tabiki could not save the stop. Try again.'
       logger.error('[stop] update failed', e)
       throw e
     } finally {
@@ -121,7 +124,8 @@ export function useItemCrud(): UseItemCrud {
       await getItemRepo().delete(id)
       await context.refresh(getRefresh())
     } catch (e: unknown) {
-      error.value = 'Tabiki could not delete the stop. Try again.'
+      error.value =
+        storageAdvice(e) ?? 'Tabiki could not delete the stop. Try again.'
       logger.error('[stop] delete failed', e)
       throw e
     } finally {

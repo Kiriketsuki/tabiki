@@ -293,7 +293,7 @@ for (const viewport of PHONES) {
       await plusButton(emptyPage).tap()
       await emptyPage.getByRole('button', { name: 'Start a new trip' }).tap()
       await emptyPage
-        .getByRole('button', { name: 'Open date picker' })
+        .getByRole('button', { name: 'Open the calendar' })
         .last()
         .tap()
       const lastDay = emptyPage.getByTestId('month-grid-day').last()
@@ -312,7 +312,7 @@ for (const viewport of PHONES) {
       await emptyPage.getByRole('button', { name: 'Start a new trip' }).tap()
       const dialog = emptyPage.getByRole('dialog', { name: 'New trip' })
       await dialog
-        .getByRole('button', { name: 'Open date picker' })
+        .getByRole('button', { name: 'Open the calendar' })
         .last()
         .tap()
       const lastDay = dialog.getByTestId('month-grid-day').last()

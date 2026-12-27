@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { storageAdvice } from '@/shared/db/storage-full'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { inject, ref, shallowRef, onBeforeUnmount } from 'vue'
 import RestoreDialog from '@/domains/trip-data/components/RestoreDialog.vue'
@@ -51,9 +52,10 @@ async function backUp() {
           : 'You cancelled the backup.'
   } catch (reason) {
     error.value =
-      reason instanceof BackupError
+      storageAdvice(reason) ??
+      (reason instanceof BackupError
         ? reason.message
-        : 'Tabiki could not save a complete backup. Check your files and free space, then try again.'
+        : 'Tabiki could not save a complete backup. Check your files and free space, then try again.')
   } finally {
     busy.value = null
   }
@@ -110,9 +112,10 @@ async function restore() {
           : 'Tabiki restored no trips.'
   } catch (reason) {
     error.value =
-      reason instanceof BackupError
+      storageAdvice(reason) ??
+      (reason instanceof BackupError
         ? reason.message
-        : 'Tabiki could not restore the backup. Check the ZIP file and free space, then try again.'
+        : 'Tabiki could not restore the backup. Check the ZIP file and free space, then try again.')
   } finally {
     if (picker.value) picker.value.value = ''
     busy.value = null

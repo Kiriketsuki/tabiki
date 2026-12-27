@@ -1,0 +1,158 @@
+import { expect, test, type Page } from '@playwright/test'
+import { importSample, stubNetwork } from '@test/helpers/real-database'
+import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
+
+test.use({ viewport: { width: 390, height: 664 }, serviceWorkers: 'block' })
+
+async function sql(page: Page, statement: string) {
+  return page.evaluate(async (statement) => {
+    // Use the same live SQLite connection as the form. The limit is per connection.
+    const root = document.querySelector('#app') as HTMLElement & {
+      __vue_app__: { _context: { provides: Record<symbol, ISqliteAdapter> } }
+    }
+    const provided = root.__vue_app__._context.provides
+    const key = Object.getOwnPropertySymbols(provided).find(
+      (s) => s.description === 'db',
+    )
+    if (!key) throw new Error('Missing database')
+    return provided[key].execute(statement)
+  }, statement)
+}
+
+async function fillPhone(
+  page: Page,
+  operation: 'INSERT ON bookings' | 'UPDATE ON bookings' | 'INSERT ON trips',
+) {
+  // Force SQLite to allocate more pages during the actual form write.
+  await sql(page, 'CREATE TABLE padding (bytes BLOB)')
+  await sql(
+    page,
+    `CREATE TRIGGER grow BEFORE ${operation}
+    BEGIN INSERT INTO padding VALUES (zeroblob(1000000)); END`,
+  )
+  const [row] = await sql(page, 'PRAGMA page_count')
+  await sql(page, 'PRAGMA max_page_count = ' + Number(row.page_count))
+}
+
+test.beforeEach(async ({ page }) => {
+  await stubNetwork(page)
+})
+
+test('keeps the trip form open behind the storage warning', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New trip or import' }).click()
+  await page.getByRole('button', { name: 'Start a new trip' }).click()
+  const trip = page.getByRole('dialog', { name: 'New trip' })
+  await trip.getByLabel('Name').fill('Portugal Sample')
+  await fillPhone(page, 'INSERT ON trips')
+  const create = trip.getByRole('button', { name: 'Create trip' })
+  await create.click()
+  const warning = page.getByRole('dialog', { name: 'This phone is full' })
+  await warning.getByRole('button', { name: 'Back' }).click()
+  await expect(trip.getByLabel('Name')).toHaveValue('Portugal Sample')
+  await expect(create).toBeEnabled()
+  expect(await sql(page, 'SELECT name FROM trips')).toEqual([])
+})
+
+test('keeps the saved booking and the draft after a real full disk error', async ({
+  page,
+}, info) => {
+  await importSample(page)
+  await page.goto('/trips/portugal-sample/bookings/sample-flight-out')
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  const name = page.getByLabel('Display Name')
+  await name.fill('Evening flight to Lisbon')
+  const link = page.getByRole('checkbox', { name: 'Linked' }).last()
+  await link.check()
+  await fillPhone(page, 'UPDATE ON bookings')
+  const save = page.getByRole('button', { name: 'Save Booking' })
+  await save.click()
+  const dialog = page.getByRole('dialog', { name: 'This phone is full' })
+  await expect(dialog).toContainText('Your earlier saves are safe.')
+  await expect(dialog).toContainText('Free some space and try again.')
+  await expect(dialog.getByRole('button', { name: /map/i })).toHaveCount(0)
+  await expect(page.locator('body')).not.toContainText(
+    /database or disk|SQLITE_FULL|QuotaExceededError/i,
+  )
+  await page.screenshot({ path: info.outputPath('full-phone.png') })
+  const query = "SELECT name FROM bookings WHERE id = 'sample-flight-out'"
+  expect(await sql(page, query)).toEqual([{ name: 'Flight to Lisbon' }])
+  await page.keyboard.press('Escape')
+  await expect(name).toHaveValue('Evening flight to Lisbon')
+  await expect(link).toBeChecked()
+  await sql(page, 'PRAGMA max_page_count = 2147483646')
+  await sql(page, 'DROP TRIGGER grow')
+  await save.click()
+  await expect(
+    page.getByRole('heading', { name: 'Evening flight to Lisbon' }).first(),
+  ).toBeVisible()
+  expect(await sql(page, query)).toEqual([{ name: 'Evening flight to Lisbon' }])
+})
+
+test('offers to remove only a saved map and keeps the new booking open', async ({
+  page,
+}, info) => {
+  await importSample(page)
+  await page.goto('/trips/portugal-sample/bookings/new')
+  const name = page.getByLabel('Display Name')
+  await name.fill('Lisbon walking tour')
+  await page.evaluate(async () => {
+    const trip = 'portugal-sample'
+    const cache = 'tabiki-map-' + trip + ':' + crypto.randomUUID()
+    await (
+      await caches.open(cache)
+    ).put(
+      '/__map/0/0/0',
+      new Response('abc', { headers: { 'Content-Length': '3' } }),
+    )
+    localStorage.setItem(
+      'tabiki:saved-map:' + trip,
+      JSON.stringify({
+        trip,
+        cache,
+        persistent: true,
+        tiles: ['0/0/0'],
+        lengths: [3],
+        maxZoom: 14,
+        overviewZoom: 0,
+        stops: [],
+        styleVersion: 1,
+        version: '20261220_080001_pt',
+        storageBytes: 3,
+        downloadBytes: 3,
+        metadataBytes: null,
+        savedAt: '2026-12-27T09:00:00Z',
+      }),
+    )
+  })
+  await fillPhone(page, 'INSERT ON bookings')
+  await page.getByRole('button', { name: 'Save Booking' }).click()
+  const dialog = page.getByRole('dialog', { name: 'This phone is full' })
+  await dialog.getByRole('button', { name: 'Remove a saved map' }).click()
+  await expect(dialog).toContainText('Portugal Sample')
+  await page.screenshot({ path: info.outputPath('remove-map.png') })
+  const saved = () =>
+    page.evaluate(() =>
+      caches
+        .keys()
+        .then((keys) => keys.filter((key) => key.startsWith('tabiki-map-'))),
+    )
+  expect(await saved()).toHaveLength(1)
+  await dialog.getByRole('button', { name: 'Remove map' }).click()
+  const result = page.getByRole('dialog', { name: 'Saved map' })
+  await expect(result).toContainText('Map removed')
+  expect(await saved()).toHaveLength(0)
+  expect(await sql(page, 'SELECT name FROM trips')).toEqual([
+    { name: 'Portugal Sample' },
+  ])
+  await result.getByRole('button', { name: 'Back' }).click()
+  await expect(name).toHaveValue('Lisbon walking tour')
+  expect(
+    await sql(
+      page,
+      "SELECT name FROM bookings WHERE name = 'Lisbon walking tour'",
+    ),
+  ).toEqual([])
+})

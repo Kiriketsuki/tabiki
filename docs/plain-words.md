@@ -62,18 +62,17 @@ This list holds the words that change in the app. A person who only wants to tra
 
 ## New trip and edit trip
 
-This section waits for the change of the trip dates.
+**In use.**
 
-| Old                                                                           | New                                                                   |
-| ----------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `Give it a name and a rough window — edit later.`                             | Give the trip a name and dates. You can change them later.            |
-| `Update the trip name or dates.`                                              | Change the name or the dates.                                         |
-| `Couldn't read that date`                                                     | Tabiki cannot read this date. Write it like 2027-05-10.               |
-| `Toggle date picker`, `Open date picker`                                      | Open the calendar                                                     |
-| `Could not create that trip. Please try again.`                               | Tabiki could not create the trip. Try again.                          |
-| `Failed to save trip. Please try again.`, `Failed to update trip`             | Tabiki could not save the trip. Try again.                            |
-| `Trip saved, but the missing days could not be created. Reload to try again.` | Tabiki saved the trip, but some days are missing. Reload to add them. |
-| `Could not finish creating the missing days. Reload to try again.`            | Some days are missing. Reload to add them.                            |
+| Old                                                                | New                                                        |
+| ------------------------------------------------------------------ | ---------------------------------------------------------- |
+| `Give it a name and a rough window — edit later.`                  | Give the trip a name and dates. You can change them later. |
+| `Update the trip name or dates.`                                   | Change the name or the dates.                              |
+| `Couldn't read that date`                                          | Tabiki cannot read this date. Write it like 2027-05-10.    |
+| `Toggle date picker`, `Open date picker`                           | Open the calendar                                          |
+| `Could not create that trip. Please try again.`                    | Tabiki could not create the trip. Try again.               |
+| `Failed to save trip. Please try again.`, `Failed to update trip`  | Tabiki could not save the trip. Try again.                 |
+| `Could not finish creating the missing days. Reload to try again.` | Some days are missing. Reload to add them.                 |
 
 ## Trip page and plan
 
@@ -99,7 +98,7 @@ This section waits for the change of the trip dates.
 | `Could not assign that place. Please try again.`                   | Tabiki could not add the place to the day. Try again.           |
 | `Could not save that place. Please try again.`                     | Tabiki could not save the place. Try again.                     |
 | `Could not add that day. Please try again.`                        | Tabiki could not add the day. Try again.                        |
-| `{n} days fall outside the trip date range. No data was changed.`  | {n} days are before or after your trip. Tabiki kept them.       |
+| `{n} days fall outside the trip date range.`                       | {n} days are before or after your trip.                         |
 | `No time set`, `Crosses midnight`, `Outside 06:00–24:00`           | No time, Ends after midnight, Early or late                     |
 
 ## Stop

@@ -69,8 +69,10 @@ for (const [device, width, height] of [
       )
       if (await button('Open all days').isVisible())
         await button('Open all days').click()
-      await measure('open item editor', '[placeholder="Name of the stop"]', () =>
-        button('Add stop').click(),
+      await measure(
+        'open item editor',
+        '[placeholder="Name of the stop"]',
+        () => button('Add stop').click(),
       )
       await page.getByPlaceholder('Name of the stop').fill('Motion audit lunch')
       await button('meal').click()

@@ -43,3 +43,15 @@ export function addDaysISO(dateISO: string, n: number): string {
   const dd = String(d.getUTCDate()).padStart(2, '0')
   return `${y}-${m}-${dd}`
 }
+
+/** Very old data can hold a day without a date. */
+export const isISODate = (value: string): boolean => ISO_DATE_RE.test(value)
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000
+
+/** Number of days from one ISO date to another. It is negative for a date before. */
+export const daysBetweenISO = (from: string, to: string): number =>
+  Math.round(
+    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
+      MS_PER_DAY,
+  )

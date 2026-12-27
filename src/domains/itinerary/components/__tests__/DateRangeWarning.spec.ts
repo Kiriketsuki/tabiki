@@ -14,14 +14,14 @@ describe('DateRangeWarning', () => {
     const wrapper = mount(DateRangeWarning, {
       props: { outOfRangeDayCount: 1 },
     })
-    expect(wrapper.text()).toContain('1 day falls outside')
+    expect(wrapper.text()).toContain('1 day is before or after')
   })
 
   it('uses plural copy for 2+ out-of-range days', () => {
     const wrapper = mount(DateRangeWarning, {
       props: { outOfRangeDayCount: 3 },
     })
-    expect(wrapper.text()).toContain('3 days fall outside')
+    expect(wrapper.text()).toContain('3 days are before or after')
   })
 
   it('is labelled as a status region', () => {
@@ -31,10 +31,19 @@ describe('DateRangeWarning', () => {
     expect(wrapper.find('[role="status"]').exists()).toBe(true)
   })
 
-  it('mentions that no data was changed', () => {
+  it('says that the stops stay', () => {
     const wrapper = mount(DateRangeWarning, {
       props: { outOfRangeDayCount: 2 },
     })
-    expect(wrapper.text()).toContain('No data was changed')
+    expect(wrapper.text()).toContain('Their stops stay in the trip')
+  })
+
+  it('names the dates that two days share', () => {
+    const wrapper = mount(DateRangeWarning, {
+      props: { outOfRangeDayCount: 0, doubleDates: ['2027-05-11'] },
+    })
+    expect(wrapper.text()).toBe(
+      'Two days have the date 2027-05-11. Move the stops of one day to the other day, then open the trip again.',
+    )
   })
 })

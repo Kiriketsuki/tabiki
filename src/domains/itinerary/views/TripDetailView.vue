@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { storageAdvice } from '@/shared/db/storage-full'
 import { prefersReducedMotion } from '@/shared/motion'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import {
@@ -26,6 +27,14 @@ import {
 import { clock, phoneTimeZone } from '@/shared/clock'
 import { logger } from '@/shared/logger'
 import { findToday } from '@/domains/today/time-zones'
+import {
+  changeTrip,
+  type TripHead,
+} from '@/domains/itinerary/services/change-trip'
+import {
+  findDoubleDates,
+  holdsText,
+} from '@/domains/itinerary/services/plan-days'
 import {
   findOutOfRangeDayNumbers,
   scaffoldDays,
@@ -143,11 +152,11 @@ async function runScaffoldRepair(message: string): Promise<void> {
 
     mergeScaffoldedDayNumbers(scaffoldResult.createdDayNumbers)
 
-    if (scaffoldResult.createdDayNumbers.length > 0) {
+    if (scaffoldResult.changed) {
       await refreshTripContext()
     }
   } catch (error) {
-    scaffoldError.value = message
+    scaffoldError.value = storageAdvice(error) ?? message
     logger.error('[trip-detail] day scaffold failed', error)
   }
 }
@@ -169,9 +178,7 @@ onMounted(async () => {
   const repo = new TripRepository(db)
   await context.loadTrip(slug, (s) => repo.findWithEverything(s))
   routeLayer.start({ db, findTrip: (s) => repo.findWithEverything(s) })
-  await runScaffoldRepair(
-    'Could not finish creating the missing days. Reload to try again.',
-  )
+  await runScaffoldRepair('Some days are missing. Reload to add them.')
   clearScaffoldedQuery()
 })
 
@@ -414,6 +421,8 @@ const tripRangeLabel = computed(() => {
   return `${start} → ${end}`
 })
 
+const doubleDates = computed(() => findDoubleDates(context.days))
+
 const outOfRangeDayNumbers = computed(() =>
   findOutOfRangeDayNumbers(
     context.days,
@@ -585,7 +594,7 @@ const reportAddDayError = (
   logLabel: string,
   err?: unknown,
 ): AddDayResult => {
-  addDayError.value = message
+  addDayError.value = storageAdvice(err) ?? message
   logger.error(logLabel, err ?? new Error(message))
   return 'error'
 }
@@ -719,6 +728,7 @@ const handlePinDropDestination = async (coords: {
           sort_order: 0,
         } satisfies PersistedDestination)
       } catch (error) {
+        storageAdvice(error)
         logger.error('[pin-drop] destination seed failed', error)
       }
     }
@@ -732,7 +742,8 @@ const handlePinDropDestination = async (coords: {
       scrollPlanToUnscheduled()
     }
   } catch (err) {
-    pinDropError.value = 'Tabiki could not save the place. Try again.'
+    pinDropError.value =
+      storageAdvice(err) ?? 'Tabiki could not save the place. Try again.'
     logger.error('[pin-drop] user pin create failed', err)
   } finally {
     savingPinDrop.value = false
@@ -761,6 +772,7 @@ const handleAssignUnscheduledPin = async (payload: {
     await refreshTripContext()
   } catch (error) {
     assignPinError.value =
+      storageAdvice(error) ??
       'Tabiki could not add the place to the day. Try again.'
     logger.error('[unscheduled-pin] promotion failed', error)
   } finally {
@@ -772,16 +784,23 @@ const handleAssignUnscheduledPin = async (payload: {
 
 const showEditModal = ref(false)
 
-const editInitialValues = computed(() => ({
-  name: context.trip?.name ?? '',
-  start_date: context.trip?.start_date ?? '',
-  end_date: context.trip?.end_date ?? '',
-}))
+/** The values from the start of the form. The save compares them. */
+const editInitialValues = ref<TripHead | null>(null)
+
+/** Something on the days that a move of the trip can take along or leave. */
+const hasPlan = computed(
+  () =>
+    context.items.length > 0 ||
+    context.pins.some((pin) => pin.day_id !== null) ||
+    context.days.some(holdsText),
+)
 
 const editError = ref<string | null>(null)
 
 const openEditModal = () => {
   if (context.trip) {
+    const { name, start_date, end_date } = context.trip
+    editInitialValues.value = { name, start_date, end_date }
     editError.value = null
     showEditModal.value = true
   }
@@ -792,30 +811,40 @@ const closeEditModal = () => {
   editError.value = null
 }
 
-const handleEditSubmit = async (payload: {
+const handleEditSubmit = async ({
+  move_by: moveBy,
+  ...payload
+}: {
   name: string
   start_date: string
   end_date: string
+  move_by?: number
 }) => {
   if (!db) {
-    editError.value = 'Storage is unavailable. Please reload and try again.'
+    editError.value = 'Storage is unavailable. Reload Tabiki.'
     return
   }
-  const repo = new TripRepository(db)
+  const readFrom = editInitialValues.value
+  if (!readFrom) {
+    editError.value = 'Tabiki could not save the trip. Open the form again.'
+    return
+  }
   editError.value = null
   scaffoldError.value = null
   try {
-    await context.patchTrip(payload, (entity) => repo.update(entity))
+    await context.patchTrip(payload, async (entity) => {
+      const changed = await changeTrip(db, entity, readFrom, moveBy)
+      mergeScaffoldedDayNumbers(changed.createdDayNumbers)
+      return changed.trip
+    })
     showEditModal.value = false
-    await runScaffoldRepair(
-      'Trip saved, but the missing days could not be created. Reload to try again.',
-    )
+    await refreshTripContext()
   } catch (e) {
     editError.value =
       context.error ??
       (e instanceof Error
         ? e.message
-        : 'Failed to save trip. Please try again.')
+        : 'Tabiki could not save the trip. Try again.')
   }
 }
 </script>
@@ -1008,6 +1037,7 @@ const handleEditSubmit = async (payload: {
           :open-day-id="openDayId"
           :trip-title="tripTitle"
           :out-of-range-day-count="outOfRangeDayNumbers.length"
+          :double-dates="doubleDates"
           :unscheduled-pins="unscheduledPins"
           :assigning-pin-id="assigningPinId"
           :highlighted-day-numbers="scaffoldedDayNumbers"
@@ -1045,8 +1075,9 @@ const handleEditSubmit = async (payload: {
     <NewTripModal
       :open="showEditModal"
       mode="edit"
-      :initial-values="editInitialValues"
+      :initial-values="editInitialValues ?? undefined"
       :error-message="editError"
+      :has-plan="hasPlan"
       @close="closeEditModal"
       @submit="handleEditSubmit"
     />

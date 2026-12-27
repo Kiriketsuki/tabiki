@@ -1,3 +1,4 @@
+import { isStorageFull } from '@/shared/db/storage-full'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedDestination } from '@/domains/trip/models/persisted'
 import {
@@ -265,6 +266,7 @@ export class RouteComputeService {
         updated: true,
       }
     } catch (error) {
+      if (isStorageFull(error)) throw error
       console.debug(
         '[RouteCompute] geocoding failed for item %s: %o',
         item.id,

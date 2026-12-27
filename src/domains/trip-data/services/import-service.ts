@@ -1,3 +1,4 @@
+import { rethrowSaveError } from '@/shared/db/storage-full'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import {
   withAttachmentAccess,
@@ -37,8 +38,9 @@ export class ImportService {
 
     const folder = parseResult.data
 
-    // Step 2: Validate
-    const validation = validateForImport(folder)
+    // Step 2: Validate. The rules for a trip that is already here are stricter.
+    const exists = await this.existsBySlug(folder.trip.slug)
+    const validation = validateForImport(folder, { isNewTrip: !exists })
     const allWarnings = [
       ...parseResult.validation.warnings,
       ...validation.warnings,
@@ -53,8 +55,6 @@ export class ImportService {
     }
 
     // Step 3: Check for slug conflict
-    const exists = await this.existsBySlug(folder.trip.slug)
-
     if (exists) {
       const existingTrip = await this.findExistingTrip(folder.trip.slug)
 
@@ -121,7 +121,7 @@ export class ImportService {
     )
     await withAttachmentAccess(() =>
       this.db.executeBatch([...statements], requireUnchanged(existing)),
-    )
+    ).catch(rethrowSaveError)
     await cleanAttachments(this.db)
     return trip
   }

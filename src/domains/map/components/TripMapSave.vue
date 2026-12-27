@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isStorageFull } from '@/shared/db/storage-full'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { clock, localDate, phoneTimeZone } from '@/shared/clock'
@@ -84,6 +85,15 @@ function showMap(copy: SavedMap | null) {
 }
 void restoreMap(tripId).then(showMap)
 
+// The storage warning can remove this map without closing the trip editor.
+function onRemoved(event: Event) {
+  if (map.value?.cache === (event as CustomEvent<string>).detail) showMap(null)
+}
+window.addEventListener('tabiki:map-removed', onRemoved)
+onBeforeUnmount(() =>
+  window.removeEventListener('tabiki:map-removed', onRemoved),
+)
+
 let check = 0
 async function checkFiles() {
   const run = ++check
@@ -147,11 +157,7 @@ async function save() {
     const previous = map.value ?? undefined
     if (pending.signal.aborted) state.value = { kind: 'cancelled', previous }
     else if (error instanceof AreaTooLarge) state.value = { kind: 'too-large' }
-    else if (
-      error instanceof DOMException &&
-      error.name === 'QuotaExceededError'
-    )
-      state.value = { kind: 'no-space', previous }
+    else if (isStorageFull(error)) state.value = { kind: 'no-space', previous }
     else if (error instanceof TemporaryFailure || !core.isOnline)
       state.value = { kind: 'lost', previous }
     else state.value = { kind: 'failed', previous }
