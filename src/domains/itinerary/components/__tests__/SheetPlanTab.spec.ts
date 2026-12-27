@@ -233,7 +233,7 @@ describe('SheetPlanTab', () => {
 
     const emptyState = wrapper.find('.plan-tab__inline-empty')
     expect(emptyState.exists()).toBe(true)
-    expect(emptyState.text()).toContain('Drop a pin')
+    expect(emptyState.text()).toContain('Tap the map or add a stop')
   })
 
   it('hides inline empty state when unscheduled pins exist', () => {

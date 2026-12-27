@@ -21,7 +21,7 @@ describe('UnscheduledChip', () => {
     const wrapper = mount(UnscheduledChip, {
       props: { count: 5 },
     })
-    expect(wrapper.text()).toContain('5 unscheduled')
+    expect(wrapper.text()).toContain('5 without a day')
   })
 
   it('emits click when the button is clicked', async () => {

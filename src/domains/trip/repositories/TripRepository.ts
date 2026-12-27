@@ -3,7 +3,7 @@ import {
   cleanAttachments,
   withAttachmentAccess,
 } from '@/domains/booking/services/attachment-cleanup'
-import type { SqliteAdapterRow } from '@/shared/db/SqliteAdapter'
+import type { SqliteAdapterRow, SqliteReader } from '@/shared/db/SqliteAdapter'
 import type {
   PersistedTrip,
   PersistedDestination,
@@ -29,8 +29,16 @@ import { isBudgetCategory } from '@/domains/budget/models/budget-types'
 export class TripRepository extends BaseRepository<PersistedTrip> {
   readonly tableName = 'trips'
 
-  override async delete(id: string) {
-    await withAttachmentAccess(() => super.delete(id))
+  override async delete(
+    id: string,
+    check?: (db: SqliteReader) => Promise<void>,
+  ) {
+    await withAttachmentAccess(() =>
+      this.db.executeBatch(
+        [{ sql: 'DELETE FROM trips WHERE id = ?', params: [id] }],
+        check,
+      ),
+    )
     await cleanAttachments(this.db)
   }
 

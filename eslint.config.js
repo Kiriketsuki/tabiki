@@ -12,6 +12,8 @@ export default [
     ignores: [
       '**/dist/**',
       '**/coverage/**',
+      '**/test-results/**',
+      '**/playwright-report/**',
       '**/node_modules/**',
       '.claude/**',
       '.gitnexus/**',
@@ -36,6 +38,7 @@ export default [
           allowDefaultProject: [
             '*.js',
             'tests/helpers/seeded-db-browser.js',
+            'scripts/*.mjs',
             'public/boot-theme.js',
           ],
         },

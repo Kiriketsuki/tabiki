@@ -42,7 +42,7 @@ test('keeps the trip form open behind the storage warning', async ({
   page,
 }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'New trip menu' }).click()
+  await page.getByRole('button', { name: 'New trip or import' }).click()
   await page.getByRole('button', { name: 'Start a new trip' }).click()
   const trip = page.getByRole('dialog', { name: 'New trip' })
   await trip.getByLabel('Name').fill('Portugal Sample')

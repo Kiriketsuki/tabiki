@@ -35,7 +35,7 @@ test.describe('Map-first trip detail', () => {
     seededPage,
   }) => {
     await gotoTrip(seededPage)
-    await seededPage.getByRole('button', { name: 'Expand all' }).click()
+    await seededPage.getByRole('button', { name: 'Open all days' }).click()
     await seededPage.getByText('Tokyo Station', { exact: true }).click()
 
     await expect(
@@ -43,7 +43,7 @@ test.describe('Map-first trip detail', () => {
     ).toBeVisible()
     await expect(seededPage.locator('[data-trip-map-surface]')).toBeVisible()
     await expect(
-      seededPage.getByRole('region', { name: 'Trip sheet' }),
+      seededPage.getByRole('region', { name: 'Plan and bookings' }),
     ).toBeVisible()
   })
 })

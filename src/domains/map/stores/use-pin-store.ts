@@ -67,6 +67,7 @@ export interface PinStoreApi {
   getPin(pinId: string): PersistedPin | null
   getPinView(pinId: string): PinView | null
   promotePoiToItinerary(params: PromotePoiParams): Promise<PromotePoiResult>
+  forgetTrip(tripId: string): void
   clearPoiSearch(): void
   reportSearchError(message: string): void
 }
@@ -290,6 +291,7 @@ export function createPinStore(deps: PinStoreDependencies = {}): PinStoreApi {
 
     try {
       const pins = await resolvePinRepository().findByTripId(tripId)
+      if (activeTripId.value !== tripId) return []
       persistedPins.value = pins.map(clonePin)
       poiPins.value = pins.filter((pin) => pin.source === 'poi').map(clonePin)
       seedCaches(pins)
@@ -398,6 +400,18 @@ export function createPinStore(deps: PinStoreDependencies = {}): PinStoreApi {
     } finally {
       searching.value = false
     }
+  }
+
+  function forgetTrip(tripId: string) {
+    if (activeTripId.value !== tripId) return
+    ++searchId
+    activeTripId.value = null
+    pinsLoadedForTrip = null
+    persistedPins.value = []
+    enrichmentCache.clear()
+    tipsCache.clear()
+    searchCache.clear()
+    clearPoiSearch()
   }
 
   function clearPoiSearch(): void {
@@ -541,6 +555,7 @@ export function createPinStore(deps: PinStoreDependencies = {}): PinStoreApi {
     getPinView,
     promotePoiToItinerary,
     clearPoiSearch,
+    forgetTrip,
     reportSearchError,
   }
 }

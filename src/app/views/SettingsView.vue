@@ -19,7 +19,6 @@ import AmbientContour from '@/shared/ui/AmbientContour.vue'
 import DashedDivider from '@/shared/ui/DashedDivider.vue'
 import CurrencyPicker from '@/domains/budget/components/CurrencyPicker.vue'
 import type { ThemeChoice } from '@/shared/theme/useThemeStore'
-import type { TripCardStyle } from '@/shared/stores/preferences-store'
 
 const theme = useThemeStore()
 const prefs = usePreferencesStore()
@@ -58,7 +57,7 @@ async function backUp() {
       storageAdvice(reason) ??
       (reason instanceof BackupError
         ? reason.message
-        : 'Tabiki could not save a complete backup. Check your attachments and free space, then try again.')
+        : 'Tabiki could not save a complete backup. Check your files and free space, then try again.')
   } finally {
     busy.value = null
   }
@@ -135,29 +134,32 @@ async function findOpenLinks(): Promise<readonly string[]> {
   return open.map((id) => names.get(id) ?? 'a deleted trip')
 }
 
-/** After the wipe, nobody can stop a link. Returns false when the person waits. */
+/** After the delete, nobody can stop a link. Returns false when the person waits. */
 async function stopLinks(): Promise<boolean> {
   let open: readonly string[]
   try {
     open = await findOpenLinks()
   } catch (reason) {
-    // A wipe must also work for a damaged database.
-    console.error('Tabiki could not stop the links before a wipe', reason)
+    // The delete must also work for a damaged database.
+    console.error('Tabiki could not stop the links before the delete', reason)
     return confirm(
-      'Tabiki could not read your shared links. If you shared a trip, your group can still open it after the wipe, and nobody can stop it. Wipe now?',
+      'Tabiki could not read your shared links. If you shared a trip, your group can still open it later, and nobody can stop it. Delete all trips now?',
     )
   }
   if (open.length === 0) return true
   const list = open.join(', ')
   return confirm(
-    `Tabiki could not stop the link of: ${list}. Your group can still open it, and after the wipe nobody can stop it. To stop it first, tap Cancel, check the signal and your sign-in, and try again. Wipe now?`,
+    `Tabiki could not stop the link of: ${list}. Your group can still open it, and nobody can stop it after you delete the trips. To stop it first, tap Cancel, check the signal and your sign-in, and try again. Delete all trips now?`,
   )
 }
 
 async function wipeDatabase(): Promise<void> {
-  const question =
-    'This will delete ALL trips and data, and stop each link that you shared. Are you sure?'
-  if (!confirm(question)) return
+  if (
+    !confirm(
+      'Delete all trips, bookings and files on this device? You cannot get them back without a backup. Each link for a group ends too.',
+    )
+  )
+    return
   wiping.value = true
   try {
     if (!(await stopLinks())) {
@@ -177,12 +179,7 @@ async function wipeDatabase(): Promise<void> {
 const themeOptions: { value: ThemeChoice; label: string }[] = [
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
-  { value: 'system', label: 'System' },
-]
-
-const cardStyleOptions: { value: TripCardStyle; label: string }[] = [
-  { value: 'compact', label: 'Compact' },
-  { value: 'cover', label: 'Cover' },
+  { value: 'system', label: 'Like the phone' },
 ]
 
 const guidedPlanningOptions = [
@@ -206,8 +203,8 @@ const guidedPlanningOptions = [
     <section class="settings__section" aria-labelledby="backup-title">
       <h2 id="backup-title" class="settings__section-title">Backup</h2>
       <p class="settings__hint">
-        Save all trips, bookings, budgets and attachments in one ZIP file. Keep
-        it private.
+        Save all trips, bookings, budgets and files in one ZIP file. Keep it
+        private.
       </p>
       <div class="settings__backup">
         <button :disabled="!db || !!busy || wiping" @click="backUp">
@@ -256,8 +253,8 @@ const guidedPlanningOptions = [
     </section>
 
     <section class="settings__section">
-      <h2 class="settings__section-title">Appearance</h2>
-      <div class="settings__segmented" role="group" aria-label="Theme">
+      <h2 class="settings__section-title">Colours</h2>
+      <div class="settings__segmented" role="group" aria-label="Colours">
         <button
           v-for="option in themeOptions"
           :key="option.value"
@@ -274,32 +271,11 @@ const guidedPlanningOptions = [
     </section>
 
     <section class="settings__section">
-      <h2 class="settings__section-title">Trip Cards</h2>
+      <h2 class="settings__section-title">Tips for the first trip</h2>
       <div
         class="settings__segmented"
         role="group"
-        aria-label="Trip card style"
-      >
-        <button
-          v-for="option in cardStyleOptions"
-          :key="option.value"
-          class="settings__segment"
-          :class="{
-            'settings__segment--active': prefs.tripCardStyle === option.value,
-          }"
-          @click="prefs.setTripCardStyle(option.value)"
-        >
-          <FieldIcon :name="option.value" /> {{ option.label }}
-        </button>
-      </div>
-    </section>
-
-    <section class="settings__section">
-      <h2 class="settings__section-title">Planning</h2>
-      <div
-        class="settings__segmented"
-        role="group"
-        aria-label="Show guided hints when planning"
+        aria-label="Tips for the first trip"
       >
         <button
           v-for="option in guidedPlanningOptions"
@@ -316,36 +292,34 @@ const guidedPlanningOptions = [
         </button>
       </div>
       <p class="settings__hint">
-        Re-enables the first-trip planning hints, including the first-drop
-        prompt and auto-rise behavior.
+        Shows the tips again that help you to plan your first trip.
       </p>
     </section>
 
     <section class="settings__section">
-      <h2 class="settings__section-title">Trip Defaults</h2>
+      <h2 class="settings__section-title">New trips</h2>
       <label class="settings__control">
-        <span class="settings__control-label">Base currency</span>
+        <span class="settings__control-label">Your currency</span>
         <CurrencyPicker
           :model-value="prefs.defaultHomeCurrency"
           @update:model-value="prefs.setDefaultHomeCurrency($event)"
         />
       </label>
-      <p class="settings__hint">
-        New trips start in this currency unless you change them later.
-      </p>
+      <p class="settings__hint">New trips start in this currency.</p>
     </section>
 
     <section class="settings__section">
-      <h2 class="settings__section-title">Danger Zone</h2>
+      <h2 class="settings__section-title">Delete everything</h2>
       <button
         class="settings__danger-btn"
         :disabled="wiping || !!busy"
         @click="wipeDatabase"
       >
-        {{ wiping ? 'Wiping…' : 'Wipe Database' }}
+        {{ wiping ? 'Deleting…' : 'Delete all trips' }}
       </button>
       <p class="settings__hint">
-        Stops your shared links, deletes all local data and reloads the app.
+        Deletes all trips, bookings and files on this device. Each link for a
+        group ends too. Save a backup first.
       </p>
     </section>
   </div>
@@ -404,7 +378,8 @@ const guidedPlanningOptions = [
 }
 
 .settings__segment {
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) clamp(var(--space-2), 3vw, var(--space-4));
+  white-space: nowrap;
   font-family: var(--font-body);
   font-size: var(--text-sm);
   font-weight: 500;

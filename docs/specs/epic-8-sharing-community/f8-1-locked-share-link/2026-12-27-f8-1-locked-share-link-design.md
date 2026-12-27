@@ -194,7 +194,7 @@ The phone keeps the tap until the server confirms the stop. Until then, the scre
 
 A stop is done only when the server holds the stopped document. If no bytes of the link ever left the phone, the app needs no document.
 
-If the planner deletes a shared trip, the app stops its link. The phone forgets the link only after the server confirms the stop. **Wipe Database** stops each link first. If a link stays open, the app names the trip and asks again before the wipe.
+If the planner deletes a shared trip, the app stops its link. The phone forgets the link only after the server confirms the stop. **Delete all trips** in the settings stops each link first. If a link stays open, the app names the trip and asks again.
 
 A share has no end date, because automatic deletion needs billing. About 1,100 shares of the largest size fit into the free storage.
 

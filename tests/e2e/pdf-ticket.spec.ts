@@ -102,3 +102,104 @@ test('a locked ticket explains the problem and keeps the original download', asy
     readFileSync('tests/fixtures/locked-ticket.pdf'),
   )
 })
+
+// These sample tickets contain no fonts. Both Japanese tickets say 日本.
+// The image ticket has a blue square that requires the JPEG 2000 decoder.
+test.describe('ticket resources', () => {
+  test.use({
+    hasTouch: true,
+    viewport: { width: 390, height: 664 },
+    deviceScaleFactor: 3,
+  })
+
+  async function resources(page: Page) {
+    return page.evaluate(async () => {
+      const cache = await caches.open('tabiki-pdf')
+      return (await cache.keys()).map((key) => key.url.split('/').at(-1)).sort()
+    })
+  }
+
+  for (const [name, resource] of [
+    ['90ms-RKSJ-H', '90ms-RKSJ-H.bcmap'],
+    ['UniJIS-UTF16-H', 'UniJIS-UTF16-H.bcmap'],
+    ['helvetica', 'LiberationSans-Regular.ttf'],
+    ['jpeg2000', 'openjpeg.wasm'],
+  ]) {
+    test(`prepares ${name} before the first offline tap`, async ({
+      page,
+      context,
+    }) => {
+      await restoreTicket(page, 'ticket.pdf')
+      await page.goto(booking)
+      const initialFiles = await page.evaluate(async () => {
+        const files = await Promise.all(
+          (await caches.keys()).map(async (name) =>
+            (await caches.open(name)).keys(),
+          ),
+        )
+        return files
+          .flat()
+          .filter((file) => file.url.includes('/pdfjs/'))
+          .map((file) => file.url)
+      })
+      expect(initialFiles).toEqual([])
+      await page
+        .locator('input[accept*=".pdf"]')
+        .setInputFiles('tests/fixtures/' + name + '.pdf')
+      await expect(page.getByText('Ready for offline use.')).toBeVisible()
+      const expected = [resource]
+      if (resource.endsWith('.bcmap')) expected.push('Adobe-Japan1-UCS2.bcmap')
+      expect(await resources(page)).toEqual(expected.sort())
+      await context.setOffline(true)
+      await page.reload()
+      await page.getByRole('button', { name: 'Open ' + name + '.pdf' }).tap()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByText('1 of 1')).toBeVisible()
+      await expect(dialog.getByRole('status')).toHaveCount(0)
+      await expect(dialog.getByRole('alert')).toHaveCount(0)
+      const pixels = await dialog
+        .locator('canvas')
+        .evaluate((canvas: HTMLCanvasElement) => {
+          const { width, height } = canvas
+          const data = canvas
+            .getContext('2d')!
+            .getImageData(0, 0, width, height).data
+          let left = 0,
+            right = 0,
+            blue = 0
+          for (let i = 0; i < data.length; i += 4) {
+            if (data[i] > 80 || data[i + 3] < 200) continue
+            if (data[i + 2] > 180) blue++
+            else if ((i / 4) % width < width / 2) left++
+            else right++
+          }
+          return { left, right, blue, width }
+        })
+      expect(pixels.width).toBe(390 * 3)
+      if (name === 'jpeg2000') expect(pixels.blue).toBeGreaterThan(10000)
+      else {
+        expect(pixels.left).toBeGreaterThan(1000)
+        expect(pixels.right).toBeGreaterThan(1000)
+      }
+    })
+  }
+
+  test('keeps the download when a Japanese map is missing offline', async ({
+    page,
+    context,
+  }) => {
+    await restoreTicket(page, '90ms-RKSJ-H.pdf')
+    await context.setOffline(true)
+    await page.goto(booking)
+    await page.getByRole('button', { name: 'Open ticket.pdf' }).tap()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('alert')).toContainText(
+      'Some text or images may be missing',
+    )
+    const download = page.waitForEvent('download')
+    await dialog.getByRole('button', { name: 'Download ticket.pdf' }).tap()
+    expect(readFileSync(await (await download).path())).toEqual(
+      readFileSync('tests/fixtures/90ms-RKSJ-H.pdf'),
+    )
+  })
+})
