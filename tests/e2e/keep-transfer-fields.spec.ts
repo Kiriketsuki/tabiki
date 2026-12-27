@@ -280,6 +280,9 @@ test('import the readable export into an empty trip slot', async ({ page }) => {
   const original = await snapshot(page)
   await remove(page)
   await upload(page, file)
+  // The tickets went away with the trip, and a trip file holds only their names.
+  await expect(page.getByRole('alert')).toContainText('not on this device')
+  await tap(page, 'Open the trip')
   await expect(page.locator('.trip-detail__banner')).toBeVisible()
   await waitForRoutes(page, 31)
   const actual = await snapshot(page)
