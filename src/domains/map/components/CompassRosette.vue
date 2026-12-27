@@ -178,7 +178,7 @@ const resetNorth = () => {
   display: inline-block;
   border-radius: var(--radius-pill);
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-edge);
   box-shadow: var(--shadow-sm);
   padding: 4px;
   cursor: pointer;

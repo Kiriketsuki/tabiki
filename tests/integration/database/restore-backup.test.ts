@@ -26,6 +26,7 @@ function backupService(app: AppDatabase): BackupService {
     ['other-booking/a.png', new Blob(['def'])],
   ])
   return new BackupService(app.db, {
+    listAttachmentPaths: () => Promise.resolve([...files.keys()]),
     readAttachment: (path) => {
       const file = files.get(path)
       return file

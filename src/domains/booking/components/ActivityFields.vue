@@ -25,7 +25,7 @@ function update<K extends keyof ActivityDetails>(
     <label class="space-y-1 md:col-span-2">
       <span class="text-sm font-medium text-ink">Venue</span>
       <input
-        class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
+        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
         :value="modelValue.venue"
         @input="update('venue', ($event.target as HTMLInputElement).value)"
       />
@@ -34,7 +34,7 @@ function update<K extends keyof ActivityDetails>(
     <label class="space-y-1">
       <span class="text-sm font-medium text-ink">Time Slot</span>
       <input
-        class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
+        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
         :value="modelValue.time_slot ?? ''"
         @input="
           update(
@@ -50,7 +50,7 @@ function update<K extends keyof ActivityDetails>(
       <input
         type="number"
         min="1"
-        class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
+        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
         :value="modelValue.ticket_count ?? ''"
         @input="
           update(
@@ -65,7 +65,7 @@ function update<K extends keyof ActivityDetails>(
       <span class="text-sm font-medium text-ink">Special Instructions</span>
       <textarea
         rows="2"
-        class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
+        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
         :value="modelValue.special_instructions ?? ''"
         @input="
           update(

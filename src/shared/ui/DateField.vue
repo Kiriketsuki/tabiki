@@ -285,7 +285,7 @@ function nextMonth(): void {
   width: 100%;
   min-width: 0;
   padding: 9px 40px 9px 11px;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-paper);
   background: var(--color-surface);
   color: var(--color-ink);

@@ -170,7 +170,7 @@ function handleCityBackspace(index: number, event: KeyboardEvent): void {
 .form-input {
   width: 100%;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-paper);
   padding: var(--space-2) var(--space-3);
   font-family: var(--font-body);
@@ -249,7 +249,7 @@ function handleCityBackspace(index: number, event: KeyboardEvent): void {
   gap: var(--space-1);
   align-items: center;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-paper);
   padding: var(--space-1) var(--space-2);
   cursor: text;
@@ -328,7 +328,7 @@ function handleCityBackspace(index: number, event: KeyboardEvent): void {
   width: 100%;
   padding: var(--space-3);
   background: transparent;
-  border: 1.5px dashed var(--color-rule);
+  border: 1.5px dashed var(--color-edge);
   border-radius: var(--radius-card);
   font-family: var(--font-body);
   font-size: var(--text-sm);

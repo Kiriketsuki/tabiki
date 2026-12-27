@@ -6,13 +6,15 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 import {
   useMapCoreStore,
   type MapCorner,
+  type MapViewportState,
 } from '@/domains/map/stores/use-map-core'
-import { restoreMap } from '@/domains/map/services/saved-map'
+import { restoreMap, type SavedMap } from '@/domains/map/services/saved-map'
 import { loadMapFont, savedStyle } from '@/domains/map/services/saved-style'
 
 const props = withDefaults(
   defineProps<{
     tripKey?: string | null
+    savedMap?: SavedMap | null
     fitCoordinates?: readonly [number, number][]
     ariaLabel?: string
     /** Height of the panel that covers the bottom of the map. */
@@ -22,6 +24,7 @@ const props = withDefaults(
   }>(),
   {
     tripKey: null,
+    savedMap: undefined,
     fitCoordinates: () => [],
     ariaLabel: 'Trip planning map',
     bottomInsetPx: 0,
@@ -32,6 +35,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   ready: [map: MapLibreMap]
   error: [message: string]
+  paper: [visible: boolean]
 }>()
 
 const PMTILES_PROTOCOL_KEY = '__trkip_pmtiles_protocol__'
@@ -43,9 +47,11 @@ let mapInstance: MapLibreMap | null = null
 let resizeObserver: ResizeObserver | null = null
 let local: ReturnType<typeof savedStyle> | undefined
 let generation = 0
+let showingPaper = false
 
 function releaseMap() {
   generation++
+  showingPaper = false
   mapCore.detachMap()
   mapInstance?.remove()
   mapInstance = null
@@ -82,7 +88,10 @@ function maybeFitMap(): void {
   fitToStops()
 }
 
-async function mountMap(): Promise<void> {
+async function mountMap(
+  forcePaper = false,
+  viewport: MapViewportState | null = null,
+): Promise<void> {
   if (!containerRef.value || mapInstance) return
 
   mapCore.setActiveTripKey(props.tripKey ?? null)
@@ -98,37 +107,80 @@ async function mountMap(): Promise<void> {
   try {
     const [maplibre, saved] = await Promise.all([
       import('maplibre-gl'),
-      props.tripKey ? restoreMap(props.tripKey) : null,
+      props.savedMap !== undefined
+        ? props.savedMap
+        : props.tripKey
+          ? restoreMap(props.tripKey)
+          : null,
     ])
-    if (saved) await loadMapFont()
+    const paper = !saved && (forcePaper || !mapCore.isOnline)
+    if (saved || paper) await loadMapFont()
     else await ensurePmtilesProtocol(maplibre)
     if (mount !== generation || !containerRef.value) return
     if (saved) local = savedStyle(maplibre, saved)
+    showingPaper = paper
+    emit('paper', paper)
 
     mapInstance = new maplibre.Map({
       container: containerRef.value,
       style:
         local?.style ??
-        (mapCore.isOnline
-          ? mapCore.styleUrl
-          : { version: 8, sources: {}, layers: [] }),
-      center: mapCore.defaults.center,
-      zoom: mapCore.defaults.zoom,
+        (paper
+          ? {
+              version: 8,
+              sources: {},
+              layers: [
+                {
+                  id: 'paper',
+                  type: 'background',
+                  paint: { 'background-opacity': 0 },
+                },
+              ],
+            }
+          : mapCore.styleUrl),
+      center: viewport?.center ?? mapCore.defaults.center,
+      zoom: viewport?.zoom ?? mapCore.defaults.zoom,
+      bearing: viewport?.bearing ?? 0,
+      pitch: viewport?.pitch ?? 0,
       attributionControl: local ? { compact: false } : false,
     })
 
     mapInstance.on('load', () => {
-      if (!mapInstance) return
+      if (mount !== generation || !mapInstance) return
       local?.bind(mapInstance)
       mapCore.attachMap(mapInstance)
       mapCore.setBottomInset(props.bottomInsetPx)
-      maybeFitMap()
+      if (!viewport) maybeFitMap()
       emit('ready', mapInstance)
     })
 
     mapInstance.on('moveend', mapCore.handleMoveEnd)
 
     mapInstance.on('error', (event) => {
+      if (mount !== generation) return
+      if (
+        !saved &&
+        !paper &&
+        props.tripKey &&
+        !mapCore.ready &&
+        !('tile' in event)
+      ) {
+        // A missing sprite still leaves a usable style. Only fall back when
+        // the style itself or a source description failed to load.
+        const style = mapInstance?.getStyle()
+        const source =
+          'sourceId' in event && typeof event.sourceId === 'string'
+            ? style?.sources[event.sourceId]
+            : undefined
+        if (!style || (source && 'url' in source)) {
+          queueMicrotask(() => {
+            if (mount !== generation) return
+            releaseMap()
+            void mountMap(true, viewport)
+          })
+          return
+        }
+      }
       const message = normalizeMessage(event.error)
       mapCore.setError(message)
       emit('error', message)
@@ -158,11 +210,20 @@ onMounted(() => {
   }
 })
 
+watch([() => props.tripKey, () => props.savedMap?.cache], () => {
+  releaseMap()
+  void mountMap()
+})
+
+// Keep the loaded streets on screen through short outages. A paper map has
+// no streets to recover, so retry only that map when the signal returns.
 watch(
-  () => props.tripKey,
-  () => {
+  () => mapCore.isOnline,
+  (online) => {
+    if (!online || !showingPaper) return
+    const viewport = mapCore.captureViewport()
     releaseMap()
-    void mountMap()
+    void mountMap(false, viewport)
   },
 )
 
@@ -203,7 +264,7 @@ onUnmounted(() => {
     </div>
 
     <div
-      v-else-if="mapCore.error"
+      v-else-if="mapCore.error && !tripKey"
       class="absolute left-4 top-4 max-w-sm border px-4 py-3 text-sm shadow-[var(--shadow-md)]"
       style="
         border-radius: var(--radius-card);

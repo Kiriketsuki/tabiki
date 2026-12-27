@@ -48,7 +48,7 @@ function isCompletedConnector(index: number): boolean {
                   : 'transparent',
             border:
               stepState(index) === 'future'
-                ? '2px solid var(--color-border)'
+                ? '2px solid var(--color-edge)'
                 : 'none',
             color:
               stepState(index) === 'future'

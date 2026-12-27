@@ -43,47 +43,27 @@ describe('BookingService', () => {
 
   it('deletes DB row before cleaning up attachment files', async () => {
     const adapter = makeMockAdapter()
-    vi.mocked(adapter.execute)
-      .mockResolvedValueOnce([
-        {
-          id: 'attachment-1',
-          booking_id: 'booking-1',
-          kind: 'document',
-          filename: 'confirmation.pdf',
-          mime_type: 'application/pdf',
-          file_path:
-            'bookings/japan-2026/booking-1/attachment-1-confirmation.pdf',
-          thumbnail_path:
-            'bookings/japan-2026/booking-1/attachment-1-thumb.jpg',
-          size_bytes: 12345,
-          created_at: '2026-04-01T00:00:00.000Z',
-        },
-      ])
-      .mockResolvedValueOnce([])
-
+    vi.mocked(adapter.execute).mockResolvedValue([])
     const attachmentFiles = {
-      saveAttachment: vi.fn(),
+      listAttachmentPaths: vi
+        .fn()
+        .mockResolvedValue(['sample/ticket.pdf', 'sample/thumb.jpg']),
       deleteAttachment: vi.fn().mockResolvedValue(undefined),
-      deleteAttachmentFiles: vi.fn().mockResolvedValue(undefined),
-      readAttachmentBlob: vi.fn(),
-      readAttachmentUrl: vi.fn(),
     }
-
     const service = new BookingService(adapter, attachmentFiles as never)
     await service.deleteBooking('booking-1')
 
-    expect(attachmentFiles.deleteAttachmentFiles).toHaveBeenCalledWith({
-      id: 'attachment-1',
-      booking_id: 'booking-1',
-      kind: 'document',
-      filename: 'confirmation.pdf',
-      mime_type: 'application/pdf',
-      file_path: 'bookings/japan-2026/booking-1/attachment-1-confirmation.pdf',
-      thumbnail_path: 'bookings/japan-2026/booking-1/attachment-1-thumb.jpg',
-      size_bytes: 12345,
-      created_at: '2026-04-01T00:00:00.000Z',
-    })
-    expect(adapter.execute).toHaveBeenLastCalledWith(
+    expect(attachmentFiles.deleteAttachment).toHaveBeenCalledWith(
+      'sample/ticket.pdf',
+    )
+    expect(attachmentFiles.deleteAttachment).toHaveBeenCalledWith(
+      'sample/thumb.jpg',
+    )
+    expect(adapter.execute).toHaveBeenCalledBefore(
+      attachmentFiles.deleteAttachment,
+    )
+    expect(adapter.execute).toHaveBeenNthCalledWith(
+      1,
       'DELETE FROM bookings WHERE id = ?',
       ['booking-1'],
     )
@@ -137,7 +117,6 @@ describe('BookingService', () => {
         sizeBytes: 12345,
       }),
       deleteAttachment: vi.fn(),
-      deleteAttachmentFiles: vi.fn(),
       readAttachmentBlob: vi.fn(),
       readAttachmentUrl: vi.fn(),
     }

@@ -154,7 +154,7 @@ const handleSelect = (itemId: string) => {
   gap: 8px;
   width: 100%;
   padding: 16px;
-  border: 2px dashed var(--color-rule);
+  border: 2px dashed var(--color-edge);
   border-radius: var(--radius-paper);
   background: transparent;
   color: var(--color-ink-dim);

@@ -2,10 +2,7 @@ import { test, expect } from '@playwright/test'
 import { resolve } from 'node:path'
 import { build } from 'vite'
 import vue from '@vitejs/plugin-vue'
-
-// Two synthetic lines in transportation and transportation_name.
-const tile =
-  'GmB4AQoOdHJhbnNwb3J0YXRpb24ogCASEBICAAAYAiIICQDUFgqAQAASEBICAAEYAiIICQC0KQqAQAAaBG5hbWUiEwoRQ2Fsw6dhZGEgZG8gRHVxdWUiCgoIzp/OtM+Mz4IaZXgBChN0cmFuc3BvcnRhdGlvbl9uYW1lKIAgEhASAgAAGAIiCAkA1BYKgEAAEhASAgABGAIiCAkAtCkKgEAAGgRuYW1lIhMKEUNhbMOnYWRhIGRvIER1cXVlIgoKCM6fzrTPjM+C'
+import { tile } from './road-tile'
 
 test('draws saved tiles offline and loads only missing detail online', async ({
   page,

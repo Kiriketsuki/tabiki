@@ -69,7 +69,7 @@ const emit = defineEmits<{
   flex-direction: column;
   gap: 4px;
   padding: 8px;
-  border: 1px solid var(--color-rule);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-paper);
   cursor: pointer;
   transition: border-color var(--motion-feedback) var(--ease-standard);

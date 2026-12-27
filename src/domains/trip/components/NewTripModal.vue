@@ -214,7 +214,7 @@ function confirm(): void {
 .new-trip-modal__backdrop {
   position: fixed;
   inset: 0;
-  background: color-mix(in srgb, var(--color-ink) 45%, transparent);
+  background: var(--color-scrim);
 }
 
 .new-trip-modal__container {
@@ -289,7 +289,7 @@ function confirm(): void {
   font: inherit;
   color: inherit;
   padding: 9px 11px;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-paper);
   background: var(--color-surface);
   min-width: 0;
@@ -339,7 +339,7 @@ function confirm(): void {
 
 .new-trip-modal__btn--ghost {
   background: transparent;
-  border-color: var(--color-border);
+  border-color: var(--color-edge);
   color: var(--color-ink);
 }
 
