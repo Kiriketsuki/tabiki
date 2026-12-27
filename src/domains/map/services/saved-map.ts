@@ -37,6 +37,15 @@ const prefix = (trip: string) => 'tabiki-map-' + encodeURIComponent(trip) + ':'
 const localKey = (key: string) => new URL('/__map/' + key, location.origin).href
 const positive = (value: number) => Number.isSafeInteger(value) && value > 0
 
+/** Reads only the list of the saved tiles. `restoreMap` also checks the tiles. */
+export function savedMapOf(trip: string): SavedMap | null {
+  try {
+    return current(trip)
+  } catch {
+    return null
+  }
+}
+
 function current(trip: string): SavedMap | null {
   const data = localStorage.getItem(storageKey(trip))
   if (!data) return null
@@ -145,7 +154,61 @@ async function checkSpace(bytes: number) {
   return persistent
 }
 
-export async function saveMap(
+export class MapBusy extends Error {}
+
+// A download must not publish its result after the trip has gone.
+const busy = new Set<string>()
+export async function withMapAccess<T>(
+  trip: string,
+  work: () => Promise<T>,
+): Promise<T> {
+  if (globalThis.navigator?.locks) {
+    return navigator.locks.request(
+      prefix(trip),
+      { ifAvailable: true },
+      (lock) => {
+        if (!lock) throw new MapBusy()
+        return work()
+      },
+    )
+  }
+  if (busy.has(trip)) throw new MapBusy()
+  busy.add(trip)
+  try {
+    return await work()
+  } finally {
+    busy.delete(trip)
+  }
+}
+
+// Even an incomplete offline map still has a record to remove.
+export function hasMapRecord(trip: string) {
+  try {
+    return localStorage.getItem(storageKey(trip)) !== null
+  } catch {
+    return false
+  }
+}
+
+// Unlike removing a single map, deleting the trip also removes interrupted saves.
+export async function forgetTripMap(trip: string) {
+  if (globalThis.caches) {
+    for (const name of await caches.keys()) {
+      if (name.startsWith(prefix(trip))) await caches.delete(name)
+    }
+  }
+  localStorage.removeItem(storageKey(trip))
+}
+
+export function saveMap(
+  trip: string,
+  area: SavedArea,
+  options: DownloadOptions = {},
+): Promise<SavedMap> {
+  return withMapAccess(trip, () => downloadMap(trip, area, options))
+}
+
+async function downloadMap(
   trip: string,
   area: SavedArea,
   options: DownloadOptions = {},

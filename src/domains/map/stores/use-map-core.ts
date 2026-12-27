@@ -196,6 +196,11 @@ export const useMapCoreStore = defineStore('map-core', () => {
     return getSavedViewport(tripKey) !== null
   }
 
+  function forgetViewport(tripKey: string) {
+    if (activeTripKey.value === tripKey) activeTripKey.value = null
+    localStorage.removeItem(toStorageKey(tripKey))
+  }
+
   function saveViewport(
     viewport: MapViewportState,
     tripKey = activeTripKey.value,
@@ -344,6 +349,7 @@ export const useMapCoreStore = defineStore('map-core', () => {
     getSavedViewport,
     hasSavedViewport,
     saveViewport,
+    forgetViewport,
     captureViewport,
     handleMoveEnd,
     setBottomInset,

@@ -344,6 +344,10 @@ const openDayId = computed(() =>
   route.query.day === 'today' ? todayId.value : null,
 )
 
+const focusItemId = computed(() =>
+  typeof route.query.stop === 'string' ? route.query.stop : null,
+)
+
 // A day that opens by itself must not stay out of sight.
 watch(openDayId, (dayId) => {
   if (dayId && sheetBucket.value === 'peek') setSheetBucket('half')
@@ -807,6 +811,11 @@ const openEditModal = () => {
   }
 }
 
+function afterDelete() {
+  pinStore.forgetTrip(slug)
+  void router.replace({ name: 'trips' })
+}
+
 const closeEditModal = () => {
   showEditModal.value = false
   editError.value = null
@@ -869,6 +878,7 @@ const handleEditSubmit = async ({
       :covered-corner="bannerCorner"
       :guided-drop-enabled="guidedDropEnabled"
       :show-first-run-overlay="showFirstRunOverlay"
+      :focus-item-id="focusItemId"
       :pin-drop-active="pinDrop.active"
       @open-save="offline?.open()"
       @paper="paper = $event"
@@ -1075,6 +1085,8 @@ const handleEditSubmit = async ({
       :initial-values="editInitialValues ?? undefined"
       :error-message="editError"
       :has-plan="hasPlan"
+      :trip="context.fullTrip ?? undefined"
+      @deleted="afterDelete"
       @close="closeEditModal"
       @submit="handleEditSubmit"
     />

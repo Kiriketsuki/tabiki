@@ -7,7 +7,9 @@ import {
   TransitionChild,
   TransitionRoot,
 } from '@headlessui/vue'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch, nextTick } from 'vue'
+import DeleteTripPanel from './DeleteTripPanel.vue'
+import type { FullTrip } from '../models/persisted'
 import { daysBetweenISO } from '@/domains/itinerary/utils/date-iso'
 import DateField from '@/shared/ui/DateField.vue'
 
@@ -27,17 +29,20 @@ const props = withDefaults(
     errorMessage?: string | null
     /** The trip has stops or pins, so a move of its dates needs a question. */
     hasPlan?: boolean
+    trip?: FullTrip
   }>(),
   {
     mode: 'create',
     initialValues: () => ({}),
     errorMessage: null,
     hasPlan: false,
+    trip: undefined,
   },
 )
 
 const emit = defineEmits<{
   (e: 'close'): void
+  (e: 'deleted'): void
   (e: 'submit', payload: NewTripSubmit): void
 }>()
 
@@ -55,6 +60,10 @@ const name = ref('')
 const startDate = ref(todayISO())
 const endDate = ref(tomorrowISO())
 const submitting = ref(false)
+const question = shallowRef<FullTrip>()
+const deleting = ref(false)
+const panel = ref<InstanceType<typeof DeleteTripPanel>>()
+const deleteButton = ref<HTMLButtonElement>()
 
 const planChoice = ref<'move' | 'stay' | null>(null)
 
@@ -84,6 +93,7 @@ watch(
         endDate.value = tomorrowISO()
       }
       submitting.value = false
+      question.value = undefined
       planChoice.value = null
     }
   },
@@ -127,7 +137,13 @@ const isValid = computed(() => {
 })
 
 function close(): void {
-  if (submitting.value) return
+  if (submitting.value || deleting.value) return
+  if (panel.value?.removed) return emit('deleted')
+  if (question.value) {
+    question.value = undefined
+    void nextTick(() => deleteButton.value?.focus())
+    return
+  }
   emit('close')
 }
 
@@ -170,7 +186,16 @@ function confirm(): void {
           leave-from="nt-panel-leave-from"
           leave-to="nt-panel-leave-to"
         >
-          <DialogPanel class="new-trip-modal__panel">
+          <DialogPanel v-if="question" class="new-trip-modal__panel">
+            <DeleteTripPanel
+              ref="panel"
+              :trip="question"
+              @busy="deleting = $event"
+              @keep="close"
+              @deleted="emit('deleted')"
+            />
+          </DialogPanel>
+          <DialogPanel v-else class="new-trip-modal__panel">
             <DialogTitle class="new-trip-modal__title">{{
               modalTitle
             }}</DialogTitle>
@@ -244,6 +269,16 @@ function confirm(): void {
                 </button>
               </div>
             </form>
+            <div v-if="isEditMode && trip" class="new-trip-modal__delete">
+              <button
+                ref="deleteButton"
+                type="button"
+                :disabled="submitting"
+                @click="question = trip"
+              >
+                <FieldIcon name="delete" /> Delete trip
+              </button>
+            </div>
           </DialogPanel>
         </TransitionChild>
       </div>
@@ -314,7 +349,22 @@ function confirm(): void {
   font-family: var(--font-body);
 }
 
+.new-trip-modal__delete {
+  margin-top: var(--space-5);
+  border-top: 1px dashed var(--color-rule);
+  padding-top: var(--space-2);
+}
+.new-trip-modal__delete button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-target);
+  font-weight: 600;
+  color: var(--color-accent-danger);
+  cursor: pointer;
+}
 .new-trip-modal__title {
+  overflow-wrap: anywhere;
   font-family: var(--font-display, Georgia, serif);
   font-size: 20px;
   font-weight: 700;
