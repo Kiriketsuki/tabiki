@@ -132,55 +132,59 @@ This list holds the words that change in the app. A person who only wants to tra
 
 ## Map
 
-| Old                                                                           | New                                                      |
-| ----------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `Loading map surface…`                                                        | Loading the map…                                         |
-| `Tap anywhere to drop your first destination.`                                | Tap the map to add your first place.                     |
-| `Tap the map to drop your first destination · Esc to cancel`                  | Tap the map to add your first place                      |
-| `Compass rosette — points to true north`, `Reset bearing to north`            | Turn the map to north                                    |
-| `Select visible trip day`                                                     | Show the stops of one day                                |
-| `Map tools`, `Layers and POI search`                                          | Map, Find a place                                        |
-| `Open map layers and POI search`, `Collapse map tools`                        | Find a place, Close                                      |
-| `Search places first, then tune overlays.`                                    | Search the part of the map that you see.                 |
-| `POI search`, `Search POIs, names, or streets`                                | Search, Name of a place or a street                      |
-| `Transit`, `Stays`, `Attractions`                                             | Trains and buses, Hotels, Sights                         |
-| `Layer visibility`, `POI`, `Heatmap`, `Street`                                | Show on the map, Places, Busy areas, Street photos       |
-| `Heatmap mode`, `Discovery`, `Coverage`                                       | Busy areas, Places to find, Your stops                   |
-| `No places match`                                                             | No places found.                                         |
-| `Search failed — tap to retry`                                                | The search did not work. Try again.                      |
-| `POI discovery is hidden. Toggle POI back on to show discovery pins.`         | You turned off the places. Turn on "Places" to see them. |
-| `Offline: {n} cached places`                                                  | No signal. {n} places from your last search.             |
-| `{mode} heatmap computing…`                                                   | Looking for busy areas…                                  |
-| `{mode} heatmap ready · {n} hot cells from …`                                 | {n} busy areas                                           |
-| `POI Details`, `Pin Details`, `Discovery result`, `Discovery pin`             | Place, Stop, Result of your search, Place                |
-| `Unassigned`                                                                  | Without a day                                            |
-| `Add To Day`, `Add to Day {n}`                                                | Add to a day, Add to day {n}                             |
-| `Hours`                                                                       | Opening hours                                            |
-| `Place ID: {id}`                                                              | Hide it. The id helps only the app.                      |
-| `Offline Cache`, `Showing cached POI details. Reviews are hidden offline.`    | No signal, You see saved details. Reviews need a signal. |
-| `Street level`, `Street-level imagery`                                        | Street photo                                             |
-| `Captured`, `Sequence`, `Coordinates`                                         | Date of the photo, hide both others                      |
-| `Street-level photos aren't available — configure in Settings.`               | Street photos are not available yet.                     |
-| `Street-level imagery is unavailable while offline.`                          | Street photos need a signal.                             |
-| `Loading Mapillary coverage in the current map view…`                         | Looking for street photos…                               |
-| `Offline mode active. Using downloaded map coverage.`                         | No signal. You see your saved map.                       |
-| `Offline mode active. Download a trip region first for reliable tile access.` | No signal, and this trip has no saved map.               |
-| `drive`, `walk`, `transit` on the way card                                    | By car, On foot, By train or bus                         |
-| `Failed to initialize the map renderer.`                                      | Tabiki could not draw the map. Reload the page.          |
+**In use.**
+
+| Old                                                                           | New                                                                                              |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `Loading map surface…`                                                        | Loading the map…                                                                                 |
+| `Tap anywhere to drop your first destination.`                                | Tap the map to add your first place.                                                             |
+| `Tap the map to drop your first destination · Esc to cancel`                  | Tap the map to add your first place                                                              |
+| `Compass rosette — points to true north`, `Reset bearing to north`            | Turn the map to north                                                                            |
+| `Select visible trip day`                                                     | Show the stops of one day                                                                        |
+| `Map tools`, `Layers and POI search`                                          | Map, Find a place                                                                                |
+| `Open map layers and POI search`, `Collapse map tools`                        | Find a place, Close                                                                              |
+| `Search places first, then tune overlays.`                                    | Search the part of the map that you see.                                                         |
+| `POI search`, `Search POIs, names, or streets`                                | Search, Name of a place or a street                                                              |
+| `Transit`, `Stays`, `Attractions`                                             | Trains and buses, Hotels, Sights                                                                 |
+| `Layer visibility`, `POI`, `Heatmap`, `Street`                                | Show on the map, Places, Busy areas, Street photos                                               |
+| `Heatmap mode`, `Discovery`, `Coverage`                                       | Busy areas, Places to find, Your stops                                                           |
+| `No places match`                                                             | No places found.                                                                                 |
+| `Search failed — tap to retry`                                                | The search did not work. Try again.                                                              |
+| `POI discovery is hidden. Toggle POI back on to show discovery pins.`         | You turned off the places. Turn on "Places" to see them.                                         |
+| `Offline: {n} cached places`                                                  | No signal. {n} places from your last search.                                                     |
+| `{mode} heatmap computing…` and its error                                     | Looking for busy areas…, Tabiki could not find the busy areas. Try again.                        |
+| `{mode} heatmap ready · {n} hot cells from …`                                 | {n} busy areas                                                                                   |
+| `POI Details`, `Pin Details`, `Discovery result`, `Discovery pin`             | Place, Stop, Result of your search, Place                                                        |
+| `Unassigned`, `Type`                                                          | Without a day, Kind                                                                              |
+| `Add To Day`, `Add to Day {n}`                                                | Add to a day, Add to day {n}                                                                     |
+| `Hours`                                                                       | Opening hours                                                                                    |
+| `Place ID: {id}`                                                              | Hide it. The id helps only the app.                                                              |
+| `Offline Cache`, `Showing cached POI details. Reviews are hidden offline.`    | No signal, You see saved details. Reviews need a signal.                                         |
+| `Street level`, `Street-level imagery`                                        | Photos by Mapillary, Street photo                                                                |
+| `Captured`, `Sequence`, `Coordinates`, the id as title                        | Date of the photo, hide the others                                                               |
+| `Street-level photos aren't available — configure in Settings.`               | Street photos are not available yet. The link is gone, because the settings cannot turn them on. |
+| `Street-level imagery is unavailable while offline.`                          | Street photos need a signal.                                                                     |
+| `Loading Mapillary coverage in the current map view…`                         | Looking for street photos…                                                                       |
+| `Offline mode active. Using downloaded map coverage.`                         | No signal. You see your saved map.                                                               |
+| `Offline mode active. Download a trip region first for reliable tile access.` | No signal, and this trip has no saved map.                                                       |
+| `drive`, `walk`, `transit` on the way card                                    | By car, On foot, By train or bus                                                                 |
+| `Failed to initialize the map renderer.`                                      | Tabiki could not draw the map. Reload the page.                                                  |
+| `Old route`, `hr`                                                             | Not up to date, h                                                                                |
 
 ## Offline map
 
-The panel already has plain words since it is on the trip page. These rows still help.
+**In use.** The panel had plain words already, so the list is short.
 
-| Old                                                         | New                                                  |
-| ----------------------------------------------------------- | ---------------------------------------------------- |
-| `Offline map`                                               | Map without a signal                                 |
-| `Save map for offline use`                                  | Save the map for use without a signal                |
-| `Using your saved map offline.`                             | No signal. You see your saved map.                   |
-| `Your pins stay visible without a signal.`                  | Your stops stay on the map without a signal.         |
-| `Add a stop or destination with coordinates to save a map.` | Add a stop with a place on the map first.            |
-| `The signal was lost. Nothing was saved. Try again.`        | The signal is gone. Tabiki saved nothing. Try again. |
-| `Save time unavailable`                                     | Tabiki does not know when you saved it.              |
+| Old                                                                    | New                                                                |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `Offline map`                                                          | Map without a signal                                               |
+| `Save map for offline use`                                             | Save the map for use without a signal                              |
+| `Using your saved map offline.`                                        | No signal. You see your saved map.                                 |
+| `Your pins stay visible without a signal.`                             | Your stops stay on the map without a signal.                       |
+| `Add a stop or destination with coordinates to save a map.`            | Add a stop with a place on the map first.                          |
+| `The signal was lost. Nothing was saved. Try again.`                   | The signal is gone. Tabiki saved nothing. Try again.               |
+| `Save time unavailable`                                                | Tabiki does not know when you saved it.                            |
+| `Remove this offline map? Your trip and pins will stay on this phone.` | Remove this saved map? Your trip and its stops stay on this phone. |
 
 ## Bookings
 

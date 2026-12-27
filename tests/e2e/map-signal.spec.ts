@@ -118,11 +118,11 @@ for (const failure of ['tile', 'sprite'] as const) {
       }, camera)
       await context.setOffline(true)
       await expect(
-        page.getByText('Your pins stay visible without a signal.'),
+        page.getByText('Your stops stay on the map without a signal.'),
       ).toBeVisible()
       await context.setOffline(false)
       await expect(
-        page.getByText('Your pins stay visible without a signal.'),
+        page.getByText('Your stops stay on the map without a signal.'),
       ).toHaveCount(0)
       expect(await live.evaluate((map) => map.getCanvas().isConnected)).toBe(
         true,
