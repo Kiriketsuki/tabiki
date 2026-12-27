@@ -24,6 +24,7 @@ import {
  *   idle → validating → conflict       (slug already exists)
  *   conflict → previewing → applying → done  (user reviews and confirms merge)
  *   previewing → error                 (applyMergePlan throws)
+ *   error → applying → done            (the user applies the same plan again)
  *   * → idle                           (reset)
  */
 export const useImportStore = defineStore('import', () => {
@@ -95,7 +96,9 @@ export const useImportStore = defineStore('import', () => {
     resolutions: Map<string, DayResolution>,
     db: ISqliteAdapter,
   ): Promise<void> {
-    if (phase.value !== 'previewing') return
+    // A failed write rolls back, so the same plan can run again.
+    const retry = phase.value === 'error' && mergePlan.value !== null
+    if (phase.value !== 'previewing' && !retry) return
     if (!mergePlan.value) {
       phase.value = 'error'
       error.value = 'No merge plan available'

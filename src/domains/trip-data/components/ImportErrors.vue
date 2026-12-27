@@ -1,14 +1,26 @@
 <script setup lang="ts">
 import type { ImportFileError } from '@/domains/trip-data/types/import-types'
 
-defineProps<{ errors: readonly ImportFileError[] }>()
+withDefaults(
+  defineProps<{
+    errors: readonly ImportFileError[]
+    title?: string
+    advice?: string
+  }>(),
+  {
+    title: 'Tabiki cannot read your trip.',
+    advice:
+      'Correct that line in a text editor. Then add your trip again. If the line holds a name with symbols, put quotes around the name.',
+  },
+)
 
 const PLAIN_NAMES: Record<string, string> = {
   'input.trkip': 'Pasted text',
   folder: 'Your files',
 }
 
-function place({ file, line }: ImportFileError): string {
+function place({ file, line }: ImportFileError): string | undefined {
+  if (file === undefined) return undefined
   const name = PLAIN_NAMES[file] ?? file
   return line === undefined ? name : `${name}, line ${line}`
 }
@@ -29,19 +41,18 @@ function place({ file, line }: ImportFileError): string {
     "
   >
     <p class="font-semibold" style="color: var(--color-accent-danger)">
-      Tabiki cannot read your trip.
+      {{ title }}
     </p>
     <ul class="mt-2 flex flex-col gap-2">
       <li v-for="(item, index) in errors" :key="index">
-        <span style="font-family: var(--font-mono)">{{ place(item) }}</span>
+        <span v-if="place(item)" style="font-family: var(--font-mono)">
+          {{ place(item) }}
+        </span>
         <span class="block" style="color: var(--color-ink-dim)">
           {{ item.error }}
         </span>
       </li>
     </ul>
-    <p class="mt-2">
-      Correct that line in a text editor. Then add your trip again. If the line
-      holds a name with symbols, put quotes around the name.
-    </p>
+    <p class="mt-2">{{ advice }}</p>
   </div>
 </template>
