@@ -72,6 +72,7 @@ export class FollowedTripRepository {
   async replace(
     followed: FollowedTrip,
     entities: MappedEntities,
+    { isUpdate = false } = {},
   ): Promise<void> {
     const { tripId, version } = followed
     await this.db.executeBatch(
@@ -86,7 +87,9 @@ export class FollowedTripRepository {
           `SELECT version FROM followed_trips WHERE id = ?`,
           [tripId],
         )
-        if (row && Number(row['version']) >= version) {
+        // An update must not bring back a trip that went away meanwhile.
+        const isGone = isUpdate && !row
+        if (isGone || (row && Number(row['version']) >= version)) {
           throw new OutdatedVersionError()
         }
       },

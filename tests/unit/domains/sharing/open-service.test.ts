@@ -254,6 +254,23 @@ describe('OpenService', () => {
       expect(await viewer.service.findAll()).toEqual([])
     })
 
+    it('removes the copy for good, also while an update is on its way', async () => {
+      await publish(2, named('Version 2'))
+      let release = () => {}
+      viewer.store.delay = new Promise((resolve) => {
+        release = resolve
+      })
+      const update = check()
+      await vi.waitFor(() => expect(viewer.store.requests).toBeGreaterThan(0))
+      await viewer.service.remove(id)
+      release()
+      expect(await update).toEqual({ kind: 'same' })
+      expect(await viewer.read(id)).toBeNull()
+      expect(await check()).toEqual({ kind: 'removed' })
+      expect(await openedId()).toBe(id)
+      expect(await nameOf()).toBe('Version 2')
+    })
+
     it('asks once for three questions at the same moment', async () => {
       const ask = vi.spyOn(viewer.store, 'check')
       await Promise.all([check(), check(), check()])

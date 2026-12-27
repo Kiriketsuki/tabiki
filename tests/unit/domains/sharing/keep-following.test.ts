@@ -60,7 +60,7 @@ describe('keepFollowing', () => {
     expect(check).not.toHaveBeenCalled()
   })
 
-  it('tells a page about an update and a stop, until the page closes', async () => {
+  it('tells a page about each change of a trip, until the page closes', async () => {
     const heard: string[] = []
     const page = mount({
       template: '<i />',
@@ -73,13 +73,16 @@ describe('keepFollowing', () => {
     check
       .mockResolvedValueOnce({ kind: 'updated' })
       .mockResolvedValueOnce({ kind: 'stopped' })
+      .mockResolvedValueOnce({ kind: 'removed' })
     stop = keepFollowing(opener)
     await vi.advanceTimersByTimeAsync(0)
-    expect(heard).toEqual(['a updated', 'b stopped'])
+    window.dispatchEvent(new Event('online'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(heard).toEqual(['a updated', 'b stopped', 'a removed'])
     page.unmount()
     check.mockResolvedValue({ kind: 'updated' })
     window.dispatchEvent(new Event('online'))
     await vi.advanceTimersByTimeAsync(0)
-    expect(heard).toHaveLength(2)
+    expect(heard).toHaveLength(3)
   })
 })
