@@ -70,10 +70,11 @@ export async function device({ path = ':memory:' }: DeviceOptions = {}) {
     },
   })
   function records() {
-    // Step 9 of the share link design puts the links into the backup.
+    // Step 9 of the share link design puts the links into the backup. A followed
+    // trip never goes there.
     const tables = sql
       .prepare(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB '_*' AND name NOT IN ('plan_snapshots', 'shares')",
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB '_*' AND name NOT IN ('plan_snapshots', 'shares', 'followed_trips')",
       )
       .all()
     return Object.fromEntries(

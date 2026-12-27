@@ -2,6 +2,7 @@ import { inject, onMounted, shallowRef } from 'vue'
 import type { ShallowRef } from 'vue'
 import type { FullTrip } from '@/domains/trip/models/persisted'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
+import { useFollowedChanges } from '@/domains/sharing/followed-changes'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { logger } from '@/shared/logger'
 
@@ -24,13 +25,17 @@ export function useSavedTrip(slug: string): {
     saved.value = trip ? { status: 'ready', trip } : { status: 'missing' }
   }
 
-  onMounted(async () => {
+  const read = async () => {
     try {
       await reload()
     } catch (error) {
       logger.error('[today] the trip did not load', error)
       saved.value = { status: 'failed' }
     }
+  }
+  onMounted(read)
+  useFollowedChanges((tripId) => {
+    if (tripId === slug) void read()
   })
   return { saved, reload }
 }

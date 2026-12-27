@@ -6,6 +6,7 @@ import { useBudgetStore } from '@/domains/budget/stores/budget-store'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { requireUnchanged } from '@/domains/trip-data/services/unchanged-trip'
 import { saveBackup } from '@/domains/trip-data/adapters/backup-file'
+import { TestDayOpenError } from '@/domains/trip-data/services/test-day-open-error'
 import {
   MapBusy,
   forgetTripMap,
@@ -83,7 +84,9 @@ async function backup() {
   } catch (reason) {
     error.value =
       storageAdvice(reason) ??
-      'Tabiki could not back up the whole trip. Check your files and try again.'
+      (reason instanceof TestDayOpenError
+        ? reason.message
+        : 'Tabiki could not back up the whole trip. Check your files and try again.')
   } finally {
     start(null)
   }

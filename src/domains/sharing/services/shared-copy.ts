@@ -21,6 +21,7 @@ import {
   type TrkipBudgetCategoryAllocation,
   type TrkipBudgetPlan,
 } from '@/lib/trkip-format'
+import { NO_CURRENCY } from '@/domains/sharing/models/followed-trip'
 import type { PersistedBookingBudgetOverride } from '@/domains/budget/models/persisted'
 import { reverseMapBookingBudget } from '@/domains/budget/mappers/booking-budget'
 import { createCodeFilter } from './booking-codes'
@@ -159,9 +160,6 @@ const BUDGET_CATEGORY_FIELDS: FieldList = {
   category: 'word',
   allocated_amount: 'number',
 }
-
-/** A trip file needs a currency. This is the ISO 4217 code for "no currency". */
-const NO_CURRENCY = 'XXX'
 
 /** A trip file needs times for a pin. The real ones tell when the planner worked. */
 const NO_TIME = '1970-01-01T00:00:00.000Z'

@@ -8,7 +8,7 @@ import { build } from 'vite'
 export const SITE = 'https://tabiki.example'
 
 const SAMPLE_DIR = 'tests/fixtures/portugal-sample'
-const TYPES: Readonly<Record<string, string>> = {
+export const TYPES: Readonly<Record<string, string>> = {
   '.html': 'text/html',
   '.js': 'text/javascript',
   '.css': 'text/css',
