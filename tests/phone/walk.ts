@@ -1,0 +1,263 @@
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { control, type Page } from './page.ts'
+import type { Phone } from './phones.ts'
+
+const SAMPLE = 'tests/fixtures/portugal-sample'
+const STOP = 'Lunch at the food market'
+const NEW_STOP = 'Lunch by the river'
+const FIRST_DAY = { css: '[data-day-id]', text: 'Day 1' }
+const TRIP =
+  '//*[@data-trip-id="portugal-sample" or .//*[normalize-space(.)="Portugal Sample"]]//button[contains(., "Portugal Sample")]'
+const OPENINGS = 5
+
+/** What a step found out, for the table of the run. */
+export type Facts = Readonly<Record<string, string | number | boolean>>
+
+export interface Step {
+  readonly name: string
+  readonly run: (page: Page, phone: Phone) => Promise<Facts | void>
+}
+
+const seconds = (ms: number) => `${(ms / 1000).toFixed(2)} s`
+
+function sampleZip(): Buffer {
+  const file = join(process.env['RUNNER_TEMP'] ?? '.', 'portugal-sample.zip')
+  execFileSync('zip', ['-q', '-r', '-X', file, '.'], { cwd: SAMPLE })
+  return readFileSync(file)
+}
+
+function screenFacts() {
+  const probe = document.createElement('div')
+  probe.style.cssText =
+    'position:fixed;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)'
+  document.body.append(probe)
+  const { paddingTop, paddingBottom } = getComputedStyle(probe)
+  probe.remove()
+  const tabs = document.querySelector('.tab-bar')?.getBoundingClientRect()
+  const gl = document.createElement('canvas').getContext('webgl2')
+  return {
+    browser: navigator.userAgent,
+    innerWidth,
+    innerHeight,
+    devicePixelRatio,
+    screen: `${screen.width} x ${screen.height}`,
+    'safe-area-inset-top': paddingTop,
+    'safe-area-inset-bottom': paddingBottom,
+    'tab bar height': tabs?.height ?? 0,
+    'space below the tab bar': innerHeight - (tabs?.bottom ?? 0),
+    'dark mode': matchMedia('(prefers-color-scheme: dark)').matches,
+    WebGL: gl ? String(gl.getParameter(gl.RENDERER)) : 'none',
+  }
+}
+
+const openDays = (page: Page) => page.tap('Open all days')
+
+async function reload(page: Page, phone: Phone): Promise<number> {
+  await page.driver.reload()
+  void phone
+  return page.see(FIRST_DAY)
+}
+
+export const STEPS: readonly Step[] = [
+  {
+    name: 'Open Tabiki',
+    async run(page, phone) {
+      await page.driver.open(phone.site)
+      const age = await page.see({ css: '.tab-bar', text: 'Trips' })
+      await page.see({ css: '.field-journal', text: 'No trips yet' })
+      return {
+        'first screen': seconds(age),
+        ...(await page.driver.run(screenFacts)),
+      }
+    },
+  },
+  {
+    name: 'Answer the question about the data',
+    run: (_page, phone) => phone.allowData(),
+  },
+  {
+    name: 'Import the made-up trip',
+    async run(page) {
+      await page.tap('New trip or import')
+      await page.tap('Import a trip')
+      await page.see({ css: 'button', text: 'Choose a file' })
+      await page.chooseFile(
+        'input[type=file]',
+        'portugal-sample.zip',
+        'application/zip',
+        sampleZip(),
+      )
+      const time = await page.timeTap(control('Import'), FIRST_DAY)
+      return { 'from the tap to the first day': seconds(time) }
+    },
+  },
+  {
+    name: 'See the map',
+    async run(page) {
+      await page.see({ css: '.maplibregl-canvas' })
+      // The map has no sign for "all tiles are here", so the picture comes later.
+      await new Promise((resolve) => setTimeout(resolve, 12_000))
+    },
+  },
+  {
+    name: 'Open the trip from the list',
+    async run(page) {
+      const times: number[] = []
+      for (let turn = 0; turn < OPENINGS; turn++) {
+        await page.tap('Trips')
+        await page.see({ css: '.field-journal', text: 'Portugal Sample' })
+        times.push(await page.timeTap(TRIP, FIRST_DAY))
+      }
+      return { 'from the tap to the first day': times.map(seconds).join(', ') }
+    },
+  },
+  {
+    name: 'Reload the trip',
+    async run(page, phone) {
+      const times: number[] = []
+      for (let turn = 0; turn < OPENINGS; turn++) {
+        times.push(await reload(page, phone))
+      }
+      return {
+        'from the reload to the first day': times.map(seconds).join(', '),
+      }
+    },
+  },
+  {
+    name: 'Change a stop',
+    async run(page, phone) {
+      await openDays(page)
+      await page.driver.tap(`//*[@data-item-id][contains(., "${STOP}")]`)
+      await page.tap('Edit')
+      await page.driver.type(
+        '//input[@placeholder="Name of the stop"]',
+        NEW_STOP,
+      )
+      const time = await page.timeTap(control('Save'), {
+        css: '[data-item-id]',
+        text: NEW_STOP,
+      })
+      await reload(page, phone)
+      await openDays(page)
+      await page.see({ css: '[data-item-id]', text: NEW_STOP })
+      return { 'from "Save" to the new name': seconds(time) }
+    },
+  },
+  {
+    name: 'Add a PDF ticket',
+    async run(page) {
+      await page.driver.tap('//*[@id="sheet-tab-bookings"]')
+      const time = await page.timeTap(
+        '//li[@role="button"][contains(., "Flight to Lisbon")]',
+        { css: 'button', text: 'Add a file' },
+      )
+      await page.chooseFile(
+        'input[type=file][accept*=pdf]',
+        'ticket.pdf',
+        'application/pdf',
+        readFileSync('tests/fixtures/ticket.pdf'),
+      )
+      await page.see({ css: '[role=status]', text: 'Ready for offline use.' })
+      return { 'from the tap to the booking': seconds(time) }
+    },
+  },
+  {
+    name: 'Reload without signal',
+    async run(page, phone) {
+      await page.driver.run(async () => {
+        await navigator.serviceWorker.ready
+      })
+      await phone.cutSignal()
+      const isReachable = await page.driver.run(() =>
+        fetch(`/no-signal-${Date.now()}`, { cache: 'no-store' }).then(
+          () => true,
+          () => false,
+        ),
+      )
+      if (isReachable) throw new Error('The phone still has a signal.')
+      await page.driver.open(`${phone.site}/trips/portugal-sample`)
+      const age = await page.see(FIRST_DAY)
+      await openDays(page)
+      await page.see({ css: '[data-item-id]', text: NEW_STOP })
+      return {
+        'from the reload to the first day': seconds(age),
+        'navigator.onLine': await page.driver.run(() => navigator.onLine),
+      }
+    },
+  },
+  {
+    name: 'Open a booking without signal',
+    async run(page) {
+      await page.driver.tap('//*[@id="sheet-tab-bookings"]')
+      const time = await page.timeTap(
+        '//li[@role="button"][contains(., "Flight to Lisbon")]',
+        { css: 'p', text: 'ticket.pdf' },
+      )
+      return { 'from the tap to the booking': seconds(time) }
+    },
+  },
+  {
+    name: 'Open the PDF ticket without signal',
+    async run(page) {
+      const time = await page.timeTap(control('Open ticket.pdf'), {
+        css: '[role=dialog] [aria-live]',
+        text: '1 of 2',
+      })
+      await new Promise((resolve) => setTimeout(resolve, 3000))
+      const colour = await page.driver.run(() => {
+        const canvas = document.querySelector<HTMLCanvasElement>(
+          '[role=dialog] canvas',
+        )
+        if (!canvas) return 'no page'
+        return String(
+          canvas
+            .getContext('2d')
+            ?.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data,
+        )
+      })
+      // Page one of this made-up ticket has a red rectangle in the middle.
+      if (colour !== '255,0,0,255') throw new Error(`Wrong page: ${colour}`)
+      return { 'from the tap to the ticket': seconds(time) }
+    },
+  },
+  {
+    name: 'Open the budget without signal',
+    async run(page, phone) {
+      await page.tap('Close')
+      await page.driver.open(`${phone.site}/trips/portugal-sample`)
+      await page.see(FIRST_DAY)
+      const time = await page.timeTap('//*[@id="sheet-tab-budget"]', {
+        css: '#sheet-panel-budget',
+        text: 'udget',
+      })
+      return { 'from the tap to the budget': seconds(time) }
+    },
+  },
+  {
+    name: 'Open Today with a test day',
+    async run(page) {
+      await page.tap('Settings')
+      await page.tap('Choose a day')
+      await page.see({ css: '#test-day' })
+      await page.choose('#test-day', '2027-05-14')
+      await page.choose('#test-time', '13:05')
+      const time = await page.timeTap(control('Start the test'), {
+        css: '.today-next__clock',
+        text: '13:30',
+      })
+      return { 'from the tap to the next stop': seconds(time) }
+    },
+  },
+  {
+    name: 'Save a backup',
+    async run(page, phone) {
+      await phone.restoreSignal()
+      await page.tap('Settings')
+      await page.see({ css: 'button', text: 'Back up everything' })
+      await page.tap('Back up everything')
+      return phone.takeBackup(page)
+    },
+  },
+]

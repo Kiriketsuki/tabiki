@@ -41,13 +41,18 @@ jobs:
           arch: x86_64
           cores: 4
           ram-size: 4096M
+          disable-animations: false
+          # About 565 x 1240 dp, like the phone of a user.
+          pre-emulator-launch-script: |
+            sed -i -E '/^hw\.lcd\.|^skin\./d' ~/.android/avd/test.avd/config.ini
+            printf 'hw.lcd.width=1080\nhw.lcd.height=2370\nhw.lcd.density=306\n' >> ~/.android/avd/test.avd/config.ini
           script: |
-            adb shell wm size 1080x2370
-            adb shell wm density 306
+            adb shell wm size
+            adb shell wm density
             adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton
             adb shell cmd uimode night yes
             adb install -r "$RUNNER_TEMP/firefox.apk"
-            node tests/phone/probe.ts android
+            node tests/phone/run.ts android "$SITE"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -76,7 +81,7 @@ jobs:
       - name: Run
         run: |
           sudo safaridriver --enable
-          node tests/phone/probe.ts iphone
+          node tests/phone/run.ts iphone "$SITE"
 
       - name: Keep the driver logs
         if: always()

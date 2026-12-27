@@ -10,7 +10,10 @@ interface DriverFault {
   readonly message?: string
 }
 
+/** The name that the WebDriver standard gives to a reference to an element. */
+const ELEMENT = 'element-6066-11e4-a52e-4f735466cecf'
 const COMMAND_LIMIT = 120_000
+const SCRIPT_LIMIT = 90_000
 
 export class WebDriver {
   readonly #session: string
@@ -28,10 +31,9 @@ export class WebDriver {
     const session = (await send('POST', `${address}/session`, {
       capabilities: { alwaysMatch: capabilities },
     })) as Session
-    return new WebDriver(
-      `${address}/session/${session.sessionId}`,
-      session.capabilities,
-    )
+    const url = `${address}/session/${session.sessionId}`
+    await send('POST', `${url}/timeouts`, { script: SCRIPT_LIMIT })
+    return new WebDriver(url, session.capabilities)
   }
 
   async open(url: string): Promise<void> {
@@ -42,9 +44,34 @@ export class WebDriver {
     await send('POST', `${this.#session}/refresh`, {})
   }
 
-  /** Runs the body of a function in the page. The body can return a promise. */
-  async run(script: string, ...args: readonly unknown[]): Promise<unknown> {
-    return send('POST', `${this.#session}/execute/sync`, { script, args })
+  /** Runs a function in the page. It sees its arguments and the page only. */
+  async run<Input extends readonly unknown[], Output>(
+    work: (...input: Input) => Output,
+    ...input: Input
+  ): Promise<Awaited<Output>> {
+    return (await send('POST', `${this.#session}/execute/sync`, {
+      script: `return (${work.toString()})(...arguments)`,
+      args: input,
+    })) as Awaited<Output>
+  }
+
+  /** Taps as a finger does. The driver refuses when something lies on top. */
+  async tap(find: string): Promise<void> {
+    await send('POST', `${await this.#element(find)}/click`, {})
+  }
+
+  async type(find: string, text: string): Promise<void> {
+    const field = await this.#element(find)
+    await send('POST', `${field}/clear`, {})
+    await send('POST', `${field}/value`, { text })
+  }
+
+  async #element(xpath: string): Promise<string> {
+    const found = (await send('POST', `${this.#session}/element`, {
+      using: 'xpath',
+      value: xpath,
+    })) as Record<string, string>
+    return `${this.#session}/element/${found[ELEMENT]}`
   }
 
   async end(): Promise<void> {
