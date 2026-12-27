@@ -1,0 +1,40 @@
+import { phoneKind } from '@/domains/today/maps-link'
+import { isPhoneApp } from '@/shared/phone-app'
+
+interface Browser {
+  readonly userAgent: string
+  readonly maxTouchPoints: number
+}
+
+const OTHER_BROWSERS_ON_IPHONE = /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/
+
+/**
+ * The way to the home screen in a browser that gives an app no install button.
+ * The words are those of the real menus. Chrome shows its own button instead.
+ */
+export function homeScreenSteps({
+  userAgent,
+  maxTouchPoints,
+}: Browser): readonly string[] {
+  const phone = phoneKind(userAgent, maxTouchPoints)
+  if (phone === 'android' && /Firefox\//.test(userAgent)) {
+    return [
+      'Open the menu of Firefox and tap "More".',
+      'Tap "Add app to Home screen".',
+    ]
+  }
+  if (phone === 'iphone' && !OTHER_BROWSERS_ON_IPHONE.test(userAgent)) {
+    return ['Tap "Share" in Safari.', 'Tap "Add to Home Screen".']
+  }
+  return []
+}
+
+/** True when the person opened Tabiki from the home screen, as each phone app does. */
+export function isOnHomeScreen(): boolean {
+  const { standalone } = navigator as { standalone?: boolean }
+  return (
+    isPhoneApp() ||
+    standalone === true ||
+    (globalThis.matchMedia?.('(display-mode: standalone)')?.matches ?? false)
+  )
+}

@@ -1,4 +1,4 @@
-import { fromStoredPoint } from '@/shared/point'
+import { fromStoredPoint, withoutNoPlace } from '@/shared/point'
 import { PlainError } from '@/domains/trip-data/services/plain-error'
 import { BaseRepository } from '@/shared/db/BaseRepository'
 import {
@@ -32,6 +32,12 @@ import type {
 import type { BudgetCategory } from '@/domains/budget/models/budget-types'
 import { BookingBudgetOverrideRepository } from '@/domains/budget/repositories/BookingBudgetOverrideRepository'
 import { isBudgetCategory } from '@/domains/budget/models/budget-types'
+
+export interface TripOverview {
+  readonly trip: PersistedTrip
+  readonly destinations: readonly PersistedDestination[]
+  readonly tags: readonly string[]
+}
 
 export class TripRepository extends BaseRepository<PersistedTrip> {
   readonly tableName = 'trips'
@@ -158,6 +164,31 @@ export class TripRepository extends BaseRepository<PersistedTrip> {
       trip: this.fromRow(tripRows[0]),
       destinations: destRows.map((r) => destinationFromRow(r)),
     }
+  }
+
+  /**
+   * Reads what the list of trips shows. One transaction covers all trips, because
+   * each one costs a lock and several slow requests in Safari.
+   */
+  async findOverviews(): Promise<TripOverview[]> {
+    const read = async (db: SqliteReader): Promise<TripOverview[]> => {
+      const trips = await db.execute(`SELECT * FROM trips`)
+      if (trips.length === 0) return []
+      const destinations = await db.execute(
+        `SELECT * FROM destinations ORDER BY trip_id, sort_order`,
+      )
+      const tags = await db.execute(
+        `SELECT * FROM trip_tags ORDER BY trip_id, tag`,
+      )
+      const ofTrip = (rows: readonly SqliteAdapterRow[], id: unknown) =>
+        rows.filter((row) => row['trip_id'] === id)
+      return trips.map((row) => ({
+        trip: this.fromRow(row),
+        destinations: ofTrip(destinations, row['id']).map(destinationFromRow),
+        tags: ofTrip(tags, row['id']).map((tag) => tag['tag'] as string),
+      }))
+    }
+    return this.db.transaction ? this.db.transaction(read) : read(this.db)
   }
 
   async findWithEverything(slug: string): Promise<FullTrip | null> {
@@ -322,13 +353,13 @@ export function itemFromRow(row: SqliteAdapterRow): PersistedItem {
     booked: row['booked'] != null ? (row['booked'] as number) === 1 : undefined,
     sort_order: row['sort_order'] as number,
     location: hasLocation
-      ? {
+      ? withoutNoPlace({
           name: row['location_name'] as string,
           address: (row['location_address'] as string) ?? undefined,
           lat: (row['location_lat'] as number) ?? undefined,
           lng: (row['location_lng'] as number) ?? undefined,
           place_id: (row['location_place_id'] as string) ?? undefined,
-        }
+        })
       : undefined,
     cost: hasCost
       ? {

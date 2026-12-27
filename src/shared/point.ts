@@ -36,3 +36,11 @@ export const toStoredPoint = ({ lat, lng }: MaybePoint): Point =>
 /** Leaves out the coordinates that stand for no place. */
 export const fromStoredPoint = ({ lat, lng }: Point): Partial<Point> =>
   lat === NO_PLACE.lat && lng === NO_PLACE.lng ? {} : { lat, lng }
+
+/** Leaves out 0, 0 of a stop. Its name and its address stay. */
+export function withoutNoPlace<T extends MaybePoint>(location: T): T {
+  if (location.lat !== NO_PLACE.lat || location.lng !== NO_PLACE.lng) {
+    return location
+  }
+  return { ...location, lat: undefined, lng: undefined }
+}
