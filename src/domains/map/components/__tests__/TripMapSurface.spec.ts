@@ -12,7 +12,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { ref } from 'vue'
 import TripMapSurface from '../TripMapSurface.vue'
@@ -67,6 +67,7 @@ vi.mock('@/domains/map/components/MapLayerControl.vue', () => ({
       'update:selected-category',
       'search',
       'clear',
+      'select-result',
       'zoom-in',
       'zoom-out',
     ],
@@ -94,6 +95,7 @@ vi.mock('@/domains/map/components/PinBottomSheet.vue', () => ({
       'activeDayId',
       'isOnline',
       'promoting',
+      'problem',
     ],
     emits: ['close', 'add-to-day'],
     template: '<div />',
@@ -153,6 +155,7 @@ const pinState = vi.hoisted(() => ({
   hasSearched: false,
   lastSearchState: 'idle' as 'idle' | 'loading' | 'results' | 'empty' | 'error',
   offlineFallbackUsed: false,
+  promote: vi.fn(),
 }))
 
 vi.mock('@/domains/map/stores/use-pin-store', () => ({
@@ -172,10 +175,11 @@ vi.mock('@/domains/map/stores/use-pin-store', () => ({
     get lastSearchState() {
       return pinState.lastSearchState
     },
-    getPinView: vi.fn().mockReturnValue(null),
+    getPin: (id: string) => ({ id, location: { lat: 1, lng: 1 } }),
+    getPinView: (id: string) => ({ pin: { id, trip_id: 'trip' } }),
     loadPins: vi.fn().mockResolvedValue(undefined),
     searchPois: vi.fn().mockResolvedValue(undefined),
-    promotePoiToItinerary: vi.fn().mockResolvedValue(undefined),
+    promotePoiToItinerary: pinState.promote,
     clearPoiSearch: vi.fn().mockResolvedValue(undefined),
   }),
 }))
@@ -407,8 +411,8 @@ describe('TripMapSurface — M3 sheet padding', () => {
     })
     await wrapper.vm.$nextTick()
 
-    expect(wrapper.text()).toContain('Places')
-    expect(wrapper.text()).toContain('0 places')
+    expect(wrapper.text()).toContain('0 places.')
+    expect(wrapper.text()).not.toContain('Places')
   })
 
   it('shows the spec-mandated error copy when lastSearchState is "error"', async () => {
@@ -515,5 +519,57 @@ describe('TripMapSurface — one map card at a time', () => {
     wrapper.findComponent({ name: 'PinBottomSheet' }).vm.$emit('close')
     await settle()
     expect(inset()).toBe(96)
+  })
+})
+
+describe('TripMapSurface: a place that Tabiki cannot add to a day', () => {
+  async function addPlace() {
+    setActivePinia(createPinia())
+    const wrapper = mount(TripMapSurface, {
+      props: { sheetHeightPx: 300, tripId: 'trip' },
+      global: { provide: { [DB_KEY as symbol]: null } },
+    })
+    const tools = wrapper.findComponent({ name: 'MapLayerControl' })
+    const card = wrapper.findComponent({ name: 'PinBottomSheet' })
+    tools.vm.$emit('select-result', 'museum')
+    await flushPromises()
+    const add = async () => {
+      card.vm.$emit('add-to-day', 'day-1')
+      await flushPromises()
+    }
+    await add()
+    return { tools, card, add }
+  }
+
+  beforeEach(() => pinState.promote.mockReset())
+
+  it('says that the place is not in the plan, and a second tap saves it', async () => {
+    pinState.promote
+      .mockRejectedValueOnce(new Error('no'))
+      .mockResolvedValueOnce({ pin: {}, item: { id: 'new', name: 'Museum' } })
+    const { card, add } = await addPlace()
+    expect(card.props('visible')).toBe(true)
+    expect(card.props('problem')).toBe(
+      'This place is not in the plan. Try again.',
+    )
+
+    await add()
+    expect(pinState.promote).toHaveBeenCalledTimes(2)
+    expect(card.props('problem')).toBe('')
+    expect(card.props('item')).toMatchObject({ id: 'new' })
+  })
+
+  it('says that the phone is full', async () => {
+    pinState.promote.mockRejectedValueOnce(new Error('SQLITE_FULL'))
+    const { card } = await addPlace()
+    expect(card.props('problem')).toContain('This phone is full')
+  })
+
+  it('does not show the problem on the card of another place', async () => {
+    pinState.promote.mockRejectedValueOnce(new Error('no'))
+    const { tools, card } = await addPlace()
+    tools.vm.$emit('select-result', 'garden')
+    await flushPromises()
+    expect(card.props('problem')).toBe('')
   })
 })
