@@ -65,6 +65,19 @@ async function expectInsideWidth(page: Page, control: Locator): Promise<void> {
   expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width)
 }
 
+/** Drags one finger. Unlike scrollIntoView, it proves that a person can scroll. */
+async function swipe(page: Page, yDistance: number): Promise<void> {
+  const session = await page.context().newCDPSession(page)
+  const { width, height } = page.viewportSize()!
+  await session.send('Input.synthesizeScrollGesture', {
+    x: width / 2,
+    y: height / 2,
+    yDistance,
+    gestureSourceType: 'touch',
+  })
+  await session.detach()
+}
+
 const plusButton = (page: Page) =>
   page.getByRole('button', { name: 'New trip menu' })
 
@@ -267,6 +280,39 @@ for (const viewport of PHONES) {
       expect(box?.height).toBeGreaterThanOrEqual(TAP_TARGET)
       // Seven columns of 44px do not fit in the dialog of a 360px phone.
       expect(box?.width).toBeGreaterThanOrEqual(36)
+    })
+
+    test('a finger reaches and picks the last day of a month', async ({
+      emptyPage,
+    }) => {
+      await emptyPage.goto('/')
+      await plusButton(emptyPage).tap()
+      await emptyPage.getByRole('button', { name: 'Start a new trip' }).tap()
+      const dialog = emptyPage.getByRole('dialog', { name: 'New trip' })
+      await dialog
+        .getByRole('button', { name: 'Open date picker' })
+        .last()
+        .tap()
+      const lastDay = dialog.getByTestId('month-grid-day').last()
+      await expect(lastDay).toBeInViewport({ ratio: 1 })
+
+      await swipe(emptyPage, viewport.height)
+      await expect(dialog.getByLabel('Name')).toBeInViewport({ ratio: 1 })
+      await swipe(emptyPage, -viewport.height)
+      await expect(lastDay).toBeInViewport({ ratio: 1 })
+
+      const iso = await lastDay.getAttribute('data-iso')
+      const box = await lastDay.boundingBox()
+      if (!iso || !box) throw new Error('The last day has no date or size')
+      await emptyPage.touchscreen.tap(
+        box.x + box.width / 2,
+        box.y + box.height / 2,
+      )
+      await expect(dialog.getByTestId('date-field-input').last()).toHaveValue(
+        iso,
+      )
+      await expect(dialog.getByTestId('month-grid')).toHaveCount(0)
+      await expectUncovered(dialog.getByRole('button', { name: 'Create trip' }))
     })
 
     test('the offline and install notices move the page, not cover it', async ({
