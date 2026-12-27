@@ -35,15 +35,16 @@ test('open the first ticket offline, zoom, turn the page and return to the booki
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await restoreTicket(page, 'ticket.pdf')
-  await context.setOffline(true)
-  await page.goto(booking)
-  const open = page.getByRole('button', { name: 'Open ticket.pdf' })
-  await expect(open).toBeVisible()
-  const viewer = /\/(?:PdfTicket|pdf\.worker|pdf)-[^/]+\.(?:m?js)/
+  const viewer = /\/(?:PdfTicket|pdf\.worker\.min|pdf)-[^/]+\.(?:m?js)/
   const resources = () =>
     page.evaluate(() =>
       performance.getEntriesByType('resource').map((entry) => entry.name),
     )
+  expect((await resources()).some((url) => viewer.test(url))).toBe(false)
+  await context.setOffline(true)
+  await page.goto(booking)
+  const open = page.getByRole('button', { name: 'Open ticket.pdf' })
+  await expect(open).toBeVisible()
   expect((await resources()).some((url) => viewer.test(url))).toBe(false)
   await open.click()
   const dialog = page.getByRole('dialog')
