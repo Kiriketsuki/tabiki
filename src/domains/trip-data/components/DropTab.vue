@@ -3,6 +3,8 @@ import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref } from 'vue'
 import { adaptFolder } from '../adapters/folder-adapter'
 import { isTripEntry } from '../adapters/trip-entry'
+import ImportErrors from './ImportErrors.vue'
+import type { ImportFileError } from '../types/import-types'
 
 const emit = defineEmits<{
   data: [result: Map<string, string> | null]
@@ -11,6 +13,7 @@ const emit = defineEmits<{
 const isDragOver = ref(false)
 const droppedFileCount = ref<number | null>(null)
 const warningMessage = ref<string | null>(null)
+const readError = ref<ImportFileError | null>(null)
 
 function onDragOver(event: DragEvent) {
   event.preventDefault()
@@ -26,10 +29,22 @@ async function onDrop(event: DragEvent) {
   isDragOver.value = false
   warningMessage.value = null
   droppedFileCount.value = null
+  readError.value = null
 
   const items = event.dataTransfer?.items
   if (!items) return
 
+  try {
+    await readDrop(items)
+  } catch (e: unknown) {
+    readError.value = {
+      error: e instanceof Error ? e.message : 'The folder cannot be opened.',
+    }
+    emit('data', null)
+  }
+}
+
+async function readDrop(items: DataTransferItemList) {
   const filesMap = new Map<string, string>()
 
   for (let i = 0; i < items.length; i++) {
@@ -54,8 +69,8 @@ async function onDrop(event: DragEvent) {
     return
   }
 
-  droppedFileCount.value = filesMap.size
   const result = adaptFolder(filesMap)
+  droppedFileCount.value = result.size
   emit('data', result)
 }
 
@@ -210,5 +225,12 @@ function readFileEntry(entry: FileSystemFileEntry): Promise<string> {
     >
       {{ warningMessage }}
     </p>
+
+    <ImportErrors
+      v-if="readError"
+      class="mx-4"
+      :errors="[readError]"
+      advice="Correct the folder. Then drop the folder again."
+    />
   </div>
 </template>
