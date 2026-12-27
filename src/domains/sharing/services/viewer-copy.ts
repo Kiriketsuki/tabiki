@@ -9,7 +9,6 @@ function withKnownPlace(item: Item): Item {
   const location = { ...item.location, lat: undefined, lng: undefined }
   return { ...item, location }
 }
-}
 
 /**
  * Gives the trip and all its parts their own ids. The planner can open the own link,
