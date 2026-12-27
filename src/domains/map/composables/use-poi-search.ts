@@ -1,5 +1,6 @@
 import { computed, toValue, type ComputedRef, type MaybeRef } from 'vue'
 import type { PinStoreSearchParams } from '@/domains/map/stores/use-pin-store'
+import type { OverpassBbox } from '@/domains/map/services/OverpassClient'
 import type { PersistedPin } from '@/domains/map/models/persisted'
 
 export interface PoiSearchSubmission {
@@ -20,7 +21,7 @@ export interface PoiSearchPinStore {
 export interface UsePoiSearchOptions {
   readonly pinStore: PoiSearchPinStore
   readonly tripId: () => string | null
-  readonly getBbox: () => readonly [number, number, number, number] | null
+  readonly getBbox: () => OverpassBbox | null
   readonly resolveCategories: (category: string) => readonly string[]
 }
 

@@ -113,6 +113,13 @@ it.each(['declined', 'unsupported', 'error'])(
   },
 )
 
+it('saves the map while the browser still waits for the answer of the person', async () => {
+  persist.mockReturnValueOnce(new Promise(() => {}))
+  const map = await saveMap(trip, area, { request })
+  expect(map.persistent).toBe(false)
+  expect(await restoreMap(trip)).toEqual(map)
+})
+
 it('removes abandoned copies before the space check and keeps other trips', async () => {
   const active = await saveMap(trip, area, { request })
   const other = await saveMap(trip + '-other', area, { request })
