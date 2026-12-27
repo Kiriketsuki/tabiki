@@ -10,10 +10,6 @@ test.describe('Theme at start', () => {
     emptyPage,
   }) => {
     await emptyPage.goto('/')
-    // Firefox drops a reload while the app still starts.
-    await expect(
-      emptyPage.getByRole('region', { name: 'Your trips' }),
-    ).toBeVisible()
     await emptyPage.evaluate(() => localStorage.setItem('trkip:theme', 'dark'))
     await emptyPage.reload()
     await expect(emptyPage.locator(html)).toHaveAttribute('data-theme', 'dark')

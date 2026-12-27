@@ -63,6 +63,7 @@ The kTemplate branch handler (`issue-branch-handler.yml`) makes the branch and a
 | `ci-unit.yml`              | PR or push (Vitest)                          |
 | `ci-bdd.yml`               | PR or push (Cucumber.js)                     |
 | `ci-e2e.yml`               | PR or push (Playwright)                      |
+| `nightly-firefox.yml`      | Each night (complete Playwright suite in Firefox) |
 | `phone-check.yml`          | By hand (`docs/phone-check.md`)              |
 | `android-app.yml`          | By hand, or PR to the shell (`docs/android-app.md`) |
 
