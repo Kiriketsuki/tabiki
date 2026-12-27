@@ -1,3 +1,4 @@
+import { PlainError } from '@/domains/trip-data/services/plain-error'
 import { BaseRepository } from '@/shared/db/BaseRepository'
 import {
   cleanAttachments,
@@ -85,7 +86,7 @@ export class TripRepository extends BaseRepository<PersistedTrip> {
       !isISODate(endDate) ||
       startDate > endDate
     )
-      throw new Error('Check the trip and its dates.')
+      throw new PlainError('Check the trip and its dates.')
     const now = new Date().toISOString()
     const trip = { ...entity, created_at: now, updated_at: now }
     const { create } = planDays(
@@ -108,7 +109,7 @@ export class TripRepository extends BaseRepository<PersistedTrip> {
           'SELECT id FROM trips WHERE id = ?',
           [id],
         )
-        if (saved) throw new Error('This trip already exists.')
+        if (saved) throw new PlainError('This trip already exists.')
       },
     )
     return { trip, createdDayNumbers: create.map((day) => day.day_number) }

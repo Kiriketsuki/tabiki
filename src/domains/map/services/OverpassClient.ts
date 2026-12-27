@@ -308,7 +308,7 @@ export class OverpassClient {
       const tags = element.tags ?? {}
       const name =
         placeName(tags) ||
-        `${tags.amenity ?? tags.tourism ?? tags.shop ?? 'POI'}`
+        `${tags.amenity ?? tags.tourism ?? tags.shop ?? 'Place'}`
       const categoriesForPin = collectCategories(tags)
       const address = buildAddress(tags)
       const id = buildElementId(element)
