@@ -2,9 +2,14 @@
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed } from 'vue'
 
-const props = defineProps<{
-  outOfRangeDayCount: number
-}>()
+const props = withDefaults(
+  defineProps<{
+    outOfRangeDayCount: number
+    /** Dates that two days with content share. The app cannot choose one. */
+    doubleDates?: readonly string[]
+  }>(),
+  { doubleDates: () => [] },
+)
 
 const label = computed(() => {
   const n = props.outOfRangeDayCount
@@ -12,11 +17,16 @@ const label = computed(() => {
     ? '1 day falls outside the trip date range.'
     : `${n} days fall outside the trip date range.`
 })
+
+const doubleLabel = computed(
+  () =>
+    `Two days have the date ${props.doubleDates.join(', ')}. Move the stops of one day to the other day, then open the trip again.`,
+)
 </script>
 
 <template>
   <div
-    v-if="outOfRangeDayCount > 0"
+    v-if="outOfRangeDayCount > 0 || doubleDates.length > 0"
     class="date-range-warning"
     role="status"
     aria-live="polite"
@@ -24,9 +34,12 @@ const label = computed(() => {
     <span class="date-range-warning__icon" aria-hidden="true"
       ><FieldIcon name="warning"
     /></span>
-    <span class="date-range-warning__text"
-      >{{ label }} No data was changed.</span
-    >
+    <span class="date-range-warning__text">
+      <template v-if="outOfRangeDayCount > 0"
+        >{{ label }} Their stops stay in the trip.</template
+      >
+      <template v-if="doubleDates.length > 0"> {{ doubleLabel }}</template>
+    </span>
   </div>
 </template>
 

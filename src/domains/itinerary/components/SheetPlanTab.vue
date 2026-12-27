@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import DayList from './DayList.vue'
 import { useDayExpansion } from '../composables/use-day-expansion'
 import DateRangeWarning from './DateRangeWarning.vue'
@@ -25,8 +25,11 @@ interface Props {
   days: ReadonlyArray<PersistedDay>
   itemsByDayId: ReadonlyMap<string, ReadonlyArray<PersistedItem>>
   todayId?: string | null
+  /** The day that opens by itself, such as today after a tap on Plan. */
+  openDayId?: string | null
   tripTitle?: string
   outOfRangeDayCount?: number
+  doubleDates?: ReadonlyArray<string>
   unscheduledPins?: ReadonlyArray<PersistedPin>
   assigningPinId?: string | null
   highlightedDayNumbers?: ReadonlyArray<number>
@@ -35,8 +38,10 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   todayId: null,
+  openDayId: null,
   tripTitle: '',
   outOfRangeDayCount: 0,
+  doubleDates: () => [],
   unscheduledPins: () => [],
   assigningPinId: null,
   highlightedDayNumbers: () => [],
@@ -54,7 +59,21 @@ const expandedItemId = ref<string | null>(null)
 const scrubberExpanded = ref(false)
 const zoom = ref<'hour' | 'day' | 'trip'>('day')
 
-const { isExpanded, toggle, expandAll, collapseAll } = useDayExpansion()
+const { isExpanded, toggle, expand, expandAll, collapseAll } = useDayExpansion()
+
+const root = useTemplateRef<HTMLElement>('root')
+watch(
+  () => props.openDayId,
+  async (dayId) => {
+    if (!dayId) return
+    expand(dayId)
+    await nextTick()
+    root.value
+      ?.querySelector(`[data-day-id="${CSS.escape(dayId)}"]`)
+      ?.scrollIntoView({ block: 'start', behavior: 'instant' })
+  },
+  { immediate: true, flush: 'post' },
+)
 
 function pad2(value: number): string {
   return String(value).padStart(2, '0')
@@ -142,7 +161,7 @@ const focusedDay = computed(() => {
 </script>
 
 <template>
-  <section class="plan-tab" aria-label="Plan">
+  <section ref="root" class="plan-tab" aria-label="Plan">
     <div class="plan-tab__waveform-wrap">
       <svg
         class="plan-tab__waveform"
@@ -245,7 +264,10 @@ const focusedDay = computed(() => {
       </div>
     </div>
 
-    <DateRangeWarning :out-of-range-day-count="outOfRangeDayCount" />
+    <DateRangeWarning
+      :out-of-range-day-count="outOfRangeDayCount"
+      :double-dates="doubleDates"
+    />
 
     <UnscheduledSwimlane
       :pins="unscheduledPins"

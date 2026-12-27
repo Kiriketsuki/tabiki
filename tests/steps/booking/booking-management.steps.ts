@@ -640,6 +640,9 @@ Then(
 Then(
   'the photo attachment {string} shows a thumbnail',
   async function (this: TrKipWorld, filename: string) {
+    await this.page
+      .getByText(filename, { exact: true })
+      .scrollIntoViewIfNeeded()
     await expect(this.page.locator(`img[alt="${filename}"]`)).toBeVisible()
   },
 )

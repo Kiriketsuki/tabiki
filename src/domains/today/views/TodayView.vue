@@ -34,7 +34,11 @@ const notesOpen = ref(false)
       <h1 class="today__day">{{ screen.day }}</h1>
       <RouterLink
         class="today__plan"
-        :to="{ name: 'trip-detail', params: { slug } }"
+        :to="{
+          name: 'trip-detail',
+          params: { slug },
+          query: { day: 'today' },
+        }"
       >
         Plan
         <FieldIcon name="next" />
@@ -72,6 +76,13 @@ const notesOpen = ref(false)
         :notes-title="screen.notes?.title"
         @open-notes="notesOpen = true"
       />
+      <RouterLink
+        v-else
+        class="today-link"
+        :to="{ name: 'trip-detail', params: { slug } }"
+      >
+        See the whole trip
+      </RouterLink>
       <StopList
         v-for="list in screen.lists"
         :key="list.title"

@@ -42,6 +42,7 @@ export async function device({ path = ':memory:' }: DeviceOptions = {}) {
   await new MigrationRunner(db).run(migrations)
   const files = new Map<string, Blob>()
   const backup = new BackupService(db, {
+    listAttachmentPaths: () => Promise.resolve([...files.keys()]),
     readAttachment(path) {
       const file = files.get(path)
       if (!file) throw new DOMException('Missing file', 'NotFoundError')

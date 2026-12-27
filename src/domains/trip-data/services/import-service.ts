@@ -1,4 +1,8 @@
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
+import {
+  withAttachmentAccess,
+  cleanAttachments,
+} from '@/domains/booking/services/attachment-cleanup'
 import type { TripFolder } from '@/lib/trkip-format'
 import type { PersistedTrip, FullTrip } from '@/domains/trip/models/persisted'
 import type { ImportResult } from '@/domains/trip-data/types/import-types'
@@ -33,8 +37,9 @@ export class ImportService {
 
     const folder = parseResult.data
 
-    // Step 2: Validate
-    const validation = validateForImport(folder)
+    // Step 2: Validate. The rules for a trip that is already here are stricter.
+    const exists = await this.existsBySlug(folder.trip.slug)
+    const validation = validateForImport(folder, { isNewTrip: !exists })
     const allWarnings = [
       ...parseResult.validation.warnings,
       ...validation.warnings,
@@ -49,8 +54,6 @@ export class ImportService {
     }
 
     // Step 3: Check for slug conflict
-    const exists = await this.existsBySlug(folder.trip.slug)
-
     if (exists) {
       const existingTrip = await this.findExistingTrip(folder.trip.slug)
 
@@ -85,7 +88,7 @@ export class ImportService {
     const now = new Date().toISOString()
     const entities = mapTripFolder(folder, now)
     const statements = buildInsertStatements(entities)
-    await this.db.executeBatch(statements)
+    await withAttachmentAccess(() => this.db.executeBatch(statements))
 
     return {
       status: 'success',
@@ -115,7 +118,10 @@ export class ImportService {
       folder,
       new Date().toISOString(),
     )
-    await this.db.executeBatch([...statements], requireUnchanged(existing))
+    await withAttachmentAccess(() =>
+      this.db.executeBatch([...statements], requireUnchanged(existing)),
+    )
+    await cleanAttachments(this.db)
     return trip
   }
 }

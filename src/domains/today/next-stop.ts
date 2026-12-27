@@ -101,7 +101,11 @@ function phaseOf(
  * Before the trip, the phone is at home and its date counts. After it, or on a
  * date with no day in the plan, the place of the last day before counts.
  */
-function todayDate(trip: TodayTrip, now: Date, phoneZone: string): string {
+export function todayDate(
+  trip: TodayTrip,
+  now: Date,
+  phoneZone: string,
+): string {
   const today = findToday(trip, now, phoneZone)
   if (today) return today.date
 

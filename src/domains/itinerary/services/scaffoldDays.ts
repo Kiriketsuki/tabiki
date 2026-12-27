@@ -1,21 +1,22 @@
 /**
  * scaffoldDays — idempotent day-scaffold helper for F10.3 (Guided Planning).
  *
- * Given a trip's ID and inclusive date range, ensures the full set of
- * day rows (day_number 1..N) exists in the repository.  Existing rows are
- * never rewritten or deleted; only missing day_numbers are appended.
+ * Given a trip's ID and inclusive date range, makes sure that the trip has one
+ * day row for each date. See plan-days.ts for the rules. A day that holds a stop,
+ * a pin or a text never goes away.
  *
  * Intentionally dependency-injected so that unit tests can supply a
  * plain in-memory fake without booting a real SQLite adapter.
  */
 
 import type { PersistedDay } from '@/domains/trip/models/persisted'
-import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
+import type { PlannedFrom } from '@/domains/trip/repositories/DayRepository'
+import {
+  planDays,
+  type DayContent,
+  type DayPlan,
+} from '@/domains/itinerary/services/plan-days'
 import { generateNanoid } from '@/lib/trkip-format/ids/generate-id'
-
-// ── Constants ─────────────────────────────────────────────────────────────────
-
-const FORMAT_VERSION = '1.0'
 
 // ── Public types ──────────────────────────────────────────────────────────────
 
@@ -29,6 +30,8 @@ export interface ScaffoldDaysParams {
 }
 
 export interface ScaffoldDaysResult {
+  /** True when this call saved anything, so a screen must read the trip again. */
+  readonly changed: boolean
   /**
    * day_number values for rows that were newly persisted during this call.
    * Empty when the range was already fully scaffolded (idempotent case).
@@ -51,8 +54,16 @@ export interface ScaffoldDaysResult {
  */
 export interface IDayScaffoldRepo {
   findByTripId(tripId: string): Promise<PersistedDay[]>
-  create(day: PersistedDay): Promise<PersistedDay>
+  findContent(tripId: string): Promise<DayContent>
+  saveDays(
+    tripId: string,
+    plannedFrom: PlannedFrom,
+    plan: DayPlan,
+  ): Promise<void>
 }
+
+export const isEmptyPlan = (plan: DayPlan): boolean =>
+  plan.create.length + plan.change.length + plan.removeIds.length === 0
 
 export function findOutOfRangeDayNumbers(
   days: readonly PersistedDay[],
@@ -72,8 +83,8 @@ export function findOutOfRangeDayNumbers(
 // ── Implementation ────────────────────────────────────────────────────────────
 
 /**
- * Ensure the inclusive day range [startDate..endDate] is fully represented
- * as persisted rows.
+ * Ensure that each date of [startDate..endDate] has one persisted day. It writes
+ * nothing when the days are already right.
  *
  * @param params     Trip identification and date range.
  * @param repo       Repository implementing {@link IDayScaffoldRepo}.
@@ -87,60 +98,33 @@ export async function scaffoldDays(
   generateId: () => string = generateNanoid,
 ): Promise<ScaffoldDaysResult> {
   const { tripId, startDate, endDate } = params
-
-  // ── Guard: both dates must be present and non-empty ───────────────────────
-  if (!startDate || !endDate) {
-    return { createdDayNumbers: [], outOfRangeDayNumbers: [] }
-  }
-
-  // ── Guard: end must not precede start ─────────────────────────────────────
-  if (endDate < startDate) {
-    return { createdDayNumbers: [], outOfRangeDayNumbers: [] }
-  }
-
-  // ── Build the inclusive target date list ──────────────────────────────────
-  // Date strings compare correctly with lexicographic '<'/'>' because they
-  // are in YYYY-MM-DD format, so no Date object conversion is needed here.
-  const targetDates: string[] = []
-  let cursor = startDate
-  while (cursor <= endDate) {
-    targetDates.push(cursor)
-    cursor = addDaysISO(cursor, 1)
-  }
-  const targetDayCount = targetDates.length
-
-  // ── Load existing days from the repository ────────────────────────────────
-  const existingDays = await repo.findByTripId(tripId)
-  const existingDayNumbers = new Set(existingDays.map((d) => d.day_number))
-
-  // ── Derive out-of-range day_numbers from persisted .date values ───────────
-  // A row is "out of range" when its stored date falls outside the current
-  // trip window, regardless of its sequential day_number position.
-  const outOfRangeDayNumbers = findOutOfRangeDayNumbers(
-    existingDays,
-    startDate,
-    endDate,
-  )
-
-  // ── Create only the missing day_number rows ───────────────────────────────
-  const createdDayNumbers: number[] = []
-
-  for (let dayNum = 1; dayNum <= targetDayCount; dayNum++) {
-    if (existingDayNumbers.has(dayNum)) continue
-
-    const date = addDaysISO(startDate, dayNum - 1)
-    const day: PersistedDay = {
-      id: generateId(),
-      trip_id: tripId,
-      format_version: FORMAT_VERSION,
-      date,
-      day_number: dayNum,
-      body: '',
+  if (!startDate || !endDate || endDate < startDate) {
+    return {
+      changed: false,
+      createdDayNumbers: [],
+      outOfRangeDayNumbers: [],
     }
-
-    await repo.create(day)
-    createdDayNumbers.push(dayNum)
   }
 
-  return { createdDayNumbers, outOfRangeDayNumbers }
+  const days = await repo.findByTripId(tripId)
+  const content = await repo.findContent(tripId)
+  const plan = planDays(
+    { tripId, days, content, startDate, endDate },
+    generateId,
+  )
+  const changed = !isEmptyPlan(plan)
+  if (changed) {
+    const trip = { start_date: startDate, end_date: endDate }
+    await repo.saveDays(tripId, { trip, days }, plan)
+  }
+
+  const changedDays = new Map(plan.change.map((day) => [day.id, day]))
+  const kept = days
+    .filter((day) => !plan.removeIds.includes(day.id))
+    .map((day) => changedDays.get(day.id) ?? day)
+  return {
+    changed,
+    createdDayNumbers: plan.create.map((day) => day.day_number),
+    outOfRangeDayNumbers: findOutOfRangeDayNumbers(kept, startDate, endDate),
+  }
 }

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { unzipSync } from 'fflate'
 import {
   exportToZip,
@@ -83,7 +83,13 @@ describe('downloadZip', () => {
   let mockAppendChild: ReturnType<typeof vi.fn>
   let mockRemoveChild: ReturnType<typeof vi.fn>
 
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
   beforeEach(() => {
+    vi.useFakeTimers()
     mockAnchor = { href: '', download: '', click: vi.fn() }
     mockCreateElement = vi.fn().mockReturnValue(mockAnchor)
     mockAppendChild = vi.fn().mockReturnValue(mockAnchor)
@@ -121,10 +127,13 @@ describe('downloadZip', () => {
     expect(mockAnchor.download).toBe('export.zip')
   })
 
-  it('revokes the object URL after click', () => {
+  it('keeps the URL for the download prompt for 40 seconds', () => {
     const blob = new Blob(['test'], { type: 'application/zip' })
     downloadZip(blob, 'japan-2026.zip')
 
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock-url')
+    vi.advanceTimersByTime(39_999)
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:mock-url')
   })
 })

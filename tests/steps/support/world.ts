@@ -8,6 +8,7 @@ import {
 import type { FullTrip } from '@/domains/trip/models/persisted'
 import {
   installSeededDb,
+  stayOnFirstPage,
   readSeededTables,
   type SeedData,
   type SeedTables,
@@ -30,6 +31,7 @@ export class TrKipWorld extends World {
     this.browser = await chromium.launch()
     this.context = await this.browser.newContext()
     this.page = await this.context.newPage()
+    await stayOnFirstPage(this.page)
   }
 
   async closeBrowser(): Promise<void> {

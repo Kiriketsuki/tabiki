@@ -1,4 +1,8 @@
 import { BaseRepository } from '@/shared/db/BaseRepository'
+import {
+  cleanAttachments,
+  withAttachmentAccess,
+} from '@/domains/booking/services/attachment-cleanup'
 import type { SqliteAdapterRow } from '@/shared/db/SqliteAdapter'
 import type {
   PersistedTrip,
@@ -24,6 +28,11 @@ import { isBudgetCategory } from '@/domains/budget/models/budget-types'
 
 export class TripRepository extends BaseRepository<PersistedTrip> {
   readonly tableName = 'trips'
+
+  override async delete(id: string) {
+    await withAttachmentAccess(() => super.delete(id))
+    await cleanAttachments(this.db)
+  }
 
   toRow(entity: PersistedTrip): Record<string, unknown> {
     return tripToRow(entity)
