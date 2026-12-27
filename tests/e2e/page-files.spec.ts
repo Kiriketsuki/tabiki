@@ -138,3 +138,18 @@ test('the offline copy controls the first visit', async ({ page, context }) => {
   await tapImport(page)
   await expect(importPage(page)).toBeVisible()
 })
+
+test('a page change does not wait for an animation frame', async ({ page }) => {
+  await openApp(page)
+  // A busy phone can draw no frame for seconds.
+  await page.evaluate(() => {
+    window.requestAnimationFrame = () => 0
+  })
+
+  await tapImport(page)
+  await expect(importPage(page)).toBeVisible()
+  await page.getByRole('link', { name: 'Settings' }).tap()
+  await expect(page.getByRole('button', { name: 'Dark' })).toBeVisible()
+  await page.getByRole('link', { name: 'Trips' }).tap()
+  await expect(page.getByText('Your trips', { exact: true })).toBeVisible()
+})

@@ -1,3 +1,5 @@
+import { reverseMapBookingBudget } from '@/domains/budget/mappers/booking-budget'
+import type { PersistedBookingBudgetOverride } from '@/domains/budget/models/persisted'
 import type {
   Booking,
   BookingAttachment,
@@ -14,9 +16,11 @@ export function mapBooking(
   tripSlug: string,
   now: string,
 ): PersistedBooking {
-  const { item_ids, attachments, trip_id: _tripId, ...rest } = booking
+  // The budget choice has a table of its own.
+  const { item_ids, attachments, budget, trip_id: _tripId, ...rest } = booking
   void item_ids
   void attachments
+  void budget
   void _tripId
   return {
     ...rest,
@@ -71,13 +75,17 @@ export function reverseMapBooking(
   booking: PersistedBookingEntity,
   links: readonly PersistedBookingItemLink[],
   attachments: readonly PersistedBookingAttachment[],
+  budgetChoice?: PersistedBookingBudgetOverride,
 ): Booking {
   const itemIds = links.map((link) => link.item_id)
   const bookingAttachments = attachments.map(
     ({ booking_id: _bookingId, ...attachment }) => attachment,
   )
-  const { trip_id: _tripId, ...rest } = booking
+  // An older version of the app saved the choice of a file as an unknown field.
+  // Only the table counts, so that old copy stays out.
+  const { trip_id: _tripId, budget: _budget, ...rest } = booking
   void _tripId
+  void _budget
 
   return {
     ...rest,
@@ -95,6 +103,7 @@ export function reverseMapBooking(
     details: booking.details,
     item_ids: itemIds.length > 0 ? itemIds : undefined,
     attachments: bookingAttachments.length > 0 ? bookingAttachments : undefined,
+    ...(budgetChoice ? { budget: reverseMapBookingBudget(budgetChoice) } : {}),
     created_at: booking.created_at,
     updated_at: booking.updated_at,
   }
