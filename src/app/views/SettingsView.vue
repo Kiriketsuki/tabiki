@@ -61,6 +61,7 @@ async function keepTrips() {
 const message = ref('')
 const error = ref('')
 const skipped = ref<string[]>([])
+const otherLinks = ref<string[]>([])
 const testDay = useTestDayStore()
 /** The last backup or restore stopped because of a test day. */
 const isTestDayOpen = ref(false)
@@ -77,6 +78,7 @@ async function backUp() {
   busy.value = 'save'
   skippedTrips.value = []
   skipped.value = []
+  otherLinks.value = []
   error.value = message.value = ''
   isTestDayOpen.value = false
   try {
@@ -136,6 +138,7 @@ async function restore() {
   busy.value = 'restore'
   skippedTrips.value = []
   skipped.value = []
+  otherLinks.value = []
   error.value = message.value = ''
   isTestDayOpen.value = false
   try {
@@ -143,6 +146,7 @@ async function restore() {
       new Uint8Array(await file.arrayBuffer()),
       ask,
       (name) => skipped.value.push(name),
+      (name) => otherLinks.value.push(name),
     )
     if (count === 'identical') {
       message.value = 'Your trips already match this backup.'
@@ -249,8 +253,10 @@ const guidedPlanningOptions = [
     <section class="settings__section" aria-labelledby="backup-title">
       <h2 id="backup-title" class="settings__section-title">Backup</h2>
       <p class="settings__hint">
-        Save all trips, bookings, budgets and files in one ZIP file. Keep it
-        private.
+        Save all trips, bookings, budgets and files in one ZIP file. It also
+        holds your booking codes, the links that you shared and the email
+        address of your sign-in. A person with the file can open your shared
+        trips, also later versions, until you stop the link. Keep it private.
       </p>
       <div class="settings__backup">
         <button :disabled="!db || !!busy || wiping" @click="backUp">
@@ -299,6 +305,13 @@ const guidedPlanningOptions = [
         Tabiki could not copy these files.
         <ul>
           <li v-for="(name, index) in skipped" :key="index">{{ name }}</li>
+        </ul>
+      </div>
+      <div v-if="otherLinks.length" role="alert" class="settings__skipped">
+        These trips already have a link on this device. Tabiki kept it, and the
+        link in the backup did not come back.
+        <ul>
+          <li v-for="(name, index) in otherLinks" :key="index">{{ name }}</li>
         </ul>
       </div>
       <p aria-live="polite" :role="message ? 'status' : undefined">
