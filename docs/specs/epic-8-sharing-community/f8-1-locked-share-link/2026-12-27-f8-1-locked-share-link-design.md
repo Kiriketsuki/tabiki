@@ -112,7 +112,7 @@ The app uses AES-256-GCM from the browser's own Web Crypto. It adds no crypto li
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
 | Server                              | Share id, sizes, number of file parts, times of publishing and reading, network addresses, hash of the planner key | Trip name, dates, places, file names, the key |
 | Chat app with end-to-end encryption | That a message exists                                                                                              | The link                                      |
-| Chat app without it                 | The full link. Its operator can open the trip                                                                      | Nothing is hidden from it                     |
+| Chat app without it                 | The full link. Its operator can open the trip                                                                      | Nothing. It can see everything                |
 | Link preview                        | A general Tabiki page with no trip name, because it asks the server for `/s`                                       | The trip                                      |
 | Map and place services              | The map area that a viewer looks at, as in the app today                                                           | The link and the rest of the trip             |
 
@@ -213,7 +213,7 @@ The app builds the shared copy from a fixed list of fields. It drops every field
 | Content                                                                                | Default | Switch            |
 | -------------------------------------------------------------------------------------- | ------- | ----------------- |
 | Trip name, dates, destinations, day titles, trip and day notes                         | Shared  | None              |
-| Stops: name, time, place, address, category and whether it is booked                   | Shared  | None              |
+| Stops: name, time, place, address, category and booking mark                           | Shared  | None              |
 | Map pins                                                                               | Shared  | None              |
 | Bookings: name, type, provider, status, dates, times, address, terminal, flight number | Shared  | None              |
 | Booking codes, seats, booking notes, special instructions and custom booking fields    | Off     | **Booking codes** |
@@ -283,7 +283,7 @@ Two facts in the code shape the viewer side:
 - **Ids are global.** Items, bookings and attachments use the id from the file as the primary key, and the trip id is its slug. The planner's own trip and its shared copy then collide on one phone. The viewer app gives the slug and all these ids a prefix from the share id. It also updates the links between them.
 - **Attachments are not in the export.** The export holds only the file path. Sharing reads the bytes through `AttachmentService` and writes them on the other phone. That service uses `createWritable`, which Safari has [since version 26](https://developer.mozilla.org/en-US/docs/Web/API/FileSystemFileHandle/createWritable#browser_compatibility). Step 8 tests this on an iPhone.
 
-A followed trip is read-only. The check sits in the code that writes trips, not only in the buttons.
+A viewer cannot edit a followed trip. The check sits in the code that writes trips, not only in the buttons.
 
 ## 7. Order of work
 
@@ -294,10 +294,10 @@ Each step is one pull request. Each test comes first and fails first.
 | 0    | Issue #7: the app is online at its final address          | A request to `/` and to `/s` returns the three headers from `vite.config.ts`                                                                          |
 | 1    | Lock and unlock                                           | A round trip works. A wrong key, a changed byte, a swapped part and a wrong version number all fail                                                   |
 | 2    | Shared copy with the three switches                       | The Portugal sample trip gives the right fields for each switch. An unknown field is gone. The locked bytes hold no readable trip text                |
-| 3    | Server with make, publish, read and stop                  | Wrong publish code, wrong planner key, too large and old version are refused. An unknown id stores nothing                                            |
+| 3    | Server with make, publish, read and stop                  | The server refuses a wrong publish code, a wrong planner key, a share that is too large and an old version. An unknown id stores nothing              |
 | 4    | Share screen and **Publish changes**                      | The planner publishes the sample trip and gets a link. A lost signal leaves the old version in place                                                  |
 | 5    | Open a link, read-only                                    | A second browser opens the link and shows the trip. The planner's own browser can open it too. No edit is possible                                    |
-| 6    | Updates and no signal                                     | A change reaches the second browser. The trip still opens with the network off. A lower version is refused                                            |
+| 6    | Updates and no signal                                     | A change reaches the second browser. The trip still opens with the network off. The app refuses a lower version                                       |
 | 7    | **Stop sharing**, **New link** and the end after 365 days | The stopped copy disappears from the second browser. An ended copy stays. A test clock runs the 365 days                                              |
 | 8    | Attachments                                               | A 25 MB file arrives with the same bytes. A broken upload continues. A cleared file is not on the server                                              |
 | 9    | New phone, after issue #5                                 | A restored backup publishes the next version. An older backup gets the question before it replaces a newer version. A `.trkip` export holds no secret |
