@@ -31,8 +31,8 @@ export interface PersistedDestination {
   readonly id: string
   readonly trip_id: string
   readonly name: string
-  readonly lat: number
-  readonly lng: number
+  readonly lat?: number
+  readonly lng?: number
   readonly country?: string
   readonly sort_order: number
   readonly [key: string]: unknown

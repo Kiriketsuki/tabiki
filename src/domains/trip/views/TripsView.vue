@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isPoint, type Point } from '@/shared/point'
 import { prefersReducedMotion } from '@/shared/motion'
 import { computed, inject, onMounted, ref, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
@@ -35,10 +36,9 @@ const activeFilters = ref<{ continents: string[]; tags: string[] }>({
   tags: [],
 })
 
-function continentFromLatLng(lat: number | null, lng: number | null): string {
-  if (lat === null || lng === null || Number.isNaN(lat) || Number.isNaN(lng)) {
-    return 'No place yet'
-  }
+function continentOf(point: Point | undefined): string {
+  if (!point) return 'No place yet'
+  const { lat, lng } = point
   // Very coarse continent mapping — acceptable for filter buckets only.
   if (lng >= -20 && lng <= 60 && lat >= 35 && lat <= 72) return 'Europe'
   if (lng >= 60 && lng <= 180 && lat >= 0 && lat <= 80) return 'Asia'
@@ -78,11 +78,7 @@ onMounted(async () => {
 const tripRows = computed(() => {
   return trips.value.map((trip) => {
     const dests = destinationsByTrip.value[trip.id] ?? []
-    const first = dests[0]
-    const continent = continentFromLatLng(
-      first?.lat ?? null,
-      first?.lng ?? null,
-    )
+    const continent = continentOf(dests.find(isPoint))
     const tags = tagsByTrip.value[trip.id] ?? []
     return { trip, continent, tags }
   })
@@ -129,7 +125,7 @@ const pinPositions = computed(() => {
   for (const row of tripRows.value) {
     const dests = destinationsByTrip.value[row.trip.id] ?? []
     for (const d of dests) {
-      if (Number.isFinite(d.lat) && Number.isFinite(d.lng)) {
+      if (isPoint(d)) {
         items.push({
           tripId: row.trip.id,
           name: row.trip.name,

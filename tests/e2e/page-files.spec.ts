@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { isMobile } from '@test/helpers/is-mobile'
 
 // A new version removes the page files of the old version from the server. These
 // tests take the files away and tap like a person on a phone.
@@ -9,7 +10,7 @@ const notice = 'This page did not open. Check your signal, then try again.'
 test.use({
   viewport: { width: 390, height: 664 },
   hasTouch: true,
-  isMobile: true,
+  isMobile,
 })
 
 /** Waits until the database is open, because its files also come from the server. */

@@ -1,7 +1,6 @@
 import type { SavedMap } from '@/domains/map/services/saved-map'
 import { formatDistanceM, haversineKm } from '@/domains/map/utils/geo'
-import { pointOf } from './time-zones'
-import type { Point } from './time-zones'
+import { pointOf, type Point } from '@/shared/point'
 
 /** The box has this height from the start, so that nothing below it jumps. */
 export const SMALL_MAP_HEIGHT = 130

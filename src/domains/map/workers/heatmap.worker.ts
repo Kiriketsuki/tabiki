@@ -1,3 +1,4 @@
+import { isPoint } from '@/shared/point'
 import type { FeatureCollection, Point } from 'geojson'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
@@ -84,10 +85,6 @@ const EARTH_RADIUS_METERS = 6_378_137
 const DEFAULT_CELL_SIZE_METERS = 1_000
 const DEFAULT_KERNEL_RADIUS_METERS = 2_400
 
-function isFiniteCoordinate(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value)
-}
-
 function isHeatmapWorkerMessage(
   value: unknown,
 ): value is HeatmapComputeRequest {
@@ -138,17 +135,11 @@ function getKernelWeight(distanceMeters: number, radiusMeters: number): number {
 }
 
 function hasItemCoordinates(item: PersistedItem): boolean {
-  return (
-    isFiniteCoordinate(item.location?.lat) &&
-    isFiniteCoordinate(item.location?.lng)
-  )
+  return isPoint(item.location)
 }
 
 function hasPinCoordinates(pin: PersistedPin): boolean {
-  return (
-    isFiniteCoordinate(pin.location?.lat) &&
-    isFiniteCoordinate(pin.location?.lng)
-  )
+  return isPoint(pin.location)
 }
 
 function mapDays(
