@@ -81,6 +81,8 @@ const props = withDefaults(
     pinDropActive?: boolean
     guidedDropEnabled?: boolean
     showFirstRunOverlay?: boolean
+    /** The stop that opens by itself, such as after a tap on the Today map. */
+    focusItemId?: string | null
   }>(),
   {
     tripId: null,
@@ -95,6 +97,7 @@ const props = withDefaults(
     pinDropActive: false,
     guidedDropEnabled: false,
     showFirstRunOverlay: false,
+    focusItemId: null,
   },
 )
 
@@ -433,6 +436,23 @@ function handleMapReady(map: MapLibreMap): void {
   map.on('click', handleMapTap)
   map.on('idle', liftDestinationMarkers)
 }
+
+// ------- the stop from the address -------
+
+// A person can close the card, so each stop opens only once.
+let focusedItemId: string | null = null
+watch(
+  [() => props.focusItemId, mapInstance, () => context.items],
+  ([itemId, map, items]) => {
+    if (!itemId || !map || itemId === focusedItemId) return
+    const item = items.find((candidate) => candidate.id === itemId)
+    const { lat, lng } = item?.location ?? {}
+    if (!item || lat === undefined || lng === undefined) return
+    focusedItemId = itemId
+    showItemCard(item, dayMap.value.get(item.day_id) ?? null)
+    void flyToSight({ lat, lng })
+  },
+)
 
 // ------- pin-drop mode -------
 
