@@ -13,8 +13,8 @@ vi.mock('wa-sqlite/dist/wa-sqlite-async.mjs', () => ({
   default: vi.fn(),
 }))
 
-vi.mock('@/shared/db/vfs/IDBMinimalVFS.js', () => ({
-  IDBMinimalVFS: vi.fn(),
+vi.mock('@/shared/db/vfs/IDBAtomicVFS.js', () => ({
+  IDBAtomicVFS: vi.fn(),
 }))
 
 // ---- Shared mock sqlite3 handle -----------------------------------------
@@ -45,8 +45,8 @@ describe('SqliteAdapter', () => {
     const waFactory = await import('wa-sqlite/dist/wa-sqlite-async.mjs')
     vi.mocked(waFactory.default).mockResolvedValue({})
 
-    const { IDBMinimalVFS } = await import('@/shared/db/vfs/IDBMinimalVFS.js')
-    vi.mocked(IDBMinimalVFS).mockImplementation(() => ({}) as never)
+    const { IDBAtomicVFS } = await import('@/shared/db/vfs/IDBAtomicVFS.js')
+    vi.mocked(IDBAtomicVFS).mockImplementation(() => ({}) as never)
   })
 
   // ---- init() -----------------------------------------------------------

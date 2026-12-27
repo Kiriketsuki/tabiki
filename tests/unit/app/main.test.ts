@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 // Mock Vue and dependencies before importing main
 const mockApp = {
   use: vi.fn().mockReturnThis(),
+  provide: vi.fn().mockReturnThis(),
   mount: vi.fn(),
 }
 

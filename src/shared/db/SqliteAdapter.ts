@@ -5,7 +5,7 @@
  *   - execute()       parameterized query → rows
  *   - executeBatch()  multiple statements in a single transaction
  *   - getDatabase()   raw db handle (migration runner only)
- *   - init()          initializes wa-sqlite with IDBBatchAtomicVFS
+ *   - init()          initializes wa-sqlite with IDBAtomicVFS
  *
  * Security note: ALL queries MUST be parameterized. String interpolation
  * into SQL is forbidden — pass values through the `params` argument only.
@@ -15,7 +15,7 @@ import type { InjectionKey } from 'vue'
 
 // ---- wa-sqlite dynamic imports ----------------------------------------
 // These are loaded lazily so the adapter can be unit-tested without WASM.
-// IDBBatchAtomicVFS uses IndexedDB — works on the main thread without workers.
+// IDBAtomicVFS uses IndexedDB. It works on the main thread without workers.
 
 export type SqliteAdapterRow = Record<string, unknown>
 
@@ -31,6 +31,9 @@ export interface ISqliteAdapter {
 // Vue injection key — allows provide/inject in the component tree
 export const SQLITE_ADAPTER_KEY: InjectionKey<ISqliteAdapter> =
   Symbol('SqliteAdapter')
+
+// A new name. The old store, trkip-vfs, can hold damaged keys.
+const IDB_NAME = 'tabiki-vfs'
 
 // ---- SqliteAdapter implementation -------------------------------------
 
@@ -54,17 +57,17 @@ export class SqliteAdapter implements ISqliteAdapter {
 
     // Dynamic imports keep the WASM bundle out of the main chunk and allow
     // unit tests to substitute a mock before init() is called.
-    const [SQLite, { default: SQLiteESMFactory }, { IDBMinimalVFS }] =
+    const [SQLite, { default: SQLiteESMFactory }, { IDBAtomicVFS }] =
       await Promise.all([
         import('wa-sqlite'),
         import('wa-sqlite/dist/wa-sqlite-async.mjs'),
-        import('@/shared/db/vfs/IDBMinimalVFS.js'),
+        import('@/shared/db/vfs/IDBAtomicVFS.js'),
       ])
 
     const module = await SQLiteESMFactory()
     this.#sqlite3 = SQLite.Factory(module)
 
-    const vfs = new IDBMinimalVFS('trkip-vfs')
+    const vfs = new IDBAtomicVFS(IDB_NAME)
     await this.#sqlite3.vfs_register(vfs, true)
 
     this.#db = await this.#sqlite3.open_v2('trkip.db')

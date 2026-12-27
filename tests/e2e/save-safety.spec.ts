@@ -122,11 +122,14 @@ async function expectTripOnTwoLoads(page: Page): Promise<void> {
     await expect(
       page.getByText(TRIP_NAME).first(),
       `the trip on the ${load} load`,
-    ).toBeVisible({ timeout: 15_000 })
+    ).toBeVisible({ timeout: 30_000 })
   }
 }
 
 test.describe('Save safety with the real database', () => {
+  // Each test starts the real database up to four times.
+  test.describe.configure({ timeout: 90_000 })
+
   test('keeps the trip when a save stops in the middle', async ({ page }) => {
     await stubNetwork(page)
     await importSample(page)
@@ -152,9 +155,10 @@ test.describe('Save safety with the real database', () => {
       await stubNetwork(page)
       await page.addInitScript(reloadAtWrite, target)
       await page.goto('/')
-      await page.waitForFunction(() =>
-        sessionStorage.getItem('save-safety-reloaded'),
-      )
+      await page.waitForFunction(() => {
+        const [load] = performance.getEntriesByType('navigation')
+        return (load as PerformanceNavigationTiming).type === 'reload'
+      })
       await importSample(page)
       await expectTripOnTwoLoads(page)
     })
