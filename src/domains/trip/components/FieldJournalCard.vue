@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { format, parseISO } from 'date-fns'
 import { isFollowedTripId } from '@/domains/sharing/models/followed-trip'
+import { TRIP_ACTIONS_KEY } from '@/domains/trip-data/injection-keys'
 import { prefersReducedMotion } from '@/shared/motion'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton, PaperMessage, PaperRow } from '@/shared/ui/paper'
@@ -28,6 +29,7 @@ const emit = defineEmits<{
   reveal: [tripId: string]
 }>()
 
+const actions = inject(TRIP_ACTIONS_KEY)
 const continents = defineModel<string[]>('continents', { required: true })
 const tags = defineModel<string[]>('tags', { required: true })
 const places = computed(() =>
@@ -182,11 +184,23 @@ defineExpose({ reveal })
       </li>
       <li v-if="!filtered.length">
         <PaperMessage kind="empty">
-          {{
-            rows.length === 0
-              ? 'No trips yet. Tap the + button to start or import one.'
-              : 'No trips match these filters.'
-          }}
+          <template #default>{{
+            rows.length ? 'No trips match these filters.' : 'No trips yet.'
+          }}</template>
+          <template v-if="!rows.length && actions" #action>
+            <div class="field-journal__actions">
+              <PaperButton
+                kind="primary"
+                aria-haspopup="dialog"
+                @click="actions.newTrip"
+              >
+                New trip
+              </PaperButton>
+              <RouterLink class="paper-button" :to="actions.importPage"
+                >Import</RouterLink
+              >
+            </div>
+          </template>
         </PaperMessage>
       </li>
     </ul>
@@ -206,10 +220,15 @@ defineExpose({ reveal })
   max-width: 100%;
 }
 
+.field-journal__actions,
 .field-journal__chips {
   display: flex;
   flex-wrap: wrap;
   gap: var(--paper-gap);
+}
+
+.field-journal__actions a {
+  text-decoration: none;
 }
 
 .field-journal__chips button {

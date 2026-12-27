@@ -63,85 +63,35 @@ describe('DayCardCollapsed', () => {
     expect(wrapper.emitted('toggle')).toHaveLength(1)
   })
 
-  it('renders the mini timeline bar container', () => {
+  it('shows the date in words, the name and the first time', () => {
     const wrapper = mount(DayCardCollapsed, {
-      props: { day: makeDay(), items: [] },
+      props: {
+        day: makeDay({ title: 'Castle and aquarium' }),
+        items: [
+          makeItem({ id: 'none' }),
+          makeItem({ id: 'late', time_start: '14:00' }),
+          makeItem({ id: 'early', time_start: '09:00', sort_order: 1 }),
+        ],
+      },
     })
-    const bar = wrapper.find('.rounded-full.bg-surface')
-    expect(bar.exists()).toBe(true)
+    expect(wrapper.text()).toContain('Wed 1 Apr')
+    expect(wrapper.get('.tabiki-hand').text()).toBe('Castle and aquarium')
+    expect(wrapper.text()).toContain('09:00')
+    expect(wrapper.text()).not.toContain('14:00')
   })
 
-  it('renders solid fallback bar when items have no time_start', () => {
-    const items = [makeItem({ time_start: undefined })]
+  it('leaves out a time that nobody planned', () => {
     const wrapper = mount(DayCardCollapsed, {
-      props: { day: makeDay(), items },
+      props: { day: makeDay(), items: [makeItem()] },
     })
-    const fallback = wrapper.find('.bg-border.rounded-full')
-    expect(fallback.exists()).toBe(true)
+    expect(wrapper.text()).not.toContain(':')
   })
 
-  it('clamps marginLeft to 0 for overlapping items', () => {
-    const items = [
-      makeItem({
-        id: 'i1',
-        time_start: '09:00',
-        duration: 120,
-        type: 'activity',
-        sort_order: 0,
-      }),
-      makeItem({
-        id: 'i2',
-        time_start: '10:00',
-        duration: 120,
-        type: 'activity',
-        sort_order: 1,
-      }),
-    ]
+  it('marks today and says that the day is closed', () => {
     const wrapper = mount(DayCardCollapsed, {
-      props: { day: makeDay(), items },
+      props: { day: makeDay(), items: [], isToday: true },
     })
-    const segments = wrapper.findAll('.min-w-\\[2px\\]')
-    expect(segments.length).toBe(2)
-    for (const seg of segments) {
-      const style = seg.attributes('style') ?? ''
-      const match = style.match(/margin-left:\s*([-\d.]+)/)
-      const ml = match ? parseFloat(match[1]) : 0
-      expect(ml).toBeGreaterThanOrEqual(0)
-    }
-  })
-
-  it('renders timeline segments when items have time_start', () => {
-    const items = [
-      makeItem({
-        id: 'i1',
-        time_start: '09:00',
-        duration: 60,
-        type: 'transport',
-      }),
-      makeItem({
-        id: 'i2',
-        time_start: '14:00',
-        duration: 120,
-        type: 'activity',
-        sort_order: 1,
-      }),
-    ]
-    const wrapper = mount(DayCardCollapsed, {
-      props: { day: makeDay(), items },
-    })
-    const fallback = wrapper.find('.bg-border.rounded-full')
-    expect(fallback.exists()).toBe(false)
-    const segments = wrapper.findAll('.min-w-\\[2px\\]')
-    expect(segments.length).toBe(2)
-  })
-
-  it('uses project token classes for the card surface', () => {
-    const wrapper = mount(DayCardCollapsed, {
-      props: { day: makeDay(), items: [] },
-    })
-
-    expect(wrapper.classes()).toEqual(
-      expect.arrayContaining(['rounded-card', 'border-border', 'bg-card']),
-    )
+    expect(wrapper.attributes('aria-current')).toBe('date')
+    expect(wrapper.attributes('aria-expanded')).toBe('false')
   })
 })

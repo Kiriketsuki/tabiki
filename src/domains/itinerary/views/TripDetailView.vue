@@ -30,6 +30,10 @@ import {
 import { clock, phoneTimeZone } from '@/shared/clock'
 import { logger } from '@/shared/logger'
 import { findToday } from '@/domains/today/time-zones'
+import { findNextStop } from '@/domains/today/next-stop'
+import { useNow } from '@/domains/today/composables/use-now'
+import { PaperMessage } from '@/shared/ui/paper'
+import { tripDatesWords } from '@/domains/itinerary/utils/date-words'
 import {
   changeTrip,
   type TripHead,
@@ -48,7 +52,6 @@ import { useTripViewportStore } from '@/domains/itinerary/stores/trip-viewport-s
 import { useRouteLayerStore } from '@/domains/route/stores/route-layer-store'
 import { usePinDropStore } from '@/domains/map/stores/use-pin-drop-store'
 import { usePinStore } from '@/domains/map/stores/use-pin-store'
-import type { MapCorner } from '@/domains/map/stores/use-map-core'
 import TripMapSave from '@/domains/map/components/TripMapSave.vue'
 import TripMapSurface from '@/domains/map/components/TripMapSurface.vue'
 import UnscheduledChip from '../components/UnscheduledChip.vue'
@@ -270,10 +273,9 @@ function openBooking(bookingId: string): void {
   })
 }
 
-const rootEl = ref<HTMLElement | null>(null)
-
-// The sheet lives above the tab bar, so the window is taller than its space.
-const viewportHeight = () => rootEl.value?.clientHeight || window.innerHeight
+// The map and the sheet share the space between the title and the tab bar.
+const stageEl = ref<HTMLElement | null>(null)
+const viewportHeight = () => stageEl.value?.clientHeight || window.innerHeight
 
 const sheetBucket = ref<SheetDetent>(preferences.getSheetDetent(slug))
 const sheetRestingPx = ref<number>(
@@ -286,7 +288,16 @@ const persistSheetBucket = (next: SheetDetent) => {
 }
 
 let measuredViewHeight = 0
-let rootResizeObserver: ResizeObserver | null = null
+/** The next stop of today needs this height until a person moves the sheet. */
+let smallestSheetPx = 0
+const fitNextStop = () => {
+  sheetRestingPx.value = Math.min(
+    viewportHeight(),
+    Math.max(sheetRestingPx.value, smallestSheetPx),
+  )
+}
+
+let stageResizeObserver: ResizeObserver | null = null
 
 // Keeps the share of the screen that the user chose when the phone rotates.
 const refitSheet = () => {
@@ -306,6 +317,7 @@ const refitSheet = () => {
     }
   }
   measuredViewHeight = nextHeight
+  if (sheetBucket.value === 'half') fitNextStop()
 }
 
 onMounted(() => {
@@ -314,33 +326,14 @@ onMounted(() => {
     sheetBucket.value,
     measuredViewHeight,
   )
-  if (!rootEl.value || typeof ResizeObserver === 'undefined') return
-  rootResizeObserver = new ResizeObserver(refitSheet)
-  rootResizeObserver.observe(rootEl.value)
+  if (!stageEl.value || typeof ResizeObserver === 'undefined') return
+  stageResizeObserver = new ResizeObserver(refitSheet)
+  stageResizeObserver.observe(stageEl.value)
 })
 
-onUnmounted(() => rootResizeObserver?.disconnect())
+onUnmounted(() => stageResizeObserver?.disconnect())
 
 // ------- map cards -------
-
-const bannerRef = ref<HTMLElement | null>(null)
-const bannerCorner = ref<MapCorner | null>(null)
-
-// A long trip name wraps, so the banner has no fixed height.
-watch(bannerRef, (banner, _previous, onCleanup) => {
-  if (!banner) return
-  const measure = () => {
-    bannerCorner.value = {
-      rightPx: banner.offsetLeft + banner.offsetWidth,
-      bottomPx: banner.offsetTop + banner.offsetHeight,
-    }
-  }
-  measure()
-  if (typeof ResizeObserver === 'undefined') return
-  const observer = new ResizeObserver(measure)
-  observer.observe(banner)
-  onCleanup(() => observer.disconnect())
-})
 
 const offline = ref<InstanceType<typeof TripMapSave> | null>(null)
 const paper = ref(false)
@@ -368,6 +361,7 @@ const handleCardOpenChange = (isOpen: boolean) => {
 
 // A person who moves the sheet wants that height, not the one from before.
 const keepChosenSheetHeight = () => {
+  smallestSheetPx = 0
   sheetBeforeCard = null
   if (sheetBucket.value !== 'peek') mapSurfaceRef.value?.closeCards?.()
 }
@@ -383,6 +377,13 @@ const todayId = computed<string | null>(() => {
   const trip = { days, items, destinations }
   return findToday(trip, clock.now(), phoneTimeZone())?.id ?? null
 })
+
+const now = useNow()
+const nextItemId = computed(() =>
+  context.fullTrip
+    ? findNextStop(context.fullTrip, now.value, phoneTimeZone()).next?.item?.id
+    : undefined,
+)
 
 const focusItemId = computed(() =>
   typeof route.query.stop === 'string' ? route.query.stop : null,
@@ -402,6 +403,15 @@ watch(openDayId, (dayId) => {
     setSheetBucket('half')
   }
 })
+
+// The next stop must be in sight on a small phone. The stored height stays.
+const raiseSheet = (planPx: number) => {
+  const { value: sheet } = sheetEl
+  const { value: page } = sheetBodyRef
+  if (!sheet || !page || sheetBucket.value !== 'half') return
+  smallestSheetPx = sheet.offsetHeight - page.clientHeight + planPx
+  fitNextStop()
+}
 
 // The day filter sits between the sheet and the chip for unscheduled places.
 const DAY_FILTER_SPACE_PX = 72
@@ -468,14 +478,9 @@ const isDragging = computed(() => dragStartY.value != null)
 
 const tripTitle = computed(() => context.trip?.name ?? slug)
 
-const tripRangeLabel = computed(() => {
-  const start = context.trip?.start_date
-  const end = context.trip?.end_date
-  if (!start) return ''
-  if (!end) return start
-  if (end === start) return start
-  return `${start} → ${end}`
-})
+const tripRangeLabel = computed(() =>
+  tripDatesWords(context.trip?.start_date, context.trip?.end_date),
+)
 
 const doubleDates = computed(() => findDoubleDates(context.days))
 
@@ -947,100 +952,8 @@ const handleEditSubmit = async ({
 </script>
 
 <template>
-  <div ref="rootEl" class="trip-detail">
-    <!-- Full-viewport map -->
-    <TripMapSurface
-      v-if="
-        context.isLoaded &&
-        context.trip &&
-        (!context.fullTrip || offline?.map !== undefined)
-      "
-      ref="mapSurfaceRef"
-      class="trip-detail__map"
-      :trip-id="context.trip.id"
-      :saved-map="offline?.map"
-      :save-label="offline?.label"
-      :destinations="context.destinations"
-      :sheet-height-px="sheetHeightPx"
-      :covered-corner="bannerCorner"
-      :guided-drop-enabled="guidedDropEnabled"
-      :show-first-run-overlay="showFirstRunOverlay"
-      :focus-item-id="focusItemId"
-      :open-day-id="openDayId"
-      :pin-drop-active="pinDrop.active"
-      @open-save="offline?.open()"
-      @paper="paper = $event"
-      @pin-drop-destination="handlePinDropDestination"
-      @cancel-pin-drop="pinDrop.deactivate()"
-      @card-open-change="handleCardOpenChange"
-    />
-    <div
-      v-else-if="context.loading"
-      class="trip-detail__loading"
-      aria-live="polite"
-    >
-      Loading trip…
-    </div>
-    <div v-else-if="goneBecause" class="trip-detail__error" role="alert">
-      <template v-if="goneBecause === 'stopped'">
-        <h1 class="trip-detail__error-title">The planner stopped this link</h1>
-        <p>Ask the person who planned the trip for a new link.</p>
-      </template>
-      <template v-else>
-        <h1 class="trip-detail__error-title">
-          This trip is not on this phone any more
-        </h1>
-        <p>Open the link again to get the trip back.</p>
-      </template>
-      <RouterLink to="/" class="trip-detail__error-link">
-        See all trips
-      </RouterLink>
-    </div>
-    <div v-else-if="context.error" class="trip-detail__error" role="alert">
-      <h1 class="trip-detail__error-title">This trip did not open</h1>
-      <p>
-        {{ context.error }}. A link opens only a trip that is saved on this
-        device.
-      </p>
-      <RouterLink to="/" class="trip-detail__error-link">
-        See all trips
-      </RouterLink>
-    </div>
-    <div
-      v-if="pinDropError"
-      class="trip-detail__pin-drop-error"
-      role="alert"
-      aria-live="polite"
-    >
-      {{ pinDropError }}
-    </div>
-    <div
-      v-if="addDayError"
-      class="trip-detail__add-day-error"
-      role="alert"
-      aria-live="polite"
-    >
-      {{ addDayError }}
-    </div>
-    <div
-      v-if="scaffoldError"
-      class="trip-detail__follow-up-error"
-      role="alert"
-      aria-live="polite"
-    >
-      {{ scaffoldError }}
-    </div>
-    <div
-      v-if="assignPinError"
-      class="trip-detail__follow-up-error"
-      role="alert"
-      aria-live="polite"
-    >
-      {{ assignPinError }}
-    </div>
-
-    <!-- Parchment banner (top-left overlay) -->
-    <div v-if="context.trip" ref="bannerRef" class="trip-detail__banner">
+  <div class="trip-detail">
+    <div v-if="context.trip" class="trip-detail__banner">
       <header
         :class="{ 'trip-detail__banner--tappable': !context.readOnly }"
         :aria-label="context.readOnly ? undefined : `Edit ${tripTitle}`"
@@ -1050,11 +963,13 @@ const handleEditSubmit = async ({
         @keydown.enter="openEditModal"
         @keydown.space.prevent="openEditModal"
       >
-        <p class="trip-detail__banner-eyebrow">
-          {{ context.readOnly ? 'Shared with you' : 'Your trip' }}
+        <h1 class="trip-detail__banner-title tabiki-hand">
+          <bdi dir="auto">{{ tripTitle }}</bdi>
+        </h1>
+        <p v-if="context.readOnly" class="trip-detail__banner-eyebrow">
+          Shared with you
         </p>
-        <h1 class="trip-detail__banner-title">{{ tripTitle }}</h1>
-        <p v-if="tripRangeLabel" class="trip-detail__banner-range mono">
+        <p v-if="tripRangeLabel" class="trip-detail__banner-range">
           {{ tripRangeLabel }}
         </p>
       </header>
@@ -1067,147 +982,242 @@ const handleEditSubmit = async ({
       />
     </div>
 
-    <div
-      v-if="unscheduledPins.length > 0 && !isMapCardOpen"
-      class="trip-detail__unscheduled-chip"
-      :style="{ bottom: `${sheetHeightPx + 16 + dayFilterSpacePx}px` }"
+    <PaperMessage
+      v-if="pinDropError"
+      kind="alert"
+      class="trip-detail__message trip-detail__pin-drop-error"
     >
-      <UnscheduledChip
-        :count="unscheduledPins.length"
-        @click="handleOpenUnscheduled"
+      {{ pinDropError }}
+    </PaperMessage>
+    <PaperMessage
+      v-if="addDayError"
+      kind="alert"
+      class="trip-detail__message trip-detail__add-day-error"
+    >
+      {{ addDayError }}
+    </PaperMessage>
+    <PaperMessage
+      v-if="scaffoldError"
+      kind="alert"
+      class="trip-detail__message trip-detail__follow-up-error"
+    >
+      {{ scaffoldError }}
+    </PaperMessage>
+    <PaperMessage
+      v-if="assignPinError"
+      kind="alert"
+      class="trip-detail__message trip-detail__follow-up-error"
+    >
+      {{ assignPinError }}
+    </PaperMessage>
+
+    <div ref="stageEl" class="trip-detail__stage">
+      <!-- Full-viewport map -->
+      <TripMapSurface
+        v-if="
+          context.isLoaded &&
+          context.trip &&
+          (!context.fullTrip || offline?.map !== undefined)
+        "
+        ref="mapSurfaceRef"
+        class="trip-detail__map"
+        :trip-id="context.trip.id"
+        :saved-map="offline?.map"
+        :save-label="offline?.label"
+        :destinations="context.destinations"
+        :sheet-height-px="sheetHeightPx"
+        :guided-drop-enabled="guidedDropEnabled"
+        :show-first-run-overlay="showFirstRunOverlay"
+        :focus-item-id="focusItemId"
+        :open-day-id="openDayId"
+        :pin-drop-active="pinDrop.active"
+        @open-save="offline?.open()"
+        @paper="paper = $event"
+        @pin-drop-destination="handlePinDropDestination"
+        @cancel-pin-drop="pinDrop.deactivate()"
+        @card-open-change="handleCardOpenChange"
       />
-    </div>
-
-    <!-- Bottom sheet with free-drag + bucket restore -->
-    <section
-      v-if="context.trip"
-      ref="sheetEl"
-      class="trip-detail__sheet"
-      :class="[`trip-detail__sheet--${sheetBucket}`]"
-      :style="{
-        height: `${sheetHeightPx}px`,
-        transition: isDragging ? 'none' : undefined,
-      }"
-      role="region"
-      aria-label="Plan and bookings"
-    >
       <div
-        class="trip-detail__handle"
-        role="slider"
-        aria-orientation="vertical"
-        tabindex="0"
-        :aria-valuemin="0"
-        :aria-valuemax="100"
-        :aria-valuenow="sheetHeightRatio"
-        aria-label="Drag to change the height"
-        @pointerdown="onHandlePointerDown"
-        @keydown.arrow-up.prevent="
-          setSheetBucket(sheetBucket === 'peek' ? 'half' : 'full')
-        "
-        @keydown.arrow-down.prevent="
-          setSheetBucket(sheetBucket === 'full' ? 'half' : 'peek')
-        "
+        v-else-if="context.loading"
+        class="trip-detail__loading"
+        aria-live="polite"
       >
-        <span class="trip-detail__grip" aria-hidden="true" />
+        Loading trip…
+      </div>
+      <div v-else-if="goneBecause" class="trip-detail__error" role="alert">
+        <template v-if="goneBecause === 'stopped'">
+          <h1 class="trip-detail__error-title">
+            The planner stopped this link
+          </h1>
+          <p>Ask the person who planned the trip for a new link.</p>
+        </template>
+        <template v-else>
+          <h1 class="trip-detail__error-title">
+            This trip is not on this phone any more
+          </h1>
+          <p>Open the link again to get the trip back.</p>
+        </template>
+        <RouterLink to="/" class="trip-detail__error-link">
+          See all trips
+        </RouterLink>
+      </div>
+      <div v-else-if="context.error" class="trip-detail__error" role="alert">
+        <h1 class="trip-detail__error-title">This trip did not open</h1>
+        <p>
+          {{ context.error }}. A link opens only a trip that is saved on this
+          device.
+        </p>
+        <RouterLink to="/" class="trip-detail__error-link">
+          See all trips
+        </RouterLink>
+      </div>
+      <div
+        v-if="unscheduledPins.length > 0 && !isMapCardOpen"
+        class="trip-detail__unscheduled-chip"
+        :style="{ bottom: `${sheetHeightPx + 16 + dayFilterSpacePx}px` }"
+      >
+        <UnscheduledChip
+          :count="unscheduledPins.length"
+          @click="handleOpenUnscheduled"
+        />
       </div>
 
-      <nav
-        class="trip-detail__tabs"
-        role="tablist"
-        aria-label="Parts of the trip"
+      <!-- Bottom sheet with free-drag + bucket restore -->
+      <section
+        v-if="context.trip"
+        ref="sheetEl"
+        class="trip-detail__sheet"
+        :class="[`trip-detail__sheet--${sheetBucket}`]"
+        :style="{
+          height: `${sheetHeightPx}px`,
+          transition: isDragging ? 'none' : undefined,
+        }"
+        role="region"
+        aria-label="Plan and bookings"
       >
-        <button
-          v-for="tab in tabs"
-          :id="`sheet-tab-${tab}`"
-          :key="tab"
-          type="button"
-          role="tab"
-          :aria-selected="activeTab === tab"
-          :aria-controls="`sheet-panel-${tab}`"
-          :tabindex="activeTab === tab ? 0 : -1"
-          class="trip-detail__tab"
-          :class="{ 'trip-detail__tab--active': activeTab === tab }"
-          @click="setTab(tab)"
-        >
-          <FieldIcon
-            :name="
-              { plan: 'journal', bookings: 'booking', budget: 'budget' }[tab]
-            "
-          />
-          {{ tab }}
-        </button>
-      </nav>
-
-      <div
-        :id="`sheet-panel-${activeTab}`"
-        ref="sheetBodyRef"
-        class="trip-detail__body"
-        role="tabpanel"
-        :aria-labelledby="`sheet-tab-${activeTab}`"
-      >
-        <component
-          :is="TripShareRow"
-          v-if="
-            TripShareRow &&
-            db &&
-            context.fullTrip &&
-            !context.readOnly &&
-            activeTab === 'plan'
+        <div
+          class="trip-detail__handle"
+          role="slider"
+          aria-orientation="vertical"
+          tabindex="0"
+          :aria-valuemin="0"
+          :aria-valuemax="100"
+          :aria-valuenow="sheetHeightRatio"
+          aria-label="Drag to change the height"
+          @pointerdown="onHandlePointerDown"
+          @keydown.arrow-up.prevent="
+            setSheetBucket(sheetBucket === 'peek' ? 'half' : 'full')
           "
-          :db="db"
-          :trip="context.fullTrip"
-        />
-        <FollowedTripRow
-          v-if="db && context.trip && context.readOnly && activeTab === 'plan'"
-          :db="db"
-          :trip-id="context.trip.id"
-        />
-        <TryToday
-          v-if="activeTab === 'plan'"
-          :trip-id="context.trip.id"
-          :end-date="context.trip.end_date"
-        />
-        <SheetPlanTab
-          v-if="activeTab === 'plan'"
-          :days="context.days"
-          :items-by-day-id="context.itemsByDayId"
-          :today-id="todayId"
-          :open-day-id="openDayId"
-          :trip-title="tripTitle"
-          :out-of-range-day-count="outOfRangeDayNumbers.length"
-          :double-dates="doubleDates"
-          :unscheduled-pins="unscheduledPins"
-          :assigning-pin-id="assigningPinId"
-          :highlighted-day-numbers="scaffoldedDayNumbers"
-          :removable-day-count="removableDayCount"
-          @create-item="handleCreateItem"
-          @select-item="handleSelectItem"
-          @add-day="handlePlanAddDay"
-          @remove-empty-days="handleRemoveEmptyDays"
-          @assign-pin="handleAssignUnscheduledPin"
-        />
-        <SheetBookingsTab
-          v-else-if="activeTab === 'bookings'"
-          :bookings="bookingRows"
-          :currency="displayCurrency"
-          :show-costs="context.hasCosts"
-          @open-booking="openBooking"
-        />
-        <SheetBudgetTab
-          v-else-if="activeTab === 'budget' && context.hasCosts"
-          :trip-id="context.trip?.id"
-          :spent="budgetSpent"
-          :currency="displayCurrency"
-          :categories="budgetCategories"
-        />
-        <RemoveFollowedTrip
-          v-if="db && context.trip && context.readOnly && activeTab === 'plan'"
-          :db="db"
-          :trip-id="context.trip.id"
-          @removed="afterDelete"
-        />
-      </div>
-    </section>
+          @keydown.arrow-down.prevent="
+            setSheetBucket(sheetBucket === 'full' ? 'half' : 'peek')
+          "
+        >
+          <span class="trip-detail__grip" aria-hidden="true" />
+        </div>
+
+        <nav
+          class="trip-detail__tabs paper-choice"
+          role="tablist"
+          aria-label="Parts of the trip"
+        >
+          <button
+            v-for="tab in tabs"
+            :id="`sheet-tab-${tab}`"
+            :key="tab"
+            type="button"
+            role="tab"
+            :aria-selected="activeTab === tab"
+            :aria-controls="`sheet-panel-${tab}`"
+            :tabindex="activeTab === tab ? 0 : -1"
+            class="trip-detail__tab"
+            @click="setTab(tab)"
+          >
+            <FieldIcon
+              :name="
+                { plan: 'journal', bookings: 'booking', budget: 'budget' }[tab]
+              "
+            />
+            {{ tab }}
+          </button>
+        </nav>
+
+        <div
+          :id="`sheet-panel-${activeTab}`"
+          ref="sheetBodyRef"
+          class="trip-detail__body"
+          role="tabpanel"
+          :aria-labelledby="`sheet-tab-${activeTab}`"
+        >
+          <FollowedTripRow
+            v-if="
+              db && context.trip && context.readOnly && activeTab === 'plan'
+            "
+            :db="db"
+            :trip-id="context.trip.id"
+          />
+          <TryToday
+            v-if="activeTab === 'plan'"
+            :trip-id="context.trip.id"
+            :end-date="context.trip.end_date"
+          />
+          <SheetPlanTab
+            v-if="activeTab === 'plan'"
+            :days="context.days"
+            :items-by-day-id="context.itemsByDayId"
+            :today-id="todayId"
+            :open-day-id="openDayId"
+            :trip-title="tripTitle"
+            :out-of-range-day-count="outOfRangeDayNumbers.length"
+            :double-dates="doubleDates"
+            :unscheduled-pins="unscheduledPins"
+            :assigning-pin-id="assigningPinId"
+            :highlighted-day-numbers="scaffoldedDayNumbers"
+            :next-item-id="nextItemId"
+            :removable-day-count="removableDayCount"
+            @create-item="handleCreateItem"
+            @select-item="handleSelectItem"
+            @add-day="handlePlanAddDay"
+            @remove-empty-days="handleRemoveEmptyDays"
+            @needs-height="raiseSheet"
+            @assign-pin="handleAssignUnscheduledPin"
+          />
+          <SheetBookingsTab
+            v-else-if="activeTab === 'bookings'"
+            :bookings="bookingRows"
+            :currency="displayCurrency"
+            :show-costs="context.hasCosts"
+            @open-booking="openBooking"
+          />
+          <SheetBudgetTab
+            v-else-if="activeTab === 'budget' && context.hasCosts"
+            :trip-id="context.trip?.id"
+            :spent="budgetSpent"
+            :currency="displayCurrency"
+            :categories="budgetCategories"
+          />
+          <component
+            :is="TripShareRow"
+            v-if="
+              TripShareRow &&
+              db &&
+              context.fullTrip &&
+              !context.readOnly &&
+              activeTab === 'plan'
+            "
+            :db="db"
+            :trip="context.fullTrip"
+          />
+          <RemoveFollowedTrip
+            v-if="
+              db && context.trip && context.readOnly && activeTab === 'plan'
+            "
+            :db="db"
+            :trip-id="context.trip.id"
+            @removed="afterDelete"
+          />
+        </div>
+      </section>
+    </div>
 
     <ItemModal
       v-if="showModal"
@@ -1234,11 +1244,78 @@ const handleEditSubmit = async ({
 
 <style scoped>
 .trip-detail {
-  position: relative;
+  display: flex;
+  flex-direction: column;
   height: 100%;
-  width: 100%;
   overflow: hidden;
-  color: var(--color-ink);
+  background: var(--paper-bg);
+  color: var(--paper-ink);
+}
+
+/* The title stands in the margin of the sheet, clear of the map. */
+.trip-detail__banner {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--paper-unit) var(--paper-margin);
+  padding: var(--paper-gap) var(--paper-margin);
+}
+
+.trip-detail__banner > header {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.trip-detail__banner > :deep(:is(.reminder, .paper)) {
+  flex: 0 1 auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--paper-ink);
+  font: var(--paper-small);
+  font-weight: 600;
+}
+
+.trip-detail__banner--tappable {
+  min-height: var(--paper-hit);
+  cursor: pointer;
+}
+
+/* The marks of Thai and Arabic need room above the letters. */
+.trip-detail__banner-title {
+  padding-block-start: var(--paper-unit);
+  color: inherit;
+  font: var(--paper-title);
+  font-family: var(--paper-hand);
+  font-weight: 400;
+  text-wrap: balance;
+}
+
+.trip-detail__banner-eyebrow,
+.trip-detail__banner-range {
+  color: var(--paper-quiet);
+  font: var(--paper-small);
+}
+
+.trip-detail__banner-eyebrow {
+  color: var(--paper-ink);
+  font-weight: 700;
+}
+
+.trip-detail__message {
+  flex: none;
+  padding: var(--paper-gap) var(--paper-margin);
+  border-block-start: var(--paper-line);
+}
+
+.trip-detail__stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-block-start: var(--paper-frame);
 }
 
 .trip-detail__map {
@@ -1254,145 +1331,48 @@ const handleEditSubmit = async ({
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--color-ink-dim);
-  font-family: var(--font-body);
+  color: var(--paper-quiet);
 }
 
 .trip-detail__error {
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-6);
+  gap: var(--paper-margin);
+  padding: var(--paper-section);
   text-align: center;
 }
 
 .trip-detail__error-title {
-  font-size: var(--text-xl);
+  color: var(--paper-ink);
+  font: var(--paper-title);
 }
 
 .trip-detail__error-link {
   display: inline-flex;
   align-items: center;
-  min-height: var(--tap-target);
-  padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--color-accent-primary);
-  border-radius: var(--radius-stamp);
-  background: var(--color-surface);
-  color: var(--color-accent-primary);
-  font-weight: 600;
+  min-height: var(--paper-hit);
+  padding-inline: var(--paper-margin);
+  background: var(--paper-ink);
+  color: var(--paper-bg);
+  font-weight: 700;
   text-decoration: none;
-}
-
-.trip-detail__pin-drop-error,
-.trip-detail__add-day-error {
-  position: absolute;
-  top: 88px;
-  left: 12px;
-  right: 12px;
-  z-index: 4;
-  padding: 12px 14px;
-  border: 1px solid var(--color-accent-danger);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-md);
-  color: var(--color-accent-danger);
-  font-family: var(--font-body);
-}
-
-.trip-detail__follow-up-error {
-  position: absolute;
-  top: 144px;
-  left: 12px;
-  right: 12px;
-  z-index: 4;
-  padding: 12px 14px;
-  border: 1px solid var(--color-accent-danger);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-md);
-  color: var(--color-accent-danger);
-  font-family: var(--font-body);
-}
-
-.trip-detail__banner {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  z-index: 2;
-  max-width: 60%;
-  background: var(--color-surface);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-paper);
-  padding: 10px 14px 12px;
-  box-shadow: var(--shadow-sm);
-  font-family: var(--font-body);
-  transition:
-    box-shadow var(--motion-feedback) var(--ease-standard),
-    border-color var(--motion-feedback) var(--ease-standard);
-}
-
-/* The open map tools need the full width of a phone. */
-@media (max-width: 640px) {
-  .trip-detail:has(.map-tools-panel) .trip-detail__banner {
-    visibility: hidden;
-  }
-}
-
-.trip-detail__banner--tappable {
-  cursor: pointer;
-}
-
-.trip-detail__banner:has(.trip-detail__banner--tappable:hover) {
-  border-color: var(--color-accent-primary);
-  box-shadow: var(--shadow-md);
-}
-
-.trip-detail__banner--tappable:focus-visible {
-  outline: 2px solid var(--color-accent-primary);
-  outline-offset: 2px;
-}
-
-.trip-detail__banner-eyebrow {
-  margin: 0;
-  font-size: var(--text-xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-ink-dim);
-}
-
-.trip-detail__banner-title {
-  margin: 2px 0 0;
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  color: var(--color-ink);
-}
-
-.trip-detail__banner-range {
-  margin: 4px 0 0;
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--color-pencil);
 }
 
 .trip-detail__unscheduled-chip {
   position: absolute;
-  right: 12px;
+  inset-inline-end: var(--paper-margin);
   z-index: 3;
 }
 
 .trip-detail__sheet {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset-inline: 0;
+  inset-block-end: 0;
   z-index: 3;
-  background: var(--color-surface);
-  border-top: 1px solid var(--color-rule);
-  border-top-left-radius: var(--radius-modal);
-  border-top-right-radius: var(--radius-modal);
-  box-shadow: var(--shadow-md);
   display: flex;
   flex-direction: column;
-  min-height: 64px;
+  min-height: var(--space-16);
+  border-block-start: var(--paper-frame);
+  background: var(--paper-bg);
   transition: height var(--motion-panel) var(--ease-standard);
   touch-action: none;
 }
@@ -1404,11 +1384,11 @@ const handleEditSubmit = async ({
 }
 
 .trip-detail__handle {
-  height: 44px;
-  flex-shrink: 0;
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
+  height: var(--tap-target);
   cursor: grab;
   touch-action: none;
 }
@@ -1417,59 +1397,38 @@ const handleEditSubmit = async ({
   cursor: grabbing;
 }
 
-.trip-detail__handle:focus-visible {
-  outline: 2px solid var(--color-accent-primary);
-  outline-offset: 2px;
-}
-
 .trip-detail__grip {
-  display: block;
-  width: 40px;
-  height: 4px;
-  border-radius: var(--radius-pill);
-  background: var(--color-rule);
+  width: var(--paper-hit);
+  border-block-end: var(--paper-frame);
 }
 
 .trip-detail__tabs {
-  display: flex;
-  border-bottom: 1px dashed var(--color-rule);
-  padding: 0 12px;
-  gap: 4px;
-  flex-shrink: 0;
+  flex: none;
+  /* A narrow phone gives a long word more room before it breaks. */
+  grid-template-columns: none;
+  grid-auto-columns: minmax(min-content, 1fr);
+  grid-auto-flow: column;
+  overflow-x: auto;
+  margin-inline: var(--paper-margin);
+  border-block-end: var(--paper-line);
 }
 
 .trip-detail__tab {
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  padding: 8px 14px;
-  border: 0;
-  background: transparent;
-  color: var(--color-ink-dim);
-  cursor: pointer;
+  overflow-wrap: normal;
   text-transform: capitalize;
-  border-radius: var(--radius-stamp) var(--radius-stamp) 0 0;
-  min-height: 44px;
 }
 
-.trip-detail__tab:hover {
-  color: var(--color-ink);
-}
-
-.trip-detail__tab:focus-visible {
-  outline: 2px solid var(--color-accent-primary);
-  outline-offset: 2px;
-}
-
-.trip-detail__tab--active {
-  color: var(--color-accent-primary);
-  box-shadow: inset 0 2px 0 var(--color-accent-primary);
+.trip-detail__tab > svg {
+  width: var(--space-5);
+  height: var(--space-5);
 }
 
 .trip-detail__body {
   flex: 1 1 auto;
-  overflow-y: auto;
-  overflow-x: hidden;
+  overflow: hidden auto;
   touch-action: pan-y;
   scroll-behavior: smooth;
+  /* A stop with the focus stays clear of the heading of its day. */
+  scroll-padding-block-start: calc(2 * var(--paper-hit));
 }
 </style>

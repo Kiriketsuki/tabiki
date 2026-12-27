@@ -1,0 +1,22 @@
+import { describe, expect, it } from 'vitest'
+import { dayWords, tripDatesWords } from '@/domains/itinerary/utils/date-words'
+
+describe('dates in words', () => {
+  it.each([
+    ['2027-05-10', '2027-05-16', '10 to 16 May 2027 · 7 days'],
+    ['2027-05-28', '2027-06-03', '28 May to 3 Jun 2027 · 7 days'],
+    ['2027-12-30', '2028-01-02', '30 Dec 2027 to 2 Jan 2028 · 4 days'],
+    ['2027-05-10', '2027-05-10', '10 May 2027 · 1 day'],
+    ['2027-05-10', '', '10 May 2027'],
+    ['', '2027-05-10', ''],
+    ['soon', 'later', 'soon to later'],
+  ])('writes %s and %s as "%s"', (start, end, words) => {
+    expect(tripDatesWords(start, end)).toBe(words)
+  })
+
+  it('writes one day, and keeps a date that it cannot read', () => {
+    expect(dayWords('2027-05-13')).toBe('Thu 13 May')
+    expect(dayWords(undefined)).toBe('')
+    expect(dayWords('soon')).toBe('soon')
+  })
+})

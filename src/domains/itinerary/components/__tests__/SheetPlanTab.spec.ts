@@ -127,7 +127,7 @@ vi.mock('../PlanTripOverview.vue', () => ({
 }))
 
 describe('SheetPlanTab', () => {
-  it('uses the selected trip day when computing the window label', async () => {
+  it('goes from the whole trip back to the days', async () => {
     const dayOne = makeDay('day-1', 1)
     const dayTwo = makeDay('day-2', 2)
     const wrapper = mount(SheetPlanTab, {
@@ -141,14 +141,17 @@ describe('SheetPlanTab', () => {
       },
     })
 
-    expect(wrapper.find('.plan-tab__scrubber-toggle .mono').text()).toBe('D1')
+    const toggle = wrapper.get('.plan-tab__scrubber-toggle')
+    expect(toggle.text()).toBe('By day')
 
-    await wrapper.get('.plan-tab__scrubber-toggle').trigger('click')
+    await toggle.trigger('click')
     await wrapper.findAll('.plan-tab__zoom-btn')[2].trigger('click')
+    expect(toggle.text()).toBe('Whole trip')
     await wrapper.get('[data-testid="select-trip-day"]').trigger('click')
     await wrapper.vm.$nextTick()
 
-    expect(wrapper.find('.plan-tab__scrubber-toggle .mono').text()).toBe('D2')
+    expect(toggle.text()).toBe('By day')
+    expect(wrapper.find('[data-testid="day-list"]').exists()).toBe(true)
   })
 
   it('forwards create-item and select-item from the day list', async () => {

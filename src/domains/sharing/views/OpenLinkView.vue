@@ -7,6 +7,13 @@ import {
   secretFromPaste,
 } from '@/domains/sharing/services/open-messages'
 import { SHARING_KEY, sharingFor } from '@/domains/sharing/sharing'
+import {
+  PaperButton,
+  PaperField,
+  PaperPage,
+  PaperSheet,
+  PaperTitle,
+} from '@/shared/ui/paper'
 
 // The page loads nothing by itself. A chat app that makes a preview runs this page
 // too, and it must not get the trip.
@@ -25,6 +32,12 @@ const problem = ref<keyof typeof OPEN_MESSAGES | null>(
 const message = computed(() =>
   problem.value ? OPEN_MESSAGES[problem.value] : null,
 )
+const title = computed(() => {
+  if (message.value) return message.value.title
+  return asksForLink.value
+    ? 'Open a shared trip'
+    : 'Someone in your group shared a trip with you.'
+})
 const asksForLink = computed(() =>
   message.value ? message.value.action === 'paste' : secret.value === '',
 )
@@ -61,95 +74,61 @@ const openPasted = () => open(secretFromPaste(pasted.value))
 </script>
 
 <template>
-  <main class="open-link">
-    <h1 v-if="message">{{ message.title }}</h1>
-    <h1 v-else-if="asksForLink">Open a shared trip</h1>
-    <h1 v-else>Someone in your group shared a trip with you.</h1>
+  <PaperPage class="open-link">
+    <PaperSheet>
+      <PaperTitle :title="title" />
 
-    <p v-if="message" role="alert">{{ message.nextStep }}</p>
-    <p v-else-if="asksForLink">Paste the link that you got in the chat.</p>
+      <p v-if="message" role="alert">{{ message.nextStep }}</p>
+      <p v-else-if="asksForLink">Paste the link that you got in the chat.</p>
 
-    <form v-if="asksForLink" @submit.prevent="openPasted">
-      <input
-        v-model="pasted"
-        type="text"
-        inputmode="url"
-        autocomplete="off"
-        autocapitalize="off"
-        spellcheck="false"
-        aria-label="Link to the trip"
-        required
-      />
-      <button type="submit" :disabled="isOpening">
-        {{ isOpening ? 'Opening…' : 'Open trip' }}
-      </button>
-    </form>
-    <button
-      v-else-if="!message || message.action === 'try-again'"
-      type="button"
-      :disabled="isOpening"
-      @click="open(secret)"
-    >
-      {{ isOpening ? 'Opening…' : message ? 'Try again' : 'Open trip' }}
-    </button>
-  </main>
+      <form v-if="asksForLink" @submit.prevent="openPasted">
+        <PaperField
+          v-model="pasted"
+          label="Link to the trip"
+          type="text"
+          inputmode="url"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          required
+        />
+        <PaperButton type="submit" kind="primary" :busy="isOpening">
+          {{ isOpening ? 'Opening…' : 'Open trip' }}
+        </PaperButton>
+      </form>
+      <PaperButton
+        v-else-if="!message || message.action === 'try-again'"
+        kind="primary"
+        :busy="isOpening"
+        @click="open(secret)"
+      >
+        {{ isOpening ? 'Opening…' : message ? 'Try again' : 'Open trip' }}
+      </PaperButton>
+    </PaperSheet>
+  </PaperPage>
 </template>
 
 <style scoped>
-.open-link {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-5);
-  min-height: 100dvh;
-  padding: calc(var(--space-6) + env(safe-area-inset-top)) var(--space-6)
-    calc(var(--space-6) + var(--safe-bottom));
-  text-align: center;
-  color: var(--color-ink);
+/* The title and the action stay together in the middle, where the thumb reaches. */
+.open-link :deep(main) {
+  display: grid;
 }
 
-h1 {
-  max-width: 22rem;
-  font-size: var(--text-3xl);
-  text-wrap: balance;
+.open-link .paper-sheet {
+  inline-size: 100%;
+  max-inline-size: calc(12 * var(--paper-hit));
+  gap: var(--paper-section);
+  margin-block: auto;
+  padding-block-end: calc(var(--paper-section) + var(--safe-bottom));
 }
 
-p {
-  max-width: 22rem;
-  font-size: var(--text-lg);
+/* The next step belongs to the title. */
+.paper-title + p {
+  margin-block-start: calc(-1 * var(--paper-margin));
 }
 
 form {
   display: grid;
-  gap: var(--space-3);
-  width: min(100%, 22rem);
-}
-
-input {
-  min-height: 48px;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-ink);
-  border-radius: var(--radius-paper);
-  background: var(--color-card);
-  color: var(--color-ink);
-  font: var(--text-base) var(--font-mono);
-}
-
-button {
-  min-width: 12rem;
-  min-height: 48px;
-  padding: var(--space-3) var(--space-6);
-  border: 1px solid var(--color-ink);
-  border-radius: var(--radius-stamp);
-  background: var(--color-ink);
-  color: var(--color-surface);
-  font: 600 var(--text-lg) var(--font-body);
-  cursor: pointer;
-}
-
-button:disabled {
-  opacity: 0.6;
-  cursor: wait;
+  gap: var(--paper-section);
 }
 </style>
