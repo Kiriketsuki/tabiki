@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <item name="android:windowBackground">@color/ink</item>
+        <item name="android:windowBackground">@color/paper</item>
     </style>
 
     <!-- Android shows this picture until the first page is ready. -->
     <style name="AppTheme.Launch" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/ink</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_compass</item>
+        <item name="windowSplashScreenBackground">@color/paper</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_app</item>
         <item name="postSplashScreenTheme">@style/AppTheme</item>
     </style>
 </resources>
