@@ -13,8 +13,8 @@ vi.mock('wa-sqlite/dist/wa-sqlite-async.mjs', () => ({
   default: vi.fn(),
 }))
 
-vi.mock('@/shared/db/vfs/IDBMinimalVFS.js', () => ({
-  IDBMinimalVFS: vi.fn(),
+vi.mock('@/shared/db/vfs/IDBAtomicVFS.js', () => ({
+  IDBAtomicVFS: vi.fn(),
 }))
 
 // ---- Shared mock sqlite3 handle -----------------------------------------
@@ -45,8 +45,8 @@ describe('SqliteAdapter', () => {
     const waFactory = await import('wa-sqlite/dist/wa-sqlite-async.mjs')
     vi.mocked(waFactory.default).mockResolvedValue({})
 
-    const { IDBMinimalVFS } = await import('@/shared/db/vfs/IDBMinimalVFS.js')
-    vi.mocked(IDBMinimalVFS).mockImplementation(() => ({}) as never)
+    const { IDBAtomicVFS } = await import('@/shared/db/vfs/IDBAtomicVFS.js')
+    vi.mocked(IDBAtomicVFS).mockImplementation(() => ({}) as never)
   })
 
   // ---- init() -----------------------------------------------------------
@@ -213,6 +213,23 @@ describe('SqliteAdapter', () => {
 
       const execArgs = mockSqlite3.exec.mock.calls.map((c) => c[1])
       expect(execArgs).toContain('ROLLBACK')
+    })
+
+    it('reports the error of the save when the rollback also fails', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      mockSqlite3.exec.mockImplementation((_db: number, sql: string) => {
+        if (sql === 'COMMIT') {
+          return Promise.reject(new Error('database or disk is full'))
+        }
+        if (sql === 'ROLLBACK') {
+          return Promise.reject(new Error('no transaction is active'))
+        }
+        return Promise.resolve()
+      })
+
+      await expect(
+        adapter.executeBatch([{ sql: 'DELETE FROM old' }]),
+      ).rejects.toThrow('database or disk is full')
     })
 
     it('does not call COMMIT on error', async () => {
