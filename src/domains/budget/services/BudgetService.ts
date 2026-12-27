@@ -258,10 +258,15 @@ export class BudgetService {
   }
 
   async setBookingOverride(input: BookingBudgetOverrideInput): Promise<void> {
+    // A booking ID alone resets both choices. A single edit keeps the other.
+    const { excluded, overrideCategory } =
+      input.excluded === undefined && input.overrideCategory === undefined
+        ? { excluded: false, overrideCategory: null }
+        : input
     await this.overrideRepo.upsert({
       booking_id: input.bookingId,
-      excluded: input.excluded === true ? 1 : 0,
-      override_category: input.overrideCategory ?? null,
+      excluded: excluded === undefined ? undefined : Number(excluded),
+      override_category: overrideCategory,
       updated_at: new Date().toISOString(),
     })
   }

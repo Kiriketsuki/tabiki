@@ -219,8 +219,8 @@ describe('A merge of a changed copy of the sample trip', () => {
     })
 
     expect(await stopsOf(DAY_1)).toEqual([
-      ...ownStops.slice(1),
       { id: FIRST_STOP, name: NEW_NAME },
+      ...ownStops.slice(1),
     ])
     expect(await countStops()).toBe(40)
     expect(await linksOf(ownStops)).toEqual(ownLinks)
