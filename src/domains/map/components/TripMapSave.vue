@@ -1,0 +1,298 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { clock, localDate, phoneTimeZone } from '@/shared/clock'
+import type { FullTrip } from '@/domains/trip/models/persisted'
+import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
+import { AttachmentService } from '@/domains/booking/services/AttachmentService'
+import { useMapCoreStore } from '../stores/use-map-core'
+import { selectArea } from '../services/saved-area'
+import {
+  restoreMap,
+  saveMap,
+  removeMap,
+  type SavedMap,
+} from '../services/saved-map'
+import { AreaTooLarge, TemporaryFailure } from '../services/tile-download'
+import SaveMapPanel, { type SaveMapState } from './SaveMapPanel.vue'
+
+const props = defineProps<{ trip: FullTrip; paper?: boolean }>()
+const core = useMapCoreStore()
+const dialog = ref<HTMLDialogElement>()
+const map = shallowRef<SavedMap | null>()
+const state = shallowRef<SaveMapState>({ kind: 'size' })
+const detail = ref<13 | 14>(14)
+const confirming = ref(false)
+const missing = ref<string[] | null>(null)
+const tripId = props.trip.trip.id
+const time = new Intl.DateTimeFormat(undefined, {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+})
+const title = computed(
+  () =>
+    props.trip.destinations.map((d) => d.name).join(' · ') ||
+    props.trip.trip.name,
+)
+const area = computed(() => {
+  const { days, items, pins, destinations } = props.trip
+  return selectArea(
+    days.map((day) => ({
+      items: items.filter((item) => item.day_id === day.id),
+    })),
+    pins?.map((pin) => pin.location),
+    destinations,
+    detail.value,
+  )
+})
+const covered = computed(() => {
+  if (!map.value) return false
+  const keys = new Set(map.value.tiles)
+  return (
+    area.value.tiles.length > 0 &&
+    area.value.tiles.every((key) => keys.has(key))
+  )
+})
+const soon = computed(() => {
+  const today = localDate(clock.now(), phoneTimeZone())
+  const start = props.trip.trip.start_date
+  return today <= start && start <= addDaysISO(today, 14)
+})
+const label = computed(() =>
+  state.value.kind === 'progress'
+    ? 'Saving map'
+    : map.value
+      ? 'Saved map'
+      : 'Save map',
+)
+
+let controller: AbortController | undefined
+onBeforeUnmount(() => controller?.abort())
+
+function showMap(copy: SavedMap | null) {
+  map.value = copy
+  detail.value = copy?.maxZoom ?? 14
+  state.value = copy ? { kind: 'saved', map: copy } : { kind: 'size' }
+}
+void restoreMap(tripId).then(showMap)
+
+let check = 0
+async function checkFiles() {
+  const run = ++check
+  missing.value = null
+  const files = new AttachmentService()
+  const unavailable: string[] = []
+  for (const file of props.trip.booking_attachments ?? []) {
+    try {
+      const blob = await files.readAttachment(file.file_path)
+      if ((await blob.arrayBuffer()).byteLength !== file.size_bytes)
+        unavailable.push(file.filename)
+    } catch {
+      unavailable.push(file.filename)
+    }
+    if (run !== check) return
+  }
+  missing.value = unavailable
+}
+
+watch(
+  () => props.trip,
+  () => {
+    if (dialog.value?.open && map.value) void checkFiles()
+  },
+)
+
+async function open() {
+  confirming.value = false
+  dialog.value?.showModal()
+  if (!map.value || controller) return
+  const current = state.value
+  ++check
+  missing.value = null
+  const verified = await restoreMap(tripId, 'bodies')
+  if (state.value !== current) return
+  showMap(verified)
+  if (verified) await checkFiles()
+}
+defineExpose({ open, map, label })
+
+function estimate(zoom: 13 | 14) {
+  detail.value = zoom
+  state.value = { kind: 'size' }
+}
+
+async function save() {
+  if (controller || map.value === undefined) return
+  const pending = new AbortController()
+  controller = pending
+  state.value = { kind: 'progress', completed: 0 }
+  try {
+    const saved = await saveMap(tripId, area.value, {
+      signal: pending.signal,
+      progress: (completed, _total, bytes) => {
+        state.value = { kind: 'progress', completed, bytes }
+      },
+    })
+    showMap(saved)
+    void checkFiles()
+  } catch (error) {
+    const previous = map.value ?? undefined
+    if (pending.signal.aborted) state.value = { kind: 'cancelled', previous }
+    else if (error instanceof AreaTooLarge) state.value = { kind: 'too-large' }
+    else if (
+      error instanceof DOMException &&
+      error.name === 'QuotaExceededError'
+    )
+      state.value = { kind: 'no-space', previous }
+    else if (error instanceof TemporaryFailure || !core.isOnline)
+      state.value = { kind: 'lost', previous }
+    else state.value = { kind: 'failed', previous }
+  } finally {
+    controller = undefined
+  }
+}
+
+async function remove() {
+  if (!map.value) return
+  try {
+    await removeMap(map.value)
+    showMap(await restoreMap(tripId))
+  } catch {
+    state.value = { kind: 'failed', previous: map.value }
+  }
+  confirming.value = false
+}
+</script>
+
+<template>
+  <template v-if="map === null">
+    <p v-if="!core.isOnline || paper" class="paper" role="status">
+      Your pins stay visible without a signal.
+    </p>
+    <button
+      v-else-if="soon && area.tiles.length"
+      type="button"
+      class="reminder"
+      @click="open"
+    >
+      <FieldIcon name="download" />{{
+        state.kind === 'progress' ? 'Saving map' : 'Save map for offline use'
+      }}
+    </button>
+  </template>
+  <p v-else-if="map && !core.isOnline" class="paper" role="status">
+    Using your saved map offline.
+  </p>
+  <Teleport to="body">
+    <dialog ref="dialog" aria-label="Offline map">
+      <SaveMapPanel
+        :area="area"
+        :area-name="title"
+        :state="state"
+        @save="save"
+        @cancel="controller?.abort()"
+        @smaller="estimate(13)"
+        @remove="confirming = true"
+      >
+        <template #close>
+          <button
+            class="close"
+            type="button"
+            aria-label="Close"
+            @click="dialog?.close()"
+          >
+            <FieldIcon name="close" />
+          </button>
+        </template>
+        <template #details>
+          <div class="trip-check">
+            <p>
+              Trip saved
+              <time :datetime="trip.trip.updated_at">{{
+                time.format(new Date(trip.trip.updated_at))
+              }}</time>
+            </p>
+            <div role="status">
+              <p v-if="!missing">Checking the map and booking files…</p>
+              <p v-else-if="missing.length">
+                Missing files: {{ missing.join(', ') }}
+              </p>
+              <p v-else-if="!covered">Some stops are outside the saved map.</p>
+              <p v-else>Ready for flight mode</p>
+            </div>
+            <button class="again" type="button" @click="estimate(14)">
+              Save again
+            </button>
+          </div>
+        </template>
+        <template v-if="confirming" #confirm>
+          <p>Remove the saved map from this phone?</p>
+          <button type="button" @click="confirming = false">Keep map</button>
+          <button type="button" @click="remove">Remove map</button>
+        </template>
+      </SaveMapPanel>
+    </dialog>
+  </Teleport>
+</template>
+
+<style scoped>
+dialog {
+  margin: auto;
+  width: min(29rem, calc(100% - var(--space-6)));
+  max-height: calc(100dvh - var(--space-6));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-modal);
+  color: var(--color-ink);
+  background: var(--color-surface);
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  background: var(--color-scrim);
+}
+button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-target);
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--color-accent-primary);
+  touch-action: manipulation;
+}
+.close {
+  justify-content: center;
+  margin-inline-start: auto;
+  min-width: var(--tap-target);
+  color: var(--color-ink);
+}
+.reminder,
+.paper {
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  margin-top: var(--space-2);
+  border-top: 1px dashed var(--color-rule);
+  text-align: start;
+}
+.paper {
+  padding-top: var(--space-2);
+  color: var(--color-pencil);
+}
+.trip-check {
+  border-top: 1px dashed var(--color-rule);
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+}
+time {
+  font-family: var(--font-mono);
+  color: var(--color-pencil);
+  font-size: var(--text-sm);
+}
+.again {
+  margin-top: var(--space-2);
+  justify-content: center;
+  width: 100%;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-stamp);
+}
+</style>

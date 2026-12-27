@@ -7,12 +7,13 @@ import {
   useMapCoreStore,
   type MapCorner,
 } from '@/domains/map/stores/use-map-core'
-import { restoreMap } from '@/domains/map/services/saved-map'
+import { restoreMap, type SavedMap } from '@/domains/map/services/saved-map'
 import { loadMapFont, savedStyle } from '@/domains/map/services/saved-style'
 
 const props = withDefaults(
   defineProps<{
     tripKey?: string | null
+    savedMap?: SavedMap | null
     fitCoordinates?: readonly [number, number][]
     ariaLabel?: string
     /** Height of the panel that covers the bottom of the map. */
@@ -22,6 +23,7 @@ const props = withDefaults(
   }>(),
   {
     tripKey: null,
+    savedMap: undefined,
     fitCoordinates: () => [],
     ariaLabel: 'Trip planning map',
     bottomInsetPx: 0,
@@ -32,6 +34,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   ready: [map: MapLibreMap]
   error: [message: string]
+  paper: [visible: boolean]
 }>()
 
 const PMTILES_PROTOCOL_KEY = '__trkip_pmtiles_protocol__'
@@ -82,7 +85,7 @@ function maybeFitMap(): void {
   fitToStops()
 }
 
-async function mountMap(): Promise<void> {
+async function mountMap(forcePaper = false): Promise<void> {
   if (!containerRef.value || mapInstance) return
 
   mapCore.setActiveTripKey(props.tripKey ?? null)
@@ -98,27 +101,43 @@ async function mountMap(): Promise<void> {
   try {
     const [maplibre, saved] = await Promise.all([
       import('maplibre-gl'),
-      props.tripKey ? restoreMap(props.tripKey) : null,
+      props.savedMap !== undefined
+        ? props.savedMap
+        : props.tripKey
+          ? restoreMap(props.tripKey)
+          : null,
     ])
-    if (saved) await loadMapFont()
+    const paper = !saved && (forcePaper || !mapCore.isOnline)
+    if (saved || paper) await loadMapFont()
     else await ensurePmtilesProtocol(maplibre)
     if (mount !== generation || !containerRef.value) return
     if (saved) local = savedStyle(maplibre, saved)
+    emit('paper', paper)
 
     mapInstance = new maplibre.Map({
       container: containerRef.value,
       style:
         local?.style ??
-        (mapCore.isOnline
-          ? mapCore.styleUrl
-          : { version: 8, sources: {}, layers: [] }),
+        (paper
+          ? {
+              version: 8,
+              sources: {},
+              layers: [
+                {
+                  id: 'paper',
+                  type: 'background',
+                  paint: { 'background-opacity': 0 },
+                },
+              ],
+            }
+          : mapCore.styleUrl),
       center: mapCore.defaults.center,
       zoom: mapCore.defaults.zoom,
       attributionControl: local ? { compact: false } : false,
     })
 
     mapInstance.on('load', () => {
-      if (!mapInstance) return
+      if (mount !== generation || !mapInstance) return
       local?.bind(mapInstance)
       mapCore.attachMap(mapInstance)
       mapCore.setBottomInset(props.bottomInsetPx)
@@ -129,6 +148,16 @@ async function mountMap(): Promise<void> {
     mapInstance.on('moveend', mapCore.handleMoveEnd)
 
     mapInstance.on('error', (event) => {
+      if (mount !== generation) return
+      if (!saved && !paper && props.tripKey && !mapCore.ready) {
+        // A phone can still report WiFi when the provider cannot be reached.
+        queueMicrotask(() => {
+          if (mount !== generation) return
+          releaseMap()
+          void mountMap(true)
+        })
+        return
+      }
       const message = normalizeMessage(event.error)
       mapCore.setError(message)
       emit('error', message)
@@ -159,7 +188,11 @@ onMounted(() => {
 })
 
 watch(
-  () => props.tripKey,
+  [
+    () => props.tripKey,
+    () => props.savedMap?.cache,
+    () => props.tripKey && props.savedMap === null && mapCore.isOnline,
+  ],
   () => {
     releaseMap()
     void mountMap()
@@ -203,7 +236,7 @@ onUnmounted(() => {
     </div>
 
     <div
-      v-else-if="mapCore.error"
+      v-else-if="mapCore.error && !tripKey"
       class="absolute left-4 top-4 max-w-sm border px-4 py-3 text-sm shadow-[var(--shadow-md)]"
       style="
         border-radius: var(--radius-card);

@@ -7,7 +7,6 @@ import type {
 import type { PersistedPin } from '@/domains/map/models/persisted'
 import type { TileRegion } from '@/domains/map/models/tile-region'
 import { readMap } from '@/domains/trip-data/mappers/readable-blocks'
-import { TILE_STORAGE_KEY } from '@/domains/map/stores/use-tile-manager'
 
 export interface MapExportPayload {
   readonly pins: readonly PersistedPin[]
@@ -58,7 +57,7 @@ function readStoredTileState(): {
   if (typeof localStorage === 'undefined') return null
 
   try {
-    const raw = localStorage.getItem(TILE_STORAGE_KEY)
+    const raw = localStorage.getItem('trkip:map-tiles')
     if (!raw) return null
     return JSON.parse(raw) as {
       readonly regions?: Record<string, Record<string, unknown>>
