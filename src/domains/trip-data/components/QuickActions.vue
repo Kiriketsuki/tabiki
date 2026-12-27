@@ -48,5 +48,14 @@ const emit = defineEmits<{
     >
       Reset
     </button>
+
+    <p
+      class="w-full text-[length:var(--text-sm)] text-[var(--color-ink)]"
+      style="font-family: var(--font-body)"
+    >
+      These buttons set one day at a time. "Keep yours" leaves your day as it
+      is. "Take incoming" replaces it with the day from the file. "Keep both"
+      adds the stops from the file to yours. "Reset" goes back to your day.
+    </p>
   </div>
 </template>

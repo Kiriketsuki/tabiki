@@ -1,15 +1,13 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import type { DayConflict } from '@/domains/trip-data/types/import-types'
+import type {
+  DayConflict,
+  MergeSide,
+  OverlapEntry,
+} from '@/domains/trip-data/types/import-types'
+import { stopKey } from '@/domains/trip-data/composables/use-merge'
 import MergeItem from './MergeItem.vue'
 import OverlapWarning from './OverlapWarning.vue'
-
-interface OverlapEntry {
-  itemA: string
-  itemB: string
-  overlapStart: string
-  overlapEnd: string
-}
 
 interface Props {
   conflict: DayConflict
@@ -18,7 +16,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
-const emit = defineEmits<{ toggleItem: [id: string] }>()
+const emit = defineEmits<{ toggleItem: [side: MergeSide, id: string] }>()
 
 function formatDate(date: string): string {
   const d = new Date(date + 'T00:00:00')
@@ -56,8 +54,8 @@ function formatDate(date: string): string {
           :key="item.id"
           :item="item"
           side="yours"
-          :kept="props.selectionMap.get(item.id) === 'keep'"
-          @toggle="emit('toggleItem', item.id)"
+          :kept="props.selectionMap.get(stopKey('yours', item.id)) === 'keep'"
+          @toggle="emit('toggleItem', 'yours', item.id)"
         />
         <div
           v-if="props.conflict.existingItems.length === 0"
@@ -84,8 +82,10 @@ function formatDate(date: string): string {
           :key="item.id"
           :item="item"
           side="incoming"
-          :kept="props.selectionMap.get(item.id) === 'keep'"
-          @toggle="emit('toggleItem', item.id)"
+          :kept="
+            props.selectionMap.get(stopKey('incoming', item.id)) === 'keep'
+          "
+          @toggle="emit('toggleItem', 'incoming', item.id)"
         />
         <div
           v-if="props.conflict.incomingItems.length === 0"

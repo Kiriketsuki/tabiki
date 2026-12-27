@@ -3,7 +3,7 @@ import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref, onMounted, onUnmounted } from 'vue'
 import type {
   MergePlan,
-  DayResolution,
+  DayChoice,
 } from '@/domains/trip-data/types/import-types'
 import { useMerge } from '@/domains/trip-data/composables/use-merge'
 import QuickActions from './QuickActions.vue'
@@ -16,7 +16,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
-const emit = defineEmits<{ apply: [resolutions: Map<string, DayResolution>] }>()
+const emit = defineEmits<{ apply: [choices: Map<string, DayChoice>] }>()
 
 const {
   selectionMap,
@@ -32,7 +32,7 @@ const {
   nextDay,
   prevDay,
   getOverlaps,
-  buildResolutions,
+  buildChoices,
 } = useMerge()
 
 type Breakpoint = 'desktop' | 'spine' | 'offset'
@@ -59,7 +59,7 @@ onUnmounted(() => {
 })
 
 function handleApply(): void {
-  emit('apply', buildResolutions())
+  emit('apply', buildChoices())
 }
 
 function formatDate(date: string): string {
