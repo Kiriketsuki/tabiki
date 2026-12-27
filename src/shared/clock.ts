@@ -46,6 +46,11 @@ export function instantAt(date: string, time: string, zone: string): Date {
   return shift(asUtc, -(first ?? Math.min(...offsets)))
 }
 
+/** The minutes that a clock in `zone` is ahead of UTC at `moment`. */
+export function utcOffset(moment: Date, zone: string): number {
+  return tzOffset(zone, moment)
+}
+
 /** The date (YYYY-MM-DD) that a clock in `zone` shows at `moment`. */
 export function localDate(moment: Date, zone: string): string {
   return wallClock(moment, zone).slice(0, 10)
