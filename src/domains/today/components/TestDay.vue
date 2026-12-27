@@ -96,30 +96,40 @@ onUnmounted(() => window.removeEventListener('storage', onStorage))
   flex: none;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: 0 var(--space-3) 0 var(--space-5);
-  background: var(--color-ink);
-  color: var(--color-bg);
-  font: var(--text-base) / 1.25 var(--font-body);
+  gap: var(--paper-gap);
+  padding-inline: max(
+    var(--paper-margin),
+    (100% - var(--paper-width)) / 2 + var(--paper-margin)
+  );
+  background: var(--paper-ink);
+  color: var(--paper-bg);
+  font: var(--paper-small);
 }
 
 .test-band p {
   flex: 1;
-  padding: var(--space-2) 0;
+  min-width: 0;
+  padding-block: var(--paper-gap);
   font-variant-numeric: tabular-nums;
 }
 
 .test-band button {
-  min-width: var(--tap-target);
-  min-height: var(--tap-target);
-  padding: 0 var(--space-2);
-  font-weight: 600;
+  min-width: var(--paper-hit);
+  min-height: var(--paper-hit);
+  padding-inline: var(--paper-gap);
+  font-weight: 700;
   text-decoration: underline;
-  text-underline-offset: 4px;
+  text-underline-offset: var(--paper-unit);
+}
+
+/* The last action ends at the margin of the sheet. */
+.test-band button:last-child {
+  margin-inline-end: calc(-1 * var(--paper-gap));
 }
 
 .test-band button:focus-visible {
-  outline-color: var(--color-bg);
-  outline-offset: -4px;
+  outline: var(--paper-focus);
+  outline-color: var(--paper-bg);
+  outline-offset: calc(-1 * var(--paper-unit));
 }
 </style>
