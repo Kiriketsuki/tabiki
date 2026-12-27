@@ -34,12 +34,19 @@ export async function stubNetwork(page: Page): Promise<void> {
   )
 }
 
+/** Firefox and WebKit refuse a load that starts while the page still reloads. */
+export async function openWhenFree(page: Page, path: string): Promise<void> {
+  await expect(async () => {
+    await page.goto(path)
+  }).toPass({ timeout: 20_000 })
+}
+
 /** Uploads the sample trip and stops on the preview. */
 export async function previewSample(
   page: Page,
   change: ChangeFile = (_name, text) => text,
 ): Promise<void> {
-  await page.goto('/import')
+  await openWhenFree(page, '/import')
   await page.locator('input[type=file]').setInputFiles({
     name: 'portugal-sample.zip',
     mimeType: 'application/zip',

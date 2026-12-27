@@ -1,4 +1,15 @@
-import type { TripFolder } from '@/lib/trkip-format'
+import type { Item, TripFolder } from '@/lib/trkip-format'
+
+/** Older versions wrote 0, 0 for a place that nobody knows. It lies in the ocean. */
+const isNowhere = ({ lat, lng }: { lat?: number; lng?: number }): boolean =>
+  lat === 0 && lng === 0
+
+function withKnownPlace(item: Item): Item {
+  if (!item.location || !isNowhere(item.location)) return item
+  const location = { ...item.location, lat: undefined, lng: undefined }
+  return { ...item, location }
+}
+}
 
 /**
  * Gives the trip and all its parts their own ids. The planner can open the own link,
@@ -24,14 +35,16 @@ export function toViewerCopy(folder: TripFolder, tripId: string): TripFolder {
         ? {
             map: {
               ...trip.map,
-              pins: trip.map.pins.map((pin) => ({
-                ...pin,
-                id: own(pin.id),
-                trip_id: tripId,
-                day_id: pin.day_id === null ? null : dayOf(pin.day_id),
-                // It holds addresses of photos, and a shared copy never has it.
-                poi_data: null,
-              })),
+              pins: trip.map.pins
+                .filter(({ location }) => !isNowhere(location))
+                .map((pin) => ({
+                  ...pin,
+                  id: own(pin.id),
+                  trip_id: tripId,
+                  day_id: pin.day_id === null ? null : dayOf(pin.day_id),
+                  // It holds addresses of photos, and a shared copy never has it.
+                  poi_data: null,
+                })),
             },
           }
         : {}),
@@ -39,7 +52,10 @@ export function toViewerCopy(folder: TripFolder, tripId: string): TripFolder {
     days: days.map((day) => ({
       ...day,
       trip: tripId,
-      items: day.items.map((item) => ({ ...item, id: own(item.id) })),
+      items: day.items.map((item) => ({
+        ...withKnownPlace(item),
+        id: own(item.id),
+      })),
     })),
   }
 }

@@ -121,6 +121,32 @@ describe('two followed trips', () => {
     await expectOnlyFirst()
   })
 
+  it('shows no place in the ocean for a stop or a pin at 0, 0', async () => {
+    const secret = createLinkSecret()
+    const nowhere = { lat: 0, lng: 0 }
+    const [stop, ...others] = trip.items
+    const location = { ...stop.location!, ...nowhere }
+    const [pin] = trip.pins!
+    const own = trip
+    trip = {
+      ...own,
+      items: [{ ...stop, location }, ...others],
+      pins: [
+        pin,
+        { ...pin, id: 'nowhere', location: { ...pin.location, ...nowhere } },
+      ],
+    }
+    await publish(secret, 1)
+    const id = await opened(secret)
+    const copy = (await new TripRepository(phone.db).findWithEverything(id))!
+    expect(copy.pins).toHaveLength(1)
+    const places = [...copy.items, ...copy.pins!].map((row) => row.location)
+    expect(places.filter((place) => place?.lat === 0)).toEqual([])
+    const kept = copy.items.find((item) => item.id.endsWith(stop.id))!
+    expect(kept.location?.name).toBe(stop.location!.name)
+    expect(kept.location?.lat).toBeUndefined()
+  })
+
   it('opens a trip that names one tag twice', async () => {
     const secret = createLinkSecret()
     await publish(secret, 1, (text) =>
