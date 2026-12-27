@@ -46,25 +46,34 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: site
-          path: |
-            dist
-            firebase.json
+          path: dist
           if-no-files-found: error
           retention-days: 7
 
   # A separate job, so that no package of the app runs next to the Google sign-in.
+  # firebase.json comes from the repository and not from the build, because it can
+  # hold commands that the Firebase CLI runs.
   publish:
     name: Publish
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      contents: read
       id-token: write
     steps:
+      - name: Get firebase.json from the repository
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: firebase.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       - name: Get the built app
         uses: actions/download-artifact@v4
         with:
           name: site
+          path: dist
 
       - name: Setup Node.js
         uses: actions/setup-node@v4

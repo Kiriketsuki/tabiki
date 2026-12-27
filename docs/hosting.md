@@ -23,11 +23,15 @@ A pull request never starts this workflow.
 
 ## Turn the live site on
 
+First make sure that one `Publish` run on `main` passed. That run proves the sign-in on the preview channel. Then run:
+
 ```bash
 gh variable set PUBLISH_LIVE --body true -R Kiriketsuki/tabiki && gh workflow run publish.yml --ref main -R Kiriketsuki/tabiki
 ```
 
 To stop, set the variable to `false`. The live site then keeps its last version.
+
+To publish again, start a new run. Do not use **Re-run jobs** on an old run, because it publishes the old code.
 
 ## Go back to an older version
 
