@@ -3,6 +3,9 @@ import { selectArea } from '@/domains/map/services/saved-area'
 import {
   saveMap,
   savedMaps,
+  forgetTripMap,
+  withMapAccess,
+  MapBusy,
   restoreMap,
   readTile,
   removeMap,
@@ -240,4 +243,26 @@ it('checks the saved bytes as well as the headers before claiming flight readine
   entries.set(key, new Response('x', { headers: { 'Content-Length': '3' } }))
   expect(await restoreMap(trip)).toEqual(copy)
   expect(await restoreMap(trip, 'bodies')).toBeNull()
+})
+
+it('clears the map, its unfinished saves and a damaged record for only this trip', async () => {
+  const first = await saveMap(trip, area, { request })
+  const other = await saveMap(trip + '-two', area, { request })
+  await caches.open('tabiki-map-sample:unfinished')
+  localStorage.setItem('tabiki:saved-map:sample', '{')
+  await forgetTripMap(trip)
+  expect(stores.has(first.cache)).toBe(false)
+  expect([...stores.keys()]).toEqual([other.cache])
+  expect(localStorage.getItem('tabiki:saved-map:sample')).toBeNull()
+  expect(await restoreMap(other.trip)).toEqual(other)
+})
+
+it('blocks deletion during a download of that trip only', async () => {
+  await withMapAccess(trip, async () => {
+    await expect(
+      withMapAccess(trip, () => Promise.resolve(true)),
+    ).rejects.toBeInstanceOf(MapBusy)
+    expect(await withMapAccess('other', () => Promise.resolve(true))).toBe(true)
+  })
+  expect(await withMapAccess(trip, () => Promise.resolve(true))).toBe(true)
 })

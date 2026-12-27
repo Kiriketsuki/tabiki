@@ -61,6 +61,24 @@ export class BackupService {
     )
   }
 
+  // Before a deletion, a partial copy could be the only one left.
+  async createForTrip(id: string) {
+    return withAttachmentAccess(async () => {
+      const trips = await this.repository.readTrips(new Set([id]))
+      let missing = false
+      const archive = await packBackup(
+        trips,
+        [],
+        (path) => this.files.readAttachment(path),
+        () => {
+          missing = true
+        },
+      )
+      if (missing) throw new Error('A file is missing from the backup.')
+      return archive
+    })
+  }
+
   async restore(
     archive: Uint8Array,
     confirm: (question: RestoreQuestion) => boolean | Promise<boolean>,
