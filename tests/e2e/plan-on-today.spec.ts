@@ -1,0 +1,125 @@
+/**
+ * Issue 234: on a travel day the plan opens on today. These tests hold the
+ * behaviour and not the look, so a new design of the page must pass them too.
+ */
+import { expect, test, type Page } from '@playwright/test'
+import { instantAt } from '@/shared/clock'
+import { restingCamera } from '@test/helpers/map-camera'
+import { sampleTrip, seedOf } from '@test/helpers/sample-trip'
+import { installSeededDb } from '@test/helpers/seeded-db'
+
+const LISBON = 'Europe/Lisbon'
+const TRIP = '/trips/portugal-sample'
+const DAY_3 = '2027-05-12'
+const DAY_BEFORE = '2027-05-09'
+const SINTRA = { west: -9.7, south: 38.6, east: -8.9, north: 39 }
+const LAST_VIEW = { center: [-8.61, 41.14], zoom: 13, bearing: 0, pitch: 0 }
+
+test.use({
+  timezoneId: LISBON,
+  viewport: { width: 390, height: 844 },
+  hasTouch: true,
+  isMobile: true,
+  serviceWorkers: 'block',
+})
+
+async function open(
+  page: Page,
+  date: string,
+  { path = TRIP, seed = seedOf(sampleTrip()) } = {},
+): Promise<void> {
+  await page.route(/^https:/, (route) => route.abort())
+  await page.route('https://tiles.openfreemap.org/**', (route) =>
+    route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
+  )
+  await installSeededDb(page, seed)
+  await page.clock.install({ time: instantAt(date, '09:05', LISBON) })
+  // The person looked at Porto the last time.
+  await page.addInitScript(
+    (view) =>
+      localStorage.setItem(
+        'trkip:map:viewport:portugal-sample',
+        JSON.stringify(view),
+      ),
+    LAST_VIEW,
+  )
+  await page.goto(path)
+  await expect(plan(page)).toBeVisible()
+}
+
+const plan = (page: Page) =>
+  page.getByRole('region', { name: 'Plan', exact: true })
+const chosenDay = (page: Page) =>
+  page
+    .getByRole('toolbar', { name: 'Show the stops of one day' })
+    .getByRole('button', { pressed: true })
+
+test('the plan opens on today, and the other days stay closed', async ({
+  page,
+}) => {
+  await open(page, DAY_3)
+
+  await expect(plan(page).getByText('Pena Palace')).toBeVisible()
+  await expect(plan(page).getByText('Day 3', { exact: true })).toBeInViewport()
+  await expect(plan(page).getByText('Belém Tower')).toHaveCount(0)
+  await expect(plan(page).getByText('Oceanário de Lisboa')).toHaveCount(0)
+})
+
+test('the map opens on the stops of today, also with a slow font', async ({
+  page,
+}) => {
+  await page.route(/\.woff2/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    await route.continue()
+  })
+  await open(page, DAY_3)
+
+  await expect(chosenDay(page)).toHaveText(/^Day 3/)
+  await expect(chosenDay(page)).toBeInViewport({ ratio: 1 })
+  const camera = await restingCamera(page)
+  expect(camera.lng).toBeGreaterThan(SINTRA.west)
+  expect(camera.lng).toBeLessThan(SINTRA.east)
+  expect(camera.lat).toBeGreaterThan(SINTRA.south)
+  expect(camera.lat).toBeLessThan(SINTRA.north)
+})
+
+test('a day without a place shows the whole trip on the map', async ({
+  page,
+}) => {
+  const trip = sampleTrip()
+  const today = trip.days.find((day) => day.date === DAY_3)!.id
+  const items = trip.items.map((item) =>
+    item.day_id === today ? { ...item, location: undefined } : item,
+  )
+  await open(page, DAY_3, { seed: seedOf({ ...trip, items }) })
+
+  await expect(plan(page).getByText('Pena Palace')).toBeVisible()
+  await expect(chosenDay(page)).toHaveText('All')
+})
+
+test('a link to a stop opens that stop', async ({ page }) => {
+  await open(page, DAY_3, { path: `${TRIP}?stop=arrive-lisbon` })
+
+  await expect(chosenDay(page)).toHaveCount(0)
+  await expect(page.getByTestId('pin-bottom-sheet')).toContainText(
+    'Arrive in Lisbon',
+  )
+})
+
+test('one tap opens all days, and one more closes them', async ({ page }) => {
+  await open(page, DAY_3)
+  await plan(page).getByRole('button', { name: 'Open all days' }).tap()
+  await expect(plan(page).getByText('Belém Tower')).toBeVisible()
+  await expect(plan(page).getByText('Pena Palace')).toBeVisible()
+
+  await plan(page).getByRole('button', { name: 'Close all days' }).tap()
+  await expect(plan(page).getByText('Pena Palace')).toHaveCount(0)
+})
+
+test('the day before the trip changes nothing', async ({ page }) => {
+  await open(page, DAY_BEFORE)
+
+  await expect(chosenDay(page)).toHaveText('All')
+  await expect(plan(page).getByText('Pena Palace')).toHaveCount(0)
+  expect((await restingCamera(page)).lat).toBeCloseTo(LAST_VIEW.center[1], 1)
+})
