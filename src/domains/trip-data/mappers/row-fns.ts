@@ -20,6 +20,9 @@ const TRIP_KNOWN_KEYS = new Set([
   'destinations',
   'created_at',
   'updated_at',
+  // Older versions saved a second copy of these next to their tables.
+  'tags',
+  'budget',
 ])
 
 const DAY_KNOWN_KEYS = new Set([

@@ -4,7 +4,13 @@ import type {
   ISqliteAdapter,
   SqliteAdapterRow,
 } from '@/shared/db/SqliteAdapter'
-import type { Booking, Day, Trip, TripFolder } from '@/lib/trkip-format'
+import {
+  parseFolder,
+  type Booking,
+  type Day,
+  type Trip,
+  type TripFolder,
+} from '@/lib/trkip-format'
 import type { DayResolution } from '@/domains/trip-data/types/import-types'
 import {
   applyMergePlan,
@@ -601,10 +607,13 @@ describe('A trip with a broken map block still exports', () => {
     ],
   ]
 
-  const exportTrip = (db: ISqliteAdapter) =>
-    new ExportService((slug) =>
+  /** The parsed export, because the order of the blocks does not matter. */
+  const exportTrip = async (db: ISqliteAdapter) => {
+    const { files } = await new ExportService((slug) =>
       new TripRepository(db).findWithEverything(slug),
     ).exportTrip(TRIP)
+    return parseFolder(new Map(files)).data
+  }
 
   it.each(blocks)('%s', async (_name, map) => {
     const app = await openAppDatabase()
@@ -619,13 +628,13 @@ describe('A trip with a broken map block still exports', () => {
 
     // A merge saves the block again.
     await merge(app.db, folder)
-    expect((await exportTrip(app.db)).files).toEqual(first.files)
+    expect(await exportTrip(app.db)).toEqual(first)
 
     // An older version saved the block as it was in the file.
     await app.db.execute('UPDATE trips SET extra_fields = ? WHERE id = ?', [
       JSON.stringify(broken),
       TRIP,
     ])
-    expect((await exportTrip(app.db)).files).toEqual(first.files)
+    expect(await exportTrip(app.db)).toEqual(first)
   })
 })

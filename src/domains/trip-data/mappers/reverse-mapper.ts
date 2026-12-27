@@ -59,6 +59,9 @@ export function reverseMapTrip(
     'created_at',
     'updated_at',
     'bookings',
+    // Older versions saved a second copy of these. The tables are right.
+    'tags',
+    'budget',
   ])
   const extra: Record<string, unknown> = {}
   for (const key of Object.keys(trip)) {

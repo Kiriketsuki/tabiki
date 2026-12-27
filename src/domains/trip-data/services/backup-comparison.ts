@@ -26,6 +26,16 @@ function group<T>(
   return { label, rows }
 }
 
+/**
+ * A backup of an older version holds a second copy of the tags and the budget in
+ * the trip. The comparison has groups of their own for both.
+ */
+const withoutCopies = (trip: TripBackup['trip']): TripBackup['trip'] => ({
+  ...trip,
+  tags: undefined,
+  budget: undefined,
+})
+
 function groups(data: TripBackup) {
   const bookings = new Map(data.bookings.map((row) => [row.id, row.name]))
   const stops = new Map<string, string>()
@@ -35,7 +45,10 @@ function groups(data: TripBackup) {
   }
   // A new field in the backup must have a label and a way to match its records.
   return {
-    trip: group('trip details', [data.trip], (row) => [row.id, row.name]),
+    trip: group('trip details', [withoutCopies(data.trip)], (row) => [
+      row.id,
+      row.name,
+    ]),
     days: group('day', data.days, (row) => [row.id, row.title || row.date]),
     items: group('stop', data.items, (row) => [
       row.id,

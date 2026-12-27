@@ -359,6 +359,36 @@ describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
     })
   })
 
+  it('map: a saved place stays when the merge does not take its pin', async () => {
+    const place = (id: string) => ({
+      fsq_id: id,
+      name: id,
+      categories: [],
+      fetched_at: '',
+    })
+    const folder = readSampleFolder()
+    const cache = { mine: place('mine'), theirs: place('theirs') }
+    await run(
+      app.db,
+      changeTrip(folder, { map: { pins: [], poi_cache: cache } }),
+    )
+    // The pin "other-pin" belongs to another trip, so the merge leaves it out.
+    const pin = { id: 'other-pin', source: 'poi', location: { lat: 1, lng: 2 } }
+    await run(
+      app.db,
+      changeTrip(folder, {
+        map: {
+          pins: [{ ...pin, poi_data: place('theirs') }],
+          poi_cache: cache,
+        },
+      }),
+    )
+    const extra = find(await app.tables(), 'trips', TRIP)['extra_fields']
+    expect(JSON.parse(String(extra))).toMatchObject({
+      map: { poi_cache: cache },
+    })
+  })
+
   it('pin: a day that the trip does not have changes nothing', async () => {
     const pin = { id: 'day-pin', source: 'user', location: { lat: 5, lng: 6 } }
     for (const day of [`${TRIP}/2030-01-01-old`, 'unknown', 5]) {
