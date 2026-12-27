@@ -1,23 +1,23 @@
 import { expect, test } from '@playwright/test'
 
-test('the trip builder keeps each city on its day in Review', async ({
+test('the trip builder keeps each city on its day in Check', async ({
   page,
 }) => {
-  // A render loop after Add Day can leave the page unable to answer.
+  // A render loop after Add day can leave the page unable to answer.
   test.setTimeout(12_000)
   await page.goto('/import')
-  await page.getByRole('button', { name: 'Builder' }).click()
-  await page.getByLabel('Trip Name').fill('Portugal Sample')
+  await page.getByRole('button', { name: 'New', exact: true }).click()
+  await page.getByLabel('Name of the trip').fill('Portugal Sample')
   await page.getByRole('tab', { name: 'Days' }).click()
 
   for (const city of ['Lisbon', 'Porto']) {
-    await page.getByRole('button', { name: 'Add Day' }).click({ timeout: 4000 })
+    await page.getByRole('button', { name: 'Add day' }).click({ timeout: 4000 })
     const field = page.getByLabel('Cities').last()
     await field.fill(city, { timeout: 4000 })
     await field.press('Enter')
   }
 
-  await page.getByRole('tab', { name: 'Review' }).click()
+  await page.getByRole('tab', { name: 'Check' }).click()
   await expect(
     page.getByRole('heading', { name: 'Portugal Sample' }),
   ).toBeVisible()
@@ -35,16 +35,16 @@ test.describe('city entry on a phone', () => {
 
   test.beforeEach(async ({ page }) => {
     await page.goto('/import')
-    await page.getByRole('button', { name: 'Builder' }).tap()
-    await page.getByLabel('Trip Name').fill('Portugal Sample')
+    await page.getByRole('button', { name: 'New', exact: true }).tap()
+    await page.getByLabel('Name of the trip').fill('Portugal Sample')
     await page.getByRole('tab', { name: 'Days' }).tap()
-    await page.getByRole('button', { name: 'Add Day' }).tap()
+    await page.getByRole('button', { name: 'Add day' }).tap()
     await page.getByLabel('Cities').tap()
     await page.getByLabel('Cities').fill('Lisbon')
   })
 
-  test('tapping Review keeps a city without Enter', async ({ page }) => {
-    await page.getByRole('tab', { name: 'Review' }).tap()
+  test('tapping Check keeps a city without Enter', async ({ page }) => {
+    await page.getByRole('tab', { name: 'Check' }).tap()
     await expect(page.locator('.review-day .city-chip')).toHaveText(['Lisbon'])
   })
 
@@ -52,7 +52,7 @@ test.describe('city entry on a phone', () => {
     page,
   }) => {
     await expect(page.getByLabel('Cities')).toBeFocused()
-    await page.getByRole('tab', { name: 'Review' }).dispatchEvent('click')
+    await page.getByRole('tab', { name: 'Check' }).dispatchEvent('click')
     await expect(page.locator('.review-day .city-chip')).toHaveText(['Lisbon'])
   })
 
@@ -69,7 +69,7 @@ test.describe('city entry on a phone', () => {
     await input.press('Enter')
     await input.fill('Porto')
     await input.press('Enter')
-    await page.getByRole('tab', { name: 'Review' }).tap()
+    await page.getByRole('tab', { name: 'Check' }).tap()
     await expect(page.locator('.review-day .city-chip')).toHaveText([
       'Lisbon',
       'Porto',

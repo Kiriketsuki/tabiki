@@ -67,7 +67,7 @@ test.describe('Rules of the real database', () => {
     page,
   }, testInfo) => {
     await uploadSample(page, removeBookings)
-    await page.getByRole('button', { name: /apply/i }).click()
+    await page.getByRole('button', { name: 'Save this trip' }).click()
     await page.waitForURL(/\/trips\/portugal/)
 
     expect(await readCounts(page, testInfo)).toEqual({

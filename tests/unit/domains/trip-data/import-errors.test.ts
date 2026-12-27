@@ -34,8 +34,10 @@ describe('import page errors', () => {
 
     const alert = wrapper.get('[role="alert"]').text()
     expect(alert).toContain('trip.trkip, line 3')
+    expect(alert).toContain('Tabiki cannot read line 3 of this file.')
+    expect(alert).not.toContain('YAML')
     expect(alert).toContain('add your trip again')
-    expect(alert).not.toContain('No valid trip file')
+    expect(alert).not.toContain('The file with the trip is missing')
   })
 
   it('names pasted text in plain words', async () => {

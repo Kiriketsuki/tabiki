@@ -189,7 +189,7 @@ async function importSample(page: Page): Promise<void> {
     strToU8(readFileSync(join(SAMPLE_DIR, name), 'utf8')),
   ])
   await page.goto(`${APP}/import`)
-  await page.getByRole('button', { name: /^upload$/i }).click()
+  await page.getByRole('button', { name: /^file$/i }).click()
   await page.locator('input[type=file]').setInputFiles({
     name: 'portugal-sample.zip',
     mimeType: 'application/zip',

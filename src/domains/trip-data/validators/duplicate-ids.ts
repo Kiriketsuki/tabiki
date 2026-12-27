@@ -28,7 +28,7 @@ export function findDuplicateIds(trip: Trip): DuplicateId[] {
     { field: 'bookings', name: 'booking', ids: valuesOf(bookings, 'id') },
     {
       field: 'bookings',
-      name: 'attachment',
+      name: 'file',
       ids: bookings.flatMap((booking) =>
         valuesOf((booking as Record<string, unknown>)['attachments'], 'id'),
       ),
@@ -44,7 +44,7 @@ export function findDuplicateIds(trip: Trip): DuplicateId[] {
     },
     {
       field: 'map',
-      name: 'pin',
+      name: 'place',
       ids: valuesOf(
         (trip.map as { pins?: unknown } | null | undefined)?.pins,
         'id',
@@ -57,4 +57,4 @@ export function findDuplicateIds(trip: Trip): DuplicateId[] {
 }
 
 export const describeDuplicate = ({ name, id }: DuplicateId): string =>
-  `The file holds the ${name} "${id}" twice`
+  `The trip file holds the ${name} "${id}" twice.`

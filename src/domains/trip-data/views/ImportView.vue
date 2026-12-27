@@ -13,7 +13,7 @@ import ImportFlow from '../components/ImportFlow.vue'
         fontWeight: 700,
       }"
     >
-      <FieldIcon name="upload" /> Import Trip
+      <FieldIcon name="upload" /> Import trip
     </h1>
     <ImportFlow />
   </div>
