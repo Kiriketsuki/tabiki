@@ -32,6 +32,8 @@ bookings:
       flight_number: 'EX101'
       departure_time: '2027-05-09T23:50'
       arrival_time: '2027-05-10T09:10'
+    item_ids:
+      - arrive-lisbon
   - id: sample-hotel-lisbon
     type: hotel
     status: confirmed
@@ -46,6 +48,10 @@ bookings:
       property_name: 'Sample House Lisbon'
       check_in_time: '15:00'
       check_out_time: '11:00'
+      address: 'Rua do Exemplo 5, Lisbon'
+    item_ids:
+      - drop-bags
+      - checkout-lisbon
   - id: sample-hotel-porto
     type: hotel
     status: confirmed
@@ -60,5 +66,9 @@ bookings:
       property_name: 'Sample House Porto'
       check_in_time: '14:00'
       check_out_time: '11:00'
+      address: 'Rua do Exemplo 12, Porto'
+    item_ids:
+      - checkin-porto
+      - checkout-porto
 ---
 This trip is made up. The places are real, but every hotel, flight and booking code is invented.

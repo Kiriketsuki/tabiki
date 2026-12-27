@@ -90,6 +90,7 @@ items:
     time_start: '21:00'
     location:
       name: 'Sample House Lisbon'
+      address: 'Rua do Exemplo 5, Lisbon'
       lat: 38.7131
       lng: -9.1371
     cost:
