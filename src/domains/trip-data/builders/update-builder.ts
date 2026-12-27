@@ -10,7 +10,7 @@
  * remove them, because the foreign keys of the database cascade.
  */
 
-import type { Item, Trip } from '@/lib/trkip-format'
+import type { Booking, Item, Trip } from '@/lib/trkip-format'
 import type {
   FullTrip,
   PersistedDay,
@@ -58,6 +58,8 @@ import {
   bookingToRow,
 } from '@/domains/booking/mappers/row-fns'
 import { pinToRow } from '@/domains/map/mappers/pin-row-fns'
+import type { PersistedBookingBudgetOverride } from '@/domains/budget/models/persisted'
+import { mapBookingBudget } from '@/domains/budget/mappers/booking-budget'
 import {
   budgetCategoryToRow,
   budgetPlanToRow,
@@ -301,6 +303,26 @@ function itemIdsAfter({
   ])
 }
 
+/** An empty choice in the file clears the saved one. No choice says nothing. */
+function budgetChoiceStatements(
+  source: Booking,
+  now: string,
+  saved?: PersistedBookingBudgetOverride,
+): SqlStatement[] {
+  if (source.budget === null) {
+    return [
+      {
+        sql: 'DELETE FROM booking_budget_overrides WHERE booking_id = ?',
+        params: [source.id],
+      },
+    ]
+  }
+  const choice = mapBookingBudget(source, now, saved)
+  return choice
+    ? [insert('booking_budget_overrides', { ...choice }, 'INSERT OR REPLACE')]
+    : []
+}
+
 function bookingStatements(change: TripUpdate): SqlStatement[] {
   const { existing, incoming, now, fileItemIds } = change
   const oldBookings = new Map(
@@ -308,6 +330,12 @@ function bookingStatements(change: TripUpdate): SqlStatement[] {
   )
   const oldFiles = new Map(
     (existing.booking_attachments ?? []).map((file) => [file.id, file]),
+  )
+  const oldChoices = new Map(
+    (existing.booking_budget_overrides ?? []).map((row) => [
+      row.booking_id,
+      row,
+    ]),
   )
   const tripItemIds = itemIdsAfter(change)
 
@@ -342,6 +370,7 @@ function bookingStatements(change: TripUpdate): SqlStatement[] {
         sql: 'INSERT OR IGNORE INTO booking_item_links (booking_id, item_id) VALUES (?, ?)',
         params: [source.id, itemId],
       })),
+      ...budgetChoiceStatements(source, now, oldChoices.get(source.id)),
       ...(source.attachments ?? []).flatMap((file) =>
         mapBookingAttachments(source.id, [file]).map((mapped) => {
           const saved = oldFiles.get(file.id)
