@@ -40,7 +40,7 @@ async function provideDatabase(
 
   const migrationRunner = new MigrationRunner(db)
   await migrationRunner.run(migrations)
-  void cleanAttachments(db)
+  void cleanAttachments(db, { startup: true })
   void requestPersistentStorage()
 
   const tripRepo = new TripRepository(db)

@@ -2,6 +2,33 @@ import { readFileSync } from 'node:fs'
 import { test, expect, type Page } from '@playwright/test'
 import { sampleDevice } from '@test/helpers/backup-device'
 
+async function attachmentCount(page: Page, seed = false) {
+  return page.evaluate(
+    (add) =>
+      new Promise<number>((resolve, reject) => {
+        const open = indexedDB.open('tabiki-attachments')
+        open.onerror = () =>
+          reject(open.error ?? new Error('Cannot open attachments'))
+        open.onsuccess = () => {
+          const db = open.result
+          const tx = db.transaction('files', add ? 'readwrite' : 'readonly')
+          const store = tx.objectStore('files')
+          if (add)
+            store.add(
+              { bytes: new ArrayBuffer(1), type: 'application/pdf' },
+              'old-booking/loose.pdf',
+            )
+          const count = store.count()
+          tx.oncomplete = () => resolve(count.result)
+          tx.onabort = () =>
+            reject(tx.error ?? new Error('Cannot count attachments'))
+          db.close()
+        }
+      }),
+    seed,
+  )
+}
+
 async function oldFileExists(page: Page) {
   return page.evaluate(async () => {
     const root = await navigator.storage.getDirectory()
@@ -21,7 +48,10 @@ async function oldFileExists(page: Page) {
 test('startup waits for another tab and only removes files with no row', async ({
   page,
   context,
+  browserName,
 }) => {
+  // Windows WebKit cannot create files in the legacy private folder.
+  const legacy = browserName === 'chromium'
   const { backup } = await sampleDevice()
   await page.goto('/settings')
   await expect(page.getByRole('button', { name: 'Restore' })).toBeEnabled()
@@ -33,7 +63,7 @@ test('startup waits for another tab and only removes files with no row', async (
   await expect(page.getByRole('status')).toContainText('restored 2 trips')
 
   // Hold the same Web Lock that a backup takes in another tab.
-  const release = await page.evaluateHandle(async () => {
+  const release = await page.evaluateHandle(async (legacy) => {
     const acquired = Promise.withResolvers<void>()
     const resume = Promise.withResolvers<void>()
     void navigator.locks.request('tabiki-attachments', () => {
@@ -41,6 +71,7 @@ test('startup waits for another tab and only removes files with no row', async (
       return resume.promise
     })
     await acquired.promise
+    if (!legacy) return resume.resolve
     const root = await navigator.storage.getDirectory()
     const files = await root.getDirectoryHandle('trkip-bookings', {
       create: true,
@@ -50,9 +81,10 @@ test('startup waits for another tab and only removes files with no row', async (
     })
     await booking.getFileHandle('old.pdf', { create: true })
     return resume.resolve
-  })
+  }, legacy)
   const next = await context.newPage()
   try {
+    expect(await attachmentCount(page, true)).toBe(3)
     await next.goto('/trips/portugal-sample/bookings/sample-flight-out')
     await expect(next.getByText('ticket.pdf')).toBeVisible()
     await expect
@@ -64,11 +96,13 @@ test('startup waits for another tab and only removes files with no row', async (
         ),
       )
       .toBe(true)
-    expect(await oldFileExists(page)).toBe(true)
+    expect(await attachmentCount(page)).toBe(3)
+    if (legacy) expect(await oldFileExists(page)).toBe(true)
   } finally {
     await release.evaluate((unlock) => unlock())
   }
-  await expect.poll(() => oldFileExists(page)).toBe(false)
+  await expect.poll(() => attachmentCount(page)).toBe(2)
+  if (legacy) await expect.poll(() => oldFileExists(page)).toBe(false)
   await next.reload()
   const download = next.waitForEvent('download')
   await next.getByRole('button', { name: 'Download ticket.pdf' }).click()
@@ -77,21 +111,5 @@ test('startup waits for another tab and only removes files with no row', async (
   )
   await next.getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(next.getByText('No attachments yet.')).toBeVisible()
-  const remaining = await next.evaluate(
-    () =>
-      new Promise<number>((resolve, reject) => {
-        const open = indexedDB.open('tabiki-attachments')
-        open.onerror = () =>
-          reject(open.error ?? new Error('Cannot open attachments'))
-        open.onsuccess = () => {
-          const db = open.result
-          const count = db.transaction('files').objectStore('files').count()
-          count.onsuccess = () => resolve(count.result)
-          count.onerror = () =>
-            reject(count.error ?? new Error('Cannot count attachments'))
-          db.close()
-        }
-      }),
-  )
-  expect(remaining).toBe(0)
+  await expect.poll(() => attachmentCount(next)).toBe(0)
 })

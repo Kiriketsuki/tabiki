@@ -9,6 +9,11 @@ import {
 export class BookingAttachmentRepository extends BaseRepository<PersistedBookingAttachment> {
   readonly tableName = 'booking_attachments'
 
+  async hasTrips(): Promise<boolean> {
+    const rows = await this.db.execute('SELECT 1 FROM trips LIMIT 1')
+    return rows.length > 0
+  }
+
   async referencedPaths(): Promise<Set<string>> {
     // Migration 7 keeps recovery copies of rows that lost their booking.
     const rows = await this.db.execute(`

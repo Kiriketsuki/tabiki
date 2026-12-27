@@ -1,4 +1,5 @@
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
+import { logger } from '@/shared/logger'
 import { BookingAttachmentRepository } from '../repositories/BookingAttachmentRepository'
 import { AttachmentService } from './AttachmentService'
 
@@ -26,28 +27,33 @@ export async function withAttachmentAccess<T>(
 // files and try again on the next startup. Never undo a successful database save.
 export async function cleanAttachments(
   source: ISqliteAdapter | BookingAttachmentRepository,
-  files: Files = new AttachmentService(),
+  {
+    files = new AttachmentService(),
+    startup = false,
+  }: { files?: Files; startup?: boolean } = {},
 ) {
   try {
     await withAttachmentAccess(async () => {
-      const paths = await files.listAttachmentPaths()
-      if (!paths.length) return
       const rows =
         source instanceof BookingAttachmentRepository
           ? source
           : new BookingAttachmentRepository(source)
+      // After database loss, these files could be the only remaining copies.
+      if (startup && !(await rows.hasTrips())) return
+      const paths = await files.listAttachmentPaths()
+      if (!paths.length) return
       const keep = await rows.referencedPaths()
       for (const path of paths) {
         if (!keep.has(path)) {
           try {
             await files.deleteAttachment(path)
-          } catch {
-            // A file may still be open. Retry it at startup.
+          } catch (error) {
+            logger.error('Could not remove an attachment.', error)
           }
         }
       }
     })
-  } catch {
-    // A failed scan gives no evidence that a file is safe to remove.
+  } catch (error) {
+    logger.error('Could not check attachment references.', error)
   }
 }

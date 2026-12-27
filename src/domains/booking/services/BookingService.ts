@@ -161,10 +161,9 @@ export class BookingService {
 
   async deleteBooking(bookingId: string): Promise<void> {
     await withAttachmentAccess(() => this.#bookingRepository.delete(bookingId))
-    await cleanAttachments(
-      this.#bookingAttachmentRepository,
-      this.#attachmentService,
-    )
+    await cleanAttachments(this.#bookingAttachmentRepository, {
+      files: this.#attachmentService,
+    })
   }
 
   async replaceLinkedItems(
@@ -201,10 +200,9 @@ export class BookingService {
     try {
       return await withAttachmentAccess(() => this.saveAttachment(normalized))
     } catch (error) {
-      await cleanAttachments(
-        this.#bookingAttachmentRepository,
-        this.#attachmentService,
-      )
+      await cleanAttachments(this.#bookingAttachmentRepository, {
+        files: this.#attachmentService,
+      })
       throw error
     }
   }
@@ -240,10 +238,9 @@ export class BookingService {
     await withAttachmentAccess(() =>
       this.#bookingAttachmentRepository.delete(attachmentId),
     )
-    await cleanAttachments(
-      this.#bookingAttachmentRepository,
-      this.#attachmentService,
-    )
+    await cleanAttachments(this.#bookingAttachmentRepository, {
+      files: this.#attachmentService,
+    })
   }
 
   async createAttachmentUrl(attachmentId: string): Promise<string | null> {

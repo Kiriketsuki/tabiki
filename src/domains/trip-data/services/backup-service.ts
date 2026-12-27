@@ -72,7 +72,7 @@ export class BackupService {
       )
     } finally {
       // Staged files can be discarded only after the transaction has settled.
-      await cleanAttachments(this.db, this.files)
+      await cleanAttachments(this.db, { files: this.files })
     }
   }
 

@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest'
+import { logger } from '@/shared/logger'
 import { sampleDevice } from '@test/helpers/backup-device'
 import { AttachmentService } from '@/domains/booking/services/AttachmentService'
 import { cleanAttachments } from '@/domains/booking/services/attachment-cleanup'
@@ -31,6 +32,39 @@ async function setup() {
     })
   return { ...device, remove, bookings: new BookingService(db) }
 }
+
+it('keeps every file on startup if the database has lost all trips', async () => {
+  const { db, sql, files, remove } = await setup()
+  sql.exec('DELETE FROM trips')
+  await cleanAttachments(db, { startup: true })
+  expect(remove).not.toHaveBeenCalled()
+  expect([...files.keys()]).toEqual([ticket, thumb])
+})
+
+it('removes the files when a person deletes the last trip', async () => {
+  const { db, files } = await setup()
+  const trips = new TripRepository(db)
+  await trips.delete('second')
+  expect([...files.keys()]).toEqual([ticket, thumb])
+  await trips.delete(trip)
+  expect(files.size).toBe(0)
+})
+
+it('logs a failed removal and continues with the other files', async () => {
+  const { db, files, remove } = await setup()
+  const log = vi.spyOn(logger, 'error').mockImplementation(() => {})
+  files.set('old/one', new Blob(['first']))
+  files.set('old/two', new Blob(['second']))
+  const error = new Error('Busy')
+  remove.mockRejectedValueOnce(error)
+  await cleanAttachments(db, { startup: true })
+  expect(log).toHaveBeenCalledExactlyOnceWith(
+    'Could not remove an attachment.',
+    error,
+  )
+  expect(files.has('old/one')).toBe(true)
+  expect(files.has('old/two')).toBe(false)
+})
 
 it('checks file and thumbnail references across bookings before deleting a file', async () => {
   const { bookings, files, sql } = await setup()
@@ -132,8 +166,14 @@ it('waits through the restore question and removes the replaced file after commi
 it('keeps every file when the reference check fails and retries later', async () => {
   const { db, files, remove } = await setup()
   files.set('old/loose', new Blob(['old']))
-  vi.spyOn(db, 'execute').mockRejectedValueOnce(new Error('Busy'))
+  const log = vi.spyOn(logger, 'error').mockImplementation(() => {})
+  const error = new Error('Busy')
+  vi.spyOn(db, 'execute').mockRejectedValueOnce(error)
   await cleanAttachments(db)
+  expect(log).toHaveBeenCalledExactlyOnceWith(
+    'Could not check attachment references.',
+    error,
+  )
   expect(remove).not.toHaveBeenCalled()
   await cleanAttachments(db)
   expect([...files.keys()]).toEqual([ticket, thumb])

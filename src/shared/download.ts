@@ -8,6 +8,7 @@ export function downloadBlob(blob: Blob, filename: string): void {
     link.click()
   } finally {
     document.body.removeChild(link)
-    URL.revokeObjectURL(url)
+    // Safari may read the file only after the person confirms the download.
+    setTimeout(() => URL.revokeObjectURL(url), 40_000)
   }
 }
