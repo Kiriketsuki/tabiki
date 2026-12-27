@@ -1,0 +1,386 @@
+// @vitest-environment node
+import { beforeAll, describe, expect, it } from 'vitest'
+import { TripRepository } from '@/domains/trip/repositories/TripRepository'
+import type { FullTrip } from '@/domains/trip/models/persisted'
+import type { BookingType } from '@/domains/booking/models/booking-types'
+import {
+  buildSharedCopy,
+  type ShareSwitches,
+} from '@/domains/sharing/services/shared-copy'
+import { validateForImport } from '@/domains/trip-data/validators/import-validator'
+import { parseFolder, serializeFolder } from '@/lib/trkip-format'
+import { sampleDevice } from '@test/helpers/backup-device'
+import { markedTrip } from '@test/helpers/marked-trip'
+
+const NOTHING: ShareSwitches = { bookingCodes: false, costs: false }
+const CODES: ShareSwitches = { bookingCodes: true, costs: false }
+const COSTS: ShareSwitches = { bookingCodes: false, costs: true }
+const ALL: ShareSwitches = { bookingCodes: true, costs: true }
+
+const textOf = (trip: FullTrip, switches: ShareSwitches): string =>
+  [...serializeFolder(buildSharedCopy(trip, switches)).values()].join('\n')
+
+// These lists repeat the table in section 5 of the design. A field that is new in
+// the app stays out of the shared copy until a person adds it here and in the code.
+const ALWAYS = [
+  'trips.id',
+  'trips.name',
+  'trips.start_date',
+  'trips.end_date',
+  'trips.body',
+  'destinations.name',
+  'destinations.lat',
+  'destinations.lng',
+  'destinations.country',
+  'destinations.time_zone',
+  'days.date',
+  'days.day_number',
+  'days.title',
+  'days.cities',
+  'days.body',
+  'items.id',
+  'items.type',
+  'items.name',
+  'items.time_start',
+  'items.time_end',
+  'items.duration',
+  'items.category',
+  'items.location_name',
+  'items.location_address',
+  'items.location_lat',
+  'items.location_lng',
+  'pins.id',
+  'pins.sort_order',
+  'pins.lat',
+  'pins.lng',
+  'pins.name',
+  'pins.address',
+  'bookings.id',
+  'bookings.name',
+  'bookings.provider',
+  'bookings.date_start',
+  'bookings.date_end',
+]
+
+const WITH_CODES = ['bookings.confirmation_code', 'bookings.notes']
+
+const WITH_COSTS = [
+  'trips.home_currency',
+  'items.cost_amount',
+  'items.cost_currency',
+  'bookings.cost_amount',
+  'bookings.cost_currency',
+  'budget_plans.home_currency',
+  'budget_plans.total_amount',
+  'budget_categories.allocated_amount',
+]
+
+const details = (...names: string[]) =>
+  names.map((name) => `bookings.details.${name}`)
+
+const DETAILS: Record<BookingType, { always: string[]; withCodes: string[] }> =
+  {
+    flight: {
+      always: details(
+        'airline',
+        'flight_number',
+        'departure_terminal',
+        'arrival_terminal',
+        'departure_time',
+        'arrival_time',
+      ),
+      withCodes: details('seat'),
+    },
+    hotel: {
+      always: details(
+        'property_name',
+        'check_in_time',
+        'check_out_time',
+        'address',
+      ),
+      withCodes: [],
+    },
+    activity: {
+      always: details('venue', 'time_slot'),
+      withCodes: details('special_instructions'),
+    },
+    restaurant: {
+      always: details('restaurant_name', 'reservation_time'),
+      withCodes: [],
+    },
+    generic: {
+      always: [],
+      withCodes: ['bookings.custom_key', 'bookings.custom_value'],
+    },
+  }
+
+const BOOKING_TYPES = Object.keys(DETAILS) as BookingType[]
+
+/** All paths to a value, such as `trip.bookings[].status`. */
+function pathsOf(value: unknown, path: string): string[] {
+  if (Array.isArray(value)) {
+    return value.flatMap((entry) => pathsOf(entry, `${path}[]`))
+  }
+  if (value === null || typeof value !== 'object') {
+    return value === undefined ? [] : [path]
+  }
+  return Object.entries(value).flatMap(([key, entry]) =>
+    pathsOf(entry, `${path}.${key}`),
+  )
+}
+
+/** Adds an unknown field to each object, at each depth. */
+function withUnknownFields(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withUnknownFields)
+  if (value === null || typeof value !== 'object') return value
+  return {
+    ...Object.fromEntries(
+      Object.entries(value).map(([key, entry]) => [
+        key,
+        withUnknownFields(entry),
+      ]),
+    ),
+    added_next_year: 'SECRET',
+  }
+}
+
+describe('shared copy of a trip with a marker in each column', () => {
+  describe.each(BOOKING_TYPES)('with a booking of the type %s', (type) => {
+    let marked: Awaited<ReturnType<typeof markedTrip>>
+    beforeAll(async () => {
+      marked = await markedTrip(type)
+    })
+
+    it.each([
+      ['no switch', NOTHING, []],
+      ['booking codes', CODES, [...WITH_CODES, ...DETAILS[type].withCodes]],
+      ['costs', COSTS, WITH_COSTS],
+      [
+        'both switches',
+        ALL,
+        [...WITH_CODES, ...DETAILS[type].withCodes, ...WITH_COSTS],
+      ],
+    ])('holds only the listed fields with %s', (_, switches, extra) => {
+      const allowed = [...ALWAYS, ...DETAILS[type].always, ...extra]
+      expect(marked.markersIn(textOf(marked.trip, switches))).toEqual(
+        [...allowed].sort(),
+      )
+    })
+  })
+
+  // Some values cannot be a marker, such as `true` or a booking status.
+  it('has only the listed keys with both switches', async () => {
+    const { trip } = await markedTrip('flight')
+    const copy = buildSharedCopy(trip, ALL)
+    expect([...new Set(pathsOf(copy, 'copy'))].sort()).toMatchInlineSnapshot(`
+      [
+        "copy.days[].body",
+        "copy.days[].cities[]",
+        "copy.days[].date",
+        "copy.days[].day_number",
+        "copy.days[].format_version",
+        "copy.days[].items[].booked",
+        "copy.days[].items[].category",
+        "copy.days[].items[].cost.amount",
+        "copy.days[].items[].cost.currency",
+        "copy.days[].items[].duration",
+        "copy.days[].items[].id",
+        "copy.days[].items[].location.address",
+        "copy.days[].items[].location.lat",
+        "copy.days[].items[].location.lng",
+        "copy.days[].items[].location.name",
+        "copy.days[].items[].name",
+        "copy.days[].items[].skipped",
+        "copy.days[].items[].time_end",
+        "copy.days[].items[].time_start",
+        "copy.days[].items[].type",
+        "copy.days[].title",
+        "copy.days[].trip",
+        "copy.days[].type",
+        "copy.trip.body",
+        "copy.trip.bookings[].confirmation_code",
+        "copy.trip.bookings[].cost_amount",
+        "copy.trip.bookings[].cost_currency",
+        "copy.trip.bookings[].date_end",
+        "copy.trip.bookings[].date_start",
+        "copy.trip.bookings[].details.airline",
+        "copy.trip.bookings[].details.arrival_terminal",
+        "copy.trip.bookings[].details.arrival_time",
+        "copy.trip.bookings[].details.departure_terminal",
+        "copy.trip.bookings[].details.departure_time",
+        "copy.trip.bookings[].details.flight_number",
+        "copy.trip.bookings[].details.seat",
+        "copy.trip.bookings[].id",
+        "copy.trip.bookings[].item_ids[]",
+        "copy.trip.bookings[].name",
+        "copy.trip.bookings[].notes",
+        "copy.trip.bookings[].provider",
+        "copy.trip.bookings[].status",
+        "copy.trip.bookings[].type",
+        "copy.trip.budget.categories[].allocated_amount",
+        "copy.trip.budget.categories[].category",
+        "copy.trip.budget.home_currency",
+        "copy.trip.budget.total_amount",
+        "copy.trip.destinations[].country",
+        "copy.trip.destinations[].lat",
+        "copy.trip.destinations[].lng",
+        "copy.trip.destinations[].name",
+        "copy.trip.destinations[].time_zone",
+        "copy.trip.end_date",
+        "copy.trip.format_version",
+        "copy.trip.home_currency",
+        "copy.trip.map.pins[].created_at",
+        "copy.trip.map.pins[].day_id",
+        "copy.trip.map.pins[].id",
+        "copy.trip.map.pins[].location.address",
+        "copy.trip.map.pins[].location.lat",
+        "copy.trip.map.pins[].location.lng",
+        "copy.trip.map.pins[].location.name",
+        "copy.trip.map.pins[].poi_data",
+        "copy.trip.map.pins[].sort_order",
+        "copy.trip.map.pins[].source",
+        "copy.trip.map.pins[].trip_id",
+        "copy.trip.map.pins[].updated_at",
+        "copy.trip.name",
+        "copy.trip.slug",
+        "copy.trip.start_date",
+        "copy.trip.type",
+      ]
+    `)
+  })
+
+  it('stays the same when each object gets an unknown field', async () => {
+    const { trip } = await markedTrip('flight')
+    const next = withUnknownFields(trip) as FullTrip
+    expect(buildSharedCopy(next, ALL)).toEqual(buildSharedCopy(trip, ALL))
+  })
+
+  it('drops a listed field that holds something else than plain text', async () => {
+    const { trip } = await markedTrip('flight')
+    const odd = { note: 'SECRET' }
+    const next: FullTrip = {
+      ...trip,
+      destinations: trip.destinations.map((d) => ({ ...d, time_zone: odd })),
+      days: trip.days.map((day) => ({
+        ...day,
+        cities: [odd] as unknown as string[],
+      })),
+      items: trip.items.map((item) => ({ ...item, skipped: odd })),
+    }
+    expect(textOf(next, ALL)).not.toContain('SECRET')
+  })
+})
+
+describe('shared copy of the Portugal sample trip', () => {
+  let trip: FullTrip
+  beforeAll(async () => {
+    const { db, sql } = await sampleDevice()
+    sql.exec(`
+      UPDATE destinations SET extra_fields = '{"time_zone":"Europe/Lisbon"}';
+      UPDATE items SET extra_fields = '{"skipped":true,"fixed":true,"notes":"Stop note"}'
+        WHERE id = 'metro-to-hotel';
+      UPDATE bookings SET confirmation_code = ' ' WHERE id = 'sample-hotel-porto';
+    `)
+    trip = (await new TripRepository(db).findWithEverything('portugal-sample'))!
+  })
+
+  const bookingsOf = (switches: ShareSwitches) =>
+    buildSharedCopy(trip, switches).trip.bookings ?? []
+
+  it('holds the plan, places and times with no switch', () => {
+    const { trip: shared, days } = buildSharedCopy(trip, NOTHING)
+    expect(shared).toMatchObject({
+      name: 'Portugal Sample',
+      slug: 'portugal-sample',
+      start_date: '2027-05-10',
+      end_date: '2027-05-16',
+      body: expect.stringContaining('This trip is made up') as string,
+    })
+    expect(shared.destinations.map((d) => [d.name, d['time_zone']])).toEqual([
+      ['Lisbon', 'Europe/Lisbon'],
+      ['Porto', 'Europe/Lisbon'],
+    ])
+    expect(days.map((day) => day.day_number)).toEqual([1, 2, 3, 4, 5, 6, 7])
+    expect(days[0].items[0]).toEqual({
+      id: 'arrive-lisbon',
+      type: 'transport',
+      name: 'Arrive in Lisbon on EX101',
+      time_start: '09:10',
+      time_end: '10:00',
+      duration: 50,
+      category: 'flight',
+      booked: true,
+      location: {
+        name: 'Lisbon Airport',
+        address: 'Lisbon',
+        lat: 38.7742,
+        lng: -9.1342,
+      },
+    })
+  })
+
+  it('keeps `skipped` and drops `fixed` and the note of a stop', () => {
+    const stop = buildSharedCopy(trip, ALL).days[0].items[1]
+    expect(stop['skipped']).toBe(true)
+    expect(stop).not.toHaveProperty('fixed')
+    expect(stop).not.toHaveProperty('notes')
+  })
+
+  it('marks each booking that has a code when the code stays out', () => {
+    expect(
+      bookingsOf(NOTHING).map(({ id, has_code }) => [id, has_code]),
+    ).toEqual([
+      ['sample-flight-out', true],
+      ['sample-hotel-lisbon', true],
+      ['sample-hotel-porto', undefined],
+    ])
+    expect(textOf(trip, NOTHING)).not.toContain('EXAMPLE')
+  })
+
+  it('holds the codes and no mark with the switch for booking codes', () => {
+    const [flight] = bookingsOf(CODES)
+    expect(flight.confirmation_code).toBe('EXAMPLE1')
+    expect(flight.notes).toBe('Sample note')
+    expect(flight).not.toHaveProperty('has_code')
+  })
+
+  it('shows no cost and no currency until the switch for costs is on', () => {
+    const closed = textOf(trip, CODES)
+    for (const word of ['cost', 'budget', 'EUR', 'SGD']) {
+      expect(closed).not.toContain(word)
+    }
+    const { trip: shared, days } = buildSharedCopy(trip, COSTS)
+    expect(shared.home_currency).toBe('SGD')
+    expect(shared.budget?.total_amount).toBe(2500)
+    expect(shared.bookings?.[0].cost_amount).toBe(240)
+    expect(days[0].items[1].cost).toEqual({ amount: 2, currency: 'EUR' })
+  })
+
+  it('keeps the link from a booking to its stop', () => {
+    expect(bookingsOf(NOTHING)[0].item_ids).toEqual(['arrive-lisbon'])
+  })
+
+  it('names the day of a pin by its date, and never by its own id', () => {
+    const [pin] = buildSharedCopy(trip, ALL).trip.map!.pins
+    expect(pin.day_id).toBe('portugal-sample/2027-05-10')
+    expect(pin.poi_data).toBeNull()
+    expect(textOf(trip, ALL)).not.toContain(trip.days[0].id)
+  })
+
+  it.each([NOTHING, CODES, COSTS, ALL])(
+    'is a trip that Tabiki can read again with %o',
+    (switches) => {
+      const copy = buildSharedCopy(trip, switches)
+      const { data, validation } = parseFolder(serializeFolder(copy))
+      expect(validation.errors).toEqual([])
+      expect(validateForImport(data!).errors).toEqual([])
+      expect(data).toEqual(JSON.parse(JSON.stringify(copy)))
+    },
+  )
+
+  it('does not change the trip of the planner', () => {
+    const before = structuredClone(trip)
+    buildSharedCopy(trip, NOTHING)
+    expect(trip).toEqual(before)
+  })
+})

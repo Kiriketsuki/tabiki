@@ -295,22 +295,24 @@ The viewer can also read the trip in Safari at once. The hint says that only the
 
 The app builds the shared copy from a fixed list of fields. It drops every field that is not on the list, because trip files can hold unknown extra fields.
 
-| Content                                                                                | Default | Switch            |
-| -------------------------------------------------------------------------------------- | ------- | ----------------- |
-| Trip name, dates, destinations with `time_zone`, day titles, trip and day notes        | Shared  | None              |
-| Stops: name, time, place, address, category, booking mark and `skipped`                | Shared  | None              |
-| Map pins                                                                               | Shared  | None              |
-| Bookings: name, type, provider, status, dates, times, address, terminal, flight number | Shared  | None              |
-| A mark on each booking that has a code, when the planner leaves the code out           | Shared  | None              |
-| Booking codes, seats, booking notes, special instructions and custom booking fields    | Off     | **Booking codes** |
-| Costs of stops and bookings, and the budget                                            | Off     | **Costs**         |
-| Tickets, documents and photos                                                          | Not yet | None in the beta  |
-| `fixed`, offline map areas, place cache, link secrets, sign-in and unknown fields      | Never   | None              |
+| Content                                                                                          | Default | Switch            |
+| ------------------------------------------------------------------------------------------------ | ------- | ----------------- |
+| Trip name, dates, destinations with `time_zone`, day titles, cities of a day, trip and day notes | Shared  | None              |
+| Stops: name, type, time and length, place, address, category, booking mark and `skipped`         | Shared  | None              |
+| Map pins                                                                                         | Shared  | None              |
+| Bookings: name, type, provider, status, dates, times, address, terminal, flight number           | Shared  | None              |
+| A mark on each booking that has a code, when the planner leaves the code out                     | Shared  | None              |
+| Booking codes, seats, booking notes, special instructions and custom booking fields              | Off     | **Booking codes** |
+| Costs of stops and bookings, and the budget                                                      | Off     | **Costs**         |
+| Tickets, documents and photos                                                                    | Not yet | None in the beta  |
+| Notes of a stop, trip tags, phone number, room, cabin, number of people and diet of a booking    | Never   | None              |
+| `fixed`, offline map areas, place cache, link secrets, sign-in and unknown fields                | Never   | None              |
 
 The defaults are safe because a booking code and a last name are often enough to change a flight.
 
 - The [travel day design](../../epic-6-live-trip-mode/f6-2-travel-day/2026-12-27-f6-2-travel-day-design.md) adds `skipped`, `fixed` and `time_zone`. Without `skipped`, a viewer sees a skipped stop as the next stop. A viewer cannot move stops, so `fixed` stays out.
-- The mark says only that a code exists. The viewer then sees "Booked. Code not shared." and knows whom to ask. With no mark, the viewer sees "Booked. No code saved."
+- The mark is the field `has_code`. It says only that a code exists. The viewer then sees "Booked. Code not shared." and knows whom to ask. With no mark, the viewer sees "Booked. No code saved."
+- With the costs off, the currency of the trip is `XXX`, the ISO code for "no currency", because a trip file needs one.
 - The share screen says that trip and day notes are always shared.
 - The app remembers the switches for each trip. A changed switch works from the next publish. It cannot take back what a viewer already saw.
 
@@ -343,7 +345,7 @@ The export file holds the same locked text that Google has. Without a link, nobo
 | `src/domains/sharing/`                 | New domain for the lock, the shared copy, `ShareStore`, publish, open and update                                                                                   |
 | `firebase.json` and `firestore.rules`  | The three headers from `vite.config.ts`, the path `/s` and the rules                                                                                               |
 | `scripts/export-shares`                | New script for the move to another host                                                                                                                            |
-| `trip-data/services/export-service.ts` | `exportTrip` builds a `TripFolder` and then writes text. Split out the first half, so that sharing can remove fields before the text exists                        |
+| `trip-data/services/export-service.ts` | No change. Sharing builds its own `TripFolder` from the lists in section 5 and uses only `serializeFolder`                                                         |
 | `trip-data/services/import-service.ts` | The viewer uses the same parser, checks and replace statements                                                                                                     |
 | Database                               | Two new tables: `shares` for the planner and `followed_trips` for the viewer. They have no `CASCADE` link to `trips`, because a replace deletes the trip row first |
 | Router                                 | New path `/s`. The app removes the secret from the address bar after it saves the link. A **Copy link** button gives it back                                       |
