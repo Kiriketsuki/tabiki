@@ -112,6 +112,8 @@ async function killFirstStarts(): Promise<void> {
 }
 
 try {
+  // The walk leaves its ticket open, and the page lies behind that window.
+  stopApp()
   await testDatabase(
     {
       async start(onLine) {
