@@ -93,11 +93,13 @@ Many planners keep order numbers and hints in the notes of the day, and not in a
 | Line       | One line, **Notes for today**, below the quick changes. It is 50 px high and never moves a button            |
 | Tap        | Opens a sheet with the full text and its line breaks. The person can select and copy a number                |
 | No notes   | No line. Notes that hold only spaces count as no notes                                                       |
-| Other days | If nothing is left today, the line shows the day of the next stop, such as **Notes for tomorrow**            |
+| Other days | If today has no more stops, the line shows the day of the next stop, such as **Notes for tomorrow**          |
 | Viewer     | The same line and sheet. The share design always sends the notes of a day                                    |
 | Source     | The text below the header of the day file. The app stores it in `days.body`, so it also opens with no signal |
 
 The sheet shows plain text and never runs HTML from a trip file.
+
+The line moves the small map down by 50 px. Between two stops, the whole map still fits above the tab bar at 390 by 844 px. During a stop on a day with notes, the lower 58 px of the map need a scroll. The text and the buttons come first, so I accept that.
 
 ### The small map
 
