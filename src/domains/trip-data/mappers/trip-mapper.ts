@@ -1,6 +1,6 @@
 import type { Trip } from '@/lib/trkip-format'
 import type { PersistedTrip } from '@/domains/trip/models/persisted'
-import { readMap } from './readable-blocks'
+import { mapWithoutPins, readMap } from './readable-blocks'
 
 export function mapTrip(trip: Trip, now: string): PersistedTrip {
   // Build the persisted trip from the format trip, stripping format-only fields
@@ -18,6 +18,11 @@ export function mapTrip(trip: Trip, now: string): PersistedTrip {
     'home_currency',
     'status',
     'body',
+    // These have tables of their own. A second copy here could outgrow the field
+    // for unknown data, and the import of a large trip would fail.
+    'tags',
+    'budget',
+    'map',
   ])
   const extra: Record<string, unknown> = {}
   for (const key of Object.keys(trip)) {
@@ -25,8 +30,8 @@ export function mapTrip(trip: Trip, now: string): PersistedTrip {
       extra[key] = (trip as Record<string, unknown>)[key]
     }
   }
-  // The export and the backup read this block again, so it must be complete.
-  if (trip.map) extra['map'] = readMap(trip.map).map
+  const map = mapWithoutPins(readMap(trip.map).map)
+  if (map) extra['map'] = map
   return {
     ...extra,
     id: trip.slug,

@@ -138,6 +138,7 @@ function buildFullTrip(files: Map<string, string>): FullTrip {
     destinations: entities.destinations,
     days: entities.days,
     items: entities.items,
+    pins: entities.pins,
     tags: entities.tags,
   }
 }

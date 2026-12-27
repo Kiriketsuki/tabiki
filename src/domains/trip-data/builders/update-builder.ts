@@ -28,6 +28,7 @@ import {
   mapBookingAttachments,
 } from '@/domains/trip-data/mappers/booking-mapper'
 import {
+  mapWithoutPins,
   readBudget,
   readMap,
   readTags,
@@ -141,17 +142,20 @@ function mergeTrip({ existing, incoming, now }: TripUpdate): PersistedTrip {
   }
 }
 
-/** The pins have a table. This block keeps the map areas and the place cache. */
-function mergeMap(saved: unknown, incoming: TripMapBlock): TripMapBlock {
+/** The map areas and the place cache. The pins have a table of their own. */
+function mergeMap(
+  saved: unknown,
+  incoming: TripMapBlock,
+): TripMapBlock | undefined {
   const { map: old } = readMap(saved)
   const { map } = readMap(incoming)
-  return {
+  return mapWithoutPins({
     pins: map.pins,
     tile_regions: Array.isArray(incoming.tile_regions)
       ? map.tile_regions
       : old.tile_regions,
     poi_cache: { ...old.poi_cache, ...map.poi_cache },
-  }
+  })
 }
 
 function destinationStatements({

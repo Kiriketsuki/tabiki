@@ -94,6 +94,30 @@ export function readMap(source: unknown): {
   }
 }
 
+/**
+ * The part of the map that has no table: the map areas, and the places in the
+ * cache that belong to no pin. A pin holds its own place, and the export builds
+ * the cache of those places again.
+ */
+export function mapWithoutPins(map: TripMapBlock): TripMapBlock | undefined {
+  const placesOfPins = new Set(
+    map.pins.flatMap((pin) =>
+      pin.poi_data
+        ? [pin.poi_data.fsq_id || pin.location.place_id || pin.id]
+        : [],
+    ),
+  )
+  const places = Object.entries(map.poi_cache ?? {}).filter(
+    ([key]) => !placesOfPins.has(key),
+  )
+  if (map.tile_regions.length === 0 && places.length === 0) return undefined
+  return {
+    pins: [],
+    tile_regions: map.tile_regions,
+    poi_cache: Object.fromEntries(places),
+  }
+}
+
 /** An absent list is null. A list with anything but texts counts as absent. */
 export function readTags(source: unknown): {
   tags: string[] | null
