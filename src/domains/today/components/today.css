@@ -592,13 +592,37 @@
 .today-field {
   width: 100%;
   min-height: var(--paper-hit);
-  padding-inline: var(--paper-gap);
-  border: var(--paper-line);
-  border-color: var(--paper-quiet);
+  padding: 0;
+  border: 0;
+  border-block-end: var(--paper-line);
+  border-color: var(--paper-ink);
   border-radius: 0;
   background: var(--paper-bg);
   color: inherit;
   font: inherit;
+}
+
+/* Chromium moves the text of its own list 4 pixels away from the label. */
+.today-list {
+  display: grid;
+  align-items: center;
+}
+
+.today-list > * {
+  grid-area: 1 / 1;
+}
+
+.today-list select {
+  appearance: none;
+  padding-inline-end: var(--paper-section);
+  text-overflow: ellipsis;
+}
+
+.today-list svg {
+  justify-self: end;
+  width: var(--paper-section);
+  height: var(--paper-section);
+  pointer-events: none;
 }
 
 /* The bar covers the end of the list for ten seconds. It never moves a button. */

@@ -319,6 +319,7 @@ async function confirm(): Promise<void> {
                       input-id="trip-end"
                       label="End"
                       :min="startDate"
+                      :trip-start="startDate"
                       required
                     />
                   </div>
@@ -452,35 +453,6 @@ async function confirm(): Promise<void> {
 }
 
 .new-trip-modal__actions .new-trip-modal__delete:enabled {
-  color: var(--paper-pen);
-}
-
-/* Give the date and its calendar button separate targets on the same line. */
-.new-trip-modal .date-field__surface {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--paper-hit);
-  gap: var(--paper-gap);
-}
-
-.new-trip-modal .paper-field .date-field__icon-button {
-  position: static;
-  transform: none;
-  width: var(--paper-hit);
-  height: var(--paper-hit);
-  border: var(--paper-line);
-  border-color: var(--paper-quiet);
-  border-radius: 0;
-  color: var(--paper-ink);
-}
-
-.new-trip-modal .date-field__icon-button svg {
-  width: var(--paper-section);
-  height: var(--paper-section);
-}
-
-.new-trip-modal .date-field__hint {
-  margin-block-start: var(--paper-unit);
-  font: var(--paper-small);
   color: var(--paper-pen);
 }
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { PersistedTrip } from '@/domains/trip/models/persisted'
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { MORNING, testDates } from '../test-day'
 import { dayText } from '../today-text'
 import SheetProblem from './SheetProblem.vue'
@@ -79,11 +80,14 @@ function start(): void {
       </p>
       <template v-if="!shown">
         <label class="today-sheet__label" for="test-trip">Trip</label>
-        <select id="test-trip" v-model="tripId" class="today-field">
-          <option v-for="{ id, name } in trips" :key="id" :value="id">
-            {{ name }}
-          </option>
-        </select>
+        <span class="today-list">
+          <select id="test-trip" v-model="tripId" class="today-field">
+            <option v-for="{ id, name } in trips" :key="id" :value="id">
+              {{ name }}
+            </option>
+          </select>
+          <FieldIcon name="down" />
+        </span>
       </template>
       <button
         v-else
@@ -96,11 +100,14 @@ function start(): void {
       </button>
 
       <label class="today-sheet__label" for="test-day">Day</label>
-      <select id="test-day" v-model="date" class="today-field">
-        <option v-for="{ value, text } in days" :key="value" :value="value">
-          {{ text }}
-        </option>
-      </select>
+      <span class="today-list">
+        <select id="test-day" v-model="date" class="today-field">
+          <option v-for="{ value, text } in days" :key="value" :value="value">
+            {{ text }}
+          </option>
+        </select>
+        <FieldIcon name="down" />
+      </span>
       <label class="today-sheet__label" for="test-time">Time</label>
       <input id="test-time" v-model="time" class="today-field" type="time" />
 
