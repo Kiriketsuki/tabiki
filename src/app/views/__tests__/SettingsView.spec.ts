@@ -56,7 +56,7 @@ describe('SettingsView', () => {
     expect(setDefaultHomeCurrencySpy).toHaveBeenCalledWith('EUR')
   })
 
-  it('renders the planning section between the colours and the new trips', () => {
+  it('puts first what a person needs on a journey', () => {
     const wrapper = mount(SettingsView)
 
     const sectionTitles = wrapper
@@ -65,10 +65,10 @@ describe('SettingsView', () => {
 
     expect(sectionTitles).toEqual([
       'Backup',
-      'Colours',
-      'Tips for the first trip',
-      'New trips',
       'Without a signal',
+      'Colours',
+      'New trips',
+      'Tips for the first trip',
       'Test a travel day',
       'Delete everything',
     ])
@@ -92,6 +92,21 @@ describe('SettingsView', () => {
     }
   })
 
+  it('writes the date of the last backup with the name of the month', () => {
+    const noon = new Date(2026, 11, 27, 12).getTime()
+    vi.stubGlobal('localStorage', { getItem: () => String(noon) })
+    try {
+      const wrapper = mount(SettingsView, {
+        global: { provide: { [DB_KEY]: makeMockAdapter() } },
+      })
+      expect(wrapper.text()).toContain(
+        'Last backup on this device: Sun 27 Dec 2026',
+      )
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('shows the guided planning toggle state from preferences', () => {
     mockPrefs.guidedPlanningEnabled = true
 
@@ -100,8 +115,8 @@ describe('SettingsView', () => {
     const buttons = guidedGroup.findAll('button')
 
     expect(buttons[0]?.text()).toBe('On')
-    expect(buttons[0]?.classes()).toContain('settings__segment--active')
-    expect(buttons[1]?.classes()).not.toContain('settings__segment--active')
+    expect(buttons[0]?.attributes('aria-pressed')).toBe('true')
+    expect(buttons[1]?.attributes('aria-pressed')).toBe('false')
   })
 
   it('explains an unsupported version on the screen', async () => {

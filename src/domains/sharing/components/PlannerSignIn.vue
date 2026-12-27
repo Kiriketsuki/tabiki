@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { PaperButton, PaperField } from '@/shared/ui/paper'
 
 defineProps<{ busy: boolean }>()
 const emit = defineEmits<{ submit: [email: string, password: string] }>()
@@ -20,72 +21,31 @@ function submit(): void {
       Only you sign in, and only once on this phone. Your group opens the link
       with no account.
     </p>
-    <label>
-      <span>Email</span>
-      <input
-        v-model="email"
-        type="email"
-        name="email"
-        autocomplete="username"
-        required
-      />
-    </label>
-    <label>
-      <span>Password</span>
-      <input
-        v-model="password"
-        type="password"
-        name="password"
-        autocomplete="current-password"
-        required
-      />
-    </label>
-    <button type="submit" :disabled="busy">
+    <PaperField
+      v-model="email"
+      label="Email"
+      type="email"
+      name="email"
+      autocomplete="username"
+      required
+    />
+    <PaperField
+      v-model="password"
+      label="Password"
+      type="password"
+      name="password"
+      autocomplete="current-password"
+      required
+    />
+    <PaperButton type="submit" kind="primary" :busy="busy">
       {{ busy ? 'Please wait…' : 'Sign in' }}
-    </button>
+    </PaperButton>
   </form>
 </template>
 
 <style scoped>
 .planner-sign-in {
   display: grid;
-  gap: var(--space-3);
-  max-width: 24rem;
-}
-
-.planner-sign-in label span {
-  display: block;
-  margin-bottom: var(--space-1);
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-
-.planner-sign-in input {
-  width: 100%;
-  min-height: var(--tap-target);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-ink-dim);
-  border-radius: var(--radius-paper);
-  background: var(--color-card);
-  color: var(--color-ink);
-  font: inherit;
-}
-
-.planner-sign-in button {
-  justify-self: start;
-  min-height: var(--tap-target);
-  padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--color-ink);
-  border-radius: var(--radius-stamp);
-  background: var(--color-ink);
-  color: var(--color-surface);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.planner-sign-in button:disabled {
-  cursor: wait;
-  opacity: 0.6;
+  gap: var(--paper-margin);
 }
 </style>

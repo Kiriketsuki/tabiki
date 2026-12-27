@@ -5,6 +5,8 @@ import { DARK_MAP, DAY_MAP } from '@/styles/map-inks'
 // The same 24-unit pictograms as the index of the day.
 const symbols: Record<string, string> = {
   activity: 'M3 19L10 6L14 13L16 10L21 19Z M8 10L10 12L12 10',
+  flight:
+    'M11 10L4 14V16L11 14V18L8 20H16L13 18V14L20 16V14L13 10V5Q12 2 11 5Z',
   meal: 'M4 4V10Q7 14 10 10V4 M7 12V20 M18 20V4Q13 7 14 13H18',
   shopping: 'M5 9H19L20 20H4Z M9 9V6Q12 1 15 6V9',
   transport: 'M6 4H18V16H6Z M6 11H18 M9 17L6 21 M15 17L18 21',

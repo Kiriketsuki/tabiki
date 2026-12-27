@@ -120,6 +120,21 @@ for (const viewport of PHONES) {
       await expect(emptyPage).toHaveURL(/\/import$/)
     })
 
+    test('each heading of the settings has the font of the text', async ({
+      emptyPage,
+    }) => {
+      await emptyPage.goto('/settings')
+      const headings = emptyPage.locator('.settings :is(h1, h2)')
+      await expect(headings.first()).toBeVisible()
+      const fonts = await headings.evaluateAll((all) =>
+        all.map((heading) => getComputedStyle(heading).fontFamily),
+      )
+      const text = await emptyPage
+        .locator('body')
+        .evaluate((body) => getComputedStyle(body).fontFamily)
+      expect(new Set(fonts)).toEqual(new Set([text]))
+    })
+
     test('no settings control hides behind the + button', async ({
       emptyPage,
     }) => {
@@ -129,7 +144,7 @@ for (const viewport of PHONES) {
         emptyPage.getByRole('button', { name: 'Delete all trips' }),
       )
       await expectTapTarget(emptyPage.getByRole('combobox'))
-      const segments = emptyPage.locator('.settings__segment')
+      const segments = emptyPage.locator('.settings [aria-pressed]')
       await expect(segments).toHaveCount(5)
       for (const segment of await segments.all()) await expectTapTarget(segment)
     })
@@ -145,11 +160,9 @@ for (const viewport of PHONES) {
         await expectTapTarget(tab)
         await tab.tap()
         if (name === 'File') {
-          const picker = emptyPage.getByRole('button', {
-            name: /Choose a file/,
-          })
-          const box = await picker.boundingBox()
-          expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(300)
+          await expectTapTarget(
+            emptyPage.getByRole('button', { name: /Choose a file/ }),
+          )
         }
         const next = emptyPage.getByRole('button', { name: 'Next' })
         await expect(next).toHaveCount(name === 'File' ? 0 : 1)

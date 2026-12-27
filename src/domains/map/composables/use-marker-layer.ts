@@ -18,6 +18,7 @@ import type { Feature, FeatureCollection, Point, LineString } from 'geojson'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import { PERSON_MOVE } from '@/domains/map/utils/person-move'
+import { stopSign } from '@/shared/stop-sign'
 import { compareStops } from '@/domains/today/time-zones'
 import type { MapCorner } from '@/domains/map/stores/use-map-core'
 import { placeNumbers } from '@/domains/map/utils/stop-layout'
@@ -150,7 +151,7 @@ export function buildMarkerCollection(params: {
           order,
           active,
           next: ring,
-          sign: active ? `tabiki-${sign}-${item.type}` : 'tabiki-dot',
+          sign: active ? `tabiki-${sign}-${stopSign(item)}` : 'tabiki-dot',
           iconOffset: [ring ? 12 : 10, 0],
           numberOffset: [0, 0],
         },

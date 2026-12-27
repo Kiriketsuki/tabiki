@@ -197,10 +197,11 @@ function buildTripSeed(name: string, slug: string): SeedData {
 }
 
 function bookingCard(world: TrKipWorld, name: string) {
+  // The name is the heading of the page. The ticket does not say it again.
   return world.page
+    .locator('.booking-page')
+    .filter({ has: world.page.getByRole('heading', { level: 1, name }) })
     .locator('[data-booking-id]')
-    .filter({ hasText: name })
-    .first()
 }
 
 function normalizeType(value: string): string {
@@ -423,8 +424,12 @@ When(
 When(
   'I link the current booking to item {string}',
   async function (this: TrKipWorld, itemName: string) {
+    const others = this.page.locator('.booking-stops details')
+    if ((await others.getAttribute('open')) === null) {
+      await others.locator('summary').click()
+    }
     const row = this.page
-      .locator('div.flex.items-center.justify-between.rounded-xl.border')
+      .locator('[data-stop-row]')
       .filter({
         has: this.page.getByText(itemName, { exact: true }),
         hasNot: this.page.getByRole('button', { name: 'Remove' }),
@@ -475,7 +480,7 @@ When(
   'I delete the attachment {string}',
   async function (this: TrKipWorld, filename: string) {
     const row = this.page
-      .locator('div.flex.items-center.gap-3.rounded-xl.border')
+      .locator('[data-file-row]')
       .filter({ has: this.page.getByText(filename, { exact: true }) })
       .first()
     await row.getByRole('button', { name: /^Delete$/ }).click()

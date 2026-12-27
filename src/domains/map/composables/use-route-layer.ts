@@ -7,7 +7,11 @@ import {
   watch,
   type MaybeRefOrGetter,
 } from 'vue'
-import type { Map as MapLibreMap, GeoJSONSource } from 'maplibre-gl'
+import type {
+  Map as MapLibreMap,
+  GeoJSONSource,
+  StyleSpecification,
+} from 'maplibre-gl'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedRoute, RouteGap } from '@/domains/route/models/persisted'
@@ -20,7 +24,8 @@ type RouteLayerMap = MapLibreMap & {
   getSource(sourceId: string): GeoJSONSource | undefined
   getLayer(layerId: string): undefined | object
   addSource(sourceId: string, source: never): void
-  addLayer(layer: never): void
+  addLayer(layer: never, beforeId?: string): void
+  getStyle?(): StyleSpecification | undefined
   on(event: string, layerId: string, handler: (event: unknown) => void): void
   off(event: string, layerId: string, handler: (event: unknown) => void): void
   getCanvas(): HTMLCanvasElement
@@ -384,7 +389,19 @@ function ensureLayer(
   layer: Record<string, unknown>,
 ): void {
   if (map.getLayer(id)) return
-  map.addLayer({ ...layer, id } as never)
+  map.addLayer({ ...layer, id } as never, firstNameLayer(map))
+}
+
+/**
+ * The names of the map print over a route, so a line never cuts a name. All
+ * names of the map stand above its last road. Our own layers have no tile layer.
+ */
+function firstNameLayer(map: RouteLayerMap): string | undefined {
+  const printed = (map.getStyle?.()?.layers ?? []).filter(
+    (layer) => 'source-layer' in layer,
+  )
+  const lastShape = printed.findLastIndex(({ type }) => type !== 'symbol')
+  return printed[lastShape + 1]?.id
 }
 
 function ensureSource(map: RouteLayerMap, dataset: RouteThreadDataset): void {
