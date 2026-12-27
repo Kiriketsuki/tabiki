@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  MAX_EXTRA_FIELDS_BYTES,
   serializeExtraFields,
   deserializeExtraFields,
 } from '@/shared/db/extraFields'
@@ -37,8 +38,8 @@ describe('serializeExtraFields', () => {
     expect(parsed.metadata).toEqual({ source: 'import', version: 2 })
   })
 
-  it('throws ExtraFieldsError when serialized JSON exceeds 4096 bytes', () => {
-    const largeValue = 'x'.repeat(5000)
+  it('throws ExtraFieldsError when serialized JSON exceeds the limit', () => {
+    const largeValue = 'x'.repeat(MAX_EXTRA_FIELDS_BYTES)
     const entity = { id: '1', name: 'Test', huge_field: largeValue }
     expect(() => serializeExtraFields(entity, knownKeys, 'trip')).toThrow(
       ExtraFieldsError,
@@ -46,17 +47,17 @@ describe('serializeExtraFields', () => {
   })
 
   it('includes entity type in ExtraFieldsError', () => {
-    const largeValue = 'x'.repeat(5000)
+    const largeValue = 'x'.repeat(MAX_EXTRA_FIELDS_BYTES)
     const entity = { id: '1', name: 'Test', huge_field: largeValue }
     expect(() =>
       serializeExtraFields(entity, knownKeys, 'destination'),
     ).toThrow(/destination/)
   })
 
-  it('allows exactly 4096 bytes', () => {
+  it('allows exactly the limit', () => {
     // Build an entity whose extra_fields JSON is exactly at the limit
-    // JSON overhead: {"k":"..."} is ~7 bytes + value length
-    const value = 'a'.repeat(4080)
+    const overhead = '{"k":""}'.length
+    const value = 'a'.repeat(MAX_EXTRA_FIELDS_BYTES - overhead)
     const entity = { id: '1', name: 'Test', k: value }
     // Should not throw — at or under limit
     expect(() => serializeExtraFields(entity, knownKeys, 'trip')).not.toThrow()

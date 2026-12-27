@@ -6,6 +6,7 @@ import type {
 import { makeMockAdapter } from '@test/helpers/makeMockAdapter'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import type { PersistedTrip } from '@/domains/trip/models/persisted'
+import { MAX_EXTRA_FIELDS_BYTES } from '@/shared/db/extraFields'
 import { ExtraFieldsError } from '@/shared/db/errors'
 
 const sampleTrip: PersistedTrip = {
@@ -81,7 +82,7 @@ describe('TripRepository', () => {
     })
 
     it('throws ExtraFieldsError when extra_fields exceed 4KB', () => {
-      const trip = { ...sampleTrip, huge: 'x'.repeat(5000) }
+      const trip = { ...sampleTrip, huge: 'x'.repeat(MAX_EXTRA_FIELDS_BYTES) }
       expect(() => repo.toRow(trip)).toThrow(ExtraFieldsError)
     })
   })

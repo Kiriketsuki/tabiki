@@ -1,11 +1,8 @@
-import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { strToU8, zipSync } from 'fflate'
+import { importSample, stubNetwork } from '@test/helpers/real-database'
 
 // These tests use the real database. They must not set window.__e2e_db__.
 
-const SAMPLE_DIR = 'tests/fixtures/portugal-sample'
 const TRIP_NAME = 'Portugal Sample'
 
 // The app saves the routes of a new trip one by one after the import, so a save
@@ -13,38 +10,6 @@ const TRIP_NAME = 'Portugal Sample'
 // could not repair a save that stopped after its fourth write.
 const LAST_WRITE_OF_A_SAVE = 4
 const RELOAD_AT_WRITES = [2, 11, 23]
-
-function zipSample(): Buffer {
-  const files = readdirSync(SAMPLE_DIR).map((name) => [
-    name,
-    strToU8(readFileSync(join(SAMPLE_DIR, name), 'utf8')),
-  ])
-  return Buffer.from(
-    zipSync(Object.fromEntries(files) as Record<string, Uint8Array>),
-  )
-}
-
-async function stubNetwork(page: Page): Promise<void> {
-  await page.route(/^https:\/\//, (route) => route.abort())
-  await page.route('https://tiles.openfreemap.org/**', (route) =>
-    route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
-  )
-}
-
-async function importSample(page: Page): Promise<void> {
-  await page.goto('/import')
-  await page.getByRole('button', { name: /^upload$/i }).click()
-  await page.locator('input[type=file]').setInputFiles({
-    name: 'portugal-sample.zip',
-    mimeType: 'application/zip',
-    buffer: zipSample(),
-  })
-  // The page also holds a disabled button with a similar name.
-  for (const name of [/^next/i, /^import/i]) {
-    await page.getByRole('button', { name, disabled: false }).last().click()
-  }
-  await page.waitForURL(/\/trips\/portugal/)
-}
 
 /**
  * Lets the next save make its n-th write, then stops all storage requests. The

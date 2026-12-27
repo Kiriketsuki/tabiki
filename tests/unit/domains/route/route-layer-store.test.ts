@@ -261,6 +261,51 @@ describe('useRouteLayerStore', () => {
     expect(store.gaps).toEqual([])
   })
 
+  it('does not save a route when its stop went away during the request', async () => {
+    const context = useTripContextStore()
+    const store = useRouteLayerStore()
+    const repository = makeInMemoryRouteRepository()
+    let answer = () => {}
+    const computeRoute = vi.fn(
+      ({ candidate }: { candidate: Parameters<typeof makeRoute>[0] }) =>
+        new Promise<{
+          kind: 'route'
+          route: PersistedRoute
+          updated_items: []
+        }>((resolve) => {
+          answer = () =>
+            resolve({
+              kind: 'route',
+              route: makeRoute(candidate),
+              updated_items: [],
+            })
+        }),
+    )
+    store.start({
+      db: {} as never,
+      routeRepository: repository,
+      computeService: { computeRoute },
+      findTrip: vi.fn().mockResolvedValue(null),
+      debounceMs: 2000,
+    })
+    const both = [item('item-1', 0), item('item-2', 1)]
+    await context.loadTrip(
+      'japan-2026',
+      vi.fn().mockResolvedValue(makeFullTrip(both)),
+    )
+    await flushWatchers()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(computeRoute).toHaveBeenCalledTimes(1)
+
+    await context.refresh(vi.fn().mockResolvedValue(makeFullTrip([both[0]])))
+    await flushWatchers()
+    answer()
+    await vi.runAllTimersAsync()
+
+    expect(repository.upsert).not.toHaveBeenCalled()
+    expect(store.error).toBeNull()
+  })
+
   it('passes through route gaps and removes the stale route for that pair', async () => {
     const context = useTripContextStore()
     const store = useRouteLayerStore()
