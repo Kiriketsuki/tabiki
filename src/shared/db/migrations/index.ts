@@ -9,7 +9,7 @@ import { removeRowsWithoutParentMigration } from './007-remove-rows-without-pare
 import { planSnapshotsMigration } from './008-plan-snapshots'
 import { sharesTableMigration } from './009-shares-table'
 import { tripDateMigration } from './011-trip-date'
-import { destinationWithoutPlaceMigration } from './012-destination-without-place'
+import { routesToNoPlaceMigration } from './012-routes-to-no-place'
 
 export const migrations: readonly Migration[] = [
   initialSchema,
@@ -22,5 +22,5 @@ export const migrations: readonly Migration[] = [
   planSnapshotsMigration,
   sharesTableMigration,
   tripDateMigration,
-  destinationWithoutPlaceMigration,
+  routesToNoPlaceMigration,
 ]

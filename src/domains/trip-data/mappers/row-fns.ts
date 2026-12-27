@@ -1,3 +1,4 @@
+import { toStoredPoint } from '@/shared/point'
 import type {
   PersistedTrip,
   PersistedDestination,
@@ -97,14 +98,11 @@ export function dayToRow(entity: PersistedDay): Record<string, unknown> {
 export function destToRow(
   entity: PersistedDestination,
 ): Record<string, unknown> {
-  // An older trip file or backup has 0, 0 for a place that nobody knows.
-  const isUnknown = entity.lat === 0 && entity.lng === 0
   return {
     id: entity.id,
     trip_id: entity.trip_id,
     name: entity.name,
-    lat: isUnknown ? null : (entity.lat ?? null),
-    lng: isUnknown ? null : (entity.lng ?? null),
+    ...toStoredPoint(entity),
     country: entity.country ?? null,
     sort_order: entity.sort_order,
     extra_fields: serializeExtraFields(entity, DEST_KNOWN_KEYS, 'destination'),

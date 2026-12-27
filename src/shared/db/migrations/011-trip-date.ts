@@ -43,16 +43,6 @@ const EVENTS = [
 const triggerName = (table: string, event: string): string =>
   `trip_date_${table}_${event}`
 
-/** A migration that makes a table again needs its triggers again. */
-export const tripDateTriggers = (table: keyof typeof TABLES) =>
-  EVENTS.map(([event, row]) => ({
-    sql: `CREATE TRIGGER IF NOT EXISTS ${triggerName(table, event)}
-          AFTER ${event} ON ${table}
-          BEGIN
-            UPDATE trips SET updated_at = ${NOW} WHERE id = ${TABLES[table](row)};
-          END`,
-  }))
-
 /**
  * Sets the date of a trip after each edit. A trigger does it, so no screen and no
  * new code can forget it.
@@ -62,7 +52,17 @@ export const tripDateMigration: Migration = {
   name: 'trip_date',
 
   async up(db) {
-    await db.executeBatch(Object.keys(TABLES).flatMap(tripDateTriggers))
+    await db.executeBatch(
+      Object.entries(TABLES).flatMap(([table, tripOf]) =>
+        EVENTS.map(([event, row]) => ({
+          sql: `CREATE TRIGGER IF NOT EXISTS ${triggerName(table, event)}
+                AFTER ${event} ON ${table}
+                BEGIN
+                  UPDATE trips SET updated_at = ${NOW} WHERE id = ${tripOf(row)};
+                END`,
+        })),
+      ),
+    )
   },
 
   async down(db) {

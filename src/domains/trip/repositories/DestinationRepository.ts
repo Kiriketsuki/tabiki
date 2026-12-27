@@ -1,3 +1,4 @@
+import { fromStoredPoint } from '@/shared/point'
 import { BaseRepository } from '@/shared/db/BaseRepository'
 import type { SqliteAdapterRow } from '@/shared/db/SqliteAdapter'
 import type { PersistedDestination } from '@/domains/trip/models/persisted'
@@ -19,8 +20,10 @@ export class DestinationRepository extends BaseRepository<PersistedDestination> 
       id: row['id'] as string,
       trip_id: row['trip_id'] as string,
       name: row['name'] as string,
-      lat: (row['lat'] as number) ?? undefined,
-      lng: (row['lng'] as number) ?? undefined,
+      ...fromStoredPoint({
+        lat: row['lat'] as number,
+        lng: row['lng'] as number,
+      }),
       country: (row['country'] as string) ?? undefined,
       sort_order: row['sort_order'] as number,
     }

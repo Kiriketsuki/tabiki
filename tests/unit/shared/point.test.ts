@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { isPoint, pointOf } from '@/shared/point'
+import {
+  fromStoredPoint,
+  isPoint,
+  pointOf,
+  toStoredPoint,
+} from '@/shared/point'
 
 describe('A place on the map', () => {
   it.each([
@@ -23,5 +28,27 @@ describe('A place on the map', () => {
   ])('never counts %s', (_name, place) => {
     expect(isPoint(place)).toBe(false)
     expect(pointOf(place)).toBeUndefined()
+  })
+})
+
+describe('The coordinates of a destination in the database', () => {
+  it.each([
+    [{}, { lat: 0, lng: 0 }],
+    // One number alone would look like a real place on the meridian.
+    [{ lat: 38.7 }, { lat: 0, lng: 0 }],
+    [
+      { lat: 0, lng: 32.5 },
+      { lat: 0, lng: 32.5 },
+    ],
+  ])('stores %j as %j', (place, stored) => {
+    expect(toStoredPoint(place)).toEqual(stored)
+  })
+
+  it('come back without 0, 0', () => {
+    expect(fromStoredPoint({ lat: 0, lng: 0 })).toEqual({})
+    expect(fromStoredPoint({ lat: 0, lng: 32.5 })).toEqual({
+      lat: 0,
+      lng: 32.5,
+    })
   })
 })

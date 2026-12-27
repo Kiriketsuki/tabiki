@@ -25,3 +25,14 @@ export const pointOf = (
   place: MaybePoint | null | undefined,
 ): Point | undefined =>
   isPoint(place) ? { lat: place.lat, lng: place.lng } : undefined
+
+/** A destination needs coordinates in the database, so 0, 0 stands for no place. */
+const NO_PLACE: Point = { lat: 0, lng: 0 }
+
+/** The coordinates for the database and for a backup. An older version reads both. */
+export const toStoredPoint = ({ lat, lng }: MaybePoint): Point =>
+  typeof lat === 'number' && typeof lng === 'number' ? { lat, lng } : NO_PLACE
+
+/** Leaves out the coordinates that stand for no place. */
+export const fromStoredPoint = ({ lat, lng }: Point): Partial<Point> =>
+  lat === NO_PLACE.lat && lng === NO_PLACE.lng ? {} : { lat, lng }
