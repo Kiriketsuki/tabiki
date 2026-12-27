@@ -1,0 +1,93 @@
+name: Publish
+
+# Publishes each merge on main to Firebase Hosting.
+# The repository variable PUBLISH_LIVE is the switch. When it is not 'true',
+# the run publishes to the preview channel "main" and the live site does not change.
+# docs/hosting.md holds the setup and the undo steps.
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+env:
+  PROJECT_ID: tabiki-app
+
+jobs:
+  build:
+    name: Build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the app
+        run: npm run build
+
+      - name: Keep the built app
+        uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: |
+            dist
+            firebase.json
+          if-no-files-found: error
+          retention-days: 7
+
+  # A separate job, so that no package of the app runs next to the Google sign-in.
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+    steps:
+      - name: Get the built app
+        uses: actions/download-artifact@v4
+        with:
+          name: site
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+
+      - name: Sign in to Google without a key
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          project_id: ${{ env.PROJECT_ID }}
+          workload_identity_provider: projects/1050231851437/locations/global/workloadIdentityPools/github/providers/tabiki-main
+          service_account: tabiki-publisher@tabiki-app.iam.gserviceaccount.com
+
+      - name: Publish to the preview channel
+        if: vars.PUBLISH_LIVE != 'true'
+        run: >-
+          npx --yes firebase-tools@16.0.1 hosting:channel:deploy main
+          --expires 30d --no-authorized-domains
+          --project "$PROJECT_ID" --non-interactive
+
+      - name: Publish to the live site
+        if: vars.PUBLISH_LIVE == 'true'
+        run: >-
+          npx --yes firebase-tools@16.0.1 deploy --only hosting
+          --message "$GITHUB_SHA"
+          --project "$PROJECT_ID" --non-interactive

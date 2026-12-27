@@ -57,6 +57,7 @@ The kTemplate branch handler (`issue-branch-handler.yml`) makes the branch and a
 | `ste-lint.yml`             | PR (kilint on the title, body and Markdown)  |
 | `release.yml`              | Push of a tag `vMajor.Minor.Patch`           |
 | `issue-branch-handler.yml` | Issue labeled `start` with a type label      |
+| `publish.yml`              | Push to `main` (Firebase, `docs/hosting.md`) |
 | `ci-lint.yml`              | PR or push (ESLint and Prettier)             |
 | `ci-type-check.yml`        | PR or push (`vue-tsc`)                       |
 | `ci-unit.yml`              | PR or push (Vitest)                          |
