@@ -210,9 +210,13 @@ function fitPins() {
 
 watch(pins, fitPins)
 
-/** Without a trip, the map shows as much of the world as fits in the frame. */
+/** Without a trip, the map shows the continents, from south-west to north-east. */
+const CONTINENTS: [[number, number], [number, number]] = [
+  [-105, -57],
+  [135, 80],
+]
 function showWorld() {
-  map.value?.jumpTo({ center: [15, 20], zoom: 0 })
+  map.value?.fitBounds(CONTINENTS, { animate: false })
 }
 
 async function onMapReady(instance: MapLibreMap) {
@@ -241,7 +245,7 @@ async function onMapReady(instance: MapLibreMap) {
   <PaperSheet
     class="trips-view"
     :class="{
-      'trips-view--short': isEmpty || (pins.length && trips.length <= 2),
+      'trips-view--short': pins.length && trips.length <= 2,
       'trips-view--empty': isEmpty,
     }"
     :split="isEmpty || pins.length > 0"
@@ -381,9 +385,32 @@ async function onMapReady(instance: MapLibreMap) {
   flex: 1 0 auto;
 }
 
-/* Both actions stay in sight, so the map gives way on a small phone. */
+/* The frame is a square, with and without a signal. On a small phone it gives way,
+   so that both actions stay in sight. */
 .trips-view--empty {
-  --paper-map-height: var(--paper-row);
+  height: 100%;
+  grid-template-rows: auto minmax(calc(5 * var(--paper-hit)), max-content);
+}
+
+.trips-view--empty .paper-map {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.trips-view--empty :deep(.paper-map > div) {
+  flex: 0 1 auto;
+  aspect-ratio: 1;
+  block-size: auto;
+  min-block-size: var(--paper-row);
+}
+
+.trips-view--empty :deep(figcaption) {
+  flex: none;
+}
+
+.trips-view--empty :deep([data-paper]) {
+  background-image: url('@/assets/pen/grid.svg');
 }
 
 .trips-view > .paper-title,

@@ -53,6 +53,11 @@ test.describe('Empty Trips', () => {
       expect(box?.height).toBeGreaterThanOrEqual(48)
       expect(box?.width).toBeGreaterThanOrEqual(48)
     }
+    const credits = await page.locator('.paper-map figcaption').boundingBox()
+    const message = await index.getByText('No trips yet.').boundingBox()
+    expect(message?.y).toBeGreaterThanOrEqual(
+      (credits?.y ?? 0) + (credits?.height ?? 0),
+    )
     await start.tap()
     const form = page.getByRole('dialog', { name: 'New trip' })
     await expect(form.getByLabel('Name')).toBeFocused()
