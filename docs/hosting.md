@@ -85,7 +85,7 @@ Only the host owner does these steps, in this order. The strangers stay out at e
 ### 1. Send the rules
 
 1. Open the `main` branch with the newest commit.
-2. Check the rules without a change to the project:
+2. Check the rules first. This sends no rules, but it can turn on a Google API of the project:
 
    ```bash
    npx --yes firebase-tools@16.0.1 deploy --config firebase.emulators.json --only firestore:rules --project tabiki-app --dry-run
