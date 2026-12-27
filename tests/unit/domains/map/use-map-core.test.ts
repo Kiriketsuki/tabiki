@@ -22,6 +22,9 @@ const STOPS: [number, number][] = [
   [-8.63, 41.16],
 ]
 
+const FLIGHT_MS = 700
+vi.mock('@/shared/motion', () => ({ cameraDuration: () => FLIGHT_MS }))
+
 /** Like MapLibre: each camera call stops the flight before it and fires moveend. */
 function fakeMap(height: number) {
   const state = {
@@ -51,10 +54,13 @@ function fakeMap(height: number) {
       state.padding = bottom
       store.handleMoveEnd({ type: 'moveend' })
     }),
-    fitBounds: vi.fn((_bounds: unknown, _options: { padding: number }) => {
-      stop()
-      state.easing = true
-    }),
+    fitBounds: vi.fn(
+      (_bounds: unknown, options: { padding: number; duration: number }) => {
+        stop()
+        state.easing = options.duration > 0
+        if (!state.easing) store.handleMoveEnd({ type: 'moveend' })
+      },
+    ),
   }
   store.setActiveTripKey('portugal')
   store.attachMap(map as unknown as MapLibreMap)
@@ -147,6 +153,29 @@ describe('useMapCoreStore', () => {
     expect(map.setPadding).toHaveBeenCalledWith({ bottom: 330 })
     expect(map.fitBounds).toHaveBeenCalledTimes(2)
     expect(map.state.easing).toBe(true)
+  })
+
+  it('shows the first view of a trip without a flight', () => {
+    const { map, store } = fakeMap(600)
+    store.fitToCoordinates(STOPS, { atOnce: true })
+    expect(map.fitBounds.mock.calls[0]?.[1].duration).toBe(0)
+
+    store.fitToCoordinates(STOPS)
+    expect(map.fitBounds.mock.calls[1]?.[1].duration).toBe(FLIGHT_MS)
+  })
+
+  it('fits the first view again only while the page opens', () => {
+    vi.useFakeTimers()
+    const { map, store } = fakeMap(600)
+    store.fitToCoordinates(STOPS, { atOnce: true })
+    store.setBottomInset(330)
+    expect(map.fitBounds).toHaveBeenCalledTimes(2)
+    expect(map.fitBounds.mock.calls[1]?.[1].duration).toBe(0)
+
+    vi.advanceTimersByTime(FLIGHT_MS)
+    store.setBottomInset(200)
+    expect(map.fitBounds).toHaveBeenCalledTimes(2)
+    vi.useRealTimers()
   })
 
   it('does not move the map to the stops when the sheet changes later', () => {
