@@ -91,10 +91,15 @@ async function onModalSubmit(payload: {
     <slot name="notice" />
 
     <main class="app-shell__content">
+      <!-- The new page comes at once, and only CSS moves it in. A transition that
+           waits for the old page needs two animation frames. A busy phone can
+           draw none for seconds, and the tap then seems to do nothing. -->
       <RouterView v-slot="{ Component }">
-        <Transition :name="transitionName" mode="out-in">
-          <component :is="Component" :key="route.path" />
-        </Transition>
+        <component
+          :is="Component"
+          :key="route.path"
+          :class="`page-${transitionName}`"
+        />
       </RouterView>
     </main>
 
@@ -162,52 +167,40 @@ async function onModalSubmit(payload: {
   </div>
 </template>
 
-<!-- Global: transition classes applied to child component roots (cannot be scoped) -->
+<!-- Global: these classes sit on the roots of the pages, so they cannot be scoped. -->
 <style>
-.slide-left-enter-active,
-.slide-left-leave-active,
-.slide-right-enter-active,
-.slide-right-leave-active {
-  transition:
-    transform var(--motion-panel) var(--ease-standard),
-    opacity var(--motion-panel) var(--ease-standard);
+.page-slide-left {
+  animation: page-from-right var(--motion-panel) var(--ease-standard);
 }
 
-.slide-left-leave-active,
-.slide-right-leave-active {
-  transition-duration: var(--motion-exit);
-  transition-timing-function: var(--ease-exit);
+.page-slide-right {
+  animation: page-from-left var(--motion-panel) var(--ease-standard);
 }
 
-.slide-left-enter-from {
-  transform: translateX(28px);
-  opacity: 0;
-}
-.slide-left-leave-to {
-  transform: translateX(-28px);
-  opacity: 0;
-}
-.slide-right-enter-from {
-  transform: translateX(-28px);
-  opacity: 0;
-}
-.slide-right-leave-to {
-  transform: translateX(28px);
-  opacity: 0;
+@keyframes page-from-right {
+  from {
+    transform: translateX(28px);
+    opacity: 0;
+  }
 }
 
-.none-enter-active,
-.none-leave-active {
-  transition: none;
+@keyframes page-from-left {
+  from {
+    transform: translateX(-28px);
+    opacity: 0;
+  }
+}
+
+@keyframes page-fade {
+  from {
+    opacity: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .slide-left-enter-active,
-  .slide-left-leave-active,
-  .slide-right-enter-active,
-  .slide-right-leave-active {
-    transition: opacity var(--motion-feedback) var(--ease-standard);
-    transform: none !important;
+  .page-slide-left,
+  .page-slide-right {
+    animation: page-fade var(--motion-feedback) var(--ease-standard);
   }
 }
 </style>
