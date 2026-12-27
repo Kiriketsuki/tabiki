@@ -269,9 +269,10 @@
       .booking u {
         text-underline-offset: 4px;
       }
+      /* Each button is as wide as its words need, and the row shares the rest. */
       .actions {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
+        display: flex;
+        flex-wrap: wrap;
         gap: 10px;
         padding-top: 18px;
       }
@@ -280,8 +281,9 @@
         align-items: center;
         justify-content: center;
         gap: 8px;
+        flex: 1 1 auto;
         min-height: 54px;
-        padding: 6px 10px;
+        padding: 6px 8px;
         border: 1.5px solid var(--color-ink);
         border-radius: var(--radius-stamp);
         font-weight: 600;
@@ -294,7 +296,7 @@
         color: var(--color-bg);
       }
       .phone .btn.wide {
-        grid-column: 1 / -1;
+        flex-basis: 100%;
       }
 
       .phone .map {
@@ -411,7 +413,6 @@
         background: var(--color-surface);
       }
       .saved .actions {
-        grid-template-columns: 1fr 2fr;
         padding-top: 10px;
       }
       .tabs {
@@ -598,9 +599,6 @@
           ${code ? `<span class="mono">${code}</span>` : ''}</span>${icon('next')}
         </button>`
 
-      const notesRow = (text) =>
-        `<button class="more notes">${text} ${icon('next')}</button>`
-
       const booking = ({ code, text }) =>
         `<p class="booking">${icon('ticket')}${
           code
@@ -665,7 +663,6 @@
           <div class="body">
             ${state.now ? nowRow(state.now) : ''}
             ${main(state.stop)}
-            ${state.notes ? notesRow(state.notes) : ''}
             ${state.stop.map ? map(state.stop.map, theme) : ''}
             ${(state.lists ?? []).map(list).join('')}
           </div>
@@ -766,14 +763,13 @@
             {
               id: 'between',
               title: 'Between two stops',
-              text: 'The train ended at 12:52. The hotel is next, with its address and its code. The address is made up, and work step 1 adds it to the sample trip. This day has notes, so the line Notes for today is one tap away.',
-              notes: 'Notes for today',
+              text: 'The train ended at 12:52. The hotel is next, with its address and its code. The address is made up, and work step 1 adds it to the sample trip. This day has notes, so the row of the quick changes also holds Notes.',
               clock: '13:05',
               day: 'Day 5 of 7, Fri 14 May',
               stop: {
                 ...PORTO,
                 booking: { code: 'EXAMPLE3' },
-                actions: PLANNER,
+                actions: [...PLANNER, button('Notes')],
               },
               lists: [PORTO_REST],
             },
