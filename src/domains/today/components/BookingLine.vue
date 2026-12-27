@@ -40,7 +40,6 @@ const bookingPage = () => ({
 
 <template>
   <div class="today-booking">
-    <FieldIcon name="booking" />
     <template v-if="booking.code">
       <span class="today-booking__code">{{ booking.code }}</span>
       <button
@@ -57,6 +56,7 @@ const bookingPage = () => ({
       class="today-link today-booking__add"
       :to="bookingPage()"
     >
+      <FieldIcon name="booking" />
       {{
         booking.hasFile
           ? 'Booked. Open the ticket.'

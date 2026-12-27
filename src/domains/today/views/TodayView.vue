@@ -6,6 +6,7 @@ import { savedMapOf } from '@/domains/map/services/saved-map'
 import { phoneTimeZone } from '@/shared/clock'
 import { isPoint } from '@/shared/point'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { PaperSheet } from '@/shared/ui/paper'
 import { addContextOf } from '../add-stop-plan'
 import AddStopSheet from '../components/AddStopSheet.vue'
 import ChangeBar from '../components/ChangeBar.vue'
@@ -65,6 +66,12 @@ const needsMap = computed(() => {
     date <= lastDate(trip.value) &&
     trip.value.items.some((item) => isPoint(item.location))
   )
+})
+
+/** Outside the days of the trip, the line of the day names the trip already. */
+const tripName = computed(() => {
+  const name = trip.value?.trip.name
+  return name && !screen.value?.day.startsWith(name) ? name : ''
 })
 
 /** One sheet is open at a time. */
@@ -143,7 +150,12 @@ function setFixed(stop: StopCard, isFixed: boolean): void {
 <template>
   <div v-if="screen" class="today">
     <header class="today__top">
-      <h1 class="today__day">{{ screen.day }}</h1>
+      <div>
+        <p v-if="tripName" class="today__trip tabiki-hand">
+          <bdi dir="auto">{{ tripName }}</bdi>
+        </p>
+        <h1 class="today__day">{{ screen.day }}</h1>
+      </div>
       <RouterLink
         class="today__plan"
         :to="{
@@ -157,88 +169,93 @@ function setFixed(stop: StopCard, isFixed: boolean): void {
       </RouterLink>
     </header>
 
-    <div class="today__body">
-      <button
-        v-for="{ label, stop } in screen.current"
-        :key="stop.id"
-        type="button"
-        class="today-current"
-        aria-haspopup="dialog"
-        @click="open({ kind: 'stop', stop })"
-      >
-        <span>
-          {{ label }}
-          <bdi class="today-current__name">{{ stop.name }}</bdi>
-          <span v-if="stop.booking?.code" class="today-current__code">
-            {{ stop.booking.code }}
-          </span>
-        </span>
-        <FieldIcon name="next" />
-      </button>
-
-      <p v-if="screen.headline" class="today__headline">
-        {{ screen.headline }}
-      </p>
-      <NextStop
-        v-if="screen.next"
-        :key="screen.next.id"
-        :label="screen.label"
-        :stop="screen.next"
-        :slug="slug"
-        :notes-title="screen.notes?.title"
-        :busy="busy"
-        :offers-to-add="screen.isEmpty && addStop.isPossible"
-        @add="addStop.isOpen = true"
-        @open-notes="open({ kind: 'notes' })"
-        @act="act($event, screen.next)"
-      />
-      <button
-        v-if="!screen.next && screen.isEmpty && addStop.isPossible"
-        type="button"
-        class="today-button"
-        aria-haspopup="dialog"
-        @click="addStop.isOpen = true"
-      >
-        Add a stop today
-      </button>
-      <RouterLink
-        v-if="!screen.next"
-        class="today-link"
-        :to="{ name: 'trip-detail', params: { slug } }"
-      >
-        See the whole trip
-      </RouterLink>
-      <SmallMap
-        v-if="screen.next"
-        :next="screen.next"
-        :current="screen.current[0]?.stop"
-        :slug="slug"
-        :saved-map="savedMap"
-      />
-      <SaveMapOffer
-        v-if="trip && needsMap"
-        :trip="trip"
-        :saved-map="savedMap"
-        @saved="readSavedMap"
-      />
-      <StopList
-        v-for="list in screen.lists"
-        :key="list.title"
-        :list="list"
-        @open="open({ kind: 'stop', stop: $event })"
-      />
-      <p v-if="lastChange && !bar" class="today-last">
-        <span>Last change: {{ lastChange }}.</span>
+    <PaperSheet class="today__body" split>
+      <div class="today__now">
         <button
+          v-for="{ label, stop } in screen.current"
+          :key="stop.id"
           type="button"
-          class="today-link"
-          :disabled="busy"
-          @click="changes.undo()"
+          class="today-current"
+          aria-haspopup="dialog"
+          @click="open({ kind: 'stop', stop })"
         >
-          Undo
+          <span>
+            <span class="today-current__label">{{ label }}</span>
+            <bdi class="today-current__name">{{ stop.name }}</bdi>
+            <span v-if="stop.booking?.code" class="today-current__code">
+              {{ stop.booking.code }}
+            </span>
+          </span>
+          <FieldIcon name="next" />
         </button>
-      </p>
-    </div>
+
+        <p v-if="screen.headline" class="today__headline">
+          {{ screen.headline }}
+        </p>
+        <NextStop
+          v-if="screen.next"
+          :key="screen.next.id"
+          :label="screen.label"
+          :stop="screen.next"
+          :slug="slug"
+          :notes-title="screen.notes?.title"
+          :busy="busy"
+          :offers-to-add="screen.isEmpty && addStop.isPossible"
+          @add="addStop.isOpen = true"
+          @open-notes="open({ kind: 'notes' })"
+          @act="act($event, screen.next)"
+        />
+        <button
+          v-if="!screen.next && screen.isEmpty && addStop.isPossible"
+          type="button"
+          class="today-button"
+          aria-haspopup="dialog"
+          @click="addStop.isOpen = true"
+        >
+          Add a stop today
+        </button>
+        <RouterLink
+          v-if="!screen.next"
+          class="today-link"
+          :to="{ name: 'trip-detail', params: { slug } }"
+        >
+          See the whole trip
+        </RouterLink>
+      </div>
+      <div class="today__rest">
+        <SmallMap
+          v-if="screen.next"
+          :next="screen.next"
+          :current="screen.current[0]?.stop"
+          :slug="slug"
+          :saved-map="savedMap"
+        >
+          <SaveMapOffer
+            v-if="trip && needsMap"
+            :trip="trip"
+            :saved-map="savedMap"
+            @saved="readSavedMap"
+          />
+        </SmallMap>
+        <StopList
+          v-for="list in screen.lists"
+          :key="list.title"
+          :list="list"
+          @open="open({ kind: 'stop', stop: $event })"
+        />
+        <p v-if="lastChange && !bar" class="today-last">
+          <span>Last change: {{ lastChange }}.</span>
+          <button
+            type="button"
+            class="today-link"
+            :disabled="busy"
+            @click="changes.undo()"
+          >
+            Undo
+          </button>
+        </p>
+      </div>
+    </PaperSheet>
 
     <p v-if="screen.zoneNote" class="today__foot">{{ screen.zoneNote }}</p>
 
