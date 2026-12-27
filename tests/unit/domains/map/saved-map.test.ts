@@ -2,6 +2,7 @@ import { afterEach, beforeEach, it, expect, vi } from 'vitest'
 import { selectArea } from '@/domains/map/services/saved-area'
 import {
   saveMap,
+  savedMaps,
   restoreMap,
   readTile,
   removeMap,
@@ -34,6 +35,9 @@ beforeEach(() => {
   full = false
   const values = new Map<string, string>()
   vi.stubGlobal('localStorage', {
+    get length() {
+      return values.size
+    },
     getItem: (key: string) => values.get(key) ?? null,
     setItem: (key: string, value: string) => {
       values.set(key, value)
@@ -208,13 +212,22 @@ it('rejects a partial cache before the switch', async () => {
   expect(await restoreMap(trip)).toEqual(old)
 })
 
+it('offers only maps that still have a published copy on this phone', async () => {
+  const kept = await saveMap(trip, area, { request })
+  const lost = await saveMap('lost', area, { request })
+  await caches.delete(lost.cache)
+  localStorage.setItem('tabiki:saved-map:broken', '{')
+  await caches.open('not-a-map')
+  expect(await savedMaps()).toEqual([kept])
+})
+
 it('removes only the confirmed copy and never its replacement', async () => {
   const first = await saveMap(trip, area, { request })
   const other = await saveMap('other', area, { request })
   const replacement = await saveMap(trip, area, { request })
-  await removeMap(first)
+  expect(await removeMap(first)).toBe(false)
   expect(await restoreMap(trip)).toEqual(replacement)
-  await removeMap(replacement)
+  expect(await removeMap(replacement)).toBe(true)
   expect(await restoreMap(trip)).toBeNull()
   expect(stores.has(replacement.cache)).toBe(false)
   expect(await restoreMap('other')).toEqual(other)
