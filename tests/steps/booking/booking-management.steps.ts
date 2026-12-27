@@ -213,15 +213,7 @@ function escapeRegExp(value: string): string {
 }
 
 function bookingFormControl(world: TrKipWorld, label: string) {
-  return world.page
-    .locator('label')
-    .filter({
-      has: world.page.locator('span', {
-        hasText: new RegExp(`^${escapeRegExp(label)}$`),
-      }),
-    })
-    .locator('input, textarea, select')
-    .first()
+  return world.page.getByLabel(label, { exact: true }).first()
 }
 
 async function fillBookingField(
