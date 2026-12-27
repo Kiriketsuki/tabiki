@@ -397,6 +397,7 @@
 
 .today-save-map {
   gap: var(--space-2);
+  text-align: start;
 }
 
 .today-map__canvas {
