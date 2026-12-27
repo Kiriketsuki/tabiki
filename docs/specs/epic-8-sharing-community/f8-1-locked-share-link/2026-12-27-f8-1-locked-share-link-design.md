@@ -355,7 +355,7 @@ The app builds the shared copy from a fixed list of fields. It drops every field
 The defaults are safe because a booking code and a last name are often enough to change a flight.
 
 - The [travel day design](../../epic-6-live-trip-mode/f6-2-travel-day/2026-12-27-f6-2-travel-day-design.md) adds `skipped`, `fixed` and `time_zone`. Without `skipped`, a viewer sees a skipped stop as the next stop. A viewer cannot move stops, so `fixed` stays out.
-- The mark is the field `has_code`. It says only that a code exists. The viewer then sees "Booked. Code not shared." and knows whom to ask. With no mark, the viewer sees "Booked. No code saved."
+- The mark is the field `has_code`. It says only that a code exists. The viewer then sees "Booked. Your planner has the code." and knows whom to ask. With no mark, the viewer sees "Booked. No code saved."
 - With the costs off, the currency of the trip is `XXX`, the ISO code for "no currency", because a trip file needs one.
 - **Notes** is off by default. People keep order numbers in their notes.
 - With **Booking codes** off, the app replaces each known booking code in each shared text with `[code not shared]`. A known code is a `confirmation_code` of this trip with four characters or more. A stop or a booking whose id holds a code gets another id.

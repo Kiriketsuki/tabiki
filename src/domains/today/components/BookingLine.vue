@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { onUnmounted, ref } from 'vue'
 import { logger } from '@/shared/logger'
+import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import type { StopBooking } from '../stop-details'
 
 const props = defineProps<{ booking: StopBooking; slug: string }>()
+
+const readOnly = useTripReadOnly()
 
 const COPIED_MS = 2000
 const result = ref<'copied' | 'failed' | null>(null)
@@ -43,16 +46,16 @@ const bookingPage = () => ({
         {{ result === 'copied' ? 'Copied' : 'Copy' }}
       </button>
     </template>
+    <!-- A viewer cannot add a code, so there is nothing to open. -->
+    <span v-else-if="readOnly && booking.booking?.['has_code'] === true">
+      Booked. Your planner has the code.
+    </span>
     <RouterLink
-      v-else-if="booking.booking"
+      v-else-if="booking.booking && !readOnly"
       class="today-link"
       :to="bookingPage()"
     >
-      {{
-        booking.booking['has_code'] === true
-          ? 'Booked. Code not shared.'
-          : 'Booked. No code saved.'
-      }}
+      Booked. No code saved.
     </RouterLink>
     <span v-else>Booked. No code saved.</span>
     <RouterLink
