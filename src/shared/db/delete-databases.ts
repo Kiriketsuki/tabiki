@@ -8,15 +8,17 @@ const BLOCKED_MS = 3_000
 let isMine = false
 
 /**
- * Deletes everything that this app keeps in IndexedDB, and in the phone app also the
- * database of the phone. It resolves when the trips are
- * gone, or when a window with an older app still holds them after three seconds.
+ * Deletes everything that this app keeps in IndexedDB. In the phone app, it also
+ * deletes the database and the tickets of the phone. It resolves when the trips are gone, or when a window with an older app still holds them after three seconds.
  */
 export async function deleteDatabases(): Promise<void> {
   isMine = true
   if (isPhoneApp()) {
     const { tripDatabase } = await import('./PhoneSqliteAdapter')
     await tripDatabase.delete()
+    // The rows are gone now, so no row names a file that is missing.
+    const { tripFiles } = await import('@/domains/booking/services/phone-files')
+    await tripFiles.deleteAll()
   }
   const databases = await indexedDB.databases()
   const requests = databases.map(({ name }) => ({
