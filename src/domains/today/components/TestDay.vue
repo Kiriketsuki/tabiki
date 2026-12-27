@@ -27,7 +27,18 @@ const shown = computed(() => {
 watch(now, () => store.endWhenOver())
 watch(
   () => store.isSheetOpen,
-  (isOpen) => isOpen && void actions.readTrips(),
+  (isOpen) => {
+    if (isOpen) void actions.readTrips()
+    else store.wantedTripId = undefined
+  },
+)
+watch(
+  () => store.wantedTripId,
+  async (tripId) => {
+    if (!tripId) return
+    await actions.tryTrip(tripId)
+    if (!store.isSheetOpen) store.wantedTripId = undefined
+  },
 )
 
 /** The key is missing when another window clears the whole storage. */
@@ -61,6 +72,7 @@ onUnmounted(() => window.removeEventListener('storage', onStorage))
     v-if="store.isSheetOpen"
     :trips="trips"
     :shown="shown"
+    :wanted-trip-id="store.wantedTripId"
     :busy="busy"
     :error="error"
     @start="actions.start"

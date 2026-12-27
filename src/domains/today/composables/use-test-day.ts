@@ -14,7 +14,7 @@ import {
 import { TestPlanService } from '../services/TestPlanService'
 import { useActiveTripStore } from '../stores/active-trip-store'
 import { useTestDayStore } from '../stores/test-day-store'
-import { momentOf, nextStart } from '../test-day'
+import { firstMorning, momentOf, nextStart } from '../test-day'
 import type { TestMoment } from '../test-day'
 
 /** A trip whose plan changed during a test that is over. */
@@ -32,6 +32,8 @@ export interface TestDayActions {
   /** Why the last action failed. The open sheet shows it. */
   readonly error: Readonly<Ref<string | undefined>>
   readTrips(): Promise<void>
+  /** Shows the first day at once. A failure opens the sheet with the reason. */
+  tryTrip(tripId: string): Promise<void>
   start(tripId: string, date: string, time: string): Promise<void>
   jump(): Promise<void>
   end(): Promise<void>
@@ -112,6 +114,13 @@ export function useTestDay(): TestDayActions {
     await router.push({ name: 'today', params: { slug: tripId } })
   }
 
+  watch(
+    () => store.isSheetOpen,
+    (isOpen) => {
+      if (!isOpen) error.value = undefined
+    },
+  )
+
   // The test also ends by itself, in another window or for a real trip.
   watch(
     () => store.test,
@@ -133,13 +142,22 @@ export function useTestDay(): TestDayActions {
     isQuestionOpen,
     busy,
     error,
-    readTrips: () =>
-      run(async () => {
+    async readTrips() {
+      // The sheet can open with the reason of a failure, so that one stays.
+      try {
         const all = (await repository?.findAll()) ?? []
         trips.value = [...all].sort((a, b) =>
           b.start_date.localeCompare(a.start_date),
         )
-      }),
+      } catch (reason) {
+        logger.error('[test day] the trips were not read', reason)
+        error.value = textOf(reason)
+      }
+    },
+    async tryTrip(tripId) {
+      await run(() => showMoment(tripId, firstMorning))
+      if (error.value) store.isSheetOpen = true
+    },
     start: (tripId, date, time) =>
       run(() =>
         showMoment(tripId, (trip, zone) => momentOf(trip, date, time, zone)),

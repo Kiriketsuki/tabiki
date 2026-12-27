@@ -7,6 +7,7 @@ import { useTestDayStore } from '@/domains/today/stores/test-day-store'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { clock, setClockOffset } from '@/shared/clock'
 import { sampleDevice } from '@test/helpers/backup-device'
+import { stubLocalStorage } from '@test/helpers/fake-local-storage'
 
 let phone: Awaited<ReturnType<typeof sampleDevice>>
 let unmount: () => void = () => undefined
@@ -73,7 +74,7 @@ beforeEach(async () => {
     },
   )
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
-  localStorage.clear()
+  stubLocalStorage()
   phone = await sampleDevice()
   phone.sql.exec("DELETE FROM trips WHERE id = 'second'")
 })
@@ -82,7 +83,6 @@ afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
-  localStorage.clear()
   setClockOffset(0)
   phone.sql.close()
 })
@@ -105,6 +105,29 @@ describe('the start of a test', () => {
     expect(band()).toBe('')
     expect(savedPlans()).toBe(0)
     expect(clock.now()).toEqual(new Date())
+  })
+
+  it('needs one tap on the page of a past trip', async () => {
+    openApp('2027-12-01T10:00:00Z')
+    useTestDayStore().wantedTripId = 'portugal-sample'
+    await vi.waitFor(() => expect(band()).toContain('Test: Mon 10 May, 09:00'))
+    await vi.waitFor(() =>
+      expect(useTestDayStore().wantedTripId).toBeUndefined(),
+    )
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+  })
+
+  it('opens the sheet with the reason when that one tap fails', async () => {
+    openApp('2027-12-01T10:00:00Z')
+    vi.spyOn(phone.db, 'executeBatch').mockRejectedValueOnce(new Error('no'))
+    useTestDayStore().wantedTripId = 'portugal-sample'
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll('#test-day option')).toHaveLength(8),
+    )
+    expect(text()).toContain('Tabiki could not do this. Try again.')
+    await tap('Start the test')
+    await vi.waitFor(() => expect(band()).toContain('Test: Mon 10 May, 09:00'))
+    expect(useTestDayStore().wantedTripId).toBeUndefined()
   })
 
   it('does not start when the phone cannot save the plan', async () => {

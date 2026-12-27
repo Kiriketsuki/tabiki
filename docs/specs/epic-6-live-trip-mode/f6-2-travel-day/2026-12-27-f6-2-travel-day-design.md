@@ -279,7 +279,7 @@ The share design sends a fixed list of fields. That list needs `skipped` and `ti
 
 ## 6. The test day
 
-**Settings, Test a travel day** asks for a trip, a day and a time. The time then runs on from there, also after a restart.
+**Settings, Test a travel day** asks for a trip, a day and a time. The time then runs on from there, also after a restart. The page of a past trip has **Try the Today screen**. One tap there starts a test on day 1 at 09:00.
 
 - **One clock.** The Today screen, the automatic opening and the mark for today in the plan ask one shared clock. The app stores the distance between the real time and the pretended time.
 - **Real time stays elsewhere.** Saved records, the share checks and the map storage keep the real time. A pretended year must not expire a file.

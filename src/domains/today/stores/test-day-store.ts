@@ -14,6 +14,8 @@ export const TEST_DAY_KEY = 'tabiki:test-day'
 export const useTestDayStore = defineStore('test-day', () => {
   const test = shallowRef<TestDay>()
   const isSheetOpen = ref(false)
+  /** The trip page asks for a test of this trip. The frame of the app starts it. */
+  const wantedTripId = ref<string>()
   /** Counts the plans that came back, so that the open page reads the trip again. */
   const planVersion = ref(0)
 
@@ -53,7 +55,16 @@ export const useTestDayStore = defineStore('test-day', () => {
   }
 
   load()
-  return { test, isSheetOpen, planVersion, load, show, end, endWhenOver }
+  return {
+    test,
+    isSheetOpen,
+    wantedTripId,
+    planVersion,
+    load,
+    show,
+    end,
+    endWhenOver,
+  }
 })
 
 function readText(): string | null {

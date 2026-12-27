@@ -61,6 +61,61 @@ test('a past trip shows a chosen day, and one tap ends the test', async ({
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
+test('one tap on the page of a past trip opens the Today screen', async ({
+  page,
+}) => {
+  await openSettings(page)
+  await page.goto('/trips/portugal-sample')
+  const button = page.getByRole('button', { name: 'Try the Today screen' })
+  await expect(button).toBeInViewport({ ratio: 1 })
+  await button.tap()
+  await expect(page).toHaveURL(TODAY)
+  await expect(band(page)).toContainText('Test: Mon 10 May, 09:00')
+  await expect(page.locator('.today-next')).toBeVisible()
+
+  // The trip runs during the test, so its page does not offer it again.
+  await page.getByRole('link', { name: 'Plan' }).tap()
+  await expect(page.getByText('Day 1', { exact: true })).toBeVisible()
+  await expect(button).toHaveCount(0)
+  await tap(page, 'End')
+  await expect(button).toBeVisible()
+})
+
+test('the band covers neither the trip name nor the notice of no signal', async ({
+  page,
+  context,
+}) => {
+  await openSettings(page)
+  await startTest(page, '2027-05-14', '13:05')
+  const top = async (text: string) => {
+    const target = page.getByText(text).first()
+    await expect(target).toBeInViewport({ ratio: 1 })
+    // Nothing lies on it, because a finger in its middle hits it.
+    await expect
+      .poll(() =>
+        target.evaluate((element) => {
+          const { x, y, width, height } = element.getBoundingClientRect()
+          const hit = document.elementFromPoint(x + width / 2, y + height / 2)
+          return element === hit || element.contains(hit)
+        }),
+      )
+      .toBe(true)
+    return (await target.boundingBox())?.y ?? 0
+  }
+  const bandEnd = async () => {
+    const box = await band(page).boundingBox()
+    return (box?.y ?? 0) + (box?.height ?? 0)
+  }
+
+  await page.getByRole('link', { name: 'Plan' }).tap()
+  expect(await top('Portugal Sample')).toBeGreaterThanOrEqual(await bandEnd())
+  await todayTab(page).tap()
+  await context.setOffline(true)
+  const notice = await top('No signal. Tabiki saves everything')
+  expect(notice).toBeGreaterThanOrEqual(await bandEnd())
+  expect(await top('Day 5 of 7')).toBeGreaterThan(notice)
+})
+
 test('the band is on every screen, also after a restart', async ({ page }) => {
   await openSettings(page)
   await startTest(page, '2027-05-14', '13:05')

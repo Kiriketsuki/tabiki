@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import type { PersistedTrip } from '@/domains/trip/models/persisted'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { testDates } from '../test-day'
+import { MORNING, testDates } from '../test-day'
 import { dayText } from '../today-text'
 import TodaySheet from './TodaySheet.vue'
 
@@ -16,6 +16,8 @@ export interface ShownMoment {
 const props = defineProps<{
   trips: readonly PersistedTrip[] | undefined
   shown?: ShownMoment
+  /** The trip that the person asked for. */
+  wantedTripId?: string
   busy: boolean
   error?: string
 }>()
@@ -26,9 +28,7 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const MORNING = '09:00'
-
-const tripId = ref(props.shown?.tripId)
+const tripId = ref(props.shown?.tripId ?? props.wantedTripId)
 const date = ref(props.shown?.date)
 const time = ref(props.shown?.time ?? MORNING)
 

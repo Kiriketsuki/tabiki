@@ -1,7 +1,7 @@
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
 import { instantAt, isTimeZone } from '@/shared/clock'
 import { resolveZones } from './time-zones'
-import { buildTimeline, isTimed } from './timeline'
+import { buildTimeline, firstDate, isTimed } from './timeline'
 import type { TodayTrip } from './timeline'
 
 /**
@@ -22,6 +22,9 @@ export interface TestMoment {
   readonly moment: Date
   readonly zone: string
 }
+
+/** Early enough to see a whole day, and late enough to be awake. */
+export const MORNING = '09:00'
 
 export const TEST_ENDS_AFTER_MS = 24 * 60 * 60_000
 
@@ -76,6 +79,11 @@ function zoneOn(
     .at(-1)
   const zones = lastDay && resolveZones(trip, phoneZone).days.get(lastDay.id)
   return (lastDay?.date === date ? zones?.start : zones?.end) ?? phoneZone
+}
+
+/** The start of a test that asks no question. */
+export function firstMorning(trip: TodayTrip, phoneZone: string): TestMoment {
+  return momentOf(trip, firstDate(trip), MORNING, phoneZone)
 }
 
 /** The start of the first stop after `now`, on any day of the trip. */

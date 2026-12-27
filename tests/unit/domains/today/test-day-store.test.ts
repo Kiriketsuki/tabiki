@@ -7,6 +7,7 @@ import {
 } from '@/domains/today/stores/test-day-store'
 import { clock, setClockOffset } from '@/shared/clock'
 import { sampleDevice } from '@test/helpers/backup-device'
+import { stubLocalStorage } from '@test/helpers/fake-local-storage'
 
 const TRIP = 'portugal-sample'
 const REAL = Date.parse('2027-12-01T10:00:00Z')
@@ -34,12 +35,12 @@ beforeEach(async () => {
   phone = await sampleDevice()
   phone.sql.exec("DELETE FROM trips WHERE id = 'second'")
   vi.useFakeTimers({ toFake: ['Date'], now: REAL })
-  localStorage.clear()
+  stubLocalStorage()
   restart()
 })
 afterEach(() => {
   vi.useRealTimers()
-  localStorage.clear()
+  vi.unstubAllGlobals()
   setClockOffset(0)
   phone.sql.close()
 })
@@ -75,7 +76,7 @@ describe('the clock during a test', () => {
   })
 
   it('works without storage until the restart', () => {
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
       throw new DOMException('Full', 'QuotaExceededError')
     })
     useTestDayStore().show(TRIP, noon)
