@@ -159,9 +159,21 @@ onUnmounted(() => {
   >
     <defs>
       <linearGradient :id="gradientId" x1="0%" y1="0%" x2="100%" y2="0%">
-        <stop offset="0%" stop-color="#4338ca" stop-opacity="0.9" />
-        <stop offset="50%" stop-color="#7c3aed" stop-opacity="0.88" />
-        <stop offset="100%" stop-color="#ec4899" stop-opacity="0.82" />
+        <stop
+          offset="0%"
+          stop-color="var(--color-accent-primary)"
+          stop-opacity="0.9"
+        />
+        <stop
+          offset="50%"
+          stop-color="var(--color-accent-primary)"
+          stop-opacity="0.88"
+        />
+        <stop
+          offset="100%"
+          stop-color="var(--color-accent-primary)"
+          stop-opacity="0.82"
+        />
       </linearGradient>
 
       <pattern
@@ -171,8 +183,20 @@ onUnmounted(() => {
         patternUnits="userSpaceOnUse"
         patternTransform="rotate(45)"
       >
-        <rect width="8" height="8" fill="rgba(248,113,113,0.18)" />
-        <line x1="0" y1="0" x2="0" y2="8" stroke="#ef4444" stroke-width="3" />
+        <rect
+          width="8"
+          height="8"
+          fill="var(--color-accent-danger)"
+          fill-opacity="0.18"
+        />
+        <line
+          x1="0"
+          y1="0"
+          x2="0"
+          y2="8"
+          stroke="var(--color-accent-danger)"
+          stroke-width="3"
+        />
       </pattern>
 
       <clipPath :id="clipPathId">
@@ -185,7 +209,7 @@ onUnmounted(() => {
       :x2="model.width"
       :y1="model.baseline"
       :y2="model.baseline"
-      stroke="rgba(255,255,255,0.18)"
+      stroke="var(--color-rule)"
       stroke-dasharray="4 6"
     />
 
@@ -197,7 +221,7 @@ onUnmounted(() => {
       :x2="band.dividerX"
       y1="0"
       :y2="model.height"
-      stroke="rgba(255,255,255,0.18)"
+      stroke="var(--color-rule)"
       stroke-dasharray="4 6"
     />
 
@@ -206,7 +230,7 @@ onUnmounted(() => {
     <path
       :d="model.strokePath"
       fill="none"
-      stroke="rgba(255,255,255,0.86)"
+      stroke="var(--color-ink-dim)"
       stroke-linecap="round"
       stroke-linejoin="round"
       stroke-width="1.5"
@@ -230,7 +254,7 @@ onUnmounted(() => {
       :key="`${zone.id}:stroke`"
       :d="zone.strokePath"
       fill="none"
-      stroke="#ef4444"
+      stroke="var(--color-accent-danger)"
       stroke-linecap="round"
       stroke-linejoin="round"
       stroke-width="1.6"
@@ -244,7 +268,7 @@ onUnmounted(() => {
       :x2="tick.x"
       :y1="model.baseline"
       :y2="tick.y"
-      stroke="rgba(255,255,255,0.92)"
+      stroke="var(--color-ink-dim)"
       stroke-dasharray="3 4"
       stroke-width="1"
     />
@@ -254,7 +278,7 @@ onUnmounted(() => {
       :x2="model.xForMs(playheadMs)"
       y1="0"
       :y2="model.height"
-      stroke="rgba(255,255,255,0.96)"
+      stroke="var(--color-ink)"
       stroke-width="2"
     />
   </svg>
