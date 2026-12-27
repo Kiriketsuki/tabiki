@@ -173,6 +173,8 @@ export async function packBackup(
   skipped?: (name: string) => void,
   skippedTrip?: (name: string) => void,
   linksOf: (saved: readonly string[]) => readonly BackupLink[] = () => [],
+  /** Gets each trip that is in the backup with all of its files. */
+  complete?: (trip: TripBackup['trip']) => void,
 ) {
   if (!trips.length) throw new BackupError('There are no trips to back up.')
   const files: Record<string, Uint8Array> = {
@@ -186,10 +188,15 @@ export async function packBackup(
   for (const trip of trips) {
     try {
       // Publish the folder only after both the readable export and the records succeed.
-      const packed = await packTrip(trip, read, skipped)
+      let isComplete = true
+      const packed = await packTrip(trip, read, (name) => {
+        isComplete = false
+        skipped?.(name)
+      })
       Object.assign(files, packed.files)
       Object.assign(manifest.checksums, packed.checksums)
       manifest.trips.push(trip.trip.id)
+      if (isComplete) complete?.(trip.trip)
     } catch {
       skippedTrip?.(trip.trip.name)
     }
