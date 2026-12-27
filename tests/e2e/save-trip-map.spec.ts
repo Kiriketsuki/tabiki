@@ -91,6 +91,23 @@ test('offers a smaller map, saves on request and keeps that map after a lost sig
   ).toHaveCount(0)
 })
 
+test('saves the map while Firefox still asks to keep the data', async ({
+  page,
+}) => {
+  // Firefox gives no answer until the person decides.
+  await page.addInitScript(() => {
+    StorageManager.prototype.persist = () => new Promise(() => {})
+  })
+  const calls = await openTrip(page)
+  calls.mode = 'ok'
+  await page
+    .getByRole('button', { name: 'Save the map for use without a signal' })
+    .click()
+  const panel = page.getByRole('dialog', { name: 'Map without a signal' })
+  await panel.getByRole('button', { name: 'Save map', exact: true }).click()
+  await expect(panel).toContainText('Map saved', { timeout: 60_000 })
+})
+
 test('keeps the pins visible without a saved map or a signal', async ({
   page,
   context,
