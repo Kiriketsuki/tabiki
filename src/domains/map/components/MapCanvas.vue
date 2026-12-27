@@ -10,11 +10,14 @@ const props = withDefaults(
     tripKey?: string | null
     fitCoordinates?: readonly [number, number][]
     ariaLabel?: string
+    /** Height of the panel that covers the bottom of the map. */
+    bottomInsetPx?: number
   }>(),
   {
     tripKey: null,
     fitCoordinates: () => [],
     ariaLabel: 'Trip planning map',
+    bottomInsetPx: 0,
   },
 )
 
@@ -81,13 +84,12 @@ async function mountMap(): Promise<void> {
     mapInstance.on('load', () => {
       if (!mapInstance) return
       mapCore.attachMap(mapInstance)
+      mapCore.setBottomInset(props.bottomInsetPx)
       maybeFitMap()
       emit('ready', mapInstance)
     })
 
-    mapInstance.on('moveend', () => {
-      mapCore.persistCurrentViewport()
-    })
+    mapInstance.on('moveend', mapCore.handleMoveEnd)
 
     mapInstance.on('error', (event) => {
       const message = normalizeMessage(event.error)
@@ -110,6 +112,7 @@ onMounted(() => {
   if (containerRef.value && typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(() => {
       mapInstance?.resize()
+      mapCore.setBottomInset(props.bottomInsetPx)
     })
     resizeObserver.observe(containerRef.value)
   }
@@ -131,6 +134,8 @@ watch(
     }
   },
 )
+
+watch(() => props.bottomInsetPx, mapCore.setBottomInset)
 
 onUnmounted(() => {
   resizeObserver?.disconnect()
