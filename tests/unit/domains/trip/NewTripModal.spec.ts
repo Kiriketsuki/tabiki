@@ -316,6 +316,22 @@ describe('NewTripModal — edit mode', () => {
       expect(wrapper.emitted('submit')?.[0]?.[0]).toMatchObject({ move_by: 11 })
     })
 
+    it('asks again when only the end changes and the move stays', async () => {
+      const wrapper = await mountAndSet('2027-05-20', '2027-05-27')
+      options()[0].click()
+      await nextTick()
+      const end =
+        panel()!.querySelectorAll<HTMLInputElement>('input[type="text"]')[2]
+      end.value = '2027-05-28'
+      end.dispatchEvent(new Event('input'))
+      await nextTick()
+      expect(panel()!.textContent).toContain('Your trip moves 10 days later.')
+      expect([...options()].some((option) => option.checked)).toBe(false)
+      submitButton().click()
+      await nextTick()
+      expect(wrapper.emitted('submit')).toBeUndefined()
+    })
+
     it('asks when the new dates do not touch the old ones', async () => {
       const wrapper = await mountAndSet('2027-05-20', '2027-05-27')
       expect(panel()!.textContent).toContain('Your trip moves 10 days later.')
