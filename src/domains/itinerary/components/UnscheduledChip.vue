@@ -29,60 +29,25 @@ const label = computed(() => `${props.count} without a day`)
 .unscheduled-chip {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-accent-info);
-  border-radius: var(--radius-pill);
-  background: color-mix(
-    in oklab,
-    var(--color-accent-info) 10%,
-    var(--color-surface)
-  );
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-accent-info);
+  gap: var(--paper-gap);
+  min-height: var(--paper-hit);
+  padding-inline: var(--paper-margin);
+  border: var(--paper-line);
+  border-color: var(--paper-quiet);
+  background: var(--paper-bg);
+  color: var(--paper-ink);
+  font: var(--paper-small);
+  font-weight: 700;
   cursor: pointer;
-  box-shadow: var(--shadow-sm);
-  transition:
-    transform var(--motion-feedback) var(--ease-standard),
-    background-color var(--motion-feedback) var(--ease-standard);
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
 
-.unscheduled-chip:hover {
-  background: color-mix(
-    in oklab,
-    var(--color-accent-info) 18%,
-    var(--color-surface)
-  );
-}
-
-.unscheduled-chip:active {
-  transform: translateY(1px);
-}
-
-.unscheduled-chip:focus-visible {
-  outline: 2px solid var(--color-accent-info);
-  outline-offset: 2px;
-}
-
 .unscheduled-chip__dot {
-  flex-shrink: 0;
-  width: 6px;
-  height: 6px;
+  flex: none;
+  width: var(--paper-gap);
+  height: var(--paper-gap);
   border-radius: var(--radius-pill);
-  background: var(--color-accent-info);
-}
-
-.unscheduled-chip__label {
-  line-height: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .unscheduled-chip {
-    transition: none;
-  }
+  background: var(--paper-pen);
 }
 </style>

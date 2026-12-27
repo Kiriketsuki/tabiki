@@ -121,13 +121,46 @@ describe('DayCardExpanded', () => {
     ])
   })
 
-  it('uses project token classes for the expanded card surface', () => {
+  it('numbers the stops as the map does and marks the next one', () => {
+    const items = [
+      makeItem({ id: 'timeless', sort_order: 0 }),
+      makeItem({ id: 'second', time_start: '14:00', sort_order: 1 }),
+      makeItem({ id: 'first', time_start: '09:00', sort_order: 2 }),
+    ]
     const wrapper = mount(DayCardExpanded, {
-      props: { day: makeDay(), items: [] },
+      props: { day: makeDay(), items, nextItemId: 'second' },
     })
+    const rows = wrapper.findAllComponents(ItemRow)
+    expect(
+      rows.map((row) => {
+        const { item, number, mark } = row.props()
+        return [item.id, number, mark]
+      }),
+    ).toEqual([
+      ['first', 1, 'past'],
+      ['second', 2, 'next'],
+      ['timeless', 3, undefined],
+    ])
+    expect(rows[1].text()).toContain('Next')
+  })
 
-    expect(wrapper.classes()).toEqual(
-      expect.arrayContaining(['rounded-card', 'border-border', 'bg-card']),
-    )
+  it('keeps the place, the length and a skipped stop in words', () => {
+    const wrapper = mount(DayCardExpanded, {
+      props: {
+        day: makeDay(),
+        items: [
+          makeItem({
+            time_start: '09:00',
+            duration: 90,
+            skipped: true,
+            location: { name: 'Rossio Square', lat: 38.7, lng: -9.1 },
+          }),
+        ],
+      },
+    })
+    const text = wrapper.getComponent(ItemRow).text()
+    expect(text).toContain('Rossio Square')
+    expect(text).toContain('1h 30m')
+    expect(text).toContain('Skipped')
   })
 })

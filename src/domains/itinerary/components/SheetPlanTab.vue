@@ -1,14 +1,12 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { PaperButton } from '@/shared/ui/paper'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import DayList from './DayList.vue'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { useDayExpansion } from '../composables/use-day-expansion'
 import DateRangeWarning from './DateRangeWarning.vue'
-import PlanHourColumn, {
-  DEFAULT_HOUR_END,
-  DEFAULT_HOUR_START,
-} from './PlanHourColumn.vue'
+import PlanHourColumn from './PlanHourColumn.vue'
 import PlanTripOverview from './PlanTripOverview.vue'
 import UnscheduledSwimlane from './UnscheduledSwimlane.vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
@@ -34,6 +32,8 @@ interface Props {
   unscheduledPins?: ReadonlyArray<PersistedPin>
   assigningPinId?: string | null
   highlightedDayNumbers?: ReadonlyArray<number>
+  /** The next stop of the trip. The map draws a ring around it. */
+  nextItemId?: string
   /** Empty days outside the trip dates or without a date. */
   removableDayCount?: number
 }
@@ -47,6 +47,7 @@ const props = withDefaults(defineProps<Props>(), {
   unscheduledPins: () => [],
   assigningPinId: null,
   highlightedDayNumbers: () => [],
+  nextItemId: undefined,
   removableDayCount: 0,
 })
 
@@ -85,10 +86,6 @@ watch(
   { immediate: true, flush: 'post' },
 )
 
-function pad2(value: number): string {
-  return String(value).padStart(2, '0')
-}
-
 function getDayItems(dayId: string): ReadonlyArray<PersistedItem> {
   return props.itemsByDayId.get(dayId) ?? []
 }
@@ -117,24 +114,6 @@ const firstDay = computed(
     adaptedDays.value[0],
 )
 
-const windowLabel = computed(() => {
-  if (zoom.value === 'trip') return 'Trip'
-  const day =
-    adaptedDays.value.find((candidate) =>
-      candidate.items.some((item) => item.id === expandedItemId.value),
-    ) ?? firstDay.value
-
-  if (!day) return '—'
-
-  const dayIndex =
-    adaptedDays.value.findIndex((candidate) => candidate.id === day.id) + 1
-  const dayLabel = `D${Math.max(1, dayIndex)}`
-
-  if (zoom.value === 'day') return dayLabel
-
-  return `${dayLabel} · ${pad2(DEFAULT_HOUR_START)}:00 → ${pad2(DEFAULT_HOUR_END)}:00`
-})
-
 function handleSelect(itemId: string): void {
   expandedItemId.value = expandedItemId.value === itemId ? null : itemId
 }
@@ -144,27 +123,6 @@ function handleSelectDay(dayId: string): void {
   expandedItemId.value = day?.items[0]?.id ?? null
   zoom.value = 'day'
 }
-
-const waveHeight = 56
-const dayMinWidth = 48
-
-const waveformDays = computed(() =>
-  adaptedDays.value.map((day, index) => {
-    const density = Math.min(1, day.items.length / 8)
-    const peak = 8 + density * (waveHeight - 16)
-    const startY = waveHeight - 6
-    const peakY = waveHeight - 6 - peak
-
-    return {
-      id: day.id,
-      index,
-      isToday: day.id === props.todayId,
-      path: `M 0 ${startY} Q ${dayMinWidth / 2} ${peakY} ${dayMinWidth} ${startY} Z`,
-    }
-  }),
-)
-
-const waveWidth = computed(() => waveformDays.value.length * dayMinWidth)
 
 const focusedDay = computed(() => {
   if (adaptedDays.value.length === 0) return null
@@ -179,108 +137,6 @@ const focusedDay = computed(() => {
 
 <template>
   <section ref="root" class="plan-tab" aria-label="Plan">
-    <div class="plan-tab__waveform-wrap">
-      <svg
-        class="plan-tab__waveform"
-        :viewBox="`0 0 ${waveWidth} ${waveHeight}`"
-        :width="waveWidth"
-        :height="waveHeight"
-        role="img"
-        :aria-label="`${tripTitle || 'Trip'}, ${days.length} days`"
-      >
-        <defs>
-          <linearGradient id="plan-wave-fill" x1="0" x2="0" y1="0" y2="1">
-            <stop
-              offset="0%"
-              stop-color="var(--color-accent-primary)"
-              stop-opacity="0.6"
-            />
-            <stop
-              offset="100%"
-              stop-color="var(--color-accent-primary)"
-              stop-opacity="0.12"
-            />
-          </linearGradient>
-        </defs>
-        <line
-          x1="0"
-          :x2="waveWidth"
-          :y1="waveHeight - 6"
-          :y2="waveHeight - 6"
-          stroke="var(--color-rule)"
-          stroke-width="0.5"
-        />
-        <g
-          v-for="day in waveformDays"
-          :key="day.id"
-          :transform="`translate(${day.index * dayMinWidth}, 0)`"
-        >
-          <path
-            :d="day.path"
-            fill="url(#plan-wave-fill)"
-            stroke="var(--color-accent-primary)"
-            stroke-opacity="0.4"
-            stroke-width="0.8"
-          />
-          <text
-            :x="dayMinWidth / 2"
-            :y="waveHeight - 1"
-            text-anchor="middle"
-            font-family="JetBrains Mono, monospace"
-            font-size="8"
-            fill="var(--color-pencil)"
-          >
-            D{{ day.index + 1 }}
-          </text>
-          <line
-            v-if="day.isToday"
-            :x1="dayMinWidth / 2"
-            :x2="dayMinWidth / 2"
-            y1="2"
-            :y2="waveHeight - 8"
-            stroke="var(--color-accent-danger)"
-            stroke-width="1"
-            stroke-dasharray="2 2"
-          />
-        </g>
-      </svg>
-    </div>
-
-    <div
-      class="plan-tab__scrubber"
-      :class="{ 'plan-tab__scrubber--open': scrubberExpanded }"
-    >
-      <div class="plan-tab__scrubber-header">
-        <button
-          type="button"
-          class="plan-tab__scrubber-toggle"
-          :aria-expanded="scrubberExpanded"
-          @click="scrubberExpanded = !scrubberExpanded"
-        >
-          <span class="mono">{{ windowLabel }}</span>
-          <FieldIcon
-            :name="scrubberExpanded ? 'up' : 'down'"
-            width="10"
-            height="10"
-          />
-        </button>
-      </div>
-      <div v-if="scrubberExpanded" class="plan-tab__scrubber-panel">
-        <div class="plan-tab__zoom" role="group" aria-label="Show">
-          <button
-            v-for="currentZoom in ['hour', 'day', 'trip'] as const"
-            :key="currentZoom"
-            type="button"
-            class="plan-tab__zoom-btn"
-            :class="{ 'plan-tab__zoom-btn--active': zoom === currentZoom }"
-            @click="zoom = currentZoom"
-          >
-            {{ ZOOM_LABELS[currentZoom] }}
-          </button>
-        </div>
-      </div>
-    </div>
-
     <DateRangeWarning
       :out-of-range-day-count="outOfRangeDayCount"
       :double-dates="readOnly ? [] : doubleDates"
@@ -305,10 +161,11 @@ const focusedDay = computed(() => {
 
     <DayList
       v-if="zoom === 'day'"
-      class="plan-tab__days"
       :days="days"
       :items-by-day-id="itemsByDayId"
       :highlighted-day-numbers="highlightedDayNumbers"
+      :today-id="todayId"
+      :next-item-id="nextItemId"
       :is-expanded="isExpanded"
       :toggle="toggle"
       :expand-all="expandAll"
@@ -329,20 +186,13 @@ const focusedDay = computed(() => {
       class="plan-tab__hour-empty"
       role="status"
     >
-      <p class="plan-tab__hour-empty-title">
-        <FieldIcon name="empty" /> No days yet
-      </p>
-      <p v-if="!readOnly" class="plan-tab__hour-empty-hint">
-        <FieldIcon name="add" /> Add a day to see it hour by hour.
-      </p>
-      <button
-        v-if="!readOnly"
-        type="button"
-        class="plan-tab__hour-empty-btn"
-        @click="emit('addDay')"
-      >
-        <FieldIcon name="add" /> Add day
-      </button>
+      <p><FieldIcon name="empty" /> No days yet</p>
+      <template v-if="!readOnly">
+        <p><FieldIcon name="add" /> Add a day to see it hour by hour.</p>
+        <PaperButton @click="emit('addDay')">
+          <FieldIcon name="add" /> Add day
+        </PaperButton>
+      </template>
     </div>
 
     <PlanTripOverview
@@ -351,135 +201,73 @@ const focusedDay = computed(() => {
       :today-id="todayId"
       @select-day="handleSelectDay"
     />
+
+    <div
+      class="plan-tab__scrubber"
+      :class="{ 'plan-tab__scrubber--away': zoom !== 'day' }"
+    >
+      <PaperButton
+        kind="quiet"
+        class="plan-tab__scrubber-toggle"
+        :aria-expanded="scrubberExpanded"
+        @click="scrubberExpanded = !scrubberExpanded"
+      >
+        {{ ZOOM_LABELS[zoom] }}
+        <FieldIcon :name="scrubberExpanded ? 'down' : 'up'" />
+      </PaperButton>
+      <div
+        v-if="scrubberExpanded"
+        class="paper-choice plan-tab__zoom"
+        role="group"
+        aria-label="Show"
+      >
+        <button
+          v-for="currentZoom in ['hour', 'day', 'trip'] as const"
+          :key="currentZoom"
+          type="button"
+          class="plan-tab__zoom-btn"
+          :aria-pressed="zoom === currentZoom"
+          @click="zoom = currentZoom"
+        >
+          {{ ZOOM_LABELS[currentZoom] }}
+        </button>
+      </div>
+    </div>
   </section>
 </template>
 
 <style scoped>
 .plan-tab {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 12px 0;
-  color: var(--color-ink);
-  font-family: var(--font-body);
-}
-
-.plan-tab__waveform-wrap {
-  overflow-x: auto;
-  padding: 0 12px;
-}
-
-.plan-tab__waveform {
-  display: block;
-  min-width: 100%;
-}
-
-.plan-tab__scrubber {
-  margin: 0 12px;
-  border: 1px solid var(--color-edge);
-  border-radius: var(--radius-paper);
-  background: var(--color-surface);
-}
-
-.plan-tab__scrubber-header {
-  display: flex;
-  align-items: center;
-}
-
-.plan-tab__scrubber-toggle {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 12px;
-  background: transparent;
-  border: 0;
-  color: var(--color-ink);
-  cursor: pointer;
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  min-height: var(--tap-target);
-}
-
-.plan-tab__scrubber-panel {
-  padding: 10px 12px 12px;
-  border-top: 1px dashed var(--color-rule);
-}
-
-.plan-tab__zoom {
-  display: inline-flex;
-  gap: 4px;
-}
-
-.plan-tab__zoom-btn {
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  padding: 4px 10px;
-  border: 1px solid var(--color-edge);
-  background: var(--color-surface);
-  color: var(--color-ink-dim);
-  border-radius: var(--radius-stamp);
-  cursor: pointer;
-  min-height: var(--tap-target);
-}
-
-.plan-tab__zoom-btn--active {
-  color: var(--color-accent-primary);
-  border-color: var(--color-accent-primary);
+  padding-inline: var(--paper-margin);
 }
 
 .plan-tab__inline-empty {
-  margin: 0 12px;
-  padding: 10px 12px;
-  border: 1px dashed var(--color-rule);
-  border-radius: var(--radius-paper);
-  background: var(--color-surface);
-  font-size: var(--text-sm);
-  color: var(--color-ink-dim);
-}
-
-.plan-tab__days {
-  padding: 0 12px;
+  padding-block: var(--paper-margin) var(--paper-gap);
 }
 
 .plan-tab__hour-empty {
-  margin: 0 12px;
-  padding: 24px 16px;
-  border: 1px dashed var(--color-rule);
-  border-radius: var(--radius-paper);
-  background: var(--color-surface);
-  text-align: center;
+  display: grid;
+  justify-items: start;
+  gap: var(--paper-gap);
+  padding-block: var(--paper-margin);
 }
 
-.plan-tab__hour-empty-title {
-  margin: 0 0 4px;
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  color: var(--color-ink);
+/* The other views of the plan wait below the index. */
+.plan-tab__scrubber {
+  padding-block: var(--paper-gap);
+  border-block-start: var(--paper-fold);
+  background: var(--paper-bg);
 }
 
-.plan-tab__hour-empty-hint {
-  margin: 0 0 12px;
-  font-size: var(--text-sm);
-  color: var(--color-ink-dim);
+/* The way back to the index stays in reach under a long view. */
+.plan-tab__scrubber--away {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
 }
 
-.plan-tab__hour-empty-btn {
-  min-height: var(--tap-target);
-  padding: 8px 12px;
-  border: 1px solid var(--color-accent-primary);
-  border-radius: var(--radius-stamp);
-  background: var(--color-surface);
-  color: var(--color-accent-primary);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.plan-tab__hour-empty-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.plan-tab__scrubber-toggle {
+  padding-inline: 0;
+  color: var(--paper-quiet);
 }
 </style>

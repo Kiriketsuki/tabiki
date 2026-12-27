@@ -31,7 +31,7 @@ describe('PlanHourColumn', () => {
     })
 
     expect(wrapper.find('.plan-hour-column__title').text()).toBe('Day 1')
-    expect(wrapper.find('.plan-hour-column__date').text()).toBe('2026-07-01')
+    expect(wrapper.find('.plan-hour-column__date').text()).toBe('Wed 1 Jul')
   })
 
   it('renders hour labels from 06:00 to 22:00 (17 ticks)', () => {

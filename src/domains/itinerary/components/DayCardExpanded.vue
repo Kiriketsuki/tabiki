@@ -1,14 +1,19 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { PaperButton, PaperMessage } from '@/shared/ui/paper'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { computed } from 'vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
+import { stopsInOrder } from '../utils/stop-order'
+import { dayWords } from '../utils/date-words'
 import ItemRow from './ItemRow.vue'
 
 const props = defineProps<{
   day: PersistedDay
   items: readonly PersistedItem[]
+  isToday?: boolean
+  nextItemId?: string
 }>()
 
 const emit = defineEmits<{
@@ -19,85 +24,119 @@ const emit = defineEmits<{
 
 const readOnly = useTripReadOnly()
 
-const weekday = computed(() =>
-  new Date(props.day.date + 'T00:00:00').toLocaleDateString('en-US', {
-    weekday: 'long',
-  }),
+const label = computed(() => `Day ${props.day.day_number}`)
+const title = computed(() =>
+  props.day.title === label.value ? '' : props.day.title,
 )
-
-const formattedDate = computed(() =>
-  new Date(props.day.date + 'T00:00:00').toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-  }),
+const stops = computed(() => stopsInOrder(props.items))
+const nextIndex = computed(() =>
+  stops.value.findIndex((item) => item.id === props.nextItemId),
 )
-
-const sortedItems = computed(() => {
-  const timed = props.items
-    .filter((i) => i.time_start)
-    .slice()
-    .sort((a, b) => {
-      if (a.time_start === b.time_start) return a.sort_order - b.sort_order
-      return a.time_start! < b.time_start! ? -1 : 1
-    })
-  const timeless = props.items.filter((i) => !i.time_start)
-  return [...timed, ...timeless]
-})
 </script>
 
 <template>
   <div
-    class="rounded-card border border-border bg-card shadow-sm"
+    class="open-day"
     :data-day-id="day.id"
+    :aria-current="isToday ? 'date' : undefined"
   >
-    <!-- Header -->
-    <div
-      class="flex items-center justify-between border-b border-border px-4 py-3"
-    >
-      <div>
-        <div class="flex items-center gap-2 text-sm text-pencil">
-          <span class="font-semibold text-ink">Day {{ day.day_number }}</span>
-          <span>·</span>
-          <span>{{ weekday }}</span>
-          <span>·</span>
-          <span>{{ formattedDate }}</span>
-        </div>
-        <p v-if="day.title" class="mt-0.5 text-sm font-medium text-pencil">
-          {{ day.title }}
+    <header class="open-day__head">
+      <div class="open-day__name">
+        <p class="open-day__when">
+          <strong v-if="isToday" class="open-day__today">Today</strong>
+          <strong>{{ label }}</strong>
+          <span>{{ dayWords(day.date) }}</span>
         </p>
+        <h2 v-if="title" class="open-day__title tabiki-hand">
+          <bdi dir="auto">{{ title }}</bdi>
+        </h2>
       </div>
-      <div class="flex items-center gap-1">
-        <button
-          v-if="!readOnly"
-          class="flex h-11 w-11 items-center justify-center rounded-md border border-edge bg-surface text-accent-primary transition-colors hover:border-accent-primary hover:bg-surface"
-          aria-label="Add stop"
-          @click="emit('create-item', day.id)"
-        >
-          <FieldIcon name="add" />
-        </button>
-        <button
-          class="flex h-11 w-11 items-center justify-center rounded-md text-ink-dim transition-colors hover:bg-surface hover:text-pencil"
-          aria-label="Close this day"
-          @click="emit('toggle')"
-        >
-          <FieldIcon name="up" />
-        </button>
-      </div>
-    </div>
+      <PaperButton
+        v-if="!readOnly"
+        kind="quiet"
+        aria-label="Add stop"
+        @click="emit('create-item', day.id)"
+      >
+        <FieldIcon name="add" />
+      </PaperButton>
+      <PaperButton
+        kind="quiet"
+        aria-label="Close this day"
+        aria-expanded="true"
+        data-day-toggle
+        @click="emit('toggle')"
+      >
+        <FieldIcon name="up" />
+      </PaperButton>
+    </header>
 
-    <!-- Items list -->
-    <div class="px-3 py-2">
-      <template v-if="sortedItems.length > 0">
+    <ol v-if="stops.length > 0" class="open-day__stops">
+      <li v-for="(item, index) in stops" :key="item.id">
         <ItemRow
-          v-for="item in sortedItems"
-          :key="item.id"
           :item="item"
+          :number="index + 1"
+          :mark="
+            index === nextIndex
+              ? 'next'
+              : index < nextIndex
+                ? 'past'
+                : undefined
+          "
           @select="emit('select-item', $event)"
         />
-      </template>
-      <p v-else class="py-8 text-center text-sm text-ink-dim">
-        <FieldIcon name="empty" /> No stops on this day yet
-      </p>
-    </div>
+      </li>
+    </ol>
+    <PaperMessage v-else kind="empty">
+      <FieldIcon name="empty" /> No stops on this day yet
+    </PaperMessage>
   </div>
 </template>
+
+<style scoped>
+.open-day {
+  padding-block: var(--paper-gap) var(--paper-margin);
+  border-block-end: var(--paper-line);
+}
+
+.open-day__head {
+  display: flex;
+  align-items: center;
+  gap: var(--paper-gap);
+}
+
+.open-day__name {
+  flex: 1;
+  min-width: 0;
+}
+
+.open-day__when {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--paper-gap);
+  font: var(--paper-small);
+  color: var(--paper-quiet);
+}
+
+.open-day__when > strong {
+  color: var(--paper-ink);
+}
+
+.open-day__when > .open-day__today {
+  color: var(--paper-pen);
+}
+
+.open-day__title {
+  margin-block-start: var(--paper-unit);
+  font: var(--paper-title);
+  font-family: var(--paper-hand);
+  font-weight: 400;
+  color: inherit;
+  text-wrap: balance;
+}
+
+.open-day__stops {
+  margin-block-start: var(--paper-gap);
+  list-style: none;
+  padding: 0;
+}
+</style>

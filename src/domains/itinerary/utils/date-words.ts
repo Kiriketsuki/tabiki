@@ -1,0 +1,44 @@
+import { dayText } from '@/domains/today/today-text'
+
+const MS_PER_DAY = 86_400_000
+const WEEKDAY_LETTERS = 'Mon '.length
+
+const timeOf = (date: string) => Date.parse(`${date}T00:00:00Z`)
+
+/** `2027-05-13` as "Thu 13 May". An old trip can hold a day without a date. */
+export function dayWords(date: string | undefined): string {
+  if (!date) return ''
+  return Number.isNaN(timeOf(date)) ? date : dayText(date)
+}
+
+/** `2027-05-10` and `2027-05-16` as "10 to 16 May 2027 · 7 days". */
+export function tripDatesWords(start?: string, end?: string): string {
+  if (!start) return ''
+  const last = end || start
+  if (Number.isNaN(timeOf(start)) || Number.isNaN(timeOf(last))) {
+    return last === start ? start : `${start} to ${last}`
+  }
+
+  const [startDay, startMonth] = dayMonth(start)
+  const [endDay, endMonth] = dayMonth(last)
+  const startYear = start.slice(0, 4)
+  const endYear = last.slice(0, 4)
+  const whole = `${endDay} ${endMonth} ${endYear}`
+  if (!end) return whole
+
+  const count = Math.round((timeOf(last) - timeOf(start)) / MS_PER_DAY) + 1
+  const length = `${count} ${count === 1 ? 'day' : 'days'}`
+  if (start === last) return `${whole} · ${length}`
+
+  const sameYear = startYear === endYear
+  const from = [
+    startDay,
+    sameYear && startMonth === endMonth ? '' : startMonth,
+    sameYear ? '' : startYear,
+  ]
+  return `${from.filter(Boolean).join(' ')} to ${whole} · ${length}`
+}
+
+function dayMonth(date: string): string[] {
+  return dayText(date).slice(WEEKDAY_LETTERS).split(' ')
+}
