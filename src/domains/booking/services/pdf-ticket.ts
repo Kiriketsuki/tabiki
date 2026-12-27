@@ -1,3 +1,4 @@
+import type { PDFPageProxy } from 'pdfjs-dist'
 import viewerUrl from 'pdfjs-dist/legacy/build/pdf.min.mjs?url'
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 import { storageAdvice } from '@/shared/db/storage-full'
@@ -82,6 +83,32 @@ export async function openTicket(
       }
     },
   })
+}
+
+// Check narrow strips so a phone never needs a second full-size bitmap.
+// Only inspect the page instructions if the whole canvas is white.
+export async function missingInk(
+  canvas: HTMLCanvasElement,
+  page: PDFPageProxy,
+) {
+  const context = canvas.getContext('2d')!
+  for (let y = 0; y < canvas.height; y += 32) {
+    const rows = Math.min(32, canvas.height - y)
+    const { data } = context.getImageData(0, y, canvas.width, rows)
+    const pixels = new Uint32Array(data.buffer)
+    for (const pixel of pixels) {
+      if (pixel !== 0xffffffff) return false
+    }
+  }
+  const { OPS }: typeof import('pdfjs-dist') = await import(
+    /* @vite-ignore */ viewerUrl
+  )
+  const { fnArray } = await page.getOperatorList()
+  return Object.entries(OPS).some(
+    ([name, code]) =>
+      (/show.*Text/i.test(name) || /^paint.*Image/.test(name)) &&
+      fnArray.includes(code),
+  )
 }
 
 // Read each page in turn without keeping a canvas or a second copy of the ticket.

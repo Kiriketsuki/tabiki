@@ -112,6 +112,9 @@ test.describe('ticket resources', () => {
     deviceScaleFactor: 3,
   })
 
+  const warning =
+    'Some text of this file may be missing. Download it to see all.'
+
   async function resources(page: Page) {
     return page.evaluate(async () => {
       const cache = await caches.open('tabiki-pdf')
@@ -146,7 +149,7 @@ test.describe('ticket resources', () => {
       await page
         .locator('input[accept*=".pdf"]')
         .setInputFiles('tests/fixtures/' + name + '.pdf')
-      await expect(page.getByText('Ready for offline use.')).toBeVisible()
+      await expect(page.getByText('Ready for offline use.')).toHaveCount(2)
       const expected = [resource]
       if (resource.endsWith('.bcmap')) expected.push('Adobe-Japan1-UCS2.bcmap')
       expect(await resources(page)).toEqual(expected.sort())
@@ -184,6 +187,60 @@ test.describe('ticket resources', () => {
     })
   }
 
+  test('prepares an existing ticket when the booking opens online', async ({
+    page,
+    context,
+  }) => {
+    await restoreTicket(page, 'UniJIS-UTF16-H.pdf')
+    await page.goto(booking)
+    await expect(page.getByText('Ready for offline use.')).toBeVisible()
+    expect(await resources(page)).toEqual([
+      'Adobe-Japan1-UCS2.bcmap',
+      'UniJIS-UTF16-H.bcmap',
+    ])
+    await context.setOffline(true)
+    await page.reload()
+    await page.getByRole('button', { name: 'Open ticket.pdf' }).tap()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByText('1 of 1')).toBeVisible()
+    await expect(dialog.getByRole('status')).toHaveCount(0)
+    await expect(dialog.getByRole('alert')).toHaveCount(0)
+  })
+
+  test('warns when a Japanese map request fails online', async ({ page }) => {
+    await restoreTicket(page, '90ms-RKSJ-H.pdf')
+    // WebKit can send requests through the service worker before Playwright sees them.
+    await page.addInitScript(() => {
+      const fetchFile = window.fetch.bind(window)
+      window.fetch = (input, init) => {
+        const url = input instanceof Request ? input.url : String(input)
+        if (url.endsWith('.bcmap'))
+          return Promise.resolve(new Response(null, { status: 404 }))
+        return fetchFile(input, init)
+      }
+    })
+    await page.goto(booking)
+    await expect(page.getByText('PDF saved.', { exact: false })).toBeVisible()
+    await page.getByRole('button', { name: 'Open ticket.pdf' }).tap()
+    await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(
+      warning,
+    )
+  })
+
+  test('warns for white text on white paper and accepts an empty page', async ({
+    page,
+  }) => {
+    await restoreTicket(page, 'white-ticket.pdf')
+    await page.goto(booking)
+    await page.getByRole('button', { name: 'Open ticket.pdf' }).tap()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('alert')).toHaveText(warning)
+    await dialog.getByRole('button', { name: 'Next page' }).tap()
+    await expect(dialog.getByText('2 of 2')).toBeVisible()
+    await expect(dialog.getByRole('status')).toHaveCount(0)
+    await expect(dialog.getByRole('alert')).toHaveCount(0)
+  })
+
   test('keeps the download when a Japanese map is missing offline', async ({
     page,
     context,
@@ -193,9 +250,7 @@ test.describe('ticket resources', () => {
     await page.goto(booking)
     await page.getByRole('button', { name: 'Open ticket.pdf' }).tap()
     const dialog = page.getByRole('dialog')
-    await expect(dialog.getByRole('alert')).toContainText(
-      'Some text or images may be missing',
-    )
+    await expect(dialog.getByRole('alert')).toHaveText(warning)
     const download = page.waitForEvent('download')
     await dialog.getByRole('button', { name: 'Download ticket.pdf' }).tap()
     expect(readFileSync(await (await download).path())).toEqual(
