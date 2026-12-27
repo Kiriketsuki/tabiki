@@ -128,7 +128,7 @@ defineExpose({ close })
 
         <text class="radial-fab__label">
           <textPath href="#rfab-arcL" startOffset="50%" text-anchor="middle">
-            <tspan>New Trip</tspan>
+            <tspan>New trip</tspan>
           </textPath>
         </text>
         <text class="radial-fab__label">
@@ -142,7 +142,7 @@ defineExpose({ close })
     <button
       type="button"
       class="radial-fab__button"
-      :aria-label="open ? 'Close menu' : 'New trip menu'"
+      :aria-label="open ? 'Close menu' : 'New trip or import'"
       :aria-expanded="open"
       @click="toggle"
     >
@@ -237,7 +237,7 @@ defineExpose({ close })
 .radial-fab__slice {
   fill: var(--parchment-100);
   fill-opacity: 0.96;
-  stroke: var(--color-border);
+  stroke: var(--color-edge);
   stroke-width: 0.6;
   cursor: pointer;
   transition: fill var(--motion-feedback) var(--ease-standard);

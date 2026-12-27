@@ -1,3 +1,4 @@
+import { saveError } from '@/shared/db/storage-full'
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
@@ -73,7 +74,7 @@ export const useImportStore = defineStore('import', () => {
       }
     } catch (e: unknown) {
       phase.value = 'error'
-      error.value = e instanceof Error ? e.message : 'Import failed'
+      error.value = saveError(e, 'Import failed')
     }
   }
 
@@ -110,7 +111,10 @@ export const useImportStore = defineStore('import', () => {
 
     try {
       const { plan, resolutions } = applyChoices(mergePlan.value, choices)
-      const trip = await applyMergePlan(plan, resolutions, db)
+      const result = importResult.value
+      const fileCopies =
+        result?.status === 'conflict' ? result.fileCopies : undefined
+      const trip = await applyMergePlan(plan, resolutions, db, { fileCopies })
       importResult.value = {
         status: 'success',
         trip,
@@ -119,7 +123,7 @@ export const useImportStore = defineStore('import', () => {
       phase.value = 'done'
     } catch (e: unknown) {
       phase.value = 'error'
-      error.value = e instanceof Error ? e.message : 'Merge failed'
+      error.value = saveError(e, 'Merge failed')
     }
   }
 

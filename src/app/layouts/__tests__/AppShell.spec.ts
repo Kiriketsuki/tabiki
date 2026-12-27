@@ -41,7 +41,10 @@ vi.mock('@/app/components/RadialFab.vue', () => ({
   },
 }))
 
-const createSpy = vi.fn().mockResolvedValue({ slug: 'new-trip' })
+const createSpy = vi.fn().mockResolvedValue({
+  trip: { slug: 'new-trip' },
+  createdDayNumbers: [1, 2, 3, 4, 5],
+})
 
 vi.mock('@/domains/trip/components/NewTripModal.vue', () => ({
   default: {
@@ -57,7 +60,7 @@ vi.mock('@/domains/trip/components/NewTripModal.vue', () => ({
 
 vi.mock('@/domains/trip/repositories/TripRepository', () => ({
   TripRepository: vi.fn().mockImplementation(() => ({
-    create: createSpy,
+    createWithDays: createSpy,
   })),
 }))
 

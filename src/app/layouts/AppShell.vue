@@ -1,14 +1,14 @@
 <script setup lang="ts">
+import { storageAdvice } from '@/shared/db/storage-full'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { inject, ref } from 'vue'
 import { RouterView, RouterLink, useRoute, useRouter } from 'vue-router'
 import { useTabDirection } from '../composables/useTabDirection'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
-import { DayRepository } from '@/domains/trip/repositories/DayRepository'
-import { scaffoldDays } from '@/domains/itinerary/services/scaffoldDays'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
 import { logger } from '@/shared/logger'
+import { useActiveTrip } from '@/domains/today/composables/use-active-trip'
 import RadialFab from '@/app/components/RadialFab.vue'
 import NewTripModal from '@/domains/trip/components/NewTripModal.vue'
 
@@ -17,6 +17,7 @@ const router = useRouter()
 const { transitionName } = useTabDirection()
 const db = inject(DB_KEY)
 const prefs = usePreferencesStore()
+const activeTrip = useActiveTrip()
 
 const isModalOpen = ref(false)
 const createError = ref<string | null>(null)
@@ -44,17 +45,16 @@ async function onModalSubmit(payload: {
   end_date: string
 }): Promise<void> {
   if (!db) {
-    createError.value = 'Storage is unavailable. Please reload and try again.'
+    createError.value = 'Storage is unavailable. Reload Tabiki.'
     return
   }
 
   const repo = new TripRepository(db)
-  const dayRepository = new DayRepository(db)
   const id = crypto.randomUUID()
   createError.value = null
 
   try {
-    const trip = await repo.create({
+    const { trip, createdDayNumbers } = await repo.createWithDays({
       id,
       slug: id,
       format_version: '1.0',
@@ -68,21 +68,6 @@ async function onModalSubmit(payload: {
       updated_at: '',
     })
 
-    let createdDayNumbers: readonly number[] = []
-    try {
-      const scaffoldResult = await scaffoldDays(
-        {
-          tripId: trip.id,
-          startDate: trip.start_date,
-          endDate: trip.end_date,
-        },
-        dayRepository,
-      )
-      createdDayNumbers = scaffoldResult.createdDayNumbers
-    } catch (error) {
-      logger.error('[trip-create] day scaffold failed', error)
-    }
-
     isModalOpen.value = false
     await router.push({
       name: 'trip-detail',
@@ -93,7 +78,8 @@ async function onModalSubmit(payload: {
           : undefined,
     })
   } catch (error) {
-    createError.value = 'Could not create that trip. Please try again.'
+    createError.value =
+      storageAdvice(error) ?? 'Tabiki could not create the trip. Try again.'
     logger.error('[trip-create] create failed', error)
   }
 }
@@ -116,6 +102,18 @@ async function onModalSubmit(payload: {
     <!-- Bottom tab bar: always visible, full-width, every viewport -->
     <nav class="tab-bar" aria-label="Main navigation">
       <div class="tab-bar__group">
+        <RouterLink
+          v-if="activeTrip.slug"
+          :to="{ name: 'today', params: { slug: activeTrip.slug } }"
+          class="tab-item"
+          :class="{ 'tab-item--active': route.name === 'today' }"
+          aria-label="Today"
+        >
+          <span class="tab-item__icon">
+            <FieldIcon name="clock" />
+          </span>
+          <span class="tab-item__label">Today</span>
+        </RouterLink>
         <RouterLink
           to="/"
           class="tab-item icon-trigger"

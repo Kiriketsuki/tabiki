@@ -1,3 +1,4 @@
+import { isStorageFull } from '@/shared/db/storage-full'
 import { downloadZip } from './zip-adapter'
 
 const key = 'tabiki.lastBackup'
@@ -16,9 +17,12 @@ export function backupDue(timestamp: number | null) {
   return timestamp !== null && Date.now() - timestamp >= week
 }
 
-export async function saveBackup(bytes: Uint8Array) {
+export async function saveBackup(
+  bytes: Uint8Array,
+  scope: 'all' | 'trip' = 'all',
+) {
   const now = new Date()
-  const filename = `tabiki-${now.toISOString().slice(0, 10)}.zip`
+  const filename = `tabiki-${scope === 'trip' ? 'trip-' : ''}${now.toISOString().slice(0, 10)}.zip`
   const file = new File([bytes as Uint8Array<ArrayBuffer>], filename, {
     type: 'application/zip',
   })
@@ -30,10 +34,12 @@ export async function saveBackup(bytes: Uint8Array) {
       shared = true
     }
   } catch (error) {
+    if (isStorageFull(error)) throw error
     if (error instanceof DOMException && error.name === 'AbortError')
       return 'cancelled'
   }
   if (!shared) downloadZip(file, filename)
+  if (scope === 'trip') return shared ? 'shared' : 'download'
   try {
     localStorage.setItem(key, String(now.getTime()))
   } catch {

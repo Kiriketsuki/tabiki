@@ -55,6 +55,7 @@ const props = withDefaults(
     readonly categories?: readonly MapLayerCategory[]
     readonly disabled?: boolean
     /** Shows only the button while a map card needs the space. */
+    readonly saveLabel?: string
     readonly suspended?: boolean
     readonly results?: readonly {
       readonly id: string
@@ -79,6 +80,7 @@ const props = withDefaults(
     ],
     disabled: false,
     suspended: false,
+    saveLabel: undefined,
     results: () => [],
     resultsLoading: false,
     hasSearched: false,
@@ -98,6 +100,7 @@ const emit = defineEmits<{
   (event: 'toggle-street-level', value: boolean): void
   (event: 'search', payload: PoiSearchSubmission): void
   (event: 'clear'): void
+  (event: 'open-save'): void
   (event: 'expand'): void
   (event: 'zoom-in'): void
   (event: 'zoom-out'): void
@@ -162,7 +165,7 @@ function clearSearch(): void {
 function toggleButtonClass(active: boolean): string {
   return active
     ? 'border-[color:var(--color-accent-primary)] bg-[color:var(--color-accent-primary)] text-[color:var(--color-surface)]'
-    : 'border-[color:var(--color-border)] bg-[color:var(--color-surface)] text-[color:var(--color-ink)] hover:bg-[color:var(--color-bg)]'
+    : 'border-[color:var(--color-edge)] bg-[color:var(--color-surface)] text-[color:var(--color-ink)] hover:bg-[color:var(--color-bg)]'
 }
 
 const expanded = ref<boolean>(readSessionExpanded())
@@ -174,6 +177,11 @@ function expandPanel(): void {
   emit('expand')
   expanded.value = true
   writeSessionExpanded(true)
+}
+
+function openSave() {
+  collapsePanel()
+  emit('open-save')
 }
 
 function collapsePanel(): void {
@@ -196,7 +204,7 @@ useDismissibleOverlay({
       class="pointer-events-auto flex h-11 w-11 items-center justify-center border shadow-[var(--shadow-sm)] transition-colors hover:bg-[color:var(--color-bg)]"
       style="
         border-radius: var(--radius-pill);
-        border-color: var(--color-border);
+        border-color: var(--color-edge);
         background-color: var(--color-surface);
         color: var(--color-ink);
       "
@@ -247,7 +255,7 @@ useDismissibleOverlay({
           class="flex h-11 w-11 shrink-0 items-center justify-center border text-[color:var(--color-ink-dim)] transition-colors hover:bg-[color:var(--color-bg)] hover:text-[color:var(--color-ink)]"
           style="
             border-radius: var(--radius-pill);
-            border-color: var(--color-border);
+            border-color: var(--color-edge);
             background-color: var(--color-bg);
           "
           aria-label="Collapse map tools"
@@ -258,6 +266,14 @@ useDismissibleOverlay({
         </button>
       </div>
 
+      <button
+        v-if="saveLabel"
+        type="button"
+        class="flex min-h-11 items-center gap-2 text-sm font-semibold text-[color:var(--color-accent-primary)]"
+        @click="openSave"
+      >
+        <FieldIcon name="download" />{{ saveLabel }}
+      </button>
       <form
         :class="[SECTION_SPACING, 'space-y-3']"
         @submit.prevent="submitSearch"
@@ -281,7 +297,7 @@ useDismissibleOverlay({
               class="border px-3 py-2.5 text-sm outline-none transition"
               style="
                 border-radius: var(--radius-paper);
-                border-color: var(--color-border);
+                border-color: var(--color-edge);
                 background-color: var(--color-bg);
                 color: var(--color-ink);
               "
@@ -303,7 +319,7 @@ useDismissibleOverlay({
               class="border px-3 py-2.5 text-sm outline-none transition"
               style="
                 border-radius: var(--radius-paper);
-                border-color: var(--color-border);
+                border-color: var(--color-edge);
                 background-color: var(--color-bg);
                 color: var(--color-ink);
               "
@@ -343,7 +359,7 @@ useDismissibleOverlay({
             class="border px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 hover:bg-[color:var(--color-bg)]"
             style="
               border-radius: var(--radius-stamp);
-              border-color: var(--color-border);
+              border-color: var(--color-edge);
               background-color: var(--color-surface);
               color: var(--color-ink);
             "
@@ -401,7 +417,7 @@ useDismissibleOverlay({
               class="w-full border px-3 py-2 text-left text-sm transition-colors hover:bg-[color:var(--color-surface)]"
               style="
                 border-radius: var(--radius-card);
-                border-color: var(--color-border);
+                border-color: var(--color-edge);
                 background-color: var(--color-bg);
                 color: var(--color-ink);
               "
@@ -495,7 +511,7 @@ useDismissibleOverlay({
             :disabled="props.disabled"
             class="rounded-[var(--radius-stamp)] border px-3 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 hover:bg-[color:var(--color-bg)]"
             style="
-              border-color: var(--color-border);
+              border-color: var(--color-edge);
               background-color: var(--color-surface);
               color: var(--color-ink);
             "
@@ -510,7 +526,7 @@ useDismissibleOverlay({
             :disabled="props.disabled"
             class="rounded-[var(--radius-stamp)] border px-3 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 hover:bg-[color:var(--color-bg)]"
             style="
-              border-color: var(--color-border);
+              border-color: var(--color-edge);
               background-color: var(--color-surface);
               color: var(--color-ink);
             "

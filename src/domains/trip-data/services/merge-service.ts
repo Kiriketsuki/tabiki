@@ -10,8 +10,11 @@ import type {
   MergePlan,
   DayConflict,
   DayResolution,
+  FileCopy,
 } from '@/domains/trip-data/types/import-types'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
+import { cleanAttachments } from '@/domains/booking/services/attachment-cleanup'
+import { saveWithFiles, type AttachmentFiles } from './file-copies'
 import { requireUnchanged } from './unchanged-trip'
 import { mapDay } from '@/domains/trip-data/mappers/day-mapper'
 import { mapItem } from '@/domains/trip-data/mappers/item-mapper'
@@ -77,8 +80,8 @@ function areDaysEqual(
   existingDay: PersistedDay,
   existingItems: readonly PersistedItem[],
 ): boolean {
+  // The number of a day follows from its date, so it is no difference.
   // Compare known semantic fields on the day level — ignore extra fields and metadata
-  if (incoming.day_number !== existingDay.day_number) return false
   if ((incoming.title ?? null) !== (existingDay.title ?? null)) return false
   if (incoming.body !== existingDay.body) return false
 
@@ -106,6 +109,12 @@ function areDaysEqual(
 // ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
+
+/** The attached files of another trip that the merge needs a copy of. */
+interface MergeFiles {
+  readonly fileCopies?: readonly FileCopy[]
+  readonly files?: AttachmentFiles
+}
 
 /**
  * Computes a merge plan comparing incoming days against existing days by date.
@@ -178,6 +187,7 @@ export async function applyMergePlan(
   plan: MergePlan,
   resolutions: Map<string, DayResolution>,
   db: ISqliteAdapter,
+  { fileCopies, files }: MergeFiles = {},
 ): Promise<PersistedTrip> {
   const now = new Date().toISOString()
   const slug = plan.tripSlug
@@ -264,7 +274,12 @@ export async function applyMergePlan(
   })
 
   // Execute all statements atomically
-  await db.executeBatch([...statements], requireUnchanged(plan.existing))
+  await saveWithFiles(db, statements, {
+    fileCopies,
+    files,
+    check: requireUnchanged(plan.existing),
+  })
+  await cleanAttachments(db)
 
   return trip
 }

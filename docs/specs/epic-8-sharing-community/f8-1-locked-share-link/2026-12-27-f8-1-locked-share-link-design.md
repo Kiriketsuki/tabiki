@@ -156,7 +156,7 @@ service cloud.firestore {
         && id.matches('[0-9a-f]{32}')
         && request.resource.data.owner == request.auth.uid
         && request.resource.data.v == 1
-        && isLive(request.resource.data);
+        && (isLive(request.resource.data) || isStopped(request.resource.data));
       allow update: if isPlanner()
         && resource.data.owner == request.auth.uid
         && request.resource.data.owner == request.auth.uid
@@ -180,7 +180,9 @@ Firestore refuses everything that no rule allows:
 | An old or a second phone overwrites a change | The version must be exactly one higher                        |
 | Someone brings a stopped share back          | A stopped share accepts no write                              |
 
-These exact rules passed 33 requests on the Firestore emulator 1.23.0 on 27 December 2026. The requests cover these attempts, the size limit and two publishes at the same time.
+A share can start in the state `stopped`. A planner can stop a link while the first publish is still on its way. The stopped document then takes version 1, and the server refuses the late publish.
+
+`tests/share/rules.test.ts` checks these rules on the Firestore emulator. The requests cover these attempts, the size limit and two publishes at the same time.
 
 ### Stop a link
 
@@ -190,7 +192,11 @@ The phone keeps the tap until the server confirms the stop. Until then, the scre
 
 **New link** stops the old link and makes a new share. Use it when the link reached the wrong person. The group needs the new link.
 
-If the planner deletes a shared trip, the app asks to stop the link first. With no signal, the app remembers the stop and sends it later.
+A stop is done only when the server holds the stopped document. If no bytes of the link ever left the phone, the app needs no document.
+
+If the planner deletes a shared trip, the app stops its link. The phone forgets the link only after the server confirms the stop.
+
+**Delete all trips** in the settings is one act for all links. The app withdraws all that waits, stops each link and then deletes the trips. Until the end, no window can start a new act. If a link stays open, the app names the trip and asks again. Each other open window then starts again with an empty app.
 
 A share has no end date, because automatic deletion needs billing. About 1,100 shares of the largest size fit into the free storage.
 
@@ -215,8 +221,18 @@ The planner taps **Publish changes**. The app does not publish while the planner
 
 **The promise:** the group never gets more than the planner chose at the last tap.
 
-- A new tap withdraws everything that waits and cancels a send that runs. The app also reads the queue again right before the bytes leave the phone.
-- When the planner turns a switch off, a copy that waits stays on the phone. The planner then taps again.
+The app can be open in two windows, and each window can wait for a slow network. So no window keeps a state of its own. All of it is in one row of the table `shares`:
+
+- **One ticket for each act.** These acts take the next ticket number: publish, switch, stop, **Keep the newer version**, sign-out and delete. A trigger in the database does this for each delete of a trip. The number and the act change in one transaction.
+- **The copy belongs to the tap.** The same transaction makes the copy and stores it, with the switches that the screen showed. The tap also names the planner on the screen. If another person signed in meanwhile, the app does nothing and shows the new name.
+- **Work writes only with its own ticket.** If the row holds a newer number, the work ends and changes nothing.
+- **The last look and the send are one step.** The app reads the row again after each renewal of the sign-in. It starts the request while it still locks out each other window. The ticket must still be the last one, the sign-in must be the one of the tap, and the trip must exist.
+- **An error ends only its own sign-in.** An old answer never signs out a newer sign-in.
+- **The version only goes up.** The row lists the bytes that left the phone, so the app knows its own bytes when they arrive late.
+
+`tests/unit/domains/sharing/two-windows.test.ts` checks this with 4,000 random sequences. Each one has two windows and up to 12 acts, and each wait can end in any order.
+
+- After a changed switch, a copy that waits stays on the phone. The planner then taps again.
 - Each waiting publish holds the planner who tapped. Another sign-in never sends it. The screen names the address that must sign in, and the second planner can drop the publish.
 - The check for lines that look like a code reads the exact copy that goes out. If it finds a new line, the app sends nothing and shows the line.
 - After another phone published, this phone claims nothing about the content. The screen says "Another phone published the last version."

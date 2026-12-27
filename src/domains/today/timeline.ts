@@ -25,6 +25,8 @@ export interface TodayStop {
   /** Both are missing for a stop without a start time. */
   readonly start?: Date
   readonly end?: Date
+  /** The zone where the stop ends. A flight can land in another zone. */
+  readonly endZone?: string
 }
 
 export interface TimedStop extends TodayStop {
@@ -44,23 +46,60 @@ export function buildTimeline(
   trip: TodayTrip,
   phoneZone: string,
 ): readonly TodayStop[] {
+  return buildStops(trip, phoneZone).planned
+}
+
+/** The skipped stops in order. The list still shows them, with a line through. */
+export function skippedStops(
+  trip: TodayTrip,
+  phoneZone: string,
+): readonly TodayStop[] {
+  return buildStops(trip, phoneZone).skipped
+}
+
+function buildStops(
+  trip: TodayTrip,
+  phoneZone: string,
+): {
+  readonly planned: readonly TodayStop[]
+  readonly skipped: readonly TodayStop[]
+} {
   const zones = resolveZones(trip, phoneZone)
   const days = [...trip.days].sort((a, b) => a.date.localeCompare(b.date))
-  const plan = days.map((day) => ({
-    day,
-    items: trip.items
-      .filter((item) => item.day_id === day.id && item.skipped !== true)
-      .sort(compareStops),
-  }))
+  const plan = days.map((day) => {
+    const all = trip.items
+      .filter((item) => item.day_id === day.id)
+      .map((item) => ({ item, start: startMs(item, day.date, zones) }))
+      .sort((a, b) => a.start - b.start || compareStops(a.item, b.item))
+      .map(({ item }) => item)
+    return {
+      day,
+      items: all.filter((item) => item.skipped !== true),
+      skipped: all.filter((item) => item.skipped === true),
+    }
+  })
   const route = plan.flatMap(({ items }) => items)
   const firstZone = days.length > 0 ? zones.days.get(days[0].id) : undefined
 
-  return [
-    ...flightsBeforeTrip(trip, phoneZone, firstZone?.start ?? phoneZone),
-    ...plan.flatMap(({ day, items }) =>
-      items.map((item) => toStop(trip, zones, day, items, item, route)),
+  return {
+    planned: [
+      ...flightsBeforeTrip(trip, phoneZone, firstZone?.start ?? phoneZone),
+      ...plan.flatMap(({ day, items }) =>
+        items.map((item) => toStop(trip, zones, day, items, item, route)),
+      ),
+    ],
+    skipped: plan.flatMap(({ day, items, skipped }) =>
+      skipped.map((item) => toStop(trip, zones, day, items, item, route)),
     ),
-  ]
+  }
+}
+
+/** The real moment decides, because two zones can share one day. */
+function startMs(item: PersistedItem, date: string, zones: TripZones): number {
+  const zone = zones.stops.get(item.id)
+  return item.time_start && zone
+    ? instantAt(date, item.time_start, zone).getTime()
+    : Number.MAX_SAFE_INTEGER
 }
 
 function toStop(
@@ -85,7 +124,8 @@ function toStop(
   if (!item.time_start) return stop
 
   const start = instantAt(day.date, item.time_start, zone)
-  const after = route[route.indexOf(item) + 1]
+  const place = route.indexOf(item)
+  const after = place < 0 ? undefined : route.at(place + 1)
   const flies = isFlight(item, bookings) && after !== undefined
   const endZone = flies ? zoneOf(after.id) : zone
   const nextStart = dayItems
@@ -98,6 +138,7 @@ function toStop(
   return {
     ...stop,
     start,
+    endZone,
     end:
       plannedEnd(item, day.date, start, endZone) ??
       nextStart ??
@@ -137,7 +178,8 @@ function midnightAfter(date: string, zone: string): Date {
   return instantAt(addDaysISO(date, 1), '00:00', zone)
 }
 
-function bookingsOf(
+/** The linked bookings that nobody cancelled. */
+export function bookingsOf(
   trip: TodayTrip,
   itemId: string,
 ): readonly PersistedBooking[] {

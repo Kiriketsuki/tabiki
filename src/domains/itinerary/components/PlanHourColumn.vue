@@ -84,9 +84,9 @@ interface UnscheduledEntry {
 }
 
 const REASON_LABEL: Record<UnscheduledReason, string> = {
-  'no-time': 'No time set',
-  wrap: 'Crosses midnight',
-  'out-of-range': `Outside ${String(DEFAULT_HOUR_START).padStart(2, '0')}:00–${String(DEFAULT_HOUR_END).padStart(2, '0')}:00`,
+  'no-time': 'No time',
+  wrap: 'Ends after midnight',
+  'out-of-range': 'Early or late',
 }
 
 const unscheduledItems = computed<UnscheduledEntry[]>(() => {
@@ -134,7 +134,7 @@ const categoryColor = (category?: string): string => {
 </script>
 
 <template>
-  <div class="plan-hour-column" aria-label="Hour view">
+  <div class="plan-hour-column" aria-label="Hour by hour">
     <header class="plan-hour-column__head">
       <h3 class="plan-hour-column__title">{{ day.label }}</h3>
       <span class="plan-hour-column__date mono">{{ day.dateISO }}</span>
@@ -184,9 +184,9 @@ const categoryColor = (category?: string): string => {
     <section
       v-if="unscheduledItems.length > 0"
       class="plan-hour-column__unscheduled"
-      aria-label="Unscheduled items"
+      aria-label="Other stops of this day"
     >
-      <h4 class="plan-hour-column__unscheduled-title">Unscheduled</h4>
+      <h4 class="plan-hour-column__unscheduled-title">Other stops</h4>
       <ul class="plan-hour-column__unscheduled-list">
         <li
           v-for="entry in unscheduledItems"
@@ -354,7 +354,7 @@ const categoryColor = (category?: string): string => {
   gap: 8px;
   width: 100%;
   padding: 6px 10px;
-  border: 1px dashed var(--color-rule);
+  border: 1px dashed var(--color-edge);
   background: transparent;
   border-radius: var(--radius-stamp);
   cursor: pointer;

@@ -29,6 +29,17 @@ const changeDay1: ChangeFile = (name, text) =>
         .replace(/^ {2}- id: sunset-view\n[\s\S]*?(?=^\S)/m, '')
     : text
 
+const emptyDay1: ChangeFile = (name, text) =>
+  name === 'day-1.trkip'
+    ? text.replace(/^items:\n[\s\S]*?(?=^\S)/m, 'items: []\n')
+    : text
+
+const OWN_TITLE = 'My Lisbon plan'
+const nameDay1: ChangeFile = (name, text) =>
+  name === 'day-1.trkip'
+    ? text.replace(/^title: .*$/m, `title: '${OWN_TITLE}'`)
+    : text
+
 async function stubNetwork(page: Page): Promise<void> {
   await page.route(/^https:\/\//, (route) => route.abort())
   await page.route('https://tiles.openfreemap.org/**', (route) =>
@@ -57,8 +68,8 @@ const stop = (page: Page, name: string | RegExp) =>
 /** Opens the trip and adds up the number of stops that each day shows. */
 async function expectStops(page: Page, perDay: number[]): Promise<void> {
   await page.waitForURL(/\/trips\/portugal/)
-  const counts = page.getByText(/^\d+ items?$/)
-  await expect(counts).toHaveText(perDay.map((count) => `${count} items`))
+  const counts = page.getByText(/^\d+ stops?$/)
+  await expect(counts).toHaveText(perDay.map((count) => `${count} stops`))
 }
 
 test.describe('Merge of a changed trip at 390 by 664', () => {
@@ -73,13 +84,17 @@ test.describe('Merge of a changed trip at 390 by 664', () => {
     await stubNetwork(page)
     await uploadSample(page)
     await expectStops(page, [6, 6, 6, 6, 6, 6, 4])
-    await uploadSample(page, changeDay1)
-    await expect(page.getByText('Conflict 1 of 1')).toBeVisible()
   })
+
+  async function openMerge(page: Page, change: ChangeFile): Promise<void> {
+    await uploadSample(page, change)
+    await expect(page.getByText('Conflict 1 of 1')).toBeVisible()
+  }
 
   test('keeps all 40 stops when the person leaves the choice as it is', async ({
     page,
   }) => {
+    await openMerge(page, changeDay1)
     await expect(stop(page, 'Arrive in Lisbon on EX101')).toBeChecked()
     await expect(stop(page, 'Land in Lisbon')).not.toBeChecked()
 
@@ -91,11 +106,56 @@ test.describe('Merge of a changed trip at 390 by 664', () => {
   })
 
   test('a tap changes the stop of one side only', async ({ page }) => {
+    await openMerge(page, changeDay1)
     await stop(page, 'Land in Lisbon').tap()
     await expect(stop(page, 'Land in Lisbon')).toBeChecked()
     await expect(stop(page, 'Arrive in Lisbon on EX101')).toBeChecked()
 
     await page.getByRole('button', { name: 'Apply Merge' }).tap()
     await expectStops(page, [7, 6, 6, 6, 6, 6, 4])
+  })
+
+  test('asks for a stop when a tap turns off the last one of a day', async ({
+    page,
+  }) => {
+    await openMerge(page, emptyDay1)
+    const stops = page.getByRole('checkbox')
+    await expect(stops).toHaveCount(6)
+    for (const one of await stops.all()) await one.tap()
+
+    await page.getByRole('button', { name: 'Apply Merge' }).tap()
+
+    await expect(
+      page.getByText('Keep at least one stop on this day.'),
+    ).toBeVisible()
+    await expect(page).toHaveURL(/\/import$/)
+    await page.goto('/trips/portugal-sample')
+    await expectStops(page, [6, 6, 6, 6, 6, 6, 4])
+  })
+
+  test('"Take incoming" takes a day that has no stops', async ({ page }) => {
+    await openMerge(page, emptyDay1)
+    await page.getByRole('button', { name: 'Take incoming' }).tap()
+    await page.getByRole('button', { name: 'Apply Merge' }).tap()
+    await expectStops(page, [0, 6, 6, 6, 6, 6, 4])
+  })
+
+  test('keeps the own title when a person swaps each stop by hand', async ({
+    page,
+  }) => {
+    await openMerge(page, nameDay1)
+    await page.getByRole('button', { name: 'Take incoming' }).tap()
+    await page.getByRole('button', { name: 'Apply Merge' }).tap()
+    await expectStops(page, [6, 6, 6, 6, 6, 6, 4])
+    await expect(page.getByText(OWN_TITLE, { exact: true })).toBeVisible()
+
+    await openMerge(page, changeDay1)
+    const stops = page.getByRole('checkbox')
+    await expect(stops).toHaveCount(11)
+    for (const one of await stops.all()) await one.tap()
+    await page.getByRole('button', { name: 'Apply Merge' }).tap()
+
+    await expectStops(page, [5, 6, 6, 6, 6, 6, 4])
+    await expect(page.getByText(OWN_TITLE, { exact: true })).toBeVisible()
   })
 })

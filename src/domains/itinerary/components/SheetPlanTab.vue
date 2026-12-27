@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import DayList from './DayList.vue'
 import { useDayExpansion } from '../composables/use-day-expansion'
 import DateRangeWarning from './DateRangeWarning.vue'
@@ -25,8 +25,11 @@ interface Props {
   days: ReadonlyArray<PersistedDay>
   itemsByDayId: ReadonlyMap<string, ReadonlyArray<PersistedItem>>
   todayId?: string | null
+  /** The day that opens by itself, such as today after a tap on Plan. */
+  openDayId?: string | null
   tripTitle?: string
   outOfRangeDayCount?: number
+  doubleDates?: ReadonlyArray<string>
   unscheduledPins?: ReadonlyArray<PersistedPin>
   assigningPinId?: string | null
   highlightedDayNumbers?: ReadonlyArray<number>
@@ -35,8 +38,10 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   todayId: null,
+  openDayId: null,
   tripTitle: '',
   outOfRangeDayCount: 0,
+  doubleDates: () => [],
   unscheduledPins: () => [],
   assigningPinId: null,
   highlightedDayNumbers: () => [],
@@ -53,8 +58,27 @@ const emit = defineEmits<{
 const expandedItemId = ref<string | null>(null)
 const scrubberExpanded = ref(false)
 const zoom = ref<'hour' | 'day' | 'trip'>('day')
+const ZOOM_LABELS = {
+  hour: 'By hour',
+  day: 'By day',
+  trip: 'Whole trip',
+} as const
 
-const { isExpanded, toggle, expandAll, collapseAll } = useDayExpansion()
+const { isExpanded, toggle, expand, expandAll, collapseAll } = useDayExpansion()
+
+const root = useTemplateRef<HTMLElement>('root')
+watch(
+  () => props.openDayId,
+  async (dayId) => {
+    if (!dayId) return
+    expand(dayId)
+    await nextTick()
+    root.value
+      ?.querySelector(`[data-day-id="${CSS.escape(dayId)}"]`)
+      ?.scrollIntoView({ block: 'start', behavior: 'instant' })
+  },
+  { immediate: true, flush: 'post' },
+)
 
 function pad2(value: number): string {
   return String(value).padStart(2, '0')
@@ -142,7 +166,7 @@ const focusedDay = computed(() => {
 </script>
 
 <template>
-  <section class="plan-tab" aria-label="Plan">
+  <section ref="root" class="plan-tab" aria-label="Plan">
     <div class="plan-tab__waveform-wrap">
       <svg
         class="plan-tab__waveform"
@@ -150,7 +174,7 @@ const focusedDay = computed(() => {
         :width="waveWidth"
         :height="waveHeight"
         role="img"
-        :aria-label="`${tripTitle || 'Trip'} waveform across ${days.length} days`"
+        :aria-label="`${tripTitle || 'Trip'}, ${days.length} days`"
       >
         <defs>
           <linearGradient id="plan-wave-fill" x1="0" x2="0" y1="0" y2="1">
@@ -230,7 +254,7 @@ const focusedDay = computed(() => {
         </button>
       </div>
       <div v-if="scrubberExpanded" class="plan-tab__scrubber-panel">
-        <div class="plan-tab__zoom" role="group" aria-label="Zoom level">
+        <div class="plan-tab__zoom" role="group" aria-label="Show">
           <button
             v-for="currentZoom in ['hour', 'day', 'trip'] as const"
             :key="currentZoom"
@@ -239,13 +263,16 @@ const focusedDay = computed(() => {
             :class="{ 'plan-tab__zoom-btn--active': zoom === currentZoom }"
             @click="zoom = currentZoom"
           >
-            {{ currentZoom }}
+            {{ ZOOM_LABELS[currentZoom] }}
           </button>
         </div>
       </div>
     </div>
 
-    <DateRangeWarning :out-of-range-day-count="outOfRangeDayCount" />
+    <DateRangeWarning
+      :out-of-range-day-count="outOfRangeDayCount"
+      :double-dates="doubleDates"
+    />
 
     <UnscheduledSwimlane
       :pins="unscheduledPins"
@@ -255,7 +282,7 @@ const focusedDay = computed(() => {
     />
 
     <p v-if="showInlineEmptyState" class="plan-tab__inline-empty" role="status">
-      Drop a pin on the map or add an item to start shaping this trip.
+      Tap the map or add a stop to start your plan.
     </p>
 
     <DayList
@@ -289,7 +316,7 @@ const focusedDay = computed(() => {
         <FieldIcon name="empty" /> No days yet
       </p>
       <p class="plan-tab__hour-empty-hint">
-        <FieldIcon name="add" /> Add a day to see the hour-by-hour view.
+        <FieldIcon name="add" /> Add a day to see it hour by hour.
       </p>
       <button
         type="button"
@@ -332,7 +359,7 @@ const focusedDay = computed(() => {
 
 .plan-tab__scrubber {
   margin: 0 12px;
-  border: 1px solid var(--color-rule);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-paper);
   background: var(--color-surface);
 }
@@ -372,12 +399,11 @@ const focusedDay = computed(() => {
   font-family: var(--font-body);
   font-size: var(--text-xs);
   padding: 4px 10px;
-  border: 1px solid var(--color-rule);
+  border: 1px solid var(--color-edge);
   background: var(--color-surface);
   color: var(--color-ink-dim);
   border-radius: var(--radius-stamp);
   cursor: pointer;
-  text-transform: capitalize;
   min-height: var(--tap-target);
 }
 

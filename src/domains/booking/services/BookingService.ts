@@ -10,6 +10,7 @@ import { BookingRepository } from '@/domains/booking/repositories/BookingReposit
 import { BookingItemLinkRepository } from '@/domains/booking/repositories/BookingItemLinkRepository'
 import { BookingAttachmentRepository } from '@/domains/booking/repositories/BookingAttachmentRepository'
 import { AttachmentService } from './AttachmentService'
+import { cleanAttachments, withAttachmentAccess } from './attachment-cleanup'
 import { generateBookingId } from '@/domains/booking/models/ids'
 
 export interface BookingWriteInput {
@@ -114,18 +115,15 @@ export class BookingService {
     linkedItemIds: readonly string[] = [],
   ): Promise<PersistedBooking> {
     const now = new Date().toISOString()
-    const created = await this.#bookingRepository.create({
-      ...input,
-      id: input.id ?? generateBookingId(String(input.name)),
-      created_at: 'created_at' in input ? input.created_at : now,
-      updated_at: now,
-    } as PersistedBooking)
-
-    await this.#bookingItemLinkRepository.replaceLinks(
-      created.id,
+    return this.#bookingRepository.saveWithLinks(
+      {
+        ...input,
+        id: input.id ?? generateBookingId(String(input.name)),
+        created_at: ('created_at' in input && input.created_at) || now,
+        updated_at: now,
+      } as PersistedBooking,
       linkedItemIds,
     )
-    return created
   }
 
   async updateBooking(
@@ -143,37 +141,22 @@ export class BookingService {
       )
     }
 
-    const updated = await this.#bookingRepository.update({
-      ...input,
-      created_at: existing.created_at,
-    })
-
-    if (linkedItemIds !== undefined) {
-      await this.#bookingItemLinkRepository.replaceLinks(
-        updated.id,
-        linkedItemIds,
-      )
-    }
-
-    return updated
+    return this.#bookingRepository.saveWithLinks(
+      {
+        ...input,
+        created_at: existing.created_at,
+        updated_at: new Date().toISOString(),
+      },
+      linkedItemIds,
+      existing,
+    )
   }
 
   async deleteBooking(bookingId: string): Promise<void> {
-    const attachments =
-      await this.#bookingAttachmentRepository.findByBookingId(bookingId)
-
-    await this.#bookingRepository.delete(bookingId)
-
-    for (const attachment of attachments) {
-      try {
-        await this.#attachmentService.deleteAttachmentFiles(attachment)
-      } catch (error) {
-        console.error(
-          `Failed to delete attachment files for "${attachment.id}":`,
-          error,
-        )
-      }
-    }
+    await withAttachmentAccess(() => this.#bookingRepository.delete(bookingId))
+    await cleanAttachments(this.#bookingAttachmentRepository, {
+      files: this.#attachmentService,
+    })
   }
 
   async replaceLinkedItems(
@@ -207,6 +190,17 @@ export class BookingService {
           }
         : bookingIdOrInput
 
+    try {
+      return await withAttachmentAccess(() => this.saveAttachment(normalized))
+    } catch (error) {
+      await cleanAttachments(this.#bookingAttachmentRepository, {
+        files: this.#attachmentService,
+      })
+      throw error
+    }
+  }
+
+  private async saveAttachment(normalized: AttachmentCreateInput) {
     const booking = await this.#bookingRepository.findById(normalized.bookingId)
     if (!booking) {
       throw new Error(`Booking "${normalized.bookingId}" not found`)
@@ -234,21 +228,12 @@ export class BookingService {
   }
 
   async deleteAttachment(attachmentId: string): Promise<void> {
-    const attachment =
-      await this.#bookingAttachmentRepository.findById(attachmentId)
-    if (!attachment) {
-      return
-    }
-
-    await this.#bookingAttachmentRepository.delete(attachmentId)
-    try {
-      await this.#attachmentService.deleteAttachmentFiles(attachment)
-    } catch (error) {
-      console.error(
-        `Failed to delete attachment files for "${attachmentId}":`,
-        error,
-      )
-    }
+    await withAttachmentAccess(() =>
+      this.#bookingAttachmentRepository.delete(attachmentId),
+    )
+    await cleanAttachments(this.#bookingAttachmentRepository, {
+      files: this.#attachmentService,
+    })
   }
 
   async createAttachmentUrl(attachmentId: string): Promise<string | null> {

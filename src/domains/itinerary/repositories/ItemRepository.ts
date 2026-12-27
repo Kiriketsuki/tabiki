@@ -98,21 +98,26 @@ export class ItemRepository extends BaseRepository<PersistedItem> {
     itemId: string,
     location: Location,
   ): Promise<PersistedItem> {
-    await this.db.execute(
-      `UPDATE items SET location_name = ?, location_address = ?, location_lat = ?, location_lng = ?, location_place_id = ? WHERE id = ?`,
-      [
-        location.name,
-        location.address ?? null,
-        location.lat ?? null,
-        location.lng ?? null,
-        location.place_id ?? null,
-        itemId,
-      ],
-    )
+    const { sql, params } = locationStatement(itemId, location)
+    await this.db.execute(sql, params)
 
     const result = await this.findById(itemId)
     if (!result)
       throw new Error(`Item ${itemId} not found after location update`)
     return result
+  }
+}
+
+export function locationStatement(itemId: string, location: Location) {
+  return {
+    sql: `UPDATE items SET location_name = ?, location_address = ?, location_lat = ?, location_lng = ?, location_place_id = ? WHERE id = ?`,
+    params: [
+      location.name,
+      location.address ?? null,
+      location.lat ?? null,
+      location.lng ?? null,
+      location.place_id ?? null,
+      itemId,
+    ],
   }
 }

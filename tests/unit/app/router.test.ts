@@ -7,9 +7,9 @@ describe('router', () => {
     expect(router.getRoutes).toBeDefined()
   })
 
-  it('has ten routes (9 views + catch-all redirect)', () => {
+  it('has eleven routes (10 views + catch-all redirect)', () => {
     const routes = router.getRoutes()
-    expect(routes.length).toBe(10)
+    expect(routes.length).toBe(11)
   })
 
   it('defines /trips/:slug as trip-detail', () => {
@@ -17,6 +17,11 @@ describe('router', () => {
     expect(route).toBeDefined()
     expect(route!.path).toBe('/trips/:slug')
     expect(typeof route!.components?.default).toBe('function')
+  })
+
+  it('defines /trips/:slug/today as the Today screen', () => {
+    const route = router.getRoutes().find((r) => r.name === 'today')
+    expect(route?.path).toBe('/trips/:slug/today')
   })
 
   it('defines /trips/:slug/bookings as a redirect to trip-detail', () => {
@@ -33,11 +38,11 @@ describe('router', () => {
     expect(route!.path).toBe('/trips/:slug/bookings/:bookingId')
   })
 
-  it('defines / as trips with tabIndex 0', () => {
+  it('defines / as trips with tabIndex 1', () => {
     const route = router.getRoutes().find((r) => r.name === 'trips')
     expect(route).toBeDefined()
     expect(route!.path).toBe('/')
-    expect(route!.meta.tabIndex).toBe(0)
+    expect(route!.meta.tabIndex).toBe(1)
   })
 
   it('defines /map as a redirect to /', () => {

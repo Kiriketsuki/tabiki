@@ -170,7 +170,7 @@ function statusDot(trip: PersistedTrip): string {
     :style="{
       transform: `translate(${position.x}px, ${position.y}px)`,
     }"
-    aria-label="Field Journal"
+    aria-label="Your trips"
   >
     <header
       class="field-journal__handle"
@@ -182,14 +182,12 @@ function statusDot(trip: PersistedTrip): string {
       @keydown.space.prevent="toggleCollapsed"
     >
       <span class="field-journal__handle-grip" aria-hidden="true" />
-      <h2 class="field-journal__title">Field Journal</h2>
+      <h2 class="field-journal__title">Your trips</h2>
       <span class="field-journal__count">{{ filteredTrips.length }}</span>
       <button
         type="button"
         class="field-journal__collapse"
-        :aria-label="
-          collapsed ? 'Expand Field Journal' : 'Collapse Field Journal'
-        "
+        :aria-label="collapsed ? 'Show your trips' : 'Hide your trips'"
         @click.stop="toggleCollapsed"
       >
         <FieldIcon :name="collapsed ? 'down' : 'up'" />
@@ -202,7 +200,7 @@ function statusDot(trip: PersistedTrip): string {
         v-if="props.continents.length > 0"
         class="field-journal__chips"
         role="group"
-        aria-label="Continent filters"
+        aria-label="Show by continent"
       >
         <button
           v-for="continent in props.continents"
@@ -223,7 +221,7 @@ function statusDot(trip: PersistedTrip): string {
         v-if="props.tags.length > 0"
         class="field-journal__chips field-journal__chips--tags"
         role="group"
-        aria-label="Tag filters"
+        aria-label="Show by tag"
       >
         <button
           v-for="tag in props.tags"
@@ -286,7 +284,7 @@ function statusDot(trip: PersistedTrip): string {
   position: absolute;
   top: 0;
   left: 0;
-  width: min(320px, 92vw);
+  width: min(320px, calc(100% - 24px));
   max-height: calc(100% - 16px);
   background: var(--color-card);
   color: var(--color-ink);
@@ -399,7 +397,7 @@ function statusDot(trip: PersistedTrip): string {
   padding: 4px 8px;
   background: transparent;
   color: var(--color-ink-dim);
-  border: 1px solid var(--color-rule);
+  border: 1px solid var(--color-edge);
   border-radius: 2px;
   cursor: pointer;
   transition:

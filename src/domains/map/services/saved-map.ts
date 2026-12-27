@@ -31,10 +31,20 @@ export interface SavedMap {
   readonly savedAt: string
 }
 
-const storageKey = (trip: string) => 'tabiki:saved-map:' + trip
+const MAP_PREFIX = 'tabiki:saved-map:'
+const storageKey = (trip: string) => MAP_PREFIX + trip
 const prefix = (trip: string) => 'tabiki-map-' + encodeURIComponent(trip) + ':'
 const localKey = (key: string) => new URL('/__map/' + key, location.origin).href
 const positive = (value: number) => Number.isSafeInteger(value) && value > 0
+
+/** Reads only the list of the saved tiles. `restoreMap` also checks the tiles. */
+export function savedMapOf(trip: string): SavedMap | null {
+  try {
+    return current(trip)
+  } catch {
+    return null
+  }
+}
 
 function current(trip: string): SavedMap | null {
   const data = localStorage.getItem(storageKey(trip))
@@ -112,11 +122,14 @@ async function complete(
   return caches.has(map.cache)
 }
 
-export async function restoreMap(trip: string) {
+export async function restoreMap(
+  trip: string,
+  check: 'headers' | 'bodies' = 'headers',
+) {
   try {
     const map = current(trip)
     return map &&
-      (await complete(map, 'headers')) &&
+      (await complete(map, check)) &&
       current(trip)?.cache === map.cache
       ? map
       : null
@@ -141,7 +154,61 @@ async function checkSpace(bytes: number) {
   return persistent
 }
 
-export async function saveMap(
+export class MapBusy extends Error {}
+
+// A download must not publish its result after the trip has gone.
+const busy = new Set<string>()
+export async function withMapAccess<T>(
+  trip: string,
+  work: () => Promise<T>,
+): Promise<T> {
+  if (globalThis.navigator?.locks) {
+    return navigator.locks.request(
+      prefix(trip),
+      { ifAvailable: true },
+      (lock) => {
+        if (!lock) throw new MapBusy()
+        return work()
+      },
+    )
+  }
+  if (busy.has(trip)) throw new MapBusy()
+  busy.add(trip)
+  try {
+    return await work()
+  } finally {
+    busy.delete(trip)
+  }
+}
+
+// Even an incomplete offline map still has a record to remove.
+export function hasMapRecord(trip: string) {
+  try {
+    return localStorage.getItem(storageKey(trip)) !== null
+  } catch {
+    return false
+  }
+}
+
+// Unlike removing a single map, deleting the trip also removes interrupted saves.
+export async function forgetTripMap(trip: string) {
+  if (globalThis.caches) {
+    for (const name of await caches.keys()) {
+      if (name.startsWith(prefix(trip))) await caches.delete(name)
+    }
+  }
+  localStorage.removeItem(storageKey(trip))
+}
+
+export function saveMap(
+  trip: string,
+  area: SavedArea,
+  options: DownloadOptions = {},
+): Promise<SavedMap> {
+  return withMapAccess(trip, () => downloadMap(trip, area, options))
+}
+
+async function downloadMap(
   trip: string,
   area: SavedArea,
   options: DownloadOptions = {},
@@ -199,4 +266,25 @@ export async function saveMap(
     await caches.delete(name).catch(() => false)
     throw error
   }
+}
+
+// List only published maps. Other caches can belong to an unfinished save.
+export async function savedMaps(): Promise<SavedMap[]> {
+  const names = new Set(await caches.keys())
+  const maps: SavedMap[] = []
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i)
+    if (!key?.startsWith(MAP_PREFIX)) continue
+    const map = current(key.slice(MAP_PREFIX.length))
+    if (map && names.has(map.cache)) maps.push(map)
+  }
+  return maps.sort((a, b) => b.storageBytes - a.storageBytes)
+}
+
+export async function removeMap(map: SavedMap) {
+  if (current(map.trip)?.cache !== map.cache) return false
+  await caches.delete(map.cache)
+  if (current(map.trip)?.cache !== map.cache) return false
+  localStorage.removeItem(storageKey(map.trip))
+  return true
 }

@@ -60,11 +60,8 @@ for (const [device, width, height] of [
         () => page.keyboard.press('Shift+Tab'),
         'keydown',
       )
-      const ids = await page
-        .locator('[data-trip-id]')
-        .evaluateAll((els) => els.map((el) => el.getAttribute('data-trip-id')))
       const pin = page.getByRole('button', {
-        name: 'Trip pin ' + ids[i % 2 ? 0 : ids.length - 1],
+        name: 'Journal stop ' + (i % 2 ? 0 : 17) + ' on the map',
         exact: true,
       })
       await measure('pin to journal row', '[data-trip-id]', () =>

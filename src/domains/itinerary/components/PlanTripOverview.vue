@@ -24,7 +24,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="plan-trip-overview" aria-label="Trip overview">
+  <div class="plan-trip-overview" aria-label="Whole trip">
     <article
       v-for="day in days"
       :key="day.id"
@@ -40,7 +40,8 @@ const emit = defineEmits<{
         <span class="plan-trip-overview__label">{{ day.label }}</span>
         <span class="plan-trip-overview__date mono">{{ day.dateISO }}</span>
         <span class="plan-trip-overview__count mono"
-          >{{ day.items.length }} items</span
+          >{{ day.items.length }}
+          {{ day.items.length === 1 ? 'stop' : 'stops' }}</span
         >
       </header>
       <div class="plan-trip-overview__strip">
@@ -69,7 +70,7 @@ const emit = defineEmits<{
   flex-direction: column;
   gap: 4px;
   padding: 8px;
-  border: 1px solid var(--color-rule);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-paper);
   cursor: pointer;
   transition: border-color var(--motion-feedback) var(--ease-standard);

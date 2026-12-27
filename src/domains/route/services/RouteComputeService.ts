@@ -1,3 +1,4 @@
+import { isStorageFull } from '@/shared/db/storage-full'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedDestination } from '@/domains/trip/models/persisted'
 import {
@@ -7,7 +8,6 @@ import {
   type RouteGapReason,
   type TransitMode,
 } from '@/domains/route/models/persisted'
-import type { Location } from '@/lib/trkip-format/types/day'
 import {
   HaversineService,
   type Coordinates,
@@ -37,9 +37,6 @@ export interface RouteComputeDependencies {
   >
   readonly ors?: Pick<OrsClient, 'directions' | 'hasApiKey'>
   readonly classifier?: TransitClassifier
-  readonly itemRepository?: {
-    updateLocation(itemId: string, location: Location): Promise<PersistedItem>
-  }
   readonly isOnline?: () => boolean
 }
 
@@ -96,9 +93,6 @@ export class RouteComputeService {
   >
   readonly #ors: Pick<OrsClient, 'directions' | 'hasApiKey'>
   readonly #classifier: TransitClassifier
-  readonly #itemRepository?: {
-    updateLocation(itemId: string, location: Location): Promise<PersistedItem>
-  }
   readonly #isOnline: () => boolean
 
   constructor(dependencies: RouteComputeDependencies = {}) {
@@ -106,7 +100,6 @@ export class RouteComputeService {
     this.#geocoding = dependencies.geocoding ?? new GeocodingService()
     this.#ors = dependencies.ors ?? new OrsClient()
     this.#classifier = dependencies.classifier ?? new TransitClassifier()
-    this.#itemRepository = dependencies.itemRepository
     this.#isOnline = dependencies.isOnline ?? defaultIsOnline
   }
 
@@ -247,15 +240,8 @@ export class RouteComputeService {
         }
       }
 
-      const persisted = this.#itemRepository
-        ? await this.#itemRepository.updateLocation(item.id, location)
-        : {
-            ...item,
-            location,
-          }
-
       return {
-        item: persisted,
+        item: { ...item, location },
         coordinates: {
           lat: location.lat,
           lng: location.lng,
@@ -265,6 +251,7 @@ export class RouteComputeService {
         updated: true,
       }
     } catch (error) {
+      if (isStorageFull(error)) throw error
       console.debug(
         '[RouteCompute] geocoding failed for item %s: %o',
         item.id,

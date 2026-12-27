@@ -12,6 +12,7 @@ import {
   type IDayScaffoldRepo,
   type ScaffoldDaysParams,
 } from '../scaffoldDays'
+import type { DayPlan } from '../plan-days'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 
 // ── In-memory fake repository ─────────────────────────────────────────────────
@@ -19,17 +20,29 @@ import type { PersistedDay } from '@/domains/trip/models/persisted'
 function makeRepo(initial: PersistedDay[] = []): IDayScaffoldRepo & {
   rows: PersistedDay[]
 } {
-  const rows: PersistedDay[] = [...initial]
-  return {
-    rows,
+  const repo = {
+    rows: [...initial],
     findByTripId(tripId: string) {
-      return Promise.resolve(rows.filter((d) => d.trip_id === tripId))
+      return Promise.resolve(repo.rows.filter((d) => d.trip_id === tripId))
     },
-    create(day: PersistedDay) {
-      rows.push(day)
-      return Promise.resolve(day)
+    findContent() {
+      return Promise.resolve({
+        withStops: new Set<string>(),
+        withPins: new Set<string>(),
+      })
+    },
+    saveDays(_tripId: string, _from: unknown, plan: DayPlan) {
+      const changed = new Map(plan.change.map((day) => [day.id, day]))
+      repo.rows = [
+        ...repo.rows
+          .filter((day) => !plan.removeIds.includes(day.id))
+          .map((day) => changed.get(day.id) ?? day),
+        ...plan.create,
+      ].sort((a, b) => a.day_number - b.day_number)
+      return Promise.resolve()
     },
   }
+  return repo
 }
 
 // ── ID factory ────────────────────────────────────────────────────────────────
@@ -339,8 +352,9 @@ describe('scaffoldDays', () => {
         repo,
         generateId,
       )
-      // day_number=3 has an out-of-range date even though 3 <= targetDayCount.
-      expect(result.outOfRangeDayNumbers).toContain(3)
+      // The numbers follow the dates, so the missing 3 December becomes day 3.
+      expect(result.createdDayNumbers).toEqual([3])
+      expect(result.outOfRangeDayNumbers).toEqual([4])
     })
 
     it('returns out-of-range list sorted ascending', async () => {
@@ -365,7 +379,7 @@ describe('scaffoldDays', () => {
 
   describe('combined scaffold and warning', () => {
     it('creates missing days AND reports out-of-range days in the same call', async () => {
-      // Trip has days 1..3 but day 3 is out of range; day 4 is missing.
+      // Trip has days 1..3 but day 3 is out of range. 3 and 4 March are missing.
       const existing = [
         makeDay({ day_number: 1, date: '2026-03-01' }),
         makeDay({ day_number: 2, date: '2026-03-02' }),
@@ -378,9 +392,15 @@ describe('scaffoldDays', () => {
         repo,
         generateId,
       )
-      expect(result.createdDayNumbers).toEqual([4])
-      expect(result.outOfRangeDayNumbers).toEqual([3])
-      expect(repo.rows).toHaveLength(4)
+      expect(result.createdDayNumbers).toEqual([3, 4])
+      expect(result.outOfRangeDayNumbers).toEqual([5])
+      expect(repo.rows.map((row) => row.date)).toEqual([
+        '2026-03-01',
+        '2026-03-02',
+        '2026-03-03',
+        '2026-03-04',
+        '2026-03-15',
+      ])
     })
   })
 })

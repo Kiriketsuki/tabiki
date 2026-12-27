@@ -55,11 +55,11 @@ onUnmounted(() => {
     "
   >
     <span v-if="isOffline"
-      ><FieldIcon name="offline" /> You're offline — all data is saved
-      locally</span
+      ><FieldIcon name="offline" /> No signal. Tabiki saves everything on this
+      device.</span
     >
     <span v-else-if="showBackOnline"
-      ><FieldIcon name="check" /> Back online!</span
+      ><FieldIcon name="check" /> The signal is back.</span
     >
   </div>
 </template>

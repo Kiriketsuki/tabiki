@@ -385,7 +385,7 @@ function confirmAddItem(dayIndex: number): void {
 .form-input {
   width: 100%;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-paper);
   padding: var(--space-2) var(--space-3);
   font-family: var(--font-body);
@@ -640,7 +640,7 @@ function confirmAddItem(dayIndex: number): void {
   width: 100%;
   padding: var(--space-2) var(--space-3);
   background: transparent;
-  border: 1px dashed var(--color-rule);
+  border: 1px dashed var(--color-edge);
   border-radius: var(--radius-paper);
   font-family: var(--font-body);
   font-size: var(--text-sm);

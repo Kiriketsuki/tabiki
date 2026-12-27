@@ -1,20 +1,18 @@
+import { buildInsert } from '@/domains/trip-data/builders/statement-builder'
+import { budgetCategoryToRow, budgetPlanToRow } from '../mappers/budget-mapper'
 import { BaseRepository } from '@/shared/db/BaseRepository'
 import type { SqliteAdapterRow } from '@/shared/db/SqliteAdapter'
-import type { PersistedBudgetPlan } from '@/domains/budget/models/persisted'
+import type {
+  PersistedBudgetPlan,
+  PersistedBudgetCategory,
+} from '@/domains/budget/models/persisted'
 import { isBudgetCategory } from '@/domains/budget/models/budget-types'
 
 export class BudgetPlanRepository extends BaseRepository<PersistedBudgetPlan> {
   readonly tableName = 'budget_plans'
 
   toRow(entity: PersistedBudgetPlan): Record<string, unknown> {
-    return {
-      id: entity.id,
-      trip_id: entity.trip_id,
-      home_currency: entity.home_currency,
-      total_amount: entity.total_amount,
-      created_at: entity.created_at,
-      updated_at: entity.updated_at,
-    }
+    return budgetPlanToRow(entity)
   }
 
   fromRow(row: SqliteAdapterRow): PersistedBudgetPlan {
@@ -35,6 +33,29 @@ export class BudgetPlanRepository extends BaseRepository<PersistedBudgetPlan> {
       created_at: entity.created_at || now,
       updated_at: entity.updated_at || now,
     })
+  }
+
+  async createWithCategories(
+    plan: PersistedBudgetPlan,
+    categories: readonly PersistedBudgetCategory[],
+  ) {
+    await this.db.executeBatch(
+      [
+        buildInsert(this.tableName, this.toRow(plan)),
+        ...categories.map((category) =>
+          buildInsert('budget_categories', budgetCategoryToRow(category)),
+        ),
+      ],
+      async (reader) => {
+        const [existing] = await reader.execute(
+          'SELECT id FROM budget_plans WHERE trip_id = ?',
+          [plan.trip_id],
+        )
+        if (existing)
+          throw new Error('This trip already has a budget. Reload the page.')
+      },
+    )
+    return plan
   }
 
   async update(entity: PersistedBudgetPlan): Promise<PersistedBudgetPlan> {

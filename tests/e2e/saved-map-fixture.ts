@@ -89,6 +89,12 @@ export function stopsInView() {
     }) && instance.getPadding().bottom === 120
   )
 }
+export function theme(value: 'light' | 'dark') {
+  document.documentElement.setAttribute('data-theme', value)
+}
+export function paint(layer: string, name: string): unknown {
+  return instance.getPaintProperty(layer, name)
+}
 export async function view(lng: number, lat: number, zoom: number) {
   instance.jumpTo({ center: [lng, lat], zoom })
   await instance.once('idle')

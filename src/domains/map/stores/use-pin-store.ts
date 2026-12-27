@@ -1,3 +1,4 @@
+import { saveError } from '@/shared/db/storage-full'
 import { computed, hasInjectionContext, inject, ref } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import { defineStore } from 'pinia'
@@ -66,6 +67,7 @@ export interface PinStoreApi {
   getPin(pinId: string): PersistedPin | null
   getPinView(pinId: string): PinView | null
   promotePoiToItinerary(params: PromotePoiParams): Promise<PromotePoiResult>
+  forgetTrip(tripId: string): void
   clearPoiSearch(): void
   reportSearchError(message: string): void
 }
@@ -74,11 +76,10 @@ export interface PinStoreDependencies {
   readonly db?: ISqliteAdapter | null
   readonly pinRepository?: {
     findByTripId(tripId: string): Promise<readonly PersistedPin[]>
-    upsert(pin: PersistedPin): Promise<PersistedPin>
+    addToDay(pin: PersistedPin, item: PersistedItem): Promise<PersistedPin>
   }
   readonly itemRepository?: {
     findByDayId(dayId: string): Promise<readonly PersistedItem[]>
-    create(item: PersistedItem): Promise<PersistedItem>
   }
   readonly overpassClient?: OverpassClient
   readonly poiSource?: PoiDataSource
@@ -289,6 +290,7 @@ export function createPinStore(deps: PinStoreDependencies = {}): PinStoreApi {
 
     try {
       const pins = await resolvePinRepository().findByTripId(tripId)
+      if (activeTripId.value !== tripId) return []
       persistedPins.value = pins.map(clonePin)
       poiPins.value = pins.filter((pin) => pin.source === 'poi').map(clonePin)
       seedCaches(pins)
@@ -399,6 +401,18 @@ export function createPinStore(deps: PinStoreDependencies = {}): PinStoreApi {
     }
   }
 
+  function forgetTrip(tripId: string) {
+    if (activeTripId.value !== tripId) return
+    ++searchId
+    activeTripId.value = null
+    pinsLoadedForTrip = null
+    persistedPins.value = []
+    enrichmentCache.clear()
+    tipsCache.clear()
+    searchCache.clear()
+    clearPoiSearch()
+  }
+
   function clearPoiSearch(): void {
     hasSearched.value = false
     lastSearchState.value = 'idle'
@@ -473,21 +487,23 @@ export function createPinStore(deps: PinStoreDependencies = {}): PinStoreApi {
           : {}),
       }
 
-      const createdItem = await itemRepo.create(item)
-      const savedPin = await pinRepo.upsert({
-        ...clonePin(pin),
-        trip_id: tripId,
-        source: 'itinerary',
-        day_id: params.dayId,
-        sort_order: sortOrder,
-        location: {
-          ...pin.location,
-          name: locationName,
-          ...(locationAddress ? { address: locationAddress } : {}),
-          ...(placeId ? { place_id: placeId } : {}),
+      const savedPin = await pinRepo.addToDay(
+        {
+          ...clonePin(pin),
+          trip_id: tripId,
+          source: 'itinerary',
+          day_id: params.dayId,
+          sort_order: sortOrder,
+          location: {
+            ...pin.location,
+            name: locationName,
+            ...(locationAddress ? { address: locationAddress } : {}),
+            ...(placeId ? { place_id: placeId } : {}),
+          },
+          poi_data: pin.poi_data ?? null,
         },
-        poi_data: pin.poi_data ?? null,
-      })
+        item,
+      )
 
       persistedPins.value = replacePin(persistedPins.value, savedPin)
       poiPins.value = removePin(poiPins.value, savedPin.id)
@@ -502,11 +518,10 @@ export function createPinStore(deps: PinStoreDependencies = {}): PinStoreApi {
 
       return {
         pin: savedPin,
-        item: createdItem,
+        item,
       }
     } catch (reason) {
-      error.value =
-        reason instanceof Error ? reason.message : 'Failed to promote POI'
+      error.value = saveError(reason, 'Failed to promote POI')
       throw reason
     } finally {
       promoting.value = false
@@ -541,6 +556,7 @@ export function createPinStore(deps: PinStoreDependencies = {}): PinStoreApi {
     getPinView,
     promotePoiToItinerary,
     clearPoiSearch,
+    forgetTrip,
     reportSearchError,
   }
 }

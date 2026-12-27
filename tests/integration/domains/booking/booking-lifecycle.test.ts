@@ -12,11 +12,10 @@ import {
   type SaveAttachmentInput,
   type SavedAttachmentFile,
 } from '@/domains/booking/services/AttachmentService'
-import type { PersistedBookingAttachment } from '@/domains/booking/models/persisted'
 
 class FakeAttachmentService extends AttachmentService {
   readonly savedPaths = new Set<string>()
-  readonly deletedAttachments: PersistedBookingAttachment[] = []
+  readonly deletedPaths: string[] = []
   #counter = 0
 
   override saveAttachment(
@@ -39,18 +38,13 @@ class FakeAttachmentService extends AttachmentService {
   }
 
   override deleteAttachment(path: string): Promise<void> {
+    this.deletedPaths.push(path)
     this.savedPaths.delete(path)
     return Promise.resolve()
   }
 
-  override async deleteAttachmentFiles(
-    attachment: PersistedBookingAttachment,
-  ): Promise<void> {
-    this.deletedAttachments.push(attachment)
-    await this.deleteAttachment(attachment.file_path)
-    if (attachment.thumbnail_path) {
-      await this.deleteAttachment(attachment.thumbnail_path)
-    }
+  override listAttachmentPaths() {
+    return Promise.resolve([...this.savedPaths])
   }
 
   override createObjectUrl(path: string): Promise<string> {
@@ -193,10 +187,9 @@ describe('booking integration lifecycle', () => {
     expect(await linkRepository.findByBookingId(booking.id)).toEqual([])
     expect(await attachmentRepository.findByBookingId(booking.id)).toEqual([])
     expect(attachmentService.savedPaths.size).toBe(0)
-    expect(
-      attachmentService.deletedAttachments.map((attachment) => attachment.id),
-    ).toEqual(
-      expect.arrayContaining([documentAttachment.id, photoAttachment.id]),
-    )
+    expect(attachmentService.deletedPaths).toEqual([
+      documentAttachment.file_path,
+      photoAttachment.file_path,
+    ])
   })
 })

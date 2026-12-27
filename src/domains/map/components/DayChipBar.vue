@@ -31,7 +31,7 @@ function dayChipStyle(
     : {
         backgroundColor: soft,
         color: 'var(--color-ink)',
-        borderColor: `${solid}55`,
+        borderColor: 'var(--color-edge)',
       }
 }
 </script>
@@ -53,7 +53,7 @@ function dayChipStyle(
       :class="
         activeDayId === null
           ? 'bg-[color:var(--color-accent-primary)] text-[color:var(--color-surface)] border-[color:var(--color-accent-primary)]'
-          : 'border-[color:var(--color-border)] bg-[color:var(--color-surface)] text-[color:var(--color-ink)] hover:bg-[color:var(--color-bg)]'
+          : 'border-[color:var(--color-edge)] bg-[color:var(--color-surface)] text-[color:var(--color-ink)] hover:bg-[color:var(--color-bg)]'
       "
       style="font-family: var(--font-body)"
       :aria-pressed="activeDayId === null"

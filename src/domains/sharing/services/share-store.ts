@@ -58,12 +58,15 @@ export class ShareStoreError extends Error {
   }
 }
 
-/** Keeps bytes on the phone that the planner does not want to send any more. */
 export interface PutGuard {
   /** Cancels the request, also while it runs. */
   readonly signal?: AbortSignal
-  /** The store asks right before the bytes leave the phone. */
-  readonly isStillWanted?: () => Promise<boolean>
+  /**
+   * Decides at the last moment, after each renewal of the sign-in. It calls `send` when
+   * the bytes may leave the phone. If it throws, they stay, and the caller gets that
+   * error. `send` starts the request at once and does not wait for the answer.
+   */
+  readonly leave?: (send: () => void) => Promise<void>
 }
 
 /**

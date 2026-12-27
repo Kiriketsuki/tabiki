@@ -123,7 +123,8 @@ describe('publish on the emulator', () => {
   it('asks on a second phone before it replaces a version', async () => {
     await phone.publisher.publish(TRIP)
     const second = await newPhone(planner)
-    await second.shares.save((await phone.shares.find(TRIP))!)
+    const save = (await phone.shares.find(TRIP))!
+    await second.shares.transact(TRIP, () => ({ save, result: null }))
     phone.rename('First phone')
     await phone.publisher.publish(TRIP)
 

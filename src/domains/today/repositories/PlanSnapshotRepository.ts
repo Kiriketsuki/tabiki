@@ -1,3 +1,4 @@
+import { rethrowSaveError } from '@/shared/db/storage-full'
 import type { PersistedBookingItemLink } from '@/domains/booking/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import { itemFromRow } from '@/domains/trip/repositories/TripRepository'
@@ -130,13 +131,15 @@ export class PlanSnapshotRepository {
       })),
       ...(saveSnapshot ? [replaceSnapshot(saveSnapshot)] : []),
     ]
-    await this.db.executeBatch(statements, async (db) => {
-      if (!expected) return
-      const now = await readStops(db, expected.tripId)
-      if (!areSameStops(now, expected.stops)) {
-        throw new PlanChangedError(expected.tripId)
-      }
-    })
+    await this.db
+      .executeBatch(statements, async (db) => {
+        if (!expected) return
+        const now = await readStops(db, expected.tripId)
+        if (!areSameStops(now, expected.stops)) {
+          throw new PlanChangedError(expected.tripId)
+        }
+      })
+      .catch(rethrowSaveError)
   }
 }
 

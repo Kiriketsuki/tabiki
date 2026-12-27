@@ -1,8 +1,41 @@
 import { fileURLToPath, URL } from 'node:url'
+import { readdirSync, readFileSync } from 'node:fs'
+import pdfjs from 'pdfjs-dist/package.json' with { type: 'json' }
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+
+// The page holds the secret of each shared trip. These lists name each service that
+// the app uses, so that foreign code in the page cannot send a secret anywhere else.
+const SERVICES = [
+  'https://tiles.openfreemap.org',
+  'https://overpass-api.de',
+  'https://api.openrouteservice.org',
+  'https://api.frankfurter.dev',
+  'https://api.foursquare.com',
+  'https://graph.mapillary.com',
+  'https://firestore.googleapis.com',
+  'https://identitytoolkit.googleapis.com',
+  'https://securetoken.googleapis.com',
+]
+
+// Mapillary sends its photos from changing hosts of fbcdn.net.
+const PHOTO_HOSTS = ['https://fastly.4sqi.net', 'https://*.fbcdn.net']
+
+const contentPolicy = [
+  "default-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  `img-src 'self' data: blob: ${PHOTO_HOSTS.join(' ')}`,
+  `connect-src 'self' ${SERVICES.join(' ')}`,
+  "worker-src blob: 'self'",
+  "font-src 'self' data:",
+  "frame-src 'none'",
+  "object-src 'none'",
+  "form-action 'self'",
+  "base-uri 'self'",
+].join('; ')
 
 const coopCoepHeaders = {
   'Cross-Origin-Opener-Policy': 'same-origin',
@@ -10,14 +43,40 @@ const coopCoepHeaders = {
   // CSP header supplements the meta tag in index.html — worker-src cannot be
   // set via <meta> tag so it must live here. firebase.json holds the same three
   // headers for the live site, and a unit test compares the two files.
-  'Content-Security-Policy':
-    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https:; worker-src blob: 'self'; font-src 'self' data:; frame-src 'none'; object-src 'none'",
+  'Content-Security-Policy': contentPolicy,
 }
 
 export default defineConfig({
   plugins: [
     vue(),
     tailwindcss(),
+    {
+      name: 'ticket-resources',
+      apply: 'build',
+      generateBundle() {
+        // Keep the resource names that PDF.js requests, along with their licenses.
+        for (const folder of ['cmaps', 'standard_fonts', 'wasm']) {
+          const dir = new URL(
+            `./node_modules/pdfjs-dist/${folder}/`,
+            import.meta.url,
+          )
+          for (const name of readdirSync(dir)) {
+            if (
+              folder === 'wasm' &&
+              !/^(?:LICENSE_(?:PDFJS_)?(?:JBIG2|OPENJPEG)|(?:jbig2|openjpeg)\.wasm)$/.test(
+                name,
+              )
+            )
+              continue
+            this.emitFile({
+              type: 'asset',
+              fileName: `assets/pdfjs/${pdfjs.version}/${folder}/${name}`,
+              source: readFileSync(new URL(name, dir)),
+            })
+          }
+        }
+      },
+    },
     VitePWA({
       registerType: 'prompt',
       includeAssets: ['favicon.ico', 'source-sans-license.txt'],
@@ -49,7 +108,8 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,wasm}'],
+        globIgnores: ['assets/pdfjs/**'],
+        globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,woff,woff2,wasm}'],
       },
     }),
   ],

@@ -201,7 +201,7 @@ function dayActionLabel(day: PersistedDay): string {
           class="border px-3 py-1.5 text-sm transition-colors hover:bg-[color:var(--color-bg)]"
           style="
             border-radius: var(--radius-stamp);
-            border-color: var(--color-border);
+            border-color: var(--color-edge);
             background-color: var(--color-surface);
             color: var(--color-ink);
           "
@@ -421,7 +421,7 @@ function dayActionLabel(day: PersistedDay): string {
             :class="
               activeDayId === promotionDay.id
                 ? 'border-[color:var(--color-accent-primary)] bg-[color:var(--color-accent-primary)] text-[color:var(--color-surface)]'
-                : 'border-[color:var(--color-border)] bg-[color:var(--color-surface)] text-[color:var(--color-ink)] hover:bg-[color:var(--color-bg)]'
+                : 'border-[color:var(--color-edge)] bg-[color:var(--color-surface)] text-[color:var(--color-ink)] hover:bg-[color:var(--color-bg)]'
             "
             :aria-label="dayActionLabel(promotionDay)"
             @click="emit('add-to-day', promotionDay.id)"

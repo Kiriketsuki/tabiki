@@ -141,9 +141,7 @@ onUnmounted(() => {
       <TripMapSurface
         v-else
         :trip-id="context.trip.id"
-        :trip-name="context.trip.name"
         :destinations="context.destinations"
-        :trip-end-date="context.trip.end_date"
       />
     </div>
   </div>

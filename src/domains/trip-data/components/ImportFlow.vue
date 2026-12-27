@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { FULL_MESSAGE } from '@/shared/db/storage-full'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, inject } from 'vue'
 import { useRouter } from 'vue-router'
@@ -174,8 +175,15 @@ async function onApplyMerge(choices: Map<string, DayChoice>): Promise<void> {
       :errors="flow.parseErrors.value"
     />
 
+    <p
+      v-if="importStore.phase === 'error' && importStore.error === FULL_MESSAGE"
+      role="alert"
+      class="mt-4 text-ink"
+    >
+      {{ FULL_MESSAGE }}
+    </p>
     <ImportErrors
-      v-if="importErrors.length > 0"
+      v-else-if="importErrors.length > 0"
       :errors="importErrors"
       title="Tabiki cannot import your trip."
       advice="Try once more. If your files are wrong, correct them, press Back and add your trip again."
@@ -191,7 +199,7 @@ async function onApplyMerge(choices: Map<string, DayChoice>): Promise<void> {
         style="
           padding: var(--space-2) var(--space-4);
           border-radius: var(--radius-stamp);
-          border: 1px solid var(--color-border);
+          border: 1px solid var(--color-edge);
           font-family: var(--font-body);
           font-size: var(--text-sm);
           color: var(--color-ink-dim);

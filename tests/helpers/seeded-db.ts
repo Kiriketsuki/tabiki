@@ -492,6 +492,18 @@ export async function installSeededDb(
   await page.addInitScript({ path: SEEDED_DB_BROWSER_SCRIPT })
 }
 
+/**
+ * Makes each start look like a reload. Then a trip of the seed that is near the
+ * date of the test run does not open the Today screen by itself.
+ */
+export async function stayOnFirstPage(
+  page: Pick<Page, 'addInitScript'>,
+): Promise<void> {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('tabiki:last-seen', String(Date.now()))
+  })
+}
+
 export async function readSeededTables(
   page: Pick<Page, 'evaluate'>,
 ): Promise<SeedTables> {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { bookingStatusText } from '@/domains/booking/services/booking-words'
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type {
@@ -143,7 +144,11 @@ async function toggleBookingLink(booking: PersistedBooking): Promise<void> {
   } else {
     currentItemIds.add(props.item.id)
   }
-  await bookingStore.replaceLinkedItems(booking.id, [...currentItemIds])
+  try {
+    await bookingStore.replaceLinkedItems(booking.id, [...currentItemIds])
+  } catch {
+    crudError.value = bookingStore.error
+  }
 }
 
 function openEditor() {
@@ -275,26 +280,25 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
               >{{ item?.time_start ?? '—' }} – {{ item?.time_end ?? '—' }}</span
             >
             <span v-if="item?.duration" class="text-ink-dim"
-              >({{ item.duration }}min)</span
+              >({{ item.duration }} min)</span
             >
           </div>
           <div v-if="item?.location?.name" class="flex gap-1">
-            <span class="font-medium text-ink">Location:</span>
+            <span class="font-medium text-ink">Place:</span>
             <span>{{ item.location.name }}</span>
           </div>
           <div v-if="item?.cost" class="flex gap-1">
-            <span class="font-medium text-ink">Cost:</span>
+            <span class="font-medium text-ink">Price:</span>
             <span>{{ item.cost.amount }} {{ item.cost.currency }}</span>
           </div>
           <div class="flex gap-1">
-            <span class="font-medium text-ink">Booked:</span>
             <span
               ><FieldIcon :name="item?.booked ? 'check' : 'close'" />
-              {{ item?.booked ? 'Yes' : 'No' }}</span
+              {{ item?.booked ? 'Booked' : 'Not booked' }}</span
             >
           </div>
           <div v-if="item?.category" class="flex gap-1">
-            <span class="font-medium text-ink">Category:</span>
+            <span class="font-medium text-ink">Theme:</span>
             <span>{{ item.category }}</span>
           </div>
         </div>
@@ -306,7 +310,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
                 <FieldIcon name="booking" /> Bookings
               </h3>
               <p class="text-xs text-ink-dim">
-                Link this item to one or more bookings.
+                Add the bookings that belong to this stop.
               </p>
             </div>
           </div>
@@ -322,27 +326,27 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
                   {{ booking.name }}
                 </p>
                 <p class="text-xs text-ink-dim">
-                  {{ booking.type }} · {{ booking.status }}
+                  {{ booking.type }} · {{ bookingStatusText(booking.status) }}
                 </p>
               </div>
               <button
                 class="rounded-lg px-3 py-1.5 text-xs font-medium text-accent-danger hover:bg-accent-danger/10"
                 @click="toggleBookingLink(booking)"
               >
-                Unlink
+                Remove
               </button>
             </div>
           </div>
 
           <p v-else class="text-sm text-ink-dim">
-            <FieldIcon name="empty" /> No bookings linked yet.
+            <FieldIcon name="empty" /> No bookings yet.
           </p>
 
           <div v-if="availableBookings.length > 0" class="space-y-2">
             <p
               class="text-xs font-semibold uppercase tracking-[0.18em] text-ink-dim"
             >
-              Available bookings
+              Other bookings
             </p>
             <div
               v-for="booking in availableBookings"
@@ -354,14 +358,14 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
                   {{ booking.name }}
                 </p>
                 <p class="text-xs text-ink-dim">
-                  {{ booking.type }} · {{ booking.status }}
+                  {{ booking.type }} · {{ bookingStatusText(booking.status) }}
                 </p>
               </div>
               <button
                 class="rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-card"
                 @click="toggleBookingLink(booking)"
               >
-                Link
+                Add
               </button>
             </div>
           </div>
@@ -377,7 +381,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
 
         <!-- Actions -->
         <div
-          class="flex items-center justify-between border-t border-border px-5 py-3"
+          class="flex flex-wrap items-center justify-between gap-2 border-t border-border px-5 py-3"
         >
           <template v-if="!showDeleteConfirm">
             <button
@@ -394,19 +398,19 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
             </button>
           </template>
           <template v-else>
-            <span class="text-sm text-ink-dim">Delete this item?</span>
+            <span class="text-sm text-ink-dim">Delete this stop?</span>
             <div class="flex gap-2">
               <button
-                class="rounded-lg px-3 py-1.5 text-sm font-medium text-ink hover:bg-bg transition-colors"
+                class="whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium text-ink hover:bg-bg transition-colors"
                 @click="showDeleteConfirm = false"
               >
                 <FieldIcon name="close" /> Cancel
               </button>
               <button
-                class="rounded-lg bg-accent-danger px-3 py-1.5 text-sm font-medium text-on-accent hover:brightness-95 transition-colors"
+                class="whitespace-nowrap rounded-lg bg-accent-danger px-3 py-1.5 text-sm font-medium text-on-accent hover:brightness-95 transition-colors"
                 @click="confirmDelete"
               >
-                <FieldIcon name="check" /> Confirm Delete
+                <FieldIcon name="check" /> Delete stop
               </button>
             </div>
           </template>
@@ -440,7 +444,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
             <FieldIcon name="back" /> Back
           </button>
           <span class="text-sm font-medium text-ink">
-            {{ item ? 'Edit Item' : 'New Item' }}
+            {{ item ? 'Edit stop' : 'New stop' }}
           </span>
           <button
             class="rounded-lg bg-accent-primary px-4 py-1.5 text-sm font-medium text-on-accent hover:brightness-95 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
@@ -454,21 +458,21 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
         <!-- Discard confirmation bar -->
         <div
           v-if="showDiscardConfirm"
-          class="flex items-center justify-between border-b border-rule bg-accent-primary/10 px-5 py-2.5 shrink-0"
+          class="flex flex-wrap items-center justify-between gap-2 border-b border-rule bg-accent-primary/10 px-5 py-2.5 shrink-0"
         >
-          <span class="text-sm text-accent-primary">Discard changes?</span>
+          <span class="text-sm text-accent-primary">Leave without saving?</span>
           <div class="flex gap-2">
             <button
-              class="rounded-lg px-3 py-1 text-sm font-medium text-ink hover:bg-bg transition-colors"
+              class="whitespace-nowrap rounded-lg px-3 py-1 text-sm font-medium text-ink hover:bg-bg transition-colors"
               @click="cancelDiscard"
             >
               <FieldIcon name="close" /> Cancel
             </button>
             <button
-              class="rounded-lg bg-accent-danger px-3 py-1 text-sm font-medium text-on-accent hover:brightness-95 transition-colors"
+              class="whitespace-nowrap rounded-lg bg-accent-danger px-3 py-1 text-sm font-medium text-on-accent hover:brightness-95 transition-colors"
               @click="confirmDiscard"
             >
-              Discard
+              Leave
             </button>
           </div>
         </div>
@@ -483,7 +487,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
             class="text-sm font-medium text-accent-danger hover:underline transition-colors"
             @click="crudError = null"
           >
-            <FieldIcon name="close" /> Dismiss
+            <FieldIcon name="close" /> Close
           </button>
         </div>
 
@@ -494,9 +498,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
             <label class="block text-sm font-medium text-ink mb-1">Day</label>
             <select
               v-model="formDayId"
-              class="w-full rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
+              class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
             >
-              <option value="">Select a day</option>
+              <option value="">Choose a day</option>
               <option v-for="d in days" :key="d.id" :value="d.id">
                 Day {{ d.day_number }}{{ d.title ? ` · ${d.title}` : '' }}
               </option>
@@ -515,8 +519,8 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
             <input
               v-model="formName"
               type="text"
-              placeholder="Item name"
-              class="w-full rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
+              placeholder="Name of the stop"
+              class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
             />
             <p
               v-if="formErrors['name']"
@@ -528,7 +532,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
 
           <!-- Type -->
           <div>
-            <label class="block text-sm font-medium text-ink mb-1">Type</label>
+            <label class="block text-sm font-medium text-ink mb-1"
+              >Kind of stop</label
+            >
             <div class="flex flex-wrap gap-1.5">
               <button
                 v-for="t in ITEM_TYPES"
@@ -538,7 +544,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
                 :class="
                   formType === t
                     ? 'border-accent-primary bg-accent-primary text-on-accent'
-                    : 'border-ink-dim bg-bg text-ink-dim hover:bg-card'
+                    : 'border-edge bg-bg text-ink-dim hover:bg-card'
                 "
                 @click="formType = t"
               >
@@ -549,14 +555,12 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
 
           <!-- Category -->
           <div>
-            <label class="block text-sm font-medium text-ink mb-1"
-              >Category</label
-            >
+            <label class="block text-sm font-medium text-ink mb-1">Theme</label>
             <input
               v-model="formCategory"
               type="text"
-              placeholder="e.g. sightseeing"
-              class="w-full rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
+              placeholder="for example sightseeing"
+              class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
             />
           </div>
 
@@ -564,18 +568,16 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-sm font-medium text-ink mb-1"
-                >Time Start</label
+                >Start</label
               >
               <input
                 v-model="formTimeStart"
                 type="time"
-                class="w-full rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
+                class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
               />
             </div>
             <div>
-              <label class="block text-sm font-medium text-ink mb-1"
-                >Time End</label
-              >
+              <label class="block text-sm font-medium text-ink mb-1">End</label>
               <input
                 v-model="formTimeEnd"
                 :aria-invalid="Boolean(formErrors['timeEnd'])"
@@ -583,7 +585,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
                   formErrors['timeEnd'] ? 'item-time-end-error' : undefined
                 "
                 type="time"
-                class="w-full rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
+                class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
               />
               <p
                 id="item-time-end-error"
@@ -598,29 +600,29 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
           <!-- Duration -->
           <div>
             <label class="block text-sm font-medium text-ink mb-1"
-              >Duration (minutes)</label
+              >How long, in minutes</label
             >
             <input
               v-model.number="formDuration"
               type="number"
               min="0"
-              placeholder="Auto-calculated"
-              class="w-full rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
+              placeholder="Tabiki works it out"
+              class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
             />
           </div>
 
           <!-- Location -->
           <div>
             <label class="block text-sm font-medium text-ink mb-1"
-              >Destination pin</label
+              >Take the place from</label
             >
             <select
               v-model="selectedDestinationId"
               data-testid="destination-picker"
-              class="mb-3 w-full rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
+              class="mb-3 w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
               @change="handleDestinationSelection"
             >
-              <option value="">None</option>
+              <option value="">No destination</option>
               <option
                 v-for="destination in destinationOptions"
                 :key="destination.id"
@@ -629,15 +631,13 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
                 {{ destination.name }}
               </option>
             </select>
-            <label class="block text-sm font-medium text-ink mb-1"
-              >Location</label
-            >
+            <label class="block text-sm font-medium text-ink mb-1">Place</label>
             <input
               v-model="formLocationName"
               data-testid="location-input"
               type="text"
-              placeholder="Place name"
-              class="w-full rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
+              placeholder="Name of the place"
+              class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
             />
           </div>
 
@@ -645,14 +645,14 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-sm font-medium text-ink mb-1"
-                >Cost Amount</label
+                >Price</label
               >
               <input
                 v-model.number="formCostAmount"
                 type="number"
                 min="0"
                 placeholder="0"
-                class="w-full rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
+                class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
               />
               <p
                 v-if="formErrors['costAmount']"
@@ -670,7 +670,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
                 type="text"
                 maxlength="3"
                 placeholder="USD"
-                class="w-full rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
+                class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
               />
             </div>
           </div>
@@ -681,7 +681,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
               id="booked-toggle"
               v-model="formBooked"
               type="checkbox"
-              class="h-4 w-4 rounded border-ink-dim accent-accent-primary focus:ring-accent-primary"
+              class="h-4 w-4 rounded border-edge accent-accent-primary focus:ring-accent-primary"
             />
             <label for="booked-toggle" class="text-sm font-medium text-ink"
               >Booked</label
@@ -694,8 +694,8 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
             <textarea
               v-model="formNotes"
               rows="3"
-              placeholder="Additional notes"
-              class="w-full rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none resize-none"
+              placeholder="Notes"
+              class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none resize-none"
             />
           </div>
         </div>
