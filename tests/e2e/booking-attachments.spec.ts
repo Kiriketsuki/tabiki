@@ -138,10 +138,10 @@ test('a browser without write access warns before the picker and opens existing 
   ).toBeVisible()
   await expect(page.locator('input[capture]')).toHaveCount(0)
   await expect(
-    page.getByRole('link', { name: 'Download ticket.pdf' }),
+    page.getByRole('button', { name: 'Download ticket.pdf' }),
   ).toBeVisible()
   const download = page.waitForEvent('download')
-  await page.getByRole('link', { name: 'Download ticket.pdf' }).click()
+  await page.getByRole('button', { name: 'Download ticket.pdf' }).click()
   expect(readFileSync(await (await download).path())).toEqual(
     Buffer.from([0, 128, 255]),
   )

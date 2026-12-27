@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { ref, watch } from 'vue'
+import { ref, watch, onUnmounted } from 'vue'
+import AttachmentPreview from './AttachmentPreview.vue'
+import { downloadBlob } from '@/shared/download'
 import { Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
 import type { PersistedBookingAttachment } from '@/domains/booking/models/persisted'
 import { AttachmentService } from '@/domains/booking/services/AttachmentService'
@@ -14,40 +16,48 @@ const emit = defineEmits<{
 }>()
 
 const attachmentService = new AttachmentService()
-const previewUrls = ref<Record<string, string>>({})
+const opened = ref<{ filename: string; url: string }>()
+const loading = ref(false)
+const failed = ref<string>()
+let generation = 0
 
-const opened = ref<PersistedBookingAttachment>()
+function close() {
+  if (opened.value) attachmentService.revokeObjectUrl(opened.value.url)
+  opened.value = undefined
+}
 
-watch(
-  () => props.attachments,
-  async (attachments, _, onCleanup) => {
-    let active = true
-    opened.value = undefined
-    previewUrls.value = {}
-    onCleanup(() => {
-      active = false
-      for (const url of Object.values(previewUrls.value)) {
-        URL.revokeObjectURL(url)
+function reset() {
+  generation++
+  close()
+  failed.value = undefined
+  loading.value = false
+}
+
+watch(() => props.attachments, reset)
+onUnmounted(reset)
+
+async function open(attachment: PersistedBookingAttachment) {
+  if (loading.value) return
+  const current = generation
+  failed.value = undefined
+  loading.value = true
+  try {
+    const blob = await attachmentService.readAttachment(attachment.file_path)
+    if (current !== generation) return
+    if (attachment.mime_type.startsWith('image/')) {
+      opened.value = {
+        filename: attachment.filename,
+        url: URL.createObjectURL(blob),
       }
-    })
-    for (const attachment of attachments) {
-      try {
-        const url = await attachmentService.createObjectUrl(
-          attachment.file_path,
-        )
-        if (!active) {
-          URL.revokeObjectURL(url)
-          return
-        }
-        previewUrls.value[attachment.id] = url
-      } catch {
-        if (!active) return
-        previewUrls.value[attachment.id] = ''
-      }
+    } else {
+      downloadBlob(blob, attachment.filename)
     }
-  },
-  { immediate: true },
-)
+  } catch {
+    if (current === generation) failed.value = attachment.id
+  } finally {
+    if (current === generation) loading.value = false
+  }
+}
 </script>
 
 <template>
@@ -60,18 +70,12 @@ watch(
       <div
         class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-bg text-ink-dim"
       >
-        <img
-          v-if="attachment.kind === 'photo' && previewUrls[attachment.id]"
-          :src="previewUrls[attachment.id]"
-          :alt="attachment.filename"
-          class="h-full w-full object-cover"
+        <AttachmentPreview
+          v-if="attachment.kind === 'photo'"
+          :path="attachment.thumbnail_path || attachment.file_path"
+          :filename="attachment.filename"
         />
-        <span v-else class="text-xs font-semibold uppercase">
-          <FieldIcon
-            :name="attachment.kind === 'photo' ? 'cover' : 'attachment'"
-          />
-          {{ attachment.kind }}
-        </span>
+        <FieldIcon v-else name="attachment" />
       </div>
 
       <div class="min-w-28 flex-1">
@@ -85,31 +89,21 @@ watch(
 
       <div class="flex gap-2">
         <span
-          v-if="previewUrls[attachment.id] === ''"
+          v-if="failed === attachment.id"
+          role="alert"
           class="text-sm text-accent-danger"
         >
           File unavailable
         </span>
         <button
-          v-else-if="
-            previewUrls[attachment.id] &&
-            attachment.mime_type.startsWith('image/')
-          "
           type="button"
-          :aria-label="`Open ${attachment.filename}`"
+          :disabled="loading"
+          :aria-label="`${attachment.mime_type.startsWith('image/') ? 'Open' : 'Download'} ${attachment.filename}`"
           class="min-h-11 rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink"
-          @click="opened = attachment"
+          @click="open(attachment)"
         >
-          Open
+          {{ attachment.mime_type.startsWith('image/') ? 'Open' : 'Download' }}
         </button>
-        <a
-          v-else-if="previewUrls[attachment.id]"
-          :href="previewUrls[attachment.id]"
-          :download="attachment.filename"
-          :aria-label="`Download ${attachment.filename}`"
-          class="inline-flex min-h-11 items-center rounded-lg border border-ink-dim px-3 text-sm text-ink"
-          >Download</a
-        >
         <button
           type="button"
           class="min-h-11 rounded-lg border border-ink-dim px-3 py-2 text-sm text-accent-danger"
@@ -120,7 +114,7 @@ watch(
       </div>
     </div>
 
-    <Dialog :open="!!opened" class="relative z-50" @close="opened = undefined">
+    <Dialog :open="!!opened" class="relative z-50" @close="close">
       <div class="fixed inset-0 flex items-center justify-center bg-scrim p-4">
         <DialogPanel
           v-if="opened"
@@ -130,16 +124,12 @@ watch(
             <DialogTitle class="truncate font-medium text-ink">{{
               opened.filename
             }}</DialogTitle>
-            <button
-              type="button"
-              class="min-h-11 px-3 text-ink"
-              @click="opened = undefined"
-            >
+            <button type="button" class="min-h-11 px-3 text-ink" @click="close">
               Close
             </button>
           </div>
           <img
-            :src="previewUrls[opened.id]"
+            :src="opened.url"
             :alt="opened.filename"
             class="mx-auto max-h-[70dvh] object-contain"
           />

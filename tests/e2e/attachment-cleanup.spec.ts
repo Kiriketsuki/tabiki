@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { test, expect, type Page } from '@playwright/test'
 import { sampleDevice } from '@test/helpers/backup-device'
 
@@ -69,9 +70,11 @@ test('startup waits for another tab and only removes files with no row', async (
   }
   await expect.poll(() => oldFileExists(page)).toBe(false)
   await next.reload()
-  await expect(
-    next.getByRole('link', { name: 'Download ticket.pdf' }),
-  ).toBeVisible()
+  const download = next.waitForEvent('download')
+  await next.getByRole('button', { name: 'Download ticket.pdf' }).click()
+  expect(readFileSync(await (await download).path())).toEqual(
+    Buffer.from([0, 128, 255]),
+  )
   await next.getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(next.getByText('No attachments yet.')).toBeVisible()
   const remaining = await next.evaluate(
