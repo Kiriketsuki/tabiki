@@ -40,6 +40,7 @@ beforeEach(() => {
     storage: { persist, estimate, persisted: () => Promise.resolve(false) },
   })
   vi.stubGlobal('caches', {
+    keys: () => Promise.resolve([...stores.keys()]),
     open: (name: string) => {
       const entries = stores.get(name) ?? new Map<string, Response>()
       stores.set(name, entries)
@@ -57,6 +58,7 @@ beforeEach(() => {
   })
 })
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -65,6 +67,7 @@ it('restores a verified manifest and clears readiness when a tile disappears', a
   expect(manifest).toMatchObject({
     trip,
     version,
+    persistent: true,
     stops: area.stops,
     overviewZoom: area.overviewZoom,
     tiles: area.tiles,
@@ -82,7 +85,51 @@ it('restores a verified manifest and clears readiness when a tile disappears', a
   expect(request).not.toHaveBeenCalled()
 })
 
-it.each(['cancel', 'network', 'quota', 'denied', 'space', 'manifest'])(
+it.each(['declined', 'unsupported', 'error'])(
+  'keeps a readable map when persistence is %s',
+  async (reason) => {
+    if (reason === 'declined') persist.mockResolvedValueOnce(false)
+    if (reason === 'unsupported') vi.stubGlobal('navigator', {})
+    if (reason === 'error') {
+      persist.mockRejectedValueOnce(new Error('Unavailable'))
+      estimate.mockRejectedValueOnce(new Error('Unavailable'))
+    }
+    const map = await saveMap(trip, area, { request })
+    expect(map.persistent).toBe(false)
+    expect(await restoreMap(trip)).toEqual(map)
+  },
+)
+
+it('removes abandoned copies before the space check and keeps other trips', async () => {
+  const active = await saveMap(trip, area, { request })
+  const other = await saveMap(trip + '-other', area, { request })
+  const partial = 'tabiki-map-' + trip + ':' + crypto.randomUUID()
+  stores.set(partial, new Map())
+  estimate.mockImplementationOnce(() =>
+    Promise.resolve({ quota: stores.has(partial) ? 0 : 1e9, usage: 0 }),
+  )
+  const next = await saveMap(trip, area, { request })
+  expect(stores.has(active.cache)).toBe(false)
+  expect([...stores.keys()]).toEqual([other.cache, next.cache])
+  expect(await restoreMap(other.trip)).toEqual(other)
+})
+
+it('reads each body before the switch and only checks headers on restart', async () => {
+  const read = vi.spyOn(Response.prototype, 'arrayBuffer')
+  const map = await saveMap(trip, area, { request })
+  expect(read).toHaveBeenCalledTimes(2 * map.tiles.length)
+  read.mockClear()
+  expect(await restoreMap(trip)).toEqual(map)
+  const entries = stores.get(map.cache)!
+  const key = [...entries.keys()][0]
+  entries.set(key, new Response('abc', { headers: { 'Content-Length': '99' } }))
+  expect(await restoreMap(trip)).toBeNull()
+  entries.delete(key)
+  expect(await restoreMap(trip)).toBeNull()
+  expect(read).not.toHaveBeenCalled()
+})
+
+it.each(['cancel', 'network', 'quota', 'space', 'manifest'])(
   'keeps the last map after %s',
   async (reason) => {
     const old = await saveMap(trip, area, { request })
@@ -93,7 +140,6 @@ it.each(['cancel', 'network', 'quota', 'denied', 'space', 'manifest'])(
       if (reason === 'network') offline = true
       if (reason === 'quota') full = true
     }
-    if (reason === 'denied') persist.mockResolvedValueOnce(false)
     if (reason === 'space')
       estimate.mockResolvedValueOnce({ usage: 999, quota: 1000 })
     if (reason === 'manifest')
@@ -108,7 +154,6 @@ it.each(['cancel', 'network', 'quota', 'denied', 'space', 'manifest'])(
         signal: controller.signal,
       }),
     ).rejects.toThrow()
-    vi.restoreAllMocks()
     expect([...stores.keys()]).toEqual([old.cache])
     expect(await restoreMap(trip)).toEqual(old)
   },

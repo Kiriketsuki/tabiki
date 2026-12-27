@@ -17,6 +17,7 @@ export const STYLE_VERSION = 1
 export interface SavedMap {
   readonly trip: string
   readonly cache: string
+  readonly persistent: boolean
   readonly stops: readonly Stop[]
   readonly tiles: readonly string[]
   readonly lengths: readonly number[]
@@ -42,6 +43,7 @@ function current(trip: string): SavedMap | null {
     const map = JSON.parse(data) as SavedMap
     if (
       map.trip !== trip ||
+      typeof map.persistent !== 'boolean' ||
       map.styleVersion !== STYLE_VERSION ||
       !validVersion(map.version) ||
       typeof map.cache !== 'string' ||
@@ -74,9 +76,17 @@ function current(trip: string): SavedMap | null {
   }
 }
 
-async function read(cache: Cache, key: string, size: number) {
+async function match(cache: Cache, key: string, size: number) {
   const response = await cache.match(localKey(key))
-  if (response?.status !== 200) return null
+  return response?.status === 200 &&
+    response.headers.get('Content-Length') === String(size)
+    ? response
+    : null
+}
+
+async function read(cache: Cache, key: string, size: number) {
+  const response = await match(cache, key, size)
+  if (!response) return null
   const data = await response.arrayBuffer()
   return data.byteLength === size ? data : null
 }
@@ -87,20 +97,27 @@ export async function readTile(map: SavedMap, key: string) {
   return read(await caches.open(map.cache), key, map.lengths[index])
 }
 
-async function complete(map: SavedMap, signal?: AbortSignal) {
+async function complete(
+  map: SavedMap,
+  check: 'headers' | 'bodies',
+  signal?: AbortSignal,
+) {
   if (!(await caches.has(map.cache))) return false
   const cache = await caches.open(map.cache)
   for (const [index, key] of map.tiles.entries()) {
     signal?.throwIfAborted()
-    if (!(await read(cache, key, map.lengths[index]))) return false
+    const verify = check === 'headers' ? match : read
+    if (!(await verify(cache, key, map.lengths[index]))) return false
   }
-  return true
+  return caches.has(map.cache)
 }
 
 export async function restoreMap(trip: string) {
   try {
     const map = current(trip)
-    return map && (await complete(map)) && current(trip)?.cache === map.cache
+    return map &&
+      (await complete(map, 'headers')) &&
+      current(trip)?.cache === map.cache
       ? map
       : null
   } catch {
@@ -110,20 +127,18 @@ export async function restoreMap(trip: string) {
 
 async function checkSpace(bytes: number) {
   const storage = navigator.storage
-  if (!globalThis.caches || !storage)
-    throw new Error('This browser cannot save maps.')
-  if (
-    storage.persist &&
-    !(await storage.persisted?.()) &&
-    !(await storage.persist())
-  )
-    throw new Error('The browser declined persistent storage.')
-  const { quota, usage } = (await storage.estimate?.()) ?? {}
+  const persistent =
+    (await storage?.persisted?.().catch(() => false)) ||
+    (await storage?.persist?.().catch(() => false)) ||
+    false
+  const { quota, usage } =
+    (await storage?.estimate?.().catch(() => undefined)) ?? {}
   if (quota !== undefined && usage !== undefined && quota - usage < bytes)
     throw new DOMException(
       'Remove a saved map to free space.',
       'QuotaExceededError',
     )
+  return persistent
 }
 
 export async function saveMap(
@@ -132,7 +147,13 @@ export async function saveMap(
   options: DownloadOptions = {},
 ): Promise<SavedMap> {
   options.signal?.throwIfAborted()
-  await checkSpace(area.storageBytes)
+  if (!globalThis.caches) throw new Error('This browser cannot save maps.')
+  // A page can close before its save reaches the manifest switch.
+  for (const name of await caches.keys()) {
+    if (name.startsWith(prefix(trip)) && name !== current(trip)?.cache)
+      await caches.delete(name)
+  }
+  const persistent = await checkSpace(area.storageBytes)
   const previous = current(trip)
   const name = prefix(trip) + crypto.randomUUID()
   const cache = await caches.open(name)
@@ -142,7 +163,12 @@ export async function saveMap(
     const stats = await downloadTiles(
       tiles,
       async (key, data) => {
-        await cache.put(localKey(key), new Response(data))
+        await cache.put(
+          localKey(key),
+          new Response(data, {
+            headers: { 'Content-Length': String(data.byteLength) },
+          }),
+        )
         lengths.set(key, data.byteLength)
       },
       options,
@@ -150,6 +176,7 @@ export async function saveMap(
     const map: SavedMap = {
       trip,
       cache: name,
+      persistent,
       tiles,
       stops: area.stops,
       maxZoom: area.maxZoom,
@@ -159,7 +186,7 @@ export async function saveMap(
       styleVersion: STYLE_VERSION,
       savedAt: new Date().toISOString(),
     }
-    if (!(await complete(map, options.signal)))
+    if (!(await complete(map, 'bodies', options.signal)))
       throw new Error('The saved map lacks a tile.')
     options.signal?.throwIfAborted()
     if (previous?.cache !== current(trip)?.cache)
