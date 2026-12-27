@@ -15,7 +15,8 @@ const LUNCH_AT = [-9.1459, 38.707]
 function stopsOnMap(page: Page): Promise<Record<string, number[]>> {
   return page.evaluate(() => {
     const root = document.querySelector('#app') as unknown as {
-      __vue_app__: {
+      // Right after a reload, the app has not started yet.
+      __vue_app__?: {
         config: {
           globalProperties: {
             $pinia: {
@@ -24,9 +25,9 @@ function stopsOnMap(page: Page): Promise<Record<string, number[]>> {
           }
         }
       }
-    }
-    const { $pinia } = root.__vue_app__.config.globalProperties
-    const source = $pinia._s
+    } | null
+    const pinia = root?.__vue_app__?.config.globalProperties.$pinia
+    const source = pinia?._s
       .get('map-core')
       ?.map?.getSource('itinerary-markers')
     const { data } = (source?.serialize() ?? {}) as {
