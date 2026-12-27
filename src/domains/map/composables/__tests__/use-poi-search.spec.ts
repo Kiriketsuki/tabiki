@@ -6,11 +6,14 @@ import {
   type PoiSearchSubmission,
   type UsePoiSearchOptions,
 } from '../use-poi-search'
+import type { OverpassBbox } from '@/domains/map/services/OverpassClient'
 import type { PersistedPin } from '@/domains/map/models/persisted'
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                           */
 /* ------------------------------------------------------------------ */
+
+const AREA = { south: 35.6, west: 139.6, north: 35.8, east: 139.8 }
 
 function makeFakePin(id: string): PersistedPin {
   return {
@@ -56,9 +59,7 @@ function makeOptions(storeOverrides?: Record<string, unknown>) {
     options: {
       pinStore: store as unknown as UsePoiSearchOptions['pinStore'],
       tripId: () => 'trip-123' as string | null,
-      getBbox: (): readonly [number, number, number, number] | null => [
-        139.6, 35.6, 139.8, 35.8,
-      ],
+      getBbox: (): OverpassBbox | null => AREA,
       resolveCategories: (cat: string) => (cat === 'all' ? [] : [cat]),
     } satisfies UsePoiSearchOptions,
   }
@@ -132,7 +133,7 @@ describe('usePoiSearch', () => {
     expect(store.searchPois).toHaveBeenCalledOnce()
     expect(store.searchPois).toHaveBeenCalledWith({
       tripId: 'trip-123',
-      bbox: [139.6, 35.6, 139.8, 35.8],
+      bbox: AREA,
       query: 'ramen',
       categories: ['restaurant'],
       limit: 20,
