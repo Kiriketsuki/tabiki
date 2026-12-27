@@ -56,11 +56,15 @@ function startPhone(): void {
   simctl('bootstatus', PHONE, '-b')
 }
 
-const picture = (name: string) =>
-  simctl('io', PHONE, 'screenshot', join(OUT, `${name}.png`))
-
-/** Opens the app and reads its log until the line is there or the time ends. */
-async function openApp(line: RegExp, limit: number): Promise<string> {
+/**
+ * Opens the app and reads its log until the line is there or the time ends. It
+ * then takes a picture. The app stops together with the reader of its log.
+ */
+async function openApp(
+  name: string,
+  line: RegExp,
+  limit: number,
+): Promise<string> {
   const app = spawn('xcrun', [
     'simctl',
     'launch',
@@ -74,15 +78,16 @@ async function openApp(line: RegExp, limit: number): Promise<string> {
   app.stderr.on('data', (part: Buffer) => (log += part.toString()))
   const end = Date.now() + limit
   while (Date.now() < end && !line.test(log)) await wait(500)
+  await wait(1000)
+  simctl('io', PHONE, 'screenshot', join(OUT, `${name}.png`))
+  writeFileSync(join(OUT, `${name}.log`), log)
   app.kill()
+  await wait(2000)
   return log
 }
 
 async function testStores(name: string): Promise<Result> {
-  const log = await openApp(RESULT, 120_000)
-  writeFileSync(join(OUT, `${name}.log`), log)
-  await wait(1000)
-  picture(name)
+  const log = await openApp(name, RESULT, 120_000)
   const [, text] = RESULT.exec(log) ?? []
   if (!text) throw new Error(`No result in the log of "${name}".`)
   const result = JSON.parse(text) as Result
@@ -125,7 +130,6 @@ cpSync('tests/app/stores', join(probe, 'public'), { recursive: true })
 simctl('install', PHONE, probe)
 const first = await testStores('1-first-start')
 const second = await testStores('2-second-start')
-simctl('terminate', PHONE, APP)
 simctl('shutdown', PHONE)
 simctl('bootstatus', PHONE, '-b')
 const third = await testStores('3-after-a-restart-of-the-phone')
@@ -137,7 +141,4 @@ report({
 
 simctl('uninstall', PHONE, APP)
 simctl('install', PHONE, built)
-writeFileSync(join(OUT, '4-tabiki.log'), await openApp(/never/, 15_000))
-simctl('launch', PHONE, APP)
-await wait(8000)
-picture('4-tabiki')
+await openApp('4-tabiki', /never/, 15_000)
