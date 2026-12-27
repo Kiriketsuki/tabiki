@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton } from '@/shared/ui/paper'
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import DayList from './DayList.vue'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { useDayExpansion } from '../composables/use-day-expansion'
@@ -96,6 +103,30 @@ function showNextStopOf(day: HTMLElement): void {
     behavior: 'instant',
   })
 }
+const PERSON_ACTS = ['pointerdown', 'wheel', 'keydown'] as const
+let stopFollowing = () => {}
+onBeforeUnmount(() => stopFollowing())
+
+/** The title, the save line and the handwriting come later and move the list. */
+function keepNextStopInSight(day: HTMLElement): void {
+  stopFollowing()
+  showNextStopOf(day)
+  const page = day.closest<HTMLElement>('[role="tabpanel"]')
+  if (!page || typeof ResizeObserver === 'undefined') return
+
+  const observer = new ResizeObserver(() => showNextStopOf(day))
+  observer.observe(page)
+  observer.observe(day)
+  // From the first act on, the person decides what is in sight.
+  stopFollowing = () => {
+    observer.disconnect()
+    for (const act of PERSON_ACTS)
+      window.removeEventListener(act, stopFollowing)
+  }
+  for (const act of PERSON_ACTS)
+    window.addEventListener(act, stopFollowing, { passive: true })
+}
+
 watch(
   () => props.openDayId,
   async (dayId) => {
@@ -105,13 +136,7 @@ watch(
     const day = root.value?.querySelector<HTMLElement>(
       `[data-day-id="${CSS.escape(dayId)}"]`,
     )
-    if (!day) return
-    showNextStopOf(day)
-    // The handwriting comes later and can give the heading one more line.
-    const page = day.closest('[role="tabpanel"]')
-    const top = page?.scrollTop
-    await document.fonts?.ready
-    if (day.isConnected && page?.scrollTop === top) showNextStopOf(day)
+    if (day) keepNextStopInSight(day)
   },
   { immediate: true, flush: 'post' },
 )
