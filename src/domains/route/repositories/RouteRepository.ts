@@ -65,7 +65,8 @@ export class RouteRepository extends BaseRepository<PersistedRoute> {
         throw new Error('Check the stop location.')
       return locationStatement(item.id, item.location)
     })
-    // The app found the coordinates by itself, so the trip keeps its date.
+    // The app found the coordinates by itself, so the trip keeps its date. A route
+    // alone changes no date, and a read-only trip refuses each write to its row.
     const date = keepTripDate(
       `SELECT trip_id FROM days
        WHERE id = (SELECT day_id FROM items WHERE id = ?)`,
@@ -77,7 +78,7 @@ export class RouteRepository extends BaseRepository<PersistedRoute> {
         route
           ? write(this.tableName, this.toRow(route))
           : { sql: 'DELETE FROM routes WHERE id = ?', params: [id] },
-        date.statement,
+        ...(updated.length > 0 ? [date.statement] : []),
       ],
       async (reader) => {
         await date.read(reader)
