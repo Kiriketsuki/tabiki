@@ -6,10 +6,11 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { build } from 'vite'
 import { DATABASE_RULES, PHONE_RULES } from './rules'
 
-const LINE = /DATABASE (RULE|FAULT|WHOLE|SAVED) (.*)/
+const LINE = /DATABASE (RULE|FAULT|WHOLE|BEGIN|SAVED) (.*)/
 const START_LIMIT = 90_000
-/** Longer than two saves on a slow phone, so that a kill hits each part of one. */
+/** Longer than a save and its pause, so that a kill hits each part of both. */
 const LONGEST_WAIT = 1500
+const LOG_DELAY = 100
 const RULES = DATABASE_RULES.length + PHONE_RULES.length
 
 export interface KillPhone {
@@ -47,18 +48,20 @@ export async function bundlePage(): Promise<string> {
 
 /** Starts the app once and waits until its page looked at the trip. */
 async function startAndLook(phone: KillPhone) {
-  const seen = { rules: 0, whole: -1, saved: -1, fault: '' }
+  const seen = { rules: 0, whole: -1, begun: -1, saved: -1, fault: '' }
   await phone.start((line) => {
     const [, kind, text = ''] = LINE.exec(line) ?? []
     if (kind === 'RULE') seen.rules++
     if (kind === 'WHOLE') seen.whole = Number(text)
+    if (kind === 'BEGIN') seen.begun = Number(text)
     if (kind === 'SAVED') seen.saved = Number(text)
     if (kind === 'FAULT') seen.fault ||= text
   })
+  // One save must end first, or the next start cannot show that it is still there.
   const end = Date.now() + START_LIMIT
-  while (seen.whole < 0 && !seen.fault && Date.now() < end) await wait(20)
+  while (seen.saved < 0 && !seen.fault && Date.now() < end) await wait(20)
   if (seen.fault) throw new Error(seen.fault)
-  if (seen.whole < 0) throw new Error('The test page gave no answer.')
+  if (seen.saved < 0) throw new Error('The test page saved nothing.')
   return seen
 }
 
@@ -72,27 +75,31 @@ export async function testDatabase(
   }
   console.log(`OK  The database keeps all ${RULES} rules`)
 
-  let hits = 0
   for (const { name, times, run } of kills) {
+    let inside = 0
     let half = 0
     const first = seen.whole
     for (let index = 0; index < times; index++) {
       await wait(Math.random() * LONGEST_WAIT)
       await run()
+      // The last lines of the log can still be on their way.
+      await wait(LOG_DELAY)
+      if (seen.begun > seen.saved) inside++
       if (phone.hasHalfSave()) half++
-      const saved = Math.max(seen.saved, seen.whole)
+      const ready = seen.saved
       seen = await startAndLook(phone)
-      if (seen.whole < saved) {
+      if (seen.whole < ready) {
         throw new Error(
-          `Save ${saved} was ready, but only ${seen.whole} is left.`,
+          `Save ${ready} was ready, but only ${seen.whole} is left.`,
         )
       }
     }
-    hits += half
+    // A kill that never comes inside a save proves nothing.
+    if (inside === 0) throw new Error(`No kill came inside a save: ${name}`)
     console.log(
-      `OK  ${name}: ${times} times, ${half} of them inside a save, ` +
-        `${seen.whole - first} saves, each trip whole`,
+      `OK  ${name}: ${times} times, ${inside} of them inside a save, ` +
+        `${half} left half a save on the disk, ${seen.whole - first} saves, ` +
+        `each trip whole`,
     )
   }
-  if (hits === 0) throw new Error('No kill came inside a save.')
 }
