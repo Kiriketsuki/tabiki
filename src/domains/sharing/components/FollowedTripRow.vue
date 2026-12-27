@@ -4,7 +4,10 @@ import { useNow } from '@/domains/today/composables/use-now'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { FollowedTripRepository } from '@/domains/sharing/repositories/FollowedTripRepository'
 import type { FollowedTrip } from '@/domains/sharing/models/followed-trip'
-import { useFollowedChanges } from '@/domains/sharing/followed-changes'
+import {
+  tellFollowedChange,
+  useFollowedChanges,
+} from '@/domains/sharing/followed-changes'
 import { useMomentWords } from '@/domains/sharing/composables/use-moment-words'
 import { checkFollowedTrip } from '@/domains/sharing/keep-following'
 import type { OpenProblem } from '@/domains/sharing/services/open-service'
@@ -67,7 +70,10 @@ const isChecking = ref(false)
 const answer = ref('')
 
 const read = async () => {
+  const wasHere = followed.value !== null
   followed.value = await new FollowedTripRepository(props.db).find(props.tripId)
+  // Another window took the trip away, and the page around this bar still shows it.
+  if (wasHere && !followed.value) tellFollowedChange(props.tripId, 'removed')
 }
 
 async function checkNow(): Promise<void> {
