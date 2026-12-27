@@ -6,6 +6,7 @@ on:
       - main
       - release
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 # A new push replaces the run of the version before it.
 concurrency:
@@ -15,6 +16,8 @@ concurrency:
 jobs:
   test-e2e:
     name: Playwright
+    # A draft runs only the quick checks. These tests start when it is ready.
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -47,6 +50,8 @@ jobs:
 
   test-firefox:
     name: Playwright in Firefox
+    # A draft runs only the quick checks. These tests start when it is ready.
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
