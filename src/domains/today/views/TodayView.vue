@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { phoneTimeZone } from '@/shared/clock'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import NextStop from '../components/NextStop.vue'
+import SmallMap from '../components/SmallMap.vue'
 import StopList from '../components/StopList.vue'
 import StopSheet from '../components/StopSheet.vue'
 import TodaySheet from '../components/TodaySheet.vue'
@@ -77,12 +78,18 @@ const notesOpen = ref(false)
         @open-notes="notesOpen = true"
       />
       <RouterLink
-        v-else
+        v-if="!screen.next"
         class="today-link"
         :to="{ name: 'trip-detail', params: { slug } }"
       >
         See the whole trip
       </RouterLink>
+      <SmallMap
+        v-if="screen.next"
+        :next="screen.next"
+        :current="screen.current[0]?.stop"
+        :slug="slug"
+      />
       <StopList
         v-for="list in screen.lists"
         :key="list.title"

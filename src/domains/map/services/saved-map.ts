@@ -36,6 +36,15 @@ const prefix = (trip: string) => 'tabiki-map-' + encodeURIComponent(trip) + ':'
 const localKey = (key: string) => new URL('/__map/' + key, location.origin).href
 const positive = (value: number) => Number.isSafeInteger(value) && value > 0
 
+/** Reads only the list of the saved tiles. `restoreMap` also checks the tiles. */
+export function savedMapOf(trip: string): SavedMap | null {
+  try {
+    return current(trip)
+  } catch {
+    return null
+  }
+}
+
 function current(trip: string): SavedMap | null {
   const data = localStorage.getItem(storageKey(trip))
   if (!data) return null
