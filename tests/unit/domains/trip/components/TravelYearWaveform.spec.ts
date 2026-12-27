@@ -80,13 +80,12 @@ describe('TravelYearWaveform', () => {
     expect(last.endYear).toBe(thisYear)
   })
 
-  it('wavePath returns empty string when trips prop is empty', () => {
+  it('an empty index has no year links', () => {
     const wrapper = mountWaveform({ trips: [] })
-    const path = wrapper.find('.waveform__svg path')
-    expect(path.attributes('d')).toBe('')
+    expect(wrapper.findAll('.waveform__label')).toHaveLength(0)
   })
 
-  it('wavePath returns non-empty SVG path when trips span multiple months', async () => {
+  it('a year link points to the first trip of that year', async () => {
     const thisYear = new Date().getFullYear()
     const trips = [
       makeTrip({
@@ -106,11 +105,10 @@ describe('TravelYearWaveform', () => {
       .find((b) => b.text() === 'All years')
     await allTimeBtn!.trigger('click')
     await nextTick()
-    const path = wrapper.find('.waveform__svg path')
-    const d = path.attributes('d') ?? ''
-    expect(d).toContain('M')
-    expect(d).toContain('L')
-    expect(d.length).toBeGreaterThan(10)
+    const year = wrapper.get('.waveform__label')
+    expect(year.text()).toBe(String(thisYear))
+    await year.trigger('click')
+    expect(wrapper.emitted('reveal')).toEqual([['t1']])
   })
 
   it('yearLabels contains expected year values within the window', async () => {

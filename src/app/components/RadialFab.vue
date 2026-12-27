@@ -113,13 +113,14 @@ defineExpose({ close, focus })
     <button
       ref="trigger"
       type="button"
-      class="paper-button radial-fab__button"
-      data-kind="primary"
+      class="paper-button radial-fab__button tab-action"
+      :data-kind="open ? 'primary' : 'quiet'"
       :aria-label="open ? 'Close menu' : 'New trip or import'"
       :aria-expanded="open"
       @click="toggle"
     >
       <FieldIcon :name="open ? 'close' : 'add'" />
+      <span v-if="!open">Add</span>
     </button>
   </div>
 </template>
@@ -127,12 +128,6 @@ defineExpose({ close, focus })
 <style scoped>
 .radial-fab {
   display: contents;
-}
-
-.radial-fab__button {
-  place-self: center;
-  width: var(--paper-hit);
-  height: var(--paper-hit);
 }
 
 .radial-fab__radial {
