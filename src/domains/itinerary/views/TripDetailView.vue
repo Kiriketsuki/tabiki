@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { whenWords } from '@/domains/booking/services/ticket-words'
 import { plainReason } from '@/domains/trip-data/services/plain-error'
 import { storageAdvice } from '@/shared/db/storage-full'
 import { prefersReducedMotion } from '@/shared/motion'
@@ -550,11 +551,12 @@ const bookingRows = computed<SheetBookingRow[]>(() =>
     id: b.id,
     type: b.type,
     title: b.name,
-    meta: b.provider ?? b.confirmation_code ?? undefined,
+    meta: b.provider,
+    code: b.confirmation_code,
     amount: b.cost_amount ?? 0,
     currency: b.cost_currency ?? displayCurrency.value,
     status: b.status,
-    dateLabel: b.date_start ?? undefined,
+    dateLabel: whenWords(b),
   })),
 )
 

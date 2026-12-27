@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton, PaperSheet, PaperTag } from '@/shared/ui/paper'
-import { dayWords } from '@/shared/date-words'
 import { toCurrencyCode } from '@/shared/currency-options'
 import type { BookingStatus } from '@/domains/booking/models/booking-types'
 import {
@@ -16,6 +15,8 @@ export interface SheetBookingRow {
   type: string
   title: string
   meta?: string
+  /** A shared trip without codes leaves this out. */
+  code?: string
   amount: number
   currency: string
   status: BookingStatus
@@ -99,11 +100,6 @@ function totalText(rows: ReadonlyArray<SheetBookingRow>): string {
   return [...sums].map(([code, sum]) => formatMoney(sum, code)).join(' + ')
 }
 
-/** `2027-05-10T10:00` as "Mon 10 May". Other text stays as it is. */
-function dateText(label: string): string {
-  return /^\d{4}-\d{2}-\d{2}/.test(label) ? dayWords(label.slice(0, 10)) : label
-}
-
 /** Shows the cents only when there are some. */
 function formatMoney(value: number, ccy: string): string {
   // A sum such as 0.3 - 0.1 - 0.2 is not exactly zero.
@@ -124,24 +120,20 @@ function formatMoney(value: number, ccy: string): string {
   <section aria-label="Bookings">
     <PaperSheet class="bookings-tab">
       <header class="bookings-tab__head">
-        <div>
-          <h2>Bookings</h2>
-          <small>{{ countText(bookings.length, 'booking', 'bookings') }}</small>
-        </div>
-        <div v-if="showCosts" class="bookings-tab__total">
-          <small>Total</small>
-          <strong class="bookings-tab__total-amount">{{ total }}</strong>
-        </div>
+        <p>
+          {{ countText(bookings.length, 'booking', 'bookings')
+          }}<template v-if="showCosts"
+            >, <strong class="bookings-tab__total-amount">{{ total }}</strong>
+          </template>
+        </p>
+        <PaperButton
+          v-if="!readOnly"
+          aria-label="Add booking"
+          @click="emit('openBooking', 'new')"
+        >
+          <FieldIcon name="add" /> Add
+        </PaperButton>
       </header>
-
-      <PaperButton
-        v-if="!readOnly"
-        kind="primary"
-        class="bookings-tab__add"
-        @click="emit('openBooking', 'new')"
-      >
-        <FieldIcon name="add" /> Add booking
-      </PaperButton>
 
       <p v-if="!bookings.length" class="bookings-tab__empty">
         <FieldIcon name="empty" />
@@ -168,9 +160,9 @@ function formatMoney(value: number, ccy: string): string {
             >
               <span class="bookings-tab__row-body">
                 <strong>{{ row.title }}</strong>
-                <small v-if="row.dateLabel || row.meta">
+                <small v-if="row.dateLabel || row.meta || row.code">
                   {{
-                    [row.dateLabel && dateText(row.dateLabel), row.meta]
+                    [row.dateLabel, row.meta, row.code]
                       .filter(Boolean)
                       .join(' · ')
                   }}
@@ -215,19 +207,7 @@ function formatMoney(value: number, ccy: string): string {
 
 .bookings-tab__head {
   flex-wrap: wrap;
-  align-items: flex-end;
-}
-
-h2 {
-  color: inherit;
-  font: var(--paper-title);
-}
-
-.bookings-tab__total {
-  display: grid;
-  justify-items: end;
-  margin-inline-start: auto;
-  text-align: end;
+  align-items: center;
 }
 
 .bookings-tab__empty {
@@ -262,6 +242,11 @@ ul {
   border-color: var(--paper-rule);
   padding-block: var(--paper-gap);
   cursor: pointer;
+}
+
+/* The dotted line of the next group closes the last row. */
+li:last-child > .bookings-tab__row {
+  border-block-end: 0;
 }
 
 .bookings-tab__row-body,
