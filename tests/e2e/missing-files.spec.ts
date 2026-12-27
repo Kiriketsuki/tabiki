@@ -44,7 +44,9 @@ test.describe('Tickets that are not on this device', () => {
     await readMessage(page)
 
     await uploadSample(page, addTickets)
-    await page.getByRole('button', { name: /apply merge|save this trip/i }).tap()
+    await page
+      .getByRole('button', { name: /apply merge|save this trip/i })
+      .tap()
     await readMessage(page)
   })
 
