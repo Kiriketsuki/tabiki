@@ -1,5 +1,7 @@
 import type { ISqliteAdapter, SqliteReader } from '@/shared/db/SqliteAdapter'
 import type { AttachmentService } from '@/domains/booking/services/AttachmentService'
+import { PlanSnapshotRepository } from '@/domains/today/repositories/PlanSnapshotRepository'
+import { BackupError } from '../adapters/backup-archive'
 import {
   BackupRepository,
   type TripBackup,
@@ -45,6 +47,18 @@ export async function readState(
   return { trip, files: hashes }
 }
 
+const pathsOf = ({ booking_attachments }: TripBackup): string =>
+  booking_attachments
+    .map(({ id, file_path, thumbnail_path }) =>
+      JSON.stringify([id, file_path, thumbnail_path]),
+    )
+    .sort()
+    .join()
+
+/** The comparison leaves out the paths. A new path here holds a replaced file. */
+const hasSamePaths = (seen: TripBackup, now: TripBackup): boolean =>
+  pathsOf(seen) === pathsOf(now)
+
 /**
  * Tells if a person changed the rows of a trip. Each edit of a person sets a new
  * date, see migration 11. A write of the app itself keeps the date, such as the
@@ -52,11 +66,30 @@ export async function readState(
  * a new date. Neither of the two needs a second question.
  */
 const isEdited = (seen: TripBackup, now: TripBackup): boolean =>
-  seen.trip.updated_at !== now.trip.updated_at && !hasSameContent(seen, now)
+  seen.trip.updated_at !== now.trip.updated_at &&
+  !(hasSameContent(seen, now) && hasSamePaths(seen, now))
 
 export const isSameState = (seen: TripState, now: TripState): boolean =>
   !isEdited(seen.trip, now.trip) &&
   [...seen.files].every(([path, hash]) => now.files.get(path) === hash)
+
+/**
+ * A test day keeps the real plan outside the trip, and no backup holds it. A restore
+ * deletes it, so the person must end the test day first.
+ */
+export async function requireNoTestDay(
+  reader: SqliteReader,
+  trips: Iterable<TripBackup>,
+): Promise<void> {
+  const plans = new PlanSnapshotRepository(reader as ISqliteAdapter)
+  const open = new Set(await plans.tripsWith('test'))
+  for (const { trip } of trips) {
+    if (open.has(trip.id))
+      throw new BackupError(
+        `A test day of ${trip.name} is open, so Tabiki restored nothing. End the test day or choose which plan to keep. Then restore the backup again.`,
+      )
+  }
+}
 
 /**
  * Compares the rows again inside the transaction that replaces the trips. No other
@@ -79,4 +112,8 @@ export const requireSameTrips =
       })
     if (!isSame)
       throw new TripChangedError('A trip changed during the restore.')
+    await requireNoTestDay(
+      reader,
+      [...seen.values()].map(({ trip }) => trip),
+    )
   }

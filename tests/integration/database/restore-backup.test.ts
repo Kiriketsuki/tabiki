@@ -7,6 +7,8 @@ import type {
 import { ItemRepository } from '@/domains/itinerary/repositories/ItemRepository'
 import { RouteRepository } from '@/domains/route/repositories/RouteRepository'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
+import { PlanSnapshotRepository } from '@/domains/today/repositories/PlanSnapshotRepository'
+import { TestPlanService } from '@/domains/today/services/TestPlanService'
 import type { RestoreQuestion } from '@/domains/trip-data/services/backup-comparison'
 import { BackupService } from '@/domains/trip-data/services/backup-service'
 import {
@@ -216,6 +218,17 @@ describe('A trip that another window changes during the question', () => {
       'ticket.pdf',
     ],
     [
+      'a ticket that got a new file at a new path',
+      async () => {
+        files.set('sample-flight-out/other.pdf', new Blob(['new content']))
+        await second.execute(
+          `UPDATE booking_attachments SET file_path = 'sample-flight-out/other.pdf'
+           WHERE file_path = '${TICKET}'`,
+        )
+      },
+      'ticket.pdf',
+    ],
+    [
       'the budget',
       run(`UPDATE budget_plans SET total_amount = 77 WHERE id = 'plan'`),
       'Device: SGD 77 · Backup: SGD 2,500',
@@ -293,6 +306,77 @@ describe('A trip that another window changes during the question', () => {
     const after = await app.tables()
     if (name !== 'another trip') expect(after['items']).toEqual(saved['items'])
     expect(after['bookings']).toEqual(saved['bookings'])
+  })
+
+  it('loses no change that comes between two reads of the trip', async () => {
+    const execute = app.db.execute.bind(app.db)
+    let isChanged = false
+    vi.spyOn(app.db, 'execute').mockImplementation(async (sql, params) => {
+      const rows = await execute(sql, params)
+      if (!isChanged && sql.includes('booking_budget_overrides')) {
+        isChanged = true
+        await second.execute(
+          `UPDATE booking_budget_overrides SET excluded = 1 - excluded
+           WHERE booking_id = 'sample-flight-out'`,
+        )
+      }
+      return rows
+    })
+    const { questions, changed, result } = await restoreWhile(() => undefined)
+
+    expect(isChanged).toBe(true)
+    expect(questions).toHaveLength(2)
+    expect(result).toBe(0)
+    expect(await app.tables()).toEqual(changed)
+  })
+
+  describe('with a test day', () => {
+    const STOPPED = 'A test day of Edited is open, so Tabiki restored nothing.'
+    const moveTo = (time: string) =>
+      second.execute(
+        `UPDATE items SET time_start = '${time}' WHERE id = 'arrive-lisbon'`,
+      )
+    const timeNow = async () =>
+      (await new ItemRepository(second).findById('arrive-lisbon'))?.time_start
+    const testDay = () =>
+      new TestPlanService(new PlanSnapshotRepository(second))
+    const start = () => testDay().start(TRIP, 'Edited', '2027-05-10')
+
+    it('stops before the write when the test day starts during the question', async () => {
+      const before = (await timeNow()) ?? ''
+      // The trip looks the same again, and only the saved plan has the change.
+      const restore = restoreWhile(async () => {
+        await moveTo('05:55')
+        await start()
+        await moveTo(before)
+      })
+      await expect(restore).rejects.toThrow(STOPPED)
+
+      expect(await testDay().putBack(TRIP)).toBe('restored')
+      expect(await timeNow()).toBe('05:55')
+    })
+
+    it('asks nothing while a test day is open, and restores after its end', async () => {
+      await start()
+      await moveTo('05:55')
+      const ask = vi.fn(() => true)
+      await expect(backup.restore(archive, ask)).rejects.toThrow(STOPPED)
+      expect(ask).not.toHaveBeenCalled()
+      expect(await timeNow()).toBe('05:55')
+
+      await testDay().keepChanges(TRIP)
+      expect(await backup.restore(archive, ask)).toBe(1)
+    })
+
+    it('restores another trip and never touches the trip of the test day', async () => {
+      await new TripRepository(app.db).delete(OTHER_TRIP)
+      await backup.restore(archive, () => true)
+      await start()
+      await new TripRepository(app.db).delete(OTHER_TRIP)
+
+      expect(await backup.restore(archive, () => false)).toBe(1)
+      expect(await testDay().saved(TRIP)).toBeDefined()
+    })
   })
 
   it('brings the trip back when the other window deleted it', async () => {

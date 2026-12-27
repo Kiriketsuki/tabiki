@@ -18,6 +18,7 @@ import { replacementQuestion, type RestoreQuestion } from './backup-comparison'
 import {
   isSameState,
   readState,
+  requireNoTestDay,
   requireSameTrips,
   TripChangedError,
   type TripState,
@@ -162,6 +163,10 @@ export class BackupService {
       )
       if (question) conflicts.push({ id, state, question, isRepeat: !!seen })
     }
+    await requireNoTestDay(
+      this.db,
+      conflicts.map(({ state }) => state.trip),
+    )
     for (const [index, conflict] of conflicts.entries()) {
       const { id, state, question, isRepeat } = conflict
       const isAgreed = await confirm({
