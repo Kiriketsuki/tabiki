@@ -3,6 +3,7 @@ import { createPinia } from 'pinia'
 import App from './app/App.vue'
 import { router } from './app/router'
 import { announceBoot } from './app/boot-announcer'
+import { loadPagesEarly, watchPageFiles } from './app/page-files'
 import { openOnToday } from '@/domains/today/open-on-today'
 import { useThemeStore } from '@/shared/theme/useThemeStore'
 import {
@@ -65,6 +66,7 @@ async function bootstrap(): Promise<void> {
   app.use(pinia)
   // The store sets the colours when it starts, so start it before the first page.
   useThemeStore(pinia)
+  watchPageFiles(router)
   app.use(router)
   const stopAnnouncing = announceBoot()
 
@@ -81,6 +83,7 @@ async function bootstrap(): Promise<void> {
 
   stopAnnouncing()
   app.mount('#app')
+  loadPagesEarly(router)
 }
 
 void bootstrap()

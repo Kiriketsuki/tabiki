@@ -1,0 +1,125 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter, type Router } from 'vue-router'
+import { loadPagesEarly, pageState, watchPageFiles } from '../page-files'
+
+const HOME = { template: '<p>home</p>' }
+
+function missingFile(): Promise<never> {
+  // The build reports each missing file with this event before it throws.
+  const error = new Error('Failed to fetch dynamically imported module')
+  window.dispatchEvent(
+    Object.assign(new Event('vite:preloadError'), { payload: error }),
+  )
+  return Promise.reject(error)
+}
+
+function routerWith(page: () => Promise<typeof HOME>): Router {
+  return createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', component: HOME },
+      { path: '/import', component: page },
+    ],
+  })
+}
+
+async function start(router: Router): Promise<ReturnType<typeof vi.fn>> {
+  const load = vi.fn()
+  watchPageFiles(router, load)
+  await router.push('/')
+  return load
+}
+
+const open = (router: Router): Promise<unknown> =>
+  router.push('/import').catch(() => undefined)
+
+describe('page files', () => {
+  beforeEach(() => {
+    sessionStorage.clear()
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(null, { status: 200 }))),
+    )
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('loads a missing page again, but only once', async () => {
+    const router = routerWith(missingFile)
+    const load = await start(router)
+
+    await open(router)
+    await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(1))
+
+    await open(router)
+    await vi.waitFor(() => expect(pageState.value).toBe('missing'))
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['the server gives no answer', () => Promise.reject(new Error('offline'))],
+    [
+      'the server has no such page',
+      () => Promise.resolve(new Response(null, { status: 503 })),
+    ],
+  ])('keeps the app open when %s', async (_case, answer) => {
+    vi.stubGlobal('fetch', vi.fn(answer))
+    const router = routerWith(missingFile)
+    const load = await start(router)
+
+    await open(router)
+    await vi.waitFor(() => expect(pageState.value).toBe('missing'))
+    expect(load).not.toHaveBeenCalled()
+  })
+
+  it('does not load again when the storage of the browser is closed', async () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError')
+    })
+    const router = routerWith(missingFile)
+    const load = await start(router)
+
+    await open(router)
+    await vi.waitFor(() => expect(pageState.value).toBe('missing'))
+    expect(load).not.toHaveBeenCalled()
+  })
+
+  it('does not load again after an error in the code of a page', async () => {
+    const router = routerWith(() => Promise.reject(new Error('a fault')))
+    const load = await start(router)
+
+    await open(router)
+    await Promise.resolve()
+    expect(load).not.toHaveBeenCalled()
+    expect(pageState.value).toBe('ready')
+  })
+
+  it('takes the message away when a page opens', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new Error('offline'))),
+    )
+    const router = routerWith(missingFile)
+    await start(router)
+    await open(router)
+    await vi.waitFor(() => expect(pageState.value).toBe('missing'))
+
+    await router.push('/?again')
+    expect(pageState.value).toBe('ready')
+  })
+
+  it('loads each page file soon after the start', async () => {
+    vi.useFakeTimers()
+    const page = vi.fn(() => Promise.resolve(HOME))
+    loadPagesEarly(routerWith(page))
+    expect(page).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(page).toHaveBeenCalledTimes(1)
+  })
+})
