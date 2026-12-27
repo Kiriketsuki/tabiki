@@ -11,7 +11,12 @@ const SESSION = { plannerId: 'planner', refreshToken: 'refresh-1' }
 const STOP = { version: 2, state: 'stopped' } as const
 const HOUR_MS = 3_600_000
 
-const answer = (status: number, body: unknown = {}): Response =>
+const HOTEL_PAGE = '<html>Sign in to the hotel network</html>'
+
+const answer = (
+  status: number,
+  body: unknown = status === 200 ? {} : { error: { code: status } },
+): Response =>
   new Response(typeof body === 'string' ? body : JSON.stringify(body), {
     status,
   })
@@ -22,6 +27,24 @@ const token = (id: string, refresh = SESSION.refreshToken): Response =>
     id_token: id,
     refresh_token: refresh,
     expires_in: '3600',
+  })
+
+const head = (version: number, state: string): Response =>
+  answer(200, {
+    name: 'share',
+    fields: {
+      v: { integerValue: String(version) },
+      state: { stringValue: state },
+    },
+  })
+
+const stored = (version: number, bytes: number[]): Response =>
+  answer(200, {
+    fields: {
+      v: { integerValue: String(version) },
+      state: { stringValue: 'live' },
+      body: { bytesValue: Buffer.from(bytes).toString('base64') },
+    },
   })
 
 function setup(...answers: (Response | Error)[]) {
@@ -125,12 +148,12 @@ describe('FirebaseShareStore', () => {
     it.each([
       [
         400,
-        { error: { message: 'INVALID_LOGIN_CREDENTIALS' } },
+        { error: { code: 400, message: 'INVALID_LOGIN_CREDENTIALS' } },
         'wrong-password',
       ],
       [
         400,
-        { error: { message: 'TOO_MANY_ATTEMPTS_TRY_LATER : wait' } },
+        { error: { code: 400, message: 'TOO_MANY_ATTEMPTS_TRY_LATER : wait' } },
         'unavailable',
       ],
       [400, 'no JSON', 'unavailable'],
@@ -160,10 +183,10 @@ describe('FirebaseShareStore', () => {
     it('uses one token for an hour and then gets a new one', async () => {
       const { store, clock, bearer, urls } = setup(
         token('id-1'),
-        answer(200),
-        answer(200),
+        head(2, 'stopped'),
+        head(2, 'stopped'),
         token('id-2'),
-        answer(200),
+        head(2, 'stopped'),
       )
       await store.put(SESSION, ID, STOP)
       await store.put(SESSION, ID, STOP)
@@ -180,8 +203,8 @@ describe('FirebaseShareStore', () => {
     it('returns the new session when the server changes it', async () => {
       const { store } = setup(
         token('id-1', 'refresh-2'),
-        answer(200),
-        answer(200),
+        head(2, 'stopped'),
+        head(2, 'stopped'),
       )
       const next = await store.put(SESSION, ID, STOP)
       expect(next).toEqual({ plannerId: 'planner', refreshToken: 'refresh-2' })
@@ -191,9 +214,9 @@ describe('FirebaseShareStore', () => {
     it('does not use the token of another planner', async () => {
       const { store, bearer } = setup(
         token('id-1'),
-        answer(200),
+        head(2, 'stopped'),
         token('id-2', 'other'),
-        answer(200),
+        head(2, 'stopped'),
       )
       await store.put(SESSION, ID, STOP)
       await store.put({ plannerId: 'b', refreshToken: 'other' }, ID, STOP)
@@ -205,7 +228,6 @@ describe('FirebaseShareStore', () => {
       [403, 'refused'],
       [409, 'refused'],
       [429, 'unavailable'],
-      [500, 'unavailable'],
     ])('turns the status %i into a reason', async (status, reason) => {
       const { store } = setup(token('id-1'), answer(status))
       expect(await reasonOf(store.put(SESSION, ID, STOP))).toBe(reason)
@@ -216,7 +238,7 @@ describe('FirebaseShareStore', () => {
         token('id-1'),
         answer(401),
         token('id-2'),
-        answer(200),
+        head(2, 'stopped'),
       )
       await reasonOf(store.put(SESSION, ID, STOP))
       await store.put(SESSION, ID, STOP)
@@ -239,5 +261,82 @@ describe('FirebaseShareStore', () => {
       expect(await reasonOf(work)).toBe('too-large')
       expect(fetchImpl).not.toHaveBeenCalled()
     })
+
+    // A write counts only when the server repeats the version and the state.
+    describe('with an answer that does not confirm the write', () => {
+      const BYTES = [1, 2, 3]
+      const LIVE = {
+        version: 2,
+        state: 'live',
+        body: new Uint8Array(BYTES),
+      } as const
+      const bad: [string, () => Response | Error][] = [
+        ['the page of a hotel network', () => answer(200, HOTEL_PAGE)],
+        ['an empty answer', () => answer(200, '')],
+        ['an empty document', () => answer(200)],
+        ['another version', () => head(3, 'live')],
+        ['the state that the share had before', () => head(1, 'live')],
+        ['a lost answer', () => new TypeError('Failed to fetch')],
+        ['a server error', () => answer(503)],
+        ['a hotel page with an error', () => answer(403, HOTEL_PAGE)],
+      ]
+
+      it.each(bad)('does not stop or publish after %s', async (_, first) => {
+        const stop = setup(token('id-1'), first(), head(1, 'live'))
+        expect(await reasonOf(stop.store.put(SESSION, ID, STOP))).toBe(
+          'unconfirmed',
+        )
+        const publish = setup(token('id-1'), first(), stored(1, [9]))
+        expect(await reasonOf(publish.store.put(SESSION, ID, LIVE))).toBe(
+          'unconfirmed',
+        )
+      })
+
+      it.each(bad)(
+        'asks the server and finds the write after %s',
+        async (_, first) => {
+          const stop = setup(token('id-1'), first(), head(2, 'stopped'))
+          expect(await stop.store.put(SESSION, ID, STOP)).toEqual(SESSION)
+          const publish = setup(token('id-1'), first(), stored(2, BYTES))
+          expect(await publish.store.put(SESSION, ID, LIVE)).toEqual(SESSION)
+        },
+      )
+
+      it('does not take the version of another phone for its own', async () => {
+        const { store } = setup(token('id-1'), answer(503), stored(2, [9]))
+        expect(await reasonOf(store.put(SESSION, ID, LIVE))).toBe('unconfirmed')
+      })
+
+      it('does not trust a hotel page that answers each request', async () => {
+        const { store } = setup(
+          token('id-1'),
+          answer(200, HOTEL_PAGE),
+          answer(200, HOTEL_PAGE),
+        )
+        expect(await reasonOf(store.put(SESSION, ID, STOP))).toBe('unconfirmed')
+      })
+
+      it('says when the signal is gone', async () => {
+        const { store } = setup(
+          token('id-1'),
+          new TypeError('Failed to fetch'),
+          new TypeError('Failed to fetch'),
+        )
+        expect(await reasonOf(store.put(SESSION, ID, STOP))).toBe('offline')
+      })
+    })
+  })
+
+  it('does not take a hotel page for a missing share or a wrong sign-in', async () => {
+    const { store } = setup(
+      answer(404, HOTEL_PAGE),
+      answer(400, HOTEL_PAGE),
+      answer(400, HOTEL_PAGE),
+    )
+    expect(await reasonOf(store.check(ID))).toBe('unavailable')
+    expect(await reasonOf(store.put(SESSION, ID, STOP))).toBe('unavailable')
+    expect(await reasonOf(store.signIn('a@example.com', 'x'))).toBe(
+      'unavailable',
+    )
   })
 })

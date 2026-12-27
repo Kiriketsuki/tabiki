@@ -28,13 +28,25 @@ interface IdToken {
 
 type Json = Readonly<Record<string, unknown>>
 
+interface Answer {
+  readonly status: number
+  readonly data: Json
+}
+
 // One share can have 1.2 MB as text, and a phone abroad can be slow.
 const TIMEOUT_MS = 60_000
 // A token must live longer than the request that uses it.
 const TOKEN_MARGIN_MS = 2 * TIMEOUT_MS
 
+// The network answered and not the server, such as the sign-in page of a hotel.
+const NOT_THE_SERVER = 0
+
 const WRONG_PASSWORD =
   /^(INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD|EMAIL_NOT_FOUND|INVALID_EMAIL|MISSING_PASSWORD)/
+
+const LOST_ANSWER: Answer = { status: NOT_THE_SERVER, data: {} }
+
+const HEAD_MASK = 'mask.fieldPaths=v&mask.fieldPaths=state'
 
 const isObject = (value: unknown): value is Json =>
   typeof value === 'object' && value !== null
@@ -64,6 +76,15 @@ function readHead(fields: Json): ShareHead {
     throw new ShareStoreError('unavailable')
   }
   return { version, state }
+}
+
+function isHeadOf({ version, state }: Share, fields: unknown): boolean {
+  try {
+    const head = readHead(asObject(fields))
+    return head.version === version && head.state === state
+  } catch {
+    return false
+  }
 }
 
 function readShare(fields: Json): Share {
@@ -128,9 +149,7 @@ export class FirebaseShareStore implements ShareStore {
   }
 
   async check(shareId: string): Promise<ShareHead | null> {
-    const fields = await this.#read(
-      `${shareId}?mask.fieldPaths=v&mask.fieldPaths=state`,
-    )
+    const fields = await this.#read(`${shareId}?${HEAD_MASK}`)
     return fields && readHead(fields)
   }
 
@@ -148,21 +167,47 @@ export class FirebaseShareStore implements ShareStore {
       throw new ShareStoreError('too-large')
     }
     const next = await this.#refresh(session)
-    // With no field mask, Firestore replaces the whole document.
-    const { status } = await this.#send(
-      `${this.#sharesUrl}/${shareId}`,
+    // With no update mask, Firestore replaces the whole document. The other mask
+    // keeps the body out of the answer.
+    const url = `${this.#sharesUrl}/${shareId}?${HEAD_MASK}`
+    const { status, data } = await this.#send(
+      url,
       { fields: writeShare(next.plannerId, share) },
       { method: 'PATCH', idToken: this.#idToken?.value },
-    )
-    if (status === 200) return next
+    ).catch(() => LOST_ANSWER)
+    if (status === 200 && isHeadOf(share, data['fields'])) return next
     if (status === 401) {
       this.#idToken = null
       throw new ShareStoreError('sign-in-needed')
     }
     // 409 means that another phone published at the same moment.
-    throw new ShareStoreError(
-      status === 403 || status === 409 ? 'refused' : 'unavailable',
-    )
+    if (status === 403 || status === 409) throw new ShareStoreError('refused')
+    if (status >= 400 && status < 500) throw new ShareStoreError('unavailable')
+    // Nobody knows now if the write arrived, so the server must say it.
+    if (await this.#holds(shareId, share)) return next
+    throw new ShareStoreError('unconfirmed')
+  }
+
+  /** Reads the share again. A lost signal gives the reason `offline`. */
+  async #holds(shareId: string, share: Share): Promise<boolean> {
+    try {
+      if (share.state === 'stopped') {
+        const head = await this.check(shareId)
+        return head?.state === 'stopped' && head.version === share.version
+      }
+      const stored = await this.get(shareId)
+      // Another phone can have published the same version with other bytes.
+      return (
+        stored?.state === 'live' &&
+        stored.version === share.version &&
+        toBase64(stored.body) === toBase64(share.body)
+      )
+    } catch (error) {
+      if (error instanceof ShareStoreError && error.reason === 'offline') {
+        throw error
+      }
+      return false
+    }
   }
 
   async #read(path: string): Promise<Json | null> {
@@ -212,7 +257,7 @@ export class FirebaseShareStore implements ShareStore {
     url: string,
     body?: Json,
     { method = 'POST', idToken }: { method?: string; idToken?: string } = {},
-  ): Promise<{ readonly status: number; readonly data: Json }> {
+  ): Promise<Answer> {
     const request: RequestInit = {
       // A saved answer would hide a new version.
       cache: 'no-store',
@@ -231,7 +276,11 @@ export class FirebaseShareStore implements ShareStore {
     try {
       const response = await this.#fetch(url, request)
       const answer = await response.text()
-      return { status: response.status, data: parse(answer) }
+      const data = parse(answer)
+      // Google repeats the status in each error. Any other page does not.
+      const isServer =
+        response.ok || asObject(data['error'])['code'] === response.status
+      return { status: isServer ? response.status : NOT_THE_SERVER, data }
     } catch {
       throw new ShareStoreError('offline')
     }

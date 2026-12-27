@@ -30,6 +30,7 @@ export interface PlannerSession {
 export type ShareStoreReason =
   | 'offline'
   | 'unavailable'
+  | 'unconfirmed'
   | 'refused'
   | 'wrong-password'
   | 'sign-in-needed'
@@ -38,6 +39,8 @@ export type ShareStoreReason =
 const MESSAGES: Readonly<Record<ShareStoreReason, string>> = {
   offline: 'Tabiki cannot reach the server. Check the signal and try again.',
   unavailable: 'The server cannot answer now. Try again later.',
+  unconfirmed:
+    'The server did not confirm this change. The group can still see the old version.',
   refused: 'The server refused this change.',
   'wrong-password': 'The email address or the password is wrong.',
   'sign-in-needed': 'Sign in again to publish.',
@@ -64,6 +67,10 @@ export interface ShareStore {
   /**
    * Replaces the whole share or changes nothing. The version must be exactly one
    * higher than the stored one. Returns the session to keep.
+   *
+   * Returns only after the server confirms the new version. After `offline` and
+   * `unconfirmed`, the server can have the old or the new version. The change then
+   * stays pending, and a stop must not show as done.
    */
   put(
     session: PlannerSession,
