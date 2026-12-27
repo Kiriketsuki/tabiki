@@ -26,13 +26,13 @@ async function waitForServer(timeoutMs = 30_000): Promise<void> {
 }
 
 function startPreview(): ChildProcess {
-  const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
+  // Node runs the Vite script itself. It refuses to start `npm.cmd` without a
+  // shell on Windows.
   return spawn(
-    npm,
+    process.execPath,
     [
-      'run',
+      resolve('node_modules/vite/bin/vite.js'),
       'preview',
-      '--',
       '--host',
       '127.0.0.1',
       '--port',
@@ -43,6 +43,7 @@ function startPreview(): ChildProcess {
       detached: process.platform !== 'win32',
       env: process.env,
       stdio: 'inherit',
+      windowsHide: true,
     },
   )
 }
@@ -53,6 +54,7 @@ function stopPreview(preview: ChildProcess | null): void {
   if (process.platform === 'win32') {
     spawn('taskkill', ['/pid', String(preview.pid), '/t', '/f'], {
       stdio: 'ignore',
+      windowsHide: true,
     })
     return
   }
