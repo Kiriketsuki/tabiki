@@ -10,10 +10,8 @@ import BookingCard from '@/domains/booking/components/BookingCard.vue'
 import BookingForm from '@/domains/booking/components/BookingForm.vue'
 import AttachmentList from '@/domains/booking/components/AttachmentList.vue'
 import AttachmentUpload from '@/domains/booking/components/AttachmentUpload.vue'
-import {
-  canSaveAttachments,
-  MAX_ATTACHMENT_BYTES,
-} from '@/domains/booking/services/AttachmentService'
+import { canSaveAttachments } from '@/domains/booking/services/attachment-store'
+import { MAX_ATTACHMENT_BYTES } from '@/domains/booking/services/AttachmentService'
 import type { BookingAttachmentKind } from '@/domains/booking/models/persisted'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'

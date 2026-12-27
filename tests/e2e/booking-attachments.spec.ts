@@ -55,7 +55,10 @@ test('save and open a 5 MB photo without createWritable and back up every file',
     readFileSync(await (await download).path()),
   )
   for (const [name, file] of files) {
-    expect(attachments.get(name)).toEqual(
+    const path = [...attachments.keys()].find((key) =>
+      key.endsWith(name.split('/')[1]),
+    )
+    expect(path && attachments.get(path)).toEqual(
       new Uint8Array(await file.arrayBuffer()),
     )
   }
@@ -72,10 +75,13 @@ test('a failed attachment write leaves the booking and its other files available
   await restore(page, await backup.create())
   await expect(page.getByText('ticket.pdf')).toBeVisible()
   await page.evaluate(() => {
-    Object.defineProperty(navigator.storage, 'getDirectory', {
-      value: () =>
-        Promise.reject(new DOMException('Storage full', 'QuotaExceededError')),
-    })
+    const add = IDBObjectStore.prototype.add
+    IDBObjectStore.prototype.add = function (...args) {
+      const request = add.apply(this, args)
+      if (this.transaction.db.name === 'tabiki-attachments')
+        this.transaction.abort()
+      return request
+    }
   })
   await page.locator('input[capture]').setInputFiles({
     name: 'failed.png',
@@ -89,13 +95,42 @@ test('a failed attachment write leaves the booking and its other files available
   await expect(page.getByText('failed.png')).toHaveCount(0)
 })
 
-test('a browser without workers warns before the file picker and keeps old documents', async ({
+test('a browser without write access warns before the picker and opens existing documents', async ({
   page,
 }) => {
+  // Older versions stored the sample ticket and its thumbnail in private files.
+  await page.addInitScript(() => {
+    const folder = {
+      getDirectoryHandle: () => Promise.resolve(folder),
+      getFileHandle: (name: string) =>
+        Promise.resolve({
+          getFile: () =>
+            Promise.resolve(
+              new File(
+                [
+                  name === 'ticket.pdf'
+                    ? new Uint8Array([0, 128, 255])
+                    : 'thumbnail',
+                ],
+                name,
+              ),
+            ),
+        }),
+    }
+    Object.defineProperty(navigator.storage, 'getDirectory', {
+      value: () => Promise.resolve(folder),
+    })
+  })
   const { backup } = await sampleDevice()
   await restore(page, await backup.create())
   await page.addInitScript(() => {
-    Reflect.deleteProperty(window, 'Worker')
+    const start = IDBDatabase.prototype.transaction
+    IDBDatabase.prototype.transaction = function (...args) {
+      if (this.name === 'tabiki-attachments' && args[1] === 'readwrite') {
+        throw new DOMException('Storage unavailable', 'InvalidStateError')
+      }
+      return start.apply(this, args)
+    }
   })
   await page.reload()
   await expect(
@@ -105,4 +140,9 @@ test('a browser without workers warns before the file picker and keeps old docum
   await expect(
     page.getByRole('link', { name: 'Download ticket.pdf' }),
   ).toBeVisible()
+  const download = page.waitForEvent('download')
+  await page.getByRole('link', { name: 'Download ticket.pdf' }).click()
+  expect(readFileSync(await (await download).path())).toEqual(
+    Buffer.from([0, 128, 255]),
+  )
 })
