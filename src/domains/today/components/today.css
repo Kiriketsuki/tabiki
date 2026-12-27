@@ -603,22 +603,22 @@
 }
 
 /* Chromium moves the text of its own list 4 pixels away from the label. */
-.today-list {
+.today-pick {
   display: grid;
   align-items: center;
 }
 
-.today-list > * {
+.today-pick > * {
   grid-area: 1 / 1;
 }
 
-.today-list select {
+.today-pick select {
   appearance: none;
   padding-inline-end: var(--paper-section);
   text-overflow: ellipsis;
 }
 
-.today-list svg {
+.today-pick svg {
   justify-self: end;
   width: var(--paper-section);
   height: var(--paper-section);

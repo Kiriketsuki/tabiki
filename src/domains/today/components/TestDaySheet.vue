@@ -80,7 +80,7 @@ function start(): void {
       </p>
       <template v-if="!shown">
         <label class="today-sheet__label" for="test-trip">Trip</label>
-        <span class="today-list">
+        <span class="today-pick">
           <select id="test-trip" v-model="tripId" class="today-field">
             <option v-for="{ id, name } in trips" :key="id" :value="id">
               {{ name }}
@@ -100,7 +100,7 @@ function start(): void {
       </button>
 
       <label class="today-sheet__label" for="test-day">Day</label>
-      <span class="today-list">
+      <span class="today-pick">
         <select id="test-day" v-model="date" class="today-field">
           <option v-for="{ value, text } in days" :key="value" :value="value">
             {{ text }}
