@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isPoint, pointOf } from '@/shared/point'
 import { cameraDuration } from '@/shared/motion'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import {
@@ -84,6 +85,8 @@ const props = withDefaults(
     showFirstRunOverlay?: boolean
     /** The stop that opens by itself, such as after a tap on the Today map. */
     focusItemId?: string | null
+    /** The day that the map shows first, such as today on a travel day. */
+    openDayId?: string | null
   }>(),
   {
     tripId: null,
@@ -98,6 +101,7 @@ const props = withDefaults(
     guidedDropEnabled: false,
     showFirstRunOverlay: false,
     focusItemId: null,
+    openDayId: null,
   },
 )
 
@@ -136,29 +140,28 @@ const pinStore = usePinStore()
 const db = inject(DB_KEY, null)
 
 const tripKey = computed(() => props.tripId ?? context.trip?.slug ?? null)
+function coordinatesOf(dayId?: string): [number, number][] {
+  return context.items.flatMap(({ day_id, location }) => {
+    const isWanted = dayId === undefined || day_id === dayId
+    return isWanted && isPoint(location) ? [[location.lng, location.lat]] : []
+  })
+}
+
+/** A day without a place would open an empty map, so it does not count. */
+const dayOnOpen = ref<string | null>(null)
 const fitCoordinates = computed<readonly [number, number][]>(() => {
+  if (dayOnOpen.value) return coordinatesOf(dayOnOpen.value)
+
   const coordinates: [number, number][] = []
   const destinations =
     props.destinations.length > 0 ? props.destinations : context.destinations
 
   for (const destination of destinations) {
-    if (Number.isFinite(destination.lng) && Number.isFinite(destination.lat)) {
+    if (isPoint(destination))
       coordinates.push([destination.lng, destination.lat])
-    }
   }
 
-  for (const item of context.items) {
-    if (
-      item.location?.lng != null &&
-      item.location?.lat != null &&
-      Number.isFinite(item.location.lng) &&
-      Number.isFinite(item.location.lat)
-    ) {
-      coordinates.push([item.location.lng, item.location.lat])
-    }
-  }
-
-  return coordinates
+  return [...coordinates, ...coordinatesOf()]
 })
 
 const cardAreaRef = ref<HTMLElement | null>(null)
@@ -194,12 +197,11 @@ const mapCenter = computed<{ lat: number; lng: number } | null>(() => {
 
 const poiResultRows = computed(() =>
   visiblePoiPins.value.map((pin) => {
-    const lat = pin.location.lat ?? 0
-    const lng = pin.location.lng ?? 0
+    const { lat, lng } = pin.location
     const center = mapCenter.value
     const distance =
-      center && pin.location.lat != null && pin.location.lng != null
-        ? formatDistanceM(haversineKm(center, { lat, lng }))
+      center && isPoint(pin.location)
+        ? formatDistanceM(haversineKm(center, pin.location))
         : undefined
     return {
       id: pin.id,
@@ -447,11 +449,11 @@ watch(
   ([itemId, map, items]) => {
     if (!itemId || !map || itemId === focusedItemId) return
     const item = items.find((candidate) => candidate.id === itemId)
-    const { lat, lng } = item?.location ?? {}
-    if (!item || lat === undefined || lng === undefined) return
+    const point = pointOf(item?.location)
+    if (!item || !point) return
     focusedItemId = itemId
     showItemCard(item, dayMap.value.get(item.day_id) ?? null)
-    void flyToSight({ lat, lng })
+    void flyToSight(point)
   },
 )
 
@@ -600,7 +602,7 @@ watch(
     const list = destinations ?? []
 
     for (const dest of list) {
-      if (!Number.isFinite(dest.lat) || !Number.isFinite(dest.lng)) continue
+      if (!isPoint(dest)) continue
       const prev = existing.get(dest.id)
       if (prev) {
         prev.setLngLat([dest.lng, dest.lat])
@@ -708,8 +710,8 @@ function handleSelectResult(pinId: string): void {
   if (!pin) return
 
   showPoiCard(pin.id)
-  const { lat, lng } = pin.location
-  if (lat != null && lng != null) void flyToSight({ lat, lng })
+  const point = pointOf(pin.location)
+  if (point) void flyToSight(point)
 }
 
 function handleZoomStep(delta: 1 | -1): void {
@@ -835,7 +837,11 @@ function openExternalUrl(url: string): void {
 watch(
   tripKey,
   (key) => {
-    activeDayId.value = null
+    const day = props.openDayId
+    dayOnOpen.value = day && coordinatesOf(day).length > 0 ? day : null
+    activeDayId.value = dayOnOpen.value
+    // The place that a person looked at yesterday must not hide today.
+    if (key && dayOnOpen.value) mapCore.forgetViewport(key)
     closeCards()
     searchQuery.value = ''
     selectedCategory.value = 'all'

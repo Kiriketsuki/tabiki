@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { isPoint, type Point } from '@/shared/point'
 import { prefersReducedMotion } from '@/shared/motion'
-import { computed, inject, onMounted, ref } from 'vue'
+import { computed, inject, onMounted, ref, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import MapCanvas from '@/domains/map/components/MapCanvas.vue'
@@ -11,17 +12,20 @@ import AmbientContour from '@/shared/ui/AmbientContour.vue'
 import { TripRepository } from '../repositories/TripRepository'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { backupDue, lastBackup } from '@/domains/trip-data/adapters/backup-file'
-import type { PersistedTrip } from '@/domains/trip/models/persisted'
+import type {
+  PersistedDestination,
+  PersistedTrip,
+} from '@/domains/trip/models/persisted'
 
 const router = useRouter()
 const db = inject(DB_KEY)
 const remind = backupDue(lastBackup())
 
 const trips = ref<PersistedTrip[]>([])
-const destinationsByTrip = ref<
-  Record<string, { id: string; lat: number; lng: number; name: string }[]>
+const destinationsByTrip = shallowRef<
+  Record<string, readonly PersistedDestination[]>
 >({})
-const tagsByTrip = ref<Record<string, string[]>>({})
+const tagsByTrip = shallowRef<Record<string, readonly string[]>>({})
 const loading = ref(true)
 const error = ref<string | null>(null)
 const highlightedTripId = ref<string | null>(null)
@@ -32,10 +36,9 @@ const activeFilters = ref<{ continents: string[]; tags: string[] }>({
   tags: [],
 })
 
-function continentFromLatLng(lat: number | null, lng: number | null): string {
-  if (lat === null || lng === null || Number.isNaN(lat) || Number.isNaN(lng)) {
-    return 'No place yet'
-  }
+function continentOf(point: Point | undefined): string {
+  if (!point) return 'No place yet'
+  const { lat, lng } = point
   // Very coarse continent mapping — acceptable for filter buckets only.
   if (lng >= -20 && lng <= 60 && lat >= 35 && lat <= 72) return 'Europe'
   if (lng >= 60 && lng <= 180 && lat >= 0 && lat <= 80) return 'Asia'
@@ -55,31 +58,14 @@ onMounted(async () => {
   }
 
   try {
-    const repo = new TripRepository(db)
-    trips.value = await repo.findAll()
-
-    const destMap: Record<
-      string,
-      { id: string; lat: number; lng: number; name: string }[]
-    > = {}
-    const tagMap: Record<string, string[]> = {}
-    for (const t of trips.value) {
-      try {
-        const full = await repo.findWithEverything(t.slug)
-        destMap[t.id] = (full?.destinations ?? []).map((d) => ({
-          id: d.id,
-          lat: d.lat,
-          lng: d.lng,
-          name: d.name,
-        }))
-        tagMap[t.id] = [...(full?.tags ?? [])]
-      } catch {
-        destMap[t.id] = []
-        tagMap[t.id] = []
-      }
-    }
-    destinationsByTrip.value = destMap
-    tagsByTrip.value = tagMap
+    const overviews = await new TripRepository(db).findOverviews()
+    trips.value = overviews.map(({ trip }) => trip)
+    destinationsByTrip.value = Object.fromEntries(
+      overviews.map(({ trip, destinations }) => [trip.id, destinations]),
+    )
+    tagsByTrip.value = Object.fromEntries(
+      overviews.map(({ trip, tags }) => [trip.id, tags]),
+    )
   } catch (err: unknown) {
     error.value =
       'Tabiki could not open your trips. Close the app and open it again.'
@@ -92,11 +78,7 @@ onMounted(async () => {
 const tripRows = computed(() => {
   return trips.value.map((trip) => {
     const dests = destinationsByTrip.value[trip.id] ?? []
-    const first = dests[0]
-    const continent = continentFromLatLng(
-      first?.lat ?? null,
-      first?.lng ?? null,
-    )
+    const continent = continentOf(dests.find(isPoint))
     const tags = tagsByTrip.value[trip.id] ?? []
     return { trip, continent, tags }
   })
@@ -143,7 +125,7 @@ const pinPositions = computed(() => {
   for (const row of tripRows.value) {
     const dests = destinationsByTrip.value[row.trip.id] ?? []
     for (const d of dests) {
-      if (Number.isFinite(d.lat) && Number.isFinite(d.lng)) {
+      if (isPoint(d)) {
         items.push({
           tripId: row.trip.id,
           name: row.trip.name,

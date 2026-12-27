@@ -83,8 +83,8 @@ describe('the words for a problem in a trip file', () => {
       'Tabiki cannot read the destinations of this trip.',
     ],
     [
-      ['destinations: []', 'destinations: [{ name: Lisbon, lng: 1 }]'],
-      'The latitude of a destination is missing.',
+      ['destinations: []', 'destinations: [{ name: Lisbon, lat: north }]'],
+      'The latitude of a destination must be a number.',
     ],
     [
       ['destinations: []', 'destinations: []\nmood: happy'],

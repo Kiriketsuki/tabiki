@@ -7,18 +7,20 @@ import {
   useTemplateRef,
   watch,
 } from 'vue'
-import { savedMapOf } from '@/domains/map/services/saved-map'
+import type { SavedMap } from '@/domains/map/services/saved-map'
 import { logger } from '@/shared/logger'
 import { useThemeStore } from '@/shared/theme/useThemeStore'
 import { planSmallMap, SMALL_MAP_HEIGHT } from '../small-map-view'
 import type { Pixel } from '../small-map-view'
-import { pointOf } from '../time-zones'
+import { pointOf } from '@/shared/point'
 import type { StopCard } from '../today-screen'
 
 const props = defineProps<{
   next: StopCard
   current?: StopCard
   slug: string
+  /** The map on this phone. The page reads it again after each save. */
+  savedMap: SavedMap | null
 }>()
 
 const MAX_WIDTH = 544
@@ -31,7 +33,7 @@ const plan = computed(() =>
     props.next.location,
     props.current?.location,
     width.value,
-    savedMapOf(props.slug),
+    props.savedMap,
     online.value,
   ),
 )
@@ -39,6 +41,14 @@ const plan = computed(() =>
 const picture = computed(() => {
   const { view, source } = plan.value ?? {}
   return view && JSON.stringify([view, source?.kind, theme.resolvedTheme])
+})
+
+/** Says why there are no streets, and what helps. */
+const paperNote = computed(() => {
+  if (plan.value?.source.kind !== 'paper') return ''
+  return props.savedMap
+    ? 'No signal. This stop is outside your saved map.'
+    : 'No signal. Save the map on the Plan page next time.'
 })
 
 const canvas = useTemplateRef<HTMLElement>('canvas')
@@ -62,10 +72,12 @@ async function draw(): Promise<void> {
   await freeMoment()
   const next = pointOf(props.next.location)
   if (current.signal.aborted || !canvas.value || !plan.value || !next) return
+  const { view, source } = plan.value
+  if (source.kind === 'paper') return
   try {
     const { drawSmallMap } = await import('../small-map-canvas')
     if (current.signal.aborted) return
-    await drawSmallMap(canvas.value, plan.value, next, current.signal)
+    await drawSmallMap(canvas.value, { view, source }, next, current.signal)
     if (!current.signal.aborted) state.value = 'drawn'
   } catch (error) {
     if (current.signal.aborted) return
@@ -77,6 +89,7 @@ async function draw(): Promise<void> {
 
 /** A signal that comes back can finish the picture. The box keeps its place. */
 function onSignal(): void {
+  online.value = true
   if (state.value === 'failed') void draw()
 }
 function onReturn(): void {
@@ -121,10 +134,19 @@ const anchor = (side: number): 'start' | 'end' => (side < 0 ? 'end' : 'start')
     v-if="plan"
     class="today-map"
     :to="{ name: 'trip-detail', params: { slug }, query: { stop: next.id } }"
-    :aria-label="`Show ${next.name} on the map of the trip`"
+    :aria-label="
+      [`Show ${next.name} on the map of the trip`, paperNote]
+        .filter(Boolean)
+        .join('. ')
+    "
     draggable="false"
   >
-    <span ref="box" class="today-map__box" aria-hidden="true">
+    <span
+      ref="box"
+      class="today-map__box"
+      :class="{ 'today-map__box--paper': paperNote }"
+      aria-hidden="true"
+    >
       <span
         ref="canvas"
         class="today-map__canvas"
@@ -165,7 +187,8 @@ const anchor = (side: number): 'start' | 'end' => (side < 0 ? 'end' : 'start')
       <span v-if="plan.view.distance" class="today-map__distance">
         {{ plan.view.distance }}
       </span>
-      <span v-if="state === 'failed'" class="today-map__credit">
+      <span v-if="paperNote" class="today-map__note">{{ paperNote }}</span>
+      <span v-else-if="state === 'failed'" class="today-map__credit">
         The map did not load.
       </span>
       <span v-else class="today-map__credit">

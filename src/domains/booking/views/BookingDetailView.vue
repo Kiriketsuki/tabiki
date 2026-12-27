@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { storageAdvice } from '@/shared/db/storage-full'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
@@ -9,20 +8,11 @@ import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
 import { useBookingStore } from '@/domains/booking/stores/booking-store'
 import BookingCard from '@/domains/booking/components/BookingCard.vue'
 import BookingForm from '@/domains/booking/components/BookingForm.vue'
-import AttachmentList from '@/domains/booking/components/AttachmentList.vue'
-import AttachmentUpload from '@/domains/booking/components/AttachmentUpload.vue'
-import { canSaveAttachments } from '@/domains/booking/services/attachment-store'
-import {
-  AttachmentService,
-  MAX_ATTACHMENT_BYTES,
-  isPdf,
-} from '@/domains/booking/services/AttachmentService'
-import type {
-  BookingAttachmentKind,
-  PersistedBookingAttachment,
-} from '@/domains/booking/models/persisted'
+import BookingCodeCard from '@/domains/booking/components/BookingCodeCard.vue'
+import BookingFiles from '@/domains/booking/components/BookingFiles.vue'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
+import { bookingForStop } from '@/domains/booking/services/booking-for-stop'
 import type { BookingWriteInput } from '@/domains/booking/services/BookingService'
 
 const route = useRoute()
@@ -32,8 +22,6 @@ const bookingStore = useBookingStore()
 const db = inject(DB_KEY)
 
 const editing = ref(false)
-const attachmentSupport = ref<boolean>()
-const attachmentError = ref('')
 
 const slug = computed(() =>
   Array.isArray(route.params.slug) ? route.params.slug[0] : route.params.slug,
@@ -65,95 +53,47 @@ async function loadTrip(): Promise<void> {
 }
 
 onMounted(async () => {
-  void canSaveAttachments().then((available) => {
-    attachmentSupport.value = available
-  })
   await loadTrip()
-  editing.value = bookingId.value === 'new'
+  editing.value = isNewForm()
 })
 
 watch(() => route.params.slug, loadTrip)
 watch(
   () => route.params.bookingId,
   () => {
-    attachmentError.value = ''
-    editing.value = bookingId.value === 'new'
+    editing.value = isNewForm()
   },
 )
 
+/** A tap on the booking line of the Today screen leads here. */
+const fromToday = computed(() => route.query.from === 'today')
+
+/** The booking that the address names, or the one of the stop from Today. */
 const currentBooking = computed<PersistedBooking | null>(() => {
-  if (bookingId.value === 'new') return null
+  const { bookings } = bookingStore
+  if (bookingId.value !== 'new') {
+    return bookings.find(({ id }) => id === bookingId.value) ?? null
+  }
+  if (!fromToday.value) return null
+  const links = context.bookingLinksByItemId.get(String(route.query.stop)) ?? []
+  const ids = new Set(links.map((link) => link.booking_id))
   return (
-    bookingStore.bookings.find((booking) => booking.id === bookingId.value) ??
+    bookings.find(({ id, status }) => ids.has(id) && status !== 'cancelled') ??
     null
   )
 })
 
-const currentBookingId = computed(() => currentBooking.value?.id ?? '')
-
-// Prepare one PDF at a time to limit memory on phones.
-const ticketStatus = ref<Record<string, string>>({})
-let preparing = Promise.resolve()
-
-const attachments = new AttachmentService()
-let closed = false
-onBeforeUnmount(() => {
-  closed = true
-})
-
-function prepareOffline(ticket: PersistedBookingAttachment, file?: File) {
-  const { id, file_path } = ticket
-  ticketStatus.value[id] = 'Preparing PDF for offline use.'
-  preparing = preparing.then(async () => {
-    if (
-      !file &&
-      (closed ||
-        currentBookingId.value !== ticket.booking_id ||
-        !navigator.onLine)
-    ) {
-      delete ticketStatus.value[id]
-      return
-    }
-    const ready = await import('../services/pdf-ticket')
-      .then(async ({ prepareTicket }) =>
-        prepareTicket(file ?? (await attachments.readAttachment(file_path))),
-      )
-      .catch(() => false)
-    ticketStatus.value[id] = ready
-      ? 'Ready for offline use.'
-      : 'PDF saved. Open it while online or download it before you travel.'
-  })
-}
-
-// Older tickets and restored backups have no saved maps yet.
-watch(
-  currentBookingId,
-  (id) => {
-    if (!id || !navigator.onLine) return
-    for (const ticket of bookingStore.getAttachments(id)) {
-      if (isPdf(ticket)) prepareOffline(ticket)
-    }
-  },
-  { immediate: true },
+/** A stop with the mark "booked", and no booking in the app yet. */
+const stopToBook = computed(() =>
+  fromToday.value && bookingId.value === 'new' && !currentBooking.value
+    ? context.items.find((item) => item.id === route.query.stop)
+    : undefined,
 )
 
-async function attach(kind: BookingAttachmentKind, file: File) {
-  attachmentError.value = ''
-  try {
-    const saved = await bookingStore.addAttachment(
-      currentBookingId.value,
-      kind,
-      file,
-    )
-    if (isPdf(saved)) prepareOffline(saved, file)
-  } catch (error) {
-    attachmentError.value =
-      storageAdvice(error) ??
-      (file.size > MAX_ATTACHMENT_BYTES
-        ? 'Choose a file of 25 MB or less.'
-        : 'Tabiki could not save the file. Check the free space on this device and try again.')
-  }
-}
+const isNewForm = () =>
+  bookingId.value === 'new' && !currentBooking.value && !stopToBook.value
+
+const currentBookingId = computed(() => currentBooking.value?.id ?? '')
 
 const linkedItems = computed<readonly PersistedItem[]>(() => {
   if (!currentBooking.value) return []
@@ -172,6 +112,36 @@ function itemDayLabel(item: PersistedItem): string {
   return day ? `Day ${day.day_number}` : 'Unknown day'
 }
 
+/**
+ * Makes the booking of the stop with the first code or file of the person. The
+ * address stays, because a new one builds the page again and loses a typed code.
+ */
+async function ensureBooking(code?: string): Promise<string> {
+  if (currentBooking.value) return currentBooking.value.id
+  const stop = stopToBook.value
+  if (!stop || !context.trip) throw new Error('There is no stop to book')
+  const day = context.days.find((candidate) => candidate.id === stop.day_id)
+  const created = await bookingStore.createBooking(
+    {
+      ...bookingForStop(context.trip.id, stop, day),
+      confirmation_code: code,
+    },
+    [stop.id],
+  )
+  return created.id
+}
+
+async function saveCode(code: string): Promise<void> {
+  if (!currentBooking.value) {
+    await ensureBooking(code)
+    return
+  }
+  await bookingStore.updateBooking({
+    ...currentBooking.value,
+    confirmation_code: code,
+  })
+}
+
 // The store records write errors. Keep the editor mounted for another attempt.
 async function write(action: Promise<unknown>) {
   try {
@@ -185,7 +155,9 @@ async function handleSave(
   payload: BookingWriteInput,
   linkedIds: string[],
 ): Promise<void> {
-  if (bookingId.value === 'new') {
+  if (!currentBooking.value) {
+    // Another window can delete the booking while the form is open.
+    if (bookingId.value !== 'new') return
     const created = await bookingStore.createBooking(payload, linkedIds)
     editing.value = false
     await router.replace({
@@ -195,7 +167,6 @@ async function handleSave(
     return
   }
 
-  if (!currentBooking.value) return
   const updated: PersistedBooking = {
     ...currentBooking.value,
     ...payload,
@@ -247,12 +218,20 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
             Booking
           </p>
           <h1 class="text-2xl font-semibold text-ink">
-            {{ currentBooking?.name ?? 'New booking' }}
+            {{ currentBooking?.name ?? stopToBook?.name ?? 'New booking' }}
           </h1>
         </div>
 
         <div class="flex gap-2">
           <router-link
+            v-if="fromToday"
+            class="inline-flex min-h-11 items-center rounded-full border border-edge px-4 py-2 text-sm font-medium text-ink"
+            :to="{ name: 'today', params: { slug } }"
+          >
+            Back to Today
+          </router-link>
+          <router-link
+            v-else
             class="inline-flex min-h-11 items-center rounded-full border border-edge px-4 py-2 text-sm font-medium text-ink"
             :to="{
               name: 'trip-detail',
@@ -311,152 +290,128 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
           />
         </fieldset>
 
-        <div v-else-if="currentBooking" class="space-y-6">
-          <BookingCard
-            :booking="currentBooking"
-            :linked-item-count="linkedItems.length"
-            :attachment-count="
-              bookingStore.getAttachments(currentBooking.id).length
-            "
-          />
+        <div v-else-if="currentBooking || stopToBook" class="space-y-6">
+          <template v-if="fromToday">
+            <BookingCodeCard
+              v-if="!currentBooking?.confirmation_code"
+              :busy="bookingStore.loading"
+              @save="write(saveCode($event))"
+            />
+            <BookingFiles
+              :booking-id="currentBookingId"
+              :ensure-booking="ensureBooking"
+            />
+          </template>
 
-          <section
-            class="rounded-3xl border border-border bg-card p-5 shadow-sm"
-          >
-            <div class="flex items-center justify-between gap-3">
-              <div>
-                <h2 class="text-lg font-semibold text-ink">
-                  Stops with this booking
-                </h2>
-                <p class="text-sm text-ink-dim">
-                  Add the stops that belong to this booking.
-                </p>
-              </div>
-            </div>
+          <template v-if="currentBooking">
+            <BookingCard
+              :booking="currentBooking"
+              :linked-item-count="linkedItems.length"
+              :attachment-count="
+                bookingStore.getAttachments(currentBooking.id).length
+              "
+            />
 
-            <div class="mt-4 space-y-3">
-              <div
-                v-for="item in linkedItems"
-                :key="item.id"
-                class="flex items-center justify-between rounded-xl border border-border px-3 py-2"
-              >
+            <section
+              class="rounded-3xl border border-border bg-card p-5 shadow-sm"
+            >
+              <div class="flex items-center justify-between gap-3">
                 <div>
-                  <p class="text-sm font-medium text-ink">
-                    {{ item.name }}
-                  </p>
-                  <p class="text-xs text-ink-dim">
-                    {{ itemDayLabel(item) }} · {{ item.type }}
+                  <h2 class="text-lg font-semibold text-ink">
+                    Stops with this booking
+                  </h2>
+                  <p class="text-sm text-ink-dim">
+                    Add the stops that belong to this booking.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  class="rounded-full px-3 py-1 text-xs font-semibold text-accent-danger hover:bg-accent-danger/10"
-                  @click="write(toggleItemLink(item))"
-                >
-                  Remove
-                </button>
               </div>
-              <p v-if="linkedItems.length === 0" class="text-sm text-ink-dim">
-                No stops yet.
-              </p>
-            </div>
 
-            <div class="mt-5 space-y-2">
-              <h3
-                class="text-sm font-semibold uppercase tracking-[0.2em] text-ink-dim"
-              >
-                Other stops
-              </h3>
-              <div v-for="day in context.days" :key="day.id" class="space-y-2">
-                <p class="text-sm font-medium text-ink">
-                  Day {{ day.day_number
-                  }}{{ day.title ? ` · ${day.title}` : '' }}
-                </p>
+              <div class="mt-4 space-y-3">
                 <div
-                  v-for="item in context.itemsByDayId.get(day.id) ?? []"
+                  v-for="item in linkedItems"
                   :key="item.id"
                   class="flex items-center justify-between rounded-xl border border-border px-3 py-2"
                 >
                   <div>
-                    <p class="text-sm text-ink">{{ item.name }}</p>
+                    <p class="text-sm font-medium text-ink">
+                      {{ item.name }}
+                    </p>
                     <p class="text-xs text-ink-dim">
-                      {{ item.time_start ?? 'All day' }}
+                      {{ itemDayLabel(item) }} · {{ item.type }}
                     </p>
                   </div>
                   <button
                     type="button"
-                    class="rounded-full border px-3 py-1 text-xs font-semibold"
-                    :class="
-                      linkedItemIds.includes(item.id)
-                        ? 'border-edge bg-bg text-ink'
-                        : 'border-accent-primary bg-accent-primary text-on-accent'
-                    "
+                    class="rounded-full px-3 py-1 text-xs font-semibold text-accent-danger hover:bg-accent-danger/10"
                     @click="write(toggleItemLink(item))"
                   >
-                    {{ linkedItemIds.includes(item.id) ? 'Added' : 'Add' }}
+                    Remove
                   </button>
                 </div>
-              </div>
-            </div>
-          </section>
-
-          <section
-            class="rounded-3xl border border-border bg-card p-5 shadow-sm"
-          >
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 class="text-lg font-semibold text-ink">Files</h2>
-                <p class="text-sm text-ink-dim">
-                  Keep emails, tickets and photos with the booking.
+                <p v-if="linkedItems.length === 0" class="text-sm text-ink-dim">
+                  No stops yet.
                 </p>
               </div>
-              <div v-if="attachmentSupport" class="flex flex-wrap gap-2">
-                <AttachmentUpload
-                  kind="document"
-                  label="Add a file"
-                  accept=".pdf,image/*,message/rfc822"
-                  @select="attach('document', $event)"
-                />
-                <AttachmentUpload
-                  kind="photo"
-                  label="Take photo"
-                  accept="image/*"
-                  capture="environment"
-                  @select="attach('photo', $event)"
-                />
+
+              <div class="mt-5 space-y-2">
+                <h3
+                  class="text-sm font-semibold uppercase tracking-[0.2em] text-ink-dim"
+                >
+                  Other stops
+                </h3>
+                <div
+                  v-for="day in context.days"
+                  :key="day.id"
+                  class="space-y-2"
+                >
+                  <p class="text-sm font-medium text-ink">
+                    Day {{ day.day_number
+                    }}{{ day.title ? ` · ${day.title}` : '' }}
+                  </p>
+                  <div
+                    v-for="item in context.itemsByDayId.get(day.id) ?? []"
+                    :key="item.id"
+                    class="flex items-center justify-between rounded-xl border border-border px-3 py-2"
+                  >
+                    <div>
+                      <p class="text-sm text-ink">{{ item.name }}</p>
+                      <p class="text-xs text-ink-dim">
+                        {{ item.time_start ?? 'All day' }}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      class="rounded-full border px-3 py-1 text-xs font-semibold"
+                      :class="
+                        linkedItemIds.includes(item.id)
+                          ? 'border-edge bg-bg text-ink'
+                          : 'border-accent-primary bg-accent-primary text-on-accent'
+                      "
+                      @click="write(toggleItemLink(item))"
+                    >
+                      {{ linkedItemIds.includes(item.id) ? 'Added' : 'Add' }}
+                    </button>
+                  </div>
+                </div>
               </div>
-              <p v-else-if="attachmentSupport === false" role="status">
-                This browser cannot save files. Update it and try again.
-              </p>
-            </div>
+            </section>
 
-            <p
-              v-if="attachmentError"
-              role="alert"
-              class="mt-3 text-sm text-accent-danger"
-            >
-              {{ attachmentError }}
-            </p>
-            <AttachmentList
-              :ticket-status="ticketStatus"
-              class="mt-4"
-              :attachments="bookingStore.getAttachments(currentBookingId)"
-              @delete="
-                (attachmentId) =>
-                  write(bookingStore.deleteAttachment(attachmentId))
-              "
+            <BookingFiles
+              v-if="!fromToday"
+              :booking-id="currentBookingId"
+              :ensure-booking="ensureBooking"
             />
-          </section>
 
-          <div class="flex justify-end">
-            <button
-              type="button"
-              class="rounded-full border border-edge bg-accent-danger/10 px-4 py-2 text-sm font-semibold text-accent-danger"
-              @click="write(deleteCurrentBooking())"
-            >
-              <FieldIcon name="delete" /> Delete booking
-            </button>
-          </div>
+            <div class="flex justify-end">
+              <button
+                type="button"
+                class="rounded-full border border-edge bg-accent-danger/10 px-4 py-2 text-sm font-semibold text-accent-danger"
+                @click="write(deleteCurrentBooking())"
+              >
+                <FieldIcon name="delete" /> Delete booking
+              </button>
+            </div>
+          </template>
         </div>
 
         <div

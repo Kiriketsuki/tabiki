@@ -21,6 +21,7 @@
     "test:all": "npm run lint:check && npm run format:check && npm run test && npm run test:e2e && npm run test:bdd"
   },
   "dependencies": {
+    "@capacitor/core": "^9.2.1",
     "@date-fns/tz": "^1.5.0",
     "@headlessui/vue": "^1.7.23",
     "@photostructure/tz-lookup": "^11.8.0",
@@ -44,6 +45,8 @@
     }
   },
   "devDependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
     "@cucumber/cucumber": "^13.2.1",
     "@fontsource/jetbrains-mono": "^5.2.5",
     "@fontsource/source-sans-3": "^5.2.5",
