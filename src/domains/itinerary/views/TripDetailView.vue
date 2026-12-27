@@ -389,6 +389,15 @@ watch(openDayId, (dayId) => {
   }
 })
 
+// The next stop must be in sight on a small phone. The stored height stays.
+const raiseSheet = (missingPx: number) => {
+  if (sheetBucket.value !== 'half') return
+  sheetRestingPx.value = Math.min(
+    viewportHeight(),
+    sheetRestingPx.value + missingPx,
+  )
+}
+
 // The day filter sits between the sheet and the chip for unscheduled places.
 const DAY_FILTER_SPACE_PX = 72
 const dayFilterSpacePx = computed(() =>
@@ -1139,6 +1148,7 @@ const handleEditSubmit = async ({
             @select-item="handleSelectItem"
             @add-day="handlePlanAddDay"
             @remove-empty-days="handleRemoveEmptyDays"
+            @needs-height="raiseSheet"
             @assign-pin="handleAssignUnscheduledPin"
           />
           <SheetBookingsTab
@@ -1385,5 +1395,7 @@ const handleEditSubmit = async ({
   overflow: hidden auto;
   touch-action: pan-y;
   scroll-behavior: smooth;
+  /* A stop with the focus stays clear of the heading of its day. */
+  scroll-padding-block-start: calc(2 * var(--paper-hit));
 }
 </style>

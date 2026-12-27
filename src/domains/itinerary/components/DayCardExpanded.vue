@@ -40,7 +40,7 @@ const nextIndex = computed(() =>
     :data-day-id="day.id"
     :aria-current="isToday ? 'date' : undefined"
   >
-    <header class="open-day__head">
+    <header class="open-day__head" data-day-heading>
       <div class="open-day__name">
         <p class="open-day__when">
           <strong v-if="isToday" class="open-day__today">Today</strong>
@@ -94,11 +94,17 @@ const nextIndex = computed(() =>
 
 <style scoped>
 .open-day {
-  padding-block: var(--paper-gap) var(--paper-margin);
+  padding-block-end: var(--paper-margin);
   border-block-end: var(--paper-line);
 }
 
+/* The heading stays while the stops of a long day pass below it. */
 .open-day__head {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  padding-block: var(--paper-gap);
+  background: var(--paper-bg);
   display: flex;
   align-items: center;
   gap: var(--paper-gap);
@@ -135,7 +141,6 @@ const nextIndex = computed(() =>
 }
 
 .open-day__stops {
-  margin-block-start: var(--paper-gap);
   list-style: none;
   padding: 0;
 }

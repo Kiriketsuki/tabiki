@@ -58,6 +58,8 @@ const emit = defineEmits<{
   (e: 'selectItem', item: PersistedItem): void
   (e: 'addDay'): void
   (e: 'removeEmptyDays'): void
+  /** The next stop of today needs so many pixels more. */
+  (e: 'needsHeight', missingPx: number): void
   (e: 'assignPin', payload: { pin: PersistedPin; dayId: string }): void
 }>()
 
@@ -73,15 +75,40 @@ const ZOOM_LABELS = {
 const { isExpanded, toggle, expand, expandAll, collapseAll } = useDayExpansion()
 
 const root = useTemplateRef<HTMLElement>('root')
+
+/** The heading of the day stays at the top, so the next stop fits below it. */
+function showNextStopOf(day: HTMLElement): void {
+  const page = day.closest<HTMLElement>('[role="tabpanel"]')
+  const heading = day.querySelector<HTMLElement>('[data-day-heading]')
+  const stop = day.querySelector<HTMLElement>('[data-mark="next"]')
+  if (!page || !heading || !stop) {
+    day.scrollIntoView({ block: 'start', behavior: 'instant' })
+    return
+  }
+  const missing = Math.max(
+    0,
+    heading.offsetHeight + stop.offsetHeight - page.clientHeight,
+  )
+  if (missing > 0) emit('needsHeight', missing)
+
+  const origin = page.getBoundingClientRect().top - page.scrollTop
+  const dayTop = day.getBoundingClientRect().top - origin
+  const stopEnd = stop.getBoundingClientRect().bottom - origin
+  page.scrollTo({
+    top: Math.max(dayTop, stopEnd - page.clientHeight - missing),
+    behavior: 'instant',
+  })
+}
 watch(
   () => props.openDayId,
   async (dayId) => {
     if (!dayId) return
     expand(dayId)
     await nextTick()
-    root.value
-      ?.querySelector(`[data-day-id="${CSS.escape(dayId)}"]`)
-      ?.scrollIntoView({ block: 'start', behavior: 'instant' })
+    const day = root.value?.querySelector<HTMLElement>(
+      `[data-day-id="${CSS.escape(dayId)}"]`,
+    )
+    if (day) showNextStopOf(day)
   },
   { immediate: true, flush: 'post' },
 )

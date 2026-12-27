@@ -152,7 +152,9 @@ for (const viewport of VIEWPORTS) {
       await page.mouse.click(line.x, line.y)
       await expectAboveSheet(page, routeCard(page))
 
-      await page.mouse.click(viewport.width * 0.7, 20)
+      const map = await page.locator('.maplibregl-canvas').boundingBox()
+      if (!map) throw new Error('The map has no dimensions')
+      await page.mouse.click(viewport.width * 0.7, map.y + 20)
       await expect(routeCard(page)).toHaveCount(0)
       await expect.poll(() => heightOf(tripSheet(page))).toBe(before)
     })
