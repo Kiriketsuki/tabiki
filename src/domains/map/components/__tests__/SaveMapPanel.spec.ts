@@ -127,7 +127,7 @@ it('explains a lost signal and keeps the time of the previous map', async () => 
     props: { ...props, state: { kind: 'lost', previous: saved } },
   })
   expect(panel.text()).toContain(
-    'The signal was lost. Nothing was saved. Try again.',
+    'The signal is gone. Tabiki saved nothing. Try again.',
   )
   expect(panel.text()).toContain('is still on this phone')
   expect(panel.get('time').attributes('datetime')).toBe(saved.savedAt)

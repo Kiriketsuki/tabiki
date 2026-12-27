@@ -19,6 +19,12 @@ useDismissibleOverlay({
   dismissOn: ['esc'],
 })
 
+const MODE_WORDS: Readonly<Record<string, string>> = {
+  drive: 'By car',
+  walk: 'On foot',
+  transit: 'By train or bus',
+}
+
 function formatDistance(distanceM: number): string {
   if (distanceM >= 1000) {
     return `${(distanceM / 1000).toFixed(distanceM >= 10000 ? 0 : 1)} km`
@@ -33,8 +39,8 @@ function formatDuration(durationS: number): string {
   const hours = Math.floor(minutes / 60)
   const remainingMinutes = minutes % 60
   return remainingMinutes === 0
-    ? `${hours} hr`
-    : `${hours} hr ${remainingMinutes} min`
+    ? `${hours} h`
+    : `${hours} h ${remainingMinutes} min`
 }
 </script>
 
@@ -44,7 +50,7 @@ function formatDuration(durationS: number): string {
     ref="cardRef"
     data-map-card="route"
     class="route-card pointer-events-auto flex items-start justify-between gap-4 border p-4 text-sm shadow-[var(--shadow-md)]"
-    aria-label="Route details"
+    aria-label="Way to the next stop"
     data-testid="route-card"
   >
     <div>
@@ -56,7 +62,7 @@ function formatDuration(durationS: number): string {
           ><FieldIcon
             :name="route.mode === 'transit' ? 'transport' : route.mode"
           />
-          {{ route.mode }}</span
+          {{ MODE_WORDS[route.mode] ?? route.mode }}</span
         >
         ·
         <span class="route-card__figure">{{
@@ -70,7 +76,7 @@ function formatDuration(durationS: number): string {
       </p>
       <p class="route-card__day mt-1">
         {{ route.day_label }}
-        <span v-if="route.stale"> · Old route</span>
+        <span v-if="route.stale"> · Not up to date</span>
         <span v-else-if="route.is_fallback">
           · Straight line, not the real way</span
         >
@@ -80,7 +86,7 @@ function formatDuration(durationS: number): string {
     <button
       type="button"
       class="route-card__close shrink-0 border px-3 py-1.5 text-sm transition-colors"
-      aria-label="Close route details"
+      aria-label="Close"
       @click="emit('close')"
     >
       <FieldIcon name="close" /> Close
