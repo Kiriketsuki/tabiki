@@ -262,6 +262,8 @@ li:last-child > .bookings-tab__row {
 }
 
 .bookings-tab__row-right {
+  /* The stamp is one word, so this column never gives way. */
+  flex: none;
   justify-items: end;
   text-align: end;
 }
