@@ -3,7 +3,6 @@
  * The Android walk and the iPhone check give it their own phone.
  */
 import { setTimeout as wait } from 'node:timers/promises'
-import { build } from 'vite'
 import { FILE_RULES, PHONE_FILE_RULES } from './file-rules'
 import { DATABASE_RULES, PHONE_RULES } from './rules'
 
@@ -25,26 +24,6 @@ export interface Kill {
   readonly name: string
   readonly times: number
   readonly run: () => Promise<void>
-}
-
-/** Puts the page of the test and all its parts into one text. */
-export async function bundlePage(): Promise<string> {
-  const result = await build({
-    configFile: false,
-    logLevel: 'warn',
-    resolve: { alias: { '@': `${process.cwd()}/src` } },
-    build: {
-      write: false,
-      lib: {
-        entry: 'tests/app/database/page.ts',
-        formats: ['iife'],
-        name: 'databaseTest',
-      },
-    },
-  })
-  const [bundle] = [result].flat()
-  if (!bundle || !('output' in bundle)) throw new Error('Vite made no page.')
-  return bundle.output[0].code
 }
 
 /** Starts the app once and waits until its page looked at the trip. */

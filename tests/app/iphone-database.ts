@@ -5,7 +5,8 @@
 import { cpSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
-import { bundlePage, testDatabase } from './database/kill-test'
+import { bundlePage } from './database/bundle'
+import { testDatabase } from './database/kill-test'
 import { APP, launch, PHONE, simctl } from './iphone-phone'
 
 const PAGE = `<!doctype html>

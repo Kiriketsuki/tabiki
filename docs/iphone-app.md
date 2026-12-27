@@ -21,6 +21,8 @@ After that, the check opens Tabiki itself and takes a picture.
 
 The app keeps the trips in an SQLite file of the phone, as the [Android app](android-app.md#the-database) does. `TripDatabasePlugin.swift` uses the SQLite of the iPhone. The check runs the same rules, kills the app 20 times, and switches the phone off 2 times.
 
+`TripFilesPlugin.swift` keeps each ticket as a file, with the same rules as on Android.
+
 The check cannot cut the power, because a virtual iPhone writes into the files of the Mac.
 
 ## Where things are

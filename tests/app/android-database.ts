@@ -7,7 +7,8 @@ import { execFileSync } from 'node:child_process'
 import { setTimeout as wait } from 'node:timers/promises'
 import { expect } from '@playwright/test'
 import { adb, APP, connect, openApp, startApp, stopApp } from './android-phone'
-import { bundlePage, testDatabase } from './database/kill-test'
+import { bundlePage } from './database/bundle'
+import { testDatabase } from './database/kill-test'
 
 const DATABASE = `/data/data/${APP}/databases/tabiki.db`
 const HALF_SAVE = `${DATABASE}-journal`

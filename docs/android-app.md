@@ -23,6 +23,10 @@ Each run tests the database in three ways:
 2. The test saves without a pause. It kills the app 20 times at random moments, and it cuts the power of the phone 4 times. After each start, the trip must be whole, and no ready save may be gone.
 3. The test kills the app 8 times during its very first start, while it makes its tables. The next start must work.
 
+## The tickets
+
+Each attached file is a normal file in the folder of the app. The part `TripFilesPlugin.java` gives a file its name only when all of it is on the disk. The kill test saves a ticket with each trip, and it looks for the whole file after each start.
+
 ## Where things are
 
 | What                      | Where                                                        |
