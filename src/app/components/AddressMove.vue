@@ -2,15 +2,18 @@
 import { computed, inject, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
+  compareWithBackup,
   hasNothingToMove,
-  moveSince,
-  readOwnTrips,
   saveNothingToMove,
   type OwnTrips,
 } from '@/app/address-move'
 import { homeScreenSteps, isOnHomeScreen } from '@/app/home-screen'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
-import { backedUpAt } from '@/domains/trip-data/adapters/backup-file'
+import {
+  backupTurns,
+  lastBackup,
+  lastContents,
+} from '@/domains/trip-data/adapters/backup-file'
 import { phoneKind } from '@/domains/today/maps-link'
 import { logger } from '@/shared/logger'
 import { moveSide, nameOf, newAddress } from '@/shared/new-address'
@@ -22,7 +25,8 @@ const router = useRouter()
 const side = moveSide()
 const address = newAddress() ?? ''
 const name = address && nameOf(address)
-const since = side === 'old' ? moveSince() : 0
+/** The day of a backup with a list of its trips. An older backup can lack the links. */
+const backupDay = ref<string | null>(null)
 const trips = shallowRef<OwnTrips | null>(null)
 const isHidden = ref(side === 'new' && hasNothingToMove())
 const homeScreen =
@@ -32,10 +36,8 @@ const homeScreen =
     : homeScreenSteps(navigator)
 
 const isInSettings = computed(() => route.name === 'settings')
-const hasBackup = computed(
-  () => backedUpAt.value !== null && backedUpAt.value >= since,
-)
 const changed = computed(() => trips.value?.changed.join(', ') ?? '')
+const deleted = computed(() => trips.value?.deleted.join(', ') ?? '')
 const state = computed(() => {
   if (!side || !trips.value || isHidden.value) return null
   if (side === 'new') {
@@ -44,7 +46,7 @@ const state = computed(() => {
   }
   if (!isInSettings.value && route.name !== 'trips') return null
   if (trips.value.count === 0) return 'empty'
-  if (!hasBackup.value) return 'back-up'
+  if (!backupDay.value) return 'back-up'
   return changed.value ? 'changed' : 'ready'
 })
 
@@ -54,14 +56,19 @@ async function read(): Promise<void> {
   reads += 1
   const turn = reads
   try {
-    const found = await readOwnTrips(db, backedUpAt.value)
-    if (turn === reads) trips.value = found
+    const contents = lastContents()
+    const day = lastBackup()
+    const found = await compareWithBackup(db, contents ?? [])
+    if (turn !== reads) return
+    trips.value = found
+    backupDay.value =
+      contents && day ? new Date(day).toLocaleDateString() : null
   } catch (error) {
     logger.error('[move] Tabiki could not read the trips', error)
   }
 }
 // A person can edit a trip and come back to the list.
-watch([() => route.name, backedUpAt], () => void read(), { immediate: true })
+watch([() => route.name, backupTurns], () => void read(), { immediate: true })
 
 async function openBackup(): Promise<void> {
   await router.push({ name: 'settings' })
@@ -102,13 +109,17 @@ function hide(): void {
           it at {{ name }}.
         </template>
         <template v-else-if="state === 'ready'">
-          Restore your backup there and go on there. A change that you make here
-          stays here.
+          Restore your backup of {{ backupDay }} there and go on there. A change
+          that you make here stays here.
         </template>
       </p>
       <p v-if="state === 'changed'" role="alert">
-        Your last backup does not have the last changes of: {{ changed }}. Make
+        Your backup of {{ backupDay }} does not hold all of: {{ changed }}. Make
         a new backup and restore it at {{ name }}.
+      </p>
+      <p v-if="deleted">
+        You deleted a trip here after your backup of {{ backupDay }}, and that
+        backup still holds it: {{ deleted }}.
       </p>
       <div class="address-move__actions">
         <button

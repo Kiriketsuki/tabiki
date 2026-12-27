@@ -2,7 +2,11 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
-import { backedUpAt } from '@/domains/trip-data/adapters/backup-file'
+import {
+  backupTurns,
+  keepContents,
+  saveBackup,
+} from '@/domains/trip-data/adapters/backup-file'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import AddressMove from '../components/AddressMove.vue'
 
@@ -14,11 +18,24 @@ vi.mock('vue-router', () => ({
 }))
 
 const NEW = 'https://tabiki.app'
-const trip = (name: string, at: number) => ({
+const trip = (name: string, updated_at = 'first') => ({
   id: name,
   name,
-  updated_at: new Date(at).toISOString(),
+  updated_at,
 })
+/** The person saves a backup of the trips as they are now. */
+const backUp = () =>
+  saveBackup(
+    keepContents(
+      new Uint8Array(),
+      trips.map(({ id, name, updated_at: date }) => ({
+        id,
+        name,
+        date,
+        link: null,
+      })),
+    ),
+  )
 let trips: ReturnType<typeof trip>[]
 
 function setAddress(address: string): void {
@@ -40,9 +57,11 @@ async function show() {
 
 beforeEach(() => {
   localStorage.clear()
-  backedUpAt.value = null
+  URL.createObjectURL = () => 'blob:backup'
+  URL.revokeObjectURL = () => undefined
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue()
   page.name = 'trips'
-  trips = [trip('Portugal', 1_000)]
+  trips = [trip('Portugal')]
 })
 afterEach(() => document.head.replaceChildren())
 
@@ -59,26 +78,40 @@ it('leads to the backup first, and links to the new address after it', async () 
   expect(push).toHaveBeenCalledWith({ name: 'settings' })
 
   page.name = 'settings'
-  backedUpAt.value = Date.now() + 1
+  await backUp()
   await flushPromises()
   expect(view.get('a').attributes('href')).toBe(NEW)
   expect(view.find('button').exists()).toBe(false)
 })
 
-it('does not trust a backup from before the move', async () => {
+it('does not trust a backup of an older version, which has no list', async () => {
   setAddress(NEW)
-  backedUpAt.value = Date.now() - 60_000
+  await saveBackup(new Uint8Array())
   expect((await show()).text()).toContain('Make a backup here')
 })
 
-it('names the trip that changed after the backup', async () => {
+it('names the trip that changed, and not the other one', async () => {
   setAddress(NEW)
-  const backup = Date.now() + 1_000
-  backedUpAt.value = backup
-  trips = [trip('Portugal', backup + 1), trip('Lisbon', backup - 1)]
-  const alert = (await show()).get('[role="alert"]').text()
-  expect(alert).toContain('Portugal')
-  expect(alert).not.toContain('Lisbon')
+  trips = [trip('Portugal'), trip('Lisbon')]
+  await backUp()
+  trips = [trip('Portugal', 'later'), trip('Lisbon')]
+  const view = await show()
+  expect(view.get('[role="alert"]').text()).toContain('Portugal')
+  expect(view.get('[role="alert"]').text()).not.toContain('Lisbon')
+
+  // A restore in the settings can bring the same trip back.
+  trips = [trip('Portugal'), trip('Lisbon')]
+  backupTurns.value += 1
+  await flushPromises()
+  expect(view.find('[role="alert"]').exists()).toBe(false)
+})
+
+it('says that the backup still holds a deleted trip', async () => {
+  setAddress(NEW)
+  trips = [trip('Portugal'), trip('Lisbon')]
+  await backUp()
+  trips = [trip('Portugal')]
+  expect((await show()).text()).toContain('still holds it: Lisbon.')
 })
 
 it('only links to the new address when there is nothing to move', async () => {

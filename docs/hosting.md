@@ -89,7 +89,7 @@ Both addresses show the same build. The app compares its own address with the va
 | Place                     | What the app does                                                        |
 | ------------------------- | ------------------------------------------------------------------------ |
 | The old address           | Says that Tabiki moved, leads to the backup and links to the new address |
-| The old address, later    | Names each trip that changed after the last backup                       |
+| The old address, later    | Names each trip that the last backup does not hold as it is now          |
 | The new address           | Offers the restore while the device has no trip                          |
 | A group link, old address | Opens at the new address. The old address does not load the trip         |
 | A new group link          | Has the new address from the start                                       |

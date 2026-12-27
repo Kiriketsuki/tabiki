@@ -4,6 +4,9 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import type { PersistedExchangeRateCache } from '@/domains/budget/models/persisted'
 import type { TripBackup } from '../repositories/BackupRepository'
 import { ExportService } from '../services/export-service'
+import { isBackupLink, type BackupLink } from './backup-links'
+
+const LINKS_FILE = 'links.json'
 
 interface Manifest {
   version: number
@@ -169,6 +172,9 @@ export async function packBackup(
   read: (path: string) => Promise<Blob>,
   skipped?: (name: string) => void,
   skippedTrip?: (name: string) => void,
+  linksOf: (saved: readonly string[]) => readonly BackupLink[] = () => [],
+  /** Gets each trip that is in the backup with all of its files. */
+  complete?: (trip: TripBackup['trip']) => void,
 ) {
   if (!trips.length) throw new BackupError('There are no trips to back up.')
   const files: Record<string, Uint8Array> = {
@@ -182,16 +188,27 @@ export async function packBackup(
   for (const trip of trips) {
     try {
       // Publish the folder only after both the readable export and the records succeed.
-      const packed = await packTrip(trip, read, skipped)
+      let isComplete = true
+      const packed = await packTrip(trip, read, (name) => {
+        isComplete = false
+        skipped?.(name)
+      })
       Object.assign(files, packed.files)
       Object.assign(manifest.checksums, packed.checksums)
       manifest.trips.push(trip.trip.id)
+      if (isComplete) complete?.(trip.trip)
     } catch {
       skippedTrip?.(trip.trip.name)
     }
   }
   if (!manifest.trips.length)
     throw new BackupError('Tabiki could not back up any trips.')
+  // An older version of Tabiki does not know this file and restores the rest.
+  const links = linksOf(manifest.trips)
+  if (links.length) {
+    files[LINKS_FILE] = strToU8(JSON.stringify(links))
+    manifest.checksums[LINKS_FILE] = await digest(files[LINKS_FILE])
+  }
   files['manifest.json'] = strToU8(JSON.stringify(manifest, null, 2))
   // Store files directly. Photos and PDFs usually have their own compression.
   return zipSync(files, { level: 0 })
@@ -238,6 +255,12 @@ export async function unpackBackup(archive: Uint8Array) {
     strFromU8(await verified('rates.json')),
   )
   check(Array.isArray(rates))
+  // A backup of an older version, or of trips without a link, has no such file.
+  const links: unknown =
+    LINKS_FILE in manifest.checksums
+      ? JSON.parse(strFromU8(await verified(LINKS_FILE)))
+      : []
+  check(Array.isArray(links) && links.every(isBackupLink))
   const trips: TripBackup[] = []
   const attachments = new Map<string, Uint8Array>()
   const hashes = new Map<string, string>()
@@ -271,5 +294,5 @@ export async function unpackBackup(archive: Uint8Array) {
     }
     trips.push(data)
   }
-  return { trips, rates, attachments, hashes }
+  return { trips, rates, links, attachments, hashes }
 }

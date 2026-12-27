@@ -90,7 +90,7 @@ test('moves the made-up trip with its ticket and warns about a later change', as
   await expect(notice.getByRole('link')).toHaveCount(0)
   await notice.getByRole('button', { name: 'Go to the backup' }).click()
   const archive = await backUp(page)
-  await expect(notice).toContainText('Restore your backup there')
+  await expect(notice).toContainText('Restore your backup of')
   const before = await readRecords(page, info.outputPath('old.db'))
 
   await notice.getByRole('link', { name: `Open ${name}` }).click()
@@ -128,7 +128,7 @@ test('moves the made-up trip with its ticket and warns about a later change', as
   await expect(page.getByText('lisbon.png')).toBeVisible()
   await page.goto('/')
   await expect(notice.getByRole('alert')).toContainText(
-    'Your last backup does not have the last changes of: Portugal Sample.',
+    'does not hold all of: Portugal Sample.',
   )
 })
 

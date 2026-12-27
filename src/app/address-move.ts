@@ -1,26 +1,10 @@
 import { isFollowedTripId } from '@/domains/sharing/models/followed-trip'
 import { ShareRepository } from '@/domains/sharing/repositories/ShareRepository'
+import type { SavedTrip } from '@/domains/trip-data/adapters/backup-file'
+import { linkStateOf } from '@/domains/trip-data/adapters/backup-links'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 
-const SINCE = 'tabiki.moveSince'
 const NOTHING_TO_MOVE = 'tabiki.nothingToMove'
-
-/**
- * The time of the first notice about the move. A backup from before that time can lack
- * the links of the planner, because an older version of Tabiki did not save them.
- */
-export function moveSince(): number {
-  try {
-    const saved = Number(localStorage.getItem(SINCE))
-    if (saved > 0) return saved
-    const now = Date.now()
-    localStorage.setItem(SINCE, String(now))
-    return now
-  } catch {
-    // Without local storage, the app does not know its last backup either.
-    return Date.now()
-  }
-}
 
 export function hasNothingToMove(): boolean {
   try {
@@ -40,38 +24,41 @@ export function saveNothingToMove(): void {
 
 export interface OwnTrips {
   readonly count: number
-  /** The trips that the last backup does not hold as they are now. */
+  /** The trips that the backup does not hold as they are now, with all files. */
   readonly changed: readonly string[]
+  /** The trips in the backup that this device no longer has. */
+  readonly deleted: readonly string[]
 }
 
 /**
- * Reads the trips of this person. A trip of another planner comes back with its link,
- * so it does not move.
+ * Compares the trips of this person with the last backup. A trip of another planner
+ * comes back with its link, so it does not move.
  *
- * @param backedUpAt The time of the last backup, or null without one.
+ * Any other date counts, also an earlier one, because a restore brings back an old date.
  */
-export async function readOwnTrips(
+export async function compareWithBackup(
   db: ISqliteAdapter,
-  backedUpAt: number | null,
+  backup: readonly SavedTrip[],
 ): Promise<OwnTrips> {
+  const shares = await new ShareRepository(db).findAll()
   const rows = await db.execute('SELECT id, name, updated_at FROM trips')
-  const own = rows.filter(({ id }) => !isFollowedTripId(String(id)))
-  if (backedUpAt === null) return { count: own.length, changed: [] }
-
-  // A publish does not change the trip, but the backup must know the last version.
-  const isLater = (at: unknown) => Date.parse(String(at)) >= backedUpAt
-  const published = new Set(
-    (await new ShareRepository(db).findAll())
-      .filter(({ sent }) => sent.some(({ at }) => isLater(at)))
-      .map(({ tripId }) => tripId),
-  )
+  const own = rows
+    .map((row) => ({
+      id: String(row.id),
+      name: String(row.name),
+      date: String(row.updated_at),
+    }))
+    .filter(({ id }) => !isFollowedTripId(id))
+  const saved = new Map(backup.map((trip) => [trip.id, trip]))
+  const here = new Set(own.map(({ id }) => id))
   return {
     count: own.length,
     changed: own
-      .filter(
-        ({ id, updated_at }) =>
-          isLater(updated_at) || published.has(String(id)),
-      )
-      .map(({ name }) => String(name)),
+      .filter(({ id, date }) => {
+        const copy = saved.get(id)
+        return copy?.date !== date || copy.link !== linkStateOf(shares, id)
+      })
+      .map(({ name }) => name),
+    deleted: backup.filter(({ id }) => !here.has(id)).map(({ name }) => name),
   }
 }
