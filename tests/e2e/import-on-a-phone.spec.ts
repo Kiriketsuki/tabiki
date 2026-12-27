@@ -37,7 +37,7 @@ for (const viewport of SIZES) {
     }) => {
       await page.goto('/')
       await page.getByRole('button', { name: 'New trip or import' }).tap()
-      await page.getByRole('button', { name: 'Import', exact: true }).tap()
+      await page.getByRole('button', { name: 'Import a trip' }).tap()
 
       const picker = page.getByRole('button', { name: /Choose a file/ })
       const chooser = page.waitForEvent('filechooser')
