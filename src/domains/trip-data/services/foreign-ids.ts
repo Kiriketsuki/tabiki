@@ -140,7 +140,10 @@ const isPath = (path: unknown): path is string =>
  * Gives each attached file a place in the folder of its booking. A backup needs
  * that, and a delete in the copy must not delete the file of the old trip.
  */
-function createFilePlaces() {
+function createFilePlaces(savedPaths: SavedPaths) {
+  const ownPaths = new Set(
+    [...savedPaths.values()].flatMap((row) => PATH_KEYS.map((key) => row[key])),
+  )
   const firstPaths = new Map<string, string>()
   const fileCopies: FileCopy[] = []
 
@@ -162,7 +165,8 @@ function createFilePlaces() {
     const to = placeOf(paths[0], bookingId, file)
     const from = paths.filter((path) => path !== to)
     if (from.length > 0 && !firstPaths.has(to)) {
-      fileCopies.push({ from, to, filename: file.filename })
+      const saved = from.filter((path) => ownPaths.has(path))
+      fileCopies.push({ from, saved, to, filename: file.filename })
     }
     firstPaths.set(to, paths[0])
     return to
@@ -182,7 +186,7 @@ export async function withOwnIds(
   const savedPaths = await readSavedPaths(db, folder)
   const idOf = (kind: Kind, id: string | number): string =>
     newIds[kind].get(String(id)) ?? (typeof id === 'number' ? String(id) : id)
-  const { fileCopies, place } = createFilePlaces()
+  const { fileCopies, place } = createFilePlaces(savedPaths)
 
   const renameFile = (file: Attachment, bookingId: string): Attachment => {
     const id = idOf('attachments', file.id)

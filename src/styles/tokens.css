@@ -93,6 +93,9 @@
   /* Smallest touch target (.impeccable.md, Accessibility) */
   --tap-target: 44px;
 
+  /* The room for the line at the bottom of an iPhone. */
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
   /* Border radii — notebook scale (.impeccable.md) */
   --radius-ink: 0; /* rules, grid lines */
   --radius-stamp: 2px; /* buttons, tab cells, badges */
@@ -126,6 +129,14 @@
       transparent 1px,
       transparent 24px
     );
+}
+
+/* Firefox for Android reports the height of the system buttons as an inset, but its
+   page already ends above them. See https://bugzilla.mozilla.org/show_bug.cgi?id=2057232 */
+@supports (-moz-appearance: none) {
+  :root {
+    --safe-bottom: 0px;
+  }
 }
 
 /* ---------------------------------------------------------------------------

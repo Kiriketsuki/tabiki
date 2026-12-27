@@ -185,6 +185,8 @@ export class Sequence {
   #session: PlannerSession | null = plannerOf('anna')
   #lastAct: Act | null = null
   #edit = 1
+  /** In some sequences, the server does not know the second planner. */
+  readonly #refusesBen: boolean
   #broken: string | null = null
   #isCalm = false
 
@@ -193,6 +195,7 @@ export class Sequence {
     private readonly phone: TripTable,
   ) {
     this.#random = randomFrom(seed)
+    this.#refusesBen = this.#random() < 0.3
     this.#windows = ['A', 'B'].map((name) => {
       const window = { name, life: 0, shown: NOTHING_EXTRA } as Window
       window.planner = this.#session?.plannerId
@@ -264,7 +267,9 @@ export class Sequence {
       case 'keep':
         return start(() => service.dropWaiting(TRIP, planner))
       case 'delete':
-        return start(() => service.deleteTrip(TRIP))
+        await this.phone.removeTrip()
+        this.#current.run(act, () => this.#commit(null))
+        return start(() => service.endLinkOf(TRIP))
       case 'sign-out':
         return start(() => service.signOut(planner))
       case 'direct-delete':
@@ -491,7 +496,8 @@ export class Sequence {
     await this.#pause('bytes on their way', () => true, SLOW_BYTES)
     count(-1)
     if (isLost) return false
-    const isAccepted = this.server.accept(id, share, plannerId)
+    const isStranger = plannerId === 'ben' && this.#refusesBen
+    const isAccepted = !isStranger && this.server.accept(id, share, plannerId)
     this.steps.push(
       `   server ${isAccepted ? 'takes' : 'refuses'} ${share.state} ${share.version}`,
     )
@@ -532,8 +538,25 @@ export class Sequence {
   }
 
   #checkRow(before: PlannedShare | null, after: PlannedShare | null): void {
-    if (!before || !after || before.linkSecret !== after.linkSecret) return
+    if (!before || !after) return
+    if (before.linkSecret !== after.linkSecret) {
+      const { linkSecret } = before
+      const old = this.server.shares.get(`id-${linkSecret}`)
+      if (this.#used.has(linkSecret) && old?.state !== 'stopped') {
+        this.#fail('a new link while the old one can still open')
+      }
+      this.#stopped.add(linkSecret)
+      // A tap that waits goes out with the new link.
+      const act = this.#lastAct
+      if (after.queued && act?.linkSecret === linkSecret) {
+        act.linkSecret = after.linkSecret
+      }
+      return
+    }
     if (after.version < before.version) this.#fail('the version goes back')
+    if (!before.stop && after.stop === 'done') {
+      this.#fail('a stop that nobody asked for')
+    }
     if (after.ticket < before.ticket) this.#fail('the ticket goes back')
     if (before.stop && !after.stop) this.#fail('a stop disappears')
   }
@@ -577,7 +600,10 @@ export class Sequence {
     const { table } = this.phone
     for (let round = 0; round < 4; round += 1) {
       const { planner } = (await table.find(TRIP)) ?? {}
-      this.#session = plannerOf(planner?.id ?? 'anna')
+      const isLocked = planner?.id === 'ben' && this.#refusesBen
+      this.#session = plannerOf(isLocked ? 'anna' : (planner?.id ?? 'anna'))
+      // The known planner must always get the trip free again.
+      if (isLocked) void this.#windows[0].service.dropWaiting(TRIP)
       this.steps.push(`end: ${this.#session.plannerId} with a good signal`)
       for (const { service } of this.#windows) void service.resumeAll()
       do {
@@ -679,10 +705,9 @@ export function tableInMemory(makeTrip: (edit: number) => FullTrip): TripTable {
       findAll: () => Promise.resolve(row ? [row] : []),
       findOrphans: () => Promise.resolve(row && !trip ? [TRIP] : []),
       async transact(_tripId, decide) {
-        const { result, save, remove, deleteTrip } = await decide(row, reader)
+        const { result, save, remove } = await decide(row, reader)
         if (save) row = save
         if (remove) row = null
-        if (deleteTrip) trip = null
         return result
       },
       withdrawAll() {

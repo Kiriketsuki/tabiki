@@ -7,6 +7,7 @@ import { useTabDirection } from '../composables/useTabDirection'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
+import { askToKeepTrips } from '@/shared/db/persistent-storage'
 import { logger } from '@/shared/logger'
 import { useActiveTrip } from '@/domains/today/composables/use-active-trip'
 import PageNotice from '@/app/components/PageNotice.vue'
@@ -74,6 +75,7 @@ async function onModalSubmit(payload: {
       updated_at: '',
     })
 
+    void askToKeepTrips()
     isModalOpen.value = false
     await router.push({
       name: 'trip-detail',
@@ -250,7 +252,7 @@ async function onModalSubmit(payload: {
   background: var(--color-surface);
   border-top: 1px solid var(--color-border);
   box-shadow: var(--shadow-sm);
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: var(--safe-bottom);
   overflow: visible;
   position: relative;
   z-index: 10;

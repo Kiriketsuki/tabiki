@@ -1,6 +1,9 @@
 import { test, expect } from '@playwright/test'
 import { resolve } from 'node:path'
 
+// The tab "Folder" needs a mouse.
+test.use({ hasTouch: false })
+
 test('one drop imports the trip and both loose day files', async ({
   page,
   browserName,

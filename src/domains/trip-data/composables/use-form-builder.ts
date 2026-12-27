@@ -18,8 +18,8 @@ export type WizardStep = 'trip' | 'days' | 'items' | 'review'
 
 export interface DestinationForm {
   name: string
-  lat: number
-  lng: number
+  lat?: number
+  lng?: number
   country?: string
 }
 

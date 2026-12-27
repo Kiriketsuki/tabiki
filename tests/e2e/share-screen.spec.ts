@@ -100,7 +100,7 @@ async function openApp(page: Page) {
     return route.abort()
   })
   await importSample(page)
-  await page.goto(`${SITE}/trips/portugal-sample/share`)
+  await page.getByRole('link', { name: /Share with your group/ }).tap()
   return server
 }
 
@@ -141,6 +141,17 @@ test('the planner publishes, gets a link, publishes a change and stops', async (
   await expect(page.getByText('The trip has no changes')).toBeVisible()
   expect(server.writes).toBe(2)
   expect(await link(page)).toBe(first)
+
+  // The trip page shows the state, also for a change that the group does not see.
+  const row = page.getByRole('link', { name: /Share with your group/ })
+  await page.getByRole('link', { name: 'Back to the trip' }).tap()
+  await expect(row).toContainText('Published')
+  await row.tap()
+  await page.getByRole('switch', { name: 'Notes' }).tap()
+  await expect(page.getByText('Not published yet')).toBeVisible()
+  await page.getByRole('link', { name: 'Back to the trip' }).tap()
+  await expect(row).toContainText('Not published yet')
+  await row.tap()
 
   await page.getByRole('button', { name: 'Stop sharing…' }).tap()
   await page.getByRole('button', { name: 'Stop the link now' }).tap()
@@ -192,6 +203,42 @@ test('two windows send only what the last act allows', async ({ page }) => {
   await expect(second.getByText('You stopped this link.')).toBeVisible()
   await page.reload()
   await expect(page.getByText('You stopped this link.')).toBeVisible()
+})
+
+test('the delete of one trip ends its link', async ({ page }) => {
+  const server = await openApp(page)
+  const askToDelete = async () => {
+    await page.getByRole('link', { name: 'Back to the trip' }).tap()
+    await page.getByRole('button', { name: 'Edit Portugal Sample' }).tap()
+    await page.getByRole('button', { name: 'Delete trip' }).tap()
+    await expect(page.getByText('You cannot undo this.')).toBeVisible()
+  }
+  const sentence = page.getByText('The link for your group ends too.')
+  await askToDelete()
+  await expect(sentence).toHaveCount(0)
+  await page.getByRole('button', { name: 'Keep trip' }).tap()
+
+  await page.goto(`${SITE}/trips/portugal-sample/share`)
+  await signIn(page)
+  await page.getByRole('button', { name: 'Publish the trip' }).tap()
+  await expect(page.getByText('The trip has no changes')).toBeVisible()
+
+  // Nobody can end the link without a sign-in, and a deleted trip has no page for it.
+  await page.getByRole('button', { name: 'Sign out' }).tap()
+  await askToDelete()
+  const warning = page.getByText('Only planner@example.com can end it.')
+  await expect(warning).toBeVisible()
+  await expect(sentence).toHaveCount(0)
+  await page.getByRole('button', { name: 'Keep trip' }).tap()
+
+  await page.goto(`${SITE}/trips/portugal-sample/share`)
+  await signIn(page)
+  await askToDelete()
+  await expect(sentence).toBeVisible()
+  await page.getByRole('button', { name: 'Delete trip' }).tap()
+  await expect
+    .poll(() => [...server.documents.values()][0].state.stringValue)
+    .toBe('stopped')
 })
 
 test('the delete of all trips stops the link and restarts a second window', async ({

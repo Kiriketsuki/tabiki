@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { stubPlaceServer } from '@test/helpers/place-server'
 import { readSeededTables } from '@test/helpers/seeded-db'
 import { test } from './fixtures'
 
@@ -15,15 +16,7 @@ async function stubMapAndPoiRequests(page: Page): Promise<void> {
       })
     },
   )
-  await page.route(
-    'https://overpass-api.de/api/interpreter**',
-    async (route) => {
-      await route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({ elements: [] }),
-      })
-    },
-  )
+  await stubPlaceServer(page, [])
 }
 
 async function setBaseCurrency(page: Page, currency: string): Promise<void> {
@@ -63,16 +56,23 @@ async function createSameDayTrip(page: Page): Promise<string> {
 }
 
 test.describe('F10.2/F10.3 new-trip guided flow', () => {
+  // In WebKit, a request passes the service worker and misses the made-up answer.
+  test.use({ serviceWorkers: 'block' })
+
   test('completes the cold-cache planning walkthrough without remounting the map', async ({
     emptyPage: page,
+    browserName,
   }) => {
     await stubMapAndPoiRequests(page)
 
     const consoleFailures: string[] = []
+    // Firefox also reports a lost context when the app removes the map itself.
+    const reportsOwnRemoval = browserName === 'firefox'
     page.on('console', (message) => {
       if (
         message.type() === 'error' ||
-        /webgl context (?:was )?lost/i.test(message.text())
+        (!reportsOwnRemoval &&
+          /webgl context (?:was )?lost/i.test(message.text()))
       ) {
         consoleFailures.push(`[console.${message.type()}] ${message.text()}`)
       }

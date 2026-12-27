@@ -2,10 +2,8 @@
 import { computed, onMounted, ref } from 'vue'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
-import {
-  useShareScreen,
-  type ShareStatus,
-} from '@/domains/sharing/composables/use-share-screen'
+import { useShareScreen } from '@/domains/sharing/composables/use-share-screen'
+import type { ShareStatus } from '@/domains/sharing/services/share-status'
 import type { Sharing } from '@/domains/sharing/sharing'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import CodeLineCheck from './CodeLineCheck.vue'
@@ -34,6 +32,7 @@ const {
   publishedAt,
   canStop,
   otherPlanner,
+  canDrop,
   askToReplace,
   load,
   publish,
@@ -81,6 +80,9 @@ const statusText = computed(() => {
     case 'from-other':
       return 'Another phone published the last version. This phone does not know what it holds.'
     case 'unsure':
+      if (otherPlanner.value) {
+        return `The server did not confirm the last publish of ${otherPlanner.value}.`
+      }
       return 'The server did not confirm your last publish. The group can already see it. Publish again to be sure.'
     case 'waiting':
       return `${published} The server did not confirm your last publish yet.`.trim()
@@ -174,10 +176,7 @@ onMounted(load)
         stop it.
       </p>
       <PlannerSignIn :busy="busy" @submit="signIn" />
-      <div
-        v-if="otherPlanner && status === 'waiting'"
-        class="share-panel__actions"
-      >
+      <div v-if="canDrop" class="share-panel__actions">
         <button type="button" :disabled="busy" @click="dropWaiting">
           Drop the publish that waits
         </button>

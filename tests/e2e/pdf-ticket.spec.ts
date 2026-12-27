@@ -357,3 +357,92 @@ test.describe('ticket resources', () => {
     )
   })
 })
+
+// A person saves the map before a flight and never opens the bookings.
+test('gets the font maps of 30 tickets before it says Ready for flight mode', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(90_000)
+  await page.clock.setFixedTime(new Date('2027-05-09T12:00:00Z'))
+  await page.route(/^https:\/\/tiles\.openfreemap\.org\//, (route) => {
+    const headers = { 'Access-Control-Allow-Origin': '*' }
+    const url = route.request().url()
+    if (url.includes('/styles/'))
+      return route.fulfill({
+        headers,
+        json: { version: 8, sources: {}, layers: [] },
+      })
+    if (url.endsWith('/planet'))
+      return route.fulfill({
+        headers,
+        json: { tiles: [url + '/20261220_080001_pt/{z}/{x}/{y}.pbf'] },
+      })
+    if (route.request().method() === 'HEAD')
+      return route.fulfill({ headers: { ...headers, 'Content-Length': '2' } })
+    return route.fulfill({ headers, body: Buffer.from([26, 0]) })
+  })
+  const { backup, files, sql } = await sampleDevice()
+  const bytes = readFileSync('tests/fixtures/UniJIS-UTF16-H.pdf')
+  const add = sql.prepare(
+    `INSERT INTO booking_attachments VALUES
+     (?, 'sample-hotel-porto', 'document', ?, 'application/pdf', ?, NULL, ?, '2027-01-01')`,
+  )
+  sql.exec('DELETE FROM booking_attachments')
+  files.clear()
+  for (let index = 1; index <= 30; index++) {
+    const path = `sample-hotel-porto/japan-${index}.pdf`
+    add.run(`japan-${index}`, `japan-${index}.pdf`, path, bytes.length)
+    files.set(path, new Blob([new Uint8Array(bytes)]))
+  }
+  await page.goto('/settings')
+  await expect(page.getByRole('button', { name: 'Restore' })).toBeEnabled()
+  await page.getByLabel('Choose a backup').setInputFiles({
+    name: 'sample.zip',
+    mimeType: 'application/zip',
+    buffer: Buffer.from(await backup.create()),
+  })
+  await expect(page.getByRole('status')).toContainText('restored 2 trips')
+
+  await page.goto('/trips/portugal-sample')
+  await page.getByRole('button', { name: /^Save the map/ }).click()
+  const panel = page.getByRole('dialog', { name: 'Map without a signal' })
+  await panel.getByRole('button', { name: 'Save map', exact: true }).click()
+  await expect(panel).toContainText('Map saved', { timeout: 60_000 })
+  await expect(panel).toContainText('Ready for flight mode', {
+    timeout: 30_000,
+  })
+
+  await context.setOffline(true)
+  await page.goto('/trips/portugal-sample/bookings/sample-hotel-porto')
+  await page.getByRole('button', { name: 'Open japan-30.pdf' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText('1 of 1')).toBeVisible()
+  await expect(dialog.getByRole('alert')).toHaveCount(0)
+})
+
+// A person restores a trip, never opens a booking and never saves the map.
+test('gets the font maps of the open trip by itself', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(60_000)
+  await restoreTicket(page, 'UniJIS-UTF16-H.pdf')
+  await page.goto('/trips/portugal-sample')
+  const maps = () =>
+    page.evaluate(
+      async () => (await (await caches.open('tabiki-pdf')).keys()).length,
+    )
+  await expect.poll(maps, { timeout: 30_000 }).toBe(2)
+  // The person learns nothing about it, because everything went well.
+  await expect(page.getByText(/Preparing|empty page|offline use/)).toHaveCount(
+    0,
+  )
+
+  await context.setOffline(true)
+  await page.goto(booking)
+  await page.getByRole('button', { name: 'Open ticket.pdf' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText('1 of 1')).toBeVisible()
+  await expect(dialog.getByRole('alert')).toHaveCount(0)
+})

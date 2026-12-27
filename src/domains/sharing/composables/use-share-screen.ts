@@ -4,7 +4,6 @@ import type { FullTrip } from '@/domains/trip/models/persisted'
 import {
   isFromOther,
   isMaybeOpen,
-  isUnsure,
   isWaiting,
   lastPublished,
   type PlannedShare,
@@ -17,6 +16,7 @@ import {
   NOTHING_EXTRA,
   type PublishResult,
 } from '@/domains/sharing/services/publish-service'
+import { shareStatusOf } from '@/domains/sharing/services/share-status'
 import { ShareStoreError } from '@/domains/sharing/services/share-store'
 import {
   buildSharedCopy,
@@ -25,20 +25,12 @@ import {
 import { ActsClosedError } from '@/domains/sharing/services/act-gate'
 import type { Sharing } from '@/domains/sharing/sharing'
 
-export type ShareStatus =
-  | 'not-shared'
-  | 'published'
-  | 'changed'
-  | 'from-other'
-  | 'unsure'
-  | 'waiting'
-  | 'stopping'
-  | 'stopped'
-
 const WAITING =
   'Tabiki keeps this publish on the phone and tries again by itself.'
 const NEW_LINES =
   'Tabiki sent nothing, because the trip has new lines to check. Look at them and publish again.'
+const NOT_DROPPED =
+  'Tabiki could not drop the publish, because the server did not answer. Check the signal and try again.'
 const UNEXPECTED = 'Tabiki could not do this. Try again.'
 
 const messageOf = (error: unknown): string =>
@@ -63,20 +55,6 @@ function problemOf(result: PublishResult, isStop: boolean): string {
     default:
       return ''
   }
-}
-
-function statusOf(
-  share: PlannedShare | null,
-  hasChanges: boolean,
-): ShareStatus {
-  if (!share) return 'not-shared'
-  if (share.stop === 'done') return 'stopped'
-  if (share.stop === 'waiting') return 'stopping'
-  if (isWaiting(share)) return 'waiting'
-  if (isUnsure(share)) return 'unsure'
-  if (share.version === 0) return 'not-shared'
-  if (isFromOther(share)) return 'from-other'
-  return hasChanges ? 'changed' : 'published'
 }
 
 /** Changes with each act and with each answer of the server, in any window. */
@@ -110,7 +88,7 @@ export function useShareScreen(
   const accepted = ref(false)
 
   const switches = computed(() => share.value?.switches ?? NOTHING_EXTRA)
-  const status = computed(() => statusOf(share.value, hasChanges.value))
+  const status = computed(() => shareStatusOf(share.value, hasChanges.value))
   const planner = computed(() => session.value?.email ?? null)
   /** Each tap carries the planner on the screen. */
   const shownPlanner = () => session.value?.plannerId
@@ -123,6 +101,12 @@ export function useShareScreen(
       share.value !== null &&
       share.value.stop === null &&
       isMaybeOpen(share.value),
+  )
+  /** The next planner can drop work that the server never took. */
+  const canDrop = computed(
+    () =>
+      otherPlanner.value !== null &&
+      (status.value === 'waiting' || share.value?.version === 0),
   )
   /** The address of the planner who must sign in for this link. */
   const otherPlanner = computed<string | null>(() => {
@@ -261,7 +245,9 @@ export function useShareScreen(
   const dropWaiting = () =>
     run(async () => {
       askToReplace.value = false
-      await show(await publisher.dropWaiting(tripId, shownPlanner()))
+      const result = await publisher.dropWaiting(tripId, shownPlanner())
+      await show(result)
+      if (result?.kind === 'waiting') problem.value = NOT_DROPPED
     })
 
   const setSwitches = (next: ShareSwitches) =>
@@ -317,6 +303,7 @@ export function useShareScreen(
     publishedAt,
     canStop,
     otherPlanner,
+    canDrop,
     askToReplace,
     load,
     publish,

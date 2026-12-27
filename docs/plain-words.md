@@ -152,6 +152,7 @@ This list holds the words that change in the app. A person who only wants to tra
 | `Search failed — tap to retry`                                                | The search did not work. Try again.                                                              |
 | `POI discovery is hidden. Toggle POI back on to show discovery pins.`         | You turned off the places. Turn on "Places" to see them.                                         |
 | `Offline: {n} cached places`                                                  | No signal. {n} places from your last search.                                                     |
+| `No places found.` without a signal                                           | The search needs a signal.                                                                       |
 | `{mode} heatmap computing…` and its error                                     | Looking for busy areas…, Tabiki could not find the busy areas. Try again.                        |
 | `{mode} heatmap ready · {n} hot cells from …`                                 | {n} busy areas                                                                                   |
 | `POI Details`, `Pin Details`, `Discovery result`, `Discovery pin`             | Place, Stop, Result of your search, Place                                                        |
@@ -206,7 +207,7 @@ This list holds the words that change in the app. A person who only wants to tra
 | `Venue`, `Property Name`                                                   | Place, Name of the hotel                                      |
 | `Time Slot`, `Slot {time}`, `Ticket Count`                                 | Entry time, Entry at {time}, Number of tickets                |
 | `Party Size`, `Party of {n}`                                               | Number of people, {n} people                                  |
-| `Reservation Time`, `Dietary Notes`                                        | Time of the table, Food wishes                                |
+| `Reservation Time`, `Dietary Notes`                                        | Time, Food wishes                                             |
 | `Special Instructions`                                                     | Good to know                                                  |
 | `Cabin Class`                                                              | Class                                                         |
 | `Add Custom Field`, `Field`, `Value`                                       | Add your own line, Title, Text                                |
@@ -338,6 +339,7 @@ A person sees these messages in the import. The new text names the day or the st
 | `Deletes all local data and reloads the app.`                                                       | Deletes all trips, bookings and files on this device. Save a backup first.                      |
 | `This will delete ALL trips and data. Are you sure?`                                                | Delete all trips, bookings and files on this device? You cannot get them back without a backup. |
 | `attachments` in the texts of the backup                                                            | files                                                                                           |
+| `booking link` in the texts of the backup                                                           | stop with a booking                                                                             |
 | `Backup comparison`, `budget override`                                                              | Your trip and the backup, own budget choice                                                     |
 
 ## Messages of the whole app

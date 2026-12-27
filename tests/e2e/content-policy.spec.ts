@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import { expect, test, type Page, type Route } from '@playwright/test'
+import { answerPlaces } from '@test/helpers/place-server'
 import { strToU8, zipSync } from 'fflate'
 import { build } from 'vite'
 
@@ -80,7 +81,9 @@ function serveApp(route: Route): Promise<void> {
 const MUSEUM = { name: 'Made-up Museum', lat: 38.72, lng: -9.14 }
 
 /** One made-up answer for each service that the app uses. */
-const ANSWERS: Readonly<Record<string, (url: URL) => unknown>> = {
+const ANSWERS: Readonly<
+  Record<string, (url: URL, body: string | null) => unknown>
+> = {
   'tiles.openfreemap.org': ({ pathname }) =>
     pathname.startsWith('/styles/')
       ? {
@@ -101,17 +104,14 @@ const ANSWERS: Readonly<Record<string, (url: URL) => unknown>> = {
           ],
         }
       : { tiles: ['https://tiles.openfreemap.org/planet/{z}/{x}/{y}.pbf'] },
-  'overpass-api.de': () => ({
-    elements: [
+  'overpass-api.de': (_url, body) =>
+    answerPlaces(body, [
       {
-        type: 'node',
-        id: 1,
         lat: MUSEUM.lat,
         lon: MUSEUM.lng,
         tags: { name: MUSEUM.name, tourism: 'museum' },
       },
-    ],
-  }),
+    ]).json,
   'api.openrouteservice.org': () => ({
     features: [
       {
@@ -177,7 +177,7 @@ async function openSite(page: Page): Promise<Traffic> {
     }
     return route.fulfill({
       headers: { ...headers, 'Access-Control-Allow-Headers': '*' },
-      json: answer(url),
+      json: answer(url, route.request().postData()),
     })
   })
   return traffic
@@ -277,7 +277,11 @@ test('the policy stops data to any other address', async ({ page }) => {
     form.method = 'post'
     form.target = '_blank'
     document.body.append(form)
-    form.submit()
+    try {
+      form.submit()
+    } catch {
+      // Firefox throws when the policy blocks a form.
+    }
     await new Promise((resolve) => setTimeout(resolve, 500))
     return found
   })

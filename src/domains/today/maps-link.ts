@@ -1,4 +1,4 @@
-import { pointOf } from './time-zones'
+import { pointOf } from '@/shared/point'
 
 export type PhoneKind = 'iphone' | 'android' | 'other'
 

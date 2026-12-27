@@ -1,3 +1,4 @@
+import { BUDGET_CATEGORY_WORDS } from '@/domains/budget/budget-words'
 import type { TripBackup } from '../repositories/BackupRepository'
 import { canonicalize } from './export-service'
 import { daysWithItems } from './merge-service'
@@ -57,7 +58,7 @@ function groups(data: TripBackup) {
     ]),
     bookings: group('booking', data.bookings, (row) => [row.id, row.name]),
     booking_attachments: group(
-      'attachment',
+      'file',
       // A restore may choose new paths. changedFiles checks the bytes at each path.
       data.booking_attachments.map((file) => ({
         ...file,
@@ -84,9 +85,9 @@ function groups(data: TripBackup) {
     budget_categories: group(
       'budget category',
       data.budget_categories ?? [],
-      (row) => [row.category, row.category],
+      (row) => [row.category, BUDGET_CATEGORY_WORDS[row.category]],
     ),
-    overrides: group('booking budget override', data.overrides, (row) => [
+    overrides: group('own budget choice', data.overrides, (row) => [
       row.booking_id,
       bookings.get(row.booking_id) ?? row.booking_id,
     ]),
@@ -99,7 +100,7 @@ function groups(data: TripBackup) {
       row.id,
       `${stops.get(row.from_item_id) ?? row.from_item_id} to ${stops.get(row.to_item_id) ?? row.to_item_id}`,
     ]),
-    booking_links: group('booking link', data.booking_links, (row) => [
+    booking_links: group('stop with a booking', data.booking_links, (row) => [
       JSON.stringify([row.booking_id, row.item_id]),
       `${bookings.get(row.booking_id) ?? row.booking_id} to ${stops.get(row.item_id) ?? row.item_id}`,
     ]),
@@ -107,11 +108,15 @@ function groups(data: TripBackup) {
   } satisfies Record<keyof TripBackup, Group>
 }
 
+const PLURALS: Readonly<Record<string, string>> = {
+  'budget category': 'budget categories',
+  'stop with a booking': 'stops with a booking',
+}
+
 function describe(label: string, names: string[]) {
   if (label === 'budget' || label === 'map' || label === 'trip details')
     return label[0].toUpperCase() + label.slice(1)
-  const plural = label === 'budget category' ? 'budget categories' : label + 's'
-  return `${names.length} ${names.length === 1 ? label : plural}`
+  return `${names.length} ${names.length === 1 ? label : (PLURALS[label] ?? label + 's')}`
 }
 
 export interface ComparisonLine {
@@ -129,6 +134,8 @@ export interface RestoreQuestion {
   backup: string
   position: number
   total: number
+  /** Another window changed the trip after the person answered. */
+  isRepeat: boolean
   sections: ComparisonSection[]
 }
 
@@ -154,6 +161,18 @@ function compare(
     if (!local.rows.has(id)) added.push(row.name)
   }
   return { removed, different, added }
+}
+
+/** Compares all parts of two trips. The app computes the routes by itself. */
+export function hasSameContent(a: TripBackup, b: TripBackup): boolean {
+  const before = groups(a)
+  const after = groups(b)
+  return (Object.keys(before) as (keyof TripBackup)[])
+    .filter((key) => key !== 'routes')
+    .every((key) => {
+      const { removed, different, added } = compare(before[key], after[key])
+      return removed.length + different.length + added.length === 0
+    })
 }
 
 export function replacementQuestion(

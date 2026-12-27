@@ -140,23 +140,16 @@ export function validateTripFields(
           ),
         )
       }
-      if (typeof d?.lat !== 'number') {
+      for (const axis of ['lat', 'lng'] as const) {
+        const value = d?.[axis]
+        if (value == null || typeof value === 'number') continue
         errors.push(
           makeIssue(
-            'MISSING_FIELD',
+            'INVALID_TYPE',
             'error',
-            'Destination lat is required',
-            `destinations[${i}].lat`,
-          ),
-        )
-      }
-      if (typeof d?.lng !== 'number') {
-        errors.push(
-          makeIssue(
-            'MISSING_FIELD',
-            'error',
-            'Destination lng is required',
-            `destinations[${i}].lng`,
+            `Destination ${axis} must be a number`,
+            `destinations[${i}].${axis}`,
+            value,
           ),
         )
       }

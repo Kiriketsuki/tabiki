@@ -2,8 +2,10 @@
  * Issue 22: a map card stays above the trip sheet, and only one card is open.
  */
 import type { Locator, Page } from '@playwright/test'
+import { stubPlaceServer } from '@test/helpers/place-server'
 import { installSeededDb, type SeedData } from '@test/helpers/seeded-db'
 import { test, expect, SEED } from './fixtures'
+import { isMobile } from '@test/helpers/is-mobile'
 
 const VIEWPORTS = [
   { width: 390, height: 664 },
@@ -41,6 +43,9 @@ const SEED_WITH_STOPS: SeedData = {
   }),
 }
 
+// In WebKit, a request passes the service worker and misses the made-up answer.
+test.use({ serviceWorkers: 'block' })
+
 async function openTrip(page: Page): Promise<void> {
   await installSeededDb(page, SEED_WITH_STOPS)
   await page.addInitScript(
@@ -54,21 +59,9 @@ async function openTrip(page: Page): Promise<void> {
   await page.route('https://tiles.openfreemap.org/**', (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
-  await page.route('https://overpass-api.de/**', (route) =>
-    route.fulfill({
-      json: {
-        elements: [
-          {
-            type: 'node',
-            id: 1,
-            lat: 35.68,
-            lon: 139.7,
-            tags: { name: PLACE_NAME, tourism: 'museum' },
-          },
-        ],
-      },
-    }),
-  )
+  await stubPlaceServer(page, [
+    { lat: 35.68, lon: 139.7, tags: { name: PLACE_NAME, tourism: 'museum' } },
+  ])
   await page.goto('/trips/japan-2026')
   await expect(page.locator('.maplibregl-canvas')).toBeVisible()
   // Lets the map draw its stops and routes before a test taps them.
@@ -193,7 +186,7 @@ test('the sheet keeps the height that a person chooses over a card', async ({
 })
 
 test.describe('Map cards with a finger', () => {
-  test.use({ viewport: VIEWPORTS[0], hasTouch: true, isMobile: true })
+  test.use({ viewport: VIEWPORTS[0], hasTouch: true, isMobile })
 
   test('one tap on a stop opens its place card', async ({ page }) => {
     await openTrip(page)

@@ -68,6 +68,11 @@ describe('a publish in two windows', () => {
   })
 
   const find = async () => (await shares.find(TRIP))!
+  /** The delete button does the same. */
+  const deleteTrip = async ({ app }: typeof a) => {
+    await phone.db.execute('DELETE FROM trips WHERE id = ?', [TRIP])
+    await app.endLinkOf(TRIP)
+  }
   const rename = (name: string) =>
     phone.sql.prepare('UPDATE trips SET name = ? WHERE id = ?').run(name, TRIP)
   /** The publish waits for its token now. The next step is to send the bytes. */
@@ -188,7 +193,7 @@ describe('a publish in two windows', () => {
     const release = hold(a.store, 'tokenDelay')
     const tap = a.app.publish(TRIP)
     await waitsForToken(a.store)
-    await b.app.deleteTrip(TRIP)
+    await deleteTrip(b)
     release()
     expect(await tap).toEqual({ kind: 'replaced' })
     expect(server.writes).toHaveLength(0)
@@ -258,7 +263,7 @@ describe('a publish in two windows', () => {
 
     it('after a delete: the row waits until the server confirms the stop', async () => {
       a.store.online = false
-      await a.app.deleteTrip(TRIP)
+      await deleteTrip(a)
       expect((await find()).stop).toBe('waiting')
       a.store.online = true
       await a.app.resumeAll()
@@ -314,7 +319,6 @@ describe('a publish in two windows', () => {
           () => a.app.saveSwitches(TRIP, CODES),
           () => a.app.stop(TRIP),
           () => a.app.dropWaiting(TRIP),
-          () => a.app.deleteTrip(TRIP),
           () => a.app.signOut(),
         ]) {
           await expect(act()).rejects.toThrow(ActsClosedError)
@@ -354,6 +358,130 @@ describe('a publish in two windows', () => {
       expect((await find()).stop).toBeNull()
       expect(session).toEqual(planner('ben'))
     })
+  })
+
+  describe('a link that the server never took', () => {
+    const accepts = (known: string) => {
+      const accept = server.accept.bind(server)
+      server.accept = (id, share, who) =>
+        who === known && accept(id, share, who)
+    }
+
+    it('gives the trip a new link for the next planner', async () => {
+      accepts('ben')
+      expect(await a.app.publish(TRIP)).toEqual({ kind: 'sign-in-needed' })
+      const { linkSecret } = await find()
+      session = planner('ben')
+      const other = { kind: 'other-planner', email: 'anna@example.com' }
+      expect(await a.app.publish(TRIP)).toEqual(other)
+      expect(await a.app.dropWaiting(TRIP, 'ben')).toBeNull()
+      expect(await a.app.publish(TRIP)).toEqual({ kind: 'published' })
+      expect((await find()).linkSecret).not.toBe(linkSecret)
+      // The old link is closed, so nobody can open it later.
+      const states = [...server.shares.values()].map(({ state }) => state)
+      expect(states).toEqual(['stopped', 'live'])
+    })
+
+    it('frees the trip also after a stop of the refused person', async () => {
+      accepts('ben')
+      await a.app.publish(TRIP)
+      session = planner('anna')
+      expect(await a.app.stop(TRIP)).toEqual({ kind: 'sign-in-needed' })
+      session = planner('ben')
+      expect(await a.app.dropWaiting(TRIP, 'ben')).toBeNull()
+      expect(await a.app.publish(TRIP)).toEqual({ kind: 'published' })
+    })
+
+    it('keeps the link when the first publish did arrive', async () => {
+      a.store.givesUp = true
+      await a.app.publish(TRIP)
+      session = planner('ben')
+      expect(a.store.underway[0]()).toBe(true)
+      expect(await b.app.dropWaiting(TRIP, 'ben')).toMatchObject({
+        kind: 'other-planner',
+      })
+      expect((await find()).version).toBe(1)
+    })
+
+    it('refuses bytes that come after the new link', async () => {
+      a.store.givesUp = true
+      await a.app.publish(TRIP)
+      session = planner('ben')
+      expect(await b.app.dropWaiting(TRIP, 'ben')).toBeNull()
+      expect(a.store.underway[0]()).toBe(false)
+      expect(await b.app.publish(TRIP)).toEqual({ kind: 'published' })
+    })
+
+    describe('and a drop that the phone does not see the end of', () => {
+      beforeEach(async () => {
+        accepts('ben')
+        await a.app.publish(TRIP)
+        session = planner('ben')
+      })
+      const freeAgain = async (app: PublishService) => {
+        expect((await find()).stop).toBeNull()
+        expect(await app.publish(TRIP)).toEqual({ kind: 'published' })
+        const states = [...server.shares.values()].map(({ state }) => state)
+        expect(states).toEqual(['stopped', 'live'])
+      }
+
+      it.each(['resumeAll', 'look'] as const)(
+        'frees the trip after a lost signal, with %s',
+        async (way) => {
+          // The check passes, and the answer of the write does not come.
+          a.store.faults = [null, 'lost answer']
+          expect(await a.app.dropWaiting(TRIP, 'ben')).toMatchObject({
+            kind: 'waiting',
+          })
+          await a.app[way](TRIP)
+          await freeAgain(a.app)
+        },
+      )
+
+      it('frees the trip after the page closed', async () => {
+        const release = hold(a.store, 'answerDelay')
+        const drop = a.app.dropWaiting(TRIP, 'ben')
+        await expect.poll(() => server.writes.length).toBe(1)
+        const next = openWindow()
+        await next.app.resumeAll()
+        await freeAgain(next.app)
+        release()
+        expect(await drop).toEqual({ kind: 'replaced' })
+        expect((await find()).version).toBe(1)
+      })
+    })
+
+    it('sends a later tap of the first planner with a new link', async () => {
+      a.store.givesUp = true
+      await a.app.publish(TRIP)
+      session = planner('ben')
+      b.store.faults = [null, 'lost answer']
+      await b.app.dropWaiting(TRIP, 'ben')
+      session = planner('anna')
+      expect(await b.app.publish(TRIP)).toEqual({ kind: 'published' })
+      expect(a.store.underway[0]()).toBe(false)
+      expect([...server.owners.values()]).toEqual(['ben', 'anna'])
+      expect(await find()).toMatchObject({ version: 1, stop: null })
+    })
+
+    it.each(['no signal', 'a second stranger'])(
+      'changes no link with %s, and works later',
+      async (problem) => {
+        accepts('cleo')
+        await a.app.publish(TRIP)
+        const before = await find()
+        session = planner('ben')
+        a.store.online = problem !== 'no signal'
+        expect((await a.app.dropWaiting(TRIP, 'ben'))?.kind).toBe(
+          problem === 'no signal' ? 'waiting' : 'sign-in-needed',
+        )
+        expect((await find()).linkSecret).toBe(before.linkSecret)
+        a.store.online = true
+        session = planner('cleo')
+        expect(await a.app.dropWaiting(TRIP, 'cleo')).toBeNull()
+        expect(await a.app.publish(TRIP)).toEqual({ kind: 'published' })
+      },
+    )
   })
 
   describe('an old answer about the sign-in', () => {

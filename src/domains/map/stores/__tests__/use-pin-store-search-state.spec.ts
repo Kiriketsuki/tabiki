@@ -84,7 +84,7 @@ function makeTestDeps(
 
 const SEARCH_PARAMS = {
   tripId: 'trip-1',
-  bbox: [139.6, 35.6, 139.8, 35.8] as [number, number, number, number],
+  bbox: { south: 35.6, west: 139.6, north: 35.8, east: 139.8 },
   query: 'ramen',
   categories: ['restaurant'],
   limit: 20,
@@ -166,10 +166,65 @@ describe('SearchState transitions', () => {
       } as unknown as PinStoreDependencies['overpassClient'],
     })
 
+    const log = vi.spyOn(console, 'error').mockReturnValue(undefined)
+
     store = createPinStore(deps)
     await store.searchPois(SEARCH_PARAMS)
 
     expect(store.lastSearchState.value).toBe('error')
+    expect(store.error.value).toBe('The search did not work. Try again.')
+    expect(log).toHaveBeenCalledOnce()
+    log.mockRestore()
+  })
+
+  it('shows the places of the same search again when the server fails', async () => {
+    const log = vi.spyOn(console, 'error').mockReturnValue(undefined)
+    const search = vi
+      .fn()
+      .mockResolvedValueOnce([makeCandidate()])
+      .mockRejectedValueOnce(new Error('504'))
+    store = createPinStore(
+      makeTestDeps({
+        overpassClient: {
+          search,
+        } as unknown as PinStoreDependencies['overpassClient'],
+      }),
+    )
+    await store.searchPois(SEARCH_PARAMS)
+
+    await store.searchPois(SEARCH_PARAMS)
+
+    expect(store.lastSearchState.value).toBe('results')
+    expect(store.offlineFallbackUsed.value).toBe(true)
+    expect(store.poiPins.value).toHaveLength(1)
+    log.mockRestore()
+  })
+
+  it('ignores the failure of an older search', async () => {
+    let failFirst!: (reason: Error) => void
+    const first = new Promise<MapPinCandidate[]>((_resolve, reject) => {
+      failFirst = reject
+    })
+    const search = vi
+      .fn()
+      .mockReturnValueOnce(first)
+      .mockResolvedValueOnce([makeCandidate()])
+    store = createPinStore(
+      makeTestDeps({
+        overpassClient: {
+          search,
+        } as unknown as PinStoreDependencies['overpassClient'],
+      }),
+    )
+    const older = store.searchPois(SEARCH_PARAMS)
+    await vi.waitFor(() => expect(search).toHaveBeenCalledOnce())
+    await store.searchPois({ ...SEARCH_PARAMS, query: 'sushi' })
+
+    failFirst(new Error('504'))
+    await older
+
+    expect(store.lastSearchState.value).toBe('results')
+    expect(store.poiPins.value).toHaveLength(1)
   })
 
   it('clearPoiSearch resets to idle', async () => {
@@ -190,10 +245,14 @@ describe('SearchState transitions', () => {
     expect(store.poiPins.value).toEqual([])
   })
 
-  it('offline fallback sets results or empty', async () => {
+  it('says that a search needs a signal, and sends nothing', async () => {
     const poiPins = [makeFakePin('poi-1', 'poi'), makeFakePin('poi-2', 'poi')]
+    const search = vi.fn()
     const deps = makeTestDeps({
       isOnline: () => false,
+      overpassClient: {
+        search,
+      } as unknown as PinStoreDependencies['overpassClient'],
       pinRepository: {
         findByTripId: vi.fn().mockResolvedValue(poiPins),
         addToDay: vi.fn().mockImplementation((pin) => Promise.resolve(pin)),
@@ -203,7 +262,9 @@ describe('SearchState transitions', () => {
     store = createPinStore(deps)
     await store.searchPois(SEARCH_PARAMS)
 
-    expect(store.lastSearchState.value).toBe('results')
-    expect(store.offlineFallbackUsed.value).toBe(true)
+    expect(search).not.toHaveBeenCalled()
+    expect(store.lastSearchState.value).toBe('offline')
+    // The saved places stay on the map.
+    expect(store.poiPins.value).toHaveLength(2)
   })
 })

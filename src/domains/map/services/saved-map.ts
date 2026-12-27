@@ -1,3 +1,4 @@
+import { areTripsKept, askToKeepTrips } from '@/shared/db/persistent-storage'
 import {
   MAX_OVERVIEW_ZOOM,
   MAX_TILES,
@@ -138,12 +139,18 @@ export async function restoreMap(
   }
 }
 
+/**
+ * Asks the browser to keep the map. The answer can come late or never, so the
+ * save reads it only at the end.
+ */
+function askToKeep(): () => Promise<boolean> {
+  let allowed = false
+  void askToKeepTrips().then((answer) => (allowed = answer))
+  return async () => allowed || (await areTripsKept())
+}
+
 async function checkSpace(bytes: number) {
   const storage = navigator.storage
-  const persistent =
-    (await storage?.persisted?.().catch(() => false)) ||
-    (await storage?.persist?.().catch(() => false)) ||
-    false
   const { quota, usage } =
     (await storage?.estimate?.().catch(() => undefined)) ?? {}
   if (quota !== undefined && usage !== undefined && quota - usage < bytes)
@@ -151,7 +158,6 @@ async function checkSpace(bytes: number) {
       'Remove a saved map to free space.',
       'QuotaExceededError',
     )
-  return persistent
 }
 
 export class MapBusy extends Error {}
@@ -220,7 +226,8 @@ async function downloadMap(
     if (name.startsWith(prefix(trip)) && name !== current(trip)?.cache)
       await caches.delete(name)
   }
-  const persistent = await checkSpace(area.storageBytes)
+  const keptByBrowser = askToKeep()
+  await checkSpace(area.storageBytes)
   const previous = current(trip)
   const name = prefix(trip) + crypto.randomUUID()
   const cache = await caches.open(name)
@@ -243,7 +250,7 @@ async function downloadMap(
     const map: SavedMap = {
       trip,
       cache: name,
-      persistent,
+      persistent: await keptByBrowser(),
       tiles,
       stops: area.stops,
       maxZoom: area.maxZoom,
