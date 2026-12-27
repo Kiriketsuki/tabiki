@@ -27,15 +27,18 @@ const last = ref(lastBackup())
 const message = ref('')
 const error = ref('')
 const skipped = ref<string[]>([])
+const skippedTrips = ref<string[]>([])
 
 async function backUp() {
   if (!db || busy.value) return
   busy.value = 'save'
+  skippedTrips.value = []
   skipped.value = []
   error.value = message.value = ''
   try {
-    const archive = await new BackupService(db).create((name) =>
-      skipped.value.push(name),
+    const archive = await new BackupService(db).create(
+      (name) => skipped.value.push(name),
+      (name) => skippedTrips.value.push(name),
     )
     const result = await saveBackup(archive)
     last.value = lastBackup()
@@ -59,6 +62,7 @@ async function restore() {
   const file = picker.value?.files?.[0]
   if (!db || !file || busy.value) return
   busy.value = 'restore'
+  skippedTrips.value = []
   skipped.value = []
   error.value = message.value = ''
   try {
@@ -67,6 +71,10 @@ async function restore() {
       (question) => window.confirm(question),
       (name) => skipped.value.push(name),
     )
+    if (count === 'identical') {
+      message.value = 'Your trips already match this backup.'
+      return
+    }
     message.value =
       count === 1
         ? 'Tabiki restored one trip.'
@@ -157,6 +165,12 @@ const guidedPlanningOptions = [
         <strong v-if="backupDue(last)">Save a new backup this week.</strong>
       </p>
       <p v-if="error" role="alert">{{ error }}</p>
+      <div v-if="skippedTrips.length" role="alert" class="settings__skipped">
+        Tabiki could not back up these trips.
+        <ul>
+          <li v-for="(name, index) in skippedTrips" :key="index">{{ name }}</li>
+        </ul>
+      </div>
       <div v-if="skipped.length" role="alert" class="settings__skipped">
         Tabiki could not copy these files.
         <ul>

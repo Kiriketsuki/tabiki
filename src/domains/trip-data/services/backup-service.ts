@@ -9,59 +9,12 @@ import {
   packBackup,
   unpackBackup,
 } from '../adapters/backup-archive'
-import { reverseMapFolder } from '../mappers/reverse-mapper'
-import { computeMergePlan } from './merge-service'
+import { rateQuestion, replacementQuestion } from './backup-comparison'
 
 type AttachmentFiles = Pick<
   AttachmentService,
   'readAttachment' | 'writeAttachment' | 'deleteAttachment'
 >
-
-function replaceQuestion(local: TripBackup, incoming: TripBackup) {
-  const plan = computeMergePlan(reverseMapFolder(incoming), local)
-  const dates = new Set(incoming.days.map((day) => day.date))
-  const stops = new Set(incoming.items.map((item) => item.id))
-  const bookings = new Set(incoming.bookings.map((booking) => booking.id))
-  const losses = [
-    [
-      'day',
-      local.days
-        .filter((day) => !dates.has(day.date))
-        .map((day) => day.title || day.date),
-    ],
-    [
-      'stop',
-      local.items
-        .filter((item) => !stops.has(item.id))
-        .map((item) => item.name),
-    ],
-    [
-      'booking',
-      local.bookings
-        .filter((booking) => !bookings.has(booking.id))
-        .map((booking) => booking.name),
-    ],
-  ] as const
-  const lines = [
-    'Replace the trip on this device?',
-    `Device: “${local.trip.name}” (changed ${local.trip.updated_at})`,
-    `Backup: “${incoming.trip.name}” (changed ${incoming.trip.updated_at})`,
-  ]
-  for (const [kind, names] of losses) {
-    if (names.length)
-      lines.push(
-        `You will lose ${names.length} ${kind}${names.length === 1 ? '' : 's'}: ${names.join(', ')}.`,
-      )
-  }
-  if (plan.conflictingDays.length)
-    lines.push(
-      `The itinerary changes on ${plan.conflictingDays.map((day) => day.date).join(', ')}.`,
-    )
-  lines.push(
-    'You may lose newer changes. Choose Cancel to keep the trip on this device.',
-  )
-  return lines.join('\n')
-}
 
 async function matches(file: Blob, bytes: Uint8Array) {
   if (file.size !== bytes.length) return false
@@ -79,12 +32,16 @@ export class BackupService {
     this.repository = new BackupRepository(db)
   }
 
-  async create(skipped?: (name: string) => void) {
+  async create(
+    skipped?: (name: string) => void,
+    skippedTrip?: (name: string) => void,
+  ) {
     return packBackup(
-      await this.repository.readTrips(),
+      await this.repository.readTrips(undefined, (name) => skippedTrip?.(name)),
       await this.repository.rates.findAll(),
       (path) => this.files.readAttachment(path),
       skipped,
+      skippedTrip,
     )
   }
 
@@ -92,10 +49,11 @@ export class BackupService {
     archive: Uint8Array,
     confirm: (question: string) => boolean,
     skipped?: (name: string) => void,
-  ): Promise<number> {
+  ): Promise<number | 'identical'> {
     const { trips, rates, attachments } = await unpackBackup(archive)
     const replacements = new Set<string>()
     const selected: TripBackup[] = []
+    let declined = false
     const existing = await this.repository.readTrips(
       new Set(trips.map((data) => data.trip.id)),
     )
@@ -103,18 +61,31 @@ export class BackupService {
     for (const data of trips) {
       const local = byId.get(data.trip.id)
       if (local) {
-        // Changes to bookings and budgets can leave the trip timestamp unchanged.
-        if (
-          JSON.stringify(data) === JSON.stringify(local) &&
-          (await this.filesMatch(data, attachments))
+        const question = replacementQuestion(
+          local,
+          data,
+          await this.changedFiles(local, data, attachments),
         )
+        if (!question) continue
+        if (!confirm(question)) {
+          declined = true
           continue
-        if (!confirm(replaceQuestion(local, data))) continue
+        }
         replacements.add(data.trip.id)
       }
       selected.push(data)
     }
-    if (!selected.length && trips.length) return 0
+    if (!selected.length && declined) return 0
+    const rateChange = rateQuestion(
+      await this.repository.rates.findAll(),
+      rates,
+    )
+    const restoreRates = !rateChange || confirm(rateChange)
+    if (!selected.length && trips.length) {
+      if (rateChange && restoreRates)
+        await this.repository.restore([], replacements, rates)
+      return 'identical'
+    }
 
     const created: string[] = []
     try {
@@ -128,7 +99,11 @@ export class BackupService {
           ),
         )
       }
-      await this.repository.restore(ready, replacements, rates)
+      await this.repository.restore(
+        ready,
+        replacements,
+        restoreRates ? rates : [],
+      )
       return ready.length
     } catch (error) {
       await Promise.allSettled(
@@ -138,26 +113,40 @@ export class BackupService {
     }
   }
 
-  private async filesMatch(
-    data: TripBackup,
+  private async changedFiles(
+    local: TripBackup,
+    incoming: TripBackup,
     attachments: Map<string, Uint8Array>,
   ) {
-    try {
-      for (const file of data.booking_attachments) {
-        for (const path of [file.file_path, file.thumbnail_path]) {
-          if (!path) continue
-          const bytes = attachments.get(path)
+    const existing = new Map(
+      local.booking_attachments.map((file) => [file.id, file]),
+    )
+    const changed = new Set<string>()
+    for (const file of incoming.booking_attachments) {
+      const current = existing.get(file.id)
+      if (
+        !current ||
+        current.file_path !== file.file_path ||
+        current.thumbnail_path !== file.thumbnail_path
+      )
+        continue
+      for (const path of [file.file_path, file.thumbnail_path]) {
+        if (!path) continue
+        const bytes = attachments.get(path)
+        try {
           if (
-            !bytes ||
-            !(await matches(await this.files.readAttachment(path), bytes))
+            bytes &&
+            (await matches(await this.files.readAttachment(path), bytes))
           )
-            return false
+            continue
+        } catch {
+          // A missing or unreadable local file also differs from the backup.
         }
+        changed.add(file.id)
+        break
       }
-      return true
-    } catch {
-      return false
     }
+    return changed
   }
 
   private async stage(

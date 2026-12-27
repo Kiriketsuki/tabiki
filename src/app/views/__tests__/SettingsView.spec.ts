@@ -123,13 +123,41 @@ describe('SettingsView', () => {
     )
   })
 
-  it('reports missing files next to the backup controls', async () => {
+  it('explains when all trips already match', async () => {
+    const restore = vi
+      .spyOn(BackupService.prototype, 'restore')
+      .mockResolvedValue('identical')
+    try {
+      const view = mount(SettingsView, {
+        global: { provide: { [DB_KEY]: makeMockAdapter() } },
+      })
+      const input = view.get('input[type="file"]')
+      Object.defineProperty(input.element, 'files', {
+        value: [{ arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)) }],
+      })
+      await input.trigger('change')
+      await flushPromises()
+      expect(view.get('[role="status"]').text()).toBe(
+        'Your trips already match this backup.',
+      )
+    } finally {
+      restore.mockRestore()
+    }
+  })
+
+  it('reports missing files and skipped trips next to the backup controls', async () => {
     const create = vi
       .spyOn(BackupService.prototype, 'create')
-      .mockImplementation((skipped?: (name: string) => void) => {
-        skipped?.('ticket.pdf')
-        return Promise.resolve(new Uint8Array())
-      })
+      .mockImplementation(
+        (
+          skipped?: (name: string) => void,
+          skippedTrip?: (name: string) => void,
+        ) => {
+          skipped?.('ticket.pdf')
+          skippedTrip?.('Portugal Sample')
+          return Promise.resolve(new Uint8Array())
+        },
+      )
     vi.stubGlobal('navigator', { canShare: () => true, share: vi.fn() })
     try {
       const view = mount(SettingsView, {
@@ -137,7 +165,12 @@ describe('SettingsView', () => {
       })
       await view.get('.settings__backup button').trigger('click')
       await flushPromises()
-      expect(view.get('[role="alert"]').text()).toContain('ticket.pdf')
+      const warnings = view
+        .findAll('[role="alert"]')
+        .map((alert) => alert.text())
+        .join(' ')
+      expect(warnings).toContain('ticket.pdf')
+      expect(warnings).toContain('Portugal Sample')
     } finally {
       create.mockRestore()
       vi.unstubAllGlobals()

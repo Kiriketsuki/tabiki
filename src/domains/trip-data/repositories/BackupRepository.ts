@@ -34,40 +34,56 @@ export class BackupRepository {
     this.overrides = new BookingBudgetOverrideRepository(db)
   }
 
-  async readTrips(only?: ReadonlySet<string>): Promise<TripBackup[]> {
+  async readTrips(
+    only?: ReadonlySet<string>,
+    skippedTrip?: (name: string) => void,
+  ): Promise<TripBackup[]> {
     const result: TripBackup[] = []
     const overrides = await this.overrides.findAll()
-    for (const { id } of await this.trips.findAll()) {
+    for (const { id, name } of await this.trips.findAll()) {
       if (only && !only.has(id)) continue
-      const full = await this.trips.findWithEverything(id)
-      if (!full) throw new Error('The trip changed during backup.')
-      const bookings = full.bookings ?? []
-      const ids = new Set(bookings.map((booking) => booking.id))
-      // Deletes and imports can leave references to old days and stops.
-      const days = new Set(full.days.map((day) => day.id))
-      const items = new Set(full.items.map((item) => item.id))
-      const routes = await this.routes.findByTripId(id)
-      result.push({
-        ...full,
-        bookings,
-        pins: (full.pins ?? []).filter(
-          (pin) => pin.day_id === null || days.has(pin.day_id),
-        ),
-        booking_links: (full.booking_links ?? []).filter((link) =>
-          items.has(link.item_id),
-        ),
-        booking_attachments: full.booking_attachments ?? [],
-        routes: routes.filter(
-          (route) =>
-            items.has(route.from_item_id) &&
-            items.has(route.to_item_id) &&
-            days.has(route.from_day_id) &&
-            days.has(route.to_day_id),
-        ),
-        overrides: overrides.filter((row) => ids.has(row.booking_id)),
-      })
+      try {
+        result.push(await this.readTrip(id, overrides))
+      } catch (error) {
+        // During restore a failed read must never look like an empty device.
+        if (!skippedTrip) throw error
+        skippedTrip(name)
+      }
     }
     return result
+  }
+
+  private async readTrip(
+    id: string,
+    overrides: PersistedBookingBudgetOverride[],
+  ): Promise<TripBackup> {
+    const full = await this.trips.findWithEverything(id)
+    if (!full) throw new Error('The trip changed during backup.')
+    const bookings = full.bookings ?? []
+    const ids = new Set(bookings.map((booking) => booking.id))
+    // Deletes and imports can leave references to old days and stops.
+    const days = new Set(full.days.map((day) => day.id))
+    const items = new Set(full.items.map((item) => item.id))
+    const routes = await this.routes.findByTripId(id)
+    return {
+      ...full,
+      bookings,
+      pins: (full.pins ?? []).filter(
+        (pin) => pin.day_id === null || days.has(pin.day_id),
+      ),
+      booking_links: (full.booking_links ?? []).filter((link) =>
+        items.has(link.item_id),
+      ),
+      booking_attachments: full.booking_attachments ?? [],
+      routes: routes.filter(
+        (route) =>
+          items.has(route.from_item_id) &&
+          items.has(route.to_item_id) &&
+          days.has(route.from_day_id) &&
+          days.has(route.to_day_id),
+      ),
+      overrides: overrides.filter((row) => ids.has(row.booking_id)),
+    }
   }
 
   async restore(

@@ -13,7 +13,7 @@ import { sanitizeForObsidian } from '@/lib/trkip-format/obsidian/compliance'
 import { MapExportService } from '@/domains/map/services/MapExportService'
 import { reverseMapFolder } from '@/domains/trip-data/mappers/reverse-mapper'
 
-function canonicalize(value: unknown): unknown {
+export function canonicalize(value: unknown): unknown {
   if (Array.isArray(value)) {
     return value.map((entry) => canonicalize(entry))
   }

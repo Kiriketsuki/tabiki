@@ -117,43 +117,69 @@ async function digest(bytes: Uint8Array) {
   ).join('')
 }
 
+async function packTrip(
+  trip: TripBackup,
+  read: (path: string) => Promise<Blob>,
+  skipped?: (name: string) => void,
+) {
+  const files: Record<string, Uint8Array> = {}
+  const checksums: Record<string, string> = {}
+  async function add(name: string, bytes: Uint8Array) {
+    checksums[name] = await digest(bytes)
+    files[name] = bytes
+  }
+  const id = trip.trip.id
+  checkTrip(trip, id)
+  const folder = id + '.trkip/'
+  const data = await copyAttachments(
+    trip,
+    async (path, size) => {
+      const bytes = new Uint8Array(await (await read(path)).arrayBuffer())
+      if (size !== undefined) check(bytes.length === size)
+      await add(folder + 'attachments/' + path, bytes)
+      return path
+    },
+    skipped,
+  )
+  const result = await new ExportService(() =>
+    Promise.resolve(data),
+  ).exportTrip(id)
+  for (const [name, content] of result.files)
+    files[folder + name] = strToU8(content)
+  // The readable export regenerates IDs and omits routes, overrides and timestamps.
+  await add(folder + 'records.json', strToU8(JSON.stringify(data, null, 2)))
+  return { files, checksums }
+}
+
 export async function packBackup(
   trips: TripBackup[],
   rates: PersistedExchangeRateCache[],
   read: (path: string) => Promise<Blob>,
   skipped?: (name: string) => void,
+  skippedTrip?: (name: string) => void,
 ) {
   if (!trips.length) throw new BackupError('There are no trips to back up.')
-  const files: Record<string, Uint8Array> = {}
-  const manifest: Manifest = { version: 1, trips: [], checksums: {} }
-  async function add(name: string, bytes: Uint8Array) {
-    manifest.checksums[name] = await digest(bytes)
-    files[name] = bytes
+  const files: Record<string, Uint8Array> = {
+    'rates.json': strToU8(JSON.stringify(rates)),
   }
-  await add('rates.json', strToU8(JSON.stringify(rates)))
+  const manifest: Manifest = {
+    version: 1,
+    trips: [],
+    checksums: { 'rates.json': await digest(files['rates.json']) },
+  }
   for (const trip of trips) {
-    const id = trip.trip.id
-    checkTrip(trip, id)
-    manifest.trips.push(id)
-    const folder = id + '.trkip/'
-    const data = await copyAttachments(
-      trip,
-      async (path, size) => {
-        const bytes = new Uint8Array(await (await read(path)).arrayBuffer())
-        if (size !== undefined) check(bytes.length === size)
-        await add(folder + 'attachments/' + path, bytes)
-        return path
-      },
-      skipped,
-    )
-    const result = await new ExportService(() =>
-      Promise.resolve(data),
-    ).exportTrip(id)
-    for (const [name, content] of result.files)
-      files[folder + name] = strToU8(content)
-    // The readable export regenerates IDs and omits routes, overrides and timestamps.
-    await add(folder + 'records.json', strToU8(JSON.stringify(data, null, 2)))
+    try {
+      // Publish the folder only after both the readable export and the records succeed.
+      const packed = await packTrip(trip, read, skipped)
+      Object.assign(files, packed.files)
+      Object.assign(manifest.checksums, packed.checksums)
+      manifest.trips.push(trip.trip.id)
+    } catch {
+      skippedTrip?.(trip.trip.name)
+    }
   }
+  if (!manifest.trips.length)
+    throw new BackupError('Tabiki could not back up any trips.')
   files['manifest.json'] = strToU8(JSON.stringify(manifest, null, 2))
   // Store files directly. Photos and PDFs usually have their own compression.
   return zipSync(files, { level: 0 })

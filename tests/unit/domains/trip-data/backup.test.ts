@@ -221,12 +221,12 @@ describe('All trips backup', () => {
     expect(target.files.size).toBe(1)
   })
 
-  it('skips exact matches and shows both names, dates and local losses before replacement', async () => {
+  it('skips exact matches and names local losses without unreliable dates', async () => {
     const target = await sampleDevice()
     target.sql.exec("UPDATE trips SET updated_at='2027-01-01'")
     const archive = await target.backup.create()
     const confirm = vi.fn((_question: string) => false)
-    await target.backup.restore(archive, confirm)
+    expect(await target.backup.restore(archive, confirm)).toBe('identical')
     expect(confirm).not.toHaveBeenCalled()
     target.sql.exec(`
       UPDATE trips SET name='Porto',updated_at='2027-02-02' WHERE id='portugal-sample';
@@ -236,23 +236,120 @@ describe('All trips backup', () => {
         ('extra3','portugal-sample','1.0','2027-05-19',10,'River');
       INSERT INTO items(id,day_id,type,name,sort_order) VALUES ('stop','extra','activity','Walk',0);
       INSERT INTO bookings(id,trip_id,type,name,created_at,updated_at) VALUES ('local','portugal-sample','generic','Boat','2027-01-01','2027-01-02');
+      INSERT INTO booking_attachments SELECT 'pass',booking_id,kind,'boarding-pass.pdf',mime_type,'sample-flight-out/pass.pdf',NULL,3,created_at FROM booking_attachments;
+      INSERT INTO pins SELECT 'beach',trip_id,source,day_id,sort_order,lat,lng,'Secret beach',address,place_id,poi_data,created_at,updated_at FROM pins;
     `)
-    await target.backup.restore(archive, confirm)
+    target.files.set('sample-flight-out/pass.pdf', new Blob(['123']))
+    expect(await target.backup.restore(archive, confirm)).toBe(0)
     expect(confirm).toHaveBeenCalledTimes(1)
+    expect(confirm.mock.calls[0][0]).not.toMatch(
+      /changed|2027-01-01|2027-02-02/i,
+    )
     for (const text of [
       'Porto',
       'Portugal Sample',
-      '2027-01-01',
-      '2027-02-02',
       '3 days',
       'Beach',
       '1 stop',
       'Walk',
       '1 booking',
       'Boat',
+      '1 attachment',
+      'boarding-pass.pdf',
+      '1 saved place',
+      'Secret beach',
     ])
       expect(confirm.mock.calls[0][0]).toContain(text)
     expect(target.records().days).toHaveLength(10)
+  })
+
+  it('describes an edit in every data table and fails when a table lacks a case', async () => {
+    const target = await sampleDevice()
+    const archive = await target.backup.create()
+    const edits: Record<string, [string, RegExp]> = {
+      trips: ["SET body='A note' WHERE id='portugal-sample'", /trip details/i],
+      destinations: [
+        "SET country='Portugal' WHERE sort_order=0",
+        /1 destination/i,
+      ],
+      days: ["SET body='Walk' WHERE day_number=1", /1 day/i],
+      items: ["SET duration=44 WHERE id='arrive-lisbon'", /1 stop.*differ/i],
+      bookings: [
+        "SET notes='Check in' WHERE id='sample-flight-out'",
+        /1 booking.*differ/i,
+      ],
+      trip_tags: ["SET tag='train'", /1 tag/i],
+      routes: ['SET distance_m=456', /1 route/i],
+      pins: ["SET name='Secret beach'", /1 saved place.*Secret beach/i],
+      booking_item_links: ["SET item_id='metro-to-hotel'", /1 booking link/i],
+      booking_attachments: [
+        "SET filename='boarding-pass.pdf'",
+        /1 attachment.*boarding-pass\.pdf/i,
+      ],
+      budget_plans: ['SET total_amount=3000', /budget.*differ/i],
+      budget_categories: ['SET allocated_amount=800', /1 budget category/i],
+      booking_budget_overrides: [
+        'SET excluded=0',
+        /1 booking budget override/i,
+      ],
+      exchange_rate_cache: [
+        "SET rate=1.3, fetched_at='2027-01-01'",
+        /exchange rate/i,
+      ],
+    }
+    expect(Object.keys(edits).sort()).toEqual(
+      Object.keys(target.records()).sort(),
+    )
+    for (const [table, [change, expected]] of Object.entries(edits)) {
+      target.sql.exec(`BEGIN; UPDATE ${table} ${change}`)
+      const confirm = vi.fn((_question: string) => false)
+      await target.backup.restore(archive, confirm)
+      expect(confirm.mock.calls.flat().join('\n'), table).toMatch(expected)
+      target.sql.exec('ROLLBACK')
+    }
+  })
+
+  it('names different file contents even when every database field matches', async () => {
+    const target = await sampleDevice()
+    const archive = await target.backup.create()
+    target.files.set('sample-flight-out/ticket.pdf', new Blob(['new']))
+    const confirm = vi.fn(() => false)
+    await target.backup.restore(archive, confirm)
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('ticket.pdf'))
+  })
+
+  it.each([
+    "UPDATE booking_attachments SET file_path='tickets/ticket.pdf'",
+    "UPDATE trips SET id='bad/id' WHERE id='portugal-sample'",
+  ])('leaves out only the invalid trip after %s', async (sql) => {
+    const source = await sampleDevice()
+    source.sql.exec("UPDATE trips SET name='Other trip' WHERE id='second'")
+    source.sql.exec(sql)
+    const skippedTrip = vi.fn()
+    const archive = await source.backup.create(undefined, skippedTrip)
+    expect(skippedTrip).toHaveBeenCalledExactlyOnceWith('Portugal Sample')
+    const files = unzipSync(archive)
+    expect(
+      Object.keys(files).every(
+        (path) =>
+          path === 'rates.json' ||
+          path === 'manifest.json' ||
+          path.startsWith('second.trkip/'),
+      ),
+    ).toBe(true)
+    const target = await device()
+    expect(await target.backup.restore(archive, () => false)).toBe(1)
+    expect(target.records().trips[0].name).toBe('Other trip')
+  })
+
+  it('does not create an empty ZIP if every trip fails', async () => {
+    const source = await sampleDevice()
+    source.sql.exec(
+      "DELETE FROM trips WHERE id='second'; UPDATE booking_attachments SET file_path='tickets/ticket.pdf'",
+    )
+    const skippedTrip = vi.fn()
+    await expect(source.backup.create(undefined, skippedTrip)).rejects.toThrow()
+    expect(skippedTrip).toHaveBeenCalledWith('Portugal Sample')
   })
 
   it.each(['short', 'throw'])(
