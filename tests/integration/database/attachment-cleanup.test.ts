@@ -210,3 +210,19 @@ it('removes the new file if the database refuses its row', async () => {
   ).rejects.toThrow('No room')
   expect([...files.keys()]).toEqual([ticket, thumb])
 })
+
+it('keeps the old booking and files if the phone refuses the new file', async () => {
+  const { bookings, snapshot } = await setup()
+  vi.spyOn(
+    AttachmentService.prototype,
+    'writeAttachment',
+  ).mockRejectedValueOnce(new Error('No room'))
+  const before = await snapshot()
+  await expect(
+    bookings.addAttachment('sample-flight-out', {
+      kind: 'photo',
+      file: new File(['new'], 'new.jpg'),
+    }),
+  ).rejects.toThrow('No room')
+  expect(await snapshot()).toEqual(before)
+})

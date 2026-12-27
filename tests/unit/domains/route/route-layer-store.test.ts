@@ -122,6 +122,11 @@ function makeInMemoryRouteRepository(initial: readonly PersistedRoute[] = []) {
           .map((route) => ({ ...route })),
       ),
     ),
+    saveComputed: vi.fn((id: string, route: PersistedRoute | null) => {
+      routes = routes.filter((entry) => entry.id !== id)
+      if (route) routes.push(route)
+      return Promise.resolve()
+    }),
     upsert: vi.fn((route: PersistedRoute) => {
       const index = routes.findIndex((existing) => existing.id === route.id)
       const saved = { ...route }
@@ -216,6 +221,47 @@ describe('useRouteLayerStore', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('publishes the new coordinates and line only after one successful save', async () => {
+    const context = useTripContextStore()
+    const store = useRouteLayerStore()
+    const repository = makeInMemoryRouteRepository()
+    const from = item('start', 0, { location: { name: 'Start' } })
+    const to = item('end', 1)
+    const located = item('start', 0)
+    repository.saveComputed.mockRejectedValueOnce(
+      new Error('Could not save the line'),
+    )
+    const computeRoute = vi.fn(({ candidate }) =>
+      Promise.resolve({
+        kind: 'route' as const,
+        route: makeRoute(candidate),
+        updated_items: [located],
+      }),
+    )
+    const findTrip = vi.fn().mockResolvedValue(makeFullTrip([located, to]))
+    store.start({
+      db: {} as never,
+      routeRepository: repository,
+      computeService: { computeRoute },
+      findTrip,
+    })
+    await context.loadTrip(
+      'japan-2026',
+      vi.fn().mockResolvedValue(makeFullTrip([from, to])),
+    )
+    await flushWatchers()
+    await vi.runAllTimersAsync()
+    expect(store.error).toContain('Could not save the line')
+    expect(store.routes).toHaveLength(0)
+    expect(findTrip).not.toHaveBeenCalled()
+    await store.recomputeNow()
+    expect(repository.saveComputed).toHaveBeenCalledTimes(2)
+    expect(repository.upsert).not.toHaveBeenCalled()
+    expect(findTrip).toHaveBeenCalledOnce()
+    expect(store.routes).toHaveLength(1)
+    store.stop()
   })
 
   it('computes and persists routes after the trip loads', async () => {

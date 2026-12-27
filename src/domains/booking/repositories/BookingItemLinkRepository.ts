@@ -30,18 +30,7 @@ export class BookingItemLinkRepository {
     bookingId: string,
     itemIds: readonly string[],
   ): Promise<void> {
-    const statements: Array<{ sql: string; params?: unknown[] }> = [
-      {
-        sql: `DELETE FROM booking_item_links WHERE booking_id = ?`,
-        params: [bookingId],
-      },
-      ...itemIds.map((itemId) => ({
-        sql: `INSERT INTO booking_item_links (booking_id, item_id) VALUES (?, ?)`,
-        params: [bookingId, itemId],
-      })),
-    ]
-
-    await this.db.executeBatch(statements)
+    await this.db.executeBatch(linkStatements(bookingId, itemIds))
   }
 
   async findByBookingId(
@@ -68,4 +57,17 @@ export class BookingItemLinkRepository {
       [bookingId],
     )
   }
+}
+
+export function linkStatements(bookingId: string, itemIds: readonly string[]) {
+  return [
+    {
+      sql: `DELETE FROM booking_item_links WHERE booking_id = ?`,
+      params: [bookingId],
+    },
+    ...itemIds.map((itemId) => ({
+      sql: `INSERT INTO booking_item_links (booking_id, item_id) VALUES (?, ?)`,
+      params: [bookingId, itemId],
+    })),
+  ]
 }

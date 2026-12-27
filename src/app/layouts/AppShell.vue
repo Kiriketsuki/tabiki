@@ -6,8 +6,6 @@ import { RouterView, RouterLink, useRoute, useRouter } from 'vue-router'
 import { useTabDirection } from '../composables/useTabDirection'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
-import { DayRepository } from '@/domains/trip/repositories/DayRepository'
-import { scaffoldDays } from '@/domains/itinerary/services/scaffoldDays'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
 import { logger } from '@/shared/logger'
 import { useActiveTrip } from '@/domains/today/composables/use-active-trip'
@@ -52,12 +50,11 @@ async function onModalSubmit(payload: {
   }
 
   const repo = new TripRepository(db)
-  const dayRepository = new DayRepository(db)
   const id = crypto.randomUUID()
   createError.value = null
 
   try {
-    const trip = await repo.create({
+    const { trip, createdDayNumbers } = await repo.createWithDays({
       id,
       slug: id,
       format_version: '1.0',
@@ -70,22 +67,6 @@ async function onModalSubmit(payload: {
       created_at: '',
       updated_at: '',
     })
-
-    let createdDayNumbers: readonly number[] = []
-    try {
-      const scaffoldResult = await scaffoldDays(
-        {
-          tripId: trip.id,
-          startDate: trip.start_date,
-          endDate: trip.end_date,
-        },
-        dayRepository,
-      )
-      createdDayNumbers = scaffoldResult.createdDayNumbers
-    } catch (error) {
-      storageAdvice(error)
-      logger.error('[trip-create] day scaffold failed', error)
-    }
 
     isModalOpen.value = false
     await router.push({
