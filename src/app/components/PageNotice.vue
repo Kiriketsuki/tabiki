@@ -15,7 +15,12 @@ import { loadWantedPage, pageState } from '@/app/page-files'
       role="alert"
     >
       <span>This page did not open. Check your signal, then try again.</span>
-      <button type="button" class="page-notice__button" @click="loadWantedPage">
+      <button
+        type="button"
+        class="paper-button"
+        data-kind="primary"
+        @click="loadWantedPage"
+      >
         Try again
       </button>
     </div>
@@ -23,7 +28,8 @@ import { loadWantedPage, pageState } from '@/app/page-files'
       <span>A new version of Tabiki is ready.</span>
       <button
         type="button"
-        class="page-notice__button"
+        class="paper-button"
+        data-kind="primary"
         :disabled="updating"
         @click="updateApp"
       >
@@ -56,15 +62,10 @@ import { loadWantedPage, pageState } from '@/app/page-files'
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-3);
-  margin: 0;
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-surface);
-  border-top: 1px solid var(--color-border);
-  box-shadow: var(--shadow-md);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
+  gap: var(--paper-margin);
+  padding: var(--paper-gap) var(--paper-margin);
+  border-block-start: var(--paper-line);
+  background: var(--paper-panel);
 }
 
 /* This line asks for nothing, so a tap goes to the page below it. */
@@ -72,15 +73,7 @@ import { loadWantedPage, pageState } from '@/app/page-files'
   pointer-events: none;
 }
 
-.page-notice__button {
-  flex-shrink: 0;
-  min-height: var(--tap-target);
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-accent-primary);
-  color: var(--color-on-accent);
-  border: none;
-  border-radius: var(--radius-stamp);
-  font: inherit;
-  cursor: pointer;
+.page-notice__bar button {
+  flex: none;
 }
 </style>

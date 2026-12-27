@@ -515,28 +515,6 @@ async function confirm(): Promise<void> {
   margin-block-end: var(--paper-gap);
 }
 
-.new-trip-modal__confirmation .new-trip-modal__actions {
-  display: flex;
-  gap: var(--paper-gap);
-  margin-block-start: var(--paper-margin);
-}
-
-.new-trip-modal__btn {
-  min-height: var(--paper-hit);
-  border: var(--paper-line);
-  border-color: var(--paper-quiet);
-  padding-inline: var(--paper-gap);
-}
-
-.new-trip-modal__btn:disabled {
-  cursor: default;
-}
-
-.new-trip-modal__btn--ghost {
-  background: var(--paper-bg);
-  color: var(--paper-ink);
-}
-
 .nt-enter,
 .nt-leave {
   transition: opacity var(--paper-turn) var(--paper-ease);
