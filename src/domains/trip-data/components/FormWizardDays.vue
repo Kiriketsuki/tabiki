@@ -205,7 +205,7 @@ function handleCityBackspace(index: number, event: KeyboardEvent): void {
 
 .day-badge {
   background: var(--color-accent-primary);
-  color: white;
+  color: var(--color-on-accent);
   font-family: var(--font-body);
   font-size: var(--text-xs);
   font-weight: 600;

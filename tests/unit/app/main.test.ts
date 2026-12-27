@@ -15,6 +15,11 @@ vi.mock('pinia', () => ({
   createPinia: vi.fn(() => ({ install: vi.fn() })),
 }))
 
+const startTheme = vi.fn()
+vi.mock('@/shared/theme/useThemeStore', () => ({
+  useThemeStore: startTheme,
+}))
+
 vi.mock('@/app/App.vue', () => ({ default: {} }))
 
 vi.mock('@/app/router', () => ({
@@ -55,5 +60,6 @@ describe('main.ts', () => {
     expect(mockApp.use).toHaveBeenCalledTimes(2)
     expect(createPinia).toHaveBeenCalledTimes(1)
     expect(mockApp.mount).toHaveBeenCalledWith('#app')
+    expect(startTheme).toHaveBeenCalledBefore(mockApp.mount)
   })
 })

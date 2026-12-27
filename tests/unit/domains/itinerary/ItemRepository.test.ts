@@ -6,6 +6,7 @@ import type {
 import { makeMockAdapter } from '@test/helpers/makeMockAdapter'
 import { ItemRepository } from '@/domains/itinerary/repositories/ItemRepository'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
+import { MAX_EXTRA_FIELDS_BYTES } from '@/shared/db/extraFields'
 import { ExtraFieldsError } from '@/shared/db/errors'
 
 const sampleItem: PersistedItem = {
@@ -113,7 +114,7 @@ describe('ItemRepository', () => {
     })
 
     it('throws ExtraFieldsError on oversized extras', () => {
-      const item = { ...sampleItem, huge: 'x'.repeat(5000) }
+      const item = { ...sampleItem, huge: 'x'.repeat(MAX_EXTRA_FIELDS_BYTES) }
       expect(() => repo.toRow(item)).toThrow(ExtraFieldsError)
     })
   })

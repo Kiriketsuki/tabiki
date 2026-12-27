@@ -42,6 +42,7 @@ function formatDuration(durationS: number): string {
   <section
     v-if="route"
     ref="cardRef"
+    data-map-card="route"
     class="route-card pointer-events-auto flex items-start justify-between gap-4 border p-4 text-sm shadow-[var(--shadow-md)]"
     aria-label="Route details"
     data-testid="route-card"

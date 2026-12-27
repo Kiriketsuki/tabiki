@@ -46,8 +46,8 @@ function handleFilePick(event: Event): void {
       class="rounded-xl px-4 py-2 text-sm font-medium"
       :class="
         props.kind === 'photo'
-          ? 'bg-slate-900 text-white'
-          : 'border border-slate-200 text-slate-700'
+          ? 'bg-accent-primary text-on-accent'
+          : 'border border-ink-dim text-ink'
       "
       @click="inputRef?.click()"
     >

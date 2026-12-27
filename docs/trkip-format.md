@@ -36,7 +36,7 @@
 
 Key characteristics:
 
-- **YAML frontmatter + Markdown body** -- structured data lives in a `---`-delimited YAML header; freeform notes, descriptions, and narrative content follow in the Markdown body.
+- **YAML frontmatter + Markdown body**. Put structured data between `---` delimiters. Follow it with notes and descriptions in Markdown.
 - **Format version**: `1.0`
 - **AI-agnostic** -- the format carries no dependency on any AI provider or model. Any tool that reads YAML + Markdown can consume `.trkip` files.
 - **Obsidian-compatible** -- `.trkip` files follow the same frontmatter conventions as Obsidian Markdown, enabling rendering and editing in Obsidian vaults with no conversion step.
@@ -44,7 +44,7 @@ Key characteristics:
 
 ## 2. Folder Structure
 
-A `.trkip` trip is a folder containing one trip file and zero or more day files. All files use the `.trkip` extension. Non-`.trkip` files in the folder are ignored by the parser.
+A `.trkip` folder contains one trip file and zero or more day files. The parser ignores files without the `.trkip` extension.
 
 ```
 my-tokyo-trip/
@@ -69,18 +69,18 @@ The trip file (`trip.trkip`) defines the overall trip metadata: destinations, da
 
 ### 3.1 Trip Fields
 
-| Field            | Type            | Required | Description                                                                            | Constraints                                                              |
-| ---------------- | --------------- | -------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `type`           | `string`        | Required | File type discriminator                                                                | Must be `"trip"`                                                         |
-| `format_version` | `string`        | Required | Format spec version                                                                    | `"1.0"` for this spec                                                    |
-| `name`           | `string`        | Required | Human-readable trip name                                                               | Non-empty string                                                         |
-| `slug`           | `string`        | Required | URL-safe trip identifier                                                               | ASCII lowercase + hyphens; see [6.1 Trip Slug](#61-trip-slug)            |
-| `start_date`     | `string`        | Required | Trip start date                                                                        | ISO 8601 date (`YYYY-MM-DD`)                                             |
-| `end_date`       | `string`        | Required | Trip end date                                                                          | ISO 8601 date (`YYYY-MM-DD`)                                             |
-| `home_currency`  | `string`        | Required | Primary currency for budgeting                                                         | ISO 4217 currency code (e.g. `"USD"`, `"JPY"`)                           |
-| `destinations`   | `Destination[]` | Required | Ordered list of destinations                                                           | Array of destinations (no minimum enforced by parser)                    |
-| `status`         | `TripStatus`    | Optional | Current trip status                                                                    | One of `"planning"`, `"active"`, `"completed"`; defaults to `"planning"` |
-| `body`           | `string`        | Required | Markdown content after frontmatter (synthesized by parser; do not write as a YAML key) | May be empty string                                                      |
+| Field            | Type            | Required | Description                                                                           | Constraints                                                                   |
+| ---------------- | --------------- | -------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `type`           | `string`        | Required | File type discriminator                                                               | Must be `"trip"`                                                              |
+| `format_version` | `string`        | Required | Format spec version                                                                   | `"1.0"` for this spec                                                         |
+| `name`           | `string`        | Required | Human-readable trip name                                                              | Non-empty string                                                              |
+| `slug`           | `string`        | Required | URL-safe trip identifier                                                              | Lowercase ASCII and hyphens. See [6.1 Trip Slug](#61-trip-slug)               |
+| `start_date`     | `string`        | Required | Trip start date                                                                       | ISO 8601 date (`YYYY-MM-DD`)                                                  |
+| `end_date`       | `string`        | Required | Trip end date                                                                         | ISO 8601 date (`YYYY-MM-DD`)                                                  |
+| `home_currency`  | `string`        | Required | Primary currency for budgeting                                                        | ISO 4217 currency code (e.g. `"USD"`, `"JPY"`)                                |
+| `destinations`   | `Destination[]` | Required | Ordered list of destinations                                                          | Array of destinations (no minimum enforced by parser)                         |
+| `status`         | `TripStatus`    | Optional | Current trip status                                                                   | One of `"planning"`, `"active"`, `"completed"` with a default of `"planning"` |
+| `body`           | `string`        | Required | Markdown after frontmatter. The parser reads it from the body. Omit this key in YAML. | May be empty string                                                           |
 
 All Trip objects also accept arbitrary additional fields via the `[key: string]: unknown` index signature for forward compatibility.
 
@@ -126,11 +126,11 @@ Destination objects also accept additional fields via the `[key: string]: unknow
 
 ### 3.3 TripStatus Enum
 
-| Value       | Description                     |
-| ----------- | ------------------------------- |
-| `planning`  | Trip is being planned (default) |
-| `active`    | Trip is currently underway      |
-| `completed` | Trip has concluded              |
+| Value       | Description                    |
+| ----------- | ------------------------------ |
+| `planning`  | Planning in progress (default) |
+| `active`    | Trip is currently underway     |
+| `completed` | Trip has concluded             |
 
 ## 4. Day File Reference
 
@@ -138,17 +138,17 @@ Day files (`day-{n}.trkip`) represent a single day of the trip. Each contains a 
 
 ### 4.1 Day Fields
 
-| Field            | Type       | Required | Description                                                                            | Constraints                                  |
-| ---------------- | ---------- | -------- | -------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `type`           | `string`   | Required | File type discriminator                                                                | Must be `"day"`                              |
-| `format_version` | `string`   | Required | Format spec version                                                                    | `"1.0"` for this spec                        |
-| `trip`           | `string`   | Required | Slug of the parent trip                                                                | Must match the `slug` in `trip.trkip`        |
-| `date`           | `string`   | Required | Calendar date for this day                                                             | ISO 8601 date (`YYYY-MM-DD`)                 |
-| `day_number`     | `number`   | Required | Sequential day number                                                                  | Positive integer (1-based)                   |
-| `items`          | `Item[]`   | Required | Scheduled items for this day                                                           | YAML array in frontmatter; may be empty `[]` |
-| `title`          | `string`   | Optional | Human-readable day title                                                               | e.g. `"Arrival & Shibuya"`                   |
-| `cities`         | `string[]` | Optional | Cities visited this day                                                                | Array of city name strings                   |
-| `body`           | `string`   | Required | Markdown content after frontmatter (synthesized by parser; do not write as a YAML key) | May be empty string                          |
+| Field            | Type       | Required | Description                                                                           | Constraints                                           |
+| ---------------- | ---------- | -------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `type`           | `string`   | Required | File type discriminator                                                               | Must be `"day"`                                       |
+| `format_version` | `string`   | Required | Format spec version                                                                   | `"1.0"` for this spec                                 |
+| `trip`           | `string`   | Required | Slug of the parent trip                                                               | Must match the `slug` in `trip.trkip`                 |
+| `date`           | `string`   | Required | Calendar date for this day                                                            | ISO 8601 date (`YYYY-MM-DD`)                          |
+| `day_number`     | `number`   | Required | Sequential day number                                                                 | Positive integer (1-based)                            |
+| `items`          | `Item[]`   | Required | Scheduled items for this day                                                          | YAML array in frontmatter. Use `[]` for an empty day. |
+| `title`          | `string`   | Optional | Human-readable day title                                                              | e.g. `"Arrival & Shibuya"`                            |
+| `cities`         | `string[]` | Optional | Cities visited this day                                                               | Array of city name strings                            |
+| `body`           | `string`   | Required | Markdown after frontmatter. The parser reads it from the body. Omit this key in YAML. | May be empty string                                   |
 
 Day objects also accept arbitrary additional fields via the `[key: string]: unknown` index signature.
 
@@ -200,18 +200,18 @@ Freeform notes about the day go here.
 
 Each entry in the `items` array represents a single scheduled activity, meal, transport leg, or other event.
 
-| Field        | Type       | Required | Description                           | Constraints                                                                    |
-| ------------ | ---------- | -------- | ------------------------------------- | ------------------------------------------------------------------------------ |
-| `id`         | `string`   | Required | Unique item identifier                | Format: `{slug}-{nanoid(4)}`; see [6.2 Item ID](#62-item-id)                   |
-| `type`       | `ItemType` | Required | Item type discriminator               | One of: `activity`, `meal`, `transport`, `stay`, `shopping`, `rest`            |
-| `name`       | `string`   | Required | Human-readable item name              | Non-empty string                                                               |
-| `time_start` | `string`   | Optional | Start time                            | `HH:MM` 24-hour format                                                         |
-| `time_end`   | `string`   | Optional | End time                              | `HH:MM` 24-hour format                                                         |
-| `duration`   | `number`   | Optional | Duration in minutes                   | Numeric; no unit, minimum, or integer requirement enforced at the format layer |
-| `location`   | `Location` | Optional | Where this item takes place           | See [4.3 Location Object](#43-location-object)                                 |
-| `cost`       | `Cost`     | Optional | Cost of this item                     | See [4.4 Cost Object](#44-cost-object)                                         |
-| `category`   | `string`   | Optional | Freeform category tag                 | See [5.2 Common Categories](#52-common-categories) for suggestions             |
-| `booked`     | `boolean`  | Optional | Whether this item is confirmed/booked | Defaults to `false` if omitted                                                 |
+| Field        | Type       | Required | Description                    | Constraints                                                         |
+| ------------ | ---------- | -------- | ------------------------------ | ------------------------------------------------------------------- |
+| `id`         | `string`   | Required | Unique item identifier         | See [6.2 Item ID](#62-item-id)                                      |
+| `type`       | `ItemType` | Required | Item type discriminator        | One of: `activity`, `meal`, `transport`, `stay`, `shopping`, `rest` |
+| `name`       | `string`   | Required | Human-readable item name       | Non-empty string                                                    |
+| `time_start` | `string`   | Optional | Start time                     | `HH:MM` 24-hour format                                              |
+| `time_end`   | `string`   | Optional | End time                       | `HH:MM` 24-hour format                                              |
+| `duration`   | `number`   | Optional | Duration in minutes            | The format accepts any number without a unit                        |
+| `location`   | `Location` | Optional | Where this item takes place    | See [4.3 Location Object](#43-location-object)                      |
+| `cost`       | `Cost`     | Optional | Cost of this item              | See [4.4 Cost Object](#44-cost-object)                              |
+| `category`   | `string`   | Optional | Freeform category tag          | See [5.2 Common Categories](#52-common-categories) for suggestions  |
+| `booked`     | `boolean`  | Optional | Whether the user has a booking | Defaults to `false` if omitted                                      |
 
 Item objects also accept additional fields via the `[key: string]: unknown` index signature.
 
@@ -253,7 +253,7 @@ Every item must declare exactly one of the following types:
 
 ### 5.2 Common Categories
 
-Categories provide finer-grained classification within an item type. They are **suggestions, not enforced** -- any freeform string is valid as a `category` value. The following are recognized by default:
+Use categories to describe items in more detail. The parser accepts any string for `category`. The app suggests these values by default.
 
 **Activity categories**: `sightseeing`, `temple`, `museum`, `park`, `beach`, `nightlife`
 
@@ -274,7 +274,7 @@ The trip slug is a URL-safe, ASCII-only identifier derived from the trip name.
 - Generated by: `slugify(name, 50)` with a fallback to `"trip"` if the result is empty.
 - Character set: ASCII lowercase letters (`a-z`), digits (`0-9`), and hyphens (`-`).
 - Maximum length: 50 characters (truncated at the last hyphen to avoid mid-word cuts).
-- Non-ASCII input (e.g. `"東京"`, `"Hội An"`) is stripped entirely, producing an empty slug that falls back to `"trip"`.
+- The slug function removes non-ASCII characters. If no characters remain, as in `"東京"`, it uses `"trip"`.
 
 Examples:
 
@@ -286,20 +286,19 @@ Examples:
 
 ### 6.2 Item ID
 
-Item IDs combine a slugified name with a random suffix for uniqueness.
+Tabiki creates new item IDs with the pattern `{slug}-{nanoid(12)}`.
+Keep existing IDs unchanged, including those with four random characters.
 
-- Format: `{slug}-{nanoid(4)}`
-- Slug: `slugify(name, 36)` with a fallback to `"item"` if the result is empty.
-- Suffix: 4 characters from the nanoid alphabet (CSPRNG-backed).
-- nanoid alphabet: `abcdefghijklmnopqrstuvwxyz0123456789` (36 characters, lowercase alphanumeric only).
+- Use `slugify(name, 36)` for the slug. If the result is empty, use `item`.
+- Append a hyphen and 12 random characters from `a-z` and `0-9`.
 
 Examples:
 
-| Input Name           | Possible ID             |
-| -------------------- | ----------------------- |
-| `"Shibuya Crossing"` | `shibuya-crossing-a1b2` |
-| `"Lunch at 鳥貴族"`  | `lunch-at-c3d4`         |
-| `"東京タワー"`       | `item-e5f6` (fallback)  |
+| Input Name           | Possible ID                     |
+| -------------------- | ------------------------------- |
+| `"Shibuya Crossing"` | `shibuya-crossing-a1b2c3d4e5f6` |
+| `"Lunch at 鳥貴族"`  | `lunch-at-c3d4e5f6g7h8`         |
+| `"東京タワー"`       | `item-e5f6g7h8i9j0` (fallback)  |
 
 ### 6.3 Slugify Rules
 
@@ -310,7 +309,7 @@ The `slugify(input, maxLength?)` function applies the following transformations 
 3. Replace whitespace sequences with a single hyphen.
 4. Collapse consecutive hyphens into one.
 5. Trim leading and trailing hyphens.
-6. If `maxLength` is specified and the slug exceeds it, truncate at the last hyphen before the limit to avoid mid-word cuts.
+6. If the slug exceeds `maxLength`, truncate at the last hyphen before the limit to avoid mid-word cuts.
 
 ---
 
@@ -318,11 +317,11 @@ The `slugify(input, maxLength?)` function applies the following transformations 
 
 The `.trkip` format uses [ISO 4217](https://en.wikipedia.org/wiki/ISO_4217) three-letter currency codes for `home_currency` (trip files) and `cost.currency` (item cost objects).
 
-Cost amounts are expressed in **minor units** (cents, pence, sen, etc.) as integers. For example, $12.50 USD is stored as `1250`. Non-integer amounts produce a validation warning.
+Write costs as integers in **minor units** such as cents, pence or sen. For example, write $12.50 USD as `1250`. The parser warns about non-integer amounts.
 
 ### Recognized Currency Codes
 
-The parser recognizes the following 35 common currencies. Codes outside this set are accepted but produce a warning — the format is permissive by design.
+The parser recognizes these 35 common currencies. It accepts other codes with a warning.
 
 | Code  | Currency                    |
 | ----- | --------------------------- |
@@ -362,7 +361,7 @@ The parser recognizes the following 35 common currencies. Codes outside this set
 | `VND` | Vietnamese Dong             |
 | `ZAR` | South African Rand          |
 
-Any valid ISO 4217 code can be used. Unrecognized codes trigger a warning, not an error, so the format supports all world currencies without requiring parser updates.
+You can use any ISO 4217 code, even if the parser does not recognize it.
 
 ---
 
@@ -370,50 +369,50 @@ Any valid ISO 4217 code can be used. Unrecognized codes trigger a warning, not a
 
 > **Note**: Validation rules may evolve with F1.7 (Validation Engine). The rules below reflect format version `1.0`.
 
-The parser validates `.trkip` files at three levels: trip fields, day fields, and item fields. Folder-level validation runs when parsing an entire trip folder. Issues are classified as **errors** (parsing fails, `data` is `null`) or **warnings** (parsing succeeds, issue is informational).
+The parser checks trip fields, day fields and item fields. It also checks the folder when you load a whole trip. An **error** stops parsing and returns `null` for `data`. A **warning** lets parsing continue.
 
-> **Important**: The Constraints column in §3–§4 field reference tables describes format-level requirements — what valid data should contain. Not all constraints are enforced by the current parser. The tables below are the authoritative reference for what the parser currently validates. Constraints not listed here as errors or warnings are aspirational and may be enforced in future versions.
+> **Important**. The Constraints columns in sections 3 and 4 describe the format requirements. The tables below list the checks the parser runs today. Future versions may check more requirements.
 
 ### Trip Errors
 
-| Field                  | Rule                                        | Severity |
-| ---------------------- | ------------------------------------------- | -------- |
-| `type`                 | Must be `"trip"`                            | error    |
-| `format_version`       | Required; must be a non-empty value         | error    |
-| `name`                 | Required; must be a non-empty string        | error    |
-| `slug`                 | Required; must be a non-empty string        | error    |
-| `home_currency`        | Required; must be a non-empty string        | error    |
-| `start_date`           | Required; must be a valid `YYYY-MM-DD` date | error    |
-| `end_date`             | Required; must be a valid `YYYY-MM-DD` date | error    |
-| `destinations`         | Must be an array                            | error    |
-| `destinations[n].name` | Required; must be a string                  | error    |
-| `destinations[n].lat`  | Required; must be a number                  | error    |
-| `destinations[n].lng`  | Required; must be a number                  | error    |
+| Field                  | Rule                             | Severity |
+| ---------------------- | -------------------------------- | -------- |
+| `type`                 | Must be `"trip"`                 | error    |
+| `format_version`       | Required non-empty value         | error    |
+| `name`                 | Required non-empty string        | error    |
+| `slug`                 | Required non-empty string        | error    |
+| `home_currency`        | Required non-empty string        | error    |
+| `start_date`           | Required valid `YYYY-MM-DD` date | error    |
+| `end_date`             | Required valid `YYYY-MM-DD` date | error    |
+| `destinations`         | Must be an array                 | error    |
+| `destinations[n].name` | Required string                  | error    |
+| `destinations[n].lat`  | Required number                  | error    |
+| `destinations[n].lng`  | Required number                  | error    |
 
 ### Day Errors
 
-| Field            | Rule                                             | Severity |
-| ---------------- | ------------------------------------------------ | -------- |
-| `type`           | Must be `"day"`                                  | error    |
-| `format_version` | Required; must be a non-empty value              | error    |
-| `trip`           | Required; must be a non-empty string (trip slug) | error    |
-| `date`           | Required; must be a valid `YYYY-MM-DD` date      | error    |
-| `day_number`     | Required; must be a positive integer (≥ 1)       | error    |
-| `items`          | Must be an array                                 | error    |
+| Field            | Rule                                  | Severity |
+| ---------------- | ------------------------------------- | -------- |
+| `type`           | Must be `"day"`                       | error    |
+| `format_version` | Required non-empty value              | error    |
+| `trip`           | Required non-empty string (trip slug) | error    |
+| `date`           | Required valid `YYYY-MM-DD` date      | error    |
+| `day_number`     | Required positive integer (≥ 1)       | error    |
+| `items`          | Must be an array                      | error    |
 
 ### Item Errors
 
-Items are validated within day files. Each rule applies per item at index `n`.
+The parser checks each item at index `n` in the day file.
 
 | Field                    | Rule                                                                                     | Severity |
 | ------------------------ | ---------------------------------------------------------------------------------------- | -------- |
-| `items[n].id`            | Required; must be a string                                                               | error    |
-| `items[n].type`          | Required; must be a string                                                               | error    |
+| `items[n].id`            | Required string                                                                          | error    |
+| `items[n].type`          | Required string                                                                          | error    |
 | `items[n].type`          | Must be a valid `ItemType` (`activity`, `meal`, `transport`, `stay`, `shopping`, `rest`) | error    |
-| `items[n].name`          | Required; must be a string                                                               | error    |
-| `items[n].cost.amount`   | Required when `cost` is present; must be a number                                        | error    |
-| `items[n].cost.currency` | Required when `cost` is present; must be a non-empty string                              | error    |
-| `items[n].location.name` | Required when `location` is present; must be a non-empty string                          | error    |
+| `items[n].name`          | Required string                                                                          | error    |
+| `items[n].cost.amount`   | If `cost` exists, supply a number                                                        | error    |
+| `items[n].cost.currency` | If `cost` exists, supply a non-empty string                                              | error    |
+| `items[n].location.name` | If `location` exists, supply a non-empty string                                          | error    |
 
 ### Warnings
 
@@ -421,20 +420,20 @@ Warnings are informational and do not prevent successful parsing.
 
 | Scope  | Field                    | Rule                                                                   | Severity |
 | ------ | ------------------------ | ---------------------------------------------------------------------- | -------- |
-| Trip   | `format_version`         | Unknown version (not `"1.0"`); parsing continues with best effort      | warning  |
+| Trip   | `format_version`         | For versions other than `"1.0"`, the parser reads what it can          | warning  |
 | Trip   | `home_currency`          | Not a recognized ISO 4217 code (see [§7 Currencies](#7-currencies))    | warning  |
 | Trip   | `end_date`               | `end_date` is before `start_date`                                      | warning  |
 | Trip   | `status`                 | Unknown trip status (valid values: `planning`, `active`, `completed`)  | warning  |
-| Trip   | _(any)_                  | Unknown field `"{fieldname}"` — preserved                              | warning  |
-| Day    | `format_version`         | Unknown version (not `"1.0"`); parsing continues with best effort      | warning  |
-| Day    | _(any)_                  | Unknown field `"{fieldname}"` — preserved                              | warning  |
+| Trip   | _(any)_                  | The parser keeps the unknown field `"{fieldname}"`                     | warning  |
+| Day    | `format_version`         | For versions other than `"1.0"`, the parser reads what it can          | warning  |
+| Day    | _(any)_                  | The parser keeps the unknown field `"{fieldname}"`                     | warning  |
 | Item   | `items[n].id`            | Duplicate item ID within the same day file                             | warning  |
 | Item   | `items[n].cost.amount`   | Non-integer value (amounts should be in minor units)                   | warning  |
 | Item   | `items[n].cost.currency` | Not a recognized ISO 4217 code                                         | warning  |
 | Item   | `items[n].time_start`    | Invalid time format (expected `HH:MM`, 24-hour)                        | warning  |
 | Item   | `items[n].time_end`      | Invalid time format (expected `HH:MM`, 24-hour)                        | warning  |
-| Folder | `type`                   | Multiple trip files found — later file overwrites earlier              | warning  |
-| Folder | `type`                   | Unrecognized or missing file type — file skipped                       | warning  |
+| Folder | `type`                   | For multiple trip files, the last file replaces earlier files          | warning  |
+| Folder | `type`                   | The parser skips files with a missing or unknown type                  | warning  |
 | Folder | `day_number`             | Day's `day_number` does not match its position in date-sorted sequence | warning  |
 | Folder | `trip`                   | Day's `trip` slug does not match the folder's trip `slug`              | warning  |
 
@@ -459,7 +458,7 @@ All TypeScript interfaces (`Trip`, `Day`, `Item`, `Destination`, `Location`, `Co
 readonly [key: string]: unknown
 ```
 
-This means any field beyond the defined schema is captured in the parsed object, not silently dropped.
+The parser keeps fields outside the schema in the object.
 
 ### Unknown Field Preservation
 
@@ -475,7 +474,7 @@ This guarantees that a parse → serialize roundtrip does not lose data added by
 
 When `format_version` is present but does not match the current version (`"1.0"`):
 
-- A **warning** is emitted: `Unknown format_version "X", parsing with best effort`
+- The parser warns with `Unknown format_version "X", parsing with best effort`
 - Parsing **continues** using the current parser logic
 - The file is **not rejected**
 
@@ -494,7 +493,7 @@ This allows future file types (e.g., `"checklist"`, `"expense-report"`) to coexi
 ### Recommendations for Tool Authors
 
 - **Preserve unknown fields**: When reading and re-writing `.trkip` files, pass through any fields your tool does not recognize. Do not strip them.
-- **Warn, don't reject**: If you encounter an unknown `format_version`, parse what you can and surface a warning to the user.
+- If you encounter an unknown `format_version`, parse what you can and show a warning.
 - **Ignore unknown file types**: Skip files with unrecognized `type` values rather than failing the entire folder parse.
 - **Use the index signature**: Access unknown fields via the object's index signature (`trip['custom_field']`) rather than casting or ignoring them.
 

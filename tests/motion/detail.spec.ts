@@ -76,7 +76,7 @@ for (const [device, width, height] of [
       await times.nth(0).fill('14:00')
       await measure(
         'invalid time',
-        'p.text-red-500',
+        'p.text-accent-danger',
         () => times.nth(1).fill('12:00'),
         'input',
       )

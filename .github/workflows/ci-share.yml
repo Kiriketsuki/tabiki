@@ -1,0 +1,54 @@
+name: Share Tests
+
+# Runs the share store and the Firestore rules against the Firebase emulators.
+# The project "demo-tabiki" does not exist, so the run needs no account and no secret.
+# This check is not required, because it runs only when these files change.
+
+on:
+  pull_request:
+    paths:
+      - 'firestore.rules'
+      - 'firebase.emulators.json'
+      - 'src/domains/sharing/**'
+      - 'tests/share/**'
+      - 'package-lock.json'
+      - '.github/workflows/ci-share.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: share-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-share:
+    name: Firebase emulators
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+
+      - name: Setup Java for the Firestore emulator
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Keep the emulator between runs
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ hashFiles('package.json') }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run the share tests
+        run: npm run test:share

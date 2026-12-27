@@ -65,6 +65,18 @@ GitHub signs in through Workload Identity Federation. No key exists. The provide
 
 The service account `tabiki-publisher` has one role in the project, `roles/firebasehosting.admin`. If the repository or the workflow gets a new name, change the condition of the provider.
 
+## Rules for shared trips
+
+`firestore.rules` holds the rules for the shared trips. No workflow deploys them yet, and no database exists.
+
+`firebase.emulators.json` starts the Firestore and the sign-in emulators for the tests. It is a separate file, so that a deploy with `firebase.json` can never send the rules by accident. Run the tests with Java 21 or later:
+
+```bash
+npm run test:share
+```
+
+The project name `demo-tabiki` reaches no real project. The tests need no account and no key.
+
 ## Free limits
 
 | Limit            | Spark plan    | At the limit                        |

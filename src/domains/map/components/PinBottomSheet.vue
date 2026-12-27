@@ -162,6 +162,7 @@ function dayActionLabel(day: PersistedDay): string {
     <section
       v-if="visible && (item || pinView)"
       ref="sheetRef"
+      data-map-card="place"
       class="pointer-events-auto border p-4 shadow-[var(--shadow-lg)] focus:outline-none"
       style="
         border-radius: var(--radius-modal);

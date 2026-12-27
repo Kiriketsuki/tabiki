@@ -60,10 +60,10 @@ function openAttachment(attachment: PersistedBookingAttachment): void {
     <div
       v-for="attachment in attachments"
       :key="attachment.id"
-      class="flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-3"
+      class="flex items-center gap-3 rounded-xl border border-border px-3 py-3"
     >
       <div
-        class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100 text-slate-500"
+        class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-bg text-ink-dim"
       >
         <img
           v-if="attachment.kind === 'photo' && previewUrls[attachment.id]"
@@ -80,10 +80,10 @@ function openAttachment(attachment: PersistedBookingAttachment): void {
       </div>
 
       <div class="min-w-0 flex-1">
-        <p class="truncate text-sm font-medium text-slate-900">
+        <p class="truncate text-sm font-medium text-ink">
           {{ attachment.filename }}
         </p>
-        <p class="text-xs text-slate-500">
+        <p class="text-xs text-ink-dim">
           {{ attachment.mime_type }} · {{ attachment.size_bytes }} bytes
         </p>
       </div>
@@ -91,14 +91,14 @@ function openAttachment(attachment: PersistedBookingAttachment): void {
       <div class="flex gap-2">
         <button
           type="button"
-          class="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700"
+          class="rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink"
           @click="openAttachment(attachment)"
         >
           Open
         </button>
         <button
           type="button"
-          class="rounded-lg border border-red-200 px-3 py-2 text-sm text-red-600"
+          class="rounded-lg border border-ink-dim px-3 py-2 text-sm text-accent-danger"
           @click="emit('delete', attachment.id)"
         >
           <FieldIcon name="delete" /> Delete
@@ -106,7 +106,7 @@ function openAttachment(attachment: PersistedBookingAttachment): void {
       </div>
     </div>
 
-    <p v-if="attachments.length === 0" class="text-sm text-slate-500">
+    <p v-if="attachments.length === 0" class="text-sm text-ink-dim">
       <FieldIcon name="empty" /> No attachments yet.
     </p>
   </div>

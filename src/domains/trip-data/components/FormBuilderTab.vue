@@ -325,12 +325,12 @@ onUnmounted(() => {
 
 .pill--active {
   background: var(--color-accent-primary);
-  color: white;
+  color: var(--color-on-accent);
 }
 
 .pill--completed {
   background: var(--color-accent-success);
-  color: white;
+  color: var(--color-on-accent);
 }
 
 .pill--future {
@@ -396,7 +396,7 @@ onUnmounted(() => {
 
 .nav-btn--next {
   background: var(--color-accent-primary);
-  color: white;
+  color: var(--color-on-accent);
 }
 
 .nav-btn--next:hover:not(:disabled) {

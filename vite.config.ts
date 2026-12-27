@@ -50,7 +50,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'prompt',
-      includeAssets: ['favicon.ico'],
+      includeAssets: ['favicon.ico', 'source-sans-license.txt'],
       manifest: {
         name: 'Tabiki',
         short_name: 'Tabiki',

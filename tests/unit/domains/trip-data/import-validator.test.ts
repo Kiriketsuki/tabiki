@@ -184,4 +184,36 @@ describe('validateForImport', () => {
       'Day references trip "other-trip" but folder trip slug is "test-trip"',
     )
   })
+
+  it('booking with an unknown stop — warning that names the stop', () => {
+    const folder = makeFolder()
+    const booking = {
+      id: 'hotel',
+      type: 'generic' as const,
+      name: 'Sample House',
+      details: { custom_fields: {} },
+      item_ids: ['no-such-stop'],
+    }
+    const result = validateForImport({
+      ...folder,
+      trip: { ...folder.trip, bookings: [booking] },
+    })
+
+    expect(result.errors).toEqual([])
+    expect(result.warnings.map((warning) => warning.message)).toEqual([
+      'Booking "Sample House" belongs to a stop that is not in the file: no-such-stop',
+    ])
+  })
+
+  it('unreadable tags — warning, and the import leaves them out', () => {
+    const folder = makeFolder()
+    const result = validateForImport({
+      ...folder,
+      trip: { ...folder.trip, tags: [123] },
+    })
+    expect(result.errors).toEqual([])
+    expect(result.warnings.map((warning) => warning.message)).toEqual([
+      'The import leaves out 1 unreadable entries of "tags"',
+    ])
+  })
 })

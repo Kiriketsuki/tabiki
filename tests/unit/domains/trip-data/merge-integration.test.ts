@@ -295,7 +295,7 @@ describe('Merge integration — computeMergePlan + applyMergePlan full flows', (
   // 4. Merge with take-incoming resolution
   // -------------------------------------------------------------------------
 
-  it('take-incoming resolution — existing day and items deleted, incoming day and items inserted', async () => {
+  it('take-incoming resolution — day updated in place, old items deleted, incoming items inserted', async () => {
     const dayId = 'japan-2026/2026-04-01-abc'
     const existing = makeFullTrip({
       days: [
@@ -333,30 +333,30 @@ describe('Merge integration — computeMergePlan + applyMergePlan full flows', (
       .calls[0] as [Array<{ sql: string; params: unknown[] }>]
     const sqls = statements.map((s) => s.sql)
 
-    // DELETE items for existing day must come before DELETE day
-    const deleteItemsIdx = sqls.findIndex(
-      (s) =>
-        s === 'DELETE FROM items WHERE day_id = ?' &&
-        statements[sqls.indexOf(s)].params[0] === dayId,
+    // The day keeps its ID, so its pins and routes stay with it
+    const dayUpdate = statements.find((s) =>
+      s.sql.startsWith('UPDATE days SET trip_id'),
     )
-    const deleteDayIdx = sqls.findIndex(
-      (s) =>
-        s === 'DELETE FROM days WHERE id = ?' &&
-        statements[sqls.indexOf(s)].params[0] === dayId,
-    )
-    expect(deleteItemsIdx).toBeGreaterThanOrEqual(0)
-    expect(deleteDayIdx).toBeGreaterThan(deleteItemsIdx)
+    expect(dayUpdate?.params.at(-1)).toBe(dayId)
+    expect(sqls.some((s) => s.startsWith('DELETE FROM days'))).toBe(false)
+    expect(sqls.some((s) => s.startsWith('INSERT INTO days'))).toBe(false)
 
-    // New day and new item must be inserted
-    expect(sqls.some((s) => s.startsWith('INSERT INTO days'))).toBe(true)
-    expect(sqls.some((s) => s.startsWith('INSERT INTO items'))).toBe(true)
+    // The new item comes in, and only the old item goes
+    const itemInsert = statements.find((s) =>
+      s.sql.startsWith('INSERT INTO items'),
+    )
+    expect(itemInsert?.params[0]).toBe('new-item')
+    expect(statements).toContainEqual({
+      sql: 'DELETE FROM items WHERE id = ?',
+      params: ['old-item'],
+    })
   })
 
   // -------------------------------------------------------------------------
   // 5. Merge with cherry-pick resolution
   // -------------------------------------------------------------------------
 
-  it('cherry-pick resolution — only selected item IDs from each side are re-inserted', async () => {
+  it('cherry-pick resolution — only the selected items of each side remain', async () => {
     const dayId = 'japan-2026/2026-04-01-abc'
     const existing = makeFullTrip({
       days: [makePersistedDay({ id: dayId, date: '2026-04-01' })],
@@ -402,24 +402,23 @@ describe('Merge integration — computeMergePlan + applyMergePlan full flows', (
     const [statements] = (db.executeBatch as ReturnType<typeof vi.fn>).mock
       .calls[0] as [Array<{ sql: string; params: unknown[] }>]
 
-    // Must DELETE all items for the existing day first
-    const deleteItemsStmt = statements.find(
-      (s) =>
-        s.sql === 'DELETE FROM items WHERE day_id = ?' && s.params[0] === dayId,
+    // The kept existing item stays in place, so its links and routes stay too
+    const itemUpdates = statements.filter((s) =>
+      s.sql.startsWith('UPDATE items SET'),
     )
-    expect(deleteItemsStmt).toBeDefined()
+    expect(itemUpdates.map((s) => s.params.at(-1))).toEqual(['ex-A'])
 
-    // Exactly 2 item INSERTs (ex-A and in-D)
+    // Only the chosen incoming item comes in
     const itemInserts = statements.filter((s) =>
       s.sql.startsWith('INSERT INTO items'),
     )
-    expect(itemInserts).toHaveLength(2)
+    expect(itemInserts.map((s) => s.params[0])).toEqual(['in-D'])
 
-    const insertedIds = itemInserts.map((s) => s.params[0])
-    expect(insertedIds).toContain('ex-A')
-    expect(insertedIds).toContain('in-D')
-    expect(insertedIds).not.toContain('ex-B')
-    expect(insertedIds).not.toContain('in-C')
+    // Only the item that the user did not keep goes
+    const itemDeletes = statements.filter((s) =>
+      s.sql.startsWith('DELETE FROM items'),
+    )
+    expect(itemDeletes.map((s) => s.params)).toEqual([['ex-B']])
   })
 
   // -------------------------------------------------------------------------
@@ -523,33 +522,20 @@ describe('Merge integration — computeMergePlan + applyMergePlan full flows', (
     )
     expect(dayInserts.length).toBeGreaterThanOrEqual(1)
 
-    // day2 conflict (take-incoming): items deleted, then day deleted, then new day inserted
-    const deleteItemsForDay2 = statements.filter(
-      (s) =>
-        s.sql === 'DELETE FROM items WHERE day_id = ?' &&
-        s.params[0] === day2Id,
+    // day2 conflict (take-incoming): the day is updated in place
+    const dayUpdates = statements.filter((s) =>
+      s.sql.startsWith('UPDATE days SET trip_id'),
     )
-    expect(deleteItemsForDay2).toHaveLength(1)
+    expect(dayUpdates.map((s) => s.params.at(-1))).toEqual([day2Id])
+    expect(statements).toContainEqual({
+      sql: 'DELETE FROM items WHERE id = ?',
+      params: ['item-day2'],
+    })
 
-    const deleteDayStmt = statements.find(
-      (s) =>
-        s.sql === 'DELETE FROM days WHERE id = ?' && s.params[0] === day2Id,
+    // No day goes, and nothing touches day1 (it is unchanged)
+    expect(statements.some((s) => s.sql.startsWith('DELETE FROM days'))).toBe(
+      false,
     )
-    expect(deleteDayStmt).toBeDefined()
-
-    // No day1 DELETE (it is unchanged — keep-existing logic path is implicit)
-    const deleteDay1 = statements.filter(
-      (s) =>
-        s.sql === 'DELETE FROM days WHERE id = ?' && s.params[0] === day1Id,
-    )
-    expect(deleteDay1).toHaveLength(0)
-
-    // Total statement count must be deterministic:
-    // UPDATE trips(1) + DELETE destinations(1) + INSERT destinations(1) [Tokyo]
-    // + DELETE trip_tags(1)
-    // + INSERT days day3(1) + INSERT items day3(1) [Hike]
-    // + DELETE items day2(1) + DELETE days day2(1) + INSERT days day2(1) + INSERT items day2(1) [New Activity]
-    // = 10 statements minimum (tags may add more if trip has tags)
-    expect(statements.length).toBeGreaterThanOrEqual(10)
+    expect(statements.some((s) => s.params.includes(day1Id))).toBe(false)
   })
 })

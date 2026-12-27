@@ -12,8 +12,11 @@ const VIEWPORTS = [
 ] as const
 const SMALLEST_SHEET_PX = 96
 const PLACE_NAME = 'Sample Museum'
-/** At this zoom, the two stops lie 110px left and right of the centre. */
-const START_VIEW = { center: [139.7, 35.68], zoom: 9.6, bearing: 0, pitch: 0 }
+/**
+ * At this zoom, the two stops lie 110px left and right of the centre. The centre
+ * lies north of them, so they stay below the trip banner of a phone.
+ */
+const START_VIEW = { center: [139.7, 35.72], zoom: 9.6, bearing: 0, pitch: 0 }
 const STOP_OFFSET_PX = 110
 
 /** Two stops on one line of latitude, so their route crosses the map centre. */
@@ -198,16 +201,70 @@ test.describe('Map cards with a finger', () => {
 
   test('one tap on a stop opens its place card', async ({ page }) => {
     await openTrip(page)
-    const canvas = await page.locator('.maplibregl-canvas').boundingBox()
-    const sheet = await tripSheet(page).boundingBox()
-    if (!canvas || !sheet) throw new Error('The map has no dimensions')
-
-    // The stops lie on the middle line of the map that the sheet leaves free.
+    const line = await findRouteLine(page)
     await page.touchscreen.tap(
-      canvas.width / 2 - STOP_OFFSET_PX,
-      (canvas.y + sheet.y) / 2,
+      VIEWPORTS[0].width / 2 - STOP_OFFSET_PX,
+      line.y + 1,
     )
     await expectAboveSheet(page, placeCard(page))
     await expect(placeCard(page)).toContainText('Lunch at Ichiran')
   })
+
+  test('a stop low on the map moves above its card', async ({ page }) => {
+    await openTrip(page)
+    const handle = page.getByRole('slider', { name: 'Drag to resize sheet' })
+    await handle.press('ArrowDown')
+    await expect.poll(() => heightOf(tripSheet(page))).toBe(SMALLEST_SHEET_PX)
+    const line = await findRouteLine(page)
+    await page.touchscreen.tap(
+      VIEWPORTS[0].width / 2 - STOP_OFFSET_PX,
+      line.y + 1,
+    )
+    await expectAboveSheet(page, placeCard(page))
+
+    await expect(async () => {
+      const cardBox = await placeCard(page).boundingBox()
+      const marker = await page.getByTestId('destination-marker').boundingBox()
+      if (!cardBox || !marker) throw new Error('A part has no dimensions')
+      // The marker of the trip lies on the same line as the tapped stop.
+      expect(line.y).toBeGreaterThan(cardBox.y)
+      expect(marker.y + marker.height).toBeLessThan(cardBox.y)
+    }).toPass({ timeout: 5000 })
+  })
 })
+
+for (const viewport of VIEWPORTS) {
+  test(`the trip banner covers no stop at ${viewport.width} by ${viewport.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport)
+    const [tokyo] = SEED.destinations ?? []
+    await installSeededDb(page, {
+      ...SEED,
+      destinations: [
+        { ...tokyo, id: 'north-west', name: 'North west', lat: 36.4, lng: 139 },
+        { ...tokyo, id: 'south-east', name: 'South east', lat: 35, lng: 140 },
+      ],
+    })
+    await page.route('https://tiles.openfreemap.org/**', (route) =>
+      route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
+    )
+    await page.goto('/trips/japan-2026')
+    const markers = page.getByTestId('destination-marker')
+    await expect(markers).toHaveCount(2)
+
+    await expect(async () => {
+      const banner = await page.locator('.trip-detail__banner').boundingBox()
+      const filter = await dayFilter(page).boundingBox()
+      if (!banner || !filter) throw new Error('A part has no dimensions')
+      for (const marker of await markers.all()) {
+        const box = await marker.boundingBox()
+        if (!box) throw new Error('A stop has no dimensions')
+        const isBelow = box.y >= banner.y + banner.height
+        const isBeside = box.x >= banner.x + banner.width
+        expect(isBelow || isBeside).toBe(true)
+        expect(box.y + box.height).toBeLessThanOrEqual(filter.y)
+      }
+    }).toPass({ timeout: 10_000 })
+  })
+}
