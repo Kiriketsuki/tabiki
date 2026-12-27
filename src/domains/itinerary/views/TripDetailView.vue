@@ -61,6 +61,11 @@ import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedPin } from '@/domains/map/models/persisted'
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
 import {
+  addTripDay,
+  findRemovableDays,
+  removeEmptyDays,
+} from '@/domains/itinerary/services/day-actions'
+import {
   sheetBucketForHeight,
   sheetHeightForBucket,
 } from '@/domains/itinerary/utils/sheet-height'
@@ -73,7 +78,7 @@ const TripShareRow = readShareConfig()
   : null
 
 type SheetTab = 'plan' | 'bookings' | 'budget'
-type AddDayResult = 'added' | 'missing-dates' | 'busy' | 'error'
+type AddDayResult = 'added' | 'missing-dates' | 'error'
 
 const route = useRoute()
 const router = useRouter()
@@ -569,7 +574,6 @@ async function handleOpenUnscheduled(): Promise<void> {
   scrollPlanToUnscheduled()
 }
 
-const isAddingDay = ref(false)
 const getNextDayDate = (
   existingDays: readonly PersistedDay[],
   tripStartDate?: string,
@@ -616,9 +620,11 @@ const reportAddDayError = (
   return 'error'
 }
 
-const handleAddDay = async (): Promise<AddDayResult> => {
-  if (isAddingDay.value) return 'busy'
+// A save can take seconds, and the store is shared. A person can open another
+// trip before it ends, so each change keeps the trip of its tap.
+const isOnScreen = (tripId: string) => context.trip?.id === tripId
 
+const addOneDay = async (tripId?: string): Promise<AddDayResult> => {
   addDayError.value = null
 
   if (!db) {
@@ -627,20 +633,33 @@ const handleAddDay = async (): Promise<AddDayResult> => {
       '[add-day] database unavailable',
     )
   }
-  if (!context.trip) {
+  if (!tripId) {
     return reportAddDayError(
       'Tabiki could not add the day. Reload the page.',
       '[add-day] trip unavailable',
     )
   }
 
-  const existingDays = context.days
-  if (existingDays.length === 0 && !context.trip.start_date) {
-    return 'missing-dates'
-  }
-
-  isAddingDay.value = true
   try {
+    // A longer trip gets its new day from the change of the dates.
+    const longer = await addTripDay(db, tripId)
+    if (longer) {
+      if (!isOnScreen(tripId)) return 'added'
+      // The dates change now. The read of the whole trip can take seconds.
+      await context.patchTrip({ end_date: longer.end_date }, () =>
+        Promise.resolve(longer),
+      )
+      await refreshTripContext()
+      return 'added'
+    }
+
+    // Only a trip without dates comes here. It gets one more day.
+    if (!context.trip || !isOnScreen(tripId)) return 'added'
+    const existingDays = context.days
+    if (existingDays.length === 0 && !context.trip.start_date) {
+      return 'missing-dates'
+    }
+
     const { DayRepository } =
       await import('@/domains/trip/repositories/DayRepository')
     const { generateNanoid } =
@@ -661,9 +680,48 @@ const handleAddDay = async (): Promise<AddDayResult> => {
       '[add-day] create or refresh failed',
       err,
     )
-  } finally {
-    isAddingDay.value = false
   }
+}
+
+// One change of the days at a time, so that two quick taps give two days.
+let dayQueue: Promise<unknown> = Promise.resolve()
+function inTurn<T>(change: () => Promise<T>): Promise<T> {
+  const run = dayQueue.then(change)
+  dayQueue = run.catch(() => undefined)
+  return run
+}
+
+const handleAddDay = () => {
+  const tripId = context.trip?.id
+  return inTurn(() => addOneDay(tripId))
+}
+
+const removableDayCount = computed(() => {
+  if (!context.trip) return 0
+  const withStops = [...context.itemsByDayId]
+    .filter(([, items]) => items.length > 0)
+    .map(([dayId]) => dayId)
+  const withPins = context.pins.flatMap((pin) => pin.day_id ?? [])
+  return findRemovableDays(context.trip, context.days, {
+    withStops: new Set(withStops),
+    withPins: new Set(withPins),
+  }).length
+})
+
+const handleRemoveEmptyDays = () => {
+  const tripId = context.trip?.id
+  return inTurn(async () => {
+    if (!db || !tripId) return
+    addDayError.value = null
+    try {
+      await removeEmptyDays(db, tripId)
+      if (isOnScreen(tripId)) await refreshTripContext()
+    } catch (err) {
+      addDayError.value =
+        storageAdvice(err) ?? 'Tabiki could not remove the day. Try again.'
+      logger.error('[remove-day] remove or refresh failed', err)
+    }
+  })
 }
 
 const promptForTripDates = () => {
@@ -1054,10 +1112,11 @@ const handleEditSubmit = async ({
           :unscheduled-pins="unscheduledPins"
           :assigning-pin-id="assigningPinId"
           :highlighted-day-numbers="scaffoldedDayNumbers"
-          :is-adding-day="isAddingDay"
+          :removable-day-count="removableDayCount"
           @create-item="handleCreateItem"
           @select-item="handleSelectItem"
           @add-day="handlePlanAddDay"
+          @remove-empty-days="handleRemoveEmptyDays"
           @assign-pin="handleAssignUnscheduledPin"
         />
         <SheetBookingsTab

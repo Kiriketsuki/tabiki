@@ -2,6 +2,8 @@
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed } from 'vue'
 import type { Day } from '@/lib/trkip-format'
+import { toCurrencyCode } from '@/shared/currency-options'
+import { costAmountText } from '@/shared/stop-cost'
 
 interface Props {
   day: Day
@@ -32,14 +34,17 @@ const totalCost = computed(() => {
   const byCurrency = new Map<string, number>()
   for (const item of items) {
     if (item.cost) {
-      const cur = item.cost.currency
+      const cur = toCurrencyCode(item.cost.currency)
       byCurrency.set(cur, (byCurrency.get(cur) ?? 0) + item.cost.amount)
     }
   }
   if (byCurrency.size === 0) return null
 
   return Array.from(byCurrency.entries())
-    .map(([currency, amount]) => `${currency} ${amount.toFixed(2)}`)
+    .map(
+      ([currency, amount]) =>
+        `${currency} ${costAmountText({ amount, currency })}`,
+    )
     .join(' + ')
 })
 </script>

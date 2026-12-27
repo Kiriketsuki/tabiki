@@ -98,7 +98,7 @@
             ></span
           >
           <span v-if="item.cost" class="review-item-cost"
-            >{{ item.cost.currency }} {{ item.cost.amount }}</span
+            >{{ item.cost.currency }} {{ costAmountText(item.cost) }}</span
           >
           <span v-if="item.booked" class="booked-chip">Booked</span>
           <span class="review-item-type"
@@ -122,6 +122,7 @@
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed } from 'vue'
 import { TRIP_STAGES } from '../composables/use-form-builder'
+import { costAmountText } from '@/shared/stop-cost'
 import type { TripFormData, FormDay } from '../composables/use-form-builder'
 
 interface Props {

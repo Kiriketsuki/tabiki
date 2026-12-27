@@ -41,6 +41,8 @@ export interface BudgetPlanInput {
   readonly homeCurrency: string
   readonly totalAmount: number
   readonly allocations?: Partial<Record<BudgetCategory, number>>
+  /** The currency of each amount above. Without one, it is the home currency. */
+  readonly allocationCurrencies?: Partial<Record<BudgetCategory, string>>
 }
 
 export interface BookingBudgetOverrideInput {

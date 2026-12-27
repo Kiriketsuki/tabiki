@@ -26,6 +26,7 @@ const NOT_IN_THE_FILE: Record<string, string> = {
   routes: 'The app asks for each route again.',
   exchange_rate_cache: 'The app loads the rates again. They are of no trip.',
   plan_snapshots: 'The undo of a quick change belongs to one device.',
+  shares: 'The link holds a secret. A person with the file must not get it.',
 }
 
 /** Columns that differ although the content is the same. */
@@ -215,7 +216,7 @@ describe('An export and an import', () => {
     const { target, warnings } = await importOnNewDevice(files)
     expect(await choices(target)).toEqual([])
     expect(warnings.map((warning) => warning.message)).toEqual([
-      'The import leaves out 1 unreadable entries of "budget"',
+      'Tabiki left out 1 entry of the budget that it cannot read.',
     ])
     await mergeInto(app, files)
     expect(await choices(app)).toEqual(saved)
