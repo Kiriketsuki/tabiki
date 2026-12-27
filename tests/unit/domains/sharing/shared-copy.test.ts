@@ -12,10 +12,22 @@ import { parseFolder, serializeFolder } from '@/lib/trkip-format'
 import { sampleDevice } from '@test/helpers/backup-device'
 import { markedTrip } from '@test/helpers/marked-trip'
 
-const NOTHING: ShareSwitches = { bookingCodes: false, costs: false }
-const CODES: ShareSwitches = { bookingCodes: true, costs: false }
-const COSTS: ShareSwitches = { bookingCodes: false, costs: true }
-const ALL: ShareSwitches = { bookingCodes: true, costs: true }
+const NOTHING: ShareSwitches = {
+  bookingCodes: false,
+  costs: false,
+  notes: false,
+}
+const CODES: ShareSwitches = { ...NOTHING, bookingCodes: true }
+const COSTS: ShareSwitches = { ...NOTHING, costs: true }
+const NOTES: ShareSwitches = { ...NOTHING, notes: true }
+const ALL: ShareSwitches = { bookingCodes: true, costs: true, notes: true }
+
+const OFF_OR_ON = [false, true]
+const EACH_MIX: ShareSwitches[] = OFF_OR_ON.flatMap((bookingCodes) =>
+  OFF_OR_ON.flatMap((costs) =>
+    OFF_OR_ON.map((notes) => ({ bookingCodes, costs, notes })),
+  ),
+)
 
 const textOf = (trip: FullTrip, switches: ShareSwitches): string =>
   [...serializeFolder(buildSharedCopy(trip, switches)).values()].join('\n')
@@ -27,7 +39,6 @@ const ALWAYS = [
   'trips.name',
   'trips.start_date',
   'trips.end_date',
-  'trips.body',
   'destinations.name',
   'destinations.lat',
   'destinations.lng',
@@ -37,7 +48,6 @@ const ALWAYS = [
   'days.day_number',
   'days.title',
   'days.cities',
-  'days.body',
   'items.id',
   'items.type',
   'items.name',
@@ -63,6 +73,8 @@ const ALWAYS = [
 ]
 
 const WITH_CODES = ['bookings.confirmation_code', 'bookings.notes']
+
+const WITH_NOTES = ['trips.body', 'days.body', 'items.extra_notes']
 
 const WITH_COSTS = [
   'trips.home_currency',
@@ -151,17 +163,16 @@ describe('shared copy of a trip with a marker in each column', () => {
       marked = await markedTrip(type)
     })
 
-    it.each([
-      ['no switch', NOTHING, []],
-      ['booking codes', CODES, [...WITH_CODES, ...DETAILS[type].withCodes]],
-      ['costs', COSTS, WITH_COSTS],
-      [
-        'both switches',
-        ALL,
-        [...WITH_CODES, ...DETAILS[type].withCodes, ...WITH_COSTS],
-      ],
-    ])('holds only the listed fields with %s', (_, switches, extra) => {
-      const allowed = [...ALWAYS, ...DETAILS[type].always, ...extra]
+    it.each(EACH_MIX)('holds only the listed fields with %o', (switches) => {
+      const allowed = [
+        ...ALWAYS,
+        ...DETAILS[type].always,
+        ...(switches.bookingCodes
+          ? [...WITH_CODES, ...DETAILS[type].withCodes]
+          : []),
+        ...(switches.costs ? WITH_COSTS : []),
+        ...(switches.notes ? WITH_NOTES : []),
+      ]
       expect(marked.markersIn(textOf(marked.trip, switches))).toEqual(
         [...allowed].sort(),
       )
@@ -169,7 +180,7 @@ describe('shared copy of a trip with a marker in each column', () => {
   })
 
   // Some values cannot be a marker, such as `true` or a booking status.
-  it('has only the listed keys with both switches', async () => {
+  it('has only the listed keys with all switches', async () => {
     const { trip } = await markedTrip('flight')
     const copy = buildSharedCopy(trip, ALL)
     expect([...new Set(pathsOf(copy, 'copy'))].sort()).toMatchInlineSnapshot(`
@@ -190,6 +201,7 @@ describe('shared copy of a trip with a marker in each column', () => {
         "copy.days[].items[].location.lng",
         "copy.days[].items[].location.name",
         "copy.days[].items[].name",
+        "copy.days[].items[].notes",
         "copy.days[].items[].skipped",
         "copy.days[].items[].time_end",
         "copy.days[].items[].time_start",
@@ -294,7 +306,7 @@ describe('shared copy of the Portugal sample trip', () => {
       slug: 'portugal-sample',
       start_date: '2027-05-10',
       end_date: '2027-05-16',
-      body: expect.stringContaining('This trip is made up') as string,
+      body: '',
     })
     expect(shared.destinations.map((d) => [d.name, d['time_zone']])).toEqual([
       ['Lisbon', 'Europe/Lisbon'],
@@ -319,11 +331,10 @@ describe('shared copy of the Portugal sample trip', () => {
     })
   })
 
-  it('keeps `skipped` and drops `fixed` and the note of a stop', () => {
+  it('keeps `skipped` and drops `fixed`', () => {
     const stop = buildSharedCopy(trip, ALL).days[0].items[1]
     expect(stop['skipped']).toBe(true)
     expect(stop).not.toHaveProperty('fixed')
-    expect(stop).not.toHaveProperty('notes')
   })
 
   it('marks each booking that has a code when the code stays out', () => {
@@ -356,6 +367,15 @@ describe('shared copy of the Portugal sample trip', () => {
     expect(days[0].items[1].cost).toEqual({ amount: 2, currency: 'EUR' })
   })
 
+  it('holds the notes of the trip, the days and the stops only with the switch', () => {
+    const notesOf = (switches: ShareSwitches) => {
+      const { trip: shared, days } = buildSharedCopy(trip, switches)
+      return [shared.body, days[0].body, days[0].items[1]['notes']]
+    }
+    expect(notesOf(NOTHING)).toEqual(['', '', undefined])
+    expect(notesOf(NOTES)).toEqual([trip.trip.body, 'Sample day', 'Stop note'])
+  })
+
   it('keeps the link from a booking to its stop', () => {
     expect(bookingsOf(NOTHING)[0].item_ids).toEqual(['arrive-lisbon'])
   })
@@ -367,7 +387,7 @@ describe('shared copy of the Portugal sample trip', () => {
     expect(textOf(trip, ALL)).not.toContain(trip.days[0].id)
   })
 
-  it.each([NOTHING, CODES, COSTS, ALL])(
+  it.each(EACH_MIX)(
     'is a trip that Tabiki can read again with %o',
     (switches) => {
       const copy = buildSharedCopy(trip, switches)
@@ -382,5 +402,59 @@ describe('shared copy of the Portugal sample trip', () => {
     const before = structuredClone(trip)
     buildSharedCopy(trip, NOTHING)
     expect(trip).toEqual(before)
+  })
+})
+
+describe('a booking code outside its own field', () => {
+  let trip: FullTrip
+  beforeAll(async () => {
+    const { db, sql } = await sampleDevice()
+    sql.exec(`
+      UPDATE trips SET body = 'Order number 99887766. Flight example-1';
+      UPDATE days SET body = 'Call the hotel with EXAMPLE 2', title = 'EXAMPLE1 day';
+      UPDATE items SET id = 'stop-example3', name = 'Check in, code EXAMPLE3',
+        location_name = 'Hotel (example3)', extra_fields = '{"notes":"Ask for EXAMPLE1"}'
+        WHERE id = 'arrive-lisbon';
+      UPDATE booking_item_links SET item_id = 'stop-example3'
+        WHERE item_id = 'arrive-lisbon';
+      UPDATE bookings SET name = 'Flight EXAMPLE1' WHERE id = 'sample-flight-out';
+      UPDATE pins SET name = 'EXAMPLE2';
+    `)
+    trip = (await new TripRepository(db).findWithEverything('portugal-sample'))!
+  })
+
+  it.each([NOTHING, COSTS, NOTES, { ...ALL, bookingCodes: false }])(
+    'stays out of each text with %o',
+    (switches) => {
+      expect(textOf(trip, switches)).not.toMatch(/example[ -]?[123]/i)
+    },
+  )
+
+  it('leaves the rest of the text', () => {
+    const { trip: shared, days } = buildSharedCopy(trip, NOTES)
+    expect(days[0].items[0]).toMatchObject({
+      name: 'Check in, code [code not shared]',
+      notes: 'Ask for [code not shared]',
+    })
+    expect(shared.bookings?.[0].name).toBe('Flight [code not shared]')
+    // No booking holds this number, so the app cannot know it is a code.
+    expect(shared.body).toBe('Order number 99887766. Flight [code not shared]')
+  })
+
+  it('shares nothing of a code that is only in the notes by default', () => {
+    expect(textOf(trip, NOTHING)).not.toContain('99887766')
+  })
+
+  it('gives a stop with a code in its id another id and keeps the link', () => {
+    const { trip: shared, days } = buildSharedCopy(trip, NOTHING)
+    const [stop] = days[0].items
+    expect(stop.id).toMatch(/^code-not-shared-\d+$/)
+    expect(shared.bookings?.[0].item_ids).toContain(stop.id)
+  })
+
+  it('stays in the text with the switch for booking codes', () => {
+    const { days } = buildSharedCopy(trip, CODES)
+    expect(days[0].items[0].name).toBe('Check in, code EXAMPLE3')
+    expect(days[0].items[0].id).toBe('stop-example3')
   })
 })

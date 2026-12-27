@@ -20,7 +20,7 @@ This design leaves out accounts for viewers, attachments, editing by the group a
 | Storage  | One share is one Firestore document, so one write replaces a whole version                    |
 | Updates  | The viewer app asks for a newer version when it opens, when it returns and every five minutes |
 | Control  | The planner signs in. Security rules check the sign-in. Viewers never sign in                 |
-| Content  | Plan, places and times are always shared. Booking codes and costs are off by default          |
+| Content  | Plan, places and times are always shared. Booking codes, costs and notes are off by default   |
 | Moving   | A script copies the locked trips to another host. The links go on                             |
 
 ## Words
@@ -295,25 +295,28 @@ The viewer can also read the trip in Safari at once. The hint says that only the
 
 The app builds the shared copy from a fixed list of fields. It drops every field that is not on the list, because trip files can hold unknown extra fields.
 
-| Content                                                                                          | Default | Switch            |
-| ------------------------------------------------------------------------------------------------ | ------- | ----------------- |
-| Trip name, dates, destinations with `time_zone`, day titles, cities of a day, trip and day notes | Shared  | None              |
-| Stops: name, type, time and length, place, address, category, booking mark and `skipped`         | Shared  | None              |
-| Map pins                                                                                         | Shared  | None              |
-| Bookings: name, type, provider, status, dates, times, address, terminal, flight number           | Shared  | None              |
-| A mark on each booking that has a code, when the planner leaves the code out                     | Shared  | None              |
-| Booking codes, seats, booking notes, special instructions and custom booking fields              | Off     | **Booking codes** |
-| Costs of stops and bookings, and the budget                                                      | Off     | **Costs**         |
-| Tickets, documents and photos                                                                    | Not yet | None in the beta  |
-| Notes of a stop, trip tags, phone number, room, cabin, number of people and diet of a booking    | Never   | None              |
-| `fixed`, offline map areas, place cache, link secrets, sign-in and unknown fields                | Never   | None              |
+| Content                                                                                  | Default | Switch            |
+| ---------------------------------------------------------------------------------------- | ------- | ----------------- |
+| Trip name, dates, destinations with `time_zone`, day titles, cities of a day             | Shared  | None              |
+| Stops: name, type, time and length, place, address, category, booking mark and `skipped` | Shared  | None              |
+| Map pins                                                                                 | Shared  | None              |
+| Bookings: name, type, provider, status, dates, times, address, terminal, flight number   | Shared  | None              |
+| A mark on each booking that has a code, when the planner leaves the code out             | Shared  | None              |
+| Booking codes, seats, booking notes, special instructions and custom booking fields      | Off     | **Booking codes** |
+| Costs of stops and bookings, and the budget                                              | Off     | **Costs**         |
+| Notes of the trip, of a day and of a stop                                                | Off     | **Notes**         |
+| Tickets, documents and photos                                                            | Not yet | None in the beta  |
+| Trip tags, phone number, room, cabin, number of people and diet of a booking             | Never   | None              |
+| `fixed`, offline map areas, place cache, link secrets, sign-in and unknown fields        | Never   | None              |
 
 The defaults are safe because a booking code and a last name are often enough to change a flight.
 
 - The [travel day design](../../epic-6-live-trip-mode/f6-2-travel-day/2026-12-27-f6-2-travel-day-design.md) adds `skipped`, `fixed` and `time_zone`. Without `skipped`, a viewer sees a skipped stop as the next stop. A viewer cannot move stops, so `fixed` stays out.
 - The mark is the field `has_code`. It says only that a code exists. The viewer then sees "Booked. Code not shared." and knows whom to ask. With no mark, the viewer sees "Booked. No code saved."
 - With the costs off, the currency of the trip is `XXX`, the ISO code for "no currency", because a trip file needs one.
-- The share screen says that trip and day notes are always shared.
+- **Notes** is off by default. People keep order numbers in their notes.
+- With **Booking codes** off, the app replaces each known booking code in each shared text with `[code not shared]`. A known code is a `confirmation_code` of this trip with four characters or more. A stop or a booking whose id holds a code gets another id.
+- With **Notes** on, the share screen shows each line of the notes that looks like a code. It asks the planner before the first publish.
 - The app remembers the switches for each trip. A changed switch works from the next publish. It cannot take back what a viewer already saw.
 
 ### Attachments stay out of the beta
@@ -375,7 +378,7 @@ Each step is one pull request. Each test comes first and fails first.
 | ---- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0    | Issue #7: the app is online at the alpha address | A request to `/` and to `/s` returns the three headers from `vite.config.ts`                                                                               |
 | 1    | Lock and unlock                                  | A round trip works. A wrong key, a changed byte, a wrong share id and a wrong version number all fail                                                      |
-| 2    | Shared copy with the two switches                | The Portugal sample trip gives the right fields for each switch. An unknown field is gone. `skipped`, `time_zone` and the code mark are there              |
+| 2    | Shared copy with the three switches              | The Portugal sample trip gives the right fields for each switch. An unknown field is gone. `skipped`, `time_zone` and the code mark are there              |
 | 3    | Rules, sign-in and `ShareStore`                  | The table of attempts in section 3 fails on the emulator. The planner makes, publishes and stops a share. The stored bytes hold no readable trip text      |
 | 4    | Share screen and **Publish changes**             | The planner publishes the sample trip and gets a link. A lost answer does not publish twice. A second phone gets the question before it replaces a version |
 | 5    | Open a link, read-only                           | A second browser opens the link and shows the trip. The planner's own browser can open it too. No edit is possible                                         |
@@ -402,7 +405,7 @@ All decisions are from 27 December 2026.
 | ------------------------- | --------------------------------------------------------------------------------------- |
 | Host                      | Firebase Hosting for the app and Firestore for the shared trips, on the free Spark plan |
 | Address                   | `tabiki.tetsuhiro.dev` for the alpha and `tabiki.app` for the beta                      |
-| Default switches          | Booking codes and costs are off until the planner turns them on                         |
+| Default switches          | Booking codes, costs and notes are off until the planner turns them on                  |
 | Saved copies after a stop | Each viewer app deletes its copy at the next check                                      |
 | Planner sign-in           | One email address and password. Google sees the address. Viewers need no account        |
 | Attachments               | Not in the beta. The group chat carries the tickets                                     |
