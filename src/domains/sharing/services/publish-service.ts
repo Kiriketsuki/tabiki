@@ -229,14 +229,12 @@ export class PublishService {
     return result
   }
 
-  /** Deletes the trip. The row stays until the server confirms the stop. */
-  async deleteTrip(tripId: string): Promise<void> {
-    await this.#act(tripId, (share) => ({
-      ...leaveNoOpenLink(share),
-      deleteTrip: true,
-      result: undefined,
-    }))
-    this.#cancelOlder(tripId, null)
+  /**
+   * Stops the link of a trip that is gone. The database withdrew all that waited when
+   * it deleted the trip. The row stays until the server confirms the stop.
+   */
+  async endLinkOf(tripId: string): Promise<void> {
+    await this.#stopOrphans()
     await this.resume(tripId)
   }
 

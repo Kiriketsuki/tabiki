@@ -4,7 +4,6 @@ import type { FullTrip } from '@/domains/trip/models/persisted'
 import {
   isFromOther,
   isMaybeOpen,
-  isUnsure,
   isWaiting,
   lastPublished,
   type PlannedShare,
@@ -17,6 +16,7 @@ import {
   NOTHING_EXTRA,
   type PublishResult,
 } from '@/domains/sharing/services/publish-service'
+import { shareStatusOf } from '@/domains/sharing/services/share-status'
 import { ShareStoreError } from '@/domains/sharing/services/share-store'
 import {
   buildSharedCopy,
@@ -24,16 +24,6 @@ import {
 } from '@/domains/sharing/services/shared-copy'
 import { ActsClosedError } from '@/domains/sharing/services/act-gate'
 import type { Sharing } from '@/domains/sharing/sharing'
-
-export type ShareStatus =
-  | 'not-shared'
-  | 'published'
-  | 'changed'
-  | 'from-other'
-  | 'unsure'
-  | 'waiting'
-  | 'stopping'
-  | 'stopped'
 
 const WAITING =
   'Tabiki keeps this publish on the phone and tries again by itself.'
@@ -63,20 +53,6 @@ function problemOf(result: PublishResult, isStop: boolean): string {
     default:
       return ''
   }
-}
-
-function statusOf(
-  share: PlannedShare | null,
-  hasChanges: boolean,
-): ShareStatus {
-  if (!share) return 'not-shared'
-  if (share.stop === 'done') return 'stopped'
-  if (share.stop === 'waiting') return 'stopping'
-  if (isWaiting(share)) return 'waiting'
-  if (isUnsure(share)) return 'unsure'
-  if (share.version === 0) return 'not-shared'
-  if (isFromOther(share)) return 'from-other'
-  return hasChanges ? 'changed' : 'published'
 }
 
 /** Changes with each act and with each answer of the server, in any window. */
@@ -110,7 +86,7 @@ export function useShareScreen(
   const accepted = ref(false)
 
   const switches = computed(() => share.value?.switches ?? NOTHING_EXTRA)
-  const status = computed(() => statusOf(share.value, hasChanges.value))
+  const status = computed(() => shareStatusOf(share.value, hasChanges.value))
   const planner = computed(() => session.value?.email ?? null)
   /** Each tap carries the planner on the screen. */
   const shownPlanner = () => session.value?.plannerId
