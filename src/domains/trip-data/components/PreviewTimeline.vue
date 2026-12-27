@@ -5,7 +5,7 @@ import type {
   ValidationResult,
   ValidationIssue,
 } from '@/lib/trkip-format'
-import { tripDatesWords } from '@/domains/itinerary/utils/date-words'
+import { tripDatesWords } from '@/shared/date-words'
 import ValidationBanner from './ValidationBanner.vue'
 import DayTimelineCard from './DayTimelineCard.vue'
 import DayTimelineExpanded from './DayTimelineExpanded.vue'

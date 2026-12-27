@@ -32,7 +32,7 @@ import {
 import { appCopy } from '@/app/app-copy'
 import { homeScreenSteps, isOnHomeScreen } from '@/app/home-screen'
 import TestDaySetting from '@/domains/today/components/TestDaySetting.vue'
-import { dayWords } from '@/domains/itinerary/utils/date-words'
+import { dayWords } from '@/shared/date-words'
 import { localDate, phoneTimeZone } from '@/shared/clock'
 import { useTestDayStore } from '@/domains/today/stores/test-day-store'
 import { TestDayOpenError } from '@/domains/trip-data/services/test-day-open-error'

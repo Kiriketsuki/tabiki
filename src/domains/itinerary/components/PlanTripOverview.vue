@@ -50,11 +50,7 @@ const emit = defineEmits<{
         >
       </header>
       <div class="plan-trip-overview__strip">
-        <DayInkStrip
-          :items="day.items"
-          :day-label="day.label"
-          :px-per-hour="22"
-        />
+        <DayInkStrip :items="day.items" :day-label="day.label" />
       </div>
     </article>
   </div>
@@ -94,8 +90,7 @@ const emit = defineEmits<{
 }
 
 .plan-trip-overview__strip {
-  max-height: calc(4 * var(--paper-hit));
-  overflow: hidden;
+  margin-block-start: var(--paper-gap);
   pointer-events: none;
 }
 </style>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Day } from '@/lib/trkip-format'
-import { dayWords } from '@/domains/itinerary/utils/date-words'
+import { dayWords } from '@/shared/date-words'
 import { toCurrencyCode } from '@/shared/currency-options'
 import { costAmountText } from '@/shared/stop-cost'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
