@@ -75,9 +75,7 @@ export async function importSample(page: Page): Promise<void> {
       zipSync(Object.fromEntries(files) as Record<string, Uint8Array>),
     ),
   })
-  // The page also holds a disabled button with a similar name.
-  for (const name of [/^next/i, /^import/i]) {
-    await page.getByRole('button', { name, disabled: false }).last().click()
-  }
+  // A chosen file goes to the next step by itself.
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.waitForURL(/\/trips\/portugal/)
 }

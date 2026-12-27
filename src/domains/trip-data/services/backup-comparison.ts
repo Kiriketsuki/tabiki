@@ -28,12 +28,14 @@ function group<T>(
 
 /**
  * A backup of an older version holds a second copy of the tags and the budget in
- * the trip. The comparison has groups of their own for both.
+ * the trip. The comparison has groups of their own for both. The date of the trip
+ * changes with each edit, and the group of that edit already shows it.
  */
 const withoutCopies = (trip: TripBackup['trip']): TripBackup['trip'] => ({
   ...trip,
   tags: undefined,
   budget: undefined,
+  updated_at: '',
 })
 
 function groups(data: TripBackup) {
