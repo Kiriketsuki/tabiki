@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { ref, watch, onUnmounted } from 'vue'
+import { defineAsyncComponent, h, ref, watch, onUnmounted } from 'vue'
 import AttachmentPreview from './AttachmentPreview.vue'
 import { downloadBlob } from '@/shared/download'
 import { Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
@@ -16,13 +16,22 @@ const emit = defineEmits<{
 }>()
 
 const attachmentService = new AttachmentService()
-const opened = ref<{ filename: string; url: string }>()
+const PdfTicket = defineAsyncComponent({
+  loader: () => import('./PdfTicket.vue'),
+  errorComponent: () =>
+    h(
+      'p',
+      { role: 'alert' },
+      'Tabiki could not load the PDF viewer. Download the file to open it.',
+    ),
+})
+const opened = ref<{ filename: string; url?: string; pdf?: Blob }>()
 const loading = ref(false)
 const failed = ref<string>()
 let generation = 0
 
 function close() {
-  if (opened.value) attachmentService.revokeObjectUrl(opened.value.url)
+  if (opened.value?.url) attachmentService.revokeObjectUrl(opened.value.url)
   opened.value = undefined
 }
 
@@ -36,6 +45,19 @@ function reset() {
 watch(() => props.attachments, reset)
 onUnmounted(reset)
 
+function isPdf(attachment: PersistedBookingAttachment) {
+  return (
+    attachment.mime_type === 'application/pdf' ||
+    /\.pdf$/i.test(attachment.filename)
+  )
+}
+
+function action(attachment: PersistedBookingAttachment) {
+  return isPdf(attachment) || attachment.mime_type.startsWith('image/')
+    ? 'Open'
+    : 'Download'
+}
+
 async function open(attachment: PersistedBookingAttachment) {
   if (loading.value) return
   const current = generation
@@ -44,7 +66,9 @@ async function open(attachment: PersistedBookingAttachment) {
   try {
     const blob = await attachmentService.readAttachment(attachment.file_path)
     if (current !== generation) return
-    if (attachment.mime_type.startsWith('image/')) {
+    if (isPdf(attachment)) {
+      opened.value = { filename: attachment.filename, pdf: blob }
+    } else if (attachment.mime_type.startsWith('image/')) {
       opened.value = {
         filename: attachment.filename,
         url: URL.createObjectURL(blob),
@@ -98,11 +122,11 @@ async function open(attachment: PersistedBookingAttachment) {
         <button
           type="button"
           :disabled="loading"
-          :aria-label="`${attachment.mime_type.startsWith('image/') ? 'Open' : 'Download'} ${attachment.filename}`"
+          :aria-label="`${action(attachment)} ${attachment.filename}`"
           class="min-h-11 rounded-lg border border-edge px-3 py-2 text-sm text-ink"
           @click="open(attachment)"
         >
-          {{ attachment.mime_type.startsWith('image/') ? 'Open' : 'Download' }}
+          {{ action(attachment) }}
         </button>
         <button
           type="button"
@@ -115,20 +139,42 @@ async function open(attachment: PersistedBookingAttachment) {
     </div>
 
     <Dialog :open="!!opened" class="relative z-50" @close="close">
-      <div class="fixed inset-0 flex items-center justify-center bg-scrim p-4">
+      <div
+        class="fixed inset-0 flex items-center justify-center bg-scrim"
+        :class="{ 'p-4': !opened?.pdf }"
+      >
         <DialogPanel
           v-if="opened"
-          class="w-full max-w-2xl rounded-xl bg-card p-4"
+          class="w-full bg-card"
+          :class="
+            opened.pdf
+              ? 'flex h-dvh flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]'
+              : 'max-w-2xl rounded-xl p-4'
+          "
         >
-          <div class="flex items-center justify-between gap-3">
+          <div
+            class="flex items-center justify-between gap-3"
+            :class="{ 'pl-3': opened.pdf }"
+          >
             <DialogTitle class="truncate font-medium text-ink">{{
               opened.filename
             }}</DialogTitle>
+            <button
+              v-if="opened.pdf"
+              type="button"
+              class="ml-auto min-h-11 px-1 text-ink"
+              :aria-label="`Download ${opened.filename}`"
+              @click="downloadBlob(opened.pdf, opened.filename)"
+            >
+              Download
+            </button>
             <button type="button" class="min-h-11 px-3 text-ink" @click="close">
               Close
             </button>
           </div>
+          <PdfTicket v-if="opened.pdf" :file="opened.pdf" />
           <img
+            v-else
             :src="opened.url"
             :alt="opened.filename"
             class="mx-auto max-h-[70dvh] object-contain"
