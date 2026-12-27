@@ -80,15 +80,15 @@ test('keeps the saved booking and the draft after a real full disk error', async
   await importSample(page)
   await page.goto('/trips/portugal-sample/bookings/sample-flight-out')
   await page.getByRole('button', { name: 'Edit', exact: true }).tap()
-  const name = page.getByLabel('Display Name')
+  const name = page.getByLabel('Name', { exact: true })
   await name.fill('Evening flight to Lisbon')
-  const link = page.getByRole('checkbox', { name: 'Linked' }).last()
+  const link = page.getByRole('checkbox', { name: 'Added' }).last()
   if (!(await link.isChecked())) await link.tap()
   const links =
     "SELECT item_id FROM booking_item_links WHERE booking_id='sample-flight-out' ORDER BY item_id"
   const original = await sql(page, links)
   await fillPhone(page, 'INSERT ON booking_item_links')
-  const save = page.getByRole('button', { name: 'Save Booking' })
+  const save = page.getByRole('button', { name: 'Save booking' })
   await save.tap()
   const dialog = page.getByRole('dialog', { name: 'This phone is full' })
   await expect(dialog).toContainText('Your earlier saves are safe.')
@@ -119,7 +119,7 @@ test('offers to remove only a saved map and keeps the new booking open', async (
 }, info) => {
   await importSample(page)
   await page.goto('/trips/portugal-sample/bookings/new')
-  const name = page.getByLabel('Display Name')
+  const name = page.getByLabel('Name', { exact: true })
   await name.fill('Lisbon walking tour')
   await page.evaluate(async () => {
     const trip = 'portugal-sample'
@@ -151,7 +151,7 @@ test('offers to remove only a saved map and keeps the new booking open', async (
     )
   })
   await fillPhone(page, 'INSERT ON bookings')
-  await page.getByRole('button', { name: 'Save Booking' }).tap()
+  await page.getByRole('button', { name: 'Save booking' }).tap()
   const dialog = page.getByRole('dialog', { name: 'This phone is full' })
   await dialog.getByRole('button', { name: 'Remove a saved map' }).tap()
   await expect(dialog).toContainText('Portugal Sample')

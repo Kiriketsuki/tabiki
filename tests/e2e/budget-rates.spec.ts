@@ -58,7 +58,7 @@ test.describe('Budget with two currencies at 390 by 664', () => {
 
     await expect(booked(page)).toHaveText('SGD 1,716.00', SLOW)
     await expect(age(page)).toContainText(
-      'exchange rates that the app got today',
+      'exchange rates that Tabiki got today',
     )
     await expect(skipped(page)).toBeHidden()
     expect(requests).toEqual(['https://api.frankfurter.dev/v2/rates?base=EUR'])
@@ -87,7 +87,7 @@ test.describe('Budget with two currencies at 390 by 664', () => {
     await page.reload()
 
     await expect(booked(page)).toHaveText('SGD 1,716.00', SLOW)
-    await expect(age(page)).toContainText('rates that the app got 12 days ago')
+    await expect(age(page)).toContainText('rates that Tabiki got 12 days ago')
     await expect(age(page)).toContainText('These rates are old')
   })
 
@@ -113,7 +113,7 @@ test.describe('Budget form with two currencies at 390 by 664', () => {
   })
 
   const foodRow = (page: Page) =>
-    page.locator('label', { hasText: 'Food & Dining' }).locator('xpath=..')
+    page.locator('label', { hasText: 'Food' }).locator('xpath=..')
 
   test('converts the amount of a category, or says why it cannot', async ({
     page,
@@ -122,7 +122,7 @@ test.describe('Budget form with two currencies at 390 by 664', () => {
     await importSample(page)
     await page.goto(BUDGET)
     await page.getByRole('button', { name: 'Set up budget' }).tap(SLOW)
-    await page.getByLabel('Total budget').fill('5000')
+    await page.getByLabel('Budget', { exact: true }).fill('5000')
     await foodRow(page).locator('input').fill('50000')
     await foodRow(page).getByRole('combobox').selectOption('JPY')
 
@@ -136,7 +136,7 @@ test.describe('Budget form with two currencies at 390 by 664', () => {
 
     await mockService(page)
     await saveBudget.tap()
-    const food = page.getByRole('row', { name: /Food & Dining/ })
+    const food = page.getByRole('row', { name: /Food/ })
     await expect(food).toContainText('SGD 400.00', SLOW)
   })
 })

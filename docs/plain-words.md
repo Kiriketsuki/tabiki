@@ -184,6 +184,8 @@ The panel already has plain words since it is on the trip page. These rows still
 
 ## Bookings
 
+**In use.**
+
 | Old                                                                        | New                                                           |
 | -------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | `{n} confirmed or tentative`, `Running total`                              | {n} bookings, Total                                           |
@@ -217,6 +219,8 @@ The panel already has plain words since it is on the trip page. These rows still
 
 ## Budget
 
+**In use.**
+
 | Old                                                           | New                                                                                                       |
 | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `Total Budget`, `Remaining`                                   | Budget, Left                                                                                              |
@@ -227,8 +231,8 @@ The panel already has plain words since it is on the trip page. These rows still
 | `Food & Dining`, `Miscellaneous`                              | Food, Other                                                                                               |
 | `Home currency`                                               | Your currency                                                                                             |
 | `One or more categories are over budget.`                     | You planned less than you spent. Look at the red lines.                                                   |
-| `{n} bookings excluded — no exchange rate available.`         | {n} bookings do not count, because Tabiki has no exchange rate for them.                                  |
-| `Rates may be outdated`                                       | The exchange rates may be old                                                                             |
+| `{n} bookings excluded — no exchange rate available.`         | {n} bookings do not count, because Tabiki has no exchange rate for them:                                  |
+| `Rates may be outdated`                                       | These rates are old, so the sums can be wrong.                                                            |
 | `Over limit by {sum}`, `{sum} over budget`                    | {sum} too much                                                                                            |
 | `No category breakdown yet — add costs to items or bookings.` | Add prices to your stops and bookings to see more here.                                                   |
 | `Failed to load budget`                                       | Tabiki could not open the budget. Reload the page.                                                        |
