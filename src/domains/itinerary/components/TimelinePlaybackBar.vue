@@ -27,15 +27,15 @@ function handleZoomInput(event: Event): void {
 
 <template>
   <div
-    class="flex flex-wrap items-center gap-3 border-t border-slate-200/80 bg-white/92 px-3 py-3 backdrop-blur"
+    class="flex flex-wrap items-center gap-3 border-t border-rule bg-card px-3 py-3"
     data-timeline-playback-bar="true"
   >
     <div
-      class="flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50/90 px-1 py-1 shadow-sm"
+      class="flex items-center gap-1 rounded-full border border-border bg-bg px-1 py-1 shadow-sm"
     >
       <button
         type="button"
-        class="flex h-9 min-w-[3.5rem] items-center justify-center rounded-full px-2 text-xs font-semibold text-slate-500 transition hover:bg-white hover:text-slate-900"
+        class="flex h-9 min-w-[3.5rem] items-center justify-center rounded-full px-2 text-xs font-semibold text-ink-dim transition hover:bg-card hover:text-ink"
         aria-label="Skip backward"
         @click="emit('skip-back')"
       >
@@ -43,7 +43,7 @@ function handleZoomInput(event: Event): void {
       </button>
       <button
         type="button"
-        class="flex h-10 min-w-[4.5rem] items-center justify-center rounded-full bg-slate-900 px-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
+        class="flex h-10 min-w-[4.5rem] items-center justify-center rounded-full bg-accent-primary px-3 text-sm font-semibold text-on-accent shadow-sm transition hover:brightness-95"
         :aria-label="isPlaying ? 'Pause playback' : 'Play playback'"
         @click="emit('toggle-play')"
       >
@@ -52,16 +52,16 @@ function handleZoomInput(event: Event): void {
       </button>
       <button
         type="button"
-        class="flex h-9 min-w-[3.5rem] items-center justify-center rounded-full px-2 text-xs font-semibold text-slate-500 transition hover:bg-white hover:text-slate-900"
+        class="flex h-9 min-w-[3.5rem] items-center justify-center rounded-full px-2 text-xs font-semibold text-ink-dim transition hover:bg-card hover:text-ink"
         aria-label="Skip forward"
         @click="emit('skip-forward')"
       >
         <FieldIcon name="next" /> Next
       </button>
-      <div class="mx-1 h-5 w-px bg-slate-200" />
+      <div class="mx-1 h-5 w-px bg-border" />
       <button
         type="button"
-        class="rounded-full px-3 py-1.5 text-xs font-semibold tracking-[0.2em] text-indigo-600 transition hover:bg-white"
+        class="rounded-full px-3 py-1.5 text-xs font-semibold tracking-[0.2em] text-accent-primary transition hover:bg-card"
         aria-label="Cycle playback speed"
         @click="emit('cycle-speed')"
       >
@@ -69,26 +69,24 @@ function handleZoomInput(event: Event): void {
       </button>
     </div>
 
-    <p class="min-w-0 flex-1 truncate text-sm font-medium text-slate-600">
+    <p class="min-w-0 flex-1 truncate text-sm font-medium text-ink-dim">
       {{ readout }}
     </p>
 
     <div
-      class="flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50/90 px-3 py-2 shadow-sm"
+      class="flex items-center gap-3 rounded-2xl border border-border bg-bg px-3 py-2 shadow-sm"
     >
       <div class="flex min-w-0 flex-col">
         <span
-          class="text-[10px] font-semibold uppercase tracking-[0.24em] text-slate-400"
+          class="text-[10px] font-semibold uppercase tracking-[0.24em] text-ink-dim"
         >
           Zoom
         </span>
-        <span class="text-sm font-semibold text-slate-700">{{
-          zoomLevelLabel
-        }}</span>
+        <span class="text-sm font-semibold text-ink">{{ zoomLevelLabel }}</span>
       </div>
 
       <input
-        class="h-2 w-28 accent-indigo-600"
+        class="h-2 w-28 accent-accent-primary"
         type="range"
         min="0"
         :max="zoomMaxIndex"
@@ -103,8 +101,8 @@ function handleZoomInput(event: Event): void {
       class="flex h-10 min-w-[3.25rem] items-center justify-center rounded-2xl border px-2 text-sm font-semibold transition"
       :class="
         isPinned
-          ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
-          : 'border-slate-200 bg-white text-slate-500 hover:text-slate-900'
+          ? 'border-accent-primary bg-bg text-accent-primary'
+          : 'border-ink-dim bg-card text-ink-dim hover:text-ink'
       "
       :aria-pressed="isPinned"
       aria-label="Pin timeline strip"

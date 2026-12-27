@@ -268,6 +268,8 @@ export function usePoiLayer(options: PoiLayerOptions) {
     map.addSource(sourceId, {
       type: 'geojson',
       data,
+      // MapLibre drops a text id, so taps and colours need this property.
+      promoteId: 'pinId',
     })
 
     map.addLayer({

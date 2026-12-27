@@ -3,7 +3,10 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import { useMapCoreStore } from '@/domains/map/stores/use-map-core'
+import {
+  useMapCoreStore,
+  type MapCorner,
+} from '@/domains/map/stores/use-map-core'
 import { restoreMap } from '@/domains/map/services/saved-map'
 import { loadMapFont, savedStyle } from '@/domains/map/services/saved-style'
 
@@ -14,12 +17,15 @@ const props = withDefaults(
     ariaLabel?: string
     /** Height of the panel that covers the bottom of the map. */
     bottomInsetPx?: number
+    /** The part that the trip banner covers, from the top left. */
+    coveredCorner?: MapCorner | null
   }>(),
   {
     tripKey: null,
     fitCoordinates: () => [],
     ariaLabel: 'Trip planning map',
     bottomInsetPx: 0,
+    coveredCorner: null,
   },
 )
 
@@ -64,10 +70,16 @@ async function ensurePmtilesProtocol(
   protocolState[PMTILES_PROTOCOL_KEY] = true
 }
 
+function fitToStops(): void {
+  mapCore.fitToCoordinates(props.fitCoordinates, {
+    coveredCorner: props.coveredCorner,
+  })
+}
+
 function maybeFitMap(): void {
   if (!mapInstance) return
   if (mapCore.restoreViewport(props.tripKey ?? null)) return
-  mapCore.fitToCoordinates(props.fitCoordinates)
+  fitToStops()
 }
 
 async function mountMap(): Promise<void> {
@@ -158,7 +170,7 @@ watch(
   () => JSON.stringify(props.fitCoordinates),
   () => {
     if (!mapCore.hasSavedViewport(props.tripKey ?? null)) {
-      mapCore.fitToCoordinates(props.fitCoordinates)
+      fitToStops()
     }
   },
 )
