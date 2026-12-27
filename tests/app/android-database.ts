@@ -11,12 +11,14 @@ import { DatabaseSync } from 'node:sqlite'
 import { setTimeout as wait } from 'node:timers/promises'
 import { expect } from '@playwright/test'
 import { migrations } from '@/shared/db/migrations'
+import { sampleDevice } from '../helpers/backup-device'
 import {
   adb,
   APP,
   connect,
   ignoreClosedConnections,
   openApp,
+  START_LIMIT,
   startApp,
   stopApp,
 } from './android-phone'
@@ -122,6 +124,23 @@ async function killFirstStarts(): Promise<void> {
   expect(steps.some((count) => count < migrations.length)).toBe(true)
 }
 
+/** The app reads its own side of the numbers from its own store. */
+async function moveTripsIn(): Promise<void> {
+  adb('pm', 'clear', APP)
+  const { backup } = await sampleDevice()
+  const tabiki = await openApp(phone)
+  await tabiki.getByLabel('Choose the backup from the browser').setInputFiles({
+    name: 'backup.zip',
+    mimeType: 'application/zip',
+    buffer: Buffer.from(await backup.create()),
+  })
+  await expect(tabiki.getByText('All numbers are equal.')).toBeVisible({
+    timeout: START_LIMIT,
+  })
+  await phone.screenshot({ path: 'app-check/6-way-over.png' })
+  console.log('OK  Bring the trips from the browser, with equal numbers')
+}
+
 try {
   // The walk leaves its ticket open, and the page lies behind that window.
   stopApp()
@@ -155,6 +174,7 @@ try {
   await expect(tabiki.locator('[data-item-id]')).toHaveCount(STOPS)
   console.log(`OK  The trip of the walk still has its ${STOPS} stops`)
   await killFirstStarts()
+  await moveTripsIn()
 } catch (error) {
   await phone
     .screenshot({ path: 'app-check/database-fault.png' })

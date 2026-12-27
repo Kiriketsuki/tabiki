@@ -1,13 +1,21 @@
 <script setup lang="ts">
 import { isPoint, type Point } from '@/shared/point'
 import { prefersReducedMotion } from '@/shared/motion'
-import { computed, inject, onMounted, ref, shallowRef } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  inject,
+  onMounted,
+  ref,
+  shallowRef,
+} from 'vue'
 import { useRouter } from 'vue-router'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import MapCanvas from '@/domains/map/components/MapCanvas.vue'
 import FieldJournalCard from '@/domains/trip/components/FieldJournalCard.vue'
 import TravelYearWaveform from '@/domains/trip/components/TravelYearWaveform.vue'
 import { logger } from '@/shared/logger'
+import { isPhoneApp } from '@/shared/phone-app'
 import AmbientContour from '@/shared/ui/AmbientContour.vue'
 import { useFollowedChanges } from '@/domains/sharing/followed-changes'
 import { readShareConfig } from '@/domains/sharing/share-config'
@@ -78,7 +86,17 @@ async function readTrips(): Promise<void> {
   }
 }
 
-onMounted(readTrips)
+// Only the phone app needs it, so the web app does not load it.
+const MoveIn = defineAsyncComponent(
+  () => import('@/domains/trip-data/components/MoveIn.vue'),
+)
+/** A new phone app offers the way over until the person ends it. */
+const offersMove = ref(false)
+
+onMounted(async () => {
+  await readTrips()
+  offersMove.value = isPhoneApp() && !error.value && !trips.value.length
+})
 useFollowedChanges(() => void readTrips())
 
 const tripRows = computed(() => {
@@ -253,6 +271,11 @@ function onMapReady(map: MapLibreMap) {
         @filter-change="onFilterChange"
       >
         <template #reminder>
+          <MoveIn
+            v-if="offersMove"
+            @moved="readTrips"
+            @done="offersMove = false"
+          />
           <RouterLink
             v-if="remind && trips.length"
             class="backup-reminder"
