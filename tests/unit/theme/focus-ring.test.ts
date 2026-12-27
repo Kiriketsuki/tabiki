@@ -17,7 +17,6 @@ const TODAY: Record<string, number> = {
   'src/domains/itinerary/components/DayInkStrip.vue': 1,
   'src/domains/itinerary/components/ItemInlineEditor.vue': 3,
   'src/domains/itinerary/components/ItemModal.vue': 11,
-  'src/domains/itinerary/components/SheetBookingsTab.vue': 1,
   'src/domains/map/components/MapLayerControl.vue': 2,
   'src/domains/map/components/PinBottomSheet.vue': 1,
   'src/domains/map/components/StreetLevelViewerPanel.vue': 1,
