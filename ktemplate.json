@@ -11,7 +11,7 @@
     },
     "release": {
       "enabled": true,
-      "scheme": "calver"
+      "scheme": "semver"
     },
     "branching": "legacy-action",
     "hierarchy": {

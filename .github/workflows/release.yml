@@ -10,8 +10,8 @@ name: Release
 on:
     push:
         tags:
-            - "v[0-9][0-9].[0-9]+.[0-9]+.[0-9]+"
-            - "v[0-9][0-9].[0-9]+.[0-9]+.[0-9]+[a-z]+"
+            - "v[0-9]+.[0-9]+.[0-9]+"
+            - "v[0-9]+.[0-9]+.[0-9]+-*"
 
 permissions:
     contents: read
@@ -27,5 +27,4 @@ jobs:
             contents: write
             issues: write
         with:
-            scheme: calver
             move-major-tag: ${{ vars.MOVE_MAJOR_TAG == 'true' }}

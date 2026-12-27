@@ -25,7 +25,7 @@
     ".github/workflows/release.yml": {
       "module": "release",
       "class": "owned",
-      "sha256": "2635eef5a0c1b9a8090990efda348554e4f8b506e8e414303a7e7ac23e7da1d0"
+      "sha256": "7d23f56033b3ea27db8724292e52250fd499ea33a51701184b8db140f58e735e"
     },
     ".github/workflows/ste-lint.yml": {
       "module": "steLint",
