@@ -5,7 +5,10 @@ import { withAttachmentAccess } from '@/domains/booking/services/attachment-clea
 import { isStorageFull } from '@/shared/db/storage-full'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { ExportService } from '@/domains/trip-data/services/export-service'
-import type { AttachmentFiles } from '@/domains/trip-data/services/file-copies'
+import {
+  findMissingFiles,
+  type AttachmentFiles,
+} from '@/domains/trip-data/services/file-copies'
 import { ImportService } from '@/domains/trip-data/services/import-service'
 import {
   applyMergePlan,
@@ -184,20 +187,30 @@ describe('A copy of a trip under a new name', () => {
     expect(steps).toEqual(['row'])
   })
 
-  it('imports without a file that is not on this device, and warns', async () => {
+  it('imports without a file that is not on this device, and names it', async () => {
     device.saved.clear()
-    const { warnings } = await importCopy()
-    expect(warnings.map((warning) => warning.message)).toContain(
-      'The file "ticket.pdf" is not on this device',
-    )
+    const { missingFiles } = await importCopy()
+    expect(missingFiles).toEqual(['ticket.pdf'])
     await expectSameOldTrip()
+  })
+
+  it('names a file that the browser cannot open', async () => {
+    await importCopy()
+    const refuse = () =>
+      Promise.reject(new DOMException('No store', 'UnknownError'))
+    expect(
+      await findMissingFiles(app.db, COPY, {
+        ...device.files,
+        readAttachment: refuse,
+      }),
+    ).toEqual(['ticket.pdf'])
   })
 
   it('imports again after the person deleted the copy', async () => {
     await importCopy()
     await new TripRepository(app.db).delete(COPY)
-    const { warnings } = await importCopy()
-    expect(warnings).toEqual([])
+    const { missingFiles } = await importCopy()
+    expect(missingFiles).toEqual([])
     await expectSameOldTrip()
   })
 

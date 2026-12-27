@@ -69,6 +69,8 @@ export type ImportResult =
       readonly status: 'success'
       readonly trip: PersistedTrip
       readonly warnings: readonly ValidationIssue[]
+      /** The names of the attached files that are not on this device. */
+      readonly missingFiles?: readonly string[]
     }
   | {
       readonly status: 'conflict'

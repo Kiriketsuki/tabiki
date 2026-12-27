@@ -11,6 +11,7 @@ import type {
   DayChoice,
 } from '@/domains/trip-data/types/import-types'
 import { ImportService } from '@/domains/trip-data/services/import-service'
+import { findMissingFiles } from '@/domains/trip-data/services/file-copies'
 import {
   computeMergePlan,
   applyMergePlan,
@@ -119,6 +120,7 @@ export const useImportStore = defineStore('import', () => {
         status: 'success',
         trip,
         warnings: importResult.value?.warnings ?? [],
+        missingFiles: await findMissingFiles(db, trip.id),
       }
       phase.value = 'done'
     } catch (e: unknown) {

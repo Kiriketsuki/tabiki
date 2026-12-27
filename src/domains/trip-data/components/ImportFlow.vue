@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { FULL_MESSAGE } from '@/shared/db/storage-full'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { computed, inject } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type {
   DayChoice,
@@ -12,6 +12,7 @@ import InputStep from './InputStep.vue'
 import ImportErrors from './ImportErrors.vue'
 import PreviewTimeline from './PreviewTimeline.vue'
 import MergeView from './MergeView.vue'
+import MissingFiles from './MissingFiles.vue'
 import { useImportFlow } from '../composables/use-import-flow'
 import { BUDGET_KEPT } from '@/domains/trip-data/validators/budget-currency'
 import { useImportStore } from '@/domains/trip-data/stores/import-store'
@@ -77,6 +78,20 @@ function goBack(): void {
   }
 }
 
+// The trip is saved. If files are missing, the person reads the message first.
+const missingFiles = ref<readonly string[]>([])
+
+async function finishImport(): Promise<void> {
+  const result = importStore.importResult
+  if (importStore.phase !== 'done' || result?.status !== 'success') return
+  if (missingFiles.value.length === 0 && result.missingFiles?.length) {
+    missingFiles.value = result.missingFiles
+    return
+  }
+  importStore.reset()
+  await router.push({ name: 'trip-detail', params: { slug: result.trip.slug } })
+}
+
 async function onNext(): Promise<void> {
   if (flow.step.value === 2) {
     if (!flow.inputData.value || !db || !findExistingTrip || !existsBySlug)
@@ -90,15 +105,7 @@ async function onNext(): Promise<void> {
       existsBySlug,
     )
 
-    if (
-      importStore.phase === 'done' &&
-      importStore.importResult?.status === 'success'
-    ) {
-      const slug = importStore.importResult.trip.slug
-      importStore.reset()
-      await router.push({ name: 'trip-detail', params: { slug } })
-      return
-    }
+    await finishImport()
 
     if (
       importStore.phase === 'conflict' &&
@@ -115,20 +122,23 @@ async function onNext(): Promise<void> {
 async function onApplyMerge(choices: Map<string, DayChoice>): Promise<void> {
   if (!db) return
   await importStore.executeMerge(choices, db)
-
-  if (
-    importStore.phase === 'done' &&
-    importStore.importResult?.status === 'success'
-  ) {
-    const slug = importStore.importResult.trip.slug
-    importStore.reset()
-    await router.push({ name: 'trip-detail', params: { slug } })
-  }
+  await finishImport()
 }
 </script>
 
 <template>
-  <div class="import-flow mx-auto w-full py-2 sm:p-8" style="max-width: 720px">
+  <div
+    v-if="missingFiles.length > 0"
+    class="import-flow mx-auto w-full py-2 sm:p-8"
+    style="max-width: 720px"
+  >
+    <MissingFiles :names="missingFiles" @close="finishImport" />
+  </div>
+  <div
+    v-else
+    class="import-flow mx-auto w-full py-2 sm:p-8"
+    style="max-width: 720px"
+  >
     <!-- Stepper -->
     <DynamicStepper :steps="stepLabels" :active-step="flow.step.value - 1" />
 
