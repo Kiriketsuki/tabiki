@@ -29,6 +29,8 @@ const WAITING =
   'Tabiki keeps this publish on the phone and tries again by itself.'
 const NEW_LINES =
   'Tabiki sent nothing, because the trip has new lines to check. Look at them and publish again.'
+const NOT_DROPPED =
+  'Tabiki could not drop the publish, because the server did not answer. Check the signal and try again.'
 const UNEXPECTED = 'Tabiki could not do this. Try again.'
 
 const messageOf = (error: unknown): string =>
@@ -99,6 +101,12 @@ export function useShareScreen(
       share.value !== null &&
       share.value.stop === null &&
       isMaybeOpen(share.value),
+  )
+  /** The next planner can drop work that the server never took. */
+  const canDrop = computed(
+    () =>
+      otherPlanner.value !== null &&
+      (status.value === 'waiting' || share.value?.version === 0),
   )
   /** The address of the planner who must sign in for this link. */
   const otherPlanner = computed<string | null>(() => {
@@ -237,7 +245,9 @@ export function useShareScreen(
   const dropWaiting = () =>
     run(async () => {
       askToReplace.value = false
-      await show(await publisher.dropWaiting(tripId, shownPlanner()))
+      const result = await publisher.dropWaiting(tripId, shownPlanner())
+      await show(result)
+      if (result?.kind === 'waiting') problem.value = NOT_DROPPED
     })
 
   const setSwitches = (next: ShareSwitches) =>
@@ -293,6 +303,7 @@ export function useShareScreen(
     publishedAt,
     canStop,
     otherPlanner,
+    canDrop,
     askToReplace,
     load,
     publish,

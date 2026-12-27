@@ -1,3 +1,4 @@
+import { isPoint } from '@/shared/point'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { Location } from '@/lib/trkip-format/types/day'
 import type { Coordinates } from '@/domains/route/services/HaversineService'
@@ -36,9 +37,7 @@ export class GeocodingService {
   }
 
   needsGeocoding(item: PersistedItem): boolean {
-    const lat = item.location?.lat
-    const lng = item.location?.lng
-    return lat == null || lng == null || !isFinite(lat) || !isFinite(lng)
+    return !isPoint(item.location)
   }
 
   async geocodeItem(

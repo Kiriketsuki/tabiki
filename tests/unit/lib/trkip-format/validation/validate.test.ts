@@ -84,14 +84,23 @@ describe('validateTripFields', () => {
     expect(result.errors.some((e) => e.field === 'start_date')).toBe(true)
   })
 
-  it('returns error for destination missing lat', () => {
+  it('takes a destination without coordinates', () => {
     const result = validateTripFields({
       ...validTrip,
-      destinations: [{ name: 'Tokyo' }],
+      destinations: [
+        { name: 'Tokyo' },
+        { name: 'Kyoto', lat: null, lng: null },
+      ],
     })
-    expect(result.errors.some((e) => e.field?.includes('destinations'))).toBe(
-      true,
-    )
+    expect(result.errors).toEqual([])
+  })
+
+  it('returns error for a coordinate that is not a number', () => {
+    const result = validateTripFields({
+      ...validTrip,
+      destinations: [{ name: 'Tokyo', lat: '35.6', lng: 139.7 }],
+    })
+    expect(result.errors.map((e) => e.field)).toEqual(['destinations[0].lat'])
   })
 
   it('returns warning for unknown format_version', () => {

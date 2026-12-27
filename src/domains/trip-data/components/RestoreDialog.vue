@@ -153,7 +153,7 @@ function toggle(line: ComparisonLine) {
   z-index: 1000;
   display: flex;
   padding: calc(16px + env(safe-area-inset-top)) 16px
-    calc(16px + env(safe-area-inset-bottom));
+    calc(16px + var(--safe-bottom));
 }
 
 .restore-dialog__backdrop {
