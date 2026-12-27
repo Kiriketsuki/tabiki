@@ -87,7 +87,7 @@ function formatDate(date: string): string {
       class="flex items-center justify-between gap-[var(--space-3)] rounded-[var(--radius-card)] bg-[var(--color-surface)] px-[var(--space-4)] py-[var(--space-3)] shadow-[var(--shadow-sm)]"
     >
       <button
-        class="flex h-8 w-8 items-center justify-center rounded-[var(--radius-stamp)] text-[var(--color-ink-dim)] transition-colors hover:bg-[var(--color-border)] hover:text-[var(--color-ink)] disabled:cursor-not-allowed disabled:opacity-30"
+        class="flex h-11 w-11 items-center justify-center rounded-[var(--radius-stamp)] text-[var(--color-ink-dim)] transition-colors hover:bg-[var(--color-border)] hover:text-[var(--color-ink)] disabled:cursor-not-allowed disabled:opacity-30"
         :disabled="activeDayIndex === 0"
         aria-label="Previous conflict"
         @click="prevDay"
@@ -110,7 +110,7 @@ function formatDate(date: string): string {
       </div>
 
       <button
-        class="flex h-8 w-8 items-center justify-center rounded-[var(--radius-stamp)] text-[var(--color-ink-dim)] transition-colors hover:bg-[var(--color-border)] hover:text-[var(--color-ink)] disabled:cursor-not-allowed disabled:opacity-30"
+        class="flex h-11 w-11 items-center justify-center rounded-[var(--radius-stamp)] text-[var(--color-ink-dim)] transition-colors hover:bg-[var(--color-border)] hover:text-[var(--color-ink)] disabled:cursor-not-allowed disabled:opacity-30"
         :disabled="activeDayIndex >= conflictCount - 1"
         aria-label="Next conflict"
         @click="nextDay"

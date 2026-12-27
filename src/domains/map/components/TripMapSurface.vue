@@ -1039,8 +1039,9 @@ usePoiLayer({
     </div>
 
     <div
-      v-if="context.days.length > 0"
-      class="absolute inset-x-4 bottom-4 z-10 flex justify-center"
+      v-if="context.days.length > 0 && !showFirstRunOverlay"
+      class="absolute inset-x-4 z-10 flex justify-center"
+      :style="{ bottom: `${props.sheetHeightPx + 16}px` }"
     >
       <DayChipBar
         :days="context.days"

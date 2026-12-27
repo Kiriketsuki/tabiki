@@ -64,6 +64,18 @@ pre {
   font-size: var(--text-sm);
 }
 
+/* Touch screens need a 44px target (.impeccable.md). The base layer lets each
+   component set a larger size. */
+@layer base {
+  @media (pointer: coarse) {
+    button:not([aria-hidden='true']),
+    select,
+    input:not([type='checkbox'], [type='radio'], [type='file']) {
+      min-height: var(--tap-target);
+    }
+  }
+}
+
 /* Focus visible — accessible keyboard navigation ring */
 :focus-visible {
   outline: 2px solid var(--color-accent-primary);

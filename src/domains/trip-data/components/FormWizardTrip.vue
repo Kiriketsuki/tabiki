@@ -384,8 +384,8 @@ function confirmAddDestination(): void {
 
 .remove-btn {
   flex-shrink: 0;
-  width: 24px;
-  height: 24px;
+  width: var(--tap-target);
+  height: var(--tap-target);
   display: flex;
   align-items: center;
   justify-content: center;

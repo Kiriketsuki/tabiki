@@ -312,7 +312,7 @@ const placeLabel = computed(() => props.item.location?.name ?? null)
   background: var(--color-surface);
   color: var(--color-ink);
   cursor: pointer;
-  min-height: 32px;
+  min-height: var(--tap-target);
 }
 
 .btn--ghost:hover {

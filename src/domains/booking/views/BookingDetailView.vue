@@ -163,7 +163,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
 
         <div class="flex gap-2">
           <router-link
-            class="rounded-full border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700"
+            class="inline-flex min-h-11 items-center rounded-full border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700"
             :to="{
               name: 'trip-detail',
               params: { slug },

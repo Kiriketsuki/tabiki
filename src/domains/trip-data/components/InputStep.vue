@@ -34,6 +34,10 @@ function onTabData(data: Map<string, string> | null) {
   emit('change')
 }
 
+function onBuilderData(data: Map<string, string>) {
+  emit('submit', data)
+}
+
 function onNext() {
   if (tabData.value !== null) {
     emit('submit', tabData.value)
@@ -52,7 +56,7 @@ function onNext() {
         v-for="tab in tabs"
         :key="tab.id"
         type="button"
-        class="flex items-center gap-2 px-4 py-3 transition-colors focus:outline-none"
+        class="flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1 px-1 py-3 transition-colors focus:outline-none sm:flex-none sm:gap-2 sm:px-4"
         :style="{
           fontFamily: 'var(--font-body)',
           fontSize: 'var(--text-sm)',
@@ -105,11 +109,14 @@ function onNext() {
       <PasteTab v-if="activeTab === 'paste'" @data="onTabData" />
       <UploadTab v-else-if="activeTab === 'upload'" @data="onTabData" />
       <DropTab v-else-if="activeTab === 'drop'" @data="onTabData" />
-      <FormBuilderTab v-else-if="activeTab === 'builder'" @data="onTabData" />
+      <FormBuilderTab
+        v-else-if="activeTab === 'builder'"
+        @data="onBuilderData"
+      />
     </div>
 
-    <!-- Footer with Next button -->
-    <div class="flex justify-end px-4 pb-4">
+    <!-- Footer with Next button. The builder has its own Next and Import. -->
+    <div v-if="activeTab !== 'builder'" class="flex justify-end px-4 pb-4">
       <button
         type="button"
         :disabled="tabData === null"

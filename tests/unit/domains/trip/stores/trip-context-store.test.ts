@@ -145,6 +145,19 @@ describe('useTripContextStore — loadTrip', () => {
     expect(store.loading).toBe(false)
   })
 
+  it('drops the previous trip when the next trip is not found', async () => {
+    const store = useTripContextStore()
+    await store.loadTrip(
+      'japan-2026',
+      vi.fn().mockResolvedValue(makeFullTrip()),
+    )
+
+    await store.loadTrip('nonexistent', vi.fn().mockResolvedValue(null))
+
+    expect(store.trip).toBeNull()
+    expect(store.isLoaded).toBe(false)
+  })
+
   it('sets error when finder throws', async () => {
     const store = useTripContextStore()
     const finder = vi.fn().mockRejectedValue(new Error('DB connection failed'))

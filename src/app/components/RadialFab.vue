@@ -158,9 +158,11 @@ defineExpose({ close })
   initial-value: 0deg;
 }
 
+/* The button stays inside the tab bar. A button that rises above the bar covers
+   the last field of every page that scrolls. */
 .radial-fab {
   position: absolute;
-  top: 0;
+  top: 50%;
   left: 50%;
   width: 0;
   height: 0;
@@ -172,15 +174,12 @@ defineExpose({ close })
   left: 50%;
   top: 0;
   transform: translate(-50%, -50%);
-  width: 56px;
-  height: 56px;
+  width: 48px;
+  height: 48px;
   border-radius: var(--radius-full);
   background: var(--color-ink);
   border: 3px solid var(--color-card);
-  box-shadow:
-    0 6px 16px rgba(0, 0, 0, 0.22),
-    0 2px 4px rgba(0, 0, 0, 0.18),
-    0 0 0 1px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--shadow-sm);
   color: var(--color-on-accent);
   display: flex;
   align-items: center;

@@ -101,6 +101,8 @@ async function onModalSubmit(payload: {
 
 <template>
   <div class="app-shell">
+    <slot name="notice" />
+
     <main class="app-shell__content">
       <RouterView v-slot="{ Component }">
         <Transition :name="transitionName" mode="out-in">
@@ -108,6 +110,8 @@ async function onModalSubmit(payload: {
         </Transition>
       </RouterView>
     </main>
+
+    <slot name="prompt" />
 
     <!-- Bottom tab bar: always visible, full-width, every viewport -->
     <nav class="tab-bar" aria-label="Main navigation">
@@ -216,6 +220,9 @@ async function onModalSubmit(payload: {
   color: var(--color-ink);
   font-family: var(--font-body);
   overflow: hidden;
+  /* The tab bar pads the bottom inset, so its paper reaches the screen edge. */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0
+    env(safe-area-inset-left);
 }
 
 .app-shell__content {
@@ -289,29 +296,5 @@ async function onModalSubmit(payload: {
   align-items: center;
   justify-content: center;
   position: relative;
-}
-
-.tab-bar__fab {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, calc(-50% - 12px));
-  width: 56px;
-  height: 56px;
-  border-radius: var(--radius-full);
-  background: var(--color-accent-primary);
-  border: 3px solid var(--color-card);
-  box-shadow: var(--shadow-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-on-accent);
-  cursor: pointer;
-  z-index: 1;
-}
-
-.tab-bar__fab svg {
-  width: 22px;
-  height: 22px;
 }
 </style>

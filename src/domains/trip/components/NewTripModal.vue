@@ -221,9 +221,9 @@ function confirm(): void {
   position: fixed;
   inset: 0;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
+  overflow-y: auto;
+  padding: calc(16px + env(safe-area-inset-top)) 16px
+    calc(16px + env(safe-area-inset-bottom));
 }
 
 .new-trip-modal__panel {
@@ -236,6 +236,8 @@ function confirm(): void {
   padding: 22px 22px 18px;
   width: 100%;
   max-width: 420px;
+  /* Auto margins center the panel and still let a tall panel scroll. */
+  margin: auto;
   font-family: var(--font-body);
 }
 
@@ -301,6 +303,17 @@ function confirm(): void {
 .new-trip-modal__row {
   display: flex;
   gap: 10px;
+}
+
+/* The calendar is as wide as its field, so a phone needs a full row for it. */
+@media (max-width: 480px) {
+  .new-trip-modal__panel {
+    padding-inline: 16px;
+  }
+
+  .new-trip-modal__row {
+    flex-direction: column;
+  }
 }
 
 .new-trip-modal__actions {
