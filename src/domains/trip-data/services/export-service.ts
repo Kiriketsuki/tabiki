@@ -11,6 +11,7 @@ import { serializeFolder } from '@/lib/trkip-format/serializer/folder-serializer
 import { parseFolder } from '@/lib/trkip-format/parser/folder-parser'
 import { sanitizeForObsidian } from '@/lib/trkip-format/obsidian/compliance'
 import { MapExportService } from '@/domains/map/services/MapExportService'
+import { writePinDates } from '@/domains/trip-data/mappers/pin-day'
 import { reverseMapFolder } from '@/domains/trip-data/mappers/reverse-mapper'
 
 export function canonicalize(value: unknown): unknown {
@@ -58,7 +59,7 @@ export class ExportService {
       fullTrip.pins ??
       this.#mapExportService.mapBlockToPins(existingMap, fullTrip.trip.id)
     const normalizedMap = this.#mapExportService.buildMapBlock({
-      pins: persistedPins,
+      pins: writePinDates(persistedPins, fullTrip.days, fullTrip.trip.slug),
       tileRegions: this.#mapExportService.readTileRegionsForTrip(
         fullTrip.trip.id,
         existingMap?.tile_regions ?? [],

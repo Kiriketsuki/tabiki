@@ -1,3 +1,4 @@
+import { browserFetch } from '@/shared/browser-fetch'
 import type { PinLocation } from '@/domains/map/models/persisted'
 
 export interface OverpassBbox {
@@ -191,7 +192,7 @@ export class OverpassClient {
 
   constructor(options: OverpassClientOptions = {}) {
     this.#baseUrl = options.baseUrl ?? DEFAULT_BASE_URL
-    this.#fetchImpl = options.fetchImpl ?? fetch
+    this.#fetchImpl = options.fetchImpl ?? browserFetch
     this.#timeoutMs = Math.max(options.timeoutMs ?? DEFAULT_TIMEOUT_MS, 1000)
   }
 

@@ -18,7 +18,8 @@ const START_POSITION = {
   bearing: 0,
   pitch: 0,
 }
-const PORTUGAL = { west: -9.6, south: 36.9, east: -6.1, north: 42.2 }
+// The trip fits beside its banner, so the centre may lie west of the coast.
+const PORTUGAL = { west: -13, south: 36.9, east: -6.1, north: 42.2 }
 const SCREENS = [
   { name: 'phone', viewport: { width: 390, height: 664 } },
   { name: 'wide screen', viewport: { width: 1280, height: 800 } },

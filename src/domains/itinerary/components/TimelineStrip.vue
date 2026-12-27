@@ -399,13 +399,13 @@ onUnmounted(() => {
     @mouseleave="visibility.setHovered(false)"
   >
     <section
-      class="overflow-hidden rounded-[2rem] border border-white/70 bg-[linear-gradient(180deg,rgba(15,23,42,0.02),rgba(255,255,255,0.96)_12%,rgba(255,255,255,0.94)_100%)] shadow-[0_24px_70px_rgba(15,23,42,0.18)] ring-1 ring-slate-900/6 backdrop-blur-xl transition-transform duration-(--motion-panel)"
+      class="overflow-hidden rounded-[2rem] border border-border bg-card shadow-[var(--shadow-lg)] transition-transform duration-(--motion-panel)"
       :style="{ transform: stripTransform }"
     >
       <div class="flex justify-center pt-1">
         <button
           type="button"
-          class="rounded-full border border-slate-200 bg-white/88 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.32em] text-slate-500 shadow-sm transition hover:text-slate-900"
+          class="rounded-full border border-ink-dim bg-card px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.32em] text-ink-dim shadow-sm transition hover:text-ink"
           aria-label="Reveal timeline strip"
           @click="visibility.reveal()"
         >
@@ -415,13 +415,13 @@ onUnmounted(() => {
 
       <div class="px-4 pb-4 pt-3">
         <div
-          class="relative overflow-hidden rounded-[1.6rem] border border-slate-200/80 bg-slate-950 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
+          class="relative overflow-hidden rounded-[1.6rem] border border-border bg-bg text-ink"
         >
           <div
-            class="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-slate-950 via-slate-950/80 to-transparent"
+            class="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-bg via-bg/80 to-transparent"
           />
           <div
-            class="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-slate-950 via-slate-950/80 to-transparent"
+            class="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-bg via-bg/80 to-transparent"
           />
 
           <div class="relative px-3 pt-3">
@@ -460,7 +460,7 @@ onUnmounted(() => {
                 />
               </div>
 
-              <div class="mt-1 flex border-t border-white/10 pt-2">
+              <div class="mt-1 flex border-t border-rule pt-2">
                 <div
                   v-for="band in waveformModel.dayBands"
                   :key="band.day.id"
@@ -471,8 +471,8 @@ onUnmounted(() => {
                     class="truncate text-[10px] font-semibold uppercase tracking-[0.28em]"
                     :class="
                       playhead >= band.startMs && playhead < band.endMs
-                        ? 'text-white'
-                        : 'text-white/45'
+                        ? 'text-ink'
+                        : 'text-ink-dim'
                     "
                   >
                     {{ band.label }}
