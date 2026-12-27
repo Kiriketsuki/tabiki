@@ -2,11 +2,8 @@ import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import { PlanSnapshotRepository } from '@/domains/today/repositories/PlanSnapshotRepository'
 import { areSameStops } from '@/domains/today/same-stop'
-import { BackupError } from '../adapters/backup-archive'
 import type { TripBackup } from '../repositories/BackupRepository'
-
-/** A test day keeps the real plan outside the trip, so the person must end it first. */
-export class TestDayOpenError extends BackupError {}
+import { TestDayOpenError } from './test-day-open-error'
 
 type RealPlans = ReadonlyMap<string, readonly PersistedItem[]>
 

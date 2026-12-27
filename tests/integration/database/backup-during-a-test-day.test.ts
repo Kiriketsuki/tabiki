@@ -5,7 +5,7 @@ import { PlanSnapshotRepository } from '@/domains/today/repositories/PlanSnapsho
 import { TestPlanService } from '@/domains/today/services/TestPlanService'
 import { BackupRepository } from '@/domains/trip-data/repositories/BackupRepository'
 import { BackupService } from '@/domains/trip-data/services/backup-service'
-import { TestDayOpenError } from '@/domains/trip-data/services/test-day-check'
+import { TestDayOpenError } from '@/domains/trip-data/services/test-day-open-error'
 import { openAppDatabase, type AppDatabase } from '@test/helpers/app-database'
 import {
   OTHER_TRIP,

@@ -29,7 +29,7 @@ import { appCopy } from '@/app/app-copy'
 import { homeScreenSteps, isOnHomeScreen } from '@/app/home-screen'
 import TestDaySetting from '@/domains/today/components/TestDaySetting.vue'
 import { useTestDayStore } from '@/domains/today/stores/test-day-store'
-import { TestDayOpenError } from '@/domains/trip-data/services/test-day-check'
+import { TestDayOpenError } from '@/domains/trip-data/services/test-day-open-error'
 import CurrencyPicker from '@/domains/budget/components/CurrencyPicker.vue'
 import type { ThemeChoice } from '@/shared/theme/useThemeStore'
 
@@ -96,7 +96,7 @@ async function backUp() {
     isTestDayOpen.value = reason instanceof TestDayOpenError
     error.value =
       storageAdvice(reason) ??
-      (reason instanceof BackupError
+      (reason instanceof BackupError || reason instanceof TestDayOpenError
         ? reason.message
         : 'Tabiki could not save a complete backup. Check your files and free space, then try again.')
   } finally {
@@ -159,7 +159,7 @@ async function restore() {
     isTestDayOpen.value = reason instanceof TestDayOpenError
     error.value =
       storageAdvice(reason) ??
-      (reason instanceof BackupError
+      (reason instanceof BackupError || reason instanceof TestDayOpenError
         ? reason.message
         : 'Tabiki could not restore the backup. Check the ZIP file and free space, then try again.')
   } finally {

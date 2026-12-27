@@ -7,7 +7,7 @@ import {
   type TripBackup,
 } from '../repositories/BackupRepository'
 import { hasSameContent } from './backup-comparison'
-import { TestDayOpenError } from './test-day-check'
+import { TestDayOpenError } from './test-day-open-error'
 
 // A person reads the question before a restore for some time. Another window can
 // change the trip meanwhile, and the restore must not drop that change.
