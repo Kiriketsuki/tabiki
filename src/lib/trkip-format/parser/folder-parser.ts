@@ -36,6 +36,7 @@ export function parseFolder(
       errors.push(
         ...tripResult.validation.errors.map((e) => ({
           ...e,
+          file: filename,
           field: `${filename}:${e.field}`,
         })),
       )
@@ -55,6 +56,8 @@ export function parseFolder(
         severity: 'error',
         field: `${filename}:frontmatter`,
         message: peek.error,
+        file: filename,
+        line: peek.errorLine,
       })
       dayResults.push({ data: null, validation: { errors: [], warnings: [] } })
     } else if (peek.data?.type === 'day') {
@@ -62,6 +65,7 @@ export function parseFolder(
       errors.push(
         ...dayResult.validation.errors.map((e) => ({
           ...e,
+          file: filename,
           field: `${filename}:${e.field}`,
         })),
       )

@@ -1,5 +1,6 @@
 import { ref, computed } from 'vue'
 import type { TripFolder, ValidationResult } from '@/lib/trkip-format'
+import type { ImportFileError } from '@/domains/trip-data/types/import-types'
 import { parseFolder } from '@/lib/trkip-format'
 
 export function useImportFlow() {
@@ -11,7 +12,7 @@ export function useImportFlow() {
   const inputData = ref<Map<string, string> | null>(null)
   const parsedFolder = ref<TripFolder | null>(null)
   const validationResult = ref<ValidationResult | null>(null)
-  const parseErrors = ref<Array<{ file: string; error: string }>>([])
+  const parseErrors = ref<ImportFileError[]>([])
   const stepCount = ref<2 | 3>(2)
 
   // ---------------------------------------------------------------------------
@@ -41,18 +42,25 @@ export function useImportFlow() {
 
     if (result.data === null) {
       parsedFolder.value = null
-      parseErrors.value = result.validation.errors
-        .filter((e) => e.code === 'PARSE_ERROR')
-        .map((e) => ({
-          file: e.field ?? 'unknown',
-          error: e.message,
-        }))
+      const { errors } = result.validation
+      // A broken trip file also reports "no trip file". That second message
+      // misleads, so a named file wins.
+      const named = errors.filter((e) => e.file !== undefined)
+      parseErrors.value = (named.length > 0 ? named : errors).map((e) => ({
+        file: e.file ?? e.field ?? 'unknown',
+        line: e.line,
+        error: e.message,
+      }))
       return
     }
 
     parsedFolder.value = result.data
     parseErrors.value = []
     step.value = 2
+  }
+
+  function clearErrors(): void {
+    parseErrors.value = []
   }
 
   function reset(): void {
@@ -78,6 +86,7 @@ export function useImportFlow() {
     canAdvance,
     setInputData,
     processInput,
+    clearErrors,
     reset,
   }
 }

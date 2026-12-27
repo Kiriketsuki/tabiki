@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import type { DayResolution } from '@/domains/trip-data/types/import-types'
 import DynamicStepper from './DynamicStepper.vue'
 import InputStep from './InputStep.vue'
+import ImportErrors from './ImportErrors.vue'
 import PreviewTimeline from './PreviewTimeline.vue'
 import MergeView from './MergeView.vue'
 import { useImportFlow } from '../composables/use-import-flow'
@@ -109,6 +110,7 @@ async function onApplyMerge(
           v-if="flow.step.value === 1"
           :key="1"
           @submit="onInputSubmit"
+          @change="flow.clearErrors"
         />
 
         <!-- Step 2: Preview -->
@@ -128,6 +130,11 @@ async function onApplyMerge(
         />
       </Transition>
     </div>
+
+    <ImportErrors
+      v-if="flow.step.value === 1 && flow.parseErrors.value.length > 0"
+      :errors="flow.parseErrors.value"
+    />
 
     <!-- Navigation buttons -->
     <div class="flex items-center justify-between mt-8">

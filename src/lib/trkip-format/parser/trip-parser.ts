@@ -46,6 +46,7 @@ export function parseTrip(
             severity: 'error',
             field: 'frontmatter',
             message: fm.error ?? 'Failed to parse frontmatter',
+            line: fm.errorLine,
           },
         ],
         warnings: [],
@@ -69,7 +70,14 @@ export function parseTrip(
   const allWarnings = [...warnings, ...unknownWarnings]
 
   if (errors.length > 0) {
-    return { data: null, validation: { errors, warnings: allWarnings } }
+    const located = errors.map((e) => ({
+      ...e,
+      line: fm.lineOf?.(e.field ?? ''),
+    }))
+    return {
+      data: null,
+      validation: { errors: located, warnings: allWarnings },
+    }
   }
 
   const trip: Trip = {
