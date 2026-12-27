@@ -33,7 +33,7 @@ import { loadWantedPage, pageState } from '@/app/page-files'
     <p
       v-else-if="appCopyIsNew"
       class="page-notice__bar page-notice__bar--quiet"
-      role="status"
+      aria-live="polite"
     >
       Tabiki now works without a signal.
     </p>
