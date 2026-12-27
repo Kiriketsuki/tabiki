@@ -217,7 +217,8 @@ test('the group opens the link, reads the trip and cannot change it', async ({
     firestore.asked.length = 0
     await viewer.getByRole('button', { name: 'Remove trip' }).tap()
     await expect(viewer.getByText('No trips yet.')).toBeVisible()
-    expect(firestore.asked).toEqual([])
+    // The start page draws a map, so only the map server gets a request.
+    expect(firestore.asked.join()).not.toContain('googleapis')
     await viewer.goto(link)
     await open.tap()
     await expect(viewer.getByText('Shared with you')).toBeVisible()
