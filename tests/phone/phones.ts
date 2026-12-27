@@ -9,8 +9,9 @@ import { WebDriver } from './webdriver.ts'
 const DRIVER_PORT = 4444
 const DRIVER_START_LIMIT = 20_000
 const FIREFOX = 'org.mozilla.firefox'
-/** A broken emulator answers never, and the run must still end. */
-const COMMAND_LIMIT = 60_000
+/** The emulator sometimes never answers, and the run must still end. */
+const COMMAND_LIMIT = 20_000
+const PICTURE_TRIES = 3
 const BIG_ANSWER = 64 * 1024 * 1024
 
 /** The folder for the pictures and the results. */
@@ -111,10 +112,18 @@ export class AndroidPhone implements Phone {
   }
 
   picture(name: string): void {
-    writeFileSync(
-      pictureFile(name),
-      shell('adb', 'exec-out', 'screencap', '-p'),
-    )
+    for (let turn = 1; turn <= PICTURE_TRIES; turn++) {
+      try {
+        const image = shell('adb', 'exec-out', 'screencap', '-p')
+        writeFileSync(pictureFile(name), image)
+        return
+      } catch (error) {
+        console.log(`Picture ${name}, try ${turn}: ${String(error)}`)
+        // This command needs no screen. It fails when the whole phone is frozen.
+        shell('adb', 'shell', 'echo', 'The phone still answers.')
+      }
+    }
+    throw new Error('The virtual phone gives no picture. Start the run again.')
   }
 
   async cutSignal(): Promise<void> {

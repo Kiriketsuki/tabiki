@@ -68,6 +68,13 @@ try {
     phone.picture(`${number}-${name.toLowerCase().replaceAll(' ', '-')}`)
     if (fault && isBase) break
   }
+} catch (error) {
+  results.push({
+    step: 'The walk',
+    seconds: 0,
+    facts: {},
+    fault: String(error),
+  })
 } finally {
   phone.stop()
   site.close()
