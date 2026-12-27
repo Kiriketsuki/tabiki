@@ -4,13 +4,15 @@
  */
 import { setTimeout as wait } from 'node:timers/promises'
 import { build } from 'vite'
+import { FILE_RULES, PHONE_FILE_RULES } from './file-rules'
 import { DATABASE_RULES, PHONE_RULES } from './rules'
 
 const LINE = /DATABASE (RULE|FAULT|WHOLE|SAVED) (.*)/
 const START_LIMIT = 90_000
 /** Longer than two saves on a slow phone, so that a kill hits each part of one. */
 const LONGEST_WAIT = 1500
-const RULES = DATABASE_RULES.length + PHONE_RULES.length
+const RULES = [DATABASE_RULES, PHONE_RULES, FILE_RULES, PHONE_FILE_RULES].flat()
+  .length
 
 export interface KillPhone {
   /** Starts the app with the test page, and gives each line of its log. */
@@ -70,7 +72,7 @@ export async function testDatabase(
   if (seen.rules !== RULES) {
     throw new Error(`Only ${seen.rules} of ${RULES} rules ran.`)
   }
-  console.log(`OK  The database keeps all ${RULES} rules`)
+  console.log(`OK  The phone keeps all ${RULES} rules`)
 
   let hits = 0
   for (const { name, times, run } of kills) {
@@ -91,7 +93,7 @@ export async function testDatabase(
     hits += half
     console.log(
       `OK  ${name}: ${times} times, ${half} of them inside a save, ` +
-        `${seen.whole - first} saves, each trip whole`,
+        `${seen.whole - first} saves, each trip and ticket whole`,
     )
   }
   if (hits === 0) throw new Error('No kill came inside a save.')

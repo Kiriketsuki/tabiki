@@ -5,11 +5,22 @@
  */
 import { PhoneSqliteAdapter } from '@/shared/db/PhoneSqliteAdapter'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
+import { phoneFiles } from '@/domains/booking/services/phone-files'
+import {
+  contentOf,
+  FILE_RULES,
+  hasContent,
+  PHONE_FILE_RULES,
+  prepareFiles,
+} from './file-rules'
 import { DATABASE_RULES, PHONE_RULES, prepare } from './rules'
 
 const STOPS = 300
 /** Each save writes about 600 kB, so that many kills land inside a save. */
 const NOTE_LENGTH = 2000
+const TICKET_BYTES = 200_000
+
+const files = phoneFiles()
 
 const say = (kind: string, text: string | number) =>
   console.log(`DATABASE ${kind} ${text}`)
@@ -31,6 +42,15 @@ async function checkRules(): Promise<void> {
       say('FAULT', `${name}: ${String(error)}`)
     }
   }
+  for (const { name, check } of [...FILE_RULES, ...PHONE_FILE_RULES]) {
+    try {
+      await prepareFiles(files)
+      await check(files)
+      say('RULE', name)
+    } catch (error) {
+      say('FAULT', `${name}: ${String(error)}`)
+    }
+  }
 }
 
 async function makeTrip(db: ISqliteAdapter): Promise<void> {
@@ -39,12 +59,23 @@ async function makeTrip(db: ISqliteAdapter): Promise<void> {
     {
       sql: 'CREATE TABLE kill_stops (id INTEGER PRIMARY KEY, version INTEGER, note TEXT)',
     },
+    { sql: 'CREATE TABLE kill_tickets (path TEXT, version INTEGER)' },
     { sql: 'INSERT INTO kill_trip VALUES (0)' },
     ...Array.from({ length: STOPS }, (_, id) => ({
       sql: "INSERT INTO kill_stops VALUES (?, 0, '')",
       params: [id],
     })),
   ])
+}
+
+/** Each row must have its whole file. A file without a row does no harm. */
+async function lookAtTickets(db: ISqliteAdapter): Promise<void> {
+  for (const row of await db.execute('SELECT * FROM kill_tickets')) {
+    const wanted = contentOf(TICKET_BYTES, Number(row['version']))
+    const file = await files.get(String(row['path']))
+    if (!(await hasContent(file, wanted)))
+      say('FAULT', `A row lost its file: ${JSON.stringify(row)}`)
+  }
 }
 
 /** A whole trip has all stops, and each part comes from the same save. */
@@ -63,6 +94,7 @@ async function look(db: ISqliteAdapter): Promise<number> {
     trip['newest'] === version &&
     trip['strange'] === 0 &&
     file?.['integrity_check'] === 'ok'
+  await lookAtTickets(db)
   if (isWhole) say('WHOLE', version)
   else say('FAULT', `Half a save: ${JSON.stringify({ ...trip, ...file })}`)
   return version
@@ -74,7 +106,13 @@ async function saveUntilTheEnd(
 ): Promise<never> {
   for (let next = version + 1; ; next++) {
     const note = `${next} `.padEnd(NOTE_LENGTH, 'x')
+    const path = `kill-${next}/${crypto.randomUUID()}.pdf`
+    const old = await db.execute('SELECT path FROM kill_tickets')
+    // The file comes first, and then its row.
+    await files.add(path, new Blob([contentOf(TICKET_BYTES, next)]))
     await db.executeBatch([
+      { sql: 'DELETE FROM kill_tickets' },
+      { sql: 'INSERT INTO kill_tickets VALUES (?, ?)', params: [path, next] },
       { sql: 'UPDATE kill_trip SET version = ?', params: [next] },
       { sql: 'DELETE FROM kill_stops WHERE id >= ?', params: [STOPS / 2] },
       {
@@ -87,6 +125,8 @@ async function saveUntilTheEnd(
       })),
     ])
     say('SAVED', next)
+    // A delete goes the other way: the row is gone, and now its file goes.
+    for (const row of old) await files.remove(String(row['path']))
   }
 }
 

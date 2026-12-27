@@ -1,0 +1,186 @@
+package app.tabiki.shell;
+
+import android.net.Uri;
+import android.system.ErrnoException;
+import android.system.Os;
+import android.system.OsConstants;
+import android.util.Base64;
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.File;
+import java.io.FileDescriptor;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * The attached files of the bookings. A file gets its name only when all of it is on
+ * the disk, so a row of the database never names half a file. phone-files.ts uses it.
+ */
+@CapacitorPlugin(name = "TripFiles")
+public class TripFilesPlugin extends Plugin {
+
+    private final ExecutorService line = Executors.newSingleThreadExecutor();
+
+    private interface Work {
+        JSObject run() throws Exception;
+    }
+
+    private void inLine(PluginCall call, Work work) {
+        line.execute(() -> {
+            try {
+                call.resolve(work.run());
+            } catch (Exception error) {
+                String message = error.getMessage();
+                call.reject(message != null ? message : error.toString());
+            }
+        });
+    }
+
+    /** The folder stays out of a copy at Google, which has only 25 MB for each app. */
+    private File root() {
+        return new File(getContext().getNoBackupFilesDir(), "tickets");
+    }
+
+    /** The files without a name yet. The end of the app can leave one here. */
+    private File waiting() {
+        return new File(getContext().getNoBackupFilesDir(), "tickets-waiting");
+    }
+
+    private static String need(PluginCall call, String name) {
+        String value = call.getString(name);
+        if (value == null) throw new IllegalArgumentException("The value " + name + " is missing.");
+        return value;
+    }
+
+    /** One name of a folder or a file. It cannot lead out of our folder. */
+    private static String nameOf(String text) {
+        boolean isSafe = !text.isEmpty() && !text.equals(".") && !text.equals("..") && !text.contains("/");
+        if (!isSafe) throw new IllegalArgumentException("This is not the name of a file.");
+        return text;
+    }
+
+    private File fileOf(PluginCall call) {
+        String[] parts = need(call, "path").split("/", -1);
+        if (parts.length != 2) throw new IllegalArgumentException("A path has a booking and a file.");
+        return new File(new File(root(), nameOf(parts[0])), nameOf(parts[1]));
+    }
+
+    private static void make(File folder) throws IOException {
+        if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("The folder does not open.");
+    }
+
+    /** A new name is safe only when the folder itself is on the disk. */
+    private static void syncFolder(File folder) throws ErrnoException {
+        FileDescriptor open = Os.open(folder.getPath(), OsConstants.O_RDONLY, 0);
+        try {
+            Os.fsync(open);
+        } finally {
+            Os.close(open);
+        }
+    }
+
+    @Override
+    public void load() {
+        line.execute(() -> deleteFolder(waiting()));
+    }
+
+    @PluginMethod
+    public void append(PluginCall call) {
+        inLine(call, () -> {
+            make(waiting());
+            byte[] piece = Base64.decode(need(call, "piece"), Base64.DEFAULT);
+            File part = new File(waiting(), nameOf(need(call, "id")));
+            try (FileOutputStream out = new FileOutputStream(part, true)) {
+                out.write(piece);
+                out.getFD().sync();
+            }
+            return new JSObject();
+        });
+    }
+
+    @PluginMethod
+    public void finish(PluginCall call) {
+        inLine(call, () -> {
+            File part = new File(waiting(), nameOf(need(call, "id")));
+            File file = fileOf(call);
+            File booking = file.getParentFile();
+            if (part.length() != call.getData().getLong("size")) throw new IOException("A part of the file is missing.");
+            if (file.exists()) throw new IOException("A file with this name is already there.");
+            make(booking);
+            Os.rename(part.getPath(), file.getPath());
+            syncFolder(booking);
+            syncFolder(root());
+            syncFolder(root().getParentFile());
+            return new JSObject();
+        });
+    }
+
+    @PluginMethod
+    public void find(PluginCall call) {
+        inLine(call, () -> {
+            File file = fileOf(call);
+            JSObject answer = new JSObject();
+            if (file.isFile()) {
+                answer.put("address", Uri.fromFile(file).toString());
+                answer.put("size", file.length());
+            }
+            return answer;
+        });
+    }
+
+    @PluginMethod
+    public void remove(PluginCall call) {
+        inLine(call, () -> {
+            File file = fileOf(call);
+            boolean isThere = file.exists();
+            if (isThere && !file.delete()) throw new IOException("The file is still there.");
+            JSObject answer = new JSObject();
+            answer.put("found", isThere);
+            return answer;
+        });
+    }
+
+    @PluginMethod
+    public void list(PluginCall call) {
+        inLine(call, () -> {
+            JSArray paths = new JSArray();
+            for (File booking : filesIn(root())) {
+                for (File file : filesIn(booking)) paths.put(booking.getName() + "/" + file.getName());
+            }
+            JSObject answer = new JSObject();
+            answer.put("paths", paths);
+            return answer;
+        });
+    }
+
+    @PluginMethod
+    public void deleteAll(PluginCall call) {
+        inLine(call, () -> {
+            deleteFolder(waiting());
+            deleteFolder(root());
+            if (root().exists()) throw new IOException("Some files are still there.");
+            return new JSObject();
+        });
+    }
+
+    private static File[] filesIn(File folder) {
+        File[] files = folder.listFiles();
+        return files != null ? files : new File[0];
+    }
+
+    private static void deleteFolder(File folder) {
+        for (File file : filesIn(folder)) deleteFolder(file);
+        folder.delete();
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        line.shutdown();
+    }
+}
