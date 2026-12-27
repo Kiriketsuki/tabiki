@@ -459,7 +459,7 @@ describe('TripDetailView', () => {
       const modal = wrapper.find('[data-testid="new-trip-modal"]')
       expect(modal.attributes('data-open')).toBe('false')
 
-      await wrapper.find('.trip-detail__banner').trigger('click')
+      await wrapper.get('.trip-detail__banner [role="button"]').trigger('click')
       await wrapper.vm.$nextTick()
 
       expect(modal.attributes('data-open')).toBe('true')
@@ -474,7 +474,7 @@ describe('TripDetailView', () => {
       const wrapper = mountView('japan-2026')
       await Promise.resolve()
 
-      await wrapper.find('.trip-detail__banner').trigger('click')
+      await wrapper.get('.trip-detail__banner [role="button"]').trigger('click')
       await wrapper.vm.$nextTick()
       await wrapper
         .find('[data-testid="new-trip-modal-submit"]')
@@ -510,7 +510,9 @@ describe('TripDetailView', () => {
         const modal = wrapper.find('[data-testid="new-trip-modal"]')
         expect(modal.attributes('data-open')).toBe('false')
 
-        await wrapper.find('.trip-detail__banner').trigger('keydown', { key })
+        await wrapper
+          .get('.trip-detail__banner [role="button"]')
+          .trigger('keydown', { key })
         await wrapper.vm.$nextTick()
 
         expect(modal.attributes('data-open')).toBe('true')
@@ -526,7 +528,7 @@ describe('TripDetailView', () => {
       const wrapper = mountView('japan-2026')
       await Promise.resolve()
 
-      await wrapper.find('.trip-detail__banner').trigger('click')
+      await wrapper.get('.trip-detail__banner [role="button"]').trigger('click')
       await wrapper.vm.$nextTick()
       await wrapper
         .find('[data-testid="new-trip-modal-submit"]')

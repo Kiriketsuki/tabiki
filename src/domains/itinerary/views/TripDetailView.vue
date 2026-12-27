@@ -887,9 +887,9 @@ const handleEditSubmit = async (payload: {
     </div>
 
     <!-- Parchment banner (top-left overlay) -->
-    <div v-if="context.trip" ref="bannerRef" class="trip-detail__cover">
+    <div v-if="context.trip" ref="bannerRef" class="trip-detail__banner">
       <header
-        class="trip-detail__banner trip-detail__banner--tappable"
+        class="trip-detail__banner--tappable"
         :aria-label="`Trip ${tripTitle} — tap to edit`"
         tabindex="0"
         role="button"
@@ -1119,7 +1119,7 @@ const handleEditSubmit = async (payload: {
   font-family: var(--font-body);
 }
 
-.trip-detail__cover {
+.trip-detail__banner {
   position: absolute;
   top: 12px;
   left: 12px;
@@ -1131,23 +1131,23 @@ const handleEditSubmit = async (payload: {
   padding: 10px 14px 12px;
   box-shadow: var(--shadow-sm);
   font-family: var(--font-body);
+  transition:
+    box-shadow var(--motion-feedback) var(--ease-standard),
+    border-color var(--motion-feedback) var(--ease-standard);
 }
 
 /* The open map tools need the full width of a phone. */
 @media (max-width: 640px) {
-  .trip-detail:has(.map-tools-panel) .trip-detail__cover {
+  .trip-detail:has(.map-tools-panel) .trip-detail__banner {
     visibility: hidden;
   }
 }
 
 .trip-detail__banner--tappable {
   cursor: pointer;
-  transition:
-    box-shadow var(--motion-feedback) var(--ease-standard),
-    border-color var(--motion-feedback) var(--ease-standard);
 }
 
-.trip-detail__cover:has(.trip-detail__banner--tappable:hover) {
+.trip-detail__banner:has(.trip-detail__banner--tappable:hover) {
   border-color: var(--color-accent-primary);
   box-shadow: var(--shadow-md);
 }
