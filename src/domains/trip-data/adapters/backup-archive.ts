@@ -1,0 +1,248 @@
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
+import type { PersistedExchangeRateCache } from '@/domains/budget/models/persisted'
+import type { TripBackup } from '../repositories/BackupRepository'
+import { ExportService } from '../services/export-service'
+
+interface Manifest {
+  version: number
+  trips: string[]
+  checksums: Record<string, string>
+}
+
+export class BackupError extends Error {}
+
+// Keep file references only when the copy succeeds. A thumbnail is optional.
+export async function copyAttachments(
+  data: TripBackup,
+  copy: (path: string, size?: number) => Promise<string>,
+  skipped?: (name: string) => void,
+): Promise<TripBackup> {
+  const files = []
+  for (const file of data.booking_attachments) {
+    let file_path: string
+    try {
+      file_path = await copy(file.file_path, file.size_bytes)
+    } catch {
+      skipped?.(file.filename)
+      continue
+    }
+    let thumbnail_path: string | undefined
+    if (file.thumbnail_path) {
+      try {
+        thumbnail_path = await copy(file.thumbnail_path)
+      } catch {
+        skipped?.(file.thumbnail_path.split('/').at(-1) ?? file.filename)
+      }
+    }
+    files.push({ ...file, file_path, thumbnail_path })
+  }
+  return { ...data, booking_attachments: files }
+}
+
+function check(valid: unknown): asserts valid {
+  if (!valid) throw new Error('The backup is incomplete or invalid.')
+}
+
+function safeName(name: string) {
+  check(
+    typeof name === 'string' &&
+      name &&
+      name !== '.' &&
+      name !== '..' &&
+      !/[\\/\0]/.test(name),
+  )
+}
+
+function checkTrip(data: TripBackup, id: string) {
+  safeName(id)
+  check(
+    data.trip.id === id &&
+      data.trip.slug === id &&
+      typeof data.trip.name === 'string',
+  )
+  const days = new Set(data.days.map((day) => day.id))
+  const bookings = new Set(data.bookings.map((booking) => booking.id))
+  const items = new Set(data.items.map((item) => item.id))
+  for (const rows of [
+    data.days,
+    data.destinations,
+    data.bookings,
+    data.pins,
+    data.routes,
+  ]) {
+    check(rows.every((row) => row.id && row.trip_id === id))
+  }
+  check(data.items.every((item) => item.id && days.has(item.day_id)))
+  check(data.pins.every((pin) => pin.day_id === null || days.has(pin.day_id)))
+  check(
+    data.routes.every(
+      (route) =>
+        items.has(route.from_item_id) &&
+        items.has(route.to_item_id) &&
+        days.has(route.from_day_id) &&
+        days.has(route.to_day_id),
+    ),
+  )
+  check(
+    data.booking_links.every(
+      (link) => bookings.has(link.booking_id) && items.has(link.item_id),
+    ),
+  )
+  check(data.overrides.every((row) => bookings.has(row.booking_id)))
+  check(data.tags.every((tag) => typeof tag === 'string'))
+  if (data.budget_plan)
+    check(
+      data.budget_plan.trip_id === id && Array.isArray(data.budget_categories),
+    )
+  for (const category of data.budget_categories ?? [])
+    check(category.plan_id === data.budget_plan?.id)
+  for (const file of data.booking_attachments) {
+    check(bookings.has(file.booking_id) && file.file_path)
+    safeName(file.booking_id)
+    for (const path of [file.file_path, file.thumbnail_path]) {
+      if (path == null) continue
+      check(path.startsWith(file.booking_id + '/'))
+      safeName(path.slice(file.booking_id.length + 1))
+    }
+  }
+}
+
+async function digest(bytes: Uint8Array) {
+  const hash = await crypto.subtle.digest(
+    'SHA-256',
+    bytes as Uint8Array<ArrayBuffer>,
+  )
+  return Array.from(new Uint8Array(hash), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('')
+}
+
+async function packTrip(
+  trip: TripBackup,
+  read: (path: string) => Promise<Blob>,
+  skipped?: (name: string) => void,
+) {
+  const files: Record<string, Uint8Array> = {}
+  const checksums: Record<string, string> = {}
+  async function add(name: string, bytes: Uint8Array) {
+    checksums[name] = await digest(bytes)
+    files[name] = bytes
+  }
+  const id = trip.trip.id
+  checkTrip(trip, id)
+  const folder = id + '.trkip/'
+  const data = await copyAttachments(
+    trip,
+    async (path, size) => {
+      const bytes = new Uint8Array(await (await read(path)).arrayBuffer())
+      if (size !== undefined) check(bytes.length === size)
+      await add(folder + 'attachments/' + path, bytes)
+      return path
+    },
+    skipped,
+  )
+  const result = await new ExportService(() =>
+    Promise.resolve(data),
+  ).exportTrip(id)
+  for (const [name, content] of result.files)
+    files[folder + name] = strToU8(content)
+  // The readable export regenerates IDs and omits routes, overrides and timestamps.
+  await add(folder + 'records.json', strToU8(JSON.stringify(data, null, 2)))
+  return { files, checksums }
+}
+
+export async function packBackup(
+  trips: TripBackup[],
+  rates: PersistedExchangeRateCache[],
+  read: (path: string) => Promise<Blob>,
+  skipped?: (name: string) => void,
+  skippedTrip?: (name: string) => void,
+) {
+  if (!trips.length) throw new BackupError('There are no trips to back up.')
+  const files: Record<string, Uint8Array> = {
+    'rates.json': strToU8(JSON.stringify(rates)),
+  }
+  const manifest: Manifest = {
+    version: 1,
+    trips: [],
+    checksums: { 'rates.json': await digest(files['rates.json']) },
+  }
+  for (const trip of trips) {
+    try {
+      // Publish the folder only after both the readable export and the records succeed.
+      const packed = await packTrip(trip, read, skipped)
+      Object.assign(files, packed.files)
+      Object.assign(manifest.checksums, packed.checksums)
+      manifest.trips.push(trip.trip.id)
+    } catch {
+      skippedTrip?.(trip.trip.name)
+    }
+  }
+  if (!manifest.trips.length)
+    throw new BackupError('Tabiki could not back up any trips.')
+  files['manifest.json'] = strToU8(JSON.stringify(manifest, null, 2))
+  // Store files directly. Photos and PDFs usually have their own compression.
+  return zipSync(files, { level: 0 })
+}
+
+export async function unpackBackup(archive: Uint8Array) {
+  // Allow ZIP tools to compress the backup, with a bound on extra memory.
+  let remaining = archive.length + 256 * 1024 * 1024
+  const names = new Set<string>()
+  const files = unzipSync(archive, {
+    filter(entry) {
+      if (entry.name.endsWith('/') || entry.name.startsWith('__MACOSX/'))
+        return false
+      for (const part of entry.name.split('/')) safeName(part)
+      check(!names.has(entry.name))
+      names.add(entry.name)
+      remaining -= entry.originalSize
+      check(
+        remaining >= 0 &&
+          (entry.compression === 8 ||
+            (entry.compression === 0 && entry.size === entry.originalSize)),
+      )
+      return true
+    },
+  })
+  const manifests = Object.keys(files).filter((name) =>
+    /^(?:[^/]+\/)?manifest\.json$/.test(name),
+  )
+  check(manifests.length === 1)
+  const root = manifests[0].slice(0, -'manifest.json'.length)
+  const manifest: Manifest = JSON.parse(strFromU8(files[manifests[0]]))
+  if (manifest.version !== 1)
+    throw new BackupError('This backup needs a different version of Tabiki.')
+  check(
+    Array.isArray(manifest.trips) &&
+      new Set(manifest.trips).size === manifest.trips.length,
+  )
+  async function verified(name: string) {
+    const bytes = files[root + name]
+    check(bytes && (await digest(bytes)) === manifest.checksums[name])
+    return bytes
+  }
+  const rates: PersistedExchangeRateCache[] = JSON.parse(
+    strFromU8(await verified('rates.json')),
+  )
+  check(Array.isArray(rates))
+  const trips: TripBackup[] = []
+  const attachments = new Map<string, Uint8Array>()
+  for (const id of manifest.trips) {
+    const folder = id + '.trkip/'
+    const data: TripBackup = JSON.parse(
+      strFromU8(await verified(folder + 'records.json')),
+    )
+    checkTrip(data, id)
+    for (const file of data.booking_attachments) {
+      for (const path of [file.file_path, file.thumbnail_path]) {
+        if (!path) continue
+        const bytes = await verified(folder + 'attachments/' + path)
+        if (path === file.file_path) check(bytes.length === file.size_bytes)
+        attachments.set(path, bytes)
+      }
+    }
+    trips.push(data)
+  }
+  return { trips, rates, attachments }
+}
