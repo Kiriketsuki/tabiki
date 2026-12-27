@@ -14,10 +14,8 @@ const mockTheme = {
 const setDefaultHomeCurrencySpy = vi.fn()
 
 const mockPrefs = {
-  tripCardStyle: 'compact',
   defaultHomeCurrency: 'USD',
   guidedPlanningEnabled: false,
-  setTripCardStyle: vi.fn(),
   setGuidedPlanningEnabled: vi.fn(),
   setDefaultHomeCurrency: setDefaultHomeCurrencySpy,
 }
@@ -33,7 +31,6 @@ vi.mock('@/shared/stores/preferences-store', () => ({
 describe('SettingsView', () => {
   beforeEach(() => {
     mockTheme.setTheme.mockClear()
-    mockPrefs.setTripCardStyle.mockClear()
     mockPrefs.setGuidedPlanningEnabled.mockClear()
     setDefaultHomeCurrencySpy.mockClear()
     mockPrefs.defaultHomeCurrency = 'USD'
@@ -57,7 +54,7 @@ describe('SettingsView', () => {
     expect(setDefaultHomeCurrencySpy).toHaveBeenCalledWith('EUR')
   })
 
-  it('renders the planning section between trip cards and trip defaults', () => {
+  it('renders the planning section between the colours and the new trips', () => {
     const wrapper = mount(SettingsView)
 
     const sectionTitles = wrapper
@@ -66,11 +63,10 @@ describe('SettingsView', () => {
 
     expect(sectionTitles).toEqual([
       'Backup',
-      'Appearance',
-      'Trip Cards',
-      'Planning',
-      'Trip Defaults',
-      'Danger Zone',
+      'Colours',
+      'Tips for the first trip',
+      'New trips',
+      'Delete everything',
     ])
   })
 
@@ -96,9 +92,7 @@ describe('SettingsView', () => {
     mockPrefs.guidedPlanningEnabled = true
 
     const wrapper = mount(SettingsView)
-    const guidedGroup = wrapper.get(
-      '[aria-label="Show guided hints when planning"]',
-    )
+    const guidedGroup = wrapper.get('[aria-label="Tips for the first trip"]')
     const buttons = guidedGroup.findAll('button')
 
     expect(buttons[0]?.text()).toBe('On')
@@ -199,9 +193,7 @@ describe('SettingsView', () => {
 
   it('persists guided planning changes through the preferences store', async () => {
     const wrapper = mount(SettingsView)
-    const guidedGroup = wrapper.get(
-      '[aria-label="Show guided hints when planning"]',
-    )
+    const guidedGroup = wrapper.get('[aria-label="Tips for the first trip"]')
     const buttons = guidedGroup.findAll('button')
 
     await buttons[0]?.trigger('click')

@@ -57,7 +57,7 @@ describe('RadialFab (F10.2) — FAB never creates a trip on its own', () => {
 
     const button = wrapper.get('button.radial-fab__button')
     expect(button.attributes('aria-expanded')).toBe('false')
-    expect(button.attributes('aria-label')).toBe('New trip menu')
+    expect(button.attributes('aria-label')).toBe('New trip or import')
 
     await button.trigger('click')
     await nextTick()
@@ -73,7 +73,7 @@ describe('RadialFab (F10.2) — FAB never creates a trip on its own', () => {
     expect(slices[1].attributes('aria-label')).toBe('Import a trip')
 
     // Label text
-    expect(wrapper.html()).toContain('New Trip')
+    expect(wrapper.html()).toContain('New trip')
     expect(wrapper.html()).toContain('Import')
 
     // No trip creation emission by merely opening

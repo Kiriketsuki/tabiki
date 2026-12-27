@@ -197,7 +197,7 @@ describe('ItemModal', () => {
     await editBtn.trigger('click')
 
     // Editor header should now be visible
-    expect(wrapper.text()).toContain('Edit Item')
+    expect(wrapper.text()).toContain('Edit stop')
     expect(wrapper.find('input[type="text"]').exists()).toBe(true)
   })
 
@@ -209,7 +209,7 @@ describe('ItemModal', () => {
     // Transition to editor
     await wrapper.find('button.bg-accent-primary').trigger('click')
 
-    const nameInput = wrapper.find('input[placeholder="Item name"]')
+    const nameInput = wrapper.find('input[placeholder="Name of the stop"]')
     expect((nameInput.element as HTMLInputElement).value).toBe('Visit temple')
   })
 
@@ -231,7 +231,7 @@ describe('ItemModal', () => {
 
     await wrapper.find('button.bg-accent-primary').trigger('click')
 
-    const nameInput = wrapper.find('input[placeholder="Item name"]')
+    const nameInput = wrapper.find('input[placeholder="Name of the stop"]')
     await nameInput.setValue('')
 
     const saveBtn = wrapper.find('button.bg-accent-primary')
@@ -245,7 +245,7 @@ describe('ItemModal', () => {
 
     await wrapper.find('button.bg-accent-primary').trigger('click')
 
-    const nameInput = wrapper.find('input[placeholder="Item name"]')
+    const nameInput = wrapper.find('input[placeholder="Name of the stop"]')
     await nameInput.setValue('Updated temple name')
 
     const saveBtn = wrapper.find('button.bg-accent-primary')
@@ -253,7 +253,7 @@ describe('ItemModal', () => {
   })
 
   // 9. Delete confirmation flow
-  it('shows Cancel and Confirm Delete buttons after clicking Delete', async () => {
+  it('shows Cancel and Delete stop buttons after clicking Delete', async () => {
     const item = makeItem()
     const wrapper = mountModal({ item, mode: 'view' })
 
@@ -261,10 +261,10 @@ describe('ItemModal', () => {
     await deleteBtn.trigger('click')
 
     expect(wrapper.text()).toContain('Cancel')
-    expect(wrapper.text()).toContain('Confirm Delete')
+    expect(wrapper.text()).toContain('Delete stop')
   })
 
-  it('calls deleteItem and emits close when Confirm Delete is clicked', async () => {
+  it('calls deleteItem and emits close when Delete stop is clicked', async () => {
     mockDeleteItem.mockResolvedValue(undefined)
     const item = makeItem()
     const wrapper = mountModal({ item, mode: 'view' })
@@ -290,7 +290,7 @@ describe('ItemModal', () => {
     await wrapper.find('button.bg-accent-primary').trigger('click')
     await wrapper.find('select').setValue('day-2')
     await wrapper
-      .find('input[placeholder="Item name"]')
+      .find('input[placeholder="Name of the stop"]')
       .setValue('Visit temple moved')
     await wrapper.find('button.bg-accent-primary').trigger('click')
 
@@ -309,12 +309,12 @@ describe('ItemModal', () => {
     const wrapper = mountModal({ item, mode: 'view' })
 
     await wrapper.find('button.bg-accent-danger\\/10').trigger('click')
-    expect(wrapper.text()).toContain('Confirm Delete')
+    expect(wrapper.text()).toContain('Delete stop')
 
     const cancelBtn = wrapper.find('button.text-ink')
     await cancelBtn.trigger('click')
 
-    expect(wrapper.text()).not.toContain('Confirm Delete')
+    expect(wrapper.text()).not.toContain('Delete stop')
     expect(wrapper.find('button.bg-accent-danger\\/10').exists()).toBe(true)
   })
 
@@ -325,13 +325,13 @@ describe('ItemModal', () => {
 
     await wrapper.find('button.bg-accent-primary').trigger('click')
 
-    const nameInput = wrapper.find('input[placeholder="Item name"]')
+    const nameInput = wrapper.find('input[placeholder="Name of the stop"]')
     await nameInput.setValue('Changed name')
 
     const backBtn = wrapper.find('button:first-child')
     await backBtn.trigger('click')
 
-    expect(wrapper.text()).toContain('Discard changes?')
+    expect(wrapper.text()).toContain('Leave without saving?')
   })
 
   // 12. Confirm discard closes without saving
@@ -340,7 +340,9 @@ describe('ItemModal', () => {
     const wrapper = mountModal({ item, mode: 'view' })
 
     await wrapper.find('button.bg-accent-primary').trigger('click')
-    await wrapper.find('input[placeholder="Item name"]').setValue('Changed')
+    await wrapper
+      .find('input[placeholder="Name of the stop"]')
+      .setValue('Changed')
     await wrapper.find('button:first-child').trigger('click')
 
     // Click Discard button (amber)
@@ -359,23 +361,25 @@ describe('ItemModal', () => {
     const wrapper = mountModal({ item, mode: 'view' })
 
     await wrapper.find('button.bg-accent-primary').trigger('click')
-    await wrapper.find('input[placeholder="Item name"]').setValue('Changed')
+    await wrapper
+      .find('input[placeholder="Name of the stop"]')
+      .setValue('Changed')
     await wrapper.find('button:first-child').trigger('click')
 
-    expect(wrapper.text()).toContain('Discard changes?')
+    expect(wrapper.text()).toContain('Leave without saving?')
 
     const cancelBtn = wrapper.find('button.text-ink')
     await cancelBtn.trigger('click')
 
-    expect(wrapper.text()).not.toContain('Discard changes?')
-    expect(wrapper.text()).toContain('Edit Item')
+    expect(wrapper.text()).not.toContain('Leave without saving?')
+    expect(wrapper.text()).toContain('Edit stop')
   })
 
   // 14. Create mode: opens directly in editor, day selector empty
   it('opens in editor state for create mode with no dayId', () => {
     const wrapper = mountModal({ item: null, mode: 'create', dayId: null })
 
-    expect(wrapper.text()).toContain('New Item')
+    expect(wrapper.text()).toContain('New stop')
     const select = wrapper.find('select')
     expect((select.element as HTMLSelectElement).value).toBe('')
   })
@@ -384,7 +388,7 @@ describe('ItemModal', () => {
   it('pre-fills day selector when dayId is provided in create mode', () => {
     const wrapper = mountModal({ item: null, mode: 'create', dayId: 'day-2' })
 
-    expect(wrapper.text()).toContain('New Item')
+    expect(wrapper.text()).toContain('New stop')
     const select = wrapper.find('select')
     expect((select.element as HTMLSelectElement).value).toBe('day-2')
   })
@@ -403,7 +407,11 @@ describe('ItemModal', () => {
     const picker = wrapper.get('[data-testid="destination-picker"]')
     const optionLabels = picker.findAll('option').map((option) => option.text())
 
-    expect(optionLabels).toEqual(['None', 'Fushimi Inari', 'Tokyo Tower'])
+    expect(optionLabels).toEqual([
+      'No destination',
+      'Fushimi Inari',
+      'Tokyo Tower',
+    ])
 
     await picker.setValue('destination-2')
 
@@ -437,18 +445,18 @@ describe('ItemModal', () => {
 
     // Enter delete confirmation
     await wrapper.find('button.bg-accent-danger\\/10').trigger('click')
-    expect(wrapper.text()).toContain('Confirm Delete')
+    expect(wrapper.text()).toContain('Delete stop')
 
     // Set error ref as the composable would
     mockError.value = 'Failed to delete item'
 
-    // Click Confirm Delete
+    // Click Delete stop
     const confirmBtn = wrapper.find('button.bg-accent-danger')
     await confirmBtn.trigger('click')
     await wrapper.vm.$nextTick()
 
     // Confirmation UI should be reset
-    expect(wrapper.text()).not.toContain('Confirm Delete')
+    expect(wrapper.text()).not.toContain('Delete stop')
     // Error should be visible
     expect(wrapper.text()).toContain('Failed to delete item')
     // Should NOT have emitted close
@@ -466,7 +474,7 @@ describe('ItemModal', () => {
 
     // Make a change so save is enabled
     await wrapper
-      .find('input[placeholder="Item name"]')
+      .find('input[placeholder="Name of the stop"]')
       .setValue('Updated name')
 
     // Set error ref as the composable would
@@ -478,7 +486,7 @@ describe('ItemModal', () => {
     await wrapper.vm.$nextTick()
 
     // Should still be in editor
-    expect(wrapper.text()).toContain('Edit Item')
+    expect(wrapper.text()).toContain('Edit stop')
     // Error should be visible
     expect(wrapper.text()).toContain('Failed to update item')
     // Should NOT have emitted close
@@ -494,7 +502,7 @@ describe('ItemModal', () => {
     // Transition to editor
     await wrapper.find('button.bg-accent-primary').trigger('click')
     await wrapper
-      .find('input[placeholder="Item name"]')
+      .find('input[placeholder="Name of the stop"]')
       .setValue('Updated name')
 
     // Set error and trigger save failure

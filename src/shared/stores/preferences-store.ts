@@ -1,7 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
-export type TripCardStyle = 'compact' | 'cover'
 export type ListViewportMode = 'highlight' | 'filter'
 export type SheetDetent = 'peek' | 'half' | 'full'
 export type WaveformWindowMode = 'current' | 'all'
@@ -19,7 +18,6 @@ export interface WaveformWindow {
 }
 
 interface Preferences {
-  tripCardStyle: TripCardStyle
   listViewportMode: ListViewportMode
   mapStripHeight: number
   defaultHomeCurrency: string
@@ -37,7 +35,6 @@ const STORAGE_KEY = 'trkip:preferences'
 const DEFAULT_MAP_STRIP_HEIGHT = 240
 
 const DEFAULT_PREFERENCES: Preferences = {
-  tripCardStyle: 'compact',
   listViewportMode: 'highlight',
   mapStripHeight: DEFAULT_MAP_STRIP_HEIGHT,
   defaultHomeCurrency: 'USD',
@@ -99,9 +96,6 @@ function readStoredPreferences(): Partial<Preferences> | null {
     }
     const result: Partial<Preferences> = {}
     const obj = parsed as Record<string, unknown>
-    if (obj.tripCardStyle === 'compact' || obj.tripCardStyle === 'cover') {
-      result.tripCardStyle = obj.tripCardStyle
-    }
     if (
       obj.listViewportMode === 'highlight' ||
       obj.listViewportMode === 'filter'
@@ -165,9 +159,6 @@ function writeStoredPreferences(prefs: Preferences): void {
 
 export const usePreferencesStore = defineStore('preferences', () => {
   const stored = readStoredPreferences()
-  const tripCardStyle = ref<TripCardStyle>(
-    stored?.tripCardStyle ?? DEFAULT_PREFERENCES.tripCardStyle,
-  )
   const listViewportMode = ref<ListViewportMode>(
     stored?.listViewportMode ?? DEFAULT_PREFERENCES.listViewportMode,
   )
@@ -206,7 +197,6 @@ export const usePreferencesStore = defineStore('preferences', () => {
 
   function persist(): void {
     writeStoredPreferences({
-      tripCardStyle: tripCardStyle.value,
       listViewportMode: listViewportMode.value,
       mapStripHeight: mapStripHeight.value,
       defaultHomeCurrency: defaultHomeCurrency.value,
@@ -219,11 +209,6 @@ export const usePreferencesStore = defineStore('preferences', () => {
       sheetDetentByTrip: sheetDetentByTrip.value,
       onboardingDismissedTrips: onboardingDismissedTrips.value,
     })
-  }
-
-  function setTripCardStyle(style: TripCardStyle): void {
-    tripCardStyle.value = style
-    persist()
   }
 
   function setListViewportMode(mode: ListViewportMode): void {
@@ -308,7 +293,6 @@ export const usePreferencesStore = defineStore('preferences', () => {
   }
 
   return {
-    tripCardStyle,
     listViewportMode,
     mapStripHeight,
     defaultHomeCurrency,
@@ -320,7 +304,6 @@ export const usePreferencesStore = defineStore('preferences', () => {
     waveformVisibility,
     sheetDetentByTrip,
     onboardingDismissedTrips,
-    setTripCardStyle,
     setListViewportMode,
     setMapStripHeight,
     setDefaultHomeCurrency,

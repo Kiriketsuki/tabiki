@@ -141,7 +141,7 @@ describe('useTripContextStore — loadTrip', () => {
     await store.loadTrip('nonexistent', finder)
 
     expect(store.isLoaded).toBe(false)
-    expect(store.error).toBe('Trip "nonexistent" not found')
+    expect(store.error).toBe('Tabiki cannot find this trip')
     expect(store.loading).toBe(false)
   })
 
@@ -165,7 +165,7 @@ describe('useTripContextStore — loadTrip', () => {
     await store.loadTrip('japan-2026', finder)
 
     expect(store.isLoaded).toBe(false)
-    expect(store.error).toBe('DB connection failed')
+    expect(store.error).toBe('Tabiki could not open the trip')
     expect(store.loading).toBe(false)
   })
 
@@ -176,7 +176,7 @@ describe('useTripContextStore — loadTrip', () => {
     await store.loadTrip('japan-2026', finder)
 
     expect(store.isLoaded).toBe(false)
-    expect(store.error).toBe('Failed to load trip')
+    expect(store.error).toBe('Tabiki could not open the trip')
     expect(store.loading).toBe(false)
   })
 
@@ -214,7 +214,7 @@ describe('useTripContextStore — refresh', () => {
           id: 'item-4',
           day_id: 'day-3',
           type: 'activity',
-          name: 'New Item',
+          name: 'New stop',
           time_start: '10:00',
           sort_order: 0,
         },

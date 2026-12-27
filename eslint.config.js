@@ -38,6 +38,7 @@ export default [
           allowDefaultProject: [
             '*.js',
             'tests/helpers/seeded-db-browser.js',
+            'scripts/*.mjs',
             'public/boot-theme.js',
           ],
         },

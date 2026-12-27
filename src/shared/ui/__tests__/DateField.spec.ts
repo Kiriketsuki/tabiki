@@ -70,12 +70,12 @@ describe('DateField', () => {
     await nextTick()
 
     expect((input.element as HTMLInputElement).value).toBe('2026-04-15')
-    expect(wrapper.text()).toContain("Couldn't read that date")
+    expect(wrapper.text()).toContain('Tabiki cannot read this date')
 
     vi.advanceTimersByTime(2000)
     await nextTick()
 
-    expect(wrapper.text()).not.toContain("Couldn't read that date")
+    expect(wrapper.text()).not.toContain('Tabiki cannot read this date')
   })
 
   it('selects a date from the month grid and closes the picker', async () => {

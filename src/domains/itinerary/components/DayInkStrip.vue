@@ -139,7 +139,7 @@ const handleSelect = (id: string) => emit('selectItem', id)
       :height="heightPx"
       :viewBox="`0 0 ${widthPx} ${heightPx}`"
       role="img"
-      :aria-label="dayLabel ? `Day ink strip — ${dayLabel}` : 'Day ink strip'"
+      :aria-label="dayLabel ? `Times of ${dayLabel}` : 'Times of the day'"
       xmlns="http://www.w3.org/2000/svg"
     >
       <!-- Hour labels + ticks -->
