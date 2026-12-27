@@ -1,4 +1,10 @@
 <script setup lang="ts">
+import {
+  areTripsKept,
+  askAgainToKeepTrips,
+  askToKeepTrips,
+  canKeepTrips,
+} from '@/shared/db/persistent-storage'
 import { deleteDatabases } from '@/shared/db/delete-databases'
 import { storageAdvice } from '@/shared/db/storage-full'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
@@ -19,6 +25,7 @@ import { useThemeStore } from '@/shared/theme/useThemeStore'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
 import AmbientContour from '@/shared/ui/AmbientContour.vue'
 import DashedDivider from '@/shared/ui/DashedDivider.vue'
+import { appCopy } from '@/app/app-copy'
 import TestDaySetting from '@/domains/today/components/TestDaySetting.vue'
 import CurrencyPicker from '@/domains/budget/components/CurrencyPicker.vue'
 import type { ThemeChoice } from '@/shared/theme/useThemeStore'
@@ -33,6 +40,20 @@ const givenSharing = inject(SHARING_KEY, null)
 const picker = ref<HTMLInputElement>()
 const busy = ref<'save' | 'restore' | null>(null)
 const last = ref(lastBackup())
+const kept = ref(true)
+const keeping = ref<'waiting' | 'refused' | null>(null)
+
+async function readKept() {
+  kept.value = !canKeepTrips() || (await areTripsKept())
+}
+void readKept()
+
+async function keepTrips() {
+  keeping.value = 'waiting'
+  const allowed = await askAgainToKeepTrips()
+  kept.value = allowed
+  keeping.value = allowed ? null : 'refused'
+}
 const message = ref('')
 const error = ref('')
 const skipped = ref<string[]>([])
@@ -111,6 +132,7 @@ async function restore() {
       message.value = 'Your trips already match this backup.'
       return
     }
+    if (count) void askToKeepTrips().then(readKept)
     message.value =
       count === 1
         ? 'Tabiki restored one trip.'
@@ -175,6 +197,13 @@ async function wipeDatabase(): Promise<void> {
     wiping.value = false
   }
 }
+
+const APP_COPY_TEXT = {
+  none: 'This browser cannot keep Tabiki for use without a signal. A private window is one possible reason.',
+  saving:
+    'Tabiki saves itself on this device. Keep it open and stay online for a moment.',
+  saved: 'Tabiki works without a signal on this device.',
+} as const
 
 const themeOptions: { value: ThemeChoice; label: string }[] = [
   { value: 'light', label: 'Light' },
@@ -250,6 +279,26 @@ const guidedPlanningOptions = [
       <p aria-live="polite" :role="message ? 'status' : undefined">
         {{ message }}
       </p>
+      <template v-if="!kept">
+        <p class="settings__hint">
+          This browser can delete your trips when the device has no more space.
+        </p>
+        <button
+          type="button"
+          class="settings__keep"
+          :disabled="keeping === 'waiting'"
+          @click="keepTrips"
+        >
+          Keep my trips on this device
+        </button>
+      </template>
+      <p v-if="keeping" class="settings__hint" role="status">
+        {{
+          keeping === 'waiting'
+            ? 'Answer the question of your browser.'
+            : 'The browser does not promise to keep your trips. Save a backup.'
+        }}
+      </p>
     </section>
 
     <section class="settings__section">
@@ -306,6 +355,11 @@ const guidedPlanningOptions = [
         />
       </label>
       <p class="settings__hint">New trips start in this currency.</p>
+    </section>
+
+    <section class="settings__section">
+      <h2 class="settings__section-title">Without a signal</h2>
+      <p>{{ APP_COPY_TEXT[appCopy] }}</p>
     </section>
 
     <section class="settings__section">
@@ -428,7 +482,8 @@ const guidedPlanningOptions = [
   margin-top: var(--space-3);
 }
 
-.settings__backup button {
+.settings__backup button,
+.settings__keep {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
@@ -443,12 +498,17 @@ const guidedPlanningOptions = [
   cursor: pointer;
 }
 
+.settings__keep {
+  margin-top: var(--space-2);
+}
+
 .settings__backup button:first-child {
   background: var(--color-ink);
   color: var(--color-surface);
 }
 
-.settings__backup button:disabled {
+.settings__backup button:disabled,
+.settings__keep:disabled {
   opacity: 0.6;
   cursor: wait;
 }

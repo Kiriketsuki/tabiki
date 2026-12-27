@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './app/App.vue'
 import { router } from './app/router'
+import { watchAppCopy } from './app/app-copy'
 import { updateBeforeStartup } from './app/app-update'
 import { announceBoot } from './app/boot-announcer'
 import '@/shared/install-prompt'
@@ -16,7 +17,7 @@ import {
 import { MigrationRunner } from '@/shared/db/MigrationRunner'
 import { migrations } from '@/shared/db/migrations'
 import { SqliteAdapter, type ISqliteAdapter } from '@/shared/db/SqliteAdapter'
-import { requestPersistentStorage } from '@/shared/db/persistent-storage'
+import { keepTripsAtStart } from '@/shared/db/persistent-storage'
 import { logger } from '@/shared/logger'
 import { DATABASE_FAILED_KEY } from '@/shared/db/database-status'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
@@ -55,7 +56,7 @@ async function provideDatabase(
   const migrationRunner = new MigrationRunner(db)
   await migrationRunner.run(migrations)
   void cleanAttachments(db, { startup: true })
-  void requestPersistentStorage()
+  keepTripsAtStart()
 
   const tripRepo = new TripRepository(db)
 
@@ -102,6 +103,7 @@ async function bootstrap(): Promise<void> {
 
   stopAnnouncing()
   app.mount('#app')
+  void watchAppCopy()
   loadPagesEarly(router)
 }
 

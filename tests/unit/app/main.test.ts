@@ -17,6 +17,8 @@ vi.mock('pinia', () => ({
 
 const updateBeforeStartup = vi.fn().mockResolvedValue(false)
 vi.mock('@/app/app-update', () => ({ updateBeforeStartup }))
+const watchAppCopy = vi.fn()
+vi.mock('@/app/app-copy', () => ({ watchAppCopy }))
 
 const startTheme = vi.fn()
 vi.mock('@/shared/theme/useThemeStore', () => ({
