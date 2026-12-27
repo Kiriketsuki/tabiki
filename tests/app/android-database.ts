@@ -122,8 +122,13 @@ try {
       hasHalfSave: () => Number(answerOf('stat', '-c', '%s', HALF_SAVE)) > 0,
     },
     [
-      { name: 'Kill the app', times: 20, run: killApp },
-      { name: 'Cut the power of the phone', times: 6, run: cutThePower },
+      { name: 'Kill the app', times: 20, isSudden: true, run: killApp },
+      {
+        name: 'Cut the power of the phone',
+        times: 6,
+        isSudden: true,
+        run: cutThePower,
+      },
     ],
   )
   stopApp()

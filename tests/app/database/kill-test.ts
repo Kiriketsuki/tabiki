@@ -23,6 +23,8 @@ export interface KillPhone {
 export interface Kill {
   readonly name: string
   readonly times: number
+  /** A kill without a warning must come inside a save at least once. */
+  readonly isSudden: boolean
   readonly run: () => Promise<void>
 }
 
@@ -46,9 +48,29 @@ export async function bundlePage(): Promise<string> {
   return bundle.output[0].code
 }
 
+interface Seen {
+  rules: number
+  whole: number
+  begun: number
+  saved: number
+  fault: string
+}
+
+const isInSave = ({ begun, saved }: Seen): boolean => begun > saved
+
+/** Waits until the log says so. A fault or a silent page ends the test. */
+async function until(seen: Seen, isTrue: () => boolean): Promise<void> {
+  const end = Date.now() + START_LIMIT
+  while (!isTrue()) {
+    if (seen.fault) throw new Error(seen.fault)
+    if (Date.now() > end) throw new Error('The test page gives no answer.')
+    await wait(1)
+  }
+}
+
 /** Starts the app once and waits until its page looked at the trip. */
 async function startAndLook(phone: KillPhone) {
-  const seen = { rules: 0, whole: -1, begun: -1, saved: -1, fault: '' }
+  const seen: Seen = { rules: 0, whole: -1, begun: -1, saved: -1, fault: '' }
   await phone.start((line) => {
     const [, kind, text = ''] = LINE.exec(line) ?? []
     if (kind === 'RULE') seen.rules++
@@ -58,10 +80,7 @@ async function startAndLook(phone: KillPhone) {
     if (kind === 'FAULT') seen.fault ||= text
   })
   // One save must end first, or the next start cannot show that it is still there.
-  const end = Date.now() + START_LIMIT
-  while (seen.saved < 0 && !seen.fault && Date.now() < end) await wait(20)
-  if (seen.fault) throw new Error(seen.fault)
-  if (seen.saved < 0) throw new Error('The test page saved nothing.')
+  await until(seen, () => seen.saved >= 0)
   return seen
 }
 
@@ -75,16 +94,19 @@ export async function testDatabase(
   }
   console.log(`OK  The database keeps all ${RULES} rules`)
 
-  for (const { name, times, run } of kills) {
+  for (const { name, times, isSudden, run } of kills) {
     let inside = 0
     let half = 0
     const first = seen.whole
     for (let index = 0; index < times; index++) {
       await wait(Math.random() * LONGEST_WAIT)
+      // Each second kill waits for a save, so that enough of them come inside one.
+      if (index % 2) await until(seen, () => isInSave(seen))
       await run()
       // The last lines of the log can still be on their way.
       await wait(LOG_DELAY)
-      if (seen.begun > seen.saved) inside++
+      if (isInSave(seen)) inside++
+      if (seen.fault) throw new Error(seen.fault)
       if (phone.hasHalfSave()) half++
       const ready = seen.saved
       seen = await startAndLook(phone)
@@ -95,7 +117,8 @@ export async function testDatabase(
       }
     }
     // A kill that never comes inside a save proves nothing.
-    if (inside === 0) throw new Error(`No kill came inside a save: ${name}`)
+    if (isSudden && inside === 0)
+      throw new Error(`No kill came inside a save: ${name}`)
     console.log(
       `OK  ${name}: ${times} times, ${inside} of them inside a save, ` +
         `${half} left half a save on the disk, ${seen.whole - first} saves, ` +

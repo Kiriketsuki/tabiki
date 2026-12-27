@@ -67,6 +67,7 @@ jobs:
         run: npx tsx tests/app/iphone.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 
       - name: Test the database
+        timeout-minutes: 20
         run: npx tsx tests/app/iphone-database.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 
       - name: Keep the pictures and the results
