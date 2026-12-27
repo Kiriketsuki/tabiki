@@ -69,3 +69,19 @@ export const router = createRouter({
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })
+
+// A screen reader announces the title, so it names the screen.
+const TITLES: Record<string, string> = {
+  trips: 'Your trips',
+  'trip-detail': 'Trip',
+  today: 'Today',
+  'booking-detail': 'Booking',
+  import: 'Import',
+  settings: 'Settings',
+  share: 'Share',
+}
+
+router.afterEach((to) => {
+  const title = TITLES[String(to.name)]
+  document.title = title ? `${title} - Tabiki` : 'Tabiki'
+})

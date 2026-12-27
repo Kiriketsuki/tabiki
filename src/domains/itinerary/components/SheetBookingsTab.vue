@@ -155,42 +155,42 @@ function formatMoney(value: number, ccy: string): string {
         <span v-if="showCosts" class="mono">{{ group.total }}</span>
       </div>
       <ul class="bookings-tab__list">
-        <li
-          v-for="row in group.rows"
-          :key="row.id"
-          class="bookings-tab__row"
-          role="button"
-          tabindex="0"
-          @click="emit('openBooking', row.id)"
-          @keydown.enter.prevent="emit('openBooking', row.id)"
-        >
-          <span
-            class="bookings-tab__chip"
-            :class="{
-              'bookings-tab__chip--confirmed': row.status === 'confirmed',
-            }"
+        <li v-for="row in group.rows" :key="row.id">
+          <div
+            class="bookings-tab__row"
+            role="button"
+            tabindex="0"
+            @click="emit('openBooking', row.id)"
+            @keydown.enter.prevent="emit('openBooking', row.id)"
           >
-            {{ bookingStatusText(row.status) }}
-          </span>
-          <span class="bookings-tab__row-body">
-            <span class="bookings-tab__row-title">{{ row.title }}</span>
-            <span v-if="row.meta" class="bookings-tab__row-meta">{{
-              row.meta
-            }}</span>
-          </span>
-          <span class="bookings-tab__row-right">
-            <span v-if="row.dateLabel" class="bookings-tab__row-date mono">
-              {{ row.dateLabel }}
+            <span
+              class="bookings-tab__chip"
+              :class="{
+                'bookings-tab__chip--confirmed': row.status === 'confirmed',
+              }"
+            >
+              {{ bookingStatusText(row.status) }}
             </span>
-            <span v-if="showCosts" class="bookings-tab__row-amount mono">
-              {{
-                formatMoney(
-                  row.amount,
-                  toCurrencyCode(row.currency) || toCurrencyCode(currency),
-                )
-              }}
+            <span class="bookings-tab__row-body">
+              <span class="bookings-tab__row-title">{{ row.title }}</span>
+              <span v-if="row.meta" class="bookings-tab__row-meta">{{
+                row.meta
+              }}</span>
             </span>
-          </span>
+            <span class="bookings-tab__row-right">
+              <span v-if="row.dateLabel" class="bookings-tab__row-date mono">
+                {{ row.dateLabel }}
+              </span>
+              <span v-if="showCosts" class="bookings-tab__row-amount mono">
+                {{
+                  formatMoney(
+                    row.amount,
+                    toCurrencyCode(row.currency) || toCurrencyCode(currency),
+                  )
+                }}
+              </span>
+            </span>
+          </div>
         </li>
       </ul>
     </div>
@@ -337,7 +337,7 @@ function formatMoney(value: number, ccy: string): string {
   min-height: 44px;
 }
 
-.bookings-tab__row:last-child {
+li:last-child > .bookings-tab__row {
   border-bottom: 1px solid var(--color-rule);
 }
 
