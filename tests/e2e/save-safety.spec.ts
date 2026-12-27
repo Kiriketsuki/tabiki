@@ -176,8 +176,8 @@ test.describe('Save safety with the real database', () => {
       }
     })
     await page.goto('/')
-    await expect(page.getByRole('alert')).toContainText(
-      'Your trips did not open',
-    )
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Your trips did not open' }),
+    ).toBeVisible()
   })
 })
