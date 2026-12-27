@@ -449,6 +449,36 @@ describe('All trips backup', () => {
     }
   })
 
+  it.each(['file_path', 'thumbnail_path'])(
+    'checks the bytes when a restore gives a ticket a new %s',
+    async (field) => {
+      const source = await sampleDevice()
+      const archive = await source.backup.create()
+      const target = await device()
+      for (const path of source.files.keys())
+        target.files.set(path, new Blob(['other']))
+      const confirm = vi.fn(() => false)
+      expect(await target.backup.restore(archive, confirm)).toBe(2)
+      const path = String(target.records().booking_attachments[0][field])
+      expect(source.files.has(path)).toBe(false)
+      expect(await target.backup.restore(archive, confirm)).toBe('identical')
+      expect(confirm).not.toHaveBeenCalled()
+
+      target.files.set(path, new Blob(['changed']))
+      expect(await target.backup.restore(archive, confirm)).toBe(0)
+      expect(confirm).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          sections: [
+            {
+              heading: 'Different on this device',
+              lines: [{ label: '1 attachment', names: ['ticket.pdf'] }],
+            },
+          ],
+        }),
+      )
+    },
+  )
+
   it('names different file contents even when every database field matches', async () => {
     const target = await sampleDevice()
     const archive = await target.backup.create()
