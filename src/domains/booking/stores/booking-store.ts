@@ -1,4 +1,4 @@
-import { saveError } from '@/shared/db/storage-full'
+import { plainReason } from '@/domains/trip-data/services/plain-error'
 import { computed, hasInjectionContext, inject, ref } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import { defineStore } from 'pinia'
@@ -26,6 +26,8 @@ import {
   type BookingWriteInput,
 } from '@/domains/booking/services/BookingService'
 import { AttachmentService } from '@/domains/booking/services/AttachmentService'
+
+const SAVE_FAILED = 'Tabiki could not save the booking. Try again.'
 
 export interface BookingStoreApi {
   readonly bookings: ComputedRef<readonly PersistedBooking[]>
@@ -166,7 +168,7 @@ export function createBookingStore(
       await refreshContext()
       return created
     } catch (reason) {
-      error.value = saveError(reason, 'Failed to create booking')
+      error.value = plainReason(reason, SAVE_FAILED)
       throw reason
     } finally {
       loading.value = false
@@ -184,7 +186,7 @@ export function createBookingStore(
       await refreshContext()
       return updated
     } catch (reason) {
-      error.value = saveError(reason, 'Failed to update booking')
+      error.value = plainReason(reason, SAVE_FAILED)
       throw reason
     } finally {
       loading.value = false
@@ -198,7 +200,10 @@ export function createBookingStore(
       await resolveService().deleteBooking(bookingId)
       await refreshContext()
     } catch (reason) {
-      error.value = saveError(reason, 'Failed to delete booking')
+      error.value = plainReason(
+        reason,
+        'Tabiki could not delete the booking. Try again.',
+      )
       throw reason
     } finally {
       loading.value = false
@@ -215,7 +220,10 @@ export function createBookingStore(
       await resolveService().replaceLinkedItems(bookingId, itemIds)
       await refreshContext()
     } catch (reason) {
-      error.value = saveError(reason, 'Failed to update linked items')
+      error.value = plainReason(
+        reason,
+        'Tabiki could not change the stops of this booking. Try again.',
+      )
       throw reason
     } finally {
       loading.value = false
@@ -248,7 +256,10 @@ export function createBookingStore(
       await resolveService().deleteAttachment(attachmentId)
       await refreshContext()
     } catch (reason) {
-      error.value = saveError(reason, 'Failed to delete attachment')
+      error.value = plainReason(
+        reason,
+        'Tabiki could not delete the file. Try again.',
+      )
       throw reason
     } finally {
       loading.value = false

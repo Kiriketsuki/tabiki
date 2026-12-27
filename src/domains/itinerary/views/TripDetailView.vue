@@ -472,7 +472,7 @@ const bookingRows = computed<SheetBookingRow[]>(() =>
     meta: b.provider ?? b.confirmation_code ?? undefined,
     amount: b.cost_amount ?? 0,
     currency: b.cost_currency ?? displayCurrency.value,
-    confirmed: b.status === 'confirmed',
+    status: b.status,
     dateLabel: b.date_start ?? undefined,
   })),
 )
