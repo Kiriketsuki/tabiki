@@ -123,7 +123,7 @@ const timelineSegments = computed<readonly TimelineSegment[]>(() => {
     </div>
 
     <!-- Mini timeline bar -->
-    <div class="mt-3 flex h-2 w-full overflow-hidden rounded-full bg-surface">
+    <div class="mt-2 flex h-2 w-full overflow-hidden rounded-full bg-surface">
       <template v-if="timelineSegments.length > 0">
         <div
           v-for="(seg, i) in timelineSegments"

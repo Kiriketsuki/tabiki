@@ -488,7 +488,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
         </div>
 
         <!-- Form body -->
-        <div class="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+        <div class="flex-1 overflow-y-auto px-5 py-4 space-y-3">
           <!-- Day -->
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1"

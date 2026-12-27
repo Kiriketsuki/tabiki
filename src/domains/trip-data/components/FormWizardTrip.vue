@@ -1,5 +1,5 @@
 <template>
-  <div class="space-y-6">
+  <div class="space-y-4">
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <!-- Trip Name -->
       <div class="sm:col-span-2">
