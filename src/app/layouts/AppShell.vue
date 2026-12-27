@@ -9,6 +9,7 @@ import { DayRepository } from '@/domains/trip/repositories/DayRepository'
 import { scaffoldDays } from '@/domains/itinerary/services/scaffoldDays'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
 import { logger } from '@/shared/logger'
+import { useActiveTrip } from '@/domains/today/composables/use-active-trip'
 import RadialFab from '@/app/components/RadialFab.vue'
 import NewTripModal from '@/domains/trip/components/NewTripModal.vue'
 
@@ -17,6 +18,7 @@ const router = useRouter()
 const { transitionName } = useTabDirection()
 const db = inject(DB_KEY)
 const prefs = usePreferencesStore()
+const activeTrip = useActiveTrip()
 
 const isModalOpen = ref(false)
 const createError = ref<string | null>(null)
@@ -116,6 +118,18 @@ async function onModalSubmit(payload: {
     <!-- Bottom tab bar: always visible, full-width, every viewport -->
     <nav class="tab-bar" aria-label="Main navigation">
       <div class="tab-bar__group">
+        <RouterLink
+          v-if="activeTrip.slug"
+          :to="{ name: 'today', params: { slug: activeTrip.slug } }"
+          class="tab-item"
+          :class="{ 'tab-item--active': route.name === 'today' }"
+          aria-label="Today"
+        >
+          <span class="tab-item__icon">
+            <FieldIcon name="clock" />
+          </span>
+          <span class="tab-item__label">Today</span>
+        </RouterLink>
         <RouterLink
           to="/"
           class="tab-item icon-trigger"

@@ -1,5 +1,9 @@
 import { test as base, type Page } from '@playwright/test'
-import { installSeededDb, type SeedData } from '@test/helpers/seeded-db'
+import {
+  installSeededDb,
+  stayOnFirstPage,
+  type SeedData,
+} from '@test/helpers/seeded-db'
 export { expect } from '@playwright/test'
 
 // ---------------------------------------------------------------------------
@@ -401,6 +405,7 @@ interface Fixtures {
 
 export const test = base.extend<Fixtures>({
   seededPage: async ({ page }, use) => {
+    await stayOnFirstPage(page)
     await installSeededDb(page, SEED)
     await use(page)
   },
