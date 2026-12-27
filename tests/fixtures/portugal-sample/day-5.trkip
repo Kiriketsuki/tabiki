@@ -17,6 +17,7 @@ items:
     duration: 30
     location:
       name: 'Sample House Lisbon'
+      address: 'Rua do Exemplo 5, Lisbon'
       lat: 38.7131
       lng: -9.1371
     cost:
@@ -48,6 +49,7 @@ items:
     duration: 30
     location:
       name: 'Sample House Porto'
+      address: 'Rua do Exemplo 12, Porto'
       lat: 41.1462
       lng: -8.6119
     cost:
