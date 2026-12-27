@@ -25,7 +25,12 @@ const emit = defineEmits<{
       <bdi>{{ stop.place.text }}</bdi>
     </p>
     <p v-else-if="!stop.place.saved" class="today-place">No place saved.</p>
-    <BookingLine v-if="stop.booking" :booking="stop.booking" :slug="slug" />
+    <BookingLine
+      v-if="stop.booking"
+      :booking="stop.booking"
+      :stop-id="stop.id"
+      :slug="slug"
+    />
     <button
       v-if="stop.hasItem && stop.start && !stop.isSkipped"
       type="button"

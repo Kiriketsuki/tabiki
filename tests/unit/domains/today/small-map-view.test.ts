@@ -129,9 +129,10 @@ describe('where the picture comes from', () => {
     expect(plan(null, true)?.source.kind).toBe('online')
   })
 
-  it('has no box without a signal and without a saved map', () => {
-    expect(plan(null, false)).toBeUndefined()
-    expect(plan(savedMap(PORTO_HOTEL), false)).toBeUndefined()
+  it('is only paper without a signal and without a saved area', () => {
+    expect(plan(null, false)?.source).toEqual({ kind: 'paper' })
+    expect(plan(null, false)?.view).toEqual(plan(null, true)?.view)
+    expect(plan(savedMap(PORTO_HOTEL), false)?.source.kind).toBe('paper')
   })
 
   it('shows the next stop alone when only its area is saved', () => {

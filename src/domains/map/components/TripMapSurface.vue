@@ -85,6 +85,8 @@ const props = withDefaults(
     showFirstRunOverlay?: boolean
     /** The stop that opens by itself, such as after a tap on the Today map. */
     focusItemId?: string | null
+    /** The day that the map shows first, such as today on a travel day. */
+    openDayId?: string | null
   }>(),
   {
     tripId: null,
@@ -99,6 +101,7 @@ const props = withDefaults(
     guidedDropEnabled: false,
     showFirstRunOverlay: false,
     focusItemId: null,
+    openDayId: null,
   },
 )
 
@@ -137,7 +140,18 @@ const pinStore = usePinStore()
 const db = inject(DB_KEY, null)
 
 const tripKey = computed(() => props.tripId ?? context.trip?.slug ?? null)
+function coordinatesOf(dayId?: string): [number, number][] {
+  return context.items.flatMap(({ day_id, location }) => {
+    const isWanted = dayId === undefined || day_id === dayId
+    return isWanted && isPoint(location) ? [[location.lng, location.lat]] : []
+  })
+}
+
+/** A day without a place would open an empty map, so it does not count. */
+const dayOnOpen = ref<string | null>(null)
 const fitCoordinates = computed<readonly [number, number][]>(() => {
+  if (dayOnOpen.value) return coordinatesOf(dayOnOpen.value)
+
   const coordinates: [number, number][] = []
   const destinations =
     props.destinations.length > 0 ? props.destinations : context.destinations
@@ -147,12 +161,7 @@ const fitCoordinates = computed<readonly [number, number][]>(() => {
       coordinates.push([destination.lng, destination.lat])
   }
 
-  for (const item of context.items) {
-    if (isPoint(item.location))
-      coordinates.push([item.location.lng, item.location.lat])
-  }
-
-  return coordinates
+  return [...coordinates, ...coordinatesOf()]
 })
 
 const cardAreaRef = ref<HTMLElement | null>(null)
@@ -828,7 +837,11 @@ function openExternalUrl(url: string): void {
 watch(
   tripKey,
   (key) => {
-    activeDayId.value = null
+    const day = props.openDayId
+    dayOnOpen.value = day && coordinatesOf(day).length > 0 ? day : null
+    activeDayId.value = dayOnOpen.value
+    // The place that a person looked at yesterday must not hide today.
+    if (key && dayOnOpen.value) mapCore.forgetViewport(key)
     closeCards()
     searchQuery.value = ''
     selectedCategory.value = 'all'

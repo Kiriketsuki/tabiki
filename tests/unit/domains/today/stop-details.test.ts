@@ -66,6 +66,7 @@ describe('missing details in section 1 of the design', () => {
     expect(bookingOf(nextAt('2027-05-11', '07:00'))).toEqual({
       booking: undefined,
       code: undefined,
+      hasFile: false,
       more: 0,
     })
   })
@@ -82,6 +83,21 @@ describe('the details of a stop', () => {
       location: { name: 'Sample House Porto' },
     })
     expect(placeOf(checkIn(trip)).text).toBe('Rua do Exemplo 12, Porto')
+  })
+
+  it('knows that a booking without a code holds a ticket', () => {
+    const file = { id: 'ticket', booking_id: 'sample-hotel-porto' } as never
+    const trip = {
+      ...sample,
+      bookings: sample.bookings?.map((booking) => ({
+        ...booking,
+        confirmation_code: undefined,
+      })),
+    }
+    expect(bookingOf(checkIn(trip))).toMatchObject({ hasFile: false })
+    expect(
+      bookingOf(checkIn({ ...trip, booking_attachments: [file] })),
+    ).toMatchObject({ code: undefined, hasFile: true })
   })
 
   it('keeps a place that has only coordinates', () => {

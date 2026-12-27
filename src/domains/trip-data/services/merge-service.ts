@@ -1,3 +1,4 @@
+import { withoutNoPlace } from '@/shared/point'
 import type { Day, Item } from '@/lib/trkip-format'
 import type { TripFolder } from '@/lib/trkip-format'
 import type {
@@ -50,7 +51,9 @@ function normalizeIncomingItem(item: Item): NormalisedItem {
     duration: item.duration ?? null,
     category: item.category ?? null,
     booked: item.booked ?? null,
-    location: item.location ? JSON.stringify(item.location) : null,
+    location: item.location
+      ? JSON.stringify(withoutNoPlace(item.location))
+      : null,
     cost: item.cost ? JSON.stringify(item.cost) : null,
   }
 }
@@ -65,7 +68,9 @@ function normalizeExistingItem(item: PersistedItem): NormalisedItem {
     duration: item.duration ?? null,
     category: item.category ?? null,
     booked: item.booked ?? null,
-    location: item.location ? JSON.stringify(item.location) : null,
+    location: item.location
+      ? JSON.stringify(withoutNoPlace(item.location))
+      : null,
     cost: item.cost ? JSON.stringify(item.cost) : null,
   }
 }

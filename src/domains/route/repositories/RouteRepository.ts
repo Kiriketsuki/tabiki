@@ -1,3 +1,4 @@
+import { withoutNoPlace } from '@/shared/point'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import { locationStatement } from '@/domains/itinerary/repositories/ItemRepository'
 import {
@@ -87,15 +88,20 @@ export class RouteRepository extends BaseRepository<PersistedRoute> {
             'SELECT * FROM items WHERE id = ?',
             [stop.id],
           )
-          const location = stop.location
+          const location = stop.location && withoutNoPlace(stop.location)
+          // The row can still hold 0, 0, and the stop has no coordinates then.
+          const saved = withoutNoPlace({
+            lat: current?.['location_lat'] as number | null,
+            lng: current?.['location_lng'] as number | null,
+          })
           if (
             !current ||
             current['day_id'] !== stop.day_id ||
             current['name'] !== stop.name ||
             current['location_name'] !== (location?.name ?? null) ||
             current['location_address'] !== (location?.address ?? null) ||
-            current['location_lat'] !== (location?.lat ?? null) ||
-            current['location_lng'] !== (location?.lng ?? null) ||
+            (saved.lat ?? null) !== (location?.lat ?? null) ||
+            (saved.lng ?? null) !== (location?.lng ?? null) ||
             current['location_place_id'] !== (location?.place_id ?? null)
           ) {
             throw new Error('The stop changed. Try the route again.')

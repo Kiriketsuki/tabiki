@@ -172,21 +172,14 @@ function statusDot(trip: PersistedTrip): string {
     }"
     aria-label="Your trips"
   >
-    <header
-      class="field-journal__handle"
-      role="button"
-      :aria-expanded="!collapsed"
-      tabindex="0"
-      @pointerdown="onPointerDown"
-      @keydown.enter.prevent="toggleCollapsed"
-      @keydown.space.prevent="toggleCollapsed"
-    >
+    <header class="field-journal__handle" @pointerdown="onPointerDown">
       <span class="field-journal__handle-grip" aria-hidden="true" />
-      <h2 class="field-journal__title">Your trips</h2>
+      <h1 class="field-journal__title">Your trips</h1>
       <span class="field-journal__count">{{ filteredTrips.length }}</span>
       <button
         type="button"
         class="field-journal__collapse"
+        :aria-expanded="!collapsed"
         :aria-label="collapsed ? 'Show your trips' : 'Hide your trips'"
         @click.stop="toggleCollapsed"
       >
