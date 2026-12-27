@@ -47,12 +47,10 @@ test.describe('Rules of the real database', () => {
       .poll(async () => (await readCounts(page, testInfo)).links)
       .toBe(LINKS)
 
-    await page.getByRole('button', { name: 'Expand all' }).click()
+    await page.getByRole('button', { name: 'Open all days' }).click()
     await page.getByText(STOP, { exact: true }).first().click()
     await page.getByRole('button', { name: 'Delete', exact: true }).click()
-    await page
-      .getByRole('button', { name: 'Confirm Delete', exact: true })
-      .click()
+    await page.getByRole('button', { name: 'Delete stop', exact: true }).click()
 
     await expect
       .poll(async () => (await readCounts(page, testInfo)).stop)
@@ -109,6 +107,28 @@ test.describe('Rules of the real database', () => {
   ]
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 664 }, hasTouch: true })
+
+    test('a copy of the trip under a new name imports next to it', async ({
+      page,
+    }, testInfo) => {
+      const before = await readCounts(page, testInfo)
+      await uploadSample(page, (_name, text) =>
+        text
+          .replace(/^(slug|trip): portugal-sample$/m, '$1: lisbon-again')
+          .replace(/^name: Portugal Sample$/m, 'name: Lisbon again'),
+      )
+      await page.waitForURL(/\/trips\/lisbon-again/)
+      await page.getByRole('button', { name: 'Expand all' }).tap()
+      await expect(page.getByText(STOP, { exact: true }).first()).toBeVisible()
+
+      // The old stop is still there, and each trip has its own bookings and links.
+      expect(await readCounts(page, testInfo)).toEqual({
+        stop: before.stop,
+        links: 2 * LINKS,
+        bookings: 2 * before.bookings,
+        withoutParent: 0,
+      })
+    })
 
     for (const { choice, range, way, setDates } of moves) {
       test(`a move of the trip with ${way} asks first: ${choice}`, async ({

@@ -168,7 +168,7 @@ const yearLabels = computed(() => {
     class="waveform"
     :class="{ 'waveform--minimized': minimized }"
     role="group"
-    aria-label="Travel year waveform"
+    aria-label="Your trips by year"
   >
     <div class="waveform__controls">
       <button
@@ -181,7 +181,7 @@ const yearLabels = computed(() => {
         :disabled="minimized"
         @click="applyZoom(mode)"
       >
-        {{ mode === 'all-time' ? 'All-time' : 'Year' }}
+        {{ mode === 'all-time' ? 'All years' : 'This year' }}
       </button>
 
       <div class="waveform__spacer" />
@@ -189,7 +189,7 @@ const yearLabels = computed(() => {
       <button
         type="button"
         class="waveform__icon-btn"
-        :aria-label="minimized ? 'Expand waveform' : 'Minimize waveform'"
+        :aria-label="minimized ? 'Show the years' : 'Hide the years'"
         @click="minimized ? expand() : minimize()"
       >
         <FieldIcon :name="minimized ? 'up' : 'down'" />

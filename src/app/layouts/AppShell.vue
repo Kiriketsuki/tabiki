@@ -6,8 +6,6 @@ import { RouterView, RouterLink, useRoute, useRouter } from 'vue-router'
 import { useTabDirection } from '../composables/useTabDirection'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
-import { DayRepository } from '@/domains/trip/repositories/DayRepository'
-import { scaffoldDays } from '@/domains/itinerary/services/scaffoldDays'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
 import { logger } from '@/shared/logger'
 import { useActiveTrip } from '@/domains/today/composables/use-active-trip'
@@ -47,17 +45,16 @@ async function onModalSubmit(payload: {
   end_date: string
 }): Promise<void> {
   if (!db) {
-    createError.value = 'Storage is unavailable. Please reload and try again.'
+    createError.value = 'Storage is unavailable. Reload Tabiki.'
     return
   }
 
   const repo = new TripRepository(db)
-  const dayRepository = new DayRepository(db)
   const id = crypto.randomUUID()
   createError.value = null
 
   try {
-    const trip = await repo.create({
+    const { trip, createdDayNumbers } = await repo.createWithDays({
       id,
       slug: id,
       format_version: '1.0',
@@ -71,22 +68,6 @@ async function onModalSubmit(payload: {
       updated_at: '',
     })
 
-    let createdDayNumbers: readonly number[] = []
-    try {
-      const scaffoldResult = await scaffoldDays(
-        {
-          tripId: trip.id,
-          startDate: trip.start_date,
-          endDate: trip.end_date,
-        },
-        dayRepository,
-      )
-      createdDayNumbers = scaffoldResult.createdDayNumbers
-    } catch (error) {
-      storageAdvice(error)
-      logger.error('[trip-create] day scaffold failed', error)
-    }
-
     isModalOpen.value = false
     await router.push({
       name: 'trip-detail',
@@ -98,7 +79,7 @@ async function onModalSubmit(payload: {
     })
   } catch (error) {
     createError.value =
-      storageAdvice(error) ?? 'Could not create that trip. Please try again.'
+      storageAdvice(error) ?? 'Tabiki could not create the trip. Try again.'
     logger.error('[trip-create] create failed', error)
   }
 }

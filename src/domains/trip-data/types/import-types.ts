@@ -58,6 +58,14 @@ export interface ImportValidation {
   readonly warnings: readonly ValidationIssue[]
 }
 
+/** The place of an attached file, and the paths where the file can be now. */
+export interface FileCopy {
+  /** The first path with a file wins. */
+  readonly from: readonly string[]
+  readonly to: string
+  readonly filename: string
+}
+
 export type ImportResult =
   | {
       readonly status: 'success'
@@ -68,6 +76,7 @@ export type ImportResult =
       readonly status: 'conflict'
       readonly existing: FullTrip
       readonly incoming: TripFolder
+      readonly fileCopies?: readonly FileCopy[]
       readonly warnings: readonly ValidationIssue[]
     }
   | {

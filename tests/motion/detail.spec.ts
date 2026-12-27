@@ -18,7 +18,7 @@ for (const [device, width, height] of [
     await page.goto('/trips/japan-2026')
     const button = (name: string) =>
       page.getByRole('button', { name, exact: true }).first()
-    await button('Expand all').click()
+    await button('Open all days').click()
     // Offset the map so its destination marker moves when the camera zooms.
     const canvas = page.locator('.maplibregl-canvas')
     const mapBox = (await canvas.boundingBox())!
@@ -50,7 +50,9 @@ for (const [device, width, height] of [
         '[data-testid="map-layer-control"]',
         () => page.getByTestId('map-layer-control-collapse').click(),
       )
-      const handle = page.getByRole('slider', { name: 'Drag to resize sheet' })
+      const handle = page.getByRole('slider', {
+        name: 'Drag to change the height',
+      })
       const box = (await handle.boundingBox())!
       const x = box.x + box.width / 2,
         y = box.y + box.height / 2
@@ -65,12 +67,14 @@ for (const [device, width, height] of [
         },
         'pointermove',
       )
-      if (await button('Expand all').isVisible())
-        await button('Expand all').click()
-      await measure('open item editor', '[placeholder="Item name"]', () =>
-        button('Add item').click(),
+      if (await button('Open all days').isVisible())
+        await button('Open all days').click()
+      await measure(
+        'open item editor',
+        '[placeholder="Name of the stop"]',
+        () => button('Add stop').click(),
       )
-      await page.getByPlaceholder('Item name').fill('Motion audit lunch')
+      await page.getByPlaceholder('Name of the stop').fill('Motion audit lunch')
       await button('meal').click()
       const times = page.locator('input[type="time"]')
       await times.nth(0).fill('14:00')
@@ -81,7 +85,7 @@ for (const [device, width, height] of [
         'input',
       )
       await expect(
-        page.getByText('End time must be after start time'),
+        page.getByText('The end must be later than the start.'),
       ).toBeVisible()
       await times.nth(1).fill('15:00')
       await measure('save and insert', '[data-day-id="day-1"]', () =>
@@ -90,7 +94,7 @@ for (const [device, width, height] of [
       await added.click()
       await button('Delete').click()
       await measure('confirm and remove', '[data-day-id="day-1"]', () =>
-        button('Confirm Delete').click(),
+        button('Delete stop').click(),
       )
       await expect(added).toHaveCount(0)
       for (const name of ['Bookings', 'Budget', 'Plan']) {

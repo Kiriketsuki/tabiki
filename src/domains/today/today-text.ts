@@ -73,7 +73,8 @@ export function nextLabel(
   if (next.date > date) return dayAhead(next.date, date)
   if (!next.start || !start) return 'Next'
   const word = phase === 'before' && start >= EVENING ? 'Tonight' : 'Next'
-  return `${word}, in ${durationText(next.start.getTime() - now.getTime())}`
+  const minutes = (next.start.getTime() - now.getTime()) / MS_PER_MINUTE
+  return `${word}, in ${durationText(minutes)}`
 }
 
 /** An open end is midnight or the next stop, and nobody planned that. */
@@ -104,8 +105,9 @@ function landingText(stop: TodayStop): string | undefined {
   return /T(\d{2}:\d{2})/.exec(details?.arrival_time ?? '')?.[1]
 }
 
-function durationText(ms: number): string {
-  const total = Math.max(1, Math.ceil(ms / MS_PER_MINUTE))
+/** `150` as "2 h 30 min". A started minute counts as a whole one. */
+export function durationText(duration: number): string {
+  const total = Math.max(1, Math.ceil(duration))
   const hours = Math.floor(total / 60)
   const minutes = total % 60
   return [hours && `${hours} h`, minutes && `${minutes} min`]

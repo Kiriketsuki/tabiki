@@ -14,14 +14,14 @@ describe('DateRangeWarning', () => {
     const wrapper = mount(DateRangeWarning, {
       props: { outOfRangeDayCount: 1 },
     })
-    expect(wrapper.text()).toContain('1 day falls outside')
+    expect(wrapper.text()).toContain('1 day is before or after')
   })
 
   it('uses plural copy for 2+ out-of-range days', () => {
     const wrapper = mount(DateRangeWarning, {
       props: { outOfRangeDayCount: 3 },
     })
-    expect(wrapper.text()).toContain('3 days fall outside')
+    expect(wrapper.text()).toContain('3 days are before or after')
   })
 
   it('is labelled as a status region', () => {

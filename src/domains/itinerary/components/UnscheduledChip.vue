@@ -9,7 +9,7 @@ const emit = defineEmits<{
   (e: 'click'): void
 }>()
 
-const label = computed(() => `${props.count} unscheduled`)
+const label = computed(() => `${props.count} without a day`)
 </script>
 
 <template>
@@ -17,7 +17,7 @@ const label = computed(() => `${props.count} unscheduled`)
     v-if="count > 0"
     type="button"
     class="unscheduled-chip"
-    :aria-label="`${count} unscheduled ${count === 1 ? 'place' : 'places'} — tap to view`"
+    :aria-label="`Show ${count} ${count === 1 ? 'place' : 'places'} without a day`"
     @click="emit('click')"
   >
     <span class="unscheduled-chip__dot" aria-hidden="true" />

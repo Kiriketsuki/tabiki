@@ -1,11 +1,18 @@
 <script setup lang="ts">
 import type { StopCard } from '../today-screen'
 import BookingLine from './BookingLine.vue'
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import MapsButton from './MapsButton.vue'
+import StopActions from './StopActions.vue'
+import type { StopAction } from './StopActions.vue'
 import TodaySheet from './TodaySheet.vue'
 
-defineProps<{ stop: StopCard; slug: string }>()
-const emit = defineEmits<{ close: [] }>()
+defineProps<{ stop: StopCard; slug: string; busy: boolean; error?: string }>()
+const emit = defineEmits<{
+  close: []
+  act: [action: StopAction]
+  fix: [isFixed: boolean]
+}>()
 </script>
 
 <template>
@@ -19,6 +26,39 @@ const emit = defineEmits<{ close: [] }>()
     </p>
     <p v-else-if="!stop.place.saved" class="today-place">No place saved.</p>
     <BookingLine v-if="stop.booking" :booking="stop.booking" :slug="slug" />
-    <div class="today-actions"><MapsButton :stop="stop" /></div>
+    <button
+      v-if="stop.hasItem && stop.start && !stop.isSkipped"
+      type="button"
+      class="today-switch"
+      role="switch"
+      :aria-checked="stop.isFixed"
+      :disabled="busy"
+      @click="emit('fix', !stop.isFixed)"
+    >
+      <span>
+        Fixed time
+        <span class="today-switch__hint">
+          {{
+            stop.isFixed
+              ? 'The app never moves this stop by itself.'
+              : 'The app can move this stop after a delay.'
+          }}
+        </span>
+      </span>
+      <span class="today-switch__state">{{ stop.isFixed ? 'On' : 'Off' }}</span>
+    </button>
+    <p v-if="error" class="today-problem" role="alert">
+      <FieldIcon name="warning" />
+      <span>{{ error }}</span>
+    </p>
+    <div class="today-actions">
+      <MapsButton :stop="stop" />
+      <StopActions
+        v-if="stop.hasItem"
+        :stop="stop"
+        :busy="busy"
+        @act="emit('act', $event)"
+      />
+    </div>
   </TodaySheet>
 </template>

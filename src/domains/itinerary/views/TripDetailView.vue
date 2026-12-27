@@ -15,10 +15,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { DayRepository } from '@/domains/trip/repositories/DayRepository'
-import type {
-  PersistedDay,
-  PersistedDestination,
-} from '@/domains/trip/models/persisted'
+import type { PersistedDay } from '@/domains/trip/models/persisted'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import {
   usePreferencesStore,
@@ -38,6 +35,7 @@ import {
 import {
   findOutOfRangeDayNumbers,
   scaffoldDays,
+  MissingDaysError,
 } from '@/domains/itinerary/services/scaffoldDays'
 import { useGuidedMode } from '@/domains/itinerary/composables/use-guided-mode'
 import { useTripViewportStore } from '@/domains/itinerary/stores/trip-viewport-store'
@@ -156,7 +154,13 @@ async function runScaffoldRepair(message: string): Promise<void> {
       await refreshTripContext()
     }
   } catch (error) {
-    scaffoldError.value = storageAdvice(error) ?? message
+    const advice = storageAdvice(error)
+    if (error instanceof MissingDaysError) {
+      const dates = new Intl.ListFormat('en-GB').format(error.dates)
+      scaffoldError.value =
+        (advice ? advice + ' ' : '') +
+        `Tabiki could not add ${dates}. Reload to try again.`
+    } else scaffoldError.value = advice ?? message
     logger.error('[trip-detail] day scaffold failed', error)
   }
 }
@@ -178,9 +182,7 @@ onMounted(async () => {
   const repo = new TripRepository(db)
   await context.loadTrip(slug, (s) => repo.findWithEverything(s))
   routeLayer.start({ db, findTrip: (s) => repo.findWithEverything(s) })
-  await runScaffoldRepair(
-    'Could not finish creating the missing days. Reload to try again.',
-  )
+  await runScaffoldRepair('Some days are missing. Reload to add them.')
   clearScaffoldedQuery()
 })
 
@@ -342,6 +344,10 @@ const todayId = computed<string | null>(() => {
 
 const openDayId = computed(() =>
   route.query.day === 'today' ? todayId.value : null,
+)
+
+const focusItemId = computed(() =>
+  typeof route.query.stop === 'string' ? route.query.stop : null,
 )
 
 // A day that opens by itself must not stay out of sight.
@@ -608,13 +614,13 @@ const handleAddDay = async (): Promise<AddDayResult> => {
 
   if (!db) {
     return reportAddDayError(
-      'Could not add that day. Please reload and try again.',
+      'Tabiki could not add the day. Reload the page.',
       '[add-day] database unavailable',
     )
   }
   if (!context.trip) {
     return reportAddDayError(
-      'Could not add that day. Please reload and try again.',
+      'Tabiki could not add the day. Reload the page.',
       '[add-day] trip unavailable',
     )
   }
@@ -642,7 +648,7 @@ const handleAddDay = async (): Promise<AddDayResult> => {
     return 'added'
   } catch (err) {
     return reportAddDayError(
-      'Could not add that day. Please try again.',
+      'Tabiki could not add the day. Try again.',
       '[add-day] create or refresh failed',
       err,
     )
@@ -694,46 +700,30 @@ const handlePinDropDestination = async (coords: {
 
   const { PinRepository } =
     await import('@/domains/map/repositories/PinRepository')
-  const { DestinationRepository } =
-    await import('@/domains/trip/repositories/DestinationRepository')
   const { generateNanoid } = await import('@/lib/trkip-format/ids/generate-id')
   const pinRepository = new PinRepository(db)
-  const destinationRepository = new DestinationRepository(db)
   const shouldSeedDestination = context.destinations.length === 0
   const nextPinNumber = unscheduledPins.value.length + 1
 
   try {
-    await pinRepository.create({
-      id: generateNanoid(),
-      trip_id: context.trip.id,
-      source: 'user',
-      day_id: null,
-      sort_order: null,
-      location: {
-        lat: coords.lat,
-        lng: coords.lng,
-        name: `Pinned place ${nextPinNumber}`,
-      },
-      poi_data: null,
-      created_at: '',
-      updated_at: '',
-    } satisfies PersistedPin)
-
-    if (shouldSeedDestination) {
-      try {
-        await destinationRepository.create({
-          id: generateNanoid(),
-          trip_id: context.trip.id,
-          name: 'Destination 1',
+    await pinRepository.drop(
+      {
+        id: generateNanoid(),
+        trip_id: context.trip.id,
+        source: 'user',
+        day_id: null,
+        sort_order: null,
+        location: {
           lat: coords.lat,
           lng: coords.lng,
-          sort_order: 0,
-        } satisfies PersistedDestination)
-      } catch (error) {
-        storageAdvice(error)
-        logger.error('[pin-drop] destination seed failed', error)
-      }
-    }
+          name: `Place ${nextPinNumber}`,
+        },
+        poi_data: null,
+        created_at: '',
+        updated_at: '',
+      } satisfies PersistedPin,
+      shouldSeedDestination,
+    )
 
     await refreshTripContext()
 
@@ -745,7 +735,7 @@ const handlePinDropDestination = async (coords: {
     }
   } catch (err) {
     pinDropError.value =
-      storageAdvice(err) ?? 'Could not save that place. Please try again.'
+      storageAdvice(err) ?? 'Tabiki could not save the place. Try again.'
     logger.error('[pin-drop] user pin create failed', err)
   } finally {
     savingPinDrop.value = false
@@ -774,7 +764,8 @@ const handleAssignUnscheduledPin = async (payload: {
     await refreshTripContext()
   } catch (error) {
     assignPinError.value =
-      storageAdvice(error) ?? 'Could not assign that place. Please try again.'
+      storageAdvice(error) ??
+      'Tabiki could not add the place to the day. Try again.'
     logger.error('[unscheduled-pin] promotion failed', error)
   } finally {
     assigningPinId.value = null
@@ -807,6 +798,11 @@ const openEditModal = () => {
   }
 }
 
+function afterDelete() {
+  pinStore.forgetTrip(slug)
+  void router.replace({ name: 'trips' })
+}
+
 const closeEditModal = () => {
   showEditModal.value = false
   editError.value = null
@@ -822,7 +818,7 @@ const handleEditSubmit = async ({
   move_by?: number
 }) => {
   if (!db) {
-    editError.value = 'Storage is unavailable. Please reload and try again.'
+    editError.value = 'Storage is unavailable. Reload Tabiki.'
     return
   }
   const readFrom = editInitialValues.value
@@ -845,7 +841,7 @@ const handleEditSubmit = async ({
       context.error ??
       (e instanceof Error
         ? e.message
-        : 'Failed to save trip. Please try again.')
+        : 'Tabiki could not save the trip. Try again.')
   }
 }
 </script>
@@ -869,6 +865,7 @@ const handleEditSubmit = async ({
       :covered-corner="bannerCorner"
       :guided-drop-enabled="guidedDropEnabled"
       :show-first-run-overlay="showFirstRunOverlay"
+      :focus-item-id="focusItemId"
       :pin-drop-active="pinDrop.active"
       @open-save="offline?.open()"
       @paper="paper = $event"
@@ -930,14 +927,14 @@ const handleEditSubmit = async ({
     <div v-if="context.trip" ref="bannerRef" class="trip-detail__banner">
       <header
         class="trip-detail__banner--tappable"
-        :aria-label="`Trip ${tripTitle} — tap to edit`"
+        :aria-label="`Edit ${tripTitle}`"
         tabindex="0"
         role="button"
         @click="openEditModal"
         @keydown.enter="openEditModal"
         @keydown.space.prevent="openEditModal"
       >
-        <p class="trip-detail__banner-eyebrow">Field journal</p>
+        <p class="trip-detail__banner-eyebrow">Your trip</p>
         <h1 class="trip-detail__banner-title">{{ tripTitle }}</h1>
         <p v-if="tripRangeLabel" class="trip-detail__banner-range mono">
           {{ tripRangeLabel }}
@@ -974,7 +971,7 @@ const handleEditSubmit = async ({
         transition: isDragging ? 'none' : undefined,
       }"
       role="region"
-      aria-label="Trip sheet"
+      aria-label="Plan and bookings"
     >
       <div
         class="trip-detail__handle"
@@ -984,7 +981,7 @@ const handleEditSubmit = async ({
         :aria-valuemin="0"
         :aria-valuemax="100"
         :aria-valuenow="sheetHeightRatio"
-        aria-label="Drag to resize sheet"
+        aria-label="Drag to change the height"
         @pointerdown="onHandlePointerDown"
         @keydown.arrow-up.prevent="
           setSheetBucket(sheetBucket === 'peek' ? 'half' : 'full')
@@ -996,7 +993,11 @@ const handleEditSubmit = async ({
         <span class="trip-detail__grip" aria-hidden="true" />
       </div>
 
-      <nav class="trip-detail__tabs" role="tablist" aria-label="Sheet tabs">
+      <nav
+        class="trip-detail__tabs"
+        role="tablist"
+        aria-label="Parts of the trip"
+      >
         <button
           v-for="tab in ['plan', 'bookings', 'budget'] as const"
           :id="`sheet-tab-${tab}`"
@@ -1075,6 +1076,8 @@ const handleEditSubmit = async ({
       :initial-values="editInitialValues ?? undefined"
       :error-message="editError"
       :has-plan="hasPlan"
+      :trip="context.fullTrip ?? undefined"
+      @deleted="afterDelete"
       @close="closeEditModal"
       @submit="handleEditSubmit"
     />

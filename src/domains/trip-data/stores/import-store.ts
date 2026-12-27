@@ -111,7 +111,10 @@ export const useImportStore = defineStore('import', () => {
 
     try {
       const { plan, resolutions } = applyChoices(mergePlan.value, choices)
-      const trip = await applyMergePlan(plan, resolutions, db)
+      const result = importResult.value
+      const fileCopies =
+        result?.status === 'conflict' ? result.fileCopies : undefined
+      const trip = await applyMergePlan(plan, resolutions, db, { fileCopies })
       importResult.value = {
         status: 'success',
         trip,

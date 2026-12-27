@@ -353,3 +353,245 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* ---- the small map ---- */
+
+/* The box is as wide as the page and never changes its height. */
+.today-map {
+  display: block;
+  margin-inline: calc(-1 * var(--space-5));
+  border-block: 1px solid var(--color-ink);
+  color: var(--color-ink);
+  text-decoration: none;
+  -webkit-touch-callout: none;
+}
+
+.today-map__box {
+  position: relative;
+  display: block;
+  height: 130px;
+  overflow: hidden;
+  background: var(--color-bg);
+}
+
+/* A finger on the map scrolls the page, because the picture takes no touch. */
+.today-map__canvas,
+.today-map__pins {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.today-map__canvas {
+  opacity: 0;
+}
+
+.today-map__canvas--drawn {
+  opacity: 1;
+  transition: opacity var(--motion-panel) var(--ease-enter);
+}
+
+.today .today-map__pins {
+  width: 100%;
+  height: 100%;
+}
+
+.today-map__pin {
+  fill: var(--color-ink);
+  stroke: var(--color-bg);
+  stroke-width: 2.5;
+}
+
+.today-map__hole {
+  fill: var(--color-bg);
+}
+
+.today-map__dot {
+  fill: var(--color-accent-danger);
+  stroke: var(--color-bg);
+  stroke-width: 3;
+}
+
+.today-map__line {
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-width: 2;
+  stroke-dasharray: 2 6;
+}
+
+.today-map__pins text {
+  fill: var(--color-ink);
+  stroke: var(--color-bg);
+  stroke-width: 5;
+  paint-order: stroke;
+  font: 600 17px var(--font-body);
+}
+
+.today-map__distance,
+.today-map__credit {
+  position: absolute;
+  left: 0;
+  padding: 0 6px 0 var(--space-5);
+  background: var(--color-bg);
+}
+
+.today-map__distance {
+  top: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.today-map__credit {
+  bottom: 0;
+  font-size: 0.6875rem;
+}
+
+.today-map + .today-list .today-list__title {
+  border-top: 0;
+}
+
+/* ---- quick changes ---- */
+
+.today-button:disabled {
+  opacity: 0.55;
+}
+
+.today-sheet__label {
+  display: block;
+  padding: 14px 0 var(--space-2);
+}
+
+.today-move__warning {
+  padding-top: var(--space-2);
+  font-weight: 600;
+}
+
+.today-chips {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.today-chip {
+  flex: 1;
+  min-height: 50px;
+  padding: var(--space-1) 6px;
+  border: 1.5px solid var(--color-ink);
+  border-radius: var(--radius-stamp);
+  line-height: 1.15;
+  text-align: center;
+}
+
+.today-chip[aria-pressed='true'] {
+  background: var(--color-ink);
+  color: var(--color-surface);
+  font-weight: 600;
+}
+
+.today-more,
+.today-switch {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 50px;
+  margin-top: 6px;
+  border-bottom: 1px dashed var(--color-rule);
+  text-align: left;
+}
+
+.today-switch {
+  padding: var(--space-2) 0;
+}
+
+.today-switch__hint {
+  display: block;
+  font-size: var(--text-base);
+}
+
+.today-switch__state {
+  font-weight: 600;
+}
+
+.today-change {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px var(--space-3);
+  min-height: 46px;
+  padding: 5px 0;
+  border-bottom: 1px dashed var(--color-rule);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.today-change__hint {
+  display: block;
+  font-size: var(--text-base);
+}
+
+.today-change__time {
+  font: 1.0625rem / 1.2 var(--font-mono);
+}
+
+.today-change__time b {
+  font-weight: 400;
+  font-size: 1.3125rem;
+}
+
+.today-problem {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 10px;
+  margin-top: 14px;
+  padding: var(--space-3);
+  border: 1.5px solid var(--color-accent-danger);
+  border-radius: var(--radius-paper);
+  line-height: 1.25;
+}
+
+.today-problem svg {
+  color: var(--color-accent-danger);
+}
+
+.today-field {
+  width: 100%;
+  min-height: 50px;
+  padding: 10px var(--space-3);
+  border: 1.5px solid var(--color-ink);
+  border-radius: var(--radius-paper);
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+/* The bar covers the end of the list for ten seconds. It never moves a button. */
+.today-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 10px var(--space-5);
+  border-top: 1.5px solid var(--color-ink);
+  background: var(--color-surface);
+}
+
+.today-bar .today-button {
+  flex: none;
+  min-width: 88px;
+}
+
+.today-last {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  margin-top: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px dashed var(--color-rule);
+}

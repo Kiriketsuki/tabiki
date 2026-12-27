@@ -39,6 +39,9 @@ async function leaveFor(page: Page, minutes: number): Promise<void> {
   await show('hidden')
   await page.clock.fastForward(minutes * MINUTE)
   await show('visible')
+  // The app reads the trips first and changes the page a moment later. A test
+  // that expects no change must not look before that.
+  await new Promise((resolve) => setTimeout(resolve, 1000))
 }
 
 const tab = (page: Page, name: string) =>
@@ -115,7 +118,7 @@ test('opens Today again after more than 30 minutes away', async ({ page }) => {
 
 test('keeps an open form after a long time away', async ({ page }) => {
   await open(page, '/settings')
-  await page.getByRole('button', { name: 'New trip menu' }).tap()
+  await page.getByRole('button', { name: 'New trip or import' }).tap()
   await page.getByRole('button', { name: 'Start a new trip' }).tap()
   const name = page.getByRole('dialog').getByLabel('Name')
   await name.fill('Weekend in Porto')
@@ -124,12 +127,24 @@ test('keeps an open form after a long time away', async ({ page }) => {
   await expect(page).toHaveURL(/\/settings$/)
 })
 
+test('keeps the panel Offline map, because a download can run in it', async ({
+  page,
+}) => {
+  await open(page, '/trips/portugal-sample')
+  await page.locator('button.reminder').tap()
+  const panel = page.getByRole('dialog', { name: 'Offline map' })
+  await expect(panel).toBeVisible()
+  await leaveFor(page, 45)
+  await expect(page).toHaveURL(/\/trips\/portugal-sample$/)
+  await expect(panel).toBeVisible()
+})
+
 test('Plan opens the day of today in the full plan', async ({ page }) => {
   await open(page, '/')
   await page.getByRole('link', { name: 'Plan' }).tap()
   await expect(page).toHaveURL(/\/trips\/portugal-sample\?day=today$/)
   const stop = page
-    .getByRole('region', { name: 'Trip sheet' })
+    .getByRole('region', { name: 'Plan and bookings' })
     .getByText('Check in at Sample House Porto')
     .first()
   await expect(stop).toBeInViewport()
@@ -148,7 +163,7 @@ test('Plan opens the trip sheet when it was almost closed', async ({
   await page.getByRole('link', { name: 'Plan' }).tap()
   await expect(
     page
-      .getByRole('region', { name: 'Trip sheet' })
+      .getByRole('region', { name: 'Plan and bookings' })
       .getByText('Check in at Sample House Porto')
       .first(),
   ).toBeInViewport()

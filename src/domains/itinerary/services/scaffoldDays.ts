@@ -62,6 +62,17 @@ export interface IDayScaffoldRepo {
   ): Promise<void>
 }
 
+export class MissingDaysError extends Error {
+  constructor(
+    readonly dates: readonly string[],
+    cause: unknown,
+  ) {
+    super(cause instanceof Error ? cause.message : 'Could not add days.', {
+      cause,
+    })
+  }
+}
+
 export const isEmptyPlan = (plan: DayPlan): boolean =>
   plan.create.length + plan.change.length + plan.removeIds.length === 0
 
@@ -115,7 +126,15 @@ export async function scaffoldDays(
   const changed = !isEmptyPlan(plan)
   if (changed) {
     const trip = { start_date: startDate, end_date: endDate }
-    await repo.saveDays(tripId, { trip, days }, plan)
+    try {
+      await repo.saveDays(tripId, { trip, days }, plan)
+    } catch (error) {
+      if (!plan.create.length) throw error
+      throw new MissingDaysError(
+        plan.create.map((day) => day.date),
+        error,
+      )
+    }
   }
 
   const changedDays = new Map(plan.change.map((day) => [day.id, day]))

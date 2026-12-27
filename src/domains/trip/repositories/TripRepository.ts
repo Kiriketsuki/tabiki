@@ -3,7 +3,7 @@ import {
   cleanAttachments,
   withAttachmentAccess,
 } from '@/domains/booking/services/attachment-cleanup'
-import type { SqliteAdapterRow } from '@/shared/db/SqliteAdapter'
+import type { SqliteAdapterRow, SqliteReader } from '@/shared/db/SqliteAdapter'
 import type {
   PersistedTrip,
   PersistedDestination,
@@ -13,7 +13,11 @@ import type {
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import { pinFromRow } from '@/domains/map/mappers/pin-row-fns'
 import { deserializeExtraFields } from '@/shared/db/extraFields'
-import { tripToRow } from '@/domains/trip-data/mappers/row-fns'
+import { planDays } from '@/domains/itinerary/services/plan-days'
+import { isISODate } from '@/domains/itinerary/utils/date-iso'
+import { generateNanoid } from '@/lib/trkip-format/ids/generate-id'
+import { buildInsert } from '@/domains/trip-data/builders/statement-builder'
+import { dayToRow, tripToRow } from '@/domains/trip-data/mappers/row-fns'
 import {
   bookingAttachmentFromRow,
   bookingFromRow,
@@ -30,8 +34,16 @@ import { isBudgetCategory } from '@/domains/budget/models/budget-types'
 export class TripRepository extends BaseRepository<PersistedTrip> {
   readonly tableName = 'trips'
 
-  override async delete(id: string) {
-    await withAttachmentAccess(() => super.delete(id))
+  override async delete(
+    id: string,
+    check?: (db: SqliteReader) => Promise<void>,
+  ) {
+    await withAttachmentAccess(() =>
+      this.db.executeBatch(
+        [{ sql: 'DELETE FROM trips WHERE id = ?', params: [id] }],
+        check,
+      ),
+    )
     await cleanAttachments(this.db)
   }
 
@@ -63,6 +75,43 @@ export class TripRepository extends BaseRepository<PersistedTrip> {
     }
     const now = new Date().toISOString()
     return super.create({ ...entity, created_at: now, updated_at: now })
+  }
+
+  async createWithDays(entity: PersistedTrip) {
+    const { id, slug, start_date: startDate, end_date: endDate } = entity
+    if (
+      id !== slug ||
+      !isISODate(startDate) ||
+      !isISODate(endDate) ||
+      startDate > endDate
+    )
+      throw new Error('Check the trip and its dates.')
+    const now = new Date().toISOString()
+    const trip = { ...entity, created_at: now, updated_at: now }
+    const { create } = planDays(
+      {
+        tripId: id,
+        days: [],
+        content: { withStops: new Set(), withPins: new Set() },
+        startDate,
+        endDate,
+      },
+      generateNanoid,
+    )
+    await this.db.executeBatch(
+      [
+        buildInsert(this.tableName, this.toRow(trip)),
+        ...create.map((day) => buildInsert('days', dayToRow(day))),
+      ],
+      async (reader) => {
+        const [saved] = await reader.execute(
+          'SELECT id FROM trips WHERE id = ?',
+          [id],
+        )
+        if (saved) throw new Error('This trip already exists.')
+      },
+    )
+    return { trip, createdDayNumbers: create.map((day) => day.day_number) }
   }
 
   async update(entity: PersistedTrip): Promise<PersistedTrip> {

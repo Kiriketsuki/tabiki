@@ -24,7 +24,7 @@ function pinLabel(pin: PersistedPin, index: number): string {
   return (
     pin.location.name?.trim() ||
     pin.location.address?.trim() ||
-    `Pinned place ${index + 1}`
+    `Place ${index + 1}`
   )
 }
 
@@ -69,9 +69,9 @@ function handleDrop(dayId: string, event: DragEvent): void {
   >
     <header class="unscheduled-swimlane__header">
       <div>
-        <p class="unscheduled-swimlane__eyebrow">Unscheduled</p>
+        <p class="unscheduled-swimlane__eyebrow">Without a day</p>
         <h2 class="unscheduled-swimlane__title">
-          Assign your map drops to a day
+          Choose a day for these places
         </h2>
       </div>
       <p class="unscheduled-swimlane__count">
