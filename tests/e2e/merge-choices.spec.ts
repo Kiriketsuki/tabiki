@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { devices, expect, test, type Page } from '@playwright/test'
 import { strToU8, zipSync } from 'fflate'
+import { isMobile } from '@test/helpers/is-mobile'
 
 const SAMPLE_DIR = 'tests/fixtures/portugal-sample'
 
@@ -74,7 +75,7 @@ test.describe('Merge of a changed trip at 390 by 664', () => {
   test.use({
     viewport: { width: 390, height: 664 },
     hasTouch: true,
-    isMobile: true,
+    isMobile,
     userAgent: devices['Pixel 7'].userAgent,
   })
 
