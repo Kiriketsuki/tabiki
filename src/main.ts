@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './app/App.vue'
 import { router } from './app/router'
+import { updateBeforeStartup } from './app/app-update'
 import { announceBoot } from './app/boot-announcer'
 import { loadPagesEarly, watchPageFiles } from './app/page-files'
 import { openOnToday } from '@/domains/today/open-on-today'
@@ -69,6 +70,7 @@ async function provideDatabase(
 }
 
 async function bootstrap(): Promise<void> {
+  if (await updateBeforeStartup()) return
   const app = createApp(App)
 
   const pinia = createPinia()
