@@ -85,12 +85,12 @@ test('moves the made-up trip with its ticket and warns about a later change', as
   await startMove(page, address)
   await page.goto('/')
   const notice = page.getByRole('region', { name: 'New address' })
-  await expect(notice).toContainText(`Tabiki moved to ${name}.`)
-  await expect(notice).toContainText('Your trips do not move by themselves.')
+  await expect(notice).toContainText(`Tabiki has a new home: ${name}.`)
+  await expect(notice).toContainText('make a backup here and restore it there')
   await expect(notice.getByRole('link')).toHaveCount(0)
   await notice.getByRole('button', { name: 'Go to the backup' }).click()
   const archive = await backUp(page)
-  await expect(notice).toContainText('Restore your backup of')
+  await expect(notice).toContainText('has all your trips. Restore it there.')
   const before = await readRecords(page, info.outputPath('old.db'))
 
   await notice.getByRole('link', { name: `Open ${name}` }).click()
@@ -178,7 +178,7 @@ test('shows nothing without a new address', async ({ page }) => {
     await expect(
       page.getByRole('button', { name: 'New trip or import' }),
     ).toBeVisible()
-    await expect(page.getByText('Tabiki moved')).toHaveCount(0)
+    await expect(page.getByText('new home')).toHaveCount(0)
     await expect(page.getByText('old address')).toHaveCount(0)
   }
 })

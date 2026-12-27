@@ -99,23 +99,22 @@ function hide(): void {
 
     <template v-else>
       <p>
-        <strong>Tabiki moved to {{ name }}.</strong>
+        <strong>Tabiki has a new home: {{ name }}.</strong>
         {{ ' ' }}
         <template v-if="state === 'empty'">
           You have no trips of your own here.
         </template>
         <template v-else-if="state === 'back-up'">
-          Your trips do not move by themselves. Make a backup here, then restore
-          it at {{ name }}.
+          To take your trips along, make a backup here and restore it there.
         </template>
         <template v-else-if="state === 'ready'">
-          Restore your backup of {{ backupDay }} there and go on there. A change
-          that you make here stays here.
+          Your backup of {{ backupDay }} has all your trips. Restore it there. A
+          change that you make here stays here.
         </template>
       </p>
       <p v-if="state === 'changed'" role="alert">
         Your backup of {{ backupDay }} does not hold all of: {{ changed }}. Make
-        a new backup and restore it at {{ name }}.
+        a new backup and restore it there.
       </p>
       <p v-if="deleted">
         You deleted a trip here after your backup of {{ backupDay }}, and that

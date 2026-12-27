@@ -72,7 +72,7 @@ it('shows nothing without a new address', async () => {
 it('leads to the backup first, and links to the new address after it', async () => {
   setAddress(NEW)
   const view = await show()
-  expect(view.text()).toContain('Tabiki moved to tabiki.app.')
+  expect(view.text()).toContain('Tabiki has a new home: tabiki.app.')
   expect(view.find('a').exists()).toBe(false)
   await view.get('button').trigger('click')
   expect(push).toHaveBeenCalledWith({ name: 'settings' })
@@ -87,7 +87,7 @@ it('leads to the backup first, and links to the new address after it', async () 
 it('does not trust a backup of an older version, which has no list', async () => {
   setAddress(NEW)
   await saveBackup(new Uint8Array())
-  expect((await show()).text()).toContain('Make a backup here')
+  expect((await show()).text()).toContain('make a backup here')
 })
 
 it('names the trip that changed, and not the other one', async () => {
