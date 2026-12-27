@@ -1,4 +1,4 @@
-import { isPoint } from '@/shared/point'
+import { isPoint } from '../../../shared/point'
 
 export const MAX_TILES = 3000
 export const MAX_OVERVIEW_ZOOM = 9
