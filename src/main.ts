@@ -5,6 +5,7 @@ import { router } from './app/router'
 import { watchAppCopy } from './app/app-copy'
 import { updateBeforeStartup } from './app/app-update'
 import { announceBoot } from './app/boot-announcer'
+import { untilPageStays } from './app/leaving'
 import { loadPagesEarly, watchPageFiles } from './app/page-files'
 import { openOnToday } from '@/domains/today/open-on-today'
 import { useThemeStore } from '@/shared/theme/useThemeStore'
@@ -115,6 +116,7 @@ async function bootstrap(): Promise<void> {
         logger.error('[today] the app did not open on Today', error)
       })
   } catch (error) {
+    await untilPageStays()
     console.error('Failed to initialize SQLite adapter at startup', error)
     app.provide(DATABASE_FAILED_KEY, true)
   }
