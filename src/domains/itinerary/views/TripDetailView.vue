@@ -35,7 +35,7 @@ import { useNow } from '@/domains/today/composables/use-now'
 import { PaperMessage } from '@/shared/ui/paper'
 import { isPoint } from '@/shared/point'
 import { provideDayMap } from '@/domains/itinerary/composables/use-day-map'
-import { tripDatesWords } from '@/domains/itinerary/utils/date-words'
+import { tripDatesWords } from '@/shared/date-words'
 import {
   changeTrip,
   type TripHead,

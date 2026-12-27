@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayWords, tripDatesWords } from '@/domains/itinerary/utils/date-words'
+import { dayWords, tripDatesWords } from '@/shared/date-words'
 
 describe('dates in words', () => {
   it.each([

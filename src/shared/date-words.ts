@@ -1,7 +1,27 @@
-import { dayText } from '@/domains/today/today-text'
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+]
 
 const MS_PER_DAY = 86_400_000
 const WEEKDAY_LETTERS = 'Mon '.length
+
+/** `2027-05-14` as "Fri 14 May". */
+export function dayText(date: string): string {
+  const day = new Date(`${date}T00:00:00Z`)
+  return `${WEEKDAYS[day.getUTCDay()]} ${day.getUTCDate()} ${MONTHS[day.getUTCMonth()]}`
+}
 
 const timeOf = (date: string) => Date.parse(`${date}T00:00:00Z`)
 

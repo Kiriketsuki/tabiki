@@ -8,7 +8,7 @@ import { useStripSize } from '../composables/use-strip-size'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import { stopsInOrder } from '../utils/stop-order'
-import { dayWords } from '../utils/date-words'
+import { dayWords } from '@/shared/date-words'
 import ItemRow from './ItemRow.vue'
 
 const props = defineProps<{
