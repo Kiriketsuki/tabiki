@@ -110,10 +110,10 @@ function checkTrip(data: TripBackup, id: string) {
   }
 }
 
-async function digest(bytes: Uint8Array) {
+export async function digest(bytes: Uint8Array | ArrayBuffer) {
   const hash = await crypto.subtle.digest(
     'SHA-256',
-    bytes as Uint8Array<ArrayBuffer>,
+    bytes as Uint8Array<ArrayBuffer> | ArrayBuffer,
   )
   return Array.from(new Uint8Array(hash), (byte) =>
     byte.toString(16).padStart(2, '0'),
@@ -231,6 +231,7 @@ export async function unpackBackup(archive: Uint8Array) {
   check(Array.isArray(rates))
   const trips: TripBackup[] = []
   const attachments = new Map<string, Uint8Array>()
+  const hashes = new Map<string, string>()
   for (const id of manifest.trips) {
     const folder = id + '.trkip/'
     const data: TripBackup = JSON.parse(
@@ -240,12 +241,14 @@ export async function unpackBackup(archive: Uint8Array) {
     for (const file of data.booking_attachments) {
       for (const path of [file.file_path, file.thumbnail_path]) {
         if (!path) continue
-        const bytes = await verified(folder + 'attachments/' + path)
+        const name = folder + 'attachments/' + path
+        const bytes = await verified(name)
         if (path === file.file_path) check(bytes.length === file.size_bytes)
         attachments.set(path, bytes)
+        hashes.set(path, manifest.checksums[name])
       }
     }
     trips.push(data)
   }
-  return { trips, rates, attachments }
+  return { trips, rates, attachments, hashes }
 }
