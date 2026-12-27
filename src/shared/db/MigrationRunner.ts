@@ -106,17 +106,22 @@ export class MigrationRunner {
    * CREATE statement would need one more, also when it changes nothing.
    */
   async #getAppliedVersions(): Promise<Set<number>> {
+    const readVersions = (db: SqliteReader) =>
+      db.execute(`SELECT version FROM ${MIGRATIONS_TABLE}`)
     const read = async (db: SqliteReader) => {
       const tables = await db.execute(
         `SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?`,
         [MIGRATIONS_TABLE],
       )
-      if (tables.length === 0) return null
-      return db.execute(`SELECT version FROM ${MIGRATIONS_TABLE}`)
+      return tables.length > 0 ? readVersions(db) : null
     }
-    const rows = await (this.db.transaction?.(read) ?? read(this.db))
-    if (rows === null) await this.#ensureMigrationsTable()
-    return new Set((rows ?? []).map((row) => row['version'] as number))
+    let rows = await (this.db.transaction?.(read) ?? read(this.db))
+    if (rows === null) {
+      await this.#ensureMigrationsTable()
+      // Another window can start for the first time too, and be faster.
+      rows = await readVersions(this.db)
+    }
+    return new Set(rows.map((row) => row['version'] as number))
   }
 
   async #recordMigration(migration: Migration): Promise<void> {

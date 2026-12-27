@@ -70,6 +70,43 @@ describe('The start of the app with a saved trip', () => {
     expect(app.storage.commits).toHaveLength(before)
   })
 
+  it('takes the migrations of a window that is faster at the first start', async () => {
+    const empty = await openAppDatabase({ migrations: [] })
+    await empty.db.execute(`DROP TABLE _migrations`)
+    const { SqliteAdapter } = await import('@/shared/db/SqliteAdapter')
+    const second = new SqliteAdapter()
+    await second.init()
+
+    // The second window does its whole start after the first one saw no table.
+    const execute = empty.db.execute.bind(empty.db)
+    vi.spyOn(empty.db, 'execute').mockImplementationOnce(
+      async (sql, params) => {
+        expect(sql).toContain('CREATE TABLE')
+        await new MigrationRunner(second).run(migrations)
+        return execute(sql, params)
+      },
+    )
+    const steps = migrations.map((migration) => ({
+      ...migration,
+      up: vi.fn(migration.up.bind(migration)),
+    }))
+    await new MigrationRunner(empty.db).run(steps)
+
+    expect(steps.filter(({ up }) => up.mock.calls.length > 0)).toEqual([])
+    await saveFullSampleTrip(empty.db)
+    expect(await new TripRepository(second).findOverviews()).toHaveLength(2)
+  })
+
+  it('continues after a page that died in the middle of the first start', async () => {
+    const died = await openAppDatabase({ migrations: migrations.slice(0, 4) })
+    for (const state of died.storage.commits) {
+      const next = await openAppDatabase({ state })
+      await saveFullSampleTrip(next.db)
+      expect(await new TripRepository(next.db).findOverviews()).toHaveLength(2)
+      expect(await next.rowsWithoutParent()).toEqual({})
+    }
+  })
+
   describe('the list of trips', () => {
     const overviews = (db: ISqliteAdapter = app.db) =>
       new TripRepository(db).findOverviews()

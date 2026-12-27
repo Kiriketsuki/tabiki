@@ -52,7 +52,7 @@ describe('MigrationRunner', () => {
     it('creates the _migrations table before the first migration', async () => {
       const migration = makeMigration(1)
       migration.up.mockImplementation(() => {
-        expect(statements().at(-1)).toMatch(
+        expect(statements().join()).toMatch(
           /CREATE TABLE IF NOT EXISTS _migrations/,
         )
         return Promise.resolve()
