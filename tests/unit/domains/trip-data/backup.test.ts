@@ -384,6 +384,13 @@ describe('All trips backup', () => {
   it('describes an edit in every trip table and fails when a table lacks a case', async () => {
     const target = await sampleDevice()
     const archive = await target.backup.createForTrip('portugal-sample')
+    // An edit also sets the date of the trip. Only the edit needs a line.
+    target.sql.exec(
+      "UPDATE trips SET updated_at='2027-01-01' WHERE id='portugal-sample'",
+    )
+    const unchanged = vi.fn(() => false)
+    expect(await target.backup.restore(archive, unchanged)).toBe('identical')
+    expect(unchanged).not.toHaveBeenCalled()
     const edits: Record<string, [string, RegExp]> = {
       trips: ["SET body='A note' WHERE id='portugal-sample'", /trip details/i],
       destinations: [
@@ -391,7 +398,10 @@ describe('All trips backup', () => {
         /1 destination/i,
       ],
       days: ["SET body='Walk' WHERE day_number=1", /1 day/i],
-      items: ["SET duration=44 WHERE id='arrive-lisbon'", /1 stop/i],
+      items: [
+        "SET cost_amount=2050 WHERE id='lunch-market'",
+        /1 stop.*Lunch at the food market/i,
+      ],
       bookings: [
         "SET notes='Check in' WHERE id='sample-flight-out'",
         /1 booking/i,
@@ -424,6 +434,11 @@ describe('All trips backup', () => {
       const lines = confirm.mock.calls.flatMap(([question]) =>
         question.sections.flatMap((section) => section.lines),
       )
+      expect(confirm, table).toHaveBeenCalledTimes(1)
+      expect(
+        lines.some((line) => line.label === 'Trip details'),
+        table,
+      ).toBe(table === 'trips')
       expect(
         lines.some((line) =>
           expected.test([line.label, ...line.names].join(' ')),

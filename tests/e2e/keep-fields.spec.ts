@@ -39,6 +39,48 @@ test('rename a trip', async ({ page }) => {
   )
 })
 
+test('change the end date of a trip without changing its days', async ({
+  page,
+}) => {
+  await page.goto(trip)
+  await page.locator('.trip-detail__banner--tappable').tap()
+  const end = page.getByRole('textbox', { name: 'End', exact: true })
+  await end.fill('2027-05-18')
+  await checkChange(
+    page,
+    async () => {
+      await tap(page, 'Save')
+      await expect(page.locator('.trip-detail__banner-range')).toHaveText(
+        '2027-05-10 → 2027-05-18',
+      )
+    },
+    (db) => {
+      db.trips['portugal-sample'].end_date = '2027-05-18'
+    },
+  )
+})
+
+test('edit only the price of a stop with a linked booking', async ({
+  page,
+}) => {
+  await plan(page)
+  await page.getByText('Lunch at the food market', { exact: true }).tap()
+  await tap(page, 'Edit')
+  const amount = page.locator('input[inputmode="decimal"]')
+  await expect(amount).toHaveValue('18.00')
+  await amount.fill('20.5')
+  await checkChange(
+    page,
+    async () => {
+      await tap(page, 'Save')
+      await expect(amount).toBeHidden()
+    },
+    (db) => {
+      db.items['lunch-market'].cost_amount = 2050
+    },
+  )
+})
+
 test('rename one stop with a saved address and extra fields', async ({
   page,
 }) => {
