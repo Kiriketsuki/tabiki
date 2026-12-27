@@ -248,12 +248,14 @@ test.describe('F10.2/F10.3 new-trip guided flow', () => {
     })
 
     await planning.getByRole('button', { name: 'On' }).click()
-    await expect(planning.getByRole('button', { name: 'On' })).toHaveClass(
-      /settings__segment--active/,
+    await expect(planning.getByRole('button', { name: 'On' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
     )
     await page.reload()
-    await expect(planning.getByRole('button', { name: 'On' })).toHaveClass(
-      /settings__segment--active/,
+    await expect(planning.getByRole('button', { name: 'On' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
     )
 
     const stored = await page.evaluate(
