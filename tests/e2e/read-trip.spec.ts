@@ -25,7 +25,7 @@ test('opening a booking reads the change saved in another window', async ({
     // The first page already read the trip. Open the booking without a reload.
     await flight.click()
     await expect(
-      page.getByRole('heading', { name: 'Evening flight' }),
+      page.getByRole('heading', { name: 'Evening flight', level: 1 }),
     ).toBeVisible()
   } finally {
     await other.close()
