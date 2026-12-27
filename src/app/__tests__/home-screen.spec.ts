@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { homeScreenSteps } from '../home-screen'
+import { homeScreenHelp } from '../home-screen'
 
-const steps = (userAgent: string, maxTouchPoints = 5) =>
-  homeScreenSteps({ userAgent, maxTouchPoints }).join(' ')
+const steps = (userAgent: string, maxTouchPoints = 5) => {
+  const help = homeScreenHelp({ userAgent, maxTouchPoints })
+  return help ? [help.before ?? '', ...help.steps].join(' ') : ''
+}
 
 describe('the way to the home screen', () => {
   it('names the menu of Firefox on Android', () => {
@@ -13,12 +15,13 @@ describe('the way to the home screen', () => {
     ).toContain('Add app to Home screen')
   })
 
-  it('names the share menu of Safari on an iPhone', () => {
-    expect(
-      steps(
-        'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1',
-      ),
-    ).toContain('Add to Home Screen')
+  it('names both ways to the share menu of Safari, and the empty app', () => {
+    const text = steps(
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1',
+    )
+    expect(text).toContain('three dots')
+    expect(text).toContain('Add to Home Screen')
+    expect(text).toContain('Save a backup first')
   })
 
   it.each([

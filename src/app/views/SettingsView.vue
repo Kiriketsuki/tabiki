@@ -26,7 +26,7 @@ import { usePreferencesStore } from '@/shared/stores/preferences-store'
 import AmbientContour from '@/shared/ui/AmbientContour.vue'
 import DashedDivider from '@/shared/ui/DashedDivider.vue'
 import { appCopy } from '@/app/app-copy'
-import { homeScreenSteps, isOnHomeScreen } from '@/app/home-screen'
+import { homeScreenHelp, isOnHomeScreen } from '@/app/home-screen'
 import TestDaySetting from '@/domains/today/components/TestDaySetting.vue'
 import CurrencyPicker from '@/domains/budget/components/CurrencyPicker.vue'
 import type { ThemeChoice } from '@/shared/theme/useThemeStore'
@@ -41,7 +41,7 @@ const givenSharing = inject(SHARING_KEY, null)
 const picker = ref<HTMLInputElement>()
 const busy = ref<'save' | 'restore' | null>(null)
 const last = ref(lastBackup())
-const homeScreen = isOnHomeScreen() ? [] : homeScreenSteps(navigator)
+const homeScreen = isOnHomeScreen() ? null : homeScreenHelp(navigator)
 const kept = ref(true)
 const keeping = ref<'waiting' | 'refused' | null>(null)
 
@@ -364,13 +364,14 @@ const guidedPlanningOptions = [
       <p>{{ APP_COPY_TEXT[appCopy] }}</p>
     </section>
 
-    <section v-if="homeScreen.length > 0" class="settings__section">
+    <section v-if="homeScreen" class="settings__section">
       <h2 class="settings__section-title">Home screen</h2>
       <p class="settings__hint">
         Put Tabiki on your home screen. Then it opens like an app.
       </p>
+      <p v-if="homeScreen.before">{{ homeScreen.before }}</p>
       <ol class="settings__steps">
-        <li v-for="step in homeScreen" :key="step">{{ step }}</li>
+        <li v-for="step in homeScreen.steps" :key="step">{{ step }}</li>
       </ol>
     </section>
 
