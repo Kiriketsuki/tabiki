@@ -15,6 +15,13 @@ const VERSION = 7
 const oldMigrations = migrations.filter(({ version }) => version < VERSION)
 const NOW = '2027-01-01'
 
+/** Stops after this migration, so that later ones do not change the result. */
+const openMigrated = ({ state }: { state: Snapshot }) =>
+  openAppDatabase({
+    state,
+    migrations: migrations.filter(({ version }) => version <= VERSION),
+  })
+
 /**
  * Rows that an old version of the app left behind. At least one for each rule of
  * the schema, and also rows whose parent goes in the same migration.
@@ -92,7 +99,7 @@ describe('The migration that removes rows without a parent', () => {
   })
 
   it('removes those rows and nothing else', async () => {
-    const app = await openAppDatabase({ state: start })
+    const app = await openMigrated({ state: start })
 
     const after = await app.tables()
     expect(withPin(after)).toEqual(healthy)
@@ -108,7 +115,7 @@ describe('The migration that removes rows without a parent', () => {
       migrations: oldMigrations,
     })
     const before = await old.tables()
-    const app = await openAppDatabase({ state: start })
+    const app = await openMigrated({ state: start })
     const after = await app.tables()
 
     const copies = await readCopies(app.db)
@@ -125,33 +132,33 @@ describe('The migration that removes rows without a parent', () => {
   })
 
   it('leaves the rules on', async () => {
-    const app = await openAppDatabase({ state: start })
+    const app = await openMigrated({ state: start })
     expect(await app.db.execute('PRAGMA foreign_keys')).toEqual([
       { foreign_keys: 1 },
     ])
   })
 
   it('runs once', async () => {
-    const first = await openAppDatabase({ state: start })
+    const first = await openMigrated({ state: start })
     const applied = `SELECT * FROM _migrations WHERE version = ${VERSION}`
     const row = await first.db.execute(applied)
 
     const up = vi.spyOn(migrations[VERSION - 1], 'up')
-    const second = await openAppDatabase({ state: first.storage.state })
+    const second = await openMigrated({ state: first.storage.state })
     expect(up).not.toHaveBeenCalled()
     expect(await second.db.execute(applied)).toEqual(row)
     up.mockRestore()
   })
 
   it('gives the same result when the page dies at any point', async () => {
-    const done = await openAppDatabase({ state: start })
+    const done = await openMigrated({ state: start })
     const states = [start, ...done.storage.commits]
     const expected = await done.tables()
 
     // One commit for the rows, and one for the list of migrations.
     expect(states).toHaveLength(3)
     for (const state of states) {
-      const next = await openAppDatabase({ state })
+      const next = await openMigrated({ state })
       expect(await next.tables()).toEqual(expected)
     }
   })
@@ -189,7 +196,7 @@ describe('The migration on a database of an older version', () => {
       trips: 2,
     })
 
-    const app = await openAppDatabase({ state: start })
+    const app = await openMigrated({ state: start })
     expect(countRows(await app.tables())).toEqual({
       booking_attachments: 0,
       booking_budget_overrides: 1,
@@ -211,7 +218,7 @@ describe('The migration on a database of an older version', () => {
   it('removes only rows whose parent does not exist', async () => {
     const old = await openOld()
     const before = await old.tables()
-    const app = await openAppDatabase({ state: start })
+    const app = await openMigrated({ state: start })
     const after = await app.tables()
     const parents: Record<string, ReadonlyArray<[string, string]>> = {
       booking_attachments: [['booking_id', 'bookings']],
@@ -256,7 +263,7 @@ describe('The migration on a database of an older version', () => {
     const pinBefore = (await old.tables())['pins'].find(
       (pin) => pin['id'] === 'day-pin',
     )
-    const app = await openAppDatabase({ state: start })
+    const app = await openMigrated({ state: start })
     const after = await app.tables()
     const day = after['days'].find((row) => row['date'] === '2027-05-10')
 
@@ -270,7 +277,7 @@ describe('The migration on a database of an older version', () => {
   it('gives a route the days of its stops and asks for a new one', async () => {
     const old = await openOld()
     const before = (await old.tables())['routes']
-    const app = await openAppDatabase({ state: start })
+    const app = await openMigrated({ state: start })
     const after = await app.tables()
     const find = (rows: SqliteAdapterRow[], id: string) =>
       rows.find((row) => row['id'] === id)
@@ -289,13 +296,13 @@ describe('The migration on a database of an older version', () => {
   })
 
   it('loses nothing when the page dies at any point', async () => {
-    const done = await openAppDatabase({ state: start })
+    const done = await openMigrated({ state: start })
     const expected = await done.tables()
     const old = await openOld()
     const untouched = await old.tables()
 
     for (const state of done.storage.commits) {
-      const next = await openAppDatabase({ state })
+      const next = await openMigrated({ state })
       expect(await next.tables()).toEqual(expected)
       expect(await readCopies(next.db)).toHaveLength(10)
     }
