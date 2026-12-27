@@ -295,12 +295,14 @@ async function attachmentSize(
     (key) =>
       new Promise<number | null>((resolve, reject) => {
         const open = indexedDB.open('tabiki-attachments')
-        open.onerror = () => reject(open.error)
+        open.onerror = () =>
+          reject(open.error ?? new Error('Cannot open attachments'))
         open.onsuccess = () => {
           const db = open.result
           const tx = db.transaction('files')
           const read = tx.objectStore('files').get(key)
-          tx.onabort = () => reject(tx.error)
+          tx.onabort = () =>
+            reject(tx.error ?? new Error('Cannot read attachment'))
           tx.oncomplete = () => {
             const file = read.result as { bytes: ArrayBuffer } | undefined
             resolve(file ? file.bytes.byteLength : null)
