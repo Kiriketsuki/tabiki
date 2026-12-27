@@ -67,6 +67,24 @@ export interface SavedAttachmentFile {
 }
 
 export class AttachmentService {
+  async writeAttachment(path: string, file: Blob): Promise<void> {
+    const parts = path.split('/')
+    if (parts.length !== 2 || !parts.every(Boolean)) {
+      throw new Error('Invalid attachment path.')
+    }
+    const [bookingId, name] = parts
+    const parent = await resolveParentDir([bookingId], true)
+    const handle = await parent.getFileHandle(name, { create: true })
+    try {
+      const writable = await handle.createWritable()
+      await writable.write(file)
+      await writable.close()
+    } catch (error) {
+      await parent.removeEntry(name)
+      throw error
+    }
+  }
+
   async saveAttachment(
     input: SaveAttachmentInput,
   ): Promise<SavedAttachmentFile> {
@@ -74,21 +92,16 @@ export class AttachmentService {
       throw new Error('Attachment exceeds 25MB limit')
     }
 
-    const directory = await resolveParentDir([input.bookingId], true)
     const storedName = sanitizeFilename(input.filename)
-    const fileHandle = await directory.getFileHandle(storedName, {
-      create: true,
-    })
-    const writable = await fileHandle.createWritable()
-    await writable.write(input.file)
-    await writable.close()
+    const path = `${input.bookingId}/${storedName}`
+    await this.writeAttachment(path, input.file)
 
     return {
       id: `attachment-${generateNanoid(10)}`,
       kind: input.kind,
       filename: input.filename,
       mime_type: input.mimeType || 'application/octet-stream',
-      file_path: `${input.bookingId}/${storedName}`,
+      file_path: path,
       size_bytes: input.file.size,
       created_at: new Date().toISOString(),
     }

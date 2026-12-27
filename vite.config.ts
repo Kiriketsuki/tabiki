@@ -8,7 +8,8 @@ const coopCoepHeaders = {
   'Cross-Origin-Opener-Policy': 'same-origin',
   'Cross-Origin-Embedder-Policy': 'credentialless',
   // CSP header supplements the meta tag in index.html — worker-src cannot be
-  // set via <meta> tag so it must live here. Production hosting must mirror this.
+  // set via <meta> tag so it must live here. firebase.json holds the same three
+  // headers for the live site, and a unit test compares the two files.
   'Content-Security-Policy':
     "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https:; worker-src blob: 'self'; font-src 'self' data:; frame-src 'none'; object-src 'none'",
 }
@@ -38,6 +39,12 @@ export default defineConfig({
             src: '/icons/icon-512x512.png',
             sizes: '512x512',
             type: 'image/png',
+          },
+          {
+            src: '/icons/icon-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
           },
         ],
       },

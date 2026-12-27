@@ -297,6 +297,76 @@
         grid-column: 1 / -1;
       }
 
+      .phone .map {
+        position: relative;
+        display: block;
+        width: 390px;
+        height: 130px;
+        margin: 0 -20px;
+        overflow: hidden;
+        border-block: 1px solid var(--color-ink);
+      }
+      .map img {
+        position: absolute;
+        top: 50%;
+        left: 0;
+        width: 390px;
+        height: 130px;
+        translate: 0 -50%;
+      }
+      .phone .map svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+        stroke: none;
+      }
+      .map .pin {
+        fill: var(--color-ink);
+        stroke: var(--color-bg);
+        stroke-width: 2.5;
+      }
+      .map .hole {
+        fill: var(--color-bg);
+      }
+      .map .dot {
+        fill: var(--color-accent-danger);
+        stroke: var(--color-bg);
+        stroke-width: 3;
+      }
+      .map .apart {
+        fill: none;
+        stroke: var(--color-ink);
+        stroke-width: 2;
+        stroke-dasharray: 2 6;
+      }
+      .map text {
+        fill: var(--color-ink);
+        stroke: var(--color-bg);
+        stroke-width: 5;
+        paint-order: stroke;
+        font: 600 17px var(--font-body);
+      }
+      .map span {
+        position: absolute;
+        left: 0;
+        padding: 0 6px 0 20px;
+        background: var(--color-bg);
+      }
+      .map .distance {
+        top: 0;
+        font-weight: 600;
+        font-size: 17px;
+      }
+      .map .credit {
+        bottom: 0;
+        font-size: 11px;
+      }
+      .map + .list h4 {
+        border-top: 0;
+      }
+
       .list h4 {
         padding: 12px 0 4px;
         border-top: 1px dashed var(--color-rule);
@@ -550,6 +620,31 @@
           <div class="actions">${stop.actions.join('')}</div>
         </section>`
 
+      // MapLibre 5.22.0 drew each picture from OpenFreeMap tiles with the colours
+      // of tokens.css. The pins are pixels from the centre of the picture.
+      const MAPS_AT = {
+        monastery: { next: [0, 12] },
+        porto: { next: [0, 12] },
+        rossio: { next: [0, 12] },
+        lisbon: { next: [0, 12] },
+        castle: { next: [0, 12] },
+        bags: { next: [-42, 39], now: [42, -35], apart: '1.0 km apart' },
+      }
+      const pinLabel = ([x, y], text, side) =>
+        `<text x="${x + 20 * side}" y="${y}" text-anchor="${side < 0 ? 'end' : 'start'}">${text}</text>`
+      const map = (name, theme) => {
+        const { next, now, apart } = MAPS_AT[name]
+        return `<button class="map" aria-hidden="true" tabindex="-1">
+          <img src="maps/${name}-${theme}.webp" alt="" />
+          <svg viewBox="-195 -64 390 128">
+            ${now ? `<path class="apart" d="M${now}L${next}"/><circle class="dot" cx="${now[0]}" cy="${now[1]}" r="9"/>${pinLabel([now[0], now[1] + 6], 'Now', Math.sign(now[0] - next[0]) || 1)}` : ''}
+            <g transform="translate(${next})"><path class="pin" d="M0 0C-4 -8 -13 -14 -13 -24A13 13 0 1 1 13 -24C13 -14 4 -8 0 0Z"/><circle class="hole" cy="-24" r="4.5"/></g>
+            ${now ? `${pinLabel([next[0], next[1] - 18], 'Next', Math.sign(next[0] - now[0]) || -1)}` : ''}
+          </svg>
+          ${apart ? `<span class="distance">${apart}</span>` : ''}
+          <span class="credit">OpenFreeMap © OpenMapTiles © OpenStreetMap</span></button>`
+      }
+
       const tabs = (viewer) =>
         `<nav class="tabs" aria-label="Main navigation">
           <div><button aria-current="page">${icon('clock')}Today</button>
@@ -567,6 +662,7 @@
           <div class="body">
             ${state.now ? nowRow(state.now) : ''}
             ${main(state.stop)}
+            ${state.stop.map ? map(state.stop.map, theme) : ''}
             ${(state.lists ?? []).map(list).join('')}
           </div>
           ${state.saved ?? ''}
@@ -605,6 +701,7 @@
         end: '11:40',
         name: 'Tram ride through Alfama',
         place: 'Castelo de São Jorge',
+        map: 'castle',
         actions: PLANNER,
       }
       const DAY_4_REST = {
@@ -620,6 +717,7 @@
         end: '14:00',
         name: 'Check in at Sample House Porto',
         place: 'Rua do Exemplo 12, Porto',
+        map: 'porto',
       }
       const PORTO_REST = {
         title: 'After that',
@@ -645,6 +743,7 @@
                 time: '09:30',
                 end: '11:00',
                 name: 'Jerónimos Monastery',
+                map: 'monastery',
                 booking: { text: 'Booked. No code saved.' },
                 actions: PLANNER,
               },
@@ -676,7 +775,7 @@
             {
               id: 'during',
               title: 'During a stop',
-              text: 'The current stop moves to the top line and keeps its code for the hotel desk. A tap on that line opens its address and Stay longer.',
+              text: 'The current stop moves to the top line and keeps its code for the hotel desk. A tap on that line opens its address and Stay longer. The map shows both stops.',
               clock: '11:25',
               day: 'Day 1 of 7, Mon 10 May',
               now: {
@@ -690,6 +789,7 @@
                 end: '13:30',
                 name: 'Lunch at the food market',
                 place: 'Time Out Market',
+                map: 'bags',
                 actions: PLANNER,
               },
               lists: [
@@ -715,6 +815,7 @@
                 end: '09:21',
                 name: 'Train from Rossio to Sintra',
                 place: 'Rossio Square',
+                map: 'rossio',
                 actions: PLANNER,
               },
               lists: [
@@ -741,6 +842,7 @@
                 end: '09:00',
                 name: 'Check out of Sample House Lisbon',
                 place: 'Rua do Exemplo 5, Lisbon',
+                map: 'lisbon',
                 booking: { code: 'EXAMPLE2' },
                 actions: [MAPS, button('Add a stop today', 'wide', 'add')],
               },
@@ -773,7 +875,7 @@
             {
               id: 'missing',
               title: 'A stop with no time, no address and no booking',
-              text: 'This state removes the time and the place from the tile shop, and it removes the last dinner. No timed stop is left today, so the tile shop is next. The Maps button is gone, because the map has nothing to open.',
+              text: 'This state removes the time and the place from the tile shop, and it removes the last dinner. No timed stop is left today, so the tile shop is next. The Maps button and the small map are gone, because the stop has no place.',
               clock: '18:10',
               day: DAY_4,
               stop: {
@@ -920,6 +1022,7 @@
                 time: '09:30',
                 end: '11:00',
                 name: 'Jerónimos Monastery',
+                map: 'monastery',
                 booking: { text: 'Booked. No code saved.' },
                 actions: [MAPS, button('Stay longer'), button('Skip')],
               },

@@ -110,7 +110,7 @@ export interface MergePlan {
 
 /** A reason why a file cannot be read, as the input step shows it. */
 export interface ImportFileError {
-  readonly file: string
+  readonly file?: string
   readonly line?: number
   readonly error: string
 }

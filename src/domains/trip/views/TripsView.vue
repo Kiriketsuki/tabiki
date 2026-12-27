@@ -9,10 +9,12 @@ import TravelYearWaveform from '@/domains/trip/components/TravelYearWaveform.vue
 import AmbientContour from '@/shared/ui/AmbientContour.vue'
 import { TripRepository } from '../repositories/TripRepository'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
+import { backupDue, lastBackup } from '@/domains/trip-data/adapters/backup-file'
 import type { PersistedTrip } from '@/domains/trip/models/persisted'
 
 const router = useRouter()
 const db = inject(DB_KEY)
+const remind = backupDue(lastBackup())
 
 const trips = ref<PersistedTrip[]>([])
 const destinationsByTrip = ref<
@@ -256,7 +258,18 @@ function onMapReady(map: MapLibreMap) {
         :highlighted-trip-id="highlightedTripId"
         @select-trip="onSelectTrip"
         @filter-change="onFilterChange"
-      />
+      >
+        <template #reminder>
+          <RouterLink
+            v-if="remind && trips.length"
+            class="backup-reminder"
+            to="/settings"
+          >
+            A week has passed since your last backup. Save a new one in
+            Settings.
+          </RouterLink>
+        </template>
+      </FieldJournalCard>
     </div>
 
     <!-- Waveform strip anchored above the tab bar -->
@@ -280,6 +293,16 @@ function onMapReady(map: MapLibreMap) {
 </template>
 
 <style scoped>
+.backup-reminder {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .trips-view {
   position: relative;
   height: 100%;

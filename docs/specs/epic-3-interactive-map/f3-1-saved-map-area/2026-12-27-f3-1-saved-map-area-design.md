@@ -4,7 +4,7 @@
 
 **Each phone saves its own OpenFreeMap tiles.** Show the size estimate before one tap. Keep street detail near stops and a smaller overview between cities. Draw the map from local files even when the phone has a signal.
 
-The [locked share draft](https://github.com/Kiriketsuki/tabiki/pull/20) excludes offline maps. Cloudflare serves the app and the locked trip. It receives no map request or list of stops from this feature. Both the planner and the viewer can save a map without changing the trip.
+The [locked share design](../../epic-8-sharing-community/f8-1-locked-share-link/2026-12-27-f8-1-locked-share-link-design.md) excludes offline maps. Firebase Hosting serves the app, and Firestore holds the locked trip. Firebase receives no map request or list of stops from this feature. Both the planner and the viewer can save a map without changing the trip.
 
 ## What the traveller sees
 
@@ -61,17 +61,17 @@ This test proves local drawing in Chromium. The app still needs a cold start tes
 
 ## Alternatives and hosting
 
-| Option                                                                                       | Who prepares and stores the area                                                                     | Result for ten people                                                                                                   |
-| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| OpenFreeMap tiles in [Cache Storage](https://developer.mozilla.org/en-US/docs/Web/API/Cache) | Each phone selects tiles and stores complete responses. No server cuts a file.                       | Free within the terms. Works for new trips. The tile service sees the area.                                             |
-| One Protomaps PMTiles file per trip                                                          | The planner runs a local tool before travel. Each phone imports the file.                            | No hosting fee for direct file transfer. Smaller at zoom 14. The planner needs a computer and a separate delivery step. |
-| Public regional packs                                                                        | A maintainer prepares generic city packs on a computer and deploys them as Cloudflare static assets. | Free within the limits below. A manifest gives exact sizes before the tap. Each new destination needs a build.          |
+| Option                                                                                       | Who prepares and stores the area                                                             | Result for ten people                                                                                                   |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| OpenFreeMap tiles in [Cache Storage](https://developer.mozilla.org/en-US/docs/Web/API/Cache) | Each phone selects tiles and stores complete responses. No server cuts a file.               | Free within the terms. Works for new trips. The tile service sees the area.                                             |
+| One Protomaps PMTiles file per trip                                                          | The planner runs a local tool before travel. Each phone imports the file.                    | No hosting fee for direct file transfer. Smaller at zoom 14. The planner needs a computer and a separate delivery step. |
+| Public regional packs                                                                        | A maintainer prepares generic city packs on a computer and deploys them on Firebase Hosting. | Free within the limits below. A manifest gives exact sizes before the tap. Each new destination needs a build.          |
 
 For a private file, use [Protomaps extract](https://docs.protomaps.com/pmtiles/cli#extract) on a dated build. Cut the overview and the union of stop areas separately. Combine unique tile ids with one PMTiles writer. A single rectangle at street detail also downloads the land between cities. Follow the [download guidance](https://docs.protomaps.com/basemaps/downloads) and avoid hotlinks to planet files.
 
 Keep the private file off the public host. Its tile selection reveals the trip area. Read a local file with [FileSource](https://pmtiles.io/typedoc/classes/FileSource.html) and register the archive with the [MapLibre protocol](https://docs.protomaps.com/pmtiles/maplibre). Use a matching [Protomaps v4 style, fonts and sprites](https://docs.protomaps.com/basemaps/maplibre) and credit OpenStreetMap. OpenFreeMap uses different layer names.
 
-For public packs, [Workers Free](https://developers.cloudflare.com/workers/platform/limits/) allows 20,000 assets per version and 25 MiB per file. Ten downloads of the sample Protomaps file total 116.73 MB. [Static requests are free](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/). Workers static assets return the whole file for a range request. Download each pack once and read ranges locally. Keep all map work outside the share Worker and Durable Objects.
+For public packs, the free plan of Firebase Hosting has [10 GB of storage and 2 GB for one file](https://firebase.google.com/docs/hosting/usage-quotas-pricing). It allows [360 MB of transfer a day](https://firebase.google.com/pricing), which the app files share. Ten downloads of the sample Protomaps file total 116.73 MB. This is about a third of the daily transfer. Download each pack once and read ranges locally. Keep all map files out of Firestore.
 
 ## Phone storage and loss
 

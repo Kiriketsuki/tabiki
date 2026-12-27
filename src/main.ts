@@ -10,6 +10,8 @@ import {
 import { MigrationRunner } from '@/shared/db/MigrationRunner'
 import { migrations } from '@/shared/db/migrations'
 import { SqliteAdapter, type ISqliteAdapter } from '@/shared/db/SqliteAdapter'
+import { requestPersistentStorage } from '@/shared/db/persistent-storage'
+import { DATABASE_FAILED_KEY } from '@/shared/db/database-status'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 
 import './styles/tokens.css'
@@ -34,6 +36,7 @@ async function provideDatabase(
 
   const migrationRunner = new MigrationRunner(db)
   await migrationRunner.run(migrations)
+  void requestPersistentStorage()
 
   const tripRepo = new TripRepository(db)
 
@@ -57,6 +60,7 @@ async function bootstrap(): Promise<void> {
     await provideDatabase(app)
   } catch (error) {
     console.error('Failed to initialize SQLite adapter at startup', error)
+    app.provide(DATABASE_FAILED_KEY, true)
   }
 
   app.mount('#app')
