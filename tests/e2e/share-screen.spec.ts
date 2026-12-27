@@ -222,6 +222,17 @@ test('the delete of one trip ends its link', async ({ page }) => {
   await signIn(page)
   await page.getByRole('button', { name: 'Publish the trip' }).tap()
   await expect(page.getByText('The trip has no changes')).toBeVisible()
+
+  // Nobody can end the link without a sign-in, and a deleted trip has no page for it.
+  await page.getByRole('button', { name: 'Sign out' }).tap()
+  await askToDelete()
+  const warning = page.getByText('Only planner@example.com can end it.')
+  await expect(warning).toBeVisible()
+  await expect(sentence).toHaveCount(0)
+  await page.getByRole('button', { name: 'Keep trip' }).tap()
+
+  await page.goto(`${SITE}/trips/portugal-sample/share`)
+  await signIn(page)
   await askToDelete()
   await expect(sentence).toBeVisible()
   await page.getByRole('button', { name: 'Delete trip' }).tap()

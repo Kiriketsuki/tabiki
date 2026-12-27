@@ -4,6 +4,7 @@ import { defineAsyncComponent, h, ref, watch, onUnmounted } from 'vue'
 import AttachmentPreview from './AttachmentPreview.vue'
 import { downloadBlob } from '@/shared/download'
 import { Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
+import { fileSizeText } from '@/domains/booking/services/booking-words'
 import type { PersistedBookingAttachment } from '@/domains/booking/models/persisted'
 import {
   AttachmentService,
@@ -104,7 +105,7 @@ async function open(attachment: PersistedBookingAttachment) {
           {{ attachment.filename }}
         </p>
         <p class="text-xs text-ink-dim">
-          {{ attachment.mime_type }} · {{ attachment.size_bytes }} bytes
+          {{ fileSizeText(attachment.size_bytes) }}
         </p>
         <p
           v-if="ticketStatus?.[attachment.id]"
@@ -121,7 +122,7 @@ async function open(attachment: PersistedBookingAttachment) {
           role="alert"
           class="text-sm text-accent-danger"
         >
-          File unavailable
+          This file is missing
         </span>
         <button
           type="button"
@@ -187,7 +188,7 @@ async function open(attachment: PersistedBookingAttachment) {
       </div>
     </Dialog>
     <p v-if="attachments.length === 0" class="text-sm text-ink-dim">
-      <FieldIcon name="empty" /> No attachments yet.
+      <FieldIcon name="empty" /> No files yet.
     </p>
   </div>
 </template>

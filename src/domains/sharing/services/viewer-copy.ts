@@ -29,6 +29,8 @@ export function toViewerCopy(folder: TripFolder, tripId: string): TripFolder {
                 id: own(pin.id),
                 trip_id: tripId,
                 day_id: pin.day_id === null ? null : dayOf(pin.day_id),
+                // It holds addresses of photos, and a shared copy never has it.
+                poi_data: null,
               })),
             },
           }

@@ -1,9 +1,15 @@
+import { once } from 'node:events'
+import { existsSync, readFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { extname, join } from 'node:path'
 import { expect, test, type Page, type Route } from '@playwright/test'
 import {
   buildSite,
   importSample,
   serveSite,
   SITE,
+  TYPES,
 } from '@test/helpers/built-site'
 
 // One browser publishes, and a second one opens the link. Both run the built app with
@@ -254,6 +260,8 @@ test('an iPhone gets the steps for the home screen after the trip is open', asyn
 test('the group gets a change, keeps the trip with no signal and loses it after a stop', async ({
   browser,
 }) => {
+  // Many steps, and WebKit saves slowly on Windows.
+  test.setTimeout(180_000)
   const firestore = new Firestore()
   const planner = await browser.newPage()
   await firestore.connect(planner)
@@ -334,4 +342,70 @@ test('the group gets a change, keeps the trip with no signal and loses it after 
     await viewer.getByRole('button', { name: 'Open trip' }).tap()
     await expect(stopped).toBeVisible()
   })
+})
+
+test('a saved trip opens with no network, and goes away at the next visit after a stop', async ({
+  browser,
+  browserName,
+}) => {
+  // With a service worker, WebKit does not show its requests to Playwright.
+  test.skip(browserName === 'webkit', 'The made-up Firestore gets no request.')
+  test.setTimeout(180_000)
+  const firestore = new Firestore()
+  const planner = await browser.newPage()
+  await firestore.connect(planner)
+  const link = await publish(planner)
+
+  // A real server, so that the browser keeps the app through its service worker.
+  const server = createServer((request, response) => {
+    const { pathname } = new URL(request.url!, SITE)
+    const file = join(site, extname(pathname) ? pathname : 'index.html')
+    if (!existsSync(file)) return response.writeHead(404).end()
+    const type = TYPES[extname(file)] ?? 'application/octet-stream'
+    response.writeHead(200, { 'Content-Type': type }).end(readFileSync(file))
+  })
+  const listen = async (port = 0) => {
+    server.listen(port, '127.0.0.1')
+    await once(server, 'listening')
+    return (server.address() as AddressInfo).port
+  }
+  const port = await listen()
+  const origin = `http://127.0.0.1:${port}`
+  // Nobody listens at the proxy, so no request can leave this computer.
+  const proxy = { server: 'http://127.0.0.1:9', bypass: '127.0.0.1' }
+  const context = await browser.newContext({ serviceWorkers: 'allow', proxy })
+  const viewer = await context.newPage()
+  await firestore.connect(viewer)
+  const title = viewer.getByRole('heading', { level: 1 })
+  try {
+    await viewer.goto(link.replace(SITE, origin))
+    await viewer.getByRole('button', { name: 'Open trip' }).tap()
+    await expect(title).toHaveText('Portugal Sample', { timeout: 30_000 })
+    await viewer.evaluate(async () => {
+      await navigator.serviceWorker.ready
+    })
+
+    // No server answers now, not even for the files of the app.
+    firestore.fault = 'no signal'
+    server.closeAllConnections()
+    await new Promise((resolve) => server.close(resolve))
+    await viewer.reload()
+    await expect(title).toHaveText('Portugal Sample', { timeout: 30_000 })
+    await expect(viewer.getByText(/Published .* Checked/)).toBeVisible()
+    await expect(viewer.getByText('Arrive in Lisbon').first()).toBeVisible()
+
+    firestore.fault = null
+    await planner.getByRole('button', { name: 'Stop sharing…' }).tap()
+    await planner.getByRole('button', { name: 'Stop the link now' }).tap()
+    await expect(planner.getByText('You stopped this link.')).toBeVisible()
+    await listen(port)
+    await viewer.goto(origin)
+    await expect(viewer.getByText('No trips yet.')).toBeVisible({
+      timeout: 30_000,
+    })
+  } finally {
+    await context.close()
+    server.closeAllConnections()
+    server.close()
+  }
 })

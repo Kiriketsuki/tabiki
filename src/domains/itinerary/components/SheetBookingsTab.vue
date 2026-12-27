@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { toCurrencyCode } from '@/shared/currency-options'
+import type { BookingStatus } from '@/domains/booking/models/booking-types'
+import {
+  bookingStatusText,
+  countText,
+} from '@/domains/booking/services/booking-words'
 import { computed } from 'vue'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 
@@ -11,7 +16,7 @@ export interface SheetBookingRow {
   meta?: string
   amount: number
   currency: string
-  confirmed?: boolean
+  status: BookingStatus
   dateLabel?: string
 }
 
@@ -33,9 +38,10 @@ const emit = defineEmits<{
 
 const GROUP_ORDER: ReadonlyArray<{ key: string; label: string }> = [
   { key: 'flight', label: 'Flights' },
-  { key: 'lodging', label: 'Lodging' },
-  { key: 'transport', label: 'Transport' },
+  { key: 'hotel', label: 'Hotels' },
+  { key: 'restaurant', label: 'Restaurants' },
   { key: 'activity', label: 'Activities' },
+  { key: 'generic', label: 'Other' },
 ]
 
 interface Group {
@@ -115,12 +121,12 @@ function formatMoney(value: number, ccy: string): string {
           <FieldIcon name="booking" /> Bookings
         </h2>
         <p class="bookings-tab__subtitle">
-          {{ bookings.length }} confirmed or tentative
+          {{ countText(bookings.length, 'booking', 'bookings') }}
         </p>
       </div>
       <div class="bookings-tab__head-actions">
         <div v-if="showCosts" class="bookings-tab__total">
-          <span class="bookings-tab__total-label">Running total</span>
+          <span class="bookings-tab__total-label">Total</span>
           <span class="bookings-tab__total-amount mono">{{ total }}</span>
         </div>
         <button
@@ -139,7 +145,7 @@ function formatMoney(value: number, ccy: string): string {
       {{
         readOnly
           ? 'This trip has no bookings.'
-          : 'No bookings yet — add a flight, hotel, activity, restaurant, or reference.'
+          : 'No bookings yet. Add a flight, a hotel, a table or a ticket.'
       }}
     </div>
 
@@ -160,9 +166,11 @@ function formatMoney(value: number, ccy: string): string {
         >
           <span
             class="bookings-tab__chip"
-            :class="{ 'bookings-tab__chip--confirmed': row.confirmed }"
+            :class="{
+              'bookings-tab__chip--confirmed': row.status === 'confirmed',
+            }"
           >
-            {{ row.confirmed ? 'Booked' : 'Hold' }}
+            {{ bookingStatusText(row.status) }}
           </span>
           <span class="bookings-tab__row-body">
             <span class="bookings-tab__row-title">{{ row.title }}</span>

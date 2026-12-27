@@ -104,7 +104,7 @@ async function onSubmit() {
             class="mb-1 block text-sm font-medium"
             style="color: var(--color-ink); font-family: var(--font-body)"
           >
-            Total budget
+            Budget
           </label>
           <input
             id="budget-total"
@@ -130,7 +130,7 @@ async function onSubmit() {
             class="mb-1 block text-sm font-medium"
             style="color: var(--color-ink); font-family: var(--font-body)"
           >
-            Home currency
+            Your currency
           </label>
           <CurrencyPicker
             v-model="homeCurrency"
@@ -145,7 +145,7 @@ async function onSubmit() {
           class="text-sm font-medium"
           style="color: var(--color-ink); font-family: var(--font-body)"
         >
-          Allocations per category
+          How much for what?
         </p>
         <CategoryAllocationInput
           v-for="cat in BUDGET_CATEGORIES"

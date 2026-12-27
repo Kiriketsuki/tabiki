@@ -195,6 +195,40 @@ describe('unlock refuses', () => {
     }
   })
 
+  it('a copy that grows too large or has too many files', async () => {
+    const keys = await deriveShareKeys(SECRET)
+    const large = 'a'.repeat(11_000_000)
+    const one = await lockShare(new Map([['a', large]]), keys, 5)
+    expect((await unlockShare(one, keys, 5)).get('a')).toHaveLength(11_000_000)
+    const two = [
+      ['a', large],
+      ['b', large],
+    ] as const
+    const many = Array.from({ length: 1_001 }, (_, n) => [`${n}`, ''] as const)
+    for (const files of [two, many]) {
+      const locked = await lockShare(new Map(files), keys, 5)
+      expect(locked.length).toBeLessThan(900_000)
+      expect(await reasonOf(unlockShare(locked, keys, 5))).toBe('damaged')
+    }
+  })
+
+  it('locked bytes that hold no zip', async () => {
+    const keys = await deriveShareKeys(SECRET)
+    const nonce = new Uint8Array(12)
+    const label = `tabiki-share/1/${SHARE_ID}/5`
+    const text = await crypto.subtle.encrypt(
+      {
+        name: 'AES-GCM',
+        iv: nonce,
+        additionalData: new TextEncoder().encode(label),
+      },
+      keys.contentKey,
+      new TextEncoder().encode('This is no zip file.'),
+    )
+    const locked = new Uint8Array([1, ...nonce, ...new Uint8Array(text)])
+    expect(await reasonOf(unlockShare(locked, keys, 5))).toBe('damaged')
+  })
+
   it('bytes that are missing or extra', async () => {
     const { keys, locked } = await setup()
     const longer = new Uint8Array([...locked, 0])

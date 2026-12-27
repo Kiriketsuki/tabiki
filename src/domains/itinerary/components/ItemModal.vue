@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { bookingStatusText } from '@/domains/booking/services/booking-words'
+import {
+  bookingStatusText,
+  bookingTypeText,
+} from '@/domains/booking/services/booking-words'
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import { toCurrencyCode } from '@/shared/currency-options'
@@ -342,7 +345,8 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
                   {{ booking.name }}
                 </p>
                 <p class="text-xs text-ink-dim">
-                  {{ booking.type }} · {{ bookingStatusText(booking.status) }}
+                  {{ bookingTypeText(booking.type) }} ·
+                  {{ bookingStatusText(booking.status) }}
                 </p>
                 <BookingCode v-if="readOnly" :booking="booking" />
               </div>
@@ -379,7 +383,8 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
                   {{ booking.name }}
                 </p>
                 <p class="text-xs text-ink-dim">
-                  {{ booking.type }} · {{ bookingStatusText(booking.status) }}
+                  {{ bookingTypeText(booking.type) }} ·
+                  {{ bookingStatusText(booking.status) }}
                 </p>
               </div>
               <button

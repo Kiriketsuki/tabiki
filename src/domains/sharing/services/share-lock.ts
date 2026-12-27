@@ -34,6 +34,10 @@ const FORMAT_BYTES = 1
 const NONCE_BYTES = 12
 const TAG_BYTES = 16
 const HEAD_BYTES = FORMAT_BYTES + NONCE_BYTES
+// A zip of the largest share can grow to about 900 MB. That would fill the memory of
+// a phone. The sample trip has 14 kB of text, so these limits leave much room.
+const MAX_TEXT_BYTES = 20_000_000
+const MAX_FILES = 1_000
 
 type Bytes = Uint8Array<ArrayBuffer>
 
@@ -150,10 +154,31 @@ export async function unlockShare(
     .catch(() => {
       throw new ShareLockError('damaged')
     })
-  return new Map(
-    Object.entries(unzipSync(new Uint8Array(zip))).map(([name, content]) => [
-      name,
-      strFromU8(content),
-    ]),
-  )
+  return unzipShare(new Uint8Array(zip))
+}
+
+function unzipShare(zip: Bytes): ShareFiles {
+  let files = 0
+  let bytes = 0
+  try {
+    const contents = unzipSync(zip, {
+      // It runs before each file, and fflate never writes more than this size.
+      filter({ originalSize }) {
+        files += 1
+        bytes += originalSize
+        if (files > MAX_FILES || bytes > MAX_TEXT_BYTES) {
+          throw new ShareLockError('damaged')
+        }
+        return true
+      },
+    })
+    return new Map(
+      Object.entries(contents).map(([name, content]) => [
+        name,
+        strFromU8(content),
+      ]),
+    )
+  } catch {
+    throw new ShareLockError('damaged')
+  }
 }

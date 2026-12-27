@@ -23,7 +23,7 @@ function update<K extends keyof HotelDetails>(
 <template>
   <div class="grid gap-3 md:grid-cols-2">
     <label class="space-y-1 md:col-span-2">
-      <span class="text-sm font-medium text-ink">Property Name</span>
+      <span class="text-sm font-medium text-ink">Name of the hotel</span>
       <input
         class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
         :value="modelValue.property_name"
@@ -34,7 +34,7 @@ function update<K extends keyof HotelDetails>(
     </label>
 
     <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Check-in Time</span>
+      <span class="text-sm font-medium text-ink">Check-in time</span>
       <input
         type="time"
         class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
@@ -49,7 +49,7 @@ function update<K extends keyof HotelDetails>(
     </label>
 
     <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Check-out Time</span>
+      <span class="text-sm font-medium text-ink">Check-out time</span>
       <input
         type="time"
         class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
@@ -64,7 +64,7 @@ function update<K extends keyof HotelDetails>(
     </label>
 
     <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Room Type</span>
+      <span class="text-sm font-medium text-ink">Room type</span>
       <input
         class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
         :value="modelValue.room_type ?? ''"

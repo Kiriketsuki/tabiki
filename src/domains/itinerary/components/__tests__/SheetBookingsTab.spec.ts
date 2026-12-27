@@ -9,7 +9,7 @@ interface SheetBookingRow {
   meta?: string
   amount: number
   currency: string
-  confirmed?: boolean
+  status: 'pending' | 'confirmed' | 'cancelled'
   dateLabel?: string
 }
 
@@ -20,14 +20,15 @@ const rows: SheetBookingRow[] = [
     title: 'SIN → CDG',
     amount: 1200,
     currency: 'EUR',
-    confirmed: true,
+    status: 'confirmed',
   },
   {
     id: 'b2',
-    type: 'lodging',
+    type: 'hotel',
     title: 'Hotel Paris',
     amount: 800,
     currency: 'EUR',
+    status: 'pending',
   },
 ]
 
@@ -49,8 +50,16 @@ describe('SheetBookingsTab — currency prop', () => {
         title: 'Trip A',
         amount: 500,
         currency: 'JPY',
+        status: 'pending',
       },
-      { id: 'r2', type: 'lodging', title: 'Trip B', amount: 300, currency: '' },
+      {
+        id: 'r2',
+        type: 'hotel',
+        title: 'Trip B',
+        amount: 300,
+        currency: '',
+        status: 'pending',
+      },
     ]
     const wrapper = mount(SheetBookingsTab, {
       props: { bookings: mixed, currency: 'EUR' },
@@ -65,6 +74,31 @@ describe('SheetBookingsTab — currency prop', () => {
       props: { bookings: [{ ...rows[0], currency: '' }] },
     })
     expect(wrapper.text()).toMatch(/\$|USD/)
+  })
+})
+
+describe('SheetBookingsTab words', () => {
+  it('names each kind of booking and its state', () => {
+    const wrapper = mount(SheetBookingsTab, {
+      props: {
+        bookings: (
+          [
+            ['generic', 'pending'],
+            ['restaurant', 'cancelled'],
+            ['hotel', 'confirmed'],
+          ] as const
+        ).map(([type, status]) => ({ ...rows[0], id: type, type, status })),
+      },
+    })
+    expect(wrapper.findAll('h3').map((head) => head.text())).toEqual([
+      'Hotels',
+      'Restaurants',
+      'Other',
+    ])
+    expect(
+      wrapper.findAll('.bookings-tab__chip').map((chip) => chip.text()),
+    ).toEqual(['Confirmed', 'Cancelled', 'Not confirmed'])
+    expect(wrapper.text()).toContain('3 bookings')
   })
 })
 
@@ -102,7 +136,7 @@ describe('SheetBookingsTab totals', () => {
     expect(total.text()).toBe(money(2000, 'EUR'))
     expect(groups).toEqual([
       `Flights${money(1200, 'EUR')}`,
-      `Lodging${money(800, 'EUR')}`,
+      `Hotels${money(800, 'EUR')}`,
     ])
     expect(text).not.toContain(money(2000, 'SGD'))
   })
@@ -112,17 +146,18 @@ describe('SheetBookingsTab totals', () => {
       ...rows,
       {
         id: 'b3',
-        type: 'lodging',
+        type: 'hotel',
         title: 'Hotel Kyoto',
         amount: 50000,
         currency: 'JPY',
+        status: 'pending',
       },
     ])
     const yen = money(50000, 'JPY')
     expect(total.text()).toBe(`${money(2000, 'EUR')} + ${yen}`)
     expect(groups).toEqual([
       `Flights${money(1200, 'EUR')}`,
-      `Lodging${money(800, 'EUR')} + ${yen}`,
+      `Hotels${money(800, 'EUR')} + ${yen}`,
     ])
   })
 

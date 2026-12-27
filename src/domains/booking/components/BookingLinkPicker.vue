@@ -59,7 +59,7 @@ function toggle(itemId: string): void {
           :checked="modelValue.includes(item.id)"
           @change="toggle(item.id)"
         />
-        Linked
+        Added
       </label>
     </div>
   </div>

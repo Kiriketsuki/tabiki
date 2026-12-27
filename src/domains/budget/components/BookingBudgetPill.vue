@@ -4,6 +4,7 @@ import { ref } from 'vue'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
 import type { BudgetSummary } from '@/domains/budget/models/persisted'
 import { inferCategoryFromBookingType } from '@/domains/budget/models/budget-types'
+import { BUDGET_CATEGORY_WORDS } from '@/domains/budget/budget-words'
 import { formatMoney } from '@/domains/budget/format-money'
 
 const props = defineProps<{
@@ -28,7 +29,7 @@ function getRemaining(): {
 
   return {
     value: remaining,
-    category: cat,
+    category: BUDGET_CATEGORY_WORDS[cat],
     currency: props.summary.homeCurrency,
   }
 }
@@ -65,11 +66,12 @@ function formatAmount(val: number, currency: string): string {
       }"
       @click="expanded = true"
     >
+      <span>{{ getRemaining()!.category }}:</span>
       <span v-if="getRemaining()!.value >= 0">
         <span style="font-family: var(--font-mono)">
           {{ formatAmount(getRemaining()!.value, getRemaining()!.currency) }}
         </span>
-        left in {{ getRemaining()!.category }}
+        left
       </span>
       <span v-else>
         <span style="font-family: var(--font-mono)">
@@ -80,7 +82,7 @@ function formatAmount(val: number, currency: string): string {
             )
           }}
         </span>
-        over {{ getRemaining()!.category }} budget
+        too much
       </span>
       <FieldIcon name="down" class="h-3 w-3" />
     </button>
@@ -126,13 +128,14 @@ function formatAmount(val: number, currency: string): string {
                 : 'var(--color-accent-danger)',
           }"
         >
+          {{ getRemaining()!.category }}:
           <span v-if="getRemaining()!.value >= 0">
             <span style="font-family: var(--font-mono)">
               {{
                 formatAmount(getRemaining()!.value, getRemaining()!.currency)
               }}
             </span>
-            remaining in {{ getRemaining()!.category }}
+            left
           </span>
           <span v-else>
             <span style="font-family: var(--font-mono)">
@@ -143,7 +146,7 @@ function formatAmount(val: number, currency: string): string {
                 )
               }}
             </span>
-            over {{ getRemaining()!.category }} budget
+            too much
           </span>
         </span>
         <button

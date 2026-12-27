@@ -5,6 +5,11 @@ import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed } from 'vue'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
 import type { BudgetSummary } from '@/domains/budget/models/persisted'
+import {
+  bookingStatusText,
+  bookingTypeText,
+  countText,
+} from '@/domains/booking/services/booking-words'
 import BookingBudgetPill from '@/domains/budget/components/BookingBudgetPill.vue'
 
 const props = defineProps<{
@@ -56,10 +61,6 @@ function detailNumber(
   return typeof value === 'number' ? value : null
 }
 
-const statusLabel = computed(
-  () => props.booking.status[0].toUpperCase() + props.booking.status.slice(1),
-)
-
 const typeIcon = {
   flight: 'flight',
   hotel: 'stay',
@@ -72,21 +73,6 @@ const statusIcon = {
   confirmed: 'check',
   cancelled: 'close',
 }
-const typeLabel = computed(() => {
-  switch (props.booking.type) {
-    case 'flight':
-      return 'Flight'
-    case 'hotel':
-      return 'Hotel'
-    case 'activity':
-      return 'Activity'
-    case 'restaurant':
-      return 'Restaurant'
-    case 'generic':
-    default:
-      return 'Other'
-  }
-})
 
 const dateRangeLabel = computed(() => {
   const start = props.booking.date_start
@@ -134,15 +120,17 @@ const detailBadges = computed(() => {
       const ticketCount = detailNumber(details, 'ticket_count')
       const timeSlot = detailText(details, 'time_slot')
       return [
-        ticketCount != null ? `${ticketCount} tickets` : null,
-        timeSlot ? `Slot ${timeSlot}` : null,
+        ticketCount != null
+          ? countText(ticketCount, 'ticket', 'tickets')
+          : null,
+        timeSlot ? `Entry at ${timeSlot}` : null,
       ].filter((value): value is string => Boolean(value))
     }
     case 'restaurant': {
       const partySize = detailNumber(details, 'party_size')
-      return [partySize != null ? `Party of ${partySize}` : null].filter(
-        (value): value is string => Boolean(value),
-      )
+      return [
+        partySize != null ? countText(partySize, 'person', 'people') : null,
+      ].filter((value): value is string => Boolean(value))
     }
     case 'hotel':
       return [detailText(details, 'room_type') || null].filter(
@@ -165,7 +153,8 @@ const detailBadges = computed(() => {
         <p
           class="text-xs font-semibold uppercase tracking-[0.22em] text-ink-dim"
         >
-          <FieldIcon :name="typeIcon[booking.type]" /> {{ typeLabel }}
+          <FieldIcon :name="typeIcon[booking.type]" />
+          {{ bookingTypeText(booking.type) }}
         </p>
         <h3 class="text-lg font-semibold text-ink">
           {{ booking.name }}
@@ -176,10 +165,11 @@ const detailBadges = computed(() => {
       </div>
 
       <span
-        class="rounded-full px-3 py-1 text-xs font-semibold capitalize"
+        class="rounded-full px-3 py-1 text-xs font-semibold"
         :class="statusClass"
       >
-        <FieldIcon :name="statusIcon[booking.status]" /> {{ statusLabel }}
+        <FieldIcon :name="statusIcon[booking.status]" />
+        {{ bookingStatusText(booking.status) }}
       </span>
     </div>
 
@@ -201,11 +191,11 @@ const detailBadges = computed(() => {
 
     <dl class="mt-4 grid gap-3 text-sm text-ink-dim md:grid-cols-2">
       <div v-if="booking.provider">
-        <dt class="font-medium text-ink">Provider</dt>
+        <dt class="font-medium text-ink">Company</dt>
         <dd>{{ booking.provider }}</dd>
       </div>
       <div v-if="booking.confirmation_code || readOnly">
-        <dt class="font-medium text-ink">Confirmation</dt>
+        <dt class="font-medium text-ink">Booking code</dt>
         <dd><BookingCode :booking="booking" /></dd>
       </div>
       <div v-if="booking.date_start">
@@ -220,10 +210,10 @@ const detailBadges = computed(() => {
 
     <div class="mt-4 flex flex-wrap gap-2 text-xs text-ink-dim">
       <span class="rounded-full bg-bg px-3 py-1">
-        {{ linkedItemCount ?? 0 }} linked items
+        {{ countText(linkedItemCount ?? 0, 'stop', 'stops') }}
       </span>
       <span v-if="!readOnly" class="rounded-full bg-bg px-3 py-1">
-        {{ attachmentCount ?? 0 }} attachments
+        {{ countText(attachmentCount ?? 0, 'file', 'files') }}
       </span>
     </div>
 

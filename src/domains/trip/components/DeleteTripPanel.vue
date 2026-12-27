@@ -143,7 +143,11 @@ defineExpose({ removed })
     Delete “{{ trip.trip.name }}”?
   </DialogTitle>
   <p class="contents">This will delete {{ contents }}.</p>
-  <p v-if="link">The link for your group ends too.</p>
+  <p v-if="link?.waitsForSignIn" role="alert">
+    Your group can still open the link after you delete this trip. Only
+    {{ link.waitsForSignIn }} can end it. Sign in on the share screen first.
+  </p>
+  <p v-else-if="link">The link for your group ends too.</p>
   <p>You cannot undo this.</p>
   <div v-if="!removed" class="backup">
     <button type="button" :disabled="!!action" @click="backup">

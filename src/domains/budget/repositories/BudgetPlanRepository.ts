@@ -1,3 +1,4 @@
+import { PlainError } from '@/domains/trip-data/services/plain-error'
 import { buildInsert } from '@/domains/trip-data/builders/statement-builder'
 import { budgetCategoryToRow, budgetPlanToRow } from '../mappers/budget-mapper'
 import { BaseRepository } from '@/shared/db/BaseRepository'
@@ -52,7 +53,9 @@ export class BudgetPlanRepository extends BaseRepository<PersistedBudgetPlan> {
           [plan.trip_id],
         )
         if (existing)
-          throw new Error('This trip already has a budget. Reload the page.')
+          throw new PlainError(
+            'This trip already has a budget. Reload the page.',
+          )
       },
     )
     return plan
