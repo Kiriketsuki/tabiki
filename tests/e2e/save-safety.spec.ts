@@ -1,5 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
-import { importSample, stubNetwork } from '@test/helpers/real-database'
+import {
+  importSample,
+  openWhenFree,
+  stubNetwork,
+} from '@test/helpers/real-database'
 
 // These tests use the real database. They must not set window.__e2e_db__.
 
@@ -80,17 +84,10 @@ function reloadAtWrite(target: number): void {
   }
 }
 
-/** Firefox and WebKit refuse a load that starts while the page still reloads. */
-async function openWhenFree(page: Page, path = '/'): Promise<void> {
-  await expect(async () => {
-    await page.goto(path)
-  }).toPass({ timeout: 20_000 })
-}
-
 async function expectTripOnTwoLoads(page: Page): Promise<void> {
   // The first load can repair the database. The second load proves the result.
   for (const load of ['first', 'second']) {
-    await openWhenFree(page)
+    await openWhenFree(page, '/')
     await expect(
       page.getByText(TRIP_NAME).first(),
       `the trip on the ${load} load`,
@@ -133,7 +130,6 @@ test.describe('Save safety with the real database', () => {
         const [load] = performance.getEntriesByType('navigation')
         return (load as PerformanceNavigationTiming).type === 'reload'
       })
-      await openWhenFree(page, '/import')
       await importSample(page)
       await expectTripOnTwoLoads(page)
     })
