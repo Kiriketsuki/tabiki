@@ -75,7 +75,6 @@
 
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { ref } from 'vue'
 
 interface DayForm {
   title: string
@@ -94,16 +93,16 @@ const emit = defineEmits<{
   updateDay: [index: number, partial: { title?: string; cities?: string[] }]
 }>()
 
-const cityInputRefs = ref<Map<number, HTMLInputElement>>(new Map())
+// Vue calls this ref during rendering. Tracking the inputs must not trigger another render.
+const cityInputRefs = new Map<number, HTMLInputElement>()
 
 function setCityInputRef(el: HTMLInputElement | null, index: number): void {
-  if (el) {
-    cityInputRefs.value = new Map(cityInputRefs.value).set(index, el)
-  }
+  if (el) cityInputRefs.set(index, el)
+  else cityInputRefs.delete(index)
 }
 
 function focusCityInput(index: number): void {
-  cityInputRefs.value.get(index)?.focus()
+  cityInputRefs.get(index)?.focus()
 }
 
 function dayDate(index: number): string {
