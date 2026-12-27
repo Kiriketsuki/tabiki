@@ -112,17 +112,17 @@ export function useItemForm(item?: PersistedItem, prefillDayId?: string) {
 
   const errors = computed<Record<string, string>>(() => {
     const errs: Record<string, string> = {}
-    if (!dayId.value) errs['dayId'] = 'Day is required'
-    if (!name.value.trim()) errs['name'] = 'Name is required'
+    if (!dayId.value) errs['dayId'] = 'Choose a day.'
+    if (!name.value.trim()) errs['name'] = 'Give the stop a name.'
     if (timeStart.value && timeEnd.value) {
       const s = parseTimeToMinutes(timeStart.value)
       const e = parseTimeToMinutes(timeEnd.value)
       if (s !== null && e !== null && e <= s) {
-        errs['timeEnd'] = 'End time must be after start time'
+        errs['timeEnd'] = 'The end must be later than the start.'
       }
     }
     if (costAmount.value !== null && costAmount.value < 0) {
-      errs['costAmount'] = 'Cost must be non-negative'
+      errs['costAmount'] = 'The price cannot be below 0.'
     }
     return errs
   })

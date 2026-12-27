@@ -45,7 +45,7 @@ describe('TravelYearWaveform', () => {
 
     const allTimeBtn = wrapper
       .findAll('button.waveform__zoom')
-      .find((b) => b.text() === 'All-time')!
+      .find((b) => b.text() === 'All years')!
     await allTimeBtn.trigger('click')
     await nextTick()
 
@@ -67,7 +67,7 @@ describe('TravelYearWaveform', () => {
 
     const yearBtn = wrapper
       .findAll('button.waveform__zoom')
-      .find((b) => b.text() === 'Year')!
+      .find((b) => b.text() === 'This year')!
     await yearBtn.trigger('click')
     await nextTick()
 
@@ -103,7 +103,7 @@ describe('TravelYearWaveform', () => {
     const wrapper = mountWaveform({ trips, zoom: 'all-time' })
     const allTimeBtn = wrapper
       .findAll('.waveform__zoom')
-      .find((b) => b.text() === 'All-time')
+      .find((b) => b.text() === 'All years')
     await allTimeBtn!.trigger('click')
     await nextTick()
     const path = wrapper.find('.waveform__svg path')
@@ -121,7 +121,7 @@ describe('TravelYearWaveform', () => {
 
     const allTimeBtn = wrapper
       .findAll('button.waveform__zoom')
-      .find((b) => b.text() === 'All-time')!
+      .find((b) => b.text() === 'All years')!
     await allTimeBtn.trigger('click')
     await nextTick()
 

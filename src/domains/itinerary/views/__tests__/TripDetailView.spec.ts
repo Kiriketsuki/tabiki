@@ -713,7 +713,7 @@ describe('TripDetailView', () => {
       await flushPromises()
 
       expect(wrapper.get('.trip-detail__add-day-error').text()).toBe(
-        'Could not add that day. Please try again.',
+        'Tabiki could not add the day. Try again.',
       )
       expect(
         wrapper.find('[data-testid="new-trip-modal"]').attributes('data-open'),
@@ -846,7 +846,7 @@ describe('TripDetailView', () => {
           location: {
             lat: 35.0116,
             lng: 135.7681,
-            name: 'Pinned place 1',
+            name: 'Place 1',
           },
           poi_data: null,
           created_at: '2026-06-01T09:00:00.000Z',
@@ -894,7 +894,7 @@ describe('TripDetailView', () => {
           location: {
             lat: 35.0116,
             lng: 135.7681,
-            name: 'Pinned place 1',
+            name: 'Place 1',
           },
           poi_data: null,
           created_at: '2026-06-01T09:00:00.000Z',
@@ -912,7 +912,7 @@ describe('TripDetailView', () => {
       await flushPromises()
 
       expect(wrapper.get('.trip-detail__follow-up-error').text()).toBe(
-        'Could not assign that place. Please try again.',
+        'Tabiki could not add the place to the day. Try again.',
       )
       expect(mockPreferences.setFirstTripCompleted).not.toHaveBeenCalled()
     })

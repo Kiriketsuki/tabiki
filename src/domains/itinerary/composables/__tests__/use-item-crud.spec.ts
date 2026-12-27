@@ -266,7 +266,9 @@ describe('useItemCrud', () => {
       const crud = mountCrud()
 
       await expect(crud.createItem(basePayload, 0)).rejects.toThrow('DB error')
-      expect(crud.error.value).toBe('DB error')
+      expect(crud.error.value).toBe(
+        'Tabiki could not save the stop. Try again.',
+      )
     })
 
     it('is set when updateItem throws', async () => {
@@ -276,7 +278,9 @@ describe('useItemCrud', () => {
       await expect(crud.updateItem(persistedItem)).rejects.toThrow(
         'update failed',
       )
-      expect(crud.error.value).toBe('update failed')
+      expect(crud.error.value).toBe(
+        'Tabiki could not save the stop. Try again.',
+      )
     })
 
     it('is set when deleteItem throws', async () => {
@@ -284,7 +288,9 @@ describe('useItemCrud', () => {
       const crud = mountCrud()
 
       await expect(crud.deleteItem('some-id')).rejects.toThrow('delete failed')
-      expect(crud.error.value).toBe('delete failed')
+      expect(crud.error.value).toBe(
+        'Tabiki could not delete the stop. Try again.',
+      )
     })
 
     it('is cleared on the next successful operation', async () => {
@@ -293,7 +299,9 @@ describe('useItemCrud', () => {
       const crud = mountCrud()
 
       await expect(crud.createItem(basePayload, 0)).rejects.toThrow()
-      expect(crud.error.value).toBe('first fail')
+      expect(crud.error.value).toBe(
+        'Tabiki could not save the stop. Try again.',
+      )
 
       await crud.createItem(basePayload, 0)
       expect(crud.error.value).toBeNull()
@@ -304,7 +312,9 @@ describe('useItemCrud', () => {
       const crud = mountCrud()
 
       await expect(crud.deleteItem('id')).rejects.toThrow()
-      expect(crud.error.value).toBe('Failed to delete item')
+      expect(crud.error.value).toBe(
+        'Tabiki could not delete the stop. Try again.',
+      )
     })
   })
 })

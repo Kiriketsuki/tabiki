@@ -1,3 +1,4 @@
+import { logger } from '@/shared/logger'
 import { ref, inject } from 'vue'
 import type { Ref } from 'vue'
 import { ItemRepository } from '@/domains/itinerary/repositories/ItemRepository'
@@ -59,7 +60,8 @@ export function useItemCrud(): UseItemCrud {
       await context.refresh(getRefresh())
       return created
     } catch (e: unknown) {
-      error.value = e instanceof Error ? e.message : 'Failed to create item'
+      error.value = 'Tabiki could not save the stop. Try again.'
+      logger.error('[stop] create failed', e)
       throw e
     } finally {
       loading.value = false
@@ -104,7 +106,8 @@ export function useItemCrud(): UseItemCrud {
       await context.refresh(getRefresh())
       return updated
     } catch (e: unknown) {
-      error.value = e instanceof Error ? e.message : 'Failed to update item'
+      error.value = 'Tabiki could not save the stop. Try again.'
+      logger.error('[stop] update failed', e)
       throw e
     } finally {
       loading.value = false
@@ -118,7 +121,8 @@ export function useItemCrud(): UseItemCrud {
       await getItemRepo().delete(id)
       await context.refresh(getRefresh())
     } catch (e: unknown) {
-      error.value = e instanceof Error ? e.message : 'Failed to delete item'
+      error.value = 'Tabiki could not delete the stop. Try again.'
+      logger.error('[stop] delete failed', e)
       throw e
     } finally {
       loading.value = false

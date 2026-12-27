@@ -265,7 +265,7 @@ async function openTripDetail(world: TrKipWorld): Promise<void> {
   }
 
   await world.goto(`/trips/${world.tripSlug}`)
-  const expandAll = world.page.getByRole('button', { name: 'Expand all' })
+  const expandAll = world.page.getByRole('button', { name: 'Open all days' })
   await expect(expandAll).toBeVisible()
   await expandAll.click()
 }

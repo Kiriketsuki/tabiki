@@ -44,14 +44,14 @@ describe('DayCardCollapsed', () => {
     const wrapper = mount(DayCardCollapsed, {
       props: { day: makeDay(), items },
     })
-    expect(wrapper.text()).toContain('3 items')
+    expect(wrapper.text()).toContain('3 stops')
   })
 
   it('renders singular "item" for a single item', () => {
     const wrapper = mount(DayCardCollapsed, {
       props: { day: makeDay(), items: [makeItem()] },
     })
-    expect(wrapper.text()).toContain('1 item')
+    expect(wrapper.text()).toContain('1 stop')
     expect(wrapper.text()).not.toContain('1 items')
   })
 

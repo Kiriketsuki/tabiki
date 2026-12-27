@@ -46,7 +46,7 @@ async function onModalSubmit(payload: {
   end_date: string
 }): Promise<void> {
   if (!db) {
-    createError.value = 'Storage is unavailable. Please reload and try again.'
+    createError.value = 'Storage is unavailable. Reload Tabiki.'
     return
   }
 
@@ -95,7 +95,7 @@ async function onModalSubmit(payload: {
           : undefined,
     })
   } catch (error) {
-    createError.value = 'Could not create that trip. Please try again.'
+    createError.value = 'Tabiki could not create the trip. Try again.'
     logger.error('[trip-create] create failed', error)
   }
 }

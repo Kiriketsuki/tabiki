@@ -1,5 +1,6 @@
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
+import { logger } from '@/shared/logger'
 import type {
   FullTrip,
   PersistedTrip,
@@ -130,12 +131,13 @@ export const useTripContextStore = defineStore('trip-context', () => {
       const result = await findWithEverything(slug)
       if (!result) {
         fullTrip.value = null
-        error.value = `Trip "${slug}" not found`
+        error.value = 'Tabiki cannot find this trip'
         return
       }
       fullTrip.value = result
     } catch (e: unknown) {
-      error.value = e instanceof Error ? e.message : 'Failed to load trip'
+      error.value = 'Tabiki could not open the trip'
+      logger.error('[trip-context] load failed', e)
     } finally {
       loading.value = false
     }

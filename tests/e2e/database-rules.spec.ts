@@ -47,12 +47,10 @@ test.describe('Rules of the real database', () => {
       .poll(async () => (await readCounts(page, testInfo)).links)
       .toBe(LINKS)
 
-    await page.getByRole('button', { name: 'Expand all' }).click()
+    await page.getByRole('button', { name: 'Open all days' }).click()
     await page.getByText(STOP, { exact: true }).first().click()
     await page.getByRole('button', { name: 'Delete', exact: true }).click()
-    await page
-      .getByRole('button', { name: 'Confirm Delete', exact: true })
-      .click()
+    await page.getByRole('button', { name: 'Delete stop', exact: true }).click()
 
     await expect
       .poll(async () => (await readCounts(page, testInfo)).stop)

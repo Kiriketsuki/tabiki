@@ -597,13 +597,13 @@ const handleAddDay = async (): Promise<AddDayResult> => {
 
   if (!db) {
     return reportAddDayError(
-      'Could not add that day. Please reload and try again.',
+      'Tabiki could not add the day. Reload the page.',
       '[add-day] database unavailable',
     )
   }
   if (!context.trip) {
     return reportAddDayError(
-      'Could not add that day. Please reload and try again.',
+      'Tabiki could not add the day. Reload the page.',
       '[add-day] trip unavailable',
     )
   }
@@ -631,7 +631,7 @@ const handleAddDay = async (): Promise<AddDayResult> => {
     return 'added'
   } catch (err) {
     return reportAddDayError(
-      'Could not add that day. Please try again.',
+      'Tabiki could not add the day. Try again.',
       '[add-day] create or refresh failed',
       err,
     )
@@ -701,7 +701,7 @@ const handlePinDropDestination = async (coords: {
       location: {
         lat: coords.lat,
         lng: coords.lng,
-        name: `Pinned place ${nextPinNumber}`,
+        name: `Place ${nextPinNumber}`,
       },
       poi_data: null,
       created_at: '',
@@ -732,7 +732,7 @@ const handlePinDropDestination = async (coords: {
       scrollPlanToUnscheduled()
     }
   } catch (err) {
-    pinDropError.value = 'Could not save that place. Please try again.'
+    pinDropError.value = 'Tabiki could not save the place. Try again.'
     logger.error('[pin-drop] user pin create failed', err)
   } finally {
     savingPinDrop.value = false
@@ -760,7 +760,8 @@ const handleAssignUnscheduledPin = async (payload: {
     markFirstTripComplete()
     await refreshTripContext()
   } catch (error) {
-    assignPinError.value = 'Could not assign that place. Please try again.'
+    assignPinError.value =
+      'Tabiki could not add the place to the day. Try again.'
     logger.error('[unscheduled-pin] promotion failed', error)
   } finally {
     assigningPinId.value = null
@@ -899,14 +900,14 @@ const handleEditSubmit = async (payload: {
     <div v-if="context.trip" ref="bannerRef" class="trip-detail__banner">
       <header
         class="trip-detail__banner--tappable"
-        :aria-label="`Trip ${tripTitle} — tap to edit`"
+        :aria-label="`Edit ${tripTitle}`"
         tabindex="0"
         role="button"
         @click="openEditModal"
         @keydown.enter="openEditModal"
         @keydown.space.prevent="openEditModal"
       >
-        <p class="trip-detail__banner-eyebrow">Field journal</p>
+        <p class="trip-detail__banner-eyebrow">Your trip</p>
         <h1 class="trip-detail__banner-title">{{ tripTitle }}</h1>
         <p v-if="tripRangeLabel" class="trip-detail__banner-range mono">
           {{ tripRangeLabel }}
@@ -943,7 +944,7 @@ const handleEditSubmit = async (payload: {
         transition: isDragging ? 'none' : undefined,
       }"
       role="region"
-      aria-label="Trip sheet"
+      aria-label="Plan and bookings"
     >
       <div
         class="trip-detail__handle"
@@ -953,7 +954,7 @@ const handleEditSubmit = async (payload: {
         :aria-valuemin="0"
         :aria-valuemax="100"
         :aria-valuenow="sheetHeightRatio"
-        aria-label="Drag to resize sheet"
+        aria-label="Drag to change the height"
         @pointerdown="onHandlePointerDown"
         @keydown.arrow-up.prevent="
           setSheetBucket(sheetBucket === 'peek' ? 'half' : 'full')
@@ -965,7 +966,11 @@ const handleEditSubmit = async (payload: {
         <span class="trip-detail__grip" aria-hidden="true" />
       </div>
 
-      <nav class="trip-detail__tabs" role="tablist" aria-label="Sheet tabs">
+      <nav
+        class="trip-detail__tabs"
+        role="tablist"
+        aria-label="Parts of the trip"
+      >
         <button
           v-for="tab in ['plan', 'bookings', 'budget'] as const"
           :id="`sheet-tab-${tab}`"
