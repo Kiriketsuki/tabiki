@@ -173,12 +173,11 @@ export class BackupService {
     try {
       if (await matches(await this.files.readAttachment(path), bytes))
         return path
-      // Preserve the old file until the database accepts the entire restore.
-      const [folder, name] = path.split('/')
-      target = `${folder}/${crypto.randomUUID()}-${name}`
+      target = freshPath(path)
     } catch (error) {
+      // A browser can deny access to older private files. Leave them intact.
       if (!(error instanceof DOMException && error.name === 'NotFoundError'))
-        throw error
+        target = freshPath(path)
     }
     await this.files.writeAttachment(
       target,
@@ -195,4 +194,9 @@ export class BackupService {
     created.push(target)
     return target
   }
+}
+
+function freshPath(path: string) {
+  const [folder, name] = path.split('/')
+  return `${folder}/${crypto.randomUUID()}-${name}`
 }

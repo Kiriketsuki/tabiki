@@ -12,11 +12,13 @@ import type {
   MapGeoJSONFeature,
 } from 'maplibre-gl'
 import type { FeatureCollection, Point } from 'geojson'
+import { ONLINE_MAP_FONT } from '@/domains/map/services/saved-style'
 import type {
   PersistedPin,
   PoiEnrichment,
   PoiTip,
 } from '@/domains/map/models/persisted'
+import { POI_LAYER_ID } from '@/domains/map/utils/layer-ids'
 
 export interface PoiLayerSelection {
   readonly pin: PersistedPin
@@ -57,7 +59,6 @@ interface PoiFeature {
 }
 
 const DEFAULT_SOURCE_ID = 'trkip-poi-pins'
-const DEFAULT_CIRCLE_LAYER_ID = 'trkip-poi-pins-circle'
 const DEFAULT_LABEL_LAYER_ID = 'trkip-poi-pins-label'
 
 function isFiniteCoordinate(value: unknown): value is number {
@@ -146,7 +147,7 @@ function isPoiSource(source: unknown): source is GeoJSONSource {
 
 export function usePoiLayer(options: PoiLayerOptions) {
   const sourceId = options.sourceId ?? DEFAULT_SOURCE_ID
-  const circleLayerId = options.circleLayerId ?? DEFAULT_CIRCLE_LAYER_ID
+  const circleLayerId = options.circleLayerId ?? POI_LAYER_ID
   const labelLayerId = options.labelLayerId ?? DEFAULT_LABEL_LAYER_ID
 
   const pinLookup = computed(() => {
@@ -268,6 +269,8 @@ export function usePoiLayer(options: PoiLayerOptions) {
     map.addSource(sourceId, {
       type: 'geojson',
       data,
+      // MapLibre drops a text id, so taps and colours need this property.
+      promoteId: 'pinId',
     })
 
     map.addLayer({
@@ -305,7 +308,7 @@ export function usePoiLayer(options: PoiLayerOptions) {
       source: sourceId,
       layout: {
         'text-field': ['get', 'name'],
-        'text-font': ['Inter Bold', 'Arial Unicode MS Bold'],
+        'text-font': [ONLINE_MAP_FONT],
         'text-size': 11,
         'text-offset': [0, 1.35],
         'text-anchor': 'top',

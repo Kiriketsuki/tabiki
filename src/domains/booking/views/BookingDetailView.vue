@@ -10,6 +10,9 @@ import BookingCard from '@/domains/booking/components/BookingCard.vue'
 import BookingForm from '@/domains/booking/components/BookingForm.vue'
 import AttachmentList from '@/domains/booking/components/AttachmentList.vue'
 import AttachmentUpload from '@/domains/booking/components/AttachmentUpload.vue'
+import { canSaveAttachments } from '@/domains/booking/services/attachment-store'
+import { MAX_ATTACHMENT_BYTES } from '@/domains/booking/services/AttachmentService'
+import type { BookingAttachmentKind } from '@/domains/booking/models/persisted'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { BookingWriteInput } from '@/domains/booking/services/BookingService'
@@ -21,6 +24,8 @@ const bookingStore = useBookingStore()
 const db = inject(DB_KEY)
 
 const editing = ref(false)
+const attachmentSupport = ref<boolean>()
+const attachmentError = ref('')
 
 const slug = computed(() =>
   Array.isArray(route.params.slug) ? route.params.slug[0] : route.params.slug,
@@ -52,6 +57,9 @@ async function loadTrip(): Promise<void> {
 }
 
 onMounted(async () => {
+  void canSaveAttachments().then((available) => {
+    attachmentSupport.value = available
+  })
   await loadTrip()
   editing.value = bookingId.value === 'new'
 })
@@ -60,6 +68,7 @@ watch(() => route.params.slug, loadTrip)
 watch(
   () => route.params.bookingId,
   () => {
+    attachmentError.value = ''
     editing.value = bookingId.value === 'new'
   },
 )
@@ -73,6 +82,18 @@ const currentBooking = computed<PersistedBooking | null>(() => {
 })
 
 const currentBookingId = computed(() => currentBooking.value?.id ?? '')
+
+async function attach(kind: BookingAttachmentKind, file: File) {
+  attachmentError.value = ''
+  try {
+    await bookingStore.addAttachment(currentBookingId.value, kind, file)
+  } catch {
+    attachmentError.value =
+      file.size > MAX_ATTACHMENT_BYTES
+        ? 'Choose a file of 25 MB or less.'
+        : 'Tabiki could not save the attachment. Check the free space on this device and try again.'
+  }
+}
 
 const linkedItems = computed<readonly PersistedItem[]>(() => {
   if (!currentBooking.value) return []
@@ -314,37 +335,34 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
                   Store confirmation emails, PDFs, and photos with the booking.
                 </p>
               </div>
-              <div class="flex flex-wrap gap-2">
+              <div v-if="attachmentSupport" class="flex flex-wrap gap-2">
                 <AttachmentUpload
                   kind="document"
                   label="Attach document"
                   accept=".pdf,image/*,message/rfc822"
-                  @select="
-                    (file: File) =>
-                      bookingStore.addAttachment(
-                        currentBookingId,
-                        'document',
-                        file,
-                      )
-                  "
+                  @select="attach('document', $event)"
                 />
                 <AttachmentUpload
                   kind="photo"
                   label="Take photo"
                   accept="image/*"
                   capture="environment"
-                  @select="
-                    (file: File) =>
-                      bookingStore.addAttachment(
-                        currentBookingId,
-                        'photo',
-                        file,
-                      )
-                  "
+                  @select="attach('photo', $event)"
                 />
               </div>
+              <p v-else-if="attachmentSupport === false" role="status">
+                This browser cannot save attachments. Update your browser and
+                try again.
+              </p>
             </div>
 
+            <p
+              v-if="attachmentError"
+              role="alert"
+              class="mt-3 text-sm text-accent-danger"
+            >
+              {{ attachmentError }}
+            </p>
             <AttachmentList
               class="mt-4"
               :attachments="bookingStore.getAttachments(currentBookingId)"

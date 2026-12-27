@@ -6,8 +6,6 @@ import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { InMemorySqliteAdapter, type SeedData } from '@test/helpers/seeded-db'
 import type { TrKipWorld } from '../support/world'
 
-const ROOT_DIR = 'trkip-bookings'
-
 const FIELD_LABELS: Record<string, string> = {
   name: 'Display Name',
   provider: 'Provider',
@@ -289,33 +287,30 @@ async function attachmentPathFor(
   return row['file_path']
 }
 
-async function opfsFileExists(
+async function attachmentSize(
   world: TrKipWorld,
   path: string,
-): Promise<boolean> {
+): Promise<number | null> {
   return world.page.evaluate(
-    async ({ rootDir, filePath }) => {
-      try {
-        if (!('storage' in navigator) || !navigator.storage.getDirectory) {
-          return false
+    (key) =>
+      new Promise<number | null>((resolve, reject) => {
+        const open = indexedDB.open('tabiki-attachments')
+        open.onerror = () =>
+          reject(open.error ?? new Error('Cannot open attachments'))
+        open.onsuccess = () => {
+          const db = open.result
+          const tx = db.transaction('files')
+          const read = tx.objectStore('files').get(key)
+          tx.onabort = () =>
+            reject(tx.error ?? new Error('Cannot read attachment'))
+          tx.oncomplete = () => {
+            const file = read.result as { bytes: ArrayBuffer } | undefined
+            resolve(file ? file.bytes.byteLength : null)
+          }
+          db.close()
         }
-
-        const root = await navigator.storage.getDirectory()
-        let current = await root.getDirectoryHandle(rootDir, { create: false })
-        const parts = filePath.split('/').filter(Boolean)
-        for (const part of parts.slice(0, -1)) {
-          current = await current.getDirectoryHandle(part, { create: false })
-        }
-        await current.getFileHandle(parts.at(-1) as string, { create: false })
-        return true
-      } catch (error) {
-        if (error instanceof DOMException && error.name === 'NotFoundError') {
-          return false
-        }
-        throw error
-      }
-    },
-    { rootDir: ROOT_DIR, filePath: path },
+      }),
+    path,
   )
 }
 
@@ -650,19 +645,19 @@ Then(
 )
 
 Then(
-  'the attachment file {string} exists on the filesystem',
+  'the attachment file {string} exists on the device',
   async function (this: TrKipWorld, filename: string) {
     const filePath = await attachmentPathFor(this, filename)
-    expect(await opfsFileExists(this, filePath)).toBe(true)
+    expect(await attachmentSize(this, filePath)).toBeGreaterThan(0)
   },
 )
 
 Then(
-  'the attachment file {string} is removed from the filesystem',
+  'the attachment file {string} is removed from the device',
   async function (this: TrKipWorld, filename: string) {
     const filePath = this.attachmentPaths[filename]
     expect(filePath).toBeTruthy()
-    expect(await opfsFileExists(this, filePath)).toBe(false)
+    expect(await attachmentSize(this, filePath)).toBeNull()
   },
 )
 

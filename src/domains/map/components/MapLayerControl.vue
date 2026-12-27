@@ -54,6 +54,8 @@ const props = withDefaults(
     readonly selectedCategory: string
     readonly categories?: readonly MapLayerCategory[]
     readonly disabled?: boolean
+    /** Shows only the button while a map card needs the space. */
+    readonly suspended?: boolean
     readonly results?: readonly {
       readonly id: string
       readonly name: string
@@ -76,6 +78,7 @@ const props = withDefaults(
       { value: 'stay', label: 'Stays' },
     ],
     disabled: false,
+    suspended: false,
     results: () => [],
     resultsLoading: false,
     hasSearched: false,
@@ -95,6 +98,7 @@ const emit = defineEmits<{
   (event: 'toggle-street-level', value: boolean): void
   (event: 'search', payload: PoiSearchSubmission): void
   (event: 'clear'): void
+  (event: 'expand'): void
   (event: 'zoom-in'): void
   (event: 'zoom-out'): void
   (event: 'select-result', pinId: string): void
@@ -164,7 +168,10 @@ function toggleButtonClass(active: boolean): string {
 const expanded = ref<boolean>(readSessionExpanded())
 const panelRef = ref<HTMLElement | null>(null)
 
+const isPanelOpen = computed(() => expanded.value && !props.suspended)
+
 function expandPanel(): void {
+  emit('expand')
   expanded.value = true
   writeSessionExpanded(true)
 }
@@ -175,7 +182,7 @@ function collapsePanel(): void {
 }
 
 useDismissibleOverlay({
-  isOpen: expanded,
+  isOpen: isPanelOpen,
   onClose: collapsePanel,
   rootRef: panelRef,
 })
@@ -184,7 +191,7 @@ useDismissibleOverlay({
 <template>
   <Transition name="map-control-pill">
     <button
-      v-if="!expanded"
+      v-if="!isPanelOpen"
       type="button"
       class="pointer-events-auto flex h-11 w-11 items-center justify-center border shadow-[var(--shadow-sm)] transition-colors hover:bg-[color:var(--color-bg)]"
       style="
