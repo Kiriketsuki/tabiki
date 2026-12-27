@@ -4,12 +4,17 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AttachmentService } from '@/domains/booking/services/AttachmentService'
 import type { FullTrip } from '@/domains/trip/models/persisted'
 import { clock } from '@/shared/clock'
+import { prepareTicket } from '@/domains/booking/services/pdf-ticket'
+import { useMapCoreStore } from '../../stores/use-map-core'
 import { restoreMap, saveMap } from '../../services/saved-map'
 import TripMapSave from '../TripMapSave.vue'
 
 vi.mock('../../services/saved-map', () => ({
   restoreMap: vi.fn(),
   saveMap: vi.fn(),
+}))
+vi.mock('@/domains/booking/services/pdf-ticket', () => ({
+  prepareTicket: vi.fn(() => Promise.resolve(true)),
 }))
 const sample = {
   trip: {
@@ -44,6 +49,22 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.clearAllMocks()
 })
+function answerWithMap(): void {
+  vi.mocked(saveMap).mockImplementation((trip, area) =>
+    Promise.resolve({
+      trip,
+      ...area,
+      cache: 'copy',
+      version: '20261220_080001_pt',
+      styleVersion: 1,
+      metadataBytes: 0,
+      lengths: area.tiles.map(() => 2),
+      storageBytes: area.tiles.length * 2,
+      savedAt: '2027-04-26T16:44:00Z',
+      persistent: true,
+    }),
+  )
+}
 async function mountTrip() {
   const wrapper = mount(TripMapSave, {
     props: { trip: sample },
@@ -78,26 +99,13 @@ it('checks included files on each open and keeps both save times when one goes m
       }),
     )
     .mockRejectedValueOnce(new Error('gone'))
-  vi.mocked(saveMap).mockImplementation((trip, area) =>
-    Promise.resolve({
-      trip,
-      ...area,
-      cache: 'copy',
-      version: '20261220_080001_pt',
-      styleVersion: 1,
-      metadataBytes: 0,
-      lengths: area.tiles.map(() => 2),
-      storageBytes: area.tiles.length * 2,
-      savedAt: '2027-04-26T16:44:00Z',
-      persistent: true,
-    }),
-  )
+  answerWithMap()
   const w = await mountTrip()
   await w.get('.reminder').trigger('click')
   await w.get('button.primary').trigger('click')
   await flushPromises()
   expect(read).toHaveBeenCalledWith('flight/ticket.pdf')
-  expect(w.text()).toContain('Ready for flight mode')
+  await vi.waitFor(() => expect(w.text()).toContain('Ready for flight mode'))
   const times = () =>
     w.findAll('time').map((time) => time.attributes('datetime'))
   expect(times()).toEqual(['2027-04-26T16:44:00Z', sample.trip.updated_at])
@@ -113,8 +121,35 @@ it('checks included files on each open and keeps both save times when one goes m
   await w.setProps({
     trip: { ...sample, trip: { ...sample.trip, updated_at: 'invalid' } },
   })
-  expect(w.text()).toContain('Save time unavailable')
+  expect(w.text()).toContain('Tabiki does not know when you saved it.')
   expect(times()).toEqual(['2027-04-26T16:44:00Z'])
+  w.unmount()
+})
+
+it('names a ticket without its font maps, and checks again when the signal is back', async () => {
+  vi.spyOn(AttachmentService.prototype, 'readAttachment').mockResolvedValue(
+    Object.assign(new Blob(['x']), {
+      arrayBuffer: () => Promise.resolve(new ArrayBuffer(1)),
+    }),
+  )
+  vi.mocked(prepareTicket).mockResolvedValueOnce(false)
+  answerWithMap()
+  const w = await mountTrip()
+  await w.get('.reminder').trigger('click')
+  await w.get('button.primary').trigger('click')
+  await vi.waitFor(() =>
+    expect(w.text()).toContain(
+      'These tickets may show an empty page without a signal: ticket.pdf.',
+    ),
+  )
+  expect(w.text()).not.toContain('Ready for flight mode')
+
+  const core = useMapCoreStore()
+  core.isOnline = false
+  await flushPromises()
+  core.isOnline = true
+  await vi.waitFor(() => expect(w.text()).toContain('Ready for flight mode'))
+  expect(w.text()).not.toContain('empty page')
   w.unmount()
 })
 

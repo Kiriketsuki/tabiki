@@ -103,7 +103,7 @@ async function expectPortugal(page: Page): Promise<void> {
 async function expectStopsInView(page: Page): Promise<void> {
   const map = await page.locator('[data-map-canvas]').boundingBox()
   const filter = await page
-    .getByRole('toolbar', { name: 'Select visible trip day' })
+    .getByRole('toolbar', { name: 'Show the stops of one day' })
     .boundingBox()
   if (!map || !filter) throw new Error('The map or the day filter has no size')
   const markers = page.getByTestId('destination-marker')
@@ -234,7 +234,7 @@ test('the compass and the zoom buttons save a position', async ({ page }) => {
   await importSample(page)
   await restingCamera(page)
 
-  await page.getByTitle('Reset bearing to north').click()
+  await page.getByTitle('Turn the map to north').click()
   await expect.poll(() => savedPosition(page)).not.toBeNull()
 
   await page.evaluate((key) => localStorage.removeItem(key), VIEWPORT_KEY)

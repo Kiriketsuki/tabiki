@@ -71,7 +71,7 @@ function normalizeDayNumber(day: PersistedDay | null): number {
 }
 
 function dayLabel(day: PersistedDay | null): string {
-  if (!day) return 'Unassigned'
+  if (!day) return 'Without a day'
   return day.title
     ? `Day ${day.day_number} · ${day.title}`
     : `Day ${day.day_number}`

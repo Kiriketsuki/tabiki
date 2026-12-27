@@ -1,3 +1,4 @@
+import { PlainError } from '@/domains/trip-data/services/plain-error'
 import {
   buildInsert,
   buildUpdate,
@@ -60,7 +61,7 @@ export class BookingRepository extends BaseRepository<PersistedBooking> {
               JSON.stringify(previous) ||
             booking.trip_id !== previous.trip_id
           ) {
-            throw new Error('This booking changed. Open it again.')
+            throw new PlainError('This booking changed. Open it again.')
           }
         }
         if (itemIds?.length) {
@@ -69,7 +70,7 @@ export class BookingRepository extends BaseRepository<PersistedBooking> {
             [booking.trip_id, ...itemIds],
           )
           if (count?.['n'] !== itemIds.length)
-            throw new Error('The stops changed. Open this booking again.')
+            throw new PlainError('The stops changed. Open this booking again.')
         }
       },
     )

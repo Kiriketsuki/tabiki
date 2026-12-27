@@ -37,14 +37,33 @@ function sanitizeFilename(filename: string): string {
   return `${Date.now()}-${generateNanoid()}-${safeBase}${safeExtension}`
 }
 
+/**
+ * The browser refuses the whole older file store, so nobody can look for a file in
+ * it. Firefox does this in a private window, and WebKit does it in some windows.
+ */
+export class OldStoreRefusedError extends Error {}
+
+async function openOldStore(): Promise<FileSystemDirectoryHandle> {
+  if (!navigator.storage?.getDirectory)
+    throw new DOMException('File not found', 'NotFoundError')
+  try {
+    const root = await navigator.storage.getDirectory()
+    return await root.getDirectoryHandle(ROOT_DIR)
+  } catch (cause) {
+    if (cause instanceof DOMException && cause.name === 'NotFoundError')
+      throw cause
+    throw new OldStoreRefusedError(
+      'The browser does not open the older file store.',
+      { cause },
+    )
+  }
+}
+
 // Keep the private files that older versions wrote at their original paths.
 async function legacyParent(
   parts: readonly string[],
 ): Promise<FileSystemDirectoryHandle> {
-  if (!navigator.storage?.getDirectory)
-    throw new DOMException('File not found', 'NotFoundError')
-  const root = await navigator.storage.getDirectory()
-  let parent = await root.getDirectoryHandle(ROOT_DIR)
+  let parent = await openOldStore()
   for (const part of parts) parent = await parent.getDirectoryHandle(part)
   return parent
 }

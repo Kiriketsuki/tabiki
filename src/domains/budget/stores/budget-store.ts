@@ -1,4 +1,5 @@
-import { saveError, storageAdvice } from '@/shared/db/storage-full'
+import { plainReason } from '@/domains/trip-data/services/plain-error'
+import { storageAdvice } from '@/shared/db/storage-full'
 import { ref, hasInjectionContext, inject } from 'vue'
 import type { Ref } from 'vue'
 import { defineStore } from 'pinia'
@@ -14,6 +15,8 @@ import type {
 import type { BudgetCategory } from '@/domains/budget/models/budget-types'
 import { BudgetService } from '@/domains/budget/services/BudgetService'
 import { logger } from '@/shared/logger'
+
+const SAVE_FAILED = 'Tabiki could not save the budget. Try again.'
 
 export interface BudgetStoreApi {
   readonly plan: Ref<PersistedBudgetPlan | null>
@@ -80,8 +83,10 @@ export function createBudgetStore(
       summary.value = loadedSummary
     } catch (reason) {
       if (openTripId !== tripId) return
-      error.value =
-        reason instanceof Error ? reason.message : 'Failed to load budget'
+      error.value = plainReason(
+        reason,
+        'Tabiki could not open the budget. Reload the page.',
+      )
     } finally {
       if (openTripId === tripId) loading.value = false
     }
@@ -100,7 +105,7 @@ export function createBudgetStore(
       summary.value = await svc.computeSummary(input.tripId)
       return created
     } catch (reason) {
-      error.value = saveError(reason, 'Failed to create plan')
+      error.value = plainReason(reason, SAVE_FAILED)
       throw reason
     } finally {
       loading.value = false
@@ -123,7 +128,7 @@ export function createBudgetStore(
         summary.value = await svc.computeSummary(plan.value.trip_id)
       }
     } catch (reason) {
-      error.value = saveError(reason, 'Failed to update allocation')
+      error.value = plainReason(reason, SAVE_FAILED)
       throw reason
     } finally {
       loading.value = false
@@ -142,7 +147,7 @@ export function createBudgetStore(
         summary.value = await svc.computeSummary(plan.value.trip_id)
       }
     } catch (reason) {
-      error.value = saveError(reason, 'Failed to set booking override')
+      error.value = plainReason(reason, SAVE_FAILED)
       throw reason
     } finally {
       loading.value = false
@@ -159,7 +164,10 @@ export function createBudgetStore(
       categories.value = []
       summary.value = null
     } catch (reason) {
-      error.value = saveError(reason, 'Failed to delete plan')
+      error.value = plainReason(
+        reason,
+        'Tabiki could not delete the budget. Try again.',
+      )
       throw reason
     } finally {
       loading.value = false
@@ -180,7 +188,7 @@ export function createBudgetStore(
       // The app shows its own message for a full phone. Any other failure needs
       // none, because the budget says how old its rates are.
       if (!storageAdvice(reason)) {
-        logger.error('The app did not update the exchange rates.', reason)
+        logger.error('Tabiki could not get new exchange rates.', reason)
       }
     }
   }

@@ -4,7 +4,10 @@ import type { FileCopy } from '@/domains/trip-data/types/import-types'
 import { logger } from '@/shared/logger'
 import { withAttachmentAccess } from '@/domains/booking/services/attachment-cleanup'
 import { PlainError } from './plain-error'
-import { AttachmentService } from '@/domains/booking/services/AttachmentService'
+import {
+  AttachmentService,
+  OldStoreRefusedError,
+} from '@/domains/booking/services/AttachmentService'
 
 export type AttachmentFiles = Pick<
   AttachmentService,
@@ -42,18 +45,20 @@ export function saveWithFiles(
  * names. The trip still imports, and the booking shows the file as unavailable.
  *
  * Any other error stops the save. The row would name a file that does not exist,
- * and the cleanup would then remove the real one.
+ * and the cleanup would then remove the real one. A browser that refuses the older
+ * file store stops only a copy of a file that this trip already has. In each other
+ * case, the row of the other trip stays and keeps its file.
  */
 async function copyFiles(
   copies: readonly FileCopy[],
   files: AttachmentFiles,
 ): Promise<string[]> {
   const written: string[] = []
-  for (const { from, to, filename } of copies) {
+  for (const { from, saved, to, filename } of copies) {
     // A file that is already at its place stays as it is.
     if (await hasFile(files, to)) continue
     try {
-      const file = await readFirst(files, from)
+      const file = await readFirst(files, from, saved)
       if (!file) continue
       await files.writeAttachment(to, file)
       written.push(to)
@@ -77,9 +82,10 @@ const removeFiles = (
 async function readFirst(
   files: AttachmentFiles,
   paths: readonly string[],
+  saved: readonly string[],
 ): Promise<Blob | null> {
   for (const path of paths) {
-    const file = await readIfPresent(files, path)
+    const file = await readIfPresent(files, path, saved.includes(path))
     if (file) return file
   }
   return null
@@ -89,6 +95,7 @@ async function readFirst(
 async function readIfPresent(
   files: AttachmentFiles,
   path: string,
+  isSaved: boolean,
 ): Promise<Blob | null> {
   if (path.split('/').filter(Boolean).length < 2) return null
   try {
@@ -96,6 +103,7 @@ async function readIfPresent(
   } catch (error) {
     const isAbsent =
       error instanceof TypeError ||
+      (error instanceof OldStoreRefusedError && !isSaved) ||
       (error instanceof DOMException && error.name === 'NotFoundError')
     if (isAbsent) return null
     throw error

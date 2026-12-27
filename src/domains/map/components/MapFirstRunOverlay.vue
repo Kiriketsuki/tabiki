@@ -32,7 +32,7 @@ withDefaults(
           <span class="map-first-run-overlay__crosshair-ring" />
         </div>
         <p class="map-first-run-overlay__copy">
-          Tap anywhere to drop your first destination.
+          Tap the map to add your first place.
         </p>
       </div>
     </div>

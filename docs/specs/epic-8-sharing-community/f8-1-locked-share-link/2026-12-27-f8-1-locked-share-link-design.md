@@ -156,7 +156,7 @@ service cloud.firestore {
         && id.matches('[0-9a-f]{32}')
         && request.resource.data.owner == request.auth.uid
         && request.resource.data.v == 1
-        && isLive(request.resource.data);
+        && (isLive(request.resource.data) || isStopped(request.resource.data));
       allow update: if isPlanner()
         && resource.data.owner == request.auth.uid
         && request.resource.data.owner == request.auth.uid
@@ -180,15 +180,23 @@ Firestore refuses everything that no rule allows:
 | An old or a second phone overwrites a change | The version must be exactly one higher                        |
 | Someone brings a stopped share back          | A stopped share accepts no write                              |
 
-These exact rules passed 33 requests on the Firestore emulator 1.23.0 on 27 December 2026. The requests cover these attempts, the size limit and two publishes at the same time.
+A share can start in the state `stopped`. A planner can stop a link while the first publish is still on its way. The stopped document then takes version 1, and the server refuses the late publish.
+
+`tests/share/rules.test.ts` checks these rules on the Firestore emulator. The requests cover these attempts, the size limit and two publishes at the same time.
 
 ### Stop a link
 
 **Stop sharing** replaces the document with `owner`, `v` and `state: stopped`. This removes the locked text, and the state is final. The document stays, so the viewer apps learn about the stop.
 
+The phone keeps the tap until the server confirms the stop. Until then, the screen says "Not stopped yet. The group can still open the trip." The app tries again when the signal comes back, when the planner returns to the app and each minute.
+
 **New link** stops the old link and makes a new share. Use it when the link reached the wrong person. The group needs the new link.
 
-If the planner deletes a shared trip, the app asks to stop the link first. With no signal, the app remembers the stop and sends it later.
+A stop is done only when the server holds the stopped document. If no bytes of the link ever left the phone, the app needs no document.
+
+If the planner deletes a shared trip, the app stops its link. The phone forgets the link only after the server confirms the stop.
+
+**Delete all trips** in the settings is one act for all links. The app withdraws all that waits, stops each link and then deletes the trips. Until the end, no window can start a new act. If a link stays open, the app names the trip and asks again. Each other open window then starts again with an empty app.
 
 A share has no end date, because automatic deletion needs billing. About 1,100 shares of the largest size fit into the free storage.
 
@@ -209,7 +217,25 @@ The backup from issue #5 holds the link secrets but not the sign-in. A person wi
 
 ### Publish
 
-The planner taps **Publish changes**. The app does not publish while the planner edits. If the trip differs from the last published copy, the trip screen shows "Not published yet". With no signal, the app remembers the tap.
+The planner taps **Publish changes**. The app does not publish while the planner edits. If the trip differs from the last published copy, the trip screen shows "Not published yet". With no signal, the app remembers the tap. It then sends the trip as it was at the last tap. It tries again at the start, when the signal comes back, when the planner returns to the app and each minute.
+
+**The promise:** the group never gets more than the planner chose at the last tap.
+
+The app can be open in two windows, and each window can wait for a slow network. So no window keeps a state of its own. All of it is in one row of the table `shares`:
+
+- **One ticket for each act.** These acts take the next ticket number: publish, switch, stop, **Keep the newer version**, sign-out and delete. A trigger in the database does this for each delete of a trip. The number and the act change in one transaction.
+- **The copy belongs to the tap.** The same transaction makes the copy and stores it, with the switches that the screen showed. The tap also names the planner on the screen. If another person signed in meanwhile, the app does nothing and shows the new name.
+- **Work writes only with its own ticket.** If the row holds a newer number, the work ends and changes nothing.
+- **The last look and the send are one step.** The app reads the row again after each renewal of the sign-in. It starts the request while it still locks out each other window. The ticket must still be the last one, the sign-in must be the one of the tap, and the trip must exist.
+- **An error ends only its own sign-in.** An old answer never signs out a newer sign-in. Each sign-in has a random name of its own, because the server can give one refresh token to two sign-ins.
+- **The version only goes up.** The row lists the bytes that left the phone, so the app knows its own bytes when they arrive late.
+
+`tests/unit/domains/sharing/two-windows.test.ts` checks this with 4,000 random sequences. Each one has two windows and up to 12 acts, and each wait can end in any order.
+
+- After a changed switch, a copy that waits stays on the phone. The planner then taps again.
+- Each waiting publish holds the planner who tapped. Another sign-in never sends it. The screen names the address that must sign in, and the second planner can drop the publish.
+- The check for lines that look like a code reads the exact copy that goes out. If it finds a new line, the app sends nothing and shows the line.
+- After another phone published, this phone claims nothing about the content. The screen says "Another phone published the last version."
 
 1. The app makes the shared copy and locks it with the next version number.
 2. The app saves the locked bytes on the phone and sends them in one write.
@@ -316,7 +342,7 @@ The defaults are safe because a booking code and a last name are often enough to
 - With the costs off, the currency of the trip is `XXX`, the ISO code for "no currency", because a trip file needs one.
 - **Notes** is off by default. People keep order numbers in their notes.
 - With **Booking codes** off, the app replaces each known booking code in each shared text with `[code not shared]`. A known code is a `confirmation_code` of this trip with four characters or more. A stop or a booking whose id holds a code gets another id.
-- The share screen looks for text that looks like a code. It reads the names of the trip, the days, the stops and the bookings, and with **Notes** on also the notes. It shows these lines and asks the planner before the first publish.
+- The share screen looks for text that looks like a code. It reads the names of the trip, the days, the stops and the bookings, and with **Notes** on also the notes. It shows these lines and asks the planner before a publish. The app asks only once for each line.
 - The app remembers the switches for each trip. A changed switch works from the next publish. It cannot take back what a viewer already saw.
 
 ### Attachments stay out of the beta
@@ -343,15 +369,16 @@ The export file holds the same locked text that Google has. Without a link, nobo
 
 ## Fit with the code
 
-| Part                                   | Change                                                                                                                                                                  |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/domains/sharing/`                 | New domain for the lock, the shared copy, `ShareStore`, publish, open and update                                                                                        |
-| `firebase.json` and `firestore.rules`  | The three headers from `vite.config.ts`, the path `/s` and the rules. `firebase.emulators.json` names the rules for the tests, so that no deploy sends them by accident |
-| `scripts/export-shares`                | New script for the move to another host                                                                                                                                 |
-| `trip-data/services/export-service.ts` | No change. Sharing builds its own `TripFolder` from the lists in section 5 and uses only `serializeFolder`                                                              |
-| `trip-data/services/import-service.ts` | The viewer uses the same parser, checks and replace statements                                                                                                          |
-| Database                               | Two new tables: `shares` for the planner and `followed_trips` for the viewer. They have no `CASCADE` link to `trips`, because a replace deletes the trip row first      |
-| Router                                 | New path `/s`. The app removes the secret from the address bar after it saves the link. A **Copy link** button gives it back                                            |
+| Part                                   | Change                                                                                                                                                                                 |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/domains/sharing/`                 | New domain for the lock, the shared copy, `ShareStore`, publish, open and update                                                                                                       |
+| `firebase.json` and `firestore.rules`  | The three headers from `vite.config.ts`, the path `/s` and the rules. `firebase.emulators.json` names the rules for the tests, so that no deploy sends them by accident                |
+| Build settings                         | `VITE_FIREBASE_PROJECT_ID` and `VITE_FIREBASE_API_KEY` name the server. Without them, the app has no sharing                                                                           |
+| `scripts/export-shares`                | New script for the move to another host                                                                                                                                                |
+| `trip-data/services/export-service.ts` | No change. Sharing builds its own `TripFolder` from the lists in section 5 and uses only `serializeFolder`                                                                             |
+| `trip-data/services/import-service.ts` | The viewer uses the same parser, checks and replace statements                                                                                                                         |
+| Database                               | Two new tables: `shares` for the planner and `followed_trips` for the viewer. They have no `CASCADE` link to `trips`, because a replace deletes the trip row first                     |
+| Router                                 | New paths `/s` for the viewer and `/trips/<trip>/share` for the planner. The app removes the secret from the address bar after it saves the link. A **Copy link** button gives it back |
 
 **Ids are global.** Stops and bookings use the id from the file as the primary key, and the trip id is its slug. The planner's own trip and its shared copy then collide on one phone. The viewer app gives the slug and all these ids a prefix from the share id. It also updates the links between them.
 
@@ -374,19 +401,19 @@ npm run test:share
 
 Each step is one pull request. Each test comes first and fails first.
 
-| Step | Work                                             | Test that proves it                                                                                                                                        |
-| ---- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | Issue #7: the app is online at the alpha address | A request to `/` and to `/s` returns the three headers from `vite.config.ts`                                                                               |
-| 1    | Lock and unlock                                  | A round trip works. A wrong key, a changed byte, a wrong share id and a wrong version number all fail                                                      |
-| 2    | Shared copy with the three switches              | The Portugal sample trip gives the right fields for each switch. An unknown field is gone. `skipped`, `time_zone` and the code mark are there              |
-| 3    | Rules, sign-in and `ShareStore`                  | The table of attempts in section 3 fails on the emulator. The planner makes, publishes and stops a share. The stored bytes hold no readable trip text      |
-| 4    | Share screen and **Publish changes**             | The planner publishes the sample trip and gets a link. A lost answer does not publish twice. A second phone gets the question before it replaces a version |
-| 5    | Open a link, read-only                           | A second browser opens the link and shows the trip. The planner's own browser can open it too. No edit is possible                                         |
-| 6    | Updates and no signal                            | A change reaches the second browser. The trip still opens with the network off. The app refuses a lower version. A `404` and a `429` keep the copy         |
-| 7    | **Stop sharing** and **New link**                | The stopped copy disappears from the second browser. The old link shows the message                                                                        |
-| 8    | Export script                                    | Export from one emulator and import into an empty one. The same link opens the same trip                                                                   |
-| 9    | New phone, after issue #5                        | A restored backup and a sign-in publish the next version. A pasted link can stop the share. The backup and a `.trkip` export hold no sign-in               |
-| 10   | The app is online at `tabiki.app`                | The planner restores the alpha backup there. A link from the new address opens on a second phone                                                           |
+| Step | Work                                                   | Test that proves it                                                                                                                                                                                                  |
+| ---- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | Issue #7: the app is online at the alpha address       | A request to `/` and to `/s` returns the three headers from `vite.config.ts`                                                                                                                                         |
+| 1    | Lock and unlock                                        | A round trip works. A wrong key, a changed byte, a wrong share id and a wrong version number all fail                                                                                                                |
+| 2    | Shared copy with the three switches                    | The Portugal sample trip gives the right fields for each switch. An unknown field is gone. `skipped`, `time_zone` and the code mark are there                                                                        |
+| 3    | Rules, sign-in and `ShareStore`                        | The table of attempts in section 3 fails on the emulator. The planner makes, publishes and stops a share. The stored bytes hold no readable trip text                                                                |
+| 4    | Share screen, **Publish changes** and **Stop sharing** | The planner publishes the sample trip and gets a link. A lost answer does not publish twice. A second phone gets the question before it replaces a version. A stop never shows as done before the server confirms it |
+| 5    | Open a link, read-only                                 | A second browser opens the link and shows the trip. The planner's own browser can open it too. No edit is possible                                                                                                   |
+| 6    | Updates and no signal                                  | A change reaches the second browser. The trip still opens with the network off. The app refuses a lower version. A `404` and a `429` keep the copy                                                                   |
+| 7    | A stop at the viewer and **New link**                  | The stopped copy disappears from the second browser. The old link shows the message                                                                                                                                  |
+| 8    | Export script                                          | Export from one emulator and import into an empty one. The same link opens the same trip                                                                                                                             |
+| 9    | New phone, after issue #5                              | A restored backup and a sign-in publish the next version. A pasted link can stop the share. The backup and a `.trkip` export hold no sign-in                                                                         |
+| 10   | The app is online at `tabiki.app`                      | The planner restores the alpha backup there. A link from the new address opens on a second phone                                                                                                                     |
 
 Steps 1, 2 and 3 do not depend on each other. Issue #3 must be done before step 6, because an update replaces a whole trip in the database. Step 10 comes before the first link for the group.
 

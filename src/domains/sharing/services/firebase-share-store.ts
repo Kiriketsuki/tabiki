@@ -1,8 +1,9 @@
-import { strFromU8 } from 'fflate'
+import { fromBase64, toBase64 } from './base64'
 import {
   MAX_SHARE_BYTES,
   ShareStoreError,
   type PlannerSession,
+  type PutGuard,
   type Share,
   type ShareHead,
   type ShareStore,
@@ -28,6 +29,12 @@ interface IdToken {
 
 type Json = Readonly<Record<string, unknown>>
 
+interface SendOptions {
+  readonly method?: string
+  readonly idToken?: string
+  readonly signal?: AbortSignal
+}
+
 interface Answer {
   readonly status: number
   readonly data: Json
@@ -48,6 +55,18 @@ const LOST_ANSWER: Answer = { status: NOT_THE_SERVER, data: {} }
 
 const HEAD_MASK = 'mask.fieldPaths=v&mask.fieldPaths=state'
 
+/** `AbortSignal.any` does the same, but an older iPhone does not have it. */
+function withTimeout(signal?: AbortSignal): AbortSignal {
+  const timeout = AbortSignal.timeout(TIMEOUT_MS)
+  if (!signal) return timeout
+  const both = new AbortController()
+  for (const each of [timeout, signal]) {
+    if (each.aborted) both.abort()
+    each.addEventListener('abort', () => both.abort())
+  }
+  return both.signal
+}
+
 const isObject = (value: unknown): value is Json =>
   typeof value === 'object' && value !== null
 
@@ -59,11 +78,6 @@ function text(value: unknown): string {
   }
   return value
 }
-
-const toBase64 = (bytes: Uint8Array): string => btoa(strFromU8(bytes, true))
-
-const fromBase64 = (value: string): Uint8Array =>
-  Uint8Array.from(atob(value), (char) => char.charCodeAt(0))
 
 function readHead(fields: Json): ShareHead {
   const version = Number(asObject(fields['v'])['integerValue'])
@@ -105,6 +119,20 @@ function writeShare(owner: string, share: Share): Json {
   }
 }
 
+/** Starts the request inside `leave`, and waits for the answer after it. */
+async function startWhen<T>(
+  leave: PutGuard['leave'],
+  start: () => Promise<T>,
+): Promise<T> {
+  if (!leave) return start()
+  const requests: Promise<T>[] = []
+  await leave(() => {
+    requests.push(start())
+  })
+  if (requests.length === 0) throw new ShareStoreError('cancelled')
+  return requests[0]
+}
+
 /** Talks to Firestore and the Firebase sign-in with plain requests. */
 export class FirebaseShareStore implements ShareStore {
   readonly #apiKey: string
@@ -142,7 +170,9 @@ export class FirebaseShareStore implements ShareStore {
     if (status !== 200) throw new ShareStoreError('unavailable')
     const session = {
       plannerId: text(data['localId']),
+      email,
       refreshToken: text(data['refreshToken']),
+      signInId: crypto.randomUUID(),
     }
     this.#keepToken(session, data['idToken'], data['expiresIn'])
     return session
@@ -162,19 +192,24 @@ export class FirebaseShareStore implements ShareStore {
     session: PlannerSession,
     shareId: string,
     share: Share,
+    { signal, leave }: PutGuard = {},
   ): Promise<PlannerSession> {
     if (share.state === 'live' && share.body.length > MAX_SHARE_BYTES) {
       throw new ShareStoreError('too-large')
     }
     const next = await this.#refresh(session)
+    const idToken = this.#idToken?.value
     // With no update mask, Firestore replaces the whole document. The other mask
     // keeps the body out of the answer.
     const url = `${this.#sharesUrl}/${shareId}?${HEAD_MASK}`
-    const { status, data } = await this.#send(
-      url,
-      { fields: writeShare(next.plannerId, share) },
-      { method: 'PATCH', idToken: this.#idToken?.value },
-    ).catch(() => LOST_ANSWER)
+    const body = { fields: writeShare(next.plannerId, share) }
+    // The new token can take a while, and the planner can act in that time.
+    const { status, data } = await startWhen(leave, () => {
+      if (signal?.aborted) throw new ShareStoreError('cancelled')
+      const options = { method: 'PATCH', idToken, signal }
+      return this.#send(url, body, options).catch(() => LOST_ANSWER)
+    })
+    if (signal?.aborted) throw new ShareStoreError('cancelled')
     if (status === 200 && isHeadOf(share, data['fields'])) return next
     if (status === 401) {
       this.#idToken = null
@@ -233,9 +268,9 @@ export class FirebaseShareStore implements ShareStore {
     // 400 covers a changed password and a planner that the host owner removed.
     if (status === 400) throw new ShareStoreError('sign-in-needed')
     if (status !== 200) throw new ShareStoreError('unavailable')
-    const next = {
-      plannerId: text(data['user_id']),
-      refreshToken: text(data['refresh_token']),
+    const next = { ...session, refreshToken: text(data['refresh_token']) }
+    if (text(data['user_id']) !== session.plannerId) {
+      throw new ShareStoreError('sign-in-needed')
     }
     this.#keepToken(next, data['id_token'], data['expires_in'])
     return next
@@ -256,12 +291,12 @@ export class FirebaseShareStore implements ShareStore {
   async #send(
     url: string,
     body?: Json,
-    { method = 'POST', idToken }: { method?: string; idToken?: string } = {},
+    { method = 'POST', idToken, signal }: SendOptions = {},
   ): Promise<Answer> {
     const request: RequestInit = {
       // A saved answer would hide a new version.
       cache: 'no-store',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: withTimeout(signal),
       ...(body
         ? {
             method,

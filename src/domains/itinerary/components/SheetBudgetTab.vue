@@ -126,13 +126,13 @@ const headProgressColor = computed(() =>
       />
     </div>
     <p v-if="overLimit" class="budget-tab__warn">
-      Over limit by {{ formatMoney(spent - limit) }}
+      {{ formatMoney(spent - limit) }} too much
     </p>
 
     <div class="budget-tab__break">
       <h3 class="budget-tab__break-title">By category</h3>
       <p v-if="!categoryRows.length" class="budget-tab__empty">
-        No category breakdown yet — add costs to items or bookings.
+        Add prices to your stops and bookings to see more here.
       </p>
       <ul v-else class="budget-tab__cats">
         <li v-for="cat in categoryRows" :key="cat.key" class="budget-tab__cat">

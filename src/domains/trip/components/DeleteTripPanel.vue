@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, ref } from 'vue'
+import { computed, inject, onMounted, ref, shallowRef } from 'vue'
 import { DialogTitle } from '@headlessui/vue'
 import { storageAdvice } from '@/shared/db/storage-full'
 import { useBudgetStore } from '@/domains/budget/stores/budget-store'
@@ -14,6 +14,7 @@ import {
 } from '@/domains/map/services/saved-map'
 import { useMapCoreStore } from '@/domains/map/stores/use-map-core'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
+import { linkOfTrip, type LinkOfTrip } from '@/domains/sharing/link-of-trip'
 import { TripRepository } from '../repositories/TripRepository'
 import type { FullTrip } from '../models/persisted'
 
@@ -32,7 +33,18 @@ const changed = 'This trip changed. Open it again and check the details.'
 const id = props.trip.trip.id
 const hasMap = hasMapRecord(id)
 
-onMounted(() => keep.value?.focus())
+const link = shallowRef<LinkOfTrip | null>(null)
+
+onMounted(async () => {
+  keep.value?.focus()
+  if (!db) return
+  try {
+    link.value = await linkOfTrip(db, id)
+  } catch (reason) {
+    // The app still stops the link later, because the trip is gone then.
+    console.error('Tabiki could not read the link of this trip', reason)
+  }
+})
 
 function count(n: number, word: string) {
   return n + ' ' + word + (n === 1 ? '' : 's')
@@ -87,6 +99,7 @@ async function remove() {
         if (!hasMap && hasMapRecord(id)) throw new Error(changed)
         await trips.delete(id, requireUnchanged(props.trip, changed))
         removed.value = true
+        link.value?.end()
         preferences.forgetTrip(id)
         if (budget.plan?.trip_id === id) {
           budget.$patch({
@@ -130,6 +143,11 @@ defineExpose({ removed })
     Delete “{{ trip.trip.name }}”?
   </DialogTitle>
   <p class="contents">This will delete {{ contents }}.</p>
+  <p v-if="link?.waitsForSignIn" role="alert">
+    Your group can still open the link after you delete this trip. Only
+    {{ link.waitsForSignIn }} can end it. Sign in on the share screen first.
+  </p>
+  <p v-else-if="link">The link for your group ends too.</p>
   <p>You cannot undo this.</p>
   <div v-if="!removed" class="backup">
     <button type="button" :disabled="!!action" @click="backup">

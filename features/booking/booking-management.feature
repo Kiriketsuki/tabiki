@@ -21,7 +21,7 @@ Feature: Booking management
       | arrival_time      | 2026-04-01T14:00 |
     And I save the booking form
     Then the booking card named "ANA NH203" shows type "Flight"
-    And the booking card named "ANA NH203" shows status "Pending"
+    And the booking card named "ANA NH203" shows status "Not confirmed"
     And the booking card named "ANA NH203" shows confirmation "ABC123"
     And the booking persists after app restart
 
@@ -50,7 +50,7 @@ Feature: Booking management
       | party_size       | 2                |
     And I save the booking form
     Then the booking card named "Ichiran Shibuya" shows type "Restaurant"
-    And the booking card named "Ichiran Shibuya" shows detail badge "Party of 2"
+    And the booking card named "Ichiran Shibuya" shows detail badge "2 people"
 
   Scenario: Create an activity booking
     When I open the booking list for "Japan Spring 2026"
@@ -90,7 +90,7 @@ Feature: Booking management
     Then the booking card named "ANA NH203" shows status "Confirmed"
     When I change the booking status to "Cancelled"
     Then the booking card named "ANA NH203" shows status "Cancelled"
-    And the status selector does not offer "Pending"
+    And the status selector does not offer "Not confirmed"
 
   Scenario: Link a hotel booking to multiple itinerary items
     When I open the booking list for "Japan Spring 2026"
@@ -104,7 +104,7 @@ Feature: Booking management
     And I link the current booking to item "Stay at Shinjuku - Day 1"
     And I link the current booking to item "Stay at Shinjuku - Day 2"
     And I link the current booking to item "Stay at Shinjuku - Day 3"
-    Then the current booking shows 3 linked items
+    Then the current booking shows 3 stops
     And the item "Stay at Shinjuku - Day 1" shows a booking indicator
     And the item "Stay at Shinjuku - Day 2" shows a booking indicator
     And the item "Stay at Shinjuku - Day 3" shows a booking indicator

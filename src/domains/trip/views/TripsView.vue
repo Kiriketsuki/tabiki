@@ -330,6 +330,12 @@ function onMapReady(map: MapLibreMap) {
   width: 100%;
 }
 
+/* The year strip covers the lower edge of the map. */
+.trips-view__canvas :deep(.maplibregl-ctrl-bottom-right) {
+  top: 0;
+  bottom: auto;
+}
+
 .trips-view__pins {
   position: absolute;
   inset: 0;

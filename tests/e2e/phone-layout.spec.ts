@@ -247,7 +247,7 @@ for (const viewport of PHONES) {
     }) => {
       await seededPage.goto('/trips/japan-2026')
       const filter = seededPage.getByRole('toolbar', {
-        name: 'Select visible trip day',
+        name: 'Show the stops of one day',
       })
       for (const name of ['All', /^Day 14$/]) {
         const chip = filter.getByRole('button', { name })
@@ -271,12 +271,12 @@ for (const viewport of PHONES) {
       seededPage,
     }) => {
       await seededPage.goto('/trips/japan-2026')
-      await seededPage
-        .getByRole('button', { name: 'Open map layers and POI search' })
-        .tap()
-      await expectUncovered(seededPage.getByText('Map tools', { exact: true }))
+      await seededPage.getByRole('button', { name: 'Find a place' }).tap()
+      await expectUncovered(
+        seededPage.getByRole('heading', { name: 'Find a place' }),
+      )
       const collapse = seededPage.getByRole('button', {
-        name: 'Collapse map tools',
+        name: 'Close',
       })
       await expectUncovered(collapse)
       await expectTapTarget(collapse)
