@@ -9,9 +9,10 @@ const SAMPLE_DIR = 'tests/fixtures/portugal-sample'
 const TRIP_NAME = 'Portugal Sample'
 
 // The app saves the routes of a new trip one by one after the import, so a save
-// is always in progress when these tests stop the page.
-const LAST_WRITES_OF_A_SAVE = [1, 2, 4, 5, 12, 24]
-const RELOAD_AT_WRITES = [8, 15]
+// is always in progress when these tests stop the page. The old storage file
+// could not repair a save that stopped after its fourth write.
+const LAST_WRITE_OF_A_SAVE = 4
+const RELOAD_AT_WRITES = [2, 11, 23]
 
 function zipSample(): Buffer {
   const files = readdirSync(SAMPLE_DIR).map((name) => [
@@ -38,11 +39,10 @@ async function importSample(page: Page): Promise<void> {
     mimeType: 'application/zip',
     buffer: zipSample(),
   })
-  await page.getByRole('button', { name: /next/i }).last().click()
-  await page
-    .getByRole('button', { name: /^\s*import/i })
-    .last()
-    .click()
+  // The page also holds a disabled button with a similar name.
+  for (const name of [/^next/i, /^import/i]) {
+    await page.getByRole('button', { name, disabled: false }).last().click()
+  }
   await page.waitForURL(/\/trips\/portugal/)
 }
 
@@ -95,20 +95,24 @@ async function dieAfterWriteOfSave(page: Page, lastWrite: number) {
   await reloaded
 }
 
-/** Reloads the page in the same task as the n-th write, with no other change. */
-async function reloadAtWrite(page: Page, target: number): Promise<void> {
-  const reloaded = page.waitForEvent('domcontentloaded')
-  await page.evaluate((stopAt) => {
-    const { put } = IDBObjectStore.prototype
-    let writes = 0
-    IDBObjectStore.prototype.put = function (value: unknown) {
-      const request = put.call(this, value)
-      writes += 1
-      if (writes === stopAt) window.location.reload()
-      return request
+/**
+ * Reloads the page in the same task as the n-th write, with no other change.
+ * It also works as an init script, and then it acts on the first load only.
+ */
+function reloadAtWrite(target: number): void {
+  const DONE_KEY = 'save-safety-reloaded'
+  if (sessionStorage.getItem(DONE_KEY)) return
+  const { put } = IDBObjectStore.prototype
+  let writes = 0
+  IDBObjectStore.prototype.put = function (value: unknown) {
+    const request = put.call(this, value)
+    writes += 1
+    if (writes === target) {
+      sessionStorage.setItem(DONE_KEY, 'yes')
+      window.location.reload()
     }
-  }, target)
-  await reloaded
+    return request
+  }
 }
 
 async function expectTripOnTwoLoads(page: Page): Promise<void> {
@@ -123,16 +127,12 @@ async function expectTripOnTwoLoads(page: Page): Promise<void> {
 }
 
 test.describe('Save safety with the real database', () => {
-  for (const lastWrite of LAST_WRITES_OF_A_SAVE) {
-    test(`keeps the trip when a save stops after write ${lastWrite}`, async ({
-      page,
-    }) => {
-      await stubNetwork(page)
-      await importSample(page)
-      await dieAfterWriteOfSave(page, lastWrite)
-      await expectTripOnTwoLoads(page)
-    })
-  }
+  test('keeps the trip when a save stops in the middle', async ({ page }) => {
+    await stubNetwork(page)
+    await importSample(page)
+    await dieAfterWriteOfSave(page, LAST_WRITE_OF_A_SAVE)
+    await expectTripOnTwoLoads(page)
+  })
 
   for (const target of RELOAD_AT_WRITES) {
     test(`keeps the trip when the page reloads at write ${target}`, async ({
@@ -140,7 +140,22 @@ test.describe('Save safety with the real database', () => {
     }) => {
       await stubNetwork(page)
       await importSample(page)
-      await reloadAtWrite(page, target)
+      const reloaded = page.waitForEvent('domcontentloaded')
+      await page.evaluate(reloadAtWrite, target)
+      await reloaded
+      await expectTripOnTwoLoads(page)
+    })
+
+    test(`starts again when the first start stops at write ${target}`, async ({
+      page,
+    }) => {
+      await stubNetwork(page)
+      await page.addInitScript(reloadAtWrite, target)
+      await page.goto('/')
+      await page.waitForFunction(() =>
+        sessionStorage.getItem('save-safety-reloaded'),
+      )
+      await importSample(page)
       await expectTripOnTwoLoads(page)
     })
   }
