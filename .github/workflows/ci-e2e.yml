@@ -10,7 +10,7 @@ on:
 jobs:
   test-e2e:
     name: Playwright
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
