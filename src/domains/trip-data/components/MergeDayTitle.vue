@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { dayWords } from '@/domains/itinerary/utils/date-words'
+import { dayWords } from '@/shared/date-words'
 import type { DayConflict } from '@/domains/trip-data/types/import-types'
 
 defineProps<{ conflict: DayConflict }>()
