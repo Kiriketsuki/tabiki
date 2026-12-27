@@ -1,6 +1,7 @@
 import { onUnmounted } from 'vue'
 
-export type FollowedChange = 'updated' | 'stopped'
+/** `removed`: another window took the trip off this phone, for any reason. */
+export type FollowedChange = 'updated' | 'stopped' | 'removed'
 
 type Listener = (tripId: string, change: FollowedChange) => void
 

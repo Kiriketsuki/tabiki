@@ -283,6 +283,7 @@ onUnmounted(() => {
       class="absolute inset-0 h-full w-full"
       data-map-canvas="true"
       :data-paper="showingPaper || undefined"
+      role="group"
       :aria-label="ariaLabel"
     />
 
