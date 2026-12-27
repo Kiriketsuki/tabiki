@@ -16,8 +16,8 @@ export interface TapLayers {
   readonly routes: readonly string[]
 }
 
-/** Half of the 44px tap target of `.impeccable.md`. */
-export const TAP_RADIUS_PX = 22
+/** Half the width of a stop's 48 pixel touch target. */
+export const TAP_RADIUS_PX = 24
 
 function nearestOnSegment(
   point: ScreenPoint,
@@ -74,7 +74,14 @@ function nearestInLayers(
       ],
       { layers },
     )
-    .flatMap(({ geometry }) => nearestOnGeometry(map, geometry, point))
+    .flatMap(({ geometry, properties }) => {
+      const positions = nearestOnGeometry(map, geometry, point)
+      if (geometry.type !== 'Point' || !properties?.itemId) return positions
+      // A number can sit beside its address. Repeat the tap at the number.
+      const dx = Number(properties.shiftX ?? 0)
+      const dy = Number(properties.shiftY ?? 0)
+      return positions.map(({ x, y }) => ({ x: x + dx, y: y + dy }))
+    })
     .filter((candidate) => distanceTo(candidate) <= TAP_RADIUS_PX)
     .sort((left, right) => distanceTo(left) - distanceTo(right))
   return nearest ?? null

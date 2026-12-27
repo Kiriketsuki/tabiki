@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperTag } from '@/shared/ui/paper'
 import type { StopCard } from '../today-screen'
@@ -7,6 +8,7 @@ import MapsButton from './MapsButton.vue'
 import StopActions from './StopActions.vue'
 import type { StopAction } from './StopActions.vue'
 
+const readOnly = useTripReadOnly()
 defineProps<{
   label?: string
   stop: StopCard
@@ -90,7 +92,10 @@ const emit = defineEmits<{
         Notes
       </button>
     </div>
-    <small v-if="stop.booking && stop.hasItem && stop.start" class="today-hint">
+    <small
+      v-if="!readOnly && stop.booking && stop.hasItem && stop.start"
+      class="today-hint"
+    >
       Later and Skip change your plan. Your booking stays.
     </small>
   </section>

@@ -9,6 +9,8 @@ import {
   type MapCorner,
   type MapViewportState,
 } from '@/domains/map/stores/use-map-core'
+import { onlineStyle } from '@/domains/map/services/atlas'
+import { mapSigns } from '@/domains/map/services/map-signs'
 import { followTheme } from '@/domains/map/services/map-theme'
 import { restoreMap, type SavedMap } from '@/domains/map/services/saved-map'
 import { loadMapFont, savedStyle } from '@/domains/map/services/saved-style'
@@ -49,12 +51,12 @@ let mapInstance: MapLibreMap | null = null
 let resizeObserver: ResizeObserver | null = null
 let local: ReturnType<typeof savedStyle> | undefined
 let generation = 0
-let showingPaper = false
+const showingPaper = ref(false)
 let stopTheme: (() => void) | undefined
 
 function releaseMap() {
   generation++
-  showingPaper = false
+  showingPaper.value = false
   mapCore.detachMap()
   stopTheme?.()
   stopTheme = undefined
@@ -116,11 +118,13 @@ async function mountMap(
           : null,
     ])
     const paper = !saved && (forcePaper || !mapCore.isOnline)
-    if (saved || paper) await loadMapFont()
-    else await ensurePmtilesProtocol(maplibre)
+    await Promise.all([
+      loadMapFont(),
+      !saved && !paper && ensurePmtilesProtocol(maplibre),
+    ])
     if (mount !== generation || !containerRef.value) return
     if (saved) local = savedStyle(maplibre, saved)
-    showingPaper = paper
+    showingPaper.value = paper
     emit('paper', paper)
 
     mapInstance = new maplibre.Map({
@@ -139,7 +143,7 @@ async function mountMap(
                 },
               ],
             }
-          : mapCore.styleUrl),
+          : undefined),
       center: viewport?.center ?? mapCore.defaults.center,
       zoom: viewport?.zoom ?? mapCore.defaults.zoom,
       bearing: viewport?.bearing ?? 0,
@@ -147,8 +151,14 @@ async function mountMap(
       attributionControl: paper ? false : { compact: false },
     })
 
+    if (!paper && !saved) {
+      mapInstance.setStyle(mapCore.styleUrl, {
+        transformStyle: (_, style) => onlineStyle(style),
+      })
+    }
+
     // Before the first tile shows, so that a dark map never starts light.
-    stopTheme = followTheme(mapInstance)
+    stopTheme = followTheme(mapInstance, mapSigns(mapInstance))
 
     mapInstance.on('load', () => {
       if (mount !== generation || !mapInstance) return
@@ -224,7 +234,7 @@ watch([() => props.tripKey, () => props.savedMap?.cache], () => {
 watch(
   () => mapCore.isOnline,
   (online) => {
-    if (!online || !showingPaper) return
+    if (!online || !showingPaper.value) return
     const viewport = mapCore.captureViewport()
     releaseMap()
     void mountMap(false, viewport)
@@ -256,6 +266,7 @@ onUnmounted(() => {
       ref="containerRef"
       class="absolute inset-0 h-full w-full"
       data-map-canvas="true"
+      :data-paper="showingPaper || undefined"
       :aria-label="ariaLabel"
     />
 
@@ -286,14 +297,20 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+[data-paper] {
+  background-color: var(--paper-bg);
+}
+
 [data-map-canvas] :deep(.maplibregl-ctrl-attrib) {
-  background: var(--color-surface);
-  color: var(--color-ink);
-  font: var(--text-xs) / 16px var(--font-body);
+  background: var(--paper-bg);
+  color: var(--paper-ink);
+  font: var(--paper-small);
 }
 
 [data-map-canvas] :deep(.maplibregl-ctrl-attrib a) {
   display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   color: inherit;
   text-decoration: underline;
 }

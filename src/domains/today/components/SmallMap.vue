@@ -11,6 +11,7 @@ import type { SavedMap } from '@/domains/map/services/saved-map'
 import { logger } from '@/shared/logger'
 import { useThemeStore } from '@/shared/theme/useThemeStore'
 import ring from '@/assets/pen/ring.svg?raw'
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperMap } from '@/shared/ui/paper'
 import { planSmallMap, scaleOf } from '../small-map-view'
 import type { BoxSize, Pixel } from '../small-map-view'
@@ -90,7 +91,13 @@ async function draw(): Promise<void> {
   try {
     const { drawSmallMap } = await import('../small-map-canvas')
     if (current.signal.aborted) return
-    await drawSmallMap(canvas.value, { view, source }, next, current.signal)
+    await drawSmallMap(
+      canvas.value,
+      { view, source },
+      next,
+      theme.resolvedTheme === 'dark',
+      current.signal,
+    )
     if (!current.signal.aborted) state.value = 'drawn'
   } catch (error) {
     if (current.signal.aborted) return
@@ -181,7 +188,13 @@ const anchor = (side: number): 'start' | 'end' => (side < 0 ? 'end' : 'start')
             </g>
           </template>
           <g :transform="at(plan.view.next)">
-            <circle class="today-map__pin" r="11" />
+            <circle class="today-map__pin" r="12" />
+            <FieldIcon
+              :name="next.kind"
+              x="-8"
+              y="-8"
+              class="today-map__kind"
+            />
             <path
               class="today-map__ring"
               transform="translate(-20 -20)"

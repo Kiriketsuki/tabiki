@@ -34,9 +34,15 @@ import {
 import type { PreparedChange } from '../quick-change-plan'
 import type { StopCard } from '../today-screen'
 import '../components/today.css'
+import { isFollowedTripId } from '@/domains/sharing/models/followed-trip'
+import { provideTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 
 const { params } = useRoute()
 const slug = Array.isArray(params.slug) ? params.slug[0] : params.slug
+
+// A trip from a link has no edit controls.
+const isReadOnly = isFollowedTripId(slug)
+provideTripReadOnly(ref(isReadOnly))
 
 const { saved, reload } = useSavedTrip(slug)
 const now = useNow()
@@ -92,8 +98,10 @@ const { bar, busy, error, lastChange } = changes
 
 // The plus button belongs to the tab bar, so a store connects both.
 const addStop = useAddStopStore()
-const addContext = computed(
-  () => trip.value && addContextOf(trip.value, now.value, phoneZone.value),
+const addContext = computed(() =>
+  trip.value && !isReadOnly
+    ? addContextOf(trip.value, now.value, phoneZone.value)
+    : undefined,
 )
 watch(addContext, (context) => (addStop.isPossible = context !== undefined), {
   immediate: true,

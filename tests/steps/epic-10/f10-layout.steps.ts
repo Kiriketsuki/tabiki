@@ -183,18 +183,21 @@ Then(
 )
 
 Then(
-  'the computed {string} on the {string} element is non-empty',
-  async function (this: TrKipWorld, property: string, rawSelector: string) {
-    const selector = rawSelector.replace(/[<>]/g, '')
-    const value = await this.page
-      .locator(selector)
-      .evaluate(
-        (element, cssProperty) =>
-          getComputedStyle(element).getPropertyValue(cssProperty),
-        property,
-      )
-    expect(value.trim()).not.toBe('')
-    expect(value.trim()).not.toBe('none')
+  'the shell uses plain paper and marks the current Trips link with a line',
+  async function (this: TrKipWorld) {
+    await expect(this.page.locator('body')).toHaveCSS(
+      'background-image',
+      'none',
+    )
+    const current = this.page
+      .locator('nav.tab-bar')
+      .getByRole('link', { name: 'Trips' })
+    await expect(current).toHaveAttribute('aria-current', 'page')
+    expect(
+      await current.evaluate(
+        (link) => getComputedStyle(link, '::before').borderTopWidth,
+      ),
+    ).toBe('4px')
   },
 )
 

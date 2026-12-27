@@ -1,3 +1,9 @@
+import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec'
+import {
+  atlasLayers,
+  MAP_CREDIT,
+  onlineStyle,
+} from '@/domains/map/services/atlas'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { DARK_MAP, followTheme } from '@/domains/map/services/map-theme'
@@ -155,4 +161,37 @@ describe('dark map colours', () => {
         expect(contrast(DARK_MAP[name], DARK_MAP[ground])).toBeGreaterThan(3)
     },
   )
+})
+
+describe('the printed map', () => {
+  it('draws the same classes online, from the overview and from saved detail', () => {
+    const style = onlineStyle({
+      version: 8,
+      sources: {
+        openmaptiles: {
+          type: 'vector',
+          url: 'https://tiles.openfreemap.org/planet',
+        },
+      },
+      layers: [],
+    })
+    expect(style.glyphs).toBeUndefined()
+    expect(style.sprite).toBeUndefined()
+    expect(style.sources.openmaptiles).toMatchObject({
+      attribution: MAP_CREDIT,
+    })
+    expect(MAP_CREDIT).toContain('https://www.openstreetmap.org/copyright')
+    const live = style.layers.slice(1)
+    expect(live.length).toBeGreaterThan(0)
+    expect(validateStyleMin(style)).toEqual([])
+    for (const source of ['overview', 'detail']) {
+      const copy = atlasLayers(source).map((l) => ({
+        ...l,
+        id: l.id.replace(source + '-', 'openmaptiles-'),
+        source: 'openmaptiles',
+        layout: { ...('layout' in l ? l.layout : {}), visibility: 'visible' },
+      }))
+      expect(copy).toEqual(live)
+    }
+  })
 })

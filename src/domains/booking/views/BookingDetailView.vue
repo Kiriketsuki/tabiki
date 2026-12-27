@@ -3,9 +3,12 @@ import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
+import { provideTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
+import { useFollowedChanges } from '@/domains/sharing/followed-changes'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
 import { useBookingStore } from '@/domains/booking/stores/booking-store'
+import BookingFacts from '@/domains/booking/components/BookingFacts.vue'
 import BookingCard from '@/domains/booking/components/BookingCard.vue'
 import BookingForm from '@/domains/booking/components/BookingForm.vue'
 import BookingCodeCard from '@/domains/booking/components/BookingCodeCard.vue'
@@ -18,6 +21,8 @@ import type { BookingWriteInput } from '@/domains/booking/services/BookingServic
 const route = useRoute()
 const router = useRouter()
 const context = useTripContextStore()
+const readOnly = computed(() => context.readOnly)
+provideTripReadOnly(readOnly)
 const bookingStore = useBookingStore()
 const db = inject(DB_KEY)
 
@@ -58,6 +63,14 @@ onMounted(async () => {
 })
 
 watch(() => route.params.slug, loadTrip)
+useFollowedChanges((tripId, change) => {
+  if (tripId === slug.value && change === 'updated') {
+    void context.refresh((s) => getTripRepo().findWithEverything(s))
+  } else if (tripId === slug.value) {
+    context.clear()
+    void loadTrip()
+  }
+})
 watch(
   () => route.params.bookingId,
   () => {
@@ -85,13 +98,19 @@ const currentBooking = computed<PersistedBooking | null>(() => {
 
 /** A stop with the mark "booked", and no booking in the app yet. */
 const stopToBook = computed(() =>
-  fromToday.value && bookingId.value === 'new' && !currentBooking.value
+  !readOnly.value &&
+  fromToday.value &&
+  bookingId.value === 'new' &&
+  !currentBooking.value
     ? context.items.find((item) => item.id === route.query.stop)
     : undefined,
 )
 
 const isNewForm = () =>
-  bookingId.value === 'new' && !currentBooking.value && !stopToBook.value
+  !readOnly.value &&
+  bookingId.value === 'new' &&
+  !currentBooking.value &&
+  !stopToBook.value
 
 const currentBookingId = computed(() => currentBooking.value?.id ?? '')
 
@@ -218,7 +237,11 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
             Booking
           </p>
           <h1 class="text-2xl font-semibold text-ink">
-            {{ currentBooking?.name ?? stopToBook?.name ?? 'New booking' }}
+            {{
+              currentBooking?.name ??
+              stopToBook?.name ??
+              (readOnly ? 'Booking' : 'New booking')
+            }}
           </h1>
         </div>
 
@@ -242,7 +265,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
             Back to bookings
           </router-link>
           <button
-            v-if="currentBooking && !editing"
+            v-if="currentBooking && !editing && !readOnly"
             type="button"
             class="rounded-full bg-accent-primary px-4 py-2 text-sm font-medium text-on-accent"
             @click="editing = true"
@@ -291,7 +314,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
         </fieldset>
 
         <div v-else-if="currentBooking || stopToBook" class="space-y-6">
-          <template v-if="fromToday">
+          <template v-if="fromToday && !readOnly">
             <BookingCodeCard
               v-if="!currentBooking?.confirmation_code"
               :busy="bookingStore.loading"
@@ -311,6 +334,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
                 bookingStore.getAttachments(currentBooking.id).length
               "
             />
+            <BookingFacts v-if="readOnly" :booking="currentBooking" />
 
             <section
               class="rounded-3xl border border-border bg-card p-5 shadow-sm"
@@ -320,7 +344,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
                   <h2 class="text-lg font-semibold text-ink">
                     Stops with this booking
                   </h2>
-                  <p class="text-sm text-ink-dim">
+                  <p v-if="!readOnly" class="text-sm text-ink-dim">
                     Add the stops that belong to this booking.
                   </p>
                 </div>
@@ -341,6 +365,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
                     </p>
                   </div>
                   <button
+                    v-if="!readOnly"
                     type="button"
                     class="rounded-full px-3 py-1 text-xs font-semibold text-accent-danger hover:bg-accent-danger/10"
                     @click="write(toggleItemLink(item))"
@@ -349,11 +374,11 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
                   </button>
                 </div>
                 <p v-if="linkedItems.length === 0" class="text-sm text-ink-dim">
-                  No stops yet.
+                  {{ readOnly ? 'No stop has this booking.' : 'No stops yet.' }}
                 </p>
               </div>
 
-              <div class="mt-5 space-y-2">
+              <div v-if="!readOnly" class="mt-5 space-y-2">
                 <h3
                   class="text-sm font-semibold uppercase tracking-[0.2em] text-ink-dim"
                 >
@@ -397,12 +422,12 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
             </section>
 
             <BookingFiles
-              v-if="!fromToday"
+              v-if="!fromToday && !readOnly"
               :booking-id="currentBookingId"
               :ensure-booking="ensureBooking"
             />
 
-            <div class="flex justify-end">
+            <div v-if="!readOnly" class="flex justify-end">
               <button
                 type="button"
                 class="rounded-full border border-edge bg-accent-danger/10 px-4 py-2 text-sm font-semibold text-accent-danger"

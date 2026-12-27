@@ -438,6 +438,12 @@
   fill: var(--paper-pen);
 }
 
+.today .today-map__link .today-map__kind {
+  width: var(--paper-margin);
+  height: var(--paper-margin);
+  color: var(--paper-bg);
+}
+
 .today-map__dot {
   fill: var(--paper-ink);
 }
