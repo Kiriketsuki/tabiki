@@ -331,6 +331,8 @@ function syncMap(
     map.addSource(sourceId, {
       type: 'geojson',
       data: collection,
+      // MapLibre drops a text id, so taps and colours need this property.
+      promoteId: 'pointId',
     } as never)
     map.addLayer(createLayerConfig(layerId, sourceId, visible) as never)
   } else {

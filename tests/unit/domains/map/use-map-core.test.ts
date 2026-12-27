@@ -167,4 +167,24 @@ describe('useMapCoreStore', () => {
     const { padding } = map.fitBounds.mock.calls[0][1]
     expect(map.state.padding + 2 * padding).toBeLessThan(600)
   })
+
+  it.each([
+    ['right of the trip banner', 7, 5, { left: 214, top: 56 }],
+    ['below the trip banner', 5, 7, { left: 56, top: 124 }],
+  ])('shows the stops %s when they are larger there', (...row) => {
+    const [, zoomBeside, zoomBelow, expected] = row
+    const { map, store } = fakeMap(600)
+    const cameraForBounds = vi.fn(
+      (_box: unknown, { padding }: { padding: { left: number } }) => ({
+        zoom: padding.left > 56 ? zoomBeside : zoomBelow,
+      }),
+    )
+    Object.assign(map, { cameraForBounds })
+    store.fitToCoordinates(STOPS, {
+      coveredCorner: { rightPx: 194, bottomPx: 104 },
+    })
+
+    const { padding } = map.fitBounds.mock.calls[0][1]
+    expect(padding).toMatchObject(expected)
+  })
 })
