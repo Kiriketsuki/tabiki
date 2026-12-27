@@ -11,7 +11,6 @@ import {
   PaperButton,
   PaperField,
   PaperPage,
-  PaperSheet,
   PaperTitle,
 } from '@/shared/ui/paper'
 
@@ -75,60 +74,92 @@ const openPasted = () => open(secretFromPaste(pasted.value))
 
 <template>
   <PaperPage class="open-link">
-    <PaperSheet>
-      <PaperTitle :title="title" />
+    <!-- The cover of a folded map. It says whose page this is before the trip opens. -->
+    <div class="cover">
+      <div class="cover__sheet">
+        <header>
+          <p class="cover__name tabiki-hand">Tabiki</p>
+          <p>The travel plan of your group.</p>
+        </header>
 
-      <p v-if="message" role="alert">{{ message.nextStep }}</p>
-      <p v-else-if="asksForLink">Paste the link that you got in the chat.</p>
+        <div>
+          <PaperTitle :title="title" />
+          <p v-if="message" role="alert">{{ message.nextStep }}</p>
+          <p v-else-if="asksForLink">
+            Paste the link that you got in the chat.
+          </p>
+        </div>
 
-      <form v-if="asksForLink" @submit.prevent="openPasted">
-        <PaperField
-          v-model="pasted"
-          label="Link to the trip"
-          type="text"
-          inputmode="url"
-          autocomplete="off"
-          autocapitalize="off"
-          spellcheck="false"
-          required
-        />
-        <PaperButton type="submit" kind="primary" :busy="isOpening">
-          {{ isOpening ? 'Opening…' : 'Open trip' }}
-        </PaperButton>
-      </form>
-      <PaperButton
-        v-else-if="!message || message.action === 'try-again'"
-        kind="primary"
-        :busy="isOpening"
-        @click="open(secret)"
-      >
-        {{ isOpening ? 'Opening…' : message ? 'Try again' : 'Open trip' }}
-      </PaperButton>
-    </PaperSheet>
+        <footer>
+          <form v-if="asksForLink" @submit.prevent="openPasted">
+            <PaperField
+              v-model="pasted"
+              label="Link to the trip"
+              type="text"
+              inputmode="url"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              required
+            />
+            <PaperButton type="submit" kind="primary" :busy="isOpening">
+              {{ isOpening ? 'Opening…' : 'Open trip' }}
+            </PaperButton>
+          </form>
+          <PaperButton
+            v-else-if="!message || message.action === 'try-again'"
+            kind="primary"
+            :busy="isOpening"
+            @click="open(secret)"
+          >
+            {{ isOpening ? 'Opening…' : message ? 'Try again' : 'Open trip' }}
+          </PaperButton>
+          <small v-if="!message">
+            You need no account. Tabiki saves the trip on this phone.
+          </small>
+        </footer>
+      </div>
+    </div>
   </PaperPage>
 </template>
 
 <style scoped>
-/* The title and the action stay together in the middle, where the thumb reaches. */
 .open-link :deep(main) {
   display: grid;
+  padding: var(--paper-gap);
+  padding-block-end: calc(var(--paper-gap) + var(--safe-bottom));
 }
 
-.open-link .paper-sheet {
+/* The two lines around a map also frame its cover. */
+.cover {
+  display: grid;
   inline-size: 100%;
   max-inline-size: calc(12 * var(--paper-hit));
+  margin-inline: auto;
+  padding: var(--paper-unit);
+  border: var(--paper-frame);
+}
+
+.cover__sheet {
+  display: grid;
+  grid-template-rows: auto minmax(min-content, 1fr) auto;
   gap: var(--paper-section);
-  margin-block: auto;
-  padding-block-end: calc(var(--paper-section) + var(--safe-bottom));
+  align-items: center;
+  min-inline-size: 0;
+  padding: var(--paper-margin);
+  border: var(--paper-line);
+  border-color: var(--paper-quiet);
 }
 
-/* The next step belongs to the title. */
-.paper-title + p {
-  margin-block-start: calc(-1 * var(--paper-margin));
+/* The name works as a mark, so it keeps its size when the text grows. */
+.cover__name {
+  font-size: calc(1.5 * var(--paper-hit));
+  line-height: normal;
 }
 
+.cover footer,
 form {
   display: grid;
-  gap: var(--paper-section);
+  gap: var(--paper-margin);
 }
 </style>
