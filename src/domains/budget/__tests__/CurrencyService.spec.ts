@@ -1,4 +1,5 @@
-import { afterEach, describe, it, expect, vi } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
+import { stubLocalStorage } from '@test/helpers/fake-local-storage'
 import { CurrencyService } from '../services/CurrencyService'
 import { saveLastTableTime } from '../services/last-rate-table'
 import type { ExchangeRateCacheRepository } from '../repositories/ExchangeRateCacheRepository'
@@ -128,7 +129,8 @@ describe('CurrencyService', () => {
     const hoursAgo = (hours: number): string =>
       new Date(Date.now() - hours * HOUR).toISOString()
 
-    afterEach(() => localStorage.clear())
+    beforeEach(() => stubLocalStorage())
+    afterEach(() => vi.unstubAllGlobals())
 
     it.each<[string, number | null, number[], boolean]>([
       ['no table so far', null, [], true],

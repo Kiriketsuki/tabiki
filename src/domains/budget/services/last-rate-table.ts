@@ -2,7 +2,7 @@
  * When this device got its last full table of exchange rates. It is not in the
  * database, because a backup of another device must not bring it.
  */
-export const LAST_TABLE_KEY = 'trkip:last-rate-table'
+const LAST_TABLE_KEY = 'trkip:last-rate-table'
 
 export function readLastTableTime(): string | null {
   try {

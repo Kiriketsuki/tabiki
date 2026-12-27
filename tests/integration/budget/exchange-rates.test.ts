@@ -2,13 +2,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createBudgetStore } from '@/domains/budget/stores/budget-store'
 import type { BudgetSummary } from '@/domains/budget/models/persisted'
-import { LAST_TABLE_KEY } from '@/domains/budget/services/last-rate-table'
+import { saveLastTableTime } from '@/domains/budget/services/last-rate-table'
 import { BackupRepository } from '@/domains/trip-data/repositories/BackupRepository'
 import {
   openAppDatabase,
   readSampleFiles,
   type AppDatabase,
 } from '@test/helpers/app-database'
+import { stubLocalStorage } from '@test/helpers/fake-local-storage'
 import { importService, TRIP } from '@test/helpers/full-sample-trip'
 import {
   addYenAndBudget,
@@ -20,7 +21,6 @@ import {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const service = vi.fn<typeof fetch>()
-const storage = new Map<string, string>()
 
 const answer = (table: Record<string, number>) =>
   ({ ok: true, json: () => Promise.resolve(rateRows(table)) }) as Response
@@ -53,7 +53,7 @@ describe('The budget in Singapore dollars with bookings in euros and yen', () =>
     await app.db.execute('UPDATE exchange_rate_cache SET fetched_at = ?', [
       daysAgo(days),
     ])
-    storage.set(LAST_TABLE_KEY, daysAgo(days))
+    saveLastTableTime(daysAgo(days))
   }
   /** Writes what a restore writes. The time of the last table is no part of it. */
   const restoreRate = (
@@ -73,11 +73,7 @@ describe('The budget in Singapore dollars with bookings in euros and yen', () =>
 
   beforeEach(async () => {
     app = await openAppDatabase()
-    storage.clear()
-    vi.stubGlobal('localStorage', {
-      getItem: (key: string) => storage.get(key) ?? null,
-      setItem: (key: string, value: string) => storage.set(key, value),
-    })
+    stubLocalStorage()
     vi.stubGlobal('fetch', service)
     service.mockReset().mockResolvedValue(answer(TABLE))
   })
