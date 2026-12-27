@@ -1141,6 +1141,11 @@ const handleEditSubmit = async ({
             :db="db"
             :trip-id="context.trip.id"
           />
+          <TryToday
+            v-if="activeTab === 'plan'"
+            :trip-id="context.trip.id"
+            :end-date="context.trip.end_date"
+          />
           <SheetPlanTab
             v-if="activeTab === 'plan'"
             :days="context.days"
@@ -1175,11 +1180,6 @@ const handleEditSubmit = async ({
             :spent="budgetSpent"
             :currency="displayCurrency"
             :categories="budgetCategories"
-          />
-          <TryToday
-            v-if="activeTab === 'plan'"
-            :trip-id="context.trip.id"
-            :end-date="context.trip.end_date"
           />
           <component
             :is="TripShareRow"
