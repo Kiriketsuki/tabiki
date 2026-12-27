@@ -1,8 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onMounted,
+  onUnmounted,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue'
 import { useRoute } from 'vue-router'
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
 import { savedMapOf } from '@/domains/map/services/saved-map'
+import { readShareConfig } from '@/domains/sharing/share-config'
 import { phoneTimeZone } from '@/shared/clock'
 import { isPoint } from '@/shared/point'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
@@ -36,6 +45,15 @@ import type { StopCard } from '../today-screen'
 import '../components/today.css'
 import { isFollowedTripId } from '@/domains/sharing/models/followed-trip'
 import { provideTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
+
+// The code of the sharing loads after the page, and only in a build with a server.
+const SendChangeLine = readShareConfig()
+  ? defineAsyncComponent(
+      () => import('@/domains/sharing/components/SendChangeLine.vue'),
+    )
+  : null
+const sendLine = ref<{ send(): Promise<string | undefined> }>()
+const canSend = ref(false)
 
 const { params } = useRoute()
 const slug = Array.isArray(params.slug) ? params.slug[0] : params.slug
@@ -148,6 +166,12 @@ function act(action: StopAction, stop: StopCard): void {
   else if (action === 'unskip') {
     void save(unskipChange(trip.value, stop.id), stop)
   } else open({ kind: action, stop })
+}
+
+/** The bar goes away by itself, so its answer starts the time again. */
+async function sendToGroup(): Promise<void> {
+  const answer = await sendLine.value?.send()
+  if (answer) changes.tell(answer)
 }
 
 function setFixed(stop: StopCard, isFixed: boolean): void {
@@ -268,12 +292,27 @@ function setFixed(stop: StopCard, isFixed: boolean): void {
             Undo
           </button>
         </p>
+        <component
+          :is="SendChangeLine"
+          v-if="SendChangeLine && trip"
+          ref="sendLine"
+          v-model:can-send="canSend"
+          :trip="trip"
+          :aria-live="bar ? 'off' : 'polite'"
+        />
       </div>
     </PaperSheet>
 
     <p v-if="screen.zoneNote" class="today__foot">{{ screen.zoneNote }}</p>
 
-    <ChangeBar v-if="bar" :bar="bar" :busy="busy" @undo="changes.undo()" />
+    <ChangeBar
+      v-if="bar"
+      :bar="bar"
+      :busy="busy"
+      :can-send="canSend"
+      @undo="changes.undo()"
+      @send="sendToGroup"
+    />
 
     <StopSheet
       v-if="sheet?.kind === 'stop'"
