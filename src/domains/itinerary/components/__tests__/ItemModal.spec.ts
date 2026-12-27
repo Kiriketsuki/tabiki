@@ -225,6 +225,15 @@ describe('ItemModal', () => {
     expect(mockReplaceLinkedItems).toHaveBeenCalledWith('other', ['item-1'])
   })
 
+  it('says how long a stop takes in hours and minutes', () => {
+    const text = mountModal({
+      item: makeItem({ duration: 150 }),
+      mode: 'view',
+    }).text()
+    expect(text).toContain('2 h 30 min')
+    expect(text).not.toContain('150')
+  })
+
   it('says nothing about a price of zero', () => {
     const item = makeItem({ cost: { amount: 0, currency: 'EUR' } })
     expect(mountModal({ item, mode: 'view' }).text()).not.toContain('Price')

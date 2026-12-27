@@ -8,6 +8,7 @@ import { ticketWords } from '@/domains/booking/services/ticket-words'
 import BookingCode from '@/domains/booking/components/BookingCode.vue'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
 import { mapsLink, phoneKind } from '@/domains/today/maps-link'
+import { durationText } from '@/domains/today/today-text'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { toCurrencyCode } from '@/shared/currency-options'
@@ -103,7 +104,7 @@ async function copy(id: string, code: string): Promise<void> {
       <p v-if="item.time_start || item.time_end" class="leaf__time">
         <strong>{{ item.time_start || '—' }}</strong>
         <span v-if="item.time_end">to {{ item.time_end }}</span>
-        <small v-if="item.duration">{{ item.duration }} min</small>
+        <small v-if="item.duration">{{ durationText(item.duration) }}</small>
       </p>
       <p v-if="item.location?.name">
         <span class="leaf__label">Place:</span> {{ item.location.name }}
