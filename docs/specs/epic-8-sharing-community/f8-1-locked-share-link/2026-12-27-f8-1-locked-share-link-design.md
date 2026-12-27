@@ -338,15 +338,15 @@ The export file holds the same locked text that Google has. Without a link, nobo
 
 ## Fit with the code
 
-| Part                                   | Change                                                                                                                                                             |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/domains/sharing/`                 | New domain for the lock, the shared copy, `ShareStore`, publish, open and update                                                                                   |
-| `firebase.json` and `firestore.rules`  | The three headers from `vite.config.ts`, the path `/s` and the rules                                                                                               |
-| `scripts/export-shares`                | New script for the move to another host                                                                                                                            |
-| `trip-data/services/export-service.ts` | `exportTrip` builds a `TripFolder` and then writes text. Split out the first half, so that sharing can remove fields before the text exists                        |
-| `trip-data/services/import-service.ts` | The viewer uses the same parser, checks and replace statements                                                                                                     |
-| Database                               | Two new tables: `shares` for the planner and `followed_trips` for the viewer. They have no `CASCADE` link to `trips`, because a replace deletes the trip row first |
-| Router                                 | New path `/s`. The app removes the secret from the address bar after it saves the link. A **Copy link** button gives it back                                       |
+| Part                                   | Change                                                                                                                                                                  |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/domains/sharing/`                 | New domain for the lock, the shared copy, `ShareStore`, publish, open and update                                                                                        |
+| `firebase.json` and `firestore.rules`  | The three headers from `vite.config.ts`, the path `/s` and the rules. `firebase.emulators.json` names the rules for the tests, so that no deploy sends them by accident |
+| `scripts/export-shares`                | New script for the move to another host                                                                                                                                 |
+| `trip-data/services/export-service.ts` | `exportTrip` builds a `TripFolder` and then writes text. Split out the first half, so that sharing can remove fields before the text exists                             |
+| `trip-data/services/import-service.ts` | The viewer uses the same parser, checks and replace statements                                                                                                          |
+| Database                               | Two new tables: `shares` for the planner and `followed_trips` for the viewer. They have no `CASCADE` link to `trips`, because a replace deletes the trip row first      |
+| Router                                 | New path `/s`. The app removes the secret from the address bar after it saves the link. A **Copy link** button gives it back                                            |
 
 **Ids are global.** Stops and bookings use the id from the file as the primary key, and the trip id is its slug. The planner's own trip and its shared copy then collide on one phone. The viewer app gives the slug and all these ids a prefix from the share id. It also updates the links between them.
 
@@ -357,7 +357,7 @@ A viewer cannot edit a followed trip. The check sits in the code that writes tri
 GitHub runs the Firestore and sign-in emulators on its own machine. The project name `demo-tabiki` starts with `demo-`, so the tools [reach no real project](https://firebase.google.com/docs/emulator-suite/connect_firestore). The tests need no account and no secret.
 
 ```
-firebase emulators:exec --only auth,firestore --project demo-tabiki "vitest run tests/share"
+npm run test:share
 ```
 
 - The workflow installs [Java 25](https://firebase.google.com/docs/emulator-suite/install_and_configure), which the Firestore emulator needs.
