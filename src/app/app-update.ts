@@ -1,5 +1,6 @@
 import { readonly, ref } from 'vue'
 import { never, requestLock } from '@/shared/page-away'
+import { isPhoneApp } from '@/shared/phone-app'
 
 const WINDOW = 'tabiki:window'
 const RELOADED = 'tabiki:update-reload'
@@ -146,7 +147,9 @@ async function start(canActivate: () => boolean): Promise<boolean> {
 // A late controller change may show the button. Only the first three seconds
 // before the database opens can trigger an automatic reload.
 export async function updateBeforeStartup(): Promise<boolean> {
-  if (!import.meta.env.PROD || !navigator.serviceWorker) return false
+  // The store of the phone updates a phone app.
+  if (!import.meta.env.PROD || !navigator.serviceWorker || isPhoneApp())
+    return false
   let expired = false
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<boolean>((resolve) => {

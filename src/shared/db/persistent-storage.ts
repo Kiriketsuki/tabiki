@@ -1,4 +1,5 @@
 import { logger } from '@/shared/logger'
+import { isPhoneApp } from '@/shared/phone-app'
 
 const REFUSED_KEY = 'tabiki:keep-trips-refused'
 
@@ -12,6 +13,9 @@ export const canKeepTrips = (): boolean =>
 
 /** Tells if the browser keeps the trips when the device runs low on space. */
 export async function areTripsKept(): Promise<boolean> {
+  // Nobody asks a browser inside the phone app. Step 4 of #12 moves the trips into
+  // the database of the phone.
+  if (isPhoneApp()) return true
   try {
     return (await storage()?.persisted?.()) ?? false
   } catch {

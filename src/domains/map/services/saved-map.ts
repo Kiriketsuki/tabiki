@@ -1,4 +1,5 @@
-import { requestLock } from '../../../shared/page-away'
+import { requestLock } from '@/shared/page-away'
+import { cacheKey } from '@/shared/cache-key'
 import { areTripsKept, askToKeepTrips } from '@/shared/db/persistent-storage'
 import {
   MAX_OVERVIEW_ZOOM,
@@ -36,7 +37,7 @@ export interface SavedMap {
 const MAP_PREFIX = 'tabiki:saved-map:'
 const storageKey = (trip: string) => MAP_PREFIX + trip
 const prefix = (trip: string) => 'tabiki-map-' + encodeURIComponent(trip) + ':'
-const localKey = (key: string) => new URL('/__map/' + key, location.origin).href
+const localKey = (key: string) => cacheKey('/__map/' + key)
 const positive = (value: number) => Number.isSafeInteger(value) && value > 0
 
 /** Reads only the list of the saved tiles. `restoreMap` also checks the tiles. */
