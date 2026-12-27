@@ -1,9 +1,14 @@
+import { PERSON_MOVE } from '@/domains/map/utils/person-move'
+
 export interface ZoomableMap {
   getZoom(): number
   getMinZoom(): number
   getMaxZoom(): number
   isEasing(): boolean
-  easeTo(options: { zoom: number; duration: number }): unknown
+  easeTo(
+    options: { zoom: number; duration: number },
+    eventData?: object,
+  ): unknown
   on(type: 'moveend', listener: () => void): unknown
 }
 
@@ -30,7 +35,7 @@ export function createSteppedZoom() {
       map.getMaxZoom(),
     )
     // easeTo stops the previous ease first, which fires moveend before the assignment.
-    map.easeTo({ zoom, duration })
+    map.easeTo({ zoom, duration }, PERSON_MOVE)
     pending = map.isEasing() ? { map, zoom } : null
   }
 }

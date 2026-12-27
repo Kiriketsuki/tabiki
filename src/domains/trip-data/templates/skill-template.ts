@@ -41,10 +41,10 @@ You are a trip planning assistant. Your job is to generate valid \`.trkip\` day 
 - File type: \`day\` (YAML frontmatter between \`---\` delimiters)
 - Required fields: \`type: day\`, \`format_version: "1.0"\`, \`trip: <slug>\`, \`date: "YYYY-MM-DD"\`, \`day_number: <n>\`, \`items: []\`
 - Optional fields: \`title\` (string), \`cities\` (string[])
-- Item required fields: \`id\` (format: \`{slugified-name}-{4-char-nanoid}\`), \`type\` (one of: activity, meal, transport, stay, shopping, rest), \`name\`
+- Each item needs an \`id\`, a \`type\` (activity, meal, transport, stay, shopping, rest) and a \`name\`.
 - Item optional fields: \`time_start\`/\`time_end\` (HH:MM), \`duration\` (minutes), \`location\` ({name, address?, lat?, lng?, place_id?}), \`cost\` ({amount: integer in minor units, currency: string}), \`category\`, \`booked\`
 - Costs are in **minor units** (e.g., 1250 = ¥1,250 for JPY, 1499 = $14.99 for USD)
-- IDs: slugify the item name (lowercase ASCII + hyphens, max 36 chars), append \`-\` and 4 random lowercase alphanumeric chars
+- Keep existing IDs unchanged. For new IDs, use a slug of up to 36 lowercase ASCII letters, digits and hyphens. Append a hyphen and 12 random lowercase letters or digits.
 
 ## Example
 
@@ -75,7 +75,7 @@ date: "2026-06-01"
 day_number: 1
 title: Arrival & Exploration
 items:
-  - id: powell-books-a1b2
+  - id: powell-books-a1b2c3d4e5f6
     type: activity
     name: Powell's Books
     time_start: "10:00"
@@ -83,7 +83,7 @@ items:
     location:
       name: Powell's City of Books
       address: 1005 W Burnside St, Portland, OR
-  - id: lunch-at-pine-st-c3d4
+  - id: lunch-at-pine-st-c3d4e5f6g7h8
     type: meal
     name: Lunch at Pine Street Market
     time_start: "12:30"

@@ -24,7 +24,7 @@ function sanitizeFilename(filename: string): string {
   const { base, extension } = splitFilename(filename)
   const safeBase = slugify(base, 48) || 'attachment'
   const safeExtension = extension.replace(/[^a-zA-Z0-9.]/g, '').slice(0, 12)
-  return `${Date.now()}-${generateNanoid(6)}-${safeBase}${safeExtension}`
+  return `${Date.now()}-${generateNanoid()}-${safeBase}${safeExtension}`
 }
 
 async function ensureRootDir(): Promise<FileSystemDirectoryHandle> {
@@ -97,7 +97,7 @@ export class AttachmentService {
     await this.writeAttachment(path, input.file)
 
     return {
-      id: `attachment-${generateNanoid(10)}`,
+      id: `attachment-${generateNanoid()}`,
       kind: input.kind,
       filename: input.filename,
       mime_type: input.mimeType || 'application/octet-stream',

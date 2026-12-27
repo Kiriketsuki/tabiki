@@ -1,0 +1,202 @@
+import {
+  MAX_OVERVIEW_ZOOM,
+  MAX_TILES,
+  validStop,
+  type SavedArea,
+  type Stop,
+} from './saved-area'
+import {
+  downloadTiles,
+  MAX_BYTES,
+  validTile,
+  validVersion,
+  type DownloadOptions,
+} from './tile-download'
+
+export const STYLE_VERSION = 1
+export interface SavedMap {
+  readonly trip: string
+  readonly cache: string
+  readonly persistent: boolean
+  readonly stops: readonly Stop[]
+  readonly tiles: readonly string[]
+  readonly lengths: readonly number[]
+  readonly maxZoom: 13 | 14
+  readonly overviewZoom: number
+  readonly styleVersion: number
+  readonly version: string
+  readonly storageBytes: number
+  readonly downloadBytes: number
+  readonly metadataBytes: number | null
+  readonly savedAt: string
+}
+
+const storageKey = (trip: string) => 'tabiki:saved-map:' + trip
+const prefix = (trip: string) => 'tabiki-map-' + encodeURIComponent(trip) + ':'
+const localKey = (key: string) => new URL('/__map/' + key, location.origin).href
+const positive = (value: number) => Number.isSafeInteger(value) && value > 0
+
+function current(trip: string): SavedMap | null {
+  const data = localStorage.getItem(storageKey(trip))
+  if (!data) return null
+  try {
+    const map = JSON.parse(data) as SavedMap
+    if (
+      map.trip !== trip ||
+      typeof map.persistent !== 'boolean' ||
+      map.styleVersion !== STYLE_VERSION ||
+      !validVersion(map.version) ||
+      typeof map.cache !== 'string' ||
+      !map.cache.startsWith(prefix(trip)) ||
+      !/^[a-f0-9-]{36}$/.test(map.cache.slice(prefix(trip).length)) ||
+      !Array.isArray(map.stops) ||
+      !map.stops.every(validStop) ||
+      !Array.isArray(map.tiles) ||
+      !map.tiles.length ||
+      map.tiles.length > MAX_TILES ||
+      !map.tiles.every(validTile) ||
+      new Set(map.tiles).size !== map.tiles.length ||
+      !Array.isArray(map.lengths) ||
+      map.lengths.length !== map.tiles.length ||
+      !map.lengths.every((size) => size === 0 || positive(size)) ||
+      map.lengths.reduce((a, b) => a + b, 0) !== map.storageBytes ||
+      !positive(map.downloadBytes) ||
+      map.downloadBytes > MAX_BYTES ||
+      !(map.metadataBytes === null || positive(map.metadataBytes)) ||
+      ![13, 14].includes(map.maxZoom) ||
+      !Number.isInteger(map.overviewZoom) ||
+      map.overviewZoom < 0 ||
+      map.overviewZoom > MAX_OVERVIEW_ZOOM ||
+      !Number.isFinite(Date.parse(map.savedAt))
+    )
+      return null
+    return map
+  } catch {
+    return null
+  }
+}
+
+async function match(cache: Cache, key: string, size: number) {
+  const response = await cache.match(localKey(key))
+  return response?.status === 200 &&
+    response.headers.get('Content-Length') === String(size)
+    ? response
+    : null
+}
+
+async function read(cache: Cache, key: string, size: number) {
+  const response = await match(cache, key, size)
+  if (!response) return null
+  const data = await response.arrayBuffer()
+  return data.byteLength === size ? data : null
+}
+
+export async function readTile(map: SavedMap, key: string) {
+  const index = map.tiles.indexOf(key)
+  if (index < 0 || !(await caches.has(map.cache))) return null
+  return read(await caches.open(map.cache), key, map.lengths[index])
+}
+
+async function complete(
+  map: SavedMap,
+  check: 'headers' | 'bodies',
+  signal?: AbortSignal,
+) {
+  if (!(await caches.has(map.cache))) return false
+  const cache = await caches.open(map.cache)
+  for (const [index, key] of map.tiles.entries()) {
+    signal?.throwIfAborted()
+    const verify = check === 'headers' ? match : read
+    if (!(await verify(cache, key, map.lengths[index]))) return false
+  }
+  return caches.has(map.cache)
+}
+
+export async function restoreMap(trip: string) {
+  try {
+    const map = current(trip)
+    return map &&
+      (await complete(map, 'headers')) &&
+      current(trip)?.cache === map.cache
+      ? map
+      : null
+  } catch {
+    return null
+  }
+}
+
+async function checkSpace(bytes: number) {
+  const storage = navigator.storage
+  const persistent =
+    (await storage?.persisted?.().catch(() => false)) ||
+    (await storage?.persist?.().catch(() => false)) ||
+    false
+  const { quota, usage } =
+    (await storage?.estimate?.().catch(() => undefined)) ?? {}
+  if (quota !== undefined && usage !== undefined && quota - usage < bytes)
+    throw new DOMException(
+      'Remove a saved map to free space.',
+      'QuotaExceededError',
+    )
+  return persistent
+}
+
+export async function saveMap(
+  trip: string,
+  area: SavedArea,
+  options: DownloadOptions = {},
+): Promise<SavedMap> {
+  options.signal?.throwIfAborted()
+  if (!globalThis.caches) throw new Error('This browser cannot save maps.')
+  // A page can close before its save reaches the manifest switch.
+  for (const name of await caches.keys()) {
+    if (name.startsWith(prefix(trip)) && name !== current(trip)?.cache)
+      await caches.delete(name)
+  }
+  const persistent = await checkSpace(area.storageBytes)
+  const previous = current(trip)
+  const name = prefix(trip) + crypto.randomUUID()
+  const cache = await caches.open(name)
+  const tiles = [...area.tiles]
+  const lengths = new Map<string, number>()
+  try {
+    const stats = await downloadTiles(
+      tiles,
+      async (key, data) => {
+        await cache.put(
+          localKey(key),
+          new Response(data, {
+            headers: { 'Content-Length': String(data.byteLength) },
+          }),
+        )
+        lengths.set(key, data.byteLength)
+      },
+      options,
+    )
+    const map: SavedMap = {
+      trip,
+      cache: name,
+      persistent,
+      tiles,
+      stops: area.stops,
+      maxZoom: area.maxZoom,
+      overviewZoom: area.overviewZoom,
+      lengths: tiles.map((key) => lengths.get(key)!),
+      ...stats,
+      styleVersion: STYLE_VERSION,
+      savedAt: new Date().toISOString(),
+    }
+    if (!(await complete(map, 'bodies', options.signal)))
+      throw new Error('The saved map lacks a tile.')
+    options.signal?.throwIfAborted()
+    if (previous?.cache !== current(trip)?.cache)
+      throw new Error('The saved map changed during the download.')
+    localStorage.setItem(storageKey(trip), JSON.stringify(map))
+    // After the switch a cleanup failure must never discard the active copy.
+    if (previous) await caches.delete(previous.cache).catch(() => false)
+    return map
+  } catch (error) {
+    await caches.delete(name).catch(() => false)
+    throw error
+  }
+}
