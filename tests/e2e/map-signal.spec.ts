@@ -45,7 +45,11 @@ async function open(
     if (path === '/source')
       return route.fulfill({
         headers,
-        json: { tiles: [root + 'streets/{z}/{x}/{y}.pbf'] },
+        json: {
+          tiles: [root + 'streets/{z}/{x}/{y}.pbf'],
+          attribution:
+            '<a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        },
       })
     requests.styles++
     if (failure === 'style' && requests.styles === 1) {
@@ -95,6 +99,29 @@ function currentMap(page: Page, layer: string) {
   ) as Promise<JSHandle<MapLibreMap>>
 }
 
+test('the map credits stay in reach above the plan and on the trips page', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await open(page, 'tile')
+  const credits = page.locator('.maplibregl-ctrl-attrib')
+  async function checkCredits() {
+    await expect(
+      credits.getByRole('link', { name: 'OpenStreetMap' }),
+    ).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright')
+    for (const name of ['OpenFreeMap', 'OpenMapTiles', 'OpenStreetMap']) {
+      const link = credits.getByRole('link', { name })
+      await expect(link).toBeInViewport({ ratio: 1 })
+      await link.click({ trial: true })
+    }
+  }
+  await checkCredits()
+  await page.getByRole('slider').press('ArrowDown')
+  await checkCredits()
+  await page.goto('/')
+  await checkCredits()
+})
+
 for (const failure of ['tile', 'sprite'] as const) {
   test(
     'keeps the live map after a failed ' + failure + ' and a loss of signal',
@@ -140,6 +167,7 @@ for (const failure of ['style', 'source'] as const) {
       test.setTimeout(60000)
       const requests = await open(page, failure)
       const paper = await currentMap(page, 'paper')
+      await expect(page.locator('.maplibregl-ctrl-attrib')).toHaveCount(0)
       await expect(page.getByTestId('destination-marker').first()).toBeVisible()
       await context.setOffline(true)
       await page.waitForFunction(() => !navigator.onLine)
