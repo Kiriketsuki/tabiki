@@ -94,7 +94,7 @@ export const STEPS: readonly Step[] = [
     },
   },
   {
-    name: 'Answer the question about the data',
+    name: 'Answer the question at the start',
     run: (_page, phone) => phone.allowData(),
   },
   {
@@ -123,6 +123,10 @@ export const STEPS: readonly Step[] = [
       const time = await page.timeTap(control('Import'), FIRST_DAY)
       return { 'from the tap to the first day': seconds(time) }
     },
+  },
+  {
+    name: 'Answer the question after the import',
+    run: (_page, phone) => phone.allowData(),
   },
   {
     name: 'See the map',

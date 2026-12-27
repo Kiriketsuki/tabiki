@@ -1,5 +1,4 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
-import { lookup } from 'node:dns/promises'
 import { writeFileSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
 import type { Page } from './page.ts'
@@ -10,7 +9,6 @@ import { WebDriver } from './webdriver.ts'
 const DRIVER_PORT = 4444
 const DRIVER_START_LIMIT = 20_000
 const FIREFOX = 'org.mozilla.firefox'
-const MAP_HOSTS = ['tiles.openfreemap.org']
 /** A broken emulator answers never, and the run must still end. */
 const COMMAND_LIMIT = 60_000
 const BIG_ANSWER = 64 * 1024 * 1024
@@ -28,7 +26,7 @@ export interface Phone {
   picture(name: string): void
   cutSignal(): Promise<void>
   restoreSignal(): Promise<void>
-  /** Answers the question of the browser about the data, if it asks one. */
+  /** Lets the browser keep the data, if it asks. */
   allowData(): Promise<Facts>
   /** Opens the menu of the browser and looks for the way to the home screen. */
   showMenu(): Promise<Facts>
@@ -42,27 +40,23 @@ const shell = (command: string, ...args: readonly string[]): Buffer =>
     timeout: COMMAND_LIMIT,
   })
 
-function onSimulator(script: string): string {
-  const text = `tell application "System Events" to tell process "Simulator"
-    ${script}
-  end tell`
-  return execFileSync('osascript', ['-e', text], { timeout: 90_000 })
-    .toString()
-    .trim()
-}
-
-const shellWithInput = (
-  input: string,
-  command: string,
-  ...args: readonly string[]
-): Buffer => execFileSync(command, args, { input })
-
 async function startDriver(
   command: string,
   args: readonly string[],
   capabilities: Readonly<Record<string, unknown>>,
 ): Promise<[ChildProcess, WebDriver]> {
   const process = spawn(command, args, { stdio: 'inherit' })
+  try {
+    return [process, await connect(capabilities)]
+  } catch (error) {
+    process.kill()
+    throw error
+  }
+}
+
+async function connect(
+  capabilities: Readonly<Record<string, unknown>>,
+): Promise<WebDriver> {
   const address = `http://127.0.0.1:${DRIVER_PORT}`
   const end = Date.now() + DRIVER_START_LIMIT
   while (Date.now() < end) {
@@ -70,10 +64,10 @@ async function startDriver(
       () => true,
       () => false,
     )
-    if (isUp) return [process, await WebDriver.start(address, capabilities)]
+    if (isUp) return WebDriver.start(address, capabilities)
     await wait(250)
   }
-  throw new Error(`${command} does not answer.`)
+  throw new Error('The driver of the browser does not answer.')
 }
 
 /** Firefox for Android in an emulator. */
@@ -137,7 +131,12 @@ export class AndroidPhone implements Phone {
   }
 
   async allowData(): Promise<Facts> {
-    const isAsked = await this.#tapOnScreen(/^Allow$/)
+    const question = this.#textsOnScreen()
+    const isAsked = /store data/.test(question)
+    if (isAsked) {
+      this.picture('data-question')
+      await this.#tapOnScreen(/^Allow$/)
+    }
     return { 'the browser asks': isAsked }
   }
 
@@ -217,147 +216,5 @@ export class AndroidPhone implements Phone {
       return true
     }
     return false
-  }
-}
-
-/** Safari in the simulator of Xcode. */
-export class IPhone implements Phone {
-  readonly name = 'Safari on iPhone'
-  readonly site: Site
-  readonly #id: string
-  #driver?: ChildProcess
-
-  constructor(site: Site, id: string) {
-    this.site = site
-    this.#id = id
-  }
-
-  async start(): Promise<WebDriver> {
-    // A tip of iOS lies on top of the page and takes the taps.
-    for (const domain of ['com.apple.mobilesafari', '-g']) {
-      const setting = 'com.apple.TipKit.HideAllTips'
-      this.#simctl(
-        'spawn',
-        'defaults',
-        'write',
-        domain,
-        setting,
-        '-bool',
-        'YES',
-      )
-    }
-    const [process, page] = await startDriver(
-      'safaridriver',
-      ['-p', String(DRIVER_PORT)],
-      {
-        browserName: 'safari',
-        platformName: 'iOS',
-        'safari:useSimulator': true,
-        'safari:deviceUDID': this.#id,
-      },
-    )
-    this.#driver = process
-    return page
-  }
-
-  stop(): void {
-    this.#driver?.kill()
-  }
-
-  picture(name: string): void {
-    shell('xcrun', 'simctl', 'io', this.#id, 'screenshot', pictureFile(name))
-  }
-
-  /**
-   * The simulator uses the network of the Mac and has no flight mode. The Mac
-   * refuses each connection to these hosts, and the run itself stays online.
-   */
-  async cutSignal(): Promise<void> {
-    this.site.close()
-    const hosts = [new URL(this.site.address).hostname, ...MAP_HOSTS]
-    const found = await Promise.all(
-      hosts
-        .filter((host) => host !== 'localhost')
-        .map((host) => lookup(host, { all: true })),
-    )
-    const addresses = found.flat().map(({ address }) => address)
-    shellWithInput(
-      `block return out quick to { ${addresses.join(' ')} }\n`,
-      'sudo',
-      'pfctl',
-      '-E',
-      '-f',
-      '-',
-    )
-  }
-
-  async restoreSignal(): Promise<void> {
-    await this.site.open()
-    shell('sudo', 'pfctl', '-d')
-  }
-
-  allowData(): Promise<Facts> {
-    return Promise.resolve({ 'the browser asks': false })
-  }
-
-  async takeBackup(page: Page): Promise<Facts> {
-    // Safari asks a question or shows its share sheet. The picture shows which.
-    await wait(5000)
-    return {
-      result: await page.driver.run(
-        () =>
-          document.querySelector('#backup-title ~ [role=status]')
-            ?.textContent ?? 'Safari waits for an answer of the person.',
-      ),
-    }
-  }
-
-  /** A person cannot tap while the driver holds Safari, so this starts it again. */
-  async showMenu(): Promise<Facts> {
-    this.stop()
-    this.#simctl('terminate', 'com.apple.mobilesafari')
-    shell('open', '-a', 'Simulator', '--args', '-CurrentDeviceUDID', this.#id)
-    this.#simctl('openurl', this.site.address)
-    await wait(20_000)
-    this.picture('menu-1')
-    const first = this.#textsOnScreen()
-    console.log(first)
-    const steps: string[] = []
-    for (const [index, name] of ['More', 'Share', 'View More'].entries()) {
-      steps.push(`${name}: ${this.#tapOnScreen(name)}`)
-      await wait(4000)
-      this.picture(`menu-${index + 2}`)
-      console.log(name, this.#textsOnScreen())
-    }
-    return { taps: steps.join(', ') }
-  }
-
-  #simctl(command: string, ...args: readonly string[]): void {
-    shell('xcrun', 'simctl', command, this.#id, ...args)
-  }
-
-  /** The Simulator app gives the controls of the iPhone to the Mac by name. */
-  #textsOnScreen(): string {
-    return onSimulator(`
-      set found to ""
-      repeat with part in (entire contents of window 1)
-        try
-          set found to found & (role of part) & ":" & (description of part) & " / "
-        end try
-      end repeat
-      return found`)
-  }
-
-  #tapOnScreen(name: string): string {
-    return onSimulator(`
-      repeat with part in (entire contents of window 1)
-        try
-          if description of part is "${name}" or name of part is "${name}" then
-            click part
-            return "yes"
-          end if
-        end try
-      end repeat
-      return "no"`)
   }
 }

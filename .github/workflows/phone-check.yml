@@ -9,11 +9,6 @@ on:
       branch:
         description: A branch of this repository. Leave it empty for the live site.
         type: string
-      phone:
-        description: The phone
-        type: choice
-        options: [both, android, iphone]
-        default: both
   push:
     branches:
       - task/219-check-tabiki-on-a-virtual-iphone-and-android-phone
@@ -28,9 +23,6 @@ env:
 jobs:
   android:
     name: Firefox on Android
-    if: inputs.phone != 'iphone'
-    env:
-      BRANCH: ${{ inputs.branch }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -80,72 +72,12 @@ jobs:
             adb shell cmd uimode night yes
             adb install -r "$RUNNER_TEMP/firefox.apk"
             adb reverse tcp:4173 tcp:4173
-            node tests/phone/run.ts android "${BRANCH:+app}"
+            node tests/phone/run.ts "${BRANCH:+app}"
 
       - name: Keep the pictures
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android
-          path: phone-check
-          retention-days: 14
-
-  iphone:
-    name: Safari on iPhone
-    if: inputs.phone != 'android' && github.event_name != 'push'
-    strategy:
-      fail-fast: false
-      matrix:
-        mac: [macos-26, macos-26-intel, macos-15]
-    runs-on: ${{ matrix.mac }}
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Get the branch
-        if: env.BRANCH
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: refs/heads/${{ env.BRANCH }}
-          path: app
-          persist-credentials: false
-
-      - name: Build the branch
-        if: env.BRANCH
-        working-directory: app
-        run: npm ci && npx vite build
-
-      - name: TEMPORARY two versions
-        run: |
-          for pair in "old main" "new bug/185-a-trip-opens-slowly-in-safari-s-engine" "bar bug/206-bug-empty-strip-below-the-tabs-on-android"; do
-            read -r dir ref <<< "$pair"
-            git clone -q --depth 1 -b "$ref" https://github.com/Kiriketsuki/tabiki "$dir"
-            (cd "$dir" && git log -1 --format='%h %s' && npm ci --no-audit --no-fund --silent && npx vite build --logLevel error)
-          done
-
-      - name: Start the iPhone
-        run: |
-          udid=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries | sort_by(.key) | reverse[] | select(.key | contains("iOS")) | .value[] | select(.name == "iPhone 17")][0].udid')
-          echo "UDID=$udid" >> "$GITHUB_ENV"
-          xcrun simctl bootstatus "$udid" -b > /dev/null
-          xcrun simctl ui "$udid" appearance dark
-
-      - name: Walk through Tabiki
-        run: |
-          sudo safaridriver --enable
-          (while sleep 15; do date; find ~/Library/Developer/CoreSimulator/Devices/"$UDID"/data /private/var/folders -iname 'IndexedDB*' -newer firebase.json 2>/dev/null | head -20; done) > storage.txt &
-          for dir in old new bar old new; do
-            n=$((n+1))
-            PHONE_CHECK_OUT="phone-check/$n-$dir" node tests/phone/run.ts iphone "$dir" || true
-          done
-          sort -u storage.txt | grep -v UTC || true
-
-      - name: Keep the pictures
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: iphone-${{ matrix.mac }}
           path: phone-check
           retention-days: 14

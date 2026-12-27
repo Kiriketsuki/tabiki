@@ -1,6 +1,6 @@
 import { setTimeout as wait } from 'node:timers/promises'
 
-/** A small WebDriver client. geckodriver and safaridriver speak the same protocol. */
+/** A small client for the WebDriver protocol, which geckodriver speaks. */
 
 interface Session {
   readonly sessionId: string
