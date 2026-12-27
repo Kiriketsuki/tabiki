@@ -80,7 +80,7 @@ The browser does not send the part after `#` to a server. It is not in the [requ
 
 The app uses AES-256-GCM from the browser's own Web Crypto. It adds no crypto library.
 
-- The app zips the trip text and then locks it. Each lock gets a new random 12-byte nonce, which goes in front of the locked bytes.
+- The app zips the trip text and then locks it. Each lock gets a new random 12-byte nonce. One byte with the format version and the nonce go in front of the locked bytes.
 - The lock also covers a label with the format version, the share id and the version number. The label names no host.
 - If the server changes or swaps the bytes, the unlock fails. The app then keeps the last good copy.
 
