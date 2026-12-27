@@ -62,6 +62,7 @@ test('draws saved tiles offline and loads only missing detail online', async ({
   await context.setOffline(true)
   await page.evaluate('fixture.start()')
   await page.waitForFunction('fixture.ready()', undefined, { timeout: 30000 })
+  expect(await page.evaluate('fixture.stopsInView()')).toBe(true)
   const view = (lng: number, lat: number, zoom: number) =>
     page.evaluate<
       Awaited<ReturnType<typeof import('./saved-map-fixture').view>>

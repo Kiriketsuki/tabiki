@@ -64,6 +64,11 @@ export function start() {
       return () =>
         h(MapCanvas, {
           tripKey: trip,
+          fitCoordinates: [
+            [rossio.lng, rossio.lat],
+            [airport.lng, airport.lat],
+          ],
+          bottomInsetPx: 120,
           onReady: (value: MapLibreMap) => {
             instance = value
             map.value = value
@@ -74,7 +79,15 @@ export function start() {
   createApp(component).use(createPinia()).mount('#app')
 }
 export function ready() {
-  return !!instance
+  return !!instance && !instance.isMoving()
+}
+export function stopsInView() {
+  return (
+    [rossio, airport].every(({ lng, lat }) => {
+      const { x, y } = instance.project([lng, lat])
+      return x > 0 && x < 390 && y > 0 && y < 680
+    }) && instance.getPadding().bottom === 120
+  )
 }
 export async function view(lng: number, lat: number, zoom: number) {
   instance.jumpTo({ center: [lng, lat], zoom })
