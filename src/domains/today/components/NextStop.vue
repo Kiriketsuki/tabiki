@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import type { StopCard } from '../today-screen'
 import BookingLine from './BookingLine.vue'
 import MapsButton from './MapsButton.vue'
+import StopActions from './StopActions.vue'
+import type { StopAction } from './StopActions.vue'
 
 defineProps<{
   label?: string
@@ -9,8 +12,15 @@ defineProps<{
   slug: string
   /** Missing on a day without notes. */
   notesTitle?: string
+  busy: boolean
+  /** On a day with no plan, the first need is a stop for today. */
+  offersToAdd: boolean
 }>()
-const emit = defineEmits<{ openNotes: [] }>()
+const emit = defineEmits<{
+  openNotes: []
+  add: []
+  act: [action: StopAction]
+}>()
 </script>
 
 <template>
@@ -44,6 +54,22 @@ const emit = defineEmits<{ openNotes: [] }>()
       >
         Open the booking
       </RouterLink>
+      <button
+        v-if="offersToAdd"
+        type="button"
+        class="today-button today-button--wide"
+        aria-haspopup="dialog"
+        @click="emit('add')"
+      >
+        <FieldIcon name="add" />
+        Add a stop today
+      </button>
+      <StopActions
+        v-else-if="stop.hasItem"
+        :stop="stop"
+        :busy="busy"
+        @act="emit('act', $event)"
+      />
       <button
         v-if="notesTitle"
         type="button"

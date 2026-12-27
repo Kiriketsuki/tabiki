@@ -5,9 +5,23 @@ import {
   readMap,
   readTags,
 } from '@/domains/trip-data/mappers/readable-blocks'
+import { hasUnreadableBudget } from '@/domains/budget/mappers/booking-budget'
 import { describeDuplicate, findDuplicateIds } from './duplicate-ids'
 
-export function validateForImport(folder: TripFolder): ImportValidation {
+interface ImportTarget {
+  /**
+   * A new trip can hold two days with one date, because older versions made such
+   * trips. A merge matches days by date, so it cannot take them.
+   */
+  readonly isNewTrip?: boolean
+}
+
+const sameDate = (date: string): string => `Two days have the date ${date}.`
+
+export function validateForImport(
+  folder: TripFolder,
+  { isNewTrip = false }: ImportTarget = {},
+): ImportValidation {
   const errors: ValidationIssue[] = []
   const warnings: ValidationIssue[] = []
 
@@ -24,34 +38,40 @@ export function validateForImport(folder: TripFolder): ImportValidation {
   }
 
   for (const date of duplicateDates) {
+    if (isNewTrip) {
+      warnings.push({
+        code: 'DOUBLE_DATE',
+        severity: 'warning',
+        field: 'days',
+        message: sameDate(date),
+      })
+      continue
+    }
     errors.push({
       code: 'DUPLICATE_ID',
       severity: 'error',
       field: 'days',
-      message: `Duplicate date: ${date}`,
+      message: sameDate(date),
     })
   }
 
   // Check 2: Duplicate item IDs across days
-  const itemIdToDayDate = new Map<string, string>()
-  const duplicateItemIds = new Set<string>()
+  const stopsById = new Map<string, readonly string[]>()
 
   for (const day of folder.days) {
     for (const item of day.items) {
-      if (itemIdToDayDate.has(item.id)) {
-        duplicateItemIds.add(item.id)
-      } else {
-        itemIdToDayDate.set(item.id, day.date)
-      }
+      const stop = `${item.name} (${day.date})`
+      stopsById.set(item.id, [...(stopsById.get(item.id) ?? []), stop])
     }
   }
 
-  for (const id of duplicateItemIds) {
+  for (const stops of stopsById.values()) {
+    if (stops.length < 2) continue
     errors.push({
       code: 'DUPLICATE_ID',
       severity: 'error',
       field: 'items',
-      message: `Duplicate item ID across days: ${id}`,
+      message: `${stops.length === 2 ? 'Two' : stops.length} stops have the same id: ${stops.join(', ')}.`,
     })
   }
 
@@ -77,7 +97,7 @@ export function validateForImport(folder: TripFolder): ImportValidation {
         code: 'ORPHAN_DAY',
         severity: 'error',
         field: day.date,
-        message: `Day references trip "${day.trip}" but folder trip slug is "${tripSlug}"`,
+        message: `The day ${day.date} belongs to another trip.`,
       })
     }
   }
@@ -91,29 +111,32 @@ export function validateForImport(folder: TripFolder): ImportValidation {
         code: 'DATE_OUT_OF_RANGE',
         severity: 'warning',
         field: day.date,
-        message: `Day date ${day.date} is outside trip range ${start_date} to ${end_date}`,
+        message: `The day ${day.date} is before or after the trip.`,
       })
     }
   }
 
   // Check 5: Bookings that name a stop that is not in the file (warning only)
   for (const booking of folder.trip.bookings ?? []) {
-    const unknown = (booking.item_ids ?? []).filter(
-      (id) => !itemIdToDayDate.has(id),
-    )
+    const unknown = (booking.item_ids ?? []).filter((id) => !stopsById.has(id))
     if (unknown.length > 0) {
       warnings.push({
         code: 'UNKNOWN_ITEM',
         severity: 'warning',
         field: 'bookings',
-        message: `Booking "${booking.name}" belongs to a stop that is not in the file: ${unknown.join(', ')}`,
+        message: `The booking "${booking.name}" belongs to a stop that is not in the file.`,
       })
     }
   }
 
   // Check 6: Entries of the budget and the map that the import leaves out
   const skippedEntries = [
-    { field: 'budget', skipped: readBudget(folder.trip.budget).skipped },
+    {
+      field: 'budget',
+      skipped:
+        readBudget(folder.trip.budget).skipped +
+        (folder.trip.bookings ?? []).filter(hasUnreadableBudget).length,
+    },
     { field: 'map', skipped: readMap(folder.trip.map).skipped },
     {
       field: 'tags',
@@ -127,7 +150,7 @@ export function validateForImport(folder: TripFolder): ImportValidation {
         code: 'UNREADABLE_ENTRY',
         severity: 'warning',
         field,
-        message: `The import leaves out ${skipped} unreadable entries of "${field}"`,
+        message: `Tabiki left out ${skipped} ${skipped === 1 ? 'entry' : 'entries'} of the ${field} that it cannot read.`,
       })
     }
   }

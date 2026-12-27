@@ -1,12 +1,18 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { ref, watch } from 'vue'
+import { defineAsyncComponent, h, ref, watch, onUnmounted } from 'vue'
+import AttachmentPreview from './AttachmentPreview.vue'
+import { downloadBlob } from '@/shared/download'
 import { Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
 import type { PersistedBookingAttachment } from '@/domains/booking/models/persisted'
-import { AttachmentService } from '@/domains/booking/services/AttachmentService'
+import {
+  AttachmentService,
+  isPdf,
+} from '@/domains/booking/services/AttachmentService'
 
 const props = defineProps<{
   attachments: readonly PersistedBookingAttachment[]
+  ticketStatus?: Record<string, string>
 }>()
 
 const emit = defineEmits<{
@@ -14,40 +20,65 @@ const emit = defineEmits<{
 }>()
 
 const attachmentService = new AttachmentService()
-const previewUrls = ref<Record<string, string>>({})
+const PdfTicket = defineAsyncComponent({
+  loader: () => import('./PdfTicket.vue'),
+  errorComponent: () =>
+    h(
+      'p',
+      { role: 'alert' },
+      'Tabiki could not load the PDF viewer. Download the file to open it.',
+    ),
+})
+const opened = ref<{ filename: string; url?: string; pdf?: Blob }>()
+const loading = ref(false)
+const failed = ref<string>()
+let generation = 0
 
-const opened = ref<PersistedBookingAttachment>()
+function close() {
+  if (opened.value?.url) attachmentService.revokeObjectUrl(opened.value.url)
+  opened.value = undefined
+}
 
-watch(
-  () => props.attachments,
-  async (attachments, _, onCleanup) => {
-    let active = true
-    opened.value = undefined
-    previewUrls.value = {}
-    onCleanup(() => {
-      active = false
-      for (const url of Object.values(previewUrls.value)) {
-        URL.revokeObjectURL(url)
+function reset() {
+  generation++
+  close()
+  failed.value = undefined
+  loading.value = false
+}
+
+watch(() => props.attachments, reset)
+onUnmounted(reset)
+
+function action(attachment: PersistedBookingAttachment) {
+  return isPdf(attachment) || attachment.mime_type.startsWith('image/')
+    ? 'Open'
+    : 'Download'
+}
+
+async function open(attachment: PersistedBookingAttachment) {
+  if (loading.value) return
+  const current = generation
+  failed.value = undefined
+  loading.value = true
+  try {
+    const blob = await attachmentService.readAttachment(attachment.file_path)
+    if (current !== generation) return
+    if (isPdf(attachment)) {
+      opened.value = { filename: attachment.filename, pdf: blob }
+    } else if (attachment.mime_type.startsWith('image/')) {
+      opened.value = {
+        filename: attachment.filename,
+        url: URL.createObjectURL(blob),
       }
-    })
-    for (const attachment of attachments) {
-      try {
-        const url = await attachmentService.createObjectUrl(
-          attachment.file_path,
-        )
-        if (!active) {
-          URL.revokeObjectURL(url)
-          return
-        }
-        previewUrls.value[attachment.id] = url
-      } catch {
-        if (!active) return
-        previewUrls.value[attachment.id] = ''
-      }
+    } else {
+      downloadBlob(blob, attachment.filename)
     }
-  },
-  { immediate: true },
-)
+  } catch {
+    if (current === generation) failed.value = attachment.id
+  } finally {
+    if (current === generation) loading.value = false
+  }
+}
 </script>
 
 <template>
@@ -60,18 +91,12 @@ watch(
       <div
         class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-bg text-ink-dim"
       >
-        <img
-          v-if="attachment.kind === 'photo' && previewUrls[attachment.id]"
-          :src="previewUrls[attachment.id]"
-          :alt="attachment.filename"
-          class="h-full w-full object-cover"
+        <AttachmentPreview
+          v-if="attachment.kind === 'photo'"
+          :path="attachment.thumbnail_path || attachment.file_path"
+          :filename="attachment.filename"
         />
-        <span v-else class="text-xs font-semibold uppercase">
-          <FieldIcon
-            :name="attachment.kind === 'photo' ? 'cover' : 'attachment'"
-          />
-          {{ attachment.kind }}
-        </span>
+        <FieldIcon v-else name="attachment" />
       </div>
 
       <div class="min-w-28 flex-1">
@@ -81,35 +106,32 @@ watch(
         <p class="text-xs text-ink-dim">
           {{ attachment.mime_type }} · {{ attachment.size_bytes }} bytes
         </p>
+        <p
+          v-if="ticketStatus?.[attachment.id]"
+          role="status"
+          class="text-xs text-ink"
+        >
+          {{ ticketStatus[attachment.id] }}
+        </p>
       </div>
 
       <div class="flex gap-2">
         <span
-          v-if="previewUrls[attachment.id] === ''"
+          v-if="failed === attachment.id"
+          role="alert"
           class="text-sm text-accent-danger"
         >
           File unavailable
         </span>
         <button
-          v-else-if="
-            previewUrls[attachment.id] &&
-            attachment.mime_type.startsWith('image/')
-          "
           type="button"
-          :aria-label="`Open ${attachment.filename}`"
+          :disabled="loading"
+          :aria-label="`${action(attachment)} ${attachment.filename}`"
           class="min-h-11 rounded-lg border border-edge px-3 py-2 text-sm text-ink"
-          @click="opened = attachment"
+          @click="open(attachment)"
         >
-          Open
+          {{ action(attachment) }}
         </button>
-        <a
-          v-else-if="previewUrls[attachment.id]"
-          :href="previewUrls[attachment.id]"
-          :download="attachment.filename"
-          :aria-label="`Download ${attachment.filename}`"
-          class="inline-flex min-h-11 items-center rounded-lg border border-edge px-3 text-sm text-ink"
-          >Download</a
-        >
         <button
           type="button"
           class="min-h-11 rounded-lg border border-edge px-3 py-2 text-sm text-accent-danger"
@@ -120,26 +142,44 @@ watch(
       </div>
     </div>
 
-    <Dialog :open="!!opened" class="relative z-50" @close="opened = undefined">
-      <div class="fixed inset-0 flex items-center justify-center bg-scrim p-4">
+    <Dialog :open="!!opened" class="relative z-50" @close="close">
+      <div
+        class="fixed inset-0 flex items-center justify-center bg-scrim"
+        :class="{ 'p-4': !opened?.pdf }"
+      >
         <DialogPanel
           v-if="opened"
-          class="w-full max-w-2xl rounded-xl bg-card p-4"
+          class="w-full bg-card"
+          :class="
+            opened.pdf
+              ? 'flex h-dvh flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]'
+              : 'max-w-2xl rounded-xl p-4'
+          "
         >
-          <div class="flex items-center justify-between gap-3">
+          <div
+            class="flex items-center justify-between gap-3"
+            :class="{ 'pl-3': opened.pdf }"
+          >
             <DialogTitle class="truncate font-medium text-ink">{{
               opened.filename
             }}</DialogTitle>
             <button
+              v-if="opened.pdf"
               type="button"
-              class="min-h-11 px-3 text-ink"
-              @click="opened = undefined"
+              class="ml-auto min-h-11 px-1 text-ink"
+              :aria-label="`Download ${opened.filename}`"
+              @click="downloadBlob(opened.pdf, opened.filename)"
             >
+              Download
+            </button>
+            <button type="button" class="min-h-11 px-3 text-ink" @click="close">
               Close
             </button>
           </div>
+          <PdfTicket v-if="opened.pdf" :file="opened.pdf" />
           <img
-            :src="previewUrls[opened.id]"
+            v-else
+            :src="opened.url"
             :alt="opened.filename"
             class="mx-auto max-h-[70dvh] object-contain"
           />

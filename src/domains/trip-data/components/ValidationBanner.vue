@@ -18,13 +18,13 @@ const state = computed<'success' | 'warning' | 'error'>(() => {
 })
 
 const summary = computed(() => {
-  if (state.value === 'success') return 'All valid'
+  if (state.value === 'success') return 'Everything is fine'
   if (state.value === 'warning') {
     const n = props.warnings.length
-    return `${n} warning${n === 1 ? '' : 's'}`
+    return `${n} thing${n === 1 ? '' : 's'} to check`
   }
   const n = props.errors.length
-  return `${n} error${n === 1 ? '' : 's'}`
+  return `${n} thing${n === 1 ? '' : 's'} to correct`
 })
 
 const allIssues = computed(() => [...props.errors, ...props.warnings])
@@ -81,7 +81,7 @@ function severityIcon(severity: ValidationIssue['severity']): string {
         :style="{ fontFamily: 'var(--font-body)' }"
       >
         <FieldIcon :name="expanded ? 'up' : 'down'" />
-        {{ expanded ? 'hide' : 'details' }}
+        {{ expanded ? 'Hide' : 'Show' }}
       </span>
     </component>
 
@@ -106,14 +106,10 @@ function severityIcon(severity: ValidationIssue['severity']): string {
         >
           <FieldIcon :name="severityIcon(issue.severity)" />
           <span class="sr-only">{{
-            issue.severity === 'error' ? 'Error:' : 'Warning:'
+            issue.severity === 'error' ? 'To correct:' : 'To check:'
           }}</span>
         </span>
         <span class="flex flex-wrap gap-x-[var(--space-2)]">
-          <span
-            class="font-mono text-[length:var(--text-xs)] text-[var(--color-ink-dim)]"
-            >[{{ issue.code }}]</span
-          >
           <span>{{ issue.message }}</span>
           <span
             v-if="issue.file"

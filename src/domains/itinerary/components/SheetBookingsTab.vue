@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { toCurrencyCode } from '@/shared/currency-options'
 import { computed } from 'vue'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 
@@ -41,7 +42,7 @@ interface Group {
   key: string
   label: string
   rows: SheetBookingRow[]
-  subtotal: number
+  total: string
 }
 
 const groups = computed<Group[]>(() => {
@@ -60,7 +61,7 @@ const groups = computed<Group[]>(() => {
       key: meta.key,
       label: meta.label,
       rows,
-      subtotal: rows.reduce((acc, r) => acc + (r.amount ?? 0), 0),
+      total: totalText(rows),
     })
     buckets.delete(meta.key)
   }
@@ -69,25 +70,39 @@ const groups = computed<Group[]>(() => {
       key,
       label: key.charAt(0).toUpperCase() + key.slice(1),
       rows,
-      subtotal: rows.reduce((acc, r) => acc + (r.amount ?? 0), 0),
+      total: totalText(rows),
     })
   }
   return ordered
 })
 
-const total = computed(() =>
-  props.bookings.reduce((acc, r) => acc + (r.amount ?? 0), 0),
-)
+const total = computed(() => totalText(props.bookings))
 
-const formatMoney = (value: number, ccy: string): string => {
+/** Two currencies have no common sum here, so each one keeps its own amount. */
+function totalText(rows: ReadonlyArray<SheetBookingRow>): string {
+  const sums = new Map<string, number>()
+  for (const { amount, currency } of rows) {
+    if (!amount) continue
+    // A person can type "eur" in the booking form.
+    const code = toCurrencyCode(currency) || toCurrencyCode(props.currency)
+    sums.set(code, (sums.get(code) ?? 0) + amount)
+  }
+  if (sums.size === 0) return formatMoney(0, toCurrencyCode(props.currency))
+  return [...sums].map(([code, sum]) => formatMoney(sum, code)).join(' + ')
+}
+
+/** Shows the cents only when there are some. */
+function formatMoney(value: number, ccy: string): string {
+  // A sum such as 0.3 - 0.1 - 0.2 is not exactly zero.
+  const amount = Math.round(value * 1000) / 1000 || 0
   try {
     return new Intl.NumberFormat(undefined, {
       style: 'currency',
       currency: ccy,
-      maximumFractionDigits: 0,
-    }).format(value)
+      ...(Number.isInteger(amount) && { maximumFractionDigits: 0 }),
+    }).format(amount)
   } catch {
-    return `${ccy} ${Math.round(value)}`
+    return `${ccy} ${amount}`
   }
 }
 </script>
@@ -106,9 +121,7 @@ const formatMoney = (value: number, ccy: string): string => {
       <div class="bookings-tab__head-actions">
         <div v-if="showCosts" class="bookings-tab__total">
           <span class="bookings-tab__total-label">Running total</span>
-          <span class="bookings-tab__total-amount mono">
-            {{ formatMoney(total, currency) }}
-          </span>
+          <span class="bookings-tab__total-amount mono">{{ total }}</span>
         </div>
         <button
           v-if="!readOnly"
@@ -133,9 +146,7 @@ const formatMoney = (value: number, ccy: string): string => {
     <div v-for="group in groups" :key="group.key" class="bookings-tab__group">
       <div class="bookings-tab__group-head">
         <h3>{{ group.label }}</h3>
-        <span v-if="showCosts" class="mono">
-          {{ formatMoney(group.subtotal, currency) }}
-        </span>
+        <span v-if="showCosts" class="mono">{{ group.total }}</span>
       </div>
       <ul class="bookings-tab__list">
         <li
@@ -164,7 +175,12 @@ const formatMoney = (value: number, ccy: string): string => {
               {{ row.dateLabel }}
             </span>
             <span v-if="showCosts" class="bookings-tab__row-amount mono">
-              {{ formatMoney(row.amount, row.currency || currency) }}
+              {{
+                formatMoney(
+                  row.amount,
+                  toCurrencyCode(row.currency) || toCurrencyCode(currency),
+                )
+              }}
             </span>
           </span>
         </li>
@@ -185,6 +201,7 @@ const formatMoney = (value: number, ccy: string): string => {
 
 .bookings-tab__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
@@ -210,6 +227,7 @@ const formatMoney = (value: number, ccy: string): string => {
   display: flex;
   align-items: center;
   gap: 12px;
+  margin-left: auto;
 }
 
 .bookings-tab__total {
@@ -220,6 +238,7 @@ const formatMoney = (value: number, ccy: string): string => {
 }
 
 .bookings-tab__add {
+  flex: none;
   min-height: 44px;
   padding: 8px 12px;
   border: 1px solid var(--color-ink);
@@ -269,6 +288,7 @@ const formatMoney = (value: number, ccy: string): string => {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
+  gap: 12px;
   padding: 0 2px 6px;
 }
 
@@ -277,6 +297,11 @@ const formatMoney = (value: number, ccy: string): string => {
   font-size: var(--text-base);
   margin: 0;
   color: var(--color-ink);
+}
+
+.bookings-tab__total-amount,
+.bookings-tab__group-head .mono {
+  text-align: end;
 }
 
 .bookings-tab__group-head .mono {

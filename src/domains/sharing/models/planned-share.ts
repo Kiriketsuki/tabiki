@@ -1,32 +1,26 @@
 import type { ShareSwitches } from '@/domains/sharing/services/shared-copy'
 
-/** The trip at the last tap on publish, before it has a version number. */
+/** The copy of one tap on publish. It stays until the server confirms it. */
 export interface QueuedPublish {
-  /** Tells two taps apart, also when the trip is the same. */
-  readonly id: string
   /** File names and texts, as `serializeFolder` makes them. */
   readonly files: readonly (readonly [string, string])[]
-  readonly digest: string
   readonly at: string
 }
 
-/** A version that the app sent, or tried to send, and the server did not confirm. */
+/** The queued copy as locked bytes, ready to send. */
 export interface PendingPublish {
-  readonly id: string
   readonly version: number
-  /** The app sends the same bytes again, so that a lost answer costs no version. */
   readonly body: Uint8Array
+  /** Says which bytes these are. See `markOf`. */
+  readonly mark: string
   readonly digest: string
-  readonly at: string
-  /**
-   * True after a newer tap. The app never sends these bytes again. It keeps them only
-   * to find out if they arrived earlier.
-   */
-  readonly isHeld: boolean
 }
 
-/** The last version of this phone that the server confirmed. */
-export interface PublishedVersion {
+/** Bytes that left this phone, or were about to. */
+export interface SentBytes {
+  readonly mark: string
+  readonly version: number
+  /** Two copies with the same content have the same digest. */
   readonly digest: string
   readonly at: string
 }
@@ -37,26 +31,48 @@ export interface SharePlanner {
   readonly email: string
 }
 
-/** The link that the planner has for one trip. */
+/**
+ * The link that the planner has for one trip.
+ *
+ * All windows of the app share this row, and no window keeps a state of its own. Each
+ * act that changes what the group may see takes the next ticket. Work for a tap goes
+ * on only while the row still holds the ticket of that tap.
+ */
 export interface PlannedShare {
   readonly tripId: string
   readonly linkSecret: string
-  /** The last version that the app knows on the server. Zero means none. */
+  readonly ticket: number
+  /** The highest version that this phone knows on the server. It only goes up. */
   readonly version: number
-  /** Another phone published after this one. The app does not know the content. */
-  readonly lastFromOther: boolean
+  /** The bytes that the server holds in that version. */
+  readonly serverMark: string | null
+  readonly sent: readonly SentBytes[]
   readonly switches: ShareSwitches
   /** Lines that look like a code, and that the planner wants to share. */
   readonly checkedLines: readonly string[]
   readonly planner: SharePlanner | null
-  readonly published: PublishedVersion | null
-  readonly pending: PendingPublish | null
   readonly queued: QueuedPublish | null
+  readonly pending: PendingPublish | null
   /** The stop waits until the server confirms it. The group sees the trip until then. */
   readonly stop: 'waiting' | 'done' | null
 }
 
-/** True when the app has something to send by itself. */
-export const isWaiting = ({ pending, queued, stop }: PlannedShare): boolean =>
-  stop === 'waiting' ||
-  (stop === null && (queued !== null || pending?.isHeld === false))
+/** The app has something to send by itself. */
+export const isWaiting = ({ queued, stop }: PlannedShare): boolean =>
+  stop === 'waiting' || (stop === null && queued !== null)
+
+/** What the server holds, when it came from this phone. */
+export const lastPublished = (share: PlannedShare): SentBytes | null =>
+  share.sent.find(({ mark }) => mark === share.serverMark) ?? null
+
+/** Another phone published the last version. This phone does not know its content. */
+export const isFromOther = (share: PlannedShare): boolean =>
+  share.version > 0 && lastPublished(share) === null
+
+/** Bytes are on their way, and they can still arrive. */
+export const isUnsure = (share: PlannedShare): boolean =>
+  share.sent.some(({ version }) => version > share.version)
+
+/** The group can open the link, or could do it in a moment. */
+export const isMaybeOpen = (share: PlannedShare): boolean =>
+  share.stop !== 'done' && (share.version > 0 || share.sent.length > 0)

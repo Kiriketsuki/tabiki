@@ -12,7 +12,6 @@ const props = withDefaults(
     days: readonly PersistedDay[]
     itemsByDayId: ReadonlyMap<string, readonly PersistedItem[]>
     highlightedDayNumbers?: readonly number[]
-    isAddingDay?: boolean
     isExpanded?: (dayId: string) => boolean
     toggle?: (dayId: string) => void
     expandAll?: (dayIds: string[]) => void
@@ -20,7 +19,6 @@ const props = withDefaults(
   }>(),
   {
     highlightedDayNumbers: () => [],
-    isAddingDay: false,
     isExpanded: () => () => false,
     toggle: () => () => {},
     expandAll: () => () => {},
@@ -60,7 +58,6 @@ function isHighlightedDay(dayNumber: number): boolean {
         type="button"
         class="mr-auto rounded-md border border-dashed border-edge bg-surface px-3 py-1.5 text-sm font-medium text-accent-primary transition-colors hover:border-accent-primary hover:bg-surface"
         data-testid="add-day"
-        :disabled="isAddingDay"
         @click="emit('add-day')"
       >
         <FieldIcon name="add" /> Add day
@@ -70,7 +67,7 @@ function isHighlightedDay(dayNumber: number): boolean {
         class="rounded-md border border-edge bg-surface px-3 py-1.5 text-sm font-medium text-accent-primary transition-colors hover:border-accent-primary hover:bg-surface"
         @click="anyExpanded ? collapseAll() : expandAll(allDayIds)"
       >
-        {{ anyExpanded ? 'Collapse all' : 'Expand all' }}
+        {{ anyExpanded ? 'Close all days' : 'Open all days' }}
       </button>
     </div>
 
@@ -79,6 +76,7 @@ function isHighlightedDay(dayNumber: number): boolean {
       <template v-for="day in sortedDays" :key="day.id">
         <div
           class="day-list__entry"
+          :data-day-id="day.id"
           :class="{
             'day-list__entry--highlighted': isHighlightedDay(day.day_number),
           }"

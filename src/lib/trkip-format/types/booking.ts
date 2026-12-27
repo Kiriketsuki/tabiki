@@ -64,6 +64,20 @@ export interface BookingAttachment {
   readonly [key: string]: unknown
 }
 
+/** How a booking counts in the budget, if the person chose it by hand. */
+export interface BookingBudget {
+  /** The cost does not count in the budget. */
+  readonly excluded?: boolean
+  /** The part of the budget that the cost goes to. Null: as the type says. */
+  readonly category?:
+    | 'flights'
+    | 'hotels'
+    | 'food'
+    | 'activities'
+    | 'misc'
+    | null
+}
+
 export interface Booking {
   readonly id: string
   readonly type: BookingType
@@ -79,6 +93,7 @@ export interface Booking {
   readonly details: BookingDetails
   readonly item_ids?: readonly string[]
   readonly attachments?: readonly BookingAttachment[]
+  readonly budget?: BookingBudget | null
   readonly created_at?: string
   readonly updated_at?: string
   readonly [key: string]: unknown

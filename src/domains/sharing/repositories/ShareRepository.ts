@@ -1,26 +1,59 @@
 import type {
   ISqliteAdapter,
   SqliteAdapterRow,
+  SqliteReader,
 } from '@/shared/db/SqliteAdapter'
-import {
-  isWaiting,
-  type PendingPublish,
-  type PlannedShare,
-} from '@/domains/sharing/models/planned-share'
+import type { FullTrip } from '@/domains/trip/models/persisted'
+import { TripRepository } from '@/domains/trip/repositories/TripRepository'
+import type { PlannedShare } from '@/domains/sharing/models/planned-share'
 import { fromBase64, toBase64 } from '@/domains/sharing/services/base64'
+
+/** What one step does to the row. Without `save` and `remove`, it only reads. */
+export interface ShareStep<T> {
+  readonly result: T
+  readonly save?: PlannedShare
+  readonly remove?: boolean
+}
+
+/** Reads inside the same transaction. */
+export interface TripReader {
+  exists(): Promise<boolean>
+  read(): Promise<FullTrip | null>
+}
+
+export type ShareDecision<T> = (
+  share: PlannedShare | null,
+  trip: TripReader,
+) => Promise<ShareStep<T>> | ShareStep<T>
+
+/** The only place that keeps the state of a share. The tests have one in memory. */
+export interface ShareTable {
+  find(tripId: string): Promise<PlannedShare | null>
+  findAll(): Promise<readonly PlannedShare[]>
+  /** The shares whose trip is gone. */
+  findOrphans(): Promise<readonly string[]>
+  /**
+   * Reads the row, lets `decide` look at it and saves the answer, all in one
+   * transaction. No other window can come between.
+   */
+  transact<T>(tripId: string, decide: ShareDecision<T>): Promise<T>
+  /** Takes the next ticket for each share and withdraws all that waits. */
+  withdrawAll(): Promise<void>
+}
 
 const COLUMNS = [
   'id',
   'link_secret',
+  'ticket',
   'version',
-  'last_from_other',
+  'server_mark',
   'stop_state',
   'switches',
   'checked_lines',
+  'sent',
   'planner',
-  'published',
-  'pending',
   'queued',
+  'pending',
 ] as const
 
 const SAVE = `INSERT OR REPLACE INTO shares (${COLUMNS.join(', ')}) VALUES (${COLUMNS.map(() => '?').join(', ')})`
@@ -33,55 +66,100 @@ function toValues(share: PlannedShare): unknown[] {
   return [
     share.tripId,
     share.linkSecret,
+    share.ticket,
     share.version,
-    Number(share.lastFromOther),
+    share.serverMark,
     share.stop,
     toJson(share.switches),
     toJson(share.checkedLines),
+    toJson(share.sent),
     toJson(share.planner),
-    toJson(share.published),
-    toJson(pending && { ...pending, body: toBase64(pending.body) }),
     toJson(share.queued),
+    toJson(pending && { ...pending, body: toBase64(pending.body) }),
   ]
 }
 
 function fromRow(row: SqliteAdapterRow): PlannedShare {
   const json = <T>(name: (typeof COLUMNS)[number]): T =>
     JSON.parse((row[name] as string | null) ?? 'null') as T
-  const pending = json<(PendingPublish & { body: string }) | null>('pending')
+  const pending = json<
+    | (Omit<NonNullable<PlannedShare['pending']>, 'body'> & { body: string })
+    | null
+  >('pending')
   return {
     tripId: row['id'] as string,
     linkSecret: row['link_secret'] as string,
+    ticket: Number(row['ticket']),
     version: Number(row['version']),
-    lastFromOther: row['last_from_other'] === 1,
+    serverMark: (row['server_mark'] as string | null) ?? null,
     stop: (row['stop_state'] ?? null) as PlannedShare['stop'],
     switches: json('switches'),
     checkedLines: json('checked_lines'),
+    sent: json('sent'),
     planner: json('planner'),
-    published: json('published'),
-    pending: pending && { ...pending, body: fromBase64(pending.body) },
     queued: json('queued'),
+    pending: pending && { ...pending, body: fromBase64(pending.body) },
   }
 }
 
-export class ShareRepository {
+async function findIn(
+  db: SqliteReader,
+  tripId: string,
+): Promise<PlannedShare | null> {
+  const rows = await db.execute(`SELECT * FROM shares WHERE id = ?`, [tripId])
+  return rows.length > 0 ? fromRow(rows[0]) : null
+}
+
+export class ShareRepository implements ShareTable {
   constructor(private readonly db: ISqliteAdapter) {}
 
-  async find(tripId: string): Promise<PlannedShare | null> {
-    const rows = await this.db.execute(`SELECT * FROM shares WHERE id = ?`, [
-      tripId,
+  find(tripId: string): Promise<PlannedShare | null> {
+    return findIn(this.db, tripId)
+  }
+
+  async findAll(): Promise<readonly PlannedShare[]> {
+    return (await this.db.execute(`SELECT * FROM shares`)).map(fromRow)
+  }
+
+  async findOrphans(): Promise<readonly string[]> {
+    const rows = await this.db.execute(
+      `SELECT id FROM shares WHERE id NOT IN (SELECT id FROM trips)`,
+    )
+    return rows.map((row) => row['id'] as string)
+  }
+
+  async transact<T>(tripId: string, decide: ShareDecision<T>): Promise<T> {
+    // The check runs first and fills this list. The adapter then runs the list in the
+    // same transaction. The first read locks out each other window.
+    const statements: { sql: string; params?: unknown[] }[] = []
+    let result: unknown
+    await this.db.executeBatch(statements, async (db) => {
+      const step = await decide(await findIn(db, tripId), {
+        exists: async () =>
+          (await db.execute(`SELECT 1 FROM trips WHERE id = ?`, [tripId]))
+            .length > 0,
+        read: () =>
+          new TripRepository(db as ISqliteAdapter).findWithEverything(tripId),
+      })
+      result = step.result
+      if (step.save) {
+        statements.push({ sql: SAVE, params: toValues(step.save) })
+      }
+      if (step.remove) {
+        statements.push({
+          sql: `DELETE FROM shares WHERE id = ?`,
+          params: [tripId],
+        })
+      }
+    })
+    return result as T
+  }
+
+  async withdrawAll(): Promise<void> {
+    await this.db.executeBatch([
+      {
+        sql: `UPDATE shares SET ticket = ticket + 1, queued = NULL, pending = NULL`,
+      },
     ])
-    return rows.length > 0 ? fromRow(rows[0]) : null
-  }
-
-  /** Finds each share with a publish or a stop that the server did not confirm. */
-  async findWaiting(): Promise<PlannedShare[]> {
-    const rows = await this.db.execute(`SELECT * FROM shares`)
-    return rows.map(fromRow).filter(isWaiting)
-  }
-
-  async save(share: PlannedShare): Promise<PlannedShare> {
-    await this.db.executeBatch([{ sql: SAVE, params: toValues(share) }])
-    return share
   }
 }

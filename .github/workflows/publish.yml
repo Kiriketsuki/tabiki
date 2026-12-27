@@ -29,6 +29,13 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Get the last change to the app
+        run: |
+          version=$(git log -1 --abbrev=7 --date='format:%d %B %Y' --format='%cd, %h' -- src public index.html vite.config.ts package-lock.json)
+          echo "VITE_APP_VERSION=$version" >> "$GITHUB_ENV"
 
       - name: Setup Node.js
         uses: actions/setup-node@v4

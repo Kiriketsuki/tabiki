@@ -7,6 +7,7 @@ import type {
   PersistedBookingItemLink,
 } from '@/domains/booking/models/persisted'
 import type {
+  PersistedBookingBudgetOverride,
   PersistedBudgetPlan,
   PersistedBudgetCategory,
 } from '@/domains/budget/models/persisted'
@@ -61,4 +62,6 @@ export interface FullTrip {
   readonly tags: readonly string[]
   readonly budget_plan?: PersistedBudgetPlan
   readonly budget_categories?: readonly PersistedBudgetCategory[]
+  /** How a booking counts in the budget, if the person chose it by hand. */
+  readonly booking_budget_overrides?: readonly PersistedBookingBudgetOverride[]
 }

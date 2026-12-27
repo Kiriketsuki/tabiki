@@ -52,14 +52,14 @@ describe('DayCardExpanded', () => {
     const wrapper = mount(DayCardExpanded, {
       props: { day: makeDay(), items: [] },
     })
-    expect(wrapper.text()).toContain('No items planned for this day')
+    expect(wrapper.text()).toContain('No stops on this day yet')
   })
 
   it('emits toggle when collapse button is clicked', async () => {
     const wrapper = mount(DayCardExpanded, {
       props: { day: makeDay(), items: [] },
     })
-    const button = wrapper.find('button[aria-label="Collapse day"]')
+    const button = wrapper.find('button[aria-label="Close this day"]')
     await button.trigger('click')
     expect(wrapper.emitted('toggle')).toHaveLength(1)
   })

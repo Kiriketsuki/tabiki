@@ -1,6 +1,12 @@
 import { ref, computed, watch } from 'vue'
-import type { ItemType, Location, Cost } from '@/lib/trkip-format/types/day'
+import type { Cost, ItemType, Location } from '@/lib/trkip-format/types/day'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
+import { toCurrencyCode } from '@/shared/currency-options'
+import {
+  costAmountText,
+  decimalsAdvice,
+  toMinorUnits,
+} from '@/shared/stop-cost'
 
 export interface ItemPayload {
   readonly day_id: PersistedItem['day_id']
@@ -16,6 +22,9 @@ export interface ItemPayload {
   readonly notes?: PersistedItem['notes']
 }
 
+/** A number field holds text at first, a number later and "" when it is empty. */
+type AmountInput = string | number | null
+
 interface InitialValues {
   dayId: string
   name: string
@@ -25,7 +34,7 @@ interface InitialValues {
   timeEnd: string
   duration: number | null
   locationName: string
-  costAmount: number | null
+  costAmount: AmountInput
   costCurrency: string
   booked: boolean
   notes: string
@@ -48,6 +57,19 @@ function calcDurationMinutes(start: string, end: string): number | null {
   return diff > 0 ? diff : null
 }
 
+const normalize = (place: string): string =>
+  place.trim().replace(/\s+/g, ' ').toLowerCase()
+
+/** What stays of an object after the removal of its empty fields. */
+const withoutEmpty = (values: ItemPayload): ItemPayload =>
+  Object.fromEntries(
+    Object.entries(values).filter(([, value]) => value !== undefined),
+  ) as unknown as ItemPayload
+
+function readAmount(input: AmountInput): number | null {
+  return input === null || input === '' ? null : Number(input)
+}
+
 function buildInitials(
   item?: PersistedItem,
   prefillDayId?: string,
@@ -61,7 +83,7 @@ function buildInitials(
     timeEnd: item?.time_end ?? '',
     duration: item?.duration ?? null,
     locationName: item?.location?.name ?? '',
-    costAmount: item?.cost?.amount ?? null,
+    costAmount: item?.cost ? costAmountText(item.cost) : null,
     costCurrency: item?.cost?.currency ?? '',
     booked: item?.booked ?? false,
     notes: item?.notes ?? '',
@@ -79,7 +101,7 @@ export function useItemForm(item?: PersistedItem, prefillDayId?: string) {
   const timeEnd = ref(initial.timeEnd)
   const duration = ref<number | null>(initial.duration)
   const locationName = ref(initial.locationName)
-  const costAmount = ref<number | null>(initial.costAmount)
+  const costAmount = ref<AmountInput>(initial.costAmount)
   const costCurrency = ref(initial.costCurrency)
   const booked = ref(initial.booked)
   const notes = ref(initial.notes)
@@ -112,64 +134,116 @@ export function useItemForm(item?: PersistedItem, prefillDayId?: string) {
 
   const errors = computed<Record<string, string>>(() => {
     const errs: Record<string, string> = {}
-    if (!dayId.value) errs['dayId'] = 'Day is required'
-    if (!name.value.trim()) errs['name'] = 'Name is required'
+    if (!dayId.value) errs['dayId'] = 'Choose a day.'
+    if (!name.value.trim()) errs['name'] = 'Give the stop a name.'
     if (timeStart.value && timeEnd.value) {
       const s = parseTimeToMinutes(timeStart.value)
       const e = parseTimeToMinutes(timeEnd.value)
       if (s !== null && e !== null && e <= s) {
-        errs['timeEnd'] = 'End time must be after start time'
+        errs['timeEnd'] = 'The end must be later than the start.'
       }
     }
-    if (costAmount.value !== null && costAmount.value < 0) {
-      errs['costAmount'] = 'Cost must be non-negative'
+    const amount = readAmount(costAmount.value)
+    if (amount !== null && amount < 0) {
+      errs['costAmount'] = 'The price cannot be below 0.'
+    } else if (
+      amount !== null &&
+      costCurrency.value &&
+      toMinorUnits(amount, costCurrency.value) === null
+    ) {
+      errs['costAmount'] = decimalsAdvice(costCurrency.value)
     }
     return errs
   })
 
+  const isCostChanged = computed(
+    () =>
+      readAmount(costAmount.value) !== readAmount(initial.costAmount) ||
+      costCurrency.value !== initial.costCurrency,
+  )
+
   const isValid = computed(() => Object.keys(errors.value).length === 0)
 
-  const isDirty = computed(
-    () =>
-      dayId.value !== initial.dayId ||
-      name.value !== initial.name ||
-      type.value !== initial.type ||
-      category.value !== initial.category ||
-      timeStart.value !== initial.timeStart ||
-      timeEnd.value !== initial.timeEnd ||
-      duration.value !== initial.duration ||
-      locationName.value !== initial.locationName ||
-      costAmount.value !== initial.costAmount ||
-      costCurrency.value !== initial.costCurrency ||
-      booked.value !== initial.booked ||
-      notes.value !== initial.notes,
+  /** Which fields the person changed since the form opened. */
+  const changed = computed<Record<keyof ItemPayload, boolean>>(() => ({
+    day_id: dayId.value !== initial.dayId,
+    name: name.value !== initial.name,
+    type: type.value !== initial.type,
+    category: category.value !== initial.category,
+    time_start: timeStart.value !== initial.timeStart,
+    time_end: timeEnd.value !== initial.timeEnd,
+    duration: duration.value !== initial.duration,
+    location: locationName.value !== initial.locationName,
+    cost: isCostChanged.value,
+    booked: booked.value !== initial.booked,
+    notes: notes.value !== initial.notes,
+  }))
+
+  const isDirty = computed(() => Object.values(changed.value).includes(true))
+
+  const isSamePlace = computed(
+    () => normalize(locationName.value) === normalize(initial.locationName),
   )
+
+  /** The saved address and coordinates belong to the old place only. */
+  const losesPlace = computed(() => {
+    const { address, lat, lng, place_id: placeId } = item?.location ?? {}
+    const isKnown = [address, lat, lng, placeId].some((part) => part != null)
+    return isKnown && !isSamePlace.value
+  })
 
   const canSave = computed(() => isDirty.value && isValid.value)
 
-  function toPayload(): ItemPayload {
-    const location: Location | undefined = locationName.value
-      ? { name: locationName.value }
-      : undefined
+  function buildLocation(): Location | undefined {
+    const place = locationName.value.trim()
+    if (!place) return undefined
+    return isSamePlace.value
+      ? { ...item?.location, name: place }
+      : { name: place }
+  }
 
-    const cost: Cost | undefined =
-      costAmount.value !== null && costCurrency.value
-        ? { amount: costAmount.value, currency: costCurrency.value }
-        : undefined
+  /**
+   * Rounds the cost to what the form can show. An edit leaves out a cost that the
+   * person did not change, so half a cent from an old file stays half a cent.
+   */
+  function buildCost(): Cost | undefined {
+    const amount = readAmount(costAmount.value)
+    const currency = toCurrencyCode(costCurrency.value)
+    if (amount === null || !currency) return undefined
+    const minorUnits = toMinorUnits(amount, currency)
+    return minorUnits === null ? undefined : { amount: minorUnits, currency }
+  }
 
+  /** All fields of the form. An empty field is undefined. */
+  function readForm(): ItemPayload {
     return {
       day_id: dayId.value,
       type: type.value,
       name: name.value,
-      ...(timeStart.value !== '' && { time_start: timeStart.value }),
-      ...(timeEnd.value !== '' && { time_end: timeEnd.value }),
-      ...(duration.value !== null && { duration: duration.value }),
-      ...(location !== undefined && { location }),
-      ...(cost !== undefined && { cost }),
-      ...(category.value !== '' && { category: category.value }),
+      time_start: timeStart.value || undefined,
+      time_end: timeEnd.value || undefined,
+      duration: typeof duration.value === 'number' ? duration.value : undefined,
+      location: buildLocation(),
+      cost: buildCost(),
+      category: category.value || undefined,
       booked: booked.value,
-      ...(notes.value !== '' && { notes: notes.value }),
+      notes: notes.value || undefined,
     }
+  }
+
+  /** A new stop. */
+  const toPayload = (): ItemPayload => withoutEmpty(readForm())
+
+  /**
+   * An edit of a saved stop holds only what the person changed, because the stop
+   * has fields that this form does not show. Undefined empties a field.
+   */
+  function toChanges(): Partial<ItemPayload> {
+    return Object.fromEntries(
+      Object.entries(readForm()).filter(
+        ([field]) => changed.value[field as keyof ItemPayload],
+      ),
+    )
   }
 
   function reset(): void {
@@ -207,7 +281,9 @@ export function useItemForm(item?: PersistedItem, prefillDayId?: string) {
     isValid,
     isDirty,
     canSave,
+    losesPlace,
     toPayload,
+    toChanges,
     reset,
   }
 }

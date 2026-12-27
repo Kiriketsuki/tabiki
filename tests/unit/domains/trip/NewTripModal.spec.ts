@@ -156,12 +156,14 @@ describe('NewTripModal — edit mode', () => {
       start_date?: string
       end_date?: string
     } = {},
+    more: { hasPlan?: boolean } = {},
   ) {
     const wrapper = mount(NewTripModal, {
       props: {
         open: true,
         mode: 'edit' as const,
         initialValues,
+        ...more,
       },
       attachTo: document.body,
     })
@@ -221,6 +223,75 @@ describe('NewTripModal — edit mode', () => {
       name: 'Japan 2026 Updated',
       start_date: '2026-06-01',
       end_date: '2026-06-10',
+    })
+  })
+
+  describe('a move of the whole trip', () => {
+    const dates = {
+      name: 'T',
+      start_date: '2027-05-10',
+      end_date: '2027-05-12',
+    }
+
+    async function mountAndSet(start: string, end: string, hasPlan = true) {
+      const wrapper = await mountEditModal(dates, { hasPlan })
+      const inputs =
+        panel()!.querySelectorAll<HTMLInputElement>('input[type="text"]')
+      for (const [index, value] of [start, end].entries()) {
+        inputs[index + 1].value = value
+        inputs[index + 1].dispatchEvent(new Event('input'))
+        await nextTick()
+      }
+      return wrapper
+    }
+    const submitButton = () =>
+      panel()!.querySelector<HTMLButtonElement>('button[type="submit"]')!
+    const options = () =>
+      panel()!.querySelectorAll<HTMLInputElement>('input[type="radio"]')
+
+    it.each([
+      [0, 'move', { move_by: 7 }],
+      [1, 'stay', {}],
+    ])('asks, and option %i means %s', async (index, _name, expected) => {
+      const wrapper = await mountAndSet('2027-05-17', '2027-05-19')
+      expect(panel()!.textContent).toContain('Your trip moves 7 days later.')
+      expect(submitButton().disabled).toBe(true)
+
+      options()[index].click()
+      await nextTick()
+      submitButton().click()
+      await nextTick()
+      expect(wrapper.emitted('submit')?.[0]?.[0]).toEqual({
+        name: 'T',
+        start_date: '2027-05-17',
+        end_date: '2027-05-19',
+        ...expected,
+      })
+    })
+
+    it('asks when the new dates do not touch the old ones', async () => {
+      const wrapper = await mountAndSet('2027-05-20', '2027-05-27')
+      expect(panel()!.textContent).toContain('Your trip moves 10 days later.')
+      options()[0].click()
+      await nextTick()
+      submitButton().click()
+      await nextTick()
+      expect(wrapper.emitted('submit')?.[0]?.[0]).toMatchObject({ move_by: 10 })
+    })
+
+    it('names one day and the other direction', async () => {
+      await mountAndSet('2027-05-09', '2027-05-11')
+      expect(panel()!.textContent).toContain('Your trip moves 1 day earlier.')
+    })
+
+    it.each([
+      ['an earlier start', '2027-05-08', '2027-05-12', true],
+      ['a later end', '2027-05-10', '2027-05-14', true],
+      ['a trip without stops', '2027-05-17', '2027-05-19', false],
+    ])('does not ask for %s', async (_name, start, end, hasPlan) => {
+      await mountAndSet(start, end, hasPlan)
+      expect(options()).toHaveLength(0)
+      expect(submitButton().disabled).toBe(false)
     })
   })
 

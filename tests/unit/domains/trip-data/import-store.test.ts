@@ -13,6 +13,7 @@ vi.mock('@/lib/trkip-format/ids/generate-id', async () => {
 })
 
 // Import after mock registration so the mock is active
+import { PlainError } from '@/domains/trip-data/services/plain-error'
 import { useImportStore } from '@/domains/trip-data/stores/import-store'
 import { makeMockAdapter } from '@test/helpers/makeMockAdapter'
 import type { FullTrip } from '@/domains/trip/models/persisted'
@@ -217,7 +218,7 @@ describe('useImportStore — startImport', () => {
     }
   })
 
-  it('executeBatch throwing transitions phase to error with the exception message', async () => {
+  it('executeBatch throwing transitions phase to error with a plain message', async () => {
     const adapter = makeMockAdapter({
       executeBatch: vi.fn().mockRejectedValue(new Error('SQLITE_CONSTRAINT')),
     })
@@ -232,7 +233,7 @@ describe('useImportStore — startImport', () => {
     )
 
     expect(store.phase).toBe('error')
-    expect(store.error).toBe('SQLITE_CONSTRAINT')
+    expect(store.error).toBe('Tabiki could not import the trip. Try again.')
   })
 
   it('non-Error throw in startImport uses fallback message', async () => {
@@ -250,7 +251,7 @@ describe('useImportStore — startImport', () => {
     )
 
     expect(store.phase).toBe('error')
-    expect(store.error).toBe('Import failed')
+    expect(store.error).toBe('Tabiki could not import the trip. Try again.')
   })
 })
 
@@ -338,7 +339,27 @@ describe('useImportStore — executeMerge', () => {
     await store.executeMerge(new Map(), adapter)
 
     expect(store.phase).toBe('error')
-    expect(store.error).toBe('SQLITE_FULL')
+    expect(store.error).toBe(
+      'This phone is full. Tabiki could not save your last change. Your earlier saves are safe. Free some space and try again.',
+    )
+    expect(store.mergePlan).not.toBeNull()
+  })
+
+  it('shows a reason that is written for the person', async () => {
+    const adapter = makeMockAdapter({
+      executeBatch: vi
+        .fn()
+        .mockRejectedValue(
+          new PlainError('This trip changed. Open the file again.'),
+        ),
+    })
+    const store = useImportStore()
+    await driveToConflict(store)
+
+    store.prepareMerge(INCOMING_FOLDER, EXISTING_FULL_TRIP)
+    await store.executeMerge(new Map(), adapter)
+
+    expect(store.error).toBe('This trip changed. Open the file again.')
   })
 
   it('non-Error throw in executeMerge uses fallback message', async () => {
@@ -352,7 +373,7 @@ describe('useImportStore — executeMerge', () => {
     await store.executeMerge(new Map(), adapter)
 
     expect(store.phase).toBe('error')
-    expect(store.error).toBe('Merge failed')
+    expect(store.error).toBe('Tabiki could not save the trip. Try again.')
   })
 })
 

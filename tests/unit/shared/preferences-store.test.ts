@@ -23,12 +23,13 @@ describe('usePreferencesStore', () => {
   it('starts with the full default preference set', () => {
     const store = usePreferencesStore()
 
-    expect(store.tripCardStyle).toBe('compact')
     expect(store.listViewportMode).toBe('highlight')
     expect(store.mapStripHeight).toBe(240)
   })
 
   it('persists viewport mode and map strip height changes', () => {
+    // An older version saved this setting, which had no effect.
+    storageMap.set(STORAGE_KEY, JSON.stringify({ tripCardStyle: 'cover' }))
     const store = usePreferencesStore()
 
     store.setListViewportMode('filter')
@@ -37,7 +38,7 @@ describe('usePreferencesStore', () => {
     const lastCall = mockLocalStorage.setItem.mock.calls.at(-1)
     expect(lastCall?.[0]).toBe(STORAGE_KEY)
     const payload = JSON.parse(lastCall?.[1] ?? '{}')
-    expect(payload.tripCardStyle).toBe('compact')
+    expect(payload).not.toHaveProperty('tripCardStyle')
     expect(payload.listViewportMode).toBe('filter')
     expect(payload.mapStripHeight).toBe(402)
     expect(payload.defaultHomeCurrency).toBe('USD')
@@ -47,7 +48,6 @@ describe('usePreferencesStore', () => {
     storageMap.set(
       STORAGE_KEY,
       JSON.stringify({
-        tripCardStyle: 'cover',
         listViewportMode: 'filter',
         mapStripHeight: 360,
       }),
@@ -55,7 +55,6 @@ describe('usePreferencesStore', () => {
 
     const store = usePreferencesStore()
 
-    expect(store.tripCardStyle).toBe('cover')
     expect(store.listViewportMode).toBe('filter')
     expect(store.mapStripHeight).toBe(360)
   })
@@ -64,7 +63,6 @@ describe('usePreferencesStore', () => {
     storageMap.set(
       STORAGE_KEY,
       JSON.stringify({
-        tripCardStyle: 'wide',
         listViewportMode: 'none',
         mapStripHeight: -20,
       }),
@@ -72,7 +70,6 @@ describe('usePreferencesStore', () => {
 
     const store = usePreferencesStore()
 
-    expect(store.tripCardStyle).toBe('compact')
     expect(store.listViewportMode).toBe('highlight')
     expect(store.mapStripHeight).toBe(240)
   })

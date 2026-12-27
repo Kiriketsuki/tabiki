@@ -16,32 +16,44 @@ export async function device({ path = ':memory:' }: DeviceOptions = {}) {
   const sql = new DatabaseSync(path, {
     enableForeignKeyConstraints: true,
   })
+  // One transaction at a time, as the lock of the browser does for all windows.
+  let queue: Promise<unknown> = Promise.resolve()
+  const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+    const turn = queue.then(work, work)
+    queue = turn.catch(() => {})
+    return turn
+  }
+  const run = (query: string, params: unknown[] = []) =>
+    Promise.resolve(sql.prepare(query).all(...(params as SQLInputValue[])))
   const db: ISqliteAdapter = {
     async init() {},
     getDatabase() {
       throw new Error('Use the adapter')
     },
-    execute(query, params = []) {
-      return Promise.resolve(
-        sql.prepare(query).all(...(params as SQLInputValue[])),
-      )
+    execute(query, params) {
+      return inTurn(async () => run(query, params))
     },
-    async executeBatch(statements, check) {
-      sql.exec('BEGIN')
-      try {
-        await check?.(this)
-        for (const { sql: query, params } of statements)
-          await this.execute(query, params)
-        sql.exec('COMMIT')
-      } catch (error) {
-        sql.exec('ROLLBACK')
-        throw error
-      }
+    executeBatch(statements, check) {
+      return inTurn(async () => {
+        sql.exec('BEGIN')
+        try {
+          await check?.({
+            execute: async (query, params) => run(query, params),
+          })
+          for (const { sql: query, params } of statements)
+            await run(query, params)
+          sql.exec('COMMIT')
+        } catch (error) {
+          sql.exec('ROLLBACK')
+          throw error
+        }
+      })
     },
   }
   await new MigrationRunner(db).run(migrations)
   const files = new Map<string, Blob>()
   const backup = new BackupService(db, {
+    listAttachmentPaths: () => Promise.resolve([...files.keys()]),
     readAttachment(path) {
       const file = files.get(path)
       if (!file) throw new DOMException('Missing file', 'NotFoundError')

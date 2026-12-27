@@ -20,6 +20,9 @@ const findWithEverythingSpy = vi.fn().mockResolvedValue(null)
 const findDaysByTripIdSpy = vi.fn().mockResolvedValue([])
 const getNextDayNumberSpy = vi.fn().mockResolvedValue(1)
 const createDaySpy = vi.fn().mockResolvedValue(undefined)
+const addTripDaySpy = vi.fn()
+const removeEmptyDaysSpy = vi.fn()
+const saveDaysSpy = vi.fn().mockResolvedValue(undefined)
 const promotePoiToItinerarySpy = vi.fn().mockResolvedValue(undefined)
 const emptyMap = new Map<string, readonly PersistedItem[]>()
 const resetViewportSpy = vi.fn()
@@ -143,9 +146,17 @@ vi.mock('vue-router', async (importOriginal) => {
   }
 })
 
+vi.mock('@/domains/itinerary/services/day-actions', async (importOriginal) => ({
+  ...(await importOriginal()),
+  addTripDay: (...args: unknown[]) => addTripDaySpy(...args) as unknown,
+  removeEmptyDays: (...args: unknown[]) =>
+    removeEmptyDaysSpy(...args) as unknown,
+}))
+
 vi.mock('@/domains/trip/repositories/TripRepository', () => ({
   TripRepository: vi.fn().mockImplementation(() => ({
     findWithEverything: findWithEverythingSpy,
+    findById: () => Promise.resolve(mockContext.trip),
     update: updateSpy,
   })),
 }))
@@ -155,6 +166,9 @@ vi.mock('@/domains/trip/repositories/DayRepository', () => ({
     findByTripId: findDaysByTripIdSpy,
     getNextDayNumber: getNextDayNumberSpy,
     create: createDaySpy,
+    findContent: () =>
+      Promise.resolve({ withStops: new Set(), withPins: new Set() }),
+    saveDays: saveDaysSpy,
   })),
 }))
 
@@ -193,12 +207,11 @@ vi.mock('../../components/SheetPlanTab.vue', () => ({
       'unscheduledPins',
       'assigningPinId',
       'highlightedDayNumbers',
-      'isAddingDay',
     ],
     emits: ['createItem', 'selectItem', 'addDay', 'assignPin'],
     template:
-      '<div data-testid="sheet-plan-tab" :data-is-adding-day="String(Boolean(isAddingDay))" :data-unscheduled-count="String(unscheduledPins?.length ?? 0)" :data-warning-count="String(outOfRangeDayCount ?? 0)">' +
-      '<button data-testid="sheet-plan-tab-add-day" :disabled="isAddingDay" @click="$emit(\'addDay\')" />' +
+      '<div data-testid="sheet-plan-tab" :data-unscheduled-count="String(unscheduledPins?.length ?? 0)" :data-warning-count="String(outOfRangeDayCount ?? 0)">' +
+      '<button data-testid="sheet-plan-tab-add-day" @click="$emit(\'addDay\')" />' +
       '<button data-testid="sheet-plan-tab-assign-pin" @click="$emit(\'assignPin\', { pin: unscheduledPins?.[0], dayId: days[0]?.id })" />' +
       '<button data-testid="sheet-plan-tab-create-item" @click="$emit(\'createItem\', days[1]?.id ?? days[0]?.id)" />' +
       '<button data-testid="sheet-plan-tab-select-item" @click="$emit(\'selectItem\', itemsByDayId.get(days[0]?.id)?.[0])" />' +
@@ -252,6 +265,7 @@ describe('TripDetailView', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    addTripDaySpy.mockResolvedValue(null)
 
     mockContext.loading = false
     mockContext.error = null
@@ -282,6 +296,8 @@ describe('TripDetailView', () => {
     getNextDayNumberSpy.mockResolvedValue(1)
     createDaySpy.mockReset()
     createDaySpy.mockResolvedValue(undefined)
+    saveDaysSpy.mockReset()
+    saveDaysSpy.mockResolvedValue(undefined)
     promotePoiToItinerarySpy.mockReset()
     promotePoiToItinerarySpy.mockResolvedValue(undefined)
 
@@ -461,7 +477,7 @@ describe('TripDetailView', () => {
       const modal = wrapper.find('[data-testid="new-trip-modal"]')
       expect(modal.attributes('data-open')).toBe('false')
 
-      await wrapper.find('.trip-detail__banner').trigger('click')
+      await wrapper.get('.trip-detail__banner [role="button"]').trigger('click')
       await wrapper.vm.$nextTick()
 
       expect(modal.attributes('data-open')).toBe('true')
@@ -476,7 +492,7 @@ describe('TripDetailView', () => {
       const wrapper = mountView('japan-2026')
       await Promise.resolve()
 
-      await wrapper.find('.trip-detail__banner').trigger('click')
+      await wrapper.get('.trip-detail__banner [role="button"]').trigger('click')
       await wrapper.vm.$nextTick()
       await wrapper
         .find('[data-testid="new-trip-modal-submit"]')
@@ -497,6 +513,42 @@ describe('TripDetailView', () => {
       ).toBe('false')
     })
 
+    it('compares the saved trip with the values from the start of the form', async () => {
+      mockContext.isLoaded = true
+      mockContext.trip = loadedTrip
+      patchTripSpy.mockResolvedValue(undefined)
+      const wrapper = mountView('japan-2026')
+      await flushPromises()
+      await wrapper.get('.trip-detail__banner--tappable').trigger('click')
+
+      // The page reads the trip again while the form is open.
+      mockContext.trip = { ...loadedTrip, start_date: '2026-12-01' }
+      await wrapper
+        .find('[data-testid="new-trip-modal-submit"]')
+        .trigger('click')
+      const [payload, updateFn] = patchTripSpy.mock.calls[0]
+      saveDaysSpy.mockClear()
+      await updateFn({ ...loadedTrip, ...payload })
+
+      const { name, start_date, end_date } = loadedTrip
+      expect(saveDaysSpy.mock.calls[0][1].trip).toEqual({
+        name,
+        start_date,
+        end_date,
+      })
+    })
+
+    it('saves nothing when the form was never open', async () => {
+      mockContext.isLoaded = true
+      mockContext.trip = loadedTrip
+      const wrapper = mountView('japan-2026')
+      await flushPromises()
+      const modal = wrapper.get('[data-testid="new-trip-modal"]')
+      await modal.get('[data-testid="new-trip-modal-submit"]').trigger('click')
+      expect(patchTripSpy).not.toHaveBeenCalled()
+      expect(modal.attributes('data-error')).toContain('Open the form again.')
+    })
+
     it.each([
       ['Enter', 'keydown.enter'],
       [' ', 'keydown.space'],
@@ -512,7 +564,9 @@ describe('TripDetailView', () => {
         const modal = wrapper.find('[data-testid="new-trip-modal"]')
         expect(modal.attributes('data-open')).toBe('false')
 
-        await wrapper.find('.trip-detail__banner').trigger('keydown', { key })
+        await wrapper
+          .get('.trip-detail__banner [role="button"]')
+          .trigger('keydown', { key })
         await wrapper.vm.$nextTick()
 
         expect(modal.attributes('data-open')).toBe('true')
@@ -528,7 +582,7 @@ describe('TripDetailView', () => {
       const wrapper = mountView('japan-2026')
       await Promise.resolve()
 
-      await wrapper.find('.trip-detail__banner').trigger('click')
+      await wrapper.get('.trip-detail__banner [role="button"]').trigger('click')
       await wrapper.vm.$nextTick()
       await wrapper
         .find('[data-testid="new-trip-modal-submit"]')
@@ -635,7 +689,7 @@ describe('TripDetailView', () => {
         ['day-1', [makeItem()]],
         ['day-2', []],
       ])
-      getNextDayNumberSpy.mockResolvedValue(3)
+      addTripDaySpy.mockResolvedValue({ end_date: '2026-06-03' })
       refreshSpy.mockImplementation(
         async (findWithEverything: (slug: string) => Promise<unknown>) => {
           await findWithEverything('japan-2026')
@@ -650,15 +704,12 @@ describe('TripDetailView', () => {
         .trigger('click')
       await flushPromises()
 
-      expect(getNextDayNumberSpy).toHaveBeenCalledWith('trip-1')
-      expect(createDaySpy).toHaveBeenCalledWith({
-        id: 'generated-day-id',
-        trip_id: 'trip-1',
-        format_version: '1.0',
-        date: '2026-06-03',
-        day_number: 3,
-        body: '',
-      })
+      expect(addTripDaySpy).toHaveBeenCalledWith(expect.anything(), 'trip-1')
+      expect(patchTripSpy).toHaveBeenCalledWith(
+        { end_date: '2026-06-03' },
+        expect.any(Function),
+      )
+      expect(createDaySpy).not.toHaveBeenCalled()
       expect(refreshSpy).toHaveBeenCalledOnce()
       expect(findWithEverythingSpy).toHaveBeenCalledWith('japan-2026')
     })
@@ -702,7 +753,7 @@ describe('TripDetailView', () => {
         end_date: '2026-06-01',
       }
       mockContext.days = [makeDay()]
-      createDaySpy.mockRejectedValue(new Error('insert failed'))
+      addTripDaySpy.mockRejectedValue(new Error('insert failed'))
 
       const wrapper = mountView('japan-2026')
       await flushPromises()
@@ -713,7 +764,7 @@ describe('TripDetailView', () => {
       await flushPromises()
 
       expect(wrapper.get('.trip-detail__add-day-error').text()).toBe(
-        'Could not add that day. Please try again.',
+        'Tabiki could not add the day. Try again.',
       )
       expect(
         wrapper.find('[data-testid="new-trip-modal"]').attributes('data-open'),
@@ -721,7 +772,7 @@ describe('TripDetailView', () => {
       expect(refreshSpy).not.toHaveBeenCalled()
     })
 
-    it('does not open the edit modal when add-day is already in flight', async () => {
+    it('adds two days for two quick taps, one after the other', async () => {
       mockContext.isLoaded = true
       mockContext.trip = {
         id: 'trip-1',
@@ -731,37 +782,58 @@ describe('TripDetailView', () => {
         end_date: '2026-06-01',
       }
       mockContext.days = [makeDay()]
-      const pendingCreate = createDeferred<void>()
-      createDaySpy.mockReturnValue(pendingCreate.promise)
+      const first = createDeferred<{ end_date: string }>()
+      addTripDaySpy
+        .mockReturnValueOnce(first.promise)
+        .mockResolvedValue({ end_date: '2026-06-03' })
 
       const wrapper = mountView('japan-2026')
       await flushPromises()
 
       const planTab = wrapper.getComponent({ name: 'SheetPlanTab' })
       planTab.vm.$emit('addDay')
-      await wrapper.vm.$nextTick()
+      planTab.vm.$emit('addDay')
+      await flushPromises()
+      expect(addTripDaySpy).toHaveBeenCalledOnce()
 
-      expect(
-        wrapper
-          .get('[data-testid="sheet-plan-tab"]')
-          .attributes('data-is-adding-day'),
-      ).toBe('true')
-      expect(
-        wrapper
-          .get('[data-testid="sheet-plan-tab-add-day"]')
-          .attributes('disabled'),
-      ).toBeDefined()
+      first.resolve({ end_date: '2026-06-02' })
+      await flushPromises()
+      expect(addTripDaySpy).toHaveBeenCalledTimes(2)
+    })
 
+    it('keeps a slow add-day on its own trip after the person leaves', async () => {
+      mockContext.isLoaded = true
+      mockContext.trip = {
+        id: 'trip-1',
+        slug: 'japan-2026',
+        name: 'Japan 2026',
+        start_date: '2026-06-01',
+        end_date: '2026-06-01',
+      }
+      mockContext.days = [makeDay()]
+      const first = createDeferred<{ end_date: string }>()
+      addTripDaySpy
+        .mockReturnValueOnce(first.promise)
+        .mockResolvedValue({ end_date: '2026-06-03' })
+
+      const wrapper = mountView('japan-2026')
+      await flushPromises()
+      const planTab = wrapper.getComponent({ name: 'SheetPlanTab' })
+      planTab.vm.$emit('addDay')
       planTab.vm.$emit('addDay')
       await flushPromises()
 
-      expect(createDaySpy).toHaveBeenCalledOnce()
-      expect(
-        wrapper.find('[data-testid="new-trip-modal"]').attributes('data-open'),
-      ).toBe('false')
-
-      pendingCreate.resolve(undefined)
+      // The store now holds the trip that the person opened next.
+      mockContext.trip = { ...mockContext.trip, id: 'trip-2' }
+      first.resolve({ end_date: '2026-06-02' })
       await flushPromises()
+
+      expect(addTripDaySpy.mock.calls.map((call) => call[1])).toEqual([
+        'trip-1',
+        'trip-1',
+      ])
+      expect(patchTripSpy).not.toHaveBeenCalled()
+      expect(refreshSpy).not.toHaveBeenCalled()
     })
 
     it('repairs missing scaffolded days on mount when the trip has dates', async () => {
@@ -784,24 +856,62 @@ describe('TripDetailView', () => {
       mountView('japan-2026')
       await flushPromises()
 
-      expect(createDaySpy).toHaveBeenNthCalledWith(1, {
+      const newDay = {
         id: 'generated-day-id',
         trip_id: 'trip-1',
         format_version: '1.0',
-        date: '2026-06-01',
-        day_number: 1,
         body: '',
-      })
-      expect(createDaySpy).toHaveBeenNthCalledWith(2, {
-        id: 'generated-day-id',
-        trip_id: 'trip-1',
-        format_version: '1.0',
-        date: '2026-06-02',
-        day_number: 2,
-        body: '',
-      })
+      }
+      expect(saveDaysSpy).toHaveBeenCalledExactlyOnceWith(
+        'trip-1',
+        {
+          trip: { start_date: '2026-06-01', end_date: '2026-06-02' },
+          days: [],
+        },
+        {
+          create: [
+            { ...newDay, date: '2026-06-01', day_number: 1 },
+            { ...newDay, date: '2026-06-02', day_number: 2 },
+          ],
+          change: [],
+          removeIds: [],
+          movePins: [],
+        },
+      )
       expect(refreshSpy).toHaveBeenCalledOnce()
       expect(setSheetDetentSpy).not.toHaveBeenCalled()
+    })
+
+    it('reads the trip again after a repair that only removes a day', async () => {
+      const days = [
+        makeDay({ id: 'first', date: '2026-06-01', day_number: 1 }),
+        makeDay({ id: 'second', date: '2026-06-01', day_number: 2 }),
+      ]
+      mockContext.isLoaded = true
+      mockContext.trip = {
+        id: 'trip-1',
+        slug: 'japan-2026',
+        name: 'Japan 2026',
+        start_date: '2026-06-01',
+        end_date: '2026-06-01',
+      }
+      mockContext.days = days
+      findDaysByTripIdSpy.mockResolvedValue(days)
+
+      mountView('japan-2026')
+      await flushPromises()
+
+      expect(saveDaysSpy).toHaveBeenCalledExactlyOnceWith(
+        'trip-1',
+        { trip: { start_date: '2026-06-01', end_date: '2026-06-01' }, days },
+        {
+          create: [],
+          change: [],
+          removeIds: ['second'],
+          movePins: [],
+        },
+      )
+      expect(refreshSpy).toHaveBeenCalledOnce()
     })
 
     it('shows a non-blocking follow-up error when scaffold repair fails on mount', async () => {
@@ -815,13 +925,13 @@ describe('TripDetailView', () => {
       }
       mockContext.days = []
       findDaysByTripIdSpy.mockResolvedValue([])
-      createDaySpy.mockRejectedValue(new Error('insert failed'))
+      saveDaysSpy.mockRejectedValue(new Error('insert failed'))
 
       const wrapper = mountView('japan-2026')
       await flushPromises()
 
       expect(wrapper.get('.trip-detail__follow-up-error').text()).toBe(
-        'Could not finish creating the missing days. Reload to try again.',
+        'Tabiki could not add 2026-06-01 and 2026-06-02. Reload to try again.',
       )
       expect(refreshSpy).not.toHaveBeenCalled()
     })
@@ -846,7 +956,7 @@ describe('TripDetailView', () => {
           location: {
             lat: 35.0116,
             lng: 135.7681,
-            name: 'Pinned place 1',
+            name: 'Place 1',
           },
           poi_data: null,
           created_at: '2026-06-01T09:00:00.000Z',
@@ -894,7 +1004,7 @@ describe('TripDetailView', () => {
           location: {
             lat: 35.0116,
             lng: 135.7681,
-            name: 'Pinned place 1',
+            name: 'Place 1',
           },
           poi_data: null,
           created_at: '2026-06-01T09:00:00.000Z',
@@ -912,7 +1022,7 @@ describe('TripDetailView', () => {
       await flushPromises()
 
       expect(wrapper.get('.trip-detail__follow-up-error').text()).toBe(
-        'Could not assign that place. Please try again.',
+        'Tabiki could not add the place to the day. Try again.',
       )
       expect(mockPreferences.setFirstTripCompleted).not.toHaveBeenCalled()
     })

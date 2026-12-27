@@ -20,7 +20,6 @@ const props = defineProps<{
 const trips = new TripRepository(props.db)
 const {
   trip,
-  share,
   loaded,
   busy,
   problem,
@@ -29,7 +28,9 @@ const {
   codeLines,
   accepted,
   link,
-  signedIn,
+  planner,
+  publishedAt,
+  canStop,
   otherPlanner,
   askToReplace,
   load,
@@ -39,6 +40,7 @@ const {
   dropWaiting,
   setSwitches,
   signIn,
+  signOut,
 } = useShareScreen(props.slug, props.sharing, (id) =>
   trips.findWithEverything(id),
 )
@@ -65,7 +67,7 @@ function timeOf(iso: string): string {
 }
 
 const statusText = computed(() => {
-  const at = share.value?.published?.at
+  const at = publishedAt.value
   const published = at ? `Published ${timeOf(at)}.` : ''
   switch (status.value) {
     case 'not-shared':
@@ -81,6 +83,9 @@ const statusText = computed(() => {
     case 'waiting':
       return `${published} The server did not confirm your last publish yet.`.trim()
     case 'stopping':
+      if (!planner.value) {
+        return 'Sign in to stop the link. The group can still open the trip.'
+      }
       return 'Not stopped yet. The group can still open the trip. Tabiki tries again by itself when the phone has a signal.'
     default:
       return 'You stopped this link. It opens nothing now. The app of each person deletes the trip at its next check.'
@@ -90,13 +95,6 @@ const statusText = computed(() => {
 // A link that the planner stopped, or wants to stop, has nothing more to set.
 const isOver = computed(
   () => status.value === 'stopping' || status.value === 'stopped',
-)
-const canStop = computed(
-  () =>
-    !isOver.value &&
-    otherPlanner.value === null &&
-    share.value !== null &&
-    (share.value.version > 0 || share.value.pending !== null),
 )
 const asksToStop = ref(false)
 
@@ -109,7 +107,9 @@ async function confirmStop(): Promise<void> {
 const linesAreFine = computed(
   () => codeLines.value.length === 0 || accepted.value,
 )
-const canChange = computed(() => signedIn.value && otherPlanner.value === null)
+const canChange = computed(
+  () => planner.value !== null && otherPlanner.value === null,
+)
 const canPublish = computed(
   () => !busy.value && status.value !== 'published' && linesAreFine.value,
 )
@@ -216,15 +216,11 @@ onMounted(load)
       @click="publish"
     >
       {{
-        busy
-          ? 'Please wait…'
-          : share && share.version > 0
-            ? 'Publish changes'
-            : 'Publish the trip'
+        busy ? 'Please wait…' : link ? 'Publish changes' : 'Publish the trip'
       }}
     </button>
 
-    <section v-if="canStop" aria-labelledby="share-stop-title">
+    <section v-if="canStop && !otherPlanner" aria-labelledby="share-stop-title">
       <h2 id="share-stop-title">Stop sharing</h2>
       <template v-if="asksToStop">
         <p>
@@ -248,6 +244,19 @@ onMounted(load)
       <div v-else class="share-panel__actions">
         <button type="button" :disabled="busy" @click="asksToStop = true">
           Stop sharing…
+        </button>
+      </div>
+    </section>
+
+    <section v-if="planner" aria-labelledby="share-planner-title">
+      <h2 id="share-planner-title">Your sign-in</h2>
+      <p class="share-panel__planner">
+        You signed in as <bdi>{{ planner }}</bdi
+        >. After a sign-out, this phone does not send a publish that waits.
+      </p>
+      <div class="share-panel__actions">
+        <button type="button" :disabled="busy" @click="signOut">
+          Sign out
         </button>
       </div>
     </section>
@@ -283,6 +292,10 @@ onMounted(load)
 
 .share-panel__switches {
   margin-top: var(--space-4);
+}
+
+.share-panel__planner {
+  overflow-wrap: anywhere;
 }
 
 .share-panel__owner {

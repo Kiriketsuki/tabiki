@@ -1,6 +1,11 @@
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { storageAdvice } from '@/shared/db/storage-full'
 import type { FullTrip } from '@/domains/trip/models/persisted'
-import type { PlannedShare } from '@/domains/sharing/models/planned-share'
+import {
+  isMaybeOpen,
+  lastPublished,
+  type PlannedShare,
+} from '@/domains/sharing/models/planned-share'
 import {
   findCodesToCheck,
   type CodeLine,
@@ -16,6 +21,7 @@ import {
   buildSharedCopy,
   type ShareSwitches,
 } from '@/domains/sharing/services/shared-copy'
+import { ActsClosedError } from '@/domains/sharing/services/act-gate'
 import type { Sharing } from '@/domains/sharing/sharing'
 
 const WAITING =
@@ -25,7 +31,9 @@ const NEW_LINES =
 const UNEXPECTED = 'Tabiki could not do this. Try again.'
 
 const messageOf = (error: unknown): string =>
-  error instanceof ShareStoreError ? error.message : UNEXPECTED
+  error instanceof ShareStoreError || error instanceof ActsClosedError
+    ? error.message
+    : (storageAdvice(error) ?? UNEXPECTED)
 
 function problemOf(result: PublishResult, isStop: boolean): string {
   switch (result.kind) {
@@ -34,8 +42,12 @@ function problemOf(result: PublishResult, isStop: boolean): string {
       return isStop ? '' : WAITING
     case 'check-lines':
       return NEW_LINES
-    case 'too-large':
+    case 'other-sign-in':
+      return `${result.email} is signed in on this phone now. Tabiki changed nothing. Look at the screen again before you go on.`
     case 'sign-in-needed':
+      // The status already asks for the sign-in.
+      return isStop ? '' : new ShareStoreError(result.kind).message
+    case 'too-large':
       return new ShareStoreError(result.kind).message
     default:
       return ''
@@ -45,7 +57,7 @@ function problemOf(result: PublishResult, isStop: boolean): string {
 /** The state and the actions of the share screen for one trip. */
 export function useShareScreen(
   tripId: string,
-  { publisher, store, sessions }: Sharing,
+  { publisher, store, sessions, windows }: Sharing,
   findTrip: (tripId: string) => Promise<FullTrip | null>,
 ) {
   const trip = shallowRef<FullTrip | null>(null)
@@ -61,7 +73,19 @@ export function useShareScreen(
 
   const switches = computed(() => share.value?.switches ?? NOTHING_EXTRA)
   const status = computed(() => shareStatusOf(share.value, hasChanges.value))
-  const signedIn = computed(() => session.value !== null)
+  const planner = computed(() => session.value?.email ?? null)
+  /** Each tap carries the planner on the screen. */
+  const shownPlanner = () => session.value?.plannerId
+  const publishedAt = computed(() =>
+    share.value ? (lastPublished(share.value)?.at ?? null) : null,
+  )
+  /** The group can see the trip, or could do it in a moment. */
+  const canStop = computed(
+    () =>
+      share.value !== null &&
+      share.value.stop === null &&
+      isMaybeOpen(share.value),
+  )
   /** The address of the planner who must sign in for this link. */
   const otherPlanner = computed<string | null>(() => {
     const planner = share.value?.planner
@@ -92,14 +116,34 @@ export function useShareScreen(
     },
   )
 
+  let reads = 0
   async function read(): Promise<void> {
-    trip.value = await findTrip(tripId)
-    share.value = await publisher.find(tripId)
-    hasChanges.value =
-      trip.value !== null &&
-      share.value !== null &&
-      (await publisher.hasChanges(trip.value, share.value))
+    reads += 1
+    const turn = reads
+    const nextTrip = await findTrip(tripId)
+    const nextShare = await publisher.find(tripId)
+    const isChanged =
+      nextTrip !== null &&
+      nextShare !== null &&
+      (await publisher.hasChanges(nextTrip, nextShare))
+    // A newer read knows more.
+    if (turn !== reads) return
+    trip.value = nextTrip
+    share.value = nextShare
+    hasChanges.value = isChanged
     session.value = sessions.load()
+  }
+
+  /** Another window changed the share while this one was busy. */
+  let isOutdated = false
+
+  /** It does not count as an action, because a tap can come in the same moment. */
+  function readAgain(): void {
+    isOutdated = !loaded.value || busy.value
+    if (isOutdated) return
+    read().catch((error: unknown) => {
+      console.error('The share screen could not read again', error)
+    })
   }
 
   /** One action at a time. A second tap does nothing. */
@@ -116,6 +160,7 @@ export function useShareScreen(
       problem.value = messageOf(error)
     } finally {
       busy.value = false
+      if (isOutdated) readAgain()
     }
   }
 
@@ -144,18 +189,25 @@ export function useShareScreen(
   const send = (replace: boolean) =>
     run(async () => {
       const seen = accepted.value ? codeLines.value.map(({ text }) => text) : []
-      await show(await publisher.publish(tripId, { replace, seen }))
+      // Another window can have changed the switches. The screen that got the tap wins.
+      const options = {
+        switches: switches.value,
+        planner: shownPlanner(),
+        replace,
+        seen,
+      }
+      await show(await publisher.publish(tripId, options))
     })
 
   const publish = () => send(false)
   const replaceOther = () => send(true)
-  const stop = () => run(async () => show(await publisher.stop(tripId)))
+  const stop = () =>
+    run(async () => show(await publisher.stop(tripId, shownPlanner())))
 
   const dropWaiting = () =>
     run(async () => {
       askToReplace.value = false
-      await publisher.dropWaiting(tripId)
-      await read()
+      await show(await publisher.dropWaiting(tripId, shownPlanner()))
     })
 
   const setSwitches = (next: ShareSwitches) =>
@@ -170,15 +222,35 @@ export function useShareScreen(
       await show(await publisher.resume(tripId))
     })
 
+  const signOut = () =>
+    run(async () => {
+      askToReplace.value = false
+      await show(await publisher.signOut(shownPlanner()))
+    })
+
+  // Another window can change the switches while this one is out of sight.
+  const comeBack = () => {
+    if (document.visibilityState === 'visible') readAgain()
+  }
+  const forgetWindows = windows.listen((changedTrip) => {
+    if (changedTrip === tripId) readAgain()
+  })
+  document.addEventListener('visibilitychange', comeBack)
+  window.addEventListener('focus', comeBack)
+
   // The app also sends a waiting publish or stop by itself.
   const forget = publisher.onResult((changedTrip, result) => {
     if (changedTrip === tripId) void run(() => show(result))
   })
-  onUnmounted(forget)
+  onUnmounted(() => {
+    forget()
+    forgetWindows()
+    document.removeEventListener('visibilitychange', comeBack)
+    window.removeEventListener('focus', comeBack)
+  })
 
   return {
     trip,
-    share,
     loaded,
     busy,
     problem,
@@ -187,7 +259,9 @@ export function useShareScreen(
     codeLines,
     accepted,
     link,
-    signedIn,
+    planner,
+    publishedAt,
+    canStop,
     otherPlanner,
     askToReplace,
     load,
@@ -197,5 +271,6 @@ export function useShareScreen(
     dropWaiting,
     setSwitches,
     signIn,
+    signOut,
   }
 }

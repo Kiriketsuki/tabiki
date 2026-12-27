@@ -119,6 +119,20 @@ function writeShare(owner: string, share: Share): Json {
   }
 }
 
+/** Starts the request inside `leave`, and waits for the answer after it. */
+async function startWhen<T>(
+  leave: PutGuard['leave'],
+  start: () => Promise<T>,
+): Promise<T> {
+  if (!leave) return start()
+  const requests: Promise<T>[] = []
+  await leave(() => {
+    requests.push(start())
+  })
+  if (requests.length === 0) throw new ShareStoreError('cancelled')
+  return requests[0]
+}
+
 /** Talks to Firestore and the Firebase sign-in with plain requests. */
 export class FirebaseShareStore implements ShareStore {
   readonly #apiKey: string
@@ -177,23 +191,23 @@ export class FirebaseShareStore implements ShareStore {
     session: PlannerSession,
     shareId: string,
     share: Share,
-    { signal, isStillWanted }: PutGuard = {},
+    { signal, leave }: PutGuard = {},
   ): Promise<PlannerSession> {
     if (share.state === 'live' && share.body.length > MAX_SHARE_BYTES) {
       throw new ShareStoreError('too-large')
     }
     const next = await this.#refresh(session)
-    // The new token can take a while, so the planner can have changed the plan.
-    const isWanted = (await isStillWanted?.()) ?? true
-    if (!isWanted || signal?.aborted) throw new ShareStoreError('cancelled')
+    const idToken = this.#idToken?.value
     // With no update mask, Firestore replaces the whole document. The other mask
     // keeps the body out of the answer.
     const url = `${this.#sharesUrl}/${shareId}?${HEAD_MASK}`
-    const { status, data } = await this.#send(
-      url,
-      { fields: writeShare(next.plannerId, share) },
-      { method: 'PATCH', idToken: this.#idToken?.value, signal },
-    ).catch(() => LOST_ANSWER)
+    const body = { fields: writeShare(next.plannerId, share) }
+    // The new token can take a while, and the planner can act in that time.
+    const { status, data } = await startWhen(leave, () => {
+      if (signal?.aborted) throw new ShareStoreError('cancelled')
+      const options = { method: 'PATCH', idToken, signal }
+      return this.#send(url, body, options).catch(() => LOST_ANSWER)
+    })
     if (signal?.aborted) throw new ShareStoreError('cancelled')
     if (status === 200 && isHeadOf(share, data['fields'])) return next
     if (status === 401) {

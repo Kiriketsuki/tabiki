@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { storageAdvice } from '@/shared/db/storage-full'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { computed, inject, onMounted, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { provideTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
@@ -13,8 +14,15 @@ import BookingForm from '@/domains/booking/components/BookingForm.vue'
 import AttachmentList from '@/domains/booking/components/AttachmentList.vue'
 import AttachmentUpload from '@/domains/booking/components/AttachmentUpload.vue'
 import { canSaveAttachments } from '@/domains/booking/services/attachment-store'
-import { MAX_ATTACHMENT_BYTES } from '@/domains/booking/services/AttachmentService'
-import type { BookingAttachmentKind } from '@/domains/booking/models/persisted'
+import {
+  AttachmentService,
+  MAX_ATTACHMENT_BYTES,
+  isPdf,
+} from '@/domains/booking/services/AttachmentService'
+import type {
+  BookingAttachmentKind,
+  PersistedBookingAttachment,
+} from '@/domains/booking/models/persisted'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { BookingWriteInput } from '@/domains/booking/services/BookingService'
@@ -87,15 +95,67 @@ const currentBooking = computed<PersistedBooking | null>(() => {
 
 const currentBookingId = computed(() => currentBooking.value?.id ?? '')
 
+// Prepare one PDF at a time to limit memory on phones.
+const ticketStatus = ref<Record<string, string>>({})
+let preparing = Promise.resolve()
+
+const attachments = new AttachmentService()
+let closed = false
+onBeforeUnmount(() => {
+  closed = true
+})
+
+function prepareOffline(ticket: PersistedBookingAttachment, file?: File) {
+  const { id, file_path } = ticket
+  ticketStatus.value[id] = 'Preparing PDF for offline use.'
+  preparing = preparing.then(async () => {
+    if (
+      !file &&
+      (closed ||
+        currentBookingId.value !== ticket.booking_id ||
+        !navigator.onLine)
+    ) {
+      delete ticketStatus.value[id]
+      return
+    }
+    const ready = await import('../services/pdf-ticket')
+      .then(async ({ prepareTicket }) =>
+        prepareTicket(file ?? (await attachments.readAttachment(file_path))),
+      )
+      .catch(() => false)
+    ticketStatus.value[id] = ready
+      ? 'Ready for offline use.'
+      : 'PDF saved. Open it while online or download it before you travel.'
+  })
+}
+
+// Older tickets and restored backups have no saved maps yet.
+watch(
+  currentBookingId,
+  (id) => {
+    if (!id || !navigator.onLine) return
+    for (const ticket of bookingStore.getAttachments(id)) {
+      if (isPdf(ticket)) prepareOffline(ticket)
+    }
+  },
+  { immediate: true },
+)
+
 async function attach(kind: BookingAttachmentKind, file: File) {
   attachmentError.value = ''
   try {
-    await bookingStore.addAttachment(currentBookingId.value, kind, file)
-  } catch {
+    const saved = await bookingStore.addAttachment(
+      currentBookingId.value,
+      kind,
+      file,
+    )
+    if (isPdf(saved)) prepareOffline(saved, file)
+  } catch (error) {
     attachmentError.value =
-      file.size > MAX_ATTACHMENT_BYTES
+      storageAdvice(error) ??
+      (file.size > MAX_ATTACHMENT_BYTES
         ? 'Choose a file of 25 MB or less.'
-        : 'Tabiki could not save the attachment. Check the free space on this device and try again.'
+        : 'Tabiki could not save the attachment. Check the free space on this device and try again.')
   }
 }
 
@@ -114,6 +174,15 @@ const linkedItemIds = computed<readonly string[]>(() =>
 function itemDayLabel(item: PersistedItem): string {
   const day = context.days.find((candidate) => candidate.id === item.day_id)
   return day ? `Day ${day.day_number}` : 'Unknown day'
+}
+
+// The store records write errors. Keep the editor mounted for another attempt.
+async function write(action: Promise<unknown>) {
+  try {
+    await action
+  } catch (error) {
+    if (!bookingStore.error) throw error
+  }
 }
 
 async function handleSave(
@@ -209,22 +278,26 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
       </header>
 
       <div
-        v-if="context.loading || bookingStore.loading"
+        v-if="context.loading"
         class="rounded-3xl border border-border bg-card p-8 text-ink-dim"
       >
         Loading booking...
       </div>
 
       <div
-        v-else-if="context.error || bookingStore.error"
+        v-else-if="context.error"
         class="rounded-3xl border border-rule bg-accent-danger/10 p-6 text-accent-danger"
       >
-        {{ context.error ?? bookingStore.error }}
+        {{ context.error }}
       </div>
 
       <template v-else>
-        <div
+        <p v-if="bookingStore.error" role="alert" class="text-accent-danger">
+          {{ bookingStore.error }}
+        </p>
+        <fieldset
           v-if="editing"
+          :disabled="bookingStore.loading"
           class="rounded-3xl border border-border bg-card p-5 shadow-sm"
         >
           <BookingForm
@@ -237,10 +310,10 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
             :status-options="
               bookingStore.allowedStatuses(currentBooking?.status ?? 'pending')
             "
-            @save="handleSave"
+            @save="(payload, ids) => write(handleSave(payload, ids))"
             @cancel="editing = false"
           />
-        </div>
+        </fieldset>
 
         <div v-else-if="currentBooking" class="space-y-6">
           <BookingCard
@@ -284,7 +357,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
                   v-if="!readOnly"
                   type="button"
                   class="rounded-full px-3 py-1 text-xs font-semibold text-accent-danger hover:bg-accent-danger/10"
-                  @click="toggleItemLink(item)"
+                  @click="write(toggleItemLink(item))"
                 >
                   Unlink
                 </button>
@@ -328,7 +401,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
                         ? 'border-edge bg-bg text-ink'
                         : 'border-accent-primary bg-accent-primary text-on-accent'
                     "
-                    @click="toggleItemLink(item)"
+                    @click="write(toggleItemLink(item))"
                   >
                     {{ linkedItemIds.includes(item.id) ? 'Linked' : 'Link' }}
                   </button>
@@ -377,10 +450,12 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
               {{ attachmentError }}
             </p>
             <AttachmentList
+              :ticket-status="ticketStatus"
               class="mt-4"
               :attachments="bookingStore.getAttachments(currentBookingId)"
               @delete="
-                (attachmentId) => bookingStore.deleteAttachment(attachmentId)
+                (attachmentId) =>
+                  write(bookingStore.deleteAttachment(attachmentId))
               "
             />
           </section>
@@ -389,7 +464,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
             <button
               type="button"
               class="rounded-full border border-edge bg-accent-danger/10 px-4 py-2 text-sm font-semibold text-accent-danger"
-              @click="deleteCurrentBooking"
+              @click="write(deleteCurrentBooking())"
             >
               <FieldIcon name="delete" /> Delete booking
             </button>

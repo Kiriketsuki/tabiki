@@ -35,7 +35,7 @@ items:
       lat: 38.7139
       lng: -9.1394
     cost:
-      amount: 2
+      amount: 200
       currency: EUR
     category: train
 
@@ -67,7 +67,7 @@ items:
       lat: 38.707
       lng: -9.1459
     cost:
-      amount: 18
+      amount: 1800
       currency: EUR
     category: lunch
 

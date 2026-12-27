@@ -16,12 +16,16 @@ const CORS = {
 }
 /** The words on a control that changes a trip. */
 const EDIT =
-  /\b(add|edit|delete|remove|unlink|link|attach|assign|save|set up|move|rename|new booking|share with)\b/i
+  /\b(add|edit|delete|remove|skip|later|longer|put back|undo|unlink|link|attach|assign|save|set up|move|rename|new booking|share with)\b/i
 const ALLOWED = ['Copy link', 'New trip menu']
 
 let site = ''
 
-test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 664 } })
+test.use({
+  serviceWorkers: 'block',
+  viewport: { width: 390, height: 664 },
+  hasTouch: true,
+})
 test.describe.configure({ timeout: 90_000 })
 
 test.beforeAll(async ({}, testInfo) => {
@@ -78,14 +82,14 @@ class Firestore {
 
 async function publish(page: Page, choose: string[] = []): Promise<string> {
   await importSample(page)
-  await page.getByRole('link', { name: /Share with your group/ }).click()
+  await page.getByRole('link', { name: /Share with your group/ }).tap()
   await page.getByLabel('Email').fill('planner@example.com')
   await page.getByLabel('Password').fill('made-up-password')
-  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.getByRole('button', { name: 'Sign in' }).tap()
   for (const name of choose) {
-    await page.getByRole('switch', { name }).click()
+    await page.getByRole('switch', { name }).tap()
   }
-  await page.getByRole('button', { name: 'Publish the trip' }).click()
+  await page.getByRole('button', { name: 'Publish the trip' }).tap()
   return page.getByLabel('Link to the trip').inputValue()
 }
 
@@ -129,7 +133,7 @@ test('the group opens the link, reads the trip and cannot change it', async ({
     await expect(viewer.locator('button, a, input, nav')).toHaveCount(1)
     await viewer.waitForTimeout(500)
     expect(firestore.asked).toEqual([])
-    await open.click()
+    await open.tap()
   })
 
   await test.step('the address loses the secret', async () => {
@@ -143,27 +147,40 @@ test('the group opens the link, reads the trip and cannot change it', async ({
   })
 
   await test.step('the plan and a stop show no edit control', async () => {
-    await viewer.getByRole('button', { name: 'Expand all' }).click()
+    await viewer.getByRole('button', { name: 'Open all days' }).tap()
     await expectNoEdit(viewer)
-    await viewer.getByText('Arrive in Lisbon on EX101').first().click()
-    await expect(viewer.getByText('Location:')).toBeVisible()
+    await viewer.getByText('Arrive in Lisbon on EX101').first().tap()
+    await expect(viewer.getByText('Place:')).toBeVisible()
     await expectNoEdit(viewer)
-    await viewer.getByRole('button', { name: 'Close' }).click()
+    await viewer.getByRole('button', { name: 'Close' }).tap()
   })
 
   await test.step('the bookings show no code, no cost and no edit control', async () => {
     await expect(viewer.getByRole('tab', { name: 'budget' })).toHaveCount(0)
-    await viewer.getByRole('tab', { name: 'bookings' }).click()
+    await viewer.getByRole('tab', { name: 'bookings' }).tap()
     await expect(viewer.getByText('Flight to Lisbon')).toBeVisible()
     await expect(viewer.getByText('XXX')).toHaveCount(0)
     await expectNoEdit(viewer)
-    await viewer.getByText('Flight to Lisbon').click()
+    await viewer.getByText('Flight to Lisbon').tap()
     await expect(viewer.getByText('Code not shared.')).toBeVisible()
     await expect(viewer.getByText('EX101').first()).toBeVisible()
     await expectNoEdit(viewer)
     const page = viewer.url()
     await viewer.goto(page.replace(/[^/]+$/, 'new'))
     await expect(viewer.getByText('Booking not found.')).toBeVisible()
+    await expectNoEdit(viewer)
+  })
+
+  await test.step('Today shows the next stop and no quick change', async () => {
+    const plan = viewer.url().replace(/\/bookings.*$/, '')
+    await viewer.clock.setFixedTime(new Date('2027-05-10T07:00:00Z'))
+    await viewer.goto(`${plan}/today`)
+    const stop = viewer.getByRole('heading', { level: 2 }).first()
+    await expect(stop).toBeVisible()
+    await expectNoEdit(viewer)
+    await viewer.locator('.today-current, .today-list button').first().tap()
+    await expect(viewer.getByRole('dialog')).toBeVisible()
+    await expect(viewer.getByRole('switch')).toHaveCount(0)
     await expectNoEdit(viewer)
   })
 
@@ -180,17 +197,19 @@ test('the planner opens the own link, with costs and codes', async ({
   await firestore.connect(page)
   const link = await publish(page, ['Costs', 'Booking codes'])
   await page.goto(link)
-  await page.getByRole('button', { name: 'Open trip' }).click()
+  await page.getByRole('button', { name: 'Open trip' }).tap()
   await expect(page.getByText('Shared with you')).toBeVisible()
-  await page.getByRole('tab', { name: 'budget' }).click()
+  await page.getByRole('tab', { name: 'budget' }).tap()
   await expect(page.getByText('This trip has no budget')).toBeVisible()
   await expectNoEdit(page)
-  await page.getByRole('tab', { name: 'bookings' }).click()
-  await page.getByText('Flight to Lisbon').click()
+  await page.getByRole('tab', { name: 'bookings' }).tap()
+  await page.getByText('Flight to Lisbon').tap()
   await expect(page.getByText('EXAMPLE1')).toBeVisible()
 
   await page.goto(`${SITE}/trips/portugal-sample`)
-  await expect(page.getByRole('button', { name: /tap to edit/ })).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Edit Portugal Sample' }),
+  ).toBeVisible()
   await expect(page.getByRole('button', { name: 'Add day' })).toBeVisible()
 })
 
@@ -209,10 +228,10 @@ test('an iPhone gets the steps for the home screen after the trip is open', asyn
   await firestore.connect(phone)
   await phone.goto(link)
   await expect(phone.getByText('flight mode')).toHaveCount(0)
-  await phone.getByRole('button', { name: 'Open trip' }).click()
-  await phone.getByText('Keep this trip for flight mode').click()
+  await phone.getByRole('button', { name: 'Open trip' }).tap()
+  await phone.getByText('Keep this trip for flight mode').tap()
   await expect(phone.getByText('Add to Home Screen')).toBeVisible()
-  await phone.getByRole('button', { name: 'Hide these steps' }).click()
+  await phone.getByRole('button', { name: 'Hide these steps' }).tap()
   await phone.reload()
   await expect(phone.getByRole('button', { name: 'Copy link' })).toBeVisible()
   await expect(phone.getByText('Add to Home Screen')).toHaveCount(0)
@@ -220,6 +239,6 @@ test('an iPhone gets the steps for the home screen after the trip is open', asyn
   // The steps end here: the app on the home screen starts empty.
   await phone.goto(`${SITE}/s`)
   await phone.getByLabel('Link to the trip').fill(link)
-  await phone.getByRole('button', { name: 'Open trip' }).click()
+  await phone.getByRole('button', { name: 'Open trip' }).tap()
   await expect(phone.getByText('Shared with you')).toBeVisible()
 })

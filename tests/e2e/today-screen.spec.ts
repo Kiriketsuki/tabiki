@@ -167,7 +167,7 @@ test.describe('Today', () => {
     await open(page, '2027-05-09', '12:00')
     await expect(page.getByRole('link', { name: 'Plan' })).toHaveAttribute(
       'href',
-      '/trips/portugal-sample',
+      '/trips/portugal-sample?day=today',
     )
     await expect(
       page.getByRole('link', { name: 'Open the booking' }),

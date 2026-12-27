@@ -48,14 +48,13 @@ vi.mock('../ItemExpandedPopover.vue', () => ({
 vi.mock('../DayList.vue', () => ({
   default: {
     name: 'DayList',
-    props: ['days', 'itemsByDayId', 'isAddingDay'],
+    props: ['days', 'itemsByDayId'],
     emits: ['add-day', 'create-item', 'select-item'],
     template: `
-      <div data-testid="day-list" :data-is-adding-day="String(Boolean(isAddingDay))">
+      <div data-testid="day-list">
         <button
           type="button"
           data-testid="add-day"
-          :disabled="isAddingDay"
           @click="$emit('add-day')"
         >
           Add day
@@ -184,44 +183,6 @@ describe('SheetPlanTab', () => {
     expect(wrapper.emitted('addDay')).toEqual([[]])
   })
 
-  it('forwards isAddingDay to the day list and suppresses add-day while busy', async () => {
-    const wrapper = mount(SheetPlanTab, {
-      props: {
-        days: [makeDay('day-1', 1)],
-        itemsByDayId: new Map([['day-1', []]]),
-        isAddingDay: true,
-      },
-    })
-
-    expect(
-      wrapper.get('[data-testid="day-list"]').attributes('data-is-adding-day'),
-    ).toBe('true')
-    expect(
-      wrapper.get('[data-testid="add-day"]').attributes('disabled'),
-    ).toBeDefined()
-
-    await wrapper.get('[data-testid="add-day"]').trigger('click')
-
-    expect(wrapper.emitted('addDay')).toBeUndefined()
-  })
-
-  it('disables the hour-empty add-day button while busy', async () => {
-    const wrapper = mount(SheetPlanTab, {
-      props: {
-        days: [],
-        itemsByDayId: new Map(),
-        isAddingDay: true,
-      },
-    })
-
-    await wrapper.get('.plan-tab__scrubber-toggle').trigger('click')
-    await wrapper.findAll('.plan-tab__zoom-btn')[0].trigger('click')
-
-    expect(
-      wrapper.get('.plan-tab__hour-empty-btn').attributes('disabled'),
-    ).toBeDefined()
-  })
-
   it('shows inline empty state when no itinerary items and no unscheduled pins', () => {
     const wrapper = mount(SheetPlanTab, {
       props: {
@@ -233,7 +194,7 @@ describe('SheetPlanTab', () => {
 
     const emptyState = wrapper.find('.plan-tab__inline-empty')
     expect(emptyState.exists()).toBe(true)
-    expect(emptyState.text()).toContain('Drop a pin')
+    expect(emptyState.text()).toContain('Tap the map or add a stop')
   })
 
   it('hides inline empty state when unscheduled pins exist', () => {

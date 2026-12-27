@@ -2,17 +2,21 @@ import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedPin } from '@/domains/map/models/persisted'
 
 const DATE = /^\d{4}-\d{2}-\d{2}/
+const DATE_AFTER_LAST_SLASH = /\/(\d{4}-\d{2}-\d{2})[^/]*$/
 const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}-/
 
 /**
  * Reads the date from the day ID of a pin in a trip file.
  *
  * An import gives each day a new ID, so the day ID in the file has no match. It
- * still holds the date, because mapDay builds it as "slug/date-suffix".
+ * still holds the date, because mapDay builds it as "slug/date-suffix". The slug
+ * can be the one of an old trip, because a person can copy the file by hand.
  */
 export function pinDate(dayId: string | null, slug: string): string | null {
-  if (!dayId?.startsWith(`${slug}/`)) return null
-  return DATE.exec(dayId.slice(slug.length + 1))?.[0] ?? null
+  if (dayId?.startsWith(`${slug}/`)) {
+    return DATE.exec(dayId.slice(slug.length + 1))?.[0] ?? null
+  }
+  return DATE_AFTER_LAST_SLASH.exec(dayId ?? '')?.[1] ?? null
 }
 
 /**

@@ -7,7 +7,7 @@ test.describe('Margin classes', () => {
   test('mt-4 gives an element a margin of 16px', async ({ emptyPage }) => {
     await emptyPage.goto('/import')
     await expect(
-      emptyPage.getByRole('heading', { name: 'Import Trip' }),
+      emptyPage.getByRole('heading', { name: 'Import trip' }),
     ).toBeVisible()
     const marginTop = await emptyPage.evaluate(() => {
       const element = document.createElement('p')

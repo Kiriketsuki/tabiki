@@ -1,3 +1,4 @@
+import { isStorageFull } from '@/shared/db/storage-full'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import type { PersistedExchangeRateCache } from '@/domains/budget/models/persisted'
 import type { TripBackup } from '../repositories/BackupRepository'
@@ -22,7 +23,8 @@ export async function copyAttachments(
     let file_path: string
     try {
       file_path = await copy(file.file_path, file.size_bytes)
-    } catch {
+    } catch (error) {
+      if (isStorageFull(error)) throw error
       skipped?.(file.filename)
       continue
     }
@@ -30,7 +32,8 @@ export async function copyAttachments(
     if (file.thumbnail_path) {
       try {
         thumbnail_path = await copy(file.thumbnail_path)
-      } catch {
+      } catch (error) {
+        if (isStorageFull(error)) throw error
         skipped?.(file.thumbnail_path.split('/').at(-1) ?? file.filename)
       }
     }
@@ -142,11 +145,11 @@ async function packTrip(
     skipped,
   )
   const result = await new ExportService(() =>
-    Promise.resolve(data),
+    Promise.resolve({ ...data, booking_budget_overrides: data.overrides }),
   ).exportTrip(id)
   for (const [name, content] of result.files)
     files[folder + name] = strToU8(content)
-  // The readable export regenerates IDs and omits routes, overrides and timestamps.
+  // The readable export makes new IDs. It has no routes and no timestamps.
   await add(folder + 'records.json', strToU8(JSON.stringify(data, null, 2)))
   return { files, checksums }
 }

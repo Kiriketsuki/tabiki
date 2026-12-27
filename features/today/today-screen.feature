@@ -38,6 +38,7 @@ Feature: Today screen with the next stop
     When I open the Today screen
     Then the screen says "The trip is over."
     And there is no next stop
+    And the link "See the whole trip" leads to "/trips/portugal-sample"
 
   Scenario: The time moves on while the screen is open
     Given the sample trip is on the phone

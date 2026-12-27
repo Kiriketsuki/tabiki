@@ -11,6 +11,7 @@ import {
   mapBookingLinks,
   mapBookingAttachments,
 } from './booking-mapper'
+import { mapBookingBudget } from '@/domains/budget/mappers/booking-budget'
 import { mapBudget } from '@/domains/budget/mappers/budget-mapper'
 import { MapExportService } from '@/domains/map/services/MapExportService'
 
@@ -57,6 +58,10 @@ export function mapTripFolder(folder: TripFolder, now: string): MappedEntities {
     mapBookingAttachments(booking.id, sourceBookings[index]?.attachments),
   )
 
+  const booking_budget_overrides = sourceBookings.flatMap(
+    (booking) => mapBookingBudget(booking, now) ?? [],
+  )
+
   const tags = extractTags(folder.trip)
   const map = folder.trip.map ? readMap(folder.trip.map).map : undefined
   const pins = assignPinDays(
@@ -78,6 +83,7 @@ export function mapTripFolder(folder: TripFolder, now: string): MappedEntities {
     bookings,
     booking_links,
     booking_attachments,
+    booking_budget_overrides,
     pins,
     tags,
     map,

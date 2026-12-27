@@ -26,9 +26,11 @@ function sample(): Map<string, string> {
   )
 }
 
-function sameDateTwice(): Map<string, string> {
+function sameStopTwice(): Map<string, string> {
   const files = sample()
-  const second = files.get('day-2.trkip')!.replace('2027-05-11', '2027-05-10')
+  const second = files
+    .get('day-2.trkip')!
+    .replace('id: monastery', 'id: arrive-lisbon')
   return files.set('day-2.trkip', second)
 }
 
@@ -86,17 +88,19 @@ async function mountFlow({ exists = false, executeBatch = vi.fn() } = {}) {
 describe('a failed import', () => {
   it('shows the reason on the preview step', async () => {
     const { press, submit, alert } = await mountFlow()
-    await submit(sameDateTwice())
+    await submit(sameStopTwice())
     await press('Import')
 
     expect(alert().text()).toContain('Tabiki cannot import your trip.')
-    expect(alert().text()).toContain('Duplicate date: 2027-05-10')
+    expect(alert().text()).toContain(
+      'Two stops have the same id: Arrive in Lisbon on EX101 (2027-05-10)',
+    )
   })
 
   it('imports a corrected trip without a page reload', async () => {
     const executeBatch = vi.fn()
     const { router, press, submit, alert } = await mountFlow({ executeBatch })
-    await submit(sameDateTwice())
+    await submit(sameStopTwice())
     await press('Import')
     await press('Back')
     expect(alert().exists()).toBe(false)
@@ -113,7 +117,8 @@ describe('a failed import', () => {
     const { router, press, submit, alert } = await mountFlow({ executeBatch })
     await submit(sample())
     await press('Import')
-    expect(alert().text()).toContain('disk full')
+    expect(alert().text()).toContain('Tabiki could not import the trip.')
+    expect(alert().text()).not.toContain('disk full')
 
     await press('Import')
 
@@ -139,7 +144,8 @@ describe('a failed import', () => {
     await submit(sample())
     await press('Import')
     await applyMerge()
-    expect(alert().text()).toContain('disk full')
+    expect(alert().text()).toContain('Tabiki could not save the trip.')
+    expect(alert().text()).not.toContain('disk full')
 
     await applyMerge()
 

@@ -342,7 +342,10 @@ function executeInsert(
   sql: string,
   params: readonly unknown[],
 ): void {
-  const match = sql.match(
+  const [insert, update] = sql.split(
+    / ON CONFLICT\(booking_id\) DO UPDATE SET /i,
+  )
+  const match = insert.match(
     /^INSERT(?:\s+OR\s+(IGNORE|REPLACE))?\s+INTO\s+(\w+)\s*\(([^)]+)\)\s*VALUES\s*\([^)]+\)$/i,
   )
   if (!match) return
@@ -358,6 +361,21 @@ function executeInsert(
 
   if (!tables[tableName]) {
     tables[tableName] = []
+  }
+
+  if (update && tableName === 'booking_budget_overrides') {
+    const choices = tables.booking_budget_overrides
+    const saved = choices.find((choice) => choice.booking_id === row.booking_id)
+    if (saved) {
+      for (const assignment of update.split(',')) {
+        const [column, value] = assignment.trim().split(/\s*=\s*/)
+        if (value !== `excluded.${column}`) throw new Error(assignment)
+        saved[column] = row[column]
+      }
+    } else {
+      choices.push({ excluded: 0, override_category: null, ...row })
+    }
+    return
   }
 
   const isDuplicate = hasDuplicateRow(tableName, tables[tableName], row)
@@ -490,6 +508,18 @@ export async function installSeededDb(
     })};`,
   })
   await page.addInitScript({ path: SEEDED_DB_BROWSER_SCRIPT })
+}
+
+/**
+ * Makes each start look like a reload. Then a trip of the seed that is near the
+ * date of the test run does not open the Today screen by itself.
+ */
+export async function stayOnFirstPage(
+  page: Pick<Page, 'addInitScript'>,
+): Promise<void> {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('tabiki:last-seen', String(Date.now()))
+  })
 }
 
 export async function readSeededTables(

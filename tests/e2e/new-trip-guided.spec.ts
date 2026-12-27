@@ -29,14 +29,14 @@ async function stubMapAndPoiRequests(page: Page): Promise<void> {
 async function setBaseCurrency(page: Page, currency: string): Promise<void> {
   await page.goto('/settings')
   const defaults = page.locator('.settings__section').filter({
-    has: page.getByRole('heading', { name: 'Trip Defaults' }),
+    has: page.getByRole('heading', { name: 'New trips' }),
   })
   await defaults.getByRole('combobox').selectOption(currency)
 }
 
 async function createSameDayTrip(page: Page): Promise<string> {
   await page.goto('/')
-  await page.getByRole('button', { name: 'New trip menu' }).click()
+  await page.getByRole('button', { name: 'New trip or import' }).click()
   await page.getByRole('button', { name: 'Start a new trip' }).click()
 
   const dialog = page.getByRole('dialog', { name: 'New trip' })
@@ -118,11 +118,9 @@ test.describe('F10.2/F10.3 new-trip guided flow', () => {
 
     const swimlane = page.locator('[data-unscheduled-swimlane]')
     await expect(
-      swimlane.getByRole('heading', { name: 'Assign your map drops to a day' }),
+      swimlane.getByRole('heading', { name: 'Choose a day for these places' }),
     ).toBeVisible()
-    await expect(
-      swimlane.getByText('Pinned place 1', { exact: true }),
-    ).toBeVisible()
+    await expect(swimlane.getByText('Place 1', { exact: true })).toBeVisible()
 
     const droppedTables = await readSeededTables(page)
     expect(
@@ -139,7 +137,7 @@ test.describe('F10.2/F10.3 new-trip guided flow', () => {
 
     const assignedTables = await readSeededTables(page)
     const createdItem = assignedTables.items.find(
-      (row) => row['name'] === 'Pinned place 1',
+      (row) => row['name'] === 'Place 1',
     )
     expect(createdItem?.['day_id']).toBe(tripDays[0]?.['id'])
     expect(
@@ -176,9 +174,9 @@ test.describe('F10.2/F10.3 new-trip guided flow', () => {
     )
 
     await page.getByRole('tab', { name: /^plan$/i }).click()
-    const sheet = page.getByRole('region', { name: 'Trip sheet' })
+    const sheet = page.getByRole('region', { name: 'Plan and bookings' })
     const sheetHandle = page.getByRole('slider', {
-      name: 'Drag to resize sheet',
+      name: 'Drag to change the height',
     })
     const beforeDrag = await sheet.boundingBox()
     const handleBox = await sheetHandle.boundingBox()
@@ -216,11 +214,13 @@ test.describe('F10.2/F10.3 new-trip guided flow', () => {
 
     const scrubber = page.locator('.plan-tab__scrubber')
     await scrubber.locator('.plan-tab__scrubber-toggle').click()
-    await scrubber.getByRole('button', { name: 'hour', exact: true }).click()
+    await scrubber.getByRole('button', { name: 'By hour', exact: true }).click()
     await expect(page.locator('.plan-hour-column')).toBeVisible()
-    await scrubber.getByRole('button', { name: 'trip', exact: true }).click()
+    await scrubber
+      .getByRole('button', { name: 'Whole trip', exact: true })
+      .click()
     await expect(page.locator('.plan-trip-overview')).toBeVisible()
-    await scrubber.getByRole('button', { name: 'day', exact: true }).click()
+    await scrubber.getByRole('button', { name: 'By day', exact: true }).click()
     await expect(page.locator('.day-list__entry')).toHaveCount(1)
 
     await expect(page.locator('[data-walkthrough-map="original"]')).toHaveCount(
@@ -246,7 +246,7 @@ test.describe('F10.2/F10.3 new-trip guided flow', () => {
   }) => {
     await page.goto('/settings')
     const planning = page.getByRole('group', {
-      name: 'Show guided hints when planning',
+      name: 'Tips for the first trip',
     })
 
     await planning.getByRole('button', { name: 'On' }).click()

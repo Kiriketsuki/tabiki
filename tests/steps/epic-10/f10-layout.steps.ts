@@ -76,7 +76,9 @@ Given(
   async function (this: TrKipWorld) {
     await this.goto('/')
     await expect(
-      this.page.getByRole('list', { name: 'Trip pins' }).locator('button'),
+      this.page
+        .getByRole('list', { name: 'Trips on the map' })
+        .locator('button'),
     ).toHaveCount(3)
   },
 )
@@ -99,7 +101,7 @@ When(
   'the user selects the {string} continent chip and the {string} tag',
   async function (this: TrKipWorld, continent: string, tag: string) {
     await this.goto('/')
-    const journal = this.page.getByRole('region', { name: 'Field Journal' })
+    const journal = this.page.getByRole('region', { name: 'Your trips' })
     await journal.getByRole('button', { name: continent, exact: true }).click()
     await journal.getByRole('button', { name: tag, exact: true }).click()
   },
@@ -108,8 +110,9 @@ When(
 When(
   'the user taps the {string} pin',
   async function (this: TrKipWorld, label: string) {
-    const tripId = tripIdForLabel(label)
-    await this.page.getByRole('button', { name: `Trip pin ${tripId}` }).click()
+    await this.page
+      .getByRole('button', { name: new RegExp(`^${label}.* on the map$`) })
+      .click()
   },
 )
 
@@ -118,7 +121,7 @@ When(
   async function (this: TrKipWorld, distance: number) {
     if (new URL(this.page.url()).pathname !== '/') await this.goto('/')
 
-    const card = this.page.getByRole('region', { name: 'Field Journal' })
+    const card = this.page.getByRole('region', { name: 'Your trips' })
     const handle = card.locator('.field-journal__handle')
     const box = await handle.boundingBox()
     if (!box) throw new Error('Field Journal drag handle is not visible')
@@ -273,7 +276,7 @@ Then(
   async function (this: TrKipWorld, component: string) {
     expect(component).toBe('CompassRosette')
     const compass = this.page.locator('.compass-rosette')
-    const sheet = this.page.getByRole('region', { name: 'Trip sheet' })
+    const sheet = this.page.getByRole('region', { name: 'Plan and bookings' })
     await expect(compass).toBeVisible()
     const compassBox = await compass.boundingBox()
     const sheetBox = await sheet.boundingBox()
@@ -359,10 +362,10 @@ Then(
   'a {string} is rendered with filter chips and a trip list',
   async function (this: TrKipWorld, component: string) {
     expect(component).toBe('FieldJournalCard')
-    const journal = this.page.getByRole('region', { name: 'Field Journal' })
+    const journal = this.page.getByRole('region', { name: 'Your trips' })
     await expect(journal).toBeVisible()
     await expect(
-      journal.getByRole('group', { name: 'Continent filters' }),
+      journal.getByRole('group', { name: 'Show by continent' }),
     ).toBeVisible()
     await expect(journal.locator('.field-journal__list')).toBeVisible()
   },
@@ -373,7 +376,7 @@ Then(
   async function (this: TrKipWorld, component: string) {
     expect(component).toBe('TravelYearWaveform')
     const waveform = this.page.getByRole('group', {
-      name: 'Travel year waveform',
+      name: 'Your trips by year',
     })
     const tabBar = this.page.locator('.tab-bar')
     await expect(waveform).toBeVisible()
@@ -400,7 +403,7 @@ Then(
 Then(
   'the list shows only the European road trip',
   async function (this: TrKipWorld) {
-    const journal = this.page.getByRole('region', { name: 'Field Journal' })
+    const journal = this.page.getByRole('region', { name: 'Your trips' })
     await expect(
       journal.getByText('London 2025', { exact: true }),
     ).toBeVisible()
@@ -441,7 +444,7 @@ Then(
     if (expectedX === undefined)
       throw new Error('No dragged position was recorded')
     const box = await this.page
-      .getByRole('region', { name: 'Field Journal' })
+      .getByRole('region', { name: 'Your trips' })
       .boundingBox()
     if (!box) throw new Error('Field Journal has no dimensions after reload')
     expect(Math.abs(box.x - expectedX)).toBeLessThanOrEqual(2)

@@ -51,15 +51,15 @@ A stop with no end time ends after its duration. With no duration, it ends when 
 
 ### The states
 
-| Moment                     | Large block                                                             | Example from the sample trip                                |
-| -------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------- |
-| 07:00                      | First timed stop, with the time until then                              | 09:30 Jerónimos Monastery, in 2 h 30 min                    |
-| Between two stops          | Next timed stop                                                         | 13:30 Check in at Sample House Porto, code EXAMPLE3         |
-| During a stop              | Next timed stop. The current stop and its code are on the line above    | Now: leave bags. Next: 12:15 lunch                          |
-| Late at night              | "Today is done." Then the first stop of tomorrow                        | Tomorrow, 08:41 Train from Rossio to Sintra                 |
-| Day with no plan           | "No plan today." Then the next planned stop and **Add a stop today**    | Tomorrow, 08:30 Check out of Sample House Lisbon            |
-| Day before the trip        | "The trip starts tomorrow." Then a flight of tonight, or the first stop | Tonight, 23:50 Flight to Lisbon, code EXAMPLE1              |
-| Last stop of the trip over | "The trip is over." No stop and no buttons                              | The last flight has no end time, so it stays until midnight |
+| Moment                     | Large block                                                                      | Example from the sample trip                                |
+| -------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| 07:00                      | First timed stop, with the time until then                                       | 09:30 Jerónimos Monastery, in 2 h 30 min                    |
+| Between two stops          | Next timed stop                                                                  | 13:30 Check in at Sample House Porto, code EXAMPLE3         |
+| During a stop              | Next timed stop. The current stop and its code are on the line above             | Now: leave bags. Next: 12:15 lunch                          |
+| Late at night              | "Today is done." Then the first stop of tomorrow                                 | Tomorrow, 08:41 Train from Rossio to Sintra                 |
+| Day with no plan           | "No plan today." Then the next planned stop and **Add a stop today**             | Tomorrow, 08:30 Check out of Sample House Lisbon            |
+| Day before the trip        | "The trip starts tomorrow." Then a flight of tonight, or the first stop          | Tonight, 23:50 Flight to Lisbon, code EXAMPLE1              |
+| Last stop of the trip over | "The trip is over." No stop and no buttons, only the link **See the whole trip** | The last flight has no end time, so it stays until midnight |
 
 The sample flight leaves at 23:50 on 9 May, and day 1 is 10 May. No stop holds that departure. So the app also treats a flight booking as a stop if it departs before the first day.
 
@@ -118,19 +118,20 @@ I also compared 110, 130 and 160 px. At 130 px, the map with two pins still ends
 | During a stop | A second mark, "Now", for the current stop. A dotted line joins them, and a text gives the straight distance |
 | Same place    | One pin                                                                                                      |
 | Far apart     | If both pins need a zoom below 11, only the next stop shows. The train from Lisbon to Porto is an example    |
-| Tap           | The same as **Open in Maps**. Screen readers skip the map, because the button does the same                  |
+| Tap           | Opens the big map of the trip on that stop. **Open in Maps** leaves the app, and this tap does not           |
 | Movement      | None. The app sets `interactive: false` in MapLibre, so a swipe on the map scrolls the page                  |
 | Credit        | "OpenFreeMap © OpenMapTiles © OpenStreetMap" in the corner. The map in the full plan holds the links         |
 
-**When it appears.** The time and the name never wait for the map. The app shows them first and then loads the map code, which is about 270 KB compressed. The map appears only when it is complete, and the list then moves down. While a finger touches the screen, the app waits.
+**When it appears.** The time and the name never wait for the map. The box has its full height of 130 px from the start, so nothing below it moves. It shows the pins first. In a free moment, the app loads the map code, which is about 270 KB compressed. The picture fades in when it is complete.
 
 **Where it comes from.** If the [saved map area](../../epic-3-interactive-map/f3-1-saved-map-area/2026-12-27-f3-1-saved-map-area-design.md) covers the view, the app draws from it, also with a signal. If not, the app gets the tiles from the network.
 
-**When there is no map.** The screen then shows the list right below the buttons, with no box and no message. This happens in three cases:
+**When there is no box.** The screen then shows the list right below the buttons, with no message. This happens in two cases:
 
 - The stop has no coordinates.
 - The phone has no signal, and the saved area does not cover the view.
-- A tile does not arrive.
+
+If a tile does not arrive, the box stays and says "The map did not load." The pins and the distance still show. A new signal draws the picture.
 
 If only the next stop is in the saved area, the map shows that stop alone.
 
@@ -164,11 +165,11 @@ In flight mode, the map app needs its own offline map. The address stays on the 
 - The person opened the app itself and not a link to another page.
 - The app starts, or it returns after more than 30 minutes in the background with no open form.
 
-Dates decide, and the `status` field of the trip does not. A past trip in a test can have the status `completed`. If two trips cover today, the app takes the one that started last.
+Dates decide, and the `status` field of the trip does not. A past trip in a test can have the status `completed`. If two trips cover today, the app takes the one that started last. The trip that runs comes first. If another trip starts tomorrow, it shows after the end of the last day of the old trip.
 
-**Leave.** **Plan** opens today in the full plan. The **Trips** and **Settings** tabs work as always, and so does the back button of the phone. The app does not pull the person back during the same visit.
+**Leave.** **Plan** opens today in the full plan. The **Trips** and **Settings** tabs work as always, and so does the back button of the phone. The app does not pull the person back during the same visit. A visit ends after 30 minutes in the background. A reload before that keeps the page. **Plan** also scrolls to the day of today and opens it.
 
-**Return.** During this period, the tab bar has a **Today** tab. On the Today screen, the plus button adds a stop. On other screens, it keeps **New trip** and **Import**.
+**Return.** During this period, the tab bar has a **Today** tab. On the Today screen, the plus button adds a stop. If today has no day in the trip, the button keeps its menu. On other screens, it keeps **New trip** and **Import**.
 
 `main.ts` starts the router before the database is ready. So the check for Today runs after the database opens and before the app shows its first screen.
 
@@ -214,11 +215,15 @@ The planner can move a fixed stop with **Later** on that stop. The sheet first s
 
 The sheet names the fixed stop and the delay. It then offers three ways:
 
-- **Skip** the one movable stop that solves the clash. If no single stop solves it, the sheet does not offer this.
+- **Skip** the one movable stop that solves the clash. This tap also saves the new times, and one **Undo** takes back both. If no single stop solves it, the sheet does not offer this.
 - **Save anyway.** The fixed stop keeps its time, and the plan shows an overlap.
 - **Cancel**, or a shorter delay.
 
 A stop cannot move past midnight. The sheet shows "No room today", and the planner skips that stop or picks a shorter delay.
+
+### Time or place
+
+**Add time or place** opens a sheet with a field for each part that the stop lacks. The planner types the place as text, so it also works with no signal.
 
 ### After another stop
 
@@ -226,7 +231,7 @@ A long delay often means a new order, such as the tower after lunch. **After ano
 
 ### Skip
 
-**Skip** takes one tap and shows no question, because **Undo** is there. The stop stays in the list with a line through it and **Put back** in its sheet. No other stop moves. If the stop has a booking, the message says "Skipped. The booking still stands."
+**Skip** takes one tap and shows no question, because **Undo** is there. The stop stays in the list with a line through it and **Put back** in its sheet. The full plan shows it in the same way. No other stop moves. If the stop has a booking, the message says "Skipped. The booking still stands."
 
 ### Add a stop
 
@@ -238,7 +243,11 @@ The plus button opens a sheet with a name, a moment, a length and an optional pl
 | **After the tram** | The end of the next stop, plus the gap that was there up to 30 minutes |
 | **Any time**       | None                                                                   |
 
-The stops after the new stop follow the same rule and the same preview. With no signal, the planner types the place as text, and the map app searches for it.
+The button for the second moment says **After the next stop**, because a name can be too long. The list of new times starts with the new stop and its time. The stops after it follow the same rule and the same preview. If the planner skips a stop to solve a clash, the new stop keeps that time. With no signal, the planner types the place as text, and the map app searches for it.
+
+### Another window
+
+If another window deletes the stop of an open sheet, the sheet closes. The bar then says "This stop is no longer in the plan."
 
 ### The group gets the change
 
@@ -320,21 +329,21 @@ New code lives in `src/domains/today/`. The rules for the next stop and for the 
 
 Each step is one pull request. Each test comes first and fails first. Steps 1 to 6 finish issue #9 for the planner, and steps 7 to 10 finish issue #11 for the planner.
 
-| Step | Work                                                                                              | Test that proves it                                                                                                                                                                                                                                                                                                                                                                                           |
-| ---- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | Link the sample bookings to their stops with `item_ids`, and add a made-up address to both hotels | After the import, the check-in in Porto gives code EXAMPLE3 and an address. Today no sample stop has a linked booking                                                                                                                                                                                                                                                                                         |
-| 2    | Shared clock and time zones                                                                       | 13:05 in Porto is 20:05 in Singapore. The plan marks the right day at 07:00 in Singapore. A stop with no coordinates gets a zone                                                                                                                                                                                                                                                                              |
-| 3    | The function that finds the next stop                                                             | One case for each row in section 1. Also the 15 minutes, a stop past midnight, a missing end time and a skipped stop                                                                                                                                                                                                                                                                                          |
-| 4    | The Today screen, the map links and the code                                                      | With no map, at 390 by 844 px, the next stop and its buttons are visible without a scroll. Each target has 44 px. Each phone type gets its own link. The **Notes** button shows only on a day with notes, and one tap shows the full text                                                                                                                                                                     |
-| 4b   | The small map, after steps 2 to 4 of the saved map design                                         | The time and the name show while the map code is still blocked. The buttons have the same place before and after the map appears. A swipe on the map scrolls the page, and a tap opens the map app. With the network off, the saved area draws the map. With no saved area, no coordinates or a failed tile, the screen has no map element. Two pins fit in both themes, and the train to Porto shows one pin |
-| 5    | Open by itself, the **Today** tab and the ways to leave                                           | The app opens on Today on the day before and on the last day. It does not on the day after. A link to a booking still opens the booking                                                                                                                                                                                                                                                                       |
-| 6    | The test day, without the saved plan                                                              | A trip from the past shows all seven days. A new record keeps the real date. The band shows after a restart                                                                                                                                                                                                                                                                                                   |
-| 7    | The function that moves the stops                                                                 | The table in section 3 gives the same times. Also a moved fixed stop, an overlap, midnight and a new order                                                                                                                                                                                                                                                                                                    |
-| 8    | Store a change, undo it and put a test back                                                       | A failure in the middle leaves every stop as it was. Undo works after a restart. Undo refuses after an edit in the plan                                                                                                                                                                                                                                                                                       |
-| 9    | **Skip**, **Later** and **Stay longer** on the screen                                             | Two taps move the tram by 30 minutes. The preview shows the clash at 1 hour. Skipped stops stay visible in the plan                                                                                                                                                                                                                                                                                           |
-| 10   | **Add a stop**                                                                                    | A name and one tap add a stop with no signal. The next stops move by the same rule                                                                                                                                                                                                                                                                                                                            |
-| 11   | Viewer and publish, after steps 5 and 6 of the share design                                       | A second browser shows the change and no change button. A direct write to a shared trip fails. A publish with no signal goes out later                                                                                                                                                                                                                                                                        |
-| 12   | Real phones                                                                                       | An iPhone and an Android phone replay seven days in flight mode. A person reads the next stop at 65 cm in the sun. The small map shows for each stop with coordinates. **Open in Maps** opens the map app on both phones                                                                                                                                                                                      |
+| Step | Work                                                                                              | Test that proves it                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ---- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | Link the sample bookings to their stops with `item_ids`, and add a made-up address to both hotels | After the import, the check-in in Porto gives code EXAMPLE3 and an address. Today no sample stop has a linked booking                                                                                                                                                                                                                                                                                                                           |
+| 2    | Shared clock and time zones                                                                       | 13:05 in Porto is 20:05 in Singapore. The plan marks the right day at 07:00 in Singapore. A stop with no coordinates gets a zone                                                                                                                                                                                                                                                                                                                |
+| 3    | The function that finds the next stop                                                             | One case for each row in section 1. Also the 15 minutes, a stop past midnight, a missing end time and a skipped stop                                                                                                                                                                                                                                                                                                                            |
+| 4    | The Today screen, the map links and the code                                                      | With no map, at 390 by 844 px, the next stop and its buttons are visible without a scroll. Each target has 44 px. Each phone type gets its own link. The **Notes** button shows only on a day with notes, and one tap shows the full text                                                                                                                                                                                                       |
+| 4b   | The small map, after steps 2 to 4 of the saved map design                                         | The time and the name show while the map code is still blocked. Each part of the screen has the same place before and after the picture appears. A swipe on the map scrolls the page, and a tap opens the big map on that stop. With the network off, the saved area draws the map. With no saved area or no coordinates, the screen has no box. A failed tile keeps the box. Two pins fit in both themes, and the train to Porto shows one pin |
+| 5    | Open by itself, the **Today** tab and the ways to leave                                           | The app opens on Today on the day before and on the last day. It does not on the day after. A link to a booking still opens the booking                                                                                                                                                                                                                                                                                                         |
+| 6    | The test day, without the saved plan                                                              | A trip from the past shows all seven days. A new record keeps the real date. The band shows after a restart                                                                                                                                                                                                                                                                                                                                     |
+| 7    | The function that moves the stops                                                                 | The table in section 3 gives the same times. Also a moved fixed stop, an overlap, midnight and a new order                                                                                                                                                                                                                                                                                                                                      |
+| 8    | Store a change, undo it and put a test back                                                       | A failure in the middle leaves every stop as it was. Undo works after a restart. Undo refuses after an edit in the plan                                                                                                                                                                                                                                                                                                                         |
+| 9    | **Skip**, **Later** and **Stay longer** on the screen                                             | Two taps move the tram by 30 minutes. The preview shows the clash at 1 hour. Skipped stops stay visible in the plan                                                                                                                                                                                                                                                                                                                             |
+| 10   | **Add a stop**                                                                                    | A name and one tap add a stop with no signal. The next stops move by the same rule                                                                                                                                                                                                                                                                                                                                                              |
+| 11   | Viewer and publish, after steps 5 and 6 of the share design                                       | A second browser shows the change and no change button. A direct write to a shared trip fails. A publish with no signal goes out later                                                                                                                                                                                                                                                                                                          |
+| 12   | Real phones                                                                                       | An iPhone and an Android phone replay seven days in flight mode. A person reads the next stop at 65 cm in the sun. The small map shows for each stop with coordinates. **Open in Maps** opens the map app on both phones                                                                                                                                                                                                                        |
 
 Steps 1, 2 and 7 do not depend on each other. Step 8 needs issue #3, because it writes many stops in one save. Step 4 uses the icons from [pull request 16](https://github.com/Kiriketsuki/tabiki/pull/16).
 

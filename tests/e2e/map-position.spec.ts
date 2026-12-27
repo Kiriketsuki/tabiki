@@ -81,7 +81,7 @@ function savedPosition(page: Page): Promise<string | null> {
 
 async function importSample(page: Page): Promise<void> {
   await page.goto('/import')
-  await page.getByRole('button', { name: 'Upload', exact: true }).click()
+  await page.getByRole('button', { name: 'File', exact: true }).click()
   await page.locator('input[type=file]').setInputFiles({
     name: 'portugal-sample.zip',
     mimeType: 'application/zip',
@@ -184,7 +184,7 @@ for (const { name, viewport } of SCREENS) {
       await expectPortugal(page)
 
       await page
-        .getByRole('slider', { name: 'Drag to resize sheet' })
+        .getByRole('slider', { name: 'Drag to change the height' })
         .press('ArrowDown')
       await page.setViewportSize({
         width: viewport.width,
@@ -210,7 +210,7 @@ for (const { name, viewport } of SCREENS) {
       await page.reload()
       await page.getByTestId('destination-marker').first().waitFor()
       await page
-        .getByRole('slider', { name: 'Drag to resize sheet' })
+        .getByRole('slider', { name: 'Drag to change the height' })
         .press('ArrowDown')
       await expectPortugal(page)
       await expectStopsInView(page)
@@ -249,9 +249,9 @@ test('the compass and the zoom buttons save a position', async ({ page }) => {
 test('the trips page still shows all trips', async ({ seededPage }) => {
   await seededPage.goto('/')
   await restingCamera(seededPage)
-  for (const name of ['japan-2026', 'london-2025', 'california-2027']) {
+  for (const name of ['Japan 2026', 'London 2025', 'California 2027']) {
     await expect(
-      seededPage.getByRole('button', { name: `Trip pin ${name}` }),
+      seededPage.getByRole('button', { name: `${name} on the map` }),
     ).toBeInViewport()
   }
 })

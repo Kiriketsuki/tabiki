@@ -1,4 +1,6 @@
 import { fileURLToPath, URL } from 'node:url'
+import { readdirSync, readFileSync } from 'node:fs'
+import pdfjs from 'pdfjs-dist/package.json' with { type: 'json' }
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
@@ -48,8 +50,37 @@ export default defineConfig({
   plugins: [
     vue(),
     tailwindcss(),
+    {
+      name: 'ticket-resources',
+      apply: 'build',
+      generateBundle() {
+        // Keep the resource names that PDF.js requests, along with their licenses.
+        for (const folder of ['cmaps', 'standard_fonts', 'wasm']) {
+          const dir = new URL(
+            `./node_modules/pdfjs-dist/${folder}/`,
+            import.meta.url,
+          )
+          for (const name of readdirSync(dir)) {
+            if (
+              folder === 'wasm' &&
+              !/^(?:LICENSE_(?:PDFJS_)?(?:JBIG2|OPENJPEG)|(?:jbig2|openjpeg)\.wasm)$/.test(
+                name,
+              )
+            )
+              continue
+            this.emitFile({
+              type: 'asset',
+              fileName: `assets/pdfjs/${pdfjs.version}/${folder}/${name}`,
+              source: readFileSync(new URL(name, dir)),
+            })
+          }
+        }
+      },
+    },
     VitePWA({
       registerType: 'prompt',
+      // The startup check registers the worker and watches it for updates.
+      injectRegister: false,
       includeAssets: ['favicon.ico', 'source-sans-license.txt'],
       manifest: {
         name: 'Tabiki',
@@ -79,7 +110,11 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,wasm}'],
+        // The offline copy also controls the first visit. Without this, a page that
+        // the person did not open yet is missing until the next start.
+        clientsClaim: true,
+        globIgnores: ['assets/pdfjs/**'],
+        globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,woff,woff2,wasm}'],
       },
     }),
   ],

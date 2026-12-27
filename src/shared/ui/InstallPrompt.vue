@@ -40,17 +40,17 @@ function dismiss() {
     v-if="visible"
     class="install-prompt"
     role="banner"
-    aria-label="Install app prompt"
+    aria-label="Put Tabiki on the home screen"
   >
     <span class="install-prompt__text">
-      Add Tabiki to your home screen for the best experience
+      Put Tabiki on your home screen. Then it also opens without a signal.
     </span>
     <button class="install-prompt__install-btn" @click="install">
       Install
     </button>
     <button
       class="install-prompt__dismiss-btn"
-      aria-label="Dismiss install prompt"
+      aria-label="Not now"
       @click="dismiss"
     >
       <FieldIcon name="close" />

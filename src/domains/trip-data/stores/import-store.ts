@@ -1,3 +1,4 @@
+import { plainReason } from '@/domains/trip-data/services/plain-error'
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
@@ -10,11 +11,15 @@ import type {
   DayChoice,
 } from '@/domains/trip-data/types/import-types'
 import { ImportService } from '@/domains/trip-data/services/import-service'
+import { findMissingFiles } from '@/domains/trip-data/services/file-copies'
 import {
   computeMergePlan,
   applyMergePlan,
 } from '@/domains/trip-data/services/merge-service'
 import { applyChoices } from '@/domains/trip-data/services/merge-choices'
+
+export const IMPORT_FAILED = 'Tabiki could not import the trip. Try again.'
+const MERGE_FAILED = 'Tabiki could not save the trip. Try again.'
 
 /**
  * useImportStore — manages the lifecycle of a .trkip import operation.
@@ -69,11 +74,11 @@ export const useImportStore = defineStore('import', () => {
         phase.value = 'conflict'
       } else {
         phase.value = 'error'
-        error.value = result.errors.map((e) => e.message).join('; ')
+        error.value = result.errors.map((e) => e.message).join(' ')
       }
     } catch (e: unknown) {
       phase.value = 'error'
-      error.value = e instanceof Error ? e.message : 'Import failed'
+      error.value = plainReason(e, IMPORT_FAILED)
     }
   }
 
@@ -102,7 +107,7 @@ export const useImportStore = defineStore('import', () => {
     if (phase.value !== 'previewing' && !retry) return
     if (!mergePlan.value) {
       phase.value = 'error'
-      error.value = 'No merge plan available'
+      error.value = MERGE_FAILED
       return
     }
 
@@ -110,16 +115,20 @@ export const useImportStore = defineStore('import', () => {
 
     try {
       const { plan, resolutions } = applyChoices(mergePlan.value, choices)
-      const trip = await applyMergePlan(plan, resolutions, db)
+      const result = importResult.value
+      const fileCopies =
+        result?.status === 'conflict' ? result.fileCopies : undefined
+      const trip = await applyMergePlan(plan, resolutions, db, { fileCopies })
       importResult.value = {
         status: 'success',
         trip,
         warnings: importResult.value?.warnings ?? [],
+        missingFiles: await findMissingFiles(db, trip.id),
       }
       phase.value = 'done'
     } catch (e: unknown) {
       phase.value = 'error'
-      error.value = e instanceof Error ? e.message : 'Merge failed'
+      error.value = plainReason(e, MERGE_FAILED)
     }
   }
 

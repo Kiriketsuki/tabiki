@@ -41,6 +41,18 @@ export function buildInsert(
 // Public API
 // ---------------------------------------------------------------------------
 
+// Only pass rows from a mapper. The column names are part of the SQL.
+export function buildUpdate(
+  table: string,
+  row: Record<string, unknown>,
+): SqlStatement {
+  const columns = Object.keys(row).filter((key) => key !== 'id')
+  return {
+    sql: `UPDATE ${table} SET ${columns.map((key) => key + ' = ?').join(', ')} WHERE id = ?`,
+    params: [...columns.map((key) => row[key]), row['id']],
+  }
+}
+
 export function buildInsertStatements(
   entities: MappedEntities,
 ): SqlStatement[] {
@@ -94,6 +106,11 @@ export function buildInsertStatements(
     statements.push(
       buildInsert('booking_attachments', bookingAttachmentToRow(attachment)),
     )
+  }
+
+  // 9b. How a booking counts in the budget
+  for (const override of entities.booking_budget_overrides ?? []) {
+    statements.push(buildInsert('booking_budget_overrides', { ...override }))
   }
 
   // 10. Budget plan

@@ -1,10 +1,19 @@
 import { generateNanoid, slugify } from '@/lib/trkip-format/ids/generate-id'
-import type { PersistedBookingAttachment } from '@/domains/booking/models/persisted'
-import type { BookingAttachmentKind } from '@/domains/booking/models/persisted'
+import type {
+  BookingAttachmentKind,
+  PersistedBookingAttachment,
+} from '@/domains/booking/models/persisted'
 import { withAttachmentStore } from './attachment-store'
 
 export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
 const ROOT_DIR = 'trkip-bookings'
+
+export function isPdf(attachment: PersistedBookingAttachment) {
+  return (
+    attachment.mime_type === 'application/pdf' ||
+    /\.pdf$/i.test(attachment.filename)
+  )
+}
 
 function splitFilename(filename: string): {
   readonly base: string
@@ -140,12 +149,36 @@ export class AttachmentService {
     }
   }
 
-  async deleteAttachmentFiles(
-    attachment: PersistedBookingAttachment,
-  ): Promise<void> {
-    await this.deleteAttachment(attachment.file_path)
-    if (attachment.thumbnail_path) {
-      await this.deleteAttachment(attachment.thumbnail_path)
+  async listAttachmentPaths(): Promise<string[]> {
+    // Without a cross-tab lock another tab may be saving a new attachment.
+    if (!globalThis.navigator?.locks || !globalThis.indexedDB) return []
+    const paths = await withAttachmentStore((db) => db.getAllKeys('files'))
+    const legacy: string[] = []
+    try {
+      await collectFiles(await legacyParent([]), '', legacy)
+    } catch {
+      // The browser may not support the old file system. Skip that store.
+      return paths
     }
+    return paths.concat(legacy)
+  }
+}
+
+async function collectFiles(
+  directory: FileSystemDirectoryHandle,
+  prefix: string,
+  paths: string[],
+) {
+  const entries = directory as FileSystemDirectoryHandle &
+    AsyncIterable<[string, FileSystemHandle]>
+  for await (const [name, entry] of entries) {
+    const path = prefix + name
+    if (entry.kind === 'file') paths.push(path)
+    else
+      await collectFiles(
+        await directory.getDirectoryHandle(name),
+        path + '/',
+        paths,
+      )
   }
 }

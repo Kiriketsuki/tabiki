@@ -1,14 +1,16 @@
 <script setup lang="ts">
+import { storageAdvice } from '@/shared/db/storage-full'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { inject, ref } from 'vue'
 import { RouterView, RouterLink, useRoute, useRouter } from 'vue-router'
 import { useTabDirection } from '../composables/useTabDirection'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
-import { DayRepository } from '@/domains/trip/repositories/DayRepository'
-import { scaffoldDays } from '@/domains/itinerary/services/scaffoldDays'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
 import { logger } from '@/shared/logger'
+import { useActiveTrip } from '@/domains/today/composables/use-active-trip'
+import PageNotice from '@/app/components/PageNotice.vue'
+import { useAddStopStore } from '@/domains/today/stores/add-stop-store'
 import RadialFab from '@/app/components/RadialFab.vue'
 import NewTripModal from '@/domains/trip/components/NewTripModal.vue'
 
@@ -17,6 +19,8 @@ const router = useRouter()
 const { transitionName } = useTabDirection()
 const db = inject(DB_KEY)
 const prefs = usePreferencesStore()
+const activeTrip = useActiveTrip()
+const addStop = useAddStopStore()
 
 const isModalOpen = ref(false)
 const createError = ref<string | null>(null)
@@ -44,17 +48,16 @@ async function onModalSubmit(payload: {
   end_date: string
 }): Promise<void> {
   if (!db) {
-    createError.value = 'Storage is unavailable. Please reload and try again.'
+    createError.value = 'Storage is unavailable. Reload Tabiki.'
     return
   }
 
   const repo = new TripRepository(db)
-  const dayRepository = new DayRepository(db)
   const id = crypto.randomUUID()
   createError.value = null
 
   try {
-    const trip = await repo.create({
+    const { trip, createdDayNumbers } = await repo.createWithDays({
       id,
       slug: id,
       format_version: '1.0',
@@ -68,21 +71,6 @@ async function onModalSubmit(payload: {
       updated_at: '',
     })
 
-    let createdDayNumbers: readonly number[] = []
-    try {
-      const scaffoldResult = await scaffoldDays(
-        {
-          tripId: trip.id,
-          startDate: trip.start_date,
-          endDate: trip.end_date,
-        },
-        dayRepository,
-      )
-      createdDayNumbers = scaffoldResult.createdDayNumbers
-    } catch (error) {
-      logger.error('[trip-create] day scaffold failed', error)
-    }
-
     isModalOpen.value = false
     await router.push({
       name: 'trip-detail',
@@ -93,7 +81,8 @@ async function onModalSubmit(payload: {
           : undefined,
     })
   } catch (error) {
-    createError.value = 'Could not create that trip. Please try again.'
+    createError.value =
+      storageAdvice(error) ?? 'Tabiki could not create the trip. Try again.'
     logger.error('[trip-create] create failed', error)
   }
 }
@@ -104,18 +93,36 @@ async function onModalSubmit(payload: {
     <slot name="notice" />
 
     <main class="app-shell__content">
+      <!-- The new page comes at once, and only CSS moves it in. A transition that
+           waits for the old page needs two animation frames. A busy phone can
+           draw none for seconds, and the tap then seems to do nothing. -->
       <RouterView v-slot="{ Component }">
-        <Transition :name="transitionName" mode="out-in">
-          <component :is="Component" :key="route.path" />
-        </Transition>
+        <component
+          :is="Component"
+          :key="route.path"
+          :class="`page-${transitionName}`"
+        />
       </RouterView>
     </main>
 
     <slot name="prompt" />
+    <PageNotice />
 
     <!-- Bottom tab bar: always visible, full-width, every viewport -->
     <nav class="tab-bar" aria-label="Main navigation">
       <div class="tab-bar__group">
+        <RouterLink
+          v-if="activeTrip.slug"
+          :to="{ name: 'today', params: { slug: activeTrip.slug } }"
+          class="tab-item"
+          :class="{ 'tab-item--active': route.name === 'today' }"
+          aria-label="Today"
+        >
+          <span class="tab-item__icon">
+            <FieldIcon name="clock" />
+          </span>
+          <span class="tab-item__label">Today</span>
+        </RouterLink>
         <RouterLink
           to="/"
           class="tab-item icon-trigger"
@@ -130,7 +137,18 @@ async function onModalSubmit(payload: {
       </div>
 
       <div class="tab-bar__fab-slot">
+        <button
+          v-if="route.name === 'today' && addStop.isPossible"
+          type="button"
+          class="add-stop"
+          aria-haspopup="dialog"
+          aria-label="Add a stop"
+          @click="addStop.isOpen = true"
+        >
+          <FieldIcon name="add" />
+        </button>
         <RadialFab
+          v-else
           ref="radialRef"
           :suppress-close="isModalOpen"
           @new="onRadialNew"
@@ -162,52 +180,40 @@ async function onModalSubmit(payload: {
   </div>
 </template>
 
-<!-- Global: transition classes applied to child component roots (cannot be scoped) -->
+<!-- Global: these classes sit on the roots of the pages, so they cannot be scoped. -->
 <style>
-.slide-left-enter-active,
-.slide-left-leave-active,
-.slide-right-enter-active,
-.slide-right-leave-active {
-  transition:
-    transform var(--motion-panel) var(--ease-standard),
-    opacity var(--motion-panel) var(--ease-standard);
+.page-slide-left {
+  animation: page-from-right var(--motion-panel) var(--ease-standard);
 }
 
-.slide-left-leave-active,
-.slide-right-leave-active {
-  transition-duration: var(--motion-exit);
-  transition-timing-function: var(--ease-exit);
+.page-slide-right {
+  animation: page-from-left var(--motion-panel) var(--ease-standard);
 }
 
-.slide-left-enter-from {
-  transform: translateX(28px);
-  opacity: 0;
-}
-.slide-left-leave-to {
-  transform: translateX(-28px);
-  opacity: 0;
-}
-.slide-right-enter-from {
-  transform: translateX(-28px);
-  opacity: 0;
-}
-.slide-right-leave-to {
-  transform: translateX(28px);
-  opacity: 0;
+@keyframes page-from-right {
+  from {
+    transform: translateX(28px);
+    opacity: 0;
+  }
 }
 
-.none-enter-active,
-.none-leave-active {
-  transition: none;
+@keyframes page-from-left {
+  from {
+    transform: translateX(-28px);
+    opacity: 0;
+  }
+}
+
+@keyframes page-fade {
+  from {
+    opacity: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .slide-left-enter-active,
-  .slide-left-leave-active,
-  .slide-right-enter-active,
-  .slide-right-leave-active {
-    transition: opacity var(--motion-feedback) var(--ease-standard);
-    transform: none !important;
+  .page-slide-left,
+  .page-slide-right {
+    animation: page-fade var(--motion-feedback) var(--ease-standard);
   }
 }
 </style>
@@ -296,5 +302,23 @@ async function onModalSubmit(payload: {
   align-items: center;
   justify-content: center;
   position: relative;
+}
+
+/* The same look as the plus button of the other pages. */
+.add-stop {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 3px solid var(--color-card);
+  border-radius: var(--radius-full);
+  background: var(--color-ink);
+  box-shadow: var(--shadow-sm);
+  color: var(--color-on-accent);
+}
+
+.add-stop svg {
+  width: 22px;
+  height: 22px;
 }
 </style>

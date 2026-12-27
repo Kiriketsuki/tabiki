@@ -61,6 +61,10 @@ describe('All trips backup', () => {
     expect(strFromU8(zip['portugal-sample.trkip/trip.trkip'])).toContain(
       'Portugal Sample',
     )
+    // A person can also import the readable files as a trip.
+    expect(strFromU8(zip['portugal-sample.trkip/trip.trkip'])).toMatch(
+      /budget:\n +excluded: (?:true|false)/,
+    )
     expect(strFromU8(zip['portugal-sample.trkip/day-1.trkip'])).toContain(
       'Lisbon',
     )
@@ -113,6 +117,26 @@ describe('All trips backup', () => {
       new Uint8Array([0, 128, 255]),
     )
   })
+
+  it.each([1, 2])(
+    'keeps the original trips if file %i fills the phone',
+    async (failure) => {
+      const archive = await (await sampleDevice()).backup.create()
+      const target = await device()
+      const before = await target.snapshot()
+      const full = new DOMException('No room', 'QuotaExceededError')
+      const set = target.files.set.bind(target.files)
+      let writes = 0
+      vi.spyOn(target.files, 'set').mockImplementation((path, file) => {
+        if (++writes === failure) throw full
+        return set(path, file)
+      })
+      await expect(target.backup.restore(archive, () => true)).rejects.toBe(
+        full,
+      )
+      expect(await target.snapshot()).toEqual(before)
+    },
+  )
 
   it('rolls back replacements and staged files if a later insert fails', async () => {
     const target = await sampleDevice()
@@ -170,7 +194,7 @@ describe('All trips backup', () => {
     expect(target.records().trips).toHaveLength(2)
   })
 
-  it.each(['replace', 'merge', 'import'])(
+  it.each(['merge', 'import'])(
     'saves the pins of the days after a %s',
     async (operation) => {
       const original = await sampleDevice()
@@ -193,8 +217,6 @@ describe('All trips backup', () => {
           ),
           source.db,
         )
-      } else if (operation === 'replace') {
-        await importer(source).replaceTrip('portugal-sample', folder)
       } else {
         await importer(source).importTrip(await exportFiles(original))
       }
@@ -415,6 +437,7 @@ describe('All trips backup', () => {
       source.files.set('sample-flight-out/good.pdf', new Blob(['123']))
       const target = await device()
       const service = new BackupService(target.db, {
+        listAttachmentPaths: () => Promise.resolve([...target.files.keys()]),
         readAttachment(path) {
           const file = target.files.get(path)
           if (!file) throw new DOMException('Missing', 'NotFoundError')

@@ -54,6 +54,17 @@ it('leaves the reminder unchanged when the planner cancels sharing', async () =>
   expect(lastBackup()).toBeNull()
 })
 
+it('keeps the reminder when the phone cannot fit the shared backup', async () => {
+  const full = new DOMException('No room', 'QuotaExceededError')
+  vi.stubGlobal('navigator', {
+    canShare: () => true,
+    share: vi.fn().mockRejectedValue(full),
+  })
+  await expect(saveBackup(new Uint8Array())).rejects.toBe(full)
+  expect(downloadZip).not.toHaveBeenCalled()
+  expect(lastBackup()).toBeNull()
+})
+
 it('downloads the ZIP if sharing fails or is unavailable', async () => {
   vi.stubGlobal('navigator', {
     canShare: () => true,
@@ -64,4 +75,10 @@ it('downloads the ZIP if sharing fails or is unavailable', async () => {
   expect(await saveBackup(new Uint8Array())).toBe('download')
   expect(downloadZip).toHaveBeenCalledTimes(2)
   expect(lastBackup()).toBeTruthy()
+})
+
+it('does not reset the reminder for all trips after a single trip backup', async () => {
+  vi.stubGlobal('navigator', {})
+  expect(await saveBackup(new Uint8Array(), 'trip')).toBe('download')
+  expect(lastBackup()).toBeNull()
 })
