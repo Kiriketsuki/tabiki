@@ -260,6 +260,7 @@ const focusedDay = computed(() => {
 
     <DayList
       v-if="zoom === 'day'"
+      class="plan-tab__days"
       :days="days"
       :items-by-day-id="itemsByDayId"
       :highlighted-day-numbers="highlightedDayNumbers"
@@ -331,7 +332,7 @@ const focusedDay = computed(() => {
 
 .plan-tab__scrubber {
   margin: 0 12px;
-  border: 1px solid var(--color-rule);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-paper);
   background: var(--color-surface);
 }
@@ -371,7 +372,7 @@ const focusedDay = computed(() => {
   font-family: var(--font-body);
   font-size: var(--text-xs);
   padding: 4px 10px;
-  border: 1px solid var(--color-rule);
+  border: 1px solid var(--color-edge);
   background: var(--color-surface);
   color: var(--color-ink-dim);
   border-radius: var(--radius-stamp);
@@ -393,6 +394,10 @@ const focusedDay = computed(() => {
   background: var(--color-surface);
   font-size: var(--text-sm);
   color: var(--color-ink-dim);
+}
+
+.plan-tab__days {
+  padding: 0 12px;
 }
 
 .plan-tab__hour-empty {

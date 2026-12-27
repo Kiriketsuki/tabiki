@@ -494,7 +494,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
             <label class="block text-sm font-medium text-ink mb-1">Day</label>
             <select
               v-model="formDayId"
-              class="w-full rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
+              class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
             >
               <option value="">Select a day</option>
               <option v-for="d in days" :key="d.id" :value="d.id">
@@ -516,7 +516,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
               v-model="formName"
               type="text"
               placeholder="Item name"
-              class="w-full rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
+              class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
             />
             <p
               v-if="formErrors['name']"
@@ -538,7 +538,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
                 :class="
                   formType === t
                     ? 'border-accent-primary bg-accent-primary text-on-accent'
-                    : 'border-ink-dim bg-bg text-ink-dim hover:bg-card'
+                    : 'border-edge bg-bg text-ink-dim hover:bg-card'
                 "
                 @click="formType = t"
               >
@@ -556,7 +556,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
               v-model="formCategory"
               type="text"
               placeholder="e.g. sightseeing"
-              class="w-full rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
+              class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
             />
           </div>
 
@@ -569,7 +569,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
               <input
                 v-model="formTimeStart"
                 type="time"
-                class="w-full rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
+                class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
               />
             </div>
             <div>
@@ -583,7 +583,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
                   formErrors['timeEnd'] ? 'item-time-end-error' : undefined
                 "
                 type="time"
-                class="w-full rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
+                class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
               />
               <p
                 id="item-time-end-error"
@@ -605,7 +605,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
               type="number"
               min="0"
               placeholder="Auto-calculated"
-              class="w-full rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
+              class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
             />
           </div>
 
@@ -617,7 +617,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
             <select
               v-model="selectedDestinationId"
               data-testid="destination-picker"
-              class="mb-3 w-full rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
+              class="mb-3 w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
               @change="handleDestinationSelection"
             >
               <option value="">None</option>
@@ -637,7 +637,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
               data-testid="location-input"
               type="text"
               placeholder="Place name"
-              class="w-full rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
+              class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
             />
           </div>
 
@@ -652,7 +652,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
                 type="number"
                 min="0"
                 placeholder="0"
-                class="w-full rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
+                class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
               />
               <p
                 v-if="formErrors['costAmount']"
@@ -670,7 +670,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
                 type="text"
                 maxlength="3"
                 placeholder="USD"
-                class="w-full rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
+                class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
               />
             </div>
           </div>
@@ -681,7 +681,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
               id="booked-toggle"
               v-model="formBooked"
               type="checkbox"
-              class="h-4 w-4 rounded border-ink-dim accent-accent-primary focus:ring-accent-primary"
+              class="h-4 w-4 rounded border-edge accent-accent-primary focus:ring-accent-primary"
             />
             <label for="booked-toggle" class="text-sm font-medium text-ink"
               >Booked</label
@@ -695,7 +695,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
               v-model="formNotes"
               rows="3"
               placeholder="Additional notes"
-              class="w-full rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none resize-none"
+              class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none resize-none"
             />
           </div>
         </div>

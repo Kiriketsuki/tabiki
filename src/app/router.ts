@@ -12,6 +12,7 @@ const TripDetailView = () =>
   import('@/domains/itinerary/views/TripDetailView.vue')
 const BookingDetailView = () =>
   import('@/domains/booking/views/BookingDetailView.vue')
+const TodayView = () => import('@/domains/today/views/TodayView.vue')
 const ImportView = () => import('@/domains/trip-data/views/ImportView.vue')
 
 export const router = createRouter({
@@ -19,6 +20,7 @@ export const router = createRouter({
   routes: [
     { path: '/', name: 'trips', component: TripsView, meta: { tabIndex: 0 } },
     { path: '/trips/:slug', name: 'trip-detail', component: TripDetailView },
+    { path: '/trips/:slug/today', name: 'today', component: TodayView },
     {
       path: '/trips/:slug/bookings',
       redirect: (to) => ({

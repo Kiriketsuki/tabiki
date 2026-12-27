@@ -48,7 +48,9 @@ function formatDuration(durationS: number): string {
     data-testid="route-card"
   >
     <div>
-      <p class="route-card__eyebrow"><FieldIcon name="route" /> Route Thread</p>
+      <p class="route-card__eyebrow">
+        <FieldIcon name="route" /> Way to the next stop
+      </p>
       <p class="mt-1 font-semibold">
         <span class="route-card__figure"
           ><FieldIcon
@@ -68,8 +70,10 @@ function formatDuration(durationS: number): string {
       </p>
       <p class="route-card__day mt-1">
         {{ route.day_label }}
-        <span v-if="route.stale"> · stale</span>
-        <span v-else-if="route.is_fallback"> · fallback line</span>
+        <span v-if="route.stale"> · Old route</span>
+        <span v-else-if="route.is_fallback">
+          · Straight line, not the real way</span
+        >
       </p>
     </div>
 
@@ -111,7 +115,7 @@ function formatDuration(durationS: number): string {
 }
 
 .route-card__close {
-  border-color: var(--color-border);
+  border-color: var(--color-edge);
   border-radius: var(--radius-stamp);
 }
 

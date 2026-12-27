@@ -220,6 +220,26 @@ for (const viewport of PHONES) {
       await expectUncovered(seededPage.getByRole('tab', { name: 'plan' }))
     })
 
+    test('the plan keeps clear of both screen edges', async ({
+      seededPage,
+    }) => {
+      await seededPage.goto('/trips/japan-2026')
+      const sideSpacePx = 12
+      for (const part of [
+        seededPage.getByRole('button', { name: 'Add day' }),
+        seededPage.getByRole('button', { name: 'Expand all' }),
+        seededPage.locator('.day-list__entry').first(),
+      ]) {
+        await expect(part).toBeVisible()
+        const box = await part.boundingBox()
+        if (!box) throw new Error('A part of the plan has no dimensions')
+        expect(box.x).toBeGreaterThanOrEqual(sideSpacePx)
+        expect(box.x + box.width).toBeLessThanOrEqual(
+          viewport.width - sideSpacePx,
+        )
+      }
+    })
+
     test('the day filter stays above the trip sheet', async ({
       seededPage,
     }) => {

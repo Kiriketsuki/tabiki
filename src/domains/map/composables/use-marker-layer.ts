@@ -17,7 +17,9 @@ import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import { PERSON_MOVE } from '@/domains/map/utils/person-move'
 import { getDayColour } from '@/domains/map/utils/day-colours'
-import { MAP_FONT } from '@/domains/map/services/saved-style'
+import { MAP_FONT, ONLINE_MAP_FONT } from '@/domains/map/services/saved-style'
+import { CLUSTER_LAYER_ID, STOP_LAYER_ID } from '@/domains/map/utils/layer-ids'
+import { CLUSTER_RADII_PX } from '@/domains/map/utils/stop-groups'
 
 export interface MarkerLayerSelection {
   readonly item: PersistedItem
@@ -62,9 +64,7 @@ interface MarkerFeature {
 }
 
 const DEFAULT_SOURCE_ID = 'itinerary-markers'
-const DEFAULT_CLUSTER_LAYER_ID = 'itinerary-markers-clusters'
 const DEFAULT_CLUSTER_COUNT_LAYER_ID = 'itinerary-markers-cluster-count'
-const DEFAULT_PIN_LAYER_ID = 'itinerary-markers-pin'
 
 function normalizeDayNumber(day: PersistedDay | null): number {
   return day?.day_number ?? 0
@@ -143,10 +143,10 @@ function isMarkerSource(source: unknown): source is GeoJSONSource {
 
 export function useMarkerLayer(options: MarkerLayerOptions) {
   const sourceId = options.sourceId ?? DEFAULT_SOURCE_ID
-  const clusterLayerId = options.clusterLayerId ?? DEFAULT_CLUSTER_LAYER_ID
+  const clusterLayerId = options.clusterLayerId ?? CLUSTER_LAYER_ID
   const clusterCountLayerId =
     options.clusterCountLayerId ?? DEFAULT_CLUSTER_COUNT_LAYER_ID
-  const pinLayerId = options.pinLayerId ?? DEFAULT_PIN_LAYER_ID
+  const pinLayerId = options.pinLayerId ?? STOP_LAYER_ID
   const labelId = pinLayerId + '-name'
   const clusterMaxZoom = options.clusterMaxZoom ?? 9
   const clusterRadius = options.clusterRadius ?? 40
@@ -336,7 +336,15 @@ export function useMarkerLayer(options: MarkerLayerOptions) {
       paint: {
         'circle-color': '#0f172a',
         'circle-opacity': 0.82,
-        'circle-radius': ['step', ['get', 'point_count'], 16, 10, 20, 25, 26],
+        'circle-radius': [
+          'step',
+          ['get', 'point_count'],
+          CLUSTER_RADII_PX[0],
+          10,
+          CLUSTER_RADII_PX[1],
+          25,
+          CLUSTER_RADII_PX[2],
+        ],
         'circle-stroke-color': '#ffffff',
         'circle-stroke-width': 2,
       },
@@ -350,9 +358,7 @@ export function useMarkerLayer(options: MarkerLayerOptions) {
       filter: ['has', 'point_count'],
       layout: {
         'text-field': '{point_count_abbreviated}',
-        'text-font': saved
-          ? [MAP_FONT, 'sans-serif']
-          : ['Inter Bold', 'Arial Unicode MS Bold'],
+        'text-font': saved ? [MAP_FONT, 'sans-serif'] : [ONLINE_MAP_FONT],
         'text-size': 12,
       },
       paint: {

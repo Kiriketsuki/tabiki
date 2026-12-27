@@ -54,7 +54,7 @@ function reload(): void {
   min-height: 44px;
   padding: var(--space-2) var(--space-6);
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-stamp);
   font: inherit;
   font-weight: 600;

@@ -33,7 +33,11 @@ export default [
     languageOptions: {
       parserOptions: {
         projectService: {
-          allowDefaultProject: ['*.js', 'tests/helpers/seeded-db-browser.js'],
+          allowDefaultProject: [
+            '*.js',
+            'tests/helpers/seeded-db-browser.js',
+            'public/boot-theme.js',
+          ],
         },
         tsconfigRootDir: import.meta.dirname,
       },

@@ -354,7 +354,7 @@ const categoryColor = (category?: string): string => {
   gap: 8px;
   width: 100%;
   padding: 6px 10px;
-  border: 1px dashed var(--color-rule);
+  border: 1px dashed var(--color-edge);
   background: transparent;
   border-radius: var(--radius-stamp);
   cursor: pointer;

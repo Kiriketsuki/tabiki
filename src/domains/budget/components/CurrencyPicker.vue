@@ -16,7 +16,7 @@ function onChange(event: Event) {
     class="px-2 py-1 text-sm focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
     style="
       border-radius: var(--radius-paper);
-      border: 1px solid var(--color-border);
+      border: 1px solid var(--color-edge);
       background: var(--color-surface);
       color: var(--color-ink);
       font-family: var(--font-mono);

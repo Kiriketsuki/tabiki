@@ -99,14 +99,14 @@ async function open(attachment: PersistedBookingAttachment) {
           type="button"
           :disabled="loading"
           :aria-label="`${attachment.mime_type.startsWith('image/') ? 'Open' : 'Download'} ${attachment.filename}`"
-          class="min-h-11 rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink"
+          class="min-h-11 rounded-lg border border-edge px-3 py-2 text-sm text-ink"
           @click="open(attachment)"
         >
           {{ attachment.mime_type.startsWith('image/') ? 'Open' : 'Download' }}
         </button>
         <button
           type="button"
-          class="min-h-11 rounded-lg border border-ink-dim px-3 py-2 text-sm text-accent-danger"
+          class="min-h-11 rounded-lg border border-edge px-3 py-2 text-sm text-accent-danger"
           @click="emit('delete', attachment.id)"
         >
           <FieldIcon name="delete" /> Delete

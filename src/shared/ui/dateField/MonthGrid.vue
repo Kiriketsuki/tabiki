@@ -179,7 +179,7 @@ function isBeforeMin(date: Date): boolean {
   justify-content: center;
   width: var(--tap-target);
   height: var(--tap-target);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-ink);
@@ -213,7 +213,7 @@ function isBeforeMin(date: Date): boolean {
   align-items: center;
   justify-content: center;
   min-height: var(--tap-target);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-paper);
   background: var(--color-surface);
   color: var(--color-ink);
