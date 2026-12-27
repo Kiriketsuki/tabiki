@@ -55,14 +55,8 @@ function toggle(line: ComparisonLine) {
     <div class="restore-dialog__backdrop" aria-hidden="true" />
     <DialogPanel class="restore-dialog__panel">
       <header>
-        <DialogTitle>
-          {{
-            question.kind === 'trip'
-              ? 'Replace this trip?'
-              : 'Update exchange rates?'
-          }}
-        </DialogTitle>
-        <span v-if="question.kind === 'trip' && question.total > 1">
+        <DialogTitle>Replace this trip?</DialogTitle>
+        <span v-if="question.total > 1">
           {{ question.position }} of {{ question.total }}
         </span>
       </header>
@@ -73,7 +67,15 @@ function toggle(line: ComparisonLine) {
         role="region"
         aria-label="Backup comparison"
       >
-        <dl v-if="question.kind === 'trip'">
+        <p
+          v-if="question.isRepeat"
+          class="restore-dialog__repeat"
+          role="status"
+        >
+          Another window changed this trip. Tabiki replaced nothing yet. Look at
+          the differences again.
+        </p>
+        <dl>
           <dt>On this device</dt>
           <dd>
             <bdi>{{ question.device }}</bdi>
@@ -127,7 +129,7 @@ function toggle(line: ComparisonLine) {
           :aria-disabled="!ready"
           @click="answer(false)"
         >
-          {{ question.kind === 'trip' ? 'Keep my trip' : 'Keep my rates' }}
+          Keep my trip
         </button>
         <button
           type="button"
@@ -136,11 +138,7 @@ function toggle(line: ComparisonLine) {
           :tabindex="ready ? 0 : -1"
           @click="answer(true)"
         >
-          {{
-            question.kind === 'trip'
-              ? 'Replace with the backup'
-              : 'Update rates'
-          }}
+          Replace with the backup
         </button>
       </footer>
     </DialogPanel>
@@ -198,6 +196,11 @@ function toggle(line: ComparisonLine) {
   white-space: nowrap;
   font-weight: 600;
   color: var(--color-pencil);
+}
+
+.restore-dialog__repeat {
+  margin: 0 0 var(--space-3);
+  font-weight: 600;
 }
 
 .restore-dialog h2,

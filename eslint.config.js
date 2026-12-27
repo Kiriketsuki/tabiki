@@ -39,7 +39,7 @@ export default [
             '*.js',
             'tests/helpers/seeded-db-browser.js',
             'scripts/*.mjs',
-            'public/boot-theme.js',
+            'public/boot.js',
           ],
         },
         tsconfigRootDir: import.meta.dirname,

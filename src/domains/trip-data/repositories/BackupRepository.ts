@@ -1,4 +1,4 @@
-import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
+import type { ISqliteAdapter, SqliteReader } from '@/shared/db/SqliteAdapter'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { RouteRepository } from '@/domains/route/repositories/RouteRepository'
 import type { PersistedRoute } from '@/domains/route/models/persisted'
@@ -96,6 +96,7 @@ export class BackupRepository {
     trips: TripBackup[],
     replacements: Set<string>,
     rates: PersistedExchangeRateCache[],
+    check?: (reader: SqliteReader) => Promise<void>,
   ) {
     const changes: SqlStatement[] = []
     for (const trip of trips) {
@@ -146,7 +147,7 @@ export class BackupRepository {
         ],
       })
     }
-    await this.db.executeBatch(changes)
+    await this.db.executeBatch(changes, check)
   }
 }
 

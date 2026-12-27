@@ -16,6 +16,7 @@ import { useThemeStore } from '@/shared/theme/useThemeStore'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
 import AmbientContour from '@/shared/ui/AmbientContour.vue'
 import DashedDivider from '@/shared/ui/DashedDivider.vue'
+import TestDaySetting from '@/domains/today/components/TestDaySetting.vue'
 import CurrencyPicker from '@/domains/budget/components/CurrencyPicker.vue'
 import type { ThemeChoice } from '@/shared/theme/useThemeStore'
 
@@ -272,6 +273,14 @@ const guidedPlanningOptions = [
         />
       </label>
       <p class="settings__hint">New trips start in this currency.</p>
+    </section>
+
+    <section class="settings__section">
+      <h2 class="settings__section-title">Test a travel day</h2>
+      <TestDaySetting />
+      <p class="settings__hint">
+        Shows any day of a trip on the Today screen, as if it is now.
+      </p>
     </section>
 
     <section class="settings__section">

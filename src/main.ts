@@ -94,4 +94,6 @@ async function bootstrap(): Promise<void> {
   loadPagesEarly(router)
 }
 
-void bootstrap()
+if (!document.documentElement.hasAttribute('data-browser-issue')) {
+  void bootstrap()
+}
