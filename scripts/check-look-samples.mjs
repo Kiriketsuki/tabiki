@@ -1,18 +1,27 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { chromium } from 'playwright'
+import { pathToFileURL } from 'node:url'
+import { chromium, firefox } from 'playwright'
 
-const output = resolve(process.argv[2] || join(tmpdir(), 'tabiki-look'))
-const base = new URL('../docs/look/samples.html', import.meta.url)
+const [folder, study] = process.argv
+  .slice(2)
+  .filter((arg) => !['--review', '--measure-only'].includes(arg))
+const output = resolve(folder || join(tmpdir(), 'tabiki-look'))
+const base = study
+  ? pathToFileURL(resolve(study, 'samples.html'))
+  : new URL('../docs/look/samples.html', import.meta.url)
 const sizes = [
   [320, 568],
   [360, 640],
   [390, 664],
   [412, 915],
+  [565, 1030],
   [1280, 800],
 ]
 const views = ['atlas', 'folded', 'strip', 'today', 'stop']
+const review = process.argv.includes('--review')
+const pictures = !process.argv.includes('--measure-only')
 const states = [
   'empty',
   'no-places',
@@ -24,6 +33,9 @@ const states = [
   'error',
   'update',
   'test',
+  'search',
+  'search-error',
+  'search-offline',
 ]
 const grid = `html::after{
   --tracks:4;
@@ -39,152 +51,303 @@ const failures = []
 let worstRatio = Infinity
 
 await mkdir(output, { recursive: true })
-const browser = await chromium.launch({ headless: true })
-const timeout = setTimeout(() => {
-  console.error('The sample check took over three minutes.')
-  void browser.close()
-}, 180000)
-try {
-  const page = await browser.newPage({ offline: true, reducedMotion: 'reduce' })
-  page.setDefaultTimeout(6000)
-  page.on('pageerror', (error) => failures.push(error.message))
-  page.on('requestfailed', (request) => failures.push(request.url()))
-  async function check(view, edition, extra = {}, action = '') {
-    const url = new URL(base)
-    url.search = new URLSearchParams({ view, edition, ...extra }).toString()
-    const { width } = page.viewportSize()
-    const id = [view, width, edition, ...Object.values(extra), action]
-      .filter(Boolean)
-      .join('-')
-    await page.goto(url.href)
-    if (action === 'open') await page.locator('#toggle').click()
-    if (action === 'bookings' || action === 'budget')
-      await page.getByRole('tab', { name: action, exact: false }).click()
-    await page.evaluate(async () => {
-      document.querySelector('main').scrollTop = 0
-      await document.fonts.ready
-      if (
-        !Array.from(document.fonts).some(
-          (font) => font.family === 'Source' && font.status === 'loaded',
-        )
-      )
-        throw new Error('Missing print face')
+async function checkBrowser(engine) {
+  const browser = await engine.launch({ headless: true })
+  const timeout = setTimeout(() => {
+    console.error('The sample check took over three minutes.')
+    void browser.close()
+  }, 180000)
+  try {
+    const page = await browser.newPage({
+      offline: true,
+      reducedMotion: 'reduce',
+      deviceScaleFactor: 1,
     })
-    const result = await page.evaluate(inspect)
-    if (
-      !action &&
-      (!extra.state || extra.state === 'long') &&
-      !extra.stops &&
-      views.slice(0, 3).includes(view)
-    ) {
-      const next = page.locator(
-        view === 'atlas' ? '.next strong' : '.current .words strong',
-      )
-      const visible = await next.evaluate((name) => {
-        const rect = name.getBoundingClientRect()
-        const sheet = name.closest('main').getBoundingClientRect()
-        return rect.top >= sheet.top && rect.bottom <= sheet.bottom
+    page.setDefaultTimeout(6000)
+    page.on('pageerror', (error) => failures.push(error.message))
+    page.on('requestfailed', (request) => failures.push(request.url()))
+    async function check(view, edition, extra = {}, action = '') {
+      const url = new URL(base)
+      url.search = new URLSearchParams({ view, edition, ...extra }).toString()
+      const { width } = page.viewportSize()
+      const id = [
+        engine === firefox ? 'firefox' : '',
+        view,
+        width,
+        edition,
+        ...Object.values(extra),
+        action,
+      ]
+        .filter(Boolean)
+        .join('-')
+      await page.goto(url.href)
+      if (action === 'open') await page.locator('#toggle').click()
+      if (action === 'bookings' || action === 'budget')
+        await page.getByRole('tab', { name: action, exact: false }).click()
+      await page.evaluate(async () => {
+        document.querySelector('main').scrollTop = 0
+        await document.fonts.ready
+        await Promise.all(
+          Array.from(document.images, (image) => image.decode()),
+        )
+        await new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        )
+        if (
+          !Array.from(document.fonts).some(
+            (font) => font.family === 'Source' && font.status === 'loaded',
+          )
+        )
+          throw new Error('Missing print face')
       })
-      if (!visible) result.misses.push('The next stop needs a scroll')
-    }
-    if (extra.state === 'long') {
-      const toggle = page.locator('#name-toggle')
-      await toggle.press('Enter')
-      const clipped = await toggle
-        .locator('bdi')
-        .evaluate((name) => name.scrollHeight > name.clientHeight)
-      if (clipped) result.misses.push('The full name stays hidden')
-      await toggle.press('Enter')
-      await toggle.blur()
-      await page.locator('main').evaluate((sheet) => sheet.scrollTo(0, 0))
-    }
-    report[id] = result
-    if (result.misses.length) {
-      failures.push(`${id}\n  ${result.misses.join('\n  ')}`)
-    }
-    for (const [, , ratio] of result.lines)
-      worstRatio = Math.min(ratio, worstRatio)
-    if (!action) {
-      await page.screenshot({ path: join(output, id + '.png') })
-      await page.addStyleTag({ content: grid })
-      await page.screenshot({ path: join(output, id + '-grid.png') })
-    }
-  }
-  for (const [width, height] of sizes) {
-    await page.setViewportSize({ width, height })
-    for (const edition of ['day', 'night']) {
-      for (const view of views) await check(view, edition)
-      if (width < 960) {
-        await check('stop', edition, { day: '3', item: '5' })
-        await check('stop', edition, { day: '7', item: '3' })
-        for (const state of states) await check('atlas', edition, { state })
-        for (const stops of ['1', '12', '49'])
-          for (const view of views.slice(0, 3))
-            await check(view, edition, { stops })
-        for (const action of ['open', 'bookings', 'budget'])
-          await check('atlas', edition, {}, action)
+      const result = await page.evaluate(inspect)
+      if (
+        !action &&
+        (!extra.state || extra.state === 'long') &&
+        !extra.stops &&
+        views.slice(0, 3).includes(view)
+      ) {
+        const next = page.locator(
+          view === 'atlas' ? '.next .place strong' : '.current .words strong',
+        )
+        const visible = await next.evaluate((name) => {
+          const rect = name.getBoundingClientRect()
+          const sheet = name.closest('main').getBoundingClientRect()
+          return rect.top >= sheet.top && rect.bottom <= sheet.bottom
+        })
+        if (!visible) result.misses.push('The next stop needs a scroll')
+      }
+      if (!action && !Object.keys(extra).length) {
+        const clipped = await page.evaluate(() => {
+          const bottom = document
+            .querySelector('main')
+            .getBoundingClientRect().bottom
+          const rows = document.querySelectorAll(
+            '.day-link,.stop-row,summary,.section-controls button,.collar a',
+          )
+          return Array.from(rows)
+            .filter((row) => {
+              if (
+                !row.checkVisibility() ||
+                row.closest('details:not([open]) .stops')
+              )
+                return false
+              const rect = row.getBoundingClientRect()
+              return rect.top < bottom && rect.bottom > bottom
+            })
+            .map((row) => row.innerText)
+        })
+        for (const row of clipped)
+          result.misses.push('The bar cuts through ' + row)
+        if (view !== 'stop') {
+          const active = page.locator('.bottom [aria-current=page]')
+          if (
+            (await active.count()) !== 1 ||
+            (await active.innerText()).trim() !==
+              (view === 'today' ? 'Today' : 'Trips')
+          )
+            result.misses.push('The current tab is missing')
+        }
+        if (view === 'atlas') {
+          const fullDays = await page
+            .locator('.day-link')
+            .evaluateAll((rows) => {
+              const main = document
+                .querySelector('main')
+                .getBoundingClientRect()
+              return rows.filter(
+                (row) => row.getBoundingClientRect().bottom <= main.bottom,
+              ).length
+            })
+          if (width >= 412 && fullDays !== 7)
+            result.misses.push('The full week needs a scroll')
+          if (
+            (await page.locator('.next .seal').textContent()).trim() !==
+            'Booked'
+          )
+            result.misses.push('Missing booking state')
+        }
+        if (view === 'strip') {
+          const order = await page
+            .locator('.stop-row .symbol b')
+            .allTextContents()
+          if (order.join() !== '1,2,3,4,5,6')
+            result.misses.push('The strip lost a stop number')
+          if ((await page.locator('.past .start').count()) !== 3)
+            result.misses.push('The list must mark three earlier stops')
+        }
+        if (width === 565 && ['stop', 'today'].includes(view)) {
+          const gap = await page.evaluate(() => {
+            const bottom = document
+              .querySelector('main')
+              .getBoundingClientRect().bottom
+            const end = document.querySelector('.tools, .today .fold')
+            return bottom - end.getBoundingClientRect().bottom
+          })
+          if (gap < 0 || gap > 24)
+            result.misses.push('Unused space under the page: ' + gap)
+        }
+        if (width === 390 && ['atlas', 'strip'].includes(view)) {
+          const title = page.locator(
+            view === 'strip' ? '.pager .hand' : '.days > .current .day-name',
+          )
+          const fits = await title.evaluate((el) => {
+            const original = el.textContent
+            el.textContent = 'Lisbon + Porto + Sintra'
+            const ok =
+              el.scrollWidth <= el.clientWidth &&
+              el.scrollHeight <= 2 * parseFloat(getComputedStyle(el).lineHeight)
+            el.textContent = original
+            return ok
+          })
+          if (!fits) result.misses.push('Long day name does not fit')
+        }
+      }
+      if (extra.state === 'long') {
+        const toggle = page.locator('#name-toggle')
+        await toggle.press('Enter')
+        const clipped = await toggle
+          .locator('bdi')
+          .evaluate((name) => name.scrollHeight > name.clientHeight)
+        if (clipped) result.misses.push('The full name stays hidden')
+        await toggle.press('Enter')
+        await toggle.blur()
+        await page.locator('main').evaluate((sheet) => sheet.scrollTo(0, 0))
+      }
+      report[id] = result
+      if (result.misses.length) {
+        failures.push(`${id}\n  ${result.misses.join('\n  ')}`)
+      }
+      for (const [, , ratio] of result.lines)
+        worstRatio = Math.min(ratio, worstRatio)
+      if (pictures && !action && (!review || !Object.keys(extra).length)) {
+        await page.screenshot({ path: join(output, id + '.png') })
+        if (!review) {
+          await page.addStyleTag({ content: grid })
+          await page.screenshot({ path: join(output, id + '-grid.png') })
+        }
       }
     }
+    for (const [width, height] of sizes) {
+      if (engine === firefox && width !== 565) continue
+      if (review && engine === chromium && width !== 390) continue
+      await page.setViewportSize({ width, height })
+      for (const edition of ['day', 'night']) {
+        if (review && edition !== (engine === firefox ? 'night' : 'day'))
+          continue
+        for (const view of views) await check(view, edition)
+        if (width < 960) {
+          await check('stop', edition, { day: '3', item: '5' })
+          await check('stop', edition, { day: '7', item: '3' })
+          for (const state of states) await check('atlas', edition, { state })
+          for (const stops of ['1', '12', '49'])
+            for (const view of views.slice(0, 3))
+              await check(view, edition, { stops })
+          for (const action of ['open', 'bookings', 'budget'])
+            await check('atlas', edition, {}, action)
+        }
+      }
+    }
+    // Exercise the same controls a reviewer uses with a local copy.
+    await page.setViewportSize({ width: 1400, height: 1080 })
+    await page.goto(
+      new URL('index.html?view=compare&size=412+%C3%97+915', base).href,
+    )
+    if ((await page.locator('iframe').count()) !== 3)
+      failures.push('The gallery did not present all three samples')
+    await page.locator('[name=size]').selectOption({ label: '320 × 568' })
+    await page.locator('[name=edition]').selectOption('day')
+    await page.locator('[name=view]').selectOption('atlas')
+    const sample = page.frameLocator('iframe')
+    await sample.locator('html[data-edition=day]').waitFor()
+    if (
+      (await sample.locator('body').evaluate((body) => body.clientWidth)) !==
+      320
+    )
+      failures.push('The gallery did not keep the phone width')
+    const index = sample.locator('.day-link')
+    if ((await index.count()) !== 7) failures.push('The sample lost a day')
+    await index.nth(3).press('Enter')
+    await sample.locator('body.strip').waitFor()
+    await sample.getByRole('link', { name: /Oceanário de Lisboa/ }).click()
+    await sample.getByRole('dialog').waitFor()
+    await sample.getByRole('link', { name: 'Close' }).click()
+    await sample.locator('body.strip').waitFor()
+    await sample.getByRole('link', { name: 'Whole trip' }).click()
+    await index.first().press('Enter')
+    await sample.getByRole('link', { name: /EX101/ }).click()
+    await sample.getByRole('dialog').waitFor()
+    await sample.getByRole('link', { name: 'Close' }).click()
+    await sample.getByRole('link', { name: 'Whole trip' }).click()
+    await sample.getByRole('tab', { name: 'Plan' }).press('ArrowRight')
+    await sample.getByRole('tabpanel', { name: 'Bookings' }).waitFor()
+    await sample.getByRole('tab', { name: 'Bookings' }).press('End')
+    await sample.getByRole('tabpanel', { name: 'Budget' }).waitFor()
+    for (const view of ['folded', 'strip']) {
+      await page.locator('[name=view]').selectOption(view)
+      await sample.locator('body.' + view).waitFor()
+      await sample
+        .locator('.earlier summary')
+        .filter({ hasText: 'Earlier' })
+        .press('Enter')
+      await sample.getByRole('link', { name: /Castelo de São Jorge/ }).waitFor()
+      await sample.getByRole('link', { name: 'Next day' }).click()
+      await sample.locator('.pager').getByText('Train to Porto').waitFor()
+    }
+    await page.locator('[name=view]').selectOption('atlas')
+    for (const count of ['1', '12', '49']) {
+      await page.locator('[name=stops]').selectOption(count)
+      await sample
+        .getByRole('img', {
+          name: count + (count === '1' ? ' stop' : ' stops'),
+        })
+        .waitFor()
+      await sample.locator('#toggle').click()
+      if ((await sample.locator('.stop-row:visible').count()) !== Number(count))
+        failures.push('Wrong stop count for ' + count)
+      await sample.locator('#toggle').click()
+      if (await sample.locator('.stop-row:visible').count())
+        failures.push('Closing the index left stops open')
+    }
+    await page.goto(base.href + '?view=stop')
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {
+          writeText: async (code) => {
+            document.body.dataset.copied = code
+          },
+        },
+      })
+    })
+    await page.getByRole('button', { name: 'Copy the code EXAMPLE1' }).click()
+    if ((await page.locator('body').getAttribute('data-copied')) !== 'EXAMPLE1')
+      failures.push('The copy button did not send the booking code')
+    await page.goto(base.href + '?view=atlas')
+    await page.getByRole('button', { name: 'Find a place' }).click()
+    await page.locator('#keyword').fill('Lisboa')
+    await page.locator('#places').getByText('Oceanário de Lisboa').waitFor()
+    await page.locator('#keyword').press('Escape')
+    await page.locator('#places').waitFor({ state: 'hidden' })
+    // A one-pixel shift and a low-contrast heading must fail.
+    await page.setViewportSize({ width: 565, height: 1030 })
+    await page.goto(base.href)
+    await page.addStyleTag({
+      content: 'h1{position:relative;top:1px;left:1px;color:var(--paper)}',
+    })
+    await page.evaluate(() => document.fonts.ready)
+    const { misses } = await page.evaluate(inspect)
+    for (const reason of ['left at', 'top at', 'baseline', 'contrast']) {
+      if (!misses.some((text) => text.includes(reason)))
+        failures.push('The control case missed ' + reason)
+    }
+  } catch (error) {
+    failures.push(engine.name() + ': ' + String(error))
+  } finally {
+    clearTimeout(timeout)
+    await browser.close()
   }
-  // Exercise the same controls a reviewer uses with a local copy.
-  await page.setViewportSize({ width: 1400, height: 1080 })
-  await page.goto(new URL('index.html', base).href)
-  if ((await page.locator('iframe').count()) !== 3)
-    failures.push('The gallery did not present all three samples')
-  await page.locator('[name=size]').selectOption({ label: '320 × 568' })
-  await page.locator('[name=edition]').selectOption('day')
-  await page.locator('[name=view]').selectOption('atlas')
-  const sample = page.frameLocator('iframe')
-  await sample.locator('html[data-edition=day]').waitFor()
-  if (
-    (await sample.locator('body').evaluate((body) => body.clientWidth)) !== 320
-  )
-    failures.push('The gallery did not keep the phone width')
-  const index = sample.locator('summary')
-  if ((await index.count()) !== 7) failures.push('The sample lost a day')
-  await index.first().press('Enter')
-  await sample.getByRole('link', { name: /EX101/ }).click()
-  await sample.getByRole('dialog').waitFor()
-  await sample.getByRole('link', { name: 'Close' }).click()
-  await sample.getByRole('tab', { name: 'Plan' }).press('ArrowRight')
-  await sample.getByRole('tabpanel', { name: 'Bookings' }).waitFor()
-  await sample.getByRole('tab', { name: 'Bookings' }).press('End')
-  await sample.getByRole('tabpanel', { name: 'Budget' }).waitFor()
-  for (const view of ['folded', 'strip']) {
-    await page.locator('[name=view]').selectOption(view)
-    await sample.locator('body.' + view).waitFor()
-    await sample.locator('.earlier summary').press('Enter')
-    await sample.getByRole('link', { name: /Castelo de São Jorge/ }).waitFor()
-    await sample.getByRole('link', { name: 'Next day' }).click()
-    await sample.locator('.pager').getByText('Train to Porto').waitFor()
-  }
-  await page.locator('[name=view]').selectOption('atlas')
-  for (const count of ['1', '12', '49']) {
-    await page.locator('[name=stops]').selectOption(count)
-    await sample
-      .getByRole('img', { name: count + (count === '1' ? ' stop' : ' stops') })
-      .waitFor()
-    await sample.locator('#toggle').click()
-    if ((await sample.locator('.stop-row').count()) !== Number(count))
-      failures.push('Wrong stop count for ' + count)
-  }
-  // A one-pixel shift and a low-contrast heading must fail.
-  await page.goto(base.href)
-  await page.addStyleTag({
-    content: 'h1{position:relative;top:1px;left:1px;color:var(--paper)}',
-  })
-  await page.evaluate(() => document.fonts.ready)
-  const { misses } = await page.evaluate(inspect)
-  for (const reason of ['left at', 'top at', 'baseline', 'contrast']) {
-    if (!misses.some((text) => text.includes(reason)))
-      failures.push('The control case missed ' + reason)
-  }
-} catch (error) {
-  failures.push(String(error))
-} finally {
-  clearTimeout(timeout)
-  await browser.close()
 }
+for (const engine of [chromium, firefox]) await checkBrowser(engine)
 await writeFile(
   join(output, 'report.json'),
   JSON.stringify(report, null, 2) + '\n',
@@ -229,7 +392,7 @@ function inspect() {
     if (!pass) misses.push(`${name} ${where} at ${value}`)
   }
   for (const element of document.querySelectorAll(
-    'header,nav,section,article,.atlas-map,.day-map,.neat,.drawing,.collar,.pager,.strip-body,.next,.days,.stops,li,details,.booking,.destination,.notice,.tools,.stub,.tear,.memo,.changes,.intro,.section-controls,.clipping,h1,h2,button,a,summary',
+    'header,nav,section,article,.atlas-map,.day-map,.neat,.drawing,.collar,.pager,.strip-body,.next,.days,.stops,li,details,.booking,.destination,.notice,.tools,.stub,.tear,.memo,.changes,.intro,.section-controls,.clipping,h1,h2,button,input,a,summary',
   )) {
     if (!shown(element)) continue
     const {
@@ -249,12 +412,14 @@ function inspect() {
         name,
         side,
         x,
-        trackLines.some((t) => onStep(x - t)),
+        side === 'left' && element.matches('.atlas .mast h1')
+          ? near(x, origin)
+          : trackLines.some((t) => onStep(x - t)),
       )
     }
     edge(name, 'top', top, onStep(top))
     edge(name, 'bottom', bottom, onStep(bottom) || near(bottom, innerHeight))
-    if (element.matches('a,button,summary')) {
+    if (element.matches('a,button,summary,input')) {
       if (w < 48 || h < 48) misses.push(`${name} tap area ${w} by ${h}`)
       controls.push({
         name,
@@ -335,7 +500,8 @@ function inspect() {
     range.selectNodeContents(node)
     for (const rect of range.getClientRects()) {
       if (!rect.width || !rect.height) continue
-      const baseline = rect.top + ascent
+      // Gecko reports fractional font metrics. Compare the painted pixel at 1×.
+      const baseline = Math.round(rect.top + ascent)
       lines.push([text, baseline, ratio])
       if (!onStep(baseline - 2)) misses.push(`${text} baseline at ${baseline}`)
       if (ratio < 4.5) misses.push(`${text} contrast ${ratio.toFixed(2)}`)

@@ -12,6 +12,26 @@ The [USGS map margins](https://d9-wret.s3.us-west-2.amazonaws.com/assets/palladi
 Use that space for the title, index, controls, scale and credits.
 Give each part a purpose and an author. Remove anything that answers no question.
 
+## Trip and day
+
+Use the atlas for the whole trip. Open a day as a strip and keep the way back beside the trip name.
+During travel, open the plan on the current day. The map must show the same day as the list.
+An explicit day or stop takes priority. Keep the selected day when the traveller returns from a stop.
+
+Use one number and one kind of symbol per stop in both places. Give two stops at the same place separate numbers.
+Use short pointers when marks would overlap. A group label includes the word “stops”.
+Connect places in order with a fine pencil stroke. Only a calculated route follows the roads.
+Move a map label clear of the line. Draw a pen loop around the next stop.
+Put a light stroke across an earlier time. Keep the name legible. A past time does not prove a visit.
+
+Paste the next booked stop into the index. Print its actual time and price when available. Never invent a code.
+Stamp the booking state directly on the paper. Show a copy symbol beside a code and confirm the copy.
+Distinguish a flight arrival from the time set aside at the airport.
+Beside Later and Skip, say that the plan can change and the booking stays.
+
+Mark the open page with a line and the current page attribute. Give Add stop the same weight as the other actions.
+Leave room for whole rows above the bar. Let the map take up the remaining height.
+
 ## What the traveller needs
 
 Read each list in order. Keep the first answers in sight while the map loads.
@@ -143,7 +163,9 @@ Keep a field label visible when the field is empty, full, read only or invalid.
 A window has one scrolling body. Keep its action row separate. Return focus to the control that opened it.
 Show a reason beside a disabled action. Announce a failure and keep the entered value.
 When the keyboard opens, scroll the active field into view and keep the way back visible.
-Keep the bottom inset in one place. Check three navigation buttons and gesture navigation on hardware before changing the inset.
+Read the bottom inset through `--safe-bottom`. The shell and each full screen window apply it once.
+Keep `viewport-fit=cover`. Firefox on Android can report the system bar even when the page ends above it.
+The shared value handles the [Firefox issue](https://bugzilla.mozilla.org/show_bug.cgi?id=2057232).
 
 ## Changes of state
 
@@ -153,6 +175,11 @@ Keep the bottom inset in one place. Check three navigation buttons and gesture n
 - Reserve a line for an update. Give a test day its own band and a way to end the test.
 - At 320 pixels, wrap the label first. Keep the action and the number on screen.
 - Below 416 pixels, try four dates above three. Keep arrow keys in date order across the break.
+- Reserve space below the title for search results, a retry message or a message about the signal.
+- Keep both forms of a name together where possible. Let Ueno (上野) wrap before it reaches a control.
+- Give search, busy area and street photo messages their own rows above the plan. Check all three together at 320 and 390 pixels.
+- Keep trip pins clear of the list. When all trips cannot fit, show the current or next trip.
+- Selecting a trip moves the map to its pin. Test a tap at 320, 390 and 565 pixels as well as on desktop.
 
 ## Motion
 
@@ -177,11 +204,12 @@ The flight has a booking code. The tape repeats two stops from the plan as a sam
 The trip has 40 stops. The one-stop view keeps the aquarium. The twelve-stop view keeps days one and four.
 Repeat nine stops to test 49. Choose a sample state to see a longer title or another writing system.
 
-Use the tabs and day links to explore the samples. Other actions stay off. The pages never read or write trip storage.
+Explore the tabs, day links and stops. Search uses sample places. The flight code copies on request.
+The samples leave changes and directions off. They never read or write trip storage.
 The samples use local handwriting while the group tests the original Tabiki face.
 Check real map labels, distances, paper marks and the lettering again on the chosen screen.
 
-Install the project dependencies and the Playwright Chromium browser. Run the check from the repository root.
+Install the project dependencies and the Playwright Chromium and Firefox browsers. Run the check from the repository root.
 
 ```sh
 node scripts/check-look-samples.mjs
@@ -189,6 +217,10 @@ node scripts/check-look-samples.mjs
 
 The check opens local files with the network off. It writes screen pictures, grid overlays, `report.json` and `misses.txt` to the temporary directory.
 Pass a directory as the first argument to keep the proof elsewhere.
+Add `--review` for a short comparison at 565 × 1030 in Firefox at night and 390 × 664 in Chromium by day.
+The full check keeps the 320, 360, 390, 412, 565 and 1280 pixel widths.
+At 565 pixels the index adds the weekday and first stop time. The strip adds end times and place names.
+Turn the ticket perforation upright to put the copy action next to the flight details.
 The report lists box edges, text baselines and contrast for each line. A clean run leaves the list of misses empty.
 A control case shifts a heading one pixel and hides its ink against the paper. The check must detect both changes.
 
@@ -197,3 +229,23 @@ Ask for the trip, the day and the next stop. Record the answer before showing a 
 
 Keep the new runtime files under 120 KB in total. Use local files that still work in flight mode.
 Ship all screens together after the traveller accepts the final set.
+
+## Order of work
+
+Bring the values, shared parts, handwriting and map style into the epic in separate pull requests.
+Start the screen groups only when the shared parts have landed.
+Use one pull request per row. Keep the existing words, roles and links.
+
+| Group                 | Screens                                                    | Check before moving on                                                   |
+| --------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Shell and library     | Navigation, empty library, trips, filters and trip forms   | The active tab, saved trips and map pins stay reachable.                 |
+| Plan                  | Trip index, dates, day strip, stop window and stop forms   | Opening today, a chosen day and a shared stop preserves the right place. |
+| Map                   | Search, layers, directions, position and saved maps        | All messages and credits stay clear of the plan. Check flight mode.      |
+| Today                 | Next stop, test day and changes to the plan                | Show the effect of a change before saving. Keep bookings intact.         |
+| Tickets and budget    | Booking forms, codes, files, prices, charts and totals     | Test a long code, a seven digit price and a ticket without a signal.     |
+| Transfer              | Import, comparison, sharing and export                     | Read and resolve each change with the keyboard.                          |
+| Settings and recovery | Preferences, storage, backups, restore and update messages | Keep focus, recovery actions and the current screen after an error.      |
+
+For each group check both editions, long names, text enlargement, keyboard focus and the smallest phone.
+Keep 565 × 1030 in Firefox at night in every group. Compare with 390 × 664 by day and 412 × 915 at night.
+Use the shared grid check to reject new raw values. Remove each converted screen from the list of exceptions.

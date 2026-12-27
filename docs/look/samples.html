@@ -401,7 +401,8 @@
         ],
       ]
       const ring = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40" fill="currentColor">
-  <path d="M27.7 6.1C23.2 3.9 18.4 3.5 13.2 5.9C7.9 8.3 4 14.1 4.1 21.4C4.2 30.3 11.2 35.1 19.1 34.8C28.8 34.4 35.7 28.1 35 18.4C34.4 9.6 27.6 5 18.9 3.6C17 3.3 17.1 1.8 19.1 1.8C29.9 2.2 37.1 9.1 37.8 18.2C38.6 29.1 30.3 37.2 19 37.6C9.8 37.8 1.5 31.8 1.6 21.6C1.7 13.1 6.5 6.5 12.5 3.8C18.5 1.2 24.9 2.4 28.4 4.8Q29.5 6.2 27.7 6.1Z"/></svg>`
+  <path d="M30.2 4.8C21.1 0.3 8.3 4.3 3.6 13.1C-2.3 24.1 2.3 36 14 37.8C24.9 39.5 36.7 31.8 38.6 20.5C40.4 9.8 34.2 2.4 24.4 1.2C16.1 0.2 7 3.2 1.6 9Q0.7 10.2 2.2 9.6C9.2 4.9 17.2 2.5 24.2 3.3C32.9 4.3 37 11.4 35.6 20.3C34 30.6 24 36.4 14.5 35.1C4.9 33.8 1.1 23.4 6.2 14.1C10.4 6.4 20.8 2.6 28.7 7.7C30.9 9.1 32.5 6 30.2 4.8Z"/>
+</svg>`
       const tape = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="40" viewBox="0 0 160 40" preserveAspectRatio="none">
   <path fill="currentColor" fill-opacity=".92" d="M2 1L158 .7L156.7 4L159 6L157 10L158.5 13.2L156 15L159 19L157.2 22.5L158.4 25L156 28L158 31L157 34L159 39L1.5 39.2L3 36L1 32.5L3 30L.7 26L2.6 23.5L1 20L3.1 17L2 13L4 10L1 8L2.8 5Z"/></svg>`
 
@@ -467,13 +468,14 @@
         flight:
           'M11 10L4 14V16L11 14V18L8 20H16L13 18V14L20 16V14L13 10V5Q12 2 11 5Z',
         close: 'M6 5L18 19 M18 5L6 19',
+        copy: 'M8 8H20V21H8Z M4 16V4H16',
         budget: 'M4 7L16 4V7 M4 7H20V19H4Z M20 11H15V15H20',
         journal: 'M6 4H19V20H6Z M10 4V20 M14 9H15.5',
         location:
           'M12 5A7 7 0 1 1 12 19A7 7 0 1 1 12 5Z M12 3V7 M12 17V21 M3 12H7 M17 12H21',
         stay: 'M4 7V20 M4 16H20V20 M4 10H9V16 M9 11H17L20 14V16',
         rest: 'M15 4Q7 10 13 16Q16 19 20 16Q14 25 6 17Q0 8 11 4Z',
-        route: 'M4 17H14Q21 17 18 13Q17 11 12 11Q6 11 7 7Q8 4 14 5H20',
+        route: 'M14 4H20V10M20 4L10 14M10 5H4V20H19V14',
         map: 'M4 6L9 4L15 7L20 5V18L15 20L9 17L4 19Z M9 4V17 M15 7V20',
         transport: 'M6 4H18V16H6Z M6 11H18 M9 17L6 21 M15 17L18 21',
         builder: 'M10 6H4V20H18V15 M9 15L10 11L17 4L20 7L13 14Z',
@@ -489,6 +491,8 @@
         target.set('view', name)
         target.set('day', String(day))
         target.delete('item')
+        target.delete('from')
+        if (name === 'stop') target.set('from', view)
         return '?' + target
       }
       const [label, stops] = scenario[selected - 1]
@@ -497,7 +501,12 @@
         title.length > 36
           ? `<button id="name-toggle" aria-expanded="false">${tripName}${icon('down')}</button>`
           : tripName
-      const mast = `<header class="mast row"><div><h1 class="hand">${heading}</h1><small>10 to 16 May 2027 &nbsp;·&nbsp; 7 days</small></div><button aria-label="Find a place">${icon('search')}</button></header>`
+      const backToTrip =
+        view === 'strip'
+          ? `<a href="${link('atlas')}" aria-label="Whole trip">${icon('back')}</a>`
+          : ''
+      const mast = `<header class="mast row">${backToTrip}<div><h1 class="hand">${heading}</h1><small>10 to 16 May 2027 &nbsp;·&nbsp; 7 days</small></div><button id="find" aria-label="Find a place" aria-controls="places" aria-expanded="false">${icon('search')}</button></header>`
+      const search = `<section id="places" hidden><div class="row"><label for="keyword">Find a place</label><button id="dismiss" aria-label="Close">${icon('close')}</button></div><input type="search" id="keyword" value="Lisboa"><p role="status"></p><ol></ol></section>`
       const parts = `<nav class="parts" role="tablist" aria-label="Parts of the trip">${[
         ['Plan', 'journal'],
         ['Bookings', 'booking'],
@@ -508,26 +517,35 @@
             `<button role="tab" id="tab-${i}" aria-controls="panel-${i}" tabindex="${n === 'Plan' ? 0 : -1}" aria-selected="${n === 'Plan'}">${icon(symbol)}${n}</button>`,
         )
         .join('')}</nav>`
-      const bottom = `<nav class="bottom" aria-label="Main navigation"><a href="${link('today')}" ${view === 'today' ? 'aria-current="page"' : ''}>${icon('clock')}Today</a><a href="${link('atlas')}">${icon('map')}Trips</a><button class="add">${icon('add')}Add stop</button><button>${icon('settings')}Settings</button></nav>`
+      const bottom = `<nav class="bottom" aria-label="Main navigation"><a href="${link('today')}" ${view === 'today' ? 'aria-current="page"' : ''}>${icon('clock')}Today</a><a href="${link('atlas')}" ${view === 'today' ? '' : 'aria-current="page"'}>${icon('map')}Trips</a><button>${icon('add')}Add stop</button><button>${icon('settings')}Settings</button></nav>`
       const collar = `<div class="collar"><span>${selected > 4 ? 'Porto' : selected === 3 ? 'Sintra' : 'Lisboa'} &nbsp;·&nbsp; ${date(selected)}</span><span>${state === 'error' ? 'The map did not load.' : '<i class="scale"></i>1 km'}</span></div>`
       const dayHeader = `<div class="pager"><a ${selected > 1 ? `href="${link(view, selected - 1)}"` : 'aria-disabled="true"'} aria-label="Day before">${icon('back')}</a><div><b class="cap">${selected === 4 ? '<span class="mark">Today</span> &nbsp;·&nbsp; ' : ''}Day ${selected} &nbsp;·&nbsp; ${date(selected)}</b><span class="hand">${label}</span></div><a ${selected < 7 ? `href="${link(view, selected + 1)}"` : 'aria-disabled="true"'} aria-label="Next day">${icon('next')}</a></div>`
       function stopList(list, day, band = false) {
-        const rows = list.map(([time, name, type], i) => {
+        const rows = list.map(([time, name, type, end, place], i) => {
           const next =
             day === 4 &&
             name === 'Oceanário de Lisboa' &&
             list.findIndex((row) => row[1] === name) === i
           const original = days[day - 1][1].findIndex((row) => row[1] === name)
-          const badge = `<span class="symbol">${next ? ring : ''}${icon(type)}</span>`
-          const clock = `<span class="when">${time}</span>`
-          const style = next ? 'current' : ''
-          return `<li class="${style} ${band ? '' : 'rule'}"><a class="stop-row" href="${link('stop', day)}&item=${original}">${band ? '' : clock}${badge}<span class="words">${next ? '<small class="cap mark">Next</small>' : ''}${band ? clock : ''}${next ? '<strong>' + name + '</strong>' : name}</span>${band ? '' : icon('next')}</a></li>`
+          const badge = `<span class="symbol">${next ? ring : ''}${band ? '<b>' + (i + 1) + '</b>' : icon(type)}</span>`
+          const until =
+            band && end ? `<small class="wide-detail">to ${end}</small>` : ''
+          const location =
+            band && name !== place
+              ? `<small class="wide-detail">${place}</small>`
+              : ''
+          const past = day < 4 || (day === 4 && (end || time) <= '13:30')
+          const clock = `<span class="when">${band ? icon(type) : ''}<span class="start">${time}</span>${until}${band && next ? '<small class="cap mark">Next</small>' : ''}</span>`
+          const style = next ? 'current' : past ? 'past' : ''
+          return `<li class="${style} ${band ? '' : 'rule'}"><a class="stop-row" href="${link('stop', day)}&item=${original}">${band ? '' : clock}${badge}<span class="words">${!band && next ? '<small class="cap mark">Next</small>' : ''}${band ? clock : ''}${next ? '<strong>' + name + '</strong>' : name}${location}</span>${band ? '' : icon('next')}</a></li>`
         })
         const earlier = list.findIndex(
           (row) => row[1] === 'Oceanário de Lisboa',
         )
         const compact =
-          innerHeight <= 640 || (innerHeight <= 740 && count === 49)
+          innerHeight <= 640 ||
+          (innerHeight <= 760 && (view === 'folded' || innerWidth < 390)) ||
+          (innerHeight <= 840 && count === 49)
         if (
           compact &&
           earlier > 0 &&
@@ -538,16 +556,34 @@
           rows.unshift(
             `<li class="earlier rule"><details><summary>Earlier · ${earlier} stops${icon('next')}</summary><ol class="stops">${previous}</ol></details></li>`,
           )
+          if ((innerHeight < 620 || count === 49) && rows.length > 2) {
+            const later = rows.splice(2)
+            rows.push(
+              `<li class="earlier rule"><details><summary>After that · ${later.length} stops${icon('next')}</summary><ol class="stops">${later.join('')}</ol></details></li>`,
+            )
+          }
         }
         return `<ol class="stops">${rows.join('')}</ol>`
       }
-      const index = `<ol class="days">${scenario.map(([title, list], i) => `<li class="rule ${i === 3 ? 'current' : ''}"><details><summary><span><b>Day ${i + 1}</b><span class="date">${date(i + 1)}</span></span><span class="day-name hand">${title}</span><small>${list.length} ${list.length === 1 ? 'stop' : 'stops'}</small>${icon('next')}</summary>${list.length ? stopList(list, i + 1) : '<p class="empty-day">No stops on this day yet</p>'}</details></li>`).join('')}</ol>`
-      const actions = `<div class="section-controls row"><button>${icon('add')}Add day</button><button id="toggle">Open all days</button></div>`
-      const nextStop = `<a class="next rule" href="${link('today')}"><span class="large mark">14:00</span><div><small class="cap">Today · Day 4 · Next</small><strong>Oceanário de Lisboa</strong></div>${icon('next')}</a>`
+      const index = `<ol class="days" id="days">${scenario
+        .map(([title, list], i) => {
+          const start = list.length
+            ? `<small class="wide-detail">${icon('clock')}${list[0][0]}</small>`
+            : '<span class="wide-detail"></span>'
+          const entries = list.length
+            ? stopList(list, i + 1)
+            : '<p class="empty-day">No stops on this day yet</p>'
+          return `<li class="rule ${i === 3 ? 'current' : ''}"><a class="day-link" href="${link('strip', i + 1)}"><span><b>Day ${i + 1}</b><span class="date"><span class="wide-detail">${dayNames[i]} </span>${date(i + 1)}</span></span><span class="day-name hand">${title}</span>${start}<small>${list.length} ${list.length === 1 ? 'stop' : 'stops'}</small>${icon('next')}</a><div class="entries" hidden>${entries}</div></li>`
+        })
+        .join('')}</ol>`
+      const actions = `<div class="section-controls row"><button>${icon('add')}Add day</button><button id="toggle" aria-controls="days" aria-expanded="false">Open all days</button></div>`
+      const [arrival, destination, , departure, , cost, booked] = days[3][1][3]
+      const nextStop = `<a class="next ${booked ? 'booked' : ''}" href="${link('stop', 4)}&item=3"><span class="time"><strong class="large">${arrival}</strong><small class="wide-detail">to ${departure}</small></span><span class="place"><small class="cap">Today · Day 4 · Next</small><strong>${destination}</strong></span><span class="fare">${booked ? '<span class="seal">Booked</span>' : icon('next')}<small class="wide-detail">${cost / 100} EUR</small></span></a>`
 
       function trip() {
         const overview =
           mast +
+          search +
           (view === 'atlas' && !isEmpty
             ? '<div class="atlas-map">' + map() + collar + '</div>'
             : '') +
@@ -655,10 +691,7 @@
             : selected !== 4 && !flight
               ? [[strip ? 54 : 76, strip ? 180 : 82, city, 'city']]
               : strip
-                ? [
-                    [56, count === 1 ? 144 : 184, 'Lisboa', 'city'],
-                    [68, 452, 'Tejo', 'water'],
-                  ]
+                ? [[76, 452, 'Tejo', 'water']]
                 : flight
                   ? [
                       [79, 64, 'Lisboa', 'city'],
@@ -689,7 +722,12 @@
                 x,
                 y,
                 'ring',
-                ring + '<b>' + icon(flight ? 'flight' : stopType) + '</b>',
+                ring +
+                  '<b>' +
+                  (strip && !count
+                    ? i + 1
+                    : icon(flight ? 'flight' : stopType)) +
+                  '</b>',
               )
             : total === 1 || i >= total
               ? ''
@@ -702,11 +740,13 @@
                       (total === 12
                         ? [3, 0, 4, 0, 0, 4][i]
                         : [12, 0, 21, 0, 0, 15][i]) +
-                      '</b>',
+                      ' stops</b>',
                   )
                 : total > 6
                   ? ''
-                  : place(x, y, 'dot', '')
+                  : strip
+                    ? place(x, y, 'numbered', '<b>' + (i + 1) + '</b>')
+                    : place(x, y, 'dot', '')
         return `<figure class="neat"><div class="drawing ${state === 'error' ? 'loading' : ''}" role="img" aria-label="${flight ? 'Lisbon Airport' : total === 1 ? '1 stop' : total + ' stops'}">
  <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
  <defs>
@@ -723,7 +763,7 @@
  ${lines(roads, 'var(--earth)', 4)}${lines(roads, 'var(--road)', 1.4)}
  ${lines(high, 'var(--paper)', 4)}${lines(high, 'var(--highway)', 2.5)}
  </g>
- </g>${flight || total === 1 ? '' : lines(way, 'var(--paper)', 6) + lines(way, 'var(--pen)', 3.5)}
+ </g>${flight || total === 1 ? '' : '<g stroke-dasharray="5 3 12 2" opacity=".85">' + lines(way, 'var(--paper)', 3) + lines(way, 'var(--pen)', 1.5) + '</g>'}
  </svg>
  ${labels.map(([x, y, label, cls = '']) => place(x, y, 'maplabel ' + cls, label)).join('')}
  ${marks.map(([x, y], i) => symbol(x, y, i)).join('')}
@@ -732,8 +772,9 @@
 
       function todayPage() {
         return `<header class="mast row rule"><div><b class="hand">${tripName}</b><small>Day 4 · Thu 13 May</small></div><a href="${link('atlas')}">Plan ${icon('next')}</a></header>
- <section class="destination"><div class="row"><b class="cap mark">Next, in 30 min</b></div><div class="row"><b class="large">14:00</b>to 16:30</div><h1>Oceanário de Lisboa</h1><p>Booked. No code saved.</p></section>
+ <section class="destination"><div class="row"><b class="cap mark">Next, in 30 min</b><span class="seal">Booked</span></div><div class="row"><b class="large">14:00</b>to 16:30</div><h1>Oceanário de Lisboa</h1></section>
  <button class="primary">${icon('route')}Open in Maps</button><div class="row changes"><button>${icon('clock')}Later</button><button>${icon('next')}Skip</button></div>
+ <p class="booking-hint">Later and Skip change your plan. Your booking stays.</p>
  <div class="day-map">${map()}${collar}</div>
  <section class="fold"><h2 class="cap">After that</h2>${stopList(days[3][1].slice(4), 4)}</section>`
       }
@@ -746,11 +787,15 @@
         const flight = name === 'Arrive in Lisbon on EX101'
         const stub = `<section class="stub"><div class="row"><span class="cap">${icon('flight')} Example Air</span><span class="seal">Booked</span></div>
  <div class="row"><b class="large">EX101</b><span class="end">Flight to Lisbon</span></div>
- <div class="tear"><div><span class="cap">Booking code</span><strong class="large">EXAMPLE1</strong></div><div class="arrival"><span class="cap">10 May</span><strong>09:10</strong></div></div></section>`
+ <div class="tear"><button id="copy" aria-label="Copy the code EXAMPLE1"><span class="cap" role="status">Booking code</span><strong class="large">EXAMPLE1 ${icon('copy')}</strong></button><div class="arrival"><span class="cap">10 May</span><strong>09:10</strong></div></div></section>`
         const note = `<div class="memo">${tape}<span class="hand">Metro to the hotel<br>Leave bags at Sample House Lisbon</span></div>`
         const details = `<div class="row booking rule"><strong>${cost / 100} EUR</strong><span class="end">${booked ? 'Booked' : 'Not booked'}</span></div>`
-        return `<article role="dialog" aria-labelledby="stop-title" class="leaf"><div class="leaf-content"><header class="mast row rule"><div><strong class="hand">${tripName}</strong><small>Day ${selected} · ${dayNames[selected - 1]} ${date(selected)}</small></div><a href="${link('atlas')}" aria-label="Close">${icon('close')}</a></header>
- <section class="destination"><h1 id="stop-title">${name}</h1><div class="row"><strong>${time}</strong><span class="end">${place}</span></div></section>
+        const from = query.get('from')
+        const back = ['today', 'strip', 'folded'].includes(from)
+          ? from
+          : 'atlas'
+        return `<article role="dialog" aria-labelledby="stop-title" class="leaf"><div class="leaf-content"><header class="mast row rule"><div><strong class="hand">${tripName}</strong><small>Day ${selected} · ${dayNames[selected - 1]} ${date(selected)}</small></div><a href="${link(back)}" aria-label="Close">${icon('close')}</a></header>
+ <section class="destination"><h1 id="stop-title">${name}</h1><div class="row"><strong>${flight ? 'Arrive at ' + start : time}</strong><span class="end">${flight ? place + ' until ' + end : place}</span></div></section>
  ${flight ? stub : details}
  <div class="clipping">${map(flight ? 'flight' : 'place', symbol)}${collar}</div>
  ${flight ? note : ''}</div>
@@ -773,6 +818,68 @@
               : trip()
       const content = document.getElementById('content')
       content.innerHTML = screen
+      const stamp = `<svg aria-hidden="true" viewBox="0 0 96 36" preserveAspectRatio="none" fill="none" stroke="currentColor"><path stroke-width="2" d="M4 6L29 5M31 5L48 5.5M50 5L90 4M2 29L19 29M22 29L58 30M59 30L88 29M90 29L94 29"/><path stroke-width=".8" d="M6 2L42 2.6M44 2.5L89 1M1 33L26 32M29 32L92 33"/></svg>`
+      for (const seal of content.querySelectorAll('.seal'))
+        seal.insertAdjacentHTML('afterbegin', stamp)
+      const copy = document.getElementById('copy')
+      copy?.addEventListener('click', async () => {
+        const status = copy.querySelector('[role=status]')
+        try {
+          await navigator.clipboard.writeText('EXAMPLE1')
+          status.textContent = 'Code copied.'
+        } catch {
+          status.textContent = 'Copy failed. Hold the code to select it.'
+        }
+      })
+      const find = document.getElementById('find')
+      if (find) {
+        const places = document.getElementById('places')
+        const input = document.getElementById('keyword')
+        function searchSample() {
+          const offline = ['offline', 'search-offline'].includes(state)
+          const failed = state === 'search-error'
+          const term = input.value.trim().toLocaleLowerCase()
+          const matches = days
+            .flatMap(([label, rows], i) =>
+              rows.map((row, j) => ({ place: row[4], day: i + 1, item: j })),
+            )
+            .filter(
+              ({ place }) => term && place.toLocaleLowerCase().includes(term),
+            )
+          const unique = new Map(matches.map((hit) => [hit.place, hit]))
+          places.querySelector('[role=status]').textContent = offline
+            ? 'The search needs a signal.'
+            : failed
+              ? 'The search did not work. Try again.'
+              : term && !unique.size
+                ? 'No places found.'
+                : ''
+          places.querySelector('ol').innerHTML =
+            offline || failed
+              ? ''
+              : Array.from(
+                  unique.values(),
+                  (hit) =>
+                    `<li class="rule"><a href="${link('stop', hit.day)}&item=${hit.item}"><bdi>${hit.place}</bdi>${icon('next')}</a></li>`,
+                ).join('')
+        }
+        function toggleSearch(open) {
+          places.hidden = !open
+          find.setAttribute('aria-expanded', String(open))
+          if (open) searchSample()
+          ;(open ? input : find).focus()
+        }
+        find.addEventListener('click', () => toggleSearch(places.hidden))
+        document
+          .getElementById('dismiss')
+          .addEventListener('click', () => toggleSearch(false))
+        input.addEventListener('input', searchSample)
+        places.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape') toggleSearch(false)
+        })
+        if (['search', 'search-error', 'search-offline'].includes(state))
+          toggleSearch(true)
+      }
       const update =
         state === 'update'
           ? '<div class="notice" role="status"><span>A new version of Tabiki is ready.</span><button>Update</button></div>'
@@ -792,27 +899,67 @@
         update + (view === 'stop' || state === 'empty' ? '' : bottom),
       )
 
+      // Spend the space left by complete day rows on the map.
+      const atlasMap = document.querySelector('.atlas-map .neat')
+      if (atlasMap) {
+        const daysList = document.getElementById('days')
+        const fitIndex = () => {
+          if (innerWidth >= 960) {
+            atlasMap.style.removeProperty('--map-height')
+            return
+          }
+          if (
+            !daysList.offsetHeight ||
+            document.querySelector('.entries:not([hidden])')
+          )
+            return
+          const room =
+            content.clientHeight -
+            (daysList.offsetTop - content.offsetTop) +
+            atlasMap.offsetHeight
+          const target =
+            innerWidth >= 520 ? 240 : innerHeight <= 700 ? 168 : 192
+          const heights = []
+          let taken = 0
+          for (const day of daysList.children) {
+            taken += day.offsetHeight
+            heights.push(room - taken)
+          }
+          heights.push(
+            room -
+              taken -
+              document.querySelector('.section-controls').offsetHeight,
+          )
+          const best = heights
+            .filter((height) => height >= 128 && height <= 280)
+            .sort((a, b) => Math.abs(a - target) - Math.abs(b - target))[0]
+          atlasMap.style.setProperty('--map-height', (best ?? target) + 'px')
+        }
+        const observer = new ResizeObserver(fitIndex)
+        for (const box of [
+          content,
+          daysList,
+          document.querySelector('.mast'),
+          document.querySelector('.next'),
+        ]) {
+          observer.observe(box)
+        }
+        document.fonts.ready.then(fitIndex)
+      }
+
       const nameToggle = document.querySelector('#name-toggle')
       nameToggle?.addEventListener('click', () => {
         const open = nameToggle.getAttribute('aria-expanded') === 'true'
         nameToggle.setAttribute('aria-expanded', String(!open))
       })
       const toggle = document.querySelector('#toggle')
-      function updateToggle() {
-        toggle.textContent = document.querySelector('details:not([open])')
-          ? 'Open all days'
-          : 'Close all days'
-      }
       toggle?.addEventListener('click', () => {
-        const open = Boolean(document.querySelector('details:not([open])'))
-        document
-          .querySelectorAll('details')
-          .forEach((detail) => (detail.open = open))
-        updateToggle()
+        const open = toggle.getAttribute('aria-expanded') !== 'true'
+        toggle.setAttribute('aria-expanded', String(open))
+        toggle.textContent = open ? 'Close all days' : 'Open all days'
+        for (const list of document.querySelectorAll('.entries'))
+          list.hidden = !open
       })
-      if (toggle)
-        for (const detail of document.querySelectorAll('details'))
-          detail.addEventListener('toggle', updateToggle)
       const tabs = Array.from(document.querySelectorAll('[role=tab]'))
       function selectTab(index) {
         tabs.forEach((tab, i) => {
@@ -840,7 +987,7 @@
       })
       // The study has no storage, search service or live trip.
       for (const button of document.querySelectorAll(
-        'button:not([role=tab]):not(#toggle):not(#name-toggle)',
+        'button:not([role=tab],#toggle,#name-toggle,#copy,#find,#dismiss)',
       ))
         button.disabled = true
     </script>

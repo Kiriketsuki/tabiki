@@ -160,6 +160,7 @@
           >Size
           <select name="size">
             <option>412 × 915</option>
+            <option>565 × 1030</option>
             <option>390 × 664</option>
             <option>360 × 640</option>
             <option>320 × 568</option>
@@ -187,6 +188,9 @@
             <option value="ar">Arabic</option>
             <option value="offline">No signal</option>
             <option value="error">Map error</option>
+            <option value="search">Places</option>
+            <option value="search-error">Search error</option>
+            <option value="search-offline">Search without a signal</option>
             <option value="update">Update</option>
             <option value="test">Test day</option>
           </select></label
@@ -207,12 +211,13 @@
       <summary>How to read these samples</summary>
       <ul>
         <li>
-          The atlas opens each day. The folded map turns a day at a time. The
-          strip follows the times beside the map.
+          Choose a day in the atlas to open its strip map. The arrow beside the
+          title returns to the atlas. The folded map turns a day at a time.
         </li>
         <li>
-          Use the tabs, day controls and stop links. The samples cannot save,
-          edit, search or open directions.
+          Use the tabs, day controls and stop links. Search looks through the
+          sample places. The copy button copies the sample flight code. The
+          samples cannot save, edit or open directions.
         </li>
         <li>
           The day starts in Lisbon. The next stop at 14:00 is Oceanário de
@@ -261,7 +266,13 @@
         const empty = state.value === 'empty'
         const showCount = trip && !empty && state.value !== 'no-places'
         state.querySelector('[value=no-places]').disabled = !trip
-        if (!trip && state.value === 'no-places') state.value = 'plan'
+        for (const option of state.querySelectorAll('[value^=search]'))
+          option.disabled = !trip
+        if (
+          !trip &&
+          (state.value === 'no-places' || state.value.startsWith('search'))
+        )
+          state.value = 'plan'
         stops.disabled = !showCount
         area.classList.toggle('grey', edition.value.startsWith('grey'))
         area.style.setProperty('--screen', width + 'px')
