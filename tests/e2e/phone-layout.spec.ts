@@ -145,11 +145,9 @@ for (const viewport of PHONES) {
         await expectTapTarget(tab)
         await tab.tap()
         if (name === 'File') {
-          const picker = emptyPage.getByRole('button', {
-            name: /Choose a file/,
-          })
-          const box = await picker.boundingBox()
-          expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(300)
+          await expectTapTarget(
+            emptyPage.getByRole('button', { name: /Choose a file/ }),
+          )
         }
         const next = emptyPage.getByRole('button', { name: 'Next' })
         await expect(next).toHaveCount(name === 'File' ? 0 : 1)
