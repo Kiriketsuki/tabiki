@@ -13,6 +13,7 @@ describe('MapCanvas', () => {
 
     const box = wrapper.get('[data-map-canvas]')
     expect(box.attributes('aria-label')).toBe('Map of the trip')
-    expect(box.attributes('role')).toBe('region')
+    // A group and not a region: the trips page has a region with a similar name.
+    expect(box.attributes('role')).toBe('group')
   })
 })
