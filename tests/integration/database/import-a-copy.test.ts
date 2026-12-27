@@ -228,36 +228,29 @@ describe('A copy of a trip under a new name', () => {
     expect(plan.conflictingDays).toEqual([])
   })
 
-  it.each(['merge', 'replace'])(
-    'takes a change from a second import with %s',
-    async (way) => {
-      await importCopy()
-      const saved = await app.tables()
-      const changed = new Map(
-        [...copy].map(([name, text]) => [
-          name,
-          text.replace('Metro to the hotel', 'Tram to the hotel'),
-        ]),
-      )
-      const { incoming } = await importAgain(changed)
-      if (way === 'merge') {
-        const plan = computeMergePlan(incoming, await load(COPY))
-        expect(plan.conflictingDays).toHaveLength(1)
-        const [{ date }] = plan.conflictingDays
-        await applyMergePlan(plan, new Map([[date, 'take-incoming']]), app.db)
-      } else {
-        await service().replaceTrip(COPY, incoming)
-      }
+  it('takes a change from a second import with a merge', async () => {
+    await importCopy()
+    const saved = await app.tables()
+    const changed = new Map(
+      [...copy].map(([name, text]) => [
+        name,
+        text.replace('Metro to the hotel', 'Tram to the hotel'),
+      ]),
+    )
+    const { incoming } = await importAgain(changed)
+    const plan = computeMergePlan(incoming, await load(COPY))
+    expect(plan.conflictingDays).toHaveLength(1)
+    const [{ date }] = plan.conflictingDays
+    await applyMergePlan(plan, new Map([[date, 'take-incoming']]), app.db)
 
-      const after = await expectSameOldTrip()
-      expect(after['items'].map((row) => row['id'])).toEqual(
-        saved['items'].map((row) => row['id']),
-      )
-      expect((await load(COPY)).items.map((item) => item.name)).toContain(
-        'Tram to the hotel',
-      )
-    },
-  )
+    const after = await expectSameOldTrip()
+    expect(after['items'].map((row) => row['id'])).toEqual(
+      saved['items'].map((row) => row['id']),
+    )
+    expect((await load(COPY)).items.map((item) => item.name)).toContain(
+      'Tram to the hotel',
+    )
+  })
 
   it('still finds its stops after the old trip is gone', async () => {
     await importCopy()
@@ -296,30 +289,20 @@ describe('A copy of a trip under a new name', () => {
     })
   }
 
-  it.each(['merge', 'replace'])(
-    'brings the file back when a second import adds the booking again, with %s',
-    async (way) => {
-      await importCopy()
-      await app.db.execute(`DELETE FROM bookings WHERE id = ?`, [
-        copyId('sample-flight-out'),
-      ])
-      device.saved.delete(TICKET_COPY)
+  it('brings the file back when a second import adds the booking again', async () => {
+    await importCopy()
+    await app.db.execute(`DELETE FROM bookings WHERE id = ?`, [
+      copyId('sample-flight-out'),
+    ])
+    device.saved.delete(TICKET_COPY)
 
-      if (way === 'merge') {
-        await mergeAgain(copy)
-      } else {
-        const { incoming, fileCopies } = await importAgain(copy)
-        await service().replaceTrip(COPY, incoming, fileCopies)
-      }
-      expect(await attachments(COPY)).toMatchObject([
-        { file_path: TICKET_COPY },
-      ])
-      expect([...device.saved.keys()].sort()).toEqual(
-        [TICKET, TICKET_COPY].sort(),
-      )
-      await expectSameOldTrip()
-    },
-  )
+    await mergeAgain(copy)
+    expect(await attachments(COPY)).toMatchObject([{ file_path: TICKET_COPY }])
+    expect([...device.saved.keys()].sort()).toEqual(
+      [TICKET, TICKET_COPY].sort(),
+    )
+    await expectSameOldTrip()
+  })
 
   it('puts each file in the folder of its booking for the backup', async () => {
     // The person gave the booking another ID, but the path stays.

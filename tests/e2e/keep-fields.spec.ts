@@ -139,13 +139,11 @@ test('add and remove a photo beside the ticket and its thumbnail', async ({
   await checkChange(
     page,
     async () => {
-      await page
-        .locator('input[capture]')
-        .setInputFiles({
-          name: 'lisbon.png',
-          mimeType: 'image/png',
-          buffer: photo,
-        })
+      await page.locator('input[capture]').setInputFiles({
+        name: 'lisbon.png',
+        mimeType: 'image/png',
+        buffer: photo,
+      })
       await expect(page.getByText('lisbon.png')).toBeVisible()
     },
     (db, after) => {
@@ -328,7 +326,6 @@ test('edit an allocation and change how a booking counts', async ({ page }) => {
         await store.setBookingOverride({
           bookingId: 'sample-flight-out',
           excluded: false,
-          overrideCategory: 'misc',
         })
     }, allocation)
   await checkChange(

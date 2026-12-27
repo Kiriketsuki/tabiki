@@ -273,7 +273,6 @@ export async function applyMergePlan(
     incoming: plan.incoming.trip,
     now,
     days: [...newDays, ...changedDays],
-    removedDayIds: [],
     keptDates,
     fileItemIds,
   })

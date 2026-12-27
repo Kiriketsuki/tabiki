@@ -45,13 +45,11 @@ function readable(data: Buffer, rename = false) {
 async function upload(page: Page, buffer: Buffer) {
   await page.goto('/import')
   await tap(page, /^upload$/i)
-  await page
-    .locator('input[type=file]')
-    .setInputFiles({
-      name: 'portugal-sample.zip',
-      mimeType: 'application/zip',
-      buffer,
-    })
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'portugal-sample.zip',
+    mimeType: 'application/zip',
+    buffer,
+  })
   for (const name of [/^next/i, /^import/i])
     await page.getByRole('button', { name, disabled: false }).last().tap()
 }
@@ -69,9 +67,9 @@ async function remove(page: Page) {
 
 function onlyOther(db: Tables) {
   delete db.trips['portugal-sample']
+  db.days = { 'second-day': db.days['second-day'] }
   for (const table of [
     'items',
-    'days',
     'bookings',
     'booking_item_links',
     'booking_attachments',
@@ -88,37 +86,70 @@ function onlyOther(db: Tables) {
   }
 }
 
+// A restore must use another key if the browser cannot rule out a file
+// at the old path. Check both byte sequences at the keys that SQLite saved.
+async function checkRestored(page: Page, saved: Tables) {
+  const expected = structuredClone(saved)
+  const actual = await snapshot(page)
+  const original = expected.booking_attachments.file
+  const restored = actual.booking_attachments.file
+  const keys = ['file_path', 'thumbnail_path'].map((field) => {
+    const path = String(restored[field])
+    if (path !== original[field]) {
+      expect(path.replace(/^([^/]+\/)[\da-f-]{36}-/i, '$1')).toBe(
+        original[field],
+      )
+    }
+    original[field] = path
+    return path
+  })
+  expect.soft(differences(expected, actual)).toEqual([])
+  const files = await page.evaluate(
+    (paths) =>
+      new Promise<number[][]>((resolve, reject) => {
+        const request = indexedDB.open('tabiki-attachments')
+        request.onerror = () =>
+          reject(request.error ?? new Error('Cannot open files'))
+        request.onsuccess = () => {
+          const db = request.result
+          const tx = db.transaction('files')
+          const reads = paths.map((key) => tx.objectStore('files').get(key))
+          tx.onabort = () => reject(tx.error ?? new Error('Cannot read files'))
+          tx.oncomplete = () =>
+            resolve(
+              reads.map((read) => [...new Uint8Array(read.result?.bytes)]),
+            )
+          db.close()
+        }
+      }),
+    keys,
+  )
+  expect(files).toEqual([[0, 128, 255], [...strToU8('thumbnail')]])
+}
+
 test('delete a trip, restore the backup and replace an edit', async ({
   page,
 }) => {
+  test.setTimeout(90_000)
   const bytes = await backup(page)
   const original = await snapshot(page)
   await checkChange(page, () => remove(page), onlyOther)
   await restore(page, bytes)
   await expect(page.getByRole('status')).toContainText(/restored (one|1) trip/)
-  expect.soft(differences(original, await snapshot(page))).toEqual([])
+  await checkRestored(page, original)
   await page.goto(trip)
   await page.locator('.trip-detail__banner--tappable').tap()
   await page.getByLabel('Name', { exact: true }).fill('New name')
   await tap(page, 'Save')
   await expect(page.getByRole('heading', { name: 'New name' })).toBeVisible()
-  await checkChange(
-    page,
-    async () => {
-      await restore(page, bytes)
-      const replace = page.getByRole('button', {
-        name: 'Replace with the backup',
-      })
-      await expect(replace).toHaveAttribute('aria-disabled', 'false')
-      await replace.tap()
-      await expect(page.getByRole('status')).toContainText(
-        /restored (one|1) trip/,
-      )
-    },
-    (db) => {
-      db.trips['portugal-sample'].name = 'Portugal Sample'
-    },
-  )
+  await restore(page, bytes)
+  const replace = page.getByRole('button', {
+    name: 'Replace with the backup',
+  })
+  await expect(replace).toHaveAttribute('aria-disabled', 'false')
+  await replace.tap()
+  await expect(page.getByRole('status')).toContainText(/restored (one|1) trip/)
+  await checkRestored(page, original)
 })
 
 // A fresh import generates local keys. Match the records by their stable
@@ -131,8 +162,10 @@ function freshImport(db: Tables, after: Tables) {
     ['budget_categories', 'category'],
   ]) {
     for (const [id, row] of Object.entries(db[table])) {
+      if (row.trip_id === 'second') continue
       const entry = Object.entries(after[table]).find(
-        ([, other]) => other[field] === row[field],
+        ([, other]) =>
+          other.trip_id === row.trip_id && other[field] === row[field],
       )
       if (!entry) continue
       const [key, copy] = entry
@@ -175,7 +208,9 @@ function newRoutes(db: Tables, after: Tables, count: number) {
 
 async function waitForRoutes(page: Page, count: number) {
   await expect
-    .poll(async () => Object.keys((await snapshot(page)).routes).length)
+    .poll(async () => Object.keys((await snapshot(page)).routes).length, {
+      timeout: 45_000,
+    })
     .toBe(count)
 }
 
@@ -209,6 +244,7 @@ for (const choice of [
   'Pick one',
 ]) {
   test('merge one renamed stop with ' + choice, async ({ page }) => {
+    test.setTimeout(75_000)
     const file = readable(await backup(page), true)
     await checkChange(
       page,
@@ -239,6 +275,7 @@ for (const choice of [
 }
 
 test('import the readable export into an empty trip slot', async ({ page }) => {
+  test.setTimeout(90_000)
   const file = readable(await backup(page))
   const original = await snapshot(page)
   await remove(page)

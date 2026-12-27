@@ -260,8 +260,9 @@ export class BudgetService {
   async setBookingOverride(input: BookingBudgetOverrideInput): Promise<void> {
     await this.overrideRepo.upsert({
       booking_id: input.bookingId,
-      excluded: input.excluded === true ? 1 : 0,
-      override_category: input.overrideCategory ?? null,
+      excluded:
+        input.excluded === undefined ? undefined : Number(input.excluded),
+      override_category: input.overrideCategory,
       updated_at: new Date().toISOString(),
     })
   }

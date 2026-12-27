@@ -96,6 +96,8 @@ test('skip, move, fix and put back a stop on Today', async ({ page }) => {
     .tap()
   await tap(page, 'Stay longer')
   await tap(page, '15 min')
+  // The preview keeps a half hour for the walk after lunch.
+  await expect(page.getByRole('dialog')).toContainText('14:15')
   await changeAndUndo(
     page,
     () => tap(page, 'Save new times'),
@@ -103,6 +105,10 @@ test('skip, move, fix and put back a stop on Today', async ({ page }) => {
       Object.assign(db.items['lunch-market'], {
         time_end: '13:45',
         duration: 90,
+      })
+      Object.assign(db.items['river-square'], {
+        time_start: '14:15',
+        time_end: '15:45',
       })
     },
   )

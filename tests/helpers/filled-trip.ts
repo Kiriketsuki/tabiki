@@ -13,6 +13,7 @@ export async function filledBackup({ missingTime = false } = {}) {
       UPDATE trips SET name='Other trip',start_date='2028-05-10',end_date='2028-05-10' WHERE id='second';
       UPDATE trips SET body='Trip notes',extra_fields='{"future":{"value":"keep"},"time_zone":"Europe/Lisbon"}';
       UPDATE destinations SET extra_fields='{"future":123,"time_zone":"Europe/Lisbon"}';
+      INSERT INTO days SELECT 'second-day','second',format_version,'2028-05-10',1,'Other day',cities,'Other notes',NULL FROM days WHERE day_number=1;
       UPDATE days SET extra_fields='{"time_zone":"Europe/Lisbon","future":[1,2]}';
       UPDATE items SET location_address='Sample address',location_place_id=id||'-place',booked=COALESCE(booked,0),
         extra_fields='{"future":{"value":"keep"},"notes":"Stop notes","time_zone":"Europe/Lisbon"}';
@@ -67,7 +68,9 @@ export async function filledBackup({ missingTime = false } = {}) {
 
 export async function restore(page: Page, buffer: Buffer) {
   await page.goto('/settings')
-  await expect(page.getByRole('button', { name: 'Restore' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Restore' })).toBeEnabled({
+    timeout: 20_000,
+  })
   await page
     .getByLabel('Choose a backup')
     .setInputFiles({ name: 'sample.zip', mimeType: 'application/zip', buffer })

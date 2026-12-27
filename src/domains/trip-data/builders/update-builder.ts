@@ -1,6 +1,5 @@
 /**
  * Builds the statements that bring an incoming file into a trip that exists.
- * The merge and the import with replace both use it.
  *
  * What the file holds wins. What the file does not mention stays. The person
  * chooses the days and stops, so a chosen stop becomes what the file says. The
@@ -85,7 +84,6 @@ export interface TripUpdate {
   readonly incoming: Trip
   readonly now: string
   readonly days: readonly DayChange[]
-  readonly removedDayIds: readonly string[]
   /** Dates where the user kept the existing day. The file does not touch them. */
   readonly keptDates: ReadonlySet<string>
   /** Stops that the trip takes from the file, also the ones without a change. */
@@ -200,17 +198,14 @@ function tagStatements({ incoming }: TripUpdate): SqlStatement[] {
 }
 
 function dayStatements(
-  { existing, days, removedDayIds }: TripUpdate,
+  { existing, days }: TripUpdate,
   renumbered: readonly PersistedDay[],
 ): SqlStatement[] {
   const oldDayIds = idsOf(existing.days)
   const updatedIds = days
     .filter((change) => change.write === 'update')
     .map((change) => change.day.id)
-  const changedIds = new Set([
-    ...days.map((change) => change.day.id),
-    ...removedDayIds,
-  ])
+  const changedIds = new Set(days.map((change) => change.day.id))
   const oldItemIds = idsOf(
     existing.items.filter((item) => changedIds.has(item.day_id)),
   )
@@ -219,11 +214,7 @@ function dayStatements(
   return [
     // A trip can hold each day number once. Two days can swap their numbers, so
     // the days that change give up their number first.
-    ...[
-      ...updatedIds,
-      ...removedDayIds,
-      ...renumbered.map((day) => day.id),
-    ].map((id) => ({
+    ...[...updatedIds, ...renumbered.map((day) => day.id)].map((id) => ({
       sql: 'UPDATE days SET day_number = -day_number WHERE id = ?',
       params: [id],
     })),
@@ -234,17 +225,12 @@ function dayStatements(
     ...days
       .filter((change) => change.write !== 'keep')
       .map(({ day }) => save('days', dayToRow(day), oldDayIds)),
-    // Stops move before a day goes, because the delete of a day takes its stops.
     ...days
       .flatMap((change) => change.items)
       .map((item) => save('items', itemToRow(item), oldItemIds)),
     ...[...oldItemIds]
       .filter((id) => !newItemIds.has(id))
       .map((id) => ({ sql: 'DELETE FROM items WHERE id = ?', params: [id] })),
-    ...removedDayIds.map((id) => ({
-      sql: 'DELETE FROM days WHERE id = ?',
-      params: [id],
-    })),
   ]
 }
 
@@ -288,15 +274,8 @@ function routeStatements({ existing, days }: TripUpdate): SqlStatement[] {
 }
 
 /** The stops that the trip has after the update. */
-function itemIdsAfter({
-  existing,
-  days,
-  removedDayIds,
-}: TripUpdate): Set<string> {
-  const changed = new Set([
-    ...days.map((change) => change.day.id),
-    ...removedDayIds,
-  ])
+function itemIdsAfter({ existing, days }: TripUpdate): Set<string> {
+  const changed = new Set(days.map((change) => change.day.id))
   return new Set([
     ...idsOf(existing.items.filter((item) => !changed.has(item.day_id))),
     ...idsOf(days.flatMap((change) => change.items)),
@@ -393,15 +372,12 @@ function pinStatements({
   existing,
   incoming,
   days,
-  removedDayIds,
   keptDates,
 }: TripUpdate): SqlStatement[] {
   const oldPins = new Map((existing.pins ?? []).map((pin) => [pin.id, pin]))
   const oldDates = new Map(existing.days.map((day) => [day.id, day.date]))
   const idByDate = new Map([
-    ...existing.days
-      .filter((day) => !removedDayIds.includes(day.id))
-      .map((day): [string, string] => [day.date, day.id]),
+    ...existing.days.map((day): [string, string] => [day.date, day.id]),
     ...days.map(({ day }): [string, string] => [day.date, day.id]),
   ])
   const liveIds = new Set(idByDate.values())
@@ -506,14 +482,12 @@ function mergeDays({ existing, days }: TripUpdate): DayChange[] {
  * start dates, so their numbers do not fit together. "renumbered" holds the days
  * that the update does not write in another way.
  */
-function numberDays({ existing, days, removedDayIds }: TripUpdate): {
+function numberDays({ existing, days }: TripUpdate): {
   days: DayChange[]
   renumbered: PersistedDay[]
 } {
   const changedIds = new Set(days.map((change) => change.day.id))
-  const others = existing.days.filter(
-    (day) => !changedIds.has(day.id) && !removedDayIds.includes(day.id),
-  )
+  const others = existing.days.filter((day) => !changedIds.has(day.id))
   const numbers = new Map(
     numberByDate([...others, ...days.map((change) => change.day)]).map(
       (day): [string, number] => [day.id, day.day_number],
