@@ -369,7 +369,8 @@ describe('a publish in two windows', () => {
 
     it('gives the trip a new link for the next planner', async () => {
       accepts('ben')
-      expect(await a.app.publish(TRIP)).toEqual({ kind: 'sign-in-needed' })
+      expect(await a.app.publish(TRIP)).toEqual({ kind: 'not-a-planner' })
+      expect(session).toBeNull()
       const { linkSecret } = await find()
       session = planner('ben')
       const other = { kind: 'other-planner', email: 'anna@example.com' }
@@ -386,7 +387,7 @@ describe('a publish in two windows', () => {
       accepts('ben')
       await a.app.publish(TRIP)
       session = planner('anna')
-      expect(await a.app.stop(TRIP)).toEqual({ kind: 'sign-in-needed' })
+      expect(await a.app.stop(TRIP)).toEqual({ kind: 'not-a-planner' })
       session = planner('ben')
       expect(await a.app.dropWaiting(TRIP, 'ben')).toBeNull()
       expect(await a.app.publish(TRIP)).toEqual({ kind: 'published' })
@@ -473,7 +474,7 @@ describe('a publish in two windows', () => {
         session = planner('ben')
         a.store.online = problem !== 'no signal'
         expect((await a.app.dropWaiting(TRIP, 'ben'))?.kind).toBe(
-          problem === 'no signal' ? 'waiting' : 'sign-in-needed',
+          problem === 'no signal' ? 'waiting' : 'not-a-planner',
         )
         expect((await find()).linkSecret).toBe(before.linkSecret)
         a.store.online = true

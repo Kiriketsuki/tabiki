@@ -247,8 +247,8 @@ If Firestore refuses the write, the app reads the share again:
 
 - **The same bytes are there:** the earlier write arrived, but its answer did not. The publish is done.
 - **A newer version is there:** the app shows "Another phone published a newer version". It asks before it replaces that version.
-- **The planner stopped the share:** the app offers **New link**.
-- **Nothing changed:** the app asks the planner to sign in again.
+- **The planner stopped the share:** the app offers a new link.
+- **Nothing changed:** the server does not accept this account. The app says "This account cannot publish trips" and asks for the account of a planner.
 
 ### Get a new version
 

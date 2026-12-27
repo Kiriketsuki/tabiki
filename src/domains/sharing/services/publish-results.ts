@@ -12,6 +12,8 @@ export type PublishResult =
   /** The planner stopped this link. It never comes back. */
   | { readonly kind: 'stopped' }
   | { readonly kind: 'sign-in-needed' }
+  /** The sign-in is good, but the server takes no share from this account. */
+  | { readonly kind: 'not-a-planner' }
   /** The screen showed another planner than the one who is signed in now. */
   | { readonly kind: 'other-sign-in'; readonly email: string }
   /** The link belongs to the planner with this address. */
