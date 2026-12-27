@@ -252,7 +252,7 @@ Gherkin files to author (one per rule domain, under `features/<domain>/`):
 | T16 | New components: `AmbientContour.vue`, `DashedDivider.vue`; drop into empty corners of Trips + Settings, replace straight dividers                                                                            | Med      | T3              | pending |
 | T17 | BDD `.feature` files in `features/<domain>/` covering every rule above                                                                                                                                       | Med      | T1–T14          | pending |
 | T18 | Playwright e2e spec `tests/e2e/f10-1-layout.spec.ts` asserting viewports, texture, no toggle, no sidebar, full-canvas map, rosette, banner, tabs; three viewport projects at 375 / 768 / 1440                | High     | T1–T14          | pending |
-| T19 | Manual dev-server QA at `/` and `/trips/portugal-sample` across viewports; capture one screenshot per viewport into `playwright-report/`                                                                | High     | T18             | pending |
+| T19 | Manual dev-server QA at `/` and `/trips/portugal-sample` across viewports; capture one screenshot per viewport into `playwright-report/`                                                                     | High     | T18             | pending |
 | T20 | Update `CLAUDE.md` Active Epics table if needed; run `npx gitnexus analyze` to re-index                                                                                                                      | Med      | all             | pending |
 
 ---
