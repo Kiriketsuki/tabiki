@@ -4,6 +4,7 @@
  */
 import { devices, expect, test, type Page } from '@playwright/test'
 import { stubNetwork, zipSample } from '../helpers/real-database'
+import { isMobile } from '@test/helpers/is-mobile'
 
 const SIZES = [
   { width: 390, height: 664 },
@@ -27,7 +28,7 @@ for (const viewport of SIZES) {
     test.use({
       viewport,
       hasTouch: true,
-      isMobile: true,
+      isMobile,
       userAgent: devices['Pixel 7'].userAgent,
     })
     test.beforeEach(({ page }) => stubNetwork(page))
@@ -127,24 +128,27 @@ for (const viewport of SIZES) {
   })
 }
 
-test('a computer with a mouse offers all four ways', async ({ page }) => {
-  await stubNetwork(page)
-  await page.goto('/import')
-  await expect(tabNames(page).getByRole('button')).toHaveText([
-    'File',
-    'Text',
-    'Folder',
-    'New',
-  ])
+test.describe('A computer with a mouse', () => {
+  test.use({ hasTouch: false })
+  test('offers all four ways', async ({ page }) => {
+    await stubNetwork(page)
+    await page.goto('/import')
+    await expect(tabNames(page).getByRole('button')).toHaveText([
+      'File',
+      'Text',
+      'Folder',
+      'New',
+    ])
 
-  // "Back" returns to the way that the person used.
-  await page.getByRole('button', { name: 'Text', exact: true }).click()
-  await page
-    .getByRole('textbox')
-    .fill(
-      "---\ntype: trip\nformat_version: '1.0'\nname: Sample\nslug: sample\nstart_date: '2027-05-10'\nend_date: '2027-05-11'\nhome_currency: EUR\ndestinations: []\n---\n",
-    )
-  await page.getByRole('button', { name: 'Next' }).click()
-  await page.getByRole('button', { name: 'Back' }).click()
-  await expect(page.getByRole('textbox')).toBeVisible()
+    // "Back" returns to the way that the person used.
+    await page.getByRole('button', { name: 'Text', exact: true }).click()
+    await page
+      .getByRole('textbox')
+      .fill(
+        "---\ntype: trip\nformat_version: '1.0'\nname: Sample\nslug: sample\nstart_date: '2027-05-10'\nend_date: '2027-05-11'\nhome_currency: EUR\ndestinations: []\n---\n",
+      )
+    await page.getByRole('button', { name: 'Next' }).click()
+    await page.getByRole('button', { name: 'Back' }).click()
+    await expect(page.getByRole('textbox')).toBeVisible()
+  })
 })

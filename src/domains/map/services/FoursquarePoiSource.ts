@@ -1,3 +1,4 @@
+import { isPoint } from '@/shared/point'
 import { browserFetch } from '@/shared/browser-fetch'
 import type {
   PinLocation,
@@ -169,8 +170,7 @@ function isMatchByName(
 }
 
 function getCandidateCoordinates(pin: PersistedPin): PinLocation | null {
-  const { lat, lng } = pin.location
-  if (!isFiniteCoordinate(lat) || !isFiniteCoordinate(lng)) return null
+  if (!isPoint(pin.location)) return null
   return pin.location
 }
 
@@ -315,8 +315,7 @@ export class FoursquarePoiSource implements PoiDataSource {
 
   canEnrich(pin: PersistedPin): boolean {
     return (
-      isFiniteCoordinate(pin.location.lat) &&
-      isFiniteCoordinate(pin.location.lng) &&
+      isPoint(pin.location) &&
       (Boolean(pin.location.name?.trim()) || Boolean(pin.poi_data?.name))
     )
   }
