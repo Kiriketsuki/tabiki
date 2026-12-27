@@ -1,14 +1,13 @@
-/* The Today screen. The sheets mount outside the page, so no style is scoped.
-   Text uses --color-ink only, because people read this screen in the sun. */
+/* The Today screen. The sheets mount outside the page, so no style is scoped. */
 
 .today {
   display: flex;
   flex-direction: column;
   min-height: 100%;
-  width: min(100%, 34rem);
-  margin-inline: auto;
-  color: var(--color-ink);
-  font: var(--text-lg) / 1.35 var(--font-body);
+  background: var(--paper-bg);
+  color: var(--paper-ink);
+  font: var(--paper-text);
+  font-variant-numeric: tabular-nums;
 }
 
 .today :is(ul, li),
@@ -17,51 +16,109 @@
   padding: 0;
 }
 
-.today svg,
+.today :is(button, a) > svg,
 .today-sheet svg {
-  width: 24px;
-  height: 24px;
+  width: var(--paper-section);
+  height: var(--paper-section);
+}
+
+.today :focus-visible {
+  outline: var(--paper-focus);
+  outline-offset: var(--paper-unit);
+}
+
+.today__top,
+.today__foot {
+  width: min(100%, var(--paper-width));
+  margin-inline: auto;
+  padding-inline: var(--paper-margin);
 }
 
 .today__top {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
-  padding: 0 var(--space-2) 0 var(--space-5);
-  border-bottom: 1px dashed var(--color-rule);
+  gap: var(--paper-gap);
+  padding-block: var(--paper-gap);
 }
 
-.today__day {
-  font: 400 var(--text-lg) / 1.25 var(--font-body);
+.today__top > div {
+  min-width: 0;
+}
+
+.today__trip {
+  overflow-wrap: anywhere;
+  color: var(--paper-ink);
+}
+
+.today-hint {
+  display: block;
+}
+
+.today__day .today__trip {
+  font: var(--paper-text);
+  font-family: var(--paper-hand);
+}
+
+.today__day,
+.today__foot,
+.today-hint {
+  font: var(--paper-small);
+  color: var(--paper-quiet);
+}
+
+.today__plan,
+.today-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--paper-gap);
+  min-width: var(--paper-hit);
+  min-height: var(--paper-hit);
+  color: inherit;
 }
 
 .today__plan {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 52px;
-  padding: 0 var(--space-3);
-  color: inherit;
-  font-weight: 600;
+  flex: none;
+  justify-content: end;
   text-decoration: none;
 }
 
-.today__body {
+.today-link {
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: var(--paper-unit);
+}
+
+/* The rule under the head has the width of the sheet and not of the screen. */
+.today__top::after {
+  content: '';
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline: var(--paper-margin);
+  border-block-end: var(--paper-line);
+}
+
+.paper-sheet.today__body {
   flex: 1;
-  padding: 0 var(--space-5) var(--space-6);
+  width: 100%;
+  gap: 0 var(--paper-section);
+  padding-block-end: var(--paper-section);
+}
+
+.today__rest {
+  padding-block-start: var(--paper-margin);
 }
 
 .today__headline {
-  padding-top: 18px;
-  font: 400 1.6875rem / 1.2 var(--font-display);
+  padding-block-start: var(--paper-margin);
+  font: var(--paper-title);
 }
 
 .today__foot {
-  padding: 10px var(--space-5);
-  border-top: 1px dashed var(--color-rule);
-  background: var(--color-bg);
-  font-size: var(--text-base);
+  padding-block: var(--paper-gap);
+  border-block-start: var(--paper-line);
+  background: var(--paper-bg);
 }
 
 /* On a low screen, the buttons need this room more than the note. */
@@ -75,8 +132,12 @@
 .today__error {
   align-items: flex-start;
   justify-content: center;
-  gap: var(--space-4);
-  padding: var(--space-5);
+  gap: var(--paper-margin);
+  padding: var(--paper-margin);
+}
+
+.today__error h1 {
+  font: var(--paper-title);
 }
 
 .today__error .today-button {
@@ -86,79 +147,70 @@
 /* ---- the stop that runs now ---- */
 
 .today-current {
-  position: relative;
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: center;
-  gap: 0 var(--space-3);
+  gap: 0 var(--paper-gap);
   width: 100%;
-  padding: 14px 0 var(--space-3);
-  border-bottom: 1px solid var(--color-accent-danger);
-  text-align: left;
+  min-height: var(--paper-hit);
+  padding-block: var(--paper-gap);
+  border-block-end: var(--paper-line);
+  text-align: start;
 }
 
-.today-current::after {
-  content: '';
-  position: absolute;
-  bottom: -5px;
-  left: 0;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--color-accent-danger);
+.today-current__label {
+  display: block;
+  font: var(--paper-small);
+  color: var(--paper-quiet);
 }
 
 .today-current__name {
   display: block;
-  font: 400 1.3125rem / 1.2 var(--font-display);
   overflow-wrap: anywhere;
 }
 
 .today-current__code {
   display: block;
-  margin-top: var(--space-1);
-  font: 1.3125rem / 1.35 var(--font-mono);
+  font-weight: 700;
 }
 
 /* ---- the next stop ---- */
 
 .today-next {
-  padding: 18px 0 var(--space-5);
+  padding-block-start: var(--paper-margin);
+}
+
+.today-next__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--paper-gap);
 }
 
 .today-next__label {
-  font-size: 1.3125rem;
-  font-weight: 600;
+  font: var(--paper-small);
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--paper-pen);
 }
 
 .today-next__when {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0 14px;
+  gap: 0 var(--paper-gap);
 }
 
-.today-next__clock {
-  margin-left: -3px;
-  font: var(--text-clock) / 1.08 var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.04em;
-}
-
-.today-next__any {
-  margin: 6px 0 var(--space-1);
-  font: 2.75rem / 1.1 var(--font-display);
-}
-
+.today-next__clock,
+.today-next__any,
 .today-next__name {
-  font: 400 var(--text-stop) / 1.14 var(--font-display);
-  text-wrap: balance;
+  font: var(--paper-title);
+  color: inherit;
   overflow-wrap: anywhere;
 }
 
 .today-place {
-  padding-top: var(--space-2);
-  font-size: 1.1875rem;
+  padding-block-start: var(--paper-unit);
   overflow-wrap: anywhere;
 }
 
@@ -166,15 +218,12 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 10px;
-  min-height: var(--tap-target);
-  margin-top: var(--space-2);
-  font-size: 1.1875rem;
+  gap: 0 var(--paper-gap);
+  min-height: var(--paper-hit);
 }
 
 .today-booking__code {
-  font: 1.6875rem / 1.35 var(--font-mono);
-  letter-spacing: 0.02em;
+  font: var(--paper-title);
   overflow-wrap: anywhere;
   user-select: all;
 }
@@ -185,21 +234,11 @@
 
 .today-booking__status {
   flex-basis: 100%;
-  font-size: var(--text-base);
+  font: var(--paper-small);
 }
 
 .today-booking__status:empty {
   display: none;
-}
-
-.today-link {
-  display: inline-flex;
-  align-items: center;
-  min-width: var(--tap-target);
-  min-height: var(--tap-target);
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 4px;
 }
 
 /* ---- buttons ---- */
@@ -208,8 +247,8 @@
 .today-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  padding-top: 18px;
+  gap: var(--paper-gap);
+  padding-block: var(--paper-margin) var(--paper-gap);
 }
 
 .today-actions:empty {
@@ -218,18 +257,17 @@
 
 .today-button {
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
-  min-height: 54px;
-  padding: 6px var(--space-2);
-  border: 1.5px solid var(--color-ink);
-  border-radius: var(--radius-stamp);
-  color: var(--color-ink);
-  font-size: 1.1875rem;
-  font-weight: 600;
-  line-height: 1.15;
+  gap: var(--paper-gap);
+  min-width: min-content;
+  min-height: var(--paper-hit);
+  padding: var(--paper-unit) var(--paper-gap);
+  border: var(--paper-line);
+  border-color: var(--paper-quiet);
+  color: var(--paper-ink);
+  font: var(--paper-text);
   text-align: center;
   text-decoration: none;
 }
@@ -240,38 +278,50 @@
 }
 
 .today-button--main {
-  background: var(--color-ink);
-  color: var(--color-bg);
+  background: var(--paper-ink);
+  color: var(--paper-bg);
+  font-weight: 700;
+}
+
+.today-button:enabled:active {
+  background: var(--paper-quiet);
+  color: var(--paper-bg);
 }
 
 /* ---- the lists ---- */
 
+.today-list {
+  border-block-start: var(--paper-fold);
+}
+
 .today-list__title {
-  padding: var(--space-3) 0 var(--space-1);
-  border-top: 1px dashed var(--color-rule);
-  font: 600 1.0625rem / 1.3 var(--font-body);
+  padding-block: var(--paper-gap);
+  font: var(--paper-small);
+  font-weight: 700;
+  text-transform: uppercase;
+  color: inherit;
 }
 
 .today-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--paper-gap);
   width: 100%;
-  min-height: 46px;
-  padding: 5px 0;
-  line-height: 1.2;
-  text-align: left;
+  min-height: var(--paper-row);
+  padding-block: var(--paper-unit);
+  border-block-end: var(--paper-line);
+  text-align: start;
 }
 
 .today-row__time {
   flex: none;
-  min-width: 62px;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
+  min-width: var(--paper-hit);
+  font-weight: 700;
 }
 
 .today-row__name {
   flex: 1;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
@@ -279,13 +329,15 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-base);
+  gap: var(--paper-unit);
+  font: var(--paper-small);
+  color: var(--paper-quiet);
 }
 
+.today-row svg.today-row__open,
 .today-row__tag svg {
-  width: 20px;
-  height: 20px;
+  width: var(--paper-margin);
+  height: var(--paper-margin);
 }
 
 .today-row--skipped :is(.today-row__time, .today-row__name) {
@@ -360,12 +412,11 @@
 
 /* ---- the small map ---- */
 
-/* The box is as wide as the page and never changes its height. */
-.today-map {
+/* The frame keeps its height, so nothing below it moves when the map arrives. */
+.today-map .today-map__link {
   display: block;
-  margin-inline: calc(-1 * var(--space-5));
-  border-block: 1px solid var(--color-ink);
-  color: var(--color-ink);
+  block-size: 100%;
+  color: inherit;
   text-decoration: none;
   -webkit-touch-callout: none;
 }
@@ -373,35 +424,18 @@
 .today-map__box {
   position: relative;
   display: block;
-  height: 130px;
+  block-size: 100%;
   overflow: hidden;
-  background: var(--color-bg);
 }
 
 /* A finger on the map scrolls the page, because the picture takes no touch. */
 .today-map__canvas,
-.today-map__pins {
+.today .today-map__pins {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
-}
-
-.today-map__box--paper {
-  background: none;
-}
-
-.today-map__note {
-  position: absolute;
-  inset: auto var(--space-5) var(--space-2);
-  font-size: var(--text-base);
-  line-height: 1.3;
-}
-
-.today-save-map {
-  gap: var(--space-2);
-  text-align: start;
 }
 
 .today-map__canvas {
@@ -410,71 +444,67 @@
 
 .today-map__canvas--drawn {
   opacity: 1;
-  transition: opacity var(--motion-panel) var(--ease-enter);
+  transition: opacity var(--paper-turn) var(--ease-enter);
 }
 
-.today .today-map__pins {
-  width: 100%;
-  height: 100%;
-}
-
-.today-map__pin {
-  fill: var(--color-ink);
-  stroke: var(--color-bg);
+.today-map__pin,
+.today-map__dot {
+  stroke: var(--paper-bg);
   stroke-width: 2.5;
 }
 
-.today-map__hole {
-  fill: var(--color-bg);
+.today-map__pin,
+.today-map__ring {
+  fill: var(--paper-pen);
+}
+
+.today-map__kind {
+  color: var(--paper-bg);
 }
 
 .today-map__dot {
-  fill: var(--color-accent-danger);
-  stroke: var(--color-bg);
-  stroke-width: 3;
+  fill: var(--paper-ink);
 }
 
 .today-map__line {
   fill: none;
-  stroke: var(--color-ink);
+  stroke: var(--paper-ink);
   stroke-width: 2;
   stroke-dasharray: 2 6;
 }
 
 .today-map__pins text {
-  fill: var(--color-ink);
-  stroke: var(--color-bg);
+  fill: var(--paper-ink);
+  stroke: var(--paper-bg);
   stroke-width: 5;
   paint-order: stroke;
-  font: 600 17px var(--font-body);
+  font: var(--paper-text);
+  font-weight: 700;
 }
 
-.today-map__distance,
-.today-map__credit {
-  position: absolute;
-  left: 0;
-  padding: 0 6px 0 var(--space-5);
-  background: var(--color-bg);
+.today-scale {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--paper-gap);
 }
 
-.today-map__distance {
-  top: 0;
-  font-size: 1.0625rem;
-  font-weight: 600;
+.today .today-scale__bar {
+  fill: var(--paper-bg);
+  stroke: var(--paper-quiet);
 }
 
-.today-map__credit {
-  bottom: 0;
-  font-size: 0.6875rem;
-}
-
-.today-map + .today-list .today-list__title {
-  border-top: 0;
+.today-scale__bar .today-scale__half {
+  fill: var(--paper-quiet);
 }
 
 /* ---- quick changes ---- */
 
-.today-button:disabled {
+.today :disabled {
+  color: var(--paper-quiet);
+  background: var(--paper-panel);
+}
+
+.today-sheet .today-button:disabled {
   opacity: 0.55;
 }
 
@@ -595,15 +625,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
-  padding: 10px var(--space-5);
-  border-top: 1.5px solid var(--color-ink);
-  background: var(--color-surface);
+  gap: var(--paper-gap);
+  padding: var(--paper-gap) var(--paper-margin);
+  border-block-start: var(--paper-line);
+  background: var(--paper-panel);
 }
 
 .today-bar .today-button {
   flex: none;
-  min-width: 88px;
 }
 
 .today-last {
