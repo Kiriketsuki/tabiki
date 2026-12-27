@@ -1,8 +1,11 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { SqliteAdapterRow } from '@/shared/db/SqliteAdapter'
+import type {
+  ISqliteAdapter,
+  SqliteAdapterRow,
+} from '@/shared/db/SqliteAdapter'
 import { migrations } from '@/shared/db/migrations'
-import { openAppDatabase } from '@test/helpers/app-database'
+import { openAppDatabase, readDatabaseFile } from '@test/helpers/app-database'
 import type { Snapshot } from '@test/helpers/fake-indexed-db'
 import { saveFullSampleTrip } from '@test/helpers/full-sample-trip'
 
@@ -48,6 +51,24 @@ const LEFT_BEHIND = [
 const PIN_OF_AN_OLD_DAY = `INSERT INTO pins VALUES ('old-day-pin', 'portugal-sample', 'user', 'gone', NULL,
   5, 6, 'Keep me', NULL, NULL, NULL, '${NOW}', '${NOW}')`
 
+interface Copy {
+  readonly table: string
+  readonly row: SqliteAdapterRow
+}
+
+async function readCopies(db: ISqliteAdapter): Promise<Copy[]> {
+  const rows = await db.execute('SELECT * FROM _removed_rows ORDER BY id')
+  return rows.map((copy) => ({
+    table: String(copy['table_name']),
+    row: JSON.parse(String(copy['row'])) as SqliteAdapterRow,
+  }))
+}
+
+const countRows = (tables: Tables): Record<string, number> =>
+  Object.fromEntries(
+    Object.entries(tables).map(([name, rows]) => [name, rows.length]),
+  )
+
 describe('The migration that removes rows without a parent', () => {
   let healthy: Tables
   let start: Snapshot
@@ -81,15 +102,33 @@ describe('The migration that removes rows without a parent', () => {
     expect(await app.rowsWithoutParent()).toEqual({})
   })
 
-  it('does the same when SQLite ignores the rules', async () => {
-    const app = await openAppDatabase({
+  it('copies each removed row first', async () => {
+    const old = await openAppDatabase({
       state: start,
       migrations: oldMigrations,
     })
-    await app.db.execute('PRAGMA foreign_keys = OFF')
-    await migrations[VERSION - 1].up(app.db)
+    const before = await old.tables()
+    const app = await openAppDatabase({ state: start })
+    const after = await app.tables()
 
-    expect(withPin(await app.tables())).toEqual(healthy)
+    const copies = await readCopies(app.db)
+    for (const [table, rows] of Object.entries(before)) {
+      const kept = new Set(after[table].map((row) => JSON.stringify(row)))
+      const gone = rows.filter((row) => !kept.has(JSON.stringify(row)))
+      const copied = copies.filter((copy) => copy.table === table)
+      expect(copied.map((copy) => copy.row)).toEqual(
+        expect.arrayContaining(gone),
+      )
+      expect(copied, table).toHaveLength(gone.length)
+    }
+    expect(copies).toHaveLength(LEFT_BEHIND.length + 1)
+  })
+
+  it('leaves the rules on', async () => {
+    const app = await openAppDatabase({ state: start })
+    expect(await app.db.execute('PRAGMA foreign_keys')).toEqual([
+      { foreign_keys: 1 },
+    ])
   })
 
   it('runs once', async () => {
@@ -115,5 +154,161 @@ describe('The migration that removes rows without a parent', () => {
       const next = await openAppDatabase({ state })
       expect(await next.tables()).toEqual(expected)
     }
+  })
+})
+
+/**
+ * The file is from the version before foreign keys (commit 8fe753f). That version
+ * imported the made-up trip, merged a changed first day, and then deleted a stop,
+ * two bookings and a budget. The test did not add any row without a parent.
+ */
+describe('The migration on a database of an older version', () => {
+  const start = readDatabaseFile('version-6-rows-left-behind.db.gz')
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  const openOld = () =>
+    openAppDatabase({ state: start, migrations: oldMigrations })
+
+  it('counts each table before and after', async () => {
+    const old = await openOld()
+    expect(countRows(await old.tables())).toEqual({
+      booking_attachments: 2,
+      booking_budget_overrides: 2,
+      booking_item_links: 3,
+      bookings: 2,
+      budget_categories: 3,
+      budget_plans: 1,
+      days: 8,
+      destinations: 3,
+      exchange_rate_cache: 1,
+      items: 41,
+      pins: 3,
+      routes: 3,
+      trip_tags: 1,
+      trips: 2,
+    })
+
+    const app = await openAppDatabase({ state: start })
+    expect(countRows(await app.tables())).toEqual({
+      booking_attachments: 0,
+      booking_budget_overrides: 1,
+      booking_item_links: 0,
+      bookings: 2,
+      budget_categories: 1,
+      budget_plans: 1,
+      days: 8,
+      destinations: 3,
+      exchange_rate_cache: 1,
+      items: 41,
+      pins: 3,
+      routes: 2,
+      trip_tags: 1,
+      trips: 2,
+    })
+  })
+
+  it('removes only rows whose parent does not exist', async () => {
+    const old = await openOld()
+    const before = await old.tables()
+    const app = await openAppDatabase({ state: start })
+    const after = await app.tables()
+    const parents: Record<string, ReadonlyArray<[string, string]>> = {
+      booking_attachments: [['booking_id', 'bookings']],
+      booking_budget_overrides: [['booking_id', 'bookings']],
+      booking_item_links: [
+        ['booking_id', 'bookings'],
+        ['item_id', 'items'],
+      ],
+      budget_categories: [['plan_id', 'budget_plans']],
+      routes: [
+        ['trip_id', 'trips'],
+        ['from_item_id', 'items'],
+        ['to_item_id', 'items'],
+      ],
+    }
+
+    for (const [table, rows] of Object.entries(before)) {
+      if (table === 'pins') continue
+      // The migration also repairs the days of a route. A test below covers that.
+      const describeRow = ({ ...row }: SqliteAdapterRow) =>
+        JSON.stringify(
+          table === 'routes'
+            ? { ...row, from_day_id: 0, to_day_id: 0, stale: 0 }
+            : row,
+        )
+      const kept = new Set(after[table].map(describeRow))
+      const hasParents = (row: SqliteAdapterRow) =>
+        (parents[table] ?? []).every(([column, parent]) =>
+          before[parent].some((other) => other['id'] === row[column]),
+        )
+      for (const row of rows) {
+        expect(kept.has(describeRow(row)), JSON.stringify(row)).toBe(
+          hasParents(row),
+        )
+      }
+    }
+    expect(await app.rowsWithoutParent()).toEqual({})
+  })
+
+  it('gives the pin of a replaced day its day back', async () => {
+    const old = await openOld()
+    const pinBefore = (await old.tables())['pins'].find(
+      (pin) => pin['id'] === 'day-pin',
+    )
+    const app = await openAppDatabase({ state: start })
+    const after = await app.tables()
+    const day = after['days'].find((row) => row['date'] === '2027-05-10')
+
+    expect(pinBefore?.['day_id']).not.toBe(day?.['id'])
+    expect(after['pins'].find((pin) => pin['id'] === 'day-pin')).toEqual({
+      ...pinBefore,
+      day_id: day?.['id'],
+    })
+  })
+
+  it('gives a route the days of its stops and asks for a new one', async () => {
+    const old = await openOld()
+    const before = (await old.tables())['routes']
+    const app = await openAppDatabase({ state: start })
+    const after = await app.tables()
+    const find = (rows: SqliteAdapterRow[], id: string) =>
+      rows.find((row) => row['id'] === id)
+    const day = after['days'].find((row) => row['date'] === '2027-05-10')
+
+    expect(find(after['routes'], 'route-2')).toEqual({
+      ...find(before, 'route-2'),
+      from_day_id: day?.['id'],
+      to_day_id: day?.['id'],
+      stale: 1,
+    })
+    // This route is right, so it stays as it is.
+    expect(find(after['routes'], 'other-route')).toEqual(
+      find(before, 'other-route'),
+    )
+  })
+
+  it('loses nothing when the page dies at any point', async () => {
+    const done = await openAppDatabase({ state: start })
+    const expected = await done.tables()
+    const old = await openOld()
+    const untouched = await old.tables()
+
+    for (const state of done.storage.commits) {
+      const next = await openAppDatabase({ state })
+      expect(await next.tables()).toEqual(expected)
+      expect(await readCopies(next.db)).toHaveLength(10)
+    }
+
+    // The write itself fails: the old rows are all still there.
+    const failing = await openAppDatabase({
+      state: start,
+      migrations: oldMigrations,
+    })
+    failing.storage.failCommit = () => true
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    await expect(migrations[VERSION - 1].up(failing.db)).rejects.toThrow()
+    failing.storage.failCommit = () => false
+    expect(await failing.tables()).toEqual(untouched)
   })
 })

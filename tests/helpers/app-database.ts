@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { gunzipSync } from 'node:zlib'
 import { vi } from 'vitest'
 import type {
   ISqliteAdapter,
@@ -18,13 +19,15 @@ import { FakeIndexedDb, type Snapshot } from './fake-indexed-db'
 const WASM_PATH = 'node_modules/wa-sqlite/dist/wa-sqlite-async.wasm'
 const SQLITE_MODULE = 'wa-sqlite/dist/wa-sqlite-async.mjs'
 const SAMPLE_DIR = 'tests/fixtures/portugal-sample'
+const DATABASE_DIR = 'tests/fixtures/databases'
+const PAGE_SIZE = 4096
 
 type ModuleFactory = (options?: object) => Promise<unknown>
 
 export interface AppDatabase {
   readonly db: ISqliteAdapter
   readonly storage: FakeIndexedDb
-  /** Returns the rows of each table, without the migration list. */
+  /** Returns the rows of each data table. An internal name starts with "_". */
   tables(): Promise<Record<string, SqliteAdapterRow[]>>
   /** Returns "table: number of rows" for each row without its parent. */
   rowsWithoutParent(): Promise<Record<string, number>>
@@ -61,7 +64,7 @@ export async function openAppDatabase(
     async tables() {
       const names = await db.execute(
         `SELECT name FROM sqlite_master
-         WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != '_migrations'
+         WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB '_*'
          ORDER BY name`,
       )
       const result: Record<string, SqliteAdapterRow[]> = {}
@@ -81,6 +84,25 @@ export async function openAppDatabase(
       return result
     },
   }
+}
+
+/** Turns a stored database file into the blocks that the browser would hold. */
+export function readDatabaseFile(name: string): Snapshot {
+  const bytes = gunzipSync(readFileSync(join(DATABASE_DIR, name)))
+  const starts = Array.from(
+    { length: bytes.length / PAGE_SIZE },
+    (_, page) => page * PAGE_SIZE,
+  )
+  return new Map(
+    starts.map((start) => [
+      `/trkip.db|${0 - start}`,
+      {
+        path: '/trkip.db',
+        offset: 0 - start,
+        data: new Uint8Array(bytes.subarray(start, start + PAGE_SIZE)),
+      },
+    ]),
+  )
 }
 
 export function readSampleFiles(): Map<string, string> {

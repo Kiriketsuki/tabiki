@@ -64,8 +64,8 @@ export async function saveFullSampleTrip(db: ISqliteAdapter): Promise<void> {
       (id, index) =>
         `INSERT INTO items (id, day_id, type, name, sort_order) VALUES ('${id}', 'other-day', 'activity', '${id}', ${index})`,
     ),
-    `INSERT INTO bookings (id, trip_id, type, name, created_at, updated_at)
-       VALUES ('other-booking', '${OTHER_TRIP}', 'generic', 'Other', '${NOW}', '${NOW}')`,
+    `INSERT INTO bookings (id, trip_id, type, name, extra_fields, created_at, updated_at)
+       VALUES ('other-booking', '${OTHER_TRIP}', 'generic', 'Other', '{"details":{"custom_fields":{}}}', '${NOW}', '${NOW}')`,
     `INSERT INTO booking_item_links VALUES ('other-booking', 'other-stop-1')`,
     `INSERT INTO booking_attachments VALUES ('other-file', 'other-booking', 'photo',
        'a.png', 'image/png', 'other-booking/a.png', NULL, 3, '${NOW}')`,
