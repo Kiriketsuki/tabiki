@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { Popover, PopoverButton, PopoverPanel } from '@headlessui/vue'
 import {
   addMonths,
   format,
@@ -9,7 +8,7 @@ import {
   parse,
   startOfMonth,
 } from 'date-fns'
-import { nextTick, onUnmounted, ref, watch } from 'vue'
+import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import MonthGrid from './dateField/MonthGrid.vue'
 import { parseDate } from './dateField/parseDate'
 
@@ -36,12 +35,13 @@ const emit = defineEmits<{
 
 const rootRef = ref<HTMLElement | null>(null)
 const inputRef = ref<HTMLInputElement | null>(null)
-const toggleButtonRef = ref<HTMLButtonElement | null>(null)
+const iconButtonRef = ref<HTMLButtonElement | null>(null)
 const inputValue = ref(props.modelValue)
 const lastValidIso = ref(props.modelValue)
 const hintVisible = ref(false)
 const hintTimer = ref<number | null>(null)
-const opening = ref(false)
+const isOpen = ref(false)
+const isPressing = ref(false)
 const calendarMonth = ref(startOfMonth(new Date()))
 
 watch(
@@ -104,68 +104,94 @@ function revertToLastValid(): void {
   }
 }
 
-function commitInput(close?: () => void): void {
+function commitInput(): void {
+  isOpen.value = false
   const result = parseDate(inputValue.value)
 
   if (!result.ok || isBeforeMin(result.date)) {
     revertToLastValid()
     showInvalidHint()
-    close?.()
     return
   }
 
   emitDate(result.date)
-  close?.()
 }
 
-function ensureOpen(open: boolean): void {
-  if (props.disabled || open || opening.value) return
-  opening.value = true
-  toggleButtonRef.value?.click()
+function openCalendar(): void {
+  if (props.disabled || isOpen.value) return
+  isOpen.value = true
   void nextTick(() => {
-    opening.value = false
     rootRef.value
       ?.querySelector('.date-field__panel')
       ?.scrollIntoView?.({ block: 'nearest' })
   })
 }
 
-function handleSurfaceClick(open: boolean): void {
-  if (document.activeElement !== inputRef.value) {
-    inputRef.value?.focus()
-    return
-  }
+const hasTypedDate = (): boolean => inputValue.value !== lastValidIso.value
 
-  ensureOpen(open)
+const isInside = (target: EventTarget | null): boolean =>
+  target instanceof Node && rootRef.value?.contains(target) === true
+
+function startPress(): void {
+  isPressing.value = true
 }
 
-function handleInputFocus(open: boolean): void {
-  ensureOpen(open)
+function endPress(): void {
+  isPressing.value = false
 }
 
-function handleInputKeydown(event: KeyboardEvent, close: () => void): void {
+function handleDocumentClick(event: Event): void {
+  endPress()
+  if (isInside(event.target)) return
+  if (isOpen.value || hasTypedDate()) commitInput()
+}
+
+onMounted(() => {
+  document.addEventListener('pointerdown', startPress, true)
+  document.addEventListener('pointercancel', endPress, true)
+  document.addEventListener('click', handleDocumentClick, true)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('pointerdown', startPress, true)
+  document.removeEventListener('pointercancel', endPress, true)
+  document.removeEventListener('click', handleDocumentClick, true)
+})
+
+function handleKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || !isOpen.value) return
+  // The dialog around the field stays open.
+  event.preventDefault()
+  event.stopPropagation()
+  isOpen.value = false
+  iconButtonRef.value?.focus()
+}
+
+function handleInputKeydown(event: KeyboardEvent): void {
   if (event.key === 'Enter') {
     event.preventDefault()
-    commitInput(close)
+    commitInput()
     return
   }
 
-  if (event.key === 'Escape') {
-    close()
-  }
+  // Tab after a typed date is done. Without a new date it goes to the calendar.
+  if (event.key === 'Tab' && hasTypedDate()) commitInput()
 }
 
-function handleFocusOut(event: FocusEvent, close: () => void): void {
-  const nextTarget = event.relatedTarget as Node | null
-  if (nextTarget && rootRef.value?.contains(nextTarget)) {
-    return
-  }
-  commitInput(close)
+/**
+ * During a press the click decides, not the focus. Safari gives a tapped button no
+ * focus, so the calendar would close before the tap reaches the day. On a phone the
+ * calendar is part of the page flow, so an early close also moves the other buttons.
+ */
+function handleFocusOut(event: FocusEvent): void {
+  if (isPressing.value || isInside(event.relatedTarget)) return
+  if (isOpen.value || hasTypedDate()) commitInput()
 }
 
-function handleMonthSelect(date: Date, close: () => void): void {
+function handleMonthSelect(date: Date): void {
   emitDate(date)
-  close()
+  isOpen.value = false
+  iconButtonRef.value?.focus()
 }
 
 function previousMonth(): void {
@@ -178,29 +204,18 @@ function nextMonth(): void {
 </script>
 
 <template>
-  <Popover v-slot="{ open, close }" class="date-field">
+  <div class="date-field">
     <div
       ref="rootRef"
       class="date-field__root"
       data-testid="date-field"
-      @focusout="handleFocusOut($event, close)"
+      @focusout="handleFocusOut"
+      @keydown="handleKeydown"
     >
-      <PopoverButton as="template">
-        <button
-          ref="toggleButtonRef"
-          type="button"
-          class="date-field__toggle"
-          tabindex="-1"
-          aria-hidden="true"
-        >
-          Toggle date picker
-        </button>
-      </PopoverButton>
-
       <div
         class="date-field__surface"
         data-testid="date-field-surface"
-        @click="handleSurfaceClick(open)"
+        @click="openCalendar"
       >
         <input
           ref="inputRef"
@@ -214,17 +229,19 @@ function nextMonth(): void {
           autocomplete="off"
           spellcheck="false"
           data-testid="date-field-input"
-          @focus="handleInputFocus(open)"
-          @keydown="handleInputKeydown($event, close)"
+          @focus="openCalendar"
+          @keydown="handleInputKeydown"
         />
 
         <button
+          ref="iconButtonRef"
           type="button"
           class="date-field__icon-button"
           :disabled="props.disabled"
           aria-label="Open date picker"
+          :aria-expanded="isOpen"
           data-testid="date-field-icon-button"
-          @click.stop.prevent="handleSurfaceClick(open)"
+          @click.stop.prevent="openCalendar"
         >
           <FieldIcon name="calendar" width="16" height="16" />
         </button>
@@ -239,18 +256,22 @@ function nextMonth(): void {
         Couldn't read that date
       </p>
 
-      <PopoverPanel class="date-field__panel" data-testid="date-field-panel">
+      <div
+        v-if="isOpen"
+        class="date-field__panel"
+        data-testid="date-field-panel"
+      >
         <MonthGrid
           :month="calendarMonth"
           :selected-date="lastValidIso"
           :min="props.min"
           @previous-month="previousMonth"
           @next-month="nextMonth"
-          @select="handleMonthSelect($event, close)"
+          @select="handleMonthSelect"
         />
-      </PopoverPanel>
+      </div>
     </div>
-  </Popover>
+  </div>
 </template>
 
 <style scoped>
@@ -261,18 +282,6 @@ function nextMonth(): void {
 .date-field__root {
   position: relative;
   width: 100%;
-}
-
-.date-field__toggle {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
 }
 
 .date-field__surface {

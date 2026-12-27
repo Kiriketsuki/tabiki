@@ -92,4 +92,75 @@ describe('DateField', () => {
       false,
     )
   })
+
+  describe('closes the calendar', () => {
+    const panelOf = (wrapper: ReturnType<typeof mountField>) =>
+      wrapper.find('[data-testid="date-field-panel"]')
+
+    async function openField() {
+      const wrapper = mountField()
+      const input = wrapper.get<HTMLInputElement>(
+        '[data-testid="date-field-input"]',
+      )
+      // A tap gives the input the focus first and then clicks on it.
+      input.element.focus()
+      await input.trigger('click')
+      expect(panelOf(wrapper).exists()).toBe(true)
+      expect(document.activeElement).toBe(input.element)
+      return { wrapper, input }
+    }
+
+    it('after Tab from a typed date', async () => {
+      const { wrapper, input } = await openField()
+      await input.setValue('2026-04-20')
+      await input.trigger('keydown', { key: 'Tab' })
+      expect(wrapper.emitted('update:modelValue')).toEqual([['2026-04-20']])
+      expect(panelOf(wrapper).exists()).toBe(false)
+    })
+
+    it('but Tab without a new date goes on to the calendar', async () => {
+      const { wrapper, input } = await openField()
+      await input.trigger('keydown', { key: 'Tab' })
+      expect(panelOf(wrapper).exists()).toBe(true)
+    })
+
+    it('after Escape, and the dialog around it stays open', async () => {
+      const { wrapper, input } = await openField()
+      const onKey = vi.fn()
+      window.addEventListener('keydown', onKey)
+      await input.trigger('keydown', { key: 'Escape' })
+      window.removeEventListener('keydown', onKey)
+      expect(panelOf(wrapper).exists()).toBe(false)
+      expect(onKey).not.toHaveBeenCalled()
+    })
+
+    it('after the click on a day, and not when Safari drops the focus', async () => {
+      const { wrapper, input } = await openField()
+      const day = wrapper.get('[data-iso="2026-04-20"]')
+      await day.trigger('pointerdown')
+      await input.trigger('focusout', { relatedTarget: null })
+      expect(panelOf(wrapper).exists()).toBe(true)
+
+      await day.trigger('click')
+      expect(wrapper.emitted('update:modelValue')).toEqual([['2026-04-20']])
+      expect(panelOf(wrapper).exists()).toBe(false)
+    })
+
+    it('after the click outside, and not before it', async () => {
+      const { wrapper, input } = await openField()
+      const outside = document.createElement('button')
+      document.body.appendChild(outside)
+      await input.setValue('2026-04-20')
+
+      outside.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+      outside.focus()
+      await nextTick()
+      expect(panelOf(wrapper).exists()).toBe(true)
+
+      outside.click()
+      await nextTick()
+      expect(panelOf(wrapper).exists()).toBe(false)
+      expect(wrapper.emitted('update:modelValue')).toEqual([['2026-04-20']])
+    })
+  })
 })

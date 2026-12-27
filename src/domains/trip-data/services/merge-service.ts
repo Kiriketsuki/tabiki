@@ -77,8 +77,8 @@ function areDaysEqual(
   existingDay: PersistedDay,
   existingItems: readonly PersistedItem[],
 ): boolean {
+  // The number of a day follows from its date, so it is no difference.
   // Compare known semantic fields on the day level — ignore extra fields and metadata
-  if (incoming.day_number !== existingDay.day_number) return false
   if ((incoming.title ?? null) !== (existingDay.title ?? null)) return false
   if (incoming.body !== existingDay.body) return false
 
