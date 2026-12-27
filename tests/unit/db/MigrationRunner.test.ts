@@ -46,23 +46,34 @@ describe('MigrationRunner', () => {
   })
 
   describe('run — migrations table bootstrap', () => {
-    it('creates the _migrations table on first run', async () => {
-      await runner.run([])
+    const statements = () =>
+      vi.mocked(adapter.execute).mock.calls.map(([sql]) => sql.trim())
 
-      const firstCall = vi.mocked(adapter.execute).mock.calls[0]
-      expect(firstCall[0]).toMatch(/CREATE TABLE IF NOT EXISTS _migrations/)
+    it('creates the _migrations table before the first migration', async () => {
+      const migration = makeMigration(1)
+      migration.up.mockImplementation(() => {
+        expect(statements().join()).toMatch(
+          /CREATE TABLE IF NOT EXISTS _migrations/,
+        )
+        return Promise.resolve()
+      })
+      await runner.run([migration])
+      expect(migration.up).toHaveBeenCalledOnce()
     })
 
-    it('selects applied versions after ensuring the table exists', async () => {
-      await runner.run([])
-
-      const calls = vi
-        .mocked(adapter.execute)
-        .mock.calls.map(([sql]) => sql.trim())
-      const versionQuery = calls.find((s) =>
-        s.includes('SELECT version FROM _migrations'),
+    it('only reads when nothing is new', async () => {
+      vi.mocked(adapter.execute).mockImplementation((sql) =>
+        Promise.resolve(
+          sql.includes('sqlite_master')
+            ? [{ name: '_migrations' }]
+            : [{ version: 1 }],
+        ),
       )
-      expect(versionQuery).toBeDefined()
+      const migration = makeMigration(1)
+      await runner.run([migration])
+
+      expect(migration.up).not.toHaveBeenCalled()
+      expect(statements().every((sql) => sql.startsWith('SELECT'))).toBe(true)
     })
   })
 
@@ -106,7 +117,7 @@ describe('MigrationRunner', () => {
     it('does not call up() for already-applied migrations', async () => {
       // Simulate version 1 already recorded
       vi.mocked(adapter.execute)
-        .mockResolvedValueOnce([]) // CREATE TABLE
+        .mockResolvedValueOnce([{ name: '_migrations' }]) // the table exists
         .mockResolvedValueOnce([{ version: 1 }]) // SELECT version
         // subsequent calls for recording etc.
         .mockResolvedValue([])

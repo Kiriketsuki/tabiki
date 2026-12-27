@@ -380,17 +380,23 @@ const todayId = computed<string | null>(() => {
   return findToday(trip, clock.now(), phoneTimeZone())?.id ?? null
 })
 
-const openDayId = computed(() =>
-  route.query.day === 'today' ? todayId.value : null,
-)
-
 const focusItemId = computed(() =>
   typeof route.query.stop === 'string' ? route.query.stop : null,
 )
 
-// A day that opens by itself must not stay out of sight.
+const asksForToday = computed(() => route.query.day === 'today')
+
+// On a travel day the plan opens on today, but a link to one stop wins.
+const openDayId = computed(() =>
+  asksForToday.value || !focusItemId.value ? todayId.value : null,
+)
+
+// A person who taps "Plan" on the Today screen must see the day. Any other
+// person keeps the height that they gave the sheet.
 watch(openDayId, (dayId) => {
-  if (dayId && sheetBucket.value === 'peek') setSheetBucket('half')
+  if (dayId && asksForToday.value && sheetBucket.value === 'peek') {
+    setSheetBucket('half')
+  }
 })
 
 // The day filter sits between the sheet and the chip for unscheduled places.
@@ -956,6 +962,7 @@ const handleEditSubmit = async ({
       :guided-drop-enabled="guidedDropEnabled"
       :show-first-run-overlay="showFirstRunOverlay"
       :focus-item-id="focusItemId"
+      :open-day-id="openDayId"
       :pin-drop-active="pinDrop.active"
       @open-save="offline?.open()"
       @paper="paper = $event"

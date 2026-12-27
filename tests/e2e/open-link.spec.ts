@@ -23,7 +23,9 @@ const CORS = {
 /** The words on a control that changes a trip. */
 const EDIT =
   /\b(add|edit|delete|remove|skip|later|longer|put back|undo|unlink|link|attach|assign|save|set up|move|rename|new booking|share with)\b/i
-const ALLOWED = ['Copy link', 'New trip menu']
+const SAVE_MAP = 'Save the map for use without a signal'
+/** The map stays on this phone, so everybody can save it. */
+const ALLOWED = ['Copy link', SAVE_MAP]
 
 let site = ''
 
@@ -201,6 +203,78 @@ test('the group opens the link, reads the trip and cannot change it', async ({
   await test.step('the list says that the trip is shared', async () => {
     await viewer.goto(SITE)
     await expect(viewer.getByText('Shared with you')).toBeVisible()
+  })
+})
+
+test('the group taps through Today and the booking page and changes nothing', async ({
+  browser,
+}) => {
+  const firestore = new Firestore()
+  const planner = await browser.newPage()
+  await firestore.connect(planner)
+  const link = await publish(planner)
+  const viewer = await (await browser.newContext()).newPage()
+  await firestore.connect(viewer)
+  await viewer.goto(link)
+  await viewer.getByRole('button', { name: 'Open trip' }).tap()
+  await expect(viewer.getByText('Shared with you')).toBeVisible()
+  const plan = viewer.url().replace(/\?.*$/, '')
+  const tripId = plan.split('/').at(-1)!
+
+  /** The hidden field for a file counts too, because a button can open it. */
+  const expectNoField = async (page: Page) => {
+    const fields = 'input, textarea, select, form, [role=switch]'
+    await expect(page.locator('main').locator(fields)).toHaveCount(0)
+    await expectNoEdit(page)
+  }
+
+  await test.step('Today names each booking and opens nothing to fill in', async () => {
+    // At 09:05 in Lisbon, the next stop is Pena Palace. It only has the mark "booked".
+    await viewer.clock.setFixedTime(new Date('2027-05-12T08:05:00Z'))
+    await viewer.goto(`${plan}/today`)
+    const next = viewer.locator('.today-next')
+    await expect(next.getByText('Pena Palace')).toBeVisible()
+    await expect(next.getByText('Booked.', { exact: true })).toBeVisible()
+    await expect(viewer.getByRole('button', { name: SAVE_MAP })).toBeVisible()
+    await expectNoField(viewer)
+    await expect(viewer.locator('a[href*="/bookings/"]')).toHaveCount(0)
+  })
+
+  await test.step('no stop of the day has a control to change it', async () => {
+    const stops = viewer.locator('.today-current, .today-list button')
+    const count = await stops.count()
+    expect(count).toBeGreaterThan(3)
+    for (let index = 0; index < count; index += 1) {
+      await stops.nth(index).tap()
+      const sheet = viewer.getByRole('dialog')
+      await expect(sheet).toBeVisible()
+      await expectNoField(viewer)
+      await expect(sheet.locator('input, [role=switch]')).toHaveCount(0)
+      await expect(viewer.locator('a[href*="/bookings/"]')).toHaveCount(0)
+      await sheet.getByRole('button', { name: 'Close' }).tap()
+      await expect(sheet).toHaveCount(0)
+    }
+  })
+
+  await test.step('the booking page stays closed for a code or a file', async () => {
+    await viewer.goto(`${plan}?sheet=bookings`)
+    await viewer.getByText('Flight to Lisbon').tap()
+    await expect(viewer.getByText('Code not shared.')).toBeVisible()
+    await viewer.goto(`${viewer.url().replace(/\?.*$/, '')}?from=today`)
+    await expect(viewer.getByText('Code not shared.')).toBeVisible()
+    await expectNoField(viewer)
+    await viewer.getByRole('link', { name: 'Back to Today' }).tap()
+    await expect(viewer).toHaveURL(`${plan}/today`)
+  })
+
+  await test.step('the address for a new booking opens the form only for the planner', async () => {
+    const address = (trip: string, stop: string) =>
+      `${SITE}/trips/${trip}/bookings/new?from=today&stop=${stop}`
+    await planner.goto(address('portugal-sample', 'pena-palace'))
+    await expect(planner.getByLabel('Booking code')).toBeVisible()
+    await viewer.goto(address(tripId, `${tripId}-pena-palace`))
+    await expect(viewer.getByText('Booking not found.')).toBeVisible()
+    await expectNoField(viewer)
   })
 })
 

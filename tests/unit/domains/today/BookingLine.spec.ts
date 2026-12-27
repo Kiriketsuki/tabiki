@@ -10,12 +10,13 @@ function lineOf(isReadOnly: boolean, fields: object, code?: string) {
   const booking = {
     booking: { id: 'hotel', ...fields } as unknown as PersistedBooking,
     code,
+    hasFile: false,
     more: 0,
   } as StopBooking
   const page = defineComponent({
     setup() {
       provideTripReadOnly(ref(isReadOnly))
-      return () => h(BookingLine, { booking, slug: 'trip' })
+      return () => h(BookingLine, { booking, stopId: 'stop', slug: 'trip' })
     },
   })
   return mount(page, { global: { stubs: { RouterLink: RouterLinkStub } } })
@@ -30,7 +31,7 @@ describe('the booking line of a trip from a link', () => {
 
   it('does not promise a code that the planner never saved', () => {
     const line = lineOf(true, {})
-    expect(line.text()).toBe('Booked. No code saved.')
+    expect(line.text()).toBe('Booked.')
     expect(line.findComponent(RouterLinkStub).exists()).toBe(false)
   })
 
@@ -40,6 +41,7 @@ describe('the booking line of a trip from a link', () => {
 
   it('opens the booking for the planner', () => {
     const line = lineOf(false, {})
+    expect(line.text()).toBe('Booked. Add the code or the ticket.')
     expect(line.findComponent(RouterLinkStub).exists()).toBe(true)
   })
 })

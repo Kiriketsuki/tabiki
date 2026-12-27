@@ -65,13 +65,13 @@ The sample flight leaves at 23:50 on 9 May, and day 1 is 10 May. No stop holds t
 
 ### Missing details
 
-| Missing                        | Screen                                                                                                         |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| Time                           | "Any time" in place of the clock time. While timed stops remain, the stop waits in the list **Any time today** |
-| Address                        | The place name. The app hides the place name if it repeats the name of the stop                                |
-| Address, name and coordinates  | "No place saved." and no **Open in Maps**. The planner gets **Add time or place**                              |
-| Booking                        | No booking line                                                                                                |
-| Code, but the plan says booked | "Booked. No code saved."                                                                                       |
+| Missing                        | Screen                                                                                                                            |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| Time                           | "Any time" in place of the clock time. While timed stops remain, the stop waits in the list **Any time today**                    |
+| Address                        | The place name. The app hides the place name if it repeats the name of the stop                                                   |
+| Address, name and coordinates  | "No place saved." and no **Open in Maps**. The planner gets **Add time or place**                                                 |
+| Booking                        | No booking line                                                                                                                   |
+| Code, but the plan says booked | "Booked. Add the code or the ticket." The tap opens the field for the code (issue 238). With a ticket: "Booked. Open the ticket." |
 
 A stop can have more than one booking. The screen shows the first one that nobody cancelled, then "and 1 more". A tap opens the booking.
 

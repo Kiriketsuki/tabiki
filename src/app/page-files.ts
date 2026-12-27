@@ -1,6 +1,7 @@
 import { readonly, ref } from 'vue'
 import type { Router } from 'vue-router'
 import { logger } from '@/shared/logger'
+import { untilPageStays } from './leaving'
 
 // Each page of the app has its own file. A new version of Tabiki removes the files
 // of the old version from the server, and an open app then asks for a file that is
@@ -75,6 +76,7 @@ export function watchPageFiles(router: Router, load = loadWantedPage): void {
   })
 
   router.onError(async (error: unknown, to) => {
+    await untilPageStays()
     logger.error('[pages] a page did not open', error)
     if (typeof error !== 'object' || !error || !missingFiles.has(error)) {
       clearTimeout(slowTimer)
@@ -83,6 +85,8 @@ export function watchPageFiles(router: Router, load = loadWantedPage): void {
     }
     wanted = router.resolve(to.fullPath).href
     if (isFirstTry(wanted) && (await canLoad(wanted))) {
+      // The person can leave while the server answers.
+      await untilPageStays()
       load()
       return
     }

@@ -1,4 +1,4 @@
-import { toStoredPoint } from '@/shared/point'
+import { toStoredPoint, withoutNoPlace } from '@/shared/point'
 import type {
   PersistedTrip,
   PersistedDestination,
@@ -110,6 +110,7 @@ export function destToRow(
 }
 
 export function itemToRow(entity: PersistedItem): Record<string, unknown> {
+  const location = entity.location && withoutNoPlace(entity.location)
   return {
     id: entity.id,
     day_id: entity.day_id,
@@ -121,11 +122,11 @@ export function itemToRow(entity: PersistedItem): Record<string, unknown> {
     category: entity.category ?? null,
     booked: entity.booked != null ? (entity.booked ? 1 : 0) : null,
     sort_order: entity.sort_order,
-    location_name: entity.location?.name ?? null,
-    location_address: entity.location?.address ?? null,
-    location_lat: entity.location?.lat ?? null,
-    location_lng: entity.location?.lng ?? null,
-    location_place_id: entity.location?.place_id ?? null,
+    location_name: location?.name ?? null,
+    location_address: location?.address ?? null,
+    location_lat: location?.lat ?? null,
+    location_lng: location?.lng ?? null,
+    location_place_id: location?.place_id ?? null,
     cost_amount: entity.cost?.amount ?? null,
     cost_currency: entity.cost?.currency ?? null,
     extra_fields: serializeExtraFields(entity, ITEM_KNOWN_KEYS, 'item'),
