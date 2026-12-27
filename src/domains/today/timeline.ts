@@ -25,6 +25,8 @@ export interface TodayStop {
   /** Both are missing for a stop without a start time. */
   readonly start?: Date
   readonly end?: Date
+  /** The zone where the stop ends. A flight can land in another zone. */
+  readonly endZone?: string
 }
 
 export interface TimedStop extends TodayStop {
@@ -67,7 +69,9 @@ function buildStops(
   const plan = days.map((day) => {
     const all = trip.items
       .filter((item) => item.day_id === day.id)
-      .sort(compareStops)
+      .map((item) => ({ item, start: startMs(item, day.date, zones) }))
+      .sort((a, b) => a.start - b.start || compareStops(a.item, b.item))
+      .map(({ item }) => item)
     return {
       day,
       items: all.filter((item) => item.skipped !== true),
@@ -88,6 +92,14 @@ function buildStops(
       skipped.map((item) => toStop(trip, zones, day, items, item, route)),
     ),
   }
+}
+
+/** The real moment decides, because two zones can share one day. */
+function startMs(item: PersistedItem, date: string, zones: TripZones): number {
+  const zone = zones.stops.get(item.id)
+  return item.time_start && zone
+    ? instantAt(date, item.time_start, zone).getTime()
+    : Number.MAX_SAFE_INTEGER
 }
 
 function toStop(
@@ -126,6 +138,7 @@ function toStop(
   return {
     ...stop,
     start,
+    endZone,
     end:
       plannedEnd(item, day.date, start, endZone) ??
       nextStart ??
@@ -165,7 +178,8 @@ function midnightAfter(date: string, zone: string): Date {
   return instantAt(addDaysISO(date, 1), '00:00', zone)
 }
 
-function bookingsOf(
+/** The linked bookings that nobody cancelled. */
+export function bookingsOf(
   trip: TodayTrip,
   itemId: string,
 ): readonly PersistedBooking[] {

@@ -76,11 +76,10 @@ export interface PinStoreDependencies {
   readonly db?: ISqliteAdapter | null
   readonly pinRepository?: {
     findByTripId(tripId: string): Promise<readonly PersistedPin[]>
-    upsert(pin: PersistedPin): Promise<PersistedPin>
+    addToDay(pin: PersistedPin, item: PersistedItem): Promise<PersistedPin>
   }
   readonly itemRepository?: {
     findByDayId(dayId: string): Promise<readonly PersistedItem[]>
-    create(item: PersistedItem): Promise<PersistedItem>
   }
   readonly overpassClient?: OverpassClient
   readonly poiSource?: PoiDataSource
@@ -488,21 +487,23 @@ export function createPinStore(deps: PinStoreDependencies = {}): PinStoreApi {
           : {}),
       }
 
-      const createdItem = await itemRepo.create(item)
-      const savedPin = await pinRepo.upsert({
-        ...clonePin(pin),
-        trip_id: tripId,
-        source: 'itinerary',
-        day_id: params.dayId,
-        sort_order: sortOrder,
-        location: {
-          ...pin.location,
-          name: locationName,
-          ...(locationAddress ? { address: locationAddress } : {}),
-          ...(placeId ? { place_id: placeId } : {}),
+      const savedPin = await pinRepo.addToDay(
+        {
+          ...clonePin(pin),
+          trip_id: tripId,
+          source: 'itinerary',
+          day_id: params.dayId,
+          sort_order: sortOrder,
+          location: {
+            ...pin.location,
+            name: locationName,
+            ...(locationAddress ? { address: locationAddress } : {}),
+            ...(placeId ? { place_id: placeId } : {}),
+          },
+          poi_data: pin.poi_data ?? null,
         },
-        poi_data: pin.poi_data ?? null,
-      })
+        item,
+      )
 
       persistedPins.value = replacePin(persistedPins.value, savedPin)
       poiPins.value = removePin(poiPins.value, savedPin.id)
@@ -517,7 +518,7 @@ export function createPinStore(deps: PinStoreDependencies = {}): PinStoreApi {
 
       return {
         pin: savedPin,
-        item: createdItem,
+        item,
       }
     } catch (reason) {
       error.value = saveError(reason, 'Failed to promote POI')

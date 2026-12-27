@@ -15,10 +15,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { DayRepository } from '@/domains/trip/repositories/DayRepository'
-import type {
-  PersistedDay,
-  PersistedDestination,
-} from '@/domains/trip/models/persisted'
+import type { PersistedDay } from '@/domains/trip/models/persisted'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import {
   usePreferencesStore,
@@ -38,6 +35,7 @@ import {
 import {
   findOutOfRangeDayNumbers,
   scaffoldDays,
+  MissingDaysError,
 } from '@/domains/itinerary/services/scaffoldDays'
 import { useGuidedMode } from '@/domains/itinerary/composables/use-guided-mode'
 import { useTripViewportStore } from '@/domains/itinerary/stores/trip-viewport-store'
@@ -161,7 +159,13 @@ async function runScaffoldRepair(message: string): Promise<void> {
       await refreshTripContext()
     }
   } catch (error) {
-    scaffoldError.value = storageAdvice(error) ?? message
+    const advice = storageAdvice(error)
+    if (error instanceof MissingDaysError) {
+      const dates = new Intl.ListFormat('en-GB').format(error.dates)
+      scaffoldError.value =
+        (advice ? advice + ' ' : '') +
+        `Tabiki could not add ${dates}. Reload to try again.`
+    } else scaffoldError.value = advice ?? message
     logger.error('[trip-detail] day scaffold failed', error)
   }
 }
@@ -754,46 +758,30 @@ const handlePinDropDestination = async (coords: {
 
   const { PinRepository } =
     await import('@/domains/map/repositories/PinRepository')
-  const { DestinationRepository } =
-    await import('@/domains/trip/repositories/DestinationRepository')
   const { generateNanoid } = await import('@/lib/trkip-format/ids/generate-id')
   const pinRepository = new PinRepository(db)
-  const destinationRepository = new DestinationRepository(db)
   const shouldSeedDestination = context.destinations.length === 0
   const nextPinNumber = unscheduledPins.value.length + 1
 
   try {
-    await pinRepository.create({
-      id: generateNanoid(),
-      trip_id: context.trip.id,
-      source: 'user',
-      day_id: null,
-      sort_order: null,
-      location: {
-        lat: coords.lat,
-        lng: coords.lng,
-        name: `Place ${nextPinNumber}`,
-      },
-      poi_data: null,
-      created_at: '',
-      updated_at: '',
-    } satisfies PersistedPin)
-
-    if (shouldSeedDestination) {
-      try {
-        await destinationRepository.create({
-          id: generateNanoid(),
-          trip_id: context.trip.id,
-          name: 'Destination 1',
+    await pinRepository.drop(
+      {
+        id: generateNanoid(),
+        trip_id: context.trip.id,
+        source: 'user',
+        day_id: null,
+        sort_order: null,
+        location: {
           lat: coords.lat,
           lng: coords.lng,
-          sort_order: 0,
-        } satisfies PersistedDestination)
-      } catch (error) {
-        storageAdvice(error)
-        logger.error('[pin-drop] destination seed failed', error)
-      }
-    }
+          name: `Place ${nextPinNumber}`,
+        },
+        poi_data: null,
+        created_at: '',
+        updated_at: '',
+      } satisfies PersistedPin,
+      shouldSeedDestination,
+    )
 
     await refreshTripContext()
 

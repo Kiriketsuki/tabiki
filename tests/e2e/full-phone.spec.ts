@@ -2,7 +2,11 @@ import { expect, test, type Page } from '@playwright/test'
 import { importSample, stubNetwork } from '@test/helpers/real-database'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 
-test.use({ viewport: { width: 390, height: 664 }, serviceWorkers: 'block' })
+test.use({
+  viewport: { width: 390, height: 664 },
+  hasTouch: true,
+  serviceWorkers: 'block',
+})
 
 async function sql(page: Page, statement: string) {
   return page.evaluate(async (statement) => {
@@ -21,7 +25,10 @@ async function sql(page: Page, statement: string) {
 
 async function fillPhone(
   page: Page,
-  operation: 'INSERT ON bookings' | 'UPDATE ON bookings' | 'INSERT ON trips',
+  operation:
+    | 'INSERT ON bookings'
+    | 'INSERT ON booking_item_links'
+    | 'INSERT ON days',
 ) {
   // Force SQLite to allocate more pages during the actual form write.
   await sql(page, 'CREATE TABLE padding (bytes BLOB)')
@@ -42,18 +49,29 @@ test('keeps the trip form open behind the storage warning', async ({
   page,
 }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'New trip or import' }).click()
-  await page.getByRole('button', { name: 'Start a new trip' }).click()
+  await page.getByRole('button', { name: 'New trip or import' }).tap()
+  await page.getByRole('button', { name: 'Start a new trip' }).tap()
   const trip = page.getByRole('dialog', { name: 'New trip' })
   await trip.getByLabel('Name').fill('Portugal Sample')
-  await fillPhone(page, 'INSERT ON trips')
+  await fillPhone(page, 'INSERT ON days')
   const create = trip.getByRole('button', { name: 'Create trip' })
-  await create.click()
+  await create.tap()
   const warning = page.getByRole('dialog', { name: 'This phone is full' })
-  await warning.getByRole('button', { name: 'Back' }).click()
+  await warning.getByRole('button', { name: 'Back' }).tap()
   await expect(trip.getByLabel('Name')).toHaveValue('Portugal Sample')
   await expect(create).toBeEnabled()
   expect(await sql(page, 'SELECT name FROM trips')).toEqual([])
+  expect(await sql(page, 'SELECT id FROM days')).toEqual([])
+  await sql(page, 'PRAGMA max_page_count = 2147483646')
+  await sql(page, 'DROP TRIGGER grow')
+  await create.tap()
+  await expect(
+    page.getByRole('heading', { name: 'Portugal Sample' }).first(),
+  ).toBeVisible()
+  expect(await sql(page, 'SELECT name FROM trips')).toEqual([
+    { name: 'Portugal Sample' },
+  ])
+  expect(await sql(page, 'SELECT id FROM days')).toHaveLength(2)
 })
 
 test('keeps the saved booking and the draft after a real full disk error', async ({
@@ -61,14 +79,17 @@ test('keeps the saved booking and the draft after a real full disk error', async
 }, info) => {
   await importSample(page)
   await page.goto('/trips/portugal-sample/bookings/sample-flight-out')
-  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).tap()
   const name = page.getByLabel('Display Name')
   await name.fill('Evening flight to Lisbon')
   const link = page.getByRole('checkbox', { name: 'Linked' }).last()
-  await link.check()
-  await fillPhone(page, 'UPDATE ON bookings')
+  if (!(await link.isChecked())) await link.tap()
+  const links =
+    "SELECT item_id FROM booking_item_links WHERE booking_id='sample-flight-out' ORDER BY item_id"
+  const original = await sql(page, links)
+  await fillPhone(page, 'INSERT ON booking_item_links')
   const save = page.getByRole('button', { name: 'Save Booking' })
-  await save.click()
+  await save.tap()
   const dialog = page.getByRole('dialog', { name: 'This phone is full' })
   await expect(dialog).toContainText('Your earlier saves are safe.')
   await expect(dialog).toContainText('Free some space and try again.')
@@ -79,16 +100,18 @@ test('keeps the saved booking and the draft after a real full disk error', async
   await page.screenshot({ path: info.outputPath('full-phone.png') })
   const query = "SELECT name FROM bookings WHERE id = 'sample-flight-out'"
   expect(await sql(page, query)).toEqual([{ name: 'Flight to Lisbon' }])
+  expect(await sql(page, links)).toEqual(original)
   await page.keyboard.press('Escape')
   await expect(name).toHaveValue('Evening flight to Lisbon')
   await expect(link).toBeChecked()
   await sql(page, 'PRAGMA max_page_count = 2147483646')
   await sql(page, 'DROP TRIGGER grow')
-  await save.click()
+  await save.tap()
   await expect(
     page.getByRole('heading', { name: 'Evening flight to Lisbon' }).first(),
   ).toBeVisible()
   expect(await sql(page, query)).toEqual([{ name: 'Evening flight to Lisbon' }])
+  expect(await sql(page, links)).toHaveLength(original.length + 1)
 })
 
 test('offers to remove only a saved map and keeps the new booking open', async ({
@@ -128,9 +151,9 @@ test('offers to remove only a saved map and keeps the new booking open', async (
     )
   })
   await fillPhone(page, 'INSERT ON bookings')
-  await page.getByRole('button', { name: 'Save Booking' }).click()
+  await page.getByRole('button', { name: 'Save Booking' }).tap()
   const dialog = page.getByRole('dialog', { name: 'This phone is full' })
-  await dialog.getByRole('button', { name: 'Remove a saved map' }).click()
+  await dialog.getByRole('button', { name: 'Remove a saved map' }).tap()
   await expect(dialog).toContainText('Portugal Sample')
   await page.screenshot({ path: info.outputPath('remove-map.png') })
   const saved = () =>
@@ -140,14 +163,14 @@ test('offers to remove only a saved map and keeps the new booking open', async (
         .then((keys) => keys.filter((key) => key.startsWith('tabiki-map-'))),
     )
   expect(await saved()).toHaveLength(1)
-  await dialog.getByRole('button', { name: 'Remove map' }).click()
+  await dialog.getByRole('button', { name: 'Remove map' }).tap()
   const result = page.getByRole('dialog', { name: 'Saved map' })
   await expect(result).toContainText('Map removed')
   expect(await saved()).toHaveLength(0)
   expect(await sql(page, 'SELECT name FROM trips')).toEqual([
     { name: 'Portugal Sample' },
   ])
-  await result.getByRole('button', { name: 'Back' }).click()
+  await result.getByRole('button', { name: 'Back' }).tap()
   await expect(name).toHaveValue('Lisbon walking tour')
   expect(
     await sql(
