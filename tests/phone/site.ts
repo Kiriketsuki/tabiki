@@ -1,9 +1,14 @@
 import { readFileSync } from 'node:fs'
-import { createServer, type Server } from 'node:http'
+import { createServer, type Server, type ServerResponse } from 'node:http'
 import { extname, join, normalize } from 'node:path'
 import { gzipSync } from 'node:zlib'
 
-/** A built app on this computer, with the headers and the habits of Firebase. */
+/** The place where the phone finds Tabiki. */
+export interface Site {
+  readonly address: string
+  open(): Promise<void>
+  close(): void
+}
 
 const PORT = 4173
 const TYPES: Readonly<Record<string, string>> = {
@@ -45,26 +50,46 @@ function read(folder: string, path: string): Buffer | undefined {
   }
 }
 
-export async function serve(folder: string): Promise<[string, Server]> {
-  const server = createServer((request, response) => {
-    const path = new URL(request.url ?? '/', 'http://localhost').pathname
-    const file = path === '/' ? undefined : read(folder, path)
-    const body =
-      file ??
-      (path.startsWith('/assets/') ? undefined : read(folder, '/index.html'))
-    if (!body) {
-      response.writeHead(404).end()
-      return
-    }
-    response.writeHead(200, {
-      ...headersOf(path),
-      'Content-Type': file ? (TYPES[extname(path)] ?? UNKNOWN) : TYPES['.html'],
-      'Content-Encoding': 'gzip',
-    })
-    response.end(gzipSync(body))
+/** The live site. Only the phone itself can lose the way to it. */
+export function liveSite(address: string): Site {
+  return { address, open: () => Promise.resolve(), close: () => undefined }
+}
+
+/** A built app on this computer, with the headers and the habits of Firebase. */
+export function builtSite(folder: string): Site {
+  let server: Server | undefined
+  return {
+    address: `http://localhost:${PORT}`,
+    async open() {
+      const next = createServer((request, response) => {
+        const { pathname } = new URL(request.url ?? '/', 'http://localhost')
+        answer(folder, pathname, response)
+      })
+      await new Promise<void>((resolve) =>
+        next.listen(PORT, '127.0.0.1', resolve),
+      )
+      server = next
+    },
+    close() {
+      server?.close()
+      server?.closeAllConnections()
+      server = undefined
+    },
+  }
+}
+
+function answer(folder: string, path: string, response: ServerResponse): void {
+  const file = path === '/' ? undefined : read(folder, path)
+  const page = path.startsWith('/assets/') ? undefined : '/index.html'
+  const body = file ?? (page && read(folder, page))
+  if (!body) {
+    response.writeHead(404).end()
+    return
+  }
+  response.writeHead(200, {
+    ...headersOf(path),
+    'Content-Type': file ? (TYPES[extname(path)] ?? UNKNOWN) : TYPES['.html'],
+    'Content-Encoding': 'gzip',
   })
-  await new Promise<void>((resolve) =>
-    server.listen(PORT, '127.0.0.1', resolve),
-  )
-  return [`http://localhost:${PORT}`, server]
+  response.end(gzipSync(body))
 }

@@ -52,6 +52,7 @@ jobs:
             adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton
             adb shell cmd uimode night yes
             adb install -r "$RUNNER_TEMP/firefox.apk"
+            adb reverse tcp:4173 tcp:4173
             node tests/phone/run.ts android "$SITE"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

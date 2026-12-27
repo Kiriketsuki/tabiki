@@ -5,7 +5,7 @@
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { Page } from './page.ts'
 import { AndroidPhone, IPhone } from './phones.ts'
-import { serve } from './site.ts'
+import { builtSite, liveSite } from './site.ts'
 import { STEPS, type Facts } from './walk.ts'
 
 const OUT = 'phone-check'
@@ -18,7 +18,7 @@ interface Result {
 }
 
 const [kind, target] = process.argv.slice(2)
-const [site, server] = existsSync(target) ? await serve(target) : [target]
+const site = existsSync(target) ? builtSite(target) : liveSite(target)
 const phone =
   kind === 'iphone'
     ? new IPhone(site, process.env['UDID'] ?? '')
@@ -48,8 +48,9 @@ function tableOf(results: readonly Result[]): string {
 mkdirSync(OUT, { recursive: true })
 const results: Result[] = []
 try {
+  await site.open()
   const page = new Page(await phone.start())
-  for (const [index, { name, run }] of STEPS.entries()) {
+  for (const [index, { name, run, isBase }] of STEPS.entries()) {
     const start = performance.now()
     let facts: Facts = {}
     let fault: string | undefined
@@ -65,12 +66,12 @@ try {
     )
     results.push({ step: name, seconds, facts, fault })
     console.log(JSON.stringify(results.at(-1)))
+    if (fault && isBase) break
   }
   await page.driver.end()
 } finally {
   phone.stop()
-  server?.close()
-  server?.closeAllConnections()
+  site.close()
   const table = tableOf(results)
   writeFileSync(`${OUT}/results.json`, JSON.stringify(results, null, 2))
   writeFileSync(`${OUT}/results.md`, table)

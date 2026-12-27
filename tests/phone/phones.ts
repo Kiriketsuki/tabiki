@@ -1,18 +1,21 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
+import { lookup } from 'node:dns/promises'
 import { writeFileSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
 import type { Page } from './page.ts'
+import type { Site } from './site.ts'
 import type { Facts } from './walk.ts'
 import { WebDriver } from './webdriver.ts'
 
 const DRIVER_PORT = 4444
 const DRIVER_START_LIMIT = 20_000
 const FIREFOX = 'org.mozilla.firefox'
+const MAP_HOSTS = ['tiles.openfreemap.org']
 const BIG_ANSWER = 64 * 1024 * 1024
 
 export interface Phone {
   readonly name: string
-  readonly site: string
+  readonly site: Site
   start(): Promise<WebDriver>
   stop(): void
   picture(file: string): void
@@ -26,6 +29,12 @@ export interface Phone {
 
 const shell = (command: string, ...args: readonly string[]): Buffer =>
   execFileSync(command, args, { maxBuffer: BIG_ANSWER })
+
+const shellWithInput = (
+  input: string,
+  command: string,
+  ...args: readonly string[]
+): Buffer => execFileSync(command, args, { input })
 
 async function startDriver(
   command: string,
@@ -49,10 +58,10 @@ async function startDriver(
 /** Firefox for Android in an emulator. */
 export class AndroidPhone implements Phone {
   readonly name = 'Firefox on Android'
-  readonly site: string
+  readonly site: Site
   #driver?: ChildProcess
 
-  constructor(site: string) {
+  constructor(site: Site) {
     this.site = site
   }
 
@@ -74,7 +83,8 @@ export class AndroidPhone implements Phone {
   async #leaveWelcome(): Promise<void> {
     for (let card = 0; card < 6; card++) {
       await wait(1500)
-      if (!(await this.#tapOnScreen(/^(Continue|Not now|Skip)$/i))) return
+      if (!(await this.#tapOnScreen(/^(Continue|Cancel|Not now|Skip)$/i)))
+        return
     }
     throw new Error('The welcome cards of Firefox do not end.')
   }
@@ -88,10 +98,12 @@ export class AndroidPhone implements Phone {
   }
 
   async cutSignal(): Promise<void> {
+    this.site.close()
     await this.#flightMode('enable')
   }
 
   async restoreSignal(): Promise<void> {
+    await this.site.open()
     await this.#flightMode('disable')
   }
 
@@ -149,11 +161,11 @@ export class AndroidPhone implements Phone {
 /** Safari in the simulator of Xcode. */
 export class IPhone implements Phone {
   readonly name = 'Safari on iPhone'
-  readonly site: string
+  readonly site: Site
   readonly #id: string
   #driver?: ChildProcess
 
-  constructor(site: string, id: string) {
+  constructor(site: Site, id: string) {
     this.site = site
     this.#id = id
   }
@@ -181,12 +193,32 @@ export class IPhone implements Phone {
     shell('xcrun', 'simctl', 'io', this.#id, 'screenshot', file)
   }
 
+  /**
+   * The simulator uses the network of the Mac and has no flight mode. The Mac
+   * refuses each connection to these hosts, and the run itself stays online.
+   */
   async cutSignal(): Promise<void> {
-    await wait(0)
+    this.site.close()
+    const hosts = [new URL(this.site.address).hostname, ...MAP_HOSTS]
+    const found = await Promise.all(
+      hosts
+        .filter((host) => host !== 'localhost')
+        .map((host) => lookup(host, { all: true })),
+    )
+    const addresses = found.flat().map(({ address }) => address)
+    shellWithInput(
+      `block return out quick to { ${addresses.join(' ')} }\n`,
+      'sudo',
+      'pfctl',
+      '-E',
+      '-f',
+      '-',
+    )
   }
 
   async restoreSignal(): Promise<void> {
-    await wait(0)
+    await this.site.open()
+    shell('sudo', 'pfctl', '-d')
   }
 
   allowData(): Promise<Facts> {

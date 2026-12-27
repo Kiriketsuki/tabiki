@@ -17,6 +17,8 @@ export type Facts = Readonly<Record<string, string | number | boolean>>
 
 export interface Step {
   readonly name: string
+  /** After a fault here, the later steps have nothing to work with. */
+  readonly isBase?: boolean
   readonly run: (page: Page, phone: Phone) => Promise<Facts | void>
 }
 
@@ -63,10 +65,13 @@ async function reload(page: Page, phone: Phone): Promise<number> {
 export const STEPS: readonly Step[] = [
   {
     name: 'Open Tabiki',
+    isBase: true,
     async run(page, phone) {
-      await page.driver.open(phone.site)
+      await page.driver.open(phone.site.address)
       const age = await page.see({ css: '.tab-bar', text: 'Trips' })
       await page.see({ css: '.field-journal', text: 'No trips yet' })
+      const height = await page.driver.run(() => innerHeight)
+      if (!height) throw new Error('Something covers the page.')
       return {
         'first screen': seconds(age),
         ...(await page.driver.run(screenFacts)),
@@ -79,6 +84,7 @@ export const STEPS: readonly Step[] = [
   },
   {
     name: 'Import the made-up trip',
+    isBase: true,
     async run(page) {
       await page.tap('New trip or import')
       await page.tap('Import a trip')
@@ -177,7 +183,7 @@ export const STEPS: readonly Step[] = [
         ),
       )
       if (isReachable) throw new Error('The phone still has a signal.')
-      await page.driver.open(`${phone.site}/trips/portugal-sample`)
+      await page.driver.open(`${phone.site.address}/trips/portugal-sample`)
       const age = await page.see(FIRST_DAY)
       await openDays(page)
       await page.see({ css: '[data-item-id]', text: NEW_STOP })
@@ -226,7 +232,7 @@ export const STEPS: readonly Step[] = [
     name: 'Open the budget without signal',
     async run(page, phone) {
       await page.tap('Close')
-      await page.driver.open(`${phone.site}/trips/portugal-sample`)
+      await page.driver.open(`${phone.site.address}/trips/portugal-sample`)
       await page.see(FIRST_DAY)
       const time = await page.timeTap('//*[@id="sheet-tab-budget"]', {
         css: '#sheet-panel-budget',
