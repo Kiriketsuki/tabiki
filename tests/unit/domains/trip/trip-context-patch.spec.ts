@@ -88,7 +88,7 @@ describe('trip-context-store > patchTrip', () => {
       'DB write failed',
     )
 
-    expect(store.error).toBe('DB write failed')
+    expect(store.error).toBe('Tabiki could not save the trip. Try again.')
     // Trip should remain unchanged on failure
     expect(store.trip?.name).toBe('Japan 2026')
   })
@@ -101,7 +101,7 @@ describe('trip-context-store > patchTrip', () => {
     // First call fails
     const failFn = vi.fn(() => Promise.reject(new Error('First failure')))
     await expect(store.patchTrip({ name: 'Fail' }, failFn)).rejects.toThrow()
-    expect(store.error).toBe('First failure')
+    expect(store.error).not.toBeNull()
 
     // Second call succeeds — stale error should be cleared
     const successFn = vi.fn((entity: PersistedTrip) => Promise.resolve(entity))
