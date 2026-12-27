@@ -47,12 +47,18 @@ async function onDrop(event: DragEvent) {
 async function readDrop(items: DataTransferItemList) {
   const filesMap = new Map<string, string>()
 
-  for (let i = 0; i < items.length; i++) {
-    const item = items[i]
-    const entry = item.webkitGetAsEntry()
-    if (!entry) continue
+  // The browser clears the live item list when the drop handler yields.
+  // Loose files can have no filesystem entry, or one with no readable path.
+  const dropped = Array.from(items, (item) => {
+    const entry = item.webkitGetAsEntry?.()
+    return entry?.isDirectory ? entry : (item.getAsFile() ?? entry)
+  })
 
-    if (entry.isDirectory) {
+  for (const entry of dropped) {
+    if (!entry) continue
+    if (entry instanceof File) {
+      if (isTripEntry(entry.name)) filesMap.set(entry.name, await entry.text())
+    } else if (entry.isDirectory) {
       const dirMap = await readDirectory(entry as FileSystemDirectoryEntry)
       for (const [path, content] of dirMap) {
         filesMap.set(path, content)

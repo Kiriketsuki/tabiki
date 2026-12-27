@@ -225,7 +225,7 @@ useDismissibleOverlay({
             Map tools
           </p>
           <h2
-            class="mt-2 text-lg font-semibold"
+            class="mt-1 text-lg font-semibold"
             style="font-family: var(--font-display); color: var(--color-ink)"
           >
             Layers and POI search
@@ -252,7 +252,7 @@ useDismissibleOverlay({
       </div>
 
       <form
-        :class="[SECTION_SPACING, 'space-y-4']"
+        :class="[SECTION_SPACING, 'space-y-3']"
         @submit.prevent="submitSearch"
       >
         <div class="space-y-3">

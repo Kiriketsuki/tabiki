@@ -92,6 +92,7 @@ items:
     duration: 90
     location:
       name: 'Sample House Porto'
+      address: 'Rua do Exemplo 12, Porto'
       lat: 41.1462
       lng: -8.6119
     cost:

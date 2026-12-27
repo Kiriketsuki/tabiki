@@ -13,11 +13,15 @@
    Global Reset & Base Styles
    ============================================================================= */
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-  margin: 0;
+/* A rule outside a layer beats every Tailwind class, so the reset sits in the
+   base layer. There, a class such as `mt-4` still sets its margin. */
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    margin: 0;
+  }
 }
 
 html {
