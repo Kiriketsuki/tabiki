@@ -46,7 +46,17 @@ describe('the first step of the trip builder', () => {
     await press('Add')
 
     expect(wrapper.emitted('addDestination')).toEqual([
-      [{ name: 'London', lat: 0, lng: -0.12 }],
+      [{ name: 'London', lat: undefined, lng: -0.12 }],
+    ])
+  })
+
+  it('gives a destination without numbers no coordinates', async () => {
+    const { wrapper, press, field } = await openDestinationForm()
+    await field('Name *').setValue('London')
+    await press('Add')
+
+    expect(wrapper.emitted('addDestination')).toEqual([
+      [{ name: 'London', lat: undefined, lng: undefined }],
     ])
   })
 })
@@ -91,8 +101,8 @@ describe('a coordinate in the list of destinations', () => {
     ['-9.1', -9.1],
     ['-9,1', -9.1],
     ['0', 0],
-    ['', 0],
-  ])('keeps the typed text "%s" and stores %d', async (text, value) => {
+    ['', undefined],
+  ])('keeps the typed text "%s" and stores %s', async (text, value) => {
     const { field, element, type, stored } = mountList()
 
     await type(text)
@@ -111,7 +121,7 @@ describe('a coordinate in the list of destinations', () => {
     await type('nine')
     await field.trigger('change')
 
-    // 0 is a real place in the ocean, so a wrong text never becomes 0.
+    // A wrong text never becomes 0, because 0 is a real latitude.
     expect(stored()).toBe(-9.14)
     expect(field.attributes('aria-invalid')).toBe('true')
     expect(wrapper.text()).toContain('Type a number')
