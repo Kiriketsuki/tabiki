@@ -33,6 +33,12 @@ async function openApp(): Promise<Page> {
   return page
 }
 
+/** Playwright still offers the old page for a moment after the app stopped. */
+async function stopApp(): Promise<void> {
+  adb('am', 'force-stop', APP)
+  await expect.poll(() => phone.webViews().length).toBe(0)
+}
+
 const picture = (name: string) =>
   phone.screenshot({ path: `${OUT}/${name}.png` })
 
@@ -69,7 +75,7 @@ try {
   })
 
   await step('Start again in flight mode', async () => {
-    adb('am', 'force-stop', APP)
+    await stopApp()
     adb('cmd', 'connectivity', 'airplane-mode', 'enable')
     page = await openApp()
     await picture('3-flight-mode')

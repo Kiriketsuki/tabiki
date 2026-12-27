@@ -73,6 +73,10 @@ jobs:
           arch: x86_64
           cores: 4
           ram-size: 4096M
+          # A phone of 411 x 903 dp. The default screen is very small.
+          pre-emulator-launch-script: |
+            sed -i -E '/^hw\.lcd\.|^skin\./d' ~/.android/avd/test.avd/config.ini
+            printf 'hw.lcd.width=1080\nhw.lcd.height=2370\nhw.lcd.density=420\n' >> ~/.android/avd/test.avd/config.ini
           script: |
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
             npx tsx tests/app/android.ts
