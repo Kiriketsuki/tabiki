@@ -5,7 +5,11 @@ import { parseFolder } from '@/lib/trkip-format'
 import { validateForImport } from '@/domains/trip-data/validators/import-validator'
 import { findBudgetConflict } from '@/domains/trip-data/validators/budget-currency'
 import { explainTripFiles } from './trip-file-words'
-import { saveWithFiles, type AttachmentFiles } from './file-copies'
+import {
+  findMissingFiles,
+  saveWithFiles,
+  type AttachmentFiles,
+} from './file-copies'
 import { withOwnIds } from './foreign-ids'
 import { mapTripFolder } from '@/domains/trip-data/mappers/type-mapper'
 import { buildInsertStatements } from '@/domains/trip-data/builders/statement-builder'
@@ -98,7 +102,7 @@ export class ImportService {
     const now = new Date().toISOString()
     const entities = mapTripFolder(folder, now)
     const statements = buildInsertStatements(entities)
-    const warnings = await saveWithFiles(this.db, statements, {
+    await saveWithFiles(this.db, statements, {
       fileCopies,
       files: this.files,
     })
@@ -106,7 +110,12 @@ export class ImportService {
     return {
       status: 'success',
       trip: entities.trip,
-      warnings: [...allWarnings, ...warnings],
+      warnings: allWarnings,
+      missingFiles: await findMissingFiles(
+        this.db,
+        entities.trip.id,
+        this.files,
+      ),
     }
   }
 }
