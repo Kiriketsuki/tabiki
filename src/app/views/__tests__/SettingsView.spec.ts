@@ -73,7 +73,7 @@ describe('SettingsView', () => {
   })
 
   it('shows both backup actions and a reminder for an old backup', () => {
-    localStorage.setItem('tabiki.lastBackup', '1')
+    vi.stubGlobal('localStorage', { getItem: () => '1' })
     try {
       const section = mount(SettingsView, {
         global: { provide: { [DB_KEY]: makeMockAdapter() } },
@@ -84,7 +84,7 @@ describe('SettingsView', () => {
       ])
       expect(section.text()).toContain('Save a new backup this week.')
     } finally {
-      localStorage.removeItem('tabiki.lastBackup')
+      vi.unstubAllGlobals()
     }
   })
 

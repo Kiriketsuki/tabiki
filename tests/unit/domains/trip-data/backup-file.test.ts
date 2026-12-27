@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
   backupDue,
   lastBackup,
@@ -10,8 +10,15 @@ vi.mock('@/domains/trip-data/adapters/zip-adapter', () => ({
   downloadZip: vi.fn(),
 }))
 
+beforeEach(() => {
+  const values = new Map<string, string>()
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+  })
+})
+
 afterEach(() => {
-  localStorage.clear()
   vi.unstubAllGlobals()
   vi.clearAllMocks()
   vi.useRealTimers()
