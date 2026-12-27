@@ -19,7 +19,7 @@ items:
       lat: 41.1469
       lng: -8.6148
     cost:
-      amount: 10
+      amount: 1000
       currency: EUR
     category: sightseeing
     booked: true
@@ -35,7 +35,7 @@ items:
       lat: 41.1496
       lng: -8.6066
     cost:
-      amount: 7
+      amount: 700
       currency: EUR
     category: snack
 
@@ -65,7 +65,7 @@ items:
       lat: 41.1375
       lng: -8.613
     cost:
-      amount: 20
+      amount: 2000
       currency: EUR
     category: lunch
 
@@ -80,7 +80,7 @@ items:
       lat: 41.1597
       lng: -8.6598
     cost:
-      amount: 24
+      amount: 2400
       currency: EUR
     category: museum
 
@@ -96,7 +96,7 @@ items:
       lat: 41.1462
       lng: -8.6119
     cost:
-      amount: 22
+      amount: 2200
       currency: EUR
     category: dinner
 ---

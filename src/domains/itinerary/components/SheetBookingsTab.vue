@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { toCurrencyCode } from '@/shared/currency-options'
 import { computed } from 'vue'
 
 export interface SheetBookingRow {
@@ -79,10 +80,10 @@ function totalText(rows: ReadonlyArray<SheetBookingRow>): string {
   for (const { amount, currency } of rows) {
     if (!amount) continue
     // A person can type "eur" in the booking form.
-    const code = (currency || props.currency).toUpperCase()
+    const code = toCurrencyCode(currency) || toCurrencyCode(props.currency)
     sums.set(code, (sums.get(code) ?? 0) + amount)
   }
-  if (sums.size === 0) return formatMoney(0, props.currency)
+  if (sums.size === 0) return formatMoney(0, toCurrencyCode(props.currency))
   return [...sums].map(([code, sum]) => formatMoney(sum, code)).join(' + ')
 }
 
@@ -165,7 +166,12 @@ function formatMoney(value: number, ccy: string): string {
               {{ row.dateLabel }}
             </span>
             <span class="bookings-tab__row-amount mono">
-              {{ formatMoney(row.amount, row.currency || currency) }}
+              {{
+                formatMoney(
+                  row.amount,
+                  toCurrencyCode(row.currency) || toCurrencyCode(currency),
+                )
+              }}
             </span>
           </span>
         </li>

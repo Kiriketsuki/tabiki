@@ -42,6 +42,7 @@ export interface FormItem {
   duration: number | null
   category: string
   location: { name: string; address?: string } | null
+  /** In minor units, as in the trip file. */
   cost: { amount: number; currency: string } | null
   booked: boolean
 }
