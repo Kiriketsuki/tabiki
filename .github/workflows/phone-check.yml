@@ -30,7 +30,7 @@ jobs:
     name: Firefox on Android
     if: inputs.phone != 'iphone'
     env:
-      BRANCH: ${{ inputs.branch || 'bug/185-a-trip-opens-slowly-in-safari-s-engine' }}
+      BRANCH: ${{ inputs.branch || 'bug/206-bug-empty-strip-below-the-tabs-on-android' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
