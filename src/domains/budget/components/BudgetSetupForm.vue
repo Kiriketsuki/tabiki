@@ -71,13 +71,13 @@ async function onSubmit() {
     "
   >
     <h2
-      class="mb-6 text-xl"
+      class="mb-4 text-xl"
       style="font-family: var(--font-display); color: var(--color-ink)"
     >
       Set up budget
     </h2>
 
-    <form class="space-y-6" @submit.prevent="onSubmit">
+    <form class="space-y-4" @submit.prevent="onSubmit">
       <!-- Error banner -->
       <div
         v-if="budgetStore.error"

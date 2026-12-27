@@ -267,7 +267,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
               </p>
             </div>
 
-            <div class="mt-5 space-y-3">
+            <div class="mt-5 space-y-2">
               <h3
                 class="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500"
               >

@@ -63,7 +63,7 @@ it('rejects 3001 tiles before any request', async () => {
   expect(mock.calls).toEqual([])
 })
 
-it.each([null, '', '0', '-1', '5.5', '50000001', '25000000'])(
+it.each([null, '', '-1', '5.5', '50000001', '25000000'])(
   'rejects length %s before tile bodies',
   async (length) => {
     const mock = server(length)
@@ -106,3 +106,62 @@ it('allows the exact limit including the chunked metadata reserve', async () => 
   expect(result.downloadBytes).toBe(50_000_000)
   expect(result.metadataBytes).toBeNull()
 })
+
+function unreliable(failures: number, size = '3') {
+  const mock = server(size)
+  let attempts = 0
+  const request = (url: string, options: RequestInit) => {
+    if (
+      url.endsWith('/3/0/0.pbf') &&
+      options.method === 'GET' &&
+      ++attempts <= failures
+    ) {
+      if (attempts % 2) return Promise.reject(new TypeError('No signal'))
+      return Promise.resolve(new Response(null, { status: 503 }))
+    }
+    return mock.fetch(url, options)
+  }
+  return { request, attempts: () => attempts }
+}
+
+it('counts repeated bodies after a network error and a server failure', async () => {
+  const mock = unreliable(2)
+  const result = await downloadTiles(tiles, vi.fn(), mock)
+  expect(mock.attempts()).toBe(3)
+  expect(result.downloadBytes).toBe(65536 + 30)
+})
+
+it('stops after the fourth failure', async () => {
+  const mock = unreliable(4)
+  await expect(downloadTiles(tiles, vi.fn(), mock)).rejects.toThrow()
+  expect(mock.attempts()).toBe(4)
+})
+
+it('reserves the repeat before a second body request', async () => {
+  const mock = unreliable(1, '25000000')
+  await expect(downloadTiles([tiles[0]], vi.fn(), mock)).rejects.toThrow(
+    '50 MB',
+  )
+  expect(mock.attempts()).toBe(1)
+})
+
+it.each([200, 204, 404])(
+  'stores an empty tile for status %i among eight tiles',
+  async (status) => {
+    const mock = server()
+    const write = vi.fn()
+    const request = (url: string, options: RequestInit) =>
+      url.endsWith('/3/0/0.pbf')
+        ? Promise.resolve(
+            new Response(null, {
+              status,
+              headers: status === 200 ? { 'Content-Length': '0' } : {},
+            }),
+          )
+        : mock.fetch(url, options)
+    const result = await downloadTiles(tiles, write, { request })
+    expect(write).toHaveBeenCalledWith(tiles[0], new ArrayBuffer(0))
+    expect(write).toHaveBeenCalledTimes(8)
+    expect(result.storageBytes).toBe(21)
+  },
+)
