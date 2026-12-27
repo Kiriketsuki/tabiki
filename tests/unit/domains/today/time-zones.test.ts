@@ -145,6 +145,18 @@ describe('the zone of a stop', () => {
     expect(zoneOf('home', trip)).toBe('Asia/Singapore')
     expect(zoneOf('away', trip)).toBe('Europe/Lisbon')
   })
+
+  it('leaves out a city without coordinates when it looks for the nearest', () => {
+    const trip = {
+      days: [day({ cities: ['Unknown', 'Lisbon'] })],
+      items: [stop('away', at(PORTO))],
+      destinations: [
+        { name: 'Unknown', time_zone: 'Asia/Singapore' },
+        { name: 'Lisbon', ...LISBON, time_zone: 'Europe/Lisbon' },
+      ],
+    }
+    expect(zoneOf('away', trip)).toBe('Europe/Lisbon')
+  })
 })
 
 describe('the day that is today', () => {

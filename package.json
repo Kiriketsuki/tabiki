@@ -20,6 +20,7 @@
     "test:all": "npm run lint:check && npm run format:check && npm run test && npm run test:e2e && npm run test:bdd"
   },
   "dependencies": {
+    "@capacitor/core": "^9.2.1",
     "@date-fns/tz": "^1.5.0",
     "@headlessui/vue": "^1.7.23",
     "@photostructure/tz-lookup": "^11.8.0",
@@ -43,6 +44,9 @@
     }
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
     "@cucumber/cucumber": "^13.2.1",
     "@fontsource/jetbrains-mono": "^5.2.5",
     "@fontsource/source-sans-3": "^5.2.5",
@@ -55,11 +59,13 @@
     "@vue/eslint-config-typescript": "^14.5.0",
     "@vue/test-utils": "^2.4.6",
     "@vue/tsconfig": "^0.7.0",
+    "color-name": "^1.1.4",
     "eslint": "^9.28.0",
     "eslint-config-prettier": "^10.1.5",
     "eslint-plugin-vue": "^10.1.0",
     "jsdom": "^26.1.0",
     "playwright": "^1.66.1",
+    "postcss": "^8.5.28",
     "prettier": "^3.5.3",
     "tailwindcss": "^4.1.8",
     "tsx": "^4.19.4",

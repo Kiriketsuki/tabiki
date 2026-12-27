@@ -1,3 +1,4 @@
+import { isPoint } from '@/shared/point'
 import { cameraDuration } from '@/shared/motion'
 import {
   computed,
@@ -97,11 +98,7 @@ function hasCoordinates(item: PersistedItem): item is PersistedItem & {
     readonly lng: number
   }
 } {
-  return Boolean(
-    item.location &&
-    Number.isFinite(item.location.lat) &&
-    Number.isFinite(item.location.lng),
-  )
+  return isPoint(item.location)
 }
 
 export function buildMarkerCollection(params: {

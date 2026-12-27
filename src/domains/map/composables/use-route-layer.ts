@@ -1,3 +1,4 @@
+import { isPoint } from '@/shared/point'
 import {
   computed,
   onScopeDispose,
@@ -99,22 +100,10 @@ const SOURCE_ID = 'trkip-route-threads'
 const EDGE_ID = SOURCE_ID + '-edge'
 const LINK_ID = SOURCE_ID + '-pencil'
 
-function isFiniteCoordinate(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value)
-}
-
 function getPoint(
   location: PersistedItem['location'] | undefined,
 ): RouteThreadPoint | null {
-  if (
-    !location ||
-    !isFiniteCoordinate(location.lng) ||
-    !isFiniteCoordinate(location.lat)
-  ) {
-    return null
-  }
-
-  return [location.lng, location.lat]
+  return isPoint(location) ? [location.lng, location.lat] : null
 }
 
 function getDayLabel(day: PersistedDay | null, fallbackId: string): string {
@@ -155,8 +144,7 @@ function buildGeometry(
       (coordinate): coordinate is RouteThreadPoint =>
         Array.isArray(coordinate) &&
         coordinate.length === 2 &&
-        isFiniteCoordinate(coordinate[0]) &&
-        isFiniteCoordinate(coordinate[1]),
+        isPoint({ lng: coordinate[0], lat: coordinate[1] }),
     )
 
     if (coordinates.length >= 2) {

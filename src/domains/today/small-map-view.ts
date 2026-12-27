@@ -1,7 +1,6 @@
 import type { SavedMap } from '@/domains/map/services/saved-map'
 import { formatDistanceM, haversineKm } from '@/domains/map/utils/geo'
-import { pointOf } from './time-zones'
-import type { Point } from './time-zones'
+import { pointOf, type Point } from '@/shared/point'
 
 /** The box has this height from the start, so that nothing below it jumps. */
 export const SMALL_MAP_HEIGHT = 130
@@ -28,7 +27,8 @@ export type TileSource =
 
 export interface SmallMapPlan {
   readonly view: SmallMapView
-  readonly source: TileSource
+  /** No signal and no saved area give `paper`: only the pins on the page. */
+  readonly source: TileSource | { readonly kind: 'paper' }
 }
 
 interface MaybePlace {
@@ -67,7 +67,7 @@ export function smallMapView(
   return both ?? { center: moved(next, ALONE, zoom), zoom, next: ALONE }
 }
 
-/** Decides whether the box shows, and where its picture comes from. */
+/** Decides where the picture of the box comes from. */
 export function planSmallMap(
   nextPlace: MaybePlace | undefined,
   currentPlace: MaybePlace | undefined,
@@ -85,7 +85,7 @@ export function planSmallMap(
   const alone = smallMapView(nextPlace, undefined, width)
   return saved && alone && covers(saved, alone, width)
     ? { view: alone, source: { kind: 'saved', map: saved } }
-    : undefined
+    : { view, source: { kind: 'paper' } }
 }
 
 /** The names of the map tiles that a view needs, such as `14/7775/6279`. */

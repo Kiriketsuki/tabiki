@@ -31,3 +31,6 @@ ktemplate.json
 
 # kiconmaker build output
 src/assets/icons/
+
+# The Android shell. Android Studio and Capacitor write these files.
+android/

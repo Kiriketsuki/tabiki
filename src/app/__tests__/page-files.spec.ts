@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import { loadPagesEarly, pageState, watchPageFiles } from '../page-files'
 
+const untilPageStays = vi.hoisted(() => vi.fn(() => Promise.resolve()))
+vi.mock('../leaving', () => ({ untilPageStays }))
+
 const HOME = { template: '<p>home</p>' }
 
 function missingFile(): Promise<never> {
@@ -59,6 +62,22 @@ describe('page files', () => {
     await open(router)
     await vi.waitFor(() => expect(pageState.value).toBe('missing'))
     expect(load).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets a reload of the person finish, and acts only if the page stays', async () => {
+    let stay: () => void = () => undefined
+    untilPageStays.mockReturnValueOnce(
+      new Promise<void>((resolve) => (stay = resolve)),
+    )
+    const router = routerWith(missingFile)
+    const load = await start(router)
+
+    await open(router)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(load).not.toHaveBeenCalled()
+
+    stay()
+    await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(1))
   })
 
   it.each([

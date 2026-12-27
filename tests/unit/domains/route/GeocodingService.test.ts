@@ -22,6 +22,20 @@ describe('GeocodingService', () => {
     ).toBe('Meiji Shrine, 1-1 Yoyogikamizonocho, Shibuya')
   })
 
+  it('looks for a stop at 0, 0, because nobody knows its place', () => {
+    const service = new GeocodingService({ geocodeSearch: vi.fn() })
+    const stopAt = (lat: number, lng: number) => ({
+      id: 'item-1',
+      day_id: 'day-1',
+      type: 'activity' as const,
+      name: 'Crossing',
+      sort_order: 0,
+      location: { name: 'Shibuya Crossing', lat, lng },
+    })
+    expect(service.needsGeocoding(stopAt(0, 0))).toBe(true)
+    expect(service.needsGeocoding(stopAt(0, 32.5))).toBe(false)
+  })
+
   it('geocodes an item and preserves the existing location label', async () => {
     const geocodeSearch = vi.fn().mockResolvedValue({
       name: 'Shibuya Crossing',

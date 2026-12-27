@@ -1,3 +1,4 @@
+import { isPoint, pointOf } from '@/shared/point'
 import { isStorageFull } from '@/shared/db/storage-full'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedDestination } from '@/domains/trip/models/persisted'
@@ -69,9 +70,10 @@ function defaultIsOnline(): boolean {
 function destinationFocus(
   destinations: readonly PersistedDestination[],
 ): Coordinates | undefined {
-  if (destinations.length === 0) return undefined
+  const places = destinations.filter(isPoint)
+  if (places.length === 0) return undefined
 
-  const totals = destinations.reduce(
+  const totals = places.reduce(
     (accumulator, destination) => ({
       lat: accumulator.lat + destination.lat,
       lng: accumulator.lng + destination.lng,
@@ -80,8 +82,8 @@ function destinationFocus(
   )
 
   return {
-    lat: totals.lat / destinations.length,
-    lng: totals.lng / destinations.length,
+    lat: totals.lat / places.length,
+    lng: totals.lng / places.length,
   }
 }
 
@@ -189,19 +191,13 @@ export class RouteComputeService {
     item: PersistedItem,
     focus?: Coordinates,
   ): Promise<ResolvedItem> {
-    const lat = item.location?.lat
-    const lng = item.location?.lng
+    const coordinates = pointOf(item.location)
     const hadLocationData = this.#geocoding.hasLocationData(item)
 
-    if (
-      typeof lat === 'number' &&
-      isFinite(lat) &&
-      typeof lng === 'number' &&
-      isFinite(lng)
-    ) {
+    if (coordinates) {
       return {
         item,
-        coordinates: { lat, lng },
+        coordinates,
         geocodingAttempted: false,
         hadLocationData,
         updated: false,

@@ -153,9 +153,9 @@ const detailBadges = computed(() => {
           <FieldIcon :name="typeIcon[booking.type]" />
           {{ bookingTypeText(booking.type) }}
         </p>
-        <h3 class="text-lg font-semibold text-ink">
+        <h2 class="text-lg font-semibold text-ink">
           {{ booking.name }}
-        </h3>
+        </h2>
         <p v-if="summary" class="mt-1 text-sm text-ink-dim">
           {{ summary }}
         </p>
