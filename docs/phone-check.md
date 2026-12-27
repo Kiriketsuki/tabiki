@@ -28,7 +28,7 @@ A step with a fault does not stop the walk. Only the first page, the import and 
 
 ## What the times mean
 
-The column **Found** has the times of the app. A time after a tap runs in the page, from the tap to the first frame with the new content. A time after a reload is the age of the page when the walk first sees the content, so it can be a little too long. The column **Time with the driver** also holds the waits of the walk.
+The column **Found** has the times of the app. A time after a tap runs in the page, from the tap to the first frame with the new content. A time after a reload is the age of the page when the walk first sees the content. It can be a little too long. The column **Time with the driver** also holds the waits of the walk.
 
 The virtual phone draws without a graphics chip, and other jobs share its computer. These are not the times of a real phone. To compare a branch, start a second run with the branch `main`. The live site is no fair comparison, because its files come over the internet.
 
