@@ -415,6 +415,7 @@ describe('All trips backup', () => {
       source.files.set('sample-flight-out/good.pdf', new Blob(['123']))
       const target = await device()
       const service = new BackupService(target.db, {
+        listAttachmentPaths: () => Promise.resolve([...target.files.keys()]),
         readAttachment(path) {
           const file = target.files.get(path)
           if (!file) throw new DOMException('Missing', 'NotFoundError')

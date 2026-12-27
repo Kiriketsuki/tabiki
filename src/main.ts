@@ -14,6 +14,7 @@ import { SqliteAdapter, type ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { requestPersistentStorage } from '@/shared/db/persistent-storage'
 import { DATABASE_FAILED_KEY } from '@/shared/db/database-status'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
+import { cleanAttachments } from '@/domains/booking/services/attachment-cleanup'
 
 import './styles/tokens.css'
 import './styles/base.css'
@@ -37,6 +38,7 @@ async function provideDatabase(
 
   const migrationRunner = new MigrationRunner(db)
   await migrationRunner.run(migrations)
+  void cleanAttachments(db)
   void requestPersistentStorage()
 
   const tripRepo = new TripRepository(db)

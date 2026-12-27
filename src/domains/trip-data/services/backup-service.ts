@@ -1,3 +1,8 @@
+import {
+  cleanAttachments,
+  withAttachmentAccess,
+} from '@/domains/booking/services/attachment-cleanup'
+import { BookingAttachmentRepository } from '@/domains/booking/repositories/BookingAttachmentRepository'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { AttachmentService } from '@/domains/booking/services/AttachmentService'
 import {
@@ -17,7 +22,10 @@ import {
 
 type AttachmentFiles = Pick<
   AttachmentService,
-  'readAttachment' | 'writeAttachment' | 'deleteAttachment'
+  | 'readAttachment'
+  | 'writeAttachment'
+  | 'deleteAttachment'
+  | 'listAttachmentPaths'
 >
 
 async function matches(file: Blob, bytes: Uint8Array) {
@@ -30,7 +38,7 @@ export class BackupService {
   private readonly repository: BackupRepository
 
   constructor(
-    db: ISqliteAdapter,
+    private readonly db: ISqliteAdapter,
     private readonly files: AttachmentFiles = new AttachmentService(),
   ) {
     this.repository = new BackupRepository(db)
@@ -40,12 +48,16 @@ export class BackupService {
     skipped?: (name: string) => void,
     skippedTrip?: (name: string) => void,
   ) {
-    return packBackup(
-      await this.repository.readTrips(undefined, (name) => skippedTrip?.(name)),
-      await this.repository.rates.findAll(),
-      (path) => this.files.readAttachment(path),
-      skipped,
-      skippedTrip,
+    return withAttachmentAccess(async () =>
+      packBackup(
+        await this.repository.readTrips(undefined, (name) =>
+          skippedTrip?.(name),
+        ),
+        await this.repository.rates.findAll(),
+        (path) => this.files.readAttachment(path),
+        skipped,
+        skippedTrip,
+      ),
     )
   }
 
@@ -54,7 +66,21 @@ export class BackupService {
     confirm: (question: RestoreQuestion) => boolean | Promise<boolean>,
     skipped?: (name: string) => void,
   ): Promise<number | 'identical'> {
-    const { trips, rates, attachments } = await unpackBackup(archive)
+    try {
+      return await withAttachmentAccess(async () =>
+        this.restoreTrips(await unpackBackup(archive), confirm, skipped),
+      )
+    } finally {
+      // Staged files can be discarded only after the transaction has settled.
+      await cleanAttachments(this.db, this.files)
+    }
+  }
+
+  private async restoreTrips(
+    { trips, rates, attachments }: Awaited<ReturnType<typeof unpackBackup>>,
+    confirm: (question: RestoreQuestion) => boolean | Promise<boolean>,
+    skipped?: (name: string) => void,
+  ): Promise<number | 'identical'> {
     const replacements = new Set<string>()
     const selected: TripBackup[] = []
     const conflicts = []
@@ -100,30 +126,25 @@ export class BackupService {
       return 'identical'
     }
 
-    const created: string[] = []
-    try {
-      const ready: TripBackup[] = []
-      for (const data of selected) {
-        ready.push(
-          await copyAttachments(
-            data,
-            (path) => this.stage(path, attachments, created),
-            skipped,
-          ),
-        )
-      }
-      await this.repository.restore(
-        ready,
-        replacements,
-        restoreRates ? rates : [],
+    const keep = await new BookingAttachmentRepository(
+      this.db,
+    ).referencedPaths()
+    const ready: TripBackup[] = []
+    for (const data of selected) {
+      ready.push(
+        await copyAttachments(
+          data,
+          (path) => this.stage(path, attachments, keep),
+          skipped,
+        ),
       )
-      return ready.length
-    } catch (error) {
-      await Promise.allSettled(
-        created.map((path) => this.files.deleteAttachment(path)),
-      )
-      throw error
     }
+    await this.repository.restore(
+      ready,
+      replacements,
+      restoreRates ? rates : [],
+    )
+    return ready.length
   }
 
   private async changedFiles(
@@ -165,7 +186,7 @@ export class BackupService {
   private async stage(
     path: string,
     attachments: Map<string, Uint8Array>,
-    created: string[],
+    keep: Set<string>,
   ) {
     const bytes = attachments.get(path)
     if (!bytes) throw new Error('The backup lacks an attachment.')
@@ -175,23 +196,21 @@ export class BackupService {
         return path
       target = freshPath(path)
     } catch (error) {
-      // A browser can deny access to older private files. Leave them intact.
-      if (!(error instanceof DOMException && error.name === 'NotFoundError'))
+      // Preserve a missing file's path as well. A failed restore must not
+      // change what a row in the old trip opens.
+      if (
+        keep.has(path) ||
+        !(error instanceof DOMException && error.name === 'NotFoundError')
+      )
         target = freshPath(path)
     }
     await this.files.writeAttachment(
       target,
       new Blob([bytes as Uint8Array<ArrayBuffer>]),
     )
-    try {
-      if ((await this.files.readAttachment(target)).size !== bytes.length) {
-        throw new Error('The file size changed during restore.')
-      }
-    } catch (error) {
-      await this.files.deleteAttachment(target)
-      throw error
+    if ((await this.files.readAttachment(target)).size !== bytes.length) {
+      throw new Error('The file size changed during restore.')
     }
-    created.push(target)
     return target
   }
 }

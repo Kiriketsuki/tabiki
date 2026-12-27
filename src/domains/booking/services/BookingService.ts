@@ -10,6 +10,7 @@ import { BookingRepository } from '@/domains/booking/repositories/BookingReposit
 import { BookingItemLinkRepository } from '@/domains/booking/repositories/BookingItemLinkRepository'
 import { BookingAttachmentRepository } from '@/domains/booking/repositories/BookingAttachmentRepository'
 import { AttachmentService } from './AttachmentService'
+import { cleanAttachments, withAttachmentAccess } from './attachment-cleanup'
 import { generateBookingId } from '@/domains/booking/models/ids'
 
 export interface BookingWriteInput {
@@ -159,21 +160,11 @@ export class BookingService {
   }
 
   async deleteBooking(bookingId: string): Promise<void> {
-    const attachments =
-      await this.#bookingAttachmentRepository.findByBookingId(bookingId)
-
-    await this.#bookingRepository.delete(bookingId)
-
-    for (const attachment of attachments) {
-      try {
-        await this.#attachmentService.deleteAttachmentFiles(attachment)
-      } catch (error) {
-        console.error(
-          `Failed to delete attachment files for "${attachment.id}":`,
-          error,
-        )
-      }
-    }
+    await withAttachmentAccess(() => this.#bookingRepository.delete(bookingId))
+    await cleanAttachments(
+      this.#bookingAttachmentRepository,
+      this.#attachmentService,
+    )
   }
 
   async replaceLinkedItems(
@@ -207,6 +198,18 @@ export class BookingService {
           }
         : bookingIdOrInput
 
+    try {
+      return await withAttachmentAccess(() => this.saveAttachment(normalized))
+    } catch (error) {
+      await cleanAttachments(
+        this.#bookingAttachmentRepository,
+        this.#attachmentService,
+      )
+      throw error
+    }
+  }
+
+  private async saveAttachment(normalized: AttachmentCreateInput) {
     const booking = await this.#bookingRepository.findById(normalized.bookingId)
     if (!booking) {
       throw new Error(`Booking "${normalized.bookingId}" not found`)
@@ -234,21 +237,13 @@ export class BookingService {
   }
 
   async deleteAttachment(attachmentId: string): Promise<void> {
-    const attachment =
-      await this.#bookingAttachmentRepository.findById(attachmentId)
-    if (!attachment) {
-      return
-    }
-
-    await this.#bookingAttachmentRepository.delete(attachmentId)
-    try {
-      await this.#attachmentService.deleteAttachmentFiles(attachment)
-    } catch (error) {
-      console.error(
-        `Failed to delete attachment files for "${attachmentId}":`,
-        error,
-      )
-    }
+    await withAttachmentAccess(() =>
+      this.#bookingAttachmentRepository.delete(attachmentId),
+    )
+    await cleanAttachments(
+      this.#bookingAttachmentRepository,
+      this.#attachmentService,
+    )
   }
 
   async createAttachmentUrl(attachmentId: string): Promise<string | null> {
