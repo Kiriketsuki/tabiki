@@ -70,13 +70,28 @@ async function expectInsideWidth(page: Page, control: Locator): Promise<void> {
 async function swipe(page: Page, yDistance: number): Promise<void> {
   const session = await page.context().newCDPSession(page)
   const { width, height } = page.viewportSize()!
-  await session.send('Input.synthesizeScrollGesture', {
-    x: width / 2,
-    y: height / 2,
-    yDistance,
-    gestureSourceType: 'touch',
-  })
-  await session.detach()
+  // Keep the finger on screen. A synthetic scroll can leave even a plain box still.
+  const start = height / 2
+  const end = Math.max(1, Math.min(height - 1, start + yDistance))
+  const steps = 12
+  const touch = (type: 'touchStart' | 'touchMove', y: number) =>
+    session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: [{ x: width / 2, y }],
+    })
+
+  try {
+    await touch('touchStart', start)
+    for (let step = 1; step <= steps; step++) {
+      await touch('touchMove', start + ((end - start) * step) / steps)
+    }
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    })
+  } finally {
+    await session.detach()
+  }
 }
 
 const plusButton = (page: Page) =>
