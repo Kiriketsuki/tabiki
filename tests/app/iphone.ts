@@ -6,7 +6,14 @@
 import { appendFileSync, cpSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
-import { APP, launch, PHONE, simctl, startPhone } from './iphone-phone'
+import {
+  APP,
+  launch,
+  PHONE,
+  simctl,
+  startPhone,
+  untilAppRuns,
+} from './iphone-phone'
 
 const OUT = 'app-check'
 const [built] = process.argv.slice(2)
@@ -32,6 +39,7 @@ async function openApp(
   let log = ''
   app.stdout.on('data', (part: Buffer) => (log += part.toString()))
   app.stderr.on('data', (part: Buffer) => (log += part.toString()))
+  await untilAppRuns()
   const end = Date.now() + limit
   while (Date.now() < end && !line.test(log)) await wait(500)
   await wait(1000)
@@ -45,7 +53,7 @@ async function openApp(
 async function testStores(name: string): Promise<Result> {
   const log = await openApp(name, RESULT, 120_000)
   const [, text] = RESULT.exec(log) ?? []
-  if (!text) throw new Error(`No result in the log of "${name}".`)
+  if (!text) throw new Error(`The app started and gave no result: "${name}".`)
   const result = JSON.parse(text) as Result
   console.log(name, JSON.stringify(result, null, 2))
   return result

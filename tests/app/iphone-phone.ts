@@ -10,6 +10,7 @@ import config from '../../capacitor.config'
 export const APP = config.appId ?? ''
 export const PHONE = 'Tabiki'
 const LIST_LIMIT = 120_000
+const OPEN_LIMIT = 360_000
 
 interface Simulators {
   readonly runtimes: ReadonlyArray<{
@@ -71,3 +72,32 @@ export const launch = (): ChildProcessWithoutNullStreams =>
     PHONE,
     APP,
   ])
+
+/** The number of the process of the app, or 0 while the app does not run. */
+export function processOfApp(): number {
+  try {
+    const line = simctl('spawn', PHONE, 'launchctl', 'list')
+      .split('\n')
+      .find((text) => text.includes(`UIKitApplication:${APP}[`))
+    return Number(/^\d+/.exec(line ?? '')?.[0] ?? 0)
+  } catch {
+    // A phone that still starts answers no question.
+    return 0
+  }
+}
+
+/**
+ * Waits until the phone really opens the app, and gives the number of its process. A
+ * phone needed more than two minutes for that after a restart. This is a fault of the
+ * phone, so the time of the app begins only after it.
+ */
+export async function untilAppRuns(): Promise<number> {
+  const end = Date.now() + OPEN_LIMIT
+  for (;;) {
+    const app = processOfApp()
+    if (app > 0) return app
+    if (Date.now() > end)
+      throw new Error('The phone itself did not open the app.')
+    await wait(500)
+  }
+}
