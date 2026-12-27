@@ -16,7 +16,11 @@ import {
   type SqlStatement,
 } from '../builders/statement-builder'
 
-export interface TripBackup extends MappedEntities {
+// The backup format holds the budget choices under the name "overrides".
+export interface TripBackup extends Omit<
+  MappedEntities,
+  'booking_budget_overrides'
+> {
   routes: PersistedRoute[]
   overrides: PersistedBookingBudgetOverride[]
 }
@@ -57,8 +61,10 @@ export class BackupRepository {
     id: string,
     overrides: PersistedBookingBudgetOverride[],
   ): Promise<TripBackup> {
-    const full = await this.trips.findWithEverything(id)
-    if (!full) throw new Error('The trip changed during backup.')
+    const saved = await this.trips.findWithEverything(id)
+    if (!saved) throw new Error('The trip changed during backup.')
+    const { booking_budget_overrides: _overrides, ...full } = saved
+    void _overrides
     const bookings = full.bookings ?? []
     const ids = new Set(bookings.map((booking) => booking.id))
     // Deletes and imports can leave references to old days and stops.

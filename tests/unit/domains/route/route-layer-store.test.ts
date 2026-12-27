@@ -159,6 +159,27 @@ async function flushWatchers(): Promise<void> {
 }
 
 describe('buildRouteCandidates', () => {
+  it('keeps a route after a rename unless the way to travel changes', () => {
+    const signature = (name: string, mode: string) =>
+      buildRouteCandidates({
+        tripId: 'japan-2026',
+        days: makeFullTrip([]).days,
+        itemsByDayId: new Map([
+          [
+            'day-1',
+            [
+              item('a', 0, { name }),
+              item('b', 1, { name: mode, type: 'transport' }),
+              item('c', 2),
+            ],
+          ],
+        ]),
+      })[0].signature
+    const original = signature('Breakfast', 'Train')
+    expect(signature('Late breakfast', 'Train to town')).toBe(original)
+    expect(signature('Breakfast', 'Taxi')).not.toBe(original)
+  })
+
   it('bridges transport items and flags cross-day routes', () => {
     const days: PersistedDay[] = [
       {

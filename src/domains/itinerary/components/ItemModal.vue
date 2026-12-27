@@ -3,6 +3,8 @@ import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { bookingStatusText } from '@/domains/booking/services/booking-words'
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
+import { toCurrencyCode } from '@/shared/currency-options'
+import { costAmountText, costStep } from '@/shared/stop-cost'
 import type {
   PersistedDay,
   PersistedDestination,
@@ -52,7 +54,9 @@ const {
   errors: formErrors,
   isDirty,
   canSave,
+  losesPlace,
   toPayload,
+  toChanges,
   reset,
 } = useItemForm(props.item ?? undefined, props.dayId ?? undefined)
 
@@ -190,22 +194,20 @@ function cancelDiscard() {
 }
 
 async function handleSave() {
-  const payload: ItemPayload = toPayload()
   try {
     if (props.item) {
-      const movedToNewDay = payload.day_id !== props.item.day_id
-      const targetDayItems = context.itemsByDayId.get(payload.day_id) ?? []
-      const nextSortOrder = movedToNewDay
-        ? targetDayItems.filter((candidate) => candidate.id !== props.item!.id)
-            .length
-        : props.item.sort_order
-
+      const changes = toChanges()
+      const newDayItems = changes.day_id
+        ? (context.itemsByDayId.get(changes.day_id) ?? [])
+        : null
       await crud.updateItem({
-        ...payload,
         id: props.item.id,
-        sort_order: nextSortOrder,
+        ...changes,
+        // A stop goes to the end of its new day.
+        ...(newDayItems && { sort_order: newDayItems.length }),
       })
     } else {
+      const payload: ItemPayload = toPayload()
       const dayItems = context.itemsByDayId.get(payload.day_id) ?? []
       await crud.createItem(payload, dayItems.length)
     }
@@ -245,7 +247,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
 
       <!-- Card panel -->
       <div
-        class="relative z-10 w-full max-w-md mx-4 rounded-xl border border-border bg-card shadow-lg"
+        class="relative z-10 w-full max-w-md mx-4 max-h-[90dvh] overflow-y-auto overscroll-contain rounded-xl border border-border bg-card shadow-lg"
         @click.stop
       >
         <!-- Header -->
@@ -289,7 +291,10 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
           </div>
           <div v-if="item?.cost" class="flex gap-1">
             <span class="font-medium text-ink">Price:</span>
-            <span>{{ item.cost.amount }} {{ item.cost.currency }}</span>
+            <span
+              >{{ costAmountText(item.cost) }}
+              {{ toCurrencyCode(item.cost.currency) }}</span
+            >
           </div>
           <div class="flex gap-1">
             <span
@@ -639,6 +644,13 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
               placeholder="Name of the place"
               class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
             />
+            <p
+              v-if="losesPlace"
+              class="mt-1 text-xs text-ink-dim"
+              role="status"
+            >
+              Tabiki removes the old address, and the stop leaves the map.
+            </p>
           </div>
 
           <!-- Cost -->
@@ -648,9 +660,11 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
                 >Price</label
               >
               <input
-                v-model.number="formCostAmount"
+                v-model="formCostAmount"
                 type="number"
+                inputmode="decimal"
                 min="0"
+                :step="costStep(formCostCurrency)"
                 placeholder="0"
                 class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
               />

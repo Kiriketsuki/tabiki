@@ -4,6 +4,7 @@ import { ref } from 'vue'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
 import type { BudgetSummary } from '@/domains/budget/models/persisted'
 import { inferCategoryFromBookingType } from '@/domains/budget/models/budget-types'
+import { formatMoney } from '@/domains/budget/format-money'
 
 const props = defineProps<{
   booking: PersistedBooking
@@ -42,7 +43,7 @@ function getProgressPercent(): number {
 }
 
 function formatAmount(val: number, currency: string): string {
-  return `${currency} ${Math.abs(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  return formatMoney(Math.abs(val), currency)
 }
 </script>
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { openTicket } from '../services/pdf-ticket'
+import { missingInk, openTicket } from '../services/pdf-ticket'
 import type {
   PDFDocumentLoadingTask,
   PDFDocumentProxy,
@@ -18,6 +18,7 @@ const zoom = ref(1)
 const resolution = ref(1)
 const error = ref('')
 const missing = ref(false)
+const blank = ref(false)
 const busy = ref(true)
 let task: PDFDocumentLoadingTask | undefined
 let closed = false
@@ -68,6 +69,7 @@ watch(
       cancelled = true
       render?.cancel()
     })
+    blank.value = false
     busy.value = true
     try {
       const source = await doc.getPage(number)
@@ -84,7 +86,10 @@ watch(
       target.height = Math.floor(viewport.height)
       render = source.render({ canvas: target, viewport })
       await render.promise
+      if (cancelled) return
+      const invisible = await missingInk(target, source)
       if (!cancelled) {
+        blank.value = invisible
         source.cleanup()
         busy.value = false
       }
@@ -142,9 +147,8 @@ function end() {
 }
 </script>
 <template>
-  <p v-if="missing" role="alert" class="p-4 text-ink">
-    Some text or images may be missing. Connect to the internet and reopen the
-    ticket, or download the PDF.
+  <p v-if="missing || blank" role="alert" class="p-4 text-ink">
+    Some text of this file may be missing. Download it to see all.
   </p>
   <p v-else-if="error" role="alert" class="p-4 text-ink">{{ error }}</p>
   <div

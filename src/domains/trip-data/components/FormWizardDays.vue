@@ -1,8 +1,7 @@
 <template>
   <div class="space-y-4">
     <div v-if="days.length === 0" class="empty-state">
-      <FieldIcon name="empty" /> No days added yet. Click "+ Add Day" to start
-      building your itinerary.
+      <FieldIcon name="empty" /> No days yet. Tap "Add day" to start.
     </div>
 
     <div v-for="(day, index) in days" :key="index" class="day-card">
@@ -29,7 +28,7 @@
           :id="`day-title-${index}`"
           type="text"
           class="form-input"
-          placeholder="e.g. Arrival & Shinjuku Exploration"
+          placeholder="for example Arrival in Lisbon"
           :value="day.title"
           @input="
             emit('updateDay', index, {
@@ -69,7 +68,7 @@
     </div>
 
     <button type="button" class="add-day-btn" @click="emit('addDay')">
-      <FieldIcon name="add" class="add-day-icon" /> Add Day
+      <FieldIcon name="add" class="add-day-icon" /> Add day
     </button>
   </div>
 </template>

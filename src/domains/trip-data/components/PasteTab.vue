@@ -35,7 +35,7 @@ onUnmounted(() => {
   <div class="relative flex flex-col gap-2">
     <textarea
       :value="content"
-      placeholder="Paste your .trkip file content here..."
+      placeholder="Paste the text of a trip file (.trkip) here"
       class="w-full resize-y rounded-[var(--radius-paper)] border border-[var(--color-edge)] bg-[var(--color-surface)] p-3 font-mono text-[var(--text-base)] text-[var(--color-ink)] outline-none transition-colors focus:border-[var(--color-accent-primary)] placeholder:text-[var(--color-ink-dim)]"
       style="min-height: 300px; font-family: var(--font-mono)"
       @input="onInput"
@@ -44,7 +44,7 @@ onUnmounted(() => {
       class="absolute bottom-3 right-3 select-none text-[var(--color-ink-dim)]"
       style="font-size: var(--text-xs)"
     >
-      {{ content.length }} chars
+      {{ content.length }} letters
     </span>
   </div>
 </template>

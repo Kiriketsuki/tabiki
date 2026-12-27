@@ -342,7 +342,10 @@ function executeInsert(
   sql: string,
   params: readonly unknown[],
 ): void {
-  const match = sql.match(
+  const [insert, update] = sql.split(
+    / ON CONFLICT\(booking_id\) DO UPDATE SET /i,
+  )
+  const match = insert.match(
     /^INSERT(?:\s+OR\s+(IGNORE|REPLACE))?\s+INTO\s+(\w+)\s*\(([^)]+)\)\s*VALUES\s*\([^)]+\)$/i,
   )
   if (!match) return
@@ -358,6 +361,21 @@ function executeInsert(
 
   if (!tables[tableName]) {
     tables[tableName] = []
+  }
+
+  if (update && tableName === 'booking_budget_overrides') {
+    const choices = tables.booking_budget_overrides
+    const saved = choices.find((choice) => choice.booking_id === row.booking_id)
+    if (saved) {
+      for (const assignment of update.split(',')) {
+        const [column, value] = assignment.trim().split(/\s*=\s*/)
+        if (value !== `excluded.${column}`) throw new Error(assignment)
+        saved[column] = row[column]
+      }
+    } else {
+      choices.push({ excluded: 0, override_category: null, ...row })
+    }
+    return
   }
 
   const isDuplicate = hasDuplicateRow(tableName, tables[tableName], row)

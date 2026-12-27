@@ -42,6 +42,7 @@ export interface FormItem {
   duration: number | null
   category: string
   location: { name: string; address?: string } | null
+  /** In minor units, as in the trip file. */
   cost: { amount: number; currency: string } | null
   booked: boolean
 }
@@ -50,6 +51,13 @@ export interface FormDay {
   title: string
   cities: string[]
   items: FormItem[]
+}
+
+/** The words for the status of a trip. */
+export const TRIP_STAGES: Readonly<Record<string, string>> = {
+  planning: 'Planning',
+  active: 'On the trip',
+  completed: 'Finished',
 }
 
 const WIZARD_STEPS: WizardStep[] = ['trip', 'days', 'items', 'review']

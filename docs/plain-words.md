@@ -237,77 +237,83 @@ The panel already has plain words since it is on the trip page. These rows still
 
 ## Import and trip builder
 
-| Old                                                                                           | New                                                              |
-| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `Input`, `Preview`, `Merge`                                                                   | Choose, Check, Compare                                           |
-| `Paste`, `Upload`, `Folder`, `Builder`                                                        | Text, File, Folder, New                                          |
-| `Paste your .trkip file content here...`, `{n} chars`                                         | Paste the text of a trip file (.trkip) here, {n} letters         |
-| `Choose files`, `.trkip, .trkip.md, or .zip`                                                  | Choose a file, Trip file (.trkip) or ZIP file                    |
-| `Drop a folder here`, `.trkip and .trkip.md files will be imported`                           | Drop a folder here, Tabiki takes the trip files (.trkip) from it |
-| `Dropped {n} files`                                                                           | {n} files found                                                  |
-| `No .trkip files found in the dropped folder`                                                 | This folder holds no trip file (.trkip).                         |
-| `Unsupported file type: {type}. Expected .trkip or .zip`                                      | Tabiki cannot read this file. Choose a .trkip or a .zip file.    |
-| `All valid`, `{n} errors`, `{n} warnings`                                                     | Everything is fine, {n} things to correct, {n} things to check   |
-| `No data to preview`                                                                          | Nothing to show yet                                              |
-| `Slug (auto-generated)`                                                                       | Hide it. The app makes it.                                       |
-| `Items`, `Review`                                                                             | Stops, Check                                                     |
-| `Status`, `Planning`, `Active`, `Completed`                                                   | Stage of the trip, Planning, On the trip, Finished               |
-| `Lat`, `Lng`                                                                                  | Latitude, Longitude                                              |
-| `Untitled Trip`                                                                               | Trip without a name                                              |
-| `Review your trip above. Once you import, it will be processed and available in the preview.` | Check your trip. Then tap "Import trip".                         |
-| `Live .trkip Preview`, `Show .trkip Preview`, `Hide .trkip Preview`                           | Trip file, Show the trip file, Hide the trip file                |
-| `Fill in trip details to see the .trkip preview.`                                             | Fill in the trip to see its file.                                |
-| `Import wizard steps`                                                                         | Steps                                                            |
-| `{n} time overlaps detected`                                                                  | {n} stops at the same time                                       |
-| `Import failed`                                                                               | Tabiki could not import the trip. Try again.                     |
+**In use.**
+
+| Old                                                                                           | New                                                                     |
+| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `Input`, `Preview`, `Merge`                                                                   | Choose, Check, Compare                                                  |
+| `Paste`, `Upload`, `Folder`, `Builder`                                                        | Text, File, Folder, New                                                 |
+| `Paste your .trkip file content here...`, `{n} chars`                                         | Paste the text of a trip file (.trkip) here, {n} letters                |
+| `Choose files`, `.trkip, .trkip.md, or .zip`                                                  | Choose a file, Trip file (.trkip) or ZIP file                           |
+| `Drop a folder here`, `.trkip and .trkip.md files will be imported`                           | Drop a folder here, Tabiki takes the trip files (.trkip) from it        |
+| `Dropped {n} files`                                                                           | {n} files found                                                         |
+| `No .trkip files found in the dropped folder`                                                 | This folder holds no trip file (.trkip).                                |
+| `Unsupported file type: {type}. Expected .trkip or .zip`                                      | Tabiki cannot read this kind of file. Choose a trip file (.trkip).      |
+| `All valid`, `{n} errors`, `{n} warnings`                                                     | Everything is fine, {n} things to correct, {n} things to check          |
+| `No data to preview`                                                                          | Nothing to show yet                                                     |
+| `Slug (auto-generated)`                                                                       | Hide it. The app makes it.                                              |
+| `Items`, `Review`                                                                             | Stops, Check                                                            |
+| `Status`, `Planning`, `Active`, `Completed`                                                   | Stage of the trip, Planning, On the trip, Finished                      |
+| `Lat`, `Lng`                                                                                  | Latitude, Longitude                                                     |
+| `Untitled Trip`                                                                               | Trip without a name                                                     |
+| `Trip Name`, `Start Date`, `End Date`, `Home Currency`                                        | Name of the trip, Start, End, Your currency                             |
+| `Type`, `Category`, `Location`, `Cost`, `Duration (min)`                                      | Kind of stop, Theme, Place, Price, How long, in minutes                 |
+| `Review your trip above. Once you import, it will be processed and available in the preview.` | Check your trip. Then tap "Import trip".                                |
+| `Live .trkip Preview`, `Show .trkip Preview`, `Hide .trkip Preview`                           | Trip file, Show the trip file, Hide the trip file                       |
+| `Fill in trip details to see the .trkip preview.`                                             | Fill in the trip to see its file.                                       |
+| `Import wizard steps`                                                                         | Steps                                                                   |
+| `1 time overlap detected`, `{n} time overlaps detected`                                       | Two stops are at the same time, {n} pairs of stops are at the same time |
+| `Import failed` and the technical reason                                                      | Tabiki could not import the trip. Try again.                            |
 
 ## Compare two trips
 
-| Old                                  | New                                        |
-| ------------------------------------ | ------------------------------------------ |
-| `Your Trip`, `Yours`, `Your item`    | Your trip, Yours, Your stop                |
-| `Incoming`, `Incoming item`          | From the file, Stop from the file          |
-| `Conflict {n} of {total}`            | Day {n} of {total} to compare              |
-| `Previous conflict`, `Next conflict` | Day before, Next day                       |
-| `No conflicts to resolve`            | Both trips are the same                    |
-| `Take incoming`                      | Take from the file                         |
-| `Keep item`, `Discard item`          | Keep this stop, Leave this stop out        |
-| `Reset`                              | Start again                                |
-| `Apply Merge`                        | Save this trip                             |
-| `Merge failed`                       | Tabiki could not save the trip. Try again. |
+**In use.**
+
+| Old                                     | New                                        |
+| --------------------------------------- | ------------------------------------------ |
+| `Your Trip`, `Yours`, `Your item`       | Your trip, Yours, Your stop                |
+| `Incoming`, `Incoming item`             | From the file, Stop from the file          |
+| `Conflict {n} of {total}`               | Day {n} of {total} to compare              |
+| `Previous conflict`, `Next conflict`    | Day before, Next day                       |
+| `No conflicts to resolve`               | Both trips are the same                    |
+| `Take incoming`                         | Take from the file                         |
+| `Keep item`, `Discard item`             | Keep this stop, Leave this stop out        |
+| `Reset`                                 | Start again                                |
+| `Apply Merge`                           | Save this trip                             |
+| `Merge failed` and the technical reason | Tabiki could not save the trip. Try again. |
 
 ## Messages about a trip file
 
+**In use.** The log of the browser keeps the code and the technical message.
+
 A person sees these messages in the import. The new text names the day or the stop, not the field of the file.
 
-| Old                                                                                               | New                                                                                      |
-| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `YAML parse error: {reason}`, `Failed to parse frontmatter`                                       | Tabiki cannot read line {n} of this file.                                                |
-| `Missing opening frontmatter delimiter (---)`, `Missing closing frontmatter delimiter (---)`      | This is not a trip file. A trip file starts and ends its first part with the line `---`. |
-| `No valid trip file found in folder`, `No trip file found in folder`                              | The file with the trip is missing. Add `trip.trkip`.                                     |
-| `Multiple trip files found — "{name}" overwrites previous trip file`                              | There are two trips. Tabiki uses {name}.                                                 |
-| `Unrecognized or missing file type "{type}" — skipped`                                            | Tabiki left out {name}, because it is no trip and no day.                                |
-| `Unknown field "{field}" — preserved`                                                             | Tabiki does not know "{field}". It keeps the text.                                       |
-| `Unknown format_version …`                                                                        | This file comes from another version of Tabiki. Check the trip well.                     |
-| `format_version is required`, `type must be "trip"`, `type must be "day"`                         | The first part of this file is not complete. Export the trip again.                      |
-| `{field} is required`                                                                             | The {name of the field} is missing.                                                      |
-| `{field} must be a valid YYYY-MM-DD date`                                                         | The {name of the field} must look like 2027-05-10.                                       |
-| `Invalid time format "{time}"`                                                                    | The time "{time}" must look like 09:30.                                                  |
-| `end_date is before start_date`                                                                   | The trip ends before it starts.                                                          |
-| `Unknown currency "{code}" — not a recognized ISO 4217 code`                                      | Tabiki does not know the currency "{code}". Use a code such as EUR.                      |
-| `cost.amount is required and must be a number`                                                    | A price must be a number.                                                                |
-| `[PARSE_ERROR]` and other codes in front of a message                                             | Hide them                                                                                |
-| `Invalid item type "{type}"`, `Unknown category "{name}"`                                         | Tabiki does not know the kind of stop "{name}".                                          |
-| `Duplicate item ID "{id}"`, `Duplicate item ID across days: {id}`                                 | Two stops have the same id: {names of both stops}.                                       |
-| `Duplicate date: {date}`                                                                          | Two days have the date {date}.                                                           |
-| `Day references trip "{a}" but folder trip slug is "{b}"`                                         | The day {date} belongs to another trip.                                                  |
-| `Day date {date} is outside trip range {start} to {end}`                                          | The day {date} is before or after the trip.                                              |
-| `Day "{date}" has day_number {a} but expected {b} based on trip start date`                       | The day {date} should be day {b}, not day {a}.                                           |
-| `Trip spans {a} days but folder contains {b} day files`                                           | The trip has {a} days, but there are files for {b} days.                                 |
-| `Gap of {n} day(s) between {a} and {b}`                                                           | {n} days are missing between {a} and {b}.                                                |
-| `Location is missing coordinates (lat/lng)`, `Location coordinates are (0, 0) — likely incorrect` | "{stop}" has no point on the map.                                                        |
-| `Item has no cost information`                                                                    | "{stop}" has no price.                                                                   |
-| `The import leaves out {n} unreadable entries of "{field}"`                                       | Tabiki left out {n} entries that it cannot read.                                         |
+| Old                                                                                          | New                                                                                      |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `YAML parse error: {reason}`, `Failed to parse frontmatter`                                  | Tabiki cannot read line {n} of this file.                                                |
+| `Missing opening frontmatter delimiter (---)`, `Missing closing frontmatter delimiter (---)` | This is not a trip file. A trip file starts and ends its first part with the line `---`. |
+| `No valid trip file found in folder`, `No trip file found in folder`                         | The file with the trip is missing. Add `trip.trkip`.                                     |
+| `Multiple trip files found — "{name}" overwrites previous trip file`                         | There are two trips. Tabiki uses {name}.                                                 |
+| `Unrecognized or missing file type "{type}" — skipped`                                       | Tabiki left out {name}, because it is no trip and no day.                                |
+| `Unknown field "{field}" — preserved`                                                        | Tabiki does not know "{field}". It keeps the text.                                       |
+| `Unknown format_version …`                                                                   | This file comes from another version of Tabiki. Check the trip well.                     |
+| `format_version is required`, `type must be "trip"`, `type must be "day"`                    | The first part of this file is not complete. Export the trip again.                      |
+| `{field} is required`                                                                        | The {name of the field} is missing.                                                      |
+| `{field} must be a valid YYYY-MM-DD date`                                                    | The {name of the field} must look like 2027-05-10.                                       |
+| `Invalid time format "{time}"`                                                               | The time "{time}" must look like 09:30.                                                  |
+| `end_date is before start_date`                                                              | The trip ends before it starts.                                                          |
+| `Unknown currency "{code}" — not a recognized ISO 4217 code`                                 | Tabiki does not know the currency "{code}". Use a code such as EUR.                      |
+| `cost.amount is required and must be a number`                                               | A price must be a number.                                                                |
+| `cost.amount should be an integer (minor units)`                                             | A price must be a whole number.                                                          |
+| `[PARSE_ERROR]` and other codes in front of a message                                        | Hide them                                                                                |
+| `Invalid item type "{type}"`                                                                 | Tabiki does not know the kind of stop "{name}".                                          |
+| `Duplicate item ID across days: {id}`                                                        | Two stops have the same id: {names and dates of both stops}.                             |
+| `Duplicate item ID "{id}"` inside one day                                                    | Two stops of one day have the same id: {id}.                                             |
+| `Duplicate date: {date}`                                                                     | Two days have the date {date}.                                                           |
+| `Day references trip "{a}" but folder trip slug is "{b}"`                                    | The day {date} belongs to another trip.                                                  |
+| `Day date {date} is outside trip range {start} to {end}`                                     | The day {date} is before or after the trip.                                              |
+| `The import leaves out {n} unreadable entries of "{field}"`                                  | Tabiki left out {n} entries of the {budget, map or tags} that it cannot read.            |
+| `Duplicate file after extension normalization: "{name}"`                                     | Two files have the name "{name}". Keep one of them.                                      |
 
 ## Settings and backup
 
@@ -341,5 +347,6 @@ A person sees these messages in the import. The new text names the day or the st
 ## Not in this change
 
 - The parts that no page loads stay as they are. `node scripts/list-texts.mjs --unused` lists them.
+- The checks of `validateFolder` have no screen: day numbers, missing days, missing points on the map and missing prices. Their messages stay technical.
 - The setting "Trip cards" had no effect, so it is gone.
 - The page for an old browser never opens, because nothing loads it. It has its own issue.

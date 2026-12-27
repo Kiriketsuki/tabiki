@@ -36,7 +36,7 @@ items:
       lat: 38.7139
       lng: -9.1225
     cost:
-      amount: 32
+      amount: 3200
       currency: EUR
     category: train
     booked: true
@@ -84,7 +84,7 @@ items:
       lat: 41.1458
       lng: -8.6139
     cost:
-      amount: 8
+      amount: 800
       currency: EUR
     category: sightseeing
 
@@ -99,7 +99,7 @@ items:
       lat: 41.1407
       lng: -8.6132
     cost:
-      amount: 26
+      amount: 2600
       currency: EUR
     category: dinner
 ---

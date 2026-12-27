@@ -40,10 +40,11 @@ const expanded = ref(false)
         ><FieldIcon name="warning"
       /></span>
       <span class="flex-1 font-medium">
-        {{ props.overlaps.length }} time overlap{{
-          props.overlaps.length === 1 ? '' : 's'
+        {{
+          props.overlaps.length === 1
+            ? 'Two stops are at the same time'
+            : `${props.overlaps.length} pairs of stops are at the same time`
         }}
-        detected
       </span>
       <span
         aria-hidden="true"
@@ -65,8 +66,7 @@ const expanded = ref(false)
       >
         <span :style="{ fontFamily: 'var(--font-mono)' }"
           >{{ overlap.overlapStart }}–{{ overlap.overlapEnd }}</span
-        >
-        overlap between <strong>{{ overlap.itemA }}</strong> and
+        >: <strong>{{ overlap.itemA }}</strong> and
         <strong>{{ overlap.itemB }}</strong>
       </li>
     </ul>

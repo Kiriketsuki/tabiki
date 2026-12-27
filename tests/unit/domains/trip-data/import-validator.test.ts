@@ -75,7 +75,7 @@ describe('validateForImport', () => {
       code: 'DUPLICATE_ID',
       severity: 'error',
       field: 'days',
-      message: 'Duplicate date: 2026-04-01',
+      message: 'Two days have the date 2026-04-01.',
     })
     expect(result.warnings).toHaveLength(0)
   })
@@ -101,7 +101,8 @@ describe('validateForImport', () => {
       code: 'DUPLICATE_ID',
       severity: 'error',
       field: 'items',
-      message: 'Duplicate item ID across days: shared-id',
+      message:
+        'Two stops have the same id: Item shared-id (2026-04-01), Item shared-id (2026-04-02).',
     })
     expect(result.warnings).toHaveLength(0)
   })
@@ -121,8 +122,7 @@ describe('validateForImport', () => {
       code: 'ORPHAN_DAY',
       severity: 'error',
       field: '2026-04-02',
-      message:
-        'Day references trip "wrong-trip" but folder trip slug is "test-trip"',
+      message: 'The day 2026-04-02 belongs to another trip.',
     })
     expect(result.warnings).toHaveLength(0)
   })
@@ -140,8 +140,7 @@ describe('validateForImport', () => {
       code: 'DATE_OUT_OF_RANGE',
       severity: 'warning',
       field: '2026-04-10',
-      message:
-        'Day date 2026-04-10 is outside trip range 2026-04-01 to 2026-04-05',
+      message: 'The day 2026-04-10 is before or after the trip.',
     })
   })
 
@@ -177,15 +176,15 @@ describe('validateForImport', () => {
     const slugError = result.errors.find((e) => e.field === '2026-04-02')
 
     expect(dateError).toBeDefined()
-    expect(dateError?.message).toBe('Duplicate date: 2026-04-01')
+    expect(dateError?.message).toBe('Two days have the date 2026-04-01.')
 
     expect(slugError).toBeDefined()
     expect(slugError?.message).toBe(
-      'Day references trip "other-trip" but folder trip slug is "test-trip"',
+      'The day 2026-04-02 belongs to another trip.',
     )
   })
 
-  it('booking with an unknown stop — warning that names the stop', () => {
+  it('booking with an unknown stop — warning that names the booking', () => {
     const folder = makeFolder()
     const booking = {
       id: 'hotel',
@@ -201,7 +200,7 @@ describe('validateForImport', () => {
 
     expect(result.errors).toEqual([])
     expect(result.warnings.map((warning) => warning.message)).toEqual([
-      'Booking "Sample House" belongs to a stop that is not in the file: no-such-stop',
+      'The booking "Sample House" belongs to a stop that is not in the file.',
     ])
   })
 
@@ -213,7 +212,7 @@ describe('validateForImport', () => {
     })
     expect(result.errors).toEqual([])
     expect(result.warnings.map((warning) => warning.message)).toEqual([
-      'The import leaves out 1 unreadable entries of "tags"',
+      'Tabiki left out 1 entry of the tags that it cannot read.',
     ])
   })
 
@@ -226,7 +225,7 @@ describe('validateForImport', () => {
     const result = validateForImport(folder, { isNewTrip: true })
     expect(result.errors).toEqual([])
     expect(result.warnings.map((warning) => warning.message)).toEqual([
-      'Two days have the date 2026-04-01',
+      'Two days have the date 2026-04-01.',
     ])
   })
 })
