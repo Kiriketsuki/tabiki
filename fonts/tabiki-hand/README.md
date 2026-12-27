@@ -4,7 +4,7 @@ Use Tabiki Hand for a traveller’s trip title, day names and short notes. Keep 
 
 ## Use the pen
 
-Import [tabiki-hand.css](../../src/styles/tabiki-hand.css) once. Put `tabiki-hand` on the words that the traveller wrote. The parent sets the size and line height.
+The [base stylesheet](../../src/styles/base.css) imports [tabiki-hand.css](../../src/styles/tabiki-hand.css). Put `tabiki-hand` on the words that the traveller wrote. The parent sets the size and line height.
 
 The face shares the printed baseline. Allow four pixels above a title for tall marks. Keep overflow visible when names mix scripts.
 

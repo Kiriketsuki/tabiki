@@ -2,6 +2,7 @@
 @import '@fontsource/source-sans-3/400.css';
 @import '@fontsource/source-sans-3/600.css';
 @import '@fontsource/jetbrains-mono/400.css';
+@import './tabiki-hand.css';
 
 /* Design tokens must be imported before Tailwind to ensure custom properties are available */
 @import './tokens.css';

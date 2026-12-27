@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { Given, Then, When } from '@cucumber/cucumber'
 import { expect } from '@playwright/test'
 import type { TrKipWorld } from '../support/world'
@@ -17,10 +16,6 @@ When(
   'I open the handwriting proof without a signal',
   async function (this: TrKipWorld) {
     await this.context.setOffline(true)
-    // Use the same isolated proof before and after the screens adopt the type.
-    await this.page.addStyleTag({
-      content: readFileSync('src/styles/tabiki-hand.css', 'utf8'),
-    })
     await this.page.evaluate(() => {
       const sample = document.createElement('div')
       sample.className = 'tabiki-hand'
