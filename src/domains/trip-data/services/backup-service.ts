@@ -161,19 +161,17 @@ export class BackupService {
     const changed = new Set<string>()
     for (const file of incoming.booking_attachments) {
       const current = existing.get(file.id)
-      if (
-        !current ||
-        current.file_path !== file.file_path ||
-        current.thumbnail_path !== file.thumbnail_path
-      )
-        continue
-      for (const path of [file.file_path, file.thumbnail_path]) {
-        if (!path) continue
-        const bytes = attachments.get(path)
+      if (!current) continue
+      for (const field of ['file_path', 'thumbnail_path'] as const) {
+        const onDevice = current[field]
+        const inBackup = file[field]
+        if (!onDevice && !inBackup) continue
+        const bytes = inBackup && attachments.get(inBackup)
         try {
           if (
+            onDevice &&
             bytes &&
-            (await matches(await this.files.readAttachment(path), bytes))
+            (await matches(await this.files.readAttachment(onDevice), bytes))
           )
             continue
         } catch {
