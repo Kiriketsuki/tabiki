@@ -80,7 +80,6 @@ async function remove(): Promise<void> {
   color: var(--color-ink);
   font: inherit;
   text-decoration: underline;
-  text-underline-offset: 0.2em;
   cursor: pointer;
 }
 </style>
