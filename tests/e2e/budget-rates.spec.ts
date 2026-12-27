@@ -101,3 +101,42 @@ test.describe('Budget with two currencies at 390 by 664', () => {
     ])
   })
 })
+
+test.describe('Budget form with two currencies at 390 by 664', () => {
+  test.describe.configure({ timeout: 90_000 })
+  test.use({
+    viewport: { width: 390, height: 664 },
+    hasTouch: true,
+    isMobile: true,
+    userAgent: devices['Pixel 7'].userAgent,
+    serviceWorkers: 'block',
+  })
+
+  const foodRow = (page: Page) =>
+    page.locator('label', { hasText: 'Food & Dining' }).locator('xpath=..')
+
+  test('converts the amount of a category, or says why it cannot', async ({
+    page,
+  }) => {
+    await stubNetwork(page)
+    await importSample(page)
+    await page.goto(BUDGET)
+    await page.getByRole('button', { name: 'Set up budget' }).tap(SLOW)
+    await page.getByLabel('Total budget').fill('5000')
+    await foodRow(page).locator('input').fill('50000')
+    await foodRow(page).getByRole('combobox').selectOption('JPY')
+
+    // Without a signal there is no rate. The form stays with all its values.
+    const saveBudget = page.getByRole('button', { name: 'Save budget' })
+    await saveBudget.tap()
+    await expect(
+      page.getByText('Tabiki has no exchange rate for JPY.'),
+    ).toBeVisible(SLOW)
+    await expect(foodRow(page).locator('input')).toHaveValue('50000')
+
+    await mockService(page)
+    await saveBudget.tap()
+    const food = page.getByRole('row', { name: /Food & Dining/ })
+    await expect(food).toContainText('SGD 400.00', SLOW)
+  })
+})
