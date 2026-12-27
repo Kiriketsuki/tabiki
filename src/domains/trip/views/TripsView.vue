@@ -1,43 +1,61 @@
 <script setup lang="ts">
-import { isPoint, type Point } from '@/shared/point'
-import { prefersReducedMotion } from '@/shared/motion'
-import { computed, inject, onMounted, ref, shallowRef } from 'vue'
+import {
+  computed,
+  inject,
+  nextTick,
+  onMounted,
+  ref,
+  shallowRef,
+  triggerRef,
+  watch,
+} from 'vue'
 import { useRouter } from 'vue-router'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import MapCanvas from '@/domains/map/components/MapCanvas.vue'
-import FieldJournalCard from '@/domains/trip/components/FieldJournalCard.vue'
-import TravelYearWaveform from '@/domains/trip/components/TravelYearWaveform.vue'
-import { logger } from '@/shared/logger'
-import AmbientContour from '@/shared/ui/AmbientContour.vue'
+import { useMapCoreStore } from '@/domains/map/stores/use-map-core'
 import { useFollowedChanges } from '@/domains/sharing/followed-changes'
 import { readShareConfig } from '@/domains/sharing/share-config'
-import { TripRepository } from '../repositories/TripRepository'
+import { useNow } from '@/domains/today/composables/use-now'
+import { useTestDayStore } from '@/domains/today/stores/test-day-store'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { backupDue, lastBackup } from '@/domains/trip-data/adapters/backup-file'
-import type {
-  PersistedDestination,
-  PersistedTrip,
-} from '@/domains/trip/models/persisted'
+import { localDate, phoneTimeZone } from '@/shared/clock'
+import { logger } from '@/shared/logger'
+import { isPoint, type Point } from '@/shared/point'
+import { usePreferencesStore } from '@/shared/stores/preferences-store'
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import {
+  PaperButton,
+  PaperMap,
+  PaperMessage,
+  PaperSheet,
+  PaperTitle,
+} from '@/shared/ui/paper'
+import FieldJournalCard from '../components/FieldJournalCard.vue'
+import type { PersistedTrip } from '../models/persisted'
+import {
+  TripRepository,
+  type TripOverview,
+} from '../repositories/TripRepository'
 
 const router = useRouter()
 const db = inject(DB_KEY)
+const preferences = usePreferencesStore()
+const testDay = useTestDayStore()
+const now = useNow()
+const today = computed(() =>
+  localDate(now.value, testDay.test?.zone ?? phoneTimeZone()),
+)
 const canShare = readShareConfig() !== null
 const remind = backupDue(lastBackup())
 
-const trips = ref<PersistedTrip[]>([])
-const destinationsByTrip = shallowRef<
-  Record<string, readonly PersistedDestination[]>
->({})
-const tagsByTrip = shallowRef<Record<string, readonly string[]>>({})
+const trips = shallowRef<TripOverview[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
+const journal = ref<InstanceType<typeof FieldJournalCard>>()
 const highlightedTripId = ref<string | null>(null)
-const mapInstance = ref<MapLibreMap | null>(null)
-const mapVersion = ref(0)
-const activeFilters = ref<{ continents: string[]; tags: string[] }>({
-  continents: [],
-  tags: [],
-})
+const continents = ref<string[]>([])
+const tags = ref<string[]>([])
 
 function continentOf(point: Point | undefined): string {
   if (!point) return 'No place yet'
@@ -59,16 +77,9 @@ async function readTrips(): Promise<void> {
     loading.value = false
     return
   }
-
   try {
-    const overviews = await new TripRepository(db).findOverviews()
-    trips.value = overviews.map(({ trip }) => trip)
-    destinationsByTrip.value = Object.fromEntries(
-      overviews.map(({ trip, destinations }) => [trip.id, destinations]),
-    )
-    tagsByTrip.value = Object.fromEntries(
-      overviews.map(({ trip, tags }) => [trip.id, tags]),
-    )
+    trips.value = await new TripRepository(db).findOverviews()
+    error.value = null
   } catch (err: unknown) {
     error.value =
       'Tabiki could not open your trips. Close the app and open it again.'
@@ -81,70 +92,77 @@ async function readTrips(): Promise<void> {
 onMounted(readTrips)
 useFollowedChanges(() => void readTrips())
 
-const tripRows = computed(() => {
-  return trips.value.map((trip) => {
-    const dests = destinationsByTrip.value[trip.id] ?? []
-    const continent = continentOf(dests.find(isPoint))
-    const tags = tagsByTrip.value[trip.id] ?? []
-    return { trip, continent, tags }
-  })
-})
+// A planning or completed flag can be older than the dates. The latest start
+// takes priority when trips overlap, as it does on Today.
+function phase(trip: PersistedTrip): number {
+  if (trip.end_date < today.value) return 2
+  return trip.start_date > today.value ? 1 : 0
+}
 
-const allContinents = computed<string[]>(() => {
-  const set = new Set<string>()
-  for (const r of tripRows.value) set.add(r.continent)
-  return [...set].sort()
-})
-
-const allTags = computed<string[]>(() => {
-  const set = new Set<string>()
-  for (const r of tripRows.value) for (const t of r.tags) set.add(t)
-  return [...set].sort()
-})
-
-const filteredTripRows = computed(() => {
-  const cont = new Set(activeFilters.value.continents)
-  const tg = new Set(activeFilters.value.tags)
-  return tripRows.value.filter((row) => {
-    if (cont.size > 0 && !cont.has(row.continent)) return false
-    if (tg.size > 0) {
-      for (const t of tg) {
-        if (!row.tags.includes(t)) return false
-      }
+const rows = computed(() => {
+  const ordered = [...trips.value].sort(({ trip: a }, { trip: b }) => {
+    const byPhase = phase(a) - phase(b)
+    if (byPhase) return byPhase
+    if (phase(a) === 0 && testDay.test) {
+      const id = testDay.test.tripId
+      if (a.id === id || b.id === id)
+        return Number(b.id === id) - Number(a.id === id)
     }
-    return true
+    return phase(a) === 1
+      ? a.start_date.localeCompare(b.start_date)
+      : b.start_date.localeCompare(a.start_date)
+  })
+  return ordered.map(({ trip, destinations, tags }, index) => {
+    const place = destinations.find(isPoint)
+    const when = index === 0 ? ['Today', 'Next'][phase(trip)] : undefined
+    return {
+      trip,
+      place,
+      continent: continentOf(place),
+      tags,
+      number: index + 1,
+      when,
+    }
   })
 })
 
-const filteredTripIds = computed(
-  () => new Set(filteredTripRows.value.map((r) => r.trip.id)),
+const filtered = computed(() =>
+  rows.value.filter(
+    (row) =>
+      (!continents.value.length || continents.value.includes(row.continent)) &&
+      tags.value.every((tag) => row.tags.includes(tag)),
+  ),
+)
+const visibleIds = computed(
+  () => new Set(filtered.value.map((row) => row.trip.id)),
 )
 
-const pinPositions = computed(() => {
-  const items: {
-    tripId: string
-    name: string
-    lat: number
-    lng: number
-    status: PersistedTrip['status']
-  }[] = []
-  for (const row of tripRows.value) {
-    const dests = destinationsByTrip.value[row.trip.id] ?? []
-    for (const d of dests) {
-      if (isPoint(d)) {
-        items.push({
-          tripId: row.trip.id,
-          name: row.trip.name,
-          lat: d.lat,
-          lng: d.lng,
-          status: row.trip.status,
-        })
-        break
-      }
-    }
+async function reveal(tripId: string) {
+  if (!visibleIds.value.has(tripId)) {
+    continents.value = []
+    tags.value = []
   }
-  return items
-})
+  if (preferences.fieldJournalCollapsed)
+    preferences.setFieldJournalCollapsed(false)
+  highlightedTripId.value = tripId
+  await nextTick()
+  journal.value?.reveal(tripId)
+}
+
+function openTrip(trip: PersistedTrip) {
+  void router.push({ name: 'trip-detail', params: { slug: trip.slug } })
+}
+
+const mapCore = useMapCoreStore()
+const map = shallowRef<MapLibreMap>()
+const margin = ref<HTMLElement>()
+const pinList = ref<HTMLElement>()
+const mapError = ref('')
+const pins = computed(() =>
+  rows.value.flatMap(({ trip, place, number, when }) =>
+    place ? [{ trip, place, number, when }] : [],
+  ),
+)
 
 function pinClass(status: PersistedTrip['status']): string {
   if (status === 'active') return 'trips-pin--upcoming'
@@ -152,105 +170,164 @@ function pinClass(status: PersistedTrip['status']): string {
   return 'trips-pin--planning'
 }
 
-/* Project lat/lng to viewport % via current MapLibre map if available,
-   otherwise fall back to equirectangular projection. */
-function pinStyle(lat: number, lng: number): Record<string, string> {
-  // Read mapVersion so pan/zoom triggers recomputation.
-  void mapVersion.value
-  const map = mapInstance.value
-  if (map) {
-    const point = map.project([lng, lat])
-    return {
-      left: `${point.x}px`,
-      top: `${point.y}px`,
+function pinStyle({ lat, lng }: Point) {
+  const p = map.value?.project([lng, lat])
+  if (p) return { left: p.x + 'px', top: p.y + 'px' }
+  return {
+    left: ((lng + 180) / 360) * 100 + '%',
+    top: ((90 - lat) / 180) * 100 + '%',
+  }
+}
+
+// On a narrow map the camera can hit its zoom limit before all the pins fit.
+// The index puts the current or next trip with a place first.
+function fitPins() {
+  const instance = map.value
+  const first = pins.value[0]
+  if (!instance || !first) return
+  mapCore.fitToCoordinates(
+    pins.value.map(({ place }) => [place.lng, place.lat]),
+    { maxZoom: 11 },
+  )
+  function checkFirst() {
+    if (!instance || instance !== map.value) return
+    const frame = instance.getContainer()
+    const centre: [number, number] = [first.place.lng, first.place.lat]
+    const { x, y } = instance.project(centre)
+    const edge = (pinList.value?.querySelector('button')?.clientWidth ?? 0) / 2
+    if (Math.min(x, y, frame.clientWidth - x, frame.clientHeight - y) < edge) {
+      instance.jumpTo({ center: centre })
     }
   }
-  const x = ((lng + 180) / 360) * 100
-  const y = ((90 - lat) / 180) * 100
-  return { left: `${x}%`, top: `${y}%` }
+  if (instance.isMoving()) void instance.once('moveend', checkFirst)
+  else checkFirst()
 }
 
-function onSelectTrip(trip: PersistedTrip): void {
-  void router.push({ name: 'trip-detail', params: { slug: trip.slug } })
-}
+watch(pins, fitPins)
 
-function onPinTap(tripId: string): void {
-  highlightedTripId.value = tripId
-  const row = document.querySelector<HTMLElement>(
-    `.field-journal [data-trip-id="${tripId}"]`,
-  )
-  row?.scrollIntoView({
-    behavior: prefersReducedMotion() ? 'instant' : 'smooth',
-    block: 'center',
+async function onMapReady(instance: MapLibreMap) {
+  map.value = instance
+  instance.on('move', () => triggerRef(map))
+  instance.on('resize', fitPins)
+  void instance.once('remove', () => {
+    if (map.value === instance) map.value = undefined
   })
-}
+  fitPins()
 
-function onFilterChange(filters: { continents: string[]; tags: string[] }) {
-  activeFilters.value = filters
-}
-
-const allDestinations = computed(() =>
-  pinPositions.value.map((p) => [p.lng, p.lat] as [number, number]),
-)
-
-function onMapReady(map: MapLibreMap) {
-  mapInstance.value = map
-  map.on('move', () => {
-    mapVersion.value++
-  })
-  map.on('zoom', () => {
-    mapVersion.value++
-  })
+  // Keep MapLibre's live links and scale, including changes of source or zoom.
+  const frame = instance.getContainer()
+  const credit = frame.querySelector('.maplibregl-ctrl-attrib')
+  if (credit) margin.value?.append(credit)
+  const { ScaleControl } = await import('maplibre-gl')
+  if (map.value !== instance || !margin.value) return
+  instance.addControl(new ScaleControl({ maxWidth: 80 }))
+  const scale = frame.querySelector('.maplibregl-ctrl-scale')
+  if (scale) margin.value.prepend(scale)
 }
 </script>
 
 <template>
-  <div class="trips-view">
-    <AmbientContour corner="top-right" size="200px" :opacity="0.4" />
-    <AmbientContour corner="bottom-left" size="180px" :opacity="0.35" />
-
-    <div class="trips-view__canvas">
-      <MapCanvas
-        aria-label="World map of your trips"
-        :fit-coordinates="allDestinations"
-        @ready="onMapReady"
-      />
-
-      <!-- Trip pin overlay -->
-      <ul class="trips-view__pins" aria-label="Trips on the map">
-        <li
-          v-for="pin in pinPositions"
-          :key="pin.tripId"
-          class="trips-pin-item"
-          :style="pinStyle(pin.lat, pin.lng)"
+  <PaperSheet
+    class="trips-view"
+    :class="{ 'trips-view--short': pins.length && trips.length <= 2 }"
+    :split="pins.length > 0"
+  >
+    <PaperTitle
+      title="Your trips"
+      :detail="
+        filtered.length < trips.length
+          ? filtered.length + ' of ' + trips.length
+          : undefined
+      "
+    >
+      <template #action>
+        <PaperButton
+          v-if="!loading && !error && trips.length"
+          kind="quiet"
+          :aria-expanded="!preferences.fieldJournalCollapsed"
+          :aria-label="
+            preferences.fieldJournalCollapsed
+              ? 'Show your trips'
+              : 'Hide your trips'
+          "
+          aria-controls="trip-index"
+          @click="
+            preferences.setFieldJournalCollapsed(
+              !preferences.fieldJournalCollapsed,
+            )
+          "
         >
-          <button
-            type="button"
-            class="trips-pin"
-            :class="[
-              pinClass(pin.status),
-              {
-                'trips-pin--active': highlightedTripId === pin.tripId,
-                'trips-pin--dim': !filteredTripIds.has(pin.tripId),
-              },
-            ]"
-            :aria-label="`${pin.name} on the map`"
-            @click="onPinTap(pin.tripId)"
+          {{ preferences.fieldJournalCollapsed ? 'Show' : 'Hide' }}
+          <FieldIcon
+            :name="preferences.fieldJournalCollapsed ? 'down' : 'up'"
           />
-        </li>
-      </ul>
-    </div>
+        </PaperButton>
+      </template>
+    </PaperTitle>
 
-    <!-- Field Journal card floats over the map -->
-    <div class="trips-view__journal-host">
+    <PaperMessage v-if="loading" class="trips-view__state"
+      >Loading trips…</PaperMessage
+    >
+    <PaperMessage v-else-if="error" kind="alert" class="trips-view__state">{{
+      error
+    }}</PaperMessage>
+    <template v-else>
+      <PaperMap v-if="pins.length">
+        <div class="trips-view__canvas">
+          <MapCanvas
+            aria-label="World map of your trips"
+            @ready="onMapReady"
+            @error="mapError = $event"
+            @paper="mapError = ''"
+          />
+          <ul
+            ref="pinList"
+            class="trips-view__pins"
+            aria-label="Trips on the map"
+          >
+            <li
+              v-for="pin in pins"
+              :key="pin.trip.id"
+              class="trips-pin-item"
+              :class="{ 'trips-pin-item--first': pin === pins[0] }"
+              :style="pinStyle(pin.place)"
+            >
+              <button
+                type="button"
+                class="trips-pin"
+                :class="[
+                  pinClass(pin.trip.status),
+                  {
+                    'trips-pin--active': highlightedTripId === pin.trip.id,
+                    'trips-pin--dim': !visibleIds.has(pin.trip.id),
+                    'trips-pin--lead': pin.when,
+                  },
+                ]"
+                :aria-label="`${pin.trip.name} on the map`"
+                @click="reveal(pin.trip.id)"
+              >
+                <span>{{ pin.number }}</span>
+              </button>
+            </li>
+          </ul>
+        </div>
+        <template #margin>
+          <div ref="margin" class="trips-view__margin" />
+          <PaperMessage v-if="mapError">{{ mapError }}</PaperMessage>
+        </template>
+      </PaperMap>
       <FieldJournalCard
-        v-if="!loading && !error"
-        :trips="tripRows"
-        :continents="allContinents"
-        :tags="allTags"
+        v-show="!preferences.fieldJournalCollapsed || !trips.length"
+        id="trip-index"
+        ref="journal"
+        v-model:continents="continents"
+        v-model:tags="tags"
+        :rows="rows"
+        :filtered="filtered"
         :highlighted-trip-id="highlightedTripId"
-        @select-trip="onSelectTrip"
-        @filter-change="onFilterChange"
+        :year="Number(today.slice(0, 4))"
+        @select-trip="openTrip"
+        @reveal="reveal"
       >
         <template #reminder>
           <RouterLink
@@ -266,73 +343,97 @@ function onMapReady(map: MapLibreMap) {
           </RouterLink>
         </template>
       </FieldJournalCard>
-    </div>
-
-    <!-- Waveform strip anchored above the tab bar -->
-    <TravelYearWaveform
-      v-if="!loading"
-      class="trips-view__waveform"
-      :trips="trips"
-    />
-
-    <div v-if="loading" role="status" class="trips-view__state">
-      Loading trips…
-    </div>
-    <div
-      v-else-if="error"
-      role="alert"
-      class="trips-view__state trips-view__state--error"
-    >
-      {{ error }}
-    </div>
-  </div>
+    </template>
+  </PaperSheet>
 </template>
 
 <style scoped>
-.backup-reminder {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  color: var(--color-ink);
-  font-size: var(--text-sm);
-  text-decoration: underline;
-  text-underline-offset: 2px;
+.trips-view {
+  padding-block-end: var(--paper-section);
 }
 
-.trips-view {
-  position: relative;
-  height: 100%;
-  width: 100%;
+.trips-view--short {
+  min-height: 100%;
+  grid-template-rows: auto 1fr;
+}
+
+.trips-view--short .paper-map {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  color: var(--color-ink);
-  font-family: var(--font-body);
+}
+
+.trips-view--short :deep(.paper-map > div) {
+  flex: 1 0 auto;
+}
+
+.trips-view > .paper-title,
+.trips-view > .trips-view__state {
+  grid-column: 1 / -1;
 }
 
 .trips-view__canvas {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-}
-
-.trips-view__canvas :deep(.maplibregl-map) {
+  position: relative;
   height: 100%;
-  width: 100%;
+  overflow: clip;
 }
 
-/* The year strip covers the lower edge of the map. */
-.trips-view__canvas :deep(.maplibregl-ctrl-bottom-right) {
-  top: 0;
-  bottom: auto;
+.trips-view__canvas :deep([role='status']) {
+  /* The same message is announced in the margin, away from the pins. */
+  display: none;
+}
+
+.trips-view__margin {
+  display: flex;
+  align-items: center;
+  gap: var(--paper-gap);
+  width: 100%;
+  min-width: 0;
+}
+
+.trips-view__margin :deep(.maplibregl-ctrl) {
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+}
+
+.trips-view__margin :deep(.maplibregl-ctrl-scale) {
+  flex: none;
+  border: none;
+  white-space: nowrap;
+}
+
+.trips-view__margin :deep(.maplibregl-ctrl-scale)::after {
+  content: '';
+  display: block;
+  height: var(--paper-gap);
+  border: var(--paper-line);
+  border-color: currentColor;
+  background: linear-gradient(to right, currentColor 50%, transparent 50%);
+}
+
+.trips-view__margin :deep(.maplibregl-ctrl-attrib) {
+  margin-inline-start: auto;
+  text-align: end;
+}
+
+.trips-view__margin :deep(a),
+.backup-reminder {
+  max-width: 100%;
+  color: inherit;
+  text-decoration: underline;
+}
+
+.backup-reminder {
+  display: flex;
+  align-items: center;
+  min-height: var(--paper-hit);
 }
 
 .trips-view__pins {
   position: absolute;
   inset: 0;
-  list-style: none;
-  padding: 0;
-  margin: 0;
   pointer-events: none;
 }
 
@@ -342,95 +443,56 @@ function onMapReady(map: MapLibreMap) {
   pointer-events: auto;
 }
 
+.trips-pin-item--first,
+.trips-pin-item:focus-within {
+  z-index: 1;
+}
+
 .trips-pin {
-  /* 44x44 hit target with centered 18x18 visual puck. */
-  width: 44px;
-  height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: none;
-  padding: 0;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--paper-hit);
+  height: var(--paper-hit);
   cursor: pointer;
 }
 
-.trips-pin::before {
-  content: '';
-  display: block;
-  width: 18px;
-  height: 18px;
+.trips-pin span {
+  display: grid;
+  place-items: center;
+  min-width: var(--paper-section);
+  min-height: var(--paper-section);
+  border: var(--paper-line);
+  border-color: var(--paper-bg);
   border-radius: 50%;
-  border: 2px solid var(--color-ink);
-  background: var(--color-accent-primary);
-  box-shadow: var(--shadow-sm);
-  transition:
-    transform var(--motion-feedback) var(--ease-standard),
-    box-shadow var(--motion-feedback) var(--ease-standard);
+  background: var(--paper-ink);
+  color: var(--paper-bg);
+  font: var(--paper-small);
+  font-weight: 700;
 }
 
-.trips-pin:hover::before,
+.trips-pin--past span {
+  background: var(--paper-quiet);
+}
+
+.trips-pin--dim span {
+  color: var(--paper-quiet);
+  border-color: currentColor;
+  background: var(--paper-bg);
+}
+
+.trips-pin--lead span,
+.trips-pin--active span {
+  background: var(--paper-pen);
+  color: var(--paper-bg);
+}
+
+.trips-pin--lead::before,
 .trips-pin--active::before {
-  transform: scale(1.25);
-  box-shadow: var(--shadow-md);
-}
-
-.trips-pin:focus-visible {
-  outline: 2px solid var(--color-accent-primary);
-  outline-offset: 2px;
-  border-radius: 50%;
-}
-
-.trips-pin--planning::before {
-  background: var(--color-accent-primary);
-}
-
-.trips-pin--upcoming::before {
-  background: var(--color-accent-info);
-}
-
-.trips-pin--past::before {
-  background: var(--color-ink-dim);
-}
-
-.trips-pin--dim {
-  opacity: 0.35;
-}
-
-.trips-view__journal-host {
+  content: '';
   position: absolute;
-  inset: 16px 0 110px 16px;
-  pointer-events: none;
-  z-index: 4;
-}
-
-.trips-view__journal-host > :deep(.field-journal) {
-  pointer-events: auto;
-}
-
-.trips-view__waveform {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  z-index: 3;
-}
-
-.trips-view__state {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
-  font-size: var(--text-sm);
-  color: var(--color-ink-dim);
-  z-index: 6;
-}
-
-.trips-view__state--error {
-  color: var(--color-accent-danger);
+  inset: var(--paper-unit);
+  background: var(--paper-pen);
+  mask: url('@/assets/pen/ring.svg') center / contain no-repeat;
 }
 </style>
