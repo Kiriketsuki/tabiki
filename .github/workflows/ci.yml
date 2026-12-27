@@ -1,8 +1,8 @@
 name: CI
 
-# Core checks module. ktemplate init and ktemplate sync install this caller.
-# The job runs the PR title check, the branch name check, actionlint and the
-# repo check command in one runner.
+# The core checks: the PR title, the branch name and actionlint. The steps come from
+# reusable-checks.yml of kTemplate v0.1.1. A call of that shared workflow waited up
+# to 25 minutes for a machine, while the jobs of this repository started at once.
 
 on:
     pull_request:
@@ -15,9 +15,8 @@ on:
     push:
         branches:
             - main
-    # A merge queue runs the job on its temporary branch. The reusable workflow
-    # skips the PR title and branch steps there, so the job runs the check
-    # command only. With no queue, this trigger never fires.
+    # A merge queue runs the job on its temporary branch. It skips the PR title and
+    # branch steps there. With no queue, this trigger never fires.
     merge_group:
         types: [checks_requested]
 
@@ -31,6 +30,83 @@ concurrency:
 
 jobs:
     checks:
-        uses: Kiriketsuki/kTemplate/.github/workflows/reusable-checks.yml@v0.1.1
-        permissions:
-            contents: read
+        # The rule for merges asks for this name.
+        name: checks / checks
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v6
+
+            - name: Check the PR title
+              if: github.event_name == 'pull_request'
+              # The title reaches the script through env, never through an
+              # expression in the script text.
+              env:
+                  PR_TITLE: ${{ github.event.pull_request.title }}
+              run: |
+                  # The default list follows the spec (R12), plus the epic and saga types.
+                  types=$(jq -r '(.commitTypes // []) | join(" ")' hierarchy.json)
+                  if [ -z "$types" ]; then
+                    types="feat fix refactor docs test chore perf ci hotfix release epic saga"
+                  fi
+                  alt=$(printf '%s' "$types" | tr -s ' ' '|')
+                  re="^(${alt})(\([a-z0-9._/-]+\))?!?: [^ ].*"
+                  if printf '%s' "$PR_TITLE" | grep -Eq "$re"; then
+                    echo "PR title passes: $PR_TITLE"
+                  else
+                    echo "::error::The PR title must match '<type>[(scope)]: <description>'. Allowed types: $types. Title: $PR_TITLE"
+                    exit 1
+                  fi
+
+            - name: Check the branch name
+              if: github.event_name == 'pull_request'
+              # The branch name reaches the script through env, never through an
+              # expression in the script text.
+              env:
+                  HEAD_REF: ${{ github.head_ref }}
+              run: |
+                  # The branch types of the owner's git hook, then the hierarchy
+                  # ids and the commit types.
+                  types="feature task bug bugfix hotfix refactor docs test chore perf ci release saga epic"
+                  if [ -f hierarchy.json ]; then
+                    ids=$(jq -r '[(.levels // {} | keys[]), (.kinds // {} | keys[]), (.commitTypes // [])[]] | join(" ")' hierarchy.json)
+                    types="$types $ids"
+                  else
+                    types="$types product initiative repo milestone checklist feat fix"
+                  fi
+                  alt=$(printf '%s' "$types" | tr -s ' ' '\n' | grep -E '^[a-z0-9-]+$' | sort -u | paste -sd '|' -)
+                  name="$HEAD_REF"
+                  problem=""
+                  case "$name" in
+                  t3/* | claude/* | codex/* | copilot/*)
+                    problem="\"${name%%/*}/\" is a provider prefix, which is never valid"
+                    ;;
+                  main | gh-pages | visual-explainer | dependabot/* | release/*) ;;
+                  *)
+                    if ! printf '%s' "$name" | grep -Eq "^(${alt})/[0-9]+-[a-z0-9-]+\$"; then
+                      problem="the name does not match <type>/<issue>-<slug>"
+                    fi
+                    ;;
+                  esac
+                  if [ -z "$problem" ]; then
+                    echo "Branch name passes: $name"
+                    exit 0
+                  fi
+                  msg="branch-guard[ci] $name: $problem. Use <type>/<issue>-<slug>, for example task/24-add-the-guard."
+                  echo "::warning::$msg"
+
+            - name: Run actionlint
+              env:
+                  ACTIONLINT_VERSION: "1.7.12"
+              run: |
+                  # ls fails when one of two globs matches nothing, so the step uses find.
+                  found=$(find .github/workflows -maxdepth 1 -type f \( -name '*.yml' -o -name '*.yaml' \) 2>/dev/null | head -n 1)
+                  if [ -z "$found" ]; then
+                    echo "No workflow files. actionlint skips."
+                    exit 0
+                  fi
+                  url="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+                  curl -fsSL "$url" | tar -xz -C "$RUNNER_TEMP" actionlint
+                  # The runner image has shellcheck, so actionlint also checks the run blocks.
+                  "$RUNNER_TEMP/actionlint" -color
