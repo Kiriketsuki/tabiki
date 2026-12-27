@@ -1,0 +1,194 @@
+/**
+ * Issue 22: a map card stays above the trip sheet, and only one card is open.
+ */
+import type { Locator, Page } from '@playwright/test'
+import { installSeededDb, type SeedData } from '@test/helpers/seeded-db'
+import { test, expect, SEED } from './fixtures'
+
+const VIEWPORTS = [
+  { width: 390, height: 664 },
+  { width: 360, height: 640 },
+  { width: 1440, height: 900 },
+] as const
+const SMALLEST_SHEET_PX = 96
+const PLACE_NAME = 'Sample Museum'
+/** At this zoom, the two stops lie 110px left and right of the centre. */
+const START_VIEW = { center: [139.7, 35.68], zoom: 9.6, bearing: 0, pitch: 0 }
+const STOP_OFFSET_PX = 110
+
+/** Two stops on one line of latitude, so their route crosses the map centre. */
+const SEED_WITH_STOPS: SeedData = {
+  ...SEED,
+  items: SEED.items.map((item) => {
+    if (item['id'] === 'item-1')
+      return {
+        ...item,
+        location_name: 'Ichiran',
+        location_lat: 35.68,
+        location_lng: 139.6,
+      }
+    if (item['id'] === 'item-2')
+      return {
+        ...item,
+        location_name: 'Senso-ji',
+        location_lat: 35.68,
+        location_lng: 139.8,
+      }
+    return item
+  }),
+}
+
+async function openTrip(page: Page): Promise<void> {
+  await installSeededDb(page, SEED_WITH_STOPS)
+  await page.addInitScript(
+    (view) =>
+      localStorage.setItem(
+        'trkip:map:viewport:japan-2026',
+        JSON.stringify(view),
+      ),
+    START_VIEW,
+  )
+  await page.route('https://tiles.openfreemap.org/**', (route) =>
+    route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
+  )
+  await page.route('https://overpass-api.de/**', (route) =>
+    route.fulfill({
+      json: {
+        elements: [
+          {
+            type: 'node',
+            id: 1,
+            lat: 35.68,
+            lon: 139.7,
+            tags: { name: PLACE_NAME, tourism: 'museum' },
+          },
+        ],
+      },
+    }),
+  )
+  await page.goto('/trips/japan-2026')
+  await expect(page.locator('.maplibregl-canvas')).toBeVisible()
+  // Lets the map draw its stops and routes before a test taps them.
+  await page.waitForTimeout(1500)
+}
+
+async function openPlaceFromSearch(page: Page): Promise<void> {
+  await page
+    .getByRole('button', { name: 'Open map layers and POI search' })
+    .click()
+  const tools = page.getByRole('region', { name: 'Map layers and POI search' })
+  await tools.getByTestId('map-layer-control-category').selectOption('sights')
+  await tools.getByRole('button', { name: 'Search', exact: true }).click()
+  await tools.getByRole('button', { name: new RegExp(PLACE_NAME) }).click()
+}
+
+const placeCard = (page: Page) => page.getByTestId('pin-bottom-sheet')
+const routeCard = (page: Page) => page.getByTestId('route-card')
+const tripSheet = (page: Page) =>
+  page.getByRole('region', { name: 'Trip sheet' })
+const dayFilter = (page: Page) =>
+  page.getByRole('toolbar', { name: 'Select visible trip day' })
+
+async function heightOf(locator: Locator): Promise<number> {
+  return Math.round((await locator.boundingBox())?.height ?? 0)
+}
+
+async function expectAboveSheet(page: Page, card: Locator): Promise<void> {
+  await expect(card).toBeVisible()
+  await expect.poll(() => heightOf(tripSheet(page))).toBe(SMALLEST_SHEET_PX)
+  await expect(dayFilter(page)).toHaveCount(0)
+  await expect(async () => {
+    const cardBox = await card.boundingBox()
+    const sheetBox = await tripSheet(page).boundingBox()
+    const bannerBox = await page.locator('.trip-detail__banner').boundingBox()
+    if (!cardBox || !sheetBox || !bannerBox)
+      throw new Error('A part of the trip page has no dimensions')
+    expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(sheetBox.y)
+    expect(cardBox.y).toBeGreaterThanOrEqual(bannerBox.y + bannerBox.height)
+  }).toPass({ timeout: 5000 })
+}
+
+/** The route line changes the cursor, so the cursor tells where the line is. */
+async function findRouteLine(page: Page): Promise<{ x: number; y: number }> {
+  const canvas = page.locator('.maplibregl-canvas')
+  const box = await canvas.boundingBox()
+  if (!box) throw new Error('The map has no dimensions')
+  // The destination marker covers the centre, so look beside it.
+  const x = box.x + box.width / 2 + 40
+  for (let y = box.y + 4; y < box.y + box.height; y += 3) {
+    await page.mouse.move(x, y)
+    const cursor = await canvas.evaluate(
+      (element) => (element as HTMLElement).style.cursor,
+    )
+    if (cursor === 'pointer') return { x, y }
+  }
+  throw new Error('The map shows no route line')
+}
+
+for (const viewport of VIEWPORTS) {
+  test.describe(`Map cards at ${viewport.width} by ${viewport.height}`, () => {
+    test.use({ viewport })
+
+    test('a place card sits above the sheet and gives the height back', async ({
+      page,
+    }) => {
+      await openTrip(page)
+      const before = await heightOf(tripSheet(page))
+      expect(before).toBeGreaterThan(SMALLEST_SHEET_PX)
+
+      await openPlaceFromSearch(page)
+      await expectAboveSheet(page, placeCard(page))
+      await expect(
+        page.getByRole('region', { name: 'Map layers and POI search' }),
+      ).toHaveCount(0)
+
+      await placeCard(page)
+        .getByRole('button', { name: 'Close pin details' })
+        .click()
+      await expect(placeCard(page)).toHaveCount(0)
+      await expect.poll(() => heightOf(tripSheet(page))).toBe(before)
+      await expect(dayFilter(page)).toBeVisible()
+    })
+
+    test('a route card sits above the sheet, and a tap on the map closes it', async ({
+      page,
+    }) => {
+      await openTrip(page)
+      const before = await heightOf(tripSheet(page))
+
+      const line = await findRouteLine(page)
+      await page.mouse.click(line.x, line.y)
+      await expectAboveSheet(page, routeCard(page))
+
+      await page.mouse.click(viewport.width * 0.7, 20)
+      await expect(routeCard(page)).toHaveCount(0)
+      await expect.poll(() => heightOf(tripSheet(page))).toBe(before)
+    })
+  })
+}
+
+test('a tap on a stop opens its place card, not the route under it', async ({
+  page,
+}) => {
+  await page.setViewportSize(VIEWPORTS[0])
+  await openTrip(page)
+  const line = await findRouteLine(page)
+  await page.mouse.click(VIEWPORTS[0].width / 2 - STOP_OFFSET_PX, line.y)
+  await expectAboveSheet(page, placeCard(page))
+  await expect(placeCard(page)).toContainText('Lunch at Ichiran')
+  await expect(routeCard(page)).toHaveCount(0)
+})
+
+test('the sheet keeps the height that a person chooses over a card', async ({
+  page,
+}) => {
+  await page.setViewportSize(VIEWPORTS[0])
+  await openTrip(page)
+  await openPlaceFromSearch(page)
+  await expectAboveSheet(page, placeCard(page))
+
+  const handle = page.getByRole('slider', { name: 'Drag to resize sheet' })
+  await handle.press('ArrowUp')
+  await expect(placeCard(page)).toHaveCount(0)
+  await expect(handle).toHaveAttribute('aria-valuenow', '55')
+})
