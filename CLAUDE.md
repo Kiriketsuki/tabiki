@@ -66,6 +66,7 @@ The kTemplate branch handler (`issue-branch-handler.yml`) makes the branch and a
 | `nightly-firefox.yml`      | Each night (complete Playwright suite in Firefox) |
 | `phone-check.yml`          | By hand (`docs/phone-check.md`)              |
 | `android-app.yml`          | By hand, or PR to the shell (`docs/android-app.md`) |
+| `iphone-app.yml`           | By hand, or PR to the shell (`docs/iphone-app.md`)  |
 
 A push to a draft pull request starts no browser test. Run `gh pr ready <number>` to start them. Then wait for `Playwright` and `Cucumber + Playwright`, because GitHub counts a skipped check as passed.
 

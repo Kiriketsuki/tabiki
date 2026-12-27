@@ -84,6 +84,8 @@ A [Firebase web key](https://firebase.google.com/docs/projects/api-keys) names t
 
 A browser ties all trips to the web address, so each person moves their own trips with a backup. The repository variable `VITE_NEW_ADDRESS` starts the move. While it is empty, nothing changes. `publish.yml` gives it to the build.
 
+The builds of the phone apps get it too. A phone app never shows the move, because it keeps its own trips. A link from it has the new address.
+
 Both addresses show the same build. The app compares its own address with the variable:
 
 | Place                     | What the app does                                                                 |

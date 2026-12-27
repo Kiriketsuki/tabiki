@@ -54,8 +54,12 @@
   // after the # to itself, so no server gets the secret.
   var move = document.querySelector('meta[name="tabiki-new-address"]')
   var address = move && move.getAttribute('content')
+  // The phone app opens the link itself.
+  var shell = window.Capacitor
+  var isApp = !!(shell && shell.isNativePlatform && shell.isNativePlatform())
   if (
     address &&
+    !isApp &&
     address !== location.origin &&
     /^\/s\/?$/.test(location.pathname) &&
     location.hash.length > 1

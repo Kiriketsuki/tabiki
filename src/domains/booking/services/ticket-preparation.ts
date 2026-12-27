@@ -1,5 +1,6 @@
 import { version } from 'pdfjs-dist/package.json'
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
+import { cacheKey } from '@/shared/cache-key'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { localDate, phoneTimeZone } from '@/shared/clock'
 import { logger } from '@/shared/logger'
@@ -58,7 +59,7 @@ export async function prepareTickets({
 export function savedMarks(viewer: string = version): Marks {
   const name = MARKS + viewer
   const keyOf = ({ id, size_bytes }: PersistedBookingAttachment) =>
-    `/${encodeURIComponent(id)}/${size_bytes}`
+    cacheKey(`/${encodeURIComponent(id)}/${size_bytes}`)
   const removeOld = caches
     .keys()
     .then((names) =>

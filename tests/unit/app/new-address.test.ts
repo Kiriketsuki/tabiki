@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { linkFor } from '@/domains/sharing/link-address'
 import { moveSide } from '@/shared/new-address'
 
@@ -54,6 +54,23 @@ describe('a link of the group', () => {
   it('has the new address from the start', () => {
     expect(linkFor('secret')).toBe(`${window.location.origin}/s#secret`)
     setAddress(NEW)
+    expect(linkFor('secret')).toBe(`${NEW}/s#secret`)
+  })
+})
+
+describe('the phone app', () => {
+  beforeEach(() => {
+    vi.stubGlobal('Capacitor', { isNativePlatform: () => true })
+    setAddress(NEW)
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('never offers the move, and opens a link itself', () => {
+    expect(moveSide()).toBeNull()
+    expect(startAt('https://localhost/s#secret')).toEqual([])
+  })
+
+  it('sends a link with the new address', () => {
     expect(linkFor('secret')).toBe(`${NEW}/s#secret`)
   })
 })
