@@ -152,6 +152,7 @@ This list holds the words that change in the app. A person who only wants to tra
 | `Search failed — tap to retry`                                                | The search did not work. Try again.                                                              |
 | `POI discovery is hidden. Toggle POI back on to show discovery pins.`         | You turned off the places. Turn on "Places" to see them.                                         |
 | `Offline: {n} cached places`                                                  | No signal. {n} places from your last search.                                                     |
+| `No places found.` without a signal                                           | The search needs a signal.                                                                       |
 | `{mode} heatmap computing…` and its error                                     | Looking for busy areas…, Tabiki could not find the busy areas. Try again.                        |
 | `{mode} heatmap ready · {n} hot cells from …`                                 | {n} busy areas                                                                                   |
 | `POI Details`, `Pin Details`, `Discovery result`, `Discovery pin`             | Place, Stop, Result of your search, Place                                                        |

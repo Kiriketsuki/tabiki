@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { sampleDevice } from '@test/helpers/backup-device'
+import { stubNetwork } from '@test/helpers/real-database'
 
 async function backups() {
   const { sql, backup, files, records } = await sampleDevice()
@@ -181,4 +182,60 @@ test('a double tap on Replace for trip 2 leaves trip 3 for the planner', async (
   sql.exec("UPDATE trips SET name='Lisbon' WHERE id='second'")
   await restore(page, await backup.create())
   await expect(page.getByRole('status')).toContainText('already match')
+})
+
+test.describe('with a second window', () => {
+  test.use({ viewport: { width: 390, height: 664 }, hasTouch: true })
+
+  test('a change during the question gets a new question and stays', async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(60_000)
+    const { backup, sql } = await sampleDevice()
+    const archive = await backup.create()
+    sql.close()
+    const second = await context.newPage()
+    const rename = async (name: string) => {
+      await second.goto('/trips/portugal-sample')
+      await second.locator('.trip-detail__banner--tappable').tap()
+      const form = second.getByRole('dialog', { name: 'Edit trip' })
+      const field = form.getByLabel('Name', { exact: true })
+      await expect(field).toBeFocused()
+      await field.fill(name)
+      await form.getByRole('button', { name: 'Save', exact: true }).tap()
+      await expect(form).toHaveCount(0, { timeout: 15_000 })
+    }
+    const heading = second.locator('.trip-detail__banner-title')
+    for (const window of [page, second]) await stubNetwork(window)
+
+    await page.goto('/settings')
+    await restore(page, archive)
+    await expect(page.getByRole('status')).toContainText('restored 2 trips')
+    await rename('First name')
+
+    await restore(page, archive)
+    const question = page.getByRole('dialog', { name: 'Replace this trip?' })
+    const replace = question.getByRole('button', {
+      name: 'Replace with the backup',
+    })
+    const repeated = question.getByText('Another window changed this trip.')
+    await expect(question).toContainText('First name')
+    await expect(repeated).toHaveCount(0)
+    await rename('Second name')
+
+    await expect(replace).toHaveAttribute('aria-disabled', 'false')
+    await replace.tap()
+    await expect(repeated).toBeVisible()
+    await expect(question).toContainText('Second name')
+    await second.reload()
+    await expect(heading).toHaveText('Second name')
+
+    const keep = question.getByRole('button', { name: 'Keep my trip' })
+    await expect(keep).toHaveAttribute('aria-disabled', 'false')
+    await keep.tap()
+    await expect(page.getByRole('status')).toContainText('restored no trips')
+    await second.reload()
+    await expect(heading).toHaveText('Second name')
+  })
 })
