@@ -56,12 +56,12 @@ const totalCost = computed(() => {
       border: `1px solid ${hasWarnings ? 'var(--color-accent-danger)' : 'var(--color-border)'}`,
     }"
     role="button"
-    :aria-label="`Open ${title}`"
     tabindex="0"
     @click="emit('expand')"
     @keydown.enter="emit('expand')"
     @keydown.space.prevent="emit('expand')"
   >
+    <span class="sr-only">Open</span>
     <!-- Date + title -->
     <div class="min-w-0 flex-1">
       <div
