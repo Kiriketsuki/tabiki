@@ -108,6 +108,9 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // The offline copy also controls the first visit. Without this, a page that
+        // the person did not open yet is missing until the next start.
+        clientsClaim: true,
         globIgnores: ['assets/pdfjs/**'],
         globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,woff,woff2,wasm}'],
       },

@@ -1,5 +1,6 @@
 import type { ISqliteAdapter, SqliteReader } from '@/shared/db/SqliteAdapter'
 import type { FullTrip } from '@/domains/trip/models/persisted'
+import { PlainError } from './plain-error'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 
 /**
@@ -13,6 +14,6 @@ export const requireUnchanged =
     const trips = new TripRepository(reader as ISqliteAdapter)
     const saved = await trips.findWithEverything(preview.trip.id)
     if (JSON.stringify(saved) !== JSON.stringify(preview)) {
-      throw new Error(message)
+      throw new PlainError(message)
     }
   }

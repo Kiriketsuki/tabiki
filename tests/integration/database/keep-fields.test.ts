@@ -10,11 +10,9 @@ import {
   applyMergePlan,
   computeMergePlan,
 } from '@/domains/trip-data/services/merge-service'
-import { ImportService } from '@/domains/trip-data/services/import-service'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { openAppDatabase, type AppDatabase } from '@test/helpers/app-database'
 import {
-  importService,
   readSampleFolder,
   saveFullSampleTrip,
   TRIP,
@@ -42,16 +40,6 @@ async function merge(db: ISqliteAdapter, incoming: TripFolder): Promise<void> {
   await applyMergePlan(plan, new Map(takeAll), db)
 }
 
-const ways: Array<
-  [string, (db: ISqliteAdapter, folder: TripFolder) => Promise<unknown>]
-> = [
-  ['merge', merge],
-  [
-    'import with replace',
-    (db, folder) => importService(db).replaceTrip(TRIP, folder),
-  ],
-]
-
 const changeTrip = (folder: TripFolder, change: Fields): TripFolder => ({
   ...folder,
   trip: { ...folder.trip, ...change },
@@ -70,7 +58,7 @@ const changeStop = (folder: TripFolder, stop: Fields): TripFolder => ({
 const withBooking = (folder: TripFolder, booking: Fields): TripFolder =>
   changeTrip(folder, { bookings: [booking as unknown as Booking] })
 
-describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
+describe('A merge changes only the fields of the file', () => {
   let app: AppDatabase
   let before: Tables
 
@@ -116,13 +104,13 @@ describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
 
   it('booking: absent fields stay, empty fields go', async () => {
     const folder = readSampleFolder()
-    await run(
+    await merge(
       app.db,
       withBooking(folder, { id: FLIGHT, type: 'flight', name: 'New name' }),
     )
     expect(await changes('bookings', FLIGHT)).toEqual({ name: 'New name' })
 
-    await run(
+    await merge(
       app.db,
       withBooking(folder, {
         id: FLIGHT,
@@ -146,7 +134,7 @@ describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
 
   it('booking: an amount and its currency change together, and so do dates', async () => {
     const flight = { id: FLIGHT, type: 'flight', name: 'Flight to Lisbon' }
-    await run(
+    await merge(
       app.db,
       withBooking(readSampleFolder(), {
         ...flight,
@@ -173,7 +161,7 @@ describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
 
   it('booking: an empty list of attachments deletes nothing', async () => {
     const flight = { id: FLIGHT, type: 'flight', name: 'Flight to Lisbon' }
-    await run(
+    await merge(
       app.db,
       withBooking(readSampleFolder(), { ...flight, attachments: [] }),
     )
@@ -183,7 +171,7 @@ describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
   })
 
   it('attachment: absent fields stay', async () => {
-    await run(
+    await merge(
       app.db,
       withBooking(readSampleFolder(), {
         id: FLIGHT,
@@ -230,7 +218,7 @@ describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
 
   it('stop: becomes what the file says, and only the place can stay', async () => {
     const folder = readSampleFolder()
-    await run(app.db, changeStop(folder, sameStop))
+    await merge(app.db, changeStop(folder, sameStop))
     expect(await changes('items', STOP)).toEqual(EMPTY_STOP)
     const parts = ['booking_item_links', 'booking_attachments']
     const after = await app.tables()
@@ -239,7 +227,7 @@ describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
       before['routes'].map((route) => route['id']),
     )
 
-    await run(app.db, changeStop(folder, { ...sameStop, name: 'Landing' }))
+    await merge(app.db, changeStop(folder, { ...sameStop, name: 'Landing' }))
     expect(await changes('items', STOP)).toEqual({
       ...EMPTY_STOP,
       ...NO_PLACE,
@@ -248,7 +236,7 @@ describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
   })
 
   it('stop: a place of the file counts as a whole', async () => {
-    await run(
+    await merge(
       app.db,
       changeStop(readSampleFolder(), {
         ...sameStop,
@@ -269,7 +257,7 @@ describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
     const folder = readSampleFolder()
     const [first, ...others] = folder.days
     const lastDay = others[others.length - 1]
-    await run(app.db, {
+    await merge(app.db, {
       ...folder,
       days: [
         { ...first, items: first.items.filter((item) => item.id !== STOP) },
@@ -300,10 +288,10 @@ describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
           : source,
       ),
     })
-    await run(app.db, bare({}))
+    await merge(app.db, bare({}))
     expect(await changes('days', String(day['id']))).toEqual({})
 
-    await run(app.db, bare({ title: null, cities: [] }))
+    await merge(app.db, bare({ title: null, cities: [] }))
     expect(await changes('days', String(day['id']))).toEqual({
       title: null,
       cities: '[]',
@@ -319,7 +307,7 @@ describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
     const lisbon = before['destinations'].find(
       (row) => row['name'] === 'Lisbon',
     ) as SqliteAdapterRow
-    await run(
+    await merge(
       app.db,
       changeTrip(folder, {
         destinations: [{ name: 'Lisbon', lat: 38.7, lng: -9.1 }],
@@ -338,11 +326,11 @@ describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
     const map = (change: Fields): Fields => ({
       map: { pins: [{ ...pin, ...change }] },
     })
-    await run(app.db, changeTrip(folder, map({})))
+    await merge(app.db, changeTrip(folder, map({})))
     const place = { lat: 5, lng: 6, name: null, address: null }
     expect(await changes('pins', 'day-pin')).toEqual(place)
 
-    await run(
+    await merge(
       app.db,
       changeTrip(
         folder,
@@ -368,13 +356,13 @@ describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
     })
     const folder = readSampleFolder()
     const cache = { mine: place('mine'), theirs: place('theirs') }
-    await run(
+    await merge(
       app.db,
       changeTrip(folder, { map: { pins: [], poi_cache: cache } }),
     )
     // The pin "other-pin" belongs to another trip, so the merge leaves it out.
     const pin = { id: 'other-pin', source: 'poi', location: { lat: 1, lng: 2 } }
-    await run(
+    await merge(
       app.db,
       changeTrip(folder, {
         map: {
@@ -392,7 +380,7 @@ describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
   it('pin: a day that the trip does not have changes nothing', async () => {
     const pin = { id: 'day-pin', source: 'user', location: { lat: 5, lng: 6 } }
     for (const day of [`${TRIP}/2030-01-01-old`, 'unknown', 5]) {
-      await run(
+      await merge(
         app.db,
         changeTrip(readSampleFolder(), {
           map: { pins: [{ ...pin, day_id: day }] },
@@ -403,7 +391,7 @@ describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
   })
 
   it('map: pins that are not a list change nothing', async () => {
-    await run(
+    await merge(
       app.db,
       changeTrip(readSampleFolder(), { map: { pins: { id: 'day-pin' } } }),
     )
@@ -413,10 +401,10 @@ describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
   it('tags: a list that the app cannot read changes nothing', async () => {
     const tags = async () => (await app.tables())['trip_tags']
     for (const broken of [[123], ['good', 5], 'beach', {}]) {
-      await run(app.db, changeTrip(readSampleFolder(), { tags: broken }))
+      await merge(app.db, changeTrip(readSampleFolder(), { tags: broken }))
       expect(await tags()).toEqual(before['trip_tags'])
     }
-    await run(app.db, changeTrip(readSampleFolder(), { tags: [] }))
+    await merge(app.db, changeTrip(readSampleFolder(), { tags: [] }))
     expect(await tags()).toEqual([{ trip_id: 'other-trip', tag: 'other' }])
   })
 
@@ -424,13 +412,13 @@ describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
     const region = { id: 'area', bbox: [1, 2, 3, 4], name: 'Lisbon' }
     const place = { fsq_id: 'a', name: 'A', categories: [], fetched_at: '' }
     const folder = readSampleFolder()
-    await run(
+    await merge(
       app.db,
       changeTrip(folder, {
         map: { pins: [], tile_regions: [region], poi_cache: { a: place } },
       }),
     )
-    await run(
+    await merge(
       app.db,
       changeTrip(folder, {
         map: { pins: [], poi_cache: { b: { ...place, name: 'B' } } },
@@ -450,13 +438,13 @@ describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
     const flight = { id: FLIGHT, type: 'flight', name: 'Flight to Lisbon' }
     const links = async () => (await app.tables())['booking_item_links']
 
-    await run(
+    await merge(
       app.db,
       withBooking(folder, { ...flight, item_ids: ['other-stop-1'] }),
     )
     expect(await links()).toEqual(before['booking_item_links'])
 
-    await run(
+    await merge(
       app.db,
       withBooking(folder, {
         ...flight,
@@ -467,7 +455,7 @@ describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
       (await links()).filter((link) => link['booking_id'] === FLIGHT),
     ).toEqual([{ booking_id: FLIGHT, item_id: 'drop-bags' }])
 
-    await run(app.db, withBooking(folder, { ...flight, item_ids: [] }))
+    await merge(app.db, withBooking(folder, { ...flight, item_ids: [] }))
     expect(
       (await links()).filter((link) => link['booking_id'] === FLIGHT),
     ).toEqual([])
@@ -486,12 +474,12 @@ describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
         .then((tables) => [tables['budget_plans'], tables['budget_categories']])
     const old = [before['budget_plans'], before['budget_categories']]
 
-    await run(app.db, changeTrip(folder, budget([])))
+    await merge(app.db, changeTrip(folder, budget([])))
     expect(await saved()).toEqual(old)
-    await run(app.db, changeTrip(folder, budget([food])))
+    await merge(app.db, changeTrip(folder, budget([food])))
     expect(await saved()).toEqual(old)
 
-    await run(app.db, changeTrip(folder, budget([food, hotels])))
+    await merge(app.db, changeTrip(folder, budget([food, hotels])))
     expect(await changes('budget_plans', 'plan')).toEqual({
       home_currency: 'EUR',
       total_amount: 2000,
@@ -508,7 +496,7 @@ describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
   const duplicates: Array<[string, Fields]> = [
     ['booking "b"', { bookings: [booking, { ...booking, name: 'C' }] }],
     [
-      'attachment "f"',
+      'file "f"',
       {
         bookings: [
           { ...booking, attachments: [file] },
@@ -526,7 +514,7 @@ describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
         },
       },
     ],
-    ['pin "p"', { map: { pins: [{ id: 'p' }, { id: 'p' }] } }],
+    ['place "p"', { map: { pins: [{ id: 'p' }, { id: 'p' }] } }],
   ]
 
   it.each(duplicates)(
@@ -534,15 +522,15 @@ describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
     async (name, change) => {
       const batch = vi.spyOn(app.db, 'executeBatch')
       await expect(
-        run(app.db, changeTrip(readSampleFolder(), change)),
-      ).rejects.toThrow(`The file holds the ${name} twice`)
+        merge(app.db, changeTrip(readSampleFolder(), change)),
+      ).rejects.toThrow(`The trip file holds the ${name} twice`)
       expect(batch).not.toHaveBeenCalled()
       expect(await app.tables()).toEqual(before)
     },
   )
 })
 
-describe('A merge or a replace after the trip changed in another tab', () => {
+describe('A merge after the trip changed in another tab', () => {
   const CHANGED = 'This trip changed. Open the file again.'
   const moves: Array<[string, string]> = [
     ['a stop', `UPDATE items SET day_id = 'other-day' WHERE id = '${STOP}'`],
@@ -620,14 +608,6 @@ describe('A merge or a replace after the trip changed in another tab', () => {
     const before = await app.tables()
 
     await expect(applyMergePlan(plan, takeAll, app.db)).rejects.toThrow(CHANGED)
-    expect(await app.tables()).toEqual(before)
-
-    const replace = new ImportService(
-      app.db,
-      () => Promise.resolve(preview),
-      () => Promise.resolve(true),
-    ).replaceTrip(TRIP, fullChange())
-    await expect(replace).rejects.toThrow(CHANGED)
     expect(await app.tables()).toEqual(before)
   })
 

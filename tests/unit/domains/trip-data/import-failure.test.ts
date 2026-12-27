@@ -93,7 +93,7 @@ describe('a failed import', () => {
 
     expect(alert().text()).toContain('Tabiki cannot import your trip.')
     expect(alert().text()).toContain(
-      'Duplicate item ID across days: arrive-lisbon',
+      'Two stops have the same id: Arrive in Lisbon on EX101 (2027-05-10)',
     )
   })
 
@@ -117,7 +117,8 @@ describe('a failed import', () => {
     const { router, press, submit, alert } = await mountFlow({ executeBatch })
     await submit(sample())
     await press('Import')
-    expect(alert().text()).toContain('disk full')
+    expect(alert().text()).toContain('Tabiki could not import the trip.')
+    expect(alert().text()).not.toContain('disk full')
 
     await press('Import')
 
@@ -143,7 +144,8 @@ describe('a failed import', () => {
     await submit(sample())
     await press('Import')
     await applyMerge()
-    expect(alert().text()).toContain('disk full')
+    expect(alert().text()).toContain('Tabiki could not save the trip.')
+    expect(alert().text()).not.toContain('disk full')
 
     await applyMerge()
 

@@ -1,8 +1,7 @@
 <template>
   <div class="space-y-4">
     <div v-if="days.length === 0" class="empty-state">
-      <FieldIcon name="add" /> Add days in the previous step to start adding
-      items.
+      <FieldIcon name="add" /> Add days first. Then add your stops.
     </div>
 
     <!-- Day sections -->
@@ -17,7 +16,7 @@
         <span class="day-badge">Day {{ dayIndex + 1 }}</span>
         <span class="day-title">{{ day.title || `Day ${dayIndex + 1}` }}</span>
         <span class="day-item-count"
-          >{{ day.items.length }} item{{
+          >{{ day.items.length }} stop{{
             day.items.length !== 1 ? 's' : ''
           }}</span
         >
@@ -53,7 +52,7 @@
                 ></span
               >
               <span v-if="item.cost" class="item-cost"
-                >{{ item.cost.currency }} {{ item.cost.amount }}</span
+                >{{ item.cost.currency }} {{ costAmountText(item.cost) }}</span
               >
               <button
                 type="button"
@@ -84,13 +83,13 @@
                 v-model="newItem.name"
                 type="text"
                 class="form-input"
-                placeholder="e.g. Senso-ji Temple Visit"
+                placeholder="for example Belém Tower"
               />
             </div>
 
             <!-- Type -->
             <div>
-              <label class="form-label">Type</label>
+              <label class="form-label">Kind of stop</label>
               <select v-model="newItem.type" class="form-input">
                 <option v-for="t in ITEM_TYPES" :key="t" :value="t">
                   {{ t }}
@@ -100,12 +99,12 @@
 
             <!-- Category -->
             <div>
-              <label class="form-label">Category</label>
+              <label class="form-label">Theme</label>
               <input
                 v-model="newItem.category"
                 type="text"
                 class="form-input"
-                placeholder="e.g. sightseeing"
+                placeholder="for example sightseeing"
                 list="categories-list"
               />
               <datalist id="categories-list">
@@ -119,7 +118,7 @@
 
             <!-- Time start -->
             <div>
-              <label class="form-label">Start Time</label>
+              <label class="form-label">Start</label>
               <input
                 v-model="newItem.time_start"
                 type="time"
@@ -130,7 +129,7 @@
 
             <!-- Time end -->
             <div>
-              <label class="form-label">End Time</label>
+              <label class="form-label">End</label>
               <input
                 v-model="newItem.time_end"
                 type="time"
@@ -141,24 +140,24 @@
 
             <!-- Duration (auto-calc, readonly) -->
             <div>
-              <label class="form-label">Duration (min)</label>
+              <label class="form-label">How long, in minutes</label>
               <input
                 type="number"
                 class="form-input"
                 :value="newItem.duration ?? ''"
                 readonly
-                placeholder="Auto-calculated"
+                placeholder="Tabiki works it out"
               />
             </div>
 
             <!-- Location name -->
             <div>
-              <label class="form-label">Location</label>
+              <label class="form-label">Place</label>
               <input
                 v-model="newItemLocation"
                 type="text"
                 class="form-input"
-                placeholder="Location name"
+                placeholder="Name of the place"
               />
             </div>
 
@@ -169,21 +168,27 @@
                 v-model="newItemAddress"
                 type="text"
                 class="form-input"
-                placeholder="Street address (optional)"
+                placeholder="Street and number (optional)"
               />
             </div>
 
             <!-- Cost amount -->
             <div>
-              <label class="form-label">Cost</label>
+              <label class="form-label">Price</label>
               <input
                 v-model.number="newItemCostAmount"
                 type="number"
+                inputmode="decimal"
                 class="form-input"
                 placeholder="0.00"
                 min="0"
-                step="0.01"
+                :step="costStep(newItemCostCurrency)"
+                aria-label="Price"
+                :aria-invalid="costError !== null"
               />
+              <p v-if="costError" class="cost-error" role="alert">
+                {{ costError }}
+              </p>
             </div>
 
             <!-- Cost currency -->
@@ -211,7 +216,7 @@
                 class="booked-checkbox"
               />
               <label for="item-booked" class="form-label mb-0 cursor-pointer"
-                >Already booked</label
+                >Booked</label
               >
             </div>
           </div>
@@ -223,10 +228,10 @@
             <button
               type="button"
               class="btn-primary"
-              :disabled="!newItem.name.trim()"
+              :disabled="!newItem.name.trim() || costError !== null"
               @click="confirmAddItem(dayIndex)"
             >
-              <FieldIcon name="check" /> Save item
+              <FieldIcon name="check" /> Save stop
             </button>
           </div>
         </div>
@@ -238,7 +243,7 @@
           class="add-item-btn"
           @click="startAddingItem(dayIndex)"
         >
-          <FieldIcon name="add" /> Add item
+          <FieldIcon name="add" /> Add stop
         </button>
       </div>
     </div>
@@ -255,6 +260,13 @@ import {
 } from '../../../lib/trkip-format'
 import type { ItemType } from '../../../lib/trkip-format'
 import type { FormItem } from '../composables/use-form-builder'
+import { toCurrencyCode } from '@/shared/currency-options'
+import {
+  costAmountText,
+  costStep,
+  decimalsAdvice,
+  toMinorUnits,
+} from '@/shared/stop-cost'
 
 interface DayForm {
   title: string
@@ -275,7 +287,8 @@ const emit = defineEmits<{
 
 const expandedDays = ref<Set<number>>(new Set([0]))
 const addingItemForDay = ref<number | null>(null)
-const newItemNameRef = ref<HTMLInputElement | null>(null)
+// Vue gives a list, because the field is inside the loop over the days.
+const newItemNameRef = ref<HTMLInputElement[]>([])
 
 const prefersReducedMotion = window.matchMedia(
   '(prefers-reduced-motion: reduce)',
@@ -303,6 +316,20 @@ const newItemAddress = ref('')
 const newItemCostAmount = ref<number | null>(null)
 const newItemCostCurrency = ref('USD')
 
+const newItemCost = computed(() => {
+  // An empty number field gives "" and not null.
+  const amount = Number(newItemCostAmount.value ?? 0)
+  const currency = toCurrencyCode(newItemCostCurrency.value) || 'USD'
+  return amount > 0
+    ? { amount: toMinorUnits(amount, currency), currency }
+    : null
+})
+const costError = computed(() =>
+  newItemCost.value?.amount === null
+    ? decimalsAdvice(newItemCost.value.currency)
+    : null,
+)
+
 function toggleDay(index: number): void {
   const next = new Set(expandedDays.value)
   if (next.has(index)) {
@@ -320,7 +347,7 @@ function startAddingItem(dayIndex: number): void {
   newItemCostAmount.value = null
   newItemCostCurrency.value = 'USD'
   addingItemForDay.value = dayIndex
-  void nextTick(() => newItemNameRef.value?.focus())
+  void nextTick(() => newItemNameRef.value[0]?.focus())
 }
 
 function cancelAddItem(): void {
@@ -341,7 +368,7 @@ function recalcDuration(): void {
 }
 
 function confirmAddItem(dayIndex: number): void {
-  if (!newItem.value.name.trim()) return
+  if (!newItem.value.name.trim() || costError.value) return
 
   const location = newItemLocation.value.trim()
     ? {
@@ -352,13 +379,8 @@ function confirmAddItem(dayIndex: number): void {
       }
     : null
 
-  const cost =
-    newItemCostAmount.value !== null && newItemCostAmount.value > 0
-      ? {
-          amount: newItemCostAmount.value,
-          currency: newItemCostCurrency.value.trim() || 'USD',
-        }
-      : null
+  const amount = newItemCost.value?.amount
+  const cost = amount ? { amount, currency: newItemCost.value.currency } : null
 
   const item: Omit<FormItem, 'id'> = {
     ...newItem.value,
@@ -395,6 +417,13 @@ function confirmAddItem(dayIndex: number): void {
   transition:
     border-color var(--motion-feedback),
     box-shadow var(--motion-feedback);
+}
+
+.cost-error {
+  margin-top: var(--space-1);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-accent-danger);
 }
 
 .form-input:focus {

@@ -374,7 +374,7 @@ describe('A change of the dates of a trip', () => {
       const result = await importService(target.db).importTrip(new Map(files))
       expect(result.status).toBe('success')
       expect(result.warnings.map((warning) => warning.message)).toContain(
-        `Two days have the date ${may(15)}`,
+        `Two days have the date ${may(15)}.`,
       )
       const copy = await target.tables()
       expect(copy['days']).toHaveLength(10)

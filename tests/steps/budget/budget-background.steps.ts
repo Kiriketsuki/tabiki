@@ -55,15 +55,16 @@ Given(
     const rate = Number(rateStr)
     const db = (this as unknown as BudgetWorld).db
     const now = new Date().toISOString()
-    // Store forward rate (e.g. SGD→JPY = 110)
-    await db.execute(
-      `INSERT INTO exchange_rate_cache (base_currency, target_currency, rate, fetched_at) VALUES (?, ?, ?, ?)`,
-      [base, target, rate, now],
-    )
-    // Store inverse rate so reverse conversions work (e.g. JPY→SGD = 1/110)
-    await db.execute(
-      `INSERT INTO exchange_rate_cache (base_currency, target_currency, rate, fetched_at) VALUES (?, ?, ?, ?)`,
-      [target, base, 1 / rate, now],
-    )
+    // The app saves the price of one euro. With one euro at one unit of the first
+    // currency, the second one costs exactly the rate of the scenario.
+    for (const [currency, price] of [
+      [base, 1],
+      [target, rate],
+    ]) {
+      await db.execute(
+        `INSERT INTO exchange_rate_cache (base_currency, target_currency, rate, fetched_at) VALUES (?, ?, ?, ?)`,
+        ['EUR', currency, price, now],
+      )
+    }
   },
 )

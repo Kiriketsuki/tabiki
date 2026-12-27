@@ -34,17 +34,17 @@ describe('MergeView with every stop of a day off', () => {
     await ownStop().trigger('click')
     expect(wrapper.text()).toContain(MESSAGE)
 
-    await wrapper.find('[aria-label="Next conflict"]').trigger('click')
+    await wrapper.find('[aria-label="Next day"]').trigger('click')
     expect(wrapper.text()).not.toContain(MESSAGE)
 
-    await press('Apply Merge')
+    await press('Save this trip')
     expect(wrapper.emitted('apply')).toBeUndefined()
-    expect(wrapper.text()).toContain('Conflict 1 of 2')
+    expect(wrapper.text()).toContain('Day 1 of 2 to compare')
     expect(wrapper.text()).toContain(MESSAGE)
 
     await ownStop().trigger('click')
     expect(wrapper.text()).not.toContain(MESSAGE)
-    await press('Apply Merge')
+    await press('Save this trip')
     expect(wrapper.emitted('apply')).toHaveLength(1)
   })
 })

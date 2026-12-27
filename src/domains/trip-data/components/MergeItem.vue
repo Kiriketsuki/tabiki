@@ -63,7 +63,7 @@ function typeBg(type: string): string {
             ? 'var(--color-accent-info)'
             : 'var(--color-accent-decorative)',
       }"
-      :aria-label="props.side === 'yours' ? 'Your item' : 'Incoming item'"
+      :aria-label="props.side === 'yours' ? 'Your stop' : 'Stop from the file'"
     />
 
     <!-- Content -->
@@ -75,6 +75,22 @@ function typeBg(type: string): string {
         {{ props.item.name }}
       </div>
       <div class="mt-0.5 flex flex-wrap items-center gap-[var(--space-2)]">
+        <!-- Side label tag -->
+        <span
+          class="shrink-0 rounded-[var(--radius-full)] px-[var(--space-2)] py-px text-[length:var(--text-xs)] font-medium"
+          :style="{
+            background:
+              props.side === 'yours'
+                ? 'color-mix(in oklch, var(--color-accent-info) 15%, transparent)'
+                : 'color-mix(in oklch, var(--color-accent-decorative) 15%, transparent)',
+            color:
+              props.side === 'yours'
+                ? 'var(--color-accent-info)'
+                : 'var(--color-accent-decorative)',
+          }"
+        >
+          {{ props.side === 'yours' ? 'yours' : 'from the file' }}
+        </span>
         <span
           v-if="props.item.time_start"
           class="text-[length:var(--text-xs)] text-[var(--color-ink-dim)]"
@@ -88,7 +104,7 @@ function typeBg(type: string): string {
           class="text-[length:var(--text-xs)] text-[var(--color-ink-dim)]"
           :style="{ fontFamily: 'var(--font-mono)' }"
         >
-          {{ props.item.duration }}min
+          {{ props.item.duration }} min
         </span>
         <span
           class="rounded-[var(--radius-full)] bg-[color-mix(in_oklch,var(--color-accent-decorative)_15%,transparent)] px-[var(--space-2)] py-px text-[length:var(--text-xs)] text-[var(--color-accent-decorative)] capitalize"
@@ -104,23 +120,6 @@ function typeBg(type: string): string {
       </div>
     </div>
 
-    <!-- Side label tag -->
-    <span
-      class="shrink-0 rounded-[var(--radius-full)] px-[var(--space-2)] py-px text-[length:var(--text-xs)] font-medium"
-      :style="{
-        background:
-          props.side === 'yours'
-            ? 'color-mix(in oklch, var(--color-accent-info) 15%, transparent)'
-            : 'color-mix(in oklch, var(--color-accent-decorative) 15%, transparent)',
-        color:
-          props.side === 'yours'
-            ? 'var(--color-accent-info)'
-            : 'var(--color-accent-decorative)',
-      }"
-    >
-      {{ props.side === 'yours' ? 'yours' : 'incoming' }}
-    </span>
-
     <!-- Toggle switch -->
     <button
       class="shrink-0 flex h-5 w-9 items-center rounded-full border border-edge transition-colors duration-(--motion-panel)"
@@ -129,7 +128,7 @@ function typeBg(type: string): string {
           ? 'var(--color-accent-primary)'
           : 'var(--color-border)',
       }"
-      :aria-label="props.kept ? 'Keep item' : 'Discard item'"
+      :aria-label="props.kept ? 'Keep this stop' : 'Leave this stop out'"
       tabindex="-1"
       @click.stop="emit('toggle')"
     >

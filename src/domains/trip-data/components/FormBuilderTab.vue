@@ -5,11 +5,7 @@
       <!-- Wizard panel -->
       <div class="wizard-panel">
         <!-- Compact pill stepper -->
-        <div
-          class="pill-stepper"
-          role="tablist"
-          aria-label="Import wizard steps"
-        >
+        <div class="pill-stepper" role="tablist" aria-label="Steps">
           <template v-for="(step, index) in WIZARD_STEPS" :key="step">
             <button
               type="button"
@@ -104,11 +100,11 @@
         :class="{ 'preview-panel--mobile-open': mobilePreviewOpen }"
       >
         <div class="preview-header">
-          <span class="preview-title">Live .trkip Preview</span>
+          <span class="preview-title">Trip file</span>
           <button
             type="button"
             class="preview-collapse-btn"
-            aria-label="Hide preview"
+            aria-label="Hide the trip file"
             @click="mobilePreviewOpen = false"
           >
             <FieldIcon name="close" />
@@ -133,7 +129,7 @@
             </div>
           </template>
           <div v-else class="preview-empty">
-            Fill in trip details to see the .trkip preview.
+            Fill in the trip to see its file.
           </div>
         </div>
       </div>
@@ -145,7 +141,7 @@
       class="mobile-preview-toggle"
       @click="mobilePreviewOpen = !mobilePreviewOpen"
     >
-      <span>{{ mobilePreviewOpen ? 'Hide' : 'Show' }} .trkip Preview</span>
+      <span>{{ mobilePreviewOpen ? 'Hide' : 'Show' }} the trip file</span>
       <span
         class="toggle-icon"
         :class="{ 'toggle-icon--open': mobilePreviewOpen }"
@@ -190,8 +186,8 @@ const {
 const STEP_LABELS: Record<WizardStep, string> = {
   trip: 'Trip',
   days: 'Days',
-  items: 'Items',
-  review: 'Review',
+  items: 'Stops',
+  review: 'Check',
 }
 
 const stepOrder = WIZARD_STEPS

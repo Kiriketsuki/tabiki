@@ -210,6 +210,8 @@ describe('shared copy of a trip with a marker in each column', () => {
         "copy.days[].trip",
         "copy.days[].type",
         "copy.trip.body",
+        "copy.trip.bookings[].budget.category",
+        "copy.trip.bookings[].budget.excluded",
         "copy.trip.bookings[].confirmation_code",
         "copy.trip.bookings[].cost_amount",
         "copy.trip.bookings[].cost_currency",
@@ -292,6 +294,8 @@ describe('shared copy of the Portugal sample trip', () => {
       UPDATE items SET extra_fields = '{"skipped":true,"fixed":true,"notes":"Stop note"}'
         WHERE id = 'metro-to-hotel';
       UPDATE bookings SET confirmation_code = ' ' WHERE id = 'sample-hotel-porto';
+      INSERT OR REPLACE INTO booking_budget_overrides
+        SELECT id, 1, 'misc', '' FROM bookings;
     `)
     trip = (await new TripRepository(db).findWithEverything('portugal-sample'))!
   })
@@ -364,7 +368,11 @@ describe('shared copy of the Portugal sample trip', () => {
     expect(shared.home_currency).toBe('SGD')
     expect(shared.budget?.total_amount).toBe(2500)
     expect(shared.bookings?.[0].cost_amount).toBe(240)
-    expect(days[0].items[1].cost).toEqual({ amount: 2, currency: 'EUR' })
+    expect(shared.bookings?.[0].budget).toEqual({
+      excluded: true,
+      category: 'misc',
+    })
+    expect(days[0].items[1].cost).toEqual({ amount: 200, currency: 'EUR' })
   })
 
   it('holds the notes of the trip, the days and the stops only with the switch', () => {

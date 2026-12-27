@@ -178,7 +178,7 @@ test('deletes one trip, returns to the list and imports it again', async ({
   expect(kept.preferences.sheetDetentByTrip).toEqual({ second: 'full' })
   expect(kept.preferences.onboardingDismissedTrips).toEqual({ second: true })
   await page.goto('/import')
-  await page.getByRole('button', { name: /^upload$/i }).tap()
+  await page.getByRole('button', { name: /^file$/i }).tap()
   await page.locator('input[type=file]').setInputFiles({
     name: 'sample.zip',
     mimeType: 'application/zip',

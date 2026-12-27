@@ -2,6 +2,8 @@
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed } from 'vue'
 import type { Day } from '@/lib/trkip-format'
+import { toCurrencyCode } from '@/shared/currency-options'
+import { costAmountText } from '@/shared/stop-cost'
 
 interface Props {
   day: Day
@@ -32,14 +34,17 @@ const totalCost = computed(() => {
   const byCurrency = new Map<string, number>()
   for (const item of items) {
     if (item.cost) {
-      const cur = item.cost.currency
+      const cur = toCurrencyCode(item.cost.currency)
       byCurrency.set(cur, (byCurrency.get(cur) ?? 0) + item.cost.amount)
     }
   }
   if (byCurrency.size === 0) return null
 
   return Array.from(byCurrency.entries())
-    .map(([currency, amount]) => `${currency} ${amount.toFixed(2)}`)
+    .map(
+      ([currency, amount]) =>
+        `${currency} ${costAmountText({ amount, currency })}`,
+    )
     .join(' + ')
 })
 </script>
@@ -51,7 +56,7 @@ const totalCost = computed(() => {
       border: `1px solid ${hasWarnings ? 'var(--color-accent-danger)' : 'var(--color-border)'}`,
     }"
     role="button"
-    :aria-label="`Expand ${title}`"
+    :aria-label="`Open ${title}`"
     tabindex="0"
     @click="emit('expand')"
     @keydown.enter="emit('expand')"
@@ -73,7 +78,7 @@ const totalCost = computed(() => {
         <span
           class="rounded-[var(--radius-full)] bg-[color-mix(in_oklch,var(--color-accent-primary)_15%,transparent)] px-[var(--space-2)] py-px text-[length:var(--text-xs)] text-[var(--color-accent-primary)]"
         >
-          {{ itemCount }} item{{ itemCount === 1 ? '' : 's' }}
+          {{ itemCount }} stop{{ itemCount === 1 ? '' : 's' }}
         </span>
         <span v-if="totalCost" class="text-[length:var(--text-xs)]">{{
           totalCost
