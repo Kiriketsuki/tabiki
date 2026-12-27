@@ -57,6 +57,7 @@ let stopTheme: (() => void) | undefined
 function releaseMap() {
   generation++
   showingPaper.value = false
+  showsTrip = false
   mapCore.detachMap()
   stopTheme?.()
   stopTheme = undefined
@@ -80,16 +81,26 @@ async function ensurePmtilesProtocol(
   protocolState[PMTILES_PROTOCOL_KEY] = true
 }
 
+/** False until the map shows the trip. A flight makes sense only after that. */
+let showsTrip = false
+
 function fitToStops(): void {
-  mapCore.fitToCoordinates(props.fitCoordinates, {
-    coveredCorner: props.coveredCorner,
-  })
+  const isShown = mapCore.fitToCoordinates(
+    props.fitCoordinates,
+    { coveredCorner: props.coveredCorner, atOnce: !showsTrip },
+    mapInstance,
+  )
+  showsTrip ||= isShown
 }
 
-function maybeFitMap(): void {
-  if (!mapInstance) return
-  if (mapCore.restoreViewport(props.tripKey ?? null)) return
-  fitToStops()
+/**
+ * Call this right after the map exists. The style loads later, so the map then
+ * asks for no tile of its start position on the other side of the world.
+ */
+function showTripAtOnce(map: MapLibreMap, hasViewport: boolean): void {
+  mapCore.setBottomInset(props.bottomInsetPx, map)
+  if (hasViewport) showsTrip = true
+  else fitToStops()
 }
 
 async function mountMap(
@@ -127,6 +138,7 @@ async function mountMap(
     showingPaper.value = paper
     emit('paper', paper)
 
+    const start = viewport ?? mapCore.getSavedViewport(props.tripKey ?? null)
     mapInstance = new maplibre.Map({
       container: containerRef.value,
       style:
@@ -144,12 +156,14 @@ async function mountMap(
               ],
             }
           : undefined),
-      center: viewport?.center ?? mapCore.defaults.center,
-      zoom: viewport?.zoom ?? mapCore.defaults.zoom,
-      bearing: viewport?.bearing ?? 0,
-      pitch: viewport?.pitch ?? 0,
+      center: start?.center ?? mapCore.defaults.center,
+      zoom: start?.zoom ?? mapCore.defaults.zoom,
+      bearing: start?.bearing ?? 0,
+      pitch: start?.pitch ?? 0,
       attributionControl: paper ? false : { compact: false },
     })
+
+    showTripAtOnce(mapInstance, start !== null)
 
     if (!paper && !saved) {
       mapInstance.setStyle(mapCore.styleUrl, {
@@ -165,7 +179,6 @@ async function mountMap(
       local?.bind(mapInstance)
       mapCore.attachMap(mapInstance)
       mapCore.setBottomInset(props.bottomInsetPx)
-      if (!viewport) maybeFitMap()
       emit('ready', mapInstance)
     })
 
@@ -250,7 +263,10 @@ watch(
   },
 )
 
-watch(() => props.bottomInsetPx, mapCore.setBottomInset)
+watch(
+  () => props.bottomInsetPx,
+  (insetPx) => mapCore.setBottomInset(insetPx),
+)
 
 onUnmounted(() => {
   resizeObserver?.disconnect()

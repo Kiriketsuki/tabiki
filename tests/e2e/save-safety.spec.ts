@@ -1,9 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import {
-  importSample,
-  openWhenFree,
-  stubNetwork,
-} from '@test/helpers/real-database'
+import { importSample, stubNetwork } from '@test/helpers/real-database'
 
 // These tests use the real database. They must not set window.__e2e_db__.
 
@@ -87,7 +83,7 @@ function reloadAtWrite(target: number): void {
 async function expectTripOnTwoLoads(page: Page): Promise<void> {
   // The first load can repair the database. The second load proves the result.
   for (const load of ['first', 'second']) {
-    await openWhenFree(page, '/')
+    await page.goto('/')
     await expect(
       page.getByText(TRIP_NAME).first(),
       `the trip on the ${load} load`,

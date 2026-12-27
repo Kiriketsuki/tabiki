@@ -143,7 +143,6 @@ vi.mock('@/domains/map/stores/use-map-core', () => ({
     setActiveTripKey: vi.fn(),
     setBooting: vi.fn(),
     setError: vi.fn(),
-    restoreViewport: vi.fn().mockReturnValue(false),
     fitToCoordinates: vi.fn(),
     handleMoveEnd: vi.fn(),
     setInsets: vi.fn(),

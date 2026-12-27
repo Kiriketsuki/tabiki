@@ -1,5 +1,20 @@
 import { defineConfig, devices } from '@playwright/test'
 
+/**
+ * The main walk of a traveller and the saves. Firefox runs these for each pull
+ * request, and the complete suite each night (FIREFOX_ALL).
+ */
+const FIREFOX_WALK = [
+  'import-on-a-phone',
+  'edit-stop-place',
+  'close-during-save',
+  'save-safety',
+  'reload-while-loading',
+  'app-copy',
+  'today-screen',
+  'backup-dialog',
+].map((name) => `**/${name}.spec.ts`)
+
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: true,
@@ -16,6 +31,20 @@ export default defineConfig({
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      // A large phone with Firefox.
+      name: 'firefox',
+      ...(process.env.FIREFOX_ALL ? {} : { testMatch: FIREFOX_WALK }),
+      timeout: 60_000,
+      use: {
+        browserName: 'firefox',
+        viewport: { width: 565, height: 1030 },
+        hasTouch: true,
+        // A headless Firefox has no WebGL on GitHub, so the map needs a screen.
+        headless: !process.env.CI,
+        launchOptions: { firefoxUserPrefs: { 'webgl.force-enabled': true } },
+      },
     },
   ],
   webServer: {
