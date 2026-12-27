@@ -113,6 +113,12 @@ Then(
 Then(
   'the page shows the reason {string}',
   async function (this: ImportWorld, reason: string) {
-    await expect(this.page.getByRole('alert')).toContainText(reason)
+    await expect(this.page.getByText(reason)).toBeVisible()
   },
 )
+
+Then('the Import button is off', async function (this: ImportWorld) {
+  await expect(
+    this.page.getByRole('button', { name: 'Import', exact: true }),
+  ).toBeDisabled()
+})

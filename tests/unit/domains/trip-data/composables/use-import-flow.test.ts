@@ -324,3 +324,50 @@ describe('useImportFlow — warnings of the import', () => {
     ])
   })
 })
+
+describe('useImportFlow - errors that stop the import', () => {
+  const folderWith = (trip: string, dates: string[]) => ({
+    data: {
+      ...VALID_FOLDER,
+      days: dates.map((date, index) => ({
+        type: 'day',
+        format_version: '1.0',
+        trip,
+        date,
+        day_number: index + 1,
+        items: [],
+        body: '',
+      })),
+    },
+    validation: { errors: [], warnings: [] },
+  })
+  const errors = (flow: ReturnType<typeof useImportFlow>) =>
+    flow.validationResult.value?.errors.map((error) => error.message)
+
+  it('shows them and keeps the import off', () => {
+    mockParseFolder.mockReturnValue(folderWith('other-trip', ['2026-04-01']))
+    const flow = useImportFlow()
+
+    flow.setInputData(SAMPLE_INPUT)
+
+    expect(errors(flow)).toEqual([
+      'The day 2026-04-01 belongs to another trip.',
+    ])
+    expect(flow.canAdvance.value).toBe(false)
+  })
+
+  it('refuses two days on one date when the trip is saved already', async () => {
+    mockParseFolder.mockReturnValue(
+      folderWith('tokyo-trip', ['2026-04-01', '2026-04-01']),
+    )
+    const flow = useImportFlow()
+    flow.setInputData(SAMPLE_INPUT)
+    expect(flow.canAdvance.value).toBe(true)
+
+    await flow.checkAgainstSaved(() => Promise.resolve(true))
+
+    expect(errors(flow)).toEqual(['Two days have the date 2026-04-01.'])
+    expect(flow.validationResult.value?.warnings).toEqual([])
+    expect(flow.canAdvance.value).toBe(false)
+  })
+})

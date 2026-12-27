@@ -35,5 +35,5 @@ Feature: Import a trip with unusual stop names
   Scenario: A trip that fails the check on import
     Given a zip of the sample trip where day 2 belongs to the trip "other-trip"
     When I upload the zip on the import page
-    And I import the previewed trip
     Then the page shows the reason 'The day 2027-05-11 belongs to another trip.'
+    And the Import button is off

@@ -4,6 +4,7 @@ import type { ImportFileError } from '@/domains/trip-data/types/import-types'
 import { parseFolder } from '@/lib/trkip-format'
 import { explainTripFiles } from '@/domains/trip-data/services/trip-file-words'
 import { validateForImport } from '@/domains/trip-data/validators/import-validator'
+import { logger } from '@/shared/logger'
 
 export function useImportFlow() {
   // ---------------------------------------------------------------------------
@@ -16,6 +17,9 @@ export function useImportFlow() {
   const validationResult = ref<ValidationResult | null>(null)
   const parseErrors = ref<ImportFileError[]>([])
   const stepCount = ref<2 | 3>(2)
+  // The import refuses this trip, so the button stays off.
+  const blocked = ref(false)
+  let parserReport: ValidationResult = { errors: [], warnings: [] }
 
   // ---------------------------------------------------------------------------
   // Computed
@@ -23,7 +27,7 @@ export function useImportFlow() {
 
   const canAdvance = computed<boolean>(() => {
     if (step.value === 1) return parsedFolder.value !== null
-    if (step.value === 2) return parsedFolder.value !== null
+    if (step.value === 2) return parsedFolder.value !== null && !blocked.value
     return false
   })
 
@@ -60,23 +64,56 @@ export function useImportFlow() {
       return
     }
 
-    // The preview is the last screen before the import, so it also shows what
-    // the import leaves out.
-    const { warnings } = result.validation
-    const known = new Set(warnings.map((warning) => warning.code))
-    validationResult.value = {
-      ...result.validation,
-      warnings: [
-        ...warnings,
-        ...validateForImport(result.data, { isNewTrip: true }).warnings.filter(
-          (warning) => !known.has(warning.code),
-        ),
-      ],
-    }
+    parserReport = result.validation
+    showImportRules(result.data, true)
 
     parsedFolder.value = result.data
     parseErrors.value = []
     step.value = 2
+  }
+
+  /**
+   * The check step is the last screen before the import, so it shows the rules
+   * of the import: what stops it and what it leaves out. The parser can report
+   * the same thing as a warning. One message is enough.
+   */
+  function showImportRules(folder: TripFolder, isNewTrip: boolean): void {
+    const rules = validateForImport(folder, { isNewTrip })
+    const known = new Set(parserReport.errors.map((error) => error.message))
+    const stopping = new Set<string>(rules.errors.map((error) => error.code))
+    const warnings = parserReport.warnings.filter(
+      (warning) => !stopping.has(warning.code),
+    )
+    const warned = new Set(warnings.map((warning) => warning.code))
+    validationResult.value = {
+      errors: [
+        ...parserReport.errors,
+        ...rules.errors.filter((error) => !known.has(error.message)),
+      ],
+      warnings: [
+        ...warnings,
+        ...rules.warnings.filter((warning) => !warned.has(warning.code)),
+      ],
+    }
+    blocked.value = rules.errors.length > 0
+  }
+
+  /** The import has stricter rules for a trip that is saved already. */
+  async function checkAgainstSaved(
+    existsBySlug: (slug: string) => Promise<boolean>,
+  ): Promise<void> {
+    const folder = parsedFolder.value
+    if (!folder) return
+    try {
+      const saved = await existsBySlug(folder.trip.slug)
+      // The person can choose other files while this runs.
+      if (saved && parsedFolder.value === folder) {
+        showImportRules(folder, false)
+      }
+    } catch (error) {
+      // The import reports a database fault itself.
+      logger.error('[import] could not look for a saved trip', error)
+    }
   }
 
   function clearErrors(): void {
@@ -90,6 +127,7 @@ export function useImportFlow() {
     validationResult.value = null
     parseErrors.value = []
     stepCount.value = 2
+    blocked.value = false
   }
 
   // ---------------------------------------------------------------------------
@@ -105,6 +143,7 @@ export function useImportFlow() {
     stepCount,
     canAdvance,
     setInputData,
+    checkAgainstSaved,
     processInput,
     clearErrors,
     reset,
