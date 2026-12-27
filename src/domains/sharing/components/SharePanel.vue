@@ -183,7 +183,7 @@ onMounted(load)
     </section>
 
     <section
-      v-if="canChange && askToReplace"
+      v-if="canChange && askToReplace && !isOver"
       class="share-panel__question"
       role="alert"
     >
