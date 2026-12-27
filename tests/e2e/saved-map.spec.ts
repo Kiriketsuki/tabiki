@@ -7,11 +7,11 @@ import vue from '@vitejs/plugin-vue'
 const tile =
   'GmB4AQoOdHJhbnNwb3J0YXRpb24ogCASEBICAAAYAiIICQDUFgqAQAASEBICAAEYAiIICQC0KQqAQAAaBG5hbWUiEwoRQ2Fsw6dhZGEgZG8gRHVxdWUiCgoIzp/OtM+Mz4IaZXgBChN0cmFuc3BvcnRhdGlvbl9uYW1lKIAgEhASAgAAGAIiCAkA1BYKgEAAEhASAgABGAIiCAkAtCkKgEAAGgRuYW1lIhMKEUNhbMOnYWRhIGRvIER1cXVlIgoKCM6fzrTPjM+C'
 
-test('draws the saved map, stop names and overview with the network off', async ({
+test('draws saved tiles offline and loads only missing detail online', async ({
   page,
   context,
 }) => {
-  test.setTimeout(60000)
+  test.setTimeout(100000)
   const bundle = await build({
     configFile: false,
     plugins: [vue()],
@@ -31,13 +31,22 @@ test('draws the saved map, stop names and overview with the network off', async 
   })
   if (!Array.isArray(bundle)) throw new Error('Missing map bundle')
   const requests: string[] = []
-  await page.route('**/*', (route) => {
+  let serveDetail = false
+  const root = 'https://tiles.openfreemap.org/planet/20261220_080001_pt/'
+  // WebKit also routes local blob workers through a catch-all handler.
+  await page.route(/^https?:/, (route) => {
     if (route.request().isNavigationRequest())
       return route.fulfill({
         contentType: 'text/html',
         body: '<div id="app"></div>',
       })
     requests.push(route.request().url())
+    if (serveDetail && route.request().url().startsWith(root)) {
+      return route.fulfill({
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        body: Buffer.from(tile, 'base64'),
+      })
+    }
     return route.abort()
   })
   await page.goto('https://app.example/')
@@ -52,7 +61,7 @@ test('draws the saved map, stop names and overview with the network off', async 
   expect(await page.evaluate(`fixture.seed('${tile}')`)).toBe(5)
   await context.setOffline(true)
   await page.evaluate('fixture.start()')
-  await page.waitForFunction('fixture.ready()', undefined, { timeout: 10000 })
+  await page.waitForFunction('fixture.ready()', undefined, { timeout: 30000 })
   const view = (lng: number, lat: number, zoom: number) =>
     page.evaluate<
       Awaited<ReturnType<typeof import('./saved-map-fixture').view>>
@@ -78,5 +87,35 @@ test('draws the saved map, stop names and overview with the network off', async 
   expect(crossing.overview).toBe('visible')
   expect(crossing.roads).toBe(true)
   expect((await view(-9.1394, 38.7139, 16)).overview).toBe('none')
+  const edge = () => view(-9.09668, 38.7139, 14)
+  expect((await edge()).overview).toBe('visible')
+  expect(requests).toEqual([])
+  const keys = () =>
+    page.evaluate(async () => {
+      const names = await caches.keys()
+      const cache = await caches.open(names[0])
+      return (await cache.keys()).map((r) => r.url).sort()
+    })
+  const before = await keys()
+  serveDetail = true
+  await context.setOffline(false)
+  await page.waitForFunction(() => navigator.onLine)
+  const online = await edge()
+  expect(online.overview).toBe('none')
+  expect(online.names).toContain('Calçada do Duque')
+  expect(requests.length).toBeGreaterThan(0)
+  for (const request of requests) {
+    expect(request).toMatch(
+      /^https:\/\/tiles\.openfreemap\.org\/planet\/20261220_080001_pt\/14\/7778\/627[789]\.pbf$/,
+    )
+  }
+  expect(await keys()).toEqual(before)
+  requests.length = 0
+  serveDetail = false
+  expect((await view(-9.04, 38.7139, 14)).overview).toBe('visible')
+  expect(requests.length).toBeGreaterThan(0)
+  requests.length = 0
+  await context.setOffline(true)
+  expect((await edge()).overview).toBe('visible')
   expect(requests).toEqual([])
 })

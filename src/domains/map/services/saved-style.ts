@@ -5,6 +5,7 @@ import type {
 } from 'maplibre-gl'
 import font from '@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff2?url'
 import { readTile, type SavedMap } from './saved-map'
+import { validTile } from './tile-download'
 
 export const MAP_FONT = 'Tabiki Sans'
 const credit =
@@ -95,7 +96,7 @@ function layers(source: string): LayerSpecification[] {
 
 export function savedStyle(lib: typeof import('maplibre-gl'), map: SavedMap) {
   const protocol = 'tabiki-' + crypto.randomUUID()
-  const tiles = [protocol + '://tile/{z}/{x}/{y}']
+  const detailPrefix = protocol + '://detail/'
   const available = new Set(map.tiles)
   const overview = layers('overview')
   const detail = layers('detail')
@@ -104,13 +105,13 @@ export function savedStyle(lib: typeof import('maplibre-gl'), map: SavedMap) {
     sources: {
       overview: {
         type: 'vector',
-        tiles,
+        tiles: [protocol + '://overview/{z}/{x}/{y}'],
         maxzoom: map.overviewZoom,
         attribution: credit,
       },
       detail: {
         type: 'vector',
-        tiles,
+        tiles: [detailPrefix + '{z}/{x}/{y}'],
         maxzoom: map.maxZoom,
         attribution: credit,
       },
@@ -127,6 +128,7 @@ export function savedStyle(lib: typeof import('maplibre-gl'), map: SavedMap) {
   }
   let instance: MapLibreMap | undefined
   let showingDetail = false
+  const failed = new Set<string>()
   function update() {
     if (!instance) return
     const visible = instance.coveringTiles({
@@ -137,7 +139,9 @@ export function savedStyle(lib: typeof import('maplibre-gl'), map: SavedMap) {
       visible.length > 0 &&
       visible.every(
         ({ canonical: { z, x, y } }) =>
-          z > map.overviewZoom && available.has(`${z}/${x}/${y}`),
+          z > map.overviewZoom &&
+          (available.has(`${z}/${x}/${y}`) ||
+            (navigator.onLine && !failed.has(`${z}/${x}/${y}`))),
       )
     if (covered === showingDetail) return
     showingDetail = covered
@@ -154,23 +158,59 @@ export function savedStyle(lib: typeof import('maplibre-gl'), map: SavedMap) {
         covered ? 'visible' : 'none',
       )
   }
+  function reconnect() {
+    failed.clear()
+    instance?.refreshTiles('detail')
+    update()
+  }
   lib.addProtocol(protocol, async ({ url }, controller) => {
-    const key = url.slice((protocol + '://tile/').length)
+    const key = new URL(url).pathname.slice(1)
     const data = available.has(key)
       ? await readTile(map, key).catch(() => null)
       : null
     controller.signal.throwIfAborted()
-    if (!data && available.delete(key)) update()
-    return { data: data ?? new ArrayBuffer(0) }
+    if (data) return { data }
+    available.delete(key)
+    if (
+      url.startsWith(detailPrefix) &&
+      validTile(key) &&
+      navigator.onLine &&
+      !failed.has(key)
+    ) {
+      try {
+        const response = await fetch(
+          `https://tiles.openfreemap.org/planet/${map.version}/${key}.pbf`,
+          {
+            signal: controller.signal,
+            referrerPolicy: 'strict-origin',
+            credentials: 'omit',
+            cache: 'no-store',
+            redirect: 'error',
+          },
+        )
+        if (response.status === 204 || response.status === 404)
+          return { data: new ArrayBuffer(0) }
+        if (response.ok) return { data: await response.arrayBuffer() }
+      } catch {
+        controller.signal.throwIfAborted()
+      }
+      failed.add(key)
+    }
+    update()
+    return { data: new ArrayBuffer(0) }
   })
   return {
     style,
     bind(value: MapLibreMap) {
       instance = value
       value.on('move', update)
+      window.addEventListener('offline', update)
+      window.addEventListener('online', reconnect)
       update()
     },
     dispose() {
+      window.removeEventListener('offline', update)
+      window.removeEventListener('online', reconnect)
       instance?.off('move', update)
       instance = undefined
       lib.removeProtocol(protocol)
