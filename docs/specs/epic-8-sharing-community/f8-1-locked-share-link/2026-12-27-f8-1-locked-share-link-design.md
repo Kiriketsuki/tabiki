@@ -235,6 +235,7 @@ The app can be open in two windows, and each window can wait for a slow network.
 - After a changed switch, a copy that waits stays on the phone. The planner then taps again.
 - Each waiting publish holds the planner who tapped. Another sign-in never sends it. The screen names the address that must sign in, and the second planner can drop the publish.
 - The check for lines that look like a code reads the exact copy that goes out. If it finds a new line, the app sends nothing and shows the line.
+- A test day keeps the real plan outside the trip. If the test changed the plan, a tap on publish sends nothing, and the screen says why.
 - After another phone published, this phone claims nothing about the content. The screen says "Another phone published the last version."
 
 1. The app makes the shared copy and locks it with the next version number.

@@ -681,6 +681,7 @@ export function tableInMemory(makeTrip: (edit: number) => FullTrip): TripTable {
   let trip: FullTrip | null = null
   const reader: TripReader = {
     exists: () => Promise.resolve(trip !== null),
+    holdsTestPlan: () => Promise.resolve(false),
     read: () => Promise.resolve(trip),
   }
   return {
