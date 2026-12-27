@@ -79,6 +79,8 @@ export default defineConfig({
     },
     VitePWA({
       registerType: 'prompt',
+      // The startup check registers the worker and watches it for updates.
+      injectRegister: false,
       includeAssets: ['favicon.ico', 'source-sans-license.txt'],
       manifest: {
         name: 'Tabiki',
