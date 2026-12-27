@@ -42,8 +42,10 @@ test.describe('Map-first trip detail', () => {
       seededPage.getByRole('heading', { name: 'Tokyo Station' }),
     ).toBeVisible()
     await expect(seededPage.locator('[data-trip-map-surface]')).toBeVisible()
+    // The stop window is modal, so the page behind it has no role for a screen
+    // reader. The sheet itself is still there.
     await expect(
-      seededPage.getByRole('region', { name: 'Plan and bookings' }),
+      seededPage.locator('[aria-label="Plan and bookings"]'),
     ).toBeVisible()
   })
 })

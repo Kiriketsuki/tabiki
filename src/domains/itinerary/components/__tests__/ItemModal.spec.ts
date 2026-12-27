@@ -118,6 +118,18 @@ function mountModal(props: {
       dayId: props.dayId ?? null,
       days: props.days ?? defaultDays,
     },
+    // The real window renders in the page body after a tick. keyboard-stop.spec
+    // checks its role, name and focus in a browser.
+    global: {
+      stubs: {
+        Dialog: {
+          name: 'Dialog',
+          emits: ['close'],
+          template: '<div><slot /></div>',
+        },
+        DialogPanel: { template: '<div><slot /></div>' },
+      },
+    },
   })
 }
 
@@ -181,7 +193,8 @@ describe('ItemModal', () => {
     const item = makeItem()
     const wrapper = mountModal({ item, mode: 'view' })
 
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    // The window of Headless UI sends close for Escape.
+    wrapper.findComponent({ name: 'Dialog' }).vm.$emit('close')
     await wrapper.vm.$nextTick()
 
     expect(wrapper.emitted('close')).toHaveLength(1)
