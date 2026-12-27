@@ -77,23 +77,17 @@ const viewerUrl = computed(() =>
     ? point.value.viewer_url || buildMapillaryWebUrl(point.value.image_key)
     : '',
 )
-const title = computed(() => point.value?.image_key ?? 'Street-level imagery')
+const title = 'Street photo'
 const capturedLabel = computed(() =>
   point.value?.captured_at
     ? new Date(point.value.captured_at).toLocaleString()
-    : 'Capture time unavailable',
-)
-const coordinateLabel = computed(() =>
-  point.value
-    ? `${point.value.lat.toFixed(5)}, ${point.value.lng.toFixed(5)}`
-    : '',
+    : 'Tabiki does not know the date',
 )
 const statusLabel = computed(() => {
-  if (!props.online) return 'Offline'
-  if (props.status === 'loading') return 'Loading coverage'
-  if (props.status === 'error') return 'Coverage unavailable'
-  if (props.status === 'ready') return 'Coverage ready'
-  return 'Idle'
+  if (!props.online) return 'No signal'
+  if (props.status === 'loading') return 'Looking for street photos…'
+  if (props.status === 'error') return 'Street photos do not work now'
+  return ''
 })
 
 function openWeb(): void {
@@ -134,7 +128,7 @@ function openWeb(): void {
             class="text-[11px] font-semibold uppercase tracking-[0.26em]"
             style="color: var(--color-accent-primary)"
           >
-            Street level
+            Photos by Mapillary
           </p>
           <h3
             :id="titleId"
@@ -143,7 +137,11 @@ function openWeb(): void {
           >
             {{ title }}
           </h3>
-          <p class="mt-1 text-sm" style="color: var(--color-ink-dim)">
+          <p
+            v-if="statusLabel"
+            class="mt-1 text-sm"
+            style="color: var(--color-ink-dim)"
+          >
             {{ statusLabel }}
           </p>
         </div>
@@ -157,7 +155,7 @@ function openWeb(): void {
             background-color: var(--color-surface);
             color: var(--color-ink);
           "
-          aria-label="Close street-level panel"
+          aria-label="Close"
           @click="emit('close')"
         >
           <FieldIcon name="close" /> Close
@@ -194,55 +192,13 @@ function openWeb(): void {
             class="text-[11px] font-semibold uppercase tracking-[0.22em]"
             style="color: var(--color-ink-dim)"
           >
-            Captured
+            Date of the photo
           </dt>
           <dd
             class="mt-1"
             style="font-family: var(--font-mono); color: var(--color-pencil)"
           >
             {{ capturedLabel }}
-          </dd>
-        </div>
-
-        <div
-          class="border px-3 py-2"
-          style="
-            border-radius: var(--radius-card);
-            border-color: var(--color-border);
-            background-color: var(--color-bg);
-          "
-        >
-          <dt
-            class="text-[11px] font-semibold uppercase tracking-[0.22em]"
-            style="color: var(--color-ink-dim)"
-          >
-            Coordinates
-          </dt>
-          <dd
-            class="mt-1"
-            style="font-family: var(--font-mono); color: var(--color-pencil)"
-          >
-            {{ coordinateLabel || 'Unknown' }}
-          </dd>
-        </div>
-
-        <div
-          v-if="selection?.point?.sequence_id"
-          class="border px-3 py-2"
-          style="
-            border-radius: var(--radius-card);
-            border-color: var(--color-border);
-            background-color: var(--color-bg);
-          "
-        >
-          <dt
-            class="text-[11px] font-semibold uppercase tracking-[0.22em]"
-            style="color: var(--color-ink-dim)"
-          >
-            Sequence
-          </dt>
-          <dd class="mt-1" style="font-family: var(--font-mono)">
-            {{ selection.point.sequence_id }}
           </dd>
         </div>
 
@@ -269,7 +225,7 @@ function openWeb(): void {
             color: var(--color-ink-dim);
           "
         >
-          Select a Mapillary coverage point to preview the image.
+          Tap a point on the map to see its photo.
         </div>
       </dl>
 
@@ -284,16 +240,7 @@ function openWeb(): void {
         "
         data-testid="street-level-token-warning"
       >
-        <p class="font-semibold">Street-level photos aren't available yet.</p>
-        <p class="mt-1" style="color: var(--color-ink-dim)">
-          <a
-            href="/settings"
-            class="underline transition-colors hover:text-[color:var(--color-accent-primary)]"
-            style="color: var(--color-accent-primary)"
-          >
-            Set up in Settings <FieldIcon name="next" />
-          </a>
-        </p>
+        <p class="font-semibold">Street photos are not available yet.</p>
       </div>
 
       <div class="mt-4 flex flex-wrap gap-2">
@@ -310,7 +257,7 @@ function openWeb(): void {
           data-testid="street-level-open-web"
           @click="openWeb"
         >
-          Open Mapillary
+          Open the photo in Mapillary
         </button>
       </div>
     </section>

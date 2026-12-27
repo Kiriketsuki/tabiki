@@ -113,7 +113,7 @@ it('checks included files on each open and keeps both save times when one goes m
   await w.setProps({
     trip: { ...sample, trip: { ...sample.trip, updated_at: 'invalid' } },
   })
-  expect(w.text()).toContain('Save time unavailable')
+  expect(w.text()).toContain('Tabiki does not know when you saved it.')
   expect(times()).toEqual(['2027-04-26T16:44:00Z'])
   w.unmount()
 })

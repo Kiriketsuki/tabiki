@@ -53,10 +53,18 @@ describe('parseDate', () => {
     }
   })
 
-  it.each(['', 'banana', '2026-15-15', '31/02/2026'])(
-    'rejects invalid input %s',
-    (input) => {
-      expect(parseDate(input)).toEqual({ ok: false })
-    },
-  )
+  it.each([
+    '',
+    'banana',
+    '2026-15-15',
+    '31/02/2026',
+    // Far from any trip, and the first one is no date at all.
+    '+123456789d',
+    '+99999d',
+    '0027-05-10',
+    '1899-12-31',
+    '2200-01-01',
+  ])('rejects invalid input %s', (input) => {
+    expect(parseDate(input)).toEqual({ ok: false })
+  })
 })
