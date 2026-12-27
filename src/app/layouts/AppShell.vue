@@ -9,6 +9,7 @@ import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
 import { logger } from '@/shared/logger'
 import { useActiveTrip } from '@/domains/today/composables/use-active-trip'
+import PageNotice from '@/app/components/PageNotice.vue'
 import RadialFab from '@/app/components/RadialFab.vue'
 import NewTripModal from '@/domains/trip/components/NewTripModal.vue'
 
@@ -98,6 +99,7 @@ async function onModalSubmit(payload: {
     </main>
 
     <slot name="prompt" />
+    <PageNotice />
 
     <!-- Bottom tab bar: always visible, full-width, every viewport -->
     <nav class="tab-bar" aria-label="Main navigation">
