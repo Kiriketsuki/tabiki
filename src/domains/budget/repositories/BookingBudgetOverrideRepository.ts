@@ -1,5 +1,5 @@
 import { BaseRepository } from '@/shared/db/BaseRepository'
-import type { SqliteAdapterRow } from '@/shared/db/SqliteAdapter'
+import type { SqliteAdapterRow, SqliteReader } from '@/shared/db/SqliteAdapter'
 import type { PersistedBookingBudgetOverride } from '@/domains/budget/models/persisted'
 import { isBudgetCategory } from '@/domains/budget/models/budget-types'
 
@@ -65,8 +65,9 @@ export class BookingBudgetOverrideRepository extends BaseRepository<PersistedBoo
 
   async findByTripId(
     tripId: string,
+    reader: SqliteReader = this.db,
   ): Promise<PersistedBookingBudgetOverride[]> {
-    const rows = await this.db.execute(
+    const rows = await reader.execute(
       `SELECT * FROM ${this.tableName}
        WHERE booking_id IN (SELECT id FROM bookings WHERE trip_id = ?)
        ORDER BY booking_id`,

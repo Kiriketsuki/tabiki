@@ -372,7 +372,7 @@ describe('All trips backup', () => {
       'Walk',
       '1 booking',
       'Boat',
-      '1 attachment',
+      '1 file',
       'boarding-pass.pdf',
       '1 saved place',
       'Secret beach',
@@ -411,18 +411,18 @@ describe('All trips backup', () => {
       pins: ["SET name='Secret beach'", /1 saved place.*Secret beach/i],
       booking_item_links: [
         "SET item_id='metro-to-hotel' WHERE item_id='arrive-lisbon'",
-        /1 booking link/i,
+        /1 stop with a booking/i,
       ],
       booking_attachments: [
         "SET filename='boarding-pass.pdf'",
-        /1 attachment.*boarding-pass\.pdf/i,
+        /1 file.*boarding-pass\.pdf/i,
       ],
       budget_plans: ['SET total_amount=3000', /budget.*SGD 3,000.*SGD 2,500/i],
-      budget_categories: ['SET allocated_amount=800', /1 budget category/i],
-      booking_budget_overrides: [
-        'SET excluded=0',
-        /1 booking budget override/i,
+      budget_categories: [
+        'SET allocated_amount=800',
+        /1 budget category.*Hotels/,
       ],
+      booking_budget_overrides: ['SET excluded=0', /1 own budget choice/i],
     }
     expect([...Object.keys(edits), 'exchange_rate_cache'].sort()).toEqual(
       Object.keys(target.records()).sort(),
@@ -471,7 +471,7 @@ describe('All trips backup', () => {
           sections: [
             {
               heading: 'Different on this device',
-              lines: [{ label: '1 attachment', names: ['ticket.pdf'] }],
+              lines: [{ label: '1 file', names: ['ticket.pdf'] }],
             },
           ],
         }),
@@ -490,7 +490,7 @@ describe('All trips backup', () => {
         sections: [
           {
             heading: 'Different on this device',
-            lines: [{ label: '1 attachment', names: ['ticket.pdf'] }],
+            lines: [{ label: '1 file', names: ['ticket.pdf'] }],
           },
         ],
       }),
