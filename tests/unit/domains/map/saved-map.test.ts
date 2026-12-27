@@ -27,7 +27,14 @@ let full = false
 beforeEach(() => {
   stores.clear()
   full = false
-  localStorage.clear()
+  const values = new Map<string, string>()
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      values.set(key, value)
+    },
+    key: (index: number) => [...values.keys()][index] ?? null,
+  })
   vi.clearAllMocks()
   vi.stubGlobal('navigator', {
     storage: { persist, estimate, persisted: () => Promise.resolve(false) },
@@ -51,7 +58,6 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.unstubAllGlobals()
-  localStorage.clear()
 })
 
 it('restores a verified manifest and clears readiness when a tile disappears', async () => {
@@ -60,6 +66,7 @@ it('restores a verified manifest and clears readiness when a tile disappears', a
     trip,
     version,
     stops: area.stops,
+    overviewZoom: area.overviewZoom,
     tiles: area.tiles,
     storageBytes: 3 * area.tiles.length,
   })
@@ -90,7 +97,7 @@ it.each(['cancel', 'network', 'quota', 'denied', 'space', 'manifest'])(
     if (reason === 'space')
       estimate.mockResolvedValueOnce({ usage: 999, quota: 1000 })
     if (reason === 'manifest')
-      vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
+      vi.spyOn(localStorage, 'setItem').mockImplementationOnce(() => {
         throw new DOMException('Full', 'QuotaExceededError')
       })
     await expect(

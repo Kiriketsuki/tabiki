@@ -1,4 +1,10 @@
-import { MAX_TILES, validStop, type SavedArea, type Stop } from './saved-area'
+import {
+  MAX_OVERVIEW_ZOOM,
+  MAX_TILES,
+  validStop,
+  type SavedArea,
+  type Stop,
+} from './saved-area'
 import {
   downloadTiles,
   MAX_BYTES,
@@ -15,6 +21,7 @@ export interface SavedMap {
   readonly tiles: readonly string[]
   readonly lengths: readonly number[]
   readonly maxZoom: 13 | 14
+  readonly overviewZoom: number
   readonly styleVersion: number
   readonly version: string
   readonly storageBytes: number
@@ -55,6 +62,9 @@ function current(trip: string): SavedMap | null {
       map.downloadBytes > MAX_BYTES ||
       !(map.metadataBytes === null || positive(map.metadataBytes)) ||
       ![13, 14].includes(map.maxZoom) ||
+      !Number.isInteger(map.overviewZoom) ||
+      map.overviewZoom < 0 ||
+      map.overviewZoom > MAX_OVERVIEW_ZOOM ||
       !Number.isFinite(Date.parse(map.savedAt))
     )
       return null
@@ -143,6 +153,7 @@ export async function saveMap(
       tiles,
       stops: area.stops,
       maxZoom: area.maxZoom,
+      overviewZoom: area.overviewZoom,
       lengths: tiles.map((key) => lengths.get(key)!),
       ...stats,
       styleVersion: STYLE_VERSION,
