@@ -80,6 +80,9 @@ const statusText = computed(() => {
     case 'from-other':
       return 'Another phone published the last version. This phone does not know what it holds.'
     case 'unsure':
+      if (otherPlanner.value) {
+        return `The server did not confirm the last publish of ${otherPlanner.value}.`
+      }
       return 'The server did not confirm your last publish. The group can already see it. Publish again to be sure.'
     case 'waiting':
       return `${published} The server did not confirm your last publish yet.`.trim()

@@ -182,7 +182,12 @@ const isOverBudget = computed(() => overBudgetCategories.value.length > 0)
         <div class="flex flex-col gap-8 md:flex-row">
           <!-- Left: donut chart -->
           <div class="flex flex-col items-center gap-4 md:w-56 md:shrink-0">
-            <svg viewBox="0 0 100 100" class="h-48 w-48" aria-hidden="true">
+            <!-- The radius of 45 and half the line of 17 reach 3.5 beyond 0 and 100. -->
+            <svg
+              viewBox="-3.5 -3.5 107 107"
+              class="h-48 w-48"
+              aria-hidden="true"
+            >
               <!-- Background circle -->
               <circle
                 cx="50"

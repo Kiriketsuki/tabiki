@@ -29,6 +29,8 @@ const WAITING =
   'Tabiki keeps this publish on the phone and tries again by itself.'
 const NEW_LINES =
   'Tabiki sent nothing, because the trip has new lines to check. Look at them and publish again.'
+const NOT_DROPPED =
+  'Tabiki could not drop the publish, because the server did not answer. Check the signal and try again.'
 const UNEXPECTED = 'Tabiki could not do this. Try again.'
 
 const messageOf = (error: unknown): string =>
@@ -243,7 +245,9 @@ export function useShareScreen(
   const dropWaiting = () =>
     run(async () => {
       askToReplace.value = false
-      await show(await publisher.dropWaiting(tripId, shownPlanner()))
+      const result = await publisher.dropWaiting(tripId, shownPlanner())
+      await show(result)
+      if (result?.kind === 'waiting') problem.value = NOT_DROPPED
     })
 
   const setSwitches = (next: ShareSwitches) =>

@@ -412,6 +412,58 @@ describe('a publish in two windows', () => {
       expect(await b.app.publish(TRIP)).toEqual({ kind: 'published' })
     })
 
+    describe('and a drop that the phone does not see the end of', () => {
+      beforeEach(async () => {
+        accepts('ben')
+        await a.app.publish(TRIP)
+        session = planner('ben')
+      })
+      const freeAgain = async (app: PublishService) => {
+        expect((await find()).stop).toBeNull()
+        expect(await app.publish(TRIP)).toEqual({ kind: 'published' })
+        const states = [...server.shares.values()].map(({ state }) => state)
+        expect(states).toEqual(['stopped', 'live'])
+      }
+
+      it.each(['resumeAll', 'look'] as const)(
+        'frees the trip after a lost signal, with %s',
+        async (way) => {
+          // The check passes, and the answer of the write does not come.
+          a.store.faults = [null, 'lost answer']
+          expect(await a.app.dropWaiting(TRIP, 'ben')).toMatchObject({
+            kind: 'waiting',
+          })
+          await a.app[way](TRIP)
+          await freeAgain(a.app)
+        },
+      )
+
+      it('frees the trip after the page closed', async () => {
+        const release = hold(a.store, 'answerDelay')
+        const drop = a.app.dropWaiting(TRIP, 'ben')
+        await expect.poll(() => server.writes.length).toBe(1)
+        const next = openWindow()
+        await next.app.resumeAll()
+        await freeAgain(next.app)
+        release()
+        expect(await drop).toEqual({ kind: 'replaced' })
+        expect((await find()).version).toBe(1)
+      })
+    })
+
+    it('sends a later tap of the first planner with a new link', async () => {
+      a.store.givesUp = true
+      await a.app.publish(TRIP)
+      session = planner('ben')
+      b.store.faults = [null, 'lost answer']
+      await b.app.dropWaiting(TRIP, 'ben')
+      session = planner('anna')
+      expect(await b.app.publish(TRIP)).toEqual({ kind: 'published' })
+      expect(a.store.underway[0]()).toBe(false)
+      expect([...server.owners.values()]).toEqual(['ben', 'anna'])
+      expect(await find()).toMatchObject({ version: 1, stop: null })
+    })
+
     it.each(['no signal', 'a second stranger'])(
       'changes no link with %s, and works later',
       async (problem) => {

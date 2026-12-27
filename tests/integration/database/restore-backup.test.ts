@@ -1,5 +1,13 @@
 // @vitest-environment node
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from 'vitest'
 import type {
   ISqliteAdapter,
   SqliteAdapterRow,
@@ -34,25 +42,28 @@ const sampleFiles = (): Map<string, Blob> =>
   ])
 
 /** Attachments live outside the database, so a map takes the place of the files. */
-function backupService(app: AppDatabase, files = sampleFiles()): BackupService {
-  return new BackupService(app.db, {
+function deviceFiles(files: Map<string, Blob>) {
+  return {
     listAttachmentPaths: () => Promise.resolve([...files.keys()]),
-    readAttachment: (path) => {
+    readAttachment: (path: string) => {
       const file = files.get(path)
       return file
         ? Promise.resolve(file)
         : Promise.reject(new DOMException('Missing file', 'NotFoundError'))
     },
-    writeAttachment: (path, file) => {
+    writeAttachment: (path: string, file: Blob) => {
       files.set(path, file)
       return Promise.resolve()
     },
-    deleteAttachment: (path) => {
+    deleteAttachment: (path: string) => {
       files.delete(path)
       return Promise.resolve()
     },
-  })
+  }
 }
+
+const backupService = (app: AppDatabase, files = sampleFiles()) =>
+  new BackupService(app.db, deviceFiles(files))
 
 async function editTrip(app: AppDatabase): Promise<void> {
   await new ItemRepository(app.db).delete('metro-to-hotel')
@@ -313,7 +324,8 @@ describe('A trip that another window changes during the question', () => {
     let isChanged = false
     vi.spyOn(app.db, 'execute').mockImplementation(async (sql, params) => {
       const rows = await execute(sql, params)
-      if (!isChanged && sql.includes('booking_budget_overrides')) {
+      // Restore reads routes after the trip transaction releases its lock.
+      if (!isChanged && sql.includes('FROM routes WHERE trip_id')) {
         isChanged = true
         await second.execute(
           `UPDATE booking_budget_overrides SET excluded = 1 - excluded
@@ -376,6 +388,89 @@ describe('A trip that another window changes during the question', () => {
 
       expect(await backup.restore(archive, () => false)).toBe(1)
       expect(await testDay().saved(TRIP)).toBeDefined()
+    })
+  })
+
+  describe('the files of the tickets', () => {
+    const START = 'content on this device'
+    const paths = (method: 'readAttachment' | 'writeAttachment') =>
+      calls[method].mock.calls.map(([path]) => path)
+    let calls: {
+      readAttachment: MockInstance<(path: string) => Promise<Blob>>
+      writeAttachment: MockInstance<(path: string, file: Blob) => Promise<void>>
+    }
+
+    beforeEach(() => {
+      const service = deviceFiles(files)
+      calls = {
+        readAttachment: vi.spyOn(service, 'readAttachment'),
+        writeAttachment: vi.spyOn(service, 'writeAttachment'),
+      }
+      backup = new BackupService(app.db, service)
+    })
+
+    /** Another window changes the trip during each of the first questions. */
+    const restoreInRounds = (rounds: number, last: boolean) => {
+      let question = 0
+      return backup.restore(archive, async () => {
+        question += 1
+        if (question > rounds) return last
+        await second.execute(
+          `UPDATE items SET name = 'Name ${question}' WHERE id = 'arrive-lisbon'`,
+        )
+        return true
+      })
+    }
+
+    it('writes each ticket once, also after three repeated questions', async () => {
+      files.set(TICKET, new Blob([START]))
+      expect(await restoreInRounds(3, true)).toBe(1)
+
+      expect(paths('writeAttachment')).toHaveLength(1)
+      expect([...files.keys()].sort()).toEqual(
+        [paths('writeAttachment')[0], 'other-booking/a.png'].sort(),
+      )
+      const rows = (await app.tables())['booking_attachments']
+      expect(rows.map((row) => row['file_path'])).toContain(
+        paths('writeAttachment')[0],
+      )
+    })
+
+    it('leaves no new file when the person keeps the trip in the end', async () => {
+      files.set(TICKET, new Blob([START]))
+      const before = [...files.keys()]
+      expect(await restoreInRounds(3, false)).toBe(0)
+
+      expect(paths('writeAttachment')).toHaveLength(1)
+      expect([...files.keys()]).toEqual(before)
+      expect(await files.get(TICKET)?.text()).toBe(START)
+    })
+
+    it('reads a ticket once for a trip that matches the backup', async () => {
+      await backup.restore(archive, () => true)
+      calls.readAttachment.mockClear()
+      expect(await backup.restore(archive, () => true)).toBe('identical')
+      expect(paths('readAttachment').sort()).toEqual(
+        [TICKET, 'other-booking/a.png'].sort(),
+      )
+    })
+
+    it('reads a ticket twice to replace a trip', async () => {
+      expect(await backup.restore(archive, () => true)).toBe(1)
+      const reads = paths('readAttachment').filter((path) => path === TICKET)
+      expect(reads).toHaveLength(2)
+      expect(paths('writeAttachment')).toEqual([])
+    })
+
+    it('never writes to the path of a file that does not open', async () => {
+      calls.readAttachment.mockImplementation((path) =>
+        path === TICKET
+          ? Promise.reject(new DOMException('Broken', 'NotReadableError'))
+          : Promise.resolve(files.get(path) as Blob),
+      )
+      expect(await backup.restore(archive, () => true)).toBe(1)
+      expect(paths('writeAttachment')).toHaveLength(1)
+      expect(paths('writeAttachment')).not.toContain(TICKET)
     })
   })
 

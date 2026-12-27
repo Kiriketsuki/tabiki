@@ -1,3 +1,4 @@
+import { PlainError } from '@/domains/trip-data/services/plain-error'
 import { BaseRepository } from '@/shared/db/BaseRepository'
 import type {
   ISqliteAdapter,
@@ -138,7 +139,7 @@ export class DayRepository extends BaseRepository<PersistedDay> {
         )
         const isUnchanged = isSameTrip && isSameDays(saved, plannedFrom.days)
         if (removesUsedDay || !isUnchanged) {
-          throw new Error('This trip changed. Reload the page.')
+          throw new PlainError('This trip changed. Reload the page.')
         }
       },
     )

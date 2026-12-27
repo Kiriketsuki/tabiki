@@ -546,9 +546,17 @@ export class Sequence {
         this.#fail('a new link while the old one can still open')
       }
       this.#stopped.add(linkSecret)
+      // A tap that waits goes out with the new link.
+      const act = this.#lastAct
+      if (after.queued && act?.linkSecret === linkSecret) {
+        act.linkSecret = after.linkSecret
+      }
       return
     }
     if (after.version < before.version) this.#fail('the version goes back')
+    if (!before.stop && after.stop === 'done') {
+      this.#fail('a stop that nobody asked for')
+    }
     if (after.ticket < before.ticket) this.#fail('the ticket goes back')
     if (before.stop && !after.stop) this.#fail('a stop disappears')
   }

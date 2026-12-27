@@ -407,7 +407,10 @@ export class PublishService {
     }
     const stop = new AbortController()
     const work = new PublishWork(this.#workDeps(), ticket, stop.signal)
-    const result = work.run()
+    const result = work.run().then(async (end) => {
+      const next = work.gaveNewLink ? await this.resume(tripId) : null
+      return next ?? end
+    })
     const entry = { ticket, result, stop }
     this.#working.set(tripId, entry)
     const forget = () => {

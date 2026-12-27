@@ -296,8 +296,15 @@ describe('SharePanel', () => {
     await vi.waitFor(() =>
       expect(screen.wrapper.text()).toContain('belongs to planner@example.com'),
     )
+    screen.store.online = false
+    await screen.tap('Drop the publish that waits')
+    expect(screen.wrapper.text()).toContain('Tabiki could not drop the publish')
+    expect(screen.wrapper.text()).not.toContain('The group can already see it')
+
+    screen.store.online = true
     await screen.tap('Drop the publish that waits')
     expect(screen.wrapper.text()).toContain('Only you can see this trip.')
+    expect(screen.wrapper.text()).not.toContain('could not drop')
     await screen.tap('Publish the trip')
     expect(screen.wrapper.text()).toContain('no changes since then')
   })

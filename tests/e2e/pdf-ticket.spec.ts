@@ -420,3 +420,29 @@ test('gets the font maps of 30 tickets before it says Ready for flight mode', as
   await expect(dialog.getByText('1 of 1')).toBeVisible()
   await expect(dialog.getByRole('alert')).toHaveCount(0)
 })
+
+// A person restores a trip, never opens a booking and never saves the map.
+test('gets the font maps of the open trip by itself', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(60_000)
+  await restoreTicket(page, 'UniJIS-UTF16-H.pdf')
+  await page.goto('/trips/portugal-sample')
+  const maps = () =>
+    page.evaluate(
+      async () => (await (await caches.open('tabiki-pdf')).keys()).length,
+    )
+  await expect.poll(maps, { timeout: 30_000 }).toBe(2)
+  // The person learns nothing about it, because everything went well.
+  await expect(page.getByText(/Preparing|empty page|offline use/)).toHaveCount(
+    0,
+  )
+
+  await context.setOffline(true)
+  await page.goto(booking)
+  await page.getByRole('button', { name: 'Open ticket.pdf' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText('1 of 1')).toBeVisible()
+  await expect(dialog.getByRole('alert')).toHaveCount(0)
+})
