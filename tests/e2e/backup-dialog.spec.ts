@@ -49,6 +49,40 @@ async function restore(page: Page, bytes: Uint8Array) {
   })
 }
 
+test('restore names the edits and skips the date and the exchange rates', async ({
+  page,
+}) => {
+  const { backup, sql } = await sampleDevice()
+  try {
+    await page.goto('/settings')
+    await restore(page, await backup.create())
+    await expect(page.getByRole('status')).toContainText('restored 2 trips')
+    sql.exec("UPDATE exchange_rate_cache SET rate=1.5, fetched_at='2027-01-03'")
+    await restore(page, await backup.create())
+    await expect(page.getByRole('status')).toContainText('already match')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+
+    sql.exec(`
+      UPDATE items SET cost_amount=2050 WHERE id='lunch-market';
+      UPDATE bookings SET notes='Check in' WHERE id='sample-flight-out';
+      UPDATE exchange_rate_cache SET rate=1.6, fetched_at='2027-01-04';
+    `)
+    await restore(page, await backup.create())
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText('Lunch at the food market')
+    await expect(dialog).toContainText('Flight to Lisbon')
+    await expect(dialog).not.toContainText('Trip details')
+    const replace = dialog.getByRole('button', {
+      name: 'Replace with the backup',
+    })
+    await replace.click()
+    await expect(page.getByRole('status')).toContainText('restored one trip')
+    await expect(dialog).toHaveCount(0)
+  } finally {
+    sql.close()
+  }
+})
+
 test('an 80-stop restore keeps the attachment warning and both choices accessible on a phone', async ({
   page,
 }) => {

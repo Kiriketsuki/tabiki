@@ -14,11 +14,7 @@ import {
   packBackup,
   unpackBackup,
 } from '../adapters/backup-archive'
-import {
-  rateQuestion,
-  replacementQuestion,
-  type RestoreQuestion,
-} from './backup-comparison'
+import { replacementQuestion, type RestoreQuestion } from './backup-comparison'
 
 type AttachmentFiles = Pick<
   AttachmentService,
@@ -122,7 +118,6 @@ export class BackupService {
     }
     for (const [index, { data, question }] of conflicts.entries()) {
       const replace = await confirm({
-        kind: 'trip',
         ...question,
         position: index + 1,
         total: conflicts.length,
@@ -132,16 +127,10 @@ export class BackupService {
         selected.push(data)
       }
     }
-    if (!selected.length && conflicts.length) return 0
-    const rateChange = rateQuestion(
-      await this.repository.rates.findAll(),
-      rates,
-    )
-    const restoreRates = !rateChange || (await confirm(rateChange))
-    if (!selected.length && trips.length) {
-      if (rateChange && restoreRates)
-        await this.repository.restore([], replacements, rates)
-      return 'identical'
+    if (!selected.length) {
+      // Rates belong to the device. The database keeps the newer rate per pair.
+      if (rates.length) await this.repository.restore([], replacements, rates)
+      return trips.length && !conflicts.length ? 'identical' : 0
     }
 
     const keep = await new BookingAttachmentRepository(
@@ -157,11 +146,7 @@ export class BackupService {
         ),
       )
     }
-    await this.repository.restore(
-      ready,
-      replacements,
-      restoreRates ? rates : [],
-    )
+    await this.repository.restore(ready, replacements, rates)
     return ready.length
   }
 
@@ -176,19 +161,17 @@ export class BackupService {
     const changed = new Set<string>()
     for (const file of incoming.booking_attachments) {
       const current = existing.get(file.id)
-      if (
-        !current ||
-        current.file_path !== file.file_path ||
-        current.thumbnail_path !== file.thumbnail_path
-      )
-        continue
-      for (const path of [file.file_path, file.thumbnail_path]) {
-        if (!path) continue
-        const bytes = attachments.get(path)
+      if (!current) continue
+      for (const field of ['file_path', 'thumbnail_path'] as const) {
+        const onDevice = current[field]
+        const inBackup = file[field]
+        if (!onDevice && !inBackup) continue
+        const bytes = inBackup && attachments.get(inBackup)
         try {
           if (
+            onDevice &&
             bytes &&
-            (await matches(await this.files.readAttachment(path), bytes))
+            (await matches(await this.files.readAttachment(onDevice), bytes))
           )
             continue
         } catch {

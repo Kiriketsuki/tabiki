@@ -23,7 +23,7 @@ function update<K extends keyof RestaurantDetails>(
 <template>
   <div class="grid gap-3 md:grid-cols-2">
     <label class="space-y-1 md:col-span-2">
-      <span class="text-sm font-medium text-ink">Restaurant Name</span>
+      <span class="text-sm font-medium text-ink">Name of the restaurant</span>
       <input
         class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
         :value="modelValue.restaurant_name"
@@ -34,7 +34,7 @@ function update<K extends keyof RestaurantDetails>(
     </label>
 
     <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Reservation Time</span>
+      <span class="text-sm font-medium text-ink">Time of the table</span>
       <input
         type="datetime-local"
         class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
@@ -46,7 +46,7 @@ function update<K extends keyof RestaurantDetails>(
     </label>
 
     <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Party Size</span>
+      <span class="text-sm font-medium text-ink">Number of people</span>
       <input
         type="number"
         min="1"
@@ -62,7 +62,7 @@ function update<K extends keyof RestaurantDetails>(
     </label>
 
     <label class="space-y-1 md:col-span-2">
-      <span class="text-sm font-medium text-ink">Dietary Notes</span>
+      <span class="text-sm font-medium text-ink">Food wishes</span>
       <textarea
         rows="2"
         class="w-full rounded-xl border border-edge px-3 py-2 text-sm"

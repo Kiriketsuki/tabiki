@@ -13,6 +13,7 @@
 
 import type { InjectionKey } from 'vue'
 import { logger } from '@/shared/logger'
+import { restartAfterDelete, TRIP_DATABASE } from './delete-databases'
 
 // ---- wa-sqlite dynamic imports ----------------------------------------
 // These are loaded lazily so the adapter can be unit-tested without WASM.
@@ -39,9 +40,6 @@ export interface ISqliteAdapter {
 // Vue injection key — allows provide/inject in the component tree
 export const SQLITE_ADAPTER_KEY: InjectionKey<ISqliteAdapter> =
   Symbol('SqliteAdapter')
-
-// A new name. The old store, trkip-vfs, can hold damaged keys.
-const IDB_NAME = 'tabiki-vfs'
 
 // ---- SqliteAdapter implementation -------------------------------------
 
@@ -75,7 +73,7 @@ export class SqliteAdapter implements ISqliteAdapter {
     const module = await SQLiteESMFactory()
     this.#sqlite3 = SQLite.Factory(module)
 
-    const vfs = new IDBAtomicVFS(IDB_NAME)
+    const vfs = new IDBAtomicVFS(TRIP_DATABASE, restartAfterDelete)
     await this.#sqlite3.vfs_register(vfs, true)
 
     const db = await this.#sqlite3.open_v2('trkip.db')

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { logger } from '@/shared/logger'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
 import { onMounted, onUnmounted, ref, watch } from 'vue'
@@ -27,7 +28,7 @@ const props = withDefaults(
     tripKey: null,
     savedMap: undefined,
     fitCoordinates: () => [],
-    ariaLabel: 'Trip planning map',
+    ariaLabel: 'Map of the trip',
     bottomInsetPx: 0,
     coveredCorner: null,
   },
@@ -63,10 +64,7 @@ function releaseMap() {
   local = undefined
 }
 
-function normalizeMessage(reason: unknown): string {
-  if (reason instanceof Error) return reason.message
-  return 'Failed to initialize the map renderer.'
-}
+const MAP_FAILED = 'Tabiki could not draw the map. Reload the page.'
 
 async function ensurePmtilesProtocol(
   maplibre: typeof import('maplibre-gl'),
@@ -146,7 +144,7 @@ async function mountMap(
       zoom: viewport?.zoom ?? mapCore.defaults.zoom,
       bearing: viewport?.bearing ?? 0,
       pitch: viewport?.pitch ?? 0,
-      attributionControl: local ? { compact: false } : false,
+      attributionControl: paper ? false : { compact: false },
     })
 
     // Before the first tile shows, so that a dark map never starts light.
@@ -188,17 +186,16 @@ async function mountMap(
           return
         }
       }
-      const message = normalizeMessage(event.error)
-      mapCore.setError(message)
-      emit('error', message)
+      mapCore.setError(MAP_FAILED)
+      emit('error', MAP_FAILED)
     })
   } catch (reason) {
     if (mount !== generation) return
     releaseMap()
     mapCore.setBooting(false)
-    const message = normalizeMessage(reason)
-    mapCore.setError(message)
-    emit('error', message)
+    logger.error('[map] The map did not start', reason)
+    mapCore.setError(MAP_FAILED)
+    emit('error', MAP_FAILED)
   } finally {
     if (mount === generation) mapCore.setBooting(false)
   }
@@ -267,7 +264,7 @@ onUnmounted(() => {
       class="pointer-events-none absolute inset-0 flex items-center justify-center bg-[color:var(--color-surface)] text-sm font-medium text-[color:var(--color-ink)]"
       style="font-family: var(--font-body)"
     >
-      Loading map surface…
+      Loading the map…
     </div>
 
     <div
@@ -287,3 +284,17 @@ onUnmounted(() => {
     </div>
   </div>
 </template>
+
+<style scoped>
+[data-map-canvas] :deep(.maplibregl-ctrl-attrib) {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: var(--text-xs) / 16px var(--font-body);
+}
+
+[data-map-canvas] :deep(.maplibregl-ctrl-attrib a) {
+  display: inline-block;
+  color: inherit;
+  text-decoration: underline;
+}
+</style>

@@ -16,27 +16,38 @@ export async function device({ path = ':memory:' }: DeviceOptions = {}) {
   const sql = new DatabaseSync(path, {
     enableForeignKeyConstraints: true,
   })
+  // One transaction at a time, as the lock of the browser does for all windows.
+  let queue: Promise<unknown> = Promise.resolve()
+  const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+    const turn = queue.then(work, work)
+    queue = turn.catch(() => {})
+    return turn
+  }
+  const run = (query: string, params: unknown[] = []) =>
+    Promise.resolve(sql.prepare(query).all(...(params as SQLInputValue[])))
   const db: ISqliteAdapter = {
     async init() {},
     getDatabase() {
       throw new Error('Use the adapter')
     },
-    execute(query, params = []) {
-      return Promise.resolve(
-        sql.prepare(query).all(...(params as SQLInputValue[])),
-      )
+    execute(query, params) {
+      return inTurn(async () => run(query, params))
     },
-    async executeBatch(statements, check) {
-      sql.exec('BEGIN')
-      try {
-        await check?.(this)
-        for (const { sql: query, params } of statements)
-          await this.execute(query, params)
-        sql.exec('COMMIT')
-      } catch (error) {
-        sql.exec('ROLLBACK')
-        throw error
-      }
+    executeBatch(statements, check) {
+      return inTurn(async () => {
+        sql.exec('BEGIN')
+        try {
+          await check?.({
+            execute: async (query, params) => run(query, params),
+          })
+          for (const { sql: query, params } of statements)
+            await run(query, params)
+          sql.exec('COMMIT')
+        } catch (error) {
+          sql.exec('ROLLBACK')
+          throw error
+        }
+      })
     },
   }
   await new MigrationRunner(db).run(migrations)
@@ -59,9 +70,10 @@ export async function device({ path = ':memory:' }: DeviceOptions = {}) {
     },
   })
   function records() {
+    // Step 9 of the share link design puts the links into the backup.
     const tables = sql
       .prepare(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB '_*' AND name != 'plan_snapshots'",
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB '_*' AND name NOT IN ('plan_snapshots', 'shares')",
       )
       .all()
     return Object.fromEntries(

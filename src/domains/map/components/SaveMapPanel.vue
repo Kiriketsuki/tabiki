@@ -58,10 +58,10 @@ function size(bytes: number, estimate = false) {
 </script>
 
 <template>
-  <section class="save-panel" aria-label="Offline map">
+  <section class="save-panel" aria-label="Map without a signal">
     <header>
       <div class="caption">
-        <FieldIcon name="map" /> Offline map
+        <FieldIcon name="map" /> Map without a signal
         <slot name="close" />
       </div>
       <h2>
@@ -81,9 +81,7 @@ function size(bytes: number, estimate = false) {
           formatTime.format(new Date(saved.savedAt))
         }}</time>
       </template>
-      <p v-else-if="!count">
-        Add a stop or destination with coordinates to save a map.
-      </p>
+      <p v-else-if="!count">Add a stop with a place on the map first.</p>
       <template v-else-if="state.kind === 'progress'">
         <div class="caption">
           <strong>{{
@@ -106,7 +104,7 @@ function size(bytes: number, estimate = false) {
         <p v-else>Save a shorter trip with fewer stops.</p>
       </template>
       <template v-else-if="state.kind === 'lost'">
-        <p>The signal was lost. Nothing was saved. Try again.</p>
+        <p>The signal is gone. Tabiki saved nothing. Try again.</p>
       </template>
       <template v-else-if="state.kind === 'failed'">
         <p>This phone could not save the map. Try again.</p>

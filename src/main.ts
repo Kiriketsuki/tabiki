@@ -25,6 +25,15 @@ import './styles/tokens.css'
 import './styles/base.css'
 import './styles/boot.css'
 
+/** Loads the sharing code after the start, so that the first screen stays fast. */
+function sendWaitingPublishes(db: ISqliteAdapter): void {
+  import('@/domains/sharing/sharing')
+    .then(({ startSharing }) => startSharing(db))
+    .catch((error: unknown) => {
+      console.error('Tabiki could not start sharing', error)
+    })
+}
+
 async function provideDatabase(
   app: ReturnType<typeof createApp>,
 ): Promise<ISqliteAdapter> {
@@ -78,6 +87,7 @@ async function bootstrap(): Promise<void> {
 
   try {
     const db = await provideDatabase(app)
+    sendWaitingPublishes(db)
     await firstPage
       .then(() => openOnToday(router, db))
       .catch((error: unknown) => {
@@ -94,4 +104,6 @@ async function bootstrap(): Promise<void> {
   loadPagesEarly(router)
 }
 
-void bootstrap()
+if (!document.documentElement.hasAttribute('data-browser-issue')) {
+  void bootstrap()
+}

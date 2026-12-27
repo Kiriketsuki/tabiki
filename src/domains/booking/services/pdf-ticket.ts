@@ -32,6 +32,13 @@ async function removeOldFiles() {
   cleaned = true
 }
 
+// A server can answer with a web page in place of a missing file. The type does
+// not tell, because Firebase sends a compressed font map as text/html.
+function isWebPage(bytes: Uint8Array): boolean {
+  const start = new TextDecoder().decode(bytes.subarray(0, 100))
+  return /^\s*<(?:!doctype|html)/i.test(start)
+}
+
 // The first tab can add a ticket before a service worker controls the page.
 // Only library files enter this cache. Ticket bytes stay in the attachment store.
 async function loadResource(
@@ -52,18 +59,15 @@ async function loadResource(
     uncached()
   }
   const response = await fetch(url)
-  if (
-    !response.ok ||
-    response.headers.get('Content-Type')?.includes('text/html')
-  )
-    throw new Error('Missing PDF resource')
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  if (!response.ok || isWebPage(bytes)) throw new Error('Missing PDF resource')
   if (cache) {
-    await cache.put(url, response.clone()).catch((error) => {
+    await cache.put(url, new Response(bytes)).catch((error) => {
       storageAdvice(error)
       uncached()
     })
   }
-  return new Uint8Array(await response.arrayBuffer())
+  return bytes
 }
 
 export async function openTicket(
@@ -127,6 +131,24 @@ export async function missingInk(
   )
 }
 
+// PDF.js sends page instructions before it finishes decoding images. Wait for
+// the same objects as the renderer before cleaning up the page and its worker.
+async function preparePage(page: PDFPageProxy) {
+  const { OPS } = await viewer()
+  const { fnArray, argsArray } = await page.getOperatorList()
+  for (let i = 0; i < fnArray.length; i++) {
+    if (fnArray[i] !== OPS.dependency) continue
+    for (const id of argsArray[i] as string[]) {
+      // PDF.js shares objects with a g_ prefix across the document.
+      const objects = id.startsWith('g_') ? page.commonObjs : page.objs
+      const data = await new Promise<unknown>((resolve, reject) => {
+        objects.get(id, resolve, reject)
+      })
+      if (data === null) throw new Error('PDF image could not be decoded')
+    }
+  }
+}
+
 // Read each page in turn without keeping a canvas or a second copy of the ticket.
 export async function prepareTicket(file: Blob) {
   let complete = true
@@ -142,7 +164,7 @@ export async function prepareTicket(file: Blob) {
     const pdf = await task.promise
     for (let number = 1; number <= pdf.numPages; number++) {
       const page = await pdf.getPage(number)
-      await page.getOperatorList()
+      await preparePage(page)
       page.cleanup()
     }
     if (complete) await removeOldFiles().catch(storageAdvice)

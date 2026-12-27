@@ -123,6 +123,28 @@ test.describe('ticket resources', () => {
     })
   }
 
+  async function ticketPixels(page: Page) {
+    return page
+      .getByRole('dialog')
+      .locator('canvas')
+      .evaluate((canvas: HTMLCanvasElement) => {
+        const { width, height } = canvas
+        const data = canvas
+          .getContext('2d')!
+          .getImageData(0, 0, width, height).data
+        let left = 0,
+          right = 0,
+          blue = 0
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i] > 80 || data[i + 3] < 200) continue
+          if (data[i + 2] > 180) blue++
+          else if ((i / 4) % width < width / 2) left++
+          else right++
+        }
+        return { left, right, blue, width }
+      })
+  }
+
   for (const [name, resource] of [
     ['90ms-RKSJ-H', '90ms-RKSJ-H.bcmap'],
     ['UniJIS-UTF16-H', 'UniJIS-UTF16-H.bcmap'],
@@ -161,24 +183,7 @@ test.describe('ticket resources', () => {
       await expect(dialog.getByText('1 of 1')).toBeVisible()
       await expect(dialog.getByRole('status')).toHaveCount(0)
       await expect(dialog.getByRole('alert')).toHaveCount(0)
-      const pixels = await dialog
-        .locator('canvas')
-        .evaluate((canvas: HTMLCanvasElement) => {
-          const { width, height } = canvas
-          const data = canvas
-            .getContext('2d')!
-            .getImageData(0, 0, width, height).data
-          let left = 0,
-            right = 0,
-            blue = 0
-          for (let i = 0; i < data.length; i += 4) {
-            if (data[i] > 80 || data[i + 3] < 200) continue
-            if (data[i + 2] > 180) blue++
-            else if ((i / 4) % width < width / 2) left++
-            else right++
-          }
-          return { left, right, blue, width }
-        })
+      const pixels = await ticketPixels(page)
       expect(pixels.width).toBe(390 * 3)
       if (name === 'jpeg2000') expect(pixels.blue).toBeGreaterThan(10000)
       else {
@@ -187,6 +192,50 @@ test.describe('ticket resources', () => {
       }
     })
   }
+
+  test('waits for the image decoder when a person opens a ticket early', async ({
+    page,
+  }) => {
+    await restoreTicket(page, 'jpeg2000.pdf')
+    await page.addInitScript(() => {
+      const fetchFile = window.fetch.bind(window)
+      const released = new Promise<void>((resolve) =>
+        window.addEventListener('release-decoder', () => resolve(), {
+          once: true,
+        }),
+      )
+      window.fetch = async (input, init) => {
+        const url = input instanceof Request ? input.url : String(input)
+        if (url.endsWith('/openjpeg.wasm')) {
+          document.documentElement.dataset.decoder = 'loading'
+          await released
+        }
+        return fetchFile(input, init)
+      }
+    })
+    await page.goto(booking)
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-decoder',
+      'loading',
+    )
+    await page.getByRole('button', { name: 'Open ticket.pdf' }).tap()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByText('1 of 1')).toBeVisible()
+    await expect(dialog.getByRole('status')).toBeVisible()
+    await expect(page.getByText('Preparing PDF for offline use.')).toHaveCount(
+      1,
+    )
+    await expect(page.getByText('Ready for offline use.')).toHaveCount(0)
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event('release-decoder')),
+    )
+    await expect(page.getByText('Ready for offline use.')).toHaveCount(1)
+    expect(await resources(page)).toEqual(['openjpeg.wasm'])
+    await expect(dialog.getByRole('status')).toHaveCount(0)
+    await expect(dialog.getByRole('alert')).toHaveCount(0)
+    const { blue } = await ticketPixels(page)
+    expect(blue).toBeGreaterThan(10000)
+  })
 
   async function seedOldMap(page: Page) {
     await page.evaluate(async () => {
@@ -243,6 +292,38 @@ test.describe('ticket resources', () => {
     await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(
       warning,
     )
+  })
+
+  test('rejects a web page in place of a Japanese map', async ({ page }) => {
+    await restoreTicket(page, 'UniJIS-UTF16-H.pdf')
+    await page.addInitScript(() => {
+      const fetchFile = window.fetch.bind(window)
+      window.fetch = (input, init) => {
+        const url = input instanceof Request ? input.url : String(input)
+        return url.endsWith('.bcmap')
+          ? Promise.resolve(new Response('<!doctype html><title>Tabiki'))
+          : fetchFile(input, init)
+      }
+    })
+    await page.goto(booking)
+    await expect(page.getByText('PDF saved.', { exact: false })).toBeVisible()
+    expect(await resources(page)).toEqual([])
+    await page.getByRole('button', { name: 'Open ticket.pdf' }).tap()
+    await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(
+      warning,
+    )
+  })
+
+  // The live site compresses each map and calls it text/html. A test server that
+  // answers in another way hides a fault that every phone sees.
+  test('gets the Japanese map as the live site sends it', async ({
+    request,
+  }) => {
+    const map = await request.get(
+      `/assets/pdfjs/${pdfjs.version}/cmaps/UniJIS-UTF16-H.bcmap`,
+    )
+    expect(map.headers()['content-type']).toBe('text/html; charset=UTF-8')
+    expect(map.headers()['content-encoding']).toBe('gzip')
   })
 
   test('warns for white text on white paper and accepts an empty page', async ({

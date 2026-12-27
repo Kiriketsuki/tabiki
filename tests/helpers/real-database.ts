@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import type { Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { strToU8, zipSync } from 'fflate'
 
 // Helpers for browser tests that use the real database of the app.
@@ -106,4 +106,19 @@ export async function openStoredDatabase(
   for (const block of blocks) bytes.set(block.bytes, block.position)
   writeFileSync(file, bytes)
   return new DatabaseSync(file, { readOnly: true })
+}
+
+/**
+ * Opens the form of the trip and waits until it is ready. The form gives the name
+ * field the focus at most 33 ms after the tap. A person cannot type that fast, but a
+ * test can, and its text would land in the name.
+ */
+export async function openTripForm(page: Page): Promise<Locator> {
+  await page.locator('.trip-detail__banner--tappable').tap()
+  const dialog = page.getByRole('dialog', { name: 'Edit trip' })
+  await expect(dialog.getByLabel('Name', { exact: true })).toBeFocused()
+  await dialog.evaluate(
+    () => new Promise((resolve) => setTimeout(resolve, 200)),
+  )
+  return dialog
 }

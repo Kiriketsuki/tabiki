@@ -208,9 +208,13 @@ describe('Firestore rules', () => {
       expect(await write(planner, id, stopped(planner.id, 3))).toBe(REFUSED)
     })
 
-    it('cannot be new', async () => {
-      const status = await write(planner, newShareId(), stopped(planner.id, 1))
-      expect(status).toBe(REFUSED)
+    it('can be new, so that a first publish on its way finds a closed link', async () => {
+      const id = newShareId()
+      expect(await write(planner, id, stopped(planner.id, 2))).toBe(REFUSED)
+      expect(await write(null, id, stopped(planner.id, 1))).toBe(REFUSED)
+      expect(await write(planner, id, stopped(planner.id, 1))).toBe(OK)
+      expect(await write(planner, id, live(planner.id, 1))).toBe(REFUSED)
+      expect(await write(planner, id, live(planner.id, 2))).toBe(REFUSED)
     })
   })
 

@@ -113,6 +113,6 @@ test('startup waits for another tab and only removes files with no row', async (
   )
   await next.getByRole('button', { name: 'Close' }).click()
   await next.getByRole('button', { name: 'Delete', exact: true }).click()
-  await expect(next.getByText('No attachments yet.')).toBeVisible()
+  await expect(next.getByText('No files yet.')).toBeVisible()
   await expect.poll(() => attachmentCount(next)).toBe(0)
 })

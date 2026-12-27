@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { bookingStatusText } from '@/domains/booking/services/booking-words'
+import {
+  bookingStatusText,
+  bookingTypeText,
+} from '@/domains/booking/services/booking-words'
 import { computed, ref, watch, nextTick, onUnmounted } from 'vue'
 import { Dialog, DialogPanel } from '@headlessui/vue'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
@@ -247,11 +250,10 @@ onUnmounted(() => {
 const panel = ref<HTMLElement | null>(null)
 async function focusInState(selector: string): Promise<void> {
   await nextTick()
-  panel.value
-    ?.querySelector<HTMLElement>(
-      `[data-state="${state.value}"] :is(${selector})`,
-    )
-    ?.focus()
+  const inState = selector
+    .split(', ')
+    .map((part) => `[data-state="${state.value}"] ${part}`)
+  panel.value?.querySelector<HTMLElement>(inState.join(', '))?.focus()
 }
 watch(state, () => focusInState('button:not(:disabled), input, select'))
 watch(showDeleteConfirm, (asked) =>
@@ -373,7 +375,7 @@ watch(showDiscardConfirm, (asked) => {
                         {{ booking.name }}
                       </p>
                       <p class="text-xs text-ink-dim">
-                        {{ booking.type }} ·
+                        {{ bookingTypeText(booking.type) }} ·
                         {{ bookingStatusText(booking.status) }}
                       </p>
                     </div>
@@ -406,7 +408,7 @@ watch(showDiscardConfirm, (asked) => {
                         {{ booking.name }}
                       </p>
                       <p class="text-xs text-ink-dim">
-                        {{ booking.type }} ·
+                        {{ bookingTypeText(booking.type) }} ·
                         {{ bookingStatusText(booking.status) }}
                       </p>
                     </div>

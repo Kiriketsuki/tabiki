@@ -1,3 +1,4 @@
+import { logger } from '@/shared/logger'
 import {
   computed,
   onScopeDispose,
@@ -527,10 +528,8 @@ export function useStreetlevelLayer(
       collection.value = EMPTY_COLLECTION
       selectedPoint.value = null
       status.value = 'error'
-      error.value =
-        reason instanceof Error
-          ? reason.message
-          : 'Street-level imagery unavailable'
+      logger.error('[map] The street photos did not load', reason)
+      error.value = 'Tabiki could not get the street photos. Try again later.'
       syncMap(map.value, sourceId, layerId, false, EMPTY_COLLECTION)
     }
   }

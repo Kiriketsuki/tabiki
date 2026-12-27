@@ -1,4 +1,5 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { config, flushPromises, mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import { strToU8, zipSync } from 'fflate'
 import { BackupService } from '@/domains/trip-data/services/backup-service'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -30,6 +31,7 @@ vi.mock('@/shared/stores/preferences-store', () => ({
 
 describe('SettingsView', () => {
   beforeEach(() => {
+    config.global.plugins = [createPinia()]
     mockTheme.setTheme.mockClear()
     mockPrefs.setGuidedPlanningEnabled.mockClear()
     setDefaultHomeCurrencySpy.mockClear()
@@ -66,6 +68,7 @@ describe('SettingsView', () => {
       'Colours',
       'Tips for the first trip',
       'New trips',
+      'Test a travel day',
       'Delete everything',
     ])
   })

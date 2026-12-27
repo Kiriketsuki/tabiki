@@ -89,9 +89,8 @@ const props = withDefaults(
     savedMap: undefined,
     saveLabel: undefined,
     destinations: () => [],
-    emptyTitle: 'Map workspace',
-    emptyCopy:
-      'Open a trip with destination coordinates to frame the map automatically.',
+    emptyTitle: 'Map',
+    emptyCopy: 'Add a place to see your trip on the map.',
     sheetHeightPx: 0,
     coveredCorner: null,
     pinDropActive: false,
@@ -247,7 +246,7 @@ const dropModeActive = computed(
 
 const poiStatusCopy = computed(() => {
   if (!poiEnabled.value) {
-    return 'POI discovery is hidden. Toggle POI back on to show discovery pins.'
+    return 'You turned off the places. Turn on "Places" to see them.'
   }
 
   switch (pinStore.lastSearchState) {
@@ -255,21 +254,18 @@ const poiStatusCopy = computed(() => {
       return 'Searching…'
     case 'results':
       if (pinStore.offlineFallbackUsed) {
-        return `Offline: ${poiResultCount.value} cached ${poiResultCount.value === 1 ? 'place' : 'places'}`
+        return `No signal. ${poiResultCount.value} ${poiResultCount.value === 1 ? 'place' : 'places'} from your last search.`
       }
       return `${poiResultCount.value} ${poiResultCount.value === 1 ? 'place' : 'places'}`
     case 'empty':
-      return 'No places match'
+      return 'No places found.'
     case 'error':
-      return 'Search failed — tap to retry'
+      return 'The search did not work. Try again.'
     default:
       return ''
   }
 })
 
-const heatmapModeLabel = computed(() =>
-  heatmapMode.value === 'coverage' ? 'Coverage' : 'Discovery',
-)
 const mapillaryToken = computed(
   () => import.meta.env.VITE_MAPILLARY_TOKEN?.trim() || '',
 )
@@ -766,22 +762,16 @@ const heatmapStatusCopy = computed(() => {
   }
 
   if (heatmap.status.value === 'computing') {
-    return `${heatmapModeLabel.value} heatmap computing…`
+    return 'Looking for busy areas…'
   }
 
   const summary = heatmap.summary.value
   if (!summary) {
-    return `${heatmapModeLabel.value} heatmap ready.`
+    return 'The busy areas are on the map.'
   }
 
-  const hotCells = summary.pointCount
-  const cellLabel = hotCells === 1 ? 'hot cell' : 'hot cells'
-
-  if (heatmapMode.value === 'coverage') {
-    return `${heatmapModeLabel.value} heatmap ready · ${hotCells} ${cellLabel} from ${summary.coverageCount} itinerary points.`
-  }
-
-  return `${heatmapModeLabel.value} heatmap ready · ${hotCells} ${cellLabel} from ${summary.poiCount} POIs minus ${summary.coverageCount} planned stops.`
+  const { pointCount } = summary
+  return `${pointCount} busy ${pointCount === 1 ? 'area' : 'areas'}`
 })
 
 const streetLevel = useStreetLevelLayer({
@@ -814,11 +804,11 @@ const streetLevelStatusCopy = computed(() => {
   }
 
   if (!mapCore.isOnline) {
-    return 'Street-level imagery is unavailable while offline.'
+    return 'Street photos need a signal.'
   }
 
   if (mapillaryToken.value.length === 0) {
-    return "Street-level photos aren't available — configure in Settings."
+    return 'Street photos are not available yet.'
   }
 
   if (streetLevel.error.value) {
@@ -826,11 +816,11 @@ const streetLevelStatusCopy = computed(() => {
   }
 
   if (streetLevel.loading.value) {
-    return 'Loading Mapillary coverage in the current map view…'
+    return 'Looking for street photos…'
   }
 
   const pointCount = streetLevel.points.value.length
-  return `${pointCount} street-level ${pointCount === 1 ? 'point' : 'points'} available in this view.`
+  return `${pointCount} street ${pointCount === 1 ? 'photo' : 'photos'} here`
 })
 
 function openExternalUrl(url: string): void {
@@ -929,12 +919,13 @@ usePoiLayer({
     style="background-color: var(--color-bg)"
   >
     <MapCanvas
+      :style="{ '--sheet-height': `${sheetHeightPx}px` }"
       :trip-key="tripKey"
       :saved-map="savedMap"
       :fit-coordinates="fitCoordinates"
       :bottom-inset-px="bottomInsetPx"
       :covered-corner="coveredCorner"
-      aria-label="Trip planning map"
+      aria-label="Map of the trip"
       @paper="emit('paper', $event)"
       @ready="handleMapReady"
     />
@@ -958,10 +949,7 @@ usePoiLayer({
       role="status"
       aria-live="polite"
     >
-      <span
-        >Tap the map to drop your first destination · <kbd>Esc</kbd> to
-        cancel</span
-      >
+      <span>Tap the map to add your first place</span>
       <button
         type="button"
         class="ml-2 rounded px-2 py-0.5 text-xs font-medium transition-colors"
@@ -969,7 +957,7 @@ usePoiLayer({
           background-color: var(--color-accent-primary);
           color: var(--color-surface);
         "
-        aria-label="Cancel pin drop"
+        aria-label="Cancel"
         @click="emit('cancelPinDrop')"
       >
         <FieldIcon name="close" /> Cancel
@@ -1029,7 +1017,7 @@ usePoiLayer({
         class="text-[11px] font-semibold uppercase tracking-[0.22em]"
         style="color: var(--color-accent-primary)"
       >
-        Discovery
+        Places
       </p>
       <p class="mt-1 leading-6">
         {{ poiStatusCopy }}
@@ -1054,7 +1042,7 @@ usePoiLayer({
         class="text-[11px] font-semibold uppercase tracking-[0.22em]"
         style="color: var(--color-accent-primary)"
       >
-        {{ heatmapModeLabel }} Heatmap
+        Busy areas
       </p>
       <p class="mt-1 leading-6">
         {{ heatmapStatusCopy }}
@@ -1079,7 +1067,7 @@ usePoiLayer({
         class="text-[11px] font-semibold uppercase tracking-[0.22em]"
         style="color: var(--color-accent-primary)"
       >
-        Street Level
+        Street photos
       </p>
       <p class="mt-1 leading-6">
         {{ streetLevelStatusCopy }}
@@ -1144,6 +1132,11 @@ usePoiLayer({
 </style>
 
 <style scoped>
+/* The day buttons and open cards leave 16 px above the sheet. */
+.trip-map-surface :deep(.maplibregl-ctrl-bottom-right) {
+  bottom: var(--sheet-height);
+}
+
 .trip-map-surface__right-rail {
   position: absolute;
   width: min(92vw, 22rem);

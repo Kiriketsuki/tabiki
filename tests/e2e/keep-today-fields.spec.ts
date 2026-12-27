@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
 async function changeAndUndo(
   page: Page,
   act: () => Promise<unknown>,
-  edit: (tables: Tables) => void,
+  edit: (tables: Tables, after: Tables) => void,
 ) {
   const before = await snapshot(page)
   const undo = page.getByRole('button', { name: 'Undo', exact: true })
@@ -28,7 +28,7 @@ async function changeAndUndo(
       await expect(undo).toBeVisible()
     },
     (expected, after) => {
-      edit(expected)
+      edit(expected, after)
       const key = 'portugal-sample/undo'
       const saved = after.plan_snapshots[key]
       expect(saved).toMatchObject({ kind: 'undo', trip_date: '2027-05-10' })
@@ -39,6 +39,31 @@ async function changeAndUndo(
   await expect(undo).toHaveCount(0)
   expect(differences(before, await snapshot(page))).toEqual([])
 }
+
+test('add a stop for any time on Today, then undo', async ({ page }) => {
+  await tap(page, 'Add a stop')
+  await page.getByLabel('Name', { exact: true }).fill('Buy stamps')
+  await tap(page, 'Any time')
+  await changeAndUndo(
+    page,
+    () => tap(page, 'Add'),
+    (db, after) => {
+      const ids = Object.keys(after.items).filter((id) => !db.items[id])
+      expect(ids).toHaveLength(1)
+      const [id] = ids
+      const stop = after.items[id]
+      expect(stop).toMatchObject({
+        day_id: db.items['lunch-market'].day_id,
+        name: 'Buy stamps',
+        type: 'activity',
+        duration: 15,
+        time_start: null,
+        time_end: null,
+      })
+      db.items[id] = stop
+    },
+  )
+})
 
 test('skip, move, fix and put back a stop on Today', async ({ page }) => {
   test.setTimeout(60000)

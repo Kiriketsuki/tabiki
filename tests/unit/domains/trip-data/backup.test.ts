@@ -101,6 +101,69 @@ describe('All trips backup', () => {
     expect((await target.snapshot()).files).toEqual(before.files)
   })
 
+  it('keeps the newest rate for each pair without asking when the trips match', async () => {
+    const target = await sampleDevice()
+    target.sql.exec(`
+      INSERT INTO exchange_rate_cache VALUES
+        ('EUR','USD',1.1,'2027-01-02'),
+        ('EUR','GBP',0.8,'2027-01-02'),
+        ('EUR','JPY',160,'2027-01-02'),
+        ('USD','SGD',1.3,'2027-01-02');
+    `)
+    const archive = await target.backup.create()
+    target.sql.exec(`
+      UPDATE exchange_rate_cache SET rate=1.4, fetched_at='2027-01-01' WHERE base_currency='EUR' AND target_currency='SGD';
+      UPDATE exchange_rate_cache SET rate=1.2, fetched_at='2027-01-03' WHERE target_currency='USD';
+      UPDATE exchange_rate_cache SET rate=0.9 WHERE target_currency='GBP';
+      UPDATE exchange_rate_cache SET fetched_at='2027-01-01' WHERE target_currency='JPY';
+      DELETE FROM exchange_rate_cache WHERE base_currency='USD';
+    `)
+    const confirm = vi.fn(() => false)
+    expect(await target.backup.restore(archive, confirm)).toBe('identical')
+    expect(confirm).not.toHaveBeenCalled()
+    expect(
+      target
+        .records()
+        .exchange_rate_cache.map(
+          ({ base_currency, target_currency, rate, fetched_at }) => [
+            base_currency,
+            target_currency,
+            rate,
+            fetched_at,
+          ],
+        ),
+    ).toEqual([
+      ['EUR', 'GBP', 0.9, '2027-01-02'],
+      ['EUR', 'JPY', 160, '2027-01-02'],
+      ['EUR', 'SGD', 1.45, '2027-01-02'],
+      ['EUR', 'USD', 1.2, '2027-01-03'],
+      ['USD', 'SGD', 1.3, '2027-01-02'],
+    ])
+  })
+
+  it.each([true, false])(
+    'asks only about the changed trip and takes the newer rate (replace %s)',
+    async (replace) => {
+      const target = await sampleDevice()
+      const archive = await target.backup.create()
+      target.sql.exec(`
+        UPDATE bookings SET notes='Updated';
+        UPDATE exchange_rate_cache SET rate=1.4, fetched_at='2027-01-01';
+      `)
+      const confirm = vi.fn(() => replace)
+      expect(await target.backup.restore(archive, confirm)).toBe(
+        replace ? 1 : 0,
+      )
+      expect(confirm).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ backup: 'Portugal Sample', total: 1 }),
+      )
+      expect(target.records().exchange_rate_cache[0]).toMatchObject({
+        rate: 1.45,
+        fetched_at: '2027-01-02',
+      })
+    },
+  )
+
   it('replaces a trip only with permission and keeps newer rates even without cascades', async () => {
     const target = await sampleDevice()
     const backup = await target.backup.create()
@@ -318,9 +381,16 @@ describe('All trips backup', () => {
     expect(target.records().days).toHaveLength(10)
   })
 
-  it('describes an edit in every data table and fails when a table lacks a case', async () => {
+  it('describes an edit in every trip table and fails when a table lacks a case', async () => {
     const target = await sampleDevice()
-    const archive = await target.backup.create()
+    const archive = await target.backup.createForTrip('portugal-sample')
+    // An edit also sets the date of the trip. Only the edit needs a line.
+    target.sql.exec(
+      "UPDATE trips SET updated_at='2027-01-01' WHERE id='portugal-sample'",
+    )
+    const unchanged = vi.fn(() => false)
+    expect(await target.backup.restore(archive, unchanged)).toBe('identical')
+    expect(unchanged).not.toHaveBeenCalled()
     const edits: Record<string, [string, RegExp]> = {
       trips: ["SET body='A note' WHERE id='portugal-sample'", /trip details/i],
       destinations: [
@@ -328,7 +398,10 @@ describe('All trips backup', () => {
         /1 destination/i,
       ],
       days: ["SET body='Walk' WHERE day_number=1", /1 day/i],
-      items: ["SET duration=44 WHERE id='arrive-lisbon'", /1 stop/i],
+      items: [
+        "SET cost_amount=2050 WHERE id='lunch-market'",
+        /1 stop.*Lunch at the food market/i,
+      ],
       bookings: [
         "SET notes='Check in' WHERE id='sample-flight-out'",
         /1 booking/i,
@@ -350,12 +423,8 @@ describe('All trips backup', () => {
         'SET excluded=0',
         /1 booking budget override/i,
       ],
-      exchange_rate_cache: [
-        "SET rate=1.3, fetched_at='2027-01-01'",
-        /exchange rate/i,
-      ],
     }
-    expect(Object.keys(edits).sort()).toEqual(
+    expect([...Object.keys(edits), 'exchange_rate_cache'].sort()).toEqual(
       Object.keys(target.records()).sort(),
     )
     for (const [table, [change, expected]] of Object.entries(edits)) {
@@ -365,6 +434,11 @@ describe('All trips backup', () => {
       const lines = confirm.mock.calls.flatMap(([question]) =>
         question.sections.flatMap((section) => section.lines),
       )
+      expect(confirm, table).toHaveBeenCalledTimes(1)
+      expect(
+        lines.some((line) => line.label === 'Trip details'),
+        table,
+      ).toBe(table === 'trips')
       expect(
         lines.some((line) =>
           expected.test([line.label, ...line.names].join(' ')),
@@ -374,6 +448,36 @@ describe('All trips backup', () => {
       target.sql.exec('ROLLBACK')
     }
   })
+
+  it.each(['file_path', 'thumbnail_path'])(
+    'checks the bytes when a restore gives a ticket a new %s',
+    async (field) => {
+      const source = await sampleDevice()
+      const archive = await source.backup.create()
+      const target = await device()
+      for (const path of source.files.keys())
+        target.files.set(path, new Blob(['other']))
+      const confirm = vi.fn(() => false)
+      expect(await target.backup.restore(archive, confirm)).toBe(2)
+      const path = String(target.records().booking_attachments[0][field])
+      expect(source.files.has(path)).toBe(false)
+      expect(await target.backup.restore(archive, confirm)).toBe('identical')
+      expect(confirm).not.toHaveBeenCalled()
+
+      target.files.set(path, new Blob(['changed']))
+      expect(await target.backup.restore(archive, confirm)).toBe(0)
+      expect(confirm).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          sections: [
+            {
+              heading: 'Different on this device',
+              lines: [{ label: '1 attachment', names: ['ticket.pdf'] }],
+            },
+          ],
+        }),
+      )
+    },
+  )
 
   it('names different file contents even when every database field matches', async () => {
     const target = await sampleDevice()

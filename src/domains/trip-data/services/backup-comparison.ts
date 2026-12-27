@@ -1,5 +1,4 @@
 import type { TripBackup } from '../repositories/BackupRepository'
-import type { PersistedExchangeRateCache } from '@/domains/budget/models/persisted'
 import { canonicalize } from './export-service'
 import { daysWithItems } from './merge-service'
 
@@ -59,7 +58,12 @@ function groups(data: TripBackup) {
     bookings: group('booking', data.bookings, (row) => [row.id, row.name]),
     booking_attachments: group(
       'attachment',
-      data.booking_attachments,
+      // A restore may choose new paths. changedFiles checks the bytes at each path.
+      data.booking_attachments.map((file) => ({
+        ...file,
+        file_path: undefined,
+        thumbnail_path: undefined,
+      })),
       (row) => [row.id, row.filename],
     ),
     pins: group('saved place', data.pins, (row) => [
@@ -120,16 +124,13 @@ export interface ComparisonSection {
   lines: ComparisonLine[]
 }
 
-export type RestoreQuestion =
-  | {
-      kind: 'trip'
-      device: string
-      backup: string
-      position: number
-      total: number
-      sections: ComparisonSection[]
-    }
-  | { kind: 'rates'; sections: ComparisonSection[] }
+export interface RestoreQuestion {
+  device: string
+  backup: string
+  position: number
+  total: number
+  sections: ComparisonSection[]
+}
 
 function compare(
   local: Group,
@@ -188,33 +189,4 @@ export function replacementQuestion(
   )
   if (!sections.length) return null
   return { device: local.trip.name, backup: incoming.trip.name, sections }
-}
-
-// Rates belong to the device. Restore only updates a pair when the backup has a newer rate.
-export function rateQuestion(
-  local: PersistedExchangeRateCache[],
-  incoming: PersistedExchangeRateCache[],
-): RestoreQuestion | null {
-  const pair = (row: PersistedExchangeRateCache) =>
-    row.base_currency + '/' + row.target_currency
-  const existing = new Map(local.map((row) => [pair(row), row]))
-  const updates = incoming.filter((row) => {
-    const current = existing.get(pair(row))
-    return (
-      current &&
-      current.fetched_at < row.fetched_at &&
-      current.rate !== row.rate
-    )
-  })
-  return updates.length
-    ? {
-        kind: 'rates',
-        sections: [
-          {
-            heading: 'Newer in the backup',
-            lines: [{ label: 'Exchange rates', names: updates.map(pair) }],
-          },
-        ],
-      }
-    : null
 }
