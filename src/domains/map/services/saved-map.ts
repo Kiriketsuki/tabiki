@@ -56,7 +56,7 @@ function current(trip: string): SavedMap | null {
       new Set(map.tiles).size !== map.tiles.length ||
       !Array.isArray(map.lengths) ||
       map.lengths.length !== map.tiles.length ||
-      !map.lengths.every(positive) ||
+      !map.lengths.every((size) => size === 0 || positive(size)) ||
       map.lengths.reduce((a, b) => a + b, 0) !== map.storageBytes ||
       !positive(map.downloadBytes) ||
       map.downloadBytes > MAX_BYTES ||

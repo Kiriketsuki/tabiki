@@ -87,10 +87,10 @@ it.each(['cancel', 'network', 'quota', 'denied', 'space', 'manifest'])(
   async (reason) => {
     const old = await saveMap(trip, area, { request })
     const controller = new AbortController()
+    let offline = false
     const progress = () => {
       if (reason === 'cancel') controller.abort()
-      if (reason === 'network')
-        request.mockRejectedValueOnce(new Error('No signal'))
+      if (reason === 'network') offline = true
       if (reason === 'quota') full = true
     }
     if (reason === 'denied') persist.mockResolvedValueOnce(false)
@@ -101,13 +101,30 @@ it.each(['cancel', 'network', 'quota', 'denied', 'space', 'manifest'])(
         throw new DOMException('Full', 'QuotaExceededError')
       })
     await expect(
-      saveMap(trip, area, { request, progress, signal: controller.signal }),
+      saveMap(trip, area, {
+        request: (url, init) =>
+          offline ? Promise.reject(new Error('No signal')) : request(url, init),
+        progress,
+        signal: controller.signal,
+      }),
     ).rejects.toThrow()
     vi.restoreAllMocks()
     expect([...stores.keys()]).toEqual([old.cache])
     expect(await restoreMap(trip)).toEqual(old)
   },
 )
+
+it('distinguishes an empty tile from a missing one after restart', async () => {
+  const key = area.tiles[0]
+  const map = await saveMap(trip, area, {
+    request: (url, init) =>
+      url.endsWith('/' + key + '.pbf')
+        ? Promise.resolve(new Response(null, { status: 204 }))
+        : request(url, init),
+  })
+  expect((await readTile(map, key))?.byteLength).toBe(0)
+  expect(await restoreMap(trip)).toEqual(map)
+})
 
 it('retires only the previous copy after successful verification', async () => {
   const old = await saveMap(trip, area, { request })
