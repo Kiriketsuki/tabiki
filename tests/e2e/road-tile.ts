@@ -1,0 +1,3 @@
+// Two synthetic lines in transportation and transportation_name.
+export const tile =
+  'GmB4AQoOdHJhbnNwb3J0YXRpb24ogCASEBICAAAYAiIICQDUFgqAQAASEBICAAEYAiIICQC0KQqAQAAaBG5hbWUiEwoRQ2Fsw6dhZGEgZG8gRHVxdWUiCgoIzp/OtM+Mz4IaZXgBChN0cmFuc3BvcnRhdGlvbl9uYW1lKIAgEhASAgAAGAIiCAkA1BYKgEAAEhASAgABGAIiCAkAtCkKgEAAGgRuYW1lIhMKEUNhbMOnYWRhIGRvIER1cXVlIgoKCM6fzrTPjM+C'

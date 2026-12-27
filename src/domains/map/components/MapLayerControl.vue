@@ -55,6 +55,7 @@ const props = withDefaults(
     readonly categories?: readonly MapLayerCategory[]
     readonly disabled?: boolean
     /** Shows only the button while a map card needs the space. */
+    readonly saveLabel?: string
     readonly suspended?: boolean
     readonly results?: readonly {
       readonly id: string
@@ -79,6 +80,7 @@ const props = withDefaults(
     ],
     disabled: false,
     suspended: false,
+    saveLabel: undefined,
     results: () => [],
     resultsLoading: false,
     hasSearched: false,
@@ -98,6 +100,7 @@ const emit = defineEmits<{
   (event: 'toggle-street-level', value: boolean): void
   (event: 'search', payload: PoiSearchSubmission): void
   (event: 'clear'): void
+  (event: 'open-save'): void
   (event: 'expand'): void
   (event: 'zoom-in'): void
   (event: 'zoom-out'): void
@@ -174,6 +177,11 @@ function expandPanel(): void {
   emit('expand')
   expanded.value = true
   writeSessionExpanded(true)
+}
+
+function openSave() {
+  collapsePanel()
+  emit('open-save')
 }
 
 function collapsePanel(): void {
@@ -258,6 +266,14 @@ useDismissibleOverlay({
         </button>
       </div>
 
+      <button
+        v-if="saveLabel"
+        type="button"
+        class="flex min-h-11 items-center gap-2 text-sm font-semibold text-[color:var(--color-accent-primary)]"
+        @click="openSave"
+      >
+        <FieldIcon name="download" />{{ saveLabel }}
+      </button>
       <form
         :class="[SECTION_SPACING, 'space-y-3']"
         @submit.prevent="submitSearch"

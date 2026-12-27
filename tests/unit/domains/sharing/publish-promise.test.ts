@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it } from 'vitest'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
+import { isFromOther } from '@/domains/sharing/models/planned-share'
 import { ShareRepository } from '@/domains/sharing/repositories/ShareRepository'
 import {
   PublishService,
@@ -50,7 +51,6 @@ describe('the group never gets more than the last tap allows', () => {
       shares,
       store,
       sessions,
-      findTrip: (id) => trips.findWithEverything(id),
     })
   }
 
@@ -162,15 +162,15 @@ describe('the group never gets more than the last tap allows', () => {
         store.tokenDelay = new Promise((resolve) => {
           release = resolve
         })
+        store.lastSignal = undefined
         retry = service.resumeAll()
-        await pause()
-        expect(store.lastSignal).toBeDefined()
+        await expect.poll(() => store.lastSignal).toBeDefined()
       })
 
-      it('a tap cancels the request at once', async () => {
+      it('a tap cancels the request', async () => {
         const signal = store.lastSignal!
         const tap = service.publish(TRIP)
-        expect(signal.aborted).toBe(true)
+        await expect.poll(() => signal.aborted).toBe(true)
         release()
         await Promise.all([retry, tap])
         expect(server.writes).toHaveLength(1)
@@ -313,7 +313,7 @@ describe('the group never gets more than the last tap allows', () => {
       const share = (await shares.find(TRIP))!
       const trip = (await trips.findWithEverything(TRIP))!
       return {
-        fromOther: share.lastFromOther,
+        fromOther: isFromOther(share),
         hasChanges: await service.hasChanges(trip, share),
       }
     }

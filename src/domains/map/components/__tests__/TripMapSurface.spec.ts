@@ -86,14 +86,6 @@ vi.mock('@/domains/map/components/CompassRosette.vue', () => ({
   },
 }))
 
-vi.mock('@/domains/map/components/OfflineBanner.vue', () => ({
-  default: {
-    name: 'OfflineBanner',
-    props: ['visible', 'hasOfflineRegion'],
-    template: '<div />',
-  },
-}))
-
 vi.mock('@/domains/map/components/PinBottomSheet.vue', () => ({
   default: {
     name: 'PinBottomSheet',
@@ -158,17 +150,6 @@ vi.mock('@/domains/map/stores/use-map-core', () => ({
     hasSavedViewport: vi.fn().mockReturnValue(false),
     startConnectivity: vi.fn(),
     stopConnectivity: vi.fn(),
-  }),
-}))
-
-vi.mock('@/domains/map/stores/use-tile-manager', () => ({
-  useTileManagerStore: () => ({
-    hasCachedTiles: vi.fn().mockReturnValue(false),
-    needsConsent: vi.fn().mockReturnValue(false),
-    currentError: null,
-    registerTripRegion: vi.fn(),
-    restoreCachedRegion: vi.fn().mockResolvedValue(undefined),
-    downloadRegion: vi.fn(),
   }),
 }))
 

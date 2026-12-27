@@ -1,0 +1,549 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
+import type { FullTrip } from '@/domains/trip/models/persisted'
+import {
+  isFromOther,
+  isUnsure,
+  type PlannedShare,
+} from '@/domains/sharing/models/planned-share'
+import type {
+  ShareTable,
+  TripReader,
+} from '@/domains/sharing/repositories/ShareRepository'
+import {
+  NOTHING_EXTRA,
+  PublishService,
+  type PublishResult,
+} from '@/domains/sharing/services/publish-service'
+import { markOf, type Sealing } from '@/domains/sharing/services/sealing'
+import {
+  ShareStoreError,
+  type PlannerSession,
+  type PutGuard,
+  type Share,
+  type ShareStore,
+} from '@/domains/sharing/services/share-store'
+import { ShareServer } from './share-server'
+
+// Two windows of one phone, one server and one planner who does random things. Each
+// wait of the app stops at `pause`, and the seed picks which wait goes on next.
+
+export const TRIP = 'trip'
+/** The booking code. It may leave only when the switch was on at the tap. */
+const CODE = 'EXAMPLE1'
+const MAX_ACTS = 12
+/** How often the next act comes before the next wait ends. */
+const PACES = [0, 0.02, 0.05, 0.1, 0.3]
+const SLOW = { chance: 0.1, most: 15 }
+/** Bytes can take a long way, and the phone does not know if they arrive. */
+const SLOW_BYTES = { chance: 0.4, most: 80 }
+/** With these answers, an act changes nothing. */
+const REFUSALS = ['other-planner', 'sign-in-needed', 'replaced']
+
+const ACTS = [
+  ...['publish', 'publish', 'publish', 'publish', 'switch', 'switch'],
+  ...['edit', 'edit', 'stop', 'keep', 'sign-out', 'sign-in', 'sign-in'],
+  ...['delete', 'reload', 'retry', 'look', 'other-phone'],
+] as const
+type ActName = (typeof ACTS)[number]
+/** After these acts, a sequence often has nothing more to send. */
+const ENDS: readonly ActName[] = ['stop', 'delete', 'sign-out']
+
+/** What the planner chose with one act, written down by the test and not by the app. */
+interface Act {
+  readonly name: ActName
+  readonly shown?: boolean
+  readonly planner?: string
+  /** The trip and the link at the moment of the act. */
+  edit?: number
+  linkSecret?: string
+  /** The app asked a question and did not take the tap. */
+  isHeld?: boolean
+}
+
+export interface TripTable {
+  readonly table: ShareTable
+  read(): Promise<FullTrip | null>
+  /** Saves the trip again when it is gone. */
+  edit(edit: number): Promise<void>
+}
+
+/** A seeded random number from 0 up to 1. */
+function randomFrom(seed: number): () => number {
+  let state = seed
+  return () => {
+    state = (state + 0x6d2b79f5) | 0
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state)
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+const flush = () => new Promise<void>((resolve) => setImmediate(resolve))
+
+const plannerOf = (id: string): PlannerSession => ({
+  plannerId: id,
+  email: `${id}@example.com`,
+  refreshToken: id,
+})
+
+/** Locks nothing, so that the server of the test can read each copy. */
+function plainSealing(): Sealing {
+  let nonce = 0
+  return {
+    shareId: (secret) => Promise.resolve(`id-${secret}`),
+    digest: (files) => Promise.resolve(JSON.stringify([...files])),
+    lock(_secret, files) {
+      nonce += 1
+      const start = String(nonce).padStart(13, '0')
+      const text = start + JSON.stringify([...files])
+      return Promise.resolve(new TextEncoder().encode(text))
+    },
+  }
+}
+
+const textOf = (share: Share): string =>
+  share.state === 'live' ? new TextDecoder().decode(share.body) : ''
+const editOf = (text: string): number =>
+  Number(/name: Edit (\d+)/.exec(text)?.[1] ?? Number.NaN)
+
+interface Window {
+  readonly name: string
+  /** A reload ends each wait of the old page. */
+  life: number
+  /** The switch as this screen shows it. */
+  shown: boolean
+  service: PublishService
+}
+
+interface Wait {
+  readonly what: string
+  readonly go: () => void
+  readonly isAlive: () => boolean
+  /** The seed must pick a slow wait more than once. */
+  turns: number
+}
+
+export class Sequence {
+  readonly steps: string[] = []
+  readonly server = new ShareServer()
+  readonly #random: () => number
+  readonly #waits: Wait[] = []
+  readonly #current = new AsyncLocalStorage<Act>()
+  readonly #sealing = plainSealing()
+  readonly #windows: Window[]
+  /** Each link that ever had bytes on their way. */
+  readonly #used = new Set<string>()
+  /** The app said that these links are stopped. */
+  readonly #stopped = new Set<string>()
+  #session: PlannerSession | null = plannerOf('anna')
+  #lastAct: Act | null = null
+  #edit = 1
+  #broken: string | null = null
+  #isCalm = false
+
+  constructor(
+    readonly seed: number,
+    private readonly phone: TripTable,
+  ) {
+    this.#random = randomFrom(seed)
+    this.#windows = ['A', 'B'].map((name) => {
+      const window = { name, life: 0, shown: false } as Window
+      window.service = this.#open(window)
+      return window
+    })
+  }
+
+  /** Returns null, or the first rule that broke. */
+  async run(): Promise<string | null> {
+    await this.phone.edit(this.#edit)
+    // Some acts come after a quiet moment, and some come close together.
+    let pace = 0
+    const isLong = this.#random() < 0.6
+    let left = 4 + Math.floor(this.#random() * (MAX_ACTS - 3))
+    while (!this.#broken && (left > 0 || this.#waits.length > 0)) {
+      if (left > 0 && (this.#waits.length === 0 || this.#random() < pace)) {
+        left -= 1
+        pace = this.#pick(PACES)
+        const acts =
+          isLong && left > 2
+            ? ACTS.filter((name) => !ENDS.includes(name))
+            : ACTS
+        await this.#act(this.#pick(acts), this.#pick(this.#windows))
+      } else {
+        this.#goOn()
+      }
+      await flush()
+      await this.#checkClaims()
+    }
+    if (!this.#broken) await this.#checkEnd()
+    return this.#broken
+  }
+
+  // ---- The planner ----------------------------------------------------------
+
+  async #act(name: ActName, window: Window): Promise<void> {
+    const { service } = window
+    this.steps.push(`${window.name}: ${name}`)
+    const planner = this.#session?.plannerId
+    const act: Act = { name, shown: window.shown, planner }
+    const start = (work: () => Promise<unknown>) => {
+      this.#current
+        .run(act, work)
+        .then((result) => this.#hear(act, result as PublishResult))
+        .catch((error: Error) => {
+          // A publish of a deleted trip.
+          if (!/not found/.test(error.message)) this.#fail(String(error.stack))
+        })
+    }
+    const switches = (isOn: boolean) => ({
+      ...NOTHING_EXTRA,
+      bookingCodes: isOn,
+    })
+    switch (name) {
+      case 'publish': {
+        const replace = this.#random() < 0.5
+        const options = { switches: switches(window.shown), replace }
+        return start(() => service.publish(TRIP, options))
+      }
+      case 'switch':
+        window.shown = !window.shown
+        return start(() => service.saveSwitches(TRIP, switches(window.shown)))
+      case 'stop':
+        return start(() => service.stop(TRIP))
+      case 'keep':
+        return start(() => service.dropWaiting(TRIP))
+      case 'delete':
+        return start(() => service.deleteTrip(TRIP))
+      case 'sign-out':
+        return start(() => service.signOut())
+      case 'sign-in':
+        this.#session = plannerOf(this.#random() < 0.8 ? 'anna' : 'ben')
+        this.steps.push(`   as ${this.#session.plannerId}`)
+        return start(() => service.resumeAll())
+      case 'retry':
+        return start(() => service.resumeAll())
+      case 'look':
+        return start(() => service.look(TRIP))
+      case 'edit':
+        this.#edit += 1
+        return this.phone.edit(this.#edit)
+      case 'reload':
+        window.life += 1
+        window.service = this.#open(window)
+        window.shown =
+          (await this.phone.table.find(TRIP))?.switches.bookingCodes ?? false
+        this.#current.run(act, () => void window.service.resumeAll())
+        return
+      case 'other-phone':
+        return this.#otherPhone()
+    }
+  }
+
+  #otherPhone(): void {
+    for (const [id, { version, state }] of this.server.shares) {
+      if (state === 'stopped') continue
+      const body = new TextEncoder().encode(`other phone ${version}`)
+      this.server.accept(id, { version: version + 1, state: 'live', body })
+    }
+  }
+
+  // ---- The app --------------------------------------------------------------
+
+  #open(window: Window): PublishService {
+    return new PublishService({
+      shares: this.#watch(window),
+      store: this.#network(window),
+      sessions: {
+        load: () => this.#session,
+        save: (session) => {
+          this.#session = session
+        },
+      },
+      sealing: this.#sealing,
+      now: () => new Date(0),
+    })
+  }
+
+  /** The table of the phone, with a wait before and after each transaction. */
+  #watch(window: Window): ShareTable {
+    const { table } = this.phone
+    const pause = this.#pauseOf(window)
+    const slowly = async <T>(what: string, work: () => Promise<T>) => {
+      await pause(what)
+      const result = await work()
+      await pause(`${what} done`)
+      return result
+    }
+    return {
+      find: (id) => slowly('find', () => table.find(id)),
+      findAll: () => slowly('find all', () => table.findAll()),
+      findOrphans: () => slowly('orphans', () => table.findOrphans()),
+      withdrawAll: () =>
+        slowly('withdraw', async () => {
+          await table.withdrawAll()
+          this.#commit(null)
+        }),
+      transact: (id, decide) =>
+        slowly('transaction', () =>
+          table.transact(id, async (share, trip) => {
+            const step = await decide(share, trip)
+            this.#checkRow(share, step.save ?? null)
+            const { kind } = (step.result ?? {}) as { kind?: string }
+            // The app refused this act, so nothing changed.
+            if (!REFUSALS.includes(kind ?? '')) {
+              const isHeld = kind === 'newer' || kind === 'check-lines'
+              this.#commit(step.save ?? share, isHeld)
+            }
+            const isDone = step.save?.stop === 'done' || step.remove
+            if (share && isDone) this.#stopped.add(share.linkSecret)
+            return step
+          }),
+        ),
+    }
+  }
+
+  /** The first transaction of an act is the moment when it counts. */
+  #commit(share: PlannedShare | null, isHeld = false): void {
+    const act = this.#current.getStore()
+    const isAct =
+      act !== undefined &&
+      ['publish', 'switch', 'stop', 'keep', 'sign-out', 'delete'].includes(
+        act.name,
+      )
+    if (!isAct || act.edit !== undefined) return
+    act.edit = this.#edit
+    act.linkSecret = share?.linkSecret
+    act.isHeld = isHeld
+    this.#lastAct = act
+    this.steps.push(`   ${act.name} counts`)
+  }
+
+  #network(window: Window): ShareStore {
+    const pause = this.#pauseOf(window)
+    const isLost = () => !this.#isCalm && this.#random() < 0.15
+    const read = async <T>(what: string, answer: () => T): Promise<T> => {
+      await pause(what)
+      if (isLost()) throw new ShareStoreError('offline')
+      const result = answer()
+      await pause(`${what} answer`)
+      return result
+    }
+    return {
+      signIn: (email) => Promise.resolve(plannerOf(email)),
+      get: (id) => read('get', () => this.server.shares.get(id) ?? null),
+      check: (id) => read('check', () => this.server.shares.get(id) ?? null),
+      put: async (session, id, share, { leave }: PutGuard = {}) => {
+        await pause('sign-in renewal')
+        if (isLost()) throw new ShareStoreError('offline')
+        let arrival: Promise<boolean> = Promise.resolve(false)
+        await leave!(() => {
+          this.#checkLeaving(session, id, share)
+          arrival = this.#travel(session, id, share)
+        })
+        // The phone can give up while the bytes are still on their way.
+        if (isLost()) throw new ShareStoreError('unconfirmed')
+        const isAccepted = await arrival
+        await pause('put answer')
+        if (isLost()) throw new ShareStoreError('unconfirmed')
+        if (!isAccepted) throw new ShareStoreError('refused')
+        return session
+      },
+    }
+  }
+
+  /** The bytes left the phone, so a reload does not stop them. */
+  async #travel(
+    { plannerId }: PlannerSession,
+    id: string,
+    share: Share,
+  ): Promise<boolean> {
+    const isLost = !this.#isCalm && this.#random() < 0.1
+    await this.#pause('bytes on their way', () => true, SLOW_BYTES)
+    if (isLost) return false
+    const isAccepted = this.server.accept(id, share, plannerId)
+    this.steps.push(
+      `   server ${isAccepted ? 'takes' : 'refuses'} ${share.state} ${share.version}`,
+    )
+    if (isAccepted && share.state === 'live' && this.#isStopped(id)) {
+      this.#fail('rule 3: a stopped link opens again')
+    }
+    return isAccepted
+  }
+
+  // ---- The rules ------------------------------------------------------------
+
+  /** Rules 1 and 2, at the moment when bytes leave the phone. */
+  #checkLeaving(session: PlannerSession, id: string, share: Share): void {
+    const secret = id.slice('id-'.length)
+    this.#used.add(secret)
+    this.steps.push(`   ${share.state} ${share.version} leaves`)
+    if (session.plannerId !== this.#session?.plannerId) {
+      this.#fail('rule 2: another planner is signed in')
+    }
+    // A stop takes the trip away from the group, so it is always safe.
+    if (share.state === 'stopped') return
+    const act = this.#lastAct
+    const isTap = act?.name === 'publish' && !act.isHeld
+    if (!isTap || act.linkSecret !== secret) {
+      return this.#fail(`rule 2: the last act was ${act?.name ?? 'nothing'}`)
+    }
+    if (act.planner !== session.plannerId) {
+      this.#fail('rule 2: another planner tapped')
+    }
+    const text = textOf(share)
+    if (editOf(text) !== act.edit || text.includes(CODE) !== act.shown) {
+      this.#fail('rule 1: the bytes are not the copy of the last tap')
+    }
+  }
+
+  #isStopped(id: string): boolean {
+    return this.#stopped.has(id.slice('id-'.length))
+  }
+
+  #checkRow(before: PlannedShare | null, after: PlannedShare | null): void {
+    if (!before || !after || before.linkSecret !== after.linkSecret) return
+    if (after.version < before.version) this.#fail('the version goes back')
+    if (after.ticket < before.ticket) this.#fail('the ticket goes back')
+    if (before.stop && !after.stop) this.#fail('a stop disappears')
+  }
+
+  /** "Stopped" must be true at once, and "published" must name what the group has. */
+  #hear(act: Act, result?: PublishResult): void {
+    this.steps.push(`   ${act.name} answers ${result?.kind ?? ''}`)
+    if (act.name === 'stop' && result?.kind === 'stopped' && act.linkSecret) {
+      this.#stopped.add(act.linkSecret)
+      const server = this.server.shares.get(`id-${act.linkSecret}`)
+      if (server?.state === 'live') this.#fail('rule 3: the link still opens')
+    }
+    const isTap = act.name === 'publish' && result?.kind === 'published'
+    if (!isTap) return
+    const isThere = this.server.writes.some((share) => {
+      const text = textOf(share)
+      return editOf(text) === act.edit && text.includes(CODE) === act.shown
+    })
+    if (!isThere) this.#fail('"published" for a copy that never arrived')
+  }
+
+  /** "Nothing to publish" is only allowed when the group has this trip. */
+  async #checkClaims(): Promise<void> {
+    const share = await this.phone.table.find(TRIP)
+    if (!share || share.stop || share.version === 0) return
+    if (isUnsure(share) || isFromOther(share)) return
+    const server = this.server.shares.get(`id-${share.linkSecret}`)
+    if (server?.state !== 'live') return
+    // Another phone can publish at any time, and this phone learns it later.
+    if (textOf(server).startsWith('other')) return
+    if (markOf(server.body) !== share.serverMark) {
+      this.#fail(
+        'the phone is sure about a version that the server does not hold',
+      )
+    }
+  }
+
+  /** With a good signal and the right planner, all work ends as the last act says. */
+  async #checkEnd(): Promise<void> {
+    this.#isCalm = true
+    const { table } = this.phone
+    for (let round = 0; round < 4; round += 1) {
+      const { planner } = (await table.find(TRIP)) ?? {}
+      this.#session = plannerOf(planner?.id ?? 'anna')
+      this.steps.push(`end: ${this.#session.plannerId} with a good signal`)
+      for (const { service } of this.#windows) void service.resumeAll()
+      do {
+        await flush()
+        this.#goOn()
+        await flush()
+      } while (this.#waits.length > 0 && !this.#broken)
+    }
+    if (this.#broken) return
+    const share = await table.find(TRIP)
+    if (share?.queued) this.#fail('a publish waits for ever')
+    if (share?.stop === 'waiting') this.#fail('a stop waits for ever')
+    const trip = await this.phone.read()
+    if (share && !trip) this.#fail('a deleted trip keeps its link')
+    for (const secret of this.#used) {
+      const isOpen = this.server.shares.get(`id-${secret}`)?.state === 'live'
+      if (isOpen && (secret !== share?.linkSecret || share.stop)) {
+        this.#fail('rule 3: an open link that the phone forgot')
+      }
+    }
+    await this.#checkClaims()
+  }
+
+  #fail(rule: string): void {
+    this.#broken ??= rule
+  }
+
+  // ---- The waits ------------------------------------------------------------
+
+  #pauseOf(window: Window) {
+    const { life } = window
+    return (what: string) =>
+      this.#pause(`${window.name} ${what}`, () => window.life === life)
+  }
+
+  #pause(
+    what: string,
+    isAlive: () => boolean,
+    { chance, most } = SLOW,
+  ): Promise<void> {
+    const isSlow = this.#random() < chance
+    const turns = isSlow ? 1 + Math.floor(this.#random() * most) : 1
+    return new Promise((go) => this.#waits.push({ what, go, isAlive, turns }))
+  }
+
+  /** Lets one wait end. A wait of a closed page never ends. */
+  #goOn(): void {
+    const alive = this.#waits.filter(({ isAlive }) => isAlive())
+    this.#waits.splice(0, this.#waits.length, ...alive)
+    if (alive.length === 0) return
+    const next = this.#pick(alive)
+    next.turns -= 1
+    if (next.turns > 0) return
+    this.#waits.splice(this.#waits.indexOf(next), 1)
+    this.steps.push(`   ${next.what}`)
+    next.go()
+  }
+
+  #pick<T>(items: readonly T[]): T {
+    return items[Math.floor(this.#random() * items.length)]
+  }
+}
+
+/** The trip and the shares in memory. It is fast enough for thousands of sequences. */
+export function tableInMemory(makeTrip: (edit: number) => FullTrip): TripTable {
+  let row: PlannedShare | null = null
+  let trip: FullTrip | null = null
+  const reader: TripReader = {
+    exists: () => Promise.resolve(trip !== null),
+    read: () => Promise.resolve(trip),
+  }
+  return {
+    read: reader.read,
+    edit(edit) {
+      trip = makeTrip(edit)
+      return Promise.resolve()
+    },
+    table: {
+      find: () => Promise.resolve(row),
+      findAll: () => Promise.resolve(row ? [row] : []),
+      findOrphans: () => Promise.resolve(row && !trip ? [TRIP] : []),
+      async transact(_tripId, decide) {
+        const { result, save, remove, deleteTrip } = await decide(row, reader)
+        if (save) row = save
+        if (remove) row = null
+        if (deleteTrip) trip = null
+        return result
+      },
+      withdrawAll() {
+        row = row && {
+          ...row,
+          ticket: row.ticket + 1,
+          queued: null,
+          pending: null,
+        }
+        return Promise.resolve()
+      },
+    },
+  }
+}

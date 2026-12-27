@@ -42,7 +42,6 @@ async function newPhone(server: ShareServer) {
     shares,
     store,
     sessions,
-    findTrip: (id) => trips.findWithEverything(id),
     now: () => new Date('2027-05-10T06:05:00Z'),
   })
   const rename = (name: string) =>
@@ -203,7 +202,8 @@ describe('PublishService', () => {
     beforeEach(async () => {
       await phone.service.publish(TRIP)
       second = await newPhone(server)
-      await second.shares.save((await phone.shares.find(TRIP))!)
+      const save = (await phone.shares.find(TRIP))!
+      await second.shares.transact(TRIP, () => ({ save, result: null }))
       phone.rename('First phone')
       await phone.service.publish(TRIP)
       second.rename('Second phone')
@@ -214,7 +214,7 @@ describe('PublishService', () => {
       expect(await nameOnServer()).toBe('First phone')
       // The question stays until the planner answers it.
       expect(await second.service.publish(TRIP)).toEqual({ kind: 'newer' })
-      expect(await second.service.resume(TRIP)).toEqual({ kind: 'newer' })
+      expect(await second.service.resume(TRIP)).toBeNull()
       expect(await nameOnServer()).toBe('First phone')
     })
 
@@ -228,6 +228,7 @@ describe('PublishService', () => {
 
     it('replaces it also with the same trip as before', async () => {
       second.rename('Portugal Sample')
+      expect(await second.service.publish(TRIP)).toEqual({ kind: 'newer' })
       await second.service.publish(TRIP, { replace: true })
       expect(await nameOnServer()).toBe('Portugal Sample')
     })
@@ -261,7 +262,7 @@ describe('PublishService', () => {
       expect(await nameOnServer()).toBe('Tapped meanwhile')
     })
 
-    it('does not undo a changed switch', async () => {
+    it('sends nothing after a changed switch', async () => {
       const background = phone.service.resumeAll()
       await new Promise((resolve) => setTimeout(resolve, 20))
       const costs = { bookingCodes: false, costs: true, notes: false }
@@ -269,7 +270,7 @@ describe('PublishService', () => {
       release()
       await background
       expect((await phone.shares.find(TRIP))!.switches).toEqual(costs)
-      expect((await phone.shares.find(TRIP))!.version).toBe(1)
+      expect(server.writes).toHaveLength(0)
     })
   })
 

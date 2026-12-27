@@ -112,11 +112,14 @@ async function complete(
   return caches.has(map.cache)
 }
 
-export async function restoreMap(trip: string) {
+export async function restoreMap(
+  trip: string,
+  check: 'headers' | 'bodies' = 'headers',
+) {
   try {
     const map = current(trip)
     return map &&
-      (await complete(map, 'headers')) &&
+      (await complete(map, check)) &&
       current(trip)?.cache === map.cache
       ? map
       : null
@@ -199,4 +202,11 @@ export async function saveMap(
     await caches.delete(name).catch(() => false)
     throw error
   }
+}
+
+export async function removeMap(map: SavedMap) {
+  if (current(map.trip)?.cache !== map.cache) return
+  await caches.delete(map.cache)
+  if (current(map.trip)?.cache === map.cache)
+    localStorage.removeItem(storageKey(map.trip))
 }

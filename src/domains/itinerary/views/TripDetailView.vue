@@ -36,6 +36,7 @@ import { useRouteLayerStore } from '@/domains/route/stores/route-layer-store'
 import { usePinDropStore } from '@/domains/map/stores/use-pin-drop-store'
 import { usePinStore } from '@/domains/map/stores/use-pin-store'
 import type { MapCorner } from '@/domains/map/stores/use-map-core'
+import TripMapSave from '@/domains/map/components/TripMapSave.vue'
 import TripMapSurface from '@/domains/map/components/TripMapSurface.vue'
 import UnscheduledChip from '../components/UnscheduledChip.vue'
 import SheetPlanTab from '../components/SheetPlanTab.vue'
@@ -288,6 +289,8 @@ watch(bannerRef, (banner, _previous, onCleanup) => {
   onCleanup(() => observer.disconnect())
 })
 
+const offline = ref<InstanceType<typeof TripMapSave> | null>(null)
+const paper = ref(false)
 const mapSurfaceRef = ref<{ closeCards?: () => void } | null>(null)
 const isMapCardOpen = ref(false)
 let sheetBeforeCard: { bucket: SheetDetent; heightPx: number } | null = null
@@ -321,6 +324,21 @@ const setSheetBucket = (next: SheetDetent) => {
   keepChosenSheetHeight()
   sheetRestingPx.value = sheetHeightForBucket(next, viewportHeight())
 }
+
+const todayId = computed<string | null>(() => {
+  const { days, items, destinations } = context
+  const trip = { days, items, destinations }
+  return findToday(trip, clock.now(), phoneTimeZone())?.id ?? null
+})
+
+const openDayId = computed(() =>
+  route.query.day === 'today' ? todayId.value : null,
+)
+
+// A day that opens by itself must not stay out of sight.
+watch(openDayId, (dayId) => {
+  if (dayId && sheetBucket.value === 'peek') setSheetBucket('half')
+})
 
 // The day filter sits between the sheet and the chip for unscheduled places.
 const DAY_FILTER_SPACE_PX = 72
@@ -394,12 +412,6 @@ const tripRangeLabel = computed(() => {
   if (!end) return start
   if (end === start) return start
   return `${start} → ${end}`
-})
-
-const todayId = computed<string | null>(() => {
-  const { days, items, destinations } = context
-  const trip = { days, items, destinations }
-  return findToday(trip, clock.now(), phoneTimeZone())?.id ?? null
 })
 
 const outOfRangeDayNumbers = computed(() =>
@@ -811,18 +823,24 @@ const handleEditSubmit = async (payload: {
   <div ref="rootEl" class="trip-detail">
     <!-- Full-viewport map -->
     <TripMapSurface
-      v-if="context.isLoaded && context.trip"
+      v-if="
+        context.isLoaded &&
+        context.trip &&
+        (!context.fullTrip || offline?.map !== undefined)
+      "
       ref="mapSurfaceRef"
       class="trip-detail__map"
       :trip-id="context.trip.id"
-      :trip-name="context.trip.name"
+      :saved-map="offline?.map"
+      :save-label="offline?.label"
       :destinations="context.destinations"
-      :trip-end-date="context.trip.end_date"
       :sheet-height-px="sheetHeightPx"
       :covered-corner="bannerCorner"
       :guided-drop-enabled="guidedDropEnabled"
       :show-first-run-overlay="showFirstRunOverlay"
       :pin-drop-active="pinDrop.active"
+      @open-save="offline?.open()"
+      @paper="paper = $event"
       @pin-drop-destination="handlePinDropDestination"
       @cancel-pin-drop="pinDrop.deactivate()"
       @card-open-change="handleCardOpenChange"
@@ -878,23 +896,30 @@ const handleEditSubmit = async (payload: {
     </div>
 
     <!-- Parchment banner (top-left overlay) -->
-    <header
-      v-if="context.trip"
-      ref="bannerRef"
-      class="trip-detail__banner trip-detail__banner--tappable"
-      :aria-label="`Trip ${tripTitle} — tap to edit`"
-      tabindex="0"
-      role="button"
-      @click="openEditModal"
-      @keydown.enter="openEditModal"
-      @keydown.space.prevent="openEditModal"
-    >
-      <p class="trip-detail__banner-eyebrow">Field journal</p>
-      <h1 class="trip-detail__banner-title">{{ tripTitle }}</h1>
-      <p v-if="tripRangeLabel" class="trip-detail__banner-range mono">
-        {{ tripRangeLabel }}
-      </p>
-    </header>
+    <div v-if="context.trip" ref="bannerRef" class="trip-detail__banner">
+      <header
+        class="trip-detail__banner--tappable"
+        :aria-label="`Trip ${tripTitle} — tap to edit`"
+        tabindex="0"
+        role="button"
+        @click="openEditModal"
+        @keydown.enter="openEditModal"
+        @keydown.space.prevent="openEditModal"
+      >
+        <p class="trip-detail__banner-eyebrow">Field journal</p>
+        <h1 class="trip-detail__banner-title">{{ tripTitle }}</h1>
+        <p v-if="tripRangeLabel" class="trip-detail__banner-range mono">
+          {{ tripRangeLabel }}
+        </p>
+      </header>
+      <TripMapSave
+        v-if="context.fullTrip"
+        :key="context.trip.id"
+        ref="offline"
+        :trip="context.fullTrip"
+        :paper="paper"
+      />
+    </div>
 
     <div
       v-if="unscheduledPins.length > 0 && !isMapCardOpen"
@@ -975,6 +1000,7 @@ const handleEditSubmit = async (payload: {
           :days="context.days"
           :items-by-day-id="context.itemsByDayId"
           :today-id="todayId"
+          :open-day-id="openDayId"
           :trip-title="tripTitle"
           :out-of-range-day-count="outOfRangeDayNumbers.length"
           :unscheduled-pins="unscheduledPins"
@@ -1115,6 +1141,9 @@ const handleEditSubmit = async (payload: {
   padding: 10px 14px 12px;
   box-shadow: var(--shadow-sm);
   font-family: var(--font-body);
+  transition:
+    box-shadow var(--motion-feedback) var(--ease-standard),
+    border-color var(--motion-feedback) var(--ease-standard);
 }
 
 /* The open map tools need the full width of a phone. */
@@ -1126,12 +1155,9 @@ const handleEditSubmit = async (payload: {
 
 .trip-detail__banner--tappable {
   cursor: pointer;
-  transition:
-    box-shadow var(--motion-feedback) var(--ease-standard),
-    border-color var(--motion-feedback) var(--ease-standard);
 }
 
-.trip-detail__banner--tappable:hover {
+.trip-detail__banner:has(.trip-detail__banner--tappable:hover) {
   border-color: var(--color-accent-primary);
   box-shadow: var(--shadow-md);
 }

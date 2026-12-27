@@ -266,13 +266,24 @@ describe('FirebaseShareStore', () => {
       expect(cancelled.urls().every((url) => url.includes('/token'))).toBe(true)
 
       const unwanted = setup(token('id-1'))
-      const isStillWanted = () => Promise.resolve(false)
-      expect(
-        await reasonOf(
-          unwanted.store.put(SESSION, ID, STOP, { isStillWanted }),
-        ),
-      ).toBe('cancelled')
+      const leave = () => Promise.reject(new Error('Held back'))
+      await expect(
+        unwanted.store.put(SESSION, ID, STOP, { leave }),
+      ).rejects.toThrow('Held back')
       expect(unwanted.fetchImpl).toHaveBeenCalledTimes(1)
+    })
+
+    it('starts the request at the moment that the caller gives', async () => {
+      const { store, fetchImpl } = setup(token('id-1'), head(2, 'stopped'))
+      const calls: number[] = []
+      const leave = (send: () => void) => {
+        calls.push(fetchImpl.mock.calls.length)
+        send()
+        calls.push(fetchImpl.mock.calls.length)
+        return Promise.resolve()
+      }
+      await store.put(SESSION, ID, STOP, { leave })
+      expect(calls).toEqual([1, 2])
     })
 
     it('cancels a share that is on its way', async () => {

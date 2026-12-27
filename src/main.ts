@@ -3,6 +3,7 @@ import { createPinia } from 'pinia'
 import App from './app/App.vue'
 import { router } from './app/router'
 import { announceBoot } from './app/boot-announcer'
+import { openOnToday } from '@/domains/today/open-on-today'
 import { useThemeStore } from '@/shared/theme/useThemeStore'
 import {
   DB_KEY,
@@ -13,8 +14,10 @@ import { MigrationRunner } from '@/shared/db/MigrationRunner'
 import { migrations } from '@/shared/db/migrations'
 import { SqliteAdapter, type ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { requestPersistentStorage } from '@/shared/db/persistent-storage'
+import { logger } from '@/shared/logger'
 import { DATABASE_FAILED_KEY } from '@/shared/db/database-status'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
+import { cleanAttachments } from '@/domains/booking/services/attachment-cleanup'
 
 import './styles/tokens.css'
 import './styles/base.css'
@@ -31,7 +34,7 @@ function sendWaitingPublishes(db: ISqliteAdapter): void {
 
 async function provideDatabase(
   app: ReturnType<typeof createApp>,
-): Promise<void> {
+): Promise<ISqliteAdapter> {
   // E2E test hook — Playwright injects a mock in-memory DB via window.__e2e_db__
   // before any page scripts run, allowing full UI testing without real OPFS/wa-sqlite.
   const e2eDb = (window as unknown as Record<string, unknown>)['__e2e_db__'] as
@@ -40,8 +43,7 @@ async function provideDatabase(
 
   if (e2eDb) {
     app.provide(DB_KEY, e2eDb)
-    sendWaitingPublishes(e2eDb)
-    return
+    return e2eDb
   }
 
   const db = new SqliteAdapter()
@@ -49,12 +51,12 @@ async function provideDatabase(
 
   const migrationRunner = new MigrationRunner(db)
   await migrationRunner.run(migrations)
+  void cleanAttachments(db, { startup: true })
   void requestPersistentStorage()
 
   const tripRepo = new TripRepository(db)
 
   app.provide(DB_KEY, db)
-  sendWaitingPublishes(db)
   app.provide(FIND_EXISTING_TRIP_KEY, (slug: string) =>
     tripRepo.findWithEverything(slug),
   )
@@ -62,6 +64,7 @@ async function provideDatabase(
     const trip = await tripRepo.findById(slug)
     return trip !== null
   })
+  return db
 }
 
 async function bootstrap(): Promise<void> {
@@ -75,7 +78,12 @@ async function bootstrap(): Promise<void> {
   const stopAnnouncing = announceBoot()
 
   try {
-    await provideDatabase(app)
+    const db = await provideDatabase(app)
+    sendWaitingPublishes(db)
+    await openOnToday(router, db).catch((error: unknown) => {
+      // The app then starts on its normal first page.
+      logger.error('[today] the app did not open on Today', error)
+    })
   } catch (error) {
     console.error('Failed to initialize SQLite adapter at startup', error)
     app.provide(DATABASE_FAILED_KEY, true)
