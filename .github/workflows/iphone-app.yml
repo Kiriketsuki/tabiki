@@ -28,7 +28,10 @@ concurrency:
 jobs:
   iphone:
     name: Test app
-    runs-on: xcode-27
+    # Capacitor 9 names Xcode 27, but GitHub has too few of those Macs, and a job waited
+    # for 20 minutes without one. The app also builds with Xcode 26.6. A build for the
+    # store must use the machine xcode-27.
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
