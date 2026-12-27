@@ -93,7 +93,7 @@ function getLabel(pin: PersistedPin): string {
     pin.poi_data?.name?.trim() ||
     pin.location.name?.trim() ||
     pin.location.address?.trim() ||
-    'POI'
+    'Place'
   )
 }
 

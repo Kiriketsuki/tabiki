@@ -34,7 +34,7 @@ function update<K extends keyof RestaurantDetails>(
     </label>
 
     <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Time of the table</span>
+      <span class="text-sm font-medium text-ink">Time</span>
       <input
         type="datetime-local"
         class="w-full rounded-xl border border-edge px-3 py-2 text-sm"

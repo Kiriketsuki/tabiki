@@ -51,6 +51,23 @@ export class BookingAttachmentRepository extends BaseRepository<PersistedBooking
     })
   }
 
+  /** The files of the open trip, and of each trip with a day in this period. */
+  async findForTravel(
+    from: string,
+    until: string,
+    openTripId = '',
+  ): Promise<PersistedBookingAttachment[]> {
+    const rows = await this.db.execute(
+      `SELECT files.* FROM booking_attachments AS files
+       JOIN bookings ON bookings.id = files.booking_id
+       JOIN trips ON trips.id = bookings.trip_id
+       WHERE trips.id = ? OR (trips.start_date <= ? AND trips.end_date >= ?)
+       ORDER BY trips.id <> ?, trips.start_date, files.created_at, files.id`,
+      [openTripId, until, from, openTripId],
+    )
+    return rows.map((row) => this.fromRow(row))
+  }
+
   async findByBookingId(
     bookingId: string,
   ): Promise<PersistedBookingAttachment[]> {
