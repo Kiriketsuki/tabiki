@@ -83,4 +83,6 @@ async function bootstrap(): Promise<void> {
   app.mount('#app')
 }
 
-void bootstrap()
+if (!document.documentElement.hasAttribute('data-browser-issue')) {
+  void bootstrap()
+}

@@ -10,6 +10,45 @@ const SLOW =
 
 base.use({ serviceWorkers: 'block' })
 
+for (const feature of ['locks', 'indexedDB', 'WebAssembly', 'replaceAll']) {
+  base(`gives advice when the browser lacks ${feature}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 })
+    await page.addInitScript((name) => {
+      const target =
+        name === 'locks'
+          ? navigator
+          : name === 'replaceAll'
+            ? String.prototype
+            : window
+      Object.defineProperty(target, name, { value: undefined })
+    }, feature)
+    // An old browser may not even parse the module that starts Vue.
+    if (feature === 'replaceAll') {
+      await page.route('**/assets/*.js', (route) => route.abort())
+    }
+    const databases: string[] = []
+    page.on('request', (request) => {
+      if (request.url().endsWith('.wasm')) databases.push(request.url())
+    })
+    await page.goto('/')
+    const advice = page.getByRole('main')
+    await expect(advice.getByRole('heading')).toHaveText(
+      'This browser cannot open Tabiki',
+    )
+    const reason =
+      feature === 'locks' || feature === 'indexedDB'
+        ? 'Tabiki cannot save trips safely here.'
+        : 'Your browser lacks a feature that Tabiki needs.'
+    await expect(advice.getByText(reason)).toBeVisible()
+    await expect(advice).toContainText('iOS 16.4')
+    await expect(advice).toContainText('Android 7')
+    await expect(advice).toContainText('Chrome 111')
+    await expect(page.locator('.boot')).toBeHidden()
+    await expect(page.getByRole('status')).toHaveCount(0)
+    expect(databases).toEqual([])
+  })
+}
+
 /** Holds the database file, so the real database stays closed. */
 async function holdDatabase(page: Page): Promise<() => Promise<void>> {
   let release = () => {}
@@ -80,6 +119,7 @@ base('shows in the dark theme before the app script runs', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await expect(page.locator('.boot__name')).toBeVisible()
+  await expect(page.locator('.browser-help')).toBeHidden()
 })
 
 test('a fast start removes the boot screen', async ({ emptyPage }) => {

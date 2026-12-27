@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="light" data-browser-issue="features">
   <head>
     <meta charset="UTF-8" />
     <!--
@@ -15,10 +15,25 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <title>Tabiki</title>
-    <script vite-ignore src="/boot-theme.js"></script>
+    <script vite-ignore src="/boot.js"></script>
   </head>
   <body>
     <div id="app">
+      <main class="browser-help">
+        <h1>This browser cannot open Tabiki</h1>
+        <p class="browser-help__storage">
+          Tabiki cannot save trips safely here. Open a regular window and allow
+          this site to store data.
+        </p>
+        <p class="browser-help__features">
+          Your browser lacks a feature that Tabiki needs.
+        </p>
+        <p>Update your browser or open this link on another device.</p>
+        <ul>
+          <li>On iPhone, use Safari on iOS 16.4 or later.</li>
+          <li>On Android 7 or later, use Chrome 111 or later.</li>
+        </ul>
+      </main>
       <!-- Shows until the app mounts here. src/styles/boot.css times it, so
            a fast start never shows it. -->
       <div class="boot" aria-hidden="true">
