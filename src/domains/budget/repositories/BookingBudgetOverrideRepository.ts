@@ -75,14 +75,23 @@ export class BookingBudgetOverrideRepository extends BaseRepository<PersistedBoo
     return rows.map((row) => this.fromRow(row))
   }
 
-  async upsert(entity: PersistedBookingBudgetOverride): Promise<void> {
-    const row = this.toRow(entity)
-    const columns = Object.keys(row)
-    const placeholders = columns.map(() => '?').join(', ')
-    const values = columns.map((col) => row[col])
+  // A missing field keeps its value. An explicit null clears the category.
+  async upsert(
+    entity: Pick<PersistedBookingBudgetOverride, 'booking_id' | 'updated_at'> &
+      Partial<
+        Pick<PersistedBookingBudgetOverride, 'excluded' | 'override_category'>
+      >,
+  ): Promise<void> {
+    const fields = (
+      ['booking_id', 'excluded', 'override_category', 'updated_at'] as const
+    ).filter((field) => entity[field] !== undefined)
+    const changes = fields
+      .filter((field) => field !== 'booking_id')
+      .map((field) => `${field} = excluded.${field}`)
     await this.db.execute(
-      `INSERT OR REPLACE INTO ${this.tableName} (${columns.join(', ')}) VALUES (${placeholders})`,
-      values,
+      `INSERT INTO ${this.tableName} (${fields.join(', ')}) VALUES (${fields.map(() => '?').join(', ')})
+       ON CONFLICT(booking_id) DO UPDATE SET ${changes.join(', ')}`,
+      fields.map((field) => entity[field]),
     )
   }
 }

@@ -34,8 +34,8 @@ export async function stubNetwork(page: Page): Promise<void> {
   )
 }
 
-/** Uploads the sample trip and stops after the click on "Import". */
-export async function uploadSample(
+/** Uploads the sample trip and stops on the preview. */
+export async function previewSample(
   page: Page,
   change: ChangeFile = (_name, text) => text,
 ): Promise<void> {
@@ -46,10 +46,20 @@ export async function uploadSample(
     mimeType: 'application/zip',
     buffer: zipSample(change),
   })
-  // The page also holds a disabled button with a similar name.
-  for (const name of [/^next/i, /^import/i]) {
-    await page.getByRole('button', { name, disabled: false }).last().click()
-  }
+  await clickEnabled(page, /^next/i)
+}
+
+/** The page also holds a disabled button with a similar name. */
+const clickEnabled = (page: Page, name: RegExp): Promise<void> =>
+  page.getByRole('button', { name, disabled: false }).last().click()
+
+/** Uploads the sample trip and stops after the click on "Import". */
+export async function uploadSample(
+  page: Page,
+  change?: ChangeFile,
+): Promise<void> {
+  await previewSample(page, change)
+  await clickEnabled(page, /^import/i)
 }
 
 export async function importSample(

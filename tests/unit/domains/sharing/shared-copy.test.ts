@@ -372,8 +372,26 @@ describe('shared copy of the Portugal sample trip', () => {
       excluded: true,
       category: 'misc',
     })
-    expect(days[0].items[1].cost).toEqual({ amount: 2, currency: 'EUR' })
+    expect(days[0].items[1].cost).toEqual({ amount: 200, currency: 'EUR' })
   })
+
+  it.each([0, 1, 2, 3, 4, 5, 6, 7])(
+    'says how a booking counts in the budget only with costs, set %i of 8',
+    (set) => {
+      const switches = {
+        costs: (set & 1) > 0,
+        bookingCodes: (set & 2) > 0,
+        notes: (set & 4) > 0,
+      }
+      const bookings = bookingsOf(switches)
+      expect(bookings.length).toBeGreaterThan(0)
+      for (const booking of bookings) {
+        expect('budget' in booking).toBe(switches.costs)
+      }
+      const text = textOf(trip, switches)
+      expect(text.includes('excluded')).toBe(switches.costs)
+    },
+  )
 
   it('holds the notes of the trip, the days and the stops only with the switch', () => {
     const notesOf = (switches: ShareSwitches) => {
