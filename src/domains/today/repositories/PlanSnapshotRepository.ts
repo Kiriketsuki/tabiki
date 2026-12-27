@@ -1,0 +1,160 @@
+import type { PersistedBookingItemLink } from '@/domains/booking/models/persisted'
+import type { PersistedItem } from '@/domains/itinerary/models/persisted'
+import { itemFromRow } from '@/domains/trip/repositories/TripRepository'
+import { buildInsert } from '@/domains/trip-data/builders/statement-builder'
+import type { SqlStatement } from '@/domains/trip-data/builders/statement-builder'
+import { itemToRow } from '@/domains/trip-data/mappers/row-fns'
+import type {
+  ISqliteAdapter,
+  SqliteAdapterRow,
+} from '@/shared/db/SqliteAdapter'
+
+/** `undo` is the last quick change. `test` is the plan before a test day. */
+export type SnapshotKind = 'undo' | 'test'
+
+export interface PlanSnapshot {
+  readonly tripId: string
+  readonly kind: SnapshotKind
+  readonly label: string
+  /** The day of the trip on which the planner made the change. */
+  readonly date: string
+  readonly before: SavedStops
+  /** The changed stops. Empty for a test. */
+  readonly after: readonly PersistedItem[]
+}
+
+export interface SavedStops {
+  readonly stops: readonly PersistedItem[]
+  readonly links: readonly PersistedBookingItemLink[]
+}
+
+export interface PlanWrites {
+  readonly update?: readonly PersistedItem[]
+  readonly insert?: readonly PersistedItem[]
+  readonly deleteIds?: readonly string[]
+  /** The links of inserted stops. A link to a deleted booking stays away. */
+  readonly links?: readonly PersistedBookingItemLink[]
+  /** The stops whose routes need a new calculation. */
+  readonly movedIds?: readonly string[]
+  readonly saveSnapshot?: PlanSnapshot
+  readonly dropSnapshots?: {
+    readonly tripId: string
+    readonly kinds: readonly SnapshotKind[]
+  }
+}
+
+export class PlanSnapshotRepository {
+  constructor(private readonly db: ISqliteAdapter) {}
+
+  async find(tripId: string, kind: SnapshotKind): Promise<PlanSnapshot | null> {
+    const rows = await this.db.execute(
+      'SELECT * FROM plan_snapshots WHERE trip_id = ? AND kind = ?',
+      [tripId, kind],
+    )
+    const row = rows.at(0)
+    return row ? snapshotFromRow(row) : null
+  }
+
+  async stopsOfTrip(tripId: string): Promise<readonly PersistedItem[]> {
+    const rows = await this.db.execute(
+      `SELECT items.* FROM items JOIN days ON days.id = items.day_id
+       WHERE days.trip_id = ? ORDER BY days.day_number, items.sort_order`,
+      [tripId],
+    )
+    return rows.map(itemFromRow)
+  }
+
+  async linksOfTrip(
+    tripId: string,
+  ): Promise<readonly PersistedBookingItemLink[]> {
+    const rows = await this.db.execute(
+      `SELECT links.booking_id, links.item_id FROM booking_item_links AS links
+       JOIN bookings ON bookings.id = links.booking_id
+       WHERE bookings.trip_id = ?`,
+      [tripId],
+    )
+    return rows.map((row) => ({
+      booking_id: row['booking_id'] as string,
+      item_id: row['item_id'] as string,
+    }))
+  }
+
+  async dayIdsOfTrip(tripId: string): Promise<ReadonlySet<string>> {
+    const rows = await this.db.execute(
+      'SELECT id FROM days WHERE trip_id = ?',
+      [tripId],
+    )
+    return new Set(rows.map((row) => row['id'] as string))
+  }
+
+  /** Runs all writes in one transaction. A failure leaves the trip as it was. */
+  async write({
+    update = [],
+    insert = [],
+    deleteIds = [],
+    links = [],
+    movedIds = [],
+    saveSnapshot,
+    dropSnapshots,
+  }: PlanWrites): Promise<void> {
+    await this.db.executeBatch([
+      ...deleteIds.map((id) => ({
+        sql: 'DELETE FROM items WHERE id = ?',
+        params: [id],
+      })),
+      ...update.map(updateStop),
+      ...insert.map((stop) => buildInsert('items', itemToRow(stop))),
+      ...links.map((link) => ({
+        sql: `INSERT OR IGNORE INTO booking_item_links (booking_id, item_id)
+              SELECT id, ? FROM bookings WHERE id = ?`,
+        params: [link.item_id, link.booking_id],
+      })),
+      ...movedIds.map((id) => ({
+        sql: 'UPDATE routes SET stale = 1 WHERE from_item_id = ? OR to_item_id = ?',
+        params: [id, id],
+      })),
+      ...(dropSnapshots?.kinds ?? []).map((kind) => ({
+        sql: 'DELETE FROM plan_snapshots WHERE trip_id = ? AND kind = ?',
+        params: [dropSnapshots?.tripId, kind],
+      })),
+      ...(saveSnapshot ? [replaceSnapshot(saveSnapshot)] : []),
+    ])
+  }
+}
+
+/** The columns come from itemToRow, which returns fixed names only. */
+function updateStop(stop: PersistedItem): SqlStatement {
+  const { id, ...row } = itemToRow(stop)
+  const columns = Object.keys(row)
+  return {
+    sql: `UPDATE items SET ${columns.map((name) => `${name} = ?`).join(', ')} WHERE id = ?`,
+    params: [...Object.values(row), id],
+  }
+}
+
+function replaceSnapshot(snapshot: PlanSnapshot): SqlStatement {
+  return {
+    sql: `INSERT OR REPLACE INTO plan_snapshots
+          (trip_id, kind, label, trip_date, stops_before, stops_after)
+          VALUES (?, ?, ?, ?, ?, ?)`,
+    params: [
+      snapshot.tripId,
+      snapshot.kind,
+      snapshot.label,
+      snapshot.date,
+      JSON.stringify(snapshot.before),
+      JSON.stringify(snapshot.after),
+    ],
+  }
+}
+
+function snapshotFromRow(row: SqliteAdapterRow): PlanSnapshot {
+  return {
+    tripId: row['trip_id'] as string,
+    kind: row['kind'] as SnapshotKind,
+    label: row['label'] as string,
+    date: row['trip_date'] as string,
+    before: JSON.parse(row['stops_before'] as string) as SavedStops,
+    after: JSON.parse(row['stops_after'] as string) as PersistedItem[],
+  }
+}

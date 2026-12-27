@@ -5,6 +5,7 @@ import { pinsTableMigration } from './003-pins-table'
 import { bookingsTableMigration } from './004-bookings-tables'
 import { budgetTablesMigration } from './005-budget-tables'
 import { daysUniqueDayNumberMigration } from './006-days-unique-day-number'
+import { planSnapshotsMigration } from './008-plan-snapshots'
 
 export const migrations: readonly Migration[] = [
   initialSchema,
@@ -13,4 +14,5 @@ export const migrations: readonly Migration[] = [
   bookingsTableMigration,
   budgetTablesMigration,
   daysUniqueDayNumberMigration,
+  planSnapshotsMigration,
 ]

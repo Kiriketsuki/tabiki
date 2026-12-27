@@ -6,9 +6,18 @@ import { migrations } from '@/shared/db/migrations'
 import { ImportService } from '@/domains/trip-data/services/import-service'
 import { BackupService } from '@/domains/trip-data/services/backup-service'
 
-export async function device() {
-  const sql = new DatabaseSync(':memory:', {
-    enableForeignKeyConstraints: false,
+interface DeviceOptions {
+  /** A file keeps the data, so that a test can close it and open it again. */
+  readonly path?: string
+  readonly foreignKeys?: boolean
+}
+
+export async function device({
+  path = ':memory:',
+  foreignKeys = false,
+}: DeviceOptions = {}) {
+  const sql = new DatabaseSync(path, {
+    enableForeignKeyConstraints: foreignKeys,
   })
   const db: ISqliteAdapter = {
     async init() {},
@@ -53,7 +62,7 @@ export async function device() {
   function records() {
     const tables = sql
       .prepare(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name != '_migrations'",
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('_migrations', 'plan_snapshots')",
       )
       .all()
     return Object.fromEntries(
@@ -75,8 +84,8 @@ export async function device() {
   return { db, sql, files, backup, snapshot, records }
 }
 
-export async function sampleDevice() {
-  const source = await device()
+export async function sampleDevice(options?: DeviceOptions) {
+  const source = await device(options)
   const folder = 'tests/fixtures/portugal-sample'
   const input = new Map(
     readdirSync(folder)
