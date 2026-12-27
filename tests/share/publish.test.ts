@@ -15,8 +15,12 @@ const TRIP = 'portugal-sample'
 /** One phone of the planner, with a network that can lose the next answer. */
 async function newPhone(planner: Person) {
   const { db, sql } = await sampleDevice()
-  const network = { losesNextWrite: false }
+  const network = { losesNextWrite: false, isOnline: true, delay: 0 }
   const store = newStore(async (input, init) => {
+    await new Promise((resolve) => setTimeout(resolve, network.delay))
+    if (!network.isOnline || init?.signal?.aborted) {
+      throw new TypeError('Failed to fetch')
+    }
     const response = await fetch(input, init)
     if (init?.method === 'PATCH' && network.losesNextWrite) {
       network.losesNextWrite = false
@@ -24,10 +28,11 @@ async function newPhone(planner: Person) {
     }
     return response
   })
-  let session: PlannerSession | null = await store.signIn(
-    planner.email,
-    planner.password,
-  )
+  let session: PlannerSession | null = null
+  const signIn = async ({ email, password }: Person) => {
+    session = await store.signIn(email, password)
+  }
+  await signIn(planner)
   const sessions: SessionStorage = {
     load: () => session,
     save: (next) => {
@@ -39,6 +44,7 @@ async function newPhone(planner: Person) {
   return {
     network,
     rename,
+    signIn,
     shares: new ShareRepository(db),
     publisher: createSharing(db, store, sessions).publisher,
   }
@@ -79,6 +85,39 @@ describe('publish on the emulator', () => {
     phone.rename('Edited')
     await phone.publisher.publish(TRIP)
     expect(await view()).toMatchObject({ version: 2 })
+  })
+
+  it('sends no old copy when the planner taps during a slow retry', async () => {
+    const codes = { bookingCodes: true, costs: false, notes: false }
+    await phone.publisher.saveSwitches(TRIP, codes)
+    phone.network.isOnline = false
+    await phone.publisher.publish(TRIP)
+    phone.network.isOnline = true
+    phone.network.delay = 200
+    const retry = phone.publisher.resumeAll()
+    await phone.publisher.saveSwitches(TRIP, { ...codes, bookingCodes: false })
+    expect(await phone.publisher.publish(TRIP)).toEqual({ kind: 'published' })
+    await retry
+    const { version, trip } = await view()
+    expect(version).toBe(1)
+    expect(trip).not.toContain('EXAMPLE1')
+  })
+
+  it('never sends the work of one planner as another', async () => {
+    phone.network.isOnline = false
+    await phone.publisher.publish(TRIP)
+    phone.network.isOnline = true
+    const second = await newPlanner()
+    await phone.signIn(second)
+    await phone.publisher.resumeAll()
+    expect(await phone.publisher.publish(TRIP)).toEqual({
+      kind: 'other-planner',
+      email: planner.email,
+    })
+    await expect(view()).rejects.toThrow('No live share')
+    await phone.signIn(planner)
+    await phone.publisher.resumeAll()
+    expect((await view()).version).toBe(1)
   })
 
   it('asks on a second phone before it replaces a version', async () => {

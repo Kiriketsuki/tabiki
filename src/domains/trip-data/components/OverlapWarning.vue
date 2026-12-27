@@ -1,13 +1,7 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref } from 'vue'
-
-interface OverlapEntry {
-  itemA: string
-  itemB: string
-  overlapStart: string
-  overlapEnd: string
-}
+import type { OverlapEntry } from '@/domains/trip-data/types/import-types'
 
 interface Props {
   overlaps: OverlapEntry[]

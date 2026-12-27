@@ -9,6 +9,7 @@ function isSession(value: unknown): value is PlannerSession {
   const session = value as Partial<PlannerSession> | null
   return (
     typeof session?.plannerId === 'string' &&
+    typeof session.email === 'string' &&
     typeof session.refreshToken === 'string'
   )
 }

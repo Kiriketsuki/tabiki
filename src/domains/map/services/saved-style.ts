@@ -8,6 +8,8 @@ import { readTile, type SavedMap } from './saved-map'
 import { validTile } from './tile-download'
 
 export const MAP_FONT = 'Tabiki Sans'
+/** OpenFreeMap serves only its own fonts, and answers 404 for others. */
+export const ONLINE_MAP_FONT = 'Noto Sans Bold'
 const credit =
   '<a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>'
 

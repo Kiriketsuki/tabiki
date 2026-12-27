@@ -3,6 +3,7 @@ import { prefersReducedMotion } from '@/shared/motion'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import {
   computed,
+  defineAsyncComponent,
   inject,
   nextTick,
   onMounted,
@@ -11,6 +12,7 @@ import {
   watch,
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { readShareConfig } from '@/domains/sharing/share-config'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
 import { provideTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
@@ -55,6 +57,13 @@ import {
   sheetBucketForHeight,
   sheetHeightForBucket,
 } from '@/domains/itinerary/utils/sheet-height'
+
+// A build with no server has no sharing, so it does not load the code either.
+const TripShareRow = readShareConfig()
+  ? defineAsyncComponent(
+      () => import('@/domains/sharing/components/TripShareRow.vue'),
+    )
+  : null
 
 type SheetTab = 'plan' | 'bookings' | 'budget'
 type AddDayResult = 'added' | 'missing-dates' | 'busy' | 'error'
@@ -982,6 +991,12 @@ const handleEditSubmit = async (payload: {
         role="tabpanel"
         :aria-labelledby="`sheet-tab-${activeTab}`"
       >
+        <component
+          :is="TripShareRow"
+          v-if="TripShareRow && db && context.fullTrip && activeTab === 'plan'"
+          :db="db"
+          :trip="context.fullTrip"
+        />
         <SheetPlanTab
           v-if="activeTab === 'plan'"
           :days="context.days"

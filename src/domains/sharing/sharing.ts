@@ -6,6 +6,7 @@ import { FirebaseShareStore } from './services/firebase-share-store'
 import { plannerSessions } from './services/planner-session'
 import { PublishService, type SessionStorage } from './services/publish-service'
 import type { ShareStore } from './services/share-store'
+import { readShareConfig } from './share-config'
 
 export interface Sharing {
   readonly publisher: PublishService
@@ -41,10 +42,9 @@ const perDatabase = new WeakMap<ISqliteAdapter, Sharing>()
 export function sharingFor(db: ISqliteAdapter): Sharing | null {
   const existing = perDatabase.get(db)
   if (existing) return existing
-  const projectId = import.meta.env.VITE_FIREBASE_PROJECT_ID?.trim()
-  const apiKey = import.meta.env.VITE_FIREBASE_API_KEY?.trim()
-  if (!projectId || !apiKey) return null
-  const store = new FirebaseShareStore({ projectId, apiKey })
+  const config = readShareConfig()
+  if (!config) return null
+  const store = new FirebaseShareStore(config)
   const sharing = createSharing(db, store, plannerSessions)
   perDatabase.set(db, sharing)
   return sharing

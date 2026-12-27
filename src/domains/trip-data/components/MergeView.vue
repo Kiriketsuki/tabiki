@@ -3,7 +3,7 @@ import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref, onMounted, onUnmounted } from 'vue'
 import type {
   MergePlan,
-  DayResolution,
+  DayChoice,
 } from '@/domains/trip-data/types/import-types'
 import { useMerge } from '@/domains/trip-data/composables/use-merge'
 import QuickActions from './QuickActions.vue'
@@ -16,13 +16,14 @@ interface Props {
 }
 
 const props = defineProps<Props>()
-const emit = defineEmits<{ apply: [resolutions: Map<string, DayResolution>] }>()
+const emit = defineEmits<{ apply: [choices: Map<string, DayChoice>] }>()
 
 const {
   selectionMap,
   activeDayIndex,
   activeConflict,
   conflictCount,
+  emptyDayIndex,
   initFromPlan,
   toggleItem,
   keepYours,
@@ -32,7 +33,7 @@ const {
   nextDay,
   prevDay,
   getOverlaps,
-  buildResolutions,
+  buildChoices,
 } = useMerge()
 
 type Breakpoint = 'desktop' | 'spine' | 'offset'
@@ -59,7 +60,11 @@ onUnmounted(() => {
 })
 
 function handleApply(): void {
-  emit('apply', buildResolutions())
+  if (emptyDayIndex.value !== -1) {
+    activeDayIndex.value = emptyDayIndex.value
+    return
+  }
+  emit('apply', buildChoices())
 }
 
 function formatDate(date: string): string {
@@ -156,6 +161,14 @@ function formatDate(date: string): string {
         No conflicts to resolve
       </div>
     </div>
+
+    <p
+      v-if="emptyDayIndex === activeDayIndex"
+      class="text-right text-[length:var(--text-sm)] text-[var(--color-ink)]"
+      role="alert"
+    >
+      <FieldIcon name="warning" /> Keep at least one stop on this day.
+    </p>
 
     <!-- Apply button -->
     <div class="flex justify-end">

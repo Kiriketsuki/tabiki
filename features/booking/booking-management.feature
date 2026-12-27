@@ -175,8 +175,8 @@ Feature: Booking management
     And I save the booking form
     And I link the current booking to item "Fly to Tokyo"
     And I attach the document file "ana-confirmation.pdf" with mime type "application/pdf"
-    And the attachment file "ana-confirmation.pdf" exists on the filesystem
+    And the attachment file "ana-confirmation.pdf" exists on the device
     When I delete the current booking
     Then the booking list does not contain "ANA NH203"
     And the item "Fly to Tokyo" shows no booking indicator
-    And the attachment file "ana-confirmation.pdf" is removed from the filesystem
+    And the attachment file "ana-confirmation.pdf" is removed from the device

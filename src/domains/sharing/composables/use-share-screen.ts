@@ -1,4 +1,4 @@
-import { computed, onUnmounted, ref, shallowRef, type Ref } from 'vue'
+import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import type { FullTrip } from '@/domains/trip/models/persisted'
 import type { PlannedShare } from '@/domains/sharing/models/planned-share'
 import {
@@ -9,20 +9,18 @@ import {
   NOTHING_EXTRA,
   type PublishResult,
 } from '@/domains/sharing/services/publish-service'
+import { shareStatusOf } from '@/domains/sharing/services/share-status'
 import { ShareStoreError } from '@/domains/sharing/services/share-store'
-import type { ShareSwitches } from '@/domains/sharing/services/shared-copy'
+import {
+  buildSharedCopy,
+  type ShareSwitches,
+} from '@/domains/sharing/services/shared-copy'
 import type { Sharing } from '@/domains/sharing/sharing'
-
-export type ShareStatus =
-  | 'not-shared'
-  | 'published'
-  | 'changed'
-  | 'waiting'
-  | 'stopping'
-  | 'stopped'
 
 const WAITING =
   'Tabiki keeps this publish on the phone and tries again by itself.'
+const NEW_LINES =
+  'Tabiki sent nothing, because the trip has new lines to check. Look at them and publish again.'
 const UNEXPECTED = 'Tabiki could not do this. Try again.'
 
 const messageOf = (error: unknown): string =>
@@ -33,10 +31,11 @@ function problemOf(result: PublishResult, isStop: boolean): string {
     case 'waiting':
       // The status already says in plain words that the stop waits.
       return isStop ? '' : WAITING
+    case 'check-lines':
+      return NEW_LINES
     case 'too-large':
-      return new ShareStoreError('too-large').message
     case 'sign-in-needed':
-      return new ShareStoreError('sign-in-needed').message
+      return new ShareStoreError(result.kind).message
     default:
       return ''
   }
@@ -50,33 +49,47 @@ export function useShareScreen(
 ) {
   const trip = shallowRef<FullTrip | null>(null)
   const share = shallowRef<PlannedShare | null>(null)
+  const session = shallowRef(sessions.load())
   const loaded = ref(false)
   const busy = ref(false)
   const problem = ref('')
   const hasChanges = ref(false)
   const askToReplace = ref(false)
-  const signedIn = ref(sessions.load() !== null)
+  /** The planner looked at the lines that look like a code. */
+  const accepted = ref(false)
 
   const switches = computed(() => share.value?.switches ?? NOTHING_EXTRA)
+  const status = computed(() => shareStatusOf(share.value, hasChanges.value))
+  const signedIn = computed(() => session.value !== null)
+  /** The address of the planner who must sign in for this link. */
+  const otherPlanner = computed<string | null>(() => {
+    const planner = share.value?.planner
+    const isUsed = status.value !== 'not-shared' && status.value !== 'stopped'
+    return session.value && planner && isUsed
+      ? planner.id === session.value.plannerId
+        ? null
+        : planner.email
+      : null
+  })
   const codeLines = computed<readonly CodeLine[]>(() => {
     if (!trip.value) return []
     const checked = new Set(share.value?.checkedLines)
-    return findCodesToCheck(trip.value, switches.value).filter(
+    return findCodesToCheck(buildSharedCopy(trip.value, switches.value)).filter(
       ({ text }) => !checked.has(text),
     )
   })
   const link = computed(() =>
-    share.value?.published && !share.value.stop
+    share.value && share.value.version > 0 && !share.value.stop
       ? `${window.location.origin}/s#${share.value.linkSecret}`
       : null,
   )
-  const status = computed<ShareStatus>(() => {
-    if (share.value?.stop === 'done') return 'stopped'
-    if (share.value?.stop === 'waiting') return 'stopping'
-    if (share.value?.pending ?? share.value?.queued) return 'waiting'
-    if (!share.value?.published) return 'not-shared'
-    return hasChanges.value ? 'changed' : 'published'
-  })
+  // A new line needs a new look.
+  watch(
+    () => codeLines.value.map(({ text }) => text).join('\n'),
+    () => {
+      accepted.value = false
+    },
+  )
 
   async function read(): Promise<void> {
     trip.value = await findTrip(tripId)
@@ -85,7 +98,7 @@ export function useShareScreen(
       trip.value !== null &&
       share.value !== null &&
       (await publisher.hasChanges(trip.value, share.value))
-    signedIn.value = sessions.load() !== null
+    session.value = sessions.load()
   }
 
   /** One action at a time. A second tap does nothing. */
@@ -108,7 +121,10 @@ export function useShareScreen(
   async function show(result: PublishResult | null): Promise<void> {
     await read()
     if (!result) return
-    askToReplace.value = result.kind === 'newer'
+    // The question stays open while the planner checks the lines.
+    askToReplace.value =
+      result.kind === 'newer' ||
+      (askToReplace.value && result.kind === 'check-lines')
     problem.value = problemOf(result, share.value?.stop != null)
   }
 
@@ -120,26 +136,21 @@ export function useShareScreen(
         loaded.value = true
       }
       await show(await publisher.resume(tripId))
+      await publisher.look(tripId)
+      await read()
     })
 
-  const publish = () =>
+  const send = (replace: boolean) =>
     run(async () => {
-      await publisher.saveCheckedLines(
-        tripId,
-        codeLines.value.map(({ text }) => text),
-      )
-      await show(await publisher.publish(tripId))
+      const seen = accepted.value ? codeLines.value.map(({ text }) => text) : []
+      await show(await publisher.publish(tripId, { replace, seen }))
     })
 
+  const publish = () => send(false)
+  const replaceOther = () => send(true)
   const stop = () => run(async () => show(await publisher.stop(tripId)))
 
-  const replaceOther = () =>
-    run(async () => {
-      askToReplace.value = false
-      await show(await publisher.publish(tripId, { replace: true }))
-    })
-
-  const keepOther = () =>
+  const dropWaiting = () =>
     run(async () => {
       askToReplace.value = false
       await publisher.dropWaiting(tripId)
@@ -173,14 +184,16 @@ export function useShareScreen(
     status,
     switches,
     codeLines,
+    accepted,
     link,
     signedIn,
-    askToReplace: askToReplace as Readonly<Ref<boolean>>,
+    otherPlanner,
+    askToReplace,
     load,
     publish,
     stop,
     replaceOther,
-    keepOther,
+    dropWaiting,
     setSwitches,
     signIn,
   }

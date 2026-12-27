@@ -213,6 +213,14 @@ The backup from issue #5 holds the link secrets but not the sign-in. A person wi
 
 The planner taps **Publish changes**. The app does not publish while the planner edits. If the trip differs from the last published copy, the trip screen shows "Not published yet". With no signal, the app remembers the tap. It then sends the trip as it was at the last tap. It tries again at the start, when the signal comes back, when the planner returns to the app and each minute.
 
+**The promise:** the group never gets more than the planner chose at the last tap.
+
+- A new tap withdraws everything that waits and cancels a send that runs. The app also reads the queue again right before the bytes leave the phone.
+- When the planner turns a switch off, a copy that waits stays on the phone. The planner then taps again.
+- Each waiting publish holds the planner who tapped. Another sign-in never sends it. The screen names the address that must sign in, and the second planner can drop the publish.
+- The check for lines that look like a code reads the exact copy that goes out. If it finds a new line, the app sends nothing and shows the line.
+- After another phone published, this phone claims nothing about the content. The screen says "Another phone published the last version."
+
 1. The app makes the shared copy and locks it with the next version number.
 2. The app saves the locked bytes on the phone and sends them in one write.
 3. Firestore replaces the whole document or changes nothing.

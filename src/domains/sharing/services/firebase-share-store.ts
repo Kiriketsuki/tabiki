@@ -3,6 +3,7 @@ import {
   MAX_SHARE_BYTES,
   ShareStoreError,
   type PlannerSession,
+  type PutGuard,
   type Share,
   type ShareHead,
   type ShareStore,
@@ -28,6 +29,12 @@ interface IdToken {
 
 type Json = Readonly<Record<string, unknown>>
 
+interface SendOptions {
+  readonly method?: string
+  readonly idToken?: string
+  readonly signal?: AbortSignal
+}
+
 interface Answer {
   readonly status: number
   readonly data: Json
@@ -47,6 +54,18 @@ const WRONG_PASSWORD =
 const LOST_ANSWER: Answer = { status: NOT_THE_SERVER, data: {} }
 
 const HEAD_MASK = 'mask.fieldPaths=v&mask.fieldPaths=state'
+
+/** `AbortSignal.any` does the same, but an older iPhone does not have it. */
+function withTimeout(signal?: AbortSignal): AbortSignal {
+  const timeout = AbortSignal.timeout(TIMEOUT_MS)
+  if (!signal) return timeout
+  const both = new AbortController()
+  for (const each of [timeout, signal]) {
+    if (each.aborted) both.abort()
+    each.addEventListener('abort', () => both.abort())
+  }
+  return both.signal
+}
 
 const isObject = (value: unknown): value is Json =>
   typeof value === 'object' && value !== null
@@ -137,6 +156,7 @@ export class FirebaseShareStore implements ShareStore {
     if (status !== 200) throw new ShareStoreError('unavailable')
     const session = {
       plannerId: text(data['localId']),
+      email,
       refreshToken: text(data['refreshToken']),
     }
     this.#keepToken(session, data['idToken'], data['expiresIn'])
@@ -157,19 +177,24 @@ export class FirebaseShareStore implements ShareStore {
     session: PlannerSession,
     shareId: string,
     share: Share,
+    { signal, isStillWanted }: PutGuard = {},
   ): Promise<PlannerSession> {
     if (share.state === 'live' && share.body.length > MAX_SHARE_BYTES) {
       throw new ShareStoreError('too-large')
     }
     const next = await this.#refresh(session)
+    // The new token can take a while, so the planner can have changed the plan.
+    const isWanted = (await isStillWanted?.()) ?? true
+    if (!isWanted || signal?.aborted) throw new ShareStoreError('cancelled')
     // With no update mask, Firestore replaces the whole document. The other mask
     // keeps the body out of the answer.
     const url = `${this.#sharesUrl}/${shareId}?${HEAD_MASK}`
     const { status, data } = await this.#send(
       url,
       { fields: writeShare(next.plannerId, share) },
-      { method: 'PATCH', idToken: this.#idToken?.value },
+      { method: 'PATCH', idToken: this.#idToken?.value, signal },
     ).catch(() => LOST_ANSWER)
+    if (signal?.aborted) throw new ShareStoreError('cancelled')
     if (status === 200 && isHeadOf(share, data['fields'])) return next
     if (status === 401) {
       this.#idToken = null
@@ -228,9 +253,9 @@ export class FirebaseShareStore implements ShareStore {
     // 400 covers a changed password and a planner that the host owner removed.
     if (status === 400) throw new ShareStoreError('sign-in-needed')
     if (status !== 200) throw new ShareStoreError('unavailable')
-    const next = {
-      plannerId: text(data['user_id']),
-      refreshToken: text(data['refresh_token']),
+    const next = { ...session, refreshToken: text(data['refresh_token']) }
+    if (text(data['user_id']) !== session.plannerId) {
+      throw new ShareStoreError('sign-in-needed')
     }
     this.#keepToken(next, data['id_token'], data['expires_in'])
     return next
@@ -251,12 +276,12 @@ export class FirebaseShareStore implements ShareStore {
   async #send(
     url: string,
     body?: Json,
-    { method = 'POST', idToken }: { method?: string; idToken?: string } = {},
+    { method = 'POST', idToken, signal }: SendOptions = {},
   ): Promise<Answer> {
     const request: RequestInit = {
       // A saved answer would hide a new version.
       cache: 'no-store',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: withTimeout(signal),
       ...(body
         ? {
             method,

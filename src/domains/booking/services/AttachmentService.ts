@@ -1,8 +1,9 @@
 import { generateNanoid, slugify } from '@/lib/trkip-format/ids/generate-id'
 import type { PersistedBookingAttachment } from '@/domains/booking/models/persisted'
 import type { BookingAttachmentKind } from '@/domains/booking/models/persisted'
+import { withAttachmentStore } from './attachment-store'
 
-const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
+export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
 const ROOT_DIR = 'trkip-bookings'
 
 function splitFilename(filename: string): {
@@ -27,24 +28,16 @@ function sanitizeFilename(filename: string): string {
   return `${Date.now()}-${generateNanoid()}-${safeBase}${safeExtension}`
 }
 
-async function ensureRootDir(): Promise<FileSystemDirectoryHandle> {
-  if (!('storage' in navigator) || !navigator.storage.getDirectory) {
-    throw new Error('OPFS is not available in this browser.')
-  }
-
-  const root = await navigator.storage.getDirectory()
-  return root.getDirectoryHandle(ROOT_DIR, { create: true })
-}
-
-async function resolveParentDir(
+// Keep the private files that older versions wrote at their original paths.
+async function legacyParent(
   parts: readonly string[],
-  create: boolean,
 ): Promise<FileSystemDirectoryHandle> {
-  let current = await ensureRootDir()
-  for (const part of parts) {
-    current = await current.getDirectoryHandle(part, { create })
-  }
-  return current
+  if (!navigator.storage?.getDirectory)
+    throw new DOMException('File not found', 'NotFoundError')
+  const root = await navigator.storage.getDirectory()
+  let parent = await root.getDirectoryHandle(ROOT_DIR)
+  for (const part of parts) parent = await parent.getDirectoryHandle(part)
+  return parent
 }
 
 export interface SaveAttachmentInput {
@@ -72,24 +65,20 @@ export class AttachmentService {
     if (parts.length !== 2 || !parts.every(Boolean)) {
       throw new Error('Invalid attachment path.')
     }
-    const [bookingId, name] = parts
-    const parent = await resolveParentDir([bookingId], true)
-    const handle = await parent.getFileHandle(name, { create: true })
-    try {
-      const writable = await handle.createWritable()
-      await writable.write(file)
-      await writable.close()
-    } catch (error) {
-      await parent.removeEntry(name)
-      throw error
-    }
+    const bytes = await file.arrayBuffer()
+    if (bytes.byteLength !== file.size)
+      throw new Error('Tabiki could not read the whole file.')
+    // add rejects a duplicate key. Wait for the transaction before creating a row.
+    await withAttachmentStore((db) =>
+      db.add('files', { bytes, type: file.type }, path),
+    )
   }
 
   async saveAttachment(
     input: SaveAttachmentInput,
   ): Promise<SavedAttachmentFile> {
     if (input.file.size > MAX_ATTACHMENT_BYTES) {
-      throw new Error('Attachment exceeds 25MB limit')
+      throw new Error('Choose a file of 25 MB or less.')
     }
 
     const storedName = sanitizeFilename(input.filename)
@@ -113,7 +102,9 @@ export class AttachmentService {
       throw new Error(`Invalid attachment path "${path}"`)
     }
 
-    const parent = await resolveParentDir(parts.slice(0, -1), false)
+    const saved = await withAttachmentStore((db) => db.get('files', path))
+    if (saved) return new Blob([saved.bytes], { type: saved.type })
+    const parent = await legacyParent(parts.slice(0, -1))
     const fileHandle = await parent.getFileHandle(parts.at(-1) as string)
     return fileHandle.getFile()
   }
@@ -131,8 +122,16 @@ export class AttachmentService {
     const parts = path.split('/').filter(Boolean)
     if (parts.length < 2) return
 
-    const parent = await resolveParentDir(parts.slice(0, -1), false)
+    const removed = await withAttachmentStore(async (db) => {
+      const tx = db.transaction('files', 'readwrite')
+      const found = await tx.store.getKey(path)
+      if (found) await tx.store.delete(path)
+      await tx.done
+      return !!found
+    })
+    if (removed) return
     try {
+      const parent = await legacyParent(parts.slice(0, -1))
       await parent.removeEntry(parts.at(-1) as string)
     } catch (error) {
       if (!(error instanceof DOMException) || error.name !== 'NotFoundError') {

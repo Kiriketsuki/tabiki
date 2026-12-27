@@ -4,8 +4,8 @@ import type {
 } from '@/shared/db/SqliteAdapter'
 import {
   isWaiting,
+  type PendingPublish,
   type PlannedShare,
-  type QueuedPublish,
 } from '@/domains/sharing/models/planned-share'
 import { fromBase64, toBase64 } from '@/domains/sharing/services/base64'
 
@@ -13,81 +13,54 @@ const COLUMNS = [
   'id',
   'link_secret',
   'version',
-  'booking_codes',
-  'costs',
-  'notes',
-  'checked_lines',
-  'published_digest',
-  'published_at',
-  'pending_version',
-  'pending_body',
-  'pending_digest',
-  'pending_at',
-  'queued_files',
-  'queued_digest',
-  'queued_at',
+  'last_from_other',
   'stop_state',
+  'switches',
+  'checked_lines',
+  'planner',
+  'published',
+  'pending',
+  'queued',
 ] as const
 
 const SAVE = `INSERT OR REPLACE INTO shares (${COLUMNS.join(', ')}) VALUES (${COLUMNS.map(() => '?').join(', ')})`
 
+const toJson = (value: unknown): string | null =>
+  value === null ? null : JSON.stringify(value)
+
 function toValues(share: PlannedShare): unknown[] {
-  const { switches, published, pending, queued } = share
+  const { pending } = share
   return [
     share.tripId,
     share.linkSecret,
     share.version,
-    Number(switches.bookingCodes),
-    Number(switches.costs),
-    Number(switches.notes),
-    JSON.stringify(share.checkedLines),
-    published?.digest ?? null,
-    published?.at ?? null,
-    pending?.version ?? null,
-    pending ? toBase64(pending.body) : null,
-    pending?.digest ?? null,
-    pending?.at ?? null,
-    queued ? JSON.stringify(queued.files) : null,
-    queued?.digest ?? null,
-    queued?.at ?? null,
+    Number(share.lastFromOther),
     share.stop,
+    toJson(share.switches),
+    toJson(share.checkedLines),
+    toJson(share.planner),
+    toJson(share.published),
+    toJson(pending && { ...pending, body: toBase64(pending.body) }),
+    toJson(share.queued),
   ]
 }
 
 function fromRow(row: SqliteAdapterRow): PlannedShare {
-  const text = (name: (typeof COLUMNS)[number]) => row[name] as string
+  const json = <T>(name: (typeof COLUMNS)[number]): T =>
+    JSON.parse((row[name] as string | null) ?? 'null') as T
+  const pending = json<(PendingPublish & { body: string }) | null>('pending')
   return {
-    tripId: text('id'),
-    linkSecret: text('link_secret'),
+    tripId: row['id'] as string,
+    linkSecret: row['link_secret'] as string,
     version: Number(row['version']),
-    switches: {
-      bookingCodes: row['booking_codes'] === 1,
-      costs: row['costs'] === 1,
-      notes: row['notes'] === 1,
-    },
-    checkedLines: JSON.parse(text('checked_lines')) as string[],
-    published:
-      row['published_digest'] == null
-        ? null
-        : { digest: text('published_digest'), at: text('published_at') },
-    pending:
-      row['pending_body'] == null
-        ? null
-        : {
-            version: Number(row['pending_version']),
-            body: fromBase64(text('pending_body')),
-            digest: text('pending_digest'),
-            at: text('pending_at'),
-          },
-    queued:
-      row['queued_files'] == null
-        ? null
-        : {
-            files: JSON.parse(text('queued_files')) as QueuedPublish['files'],
-            digest: text('queued_digest'),
-            at: text('queued_at'),
-          },
+    lastFromOther: row['last_from_other'] === 1,
     stop: (row['stop_state'] ?? null) as PlannedShare['stop'],
+    switches: json('switches'),
+    checkedLines: json('checked_lines'),
+    planner: json('planner'),
+    published: json('published'),
+    pending: pending && { ...pending, body: fromBase64(pending.body) },
+    queued: json('queued'),
   }
 }
 

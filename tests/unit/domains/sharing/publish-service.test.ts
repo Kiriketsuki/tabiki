@@ -16,7 +16,11 @@ import { sampleDevice } from '@test/helpers/backup-device'
 import { FakeShareStore, ShareServer } from '@test/helpers/share-server'
 
 const TRIP = 'portugal-sample'
-const SESSION = { plannerId: 'planner', refreshToken: 'refresh' }
+const SESSION = {
+  plannerId: 'planner',
+  email: 'planner@example.com',
+  refreshToken: 'refresh',
+}
 
 type Sessions = SessionStorage & { current: PlannerSession | null }
 
@@ -368,8 +372,9 @@ describe('PublishService', () => {
   })
 
   it('keeps no publish that is too large', async () => {
-    const noise = Array.from({ length: 1_300_000 }, () =>
-      Math.floor(Math.random() * 36).toString(36),
+    // Letters only, because a digit makes it a line that looks like a code.
+    const noise = Array.from({ length: 1_700_000 }, () =>
+      String.fromCharCode(97 + Math.floor(Math.random() * 26)),
     ).join('')
     phone.rename(noise)
     expect(await phone.service.publish(TRIP)).toEqual({ kind: 'too-large' })

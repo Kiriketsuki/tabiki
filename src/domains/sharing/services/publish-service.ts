@@ -6,10 +6,10 @@ import {
   type PlannedShare,
   type QueuedPublish,
 } from '@/domains/sharing/models/planned-share'
-import { serializeFolder } from '@/lib/trkip-format'
 import { toBase64 } from './base64'
+import type { CodeLine } from './code-check'
+import { makePublishCopy } from './publish-copy'
 import { createLinkSecret, deriveShareKeys, lockShare } from './share-lock'
-import type { ShareFiles } from './share-lock'
 import {
   MAX_SHARE_BYTES,
   ShareStoreError,
@@ -17,25 +17,38 @@ import {
   type ShareStore,
   type ShareStoreReason,
 } from './share-store'
-import { buildSharedCopy, type ShareSwitches } from './shared-copy'
+import type { ShareSwitches } from './shared-copy'
 
 /** This file is in the locked copy. The viewer shows its time as "Published 14:05". */
 export const SHARE_INFO_FILE = 'share.json'
 
 export type PublishResult =
   | { readonly kind: 'published' }
-  /** The app keeps the publish and sends it later. */
+  /** The app keeps the work and sends it later. */
   | { readonly kind: 'waiting'; readonly reason: ShareStoreReason }
+  /** The planner did not see these lines yet. The app sent nothing. */
+  | { readonly kind: 'check-lines'; readonly lines: readonly CodeLine[] }
   /** Another phone published. The planner must choose before the app replaces it. */
   | { readonly kind: 'newer' }
   /** The planner stopped this link. It never comes back. */
   | { readonly kind: 'stopped' }
   | { readonly kind: 'sign-in-needed' }
+  /** The link belongs to the planner with this address. */
+  | { readonly kind: 'other-planner'; readonly email: string }
   | { readonly kind: 'too-large' }
+  /** A newer tap took over. This work sent nothing, and it answers for no tap. */
+  | { readonly kind: 'replaced' }
 
 export interface SessionStorage {
   load(): PlannerSession | null
   save(session: PlannerSession | null): void
+}
+
+export interface PublishOptions {
+  /** The planner wants to replace the version of another phone. */
+  readonly replace?: boolean
+  /** The lines that look like a code, and that the planner accepted on the screen. */
+  readonly seen?: readonly string[]
 }
 
 type ResultListener = (tripId: string, result: PublishResult) => void
@@ -54,21 +67,44 @@ export const NOTHING_EXTRA: ShareSwitches = {
   notes: false,
 }
 
-async function digestOf(files: ShareFiles): Promise<string> {
-  const text = JSON.stringify([...files])
-  const hash = await crypto.subtle.digest(
-    'SHA-256',
-    new TextEncoder().encode(text),
-  )
-  return toBase64(new Uint8Array(hash))
-}
+const newShare = (tripId: string): PlannedShare => ({
+  tripId,
+  linkSecret: createLinkSecret(),
+  version: 0,
+  lastFromOther: false,
+  switches: NOTHING_EXTRA,
+  checkedLines: [],
+  planner: null,
+  published: null,
+  pending: null,
+  queued: null,
+  stop: null,
+})
 
-/** Publishes trips. The server gets each version once, also after a lost answer. */
+/** Stops the bytes that wait. Only the question if they arrived stays. */
+const withdrawn = (share: PlannedShare): Partial<PlannedShare> =>
+  share.queued || share.pending?.isHeld === false
+    ? {
+        queued: null,
+        pending: share.pending && { ...share.pending, isHeld: true },
+      }
+    : {}
+
+class Replaced extends Error {}
+
+/**
+ * Publishes trips. The group never gets more than the planner chose at the last tap:
+ *
+ * - A new tap withdraws everything that waits, and it cancels a send that runs.
+ * - The app reads the queue again right before the bytes leave the phone.
+ * - Only the planner who tapped sends the work.
+ */
 export class PublishService {
   readonly #deps: PublishDependencies
   readonly #now: () => Date
-  /** The work for one trip goes in order, so that no tap gets lost. */
+  /** The work for one trip goes in order. */
   readonly #lastWork = new Map<string, Promise<unknown>>()
+  readonly #running = new Map<string, AbortController>()
   #lastSave: Promise<unknown> = Promise.resolve()
   readonly #listeners = new Set<ResultListener>()
 
@@ -81,42 +117,58 @@ export class PublishService {
     return this.#deps.shares.find(tripId)
   }
 
-  /** The app keeps the switches for each trip. They work from the next publish. */
-  saveSwitches(tripId: string, switches: ShareSwitches): Promise<PlannedShare> {
-    return this.#change(tripId, () => ({ switches }))
-  }
-
-  /** The planner looked at these lines and shares them. The app asks only once. */
-  saveCheckedLines(
-    tripId: string,
-    lines: readonly string[],
-  ): Promise<PlannedShare> {
-    return this.#change(tripId, (share) => ({
-      checkedLines: [...new Set([...share.checkedLines, ...lines])],
-    }))
+  /**
+   * The app keeps the switches for each trip. They work from the next publish. When a
+   * switch goes off, a copy that waits does not go out any more.
+   */
+  saveSwitches(tripId: string, next: ShareSwitches): Promise<PlannedShare> {
+    const goesOff = ({ switches }: PlannedShare) =>
+      (Object.keys(next) as (keyof ShareSwitches)[]).some(
+        (key) => switches[key] && !next[key],
+      )
+    return this.#change(tripId, (share) => {
+      if (!goesOff(share)) return { switches: next }
+      this.#running.get(tripId)?.abort()
+      return { ...withdrawn(share), switches: next }
+    })
   }
 
   /** Says if the trip differs from the last version that the server confirmed. */
   async hasChanges(trip: FullTrip, share: PlannedShare): Promise<boolean> {
-    if (!share.published) return true
-    const files = this.#filesOf(trip, share.switches)
-    return (await digestOf(files)) !== share.published.digest
+    // Nobody on this phone knows the content that another phone published.
+    if (!share.published || share.lastFromOther) return true
+    const { digest } = await makePublishCopy(trip, share.switches)
+    return digest !== share.published.digest
   }
 
-  publish(
+  /** Publishes the trip as it is now. */
+  async publish(
     tripId: string,
-    { replace = false }: { readonly replace?: boolean } = {},
+    { replace = false, seen = [] }: PublishOptions = {},
   ): Promise<PublishResult> {
-    return this.#inOrder(tripId, () => this.#publish(tripId, replace))
+    // The first step of a tap. A send that runs loses nothing, because it waits again.
+    this.#running.get(tripId)?.abort()
+    const refusal = await this.#refusePlanner(tripId)
+    if (refusal) return refusal
+    const withdraw = this.#change(tripId, withdrawn)
+    return this.#inOrder(tripId, async (signal) => {
+      await withdraw
+      const problem = await this.#queue(tripId, seen)
+      return problem ?? this.#advance(tripId, signal, replace)
+    })
   }
 
   /** Ends the link for good. The stop waits until the server confirms it. */
   async stop(tripId: string): Promise<PublishResult> {
+    this.#running.get(tripId)?.abort()
+    const refusal = await this.#refusePlanner(tripId)
+    if (refusal?.kind === 'other-planner') return refusal
     // The phone keeps the tap at once, also when a slow send still runs.
-    await this.#change(tripId, () => ({ stop: 'waiting', queued: null }))
-    return this.#inOrder(tripId, async () =>
-      this.#advance(await this.#findOrCreate(tripId), false),
-    )
+    await this.#change(tripId, (share) => ({
+      ...withdrawn(share),
+      stop: share.stop ?? 'waiting',
+    }))
+    return this.#inOrder(tripId, (signal) => this.#advance(tripId, signal))
   }
 
   /** Tells the screen about work that the app did by itself. */
@@ -129,10 +181,9 @@ export class PublishService {
   async resume(tripId: string): Promise<PublishResult | null> {
     const share = await this.#deps.shares.find(tripId)
     if (!share || !isWaiting(share)) return null
-    if (!this.#deps.sessions.load()) return { kind: 'sign-in-needed' }
-    return this.#inOrder(tripId, async () =>
-      this.#advance(await this.#findOrCreate(tripId), false),
-    )
+    const refusal = await this.#refusePlanner(tripId)
+    if (refusal) return refusal
+    return this.#inOrder(tripId, (signal) => this.#advance(tripId, signal))
   }
 
   /** Sends what waits for each trip, for example when the signal comes back. */
@@ -140,102 +191,140 @@ export class PublishService {
     if (!this.#deps.sessions.load()) return
     for (const { tripId } of await this.#deps.shares.findWaiting()) {
       const result = await this.resume(tripId)
-      if (result) {
+      if (result && result.kind !== 'replaced') {
         this.#listeners.forEach((listener) => listener(tripId, result))
       }
     }
   }
 
-  /** The planner keeps the version that another phone published. */
+  /** The planner keeps the version of another phone, or drops work of another planner. */
   async dropWaiting(tripId: string): Promise<void> {
-    await this.#change(tripId, () => ({ pending: null, queued: null }))
+    this.#running.get(tripId)?.abort()
+    const isOther = (await this.#refusePlanner(tripId)) !== null
+    await this.#change(tripId, (share) => {
+      if (share.version > 0) {
+        return { pending: null, queued: null, lastFromOther: true }
+      }
+      // The first bytes can be on the server under the name of the other planner, so
+      // this trip gets a new link.
+      const { switches } = share
+      return isOther ? { ...newShare(tripId), switches } : withdrawn(share)
+    })
+  }
+
+  /** Finds out if another phone published or stopped the link. It needs no sign-in. */
+  async look(tripId: string): Promise<void> {
+    const share = await this.#deps.shares.find(tripId)
+    if (!share || share.version === 0 || share.stop || share.pending) return
+    try {
+      const { shareId } = await deriveShareKeys(share.linkSecret)
+      const head = await this.#deps.store.check(shareId)
+      if (head?.state === 'stopped') await this.#confirmStop(tripId)
+      await this.#change(tripId, ({ version }) =>
+        head && head.version > version ? { lastFromOther: true } : {},
+      )
+    } catch (error) {
+      if (!(error instanceof ShareStoreError)) throw error
+    }
   }
 
   #inOrder(
     tripId: string,
-    work: () => Promise<PublishResult>,
+    work: (signal: AbortSignal) => Promise<PublishResult>,
   ): Promise<PublishResult> {
+    const controller = new AbortController()
+    const start = () => {
+      this.#running.set(tripId, controller)
+      return work(controller.signal)
+    }
     const before = this.#lastWork.get(tripId) ?? Promise.resolve()
-    const next = before.then(work, work)
+    const next = before.then(start, start)
     this.#lastWork.set(tripId, next)
     return next
   }
 
   /**
    * Changes only the named fields. A send can take a minute, and the planner can
-   * change a switch in that time.
+   * change a switch or tap again in that time.
    */
   #change(
     tripId: string,
     change: (share: PlannedShare) => Partial<PlannedShare>,
   ): Promise<PlannedShare> {
     const save = async () => {
-      const share = await this.#findOrCreate(tripId)
-      return this.#deps.shares.save({ ...share, ...change(share) })
+      const share = await this.#read(tripId)
+      const changes = change(share)
+      return Object.keys(changes).length > 0
+        ? this.#deps.shares.save({ ...share, ...changes })
+        : share
     }
     const next = this.#lastSave.then(save, save)
     this.#lastSave = next
     return next
   }
 
-  async #findOrCreate(tripId: string): Promise<PlannedShare> {
-    const existing = await this.#deps.shares.find(tripId)
-    return (
-      existing ?? {
-        tripId,
-        linkSecret: createLinkSecret(),
-        version: 0,
-        switches: NOTHING_EXTRA,
-        checkedLines: [],
-        published: null,
-        pending: null,
-        queued: null,
-        stop: null,
-      }
-    )
+  async #read(tripId: string): Promise<PlannedShare> {
+    return (await this.#deps.shares.find(tripId)) ?? newShare(tripId)
   }
 
-  #filesOf(trip: FullTrip, switches: ShareSwitches): ShareFiles {
-    return serializeFolder(buildSharedCopy(trip, switches))
+  /** Returns null when the person who signed in can change this link. */
+  async #refusePlanner(tripId: string): Promise<PublishResult | null> {
+    const session = this.#deps.sessions.load()
+    if (!session) return { kind: 'sign-in-needed' }
+    const share = await this.#read(tripId)
+    const { planner } = share
+    const isFree = share.version === 0 && !share.pending && !share.queued
+    return !planner || planner.id === session.plannerId || isFree
+      ? null
+      : { kind: 'other-planner', email: planner.email }
   }
 
-  async #publish(tripId: string, replace: boolean): Promise<PublishResult> {
-    if (!this.#deps.sessions.load()) return { kind: 'sign-in-needed' }
+  /** Puts the exact copy of this tap into the queue, or says why it cannot. */
+  async #queue(
+    tripId: string,
+    seen: readonly string[],
+  ): Promise<PublishResult | null> {
+    const session = this.#deps.sessions.load()
+    if (!session) return { kind: 'sign-in-needed' }
+    const share = await this.#read(tripId)
+    if (share.stop) return null
     const trip = await this.#deps.findTrip(tripId)
     if (!trip) throw new Error(`Trip "${tripId}" not found`)
 
-    const share = await this.#findOrCreate(tripId)
-    if (share.stop) return this.#advance(share, false)
-    const files = this.#filesOf(trip, share.switches)
+    const copy = await makePublishCopy(trip, share.switches)
+    const checkedLines = [...new Set([...share.checkedLines, ...seen])]
+    const known = new Set(checkedLines)
+    const lines = copy.codeLines.filter(({ text }) => !known.has(text))
+    if (lines.length > 0) return { kind: 'check-lines', lines }
+
     const queued: QueuedPublish = {
-      files: [...files],
-      digest: await digestOf(files),
+      id: crypto.randomUUID(),
+      files: [...copy.files],
+      digest: copy.digest,
       at: this.#now().toISOString(),
     }
-    // The phone keeps the trip as it is at the tap, also without a signal.
-    const saved = await this.#change(tripId, () => ({ queued }))
-    return this.#advance(saved, replace)
+    const planner = { id: session.plannerId, email: session.email }
+    await this.#change(tripId, () => ({ queued, checkedLines, planner }))
+    return null
   }
 
   /** Goes on from any state that earlier work left behind. */
   async #advance(
-    share: PlannedShare,
-    replace: boolean,
+    tripId: string,
+    signal: AbortSignal,
+    replace = false,
   ): Promise<PublishResult> {
-    if (share.stop === 'done') return { kind: 'stopped' }
     try {
-      if (share.stop === 'waiting') return await this.#sendStop(share)
-      const settled = await this.#settle(share, replace)
-      if ('kind' in settled) return settled
-      const ready = settled.queued
-        ? await this.#lockQueued(settled, settled.queued, replace)
-        : settled
-      if ('kind' in ready) return ready
-      return ready.pending
-        ? await this.#send(ready, ready.pending)
-        : { kind: 'published' }
+      const share = await this.#read(tripId)
+      if (share.stop === 'done') return { kind: 'stopped' }
+      if (share.stop === 'waiting') return await this.#sendStop(share, signal)
+      const problem = await this.#settle(share, replace)
+      if (problem) return problem
+      const locked = await this.#lockQueued(tripId, replace)
+      if (locked) return locked
+      return await this.#sendPending(tripId, signal)
     } catch (error) {
-      return this.#waiting(error)
+      return this.#explain(error, signal)
     }
   }
 
@@ -243,88 +332,127 @@ export class PublishService {
   async #settle(
     share: PlannedShare,
     replace: boolean,
-  ): Promise<PlannedShare | PublishResult> {
-    const { pending, queued } = share
-    if (!pending && !replace) return share
+  ): Promise<PublishResult | null> {
+    const { tripId, pending } = share
+    if (!pending && !replace) return null
     const { shareId } = await deriveShareKeys(share.linkSecret)
     const head = await this.#deps.store.check(shareId)
-    if (head?.state === 'stopped') return this.#confirmStop(share)
+    if (head?.state === 'stopped') return this.#confirmStop(tripId)
     const version = head?.version ?? 0
     if (
       pending?.version === version &&
       (await this.#isOurs(shareId, pending))
     ) {
-      return this.#confirm(share, pending)
+      await this.#confirm(tripId, pending)
+      return null
     }
     if (version > share.version && !replace) return { kind: 'newer' }
     // The number is free, or the planner replaces the version of the other phone.
-    return queued ? { ...share, version, pending: null } : share
+    await this.#change(tripId, (current) =>
+      current.queued ? { version, pending: null } : {},
+    )
+    return null
   }
 
   /** Gives the queued trip its number and keeps the locked bytes on the phone. */
   async #lockQueued(
-    share: PlannedShare,
-    { files, digest, at }: QueuedPublish,
+    tripId: string,
     replace: boolean,
-  ): Promise<PlannedShare | PublishResult> {
-    if (share.published?.digest === digest && !replace) {
-      return this.#change(share.tripId, () => ({ pending: null, queued: null }))
+  ): Promise<PublishResult | null> {
+    const share = await this.#read(tripId)
+    const { queued, published, lastFromOther } = share
+    if (!queued) return null
+    const isTheSame = published?.digest === queued.digest && !lastFromOther
+    if (isTheSame && !replace) {
+      await this.#leaveQueue(tripId, queued, { pending: null })
+      return { kind: 'published' }
     }
+    const { id, files, digest, at } = queued
     const version = share.version + 1
-    const keys = await deriveShareKeys(share.linkSecret)
     const info = JSON.stringify({ published_at: at })
     const body = await lockShare(
       new Map([...files, [SHARE_INFO_FILE, info]]),
-      keys,
+      await deriveShareKeys(share.linkSecret),
       version,
     )
     if (body.length > MAX_SHARE_BYTES) {
-      await this.#change(share.tripId, () => ({ pending: null, queued: null }))
+      await this.#leaveQueue(tripId, queued, { pending: null })
       return { kind: 'too-large' }
     }
-    const pending: PendingPublish = { version, body, digest, at }
-    return this.#change(share.tripId, () => ({
-      version: share.version,
-      pending,
-      queued: null,
-    }))
+    const pending = { id, version, body, digest, at, isHeld: false }
+    await this.#leaveQueue(tripId, queued, { pending })
+    return null
   }
 
-  async #send(
-    share: PlannedShare,
-    pending: PendingPublish,
+  /** A newer tap can have its own copy in the queue. That copy must stay there. */
+  async #leaveQueue(
+    tripId: string,
+    { id }: QueuedPublish,
+    change: Partial<PlannedShare>,
+  ): Promise<void> {
+    await this.#change(tripId, ({ queued }) =>
+      queued?.id === id ? { ...change, queued: null } : {},
+    )
+  }
+
+  async #sendPending(
+    tripId: string,
+    signal: AbortSignal,
   ): Promise<PublishResult> {
-    const { store, sessions } = this.#deps
-    const session = sessions.load()
-    if (!session) return { kind: 'sign-in-needed' }
+    const share = await this.#read(tripId)
+    const { pending } = share
+    if (signal.aborted || pending?.isHeld) throw new Replaced()
+    // An earlier publish arrived, and nothing else waits.
+    if (!pending) return { kind: 'published' }
     const { shareId } = await deriveShareKeys(share.linkSecret)
     const { version, body } = pending
     try {
-      const next = await store.put(session, shareId, {
-        version,
-        state: 'live',
-        body,
-      })
-      sessions.save(next)
+      await this.#put(share, shareId, { version, state: 'live', body }, signal)
     } catch (error) {
       if (!(error instanceof ShareStoreError) || error.reason !== 'refused') {
         throw error
       }
-      const reason = await this.#explainRefusal(share, pending, shareId)
-      if (reason) return reason
+      const problem = await this.#explainRefusal(tripId, pending, shareId)
+      if (problem) return problem
     }
-    await this.#confirm(share, pending)
+    await this.#confirm(tripId, pending)
     return { kind: 'published' }
+  }
+
+  async #put(
+    { tripId, planner, pending }: PlannedShare,
+    shareId: string,
+    next: Parameters<ShareStore['put']>[2],
+    signal: AbortSignal,
+  ): Promise<void> {
+    const { store, sessions } = this.#deps
+    const session = sessions.load()
+    if (!session) throw new ShareStoreError('sign-in-needed')
+    if (planner && planner.id !== session.plannerId) throw new Replaced()
+    const renewed = await store.put(session, shareId, next, {
+      signal,
+      // Another tab can hold these bytes back, and it cannot cancel this send.
+      isStillWanted: async () => {
+        const now = await this.#read(tripId)
+        return next.state === 'stopped'
+          ? now.stop === 'waiting'
+          : now.pending?.id === pending?.id &&
+              now.pending?.isHeld === false &&
+              now.stop === null
+      },
+    })
+    // Another planner can have signed in during a slow send.
+    if (sessions.load()?.plannerId === renewed.plannerId) sessions.save(renewed)
   }
 
   /** The server gives no reason. Returns null when the publish arrived earlier. */
   async #explainRefusal(
-    share: PlannedShare,
+    tripId: string,
     pending: PendingPublish,
     shareId: string,
   ): Promise<PublishResult | null> {
     const head = await this.#deps.store.check(shareId)
-    if (head?.state === 'stopped') return this.#confirmStop(share)
+    if (head?.state === 'stopped') return this.#confirmStop(tripId)
     if ((head?.version ?? 0) < pending.version) {
       // The version is right, so the server does not accept this planner.
       throw new ShareStoreError('sign-in-needed')
@@ -341,46 +469,48 @@ export class PublishService {
     )
   }
 
-  #confirm(
-    share: PlannedShare,
-    { version, digest, at }: PendingPublish,
-  ): Promise<PlannedShare> {
-    return this.#change(share.tripId, () => ({
+  async #confirm(
+    tripId: string,
+    { id, version, digest, at }: PendingPublish,
+  ): Promise<void> {
+    await this.#change(tripId, ({ pending }) => ({
       version,
       published: { digest, at },
-      pending: null,
+      lastFromOther: false,
+      pending: pending?.id === id ? null : pending,
     }))
   }
 
   /** A stop replaces each version, also one from another phone. */
-  async #sendStop(share: PlannedShare): Promise<PublishResult> {
-    const { store, sessions } = this.#deps
-    const session = sessions.load()
-    if (!session) return { kind: 'sign-in-needed' }
+  async #sendStop(
+    share: PlannedShare,
+    signal: AbortSignal,
+  ): Promise<PublishResult> {
+    const { store } = this.#deps
     const { shareId } = await deriveShareKeys(share.linkSecret)
     const head = await store.check(shareId)
     // With no share on the server, there is nothing that the group can open.
-    if (!head || head.state === 'stopped') return this.#confirmStop(share)
+    if (!head || head.state === 'stopped') {
+      return this.#confirmStop(share.tripId)
+    }
     const version = head.version + 1
     try {
-      sessions.save(
-        await store.put(session, shareId, { version, state: 'stopped' }),
-      )
+      await this.#put(share, shareId, { version, state: 'stopped' }, signal)
     } catch (error) {
       if (!(error instanceof ShareStoreError) || error.reason !== 'refused') {
         throw error
       }
       const next = await store.check(shareId)
-      if (next?.state === 'stopped') return this.#confirmStop(share)
+      if (next?.state === 'stopped') return this.#confirmStop(share.tripId)
       // With a new version from another phone, the stop waits for the next try.
       throw new ShareStoreError(
         next?.version === head.version ? 'sign-in-needed' : 'unconfirmed',
       )
     }
-    return this.#confirmStop(share)
+    return this.#confirmStop(share.tripId)
   }
 
-  async #confirmStop({ tripId }: PlannedShare): Promise<PublishResult> {
+  async #confirmStop(tripId: string): Promise<PublishResult> {
     await this.#change(tripId, () => ({
       stop: 'done',
       pending: null,
@@ -389,8 +519,12 @@ export class PublishService {
     return { kind: 'stopped' }
   }
 
-  #waiting(error: unknown): PublishResult {
+  #explain(error: unknown, signal: AbortSignal): PublishResult {
+    if (error instanceof Replaced) return { kind: 'replaced' }
     if (!(error instanceof ShareStoreError)) throw error
+    if (signal.aborted || error.reason === 'cancelled') {
+      return { kind: 'replaced' }
+    }
     if (error.reason === 'sign-in-needed') {
       this.#deps.sessions.save(null)
       return { kind: 'sign-in-needed' }
