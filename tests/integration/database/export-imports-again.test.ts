@@ -14,7 +14,8 @@ import { TripTagRepository } from '@/domains/trip/repositories/TripTagRepository
 import { ItemRepository } from '@/domains/itinerary/repositories/ItemRepository'
 import { BookingRepository } from '@/domains/booking/repositories/BookingRepository'
 import { BudgetPlanRepository } from '@/domains/budget/repositories/BudgetPlanRepository'
-import { PinRepository } from '@/domains/map/repositories/PinRepository'
+import { pinToRow } from '@/domains/map/mappers/pin-row-fns'
+import { buildInsert } from '@/domains/trip-data/builders/statement-builder'
 import { ExportService } from '@/domains/trip-data/services/export-service'
 import { openAppDatabase } from '@test/helpers/app-database'
 import {
@@ -107,10 +108,12 @@ describe('An exported trip imports again', () => {
   it('with 200 pins, map areas and a place cache', async () => {
     const source = await openAppDatabase()
     await saveFullSampleTrip(source.db)
-    const pins = new PinRepository(source.db)
-    for (let index = 0; index < 200; index += 1) {
-      await pins.create(makePin(index))
-    }
+    // One step for all pins, because the test is about the export and the import.
+    await source.db.executeBatch(
+      Array.from({ length: 200 }, (_, index) =>
+        buildInsert('pins', pinToRow(makePin(index))),
+      ),
+    )
     const region = {
       id: 'area',
       trip_id: TRIP,
@@ -145,7 +148,8 @@ describe('An exported trip imports again', () => {
       expect(again.get('trip.trkip')).toContain(text)
     }
     expect((await importOnNewDevice(again)).storage).toBeDefined()
-  })
+    // The file has 2 MB, and this test reads it twice and writes it twice.
+  }, 20_000)
 
   it('with unknown fields that almost fill their room', async () => {
     const source = await openAppDatabase()

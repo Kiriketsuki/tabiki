@@ -446,7 +446,7 @@ function confirmAddItem(dayIndex: number): void {
 
 .day-badge {
   background: var(--color-accent-primary);
-  color: white;
+  color: var(--color-on-accent);
   font-family: var(--font-body);
   font-size: var(--text-xs);
   font-weight: 600;
@@ -669,7 +669,7 @@ function confirmAddItem(dayIndex: number): void {
 
 .btn-primary {
   background: var(--color-accent-primary);
-  color: white;
+  color: var(--color-on-accent);
   border: none;
   border-radius: var(--radius-stamp);
   padding: var(--space-2) var(--space-4);

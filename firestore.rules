@@ -1,0 +1,34 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    // Only the host owner can add a planner, in the Firebase console.
+    function isPlanner() {
+      return request.auth != null
+        && exists(/databases/$(db)/documents/planners/$(request.auth.uid));
+    }
+    function isLive(d) {
+      return d.keys().hasOnly(['owner', 'v', 'state', 'body'])
+        && d.state == 'live'
+        && d.body is bytes && d.body.size() <= 900000;
+    }
+    function isStopped(d) {
+      return d.keys().hasOnly(['owner', 'v', 'state'])
+        && d.state == 'stopped';
+    }
+
+    match /shares/{id} {
+      allow get: if true;
+      allow create: if isPlanner()
+        && id.matches('[0-9a-f]{32}')
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.v == 1
+        && isLive(request.resource.data);
+      allow update: if isPlanner()
+        && resource.data.owner == request.auth.uid
+        && request.resource.data.owner == request.auth.uid
+        && resource.data.state == 'live'
+        && request.resource.data.v == resource.data.v + 1
+        && (isLive(request.resource.data) || isStopped(request.resource.data));
+    }
+  }
+}

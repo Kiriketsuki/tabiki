@@ -77,16 +77,33 @@ A stop can have more than one booking. The screen shows the first one that nobod
 
 ### Layout
 
-- **Order:** current stop, next stop, **Open in Maps**, quick changes, small map, list, tab bar. The buttons start near the middle of the screen, where a thumb reaches them.
+- **Order:** current stop, next stop, **Open in Maps**, quick changes, **Notes for today**, small map, list, tab bar. The buttons start near the middle of the screen, where a thumb reaches them.
 - **Size:** the time is 72 px and the name of the stop is 34 px. Capital letters of the name are about 4 mm high on a 6.1 inch iPhone. This needs two new tokens, `--text-clock` and `--text-stop`.
 - **Sun:** all text and both button styles use `--color-ink`. It has a contrast of 13.9 to 1 in light mode and 12.2 to 1 in dark mode.
 - **Weak tokens:** `--color-ink-dim` reaches only 4.2 and 3.8 on the page background. `--color-accent-primary` reaches 4.4 and 4.0. This screen uses neither for text.
 - **Tap targets:** every button is at least 44 px high and wide. The main buttons are 54 px high.
 - **Any stop in the list** opens a sheet with its details, **Open in Maps** and the quick changes.
 
+### Notes for today
+
+Many planners keep order numbers and hints in the notes of the day, and not in a booking. So the notes are one tap away.
+
+| Topic      | Rule                                                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------------------ |
+| Line       | One line, **Notes for today**, below the quick changes. It is 50 px high and never moves a button            |
+| Tap        | Opens a sheet with the full text and its line breaks. The person can select and copy a number                |
+| No notes   | No line. Notes that hold only spaces count as no notes                                                       |
+| Other days | If today has no more stops, the line shows the day of the next stop, such as **Notes for tomorrow**          |
+| Viewer     | The same line and sheet. The share design always sends the notes of a day                                    |
+| Source     | The text below the header of the day file. The app stores it in `days.body`, so it also opens with no signal |
+
+The sheet shows plain text and never runs HTML from a trip file.
+
+The line moves the small map down by 50 px. Between two stops, the whole map still fits above the tab bar at 390 by 844 px. During a stop on a day with notes, the lower 58 px of the map need a scroll. The text and the buttons come first, so I accept that.
+
 ### The small map
 
-The map shows where the next stop is. It is 130 px high, as wide as the phone, and it sits between the quick changes and the list. The time, the name and the buttons keep their size and their place. Only the list gets less room.
+The map shows where the next stop is. It is 130 px high, as wide as the phone, and it sits between the notes line and the list. The time, the name and the buttons keep their size and their place. Only the list gets less room.
 
 I compared a map above **Open in Maps**, the button on top of the map, and a map below the quick changes. The last one won for three reasons:
 
@@ -288,13 +305,13 @@ Today, `TripDetailView.vue:300` takes the date from UTC. In Singapore, it marks 
 
 ## 8. Data
 
-| Data             | Where                                                   | Meaning                                                    |
-| ---------------- | ------------------------------------------------------- | ---------------------------------------------------------- |
-| `skipped`        | Optional field of a stop in the `.trkip` file           | `true` hides the stop from the next stop and from the rule |
-| `fixed`          | Optional field of a stop in the `.trkip` file           | `true` or `false` overrides the rule for fixed stops       |
-| `time_zone`      | Optional field of a destination in the `.trkip` file    | A zone name, such as `Europe/Lisbon`                       |
-| `plan_snapshots` | New table: trip, kind, label, stops before, stops after | One row for undo and one for the test. Never in an export  |
-| Test clock       | Local storage of the phone                              | Trip, pretended start and real start                       |
+| Data             | Where                                                         | Meaning                                                    |
+| ---------------- | ------------------------------------------------------------- | ---------------------------------------------------------- |
+| `skipped`        | Optional field of a stop in the `.trkip` file                 | `true` hides the stop from the next stop and from the rule |
+| `fixed`          | Optional field of a stop in the `.trkip` file                 | `true` or `false` overrides the rule for fixed stops       |
+| `time_zone`      | Optional field of a destination in the `.trkip` file          | A zone name, such as `Europe/Lisbon`                       |
+| `plan_snapshots` | New table: trip, kind, label, date, stops before, stops after | One row for undo and one for the test. Never in an export  |
+| Test clock       | Local storage of the phone                                    | Trip, pretended start and real start                       |
 
 The first three need no database change, because the app already stores unknown fields in `extra_fields` and exports them. The table takes the next free migration number.
 
@@ -309,7 +326,7 @@ Each step is one pull request. Each test comes first and fails first. Steps 1 to
 | 1    | Link the sample bookings to their stops with `item_ids`, and add a made-up address to both hotels | After the import, the check-in in Porto gives code EXAMPLE3 and an address. Today no sample stop has a linked booking                                                                                                                                                                                                                                                                                         |
 | 2    | Shared clock and time zones                                                                       | 13:05 in Porto is 20:05 in Singapore. The plan marks the right day at 07:00 in Singapore. A stop with no coordinates gets a zone                                                                                                                                                                                                                                                                              |
 | 3    | The function that finds the next stop                                                             | One case for each row in section 1. Also the 15 minutes, a stop past midnight, a missing end time and a skipped stop                                                                                                                                                                                                                                                                                          |
-| 4    | The Today screen, the map links and the code                                                      | With no map, at 390 by 844 px, the next stop and its buttons are visible without a scroll. Each target has 44 px. Each phone type gets its own link                                                                                                                                                                                                                                                           |
+| 4    | The Today screen, the map links and the code                                                      | With no map, at 390 by 844 px, the next stop and its buttons are visible without a scroll. Each target has 44 px. Each phone type gets its own link. The notes line shows only on a day with notes, and one tap shows the full text                                                                                                                                                                           |
 | 4b   | The small map, after steps 2 to 4 of the saved map design                                         | The time and the name show while the map code is still blocked. The buttons have the same place before and after the map appears. A swipe on the map scrolls the page, and a tap opens the map app. With the network off, the saved area draws the map. With no saved area, no coordinates or a failed tile, the screen has no map element. Two pins fit in both themes, and the train to Porto shows one pin |
 | 5    | Open by itself, the **Today** tab and the ways to leave                                           | The app opens on Today on the day before and on the last day. It does not on the day after. A link to a booking still opens the booking                                                                                                                                                                                                                                                                       |
 | 6    | The test day, without the saved plan                                                              | A trip from the past shows all seven days. A new record keeps the real date. The band shows after a restart                                                                                                                                                                                                                                                                                                   |
