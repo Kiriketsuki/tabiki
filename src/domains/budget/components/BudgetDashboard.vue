@@ -4,6 +4,7 @@ import { computed, onMounted, watch } from 'vue'
 import { useBudgetStore } from '@/domains/budget/stores/budget-store'
 import { BUDGET_CATEGORIES } from '@/domains/budget/models/budget-types'
 import type { BudgetCategory } from '@/domains/budget/models/budget-types'
+import { BUDGET_CATEGORY_WORDS } from '@/domains/budget/budget-words'
 import { formatMoney } from '@/domains/budget/format-money'
 import EmptyBudgetState from './EmptyBudgetState.vue'
 import RateNotes from './RateNotes.vue'
@@ -32,14 +33,6 @@ const CATEGORY_COLOR_VARS: Record<BudgetCategory, string> = {
   food: 'var(--leather)',
   activities: 'var(--trail)',
   misc: 'var(--pencil)',
-}
-
-const CATEGORY_LABELS: Record<BudgetCategory, string> = {
-  flights: 'Flights',
-  hotels: 'Hotels',
-  food: 'Food & Dining',
-  activities: 'Activities',
-  misc: 'Miscellaneous',
 }
 
 function polarToCartesian(cx: number, cy: number, r: number, angle: number) {
@@ -171,7 +164,7 @@ const isOverBudget = computed(() => overBudgetCategories.value.length > 0)
         "
       >
         <span aria-hidden="true"><FieldIcon name="warning" /></span>
-        One or more categories are over budget.
+        You planned less than you spent. Look at the red lines.
       </div>
 
       <RateNotes v-if="budgetStore.summary" :summary="budgetStore.summary" />
@@ -213,7 +206,7 @@ const isOverBudget = computed(() => overBudgetCategories.value.length > 0)
                 />
               </template>
 
-              <!-- No allocations label -->
+              <!-- Label for a budget without a plan -->
               <template v-else>
                 <circle
                   cx="50"
@@ -232,7 +225,7 @@ const isOverBudget = computed(() => overBudgetCategories.value.length > 0)
                   font-size="7"
                   font-family="Source Sans 3, sans-serif"
                 >
-                  No allocations
+                  Nothing planned yet
                 </text>
               </template>
             </svg>
@@ -251,7 +244,7 @@ const isOverBudget = computed(() => overBudgetCategories.value.length > 0)
                   class="h-2.5 w-2.5 shrink-0 rounded-full"
                   :style="{ backgroundColor: CATEGORY_COLOR_VARS[cat] }"
                 />
-                <span class="flex-1">{{ CATEGORY_LABELS[cat] }}</span>
+                <span class="flex-1">{{ BUDGET_CATEGORY_WORDS[cat] }}</span>
                 <span
                   v-if="budgetStore.summary"
                   style="font-family: var(--font-mono); color: var(--color-ink)"
@@ -279,7 +272,7 @@ const isOverBudget = computed(() => overBudgetCategories.value.length > 0)
                     font-family: var(--font-body);
                   "
                 >
-                  Total Budget
+                  Budget
                 </p>
                 <p
                   class="mt-1 text-xl"
@@ -303,7 +296,7 @@ const isOverBudget = computed(() => overBudgetCategories.value.length > 0)
                     font-family: var(--font-body);
                   "
                 >
-                  Booked
+                  Spent
                 </p>
                 <p
                   class="mt-1 text-xl"
@@ -329,7 +322,7 @@ const isOverBudget = computed(() => overBudgetCategories.value.length > 0)
                     font-family: var(--font-body);
                   "
                 >
-                  Remaining
+                  Left
                 </p>
                 <p
                   class="mt-1 text-xl"
@@ -359,7 +352,7 @@ const isOverBudget = computed(() => overBudgetCategories.value.length > 0)
                     font-family: var(--font-body);
                   "
                 >
-                  Daily Burn Rate
+                  Planned for each day, without flights and hotels
                 </p>
                 <p
                   class="mt-1 text-xl"
@@ -390,9 +383,9 @@ const isOverBudget = computed(() => overBudgetCategories.value.length > 0)
                     "
                   >
                     <th class="pb-2 pr-4">Category</th>
-                    <th class="pb-2 pr-4 text-right">Allocated</th>
-                    <th class="pb-2 pr-4 text-right">Actual</th>
-                    <th class="pb-2 text-right">Remaining</th>
+                    <th class="pb-2 pr-4 text-right">Planned</th>
+                    <th class="pb-2 pr-4 text-right">Spent</th>
+                    <th class="pb-2 text-right">Left</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -415,7 +408,7 @@ const isOverBudget = computed(() => overBudgetCategories.value.length > 0)
                           class="h-2 w-2 rounded-full"
                           :style="{ backgroundColor: CATEGORY_COLOR_VARS[cat] }"
                         />
-                        {{ CATEGORY_LABELS[cat] }}
+                        {{ BUDGET_CATEGORY_WORDS[cat] }}
                       </span>
                     </td>
                     <td

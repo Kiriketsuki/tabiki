@@ -24,7 +24,7 @@ function updatePair(previousKey: string, nextKey: string, value: string): void {
 
 function addPair(): void {
   const updated = { ...props.modelValue.custom_fields }
-  updated[`Field ${entries.value.length + 1}`] = ''
+  updated[`Title ${entries.value.length + 1}`] = ''
   emit('update:modelValue', { ...props.modelValue, custom_fields: updated })
 }
 
@@ -45,7 +45,7 @@ function removePair(key: string): void {
       <input
         class="rounded-xl border border-edge px-3 py-2 text-sm"
         :value="key"
-        placeholder="Field"
+        placeholder="Title"
         @input="
           updatePair(key, ($event.target as HTMLInputElement).value, value)
         "
@@ -53,7 +53,7 @@ function removePair(key: string): void {
       <input
         class="rounded-xl border border-edge px-3 py-2 text-sm"
         :value="value"
-        placeholder="Value"
+        placeholder="Text"
         @input="updatePair(key, key, ($event.target as HTMLInputElement).value)"
       />
       <button
@@ -70,7 +70,7 @@ function removePair(key: string): void {
       class="rounded-xl border border-dashed border-edge px-4 py-2 text-sm text-ink"
       @click="addPair"
     >
-      <FieldIcon name="add" /> Add Custom Field
+      <FieldIcon name="add" /> Add your own line
     </button>
   </div>
 </template>

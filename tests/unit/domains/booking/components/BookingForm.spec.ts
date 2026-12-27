@@ -22,8 +22,8 @@ describe('The currency in the booking form', () => {
     ['  ', undefined],
   ])('saves "%s" as %s', async (typed, saved) => {
     const wrapper = mountForm()
-    await field(wrapper, 'Display Name').setValue('Made-up flight')
-    await field(wrapper, 'Cost Currency').setValue(typed)
+    await field(wrapper, 'Name').setValue('Made-up flight')
+    await field(wrapper, 'Currency').setValue(typed)
     await wrapper.find('form').trigger('submit')
 
     expect(wrapper.emitted('save')?.[0][0]).toMatchObject({

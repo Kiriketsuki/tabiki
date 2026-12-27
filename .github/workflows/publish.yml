@@ -46,8 +46,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Without these two variables, the app has no share link.
       - name: Build the app
         run: npm run build
+        env:
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
 
       - name: Keep the built app
         uses: actions/upload-artifact@v4

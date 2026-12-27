@@ -41,10 +41,13 @@ export class IDBAtomicVFS extends VFS.Base {
   #files = new Map()
   #connection = null
   #unsynced = []
+  #isDeleted = false
+  #onDelete
 
-  constructor(idbDatabaseName) {
+  constructor(idbDatabaseName, onDelete = () => {}) {
     super()
     this.name = idbDatabaseName
+    this.#onDelete = onDelete
   }
 
   async close() {
@@ -299,12 +302,17 @@ export class IDBAtomicVFS extends VFS.Base {
     this.#unsynced.push(write)
   }
 
-  #connect() {
+  async #connect() {
     const forget = () => {
       this.#connection = null
     }
+    // A new connection would make an empty database behind the back of the app.
+    if (this.#isDeleted) throw new Error('Another window deleted the trips.')
     if (!this.#connection) {
-      this.#connection = openDatabase(this.name, forget)
+      this.#connection = openDatabase(this.name, forget, () => {
+        this.#isDeleted = true
+        this.#onDelete()
+      })
       this.#connection.catch(forget)
     }
     return this.#connection
@@ -313,7 +321,7 @@ export class IDBAtomicVFS extends VFS.Base {
 
 const emptyFile = (path) => ({ path, offset: 0, data: new Uint8Array(0) })
 
-function openDatabase(name, onClose) {
+function openDatabase(name, onClose, onDelete) {
   return new Promise((resolve, reject) => {
     const request = globalThis.indexedDB.open(name, 1)
     request.onupgradeneeded = () => {
@@ -322,6 +330,12 @@ function openDatabase(name, onClose) {
     request.onsuccess = () => {
       // Safari can close the connection of a page in the background.
       request.result.onclose = onClose
+      // Another window deletes the database. An open connection would block that, and
+      // this window would go on with trips that disappear later.
+      request.result.onversionchange = () => {
+        request.result.close()
+        onDelete()
+      }
       resolve(request.result)
     }
     request.onerror = () => reject(request.error)

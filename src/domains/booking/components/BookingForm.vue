@@ -13,7 +13,12 @@ import type {
   HotelDetails,
   RestaurantDetails,
 } from '@/domains/booking/models/booking-types'
+import { BOOKING_TYPES } from '@/domains/booking/models/booking-types'
 import type { BookingWriteInput } from '@/domains/booking/services/BookingService'
+import {
+  bookingStatusText,
+  bookingTypeText,
+} from '@/domains/booking/services/booking-words'
 import FlightFields from './FlightFields.vue'
 import HotelFields from './HotelFields.vue'
 import ActivityFields from './ActivityFields.vue'
@@ -136,7 +141,7 @@ watch(
   },
 )
 
-const statusOptions = computed(
+const statusOptions = computed<readonly BookingStatus[]>(
   () => props.statusOptions ?? ['pending', 'confirmed', 'cancelled'],
 )
 
@@ -173,16 +178,14 @@ function handleSubmit(): void {
   <form class="space-y-6" @submit.prevent="handleSubmit">
     <div class="grid gap-3 md:grid-cols-2">
       <label class="space-y-1">
-        <span class="text-sm font-medium text-ink">Booking Type</span>
+        <span class="text-sm font-medium text-ink">Kind of booking</span>
         <select
           v-model="state.type"
           class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
         >
-          <option value="flight">Flight</option>
-          <option value="hotel">Hotel</option>
-          <option value="activity">Activity</option>
-          <option value="restaurant">Restaurant</option>
-          <option value="generic">Other</option>
+          <option v-for="type in BOOKING_TYPES" :key="type" :value="type">
+            {{ bookingTypeText(type) }}
+          </option>
         </select>
       </label>
 
@@ -193,22 +196,22 @@ function handleSubmit(): void {
           class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
         >
           <option v-for="status in statusOptions" :key="status" :value="status">
-            {{ status }}
+            {{ bookingStatusText(status) }}
           </option>
         </select>
       </label>
 
       <label class="space-y-1 md:col-span-2">
-        <span class="text-sm font-medium text-ink">Display Name</span>
+        <span class="text-sm font-medium text-ink">Name</span>
         <input
           v-model="state.name"
           class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
-          placeholder="ANA NH203"
+          placeholder="for example Flight to Lisbon"
         />
       </label>
 
       <label class="space-y-1">
-        <span class="text-sm font-medium text-ink">Provider</span>
+        <span class="text-sm font-medium text-ink">Company</span>
         <input
           v-model="state.provider"
           class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
@@ -216,7 +219,7 @@ function handleSubmit(): void {
       </label>
 
       <label class="space-y-1">
-        <span class="text-sm font-medium text-ink">Confirmation Code</span>
+        <span class="text-sm font-medium text-ink">Booking code</span>
         <input
           v-model="state.confirmation_code"
           class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
@@ -242,7 +245,7 @@ function handleSubmit(): void {
       </label>
 
       <label class="space-y-1">
-        <span class="text-sm font-medium text-ink">Cost Amount</span>
+        <span class="text-sm font-medium text-ink">Price</span>
         <input
           v-model="state.cost_amount"
           type="number"
@@ -252,7 +255,7 @@ function handleSubmit(): void {
       </label>
 
       <label class="space-y-1">
-        <span class="text-sm font-medium text-ink">Cost Currency</span>
+        <span class="text-sm font-medium text-ink">Currency</span>
         <input
           v-model="state.cost_currency"
           autocapitalize="characters"
@@ -265,7 +268,7 @@ function handleSubmit(): void {
       <h3
         class="text-sm font-semibold uppercase tracking-[0.18em] text-ink-dim"
       >
-        Type Details
+        More about this booking
       </h3>
 
       <FlightFields
@@ -299,7 +302,7 @@ function handleSubmit(): void {
       <h3
         class="text-sm font-semibold uppercase tracking-[0.18em] text-ink-dim"
       >
-        Linked Items
+        Stops with this booking
       </h3>
       <BookingLinkPicker
         v-model="state.linkedItemIds"
@@ -330,7 +333,7 @@ function handleSubmit(): void {
         class="rounded-xl bg-accent-primary px-4 py-2 text-sm font-medium text-on-accent disabled:cursor-not-allowed disabled:opacity-60"
         :disabled="!canSubmit"
       >
-        {{ submitLabel ?? 'Save Booking' }}
+        {{ submitLabel ?? 'Save booking' }}
       </button>
     </div>
   </form>

@@ -22,7 +22,7 @@ it('shows a message that is written for the person', () => {
 it('keeps a technical reason in the log', () => {
   const error = new Error('SQLITE_CONSTRAINT')
   expect(plainReason(error, FALLBACK)).toBe(FALLBACK)
-  expect(log).toHaveBeenCalledWith(`[import] ${FALLBACK}`, error)
+  expect(log).toHaveBeenCalledWith(FALLBACK, error)
 })
 
 it('says that the phone is full when that stops the copy of a file', () => {

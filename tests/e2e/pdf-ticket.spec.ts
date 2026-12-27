@@ -294,6 +294,38 @@ test.describe('ticket resources', () => {
     )
   })
 
+  test('rejects a web page in place of a Japanese map', async ({ page }) => {
+    await restoreTicket(page, 'UniJIS-UTF16-H.pdf')
+    await page.addInitScript(() => {
+      const fetchFile = window.fetch.bind(window)
+      window.fetch = (input, init) => {
+        const url = input instanceof Request ? input.url : String(input)
+        return url.endsWith('.bcmap')
+          ? Promise.resolve(new Response('<!doctype html><title>Tabiki'))
+          : fetchFile(input, init)
+      }
+    })
+    await page.goto(booking)
+    await expect(page.getByText('PDF saved.', { exact: false })).toBeVisible()
+    expect(await resources(page)).toEqual([])
+    await page.getByRole('button', { name: 'Open ticket.pdf' }).tap()
+    await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(
+      warning,
+    )
+  })
+
+  // The live site compresses each map and calls it text/html. A test server that
+  // answers in another way hides a fault that every phone sees.
+  test('gets the Japanese map as the live site sends it', async ({
+    request,
+  }) => {
+    const map = await request.get(
+      `/assets/pdfjs/${pdfjs.version}/cmaps/UniJIS-UTF16-H.bcmap`,
+    )
+    expect(map.headers()['content-type']).toBe('text/html; charset=UTF-8')
+    expect(map.headers()['content-encoding']).toBe('gzip')
+  })
+
   test('warns for white text on white paper and accepts an empty page', async ({
     page,
   }) => {

@@ -151,7 +151,7 @@ async function attach(kind: BookingAttachmentKind, file: File) {
       storageAdvice(error) ??
       (file.size > MAX_ATTACHMENT_BYTES
         ? 'Choose a file of 25 MB or less.'
-        : 'Tabiki could not save the attachment. Check the free space on this device and try again.')
+        : 'Tabiki could not save the file. Check the free space on this device and try again.')
   }
 }
 
@@ -244,7 +244,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
           <p
             class="text-xs font-semibold uppercase tracking-[0.24em] text-ink-dim"
           >
-            Booking detail
+            Booking
           </p>
           <h1 class="text-2xl font-semibold text-ink">
             {{ currentBooking?.name ?? 'New booking' }}
@@ -277,7 +277,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
         v-if="context.loading"
         class="rounded-3xl border border-border bg-card p-8 text-ink-dim"
       >
-        Loading booking...
+        Opening the booking…
       </div>
 
       <div
@@ -325,9 +325,11 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
           >
             <div class="flex items-center justify-between gap-3">
               <div>
-                <h2 class="text-lg font-semibold text-ink">Linked items</h2>
+                <h2 class="text-lg font-semibold text-ink">
+                  Stops with this booking
+                </h2>
                 <p class="text-sm text-ink-dim">
-                  Link this booking to one or more itinerary items.
+                  Add the stops that belong to this booking.
                 </p>
               </div>
             </div>
@@ -351,11 +353,11 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
                   class="rounded-full px-3 py-1 text-xs font-semibold text-accent-danger hover:bg-accent-danger/10"
                   @click="write(toggleItemLink(item))"
                 >
-                  Unlink
+                  Remove
                 </button>
               </div>
               <p v-if="linkedItems.length === 0" class="text-sm text-ink-dim">
-                No linked items yet.
+                No stops yet.
               </p>
             </div>
 
@@ -363,7 +365,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
               <h3
                 class="text-sm font-semibold uppercase tracking-[0.2em] text-ink-dim"
               >
-                Available items
+                Other stops
               </h3>
               <div v-for="day in context.days" :key="day.id" class="space-y-2">
                 <p class="text-sm font-medium text-ink">
@@ -391,7 +393,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
                     "
                     @click="write(toggleItemLink(item))"
                   >
-                    {{ linkedItemIds.includes(item.id) ? 'Linked' : 'Link' }}
+                    {{ linkedItemIds.includes(item.id) ? 'Added' : 'Add' }}
                   </button>
                 </div>
               </div>
@@ -403,15 +405,15 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
           >
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 class="text-lg font-semibold text-ink">Attachments</h2>
+                <h2 class="text-lg font-semibold text-ink">Files</h2>
                 <p class="text-sm text-ink-dim">
-                  Store confirmation emails, PDFs, and photos with the booking.
+                  Keep emails, tickets and photos with the booking.
                 </p>
               </div>
               <div v-if="attachmentSupport" class="flex flex-wrap gap-2">
                 <AttachmentUpload
                   kind="document"
-                  label="Attach document"
+                  label="Add a file"
                   accept=".pdf,image/*,message/rfc822"
                   @select="attach('document', $event)"
                 />
@@ -424,8 +426,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
                 />
               </div>
               <p v-else-if="attachmentSupport === false" role="status">
-                This browser cannot save attachments. Update your browser and
-                try again.
+                This browser cannot save files. Update it and try again.
               </p>
             </div>
 

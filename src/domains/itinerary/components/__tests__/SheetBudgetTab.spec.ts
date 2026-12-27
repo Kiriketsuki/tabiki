@@ -12,7 +12,7 @@ interface BudgetCategory {
 
 const categories: ReadonlyArray<BudgetCategory> = [
   { key: 'flight', label: 'Flights', spent: 500 },
-  { key: 'lodging', label: 'Lodging', spent: 300, limit: 400 },
+  { key: 'hotel', label: 'Hotels', spent: 300, limit: 400 },
 ]
 
 describe('SheetBudgetTab — currency prop', () => {
@@ -38,6 +38,6 @@ describe('SheetBudgetTab — currency prop', () => {
     })
     const warn = wrapper.find('.budget-tab__warn')
     expect(warn.exists()).toBe(true)
-    expect(warn.text()).toMatch(/€|EUR/)
+    expect(warn.text()).toMatch(/(€|EUR).* too much$/)
   })
 })
