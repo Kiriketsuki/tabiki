@@ -518,10 +518,7 @@ describe('BudgetService', () => {
       )
     })
 
-    it('stores raw input amount when no exchange rate is cached', async () => {
-      // Intentional graceful degradation: if no rate is cached, the raw foreign
-      // amount is stored in home-currency units. The user can refresh rates and
-      // re-enter the allocation to apply conversion.
+    it('saves nothing without an exchange rate', async () => {
       const deps = makeDeps({
         convertResult: { value: 0, stale: false, missing: true },
       })
@@ -534,11 +531,11 @@ describe('BudgetService', () => {
         deps.tripRepo,
         deps.currencyService,
       )
-      await svc.updateAllocation('budget-test-plan-abcd', 'flights', 500, 'USD')
+      await expect(
+        svc.updateAllocation('budget-test-plan-abcd', 'flights', 500, 'USD'),
+      ).rejects.toThrow('Tabiki has no exchange rate for USD.')
       // eslint-disable-next-line @typescript-eslint/unbound-method
-      expect(vi.mocked(deps.categoryRepo.upsert)).toHaveBeenCalledWith(
-        expect.objectContaining({ allocated_amount: 500 }),
-      )
+      expect(vi.mocked(deps.categoryRepo.upsert)).not.toHaveBeenCalled()
     })
 
     it('stores amount as-is when currency matches home currency', async () => {

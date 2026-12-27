@@ -39,9 +39,12 @@ const allocationCurrencies = ref<Record<BudgetCategory, string>>({
   misc: homeCurrency.value,
 })
 
-watch(homeCurrency, (newCurrency) => {
+watch(homeCurrency, (newCurrency, oldCurrency) => {
   for (const cat of BUDGET_CATEGORIES) {
-    allocationCurrencies.value[cat] = newCurrency
+    // A currency that the person chose for a category stays.
+    if (allocationCurrencies.value[cat] === oldCurrency) {
+      allocationCurrencies.value[cat] = newCurrency
+    }
   }
 })
 
@@ -52,6 +55,7 @@ async function onSubmit() {
       homeCurrency: homeCurrency.value,
       totalAmount: totalAmount.value,
       allocations: { ...allocations.value },
+      allocationCurrencies: { ...allocationCurrencies.value },
     })
     emit('saved', plan)
   } catch {

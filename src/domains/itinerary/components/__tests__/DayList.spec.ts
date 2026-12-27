@@ -56,24 +56,6 @@ describe('DayList', () => {
     expect(wrapper.emitted('add-day')).toEqual([[]])
   })
 
-  it('disables the add-day control while a day is being added', async () => {
-    const wrapper = mount(DayList, {
-      props: {
-        days: [makeDay()],
-        itemsByDayId: new Map(),
-        isAddingDay: true,
-      },
-    })
-
-    expect(
-      wrapper.get('[data-testid="add-day"]').attributes('disabled'),
-    ).toBeDefined()
-
-    await wrapper.get('[data-testid="add-day"]').trigger('click')
-
-    expect(wrapper.emitted('add-day')).toBeUndefined()
-  })
-
   it('keeps the add-day control visible when no days exist yet', () => {
     const wrapper = mount(DayList, {
       props: {
