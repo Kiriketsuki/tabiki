@@ -181,7 +181,7 @@ async function remove() {
 <template>
   <template v-if="map === null">
     <p v-if="!core.isOnline || paper" class="paper" role="status">
-      Your pins stay visible without a signal.
+      Your stops stay on the map without a signal.
     </p>
     <button
       v-else-if="soon && area.tiles.length"
@@ -190,15 +190,17 @@ async function remove() {
       @click="open"
     >
       <FieldIcon name="download" />{{
-        state.kind === 'progress' ? 'Saving map' : 'Save map for offline use'
+        state.kind === 'progress'
+          ? 'Saving map'
+          : 'Save the map for use without a signal'
       }}
     </button>
   </template>
   <p v-else-if="map && !core.isOnline" class="paper" role="status">
-    Using your saved map offline.
+    No signal. You see your saved map.
   </p>
   <Teleport to="body">
-    <dialog ref="dialog" aria-label="Offline map">
+    <dialog ref="dialog" aria-label="Map without a signal">
       <SaveMapPanel
         :area="area"
         :area-name="title"
@@ -224,7 +226,7 @@ async function remove() {
               Trip saved
               <time :datetime="trip.trip.updated_at">{{ tripTime }}</time>
             </p>
-            <p v-else>Save time unavailable</p>
+            <p v-else>Tabiki does not know when you saved it.</p>
             <div role="status">
               <p v-if="!missing">Checking the map and booking files…</p>
               <p v-else-if="missing.length">

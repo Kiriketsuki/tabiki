@@ -29,15 +29,12 @@ describe('StreetLevelViewerPanel', () => {
       },
     })
 
-    expect(wrapper.text()).toContain('Street level')
-    expect(wrapper.text()).toContain('Coverage ready')
-    expect(wrapper.text()).toContain('35.68950, 139.69170')
-    expect(wrapper.text()).toContain('seq-1')
+    expect(wrapper.text()).toContain('Street photo')
+    expect(wrapper.text()).toContain('Date of the photo')
+    expect(wrapper.text()).not.toMatch(/image-1|seq-1|35\.68950/)
 
     await wrapper.get('[data-testid="street-level-open-web"]').trigger('click')
-    await wrapper
-      .get('button[aria-label="Close street-level panel"]')
-      .trigger('click')
+    await wrapper.get('button[aria-label="Close"]').trigger('click')
 
     expect(wrapper.emitted('open-web')).toEqual([
       ['https://www.mapillary.com/app/?pKey=image-1'],
@@ -52,11 +49,13 @@ describe('StreetLevelViewerPanel', () => {
         selection: null,
         status: 'error',
         online: false,
-        error: 'Street-level imagery unavailable',
+        error: 'Tabiki could not get the street photos. Try again later.',
       },
     })
 
-    expect(wrapper.text()).toContain('Offline')
-    expect(wrapper.text()).toContain('Street-level imagery unavailable')
+    expect(wrapper.text()).toContain('No signal')
+    expect(wrapper.text()).toContain(
+      'Tabiki could not get the street photos. Try again later.',
+    )
   })
 })

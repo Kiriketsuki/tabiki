@@ -43,9 +43,7 @@ describe('MapFirstRunOverlay', () => {
       props: { visible: true },
       global: { stubs: { Transition: false } },
     })
-    expect(wrapper.text()).toContain(
-      'Tap anywhere to drop your first destination',
-    )
+    expect(wrapper.text()).toContain('Tap the map to add your first place')
   })
 
   it('does not intercept pointer events', () => {
