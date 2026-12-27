@@ -1,3 +1,5 @@
+import { isStorageFull } from '@/shared/db/storage-full'
+import { logger } from '@/shared/logger'
 import { mapTripFolder } from '@/domains/trip-data/mappers/type-mapper'
 import type { MappedEntities } from '@/domains/trip-data/types/import-types'
 import { validateForImport } from '@/domains/trip-data/validators/import-validator'
@@ -28,6 +30,8 @@ export type OpenProblem =
   | 'stopped'
   | 'newer-format'
   | 'damaged'
+  | 'phone-full'
+  | 'not-saved'
   | 'offline'
   | 'unavailable'
 
@@ -85,13 +89,25 @@ function withStableDays(entities: MappedEntities): MappedEntities {
   }
 }
 
-/** Throws each error that is no answer of the server or of the lock. */
+/** The database did not take the new version. The old copy stays as it is. */
+class SaveError extends Error {
+  constructor(override readonly cause: unknown) {
+    super('The shared trip was not saved', { cause })
+    this.name = 'SaveError'
+  }
+}
+
+/** Throws each error that is no answer of the server, of the lock or of the save. */
 function problemOf(error: unknown): OpenProblem {
   if (error instanceof ShareLockError) {
     return error.reason === 'bad-secret' ? 'incomplete-link' : error.reason
   }
   if (error instanceof ShareStoreError) {
     return error.reason === 'offline' ? 'offline' : 'unavailable'
+  }
+  if (error instanceof SaveError) {
+    logger.error('[sharing] A shared trip was not saved.', error.cause)
+    return isStorageFull(error.cause) ? 'phone-full' : 'not-saved'
   }
   throw error
 }
@@ -198,7 +214,7 @@ export class OpenService {
       return true
     } catch (error) {
       if (error instanceof OutdatedVersionError) return false
-      throw error
+      throw new SaveError(error)
     }
   }
 

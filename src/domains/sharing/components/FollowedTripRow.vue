@@ -63,6 +63,8 @@ const PROBLEMS: Readonly<Partial<Record<OpenProblem, string>>> = {
   unavailable: `The server cannot answer now. ${SAVED}`,
   'not-online': `This trip is not online. ${SAVED}`,
   damaged: `The new version did not open. ${SAVED}`,
+  'phone-full': `This phone is full. Free some space for the new version. ${SAVED}`,
+  'not-saved': `This phone could not save the new version. ${SAVED}`,
   'newer-format': 'Update Tabiki to see the new version.',
 }
 

@@ -162,10 +162,11 @@ function unzipShare(zip: Bytes): ShareFiles {
   let bytes = 0
   try {
     const contents = unzipSync(zip, {
-      // It runs before each file, and fflate never writes more than this size.
-      filter({ originalSize }) {
+      // It runs before each file, and fflate never writes more than the larger size.
+      filter({ size, originalSize }) {
         files += 1
-        bytes += originalSize
+        // A stored file has the size of its bytes in the zip, whatever it says.
+        bytes += Math.max(size, originalSize)
         if (files > MAX_FILES || bytes > MAX_TEXT_BYTES) {
           throw new ShareLockError('damaged')
         }

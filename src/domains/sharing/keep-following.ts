@@ -34,7 +34,10 @@ export async function checkFollowedTrip(
 export function keepFollowing(opener: OpenService): () => void {
   const checkAll = async () => {
     for (const { tripId } of await opener.findAll()) {
-      await checkFollowedTrip(opener, tripId)
+      // A problem with one trip must not hold back the stop of the next one.
+      await checkFollowedTrip(opener, tripId).catch((error: unknown) => {
+        console.error('Tabiki could not check a shared trip', error)
+      })
     }
     await clearTraces(opener)
   }
@@ -43,7 +46,7 @@ export function keepFollowing(opener: OpenService): () => void {
     if (document.visibilityState !== 'visible') return
     if (window.location.pathname === '/s') return
     checkAll().catch((error: unknown) => {
-      console.error('Tabiki could not check a shared trip', error)
+      console.error('Tabiki could not check the shared trips', error)
     })
   }
   window.addEventListener('online', check)

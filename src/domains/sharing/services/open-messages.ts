@@ -31,6 +31,16 @@ export const OPEN_MESSAGES: Readonly<
     title: 'Tabiki cannot read this trip',
     nextStep: 'Ask the person who planned the trip to publish it again.',
   },
+  'phone-full': {
+    title: 'This phone is full',
+    nextStep: 'Free some space and try again.',
+    action: 'try-again',
+  },
+  'not-saved': {
+    title: 'This phone could not save the trip',
+    nextStep: 'Try again. If it fails again, tell the person who planned it.',
+    action: 'try-again',
+  },
   offline: {
     title: 'There is no signal',
     nextStep: 'Try again when your phone is online.',
