@@ -26,7 +26,8 @@ export function homeScreenHelp({
     return {
       steps: [
         'Open the menu of Firefox and tap "More".',
-        'Tap "Add app to Home screen".',
+        'Tap "Add app to Home screen", and confirm the next window.',
+        'Look for the Tabiki icon. It can be on another page of the home screen.',
       ],
     }
   }
