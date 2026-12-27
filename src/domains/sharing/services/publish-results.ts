@@ -17,6 +17,8 @@ export type PublishResult =
   /** The link belongs to the planner with this address. */
   | { readonly kind: 'other-planner'; readonly email: string }
   | { readonly kind: 'too-large' }
+  /** The trip holds the pretended plan of a test day. The app sent nothing. */
+  | { readonly kind: 'test-day' }
   /** A newer act took over. This work sent nothing more, and it answers for no tap. */
   | { readonly kind: 'replaced' }
 

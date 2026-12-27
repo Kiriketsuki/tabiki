@@ -1,5 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it } from 'vitest'
+import { PlanSnapshotRepository } from '@/domains/today/repositories/PlanSnapshotRepository'
+import { TestPlanService } from '@/domains/today/services/TestPlanService'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { ShareRepository } from '@/domains/sharing/repositories/ShareRepository'
 import {
@@ -52,7 +54,15 @@ async function newPhone(server: ShareServer) {
       (await trips.findWithEverything(TRIP))!,
       (await shares.find(TRIP))!,
     )
-  return { shares, store, sessions, service, rename, hasChanges }
+  const testDay = new TestPlanService(new PlanSnapshotRepository(db))
+  const setTime = (time: string) =>
+    sql
+      .prepare("UPDATE items SET time_start = ? WHERE id = 'arrive-lisbon'")
+      .run(time)
+  return {
+    ...{ shares, store, sessions, service, rename, hasChanges },
+    ...{ testDay, setTime },
+  }
 }
 
 type Phone = Awaited<ReturnType<typeof newPhone>>
@@ -272,6 +282,75 @@ describe('PublishService', () => {
       await background
       expect((await phone.shares.find(TRIP))!.switches).toEqual(costs)
       expect(server.writes).toHaveLength(0)
+    })
+  })
+
+  describe('during a test day', () => {
+    const startTest = () => phone.testDay.start(TRIP, 'Portugal', '2027-05-10')
+    const published = { kind: 'published' }
+    const plan = async () => [...(await read()).values()].join()
+
+    it('sends nothing when the test changed the plan', async () => {
+      await startTest()
+      phone.setTime('23:11')
+      expect(await phone.service.publish(TRIP)).toEqual({ kind: 'test-day' })
+      await phone.service.resumeAll()
+      expect(server.writes).toHaveLength(0)
+    })
+
+    it('takes a waiting publish back at a tap during the test', async () => {
+      phone.store.online = false
+      await phone.service.publish(TRIP)
+      await startTest()
+      phone.setTime('23:11')
+      expect(await phone.service.publish(TRIP)).toEqual({ kind: 'test-day' })
+      phone.store.online = true
+      await phone.service.resumeAll()
+      expect(server.writes).toHaveLength(0)
+      expect((await phone.shares.find(TRIP))!.queued).toBeNull()
+    })
+
+    it('publishes the real plan again after the test', async () => {
+      phone.setTime('05:55')
+      await startTest()
+      phone.setTime('23:11')
+      await phone.service.publish(TRIP)
+      await phone.testDay.putBack(TRIP)
+      expect(await phone.service.publish(TRIP)).toEqual(published)
+      expect(await plan()).toContain('05:55')
+      expect(await plan()).not.toContain('23:11')
+    })
+
+    it('publishes the changes that the planner keeps', async () => {
+      await startTest()
+      phone.setTime('23:11')
+      await phone.testDay.keepChanges(TRIP)
+      expect(await phone.service.publish(TRIP)).toEqual(published)
+      expect(await plan()).toContain('23:11')
+    })
+
+    it('publishes when the test changed nothing', async () => {
+      await startTest()
+      expect(await phone.service.publish(TRIP)).toEqual(published)
+    })
+
+    it('sends a publish from before the test with the real plan', async () => {
+      phone.setTime('05:55')
+      phone.store.online = false
+      await phone.service.publish(TRIP)
+      await startTest()
+      phone.setTime('23:11')
+      phone.store.online = true
+      await phone.service.resumeAll()
+      expect(await plan()).toContain('05:55')
+      expect(await plan()).not.toContain('23:11')
+    })
+
+    it('still stops the link', async () => {
+      await phone.service.publish(TRIP)
+      await startTest()
+      phone.setTime('23:11')
+      expect(await phone.service.stop(TRIP)).toEqual({ kind: 'stopped' })
     })
   })
 

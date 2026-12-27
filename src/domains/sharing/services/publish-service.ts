@@ -160,6 +160,9 @@ export class PublishService {
         if (isFromOther(share) && !replace) {
           return { save: next, result: { kind: 'newer' } }
         }
+        if (await trips.holdsTestPlan()) {
+          return { save: next, result: { kind: 'test-day' } }
+        }
         const trip = await trips.read()
         if (!trip) throw new Error(`Trip "${tripId}" not found`)
         const { files, lines } = makeCopy(trip, next.switches)
