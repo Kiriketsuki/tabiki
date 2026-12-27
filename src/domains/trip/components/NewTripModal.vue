@@ -263,10 +263,10 @@ function confirm(): void {
 .new-trip-modal__error {
   margin: 0 0 10px;
   padding: 8px 10px;
-  border: 1px solid var(--color-danger, #b3261e);
+  border: 1px solid var(--color-accent-danger);
   border-radius: var(--radius-paper);
-  background: color-mix(in srgb, var(--color-danger, #b3261e) 8%, transparent);
-  color: var(--color-danger, #b3261e);
+  background: color-mix(in srgb, var(--color-accent-danger) 8%, transparent);
+  color: var(--color-accent-danger);
   font-size: 13px;
 }
 

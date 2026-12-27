@@ -288,7 +288,7 @@ function toggle(line: ComparisonLine) {
 .restore-dialog footer .restore-dialog__replace {
   background: var(--color-accent-danger);
   border-color: var(--color-accent-danger);
-  color: white;
+  color: var(--color-on-accent);
 }
 
 .restore-dialog footer button[aria-disabled='true'] {

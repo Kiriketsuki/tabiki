@@ -43,7 +43,7 @@ function removePair(key: string): void {
       class="grid gap-2 md:grid-cols-[1fr_1fr_auto]"
     >
       <input
-        class="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+        class="rounded-xl border border-ink-dim px-3 py-2 text-sm"
         :value="key"
         placeholder="Field"
         @input="
@@ -51,14 +51,14 @@ function removePair(key: string): void {
         "
       />
       <input
-        class="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+        class="rounded-xl border border-ink-dim px-3 py-2 text-sm"
         :value="value"
         placeholder="Value"
         @input="updatePair(key, key, ($event.target as HTMLInputElement).value)"
       />
       <button
         type="button"
-        class="rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-600"
+        class="rounded-xl border border-ink-dim px-3 py-2 text-sm text-ink-dim"
         @click="removePair(key)"
       >
         <FieldIcon name="delete" /> Remove
@@ -67,7 +67,7 @@ function removePair(key: string): void {
 
     <button
       type="button"
-      class="rounded-xl border border-dashed border-slate-300 px-4 py-2 text-sm text-slate-700"
+      class="rounded-xl border border-dashed border-ink-dim px-4 py-2 text-sm text-ink"
       @click="addPair"
     >
       <FieldIcon name="add" /> Add Custom Field
