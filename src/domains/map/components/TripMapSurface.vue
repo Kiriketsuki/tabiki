@@ -41,6 +41,18 @@ import {
   usePoiSearch,
   type PoiSearchSubmission,
 } from '@/domains/map/composables/use-poi-search'
+import {
+  CLUSTER_LAYER_ID,
+  POI_LAYER_ID,
+  ROUTE_LAYER_IDS,
+  STOP_LAYER_ID,
+  STREET_LEVEL_LAYER_ID,
+} from '@/domains/map/utils/layer-ids'
+import { findTapTarget, type ScreenPoint } from '@/domains/map/utils/tap-target'
+import {
+  offsetAboveGroup,
+  visibleStopGroups,
+} from '@/domains/map/utils/stop-groups'
 import { haversineKm, formatDistanceM } from '@/domains/map/utils/geo'
 import type { HeatmapMode } from '@/domains/map/workers/heatmap.worker'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
@@ -350,20 +362,64 @@ function showPoiCard(pinId: string): void {
   selectedPoiView.value = pinStore.getPinView(pinId)
 }
 
-// The map reports one tap to each layer below it and to the map itself, in any
-// order. A place wins over the route or the street view that lies under it.
-let tapHitCard = false
-
-function markTapAsHit(): void {
-  tapHitCard = true
+const TAP_LAYERS = {
+  stops: [STOP_LAYER_ID, CLUSTER_LAYER_ID, POI_LAYER_ID, STREET_LEVEL_LAYER_ID],
+  routes: Object.values(ROUTE_LAYER_IDS),
 }
 
-function handleMapTap({ lngLat }: { lngLat: LngLat }): void {
+// The map reports one tap to each layer below it and to the map itself, in any
+// order. A place wins over the route or the street view that lies under it.
+let tapHit: 'stop' | 'route' | null = null
+let isRepeatedTap = false
+
+interface MapTap {
+  readonly point: ScreenPoint
+  readonly lngLat: LngLat
+  /** The markers of MapLibre read this event on each tap. */
+  readonly originalEvent: MouseEvent
+}
+
+function handleMapTap(tap: MapTap): void {
+  const isRepeated = isRepeatedTap
   queueMicrotask(() => {
-    if (tapHitCard) void keepInSight(lngLat)
+    const hit = tapHit
+    tapHit = null
+    const canRepeat = !isRepeated && hit !== 'stop' && !dropModeActive.value
+    if (canRepeat && repeatTapNearby(tap, hit)) return
+
+    if (hit) void keepInSight(tap.lngLat)
     else closeCards()
-    tapHitCard = false
   })
+}
+
+/** A finger is wider than a stop or a route, so a near miss counts as a hit. */
+function repeatTapNearby(
+  { point, originalEvent }: MapTap,
+  hit: 'route' | null,
+): boolean {
+  const map = mapInstance.value
+  if (!map) return false
+  const target = findTapTarget(map, point, TAP_LAYERS)
+  if (!target || target.kind === hit || isGroupAt(map, point)) return false
+
+  // MapLibre reads a plain point as options, so `project` makes its own point.
+  const lngLat = map.unproject([target.point.x, target.point.y])
+  isRepeatedTap = true
+  map.fire('click', {
+    point: map.project(lngLat),
+    lngLat,
+    originalEvent,
+  })
+  isRepeatedTap = false
+  return true
+}
+
+/** A tap on a group of stops already zooms in, so it needs no second tap. */
+function isGroupAt(map: MapLibreMap, { x, y }: ScreenPoint): boolean {
+  if (!map.getLayer(CLUSTER_LAYER_ID)) return false
+  return (
+    map.queryRenderedFeatures([x, y], { layers: [CLUSTER_LAYER_ID] }).length > 0
+  )
 }
 
 /** The rows of the map that stay free, seen from the column of the point. */
@@ -434,10 +490,12 @@ function handleMapReady(map: MapLibreMap): void {
   if (mapInstance.value) {
     mapInstance.value.off('moveend', onMoveEnd)
     mapInstance.value.off('click', handleMapTap)
+    mapInstance.value.off('idle', liftDestinationMarkers)
   }
   mapInstance.value = markRaw(map)
   map.on('moveend', onMoveEnd)
   map.on('click', handleMapTap)
+  map.on('idle', liftDestinationMarkers)
 }
 
 // ------- pin-drop mode -------
@@ -547,6 +605,16 @@ watch([mapInstance, previewCoords], ([map, coords]) => {
 
 const destinationMarkers = shallowRef<Map<string, MapLibreMarker>>(new Map())
 
+/** A marker stands on top of a group of stops, so its number stays readable. */
+function liftDestinationMarkers(): void {
+  const map = mapInstance.value
+  if (!map) return
+  const groups = visibleStopGroups(map)
+  for (const marker of destinationMarkers.value.values()) {
+    marker.setOffset(offsetAboveGroup(map.project(marker.getLngLat()), groups))
+  }
+}
+
 function buildDestinationElement(label: string): HTMLElement {
   const el = document.createElement('div')
   el.className = 'trkip-destination-marker'
@@ -606,6 +674,7 @@ onUnmounted(() => {
   if (mapInstance.value) {
     mapInstance.value.off('moveend', onMoveEnd)
     mapInstance.value.off('click', handleMapTap)
+    mapInstance.value.off('idle', liftDestinationMarkers)
     mapInstance.value.off('click', handlePinDropClick)
     mapInstance.value.off('mousemove', onPointerMove)
     mapInstance.value.off('touchmove', onPointerMove)
@@ -765,8 +834,8 @@ const streetLevel = useStreetLevelLayer({
   token: mapillaryToken,
   isOnline: () => mapCore.isOnline,
   onSelect: (selection) => {
-    if (tapHitCard) return
-    markTapAsHit()
+    if (tapHit === 'stop') return
+    tapHit = 'stop'
     closeCards()
     selectedStreetLevel.value = selection
   },
@@ -869,8 +938,8 @@ useRouteLayer({
   days: computed(() => context.days),
   activeDayId,
   onRouteClick: (payload) => {
-    if (tapHitCard) return
-    markTapAsHit()
+    if (tapHit) return
+    tapHit = 'route'
     closeCards()
     selectedRoute.value = payload
   },
@@ -882,7 +951,7 @@ useMarkerLayer({
   days: computed(() => context.days),
   activeDayId,
   onSelect: ({ item, day }) => {
-    markTapAsHit()
+    tapHit = 'stop'
     showItemCard(item, day)
   },
 })
@@ -892,7 +961,7 @@ usePoiLayer({
   pins: visiblePoiPins,
   activePinId: activePoiId,
   onSelect: ({ pin }) => {
-    markTapAsHit()
+    tapHit = 'stop'
     showPoiCard(pin.id)
   },
 })
