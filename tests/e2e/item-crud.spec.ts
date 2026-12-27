@@ -5,7 +5,7 @@ const TRIP_URL = '/trips/japan-2026'
 
 async function gotoTrip(page: Page): Promise<void> {
   await page.goto(TRIP_URL)
-  await page.getByRole('button', { name: 'Expand all' }).click()
+  await page.getByRole('button', { name: 'Open all days' }).click()
   await expect(page.getByText('Lunch at Ichiran')).toBeVisible()
   await expect(page.getByText('Senso-ji Temple')).toBeVisible()
 }
@@ -24,7 +24,7 @@ async function openItemEditor(
 ): Promise<void> {
   await openItemCard(page, itemName)
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
-  await expect(page.getByText('Edit Item', { exact: true })).toBeVisible()
+  await expect(page.getByText('Edit stop', { exact: true })).toBeVisible()
 }
 
 function dayPicker(page: Page): Locator {
@@ -73,7 +73,7 @@ test.describe('Item CRUD', () => {
     }) => {
       await openItemEditor(seededPage)
 
-      await expect(seededPage.getByPlaceholder('Item name')).toHaveValue(
+      await expect(seededPage.getByPlaceholder('Name of the stop')).toHaveValue(
         'Lunch at Ichiran',
       )
       await expect(
@@ -83,7 +83,9 @@ test.describe('Item CRUD', () => {
 
     test('enables Save after a valid change', async ({ seededPage }) => {
       await openItemEditor(seededPage)
-      await seededPage.getByPlaceholder('Item name').fill('Ramen at Ichiran')
+      await seededPage
+        .getByPlaceholder('Name of the stop')
+        .fill('Ramen at Ichiran')
 
       await expect(
         seededPage.getByRole('button', { name: 'Save', exact: true }),
@@ -92,14 +94,16 @@ test.describe('Item CRUD', () => {
 
     test('persists an edited name across reload', async ({ seededPage }) => {
       await openItemEditor(seededPage)
-      await seededPage.getByPlaceholder('Item name').fill('Ramen at Ichiran')
+      await seededPage
+        .getByPlaceholder('Name of the stop')
+        .fill('Ramen at Ichiran')
       await seededPage
         .getByRole('button', { name: 'Save', exact: true })
         .click()
 
       await expect(seededPage.getByText('Ramen at Ichiran')).toBeVisible()
       await seededPage.reload()
-      await seededPage.getByRole('button', { name: 'Expand all' }).click()
+      await seededPage.getByRole('button', { name: 'Open all days' }).click()
       await expect(seededPage.getByText('Ramen at Ichiran')).toBeVisible()
       await expect(seededPage.getByText('Lunch at Ichiran')).toHaveCount(0)
     })
@@ -121,7 +125,7 @@ test.describe('Item CRUD', () => {
       seededPage,
     }) => {
       await openItemEditor(seededPage)
-      await seededPage.getByPlaceholder('Item name').fill('')
+      await seededPage.getByPlaceholder('Name of the stop').fill('')
 
       await expect(
         seededPage.getByRole('button', { name: 'Save', exact: true }),
@@ -137,7 +141,7 @@ test.describe('Item CRUD', () => {
       await timeInputs.nth(1).fill('12:00')
 
       await expect(
-        seededPage.getByText('End time must be after start time'),
+        seededPage.getByText('The end must be later than the start.'),
       ).toBeVisible()
       await expect(
         seededPage.getByRole('button', { name: 'Save', exact: true }),
@@ -149,10 +153,10 @@ test.describe('Item CRUD', () => {
     test('opens the editor with the source day selected', async ({
       seededPage,
     }) => {
-      await seededPage.getByRole('button', { name: 'Add item' }).first().click()
+      await seededPage.getByRole('button', { name: 'Add stop' }).first().click()
 
       await expect(
-        seededPage.getByText('New Item', { exact: true }),
+        seededPage.getByText('New stop', { exact: true }),
       ).toBeVisible()
       await expect(dayPicker(seededPage)).toHaveValue('day-1')
     })
@@ -160,8 +164,10 @@ test.describe('Item CRUD', () => {
     test('creates an item and persists it across reload', async ({
       seededPage,
     }) => {
-      await seededPage.getByRole('button', { name: 'Add item' }).first().click()
-      await seededPage.getByPlaceholder('Item name').fill('Dinner at Gonpachi')
+      await seededPage.getByRole('button', { name: 'Add stop' }).first().click()
+      await seededPage
+        .getByPlaceholder('Name of the stop')
+        .fill('Dinner at Gonpachi')
       await seededPage
         .getByRole('button', { name: 'meal', exact: true })
         .click()
@@ -171,15 +177,15 @@ test.describe('Item CRUD', () => {
 
       await expect(seededPage.getByText('Dinner at Gonpachi')).toBeVisible()
       await seededPage.reload()
-      await seededPage.getByRole('button', { name: 'Expand all' }).click()
+      await seededPage.getByRole('button', { name: 'Open all days' }).click()
       await expect(seededPage.getByText('Dinner at Gonpachi')).toBeVisible()
     })
 
     test('copies a destination pin into the location field', async ({
       seededPage,
     }) => {
-      await seededPage.getByRole('button', { name: 'Add item' }).first().click()
-      await seededPage.getByPlaceholder('Item name').fill('Tokyo walk')
+      await seededPage.getByRole('button', { name: 'Add stop' }).first().click()
+      await seededPage.getByPlaceholder('Name of the stop').fill('Tokyo walk')
       await seededPage
         .getByTestId('destination-picker')
         .selectOption('destination-tokyo')
@@ -196,7 +202,7 @@ test.describe('Item CRUD', () => {
       await seededPage
         .getByRole('button', { name: 'Delete', exact: true })
         .click()
-      await expect(seededPage.getByText('Delete this item?')).toBeVisible()
+      await expect(seededPage.getByText('Delete this stop?')).toBeVisible()
 
       await seededPage
         .getByRole('button', { name: 'Cancel', exact: true })
@@ -204,7 +210,7 @@ test.describe('Item CRUD', () => {
       await expect(
         seededPage.getByRole('button', { name: 'Edit', exact: true }),
       ).toBeVisible()
-      await expect(seededPage.getByText('Delete this item?')).toHaveCount(0)
+      await expect(seededPage.getByText('Delete this stop?')).toHaveCount(0)
     })
 
     test('deletes an item and keeps it deleted after reload', async ({
@@ -215,12 +221,12 @@ test.describe('Item CRUD', () => {
         .getByRole('button', { name: 'Delete', exact: true })
         .click()
       await seededPage
-        .getByRole('button', { name: 'Confirm Delete', exact: true })
+        .getByRole('button', { name: 'Delete stop', exact: true })
         .click()
 
       await expect(seededPage.getByText('Senso-ji Temple')).toHaveCount(0)
       await seededPage.reload()
-      await seededPage.getByRole('button', { name: 'Expand all' }).click()
+      await seededPage.getByRole('button', { name: 'Open all days' }).click()
       await expect(seededPage.getByText('Senso-ji Temple')).toHaveCount(0)
     })
   })
@@ -228,16 +234,18 @@ test.describe('Item CRUD', () => {
   test.describe('Discard unsaved changes', () => {
     test('keeps changes when discard is cancelled', async ({ seededPage }) => {
       await openItemEditor(seededPage)
-      await seededPage.getByPlaceholder('Item name').fill('Modified Name')
+      await seededPage
+        .getByPlaceholder('Name of the stop')
+        .fill('Modified Name')
       await seededPage
         .getByRole('button', { name: 'Back', exact: true })
         .click()
-      await expect(seededPage.getByText('Discard changes?')).toBeVisible()
+      await expect(seededPage.getByText('Leave without saving?')).toBeVisible()
 
       await seededPage
         .getByRole('button', { name: 'Cancel', exact: true })
         .click()
-      await expect(seededPage.getByPlaceholder('Item name')).toHaveValue(
+      await expect(seededPage.getByPlaceholder('Name of the stop')).toHaveValue(
         'Modified Name',
       )
     })
@@ -246,12 +254,14 @@ test.describe('Item CRUD', () => {
       seededPage,
     }) => {
       await openItemEditor(seededPage)
-      await seededPage.getByPlaceholder('Item name').fill('Modified Name')
+      await seededPage
+        .getByPlaceholder('Name of the stop')
+        .fill('Modified Name')
       await seededPage
         .getByRole('button', { name: 'Back', exact: true })
         .click()
       await seededPage
-        .getByRole('button', { name: 'Discard', exact: true })
+        .getByRole('button', { name: 'Leave', exact: true })
         .click()
 
       await expect(

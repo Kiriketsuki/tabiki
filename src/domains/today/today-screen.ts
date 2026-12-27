@@ -34,6 +34,9 @@ export interface StopCard {
   readonly booking?: StopBooking
   /** False for a flight that only a booking holds. Its ID is then the booking. */
   readonly hasItem: boolean
+  readonly isRunning: boolean
+  readonly isSkipped: boolean
+  readonly isFixed: boolean
 }
 
 export interface StopRow {
@@ -49,6 +52,10 @@ export interface StopList {
 }
 
 export interface TodayScreen {
+  /** Today has a day in the plan, but no stop on it. */
+  readonly isEmpty: boolean
+  /** The date of today in the trip, such as `2027-05-14`. */
+  readonly date: string
   readonly day: string
   readonly headline?: string
   readonly current: ReadonlyArray<{
@@ -72,14 +79,16 @@ export function describeToday(
   const view = findNextStop(trip, now, phoneZone)
   const tripStart = firstDate(trip)
   return {
+    isEmpty: view.phase === 'empty',
+    date: view.date,
     day: dayTitle(trip, view.date),
     headline: headlineText(view.phase, view.date, tripStart),
     current: view.current.map((stop) => ({
       label: currentLabel(stop),
-      stop: toCard(stop),
+      stop: toCard(stop, true),
     })),
     label: nextLabel(view, now),
-    next: view.next && toCard(view.next),
+    next: view.next && toCard(view.next, view.nextIsNow),
     lists: view.next ? listsOf(trip, view, now, phoneZone) : [],
     notes: notesOf(trip, view),
     zoneNote: zoneNoteOf(trip, view, now, phoneZone),
@@ -93,7 +102,7 @@ function dayTitle({ trip, days }: ScreenTrip, date: string): string {
     : `${trip.name}, ${dayText(date)}`
 }
 
-function toCard(stop: TodayStop): StopCard {
+function toCard(stop: TodayStop, isRunning = false): StopCard {
   return {
     id: stop.id,
     name: stop.name,
@@ -103,6 +112,9 @@ function toCard(stop: TodayStop): StopCard {
     location: stop.item?.location,
     booking: bookingOf(stop),
     hasItem: stop.item !== undefined,
+    isRunning,
+    isSkipped: stop.item?.skipped === true,
+    isFixed: stop.item !== undefined && isFixedStop(stop.item, stop.bookings),
   }
 }
 
@@ -178,11 +190,15 @@ function toRow(
   skippedIds: ReadonlySet<string>,
   untimed: string | undefined,
 ): StopRow {
-  const isFixed = stop.item && isFixedStop(stop.item, stop.bookings)
+  const card = toCard(stop)
   return {
-    stop: toCard(stop),
+    stop: card,
     time: startText(stop) ?? untimed,
-    tag: skippedIds.has(stop.id) ? 'Skipped' : isFixed ? 'Fixed' : undefined,
+    tag: skippedIds.has(stop.id)
+      ? 'Skipped'
+      : card.isFixed
+        ? 'Fixed'
+        : undefined,
   }
 }
 

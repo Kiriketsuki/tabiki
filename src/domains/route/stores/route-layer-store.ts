@@ -1,9 +1,10 @@
+import { routeStop } from '@/domains/route/services/route-stop'
+import { isFollowedTripId } from '@/domains/sharing/models/followed-trip'
 import { saveError } from '@/shared/db/storage-full'
 import { computed, ref, watch } from 'vue'
 import type { WatchStopHandle } from 'vue'
 import { defineStore } from 'pinia'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
-import { ItemRepository } from '@/domains/itinerary/repositories/ItemRepository'
 import type { FullTrip, PersistedDay } from '@/domains/trip/models/persisted'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
@@ -23,6 +24,7 @@ export interface PlannedRouteCandidate extends RouteCandidate {
 }
 
 interface RouteRepositoryContract {
+  saveComputed: RouteRepository['saveComputed']
   findByTripId(tripId: string): Promise<PersistedRoute[]>
   upsert(route: PersistedRoute): Promise<PersistedRoute>
   markStale(ids: readonly string[], stale: boolean): Promise<void>
@@ -82,43 +84,18 @@ function orderedDayItems(
   return ordered
 }
 
-function serializeLocation(item: PersistedItem): string {
-  return [
-    item.location?.name ?? '',
-    item.location?.address ?? '',
-    item.location?.lat ?? '',
-    item.location?.lng ?? '',
-    item.location?.place_id ?? '',
-  ].join('~')
-}
-
 export function buildRouteCandidateSignature(
   candidate: RouteCandidate,
 ): string {
-  return [
+  return JSON.stringify([
     candidate.from_day_id,
     candidate.to_day_id,
-    candidate.cross_day ? '1' : '0',
-    candidate.from_item.id,
     candidate.from_item.sort_order,
-    candidate.from_item.type,
-    candidate.from_item.name,
-    candidate.from_item.category ?? '',
-    serializeLocation(candidate.from_item),
-    candidate.to_item.id,
     candidate.to_item.sort_order,
-    candidate.to_item.type,
-    candidate.to_item.name,
-    candidate.to_item.category ?? '',
-    serializeLocation(candidate.to_item),
-    candidate.transport_items
-      .map((item) =>
-        [item.id, item.name, item.category ?? '', serializeLocation(item)].join(
-          '~',
-        ),
-      )
-      .join('|'),
-  ].join('::')
+    routeStop(candidate.from_item),
+    routeStop(candidate.to_item),
+    candidate.transport_items.map(routeStop),
+  ])
 }
 
 export function buildRouteCandidates(params: {
@@ -199,19 +176,14 @@ function buildContextKey(
   const days = context.days
     .map((day) => `${day.id}:${day.day_number}:${day.date}`)
     .join('|')
-  const items = context.items
-    .map((item) =>
-      [
-        item.id,
-        item.day_id,
-        item.sort_order,
-        item.type,
-        item.name,
-        item.category ?? '',
-        serializeLocation(item),
-      ].join(':'),
-    )
-    .join('|')
+  const items = JSON.stringify(
+    context.items.map((item) => [
+      item.day_id,
+      item.sort_order,
+      item.name,
+      routeStop(item),
+    ]),
+  )
 
   return `${tripId}::${destinations}::${days}::${items}`
 }
@@ -428,12 +400,23 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
     const gapMap = new Map(gaps.value.map((gap) => [gap.id, gap]))
 
     let refreshContext = false
+    // Nobody can change a trip from a link, so its stops do not keep the places that
+    // the lookup finds. Only the route stays.
+    const savesPlaces = !isFollowedTripId(tripId)
     const errors: string[] = []
+    const resolved = new Map<string, PersistedItem>()
 
-    for (const candidate of candidates) {
+    for (const original of candidates) {
+      const candidate = applyUpdatedItems(
+        original,
+        [original.from_item, original.to_item].flatMap(
+          (item) => resolved.get(item.id) ?? [],
+        ),
+      )
+      const signed = savesPlaces ? candidate : original
       const route = workingRoutes.get(candidate.id) ?? null
       if (
-        knownSignatures.get(candidate.id) === candidate.signature &&
+        knownSignatures.get(candidate.id) === signed.signature &&
         route &&
         !route.stale
       ) {
@@ -457,24 +440,35 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
           continue
         }
 
-        const resolvedCandidate = applyUpdatedItems(
-          candidate,
-          result.updated_items,
-        )
-        knownSignatures.set(candidate.id, resolvedCandidate.signature)
-        if (result.updated_items.length > 0) {
+        const hasLocations = savesPlaces && result.updated_items.length > 0
+        if (hasLocations) {
+          await routeRepository.saveComputed(
+            candidate.id,
+            result.kind === 'route' ? result.route : null,
+            [candidate.from_item, candidate.to_item],
+            result.updated_items,
+          )
           refreshContext = true
         }
-
+        // The next route of this run uses the same places.
+        for (const item of result.updated_items) resolved.set(item.id, item)
         if (result.kind === 'route') {
-          const saved = await routeRepository.upsert(result.route)
+          const saved = hasLocations
+            ? result.route
+            : await routeRepository.upsert(result.route)
           workingRoutes.set(saved.id, saved)
           gapMap.delete(saved.id)
         } else {
-          await routeRepository.deleteMany([result.gap.id])
+          if (!hasLocations) await routeRepository.deleteMany([result.gap.id])
           workingRoutes.delete(result.gap.id)
           gapMap.set(result.gap.id, result.gap)
         }
+        knownSignatures.set(
+          candidate.id,
+          savesPlaces
+            ? applyUpdatedItems(candidate, result.updated_items).signature
+            : original.signature,
+        )
       } catch (reason) {
         errors.push(saveError(reason, 'Failed to recompute routes'))
       }
@@ -515,11 +509,7 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
 
     debounceMs = options.debounceMs ?? 2000
     routeRepository = options.routeRepository ?? new RouteRepository(options.db)
-    computeService =
-      options.computeService ??
-      new RouteComputeService({
-        itemRepository: new ItemRepository(options.db),
-      })
+    computeService = options.computeService ?? new RouteComputeService()
     findTrip = options.findTrip ?? defaultFindTrip(options.db)
     started.value = true
     stopWatcher = watch(

@@ -4,37 +4,24 @@
       <!-- Trip Name -->
       <div class="sm:col-span-2">
         <label class="form-label" for="trip-name"
-          >Trip Name
+          >Name of the trip
           <span class="text-[color:var(--color-accent-danger)]">*</span></label
         >
         <input
           id="trip-name"
           type="text"
           class="form-input"
-          placeholder="e.g. Tokyo Spring 2025"
+          placeholder="for example Tokyo in spring"
           :value="tripData.name"
           required
           @input="handleNameInput"
         />
       </div>
 
-      <!-- Slug (readonly) -->
-      <div class="sm:col-span-2">
-        <label class="form-label" for="trip-slug">Slug (auto-generated)</label>
-        <input
-          id="trip-slug"
-          type="text"
-          class="form-input font-mono text-[color:var(--color-ink-dim)]"
-          :value="tripData.slug"
-          readonly
-          tabindex="-1"
-        />
-      </div>
-
       <!-- Start Date -->
       <div>
         <label class="form-label" for="trip-start"
-          >Start Date
+          >Start
           <span class="text-[color:var(--color-accent-danger)]">*</span></label
         >
         <input
@@ -54,7 +41,7 @@
       <!-- End Date -->
       <div>
         <label class="form-label" for="trip-end"
-          >End Date
+          >End
           <span class="text-[color:var(--color-accent-danger)]">*</span></label
         >
         <input
@@ -75,7 +62,7 @@
       <!-- Home Currency -->
       <div>
         <label class="form-label" for="trip-currency"
-          >Home Currency
+          >Your currency
           <span class="text-[color:var(--color-accent-danger)]">*</span></label
         >
         <select
@@ -100,7 +87,7 @@
 
       <!-- Status -->
       <div>
-        <label class="form-label" for="trip-status">Status</label>
+        <label class="form-label" for="trip-status">Stage of the trip</label>
         <select
           id="trip-status"
           class="form-input"
@@ -111,9 +98,13 @@
             })
           "
         >
-          <option value="planning">Planning</option>
-          <option value="active">Active</option>
-          <option value="completed">Completed</option>
+          <option
+            v-for="(label, stage) in TRIP_STAGES"
+            :key="stage"
+            :value="stage"
+          >
+            {{ label }}
+          </option>
         </select>
       </div>
     </div>
@@ -135,7 +126,7 @@
         v-if="tripData.destinations.length === 0"
         class="text-[color:var(--color-ink-dim)] text-sm italic py-2"
       >
-        No destinations added yet.
+        No destinations yet.
       </div>
 
       <div class="space-y-3">
@@ -159,30 +150,26 @@
               />
             </div>
             <input
-              type="number"
+              type="text"
               class="form-input form-input-sm"
-              placeholder="Lat"
-              step="0.0001"
-              :value="dest.lat || ''"
+              placeholder="Latitude"
+              :aria-invalid="wrong[`${i}:lat`] || undefined"
+              :value="typed[`${i}:lat`] ?? (dest.lat || '')"
               @input="
-                updateDest(i, {
-                  lat:
-                    parseFloat(($event.target as HTMLInputElement).value) || 0,
-                })
+                typed[`${i}:lat`] = ($event.target as HTMLInputElement).value
               "
+              @change="leaveCoordinate(i, 'lat')"
             />
             <input
-              type="number"
+              type="text"
               class="form-input form-input-sm"
-              placeholder="Lng"
-              step="0.0001"
-              :value="dest.lng || ''"
+              placeholder="Longitude"
+              :aria-invalid="wrong[`${i}:lng`] || undefined"
+              :value="typed[`${i}:lng`] ?? (dest.lng || '')"
               @input="
-                updateDest(i, {
-                  lng:
-                    parseFloat(($event.target as HTMLInputElement).value) || 0,
-                })
+                typed[`${i}:lng`] = ($event.target as HTMLInputElement).value
               "
+              @change="leaveCoordinate(i, 'lng')"
             />
             <input
               type="text"
@@ -201,12 +188,15 @@
             type="button"
             class="remove-btn"
             aria-label="Remove destination"
-            @click="emit('removeDestination', i)"
+            @click="removeDestination(i)"
           >
             <FieldIcon name="close" />
           </button>
         </div>
       </div>
+      <p v-if="hasWrong" role="alert" class="coordinate-error">
+        Type a number, for example -9.14.
+      </p>
 
       <!-- Inline new destination form -->
       <div v-if="showDestForm" class="dest-card mt-3">
@@ -221,18 +211,20 @@
             />
           </div>
           <input
-            v-model.number="newDest.lat"
-            type="number"
+            v-model="newDest.lat"
+            type="text"
             class="form-input form-input-sm"
-            placeholder="Lat"
-            step="0.0001"
+            placeholder="Latitude"
+            :aria-invalid="wrong['new:lat'] || undefined"
+            @change="wrong['new:lat'] = readCoordinate(newDest.lat) === null"
           />
           <input
-            v-model.number="newDest.lng"
-            type="number"
+            v-model="newDest.lng"
+            type="text"
             class="form-input form-input-sm"
-            placeholder="Lng"
-            step="0.0001"
+            placeholder="Longitude"
+            :aria-invalid="wrong['new:lng'] || undefined"
+            @change="wrong['new:lng'] = readCoordinate(newDest.lng) === null"
           />
           <input
             v-model="newDest.country"
@@ -251,7 +243,7 @@
             <button
               type="button"
               class="btn-primary text-xs"
-              :disabled="!newDest.name.trim()"
+              :disabled="!newDest.name.trim() || !newCoordinatesRead"
               @click="confirmAddDestination"
             >
               <FieldIcon name="add" /> Add
@@ -267,6 +259,7 @@
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref, computed, nextTick } from 'vue'
 import { COMMON_CURRENCIES } from '../../../lib/trkip-format'
+import { TRIP_STAGES } from '../composables/use-form-builder'
 import type {
   TripFormData,
   DestinationForm,
@@ -287,12 +280,20 @@ const sortedCurrencies = computed(() => Array.from(COMMON_CURRENCIES).sort())
 
 const showDestForm = ref(false)
 const newDestNameRef = ref<HTMLInputElement | null>(null)
-const newDest = ref<DestinationForm>({
-  name: '',
-  lat: 0,
-  lng: 0,
-  country: undefined,
-})
+// The coordinates stay text while the person types. A number field drops the
+// sign of "-0" and refuses a decimal comma.
+type NewDestination = Omit<DestinationForm, 'lat' | 'lng'> & {
+  lat?: string
+  lng?: string
+}
+type Axis = 'lat' | 'lng'
+
+// The text of the list fields, and which field holds no number. The keys are
+// "row:axis".
+const typed = ref<Record<string, string>>({})
+const wrong = ref<Record<string, boolean>>({})
+const hasWrong = computed(() => Object.values(wrong.value).some(Boolean))
+const newDest = ref<NewDestination>({ name: '' })
 
 function handleNameInput(event: Event): void {
   const name = (event.target as HTMLInputElement).value
@@ -306,13 +307,49 @@ function updateDest(index: number, partial: Partial<DestinationForm>): void {
   emit('update', { destinations })
 }
 
+/** An empty field reads as 0. Text that is no number reads as null. */
+function readCoordinate(text = ''): number | null {
+  // A pasted text can hold the minus sign of a map app, U+2212.
+  const value = Number(text.trim().replace(',', '.').replace('\u2212', '-'))
+  return Number.isFinite(value) ? value : null
+}
+
+function leaveCoordinate(index: number, axis: Axis): void {
+  const key = `${index}:${axis}`
+  const value = readCoordinate(typed.value[key])
+  wrong.value[key] = value === null
+  // A wrong text keeps the number from before. 0 is a real place.
+  if (value !== null) updateDest(index, { [axis]: value })
+}
+
+function removeDestination(index: number): void {
+  // The rows move up, so the kept texts would belong to other rows.
+  typed.value = {}
+  wrong.value = {}
+  emit('removeDestination', index)
+}
+
+const newCoordinatesRead = computed(
+  () =>
+    readCoordinate(newDest.value.lat) !== null &&
+    readCoordinate(newDest.value.lng) !== null,
+)
+
+/** The marks of the list rows stay, because their texts stay too. */
+function clearNewMarks(): void {
+  delete wrong.value['new:lat']
+  delete wrong.value['new:lng']
+}
+
 function startAddingDestination(): void {
-  newDest.value = { name: '', lat: 0, lng: 0, country: undefined }
+  newDest.value = { name: '' }
+  clearNewMarks()
   showDestForm.value = true
   void nextTick(() => newDestNameRef.value?.focus())
 }
 
 function cancelAddDestination(): void {
+  clearNewMarks()
   showDestForm.value = false
 }
 
@@ -320,8 +357,8 @@ function confirmAddDestination(): void {
   if (!newDest.value.name.trim()) return
   const dest: DestinationForm = {
     name: newDest.value.name.trim(),
-    lat: newDest.value.lat ?? 0,
-    lng: newDest.value.lng ?? 0,
+    lat: readCoordinate(newDest.value.lat) ?? 0,
+    lng: readCoordinate(newDest.value.lng) ?? 0,
   }
   if (newDest.value.country?.trim()) {
     dest.country = newDest.value.country.trim()
@@ -332,6 +369,12 @@ function confirmAddDestination(): void {
 </script>
 
 <style scoped>
+.coordinate-error {
+  margin-top: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-accent-danger);
+}
+
 .form-label {
   display: block;
   font-family: var(--font-body);

@@ -14,6 +14,11 @@ import {
   PublishService,
   type PublishResult,
 } from '@/domains/sharing/services/publish-service'
+import {
+  ActsClosedError,
+  gateInMemory,
+} from '@/domains/sharing/services/act-gate'
+import type { ShareSwitches } from '@/domains/sharing/services/shared-copy'
 import { markOf, type Sealing } from '@/domains/sharing/services/sealing'
 import {
   ShareStoreError,
@@ -28,8 +33,13 @@ import { ShareServer } from './share-server'
 // wait of the app stops at `pause`, and the seed picks which wait goes on next.
 
 export const TRIP = 'trip'
-/** The booking code. It may leave only when the switch was on at the tap. */
-const CODE = 'EXAMPLE1'
+/** Each text may leave only when its switch was on at the tap. */
+export const SECRETS: Readonly<Record<keyof ShareSwitches, string>> = {
+  bookingCodes: 'EXAMPLE1',
+  costs: '4321',
+  notes: 'A note for us only',
+}
+const SWITCHES = Object.keys(SECRETS) as (keyof ShareSwitches)[]
 const MAX_ACTS = 12
 /** How often the next act comes before the next wait ends. */
 const PACES = [0, 0.02, 0.05, 0.1, 0.3]
@@ -37,21 +47,35 @@ const SLOW = { chance: 0.1, most: 15 }
 /** Bytes can take a long way, and the phone does not know if they arrive. */
 const SLOW_BYTES = { chance: 0.4, most: 80 }
 /** With these answers, an act changes nothing. */
-const REFUSALS = ['other-planner', 'sign-in-needed', 'replaced']
+const REFUSALS = [
+  'other-planner',
+  'other-sign-in',
+  'sign-in-needed',
+  'replaced',
+]
 
 const ACTS = [
+  ...['publish', 'publish', 'publish', 'publish'],
   ...['publish', 'publish', 'publish', 'publish', 'switch', 'switch'],
   ...['edit', 'edit', 'stop', 'keep', 'sign-out', 'sign-in', 'sign-in'],
-  ...['delete', 'reload', 'retry', 'look', 'other-phone'],
+  ...['delete', 'direct-delete', 'delete-all'],
+  ...['reload', 'retry', 'come-back', 'come-back', 'other-phone'],
 ] as const
 type ActName = (typeof ACTS)[number]
 /** After these acts, a sequence often has nothing more to send. */
-const ENDS: readonly ActName[] = ['stop', 'delete', 'sign-out']
+const ENDS: readonly ActName[] = [
+  'stop',
+  'delete',
+  'direct-delete',
+  'delete-all',
+  'sign-out',
+]
 
 /** What the planner chose with one act, written down by the test and not by the app. */
 interface Act {
   readonly name: ActName
-  readonly shown?: boolean
+  readonly shown: ShareSwitches
+  /** The planner on the screen of the tap. */
   readonly planner?: string
   /** The trip and the link at the moment of the act. */
   edit?: number
@@ -65,6 +89,10 @@ export interface TripTable {
   read(): Promise<FullTrip | null>
   /** Saves the trip again when it is gone. */
   edit(edit: number): Promise<void>
+  /** Deletes the trip with no word to the sharing. */
+  removeTrip(): Promise<void>
+  /** Deletes the trips and the shares. */
+  erase(): Promise<void>
 }
 
 /** A seeded random number from 0 up to 1. */
@@ -80,14 +108,21 @@ function randomFrom(seed: number): () => number {
 
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve))
 
-const plannerOf = (id: string): PlannerSession => ({
-  plannerId: id,
-  email: `${id}@example.com`,
-  refreshToken: id,
-})
+let signIns = 0
+/** Two sign-ins of one planner can get the same token, as on the Auth emulator. */
+const plannerOf = (id: string): PlannerSession => {
+  signIns += 1
+  return {
+    plannerId: id,
+    email: `${id}@example.com`,
+    refreshToken: id,
+    signInId: `${id}-${signIns}`,
+  }
+}
 
 /** Locks nothing, so that the server of the test can read each copy. */
 function plainSealing(): Sealing {
+  // The digits must not look like a cost.
   let nonce = 0
   return {
     shareId: (secret) => Promise.resolve(`id-${secret}`),
@@ -106,12 +141,17 @@ const textOf = (share: Share): string =>
 const editOf = (text: string): number =>
   Number(/name: Edit (\d+)/.exec(text)?.[1] ?? Number.NaN)
 
+/** The copy holds exactly the parts that the switches allow. */
+const fits = (text: string, switches: ShareSwitches): boolean =>
+  SWITCHES.every((key) => text.includes(SECRETS[key]) === switches[key])
+
 interface Window {
   readonly name: string
   /** A reload ends each wait of the old page. */
   life: number
-  /** The switch as this screen shows it. */
-  shown: boolean
+  /** The switches and the planner as this screen shows them. */
+  shown: ShareSwitches
+  planner: string | undefined
   service: PublishService
 }
 
@@ -133,8 +173,15 @@ export class Sequence {
   readonly #windows: Window[]
   /** Each link that ever had bytes on their way. */
   readonly #used = new Set<string>()
+  /** How many sends of a live trip did not arrive yet. */
+  readonly #underway = new Map<string, number>()
   /** The app said that these links are stopped. */
   readonly #stopped = new Set<string>()
+  /** The person deleted all trips, and knew that these links stay open. */
+  readonly #leftOpen = new Set<string>()
+  readonly #gate = gateInMemory()
+  /** The server refused these sign-ins. */
+  readonly #refused = new Set<string>()
   #session: PlannerSession | null = plannerOf('anna')
   #lastAct: Act | null = null
   #edit = 1
@@ -147,7 +194,8 @@ export class Sequence {
   ) {
     this.#random = randomFrom(seed)
     this.#windows = ['A', 'B'].map((name) => {
-      const window = { name, life: 0, shown: false } as Window
+      const window = { name, life: 0, shown: NOTHING_EXTRA } as Window
+      window.planner = this.#session?.plannerId
       window.service = this.#open(window)
       return window
     })
@@ -184,45 +232,58 @@ export class Sequence {
   async #act(name: ActName, window: Window): Promise<void> {
     const { service } = window
     this.steps.push(`${window.name}: ${name}`)
-    const planner = this.#session?.plannerId
+    const { planner } = window
     const act: Act = { name, shown: window.shown, planner }
     const start = (work: () => Promise<unknown>) => {
       this.#current
         .run(act, work)
         .then((result) => this.#hear(act, result as PublishResult))
         .catch((error: Error) => {
-          // A publish of a deleted trip.
-          if (!/not found/.test(error.message)) this.#fail(String(error.stack))
+          // A publish of a deleted trip, or an act while the app deletes all trips.
+          const isFine =
+            error instanceof ActsClosedError || /not found/.test(error.message)
+          if (!isFine) this.#fail(String(error.stack))
         })
     }
-    const switches = (isOn: boolean) => ({
-      ...NOTHING_EXTRA,
-      bookingCodes: isOn,
-    })
     switch (name) {
       case 'publish': {
         const replace = this.#random() < 0.5
-        const options = { switches: switches(window.shown), replace }
+        const options = { switches: window.shown, planner, replace }
+        // With nobody signed in, the screen has no button.
+        if (!planner) return
         return start(() => service.publish(TRIP, options))
       }
-      case 'switch':
-        window.shown = !window.shown
-        return start(() => service.saveSwitches(TRIP, switches(window.shown)))
+      case 'switch': {
+        const key = this.#pick(SWITCHES)
+        const next = { ...window.shown, [key]: !window.shown[key] }
+        window.shown = next
+        return start(() => service.saveSwitches(TRIP, next))
+      }
       case 'stop':
-        return start(() => service.stop(TRIP))
+        return start(() => service.stop(TRIP, planner))
       case 'keep':
-        return start(() => service.dropWaiting(TRIP))
+        return start(() => service.dropWaiting(TRIP, planner))
       case 'delete':
-        return start(() => service.deleteTrip(TRIP))
+        await this.phone.removeTrip()
+        this.#current.run(act, () => this.#commit(null))
+        return start(() => service.endLinkOf(TRIP))
       case 'sign-out':
-        return start(() => service.signOut())
+        return start(() => service.signOut(planner))
+      case 'direct-delete':
+        // The first transaction of the act counts it.
+        await this.phone.removeTrip()
+        return this.#current.run(act, () => this.#commit(null))
+      case 'delete-all':
+        return start(() => this.#deleteAll(window))
       case 'sign-in':
         this.#session = plannerOf(this.#random() < 0.8 ? 'anna' : 'ben')
+        window.planner = this.#session.plannerId
         this.steps.push(`   as ${this.#session.plannerId}`)
         return start(() => service.resumeAll())
       case 'retry':
         return start(() => service.resumeAll())
-      case 'look':
+      case 'come-back':
+        await this.#read(window)
         return start(() => service.look(TRIP))
       case 'edit':
         this.#edit += 1
@@ -230,13 +291,50 @@ export class Sequence {
       case 'reload':
         window.life += 1
         window.service = this.#open(window)
-        window.shown =
-          (await this.phone.table.find(TRIP))?.switches.bookingCodes ?? false
+        await this.#read(window)
         this.#current.run(act, () => void window.service.resumeAll())
         return
       case 'other-phone':
         return this.#otherPhone()
     }
+  }
+
+  /** The screen shows what the phone holds now. */
+  async #read(window: Window): Promise<void> {
+    const share = await this.phone.table.find(TRIP)
+    window.shown = share?.switches ?? NOTHING_EXTRA
+    window.planner = this.#session?.plannerId
+  }
+
+  #deleteAll(window: Window): Promise<boolean> {
+    const { life } = window
+    const isAlive = () => window.life === life
+    let isWarned = false
+    return window.service.deleteAll(
+      () => {
+        isWarned = true
+        return this.#random() < 0.5
+      },
+      async () => {
+        // The browser needs time for it, and the other window goes on meanwhile.
+        await this.#pause('delete the database', isAlive, SLOW_BYTES)
+        for (const secret of this.#used) {
+          if (this.#isClosed(secret) || this.#leftOpen.has(secret)) continue
+          if (isWarned) this.#leftOpen.add(secret)
+          else this.#fail('the delete of all trips leaves an open link')
+        }
+        await this.phone.erase()
+        this.steps.push('   all trips are gone')
+      },
+    )
+  }
+
+  /** Nothing opens this link, and no bytes on their way can change that. */
+  #isClosed(secret: string): boolean {
+    const id = `id-${secret}`
+    const isUnderway = (this.#underway.get(id) ?? 0) > 0
+    const state = this.server.shares.get(id)?.state
+    return state === 'stopped' || (!state && !isUnderway)
   }
 
   #otherPhone(): void {
@@ -250,18 +348,38 @@ export class Sequence {
   // ---- The app --------------------------------------------------------------
 
   #open(window: Window): PublishService {
+    const pause = this.#pauseOf(window)
     return new PublishService({
       shares: this.#watch(window),
       store: this.#network(window),
       sessions: {
         load: () => this.#session,
-        save: (session) => {
-          this.#session = session
+        save: (session) => this.#saveSession(session),
+      },
+      gate: this.#gate,
+      sealing: {
+        ...this.#sealing,
+        lock: async (...copy) => {
+          const body = await this.#sealing.lock(...copy)
+          await pause('lock the copy')
+          return body
         },
       },
-      sealing: this.#sealing,
       now: () => new Date(0),
     })
+  }
+
+  /** Work can end only its own sign-in, and never bring an older one back. */
+  #saveSession(next: PlannerSession | null): void {
+    const now = this.#session
+    if (!next) {
+      const isSignOut = this.#current.getStore()?.name === 'sign-out'
+      const isRefused = now !== null && this.#refused.has(now.signInId)
+      if (!isSignOut && !isRefused) this.#fail('a good sign-in disappears')
+    } else if (next.signInId !== now?.signInId) {
+      this.#fail('an older sign-in comes back')
+    }
+    this.#session = next
   }
 
   /** The table of the phone, with a wait before and after each transaction. */
@@ -307,9 +425,10 @@ export class Sequence {
     const act = this.#current.getStore()
     const isAct =
       act !== undefined &&
-      ['publish', 'switch', 'stop', 'keep', 'sign-out', 'delete'].includes(
-        act.name,
-      )
+      [
+        ...['publish', 'switch', 'stop', 'keep', 'sign-out'],
+        ...['delete', 'direct-delete', 'delete-all'],
+      ].includes(act.name)
     if (!isAct || act.edit !== undefined) return
     act.edit = this.#edit
     act.linkSecret = share?.linkSecret
@@ -335,6 +454,11 @@ export class Sequence {
       put: async (session, id, share, { leave }: PutGuard = {}) => {
         await pause('sign-in renewal')
         if (isLost()) throw new ShareStoreError('offline')
+        if (!this.#isCalm && this.#random() < 0.05) {
+          this.#refused.add(session.signInId)
+          this.steps.push(`   the server refuses ${session.signInId}`)
+          throw new ShareStoreError('sign-in-needed')
+        }
         let arrival: Promise<boolean> = Promise.resolve(false)
         await leave!(() => {
           this.#checkLeaving(session, id, share)
@@ -345,7 +469,10 @@ export class Sequence {
         const isAccepted = await arrival
         await pause('put answer')
         if (isLost()) throw new ShareStoreError('unconfirmed')
-        if (!isAccepted) throw new ShareStoreError('refused')
+        if (!isAccepted) {
+          this.#refused.add(session.signInId)
+          throw new ShareStoreError('refused')
+        }
         return session
       },
     }
@@ -358,7 +485,13 @@ export class Sequence {
     share: Share,
   ): Promise<boolean> {
     const isLost = !this.#isCalm && this.#random() < 0.1
+    const count = (change: number) => {
+      if (share.state === 'stopped') return
+      this.#underway.set(id, (this.#underway.get(id) ?? 0) + change)
+    }
+    count(1)
     await this.#pause('bytes on their way', () => true, SLOW_BYTES)
+    count(-1)
     if (isLost) return false
     const isAccepted = this.server.accept(id, share, plannerId)
     this.steps.push(
@@ -391,7 +524,7 @@ export class Sequence {
       this.#fail('rule 2: another planner tapped')
     }
     const text = textOf(share)
-    if (editOf(text) !== act.edit || text.includes(CODE) !== act.shown) {
+    if (editOf(text) !== act.edit || !fits(text, act.shown)) {
       this.#fail('rule 1: the bytes are not the copy of the last tap')
     }
   }
@@ -419,7 +552,7 @@ export class Sequence {
     if (!isTap) return
     const isThere = this.server.writes.some((share) => {
       const text = textOf(share)
-      return editOf(text) === act.edit && text.includes(CODE) === act.shown
+      return editOf(text) === act.edit && fits(text, act.shown)
     })
     if (!isThere) this.#fail('"published" for a copy that never arrived')
   }
@@ -463,6 +596,7 @@ export class Sequence {
     if (share && !trip) this.#fail('a deleted trip keeps its link')
     for (const secret of this.#used) {
       const isOpen = this.server.shares.get(`id-${secret}`)?.state === 'live'
+      if (this.#leftOpen.has(secret)) continue
       if (isOpen && (secret !== share?.linkSecret || share.stop)) {
         this.#fail('rule 3: an open link that the phone forgot')
       }
@@ -510,6 +644,13 @@ export class Sequence {
   }
 }
 
+const withdrawn = (share: PlannedShare): PlannedShare => ({
+  ...share,
+  ticket: share.ticket + 1,
+  queued: null,
+  pending: null,
+})
+
 /** The trip and the shares in memory. It is fast enough for thousands of sequences. */
 export function tableInMemory(makeTrip: (edit: number) => FullTrip): TripTable {
   let row: PlannedShare | null = null
@@ -524,24 +665,29 @@ export function tableInMemory(makeTrip: (edit: number) => FullTrip): TripTable {
       trip = makeTrip(edit)
       return Promise.resolve()
     },
+    removeTrip() {
+      trip = null
+      // The trigger of migration 9 does this in the database.
+      row = row && withdrawn(row)
+      return Promise.resolve()
+    },
+    erase() {
+      trip = null
+      row = null
+      return Promise.resolve()
+    },
     table: {
       find: () => Promise.resolve(row),
       findAll: () => Promise.resolve(row ? [row] : []),
       findOrphans: () => Promise.resolve(row && !trip ? [TRIP] : []),
       async transact(_tripId, decide) {
-        const { result, save, remove, deleteTrip } = await decide(row, reader)
+        const { result, save, remove } = await decide(row, reader)
         if (save) row = save
         if (remove) row = null
-        if (deleteTrip) trip = null
         return result
       },
       withdrawAll() {
-        row = row && {
-          ...row,
-          ticket: row.ticket + 1,
-          queued: null,
-          pending: null,
-        }
+        row = row && withdrawn(row)
         return Promise.resolve()
       },
     },

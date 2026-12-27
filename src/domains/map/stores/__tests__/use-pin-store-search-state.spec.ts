@@ -65,11 +65,10 @@ function makeTestDeps(
     db: null,
     pinRepository: {
       findByTripId: vi.fn().mockResolvedValue([]),
-      upsert: vi.fn().mockImplementation((pin) => Promise.resolve(pin)),
+      addToDay: vi.fn().mockImplementation((pin) => Promise.resolve(pin)),
     },
     itemRepository: {
       findByDayId: vi.fn().mockResolvedValue([]),
-      create: vi.fn().mockImplementation((item) => Promise.resolve(item)),
     },
     overpassClient: {
       search: vi.fn().mockResolvedValue([]),
@@ -197,7 +196,7 @@ describe('SearchState transitions', () => {
       isOnline: () => false,
       pinRepository: {
         findByTripId: vi.fn().mockResolvedValue(poiPins),
-        upsert: vi.fn().mockImplementation((pin) => Promise.resolve(pin)),
+        addToDay: vi.fn().mockImplementation((pin) => Promise.resolve(pin)),
       },
     })
 

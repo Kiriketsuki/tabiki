@@ -5,6 +5,7 @@ import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { ShareRepository } from '@/domains/sharing/repositories/ShareRepository'
 import { device } from '@test/helpers/backup-device'
 import {
+  SECRETS,
   Sequence,
   tableInMemory,
   TRIP,
@@ -25,7 +26,7 @@ const tripOf = (edit: number) => ({
   end_date: '2027-05-02',
   home_currency: 'EUR',
   status: 'planning' as const,
-  body: '',
+  body: SECRETS.notes,
   created_at: '',
   updated_at: '',
 })
@@ -35,7 +36,9 @@ const BOOKING = {
   trip_id: TRIP,
   type: 'hotel' as const,
   name: 'Hotel',
-  confirmation_code: 'EXAMPLE1',
+  confirmation_code: SECRETS.bookingCodes,
+  cost_amount: Number(SECRETS.costs),
+  cost_currency: 'EUR',
 }
 
 const makeTrip = (edit: number) =>
@@ -65,10 +68,17 @@ async function tableOnDatabase(): Promise<TripTable> {
         .run(...Object.values(trip))
       sql
         .prepare(
-          `INSERT OR IGNORE INTO bookings (id, trip_id, type, name, confirmation_code, created_at, updated_at) VALUES (?, ?, ?, ?, ?, '', '')`,
+          `INSERT OR IGNORE INTO bookings (id, trip_id, type, name, confirmation_code, cost_amount, cost_currency, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, '', '')`,
         )
         .run(...Object.values(BOOKING))
       return Promise.resolve()
+    },
+    async removeTrip() {
+      await db.execute('DELETE FROM trips')
+    },
+    async erase() {
+      await db.execute('DELETE FROM trips')
+      await db.execute('DELETE FROM shares')
     },
   }
 }
@@ -99,6 +109,8 @@ describe('two windows, in any order', () => {
     expect(count(/server refuses/g)).toBeGreaterThan(100)
     expect(count(/server takes stopped 1\n/g)).toBeGreaterThan(20)
     expect(count(/server takes stopped/g)).toBeGreaterThan(500)
+    expect(count(/all trips are gone/g)).toBeGreaterThan(100)
+    expect(count(/the server refuses/g)).toBeGreaterThan(100)
   }, 60_000)
 
   it('keep the promise also on the real database', async () => {

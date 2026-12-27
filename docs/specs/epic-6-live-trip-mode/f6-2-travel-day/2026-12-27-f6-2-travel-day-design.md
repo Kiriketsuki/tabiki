@@ -169,7 +169,7 @@ Dates decide, and the `status` field of the trip does not. A past trip in a test
 
 **Leave.** **Plan** opens today in the full plan. The **Trips** and **Settings** tabs work as always, and so does the back button of the phone. The app does not pull the person back during the same visit. A visit ends after 30 minutes in the background. A reload before that keeps the page. **Plan** also scrolls to the day of today and opens it.
 
-**Return.** During this period, the tab bar has a **Today** tab. On the Today screen, the plus button adds a stop. On other screens, it keeps **New trip** and **Import**.
+**Return.** During this period, the tab bar has a **Today** tab. On the Today screen, the plus button adds a stop. If today has no day in the trip, the button keeps its menu. On other screens, it keeps **New trip** and **Import**.
 
 `main.ts` starts the router before the database is ready. So the check for Today runs after the database opens and before the app shows its first screen.
 
@@ -215,11 +215,15 @@ The planner can move a fixed stop with **Later** on that stop. The sheet first s
 
 The sheet names the fixed stop and the delay. It then offers three ways:
 
-- **Skip** the one movable stop that solves the clash. If no single stop solves it, the sheet does not offer this.
+- **Skip** the one movable stop that solves the clash. This tap also saves the new times, and one **Undo** takes back both. If no single stop solves it, the sheet does not offer this.
 - **Save anyway.** The fixed stop keeps its time, and the plan shows an overlap.
 - **Cancel**, or a shorter delay.
 
 A stop cannot move past midnight. The sheet shows "No room today", and the planner skips that stop or picks a shorter delay.
+
+### Time or place
+
+**Add time or place** opens a sheet with a field for each part that the stop lacks. The planner types the place as text, so it also works with no signal.
 
 ### After another stop
 
@@ -227,7 +231,7 @@ A long delay often means a new order, such as the tower after lunch. **After ano
 
 ### Skip
 
-**Skip** takes one tap and shows no question, because **Undo** is there. The stop stays in the list with a line through it and **Put back** in its sheet. No other stop moves. If the stop has a booking, the message says "Skipped. The booking still stands."
+**Skip** takes one tap and shows no question, because **Undo** is there. The stop stays in the list with a line through it and **Put back** in its sheet. The full plan shows it in the same way. No other stop moves. If the stop has a booking, the message says "Skipped. The booking still stands."
 
 ### Add a stop
 
@@ -239,7 +243,11 @@ The plus button opens a sheet with a name, a moment, a length and an optional pl
 | **After the tram** | The end of the next stop, plus the gap that was there up to 30 minutes |
 | **Any time**       | None                                                                   |
 
-The stops after the new stop follow the same rule and the same preview. With no signal, the planner types the place as text, and the map app searches for it.
+The button for the second moment says **After the next stop**, because a name can be too long. The list of new times starts with the new stop and its time. The stops after it follow the same rule and the same preview. If the planner skips a stop to solve a clash, the new stop keeps that time. With no signal, the planner types the place as text, and the map app searches for it.
+
+### Another window
+
+If another window deletes the stop of an open sheet, the sheet closes. The bar then says "This stop is no longer in the plan."
 
 ### The group gets the change
 
@@ -271,14 +279,15 @@ The share design sends a fixed list of fields. That list needs `skipped` and `ti
 
 ## 6. The test day
 
-**Settings, Test a travel day** asks for a trip, a day and a time. The time then runs on from there, also after a restart.
+**Settings, Test a travel day** asks for a trip, a day and a time. The time then runs on from there, also after a restart. The page of a past trip has **Try the Today screen**. One tap there starts a test on day 1 at 09:00.
 
 - **One clock.** The Today screen, the automatic opening and the mark for today in the plan ask one shared clock. The app stores the distance between the real time and the pretended time.
 - **Real time stays elsewhere.** Saved records, the share checks and the map storage keep the real time. A pretended year must not expire a file.
-- **Always visible.** A band in reverse colours shows the pretended day and time on every screen. The **Change** button opens a sheet with the day and the time. The sheet also has **Jump to the next stop** and **Stop the test**.
-- **Safe for the past trip.** Quick changes work in a test, and they change the real trip. So the app saves all stops of the trip when the test starts. **Stop the test** asks **Put the plan back** or **Keep the changes**. The first one also removes plan edits from the same time.
+- **Always visible.** A band in reverse colours shows the pretended day and time on every screen. One tap on **End** ends the test, and the real clock is back at once. The **Change** button opens a sheet with the day and the time. The sheet also has **Jump to the next stop** and **End the test**.
+- **Safe for the past trip.** Quick changes work in a test, and they change the real trip. So the app saves all stops of the trip when the test starts. If the plan changed, the end of the test asks **Put the plan back** or **Keep the changes**. The first one also removes plan edits from the same time. A real day never offers the undo of a test.
 - **Publishing** still needs its own tap. The band sheet says that a published test change reaches the group.
-- **It ends.** The test stops after 24 hours, or on the day before a real trip. The question about the changes waits until the planner answers it.
+- **It ends.** The test ends after 24 hours, or on the day before a real trip. It also cannot start while a real trip runs. The question about the changes waits in the band until the planner answers it.
+- **One trip.** During a test, the **Today** tab shows only the chosen trip, also when another trip has the same dates.
 
 To replay seven days, the tester picks day 1 and uses **Jump to the next stop**. The day picker moves to day 2.
 

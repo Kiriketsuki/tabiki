@@ -61,6 +61,10 @@ describe('All trips backup', () => {
     expect(strFromU8(zip['portugal-sample.trkip/trip.trkip'])).toContain(
       'Portugal Sample',
     )
+    // A person can also import the readable files as a trip.
+    expect(strFromU8(zip['portugal-sample.trkip/trip.trkip'])).toMatch(
+      /budget:\n +excluded: (?:true|false)/,
+    )
     expect(strFromU8(zip['portugal-sample.trkip/day-1.trkip'])).toContain(
       'Lisbon',
     )
@@ -96,6 +100,69 @@ describe('All trips backup', () => {
     expect(target.records().bookings).toEqual(before.records.bookings)
     expect((await target.snapshot()).files).toEqual(before.files)
   })
+
+  it('keeps the newest rate for each pair without asking when the trips match', async () => {
+    const target = await sampleDevice()
+    target.sql.exec(`
+      INSERT INTO exchange_rate_cache VALUES
+        ('EUR','USD',1.1,'2027-01-02'),
+        ('EUR','GBP',0.8,'2027-01-02'),
+        ('EUR','JPY',160,'2027-01-02'),
+        ('USD','SGD',1.3,'2027-01-02');
+    `)
+    const archive = await target.backup.create()
+    target.sql.exec(`
+      UPDATE exchange_rate_cache SET rate=1.4, fetched_at='2027-01-01' WHERE base_currency='EUR' AND target_currency='SGD';
+      UPDATE exchange_rate_cache SET rate=1.2, fetched_at='2027-01-03' WHERE target_currency='USD';
+      UPDATE exchange_rate_cache SET rate=0.9 WHERE target_currency='GBP';
+      UPDATE exchange_rate_cache SET fetched_at='2027-01-01' WHERE target_currency='JPY';
+      DELETE FROM exchange_rate_cache WHERE base_currency='USD';
+    `)
+    const confirm = vi.fn(() => false)
+    expect(await target.backup.restore(archive, confirm)).toBe('identical')
+    expect(confirm).not.toHaveBeenCalled()
+    expect(
+      target
+        .records()
+        .exchange_rate_cache.map(
+          ({ base_currency, target_currency, rate, fetched_at }) => [
+            base_currency,
+            target_currency,
+            rate,
+            fetched_at,
+          ],
+        ),
+    ).toEqual([
+      ['EUR', 'GBP', 0.9, '2027-01-02'],
+      ['EUR', 'JPY', 160, '2027-01-02'],
+      ['EUR', 'SGD', 1.45, '2027-01-02'],
+      ['EUR', 'USD', 1.2, '2027-01-03'],
+      ['USD', 'SGD', 1.3, '2027-01-02'],
+    ])
+  })
+
+  it.each([true, false])(
+    'asks only about the changed trip and takes the newer rate (replace %s)',
+    async (replace) => {
+      const target = await sampleDevice()
+      const archive = await target.backup.create()
+      target.sql.exec(`
+        UPDATE bookings SET notes='Updated';
+        UPDATE exchange_rate_cache SET rate=1.4, fetched_at='2027-01-01';
+      `)
+      const confirm = vi.fn(() => replace)
+      expect(await target.backup.restore(archive, confirm)).toBe(
+        replace ? 1 : 0,
+      )
+      expect(confirm).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ backup: 'Portugal Sample', total: 1 }),
+      )
+      expect(target.records().exchange_rate_cache[0]).toMatchObject({
+        rate: 1.45,
+        fetched_at: '2027-01-02',
+      })
+    },
+  )
 
   it('replaces a trip only with permission and keeps newer rates even without cascades', async () => {
     const target = await sampleDevice()
@@ -190,19 +257,7 @@ describe('All trips backup', () => {
     expect(target.records().trips).toHaveLength(2)
   })
 
-  it('keeps the trip and explains a replacement that does not fit', async () => {
-    const phone = await sampleDevice()
-    const folder = await exportSample(phone)
-    const before = await phone.snapshot()
-    const full = new Error('database or disk is full')
-    vi.spyOn(phone.db, 'executeBatch').mockRejectedValueOnce(full)
-    await expect(
-      importer(phone).replaceTrip('portugal-sample', folder),
-    ).rejects.toThrow('This phone is full')
-    expect(await phone.snapshot()).toEqual(before)
-  })
-
-  it.each(['replace', 'merge', 'import'])(
+  it.each(['merge', 'import'])(
     'saves the pins of the days after a %s',
     async (operation) => {
       const original = await sampleDevice()
@@ -225,8 +280,6 @@ describe('All trips backup', () => {
           ),
           source.db,
         )
-      } else if (operation === 'replace') {
-        await importer(source).replaceTrip('portugal-sample', folder)
       } else {
         await importer(source).importTrip(await exportFiles(original))
       }
@@ -328,9 +381,9 @@ describe('All trips backup', () => {
     expect(target.records().days).toHaveLength(10)
   })
 
-  it('describes an edit in every data table and fails when a table lacks a case', async () => {
+  it('describes an edit in every trip table and fails when a table lacks a case', async () => {
     const target = await sampleDevice()
-    const archive = await target.backup.create()
+    const archive = await target.backup.createForTrip('portugal-sample')
     const edits: Record<string, [string, RegExp]> = {
       trips: ["SET body='A note' WHERE id='portugal-sample'", /trip details/i],
       destinations: [
@@ -360,12 +413,8 @@ describe('All trips backup', () => {
         'SET excluded=0',
         /1 booking budget override/i,
       ],
-      exchange_rate_cache: [
-        "SET rate=1.3, fetched_at='2027-01-01'",
-        /exchange rate/i,
-      ],
     }
-    expect(Object.keys(edits).sort()).toEqual(
+    expect([...Object.keys(edits), 'exchange_rate_cache'].sort()).toEqual(
       Object.keys(target.records()).sort(),
     )
     for (const [table, [change, expected]] of Object.entries(edits)) {

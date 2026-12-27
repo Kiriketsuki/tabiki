@@ -10,7 +10,8 @@ function isSession(value: unknown): value is PlannerSession {
   return (
     typeof session?.plannerId === 'string' &&
     typeof session.email === 'string' &&
-    typeof session.refreshToken === 'string'
+    typeof session.refreshToken === 'string' &&
+    typeof session.signInId === 'string'
   )
 }
 

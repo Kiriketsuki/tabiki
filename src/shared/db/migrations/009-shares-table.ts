@@ -31,10 +31,23 @@ export const sharesTableMigration: Migration = {
   pending TEXT
 )`,
       },
+      // Each delete of a trip is an act, also one that knows nothing of the shares. It
+      // takes the next ticket, so nothing that waited goes out after a new import.
+      {
+        sql: `CREATE TRIGGER IF NOT EXISTS shares_after_trip_delete
+  AFTER DELETE ON trips
+BEGIN
+  UPDATE shares SET ticket = ticket + 1, queued = NULL, pending = NULL
+    WHERE id = OLD.id;
+END`,
+      },
     ])
   },
 
   async down(db) {
-    await db.executeBatch([{ sql: `DROP TABLE IF EXISTS shares` }])
+    await db.executeBatch([
+      { sql: `DROP TRIGGER IF EXISTS shares_after_trip_delete` },
+      { sql: `DROP TABLE IF EXISTS shares` },
+    ])
   },
 }

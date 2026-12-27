@@ -22,6 +22,8 @@ import {
   type TrkipBudgetPlan,
 } from '@/lib/trkip-format'
 import { NO_CURRENCY } from '@/domains/sharing/models/followed-trip'
+import type { PersistedBookingBudgetOverride } from '@/domains/budget/models/persisted'
+import { reverseMapBookingBudget } from '@/domains/budget/mappers/booking-budget'
 import { createCodeFilter } from './booking-codes'
 
 /** What the planner chose to share on top of the plan, the places and the times. */
@@ -305,6 +307,7 @@ function shareBooking(
   booking: PersistedBooking,
   links: readonly PersistedBookingItemLink[],
   rules: Rules,
+  choice?: PersistedBookingBudgetOverride,
 ): Booking {
   const { switches, codes } = rules
   const item_ids = links
@@ -322,6 +325,9 @@ function shareBooking(
     ...(switches.bookingCodes ? pick(booking, CODE_FIELDS, codes) : {}),
     ...(hidesCode ? { has_code: true } : {}),
     ...(switches.costs ? pick(booking, BOOKING_COST_FIELDS, codes) : {}),
+    ...(switches.costs && choice
+      ? { budget: reverseMapBookingBudget(choice) }
+      : {}),
     details: shareDetails(booking, rules),
     ...(item_ids.length > 0 ? { item_ids } : {}),
   }
@@ -368,6 +374,12 @@ export function buildSharedCopy(
     stops.has(link.item_id),
   )
   const budget = switches.costs ? shareBudget(source, rules) : undefined
+  const choices = new Map(
+    (source.booking_budget_overrides ?? []).map((choice) => [
+      choice.booking_id,
+      choice,
+    ]),
+  )
 
   const trip: Trip = {
     type: 'trip',
@@ -384,7 +396,7 @@ export function buildSharedCopy(
         pick<Destination>(destination, DESTINATION_FIELDS, codes),
       ),
     bookings: (source.bookings ?? []).map((booking) =>
-      shareBooking(booking, links, rules),
+      shareBooking(booking, links, rules, choices.get(booking.id)),
     ),
     ...(pins.length > 0
       ? { map: { pins, tile_regions: [], poi_cache: {} } }

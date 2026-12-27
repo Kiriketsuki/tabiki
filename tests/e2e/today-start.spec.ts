@@ -118,7 +118,7 @@ test('opens Today again after more than 30 minutes away', async ({ page }) => {
 
 test('keeps an open form after a long time away', async ({ page }) => {
   await open(page, '/settings')
-  await page.getByRole('button', { name: 'New trip menu' }).tap()
+  await page.getByRole('button', { name: 'New trip or import' }).tap()
   await page.getByRole('button', { name: 'Start a new trip' }).tap()
   const name = page.getByRole('dialog').getByLabel('Name')
   await name.fill('Weekend in Porto')
@@ -127,12 +127,12 @@ test('keeps an open form after a long time away', async ({ page }) => {
   await expect(page).toHaveURL(/\/settings$/)
 })
 
-test('keeps the panel Offline map, because a download can run in it', async ({
+test('keeps the panel of the saved map, because a download can run in it', async ({
   page,
 }) => {
   await open(page, '/trips/portugal-sample')
   await page.locator('button.reminder').tap()
-  const panel = page.getByRole('dialog', { name: 'Offline map' })
+  const panel = page.getByRole('dialog', { name: 'Map without a signal' })
   await expect(panel).toBeVisible()
   await leaveFor(page, 45)
   await expect(page).toHaveURL(/\/trips\/portugal-sample$/)
@@ -144,7 +144,7 @@ test('Plan opens the day of today in the full plan', async ({ page }) => {
   await page.getByRole('link', { name: 'Plan' }).tap()
   await expect(page).toHaveURL(/\/trips\/portugal-sample\?day=today$/)
   const stop = page
-    .getByRole('region', { name: 'Trip sheet' })
+    .getByRole('region', { name: 'Plan and bookings' })
     .getByText('Check in at Sample House Porto')
     .first()
   await expect(stop).toBeInViewport()
@@ -163,7 +163,7 @@ test('Plan opens the trip sheet when it was almost closed', async ({
   await page.getByRole('link', { name: 'Plan' }).tap()
   await expect(
     page
-      .getByRole('region', { name: 'Trip sheet' })
+      .getByRole('region', { name: 'Plan and bookings' })
       .getByText('Check in at Sample House Porto')
       .first(),
   ).toBeInViewport()

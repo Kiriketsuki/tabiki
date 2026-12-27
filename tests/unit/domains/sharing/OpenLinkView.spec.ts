@@ -13,6 +13,7 @@ const SESSION = {
   plannerId: 'planner',
   email: 'planner@example.com',
   refreshToken: 'refresh',
+  signInId: 'first',
 }
 const sessions = { load: () => SESSION, save: () => undefined }
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { storageAdvice } from '@/shared/db/storage-full'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { computed, inject, onMounted, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { provideTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
@@ -15,8 +15,15 @@ import BookingForm from '@/domains/booking/components/BookingForm.vue'
 import AttachmentList from '@/domains/booking/components/AttachmentList.vue'
 import AttachmentUpload from '@/domains/booking/components/AttachmentUpload.vue'
 import { canSaveAttachments } from '@/domains/booking/services/attachment-store'
-import { MAX_ATTACHMENT_BYTES } from '@/domains/booking/services/AttachmentService'
-import type { BookingAttachmentKind } from '@/domains/booking/models/persisted'
+import {
+  AttachmentService,
+  MAX_ATTACHMENT_BYTES,
+  isPdf,
+} from '@/domains/booking/services/AttachmentService'
+import type {
+  BookingAttachmentKind,
+  PersistedBookingAttachment,
+} from '@/domains/booking/models/persisted'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { BookingWriteInput } from '@/domains/booking/services/BookingService'
@@ -97,10 +104,61 @@ const currentBooking = computed<PersistedBooking | null>(() => {
 
 const currentBookingId = computed(() => currentBooking.value?.id ?? '')
 
+// Prepare one PDF at a time to limit memory on phones.
+const ticketStatus = ref<Record<string, string>>({})
+let preparing = Promise.resolve()
+
+const attachments = new AttachmentService()
+let closed = false
+onBeforeUnmount(() => {
+  closed = true
+})
+
+function prepareOffline(ticket: PersistedBookingAttachment, file?: File) {
+  const { id, file_path } = ticket
+  ticketStatus.value[id] = 'Preparing PDF for offline use.'
+  preparing = preparing.then(async () => {
+    if (
+      !file &&
+      (closed ||
+        currentBookingId.value !== ticket.booking_id ||
+        !navigator.onLine)
+    ) {
+      delete ticketStatus.value[id]
+      return
+    }
+    const ready = await import('../services/pdf-ticket')
+      .then(async ({ prepareTicket }) =>
+        prepareTicket(file ?? (await attachments.readAttachment(file_path))),
+      )
+      .catch(() => false)
+    ticketStatus.value[id] = ready
+      ? 'Ready for offline use.'
+      : 'PDF saved. Open it while online or download it before you travel.'
+  })
+}
+
+// Older tickets and restored backups have no saved maps yet.
+watch(
+  currentBookingId,
+  (id) => {
+    if (!id || !navigator.onLine) return
+    for (const ticket of bookingStore.getAttachments(id)) {
+      if (isPdf(ticket)) prepareOffline(ticket)
+    }
+  },
+  { immediate: true },
+)
+
 async function attach(kind: BookingAttachmentKind, file: File) {
   attachmentError.value = ''
   try {
-    await bookingStore.addAttachment(currentBookingId.value, kind, file)
+    const saved = await bookingStore.addAttachment(
+      currentBookingId.value,
+      kind,
+      file,
+    )
+    if (isPdf(saved)) prepareOffline(saved, file)
   } catch (error) {
     attachmentError.value =
       storageAdvice(error) ??
@@ -401,6 +459,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
               {{ attachmentError }}
             </p>
             <AttachmentList
+              :ticket-status="ticketStatus"
               class="mt-4"
               :attachments="bookingStore.getAttachments(currentBookingId)"
               @delete="

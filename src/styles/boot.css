@@ -1,3 +1,35 @@
+/* The advice must work before Vue and without modern CSS features. */
+html[data-browser-issue] .boot,
+html[data-browser-issue] .boot-status,
+html[data-browser-issue='load'] .browser-help__browser,
+html:not([data-browser-issue='load']) .browser-help__load,
+html[data-browser-issue='storage'] .browser-help__features,
+html:not([data-browser-issue]) .browser-help,
+html:not([data-browser-issue='storage']) .browser-help__storage {
+  display: none;
+}
+
+.browser-help {
+  max-width: 30rem;
+  margin: 10vh auto;
+  padding: 1.5rem;
+  line-height: 1.5;
+}
+
+.browser-help h1 {
+  font-size: 1.5rem;
+}
+
+.browser-help p,
+.browser-help ul {
+  margin-top: 1rem;
+}
+
+.browser-help ul {
+  padding-left: 1.25rem;
+  list-style: disc;
+}
+
 /* The screen before the app mounts. Each part starts hidden and CSS shows it
    after its delay, so it needs no script. */
 .boot {

@@ -2,11 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 // ---- Mock vue-router -------------------------------------------------------
 
-const mockBeforeEach = vi.fn()
+const mockAfterEach = vi.fn()
 
 vi.mock('vue-router', () => ({
   useRouter: vi.fn(() => ({
-    beforeEach: mockBeforeEach,
+    afterEach: mockAfterEach,
   })),
 }))
 
@@ -44,8 +44,8 @@ describe('useTabDirection', () => {
   beforeEach(() => {
     capturedOnUnmounted = undefined
     mockRemoveGuard = vi.fn()
-    mockBeforeEach.mockClear()
-    mockBeforeEach.mockReturnValue(mockRemoveGuard)
+    mockAfterEach.mockClear()
+    mockAfterEach.mockReturnValue(mockRemoveGuard)
   })
 
   // -------------------------------------------------------------------------
@@ -53,14 +53,14 @@ describe('useTabDirection', () => {
   // -------------------------------------------------------------------------
 
   describe('guard registration', () => {
-    it('calls router.beforeEach when the composable is used', () => {
+    it('calls router.afterEach when the composable is used', () => {
       useTabDirection()
-      expect(mockBeforeEach).toHaveBeenCalledOnce()
+      expect(mockAfterEach).toHaveBeenCalledOnce()
     })
 
     it('passes a function as the guard callback', () => {
       useTabDirection()
-      expect(typeof mockBeforeEach.mock.calls[0][0]).toBe('function')
+      expect(typeof mockAfterEach.mock.calls[0][0]).toBe('function')
     })
   })
 
@@ -71,7 +71,7 @@ describe('useTabDirection', () => {
   describe('direction logic', () => {
     it('sets slide-left when toIndex > fromIndex', () => {
       const { transitionName } = useTabDirection()
-      const guard = mockBeforeEach.mock.calls[0][0]
+      const guard = mockAfterEach.mock.calls[0][0]
 
       guard(makeRoute(2), makeRoute(0))
 
@@ -80,7 +80,7 @@ describe('useTabDirection', () => {
 
     it('sets slide-right when toIndex < fromIndex', () => {
       const { transitionName } = useTabDirection()
-      const guard = mockBeforeEach.mock.calls[0][0]
+      const guard = mockAfterEach.mock.calls[0][0]
 
       guard(makeRoute(0), makeRoute(2))
 
@@ -89,7 +89,7 @@ describe('useTabDirection', () => {
 
     it('sets none when toIndex equals fromIndex', () => {
       const { transitionName } = useTabDirection()
-      const guard = mockBeforeEach.mock.calls[0][0]
+      const guard = mockAfterEach.mock.calls[0][0]
 
       guard(makeRoute(1), makeRoute(1))
 
@@ -98,7 +98,7 @@ describe('useTabDirection', () => {
 
     it('sets none when tabIndex is missing from both routes', () => {
       const { transitionName } = useTabDirection()
-      const guard = mockBeforeEach.mock.calls[0][0]
+      const guard = mockAfterEach.mock.calls[0][0]
 
       guard(makeRoute(), makeRoute())
 
@@ -107,7 +107,7 @@ describe('useTabDirection', () => {
 
     it('sets none when tabIndex is missing from the "to" route', () => {
       const { transitionName } = useTabDirection()
-      const guard = mockBeforeEach.mock.calls[0][0]
+      const guard = mockAfterEach.mock.calls[0][0]
 
       guard(makeRoute(), makeRoute(1))
 
@@ -116,7 +116,7 @@ describe('useTabDirection', () => {
 
     it('sets none when tabIndex is missing from the "from" route', () => {
       const { transitionName } = useTabDirection()
-      const guard = mockBeforeEach.mock.calls[0][0]
+      const guard = mockAfterEach.mock.calls[0][0]
 
       guard(makeRoute(1), makeRoute())
 

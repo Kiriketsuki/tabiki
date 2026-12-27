@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import type { Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { strToU8, zipSync } from 'fflate'
 
 // Helpers for browser tests that use the real database of the app.
@@ -17,7 +17,7 @@ interface StoredBlock {
 
 export type ChangeFile = (name: string, text: string) => string
 
-function zipSample(change: ChangeFile): Buffer {
+export function zipSample(change: ChangeFile): Buffer {
   const files = readdirSync(SAMPLE_DIR).map((name) => [
     name,
     strToU8(change(name, readFileSync(join(SAMPLE_DIR, name), 'utf8'))),
@@ -34,22 +34,26 @@ export async function stubNetwork(page: Page): Promise<void> {
   )
 }
 
-/** Uploads the sample trip and stops after the click on "Import". */
-export async function uploadSample(
+/** Uploads the sample trip and stops on the preview. */
+export async function previewSample(
   page: Page,
   change: ChangeFile = (_name, text) => text,
 ): Promise<void> {
   await page.goto('/import')
-  await page.getByRole('button', { name: /^upload$/i }).click()
   await page.locator('input[type=file]').setInputFiles({
     name: 'portugal-sample.zip',
     mimeType: 'application/zip',
     buffer: zipSample(change),
   })
-  // The page also holds a disabled button with a similar name.
-  for (const name of [/^next/i, /^import/i]) {
-    await page.getByRole('button', { name, disabled: false }).last().click()
-  }
+}
+
+/** Uploads the sample trip and stops after the click on "Import". */
+export async function uploadSample(
+  page: Page,
+  change?: ChangeFile,
+): Promise<void> {
+  await previewSample(page, change)
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
 }
 
 export async function importSample(
@@ -102,4 +106,19 @@ export async function openStoredDatabase(
   for (const block of blocks) bytes.set(block.bytes, block.position)
   writeFileSync(file, bytes)
   return new DatabaseSync(file, { readOnly: true })
+}
+
+/**
+ * Opens the form of the trip and waits until it is ready. The form gives the name
+ * field the focus at most 33 ms after the tap. A person cannot type that fast, but a
+ * test can, and its text would land in the name.
+ */
+export async function openTripForm(page: Page): Promise<Locator> {
+  await page.locator('.trip-detail__banner--tappable').tap()
+  const dialog = page.getByRole('dialog', { name: 'Edit trip' })
+  await expect(dialog.getByLabel('Name', { exact: true })).toBeFocused()
+  await dialog.evaluate(
+    () => new Promise((resolve) => setTimeout(resolve, 200)),
+  )
+  return dialog
 }

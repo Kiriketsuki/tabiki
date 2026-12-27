@@ -1,15 +1,11 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import {
-  getDocument,
-  GlobalWorkerOptions,
-} from 'pdfjs-dist/legacy/build/pdf.mjs'
+import { missingInk, openTicket } from '../services/pdf-ticket'
 import type {
   PDFDocumentLoadingTask,
   PDFDocumentProxy,
   RenderTask,
 } from 'pdfjs-dist'
-import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 
 const props = defineProps<{ file: Blob }>()
@@ -21,6 +17,8 @@ const width = ref(0)
 const zoom = ref(1)
 const resolution = ref(1)
 const error = ref('')
+const missing = ref(false)
+const blank = ref(false)
 const busy = ref(true)
 let task: PDFDocumentLoadingTask | undefined
 let closed = false
@@ -41,8 +39,13 @@ onMounted(async () => {
   try {
     const data = await props.file.arrayBuffer()
     if (closed) return
-    GlobalWorkerOptions.workerSrc = workerUrl
-    task = getDocument({ data, useWasm: false, stopAtErrors: true })
+    task = await openTicket(data, () => {
+      missing.value = true
+    })
+    if (closed) {
+      void task.destroy()
+      return
+    }
     pdf.value = await task.promise
   } catch (reason) {
     if (!closed) failed(reason)
@@ -66,6 +69,7 @@ watch(
       cancelled = true
       render?.cancel()
     })
+    blank.value = false
     busy.value = true
     try {
       const source = await doc.getPage(number)
@@ -82,7 +86,10 @@ watch(
       target.height = Math.floor(viewport.height)
       render = source.render({ canvas: target, viewport })
       await render.promise
+      if (cancelled) return
+      const invisible = await missingInk(target, source)
       if (!cancelled) {
+        blank.value = invisible
         source.cleanup()
         busy.value = false
       }
@@ -140,7 +147,10 @@ function end() {
 }
 </script>
 <template>
-  <p v-if="error" role="alert" class="p-4 text-ink">{{ error }}</p>
+  <p v-if="missing || blank" role="alert" class="p-4 text-ink">
+    Some text of this file may be missing. Download it to see all.
+  </p>
+  <p v-else-if="error" role="alert" class="p-4 text-ink">{{ error }}</p>
   <div
     v-show="!error"
     ref="container"

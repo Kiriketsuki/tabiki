@@ -145,11 +145,11 @@ async function packTrip(
     skipped,
   )
   const result = await new ExportService(() =>
-    Promise.resolve(data),
+    Promise.resolve({ ...data, booking_budget_overrides: data.overrides }),
   ).exportTrip(id)
   for (const [name, content] of result.files)
     files[folder + name] = strToU8(content)
-  // The readable export regenerates IDs and omits routes, overrides and timestamps.
+  // The readable export makes new IDs. It has no routes and no timestamps.
   await add(folder + 'records.json', strToU8(JSON.stringify(data, null, 2)))
   return { files, checksums }
 }

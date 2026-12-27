@@ -34,7 +34,8 @@ interface Props {
   unscheduledPins?: ReadonlyArray<PersistedPin>
   assigningPinId?: string | null
   highlightedDayNumbers?: ReadonlyArray<number>
-  isAddingDay?: boolean
+  /** Empty days outside the trip dates or without a date. */
+  removableDayCount?: number
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -46,7 +47,7 @@ const props = withDefaults(defineProps<Props>(), {
   unscheduledPins: () => [],
   assigningPinId: null,
   highlightedDayNumbers: () => [],
-  isAddingDay: false,
+  removableDayCount: 0,
 })
 
 const readOnly = useTripReadOnly()
@@ -55,12 +56,18 @@ const emit = defineEmits<{
   (e: 'createItem', dayId: string): void
   (e: 'selectItem', item: PersistedItem): void
   (e: 'addDay'): void
+  (e: 'removeEmptyDays'): void
   (e: 'assignPin', payload: { pin: PersistedPin; dayId: string }): void
 }>()
 
 const expandedItemId = ref<string | null>(null)
 const scrubberExpanded = ref(false)
 const zoom = ref<'hour' | 'day' | 'trip'>('day')
+const ZOOM_LABELS = {
+  hour: 'By hour',
+  day: 'By day',
+  trip: 'Whole trip',
+} as const
 
 const { isExpanded, toggle, expand, expandAll, collapseAll } = useDayExpansion()
 
@@ -172,7 +179,7 @@ const focusedDay = computed(() => {
         :width="waveWidth"
         :height="waveHeight"
         role="img"
-        :aria-label="`${tripTitle || 'Trip'} waveform across ${days.length} days`"
+        :aria-label="`${tripTitle || 'Trip'}, ${days.length} days`"
       >
         <defs>
           <linearGradient id="plan-wave-fill" x1="0" x2="0" y1="0" y2="1">
@@ -252,7 +259,7 @@ const focusedDay = computed(() => {
         </button>
       </div>
       <div v-if="scrubberExpanded" class="plan-tab__scrubber-panel">
-        <div class="plan-tab__zoom" role="group" aria-label="Zoom level">
+        <div class="plan-tab__zoom" role="group" aria-label="Show">
           <button
             v-for="currentZoom in ['hour', 'day', 'trip'] as const"
             :key="currentZoom"
@@ -261,7 +268,7 @@ const focusedDay = computed(() => {
             :class="{ 'plan-tab__zoom-btn--active': zoom === currentZoom }"
             @click="zoom = currentZoom"
           >
-            {{ currentZoom }}
+            {{ ZOOM_LABELS[currentZoom] }}
           </button>
         </div>
       </div>
@@ -269,7 +276,9 @@ const focusedDay = computed(() => {
 
     <DateRangeWarning
       :out-of-range-day-count="outOfRangeDayCount"
-      :double-dates="doubleDates"
+      :double-dates="readOnly ? [] : doubleDates"
+      :removable-day-count="readOnly ? 0 : removableDayCount"
+      @remove="emit('removeEmptyDays')"
     />
 
     <UnscheduledSwimlane
@@ -283,7 +292,7 @@ const focusedDay = computed(() => {
       {{
         readOnly
           ? 'This trip has no stops yet.'
-          : 'Drop a pin on the map or add an item to start shaping this trip.'
+          : 'Tap the map or add a stop to start your plan.'
       }}
     </p>
 
@@ -293,7 +302,6 @@ const focusedDay = computed(() => {
       :days="days"
       :items-by-day-id="itemsByDayId"
       :highlighted-day-numbers="highlightedDayNumbers"
-      :is-adding-day="isAddingDay"
       :is-expanded="isExpanded"
       :toggle="toggle"
       :expand-all="expandAll"
@@ -318,13 +326,12 @@ const focusedDay = computed(() => {
         <FieldIcon name="empty" /> No days yet
       </p>
       <p v-if="!readOnly" class="plan-tab__hour-empty-hint">
-        <FieldIcon name="add" /> Add a day to see the hour-by-hour view.
+        <FieldIcon name="add" /> Add a day to see it hour by hour.
       </p>
       <button
         v-if="!readOnly"
         type="button"
         class="plan-tab__hour-empty-btn"
-        :disabled="isAddingDay"
         @click="emit('addDay')"
       >
         <FieldIcon name="add" /> Add day
@@ -407,7 +414,6 @@ const focusedDay = computed(() => {
   color: var(--color-ink-dim);
   border-radius: var(--radius-stamp);
   cursor: pointer;
-  text-transform: capitalize;
   min-height: var(--tap-target);
 }
 

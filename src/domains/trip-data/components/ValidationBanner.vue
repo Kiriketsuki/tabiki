@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import type { ValidationIssue } from '@/lib/trkip-format'
 
 interface Props {
@@ -9,7 +9,14 @@ interface Props {
 }
 
 const props = defineProps<Props>()
-const expanded = ref(false)
+// Something to correct stops the import, so its reasons are open from the start.
+const expanded = ref(props.errors.length > 0)
+watch(
+  () => props.errors.length > 0,
+  (hasErrors) => {
+    if (hasErrors) expanded.value = true
+  },
+)
 
 const state = computed<'success' | 'warning' | 'error'>(() => {
   if (props.errors.length > 0) return 'error'
@@ -18,13 +25,13 @@ const state = computed<'success' | 'warning' | 'error'>(() => {
 })
 
 const summary = computed(() => {
-  if (state.value === 'success') return 'All valid'
+  if (state.value === 'success') return 'Everything is fine'
   if (state.value === 'warning') {
     const n = props.warnings.length
-    return `${n} warning${n === 1 ? '' : 's'}`
+    return `${n} thing${n === 1 ? '' : 's'} to check`
   }
   const n = props.errors.length
-  return `${n} error${n === 1 ? '' : 's'}`
+  return `${n} thing${n === 1 ? '' : 's'} to correct`
 })
 
 const allIssues = computed(() => [...props.errors, ...props.warnings])
@@ -42,6 +49,7 @@ function severityIcon(severity: ValidationIssue['severity']): string {
 
 <template>
   <div
+    :role="state === 'error' ? 'alert' : undefined"
     :class="[
       'rounded-[var(--radius-paper)] border transition-colors',
       state === 'success' &&
@@ -81,9 +89,18 @@ function severityIcon(severity: ValidationIssue['severity']): string {
         :style="{ fontFamily: 'var(--font-body)' }"
       >
         <FieldIcon :name="expanded ? 'up' : 'down'" />
-        {{ expanded ? 'hide' : 'details' }}
+        {{ expanded ? 'Hide' : 'Show' }}
       </span>
     </component>
+
+    <p
+      v-if="state === 'error'"
+      class="px-[var(--space-3)] pb-[var(--space-2)] text-[length:var(--text-sm)] text-[var(--color-ink)]"
+      :style="{ fontFamily: 'var(--font-body)' }"
+    >
+      Tabiki cannot import this trip yet. Correct your files, tap Back and add
+      them again.
+    </p>
 
     <!-- Issue list (expanded) -->
     <ul
@@ -106,14 +123,10 @@ function severityIcon(severity: ValidationIssue['severity']): string {
         >
           <FieldIcon :name="severityIcon(issue.severity)" />
           <span class="sr-only">{{
-            issue.severity === 'error' ? 'Error:' : 'Warning:'
+            issue.severity === 'error' ? 'To correct:' : 'To check:'
           }}</span>
         </span>
         <span class="flex flex-wrap gap-x-[var(--space-2)]">
-          <span
-            class="font-mono text-[length:var(--text-xs)] text-[var(--color-ink-dim)]"
-            >[{{ issue.code }}]</span
-          >
           <span>{{ issue.message }}</span>
           <span
             v-if="issue.file"

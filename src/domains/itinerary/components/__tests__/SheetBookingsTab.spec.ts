@@ -126,8 +126,8 @@ describe('SheetBookingsTab totals', () => {
     ])
   })
 
-  it('counts a currency in small letters as the same currency', () => {
-    const { total } = show(costs([240, 'EUR'], [480, 'eur'], [220, 'EUR']))
+  it('counts a currency in small letters or with spaces as the same currency', () => {
+    const { total } = show(costs([240, 'EUR'], [480, ' eur '], [220, 'EUR']))
     expect(total.text()).toBe(money(940, 'EUR'))
   })
 

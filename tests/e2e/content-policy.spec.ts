@@ -148,7 +148,7 @@ const ANSWERS: Readonly<Record<string, (url: URL) => unknown>> = {
           ],
         },
   'graph.mapillary.com': () => ({ data: [] }),
-  'api.frankfurter.dev': () => ({ base: 'SGD', rates: { EUR: 0.7 } }),
+  'api.frankfurter.dev': () => [{ base: 'EUR', quote: 'SGD', rate: 1.4 }],
 }
 
 interface Traffic {
@@ -189,7 +189,6 @@ async function importSample(page: Page): Promise<void> {
     strToU8(readFileSync(join(SAMPLE_DIR, name), 'utf8')),
   ])
   await page.goto(`${APP}/import`)
-  await page.getByRole('button', { name: /^upload$/i }).click()
   await page.locator('input[type=file]').setInputFiles({
     name: 'portugal-sample.zip',
     mimeType: 'application/zip',
@@ -197,10 +196,7 @@ async function importSample(page: Page): Promise<void> {
       zipSync(Object.fromEntries(files) as Record<string, Uint8Array>),
     ),
   })
-  // The page also holds a disabled button with a similar name.
-  for (const name of [/^next/i, /^import/i]) {
-    await page.getByRole('button', { name, disabled: false }).last().click()
-  }
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.waitForURL(/\/trips\/portugal/)
 }
 
@@ -251,7 +247,7 @@ test('the policy lets the app use its services', async ({ page }) => {
         )
       return Promise.all([
         load('https://scontent-sin1-1.xx.fbcdn.net/street.jpg'),
-        ask('https://api.frankfurter.dev/v1/latest?base=SGD'),
+        ask('https://api.frankfurter.dev/v2/rates?base=EUR'),
         ask('https://firestore.googleapis.com/v1/projects/demo'),
         ask('https://identitytoolkit.googleapis.com/v1/accounts'),
         ask('https://securetoken.googleapis.com/v1/token'),

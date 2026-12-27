@@ -10,15 +10,13 @@ import type {
   MergePlan,
   DayConflict,
   DayResolution,
+  FileCopy,
 } from '@/domains/trip-data/types/import-types'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
-import {
-  withAttachmentAccess,
-  cleanAttachments,
-} from '@/domains/booking/services/attachment-cleanup'
+import { cleanAttachments } from '@/domains/booking/services/attachment-cleanup'
+import { saveWithFiles, type AttachmentFiles } from './file-copies'
 import { requireUnchanged } from './unchanged-trip'
 import { mapDay } from '@/domains/trip-data/mappers/day-mapper'
-import { mapItem } from '@/domains/trip-data/mappers/item-mapper'
 import {
   buildTripUpdate,
   mapItems,
@@ -111,6 +109,12 @@ function areDaysEqual(
 // Public API
 // ---------------------------------------------------------------------------
 
+/** The attached files of another trip that the merge needs a copy of. */
+interface MergeFiles {
+  readonly fileCopies?: readonly FileCopy[]
+  readonly files?: AttachmentFiles
+}
+
 /**
  * Computes a merge plan comparing incoming days against existing days by date.
  * Days present in existing but absent from incoming are preserved unchanged —
@@ -182,6 +186,7 @@ export async function applyMergePlan(
   plan: MergePlan,
   resolutions: Map<string, DayResolution>,
   db: ISqliteAdapter,
+  { fileCopies, files }: MergeFiles = {},
 ): Promise<PersistedTrip> {
   const now = new Date().toISOString()
   const slug = plan.tripSlug
@@ -220,19 +225,25 @@ export async function applyMergePlan(
       conflict,
       resolution.cherryPick,
     )
+    // A replacement keeps its place. Append new stops and copies in file order.
+    const positions = new Map(
+      plan.existing.items
+        .filter((item) => item.day_id === existingDay.id)
+        .map((item) => [item.id, item.sort_order]),
+    )
+    const items = [
+      ...existingItems,
+      ...mapItems(incomingItems, existingDay.id),
+    ].sort(
+      (a, b) =>
+        (positions.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
+        (positions.get(b.id) ?? Number.MAX_SAFE_INTEGER),
+    )
     return [
       {
         day: existingDay,
         write: 'keep',
-        items: [
-          ...existingItems.map((item, index) => ({
-            ...item,
-            sort_order: index,
-          })),
-          ...incomingItems.map((item, index) =>
-            mapItem(item, existingDay.id, existingItems.length + index),
-          ),
-        ],
+        items: items.map((item, sort_order) => ({ ...item, sort_order })),
       },
     ]
   })
@@ -262,15 +273,16 @@ export async function applyMergePlan(
     incoming: plan.incoming.trip,
     now,
     days: [...newDays, ...changedDays],
-    removedDayIds: [],
     keptDates,
     fileItemIds,
   })
 
   // Execute all statements atomically
-  await withAttachmentAccess(() =>
-    db.executeBatch([...statements], requireUnchanged(plan.existing)),
-  )
+  await saveWithFiles(db, statements, {
+    fileCopies,
+    files,
+    check: requireUnchanged(plan.existing),
+  })
   await cleanAttachments(db)
 
   return trip

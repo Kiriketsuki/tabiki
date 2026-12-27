@@ -7,7 +7,9 @@ import {
   TransitionChild,
   TransitionRoot,
 } from '@headlessui/vue'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch, nextTick } from 'vue'
+import DeleteTripPanel from './DeleteTripPanel.vue'
+import type { FullTrip } from '../models/persisted'
 import { daysBetweenISO } from '@/domains/itinerary/utils/date-iso'
 import DateField from '@/shared/ui/DateField.vue'
 
@@ -27,17 +29,20 @@ const props = withDefaults(
     errorMessage?: string | null
     /** The trip has stops or pins, so a move of its dates needs a question. */
     hasPlan?: boolean
+    trip?: FullTrip
   }>(),
   {
     mode: 'create',
     initialValues: () => ({}),
     errorMessage: null,
     hasPlan: false,
+    trip: undefined,
   },
 )
 
 const emit = defineEmits<{
   (e: 'close'): void
+  (e: 'deleted'): void
   (e: 'submit', payload: NewTripSubmit): void
 }>()
 
@@ -55,15 +60,23 @@ const name = ref('')
 const startDate = ref(todayISO())
 const endDate = ref(tomorrowISO())
 const submitting = ref(false)
+const question = shallowRef<FullTrip>()
+const deleting = ref(false)
+const panel = ref<InstanceType<typeof DeleteTripPanel>>()
+const deleteButton = ref<HTMLButtonElement>()
 
 const planChoice = ref<'move' | 'stay' | null>(null)
+const needsChoice = ref(false)
+const startField = ref<InstanceType<typeof DateField>>()
+const endField = ref<InstanceType<typeof DateField>>()
+const firstChoice = ref<HTMLInputElement>()
 
 const isEditMode = computed(() => props.mode === 'edit')
 const modalTitle = computed(() => (isEditMode.value ? 'Edit trip' : 'New trip'))
 const modalSubtitle = computed(() =>
   isEditMode.value
-    ? 'Update the trip name or dates.'
-    : 'Give it a name and a rough window — edit later.',
+    ? 'Change the name or the dates.'
+    : 'Give the trip a name and dates. You can change them later.',
 )
 const submitLabel = computed(() => (isEditMode.value ? 'Save' : 'Create trip'))
 const submittingLabel = computed(() =>
@@ -84,7 +97,9 @@ watch(
         endDate.value = tomorrowISO()
       }
       submitting.value = false
+      question.value = undefined
       planChoice.value = null
+      needsChoice.value = false
     }
   },
   { immediate: true },
@@ -104,6 +119,18 @@ const movedBy = computed(() => {
   return isSameLength || isApart ? start : 0
 })
 
+// An answer belongs to the dates that the person saw. A save reads the dates and
+// checks the answer in one step, so the old answer must go at once and not with the
+// next update of the page.
+watch(
+  [startDate, endDate],
+  () => {
+    planChoice.value = null
+    needsChoice.value = false
+  },
+  { flush: 'sync' },
+)
+
 const moveQuestion = computed(() => {
   const count = Math.abs(movedBy.value)
   const days = count === 1 ? '1 day' : `${count} days`
@@ -119,20 +146,38 @@ watch(
   },
 )
 
-const isValid = computed(() => {
-  if (name.value.trim().length === 0) return false
-  if (!startDate.value || !endDate.value) return false
-  if (movedBy.value !== 0 && planChoice.value === null) return false
-  return endDate.value >= startDate.value
-})
-
 function close(): void {
-  if (submitting.value) return
+  if (submitting.value || deleting.value) return
+  if (panel.value?.removed) return emit('deleted')
+  if (question.value) {
+    question.value = undefined
+    void nextTick(() => deleteButton.value?.focus())
+    return
+  }
   emit('close')
 }
 
-function confirm(): void {
-  if (!isValid.value || submitting.value) return
+/**
+ * Reads both dates at the moment of the save, so the trip gets what the person
+ * sees. A field with a wrong date shows its own message and stops the save.
+ */
+function readDates(): boolean {
+  const start = startField.value?.commit()
+  const end = endField.value?.commit(start ?? undefined)
+  if (start && end) return true
+  const wrongField = start ? endField.value : startField.value
+  wrongField?.focus()
+  return false
+}
+
+async function confirm(): Promise<void> {
+  if (submitting.value || !name.value.trim() || !readDates()) return
+  if (movedBy.value !== 0 && planChoice.value === null) {
+    needsChoice.value = true
+    await nextTick()
+    firstChoice.value?.focus()
+    return
+  }
   submitting.value = true
   emit('submit', {
     name: name.value.trim(),
@@ -170,7 +215,16 @@ function confirm(): void {
           leave-from="nt-panel-leave-from"
           leave-to="nt-panel-leave-to"
         >
-          <DialogPanel class="new-trip-modal__panel">
+          <DialogPanel v-if="question" class="new-trip-modal__panel">
+            <DeleteTripPanel
+              ref="panel"
+              :trip="question"
+              @busy="deleting = $event"
+              @keep="close"
+              @deleted="emit('deleted')"
+            />
+          </DialogPanel>
+          <DialogPanel v-else class="new-trip-modal__panel">
             <DialogTitle class="new-trip-modal__title">{{
               modalTitle
             }}</DialogTitle>
@@ -185,28 +239,50 @@ function confirm(): void {
               {{ errorMessage }}
             </p>
 
-            <form class="new-trip-modal__form" @submit.prevent="confirm">
+            <form
+              class="new-trip-modal__form"
+              novalidate
+              @submit.prevent="confirm"
+            >
               <label class="new-trip-modal__field">
                 <span class="new-trip-modal__label">Name</span>
                 <input
                   v-model="name"
                   type="text"
                   class="new-trip-modal__input"
-                  placeholder="e.g. Kyoto Winter"
+                  placeholder="for example Kyoto in winter"
                   required
                   autofocus
                 />
               </label>
 
               <div class="new-trip-modal__row">
-                <label class="new-trip-modal__field">
-                  <span class="new-trip-modal__label">Start</span>
-                  <DateField v-model="startDate" required />
-                </label>
-                <label class="new-trip-modal__field">
-                  <span class="new-trip-modal__label">End</span>
-                  <DateField v-model="endDate" :min="startDate" required />
-                </label>
+                <!-- A label around the whole field also reads the calendar. -->
+                <div class="new-trip-modal__field">
+                  <label class="new-trip-modal__label" for="trip-start">
+                    Start
+                  </label>
+                  <DateField
+                    ref="startField"
+                    v-model="startDate"
+                    input-id="trip-start"
+                    label="Start"
+                    required
+                  />
+                </div>
+                <div class="new-trip-modal__field">
+                  <label class="new-trip-modal__label" for="trip-end">
+                    End
+                  </label>
+                  <DateField
+                    ref="endField"
+                    v-model="endDate"
+                    input-id="trip-end"
+                    label="End"
+                    :min="startDate"
+                    required
+                  />
+                </div>
               </div>
 
               <fieldset v-if="movedBy !== 0" class="new-trip-modal__choice">
@@ -214,13 +290,25 @@ function confirm(): void {
                   {{ moveQuestion }}
                 </legend>
                 <label class="new-trip-modal__option">
-                  <input v-model="planChoice" type="radio" value="move" />
+                  <input
+                    ref="firstChoice"
+                    v-model="planChoice"
+                    type="radio"
+                    value="move"
+                  />
                   <span>Move all stops with the trip</span>
                 </label>
                 <label class="new-trip-modal__option">
                   <input v-model="planChoice" type="radio" value="stay" />
                   <span>Keep each stop on its date</span>
                 </label>
+                <p
+                  v-if="needsChoice && planChoice === null"
+                  class="new-trip-modal__error"
+                  role="alert"
+                >
+                  Choose what happens with your stops. Then save again.
+                </p>
                 <p class="new-trip-modal__hint">
                   Your bookings keep their own dates.
                 </p>
@@ -238,12 +326,22 @@ function confirm(): void {
                 <button
                   type="submit"
                   class="new-trip-modal__btn new-trip-modal__btn--primary"
-                  :disabled="!isValid || submitting"
+                  :disabled="!name.trim() || submitting"
                 >
                   {{ submitting ? submittingLabel : submitLabel }}
                 </button>
               </div>
             </form>
+            <div v-if="isEditMode && trip" class="new-trip-modal__delete">
+              <button
+                ref="deleteButton"
+                type="button"
+                :disabled="submitting"
+                @click="question = trip"
+              >
+                <FieldIcon name="delete" /> Delete trip
+              </button>
+            </div>
           </DialogPanel>
         </TransitionChild>
       </div>
@@ -314,7 +412,22 @@ function confirm(): void {
   font-family: var(--font-body);
 }
 
+.new-trip-modal__delete {
+  margin-top: var(--space-5);
+  border-top: 1px dashed var(--color-rule);
+  padding-top: var(--space-2);
+}
+.new-trip-modal__delete button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-target);
+  font-weight: 600;
+  color: var(--color-accent-danger);
+  cursor: pointer;
+}
 .new-trip-modal__title {
+  overflow-wrap: anywhere;
   font-family: var(--font-display, Georgia, serif);
   font-size: 20px;
   font-weight: 700;

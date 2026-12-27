@@ -205,6 +205,59 @@ test('two windows send only what the last act allows', async ({ page }) => {
   await expect(page.getByText('You stopped this link.')).toBeVisible()
 })
 
+test('the delete of one trip ends its link', async ({ page }) => {
+  const server = await openApp(page)
+  const askToDelete = async () => {
+    await page.getByRole('link', { name: 'Back to the trip' }).tap()
+    await page.getByRole('button', { name: 'Edit Portugal Sample' }).tap()
+    await page.getByRole('button', { name: 'Delete trip' }).tap()
+    await expect(page.getByText('You cannot undo this.')).toBeVisible()
+  }
+  const sentence = page.getByText('The link for your group ends too.')
+  await askToDelete()
+  await expect(sentence).toHaveCount(0)
+  await page.getByRole('button', { name: 'Keep trip' }).tap()
+
+  await page.goto(`${SITE}/trips/portugal-sample/share`)
+  await signIn(page)
+  await page.getByRole('button', { name: 'Publish the trip' }).tap()
+  await expect(page.getByText('The trip has no changes')).toBeVisible()
+  await askToDelete()
+  await expect(sentence).toBeVisible()
+  await page.getByRole('button', { name: 'Delete trip' }).tap()
+  await expect
+    .poll(() => [...server.documents.values()][0].state.stringValue)
+    .toBe('stopped')
+})
+
+test('the delete of all trips stops the link and restarts a second window', async ({
+  page,
+}) => {
+  const server = await openApp(page)
+  await signIn(page)
+  await page.getByRole('button', { name: 'Publish the trip' }).tap()
+  await expect(page.getByText('The trip has no changes')).toBeVisible()
+  const second = await page.context().newPage()
+  await second.goto(page.url())
+  await expect(second.getByLabel('Link to the trip')).toBeVisible({
+    timeout: 20_000,
+  })
+
+  await page.goto(`${SITE}/settings`)
+  page.on('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'Delete all trips' }).tap()
+  // An open window must not keep the old trips, because it could share them again.
+  await expect(second.getByText('Tabiki cannot find this trip.')).toBeVisible({
+    timeout: 20_000,
+  })
+  const [share] = server.documents.values()
+  expect(share.state.stringValue).toBe('stopped')
+  await page.goto(`${SITE}/trips/portugal-sample/share`)
+  await expect(page.getByText('Tabiki cannot find this trip.')).toBeVisible({
+    timeout: 20_000,
+  })
+})
+
 test('the screen fits a small phone and shows a waiting publish', async ({
   page,
 }) => {

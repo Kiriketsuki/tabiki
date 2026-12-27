@@ -11,7 +11,7 @@ const baseItem: PersistedItem = {
   time_end: '21:00',
   duration: 120,
   location: { name: 'Trattoria Roma' },
-  cost: { amount: 45, currency: 'EUR' },
+  cost: { amount: 4550, currency: 'EUR' },
   category: 'dining',
   booked: true,
   sort_order: 0,
@@ -88,7 +88,7 @@ describe('useItemForm — edit mode pre-population', () => {
 
   it('pre-fills cost amount and currency from nested object', () => {
     const { costAmount, costCurrency } = useItemForm(baseItem)
-    expect(costAmount.value).toBe(45)
+    expect(costAmount.value).toBe('45.50')
     expect(costCurrency.value).toBe('EUR')
   })
 })
@@ -262,7 +262,7 @@ describe('useItemForm — toPayload', () => {
     form.costAmount.value = 25
     form.costCurrency.value = 'USD'
     const payload = form.toPayload()
-    expect(payload.cost).toEqual({ amount: 25, currency: 'USD' })
+    expect(payload.cost).toEqual({ amount: 2500, currency: 'USD' })
   })
 
   it('omits cost when costAmount is null', () => {
@@ -340,7 +340,7 @@ describe('useItemForm — reset', () => {
     form.reset()
     expect(form.name.value).toBe('Dinner at Trattoria')
     expect(form.category.value).toBe('dining')
-    expect(form.costAmount.value).toBe(45)
+    expect(form.costAmount.value).toBe('45.50')
     expect(form.booked.value).toBe(true)
   })
 
@@ -359,5 +359,64 @@ describe('useItemForm — reset', () => {
     form.name.value = 'Different'
     form.reset()
     expect(form.isDirty.value).toBe(false)
+  })
+})
+
+describe('useItemForm — cost in minor units', () => {
+  const edit = (cost: PersistedItem['cost']) =>
+    useItemForm({ ...baseItem, cost })
+
+  it.each([
+    [20, 'EUR', { amount: 2000, currency: 'EUR' }],
+    [20.15, 'eur ', { amount: 2015, currency: 'EUR' }],
+    [2000, 'JPY', { amount: 2000, currency: 'JPY' }],
+    [1.234, 'BHD', { amount: 1234, currency: 'BHD' }],
+    [50_000, 'IDR', { amount: 5_000_000, currency: 'IDR' }],
+  ])('saves a typed %d %s', (typed, currency, saved) => {
+    const form = edit(undefined)
+    form.costAmount.value = typed
+    form.costCurrency.value = currency
+
+    expect(form.errors.value['costAmount']).toBeUndefined()
+    expect(form.toPayload().cost).toEqual(saved)
+  })
+
+  it.each([
+    [20.155, 'EUR', 'Write at most 2 decimals for EUR.'],
+    [20.5, 'jpy', 'JPY has no decimals. Write a whole number.'],
+  ])('refuses %d %s and says why', (typed, currency, advice) => {
+    const form = edit(undefined)
+    form.costAmount.value = typed
+    form.costCurrency.value = currency
+
+    expect(form.errors.value['costAmount']).toBe(advice)
+    expect(form.canSave.value).toBe(false)
+  })
+
+  it.each([
+    { amount: 20, currency: 'EUR' },
+    { amount: 12.5, currency: 'EUR' },
+    { amount: 500, currency: 'jpy' },
+  ])('does not change a saved cost of $amount $currency', (cost) => {
+    const form = edit(cost)
+    form.name.value = 'Another name'
+
+    expect(form.toChanges()).toEqual({ name: 'Another name' })
+  })
+
+  it('has no change when a person types the same amount', () => {
+    const form = edit({ amount: 2000, currency: 'EUR' })
+    form.costAmount.value = 20
+
+    expect(form.isDirty.value).toBe(false)
+  })
+
+  it('removes the cost when a person empties the field', () => {
+    const form = edit({ amount: 2000, currency: 'EUR' })
+    // An empty number field gives "".
+    form.costAmount.value = ''
+
+    expect(form.canSave.value).toBe(true)
+    expect(form.toChanges()).toEqual({ cost: undefined })
   })
 })

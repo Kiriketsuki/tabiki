@@ -70,14 +70,14 @@ const sortedItems = computed(() => {
         <button
           v-if="!readOnly"
           class="flex h-11 w-11 items-center justify-center rounded-md border border-edge bg-surface text-accent-primary transition-colors hover:border-accent-primary hover:bg-surface"
-          aria-label="Add item"
+          aria-label="Add stop"
           @click="emit('create-item', day.id)"
         >
           <FieldIcon name="add" />
         </button>
         <button
           class="flex h-11 w-11 items-center justify-center rounded-md text-ink-dim transition-colors hover:bg-surface hover:text-pencil"
-          aria-label="Collapse day"
+          aria-label="Close this day"
           @click="emit('toggle')"
         >
           <FieldIcon name="up" />
@@ -96,7 +96,7 @@ const sortedItems = computed(() => {
         />
       </template>
       <p v-else class="py-8 text-center text-sm text-ink-dim">
-        <FieldIcon name="empty" /> No items planned for this day
+        <FieldIcon name="empty" /> No stops on this day yet
       </p>
     </div>
   </div>

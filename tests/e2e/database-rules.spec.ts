@@ -2,6 +2,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import {
   importSample,
   openStoredDatabase,
+  openTripForm,
   stubNetwork,
   uploadSample,
 } from '@test/helpers/real-database'
@@ -47,12 +48,10 @@ test.describe('Rules of the real database', () => {
       .poll(async () => (await readCounts(page, testInfo)).links)
       .toBe(LINKS)
 
-    await page.getByRole('button', { name: 'Expand all' }).click()
+    await page.getByRole('button', { name: 'Open all days' }).click()
     await page.getByText(STOP, { exact: true }).first().click()
     await page.getByRole('button', { name: 'Delete', exact: true }).click()
-    await page
-      .getByRole('button', { name: 'Confirm Delete', exact: true })
-      .click()
+    await page.getByRole('button', { name: 'Delete stop', exact: true }).click()
 
     await expect
       .poll(async () => (await readCounts(page, testInfo)).stop)
@@ -69,7 +68,7 @@ test.describe('Rules of the real database', () => {
     page,
   }, testInfo) => {
     await uploadSample(page, removeBookings)
-    await page.getByRole('button', { name: /apply/i }).click()
+    await page.getByRole('button', { name: 'Save this trip' }).click()
     await page.waitForURL(/\/trips\/portugal/)
 
     expect(await readCounts(page, testInfo)).toEqual({
@@ -110,14 +109,34 @@ test.describe('Rules of the real database', () => {
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 664 }, hasTouch: true })
 
+    test('a copy of the trip under a new name imports next to it', async ({
+      page,
+    }, testInfo) => {
+      const before = await readCounts(page, testInfo)
+      await uploadSample(page, (_name, text) =>
+        text
+          .replace(/^(slug|trip): portugal-sample$/m, '$1: lisbon-again')
+          .replace(/^name: Portugal Sample$/m, 'name: Lisbon again'),
+      )
+      await page.waitForURL(/\/trips\/lisbon-again/)
+      await page.getByRole('button', { name: 'Open all days' }).tap()
+      await expect(page.getByText(STOP, { exact: true }).first()).toBeVisible()
+
+      // The old stop is still there, and each trip has its own bookings and links.
+      expect(await readCounts(page, testInfo)).toEqual({
+        stop: before.stop,
+        links: 2 * LINKS,
+        bookings: 2 * before.bookings,
+        withoutParent: 0,
+      })
+    })
+
     for (const { choice, range, way, setDates } of moves) {
       test(`a move of the trip with ${way} asks first: ${choice}`, async ({
         page,
       }, testInfo) => {
         const [firstDate, lastDate] = range
-        await page.locator('.trip-detail__banner--tappable').tap()
-        // The dialog gives this field the focus after it opens.
-        await expect(page.getByLabel('Name')).toBeFocused()
+        await openTripForm(page)
         await setDates(page, ['2027-05-17', '2027-05-23'])
         await expect(page.getByTestId('date-field-panel')).toHaveCount(0)
 
@@ -125,9 +144,12 @@ test.describe('Rules of the real database', () => {
         await expect(
           page.getByText('Your trip moves 7 days later.'),
         ).toBeVisible()
-        await expect(save).toBeDisabled()
+        await save.tap()
+        await expect(page.getByRole('alert')).toContainText(
+          'Choose what happens with your stops.',
+        )
         await page.getByText(choice, { exact: true }).tap()
-        await save.click()
+        await save.tap()
         await expect(page.getByRole('dialog')).toHaveCount(0)
 
         const file = testInfo.outputPath('moved.db')

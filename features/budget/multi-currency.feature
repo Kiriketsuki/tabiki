@@ -18,6 +18,7 @@ Feature: Epic 5 — Budget & Money
 
     Scenario: Stale rates indicator
       Given the exchange rate cache entry for "SGD→JPY" is 10 days old
+      And a booking has cost "11000" JPY
       When I open the Budget dashboard
       Then every converted figure shows a "rates may be outdated" indicator
       And the summary computes using the stale cached rate

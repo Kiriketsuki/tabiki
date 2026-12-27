@@ -1,5 +1,12 @@
+import type { PersistedItem } from '@/domains/itinerary/models/persisted'
+import { locationStatement } from '@/domains/itinerary/repositories/ItemRepository'
+import {
+  buildInsert,
+  buildUpdate,
+} from '@/domains/trip-data/builders/statement-builder'
 import { BaseRepository } from '@/shared/db/BaseRepository'
 import type { SqliteAdapterRow } from '@/shared/db/SqliteAdapter'
+import { keepTripDate } from '@/shared/db/trip-date'
 import type { PersistedRoute } from '@/domains/route/models/persisted'
 import { routeToRow, routeFromRow } from '@/domains/route/mappers/row-fns'
 
@@ -41,6 +48,71 @@ export class RouteRepository extends BaseRepository<PersistedRoute> {
     }
 
     return this.create(entity)
+  }
+
+  // The route service can find coordinates for either end of the line.
+  // Save them only when the line (or its removal) can commit too.
+  async saveComputed(
+    id: string,
+    route: PersistedRoute | null,
+    stops: readonly PersistedItem[],
+    updated: readonly PersistedItem[],
+  ) {
+    const existing = await this.findById(id)
+    const write = existing ? buildUpdate : buildInsert
+    const statements = updated.map((item) => {
+      if (!item.location || !stops.some((stop) => stop.id === item.id))
+        throw new Error('Check the stop location.')
+      return locationStatement(item.id, item.location)
+    })
+    // The app found the coordinates by itself, so the trip keeps its date. A route
+    // alone changes no date, and a read-only trip refuses each write to its row.
+    const date = keepTripDate(
+      `SELECT trip_id FROM days
+       WHERE id = (SELECT day_id FROM items WHERE id = ?)`,
+      [stops[0]?.id ?? null],
+    )
+    await this.db.executeBatch(
+      [
+        ...statements,
+        route
+          ? write(this.tableName, this.toRow(route))
+          : { sql: 'DELETE FROM routes WHERE id = ?', params: [id] },
+        ...(updated.length > 0 ? [date.statement] : []),
+      ],
+      async (reader) => {
+        await date.read(reader)
+        for (const stop of stops) {
+          const [current] = await reader.execute(
+            'SELECT * FROM items WHERE id = ?',
+            [stop.id],
+          )
+          const location = stop.location
+          if (
+            !current ||
+            current['day_id'] !== stop.day_id ||
+            current['name'] !== stop.name ||
+            current['location_name'] !== (location?.name ?? null) ||
+            current['location_address'] !== (location?.address ?? null) ||
+            current['location_lat'] !== (location?.lat ?? null) ||
+            current['location_lng'] !== (location?.lng ?? null) ||
+            current['location_place_id'] !== (location?.place_id ?? null)
+          ) {
+            throw new Error('The stop changed. Try the route again.')
+          }
+        }
+        const [current] = await reader.execute(
+          'SELECT * FROM routes WHERE id = ?',
+          [id],
+        )
+        if (
+          JSON.stringify(current ? this.fromRow(current) : null) !==
+          JSON.stringify(existing)
+        ) {
+          throw new Error('The route changed. Try again.')
+        }
+      },
+    )
   }
 
   async findByTripId(tripId: string): Promise<PersistedRoute[]> {

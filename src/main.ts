@@ -2,8 +2,10 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './app/App.vue'
 import { router } from './app/router'
+import { updateBeforeStartup } from './app/app-update'
 import { announceBoot } from './app/boot-announcer'
 import '@/shared/install-prompt'
+import { loadPagesEarly, watchPageFiles } from './app/page-files'
 import { openOnToday } from '@/domains/today/open-on-today'
 import { useThemeStore } from '@/shared/theme/useThemeStore'
 import {
@@ -69,22 +71,30 @@ async function provideDatabase(
 }
 
 async function bootstrap(): Promise<void> {
+  if (await updateBeforeStartup()) return
   const app = createApp(App)
 
   const pinia = createPinia()
   app.use(pinia)
   // The store sets the colours when it starts, so start it before the first page.
   useThemeStore(pinia)
+  watchPageFiles(router)
   app.use(router)
+  // The router reports a first page without a file only once, and the database
+  // often opens later. A question after that report never gets an answer.
+  const firstPage = router.isReady()
+  void firstPage.catch(() => undefined)
   const stopAnnouncing = announceBoot()
 
   try {
     const db = await provideDatabase(app)
     sendWaitingPublishes(db)
-    await openOnToday(router, db).catch((error: unknown) => {
-      // The app then starts on its normal first page.
-      logger.error('[today] the app did not open on Today', error)
-    })
+    await firstPage
+      .then(() => openOnToday(router, db))
+      .catch((error: unknown) => {
+        // The app then starts on its normal first page.
+        logger.error('[today] the app did not open on Today', error)
+      })
   } catch (error) {
     console.error('Failed to initialize SQLite adapter at startup', error)
     app.provide(DATABASE_FAILED_KEY, true)
@@ -92,6 +102,9 @@ async function bootstrap(): Promise<void> {
 
   stopAnnouncing()
   app.mount('#app')
+  loadPagesEarly(router)
 }
 
-void bootstrap()
+if (!document.documentElement.hasAttribute('data-browser-issue')) {
+  void bootstrap()
+}

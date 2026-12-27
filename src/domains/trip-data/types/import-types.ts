@@ -19,6 +19,7 @@ import type {
   PersistedBookingAttachment,
 } from '@/domains/booking/models/persisted'
 import type {
+  PersistedBookingBudgetOverride,
   PersistedBudgetPlan,
   PersistedBudgetCategory,
 } from '@/domains/budget/models/persisted'
@@ -49,6 +50,7 @@ export interface MappedEntities {
   readonly map?: TripMapBlock | undefined
   readonly budget_plan?: PersistedBudgetPlan | undefined
   readonly budget_categories?: readonly PersistedBudgetCategory[] | undefined
+  readonly booking_budget_overrides?: readonly PersistedBookingBudgetOverride[]
 }
 
 export interface ImportValidation {
@@ -56,16 +58,27 @@ export interface ImportValidation {
   readonly warnings: readonly ValidationIssue[]
 }
 
+/** The place of an attached file, and the paths where the file can be now. */
+export interface FileCopy {
+  /** The first path with a file wins. */
+  readonly from: readonly string[]
+  readonly to: string
+  readonly filename: string
+}
+
 export type ImportResult =
   | {
       readonly status: 'success'
       readonly trip: PersistedTrip
       readonly warnings: readonly ValidationIssue[]
+      /** The names of the attached files that are not on this device. */
+      readonly missingFiles?: readonly string[]
     }
   | {
       readonly status: 'conflict'
       readonly existing: FullTrip
       readonly incoming: TripFolder
+      readonly fileCopies?: readonly FileCopy[]
       readonly warnings: readonly ValidationIssue[]
     }
   | {
@@ -98,6 +111,9 @@ export type DayResolution =
   | 'keep-existing'
   | 'take-incoming'
   | { readonly cherryPick: readonly string[] }
+
+/** The four ways to give a trip to the import. */
+export type InputWay = 'paste' | 'upload' | 'drop' | 'builder'
 
 /** Where a stop on the merge page comes from. */
 export type MergeSide = 'yours' | 'incoming'

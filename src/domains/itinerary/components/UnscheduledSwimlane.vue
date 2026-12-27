@@ -27,7 +27,7 @@ function pinLabel(pin: PersistedPin, index: number): string {
   return (
     pin.location.name?.trim() ||
     pin.location.address?.trim() ||
-    `Pinned place ${index + 1}`
+    `Place ${index + 1}`
   )
 }
 
@@ -73,11 +73,11 @@ function handleDrop(dayId: string, event: DragEvent): void {
     <header class="unscheduled-swimlane__header">
       <div>
         <p v-if="!readOnly" class="unscheduled-swimlane__eyebrow">
-          Unscheduled
+          Without a day
         </p>
         <h2 class="unscheduled-swimlane__title">
           {{
-            readOnly ? 'Places without a day' : 'Assign your map drops to a day'
+            readOnly ? 'Places without a day' : 'Choose a day for these places'
           }}
         </h2>
       </div>

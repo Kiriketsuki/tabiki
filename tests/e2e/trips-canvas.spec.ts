@@ -6,7 +6,7 @@ test.describe('Trips world canvas', () => {
   }) => {
     await seededPage.goto('/')
 
-    const journal = seededPage.getByRole('region', { name: 'Field Journal' })
+    const journal = seededPage.getByRole('region', { name: 'Your trips' })
     await expect(journal.getByText('Japan 2026', { exact: true })).toBeVisible()
     await expect(
       journal.getByText('London 2025', { exact: true }),
@@ -48,17 +48,17 @@ test.describe('Trips world canvas', () => {
     await seededPage.goto('/')
 
     await expect(
-      seededPage.getByRole('button', { name: 'Trip pin japan-2026' }),
+      seededPage.getByRole('button', { name: 'Japan 2026 on the map' }),
     ).toHaveClass(/trips-pin--planning/)
     await expect(
-      seededPage.getByRole('button', { name: 'Trip pin london-2025' }),
+      seededPage.getByRole('button', { name: 'London 2025 on the map' }),
     ).toHaveClass(/trips-pin--past/)
     await expect(
-      seededPage.getByRole('button', { name: 'Trip pin california-2027' }),
+      seededPage.getByRole('button', { name: 'California 2027 on the map' }),
     ).toHaveClass(/trips-pin--upcoming/)
 
     await seededPage
-      .getByRole('button', { name: 'Trip pin japan-2026' })
+      .getByRole('button', { name: 'Japan 2026 on the map' })
       .click()
     await expect(seededPage.locator('[data-trip-id="japan-2026"]')).toHaveClass(
       /field-journal__row--active/,

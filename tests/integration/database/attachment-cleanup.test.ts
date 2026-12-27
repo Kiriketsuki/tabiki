@@ -7,7 +7,10 @@ import { cleanAttachments } from '@/domains/booking/services/attachment-cleanup'
 import { BookingService } from '@/domains/booking/services/BookingService'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { BackupService } from '@/domains/trip-data/services/backup-service'
-import { ImportService } from '@/domains/trip-data/services/import-service'
+import {
+  applyMergePlan,
+  computeMergePlan,
+} from '@/domains/trip-data/services/merge-service'
 import { ExportService } from '@/domains/trip-data/services/export-service'
 import { parseFolder } from '@/lib/trkip-format'
 
@@ -91,7 +94,7 @@ it('preserves recovery copies and removes old loose files after a trip delete', 
   expect([...files.keys()].sort()).toEqual(['older/photo', thumb])
 })
 
-it('keeps the old attachment if a replacement fails and removes it after commit', async () => {
+it('keeps the old attachment if a merge fails and removes it after commit', async () => {
   const { db, sql, files } = await setup()
   const find = (slug: string) => new TripRepository(db).findWithEverything(slug)
   const exportData = await new ExportService(find).exportTrip(trip)
@@ -101,14 +104,14 @@ it('keeps the old attachment if a replacement fails and removes it after commit'
   if (!file) throw new Error('Sample file missing')
   Object.assign(file, { file_path: 'sample-flight-out/new.pdf' })
   files.set('sample-flight-out/new.pdf', new Blob(['new']))
-  const service = new ImportService(db, find, () => Promise.resolve(true))
+  const plan = computeMergePlan(data, (await find(trip))!)
   sql.exec(
     "CREATE TRIGGER stop BEFORE UPDATE ON booking_attachments BEGIN SELECT RAISE(ABORT,'No room'); END",
   )
-  await expect(service.replaceTrip(trip, data)).rejects.toThrow('No room')
+  await expect(applyMergePlan(plan, new Map(), db)).rejects.toThrow('No room')
   expect(files.has(ticket)).toBe(true)
   sql.exec('DROP TRIGGER stop')
-  await service.replaceTrip(trip, data)
+  await applyMergePlan(plan, new Map(), db)
   expect(files.has(ticket)).toBe(false)
   expect(files.has(thumb)).toBe(true)
   expect(files.has('sample-flight-out/new.pdf')).toBe(true)
@@ -209,4 +212,20 @@ it('removes the new file if the database refuses its row', async () => {
     }),
   ).rejects.toThrow('No room')
   expect([...files.keys()]).toEqual([ticket, thumb])
+})
+
+it('keeps the old booking and files if the phone refuses the new file', async () => {
+  const { bookings, snapshot } = await setup()
+  vi.spyOn(
+    AttachmentService.prototype,
+    'writeAttachment',
+  ).mockRejectedValueOnce(new Error('No room'))
+  const before = await snapshot()
+  await expect(
+    bookings.addAttachment('sample-flight-out', {
+      kind: 'photo',
+      file: new File(['new'], 'new.jpg'),
+    }),
+  ).rejects.toThrow('No room')
+  expect(await snapshot()).toEqual(before)
 })

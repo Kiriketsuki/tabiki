@@ -300,7 +300,6 @@ describe('OpenService', () => {
         UPDATE followed_trips SET is_open = 1;
         INSERT INTO trip_tags VALUES ('${id}', 'tag');
         INSERT INTO booking_attachments SELECT 'file', id, 'document', 'a', 'b', 'c', NULL, 1, '' FROM bookings LIMIT 1;
-        INSERT INTO booking_budget_overrides SELECT id, 1, 'misc', '' FROM bookings LIMIT 1;
         INSERT INTO plan_snapshots SELECT ${phone.sql
           .prepare('PRAGMA table_info(plan_snapshots)')
           .all()

@@ -404,7 +404,7 @@ describe('TripMapSurface — M3 sheet padding', () => {
     })
     await wrapper.vm.$nextTick()
 
-    expect(wrapper.text()).toContain('Discovery')
+    expect(wrapper.text()).toContain('Places')
     expect(wrapper.text()).toContain('0 places')
   })
 
@@ -420,7 +420,7 @@ describe('TripMapSurface — M3 sheet padding', () => {
     })
     await wrapper.vm.$nextTick()
 
-    expect(wrapper.text()).toContain('Search failed — tap to retry')
+    expect(wrapper.text()).toContain('The search did not work. Try again.')
   })
 })
 

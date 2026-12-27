@@ -41,12 +41,22 @@ export interface BudgetPlanInput {
   readonly homeCurrency: string
   readonly totalAmount: number
   readonly allocations?: Partial<Record<BudgetCategory, number>>
+  /** The currency of each amount above. Without one, it is the home currency. */
+  readonly allocationCurrencies?: Partial<Record<BudgetCategory, string>>
 }
 
 export interface BookingBudgetOverrideInput {
   readonly bookingId: string
   readonly excluded?: boolean
   readonly overrideCategory?: BudgetCategory | null
+}
+
+/** A booking that is not in the sums, because the app has no rate for it. */
+export interface SkippedBooking {
+  readonly id: string
+  readonly name: string
+  readonly amount: number
+  readonly currency: string
 }
 
 export interface BudgetSummary {
@@ -57,5 +67,8 @@ export interface BudgetSummary {
   readonly dailyBurnRate: number
   readonly homeCurrency: string
   readonly hasStaleRates: boolean
+  /** When the app got the oldest rate in the sums. Null when it used no rate. */
+  readonly ratesFetchedAt: string | null
   readonly skippedBookingIds: string[]
+  readonly skippedBookings: readonly SkippedBooking[]
 }

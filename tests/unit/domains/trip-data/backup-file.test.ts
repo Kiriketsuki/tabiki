@@ -76,3 +76,9 @@ it('downloads the ZIP if sharing fails or is unavailable', async () => {
   expect(downloadZip).toHaveBeenCalledTimes(2)
   expect(lastBackup()).toBeTruthy()
 })
+
+it('does not reset the reminder for all trips after a single trip backup', async () => {
+  vi.stubGlobal('navigator', {})
+  expect(await saveBackup(new Uint8Array(), 'trip')).toBe('download')
+  expect(lastBackup()).toBeNull()
+})

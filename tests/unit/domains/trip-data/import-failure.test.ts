@@ -42,7 +42,11 @@ const EXISTING = {
   tags: [],
 } as unknown as FullTrip
 
-async function mountFlow({ exists = false, executeBatch = vi.fn() } = {}) {
+async function mountFlow({
+  exists = false,
+  executeBatch = vi.fn(),
+  existsBySlug = (): Promise<boolean> => Promise.resolve(exists),
+} = {}) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -60,7 +64,7 @@ async function mountFlow({ exists = false, executeBatch = vi.fn() } = {}) {
       provide: {
         [DB_KEY as symbol]: makeMockAdapter({ executeBatch }),
         [FIND_EXISTING_TRIP_KEY as symbol]: () => Promise.resolve(EXISTING),
-        [EXISTS_BY_SLUG_KEY as symbol]: () => Promise.resolve(exists),
+        [EXISTS_BY_SLUG_KEY as symbol]: existsBySlug,
       },
     },
   })
@@ -86,26 +90,87 @@ async function mountFlow({ exists = false, executeBatch = vi.fn() } = {}) {
 }
 
 describe('a failed import', () => {
-  it('shows the reason on the preview step', async () => {
-    const { press, submit, alert } = await mountFlow()
-    await submit(sameStopTwice())
+  const changeDay2 = (from: string, to: string): Map<string, string> => {
+    const files = sample()
+    return files.set('day-2.trkip', files.get('day-2.trkip')!.replace(from, to))
+  }
+
+  it.each<[string, Map<string, string>, string, boolean]>([
+    [
+      'two stops with one id',
+      sameStopTwice(),
+      'Two stops have the same id: Arrive in Lisbon on EX101 (2027-05-10)',
+      false,
+    ],
+    [
+      'a day of another trip',
+      changeDay2('trip: portugal-sample', 'trip: other-trip'),
+      'The day 2027-05-11 belongs to another trip.',
+      false,
+    ],
+    [
+      'two days with one date in a trip that is here already',
+      changeDay2("date: '2027-05-11'", "date: '2027-05-10'"),
+      'Two days have the date 2027-05-10.',
+      true,
+    ],
+  ])(
+    'shows %s before the import, and nobody can start it',
+    async (_name, files, reason, exists) => {
+      const executeBatch = vi.fn()
+      const { wrapper, press, submit } = await mountFlow({
+        exists,
+        executeBatch,
+      })
+      await submit(files)
+
+      expect(wrapper.text()).toContain('1 thing to correct')
+      expect(wrapper.text()).toContain(reason)
+      expect(wrapper.text().split(reason)).toHaveLength(2)
+      expect(wrapper.text()).not.toContain('Everything is fine')
+      const button = wrapper
+        .findAll('button')
+        .find((candidate) => candidate.text() === 'Import')!
+      expect(button.attributes('disabled')).toBeDefined()
+      await press('Import')
+      expect(executeBatch).not.toHaveBeenCalled()
+      expect(wrapper.findComponent(MergeView).exists()).toBe(false)
+    },
+  )
+
+  it('drops a late answer for files that the person replaced', async () => {
+    const answers: ((exists: boolean) => void)[] = []
+    const { wrapper, press, submit } = await mountFlow({
+      existsBySlug: () => new Promise((resolve) => answers.push(resolve)),
+    })
+    await submit(changeDay2("date: '2027-05-11'", "date: '2027-05-10'"))
+    await press('Back')
+    await submit(sample())
+    answers.forEach((answer) => answer(true))
+    await flushPromises()
+
+    expect(answers).toHaveLength(2)
+    expect(wrapper.text()).toContain('Everything is fine')
+  })
+
+  it('lets a new trip have two days with one date', async () => {
+    const { wrapper, router, press, submit } = await mountFlow()
+    await submit(changeDay2("date: '2027-05-11'", "date: '2027-05-10'"))
+    expect(wrapper.text()).toContain('1 thing to check')
+
     await press('Import')
 
-    expect(alert().text()).toContain('Tabiki cannot import your trip.')
-    expect(alert().text()).toContain(
-      'Duplicate item ID across days: arrive-lisbon',
-    )
+    expect(router.currentRoute.value.params.slug).toBe('portugal-sample')
   })
 
   it('imports a corrected trip without a page reload', async () => {
     const executeBatch = vi.fn()
-    const { router, press, submit, alert } = await mountFlow({ executeBatch })
+    const { wrapper, router, press, submit } = await mountFlow({ executeBatch })
     await submit(sameStopTwice())
-    await press('Import')
     await press('Back')
-    expect(alert().exists()).toBe(false)
 
     await submit(sample())
+    expect(wrapper.text()).toContain('Everything is fine')
     await press('Import')
 
     expect(executeBatch).toHaveBeenCalledOnce()
@@ -117,7 +182,8 @@ describe('a failed import', () => {
     const { router, press, submit, alert } = await mountFlow({ executeBatch })
     await submit(sample())
     await press('Import')
-    expect(alert().text()).toContain('disk full')
+    expect(alert().text()).toContain('Tabiki could not import the trip.')
+    expect(alert().text()).not.toContain('disk full')
 
     await press('Import')
 
@@ -143,7 +209,8 @@ describe('a failed import', () => {
     await submit(sample())
     await press('Import')
     await applyMerge()
-    expect(alert().text()).toContain('disk full')
+    expect(alert().text()).toContain('Tabiki could not save the trip.')
+    expect(alert().text()).not.toContain('disk full')
 
     await applyMerge()
 

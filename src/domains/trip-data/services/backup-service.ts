@@ -14,11 +14,7 @@ import {
   packBackup,
   unpackBackup,
 } from '../adapters/backup-archive'
-import {
-  rateQuestion,
-  replacementQuestion,
-  type RestoreQuestion,
-} from './backup-comparison'
+import { replacementQuestion, type RestoreQuestion } from './backup-comparison'
 
 type AttachmentFiles = Pick<
   AttachmentService,
@@ -59,6 +55,24 @@ export class BackupService {
         skippedTrip,
       ),
     )
+  }
+
+  // Before a deletion, a partial copy could be the only one left.
+  async createForTrip(id: string) {
+    return withAttachmentAccess(async () => {
+      const trips = await this.repository.readTrips(new Set([id]))
+      let missing = false
+      const archive = await packBackup(
+        trips,
+        [],
+        (path) => this.files.readAttachment(path),
+        () => {
+          missing = true
+        },
+      )
+      if (missing) throw new Error('A file is missing from the backup.')
+      return archive
+    })
   }
 
   async restore(
@@ -104,7 +118,6 @@ export class BackupService {
     }
     for (const [index, { data, question }] of conflicts.entries()) {
       const replace = await confirm({
-        kind: 'trip',
         ...question,
         position: index + 1,
         total: conflicts.length,
@@ -114,16 +127,10 @@ export class BackupService {
         selected.push(data)
       }
     }
-    if (!selected.length && conflicts.length) return 0
-    const rateChange = rateQuestion(
-      await this.repository.rates.findAll(),
-      rates,
-    )
-    const restoreRates = !rateChange || (await confirm(rateChange))
-    if (!selected.length && trips.length) {
-      if (rateChange && restoreRates)
-        await this.repository.restore([], replacements, rates)
-      return 'identical'
+    if (!selected.length) {
+      // Rates belong to the device. The database keeps the newer rate per pair.
+      if (rates.length) await this.repository.restore([], replacements, rates)
+      return trips.length && !conflicts.length ? 'identical' : 0
     }
 
     const keep = await new BookingAttachmentRepository(
@@ -139,11 +146,7 @@ export class BackupService {
         ),
       )
     }
-    await this.repository.restore(
-      ready,
-      replacements,
-      restoreRates ? rates : [],
-    )
+    await this.repository.restore(ready, replacements, rates)
     return ready.length
   }
 

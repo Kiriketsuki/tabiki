@@ -45,14 +45,13 @@ describe('createPinStore', () => {
   it('loads persisted pins and seeds cached enrichment', async () => {
     const pinRepository = {
       findByTripId: vi.fn(() => Promise.resolve(persistedPins)),
-      upsert: vi.fn((pin: PersistedPin) => Promise.resolve(pin)),
+      addToDay: vi.fn((pin: PersistedPin) => Promise.resolve(pin)),
     }
 
     const store = createPinStore({
       pinRepository,
       itemRepository: {
         findByDayId: vi.fn(() => Promise.resolve([] as PersistedItem[])),
-        create: vi.fn((item: PersistedItem) => Promise.resolve(item)),
       },
       overpassClient: {
         search: vi.fn(),
@@ -77,7 +76,7 @@ describe('createPinStore', () => {
     let online = true
     const pinRepository = {
       findByTripId: vi.fn(() => Promise.resolve(persistedPins)),
-      upsert: vi.fn((pin: PersistedPin) => Promise.resolve(pin)),
+      addToDay: vi.fn((pin: PersistedPin) => Promise.resolve(pin)),
     }
     const overpassClient = {
       search: vi.fn(() =>
@@ -117,7 +116,6 @@ describe('createPinStore', () => {
       pinRepository,
       itemRepository: {
         findByDayId: vi.fn(() => Promise.resolve([] as PersistedItem[])),
-        create: vi.fn((item: PersistedItem) => Promise.resolve(item)),
       },
       overpassClient: overpassClient as never,
       poiSource,
@@ -152,7 +150,7 @@ describe('createPinStore', () => {
   it('second search supersedes the first — first result is discarded', async () => {
     const pinRepository = {
       findByTripId: vi.fn(() => Promise.resolve(persistedPins)),
-      upsert: vi.fn((pin: PersistedPin) => Promise.resolve(pin)),
+      addToDay: vi.fn((pin: PersistedPin) => Promise.resolve(pin)),
     }
 
     // Resolve controls: first enrichment resolves after second search fires
@@ -202,7 +200,6 @@ describe('createPinStore', () => {
       pinRepository,
       itemRepository: {
         findByDayId: vi.fn(() => Promise.resolve([] as PersistedItem[])),
-        create: vi.fn((item: PersistedItem) => Promise.resolve(item)),
       },
       overpassClient: overpassClient as never,
       poiSource,
@@ -271,14 +268,13 @@ describe('createPinStore', () => {
     const store = createPinStore({
       pinRepository: {
         findByTripId: vi.fn(() => Promise.resolve([promotedPin])),
-        upsert: vi.fn((pin: PersistedPin) => Promise.resolve(pin)),
+        addToDay: vi.fn((pin: PersistedPin, item: PersistedItem) => {
+          createdItems.push(item)
+          return Promise.resolve(pin)
+        }),
       },
       itemRepository: {
         findByDayId: vi.fn(() => Promise.resolve([] as PersistedItem[])),
-        create: vi.fn((item: PersistedItem) => {
-          createdItems.push(item)
-          return Promise.resolve(item)
-        }),
       },
       overpassClient: {
         search: vi.fn(),
