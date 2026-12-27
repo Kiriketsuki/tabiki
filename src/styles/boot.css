@@ -1,6 +1,8 @@
 /* The advice must work before Vue and without modern CSS features. */
 html[data-browser-issue] .boot,
 html[data-browser-issue] .boot-status,
+html[data-browser-issue='load'] .browser-help__browser,
+html:not([data-browser-issue='load']) .browser-help__load,
 html[data-browser-issue='storage'] .browser-help__features,
 html:not([data-browser-issue]) .browser-help,
 html:not([data-browser-issue='storage']) .browser-help__storage {

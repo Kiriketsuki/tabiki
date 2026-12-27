@@ -10,6 +10,34 @@ const SLOW =
 
 base.use({ serviceWorkers: 'block' })
 
+function watchDatabaseRequests(page: Page) {
+  const databases: string[] = []
+  page.on('request', (request) => {
+    if (request.url().endsWith('.wasm')) databases.push(request.url())
+  })
+  return databases
+}
+
+base(
+  'asks to check the signal when boot.js does not arrive',
+  async ({ page }) => {
+    const databases = watchDatabaseRequests(page)
+    await page.route('**/boot.js', (route) => route.abort('timedout'))
+    await page.goto('/')
+    const advice = page.getByRole('main')
+    await expect(advice.getByRole('heading')).toHaveText(
+      'Tabiki did not start.',
+    )
+    await expect(
+      advice.getByText('Check your signal, then load this page again.'),
+    ).toBeVisible()
+    await expect(advice.getByRole('list')).toHaveCount(0)
+    await expect(advice.getByText('Your browser lacks a feature')).toBeHidden()
+    await expect(page.locator('.boot')).toBeHidden()
+    expect(databases).toEqual([])
+  },
+)
+
 for (const feature of ['locks', 'indexedDB', 'WebAssembly', 'replaceAll']) {
   base(`gives advice when the browser lacks ${feature}`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 664 })
@@ -26,10 +54,7 @@ for (const feature of ['locks', 'indexedDB', 'WebAssembly', 'replaceAll']) {
     if (feature === 'replaceAll') {
       await page.route('**/assets/*.js', (route) => route.abort())
     }
-    const databases: string[] = []
-    page.on('request', (request) => {
-      if (request.url().endsWith('.wasm')) databases.push(request.url())
-    })
+    const databases = watchDatabaseRequests(page)
     await page.goto('/')
     const advice = page.getByRole('main')
     await expect(advice.getByRole('heading')).toHaveText(

@@ -25,6 +25,8 @@
       window.CSS.supports('color', mix)
     ) {
       root.removeAttribute('data-browser-issue')
+    } else {
+      root.setAttribute('data-browser-issue', 'features')
     }
   } catch (error) {
     // ES5 needs a catch binding even when we do not use the error.

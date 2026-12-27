@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="light" data-browser-issue="features">
+<html lang="en" data-theme="light" data-browser-issue="load">
   <head>
     <meta charset="UTF-8" />
     <!--
@@ -20,19 +20,25 @@
   <body>
     <div id="app">
       <main class="browser-help">
-        <h1>This browser cannot open Tabiki</h1>
-        <p class="browser-help__storage">
-          Tabiki cannot save trips safely here. Open a regular window and allow
-          this site to store data.
-        </p>
-        <p class="browser-help__features">
-          Your browser lacks a feature that Tabiki needs.
-        </p>
-        <p>Update your browser or open this link on another device.</p>
-        <ul>
-          <li>On iPhone, use Safari on iOS 16.4 or later.</li>
-          <li>On Android 7 or later, use Chrome 111 or later.</li>
-        </ul>
+        <div class="browser-help__load">
+          <h1>Tabiki did not start.</h1>
+          <p>Check your signal, then load this page again.</p>
+        </div>
+        <div class="browser-help__browser">
+          <h1>This browser cannot open Tabiki</h1>
+          <p class="browser-help__storage">
+            Tabiki cannot save trips safely here. Open a regular window and
+            allow this site to store data.
+          </p>
+          <p class="browser-help__features">
+            Your browser lacks a feature that Tabiki needs.
+          </p>
+          <p>Update your browser or open this link on another device.</p>
+          <ul>
+            <li>On iPhone, use Safari on iOS 16.4 or later.</li>
+            <li>On Android 7 or later, use Chrome 111 or later.</li>
+          </ul>
+        </div>
       </main>
       <!-- Shows until the app mounts here. src/styles/boot.css times it, so
            a fast start never shows it. -->
