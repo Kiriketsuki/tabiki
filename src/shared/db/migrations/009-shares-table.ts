@@ -7,7 +7,7 @@ import type { Migration } from '../MigrationRunner'
  * first, and a cascade would then delete the link that the group already has.
  */
 export const sharesTableMigration: Migration = {
-  version: 8,
+  version: 9,
   name: 'shares_table',
 
   async up(db) {

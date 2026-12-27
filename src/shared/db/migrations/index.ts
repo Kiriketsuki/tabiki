@@ -6,7 +6,8 @@ import { bookingsTableMigration } from './004-bookings-tables'
 import { budgetTablesMigration } from './005-budget-tables'
 import { daysUniqueDayNumberMigration } from './006-days-unique-day-number'
 import { removeRowsWithoutParentMigration } from './007-remove-rows-without-parent'
-import { sharesTableMigration } from './008-shares-table'
+import { planSnapshotsMigration } from './008-plan-snapshots'
+import { sharesTableMigration } from './009-shares-table'
 
 export const migrations: readonly Migration[] = [
   initialSchema,
@@ -16,5 +17,6 @@ export const migrations: readonly Migration[] = [
   budgetTablesMigration,
   daysUniqueDayNumberMigration,
   removeRowsWithoutParentMigration,
+  planSnapshotsMigration,
   sharesTableMigration,
 ]

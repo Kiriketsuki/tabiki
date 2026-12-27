@@ -6,9 +6,14 @@ import { migrations } from '@/shared/db/migrations'
 import { ImportService } from '@/domains/trip-data/services/import-service'
 import { BackupService } from '@/domains/trip-data/services/backup-service'
 
-export async function device() {
+interface DeviceOptions {
+  /** A file keeps the data, so that a test can close it and open it again. */
+  readonly path?: string
+}
+
+export async function device({ path = ':memory:' }: DeviceOptions = {}) {
   // The same rule as in SqliteAdapter.init.
-  const sql = new DatabaseSync(':memory:', {
+  const sql = new DatabaseSync(path, {
     enableForeignKeyConstraints: true,
   })
   const db: ISqliteAdapter = {
@@ -21,9 +26,10 @@ export async function device() {
         sql.prepare(query).all(...(params as SQLInputValue[])),
       )
     },
-    async executeBatch(statements) {
+    async executeBatch(statements, check) {
       sql.exec('BEGIN')
       try {
+        await check?.(this)
         for (const { sql: query, params } of statements)
           await this.execute(query, params)
         sql.exec('COMMIT')
@@ -52,9 +58,10 @@ export async function device() {
     },
   })
   function records() {
+    // Step 9 of the share link design puts the links into the backup.
     const tables = sql
       .prepare(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB '_*'",
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB '_*' AND name NOT IN ('plan_snapshots', 'shares')",
       )
       .all()
     return Object.fromEntries(
@@ -76,8 +83,8 @@ export async function device() {
   return { db, sql, files, backup, snapshot, records }
 }
 
-export async function sampleDevice() {
-  const source = await device()
+export async function sampleDevice(options?: DeviceOptions) {
+  const source = await device(options)
   const folder = 'tests/fixtures/portugal-sample'
   const input = new Map(
     readdirSync(folder)
