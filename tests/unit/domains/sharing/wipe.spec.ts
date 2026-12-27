@@ -12,6 +12,7 @@ const SESSION: PlannerSession = {
   plannerId: 'planner',
   email: 'planner@example.com',
   refreshToken: 'refresh',
+  signInId: 'first',
 }
 
 /** IndexedDB answers a moment after the request. */

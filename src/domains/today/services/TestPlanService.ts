@@ -1,6 +1,6 @@
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PlanSnapshotRepository } from '../repositories/PlanSnapshotRepository'
-import { isSamePlace, isSameStop } from '../same-stop'
+import { areSameStops, isSamePlace, isSameStop } from '../same-stop'
 
 /** `day-missing`: a stop has no day to return to, so nothing changed. */
 export type PutBackResult = 'restored' | 'day-missing' | 'none'
@@ -11,7 +11,8 @@ export class TestPlanService {
 
   /**
    * Saves all stops of the trip. An older saved plan stays, because the planner
-   * did not answer yet whether that plan comes back.
+   * did not answer yet whether that plan comes back. The last change of a real
+   * day goes away, so that nobody takes it back during the test.
    */
   async start(
     tripId: string,
@@ -25,6 +26,7 @@ export class TestPlanService {
     }
     await this.plans.write({
       saveSnapshot: { tripId, kind: 'test', label, date, before, after: [] },
+      dropSnapshots: { tripId, kinds: ['undo'] },
     })
     return 'saved'
   }
@@ -35,6 +37,28 @@ export class TestPlanService {
   ): Promise<{ readonly label: string; readonly date: string } | undefined> {
     const snapshot = await this.plans.find(tripId, 'test')
     return snapshot ? { label: snapshot.label, date: snapshot.date } : undefined
+  }
+
+  /**
+   * The trips whose plan changed during a test that is over. A test without a
+   * change needs no answer, so its saved plan goes away.
+   */
+  async waiting(
+    runningTripId?: string,
+  ): Promise<
+    ReadonlyArray<{ readonly tripId: string; readonly name: string }>
+  > {
+    const waiting = []
+    for (const tripId of await this.plans.tripsWith('test')) {
+      if (tripId === runningTripId) continue
+      const snapshot = await this.plans.find(tripId, 'test')
+      const stops = await this.plans.stopsOfTrip(tripId)
+      if (!snapshot) continue
+      if (areSameStops(stops, snapshot.before.stops)) {
+        await this.keepChanges(tripId)
+      } else waiting.push({ tripId, name: snapshot.label })
+    }
+    return waiting
   }
 
   /** Also removes the plan edits that the planner made during the test. */
@@ -66,8 +90,11 @@ export class TestPlanService {
     return 'restored'
   }
 
+  /** The undo of the test goes too, so that the real day never offers it. */
   async keepChanges(tripId: string): Promise<void> {
-    await this.plans.write({ dropSnapshots: { tripId, kinds: ['test'] } })
+    await this.plans.write({
+      dropSnapshots: { tripId, kinds: ['test', 'undo'] },
+    })
   }
 }
 

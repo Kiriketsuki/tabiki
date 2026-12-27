@@ -1,3 +1,4 @@
+import { logger } from '@/shared/logger'
 import {
   computed,
   onScopeDispose,
@@ -239,6 +240,12 @@ export function useHeatmapLayer(options: HeatmapLayerOptions): HeatmapLayerApi {
     syncMap(map.value, sourceId, layerId, enabled.value, result.dataset)
   }
 
+  function fail(reason: string): void {
+    logger.error('[map] The busy areas did not load', reason)
+    status.value = 'error'
+    error.value = 'Tabiki could not find the busy areas. Try again.'
+  }
+
   function applySyncFallback(): void {
     const result = buildHeatmapCollection(buildRequestPayload(options))
     applyResult(result)
@@ -268,14 +275,12 @@ export function useHeatmapLayer(options: HeatmapLayerOptions): HeatmapLayerApi {
 
       if (payload.type === 'error') {
         if (payload.requestId !== latestRequestId) return
-        status.value = 'error'
-        error.value = payload.error
+        fail(payload.error)
       }
     }
 
     worker.onerror = (event) => {
-      status.value = 'error'
-      error.value = event.message || 'Heatmap worker failed'
+      fail(event.message)
       disposeWorker()
     }
 

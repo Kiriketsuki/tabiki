@@ -11,6 +11,7 @@ const SESSION = {
   plannerId: 'planner',
   email: 'a@example.com',
   refreshToken: 'refresh-1',
+  signInId: 'sign-in-1',
 }
 const STOP = { version: 2, state: 'stopped' } as const
 const HOUR_MS = 3_600_000
@@ -170,6 +171,15 @@ describe('FirebaseShareStore', () => {
         expect(await reasonOf(store.signIn('a@example.com', 'x'))).toBe(reason)
       },
     )
+
+    it('gives two sign-ins with the same token two names', async () => {
+      const body = { localId: 'p', idToken: 'i', refreshToken: 'same' }
+      const { store } = setup(answer(200, body), answer(200, body))
+      const first = await store.signIn('a@example.com', 'x')
+      const second = await store.signIn('a@example.com', 'x')
+      expect(second.refreshToken).toBe(first.refreshToken)
+      expect(second.signInId).not.toBe(first.signInId)
+    })
 
     it('puts the password in no address and no error', async () => {
       const { store, urls } = setup(answer(400, {}))

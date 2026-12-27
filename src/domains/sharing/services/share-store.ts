@@ -27,6 +27,11 @@ export interface PlannerSession {
   /** The screen names it when another person signed in. */
   readonly email: string
   readonly refreshToken: string
+  /**
+   * Names one sign-in. A renewal keeps it, and each new sign-in gets a new one. The
+   * server can give the same refresh token to two sign-ins of one planner.
+   */
+  readonly signInId: string
 }
 
 export type ShareStoreReason =

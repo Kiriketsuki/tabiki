@@ -1,31 +1,69 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { clock, phoneTimeZone } from '@/shared/clock'
 import { logger } from '@/shared/logger'
 import { findActiveTrip, findNearTrips } from '../active-trip'
+import { useTestDayStore } from './test-day-store'
 
 /** Knows whether a trip runs now. The tab bar and the start of the app use it. */
 export const useActiveTripStore = defineStore('active-trip', () => {
   const slug = ref<string>()
-  let knownKey: string | undefined
+  const testDay = useTestDayStore()
+  const findShown = rememberTrip()
+  const findReal = rememberTrip()
+  let lastTurn = 0
+
+  /** The trip that runs on the real day. A test day does not change it. */
+  function findRealTrip(db: ISqliteAdapter): Promise<string | undefined> {
+    return findReal(db, new Date())
+  }
+
+  /** A real trip matters more than a test, and a deleted trip has no test. */
+  async function endTestWhenNeeded(db: ISqliteAdapter): Promise<void> {
+    const { test } = testDay
+    if (!test) return
+    const trip = await new TripRepository(db).findById(test.tripId)
+    const isNeeded = !trip || (await findRealTrip(db)) !== undefined
+    if (isNeeded && testDay.test?.tripId === test.tripId) testDay.end()
+  }
 
   async function refresh(db: ISqliteAdapter): Promise<void> {
+    lastTurn += 1
+    const turn = lastTurn
+    let found: string | undefined
     try {
-      const now = clock.now()
-      const zone = phoneTimeZone()
-      const near = await findNearTrips(db, now, zone)
-      // Each page change asks. A whole trip takes 0.7 seconds in WebKit.
-      if (near.key === knownKey) return
-      slug.value = await findActiveTrip(db, near, now, zone)
-      knownKey = near.key
+      await endTestWhenNeeded(db)
+      found = await findShown(db, clock.now(), testDay.test?.tripId)
     } catch (error) {
       // Without this answer, the app still works. Only the Today tab is missing.
       logger.error('[today] the active trip was not found', error)
-      slug.value = undefined
-      knownKey = undefined
     }
+    // A test day can start or end during a slow read. The newest read counts.
+    if (turn === lastTurn) slug.value = found
   }
 
-  return { slug, refresh }
+  return { slug, refresh, findRealTrip }
 })
+
+/** Reads whole trips only when the answer can change. */
+function rememberTrip(): (
+  db: ISqliteAdapter,
+  now: Date,
+  onlySlug?: string,
+) => Promise<string | undefined> {
+  let known: { readonly key: string; readonly slug?: string } | undefined
+
+  return async (db, now, onlySlug) => {
+    const zone = phoneTimeZone()
+    const near = await findNearTrips(db, now, zone)
+    const key = JSON.stringify([near.key, onlySlug])
+    // Each page change asks. A whole trip takes 0.7 seconds in WebKit.
+    if (key === known?.key) return known.slug
+    const slugs = near.slugs.filter((slug) => !onlySlug || slug === onlySlug)
+    const slug = await findActiveTrip(db, slugs, now, zone)
+    known = { key, slug }
+    return slug
+  }
+}

@@ -130,7 +130,9 @@ test('the group opens the link, reads the trip and cannot change it', async ({
     const open = viewer.getByRole('button', { name: 'Open trip' })
     // The first start opens a new database, and WebKit is slow at that.
     await expect(open).toBeVisible({ timeout: 30_000 })
-    await expect(viewer.locator('button, a, input, nav')).toHaveCount(1)
+    // The dialog for a full phone is in the page, but nobody sees it.
+    const controls = viewer.locator('button, a, input, nav')
+    await expect(controls.filter({ visible: true })).toHaveCount(1)
     await viewer.waitForTimeout(500)
     expect(firestore.asked).toEqual([])
     await open.tap()
@@ -152,7 +154,7 @@ test('the group opens the link, reads the trip and cannot change it', async ({
     await viewer.getByText('Arrive in Lisbon on EX101').first().tap()
     await expect(viewer.getByText('Place:')).toBeVisible()
     await expectNoEdit(viewer)
-    await viewer.getByRole('button', { name: 'Close' }).tap()
+    await viewer.getByRole('button', { name: 'Close', exact: true }).tap()
   })
 
   await test.step('the bookings show no code, no cost and no edit control', async () => {

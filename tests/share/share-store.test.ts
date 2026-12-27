@@ -149,7 +149,12 @@ describe('ShareStore on the emulator', () => {
     expect(
       await reasonOf(
         store.put(
-          { plannerId: planner.id, email: planner.email, refreshToken: 'old' },
+          {
+            plannerId: planner.id,
+            email: planner.email,
+            refreshToken: 'old',
+            signInId: 'old',
+          },
           newShareId(),
           { version: 1, state: 'stopped' },
         ),

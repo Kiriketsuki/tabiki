@@ -71,7 +71,7 @@ onScopeDispose(() => {
 })
 
 const dayLabel = computed(() => {
-  if (!props.day) return 'Unassigned'
+  if (!props.day) return 'Without a day'
   return props.day.title
     ? `Day ${props.day.day_number} · ${props.day.title}`
     : `Day ${props.day.day_number}`
@@ -100,13 +100,11 @@ const sheetTitle = computed(() => {
     props.pinView?.enrichment?.name ??
     props.pinView?.pin.location.name ??
     props.pinView?.pin.location.address ??
-    'Discovery pin'
+    'Place'
   )
 })
 
-const sheetEyebrow = computed(() =>
-  isPoi.value ? 'POI Details' : 'Pin Details',
-)
+const sheetEyebrow = computed(() => (isPoi.value ? 'Place' : 'Stop'))
 
 const typeLine = computed(() => {
   if (props.item) {
@@ -116,10 +114,7 @@ const typeLine = computed(() => {
   }
 
   const enrichment = props.pinView?.enrichment
-  if (!enrichment) return 'POI'
-
-  const category = enrichment.categories[0]?.name
-  return category ? `POI · ${category}` : 'POI'
+  return enrichment?.categories[0]?.name ?? 'Place'
 })
 
 const locationLines = computed(() => {
@@ -129,9 +124,6 @@ const locationLines = computed(() => {
   const lines = [location.name]
   if (location.address) {
     lines.push(location.address)
-  }
-  if (location.place_id) {
-    lines.push(`Place ID: ${location.place_id}`)
   }
   return lines.filter((line): line is string => Boolean(line))
 })
@@ -147,8 +139,8 @@ const showPromotionActions = computed(
 
 function dayActionLabel(day: PersistedDay): string {
   return day.title
-    ? `Add to Day ${day.day_number} · ${day.title}`
-    : `Add to Day ${day.day_number}`
+    ? `Add to day ${day.day_number} · ${day.title}`
+    : `Add to day ${day.day_number}`
 }
 </script>
 
@@ -194,7 +186,7 @@ function dayActionLabel(day: PersistedDay): string {
             {{ sheetTitle }}
           </h3>
           <p class="mt-1 text-sm" style="color: var(--color-ink-dim)">
-            {{ isPoi ? 'Discovery result' : dayLabel }}
+            {{ isPoi ? 'Result of your search' : dayLabel }}
           </p>
         </div>
 
@@ -207,7 +199,7 @@ function dayActionLabel(day: PersistedDay): string {
             background-color: var(--color-surface);
             color: var(--color-ink);
           "
-          aria-label="Close pin details"
+          aria-label="Close"
           @click="emit('close')"
         >
           <FieldIcon name="close" /> Close
@@ -244,7 +236,7 @@ function dayActionLabel(day: PersistedDay): string {
             class="text-[11px] font-semibold uppercase tracking-[0.22em]"
             style="color: var(--color-ink-dim)"
           >
-            Type
+            Kind
           </dt>
           <dd class="mt-1">
             {{ typeLine }}
@@ -270,8 +262,10 @@ function dayActionLabel(day: PersistedDay): string {
             class="mt-1"
             style="font-family: var(--font-mono); color: var(--color-pencil)"
           >
-            {{ item.time_start ?? 'Open'
-            }}<span v-if="item.time_end"> - {{ item.time_end }}</span>
+            {{ item.time_start ?? 'Until'
+            }}<span v-if="item.time_end"
+              >{{ item.time_start ? ' - ' : ' ' }}{{ item.time_end }}</span
+            >
           </dd>
         </div>
 
@@ -308,7 +302,7 @@ function dayActionLabel(day: PersistedDay): string {
             class="text-[11px] font-semibold uppercase tracking-[0.22em]"
             style="color: var(--color-ink-dim)"
           >
-            Hours
+            Opening hours
           </dt>
           <dd class="mt-1">
             {{ pinView.enrichment.hours.display }}
@@ -328,7 +322,7 @@ function dayActionLabel(day: PersistedDay): string {
             class="text-[11px] font-semibold uppercase tracking-[0.22em]"
             style="color: var(--color-ink-dim)"
           >
-            <FieldIcon name="location" /> Location
+            <FieldIcon name="location" /> Place
           </dt>
           <dd class="mt-1 space-y-1">
             <p v-for="line in locationLines" :key="line">
@@ -348,11 +342,9 @@ function dayActionLabel(day: PersistedDay): string {
           "
         >
           <dt class="text-[11px] font-semibold uppercase tracking-[0.22em]">
-            Offline Cache
+            No signal
           </dt>
-          <dd class="mt-1">
-            Showing cached POI details. Reviews are hidden offline.
-          </dd>
+          <dd class="mt-1">You see saved details. Reviews need a signal.</dd>
         </div>
       </dl>
 
@@ -401,7 +393,7 @@ function dayActionLabel(day: PersistedDay): string {
             class="text-[11px] font-semibold uppercase tracking-[0.22em]"
             style="color: var(--color-ink-dim)"
           >
-            <FieldIcon name="add" /> Add To Day
+            <FieldIcon name="add" /> Add to a day
           </p>
           <p
             v-if="promoting"

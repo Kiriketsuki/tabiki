@@ -14,6 +14,7 @@ import {
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { readShareConfig } from '@/domains/sharing/share-config'
+import TryToday from '@/domains/today/components/TryToday.vue'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
 import { provideTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
@@ -1122,6 +1123,11 @@ const handleEditSubmit = async ({
           v-if="db && context.trip && context.readOnly && activeTab === 'plan'"
           :db="db"
           :trip-id="context.trip.id"
+        />
+        <TryToday
+          v-if="activeTab === 'plan'"
+          :trip-id="context.trip.id"
+          :end-date="context.trip.end_date"
         />
         <SheetPlanTab
           v-if="activeTab === 'plan'"

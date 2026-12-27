@@ -227,7 +227,7 @@ The app can be open in two windows, and each window can wait for a slow network.
 - **The copy belongs to the tap.** The same transaction makes the copy and stores it, with the switches that the screen showed. The tap also names the planner on the screen. If another person signed in meanwhile, the app does nothing and shows the new name.
 - **Work writes only with its own ticket.** If the row holds a newer number, the work ends and changes nothing.
 - **The last look and the send are one step.** The app reads the row again after each renewal of the sign-in. It starts the request while it still locks out each other window. The ticket must still be the last one, the sign-in must be the one of the tap, and the trip must exist.
-- **An error ends only its own sign-in.** An old answer never signs out a newer sign-in.
+- **An error ends only its own sign-in.** An old answer never signs out a newer sign-in. Each sign-in has a random name of its own, because the server can give one refresh token to two sign-ins.
 - **The version only goes up.** The row lists the bytes that left the phone, so the app knows its own bytes when they arrive late.
 
 `tests/unit/domains/sharing/two-windows.test.ts` checks this with 4,000 random sequences. Each one has two windows and up to 12 acts, and each wait can end in any order.

@@ -172,6 +172,7 @@ export class FirebaseShareStore implements ShareStore {
       plannerId: text(data['localId']),
       email,
       refreshToken: text(data['refreshToken']),
+      signInId: crypto.randomUUID(),
     }
     this.#keepToken(session, data['idToken'], data['expiresIn'])
     return session
