@@ -8,6 +8,7 @@ import {
   inject,
   markRaw,
   nextTick,
+  onMounted,
   onUnmounted,
   ref,
   shallowRef,
@@ -62,7 +63,7 @@ import { haversineKm, formatDistanceM } from '@/domains/map/utils/geo'
 import type { HeatmapMode } from '@/domains/map/workers/heatmap.worker'
 import type { OverpassBbox } from '@/domains/map/services/OverpassClient'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
-import { PERSON_MOVE } from '@/domains/map/utils/person-move'
+import { isPersonMove, PERSON_MOVE } from '@/domains/map/utils/person-move'
 import MapCanvas from '@/domains/map/components/MapCanvas.vue'
 import MapLayerControl from '@/domains/map/components/MapLayerControl.vue'
 import { createSteppedZoom } from '@/domains/map/composables/use-stepped-zoom'
@@ -437,7 +438,8 @@ async function flyToSight(lngLat: LngLat): Promise<void> {
   )
 }
 
-function onMoveEnd(): void {
+function onMoveEnd(event?: object): void {
+  if (event && isPersonMove(event)) isStripMoved = true
   mapViewportVersion.value += 1
 }
 
@@ -885,6 +887,8 @@ watch(
 
 const surface = ref<HTMLElement | null>(null)
 let viewOfTrip: MapViewportState | null = null
+/** A person who moved the strip keeps that view, also when its size changes. */
+let isStripMoved = false
 
 /** The frame changed its shape, and MapLibre notices that only later. */
 function fitStrip(map: MapLibreMap, dayId: string): void {
@@ -906,6 +910,7 @@ watch(
     if (!map) return
     if (isStrip && dayId) {
       viewOfTrip ??= mapCore.captureViewport()
+      isStripMoved = false
       fitStrip(map, dayId)
       return
     }
@@ -925,6 +930,19 @@ watch(
   },
   { flush: 'post' },
 )
+
+// The handwriting and the late title change the length of the strip.
+let stripObserver: ResizeObserver | undefined
+onMounted(() => {
+  if (!surface.value || typeof ResizeObserver === 'undefined') return
+  stripObserver = new ResizeObserver(() => {
+    const { value: map } = mapInstance
+    if (map && props.isStrip && props.shownDayId && !isStripMoved)
+      fitStrip(map, props.shownDayId)
+  })
+  stripObserver.observe(surface.value)
+})
+onUnmounted(() => stripObserver?.disconnect())
 
 watch(activeDayId, () => {
   selectedRoute.value = null

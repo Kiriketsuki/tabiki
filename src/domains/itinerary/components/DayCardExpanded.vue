@@ -4,6 +4,7 @@ import { PaperButton, PaperMessage } from '@/shared/ui/paper'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { computed, useTemplateRef } from 'vue'
 import { useDayMapSpace } from '../composables/use-day-map'
+import { useStripSize } from '../composables/use-strip-size'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import { stopsInOrder } from '../utils/stop-order'
@@ -25,8 +26,10 @@ const emit = defineEmits<{
 
 const readOnly = useTripReadOnly()
 
+const mapSpace = useTemplateRef<HTMLElement>('mapSpace')
+const stripSize = useStripSize(mapSpace, useTemplateRef<HTMLElement>('heading'))
 const stripDayId = useDayMapSpace(
-  useTemplateRef<HTMLElement>('mapSpace'),
+  mapSpace,
   useTemplateRef<HTMLElement>('marginSpace'),
 )
 const isStrip = computed(() => stripDayId.value === props.day.id)
@@ -47,7 +50,7 @@ const nextIndex = computed(() =>
     :data-day-id="day.id"
     :aria-current="isToday ? 'date' : undefined"
   >
-    <header class="open-day__head" data-day-heading>
+    <header ref="heading" class="open-day__head" data-day-heading>
       <div class="open-day__name">
         <p class="open-day__when">
           <strong v-if="isToday" class="open-day__today">Today</strong>
@@ -78,7 +81,12 @@ const nextIndex = computed(() =>
     </header>
 
     <div class="open-day__way" :class="{ 'open-day__way--strip': isStrip }">
-      <div v-if="isStrip" ref="mapSpace" class="open-day__map" />
+      <div
+        v-if="isStrip"
+        ref="mapSpace"
+        class="open-day__map"
+        :style="stripSize"
+      />
       <ol v-if="stops.length > 0" class="open-day__stops">
         <li v-for="(item, index) in stops" :key="item.id">
           <ItemRow
@@ -151,15 +159,17 @@ const nextIndex = computed(() =>
   text-wrap: balance;
 }
 
-/* The strip map is as long as the list of its day. */
 .open-day__way--strip {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: var(--paper-margin);
 }
 
+/* The whole way stays in sight while the list scrolls beside it. */
 .open-day__map {
-  position: relative;
+  position: sticky;
+  align-self: start;
+  height: 100%;
 }
 
 .open-day__stops {

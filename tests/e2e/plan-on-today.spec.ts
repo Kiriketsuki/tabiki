@@ -83,6 +83,9 @@ for (const size of [
     await expect(day.getByText('Day 4', { exact: true })).toBeInViewport(inFull)
     await expect(day.getByText('14:00')).toBeInViewport(inFull)
     await expect(day.getByText('Oceanário de Lisboa')).toBeInViewport(inFull)
+    // The strip stays beside the list, so the whole way is in sight too.
+    await expect(shownDay(page)).toContainText('Day 4')
+    await expect(map(page)).toBeInViewport({ ratio: 0.95 })
 
     // The stops from before stay above, and the list does not jump back.
     const first = day.getByText('09:00')
