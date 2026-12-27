@@ -291,6 +291,21 @@ The sizes are for `firebase` 12.19.0 with Firestore and the sign-in, bundled wit
 
 The viewer reads the saved copy. The screen shows two times: "Published 14:05" and "Checked 14:10". The locked text holds the first time. A failed check changes nothing in the saved copy.
 
+### When a link does not open
+
+| Case                         | Message                           | Next step                                      |
+| ---------------------------- | --------------------------------- | ---------------------------------------------- |
+| The chat cut the link        | This link is not complete         | Copy the whole link and paste it on the page   |
+| The share does not exist     | This trip is not online           | Ask the planner for a new link                 |
+| The planner stopped the link | The planner stopped this link     | Ask the planner for a new link                 |
+| Damaged bytes                | Tabiki cannot read this trip      | Ask the planner to publish it again            |
+| Newer format                 | This trip needs a newer Tabiki    | Close all Tabiki pages and open the link again |
+| No signal                    | There is no signal                | **Try again**                                  |
+| The server is busy           | The server cannot answer now      | **Try again**                                  |
+| No storage in this browser   | This browser cannot keep the trip | Open the link in Safari or Chrome              |
+
+If the phone already has a copy, it opens that copy. Only a stop deletes it.
+
 ### Old copies
 
 | Case                                    | Server answer         | Viewer app                                                            |
@@ -315,6 +330,8 @@ So the page `/s` shows a short hint on an iPhone:
 2. Add Tabiki to the home screen and open it.
 3. Tap **Open a shared trip** and paste the link.
 
+The hint appears only after the trip is open.
+
 The viewer can also read the trip in Safari at once. The hint says that only the home screen app is safe for flight mode. The store apps in version 1 can open the link directly, which is work for issue #12.
 
 ## 5. Content
@@ -338,7 +355,7 @@ The app builds the shared copy from a fixed list of fields. It drops every field
 The defaults are safe because a booking code and a last name are often enough to change a flight.
 
 - The [travel day design](../../epic-6-live-trip-mode/f6-2-travel-day/2026-12-27-f6-2-travel-day-design.md) adds `skipped`, `fixed` and `time_zone`. Without `skipped`, a viewer sees a skipped stop as the next stop. A viewer cannot move stops, so `fixed` stays out.
-- The mark is the field `has_code`. It says only that a code exists. The viewer then sees "Booked. Code not shared." and knows whom to ask. With no mark, the viewer sees "Booked. No code saved."
+- The mark is the field `has_code`. It says only that a code exists. The viewer then sees "Booked. Your planner has the code." and knows whom to ask. With no mark, the viewer sees "Booked. No code saved."
 - With the costs off, the currency of the trip is `XXX`, the ISO code for "no currency", because a trip file needs one.
 - **Notes** is off by default. People keep order numbers in their notes.
 - With **Booking codes** off, the app replaces each known booking code in each shared text with `[code not shared]`. A known code is a `confirmation_code` of this trip with four characters or more. A stop or a booking whose id holds a code gets another id.
@@ -380,9 +397,9 @@ The export file holds the same locked text that Google has. Without a link, nobo
 | Database                               | Two new tables: `shares` for the planner and `followed_trips` for the viewer. They have no `CASCADE` link to `trips`, because a replace deletes the trip row first                     |
 | Router                                 | New paths `/s` for the viewer and `/trips/<trip>/share` for the planner. The app removes the secret from the address bar after it saves the link. A **Copy link** button gives it back |
 
-**Ids are global.** Stops and bookings use the id from the file as the primary key, and the trip id is its slug. The planner's own trip and its shared copy then collide on one phone. The viewer app gives the slug and all these ids a prefix from the share id. It also updates the links between them.
+**Ids are global.** Stops and bookings use the id from the file as the primary key, and the trip id is its slug. The planner's own trip and its shared copy then collide on one phone. The viewer app gives the trip the id `shared-<share id>`. All other ids get this id as a prefix, and the links between them follow. The id holds no part of the trip name, because the host can log the address of the page.
 
-A viewer cannot edit a followed trip. The check sits in the code that writes trips, not only in the buttons.
+A viewer cannot edit a followed trip. The lock is in the database: a trigger on each table refuses the change. More than 60 places in the app write to a trip, and the lock covers each of them. Only an update of the link opens the trip, and it closes the trip again in the same transaction. The app writes its own routes, so that table has no lock.
 
 ## 7. Tests with no Firebase account
 

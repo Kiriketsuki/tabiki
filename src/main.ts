@@ -5,6 +5,8 @@ import { router } from './app/router'
 import { watchAppCopy } from './app/app-copy'
 import { updateBeforeStartup } from './app/app-update'
 import { announceBoot } from './app/boot-announcer'
+import '@/shared/install-prompt'
+import { untilPageStays } from './app/leaving'
 import { loadPagesEarly, watchPageFiles } from './app/page-files'
 import { openOnToday } from '@/domains/today/open-on-today'
 import { useThemeStore } from '@/shared/theme/useThemeStore'
@@ -25,6 +27,15 @@ import { cleanAttachments } from '@/domains/booking/services/attachment-cleanup'
 import './styles/tokens.css'
 import './styles/base.css'
 import './styles/boot.css'
+
+/**
+ * The database does one thing at a time, and Safari is slow at each. The first
+ * screen reads first, so all other work waits for a moment.
+ */
+const WORK_AFTER_MS = 1_000
+const afterFirstScreen = (work: () => void): void => {
+  setTimeout(work, WORK_AFTER_MS)
+}
 
 /** Loads the sharing code after the start, so that the first screen stays fast. */
 function sendWaitingPublishes(db: ISqliteAdapter): void {
@@ -72,7 +83,7 @@ async function provideDatabase(
 
   const migrationRunner = new MigrationRunner(db)
   await migrationRunner.run(migrations)
-  void cleanAttachments(db, { startup: true })
+  afterFirstScreen(() => void cleanAttachments(db, { startup: true }))
   keepTripsAtStart()
 
   const tripRepo = new TripRepository(db)
@@ -106,7 +117,7 @@ async function bootstrap(): Promise<void> {
 
   try {
     const db = await provideDatabase(app)
-    sendWaitingPublishes(db)
+    afterFirstScreen(() => sendWaitingPublishes(db))
     prepareTicketsBeforeTrips(db)
     await firstPage
       .then(() => openOnToday(router, db))
@@ -115,6 +126,7 @@ async function bootstrap(): Promise<void> {
         logger.error('[today] the app did not open on Today', error)
       })
   } catch (error) {
+    await untilPageStays()
     console.error('Failed to initialize SQLite adapter at startup', error)
     app.provide(DATABASE_FAILED_KEY, true)
   }

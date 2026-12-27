@@ -17,7 +17,9 @@ import type { ItemType } from '@/lib/trkip-format/types/day'
 import { useItemForm } from '../composables/useItemForm'
 import type { ItemPayload } from '../composables/useItemForm'
 import { useItemCrud } from '../composables/use-item-crud'
+import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
+import BookingCode from '@/domains/booking/components/BookingCode.vue'
 import { useBookingStore } from '@/domains/booking/stores/booking-store'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
 
@@ -67,6 +69,7 @@ const {
 const crud = useItemCrud()
 const { error: crudError } = crud
 const context = useTripContextStore()
+const readOnly = useTripReadOnly()
 const bookingStore = useBookingStore()
 
 const ITEM_TYPES: ItemType[] = [
@@ -333,6 +336,10 @@ watch(showDiscardConfirm, (asked) => {
                   <span class="font-medium text-ink">Place:</span>
                   <span>{{ item.location.name }}</span>
                 </div>
+                <div v-if="item?.location?.address" class="flex gap-1">
+                  <span class="font-medium text-ink">Address:</span>
+                  <span>{{ item.location.address }}</span>
+                </div>
                 <div v-if="item?.cost" class="flex gap-1">
                   <span class="font-medium text-ink">Price:</span>
                   <span
@@ -350,6 +357,10 @@ watch(showDiscardConfirm, (asked) => {
                   <span class="font-medium text-ink">Theme:</span>
                   <span>{{ item.category }}</span>
                 </div>
+                <div v-if="item?.notes">
+                  <span class="font-medium text-ink">Notes:</span>
+                  <p class="whitespace-pre-line text-ink">{{ item.notes }}</p>
+                </div>
               </div>
 
               <div class="border-t border-border px-5 py-4 space-y-3">
@@ -358,7 +369,7 @@ watch(showDiscardConfirm, (asked) => {
                     <h3 class="text-sm font-semibold text-ink">
                       <FieldIcon name="booking" /> Bookings
                     </h3>
-                    <p class="text-xs text-ink-dim">
+                    <p v-if="!readOnly" class="text-xs text-ink-dim">
                       Add the bookings that belong to this stop.
                     </p>
                   </div>
@@ -378,8 +389,10 @@ watch(showDiscardConfirm, (asked) => {
                         {{ bookingTypeText(booking.type) }} ·
                         {{ bookingStatusText(booking.status) }}
                       </p>
+                      <BookingCode v-if="readOnly" :booking="booking" />
                     </div>
                     <button
+                      v-if="!readOnly"
                       class="rounded-lg px-3 py-1.5 text-xs font-medium text-accent-danger hover:bg-accent-danger/10"
                       @click="toggleBookingLink(booking)"
                     >
@@ -392,7 +405,10 @@ watch(showDiscardConfirm, (asked) => {
                   <FieldIcon name="empty" /> No bookings yet.
                 </p>
 
-                <div v-if="availableBookings.length > 0" class="space-y-2">
+                <div
+                  v-if="!readOnly && availableBookings.length > 0"
+                  class="space-y-2"
+                >
                   <p
                     class="text-xs font-semibold uppercase tracking-[0.18em] text-ink-dim"
                   >
@@ -432,6 +448,7 @@ watch(showDiscardConfirm, (asked) => {
 
               <!-- Actions -->
               <div
+                v-if="!readOnly"
                 class="flex flex-wrap items-center justify-between gap-2 border-t border-border px-5 py-3"
               >
                 <template v-if="!showDeleteConfirm">
@@ -552,10 +569,13 @@ watch(showDiscardConfirm, (asked) => {
               <div class="flex-1 overflow-y-auto px-5 py-4 space-y-3">
                 <!-- Day -->
                 <div>
-                  <label class="block text-sm font-medium text-ink mb-1"
+                  <label
+                    for="stop-day"
+                    class="block text-sm font-medium text-ink mb-1"
                     >Day</label
                   >
                   <select
+                    id="stop-day"
                     v-model="formDayId"
                     class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
                   >
@@ -574,10 +594,13 @@ watch(showDiscardConfirm, (asked) => {
 
                 <!-- Name -->
                 <div>
-                  <label class="block text-sm font-medium text-ink mb-1"
+                  <label
+                    for="stop-name"
+                    class="block text-sm font-medium text-ink mb-1"
                     >Name</label
                   >
                   <input
+                    id="stop-name"
                     v-model="formName"
                     type="text"
                     placeholder="Name of the stop"
@@ -616,10 +639,13 @@ watch(showDiscardConfirm, (asked) => {
 
                 <!-- Category -->
                 <div>
-                  <label class="block text-sm font-medium text-ink mb-1"
+                  <label
+                    for="stop-theme"
+                    class="block text-sm font-medium text-ink mb-1"
                     >Theme</label
                   >
                   <input
+                    id="stop-theme"
                     v-model="formCategory"
                     type="text"
                     placeholder="for example sightseeing"
@@ -630,20 +656,26 @@ watch(showDiscardConfirm, (asked) => {
                 <!-- Time range -->
                 <div class="grid grid-cols-2 gap-3">
                   <div>
-                    <label class="block text-sm font-medium text-ink mb-1"
+                    <label
+                      for="stop-start"
+                      class="block text-sm font-medium text-ink mb-1"
                       >Start</label
                     >
                     <input
+                      id="stop-start"
                       v-model="formTimeStart"
                       type="time"
                       class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label class="block text-sm font-medium text-ink mb-1"
+                    <label
+                      for="stop-end"
+                      class="block text-sm font-medium text-ink mb-1"
                       >End</label
                     >
                     <input
+                      id="stop-end"
                       v-model="formTimeEnd"
                       :aria-invalid="Boolean(formErrors['timeEnd'])"
                       :aria-describedby="
@@ -666,10 +698,13 @@ watch(showDiscardConfirm, (asked) => {
 
                 <!-- Duration -->
                 <div>
-                  <label class="block text-sm font-medium text-ink mb-1"
+                  <label
+                    for="stop-minutes"
+                    class="block text-sm font-medium text-ink mb-1"
                     >How long, in minutes</label
                   >
                   <input
+                    id="stop-minutes"
                     v-model.number="formDuration"
                     type="number"
                     min="0"
@@ -680,10 +715,13 @@ watch(showDiscardConfirm, (asked) => {
 
                 <!-- Location -->
                 <div>
-                  <label class="block text-sm font-medium text-ink mb-1"
+                  <label
+                    for="stop-destination"
+                    class="block text-sm font-medium text-ink mb-1"
                     >Take the place from</label
                   >
                   <select
+                    id="stop-destination"
                     v-model="selectedDestinationId"
                     data-testid="destination-picker"
                     class="mb-3 w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
@@ -698,10 +736,13 @@ watch(showDiscardConfirm, (asked) => {
                       {{ destination.name }}
                     </option>
                   </select>
-                  <label class="block text-sm font-medium text-ink mb-1"
+                  <label
+                    for="stop-place"
+                    class="block text-sm font-medium text-ink mb-1"
                     >Place</label
                   >
                   <input
+                    id="stop-place"
                     v-model="formLocationName"
                     data-testid="location-input"
                     type="text"

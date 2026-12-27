@@ -103,6 +103,42 @@ class MockMap {
 }
 
 describe('buildRouteThreadDataset', () => {
+  it('joins places in order only where the route and gap records leave room', () => {
+    const first = { ...makeItem('first', 'day', 1, 2), sort_order: 0 }
+    const last = { ...makeItem('last', 'day', 3, 4), sort_order: 1 }
+    const missing = {
+      ...makeItem('missing', 'day', 3, 4),
+      sort_order: 2,
+      location: undefined,
+    }
+    const end = { ...makeItem('another', 'day', 5, 6), sort_order: 3 }
+    const plan = {
+      routes: [],
+      days: [],
+      gaps: [],
+      items: [end, last, first, missing],
+      activeDayId: 'day',
+    }
+    const data = buildRouteThreadDataset(plan)
+    expect(data.links.map((link) => link.geometry.coordinates)).toEqual([
+      [
+        [2, 1],
+        [4, 3],
+      ],
+    ])
+    expect(data.tooltipByRouteId.size).toBe(0)
+    const route = makeRoute({ from_item_id: 'first', to_item_id: 'last' })
+    expect(buildRouteThreadDataset({ ...plan, routes: [route] }).links).toEqual(
+      [],
+    )
+    const gap = {
+      ...route,
+      reason: 'geocoding_failed' as const,
+      from_item_name: first.name,
+      to_item_name: last.name,
+    }
+    expect(buildRouteThreadDataset({ ...plan, gaps: [gap] }).links).toEqual([])
+  })
   it('builds fallback geometry, stale styling flags, and tooltip metadata', () => {
     const days: PersistedDay[] = [
       {
@@ -218,7 +254,10 @@ describe('useRouteLayer', () => {
 
     expect(api).not.toBeNull()
     expect(map.addSource).toHaveBeenCalledOnce()
-    expect(map.layers.size).toBe(6)
+    expect(map.layers.size).toBe(8)
+    expect(map.getLayer('trkip-route-threads-edge')).toMatchObject({
+      type: 'line',
+    })
     expect(map.sources.get('trkip-route-threads')?.setData).toHaveBeenCalled()
 
     map.triggerClick('trkip-route-threads-active-fallback', {

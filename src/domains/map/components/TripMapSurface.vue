@@ -19,6 +19,9 @@ import type {
   PersistedDestination,
 } from '@/domains/trip/models/persisted'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
+import { phoneTimeZone } from '@/shared/clock'
+import { useNow } from '@/domains/today/composables/use-now'
+import { findNextStop } from '@/domains/today/next-stop'
 import { useRouteLayerStore } from '@/domains/route/stores/route-layer-store'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
 import {
@@ -85,6 +88,8 @@ const props = withDefaults(
     showFirstRunOverlay?: boolean
     /** The stop that opens by itself, such as after a tap on the Today map. */
     focusItemId?: string | null
+    /** The day that the map shows first, such as today on a travel day. */
+    openDayId?: string | null
   }>(),
   {
     tripId: null,
@@ -99,6 +104,7 @@ const props = withDefaults(
     guidedDropEnabled: false,
     showFirstRunOverlay: false,
     focusItemId: null,
+    openDayId: null,
   },
 )
 
@@ -127,8 +133,9 @@ interface LngLat {
 /** Keeps a whole pin in view, not only its centre. */
 const PIN_CLEARANCE_PX = 20
 
-// The day filter and its gap sit above the trip sheet and hide the map too.
-const DAY_FILTER_INSET_PX = 78
+// The day filter and the line under it sit above the trip sheet and hide the map too.
+const DAY_FILTER_PX = 62
+const SMALLEST_LINE_PX = 16
 
 const context = useTripContextStore()
 const mapCore = useMapCoreStore()
@@ -137,7 +144,18 @@ const pinStore = usePinStore()
 const db = inject(DB_KEY, null)
 
 const tripKey = computed(() => props.tripId ?? context.trip?.slug ?? null)
+function coordinatesOf(dayId?: string): [number, number][] {
+  return context.items.flatMap(({ day_id, location }) => {
+    const isWanted = dayId === undefined || day_id === dayId
+    return isWanted && isPoint(location) ? [[location.lng, location.lat]] : []
+  })
+}
+
+/** A day without a place would open an empty map, so it does not count. */
+const dayOnOpen = ref<string | null>(null)
 const fitCoordinates = computed<readonly [number, number][]>(() => {
+  if (dayOnOpen.value) return coordinatesOf(dayOnOpen.value)
+
   const coordinates: [number, number][] = []
   const destinations =
     props.destinations.length > 0 ? props.destinations : context.destinations
@@ -147,12 +165,7 @@ const fitCoordinates = computed<readonly [number, number][]>(() => {
       coordinates.push([destination.lng, destination.lat])
   }
 
-  for (const item of context.items) {
-    if (isPoint(item.location))
-      coordinates.push([item.location.lng, item.location.lat])
-  }
-
-  return coordinates
+  return [...coordinates, ...coordinatesOf()]
 })
 
 const cardAreaRef = ref<HTMLElement | null>(null)
@@ -223,12 +236,34 @@ watch(isCardOpen, (isOpen) => emit('cardOpenChange', isOpen))
 // An open card takes the space that the sheet and the day filter leave, so the
 // map keeps its padding and stays still.
 const bottomInsetPx = ref(0)
+// The map credits need two lines on a small phone, and a finger must reach them.
+const creditLinePx = ref(SMALLEST_LINE_PX)
+let creditObserver: ResizeObserver | undefined
+
+function watchCredits(map: MapLibreMap): void {
+  creditObserver?.disconnect()
+  const credits = map
+    .getContainer?.()
+    ?.querySelector<HTMLElement>('.maplibregl-ctrl-bottom-right')
+  if (!credits || typeof ResizeObserver === 'undefined') return
+  creditObserver = new ResizeObserver(() => {
+    creditLinePx.value = Math.max(SMALLEST_LINE_PX, credits.offsetHeight)
+  })
+  creditObserver.observe(credits)
+}
+onUnmounted(() => creditObserver?.disconnect())
+
 watch(
-  [() => props.sheetHeightPx, () => context.days.length, isCardOpen],
+  [
+    () => props.sheetHeightPx,
+    () => context.days.length,
+    isCardOpen,
+    creditLinePx,
+  ],
   ([sheetHeightPx, dayCount, isOpen]) => {
     if (isOpen) return
     bottomInsetPx.value =
-      sheetHeightPx + (dayCount > 0 ? DAY_FILTER_INSET_PX : 0)
+      sheetHeightPx + (dayCount > 0 ? DAY_FILTER_PX + creditLinePx.value : 0)
   },
   { immediate: true },
 )
@@ -429,6 +464,7 @@ function handleMapReady(map: MapLibreMap): void {
   map.on('moveend', onMoveEnd)
   map.on('click', handleMapTap)
   map.on('idle', liftDestinationMarkers)
+  watchCredits(map)
 }
 
 // ------- the stop from the address -------
@@ -469,10 +505,10 @@ function buildPreviewElement(): HTMLElement {
     height: '18px',
     borderRadius: '50% 50% 50% 0',
     transform: 'rotate(-45deg)',
-    background: 'var(--color-accent-primary, #2f6fd6)',
+    background: 'var(--paper-pen)',
     opacity: '0.55',
-    border: '2px solid rgba(255,255,255,0.9)',
-    boxShadow: '0 2px 4px rgba(0,0,0,0.25)',
+    border: 'var(--paper-frame)',
+    borderColor: 'var(--paper-bg)',
     pointerEvents: 'none',
     animation:
       'trkipPinPulse var(--motion-pulse) var(--ease-standard) infinite',
@@ -576,9 +612,9 @@ function buildDestinationElement(label: string): HTMLElement {
     height: '16px',
     borderRadius: '50% 50% 50% 0',
     transform: 'rotate(-45deg)',
-    background: 'var(--color-accent-primary, #2f6fd6)',
-    border: '2px solid rgba(255,255,255,0.95)',
-    boxShadow: '0 2px 4px rgba(0,0,0,0.3)',
+    background: 'var(--paper-pen)',
+    border: 'var(--paper-frame)',
+    borderColor: 'var(--paper-bg)',
     cursor: 'pointer',
   } as CSSStyleDeclaration)
   return el
@@ -828,7 +864,11 @@ function openExternalUrl(url: string): void {
 watch(
   tripKey,
   (key) => {
-    activeDayId.value = null
+    const day = props.openDayId
+    dayOnOpen.value = day && coordinatesOf(day).length > 0 ? day : null
+    activeDayId.value = dayOnOpen.value
+    // The place that a person looked at yesterday must not hide today.
+    if (key && dayOnOpen.value) mapCore.forgetViewport(key)
     closeCards()
     searchQuery.value = ''
     selectedCategory.value = 'all'
@@ -888,8 +928,16 @@ useRouteLayer({
   },
 })
 
+const now = useNow()
+const nextItemId = computed(() =>
+  context.fullTrip
+    ? findNextStop(context.fullTrip, now.value, phoneTimeZone()).next?.item?.id
+    : undefined,
+)
 useMarkerLayer({
   map: mapInstance,
+  nextItemId,
+  coveredCorner: () => props.coveredCorner,
   items: computed(() => context.items),
   days: computed(() => context.days),
   activeDayId,
@@ -1075,7 +1123,7 @@ usePoiLayer({
     <div
       v-if="context.days.length > 0 && !showFirstRunOverlay && !isCardOpen"
       class="absolute inset-x-4 z-10 flex justify-center"
-      :style="{ bottom: `${props.sheetHeightPx + 16}px` }"
+      :style="{ bottom: `${props.sheetHeightPx + creditLinePx}px` }"
     >
       <DayChipBar
         :days="context.days"
@@ -1130,7 +1178,7 @@ usePoiLayer({
 </style>
 
 <style scoped>
-/* The day buttons and open cards leave 16 px above the sheet. */
+/* The day buttons leave this line free. Open cards leave 16 px above the sheet. */
 .trip-map-surface :deep(.maplibregl-ctrl-bottom-right) {
   bottom: var(--sheet-height);
 }

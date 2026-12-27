@@ -1,0 +1,152 @@
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { storageAdvice } from '@/shared/db/storage-full'
+import { useBookingStore } from '@/domains/booking/stores/booking-store'
+import AttachmentList from '@/domains/booking/components/AttachmentList.vue'
+import AttachmentUpload from '@/domains/booking/components/AttachmentUpload.vue'
+import { canSaveAttachments } from '@/domains/booking/services/attachment-store'
+import {
+  AttachmentService,
+  MAX_ATTACHMENT_BYTES,
+  isPdf,
+} from '@/domains/booking/services/AttachmentService'
+import type {
+  BookingAttachmentKind,
+  PersistedBookingAttachment,
+} from '@/domains/booking/models/persisted'
+
+const props = defineProps<{
+  /** Empty until the booking of a stop exists. */
+  bookingId: string
+  /** Gives the ID of the booking, and makes the booking when it is missing. */
+  ensureBooking: () => Promise<string>
+}>()
+
+const bookingStore = useBookingStore()
+const attachmentSupport = ref<boolean>()
+const attachmentError = ref('')
+
+onMounted(async () => {
+  attachmentSupport.value = await canSaveAttachments()
+})
+watch(
+  () => props.bookingId,
+  () => (attachmentError.value = ''),
+)
+
+// Prepare one PDF at a time to limit memory on phones.
+const ticketStatus = ref<Record<string, string>>({})
+let preparing = Promise.resolve()
+
+const attachments = new AttachmentService()
+let closed = false
+onBeforeUnmount(() => {
+  closed = true
+})
+
+function prepareOffline(ticket: PersistedBookingAttachment, file?: File) {
+  const { id, file_path } = ticket
+  ticketStatus.value[id] = 'Preparing PDF for offline use.'
+  preparing = preparing.then(async () => {
+    if (
+      !file &&
+      (closed || props.bookingId !== ticket.booking_id || !navigator.onLine)
+    ) {
+      delete ticketStatus.value[id]
+      return
+    }
+    const ready = await import('../services/pdf-ticket')
+      .then(async ({ prepareTicket }) =>
+        prepareTicket(file ?? (await attachments.readAttachment(file_path))),
+      )
+      .catch(() => false)
+    ticketStatus.value[id] = ready
+      ? 'Ready for offline use.'
+      : 'PDF saved. Open it while online or download it before you travel.'
+  })
+}
+
+// Older tickets and restored backups have no saved maps yet.
+watch(
+  () => props.bookingId,
+  (id) => {
+    if (!id || !navigator.onLine) return
+    for (const ticket of bookingStore.getAttachments(id)) {
+      if (isPdf(ticket)) prepareOffline(ticket)
+    }
+  },
+  { immediate: true },
+)
+
+async function attach(kind: BookingAttachmentKind, file: File) {
+  attachmentError.value = ''
+  // A file that nobody can save must not leave a new booking behind.
+  if (file.size > MAX_ATTACHMENT_BYTES) {
+    attachmentError.value = 'Choose a file of 25 MB or less.'
+    return
+  }
+  try {
+    const id = await props.ensureBooking()
+    const saved = await bookingStore.addAttachment(id, kind, file)
+    if (isPdf(saved)) prepareOffline(saved, file)
+  } catch (error) {
+    attachmentError.value =
+      storageAdvice(error) ??
+      'Tabiki could not save the file. Check the free space on this device and try again.'
+  }
+}
+
+// The store keeps the text for a failed write, and the page shows it.
+async function remove(attachmentId: string): Promise<void> {
+  try {
+    await bookingStore.deleteAttachment(attachmentId)
+  } catch (error) {
+    if (!bookingStore.error) throw error
+  }
+}
+</script>
+
+<template>
+  <section class="rounded-3xl border border-border bg-card p-5 shadow-sm">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-lg font-semibold text-ink">Files</h2>
+        <p class="text-sm text-ink-dim">
+          Keep emails, tickets and photos with the booking.
+        </p>
+      </div>
+      <div v-if="attachmentSupport" class="flex flex-wrap gap-2">
+        <AttachmentUpload
+          kind="document"
+          label="Add a file"
+          accept=".pdf,image/*,message/rfc822"
+          @select="attach('document', $event)"
+        />
+        <AttachmentUpload
+          kind="photo"
+          label="Take photo"
+          accept="image/*"
+          capture="environment"
+          @select="attach('photo', $event)"
+        />
+      </div>
+      <p v-else-if="attachmentSupport === false" role="status">
+        This browser cannot save files. Update it and try again.
+      </p>
+    </div>
+
+    <p
+      v-if="attachmentError"
+      role="alert"
+      class="mt-3 text-sm text-accent-danger"
+    >
+      {{ attachmentError }}
+    </p>
+    <AttachmentList
+      :ticket-status="ticketStatus"
+      class="mt-4"
+      :attachments="bookingStore.getAttachments(bookingId)"
+      @delete="remove"
+    />
+  </section>
+</template>

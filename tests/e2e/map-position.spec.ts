@@ -7,6 +7,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { strToU8, zipSync } from 'fflate'
+import { restingCamera } from '@test/helpers/map-camera'
 import { test, expect } from './fixtures'
 
 const SAMPLE_DIR = 'tests/fixtures/portugal-sample'
@@ -25,12 +26,6 @@ const SCREENS = [
   { name: 'wide screen', viewport: { width: 1280, height: 800 } },
 ] as const
 
-interface Camera {
-  readonly lng: number
-  readonly lat: number
-  readonly zoom: number
-}
-
 function sampleZip(): Buffer {
   const files = Object.fromEntries(
     readdirSync(SAMPLE_DIR).map((name) => [
@@ -39,40 +34,6 @@ function sampleZip(): Buffer {
     ]),
   )
   return Buffer.from(zipSync(files))
-}
-
-/** The app keeps its map in a Pinia store. A camera that moves gives null. */
-function readCamera(page: Page): Promise<Camera | null> {
-  return page.evaluate(() => {
-    const root = document.querySelector('#app') as unknown as {
-      __vue_app__?: {
-        config: {
-          globalProperties: {
-            $pinia: {
-              _s: Map<string, { map: import('maplibre-gl').Map | null }>
-            }
-          }
-        }
-      }
-    } | null
-    const pinia = root?.__vue_app__?.config.globalProperties.$pinia
-    const map = pinia?._s.get('map-core')?.map
-    if (!map || map.isMoving()) return null
-    const { lng, lat } = map.getCenter()
-    return { lng, lat, zoom: map.getZoom() }
-  })
-}
-
-/** A second read after a short time proves that no other flight starts. */
-async function restingCamera(page: Page): Promise<Camera> {
-  let camera: Camera | null = null
-  await expect(async () => {
-    camera = await readCamera(page)
-    expect(camera).not.toBeNull()
-    await page.waitForTimeout(300)
-    expect(await readCamera(page)).toEqual(camera)
-  }).toPass({ timeout: 10_000 })
-  return camera!
 }
 
 function savedPosition(page: Page): Promise<string | null> {

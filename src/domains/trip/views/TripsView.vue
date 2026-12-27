@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { isPoint, type Point } from '@/shared/point'
 import { prefersReducedMotion } from '@/shared/motion'
-import { computed, inject, onMounted, ref } from 'vue'
+import { computed, inject, onMounted, ref, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import MapCanvas from '@/domains/map/components/MapCanvas.vue'
@@ -9,20 +9,26 @@ import FieldJournalCard from '@/domains/trip/components/FieldJournalCard.vue'
 import TravelYearWaveform from '@/domains/trip/components/TravelYearWaveform.vue'
 import { logger } from '@/shared/logger'
 import AmbientContour from '@/shared/ui/AmbientContour.vue'
+import { useFollowedChanges } from '@/domains/sharing/followed-changes'
+import { readShareConfig } from '@/domains/sharing/share-config'
 import { TripRepository } from '../repositories/TripRepository'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { backupDue, lastBackup } from '@/domains/trip-data/adapters/backup-file'
-import type { PersistedTrip } from '@/domains/trip/models/persisted'
+import type {
+  PersistedDestination,
+  PersistedTrip,
+} from '@/domains/trip/models/persisted'
 
 const router = useRouter()
 const db = inject(DB_KEY)
+const canShare = readShareConfig() !== null
 const remind = backupDue(lastBackup())
 
 const trips = ref<PersistedTrip[]>([])
-const destinationsByTrip = ref<
-  Record<string, { id: string; lat?: number; lng?: number; name: string }[]>
+const destinationsByTrip = shallowRef<
+  Record<string, readonly PersistedDestination[]>
 >({})
-const tagsByTrip = ref<Record<string, string[]>>({})
+const tagsByTrip = shallowRef<Record<string, readonly string[]>>({})
 const loading = ref(true)
 const error = ref<string | null>(null)
 const highlightedTripId = ref<string | null>(null)
@@ -47,7 +53,7 @@ function continentOf(point: Point | undefined): string {
   return 'No place yet'
 }
 
-onMounted(async () => {
+async function readTrips(): Promise<void> {
   if (!db) {
     error.value = 'Storage is unavailable. Reload Tabiki.'
     loading.value = false
@@ -55,31 +61,14 @@ onMounted(async () => {
   }
 
   try {
-    const repo = new TripRepository(db)
-    trips.value = await repo.findAll()
-
-    const destMap: Record<
-      string,
-      { id: string; lat?: number; lng?: number; name: string }[]
-    > = {}
-    const tagMap: Record<string, string[]> = {}
-    for (const t of trips.value) {
-      try {
-        const full = await repo.findWithEverything(t.slug)
-        destMap[t.id] = (full?.destinations ?? []).map((d) => ({
-          id: d.id,
-          lat: d.lat,
-          lng: d.lng,
-          name: d.name,
-        }))
-        tagMap[t.id] = [...(full?.tags ?? [])]
-      } catch {
-        destMap[t.id] = []
-        tagMap[t.id] = []
-      }
-    }
-    destinationsByTrip.value = destMap
-    tagsByTrip.value = tagMap
+    const overviews = await new TripRepository(db).findOverviews()
+    trips.value = overviews.map(({ trip }) => trip)
+    destinationsByTrip.value = Object.fromEntries(
+      overviews.map(({ trip, destinations }) => [trip.id, destinations]),
+    )
+    tagsByTrip.value = Object.fromEntries(
+      overviews.map(({ trip, tags }) => [trip.id, tags]),
+    )
   } catch (err: unknown) {
     error.value =
       'Tabiki could not open your trips. Close the app and open it again.'
@@ -87,7 +76,10 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
-})
+}
+
+onMounted(readTrips)
+useFollowedChanges(() => void readTrips())
 
 const tripRows = computed(() => {
   return trips.value.map((trip) => {
@@ -268,6 +260,9 @@ function onMapReady(map: MapLibreMap) {
           >
             A week has passed since your last backup. Save a new one in
             Settings.
+          </RouterLink>
+          <RouterLink v-if="canShare" class="backup-reminder" to="/s">
+            Open a shared trip
           </RouterLink>
         </template>
       </FieldJournalCard>

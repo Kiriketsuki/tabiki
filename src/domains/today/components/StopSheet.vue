@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import type { StopCard } from '../today-screen'
 import BookingLine from './BookingLine.vue'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
@@ -13,6 +14,8 @@ const emit = defineEmits<{
   act: [action: StopAction]
   fix: [isFixed: boolean]
 }>()
+
+const readOnly = useTripReadOnly()
 </script>
 
 <template>
@@ -25,9 +28,14 @@ const emit = defineEmits<{
       <bdi>{{ stop.place.text }}</bdi>
     </p>
     <p v-else-if="!stop.place.saved" class="today-place">No place saved.</p>
-    <BookingLine v-if="stop.booking" :booking="stop.booking" :slug="slug" />
+    <BookingLine
+      v-if="stop.booking"
+      :booking="stop.booking"
+      :stop-id="stop.id"
+      :slug="slug"
+    />
     <button
-      v-if="stop.hasItem && stop.start && !stop.isSkipped"
+      v-if="!readOnly && stop.hasItem && stop.start && !stop.isSkipped"
       type="button"
       class="today-switch"
       role="switch"

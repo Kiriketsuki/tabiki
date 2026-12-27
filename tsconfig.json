@@ -11,6 +11,7 @@
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "skipLibCheck": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "forceConsistentCasingInFileNames": true,
     "baseUrl": ".",
     "paths": {
@@ -25,6 +26,7 @@
     "src/**/*.vue",
     "tests/**/*.ts",
     "env.d.ts",
+    "capacitor.config.ts",
     "vite.config.ts",
     "vitest.config.ts"
   ],

@@ -21,7 +21,12 @@ import {
 import { AreaTooLarge, TemporaryFailure } from '../services/tile-download'
 import SaveMapPanel, { type SaveMapState } from './SaveMapPanel.vue'
 
-const props = defineProps<{ trip: FullTrip; paper?: boolean }>()
+const props = defineProps<{
+  trip: FullTrip
+  paper?: boolean
+  /** Another page has its own button and needs only the panel. */
+  panelOnly?: boolean
+}>()
 const core = useMapCoreStore()
 const dialog = ref<HTMLDialogElement>()
 const map = shallowRef<SavedMap | null>()
@@ -193,7 +198,8 @@ async function remove() {
 </script>
 
 <template>
-  <template v-if="map === null">
+  <template v-if="panelOnly" />
+  <template v-else-if="map === null">
     <p v-if="!core.isOnline || paper" class="paper" role="status">
       Your stops stay on the map without a signal.
     </p>

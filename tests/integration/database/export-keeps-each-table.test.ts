@@ -26,6 +26,8 @@ const NOT_IN_THE_FILE: Record<string, string> = {
   routes: 'The app asks for each route again.',
   exchange_rate_cache: 'The app loads the rates again. They are of no trip.',
   plan_snapshots: 'The undo of a quick change belongs to one device.',
+  followed_trips:
+    'This link holds a secret too. The planner gives it to each person.',
   shares: 'The link holds a secret. A person with the file must not get it.',
 }
 

@@ -26,7 +26,10 @@ import { usePreferencesStore } from '@/shared/stores/preferences-store'
 import AmbientContour from '@/shared/ui/AmbientContour.vue'
 import DashedDivider from '@/shared/ui/DashedDivider.vue'
 import { appCopy } from '@/app/app-copy'
+import { homeScreenSteps, isOnHomeScreen } from '@/app/home-screen'
 import TestDaySetting from '@/domains/today/components/TestDaySetting.vue'
+import { useTestDayStore } from '@/domains/today/stores/test-day-store'
+import { TestDayOpenError } from '@/domains/trip-data/services/test-day-open-error'
 import CurrencyPicker from '@/domains/budget/components/CurrencyPicker.vue'
 import type { ThemeChoice } from '@/shared/theme/useThemeStore'
 
@@ -40,6 +43,7 @@ const givenSharing = inject(SHARING_KEY, null)
 const picker = ref<HTMLInputElement>()
 const busy = ref<'save' | 'restore' | null>(null)
 const last = ref(lastBackup())
+const homeScreen = isOnHomeScreen() ? [] : homeScreenSteps(navigator)
 const kept = ref(true)
 const keeping = ref<'waiting' | 'refused' | null>(null)
 
@@ -57,6 +61,15 @@ async function keepTrips() {
 const message = ref('')
 const error = ref('')
 const skipped = ref<string[]>([])
+const testDay = useTestDayStore()
+/** The last backup or restore stopped because of a test day. */
+const isTestDayOpen = ref(false)
+
+function endTestDay(): void {
+  isTestDayOpen.value = false
+  error.value = ''
+  testDay.endAndAsk()
+}
 const skippedTrips = ref<string[]>([])
 
 async function backUp() {
@@ -65,6 +78,7 @@ async function backUp() {
   skippedTrips.value = []
   skipped.value = []
   error.value = message.value = ''
+  isTestDayOpen.value = false
   try {
     const archive = await new BackupService(db).create(
       (name) => skipped.value.push(name),
@@ -79,9 +93,10 @@ async function backUp() {
           ? 'You shared the backup.'
           : 'You cancelled the backup.'
   } catch (reason) {
+    isTestDayOpen.value = reason instanceof TestDayOpenError
     error.value =
       storageAdvice(reason) ??
-      (reason instanceof BackupError
+      (reason instanceof BackupError || reason instanceof TestDayOpenError
         ? reason.message
         : 'Tabiki could not save a complete backup. Check your files and free space, then try again.')
   } finally {
@@ -122,6 +137,7 @@ async function restore() {
   skippedTrips.value = []
   skipped.value = []
   error.value = message.value = ''
+  isTestDayOpen.value = false
   try {
     const count = await new BackupService(db).restore(
       new Uint8Array(await file.arrayBuffer()),
@@ -140,9 +156,10 @@ async function restore() {
           ? `Tabiki restored ${count} trips.`
           : 'Tabiki restored no trips.'
   } catch (reason) {
+    isTestDayOpen.value = reason instanceof TestDayOpenError
     error.value =
       storageAdvice(reason) ??
-      (reason instanceof BackupError
+      (reason instanceof BackupError || reason instanceof TestDayOpenError
         ? reason.message
         : 'Tabiki could not restore the backup. Check the ZIP file and free space, then try again.')
   } finally {
@@ -264,6 +281,14 @@ const guidedPlanningOptions = [
         <strong v-if="backupDue(last)">Save a new backup this week.</strong>
       </p>
       <p v-if="error" role="alert">{{ error }}</p>
+      <button
+        v-if="isTestDayOpen"
+        type="button"
+        class="settings__keep"
+        @click="endTestDay"
+      >
+        End the test day
+      </button>
       <div v-if="skippedTrips.length" role="alert" class="settings__skipped">
         Tabiki could not back up these trips.
         <ul>
@@ -360,6 +385,16 @@ const guidedPlanningOptions = [
     <section class="settings__section">
       <h2 class="settings__section-title">Without a signal</h2>
       <p>{{ APP_COPY_TEXT[appCopy] }}</p>
+    </section>
+
+    <section v-if="homeScreen.length > 0" class="settings__section">
+      <h2 class="settings__section-title">Home screen</h2>
+      <p class="settings__hint">
+        Put Tabiki on your home screen. Then it opens like an app.
+      </p>
+      <ol class="settings__steps">
+        <li v-for="step in homeScreen" :key="step">{{ step }}</li>
+      </ol>
     </section>
 
     <section class="settings__section">
@@ -533,6 +568,13 @@ const guidedPlanningOptions = [
 .settings__danger-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.settings__steps {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-6);
+  font-size: var(--text-sm);
+  list-style: decimal;
 }
 
 .settings__hint {

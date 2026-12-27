@@ -2,6 +2,7 @@
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import DayList from './DayList.vue'
+import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { useDayExpansion } from '../composables/use-day-expansion'
 import DateRangeWarning from './DateRangeWarning.vue'
 import PlanHourColumn, {
@@ -25,7 +26,7 @@ interface Props {
   days: ReadonlyArray<PersistedDay>
   itemsByDayId: ReadonlyMap<string, ReadonlyArray<PersistedItem>>
   todayId?: string | null
-  /** The day that opens by itself, such as today after a tap on Plan. */
+  /** The day that opens by itself, such as today on a travel day. */
   openDayId?: string | null
   tripTitle?: string
   outOfRangeDayCount?: number
@@ -48,6 +49,8 @@ const props = withDefaults(defineProps<Props>(), {
   highlightedDayNumbers: () => [],
   removableDayCount: 0,
 })
+
+const readOnly = useTripReadOnly()
 
 const emit = defineEmits<{
   (e: 'createItem', dayId: string): void
@@ -107,12 +110,19 @@ const showInlineEmptyState = computed(
   () => !hasItineraryItems.value && props.unscheduledPins.length === 0,
 )
 
+/** The day that a person sees before they choose one. */
+const firstDay = computed(
+  () =>
+    adaptedDays.value.find((day) => day.id === props.todayId) ??
+    adaptedDays.value[0],
+)
+
 const windowLabel = computed(() => {
   if (zoom.value === 'trip') return 'Trip'
   const day =
     adaptedDays.value.find((candidate) =>
       candidate.items.some((item) => item.id === expandedItemId.value),
-    ) ?? adaptedDays.value[0]
+    ) ?? firstDay.value
 
   if (!day) return '—'
 
@@ -163,7 +173,7 @@ const focusedDay = computed(() => {
     day.items.some((item) => item.id === expandedItemId.value),
   )
 
-  return expanded ?? adaptedDays.value[0]
+  return expanded ?? firstDay.value ?? null
 })
 </script>
 
@@ -273,8 +283,8 @@ const focusedDay = computed(() => {
 
     <DateRangeWarning
       :out-of-range-day-count="outOfRangeDayCount"
-      :double-dates="doubleDates"
-      :removable-day-count="removableDayCount"
+      :double-dates="readOnly ? [] : doubleDates"
+      :removable-day-count="readOnly ? 0 : removableDayCount"
       @remove="emit('removeEmptyDays')"
     />
 
@@ -286,7 +296,11 @@ const focusedDay = computed(() => {
     />
 
     <p v-if="showInlineEmptyState" class="plan-tab__inline-empty" role="status">
-      Tap the map or add a stop to start your plan.
+      {{
+        readOnly
+          ? 'This trip has no stops yet.'
+          : 'Tap the map or add a stop to start your plan.'
+      }}
     </p>
 
     <DayList
@@ -318,10 +332,11 @@ const focusedDay = computed(() => {
       <p class="plan-tab__hour-empty-title">
         <FieldIcon name="empty" /> No days yet
       </p>
-      <p class="plan-tab__hour-empty-hint">
+      <p v-if="!readOnly" class="plan-tab__hour-empty-hint">
         <FieldIcon name="add" /> Add a day to see it hour by hour.
       </p>
       <button
+        v-if="!readOnly"
         type="button"
         class="plan-tab__hour-empty-btn"
         @click="emit('addDay')"

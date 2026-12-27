@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
+import BookingCode from './BookingCode.vue'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed } from 'vue'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
@@ -17,6 +19,7 @@ const props = defineProps<{
   summary?: BudgetSummary | null
 }>()
 
+const readOnly = useTripReadOnly()
 const emit = defineEmits<{
   select: [booking: PersistedBooking]
 }>()
@@ -153,9 +156,9 @@ const detailBadges = computed(() => {
           <FieldIcon :name="typeIcon[booking.type]" />
           {{ bookingTypeText(booking.type) }}
         </p>
-        <h3 class="text-lg font-semibold text-ink">
+        <h2 class="text-lg font-semibold text-ink">
           {{ booking.name }}
-        </h3>
+        </h2>
         <p v-if="summary" class="mt-1 text-sm text-ink-dim">
           {{ summary }}
         </p>
@@ -191,9 +194,9 @@ const detailBadges = computed(() => {
         <dt class="font-medium text-ink">Company</dt>
         <dd>{{ booking.provider }}</dd>
       </div>
-      <div v-if="booking.confirmation_code">
+      <div v-if="booking.confirmation_code || readOnly">
         <dt class="font-medium text-ink">Booking code</dt>
-        <dd>{{ booking.confirmation_code }}</dd>
+        <dd><BookingCode :booking="booking" /></dd>
       </div>
       <div v-if="booking.date_start">
         <dt class="font-medium text-ink">Start</dt>
@@ -209,7 +212,7 @@ const detailBadges = computed(() => {
       <span class="rounded-full bg-bg px-3 py-1">
         {{ countText(linkedItemCount ?? 0, 'stop', 'stops') }}
       </span>
-      <span class="rounded-full bg-bg px-3 py-1">
+      <span v-if="!readOnly" class="rounded-full bg-bg px-3 py-1">
         {{ countText(attachmentCount ?? 0, 'file', 'files') }}
       </span>
     </div>

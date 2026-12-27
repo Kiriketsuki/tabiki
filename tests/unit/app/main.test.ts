@@ -65,6 +65,8 @@ vi.mock('@/domains/trip/repositories/TripRepository', () => ({
   })),
 }))
 
+vi.mock('@/shared/install-prompt', () => ({}))
+
 const startSharing = vi.fn()
 vi.mock('@/domains/sharing/sharing', () => ({ startSharing }))
 

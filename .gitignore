@@ -74,3 +74,6 @@ map-fixed.png
 .firebase/
 firebase-debug*.log
 firestore-debug*.log
+
+# The pictures of the walk through the Android app
+/app-check/

@@ -8,7 +8,7 @@
  *
  * Checks:
  *   (1) Bottom tab bar always visible, no sidebar.
- *   (2) Body has a non-empty background-image (parchment texture).
+ *   (2) Plain paper and a line identify the current page.
  *   (3) Trips list mounts FieldJournalCard + TravelYearWaveform, no Cards/List toggle.
  *   (4) Trip detail mounts TripMapSurface fullscreen, CompassRosette, banner, Plan/Bookings/Budget tabs.
  *   (5) Deprecated routes /trips/:slug/bookings and /budget redirect to ?sheet=.
@@ -32,7 +32,7 @@ for (const viewport of VIEWPORTS) {
       viewport: { width: viewport.width, height: viewport.height },
     })
 
-    test('shell + trips list + texture render correctly', async ({
+    test('the shell shows the trips list and marks the current page', async ({
       seededPage: page,
     }) => {
       await page.goto('/')
@@ -51,11 +51,16 @@ for (const viewport of VIEWPORTS) {
 
       await expect(page.locator('aside.sidebar')).toHaveCount(0)
 
-      const bodyBg = await page.evaluate(
-        () => getComputedStyle(document.body).backgroundImage,
-      )
-      expect(bodyBg).not.toBe('none')
-      expect(bodyBg.length).toBeGreaterThan(0)
+      await expect(page.locator('body')).toHaveCSS('background-image', 'none')
+      await expect(page.locator('main.app-shell__content')).toHaveCount(1)
+      await expect(page.locator('nav.tab-bar')).toHaveCount(1)
+      const current = tabBar.getByRole('link', { name: 'Trips' })
+      await expect(current).toHaveAttribute('aria-current', 'page')
+      expect(
+        await current.evaluate(
+          (link) => getComputedStyle(link, '::before').borderTopWidth,
+        ),
+      ).toBe('4px')
 
       await expect(page.locator('.field-journal')).toBeVisible()
       await expect(page.locator('.waveform')).toBeVisible()

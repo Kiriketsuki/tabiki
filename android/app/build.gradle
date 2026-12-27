@@ -1,0 +1,47 @@
+import groovy.json.JsonSlurper
+
+apply plugin: 'com.android.application'
+
+// `cap sync` makes this file from capacitor.config.ts, which holds the name.
+def shellConfig = file('src/main/assets/capacitor.config.json')
+if (!shellConfig.exists()) {
+    throw new GradleException('Run "npm run build" and "npx cap sync android" first.')
+}
+def shell = new JsonSlurper().parse(shellConfig)
+def webApp = new JsonSlurper().parse(file('../../package.json'))
+
+android {
+    // The place of the Java code. No person sees it, so it never changes.
+    namespace = 'app.tabiki.shell'
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId shell.appId
+        minSdkVersion rootProject.ext.minSdkVersion
+        // Android replaces an app only with a higher number.
+        versionCode((System.getenv('APP_BUILD') ?: '1').toInteger())
+        versionName webApp.version
+        resValue 'string', 'app_name', shell.appName
+        aaptOptions {
+            // Android leaves out files that begin with an underscore. Vite makes some.
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    buildFeatures {
+        resValues = true
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+        }
+    }
+}
+
+dependencies {
+    implementation "androidx.appcompat:appcompat:$rootProject.ext.androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$rootProject.ext.androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$rootProject.ext.coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+}
+
+apply from: 'capacitor.build.gradle'

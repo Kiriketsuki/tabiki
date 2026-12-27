@@ -15,8 +15,10 @@ import {
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { readShareConfig } from '@/domains/sharing/share-config'
+import { useFollowedChanges } from '@/domains/sharing/followed-changes'
 import TryToday from '@/domains/today/components/TryToday.vue'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
+import { provideTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { DayRepository } from '@/domains/trip/repositories/DayRepository'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
@@ -78,6 +80,9 @@ const TripShareRow = readShareConfig()
       () => import('@/domains/sharing/components/TripShareRow.vue'),
     )
   : null
+const FollowedTripRow = defineAsyncComponent(
+  () => import('@/domains/sharing/components/FollowedTripRow.vue'),
+)
 
 type SheetTab = 'plan' | 'bookings' | 'budget'
 type AddDayResult = 'added' | 'missing-dates' | 'error'
@@ -85,6 +90,7 @@ type AddDayResult = 'added' | 'missing-dates' | 'error'
 const route = useRoute()
 const router = useRouter()
 const context = useTripContextStore()
+provideTripReadOnly(computed(() => context.readOnly))
 const preferences = usePreferencesStore()
 const viewport = useTripViewportStore()
 const routeLayer = useRouteLayerStore()
@@ -147,8 +153,20 @@ async function refreshTripContext(): Promise<void> {
   )
 }
 
+const isStopped = ref(false)
+useFollowedChanges((tripId, change) => {
+  if (tripId !== slug) return
+  if (change === 'updated') {
+    void refreshTripContext()
+    return
+  }
+  isStopped.value = true
+  routeLayer.stop()
+  context.clear()
+})
+
 async function runScaffoldRepair(message: string): Promise<void> {
-  if (!db || !context.trip) {
+  if (!db || !context.trip || context.readOnly) {
     return
   }
 
@@ -227,6 +245,10 @@ watch(
       activeTab.value = q
     }
   },
+)
+
+const tabs = computed<readonly SheetTab[]>(() =>
+  context.hasCosts ? ['plan', 'bookings', 'budget'] : ['plan', 'bookings'],
 )
 
 const setTab = (tab: SheetTab) => {
@@ -358,17 +380,23 @@ const todayId = computed<string | null>(() => {
   return findToday(trip, clock.now(), phoneTimeZone())?.id ?? null
 })
 
-const openDayId = computed(() =>
-  route.query.day === 'today' ? todayId.value : null,
-)
-
 const focusItemId = computed(() =>
   typeof route.query.stop === 'string' ? route.query.stop : null,
 )
 
-// A day that opens by itself must not stay out of sight.
+const asksForToday = computed(() => route.query.day === 'today')
+
+// On a travel day the plan opens on today, but a link to one stop wins.
+const openDayId = computed(() =>
+  asksForToday.value || !focusItemId.value ? todayId.value : null,
+)
+
+// A person who taps "Plan" on the Today screen must see the day. Any other
+// person keeps the height that they gave the sheet.
 watch(openDayId, (dayId) => {
-  if (dayId && sheetBucket.value === 'peek') setSheetBucket('half')
+  if (dayId && asksForToday.value && sheetBucket.value === 'peek') {
+    setSheetBucket('half')
+  }
 })
 
 // The day filter sits between the sheet and the chip for unscheduled places.
@@ -462,6 +490,7 @@ const unscheduledPins = computed(() =>
 const guidedDropEnabled = computed(
   () =>
     isGuidedMode.value &&
+    !context.readOnly &&
     context.trip !== null &&
     context.destinations.length === 0,
 )
@@ -859,7 +888,7 @@ const hasPlan = computed(
 const editError = ref<string | null>(null)
 
 const openEditModal = () => {
-  if (context.trip) {
+  if (context.trip && !context.readOnly) {
     const { name, start_date, end_date } = context.trip
     editInitialValues.value = { name, start_date, end_date }
     editError.value = null
@@ -933,6 +962,7 @@ const handleEditSubmit = async ({
       :guided-drop-enabled="guidedDropEnabled"
       :show-first-run-overlay="showFirstRunOverlay"
       :focus-item-id="focusItemId"
+      :open-day-id="openDayId"
       :pin-drop-active="pinDrop.active"
       @open-save="offline?.open()"
       @paper="paper = $event"
@@ -946,6 +976,13 @@ const handleEditSubmit = async ({
       aria-live="polite"
     >
       Loading trip…
+    </div>
+    <div v-else-if="isStopped" class="trip-detail__error" role="alert">
+      <h1 class="trip-detail__error-title">The planner stopped this link</h1>
+      <p>Ask the person who planned the trip for a new link.</p>
+      <RouterLink to="/" class="trip-detail__error-link">
+        See all trips
+      </RouterLink>
     </div>
     <div v-else-if="context.error" class="trip-detail__error" role="alert">
       <h1 class="trip-detail__error-title">This trip did not open</h1>
@@ -993,15 +1030,17 @@ const handleEditSubmit = async ({
     <!-- Parchment banner (top-left overlay) -->
     <div v-if="context.trip" ref="bannerRef" class="trip-detail__banner">
       <header
-        class="trip-detail__banner--tappable"
-        :aria-label="`Edit ${tripTitle}`"
-        tabindex="0"
-        role="button"
+        :class="{ 'trip-detail__banner--tappable': !context.readOnly }"
+        :aria-label="context.readOnly ? undefined : `Edit ${tripTitle}`"
+        :tabindex="context.readOnly ? undefined : 0"
+        :role="context.readOnly ? undefined : 'button'"
         @click="openEditModal"
         @keydown.enter="openEditModal"
         @keydown.space.prevent="openEditModal"
       >
-        <p class="trip-detail__banner-eyebrow">Your trip</p>
+        <p class="trip-detail__banner-eyebrow">
+          {{ context.readOnly ? 'Shared with you' : 'Your trip' }}
+        </p>
         <h1 class="trip-detail__banner-title">{{ tripTitle }}</h1>
         <p v-if="tripRangeLabel" class="trip-detail__banner-range mono">
           {{ tripRangeLabel }}
@@ -1066,7 +1105,7 @@ const handleEditSubmit = async ({
         aria-label="Parts of the trip"
       >
         <button
-          v-for="tab in ['plan', 'bookings', 'budget'] as const"
+          v-for="tab in tabs"
           :id="`sheet-tab-${tab}`"
           :key="tab"
           type="button"
@@ -1096,9 +1135,20 @@ const handleEditSubmit = async ({
       >
         <component
           :is="TripShareRow"
-          v-if="TripShareRow && db && context.fullTrip && activeTab === 'plan'"
+          v-if="
+            TripShareRow &&
+            db &&
+            context.fullTrip &&
+            !context.readOnly &&
+            activeTab === 'plan'
+          "
           :db="db"
           :trip="context.fullTrip"
+        />
+        <FollowedTripRow
+          v-if="db && context.trip && context.readOnly && activeTab === 'plan'"
+          :db="db"
+          :trip-id="context.trip.id"
         />
         <TryToday
           v-if="activeTab === 'plan'"
@@ -1128,10 +1178,11 @@ const handleEditSubmit = async ({
           v-else-if="activeTab === 'bookings'"
           :bookings="bookingRows"
           :currency="displayCurrency"
+          :show-costs="context.hasCosts"
           @open-booking="openBooking"
         />
         <SheetBudgetTab
-          v-else-if="activeTab === 'budget'"
+          v-else-if="activeTab === 'budget' && context.hasCosts"
           :trip-id="context.trip?.id"
           :spent="budgetSpent"
           :currency="displayCurrency"

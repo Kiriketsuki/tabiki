@@ -11,6 +11,9 @@ import type { Map as MapLibreMap, GeoJSONSource } from 'maplibre-gl'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedRoute, RouteGap } from '@/domains/route/models/persisted'
+import type { Feature, LineString } from 'geojson'
+import { compareStops } from '@/domains/today/time-zones'
+import { DAY_MAP, DARK_MAP } from '@/styles/map-inks'
 import { ROUTE_LAYER_IDS } from '@/domains/map/utils/layer-ids'
 
 type RouteLayerMap = MapLibreMap & {
@@ -75,6 +78,7 @@ export interface RouteThreadDataset {
   readonly features: readonly RouteThreadFeature[]
   readonly tooltipByRouteId: ReadonlyMap<string, RouteThreadTooltipData>
   readonly gapCount: number
+  readonly links: readonly Feature<LineString>[]
 }
 
 export interface RouteLayerPayload {
@@ -93,6 +97,8 @@ interface RouteItemLookup {
 }
 
 const SOURCE_ID = 'trkip-route-threads'
+const EDGE_ID = SOURCE_ID + '-edge'
+const LINK_ID = SOURCE_ID + '-pencil'
 
 function getPoint(
   location: PersistedItem['location'] | undefined,
@@ -176,13 +182,57 @@ function buildTooltipPayload(
   }
 }
 
-export function buildRouteThreadDataset(params: {
+interface Plan {
   readonly routes: readonly PersistedRoute[]
   readonly gaps: readonly RouteGap[]
   readonly items: readonly PersistedItem[]
   readonly days: readonly PersistedDay[]
   readonly activeDayId: string | null
-}): RouteThreadDataset {
+}
+
+// A pencil joins consecutive places before a route exists. A calculated leg
+// owns its whole span, including transport stops. Never bridge a recorded gap.
+function pencilLinks(plan: Plan) {
+  const byDay = new Map<string, PersistedItem[]>()
+  for (const item of plan.items) {
+    const day = byDay.get(item.day_id) ?? []
+    day.push(item)
+    byDay.set(item.day_id, day)
+  }
+  const spans = new Map(
+    [...plan.routes, ...plan.gaps].map((leg) => [
+      leg.from_item_id,
+      leg.to_item_id,
+    ]),
+  )
+  const links: Feature<LineString>[] = []
+  for (const [id, day] of byDay) {
+    day.sort(compareStops)
+    const index = new Map(day.map((item, i) => [item.id, i]))
+    for (let i = 0; i < day.length - 1; i++) {
+      const end = spans.get(day[i].id)
+      const to = end ? index.get(end) : undefined
+      if (to !== undefined && to > i) {
+        i = to - 1
+        continue
+      }
+      const a = getPoint(day[i].location)
+      const b = getPoint(day[i + 1].location)
+      if (!a || !b || (a[0] === b[0] && a[1] === b[1])) continue
+      links.push({
+        type: 'Feature',
+        geometry: { type: 'LineString', coordinates: [a, b] },
+        properties: {
+          layer_kind: 'pencil',
+          is_active_day: !plan.activeDayId || plan.activeDayId === id,
+        },
+      })
+    }
+  }
+  return links
+}
+
+export function buildRouteThreadDataset(params: Plan): RouteThreadDataset {
   const lookup = getItemLookup(params.items, params.days)
   const features: RouteThreadFeature[] = []
   const tooltipByRouteId = new Map<string, RouteThreadTooltipData>()
@@ -244,6 +294,7 @@ export function buildRouteThreadDataset(params: {
     features,
     tooltipByRouteId,
     gapCount: params.gaps.length,
+    links: pencilLinks(params),
   }
 }
 
@@ -267,11 +318,11 @@ function routeLayerId(feature: RouteThreadFeature): string {
 
 function buildSourceData(dataset: RouteThreadDataset): {
   readonly type: 'FeatureCollection'
-  readonly features: readonly RouteThreadFeature[]
+  readonly features: readonly (RouteThreadFeature | Feature<LineString>)[]
 } {
   return {
     type: 'FeatureCollection',
-    features: dataset.features,
+    features: [...dataset.links, ...dataset.features],
   }
 }
 
@@ -280,10 +331,9 @@ function layerStyle(
   kind: 'solid' | 'stale' | 'fallback',
   active: boolean,
 ): Record<string, unknown> {
-  const baseOpacity = active ? 0.9 : 0.34
-  const width = active ? 4.2 : 2.4
-  const fallbackDash = kind === 'fallback' ? [1.2, 1.6] : undefined
-  const staleDash = kind === 'stale' ? [2, 1.5] : undefined
+  const width = active ? 1.8 : 1.2
+  const fallbackDash = kind === 'fallback' ? [4.5, 1.5] : undefined
+  const staleDash = kind === 'stale' ? [1, 2] : undefined
 
   return {
     id: '',
@@ -295,7 +345,7 @@ function layerStyle(
       'line-join': 'round',
     },
     paint: {
-      'line-color': active ? '#1d4ed8' : '#64748b',
+      'line-color': active ? DAY_MAP.pen : DAY_MAP.quiet,
       'line-width': [
         'interpolate',
         ['linear'],
@@ -305,19 +355,9 @@ function layerStyle(
         11,
         width,
         14,
-        width + 1.5,
+        width + 1,
       ],
-      'line-opacity': [
-        'interpolate',
-        ['linear'],
-        ['zoom'],
-        7,
-        baseOpacity * 0.5,
-        10,
-        baseOpacity,
-        14,
-        active ? 1 : baseOpacity + 0.14,
-      ],
+      'line-opacity': active ? 0.97 : 0.44,
       ...(fallbackDash ? { 'line-dasharray': fallbackDash } : {}),
       ...(staleDash ? { 'line-dasharray': staleDash } : {}),
     },
@@ -359,6 +399,31 @@ function ensureSource(map: RouteLayerMap, dataset: RouteThreadDataset): void {
     )
   }
 
+  // A paper edge separates the pencil line from roads, even in grey.
+  ensureLayer(map, EDGE_ID, {
+    type: 'line',
+    source: SOURCE_ID,
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: {
+      'line-color': DAY_MAP.bg,
+      'line-width': ['interpolate', ['linear'], ['zoom'], 7, 3.6, 11, 4, 14, 5],
+      'line-opacity': ['case', ['get', 'is_active_day'], 0.95, 0.35],
+    },
+    metadata: { night: { 'line-color': DARK_MAP.bg } },
+  })
+
+  ensureLayer(map, LINK_ID, {
+    type: 'line',
+    source: SOURCE_ID,
+    filter: ['==', ['get', 'layer_kind'], 'pencil'],
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: {
+      'line-color': DAY_MAP.pen,
+      'line-width': 1.65,
+      'line-opacity': ['case', ['get', 'is_active_day'], 0.97, 0.35],
+    },
+    metadata: { night: { 'line-color': DARK_MAP.pen } },
+  })
   ensureLayer(
     map,
     ROUTE_LAYER_IDS.activeSolid,
@@ -499,7 +564,11 @@ export function useRouteLayer(options: RouteLayerPayload) {
     const map = toValue(options.map) as RouteLayerMap | null | undefined
     if (!map || typeof map.getLayer !== 'function') return
 
-    for (const layerId of Object.values(ROUTE_LAYER_IDS)) {
+    for (const layerId of [
+      EDGE_ID,
+      LINK_ID,
+      ...Object.values(ROUTE_LAYER_IDS),
+    ]) {
       if (map.getLayer(layerId)) {
         map.removeLayer(layerId)
       }
