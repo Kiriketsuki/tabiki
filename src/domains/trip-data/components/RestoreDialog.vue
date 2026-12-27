@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
-import { ref, shallowReactive } from 'vue'
+import { onMounted, onUnmounted, ref, shallowReactive } from 'vue'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import type {
   ComparisonLine,
@@ -10,6 +10,33 @@ import type {
 defineProps<{ question: RestoreQuestion }>()
 const emit = defineEmits<{ answer: [replace: boolean] }>()
 const keep = ref<HTMLButtonElement>()
+const ready = ref(false)
+let frame: number
+let timer: number
+
+// Each question mounts a fresh dialog. Give it a paint before timing the guard.
+onMounted(() => {
+  frame = requestAnimationFrame(() => {
+    frame = requestAnimationFrame(() => {
+      timer = window.setTimeout(() => {
+        ready.value = true
+      }, 700)
+    })
+  })
+})
+onUnmounted(() => {
+  cancelAnimationFrame(frame)
+  window.clearTimeout(timer)
+})
+
+function answer(replace: boolean) {
+  if (!ready.value) {
+    keep.value?.focus({ preventScroll: true })
+    return
+  }
+  emit('answer', replace)
+}
+
 const expanded = shallowReactive(new Set<ComparisonLine>())
 const limit = 3
 function toggle(line: ComparisonLine) {
@@ -23,7 +50,7 @@ function toggle(line: ComparisonLine) {
     :open="true"
     :initial-focus="keep"
     class="restore-dialog"
-    @close="emit('answer', false)"
+    @close="answer(false)"
   >
     <div class="restore-dialog__backdrop" aria-hidden="true" />
     <DialogPanel class="restore-dialog__panel">
@@ -83,8 +110,8 @@ function toggle(line: ComparisonLine) {
               >
                 {{
                   expanded.has(line)
-                    ? 'Show fewer'
-                    : 'and ' + (line.names.length - limit) + ' more'
+                    ? ' Show fewer'
+                    : ' and ' + (line.names.length - limit) + ' more'
                 }}
                 <FieldIcon name="down" />
               </span>
@@ -93,14 +120,21 @@ function toggle(line: ComparisonLine) {
         </section>
       </div>
 
-      <footer>
-        <button ref="keep" type="button" @click="emit('answer', false)">
+      <footer @mousedown="!ready && $event.preventDefault()">
+        <button
+          ref="keep"
+          type="button"
+          :aria-disabled="!ready"
+          @click="answer(false)"
+        >
           {{ question.kind === 'trip' ? 'Keep my trip' : 'Keep my rates' }}
         </button>
         <button
           type="button"
           class="restore-dialog__replace"
-          @click="emit('answer', true)"
+          :aria-disabled="!ready"
+          :tabindex="ready ? 0 : -1"
+          @click="answer(true)"
         >
           {{
             question.kind === 'trip'
@@ -227,7 +261,6 @@ function toggle(line: ComparisonLine) {
 }
 
 .restore-dialog__more {
-  margin-inline-start: 0.25em;
   white-space: nowrap;
   font-weight: 600;
   color: var(--color-accent-info);
@@ -256,6 +289,11 @@ function toggle(line: ComparisonLine) {
   background: var(--color-accent-danger);
   border-color: var(--color-accent-danger);
   color: white;
+}
+
+.restore-dialog footer button[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.55;
 }
 
 .restore-dialog :focus-visible {

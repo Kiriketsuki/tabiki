@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { sampleDevice } from '@test/helpers/backup-device'
 
 async function backups() {
@@ -40,23 +40,24 @@ async function backups() {
   return { earlier, current: await backup.create() }
 }
 
+async function restore(page: Page, bytes: Uint8Array) {
+  await expect(page.getByRole('button', { name: 'Restore' })).toBeEnabled()
+  await page.getByLabel('Choose a backup').setInputFiles({
+    name: 'sample.zip',
+    mimeType: 'application/zip',
+    buffer: Buffer.from(bytes),
+  })
+}
+
 test('an 80-stop restore keeps the attachment warning and both choices accessible on a phone', async ({
   page,
 }) => {
   const { earlier, current } = await backups()
   await page.setViewportSize({ width: 360, height: 640 })
   await page.goto('/settings')
-  const restore = async (bytes: Uint8Array) => {
-    await expect(page.getByRole('button', { name: 'Restore' })).toBeEnabled()
-    await page.getByLabel('Choose a backup').setInputFiles({
-      name: 'sample.zip',
-      mimeType: 'application/zip',
-      buffer: Buffer.from(bytes),
-    })
-  }
-  await restore(current)
+  await restore(page, current)
   await expect(page.getByRole('status')).toContainText('restored 2 trips')
-  await restore(earlier)
+  await restore(page, earlier)
   const dialog = page.getByRole('dialog')
   const keep = dialog.getByRole('button', { name: 'Keep my trip' })
   const replace = dialog.getByRole('button', {
@@ -69,7 +70,7 @@ test('an 80-stop restore keeps the attachment warning and both choices accessibl
   await expect(
     dialog.getByRole('heading', { name: 'You will lose' }),
   ).toBeVisible()
-  await expect(stops).toContainText('and 53 more')
+  await expect(stops).toContainText(/\) and 53 more/)
   await expect(stops).not.toContainText('Porto walk 56')
   await stops.click()
   await expect(stops).toContainText('Porto walk 56')
@@ -83,17 +84,67 @@ test('an 80-stop restore keeps the attachment warning and both choices accessibl
   await expect(dialog).toContainText('Different on this device')
   await expect(dialog).toContainText('SGD 3,000')
   await expect(dialog).toContainText('SGD 2,500')
+  await expect(keep).toBeEnabled()
   await page.keyboard.press('Escape')
   await expect(dialog).toContainText('2 of 2')
   await expect(dialog).toContainText('Lisbon by tram')
+  await expect(keep).toBeEnabled()
   await page.mouse.click(4, 4)
   await expect(page.getByRole('status')).toContainText('restored no trips')
-  await restore(current)
+  await restore(page, current)
   await expect(page.getByRole('status')).toContainText('already match')
-  await restore(earlier)
+  await restore(page, earlier)
   await replace.click()
   await expect(dialog).toContainText('2 of 2')
   await expect(keep).toBeFocused()
   await keep.click()
   await expect(page.getByRole('status')).toContainText('restored one trip')
+})
+
+test('a double tap on Replace for trip 2 leaves trip 3 for the planner', async ({
+  page,
+}) => {
+  const { sql, backup } = await sampleDevice()
+  sql.exec(`
+    UPDATE trips SET name='Lisbon' WHERE id='second';
+    INSERT INTO trips SELECT 'third',format_version,'Porto',start_date,end_date,home_currency,status,body,NULL,created_at,updated_at FROM trips WHERE id='second';
+  `)
+  const earlier = await backup.create()
+  sql.exec("UPDATE trips SET name=name || ' by train'")
+  await page.setViewportSize({ width: 360, height: 640 })
+  await page.goto('/settings')
+  await restore(page, await backup.create())
+  await expect(page.getByRole('status')).toContainText('restored 3 trips')
+  await restore(page, earlier)
+  const dialog = page.getByRole('dialog')
+  const keep = dialog.getByRole('button', { name: 'Keep my trip' })
+  const replace = dialog.getByRole('button', {
+    name: 'Replace with the backup',
+  })
+  await expect(dialog).toContainText('1 of 3')
+  await keep.click()
+  await expect(dialog).toContainText('2 of 3')
+  await expect(dialog).toContainText('Lisbon by train')
+  await expect(replace).toBeEnabled()
+  // Freeze the third question's clock so even a slow test runner can try every exit.
+  await page.clock.install({ time: new Date('2027-05-01T12:00:00Z') })
+  await page.clock.pauseAt(new Date('2027-05-01T12:01:00Z'))
+  await replace.dblclick({ delay: 50 })
+  await expect(dialog).toContainText('3 of 3')
+  await expect(dialog).toContainText('Porto by train')
+  await page.clock.runFor(699)
+  await expect(keep).toBeDisabled()
+  await expect(replace).toBeDisabled()
+  await keep.click({ force: true })
+  await page.keyboard.press('Escape')
+  await page.mouse.click(4, 4)
+  await expect(dialog).toContainText('3 of 3')
+  await expect(keep).toBeFocused()
+  await page.clock.resume()
+  await keep.click()
+  await expect(page.getByRole('status')).toContainText('restored one trip')
+  // The local data must match a backup in which only Lisbon reverted.
+  sql.exec("UPDATE trips SET name='Lisbon' WHERE id='second'")
+  await restore(page, await backup.create())
+  await expect(page.getByRole('status')).toContainText('already match')
 })
