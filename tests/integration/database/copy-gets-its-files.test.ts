@@ -94,7 +94,7 @@ async function exportTrip({ db }: AppDatabase): Promise<Map<string, string>> {
 async function importNew(app: AppDatabase, files: Map<string, string>) {
   const result = await importService(app.db).importTrip(files)
   if (result.status !== 'success') throw new Error(JSON.stringify(result))
-  return result.warnings.map((warning) => warning.message)
+  return result.missingFiles
 }
 
 async function importAgain(
@@ -147,13 +147,10 @@ describe('A copy whose files come later', () => {
     store = new Map()
     useFiles(store)
     device = await openAppDatabase()
-    await importNew(device, files)
-    const warnings = await importNew(device, renameTrip(files))
-    expect(warnings.sort()).toEqual(
-      ['hotel.jpg', 'seat.pdf', 'ticket.pdf', 'ticket.pdf'].map(
-        (name) => `The file "${name}" is not on this device`,
-      ),
-    )
+    // The small picture of the ticket is no file of its own.
+    const names = ['hotel.jpg', 'seat.pdf', 'ticket.pdf']
+    expect(await importNew(device, files)).toEqual(names)
+    expect(await importNew(device, renameTrip(files))).toEqual(names)
     expect(store.size).toBe(0)
   })
 

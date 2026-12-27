@@ -1,7 +1,7 @@
 import type { ISqliteAdapter, SqliteReader } from '@/shared/db/SqliteAdapter'
-import type { ValidationIssue } from '@/lib/trkip-format'
 import type { SqlStatement } from '@/domains/trip-data/builders/statement-builder'
 import type { FileCopy } from '@/domains/trip-data/types/import-types'
+import { logger } from '@/shared/logger'
 import { withAttachmentAccess } from '@/domains/booking/services/attachment-cleanup'
 import { PlainError } from './plain-error'
 import { AttachmentService } from '@/domains/booking/services/AttachmentService'
@@ -20,22 +20,20 @@ interface SaveOptions {
 /**
  * Copies the attached files and saves the rows. Another tab removes each file
  * without a row, so one lock covers both steps. A failed save leaves no new file.
- * It returns a warning for each file that it could not copy.
  */
 export function saveWithFiles(
   db: ISqliteAdapter,
   statements: readonly SqlStatement[],
   { fileCopies = [], files = new AttachmentService(), check }: SaveOptions = {},
-): Promise<ValidationIssue[]> {
+): Promise<void> {
   return withAttachmentAccess(async () => {
-    const { written, warnings } = await copyFiles(fileCopies, files)
+    const written = await copyFiles(fileCopies, files)
     try {
       await db.executeBatch([...statements], check)
     } catch (error) {
       await removeFiles(files, written)
       throw error
     }
-    return warnings
   })
 }
 
@@ -49,23 +47,14 @@ export function saveWithFiles(
 async function copyFiles(
   copies: readonly FileCopy[],
   files: AttachmentFiles,
-): Promise<{ written: string[]; warnings: ValidationIssue[] }> {
+): Promise<string[]> {
   const written: string[] = []
-  const warnings: ValidationIssue[] = []
   for (const { from, to, filename } of copies) {
     // A file that is already at its place stays as it is.
     if (await hasFile(files, to)) continue
     try {
       const file = await readFirst(files, from)
-      if (!file) {
-        warnings.push({
-          code: 'MISSING_FILE',
-          severity: 'warning',
-          field: 'bookings',
-          message: `The file "${filename}" is not on this device`,
-        })
-        continue
-      }
+      if (!file) continue
       await files.writeAttachment(to, file)
       written.push(to)
     } catch (cause) {
@@ -76,7 +65,7 @@ async function copyFiles(
       )
     }
   }
-  return { written, warnings }
+  return written
 }
 
 const removeFiles = (
@@ -110,6 +99,39 @@ async function readIfPresent(
       (error instanceof DOMException && error.name === 'NotFoundError')
     if (isAbsent) return null
     throw error
+  }
+}
+
+/**
+ * Names the attached files of a trip that are not on this device. A trip file
+ * holds only their names, so an import from another device brings none of them. A
+ * small picture belongs to its file and does not count.
+ *
+ * A file that the app cannot open also counts as missing. Safari refuses the older
+ * file store in some windows, and the advice to keep the files is right there too.
+ */
+export async function findMissingFiles(
+  db: ISqliteAdapter,
+  tripId: string,
+  files: AttachmentFiles = new AttachmentService(),
+): Promise<string[]> {
+  try {
+    const rows = await db.execute(
+      `SELECT filename, file_path FROM booking_attachments
+       WHERE booking_id IN (SELECT id FROM bookings WHERE trip_id = ?)
+       ORDER BY filename, id`,
+      [tripId],
+    )
+    const missing: string[] = []
+    for (const row of rows) {
+      const isHere = await hasFile(files, String(row['file_path']))
+      if (!isHere) missing.push(String(row['filename']))
+    }
+    return missing
+  } catch (error) {
+    // The trip is already saved, so this must not look like a failed import.
+    logger.error('Could not look for missing files.', error)
+    return []
   }
 }
 
