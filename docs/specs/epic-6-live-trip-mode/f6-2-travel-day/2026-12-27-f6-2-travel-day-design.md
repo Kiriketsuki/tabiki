@@ -164,7 +164,7 @@ In flight mode, the map app needs its own offline map. The address stays on the 
 - The person opened the app itself and not a link to another page.
 - The app starts, or it returns after more than 30 minutes in the background with no open form.
 
-Dates decide, and the `status` field of the trip does not. A past trip in a test can have the status `completed`. If two trips cover today, the app takes the one that started last. A trip that starts tomorrow waits while another trip still runs.
+Dates decide, and the `status` field of the trip does not. A past trip in a test can have the status `completed`. If two trips cover today, the app takes the one that started last. The trip that runs comes first. If another trip starts tomorrow, it shows after the end of the last day of the old trip.
 
 **Leave.** **Plan** opens today in the full plan. The **Trips** and **Settings** tabs work as always, and so does the back button of the phone. The app does not pull the person back during the same visit. A visit ends after 30 minutes in the background. A reload before that keeps the page. **Plan** also scrolls to the day of today and opens it.
 
