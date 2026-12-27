@@ -44,7 +44,7 @@ function readable(data: Buffer, rename = false) {
 
 async function upload(page: Page, buffer: Buffer) {
   await page.goto('/import')
-  await tap(page, /^upload$/i)
+  await tap(page, /^file$/i)
   await page.locator('input[type=file]').setInputFiles({
     name: 'portugal-sample.zip',
     mimeType: 'application/zip',
@@ -238,9 +238,9 @@ function keepBoth(db: Tables, after: Tables) {
 
 for (const choice of [
   'Keep yours',
-  'Take incoming',
+  'Take from the file',
   'Keep both',
-  'Reset',
+  'Start again',
   'Pick one',
 ]) {
   test('merge one renamed stop with ' + choice, async ({ page }) => {
@@ -250,23 +250,23 @@ for (const choice of [
       page,
       async () => {
         await upload(page, file)
-        await expect(page.getByText(/Conflict 1 of/)).toBeVisible()
+        await expect(page.getByText(/Day 1 of \d+ to compare/)).toBeVisible()
         if (choice === 'Pick one') {
           await page
             .getByRole('checkbox', { name: /Arrive in Lisbon on EX101/ })
             .tap()
           await page.getByRole('checkbox', { name: /Land in Lisbon/ }).tap()
         } else {
-          if (choice === 'Reset') await tap(page, 'Take incoming')
+          if (choice === 'Start again') await tap(page, 'Take from the file')
           await tap(page, choice)
         }
-        await tap(page, 'Apply Merge')
+        await tap(page, 'Save this trip')
         await page.waitForURL('**/trips/portugal-sample**')
         await expect(page.locator('.trip-detail__banner')).toBeVisible()
         if (choice === 'Keep both') await waitForRoutes(page, 35)
       },
       (db, after) => {
-        if (choice === 'Take incoming' || choice === 'Pick one')
+        if (choice === 'Take from the file' || choice === 'Pick one')
           db.items['arrive-lisbon'].name = 'Land in Lisbon'
         if (choice === 'Keep both') keepBoth(db, after)
       },
