@@ -82,6 +82,10 @@ describe('followTheme', () => {
     expect(fake.paint('highway_major_inner')['line-color']).toBe(DARK_MAP.road)
     expect(fake.paint('label_city')['text-color']).toBe(DARK_MAP.label)
     expect(fake.paint('highway-shield-non-us')).toEqual({})
+    // Without this, a dark map fades in from its light colours.
+    expect(fake.paint('water')['fill-color-transition']).toEqual({
+      duration: 0,
+    })
 
     await theme('light')
     expect(fake.paint('water')['fill-color']).toBe('rgb(194,200,202)')

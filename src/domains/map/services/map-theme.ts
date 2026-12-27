@@ -88,7 +88,10 @@ export function followTheme(map: MapLibreMap): () => void {
         const key = `${layer.id}\n${name}`
         const current: unknown = map.getPaintProperty(layer.id, name)
         if (dark && current !== value) {
+          const first = !lightPaint.has(key)
           lightPaint.set(key, current)
+          // A repaint takes 300 ms by default, and a dark map would start light.
+          if (first) set(layer.id, `${name}-transition`, { duration: 0 })
           set(layer.id, name, value)
         } else if (!dark && current === value && lightPaint.has(key)) {
           set(layer.id, name, lightPaint.get(key))
