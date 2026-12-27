@@ -104,11 +104,14 @@ test('startup waits for another tab and only removes files with no row', async (
   await expect.poll(() => attachmentCount(page)).toBe(2)
   if (legacy) await expect.poll(() => oldFileExists(page)).toBe(false)
   await next.reload()
+  await next.getByRole('button', { name: 'Open ticket.pdf' }).click()
+  await expect(next.getByRole('alert')).toContainText('could not open')
   const download = next.waitForEvent('download')
   await next.getByRole('button', { name: 'Download ticket.pdf' }).click()
   expect(readFileSync(await (await download).path())).toEqual(
     Buffer.from([0, 128, 255]),
   )
+  await next.getByRole('button', { name: 'Close' }).click()
   await next.getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(next.getByText('No attachments yet.')).toBeVisible()
   await expect.poll(() => attachmentCount(next)).toBe(0)
