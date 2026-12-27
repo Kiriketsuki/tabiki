@@ -65,7 +65,13 @@ test('the plan opens on today, and the other days stay closed', async ({
   await expect(plan(page).getByText('Oceanário de Lisboa')).toHaveCount(0)
 })
 
-test('the map opens on the stops of today', async ({ page }) => {
+test('the map opens on the stops of today, also with a slow font', async ({
+  page,
+}) => {
+  await page.route(/\.woff2/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    await route.continue()
+  })
   await open(page, DAY_3)
 
   await expect(chosenDay(page)).toHaveText(/^Day 3/)
@@ -98,6 +104,16 @@ test('a link to a stop opens that stop', async ({ page }) => {
   await expect(page.getByTestId('pin-bottom-sheet')).toContainText(
     'Arrive in Lisbon',
   )
+})
+
+test('one tap opens all days, and one more closes them', async ({ page }) => {
+  await open(page, DAY_3)
+  await plan(page).getByRole('button', { name: 'Open all days' }).tap()
+  await expect(plan(page).getByText('Belém Tower')).toBeVisible()
+  await expect(plan(page).getByText('Pena Palace')).toBeVisible()
+
+  await plan(page).getByRole('button', { name: 'Close all days' }).tap()
+  await expect(plan(page).getByText('Pena Palace')).toHaveCount(0)
 })
 
 test('the day before the trip changes nothing', async ({ page }) => {

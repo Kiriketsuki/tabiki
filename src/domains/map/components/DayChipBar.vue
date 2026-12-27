@@ -15,11 +15,17 @@ const emit = defineEmits<{
 const bar = useTemplateRef<HTMLElement>('bar')
 
 // The chosen day can lie outside a narrow screen.
-onMounted(() => {
+function showChosenDay(): void {
   const chosen = bar.value?.querySelector<HTMLElement>('[aria-pressed="true"]')
   if (!bar.value || !chosen) return
   const space = bar.value.clientWidth - chosen.offsetWidth
   bar.value.scrollLeft = chosen.offsetLeft - bar.value.offsetLeft - space / 2
+}
+
+// On a slow phone, the font comes later and makes each day wider.
+onMounted(() => {
+  showChosenDay()
+  void document.fonts?.ready.then(showChosenDay)
 })
 
 function dayLabel(day: PersistedDay): string {
