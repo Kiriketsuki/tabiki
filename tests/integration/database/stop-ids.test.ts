@@ -49,8 +49,8 @@ async function importStops(ids: string[]) {
   })
   const result = await new ImportService(
     source.db,
-    async () => null,
-    async () => false,
+    () => Promise.resolve(null),
+    () => Promise.resolve(false),
   ).importTrip(files)
   expect(result.status).toBe('success')
   expect(source.records().items.map((row) => row.id)).toEqual([...ids].sort())
@@ -86,9 +86,9 @@ it('preserves short stop IDs through import, export, merge and backup', async ()
   const source = await importStops([id])
   const existing = await new TripRepository(source.db).findWithEverything(slug)
   if (!existing) throw new Error('Missing trip')
-  const exported = await new ExportService(async () => existing).exportTrip(
-    slug,
-  )
+  const exported = await new ExportService(() =>
+    Promise.resolve(existing),
+  ).exportTrip(slug)
   const folder = parseFolder(new Map(exported.files)).data
   if (!folder) throw new Error('Missing export')
   expect(folder.days[0].items[0].id).toBe(id)
