@@ -58,9 +58,9 @@ export default defineConfig({
         viewport: { width: 390, height: 664 },
         hasTouch: true,
         isMobile: true,
-        deviceScaleFactor: 3,
-        // Without a screen, the map of WebKit on Linux never gets ready.
-        headless: !process.env.CI,
+        // The processor draws the map here. The density of an iPhone means nine
+        // times as many pixels, and the page then stands still.
+        deviceScaleFactor: 1,
       },
     },
   ],
