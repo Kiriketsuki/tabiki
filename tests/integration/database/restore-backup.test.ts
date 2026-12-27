@@ -313,7 +313,8 @@ describe('A trip that another window changes during the question', () => {
     let isChanged = false
     vi.spyOn(app.db, 'execute').mockImplementation(async (sql, params) => {
       const rows = await execute(sql, params)
-      if (!isChanged && sql.includes('booking_budget_overrides')) {
+      // Restore reads routes after the trip transaction releases its lock.
+      if (!isChanged && sql.includes('FROM routes WHERE trip_id')) {
         isChanged = true
         await second.execute(
           `UPDATE booking_budget_overrides SET excluded = 1 - excluded

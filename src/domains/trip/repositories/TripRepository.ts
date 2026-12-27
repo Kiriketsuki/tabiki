@@ -159,16 +159,26 @@ export class TripRepository extends BaseRepository<PersistedTrip> {
   }
 
   async findWithEverything(slug: string): Promise<FullTrip | null> {
-    const tripRows = await this.db.execute(`SELECT * FROM trips WHERE id = ?`, [
+    // Each separate transaction checks the file and its journals again.
+    // A merge or delete check already supplies a reader inside its transaction.
+    const read = (db: SqliteReader) => this.readTrip(db, slug)
+    return this.db.transaction ? this.db.transaction(read) : read(this.db)
+  }
+
+  private async readTrip(
+    db: SqliteReader,
+    slug: string,
+  ): Promise<FullTrip | null> {
+    const tripRows = await db.execute(`SELECT * FROM trips WHERE id = ?`, [
       slug,
     ])
     if (tripRows.length === 0) return null
 
-    const destRows = await this.db.execute(
+    const destRows = await db.execute(
       `SELECT * FROM destinations WHERE trip_id = ? ORDER BY sort_order`,
       [slug],
     )
-    const dayRows = await this.db.execute(
+    const dayRows = await db.execute(
       `SELECT * FROM days WHERE trip_id = ? ORDER BY day_number`,
       [slug],
     )
@@ -177,21 +187,21 @@ export class TripRepository extends BaseRepository<PersistedTrip> {
     let itemRows: SqliteAdapterRow[] = []
     if (dayIds.length > 0) {
       const placeholders = dayIds.map(() => '?').join(', ')
-      itemRows = await this.db.execute(
+      itemRows = await db.execute(
         `SELECT * FROM items WHERE day_id IN (${placeholders}) ORDER BY sort_order`,
         dayIds,
       )
     }
 
-    const tagRows = await this.db.execute(
+    const tagRows = await db.execute(
       `SELECT tag FROM trip_tags WHERE trip_id = ? ORDER BY tag`,
       [slug],
     )
-    const pinRows = await this.db.execute(
+    const pinRows = await db.execute(
       `SELECT * FROM pins WHERE trip_id = ? ORDER BY COALESCE(sort_order, 2147483647), updated_at, id`,
       [slug],
     )
-    const bookingRows = await this.db.execute(
+    const bookingRows = await db.execute(
       `SELECT * FROM bookings WHERE trip_id = ? ORDER BY COALESCE(date_start, '9999-12-31T23:59:59.999Z'), updated_at, id`,
       [slug],
     )
@@ -200,11 +210,11 @@ export class TripRepository extends BaseRepository<PersistedTrip> {
     let bookingAttachmentRows: SqliteAdapterRow[] = []
     if (bookingIds.length > 0) {
       const placeholders = bookingIds.map(() => '?').join(', ')
-      bookingLinkRows = await this.db.execute(
+      bookingLinkRows = await db.execute(
         `SELECT * FROM booking_item_links WHERE booking_id IN (${placeholders}) ORDER BY booking_id, item_id`,
         bookingIds,
       )
-      bookingAttachmentRows = await this.db.execute(
+      bookingAttachmentRows = await db.execute(
         `SELECT * FROM booking_attachments WHERE booking_id IN (${placeholders}) ORDER BY created_at, id`,
         bookingIds,
       )
@@ -222,24 +232,27 @@ export class TripRepository extends BaseRepository<PersistedTrip> {
       ),
       pins: pinRows.map((row) => pinFromRow(row)),
       tags: tagRows.map((r) => r['tag'] as string),
-      ...(await this.loadBudget(slug)),
+      ...(await this.loadBudget(db, slug)),
       booking_budget_overrides: await new BookingBudgetOverrideRepository(
         this.db,
-      ).findByTripId(slug),
+      ).findByTripId(slug, db),
     }
   }
 
-  private async loadBudget(tripId: string): Promise<{
+  private async loadBudget(
+    db: SqliteReader,
+    tripId: string,
+  ): Promise<{
     budget_plan?: PersistedBudgetPlan
     budget_categories?: readonly PersistedBudgetCategory[]
   }> {
-    const planRows = await this.db.execute(
+    const planRows = await db.execute(
       `SELECT * FROM budget_plans WHERE trip_id = ? LIMIT 1`,
       [tripId],
     )
     if (planRows.length === 0) return {}
     const plan = budgetPlanFromRow(planRows[0])
-    const categoryRows = await this.db.execute(
+    const categoryRows = await db.execute(
       `SELECT * FROM budget_categories WHERE plan_id = ? ORDER BY category`,
       [plan.id],
     )
