@@ -54,34 +54,44 @@ async function loadTrip(): Promise<void> {
 
 onMounted(async () => {
   await loadTrip()
-  editing.value = bookingId.value === 'new' && !stopToBook.value
+  editing.value = isNewForm()
 })
 
 watch(() => route.params.slug, loadTrip)
 watch(
   () => route.params.bookingId,
   () => {
-    editing.value = bookingId.value === 'new' && !stopToBook.value
+    editing.value = isNewForm()
   },
 )
 
 /** A tap on the booking line of the Today screen leads here. */
 const fromToday = computed(() => route.query.from === 'today')
 
+/** The booking that the address names, or the one of the stop from Today. */
+const currentBooking = computed<PersistedBooking | null>(() => {
+  const { bookings } = bookingStore
+  if (bookingId.value !== 'new') {
+    return bookings.find(({ id }) => id === bookingId.value) ?? null
+  }
+  if (!fromToday.value) return null
+  const links = context.bookingLinksByItemId.get(String(route.query.stop)) ?? []
+  const ids = new Set(links.map((link) => link.booking_id))
+  return (
+    bookings.find(({ id, status }) => ids.has(id) && status !== 'cancelled') ??
+    null
+  )
+})
+
 /** A stop with the mark "booked", and no booking in the app yet. */
 const stopToBook = computed(() =>
-  fromToday.value && bookingId.value === 'new'
+  fromToday.value && bookingId.value === 'new' && !currentBooking.value
     ? context.items.find((item) => item.id === route.query.stop)
     : undefined,
 )
 
-const currentBooking = computed<PersistedBooking | null>(() => {
-  if (bookingId.value === 'new') return null
-  return (
-    bookingStore.bookings.find((booking) => booking.id === bookingId.value) ??
-    null
-  )
-})
+const isNewForm = () =>
+  bookingId.value === 'new' && !currentBooking.value && !stopToBook.value
 
 const currentBookingId = computed(() => currentBooking.value?.id ?? '')
 
@@ -102,7 +112,10 @@ function itemDayLabel(item: PersistedItem): string {
   return day ? `Day ${day.day_number}` : 'Unknown day'
 }
 
-/** Makes the booking of the stop with the first code or file of the person. */
+/**
+ * Makes the booking of the stop with the first code or file of the person. The
+ * address stays, because a new one builds the page again and loses a typed code.
+ */
 async function ensureBooking(code?: string): Promise<string> {
   if (currentBooking.value) return currentBooking.value.id
   const stop = stopToBook.value
@@ -115,11 +128,6 @@ async function ensureBooking(code?: string): Promise<string> {
     },
     [stop.id],
   )
-  await router.replace({
-    name: 'booking-detail',
-    params: { slug: slug.value, bookingId: created.id },
-    query: { from: 'today' },
-  })
   return created.id
 }
 
@@ -147,7 +155,9 @@ async function handleSave(
   payload: BookingWriteInput,
   linkedIds: string[],
 ): Promise<void> {
-  if (bookingId.value === 'new') {
+  if (!currentBooking.value) {
+    // Another window can delete the booking while the form is open.
+    if (bookingId.value !== 'new') return
     const created = await bookingStore.createBooking(payload, linkedIds)
     editing.value = false
     await router.replace({
@@ -157,7 +167,6 @@ async function handleSave(
     return
   }
 
-  if (!currentBooking.value) return
   const updated: PersistedBooking = {
     ...currentBooking.value,
     ...payload,

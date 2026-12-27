@@ -52,7 +52,11 @@ const bookingPage = () => ({
         {{ result === 'copied' ? 'Copied' : 'Copy' }}
       </button>
     </template>
-    <RouterLink v-else class="today-link" :to="bookingPage()">
+    <RouterLink
+      v-else
+      class="today-link today-booking__add"
+      :to="bookingPage()"
+    >
       {{
         booking.hasFile
           ? 'Booked. Open the ticket.'
