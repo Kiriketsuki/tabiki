@@ -310,7 +310,7 @@ onUnmounted(() => {
   gap: 4px;
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-stamp);
-  border: none;
+  border: 1px solid transparent;
   font-family: var(--font-body);
   font-size: var(--text-xs);
   font-weight: 600;

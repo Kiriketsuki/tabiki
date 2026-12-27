@@ -407,7 +407,7 @@ const guidedPlanningOptions = [
   gap: var(--space-2);
   min-height: 44px;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-ink-dim);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-stamp);
   background: var(--color-surface);
   color: var(--color-ink);
