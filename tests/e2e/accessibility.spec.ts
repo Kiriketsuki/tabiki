@@ -51,7 +51,9 @@ const SCREENS: [string, (page: Page) => Promise<unknown>][] = [
     async (page) => {
       await page.goto(TRIP + '?sheet=bookings')
       await page.locator('.bookings-tab__row').first().click()
-      await page.getByRole('heading', { level: 1 }).waitFor()
+      // The trip page has a first heading too, so wait for the address.
+      await page.waitForURL(/\/bookings\/[^/?]+$/)
+      await page.getByRole('button', { name: 'Edit' }).first().waitFor()
     },
   ],
   ['today', (page) => page.goto(TRIP + '/today')],
