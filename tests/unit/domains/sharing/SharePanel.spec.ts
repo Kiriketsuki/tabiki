@@ -145,7 +145,10 @@ describe('SharePanel', () => {
     const screen = await openScreen(server)
     screen.store.online = false
     await screen.tap('Publish the trip')
-    expect(screen.wrapper.text()).toContain('did not reach the server yet')
+    expect(screen.wrapper.text()).toContain(
+      'did not confirm your last publish yet',
+    )
+    expect(screen.button('Publish the trip')).toBeDefined()
     expect(screen.wrapper.text()).not.toContain('latest version')
     expect(screen.wrapper.find('.share-link').exists()).toBe(false)
 

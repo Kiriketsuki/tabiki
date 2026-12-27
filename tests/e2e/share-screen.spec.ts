@@ -147,7 +147,9 @@ test('the screen fits a small phone and shows a waiting publish', async ({
     route.abort(),
   )
   await page.getByRole('button', { name: 'Publish the trip' }).click()
-  await expect(page.getByText('did not reach the server yet')).toBeVisible()
+  await expect(
+    page.getByText('did not confirm your last publish yet'),
+  ).toBeVisible()
   expect(server.writes).toBe(0)
 
   const width = await page.evaluate(() => document.body.scrollWidth)

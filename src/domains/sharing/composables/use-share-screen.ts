@@ -22,7 +22,7 @@ export type ShareStatus =
   | 'stopped'
 
 const WAITING =
-  'This publish did not arrive yet. Tabiki keeps it and sends it when the server answers.'
+  'Tabiki keeps this publish on the phone and tries again by itself.'
 const UNEXPECTED = 'Tabiki could not do this. Try again.'
 
 const messageOf = (error: unknown): string =>

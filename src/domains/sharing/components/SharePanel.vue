@@ -79,7 +79,7 @@ const statusText = computed(() => {
     case 'changed':
       return `${published} Not published yet: your changes since then.`
     case 'waiting':
-      return `${published} Your last publish did not reach the server yet.`.trim()
+      return `${published} The server did not confirm your last publish yet.`.trim()
     case 'stopping':
       return 'Not stopped yet. The group can still open the trip. Tabiki tries again by itself when the phone has a signal.'
     default:
@@ -199,9 +199,9 @@ onMounted(load)
       {{
         busy
           ? 'Please wait…'
-          : status === 'not-shared'
-            ? 'Publish the trip'
-            : 'Publish changes'
+          : share?.published
+            ? 'Publish changes'
+            : 'Publish the trip'
       }}
     </button>
 
