@@ -59,13 +59,21 @@ async function settled(wrapper: VueWrapper): Promise<void> {
 }
 
 describe('SharePanel', () => {
+  const saved = new Map<string, string>()
   let server: ShareServer
   beforeEach(() => {
     server = new ShareServer()
-    localStorage.clear()
+    saved.clear()
+    // The Node on GitHub has its own localStorage, which hides the one of jsdom.
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => saved.get(key) ?? null,
+      setItem: (key: string, value: string) => saved.set(key, value),
+      removeItem: (key: string) => saved.delete(key),
+    })
   })
   afterEach(() => {
     wrappers.splice(0).forEach((wrapper) => wrapper.unmount())
+    vi.unstubAllGlobals()
   })
 
   it('asks for the sign-in once and then gives a link', async () => {
@@ -86,7 +94,8 @@ describe('SharePanel', () => {
   it('never keeps the password', async () => {
     const screen = await openScreen(server)
     await screen.signIn()
-    expect(JSON.stringify({ ...localStorage })).not.toContain('made-up')
+    expect(saved.size).toBe(1)
+    expect([...saved.values()].join()).not.toContain('made-up')
   })
 
   it('has each switch off, and a switch makes a change to publish', async () => {
