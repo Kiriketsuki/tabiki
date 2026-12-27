@@ -1,13 +1,12 @@
 // src/lib/trkip-format/ids/generate-id.ts
-import { customAlphabet } from 'nanoid'
+import { customRandom } from 'nanoid'
 
 const NANOID_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789'
 
-const nanoid = customAlphabet(NANOID_ALPHABET, 4)
-
-export function generateNanoid(length = 12): string {
-  return customAlphabet(NANOID_ALPHABET, length)()
-}
+// Nano ID rejects out-of-range values so each character is equally likely.
+export const generateNanoid = customRandom(NANOID_ALPHABET, 12, (size) =>
+  crypto.getRandomValues(new Uint8Array(size)),
+)
 
 /**
  * Convert a string to a URL-safe ASCII slug.
@@ -48,15 +47,8 @@ export function generateTripSlug(name: string): string {
   return slugify(name, 50) || 'trip'
 }
 
-/**
- * Generate a format-conformant item ID from a human-readable name.
- *
- * Produces `{slug}-{nanoid(4)}` where the slug is ASCII-only (see
- * {@link slugify}). Non-ASCII names fall back to `"item"`. The 4-char suffix
- * uses `nanoid` (CSPRNG-backed) for collision avoidance — callers needing
- * deterministic IDs should use {@link slugify} with their own suffix.
- */
+/** New items get 12 random characters. Imports retain their original IDs. */
 export function generateItemId(name: string): string {
   const slug = slugify(name, 36) || 'item'
-  return `${slug}-${nanoid()}`
+  return `${slug}-${generateNanoid()}`
 }
