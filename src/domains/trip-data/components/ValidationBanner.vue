@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import type { ValidationIssue } from '@/lib/trkip-format'
 
 interface Props {
@@ -9,7 +9,14 @@ interface Props {
 }
 
 const props = defineProps<Props>()
-const expanded = ref(false)
+// Something to correct stops the import, so its reasons are open from the start.
+const expanded = ref(props.errors.length > 0)
+watch(
+  () => props.errors.length > 0,
+  (hasErrors) => {
+    if (hasErrors) expanded.value = true
+  },
+)
 
 const state = computed<'success' | 'warning' | 'error'>(() => {
   if (props.errors.length > 0) return 'error'
@@ -42,6 +49,7 @@ function severityIcon(severity: ValidationIssue['severity']): string {
 
 <template>
   <div
+    :role="state === 'error' ? 'alert' : undefined"
     :class="[
       'rounded-[var(--radius-paper)] border transition-colors',
       state === 'success' &&
@@ -84,6 +92,15 @@ function severityIcon(severity: ValidationIssue['severity']): string {
         {{ expanded ? 'Hide' : 'Show' }}
       </span>
     </component>
+
+    <p
+      v-if="state === 'error'"
+      class="px-[var(--space-3)] pb-[var(--space-2)] text-[length:var(--text-sm)] text-[var(--color-ink)]"
+      :style="{ fontFamily: 'var(--font-body)' }"
+    >
+      Tabiki cannot import this trip yet. Correct your files, tap Back and add
+      them again.
+    </p>
 
     <!-- Issue list (expanded) -->
     <ul
