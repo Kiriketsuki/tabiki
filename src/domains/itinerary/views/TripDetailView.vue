@@ -35,6 +35,7 @@ import { useTripViewportStore } from '@/domains/itinerary/stores/trip-viewport-s
 import { useRouteLayerStore } from '@/domains/route/stores/route-layer-store'
 import { usePinDropStore } from '@/domains/map/stores/use-pin-drop-store'
 import { usePinStore } from '@/domains/map/stores/use-pin-store'
+import type { MapCorner } from '@/domains/map/stores/use-map-core'
 import TripMapSurface from '@/domains/map/components/TripMapSurface.vue'
 import UnscheduledChip from '../components/UnscheduledChip.vue'
 import SheetPlanTab from '../components/SheetPlanTab.vue'
@@ -242,6 +243,14 @@ const refitSheet = () => {
       (sheetRestingPx.value * nextHeight) / measuredViewHeight,
     )
   }
+  if (sheetBeforeCard && sheetBeforeCard.bucket !== 'peek') {
+    sheetBeforeCard = {
+      ...sheetBeforeCard,
+      heightPx: Math.round(
+        (sheetBeforeCard.heightPx * nextHeight) / measuredViewHeight,
+      ),
+    }
+  }
   measuredViewHeight = nextHeight
 }
 
@@ -258,8 +267,58 @@ onMounted(() => {
 
 onUnmounted(() => rootResizeObserver?.disconnect())
 
+// ------- map cards -------
+
+const bannerRef = ref<HTMLElement | null>(null)
+const bannerCorner = ref<MapCorner | null>(null)
+
+// A long trip name wraps, so the banner has no fixed height.
+watch(bannerRef, (banner, _previous, onCleanup) => {
+  if (!banner) return
+  const measure = () => {
+    bannerCorner.value = {
+      rightPx: banner.offsetLeft + banner.offsetWidth,
+      bottomPx: banner.offsetTop + banner.offsetHeight,
+    }
+  }
+  measure()
+  if (typeof ResizeObserver === 'undefined') return
+  const observer = new ResizeObserver(measure)
+  observer.observe(banner)
+  onCleanup(() => observer.disconnect())
+})
+
+const mapSurfaceRef = ref<{ closeCards?: () => void } | null>(null)
+const isMapCardOpen = ref(false)
+let sheetBeforeCard: { bucket: SheetDetent; heightPx: number } | null = null
+
+// A map card needs the space, so the sheet waits at its smallest height. The
+// stored preference stays, because the person did not choose this height.
+const handleCardOpenChange = (isOpen: boolean) => {
+  isMapCardOpen.value = isOpen
+  if (isOpen && !sheetBeforeCard) {
+    sheetBeforeCard = {
+      bucket: sheetBucket.value,
+      heightPx: sheetRestingPx.value,
+    }
+    sheetBucket.value = 'peek'
+    sheetRestingPx.value = sheetHeightForBucket('peek', viewportHeight())
+  } else if (!isOpen && sheetBeforeCard) {
+    sheetBucket.value = sheetBeforeCard.bucket
+    sheetRestingPx.value = sheetBeforeCard.heightPx
+    sheetBeforeCard = null
+  }
+}
+
+// A person who moves the sheet wants that height, not the one from before.
+const keepChosenSheetHeight = () => {
+  sheetBeforeCard = null
+  if (sheetBucket.value !== 'peek') mapSurfaceRef.value?.closeCards?.()
+}
+
 const setSheetBucket = (next: SheetDetent) => {
   persistSheetBucket(next)
+  keepChosenSheetHeight()
   sheetRestingPx.value = sheetHeightForBucket(next, viewportHeight())
 }
 
@@ -316,6 +375,7 @@ const onHandlePointerUp = (event?: PointerEvent) => {
     const releasedHeight = dragCurrentPx.value
     sheetRestingPx.value = releasedHeight
     persistSheetBucket(sheetBucketForHeight(releasedHeight, viewportHeight()))
+    keepChosenSheetHeight()
   }
   dragStartY.value = null
   dragCurrentPx.value = null
@@ -752,17 +812,20 @@ const handleEditSubmit = async (payload: {
     <!-- Full-viewport map -->
     <TripMapSurface
       v-if="context.isLoaded && context.trip"
+      ref="mapSurfaceRef"
       class="trip-detail__map"
       :trip-id="context.trip.id"
       :trip-name="context.trip.name"
       :destinations="context.destinations"
       :trip-end-date="context.trip.end_date"
       :sheet-height-px="sheetHeightPx"
+      :covered-corner="bannerCorner"
       :guided-drop-enabled="guidedDropEnabled"
       :show-first-run-overlay="showFirstRunOverlay"
       :pin-drop-active="pinDrop.active"
       @pin-drop-destination="handlePinDropDestination"
       @cancel-pin-drop="pinDrop.deactivate()"
+      @card-open-change="handleCardOpenChange"
     />
     <div
       v-else-if="context.loading"
@@ -817,6 +880,7 @@ const handleEditSubmit = async (payload: {
     <!-- Parchment banner (top-left overlay) -->
     <header
       v-if="context.trip"
+      ref="bannerRef"
       class="trip-detail__banner trip-detail__banner--tappable"
       :aria-label="`Trip ${tripTitle} — tap to edit`"
       tabindex="0"
@@ -833,7 +897,7 @@ const handleEditSubmit = async (payload: {
     </header>
 
     <div
-      v-if="unscheduledPins.length > 0"
+      v-if="unscheduledPins.length > 0 && !isMapCardOpen"
       class="trip-detail__unscheduled-chip"
       :style="{ bottom: `${sheetHeightPx + 16 + dayFilterSpacePx}px` }"
     >
