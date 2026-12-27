@@ -159,6 +159,19 @@ test('the planner publishes, gets a link, publishes a change and stops', async (
   const [stopped] = server.documents.values()
   expect(stopped.state.stringValue).toBe('stopped')
   expect(stopped.body).toBeUndefined()
+
+  // A new link is a second document. The old one stays as it is.
+  await page.getByRole('button', { name: 'Make a new link' }).tap()
+  await expect(page.getByText('Only you can see this trip.')).toBeVisible()
+  // The notes are on, and the new link can go to other people. The app asks again.
+  await page.getByRole('checkbox', { name: /Share these lines/ }).check()
+  await page.getByRole('button', { name: 'Publish the trip' }).tap()
+  await expect(page.getByText('The trip has no changes')).toBeVisible()
+  expect(await link(page)).not.toBe(first)
+  const states = [...server.documents.values()].map(
+    ({ state }) => state.stringValue,
+  )
+  expect(states).toEqual(['stopped', 'live'])
 })
 
 test('two windows send only what the last act allows', async ({ page }) => {

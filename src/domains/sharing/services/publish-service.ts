@@ -74,7 +74,7 @@ const newShare = (tripId: string): PlannedShare => ({
   stop: null,
 })
 
-/** The old link is closed, or nobody ever sent a byte of it. */
+/** Only for a link that is closed, or that never had a byte on its way. */
 const withNewLink = ({
   tripId,
   ticket,
@@ -218,6 +218,18 @@ export class PublishService {
       } as const
       return { save, result: ticketOf(save) }
     })
+  }
+
+  /**
+   * Gives a stopped trip a new link, which waits for a tap on publish. Before the server
+   * confirms the stop, the old link is open, and a new one would hide that.
+   */
+  async newLink(tripId: string): Promise<void> {
+    await this.#act(tripId, (row) =>
+      row?.stop === 'done'
+        ? { save: withNewLink(nextTicket(row)), result: null }
+        : { result: null },
+    )
   }
 
   /** The planner keeps the version of another phone, or drops work of another planner. */
