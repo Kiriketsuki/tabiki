@@ -176,8 +176,6 @@ export class AndroidPhone implements Phone {
   async #downloads(): Promise<string> {
     this.picture('backup-question')
     await this.#tapOnScreen(/^Download$/)
-    // The first download asks for the right to send notices.
-    await this.#tapOnScreen(/^Don.t allow$/)
     for (let turn = 0; turn < 10; turn++) {
       const files = shell('adb', 'shell', 'ls', '-s', '/sdcard/Download')
       if (files.includes('.zip')) return files.toString().trim()
@@ -187,6 +185,8 @@ export class AndroidPhone implements Phone {
   }
 
   async showMenu(): Promise<Facts> {
+    // After the first download, Android asks if Firefox can send notices.
+    await this.#tapOnScreen(/^Don.t allow$/i)
     const isOpen = await this.#tapOnScreen(/^(Menu|More options)/)
     if (!isOpen) throw new Error(`No menu button: ${this.#textsOnScreen()}`)
     this.picture('menu-1')

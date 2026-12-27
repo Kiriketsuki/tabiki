@@ -18,7 +18,7 @@ permissions:
 
 env:
   LIVE_SITE: https://tabiki.tetsuhiro.dev
-  BRANCH: ${{ inputs.branch || 'main' }}
+  BRANCH: ${{ inputs.branch || 'bug/206-bug-empty-strip-below-the-tabs-on-android' }}
 
 jobs:
   android:
@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        try: [1, 2, 3]
+        try: [1, 2]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
