@@ -350,7 +350,7 @@ export function useMarkerLayer(options: MarkerLayerOptions) {
       },
     })
 
-    const saved = !!map.getSource('overview')
+    const local = !!map.getLayer('paper') || !!map.getSource('overview')
     map.addLayer({
       id: clusterCountLayerId,
       type: 'symbol',
@@ -358,7 +358,7 @@ export function useMarkerLayer(options: MarkerLayerOptions) {
       filter: ['has', 'point_count'],
       layout: {
         'text-field': '{point_count_abbreviated}',
-        'text-font': saved ? [MAP_FONT, 'sans-serif'] : [ONLINE_MAP_FONT],
+        'text-font': local ? [MAP_FONT, 'sans-serif'] : [ONLINE_MAP_FONT],
         'text-size': 12,
       },
       paint: {
@@ -396,7 +396,7 @@ export function useMarkerLayer(options: MarkerLayerOptions) {
       },
     })
 
-    if (saved)
+    if (local)
       map.addLayer({
         id: labelId,
         type: 'symbol',

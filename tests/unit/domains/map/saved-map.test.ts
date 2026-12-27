@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, it, expect, vi } from 'vitest'
 import { selectArea } from '@/domains/map/services/saved-area'
-import { saveMap, restoreMap, readTile } from '@/domains/map/services/saved-map'
+import {
+  saveMap,
+  restoreMap,
+  readTile,
+  removeMap,
+} from '@/domains/map/services/saved-map'
 
 const area = selectArea([], [{ lat: 38.7742, lng: -9.1342 }])
 const version = '20261220_080001_pt'
@@ -33,6 +38,7 @@ beforeEach(() => {
     setItem: (key: string, value: string) => {
       values.set(key, value)
     },
+    removeItem: (key: string) => values.delete(key),
     key: (index: number) => [...values.keys()][index] ?? null,
   })
   vi.clearAllMocks()
@@ -200,4 +206,25 @@ it('rejects a partial cache before the switch', async () => {
   )
   expect([...stores.keys()]).toEqual([old.cache])
   expect(await restoreMap(trip)).toEqual(old)
+})
+
+it('removes only the confirmed copy and never its replacement', async () => {
+  const first = await saveMap(trip, area, { request })
+  const other = await saveMap('other', area, { request })
+  const replacement = await saveMap(trip, area, { request })
+  await removeMap(first)
+  expect(await restoreMap(trip)).toEqual(replacement)
+  await removeMap(replacement)
+  expect(await restoreMap(trip)).toBeNull()
+  expect(stores.has(replacement.cache)).toBe(false)
+  expect(await restoreMap('other')).toEqual(other)
+})
+
+it('checks the saved bytes as well as the headers before claiming flight readiness', async () => {
+  const copy = await saveMap(trip, area, { request })
+  const entries = stores.get(copy.cache)!
+  const key = [...entries.keys()][0]
+  entries.set(key, new Response('x', { headers: { 'Content-Length': '3' } }))
+  expect(await restoreMap(trip)).toEqual(copy)
+  expect(await restoreMap(trip, 'bodies')).toBeNull()
 })
