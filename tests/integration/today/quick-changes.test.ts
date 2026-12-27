@@ -115,6 +115,18 @@ describe('a quick change', () => {
     },
   )
 
+  it('explains a full phone when the Undo copy fails and keeps the plan', async () => {
+    const before = plan()
+    phone.sql.exec(`CREATE TRIGGER full BEFORE INSERT ON plan_snapshots
+      WHEN NEW.kind = 'undo'
+      BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END`)
+    await expect(changes().save(tramLater)).rejects.toThrow(
+      'This phone is full',
+    )
+    expect(plan()).toEqual(before)
+    expect(snapshots()).toEqual([])
+  })
+
   it('keeps the old undo record when a later change fails', async () => {
     const before = plan()
     await changes().save(tramLater)

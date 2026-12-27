@@ -1,4 +1,5 @@
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { storageAdvice } from '@/shared/db/storage-full'
 import type { FullTrip } from '@/domains/trip/models/persisted'
 import {
   isFromOther,
@@ -40,7 +41,9 @@ const NEW_LINES =
 const UNEXPECTED = 'Tabiki could not do this. Try again.'
 
 const messageOf = (error: unknown): string =>
-  error instanceof ShareStoreError ? error.message : UNEXPECTED
+  error instanceof ShareStoreError
+    ? error.message
+    : (storageAdvice(error) ?? UNEXPECTED)
 
 function problemOf(result: PublishResult, isStop: boolean): string {
   switch (result.kind) {

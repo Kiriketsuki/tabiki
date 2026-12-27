@@ -45,6 +45,7 @@ import {
   findDuplicateIds,
 } from '@/domains/trip-data/validators/duplicate-ids'
 import { findBudgetConflict } from '@/domains/trip-data/validators/budget-currency'
+import { numberByDate } from '@/domains/itinerary/services/plan-days'
 import { pinDate } from '@/domains/trip-data/mappers/pin-day'
 import {
   dayToRow,
@@ -195,11 +196,10 @@ function tagStatements({ incoming }: TripUpdate): SqlStatement[] {
   ]
 }
 
-function dayStatements({
-  existing,
-  days,
-  removedDayIds,
-}: TripUpdate): SqlStatement[] {
+function dayStatements(
+  { existing, days, removedDayIds }: TripUpdate,
+  renumbered: readonly PersistedDay[],
+): SqlStatement[] {
   const oldDayIds = idsOf(existing.days)
   const updatedIds = days
     .filter((change) => change.write === 'update')
@@ -216,9 +216,17 @@ function dayStatements({
   return [
     // A trip can hold each day number once. Two days can swap their numbers, so
     // the days that change give up their number first.
-    ...[...updatedIds, ...removedDayIds].map((id) => ({
+    ...[
+      ...updatedIds,
+      ...removedDayIds,
+      ...renumbered.map((day) => day.id),
+    ].map((id) => ({
       sql: 'UPDATE days SET day_number = -day_number WHERE id = ?',
       params: [id],
+    })),
+    ...renumbered.map((day) => ({
+      sql: 'UPDATE days SET day_number = ? WHERE id = ?',
+      params: [day.day_number, day.id],
     })),
     ...days
       .filter((change) => change.write !== 'keep')
@@ -464,11 +472,51 @@ function mergeDays({ existing, days }: TripUpdate): DayChange[] {
   }))
 }
 
+/**
+ * Numbers all days of the trip by date. The two sides of a merge can have other
+ * start dates, so their numbers do not fit together. "renumbered" holds the days
+ * that the update does not write in another way.
+ */
+function numberDays({ existing, days, removedDayIds }: TripUpdate): {
+  days: DayChange[]
+  renumbered: PersistedDay[]
+} {
+  const changedIds = new Set(days.map((change) => change.day.id))
+  const others = existing.days.filter(
+    (day) => !changedIds.has(day.id) && !removedDayIds.includes(day.id),
+  )
+  const numbers = new Map(
+    numberByDate([...others, ...days.map((change) => change.day)]).map(
+      (day): [string, number] => [day.id, day.day_number],
+    ),
+  )
+  const withNumber = (day: PersistedDay): PersistedDay => ({
+    ...day,
+    day_number: numbers.get(day.id) ?? day.day_number,
+  })
+  const hasNewNumber = (day: PersistedDay): boolean =>
+    numbers.get(day.id) !== day.day_number
+  const isOnlyKept = (change: DayChange): boolean => change.write === 'keep'
+  return {
+    days: days.map((change) => ({ ...change, day: withNumber(change.day) })),
+    renumbered: [
+      ...others,
+      ...days.filter(isOnlyKept).map((change) => change.day),
+    ]
+      .filter(hasNewNumber)
+      .map(withNumber),
+  }
+}
+
 export function buildTripUpdate(source: TripUpdate): TripUpdateResult {
   const [duplicate] = findDuplicateIds(source.incoming)
   if (duplicate) throw new Error(describeDuplicate(duplicate))
 
-  const change = { ...source, days: mergeDays(source) }
+  const { days, renumbered } = numberDays({
+    ...source,
+    days: mergeDays(source),
+  })
+  const change = { ...source, days }
   const trip = mergeTrip(change)
   return {
     trip,
@@ -476,7 +524,7 @@ export function buildTripUpdate(source: TripUpdate): TripUpdateResult {
       update('trips', tripToRow(trip)),
       ...destinationStatements(change),
       ...tagStatements(change),
-      ...dayStatements(change),
+      ...dayStatements(change, renumbered),
       ...routeStatements(change),
       ...bookingStatements(change),
       ...pinStatements(change),

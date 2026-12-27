@@ -63,7 +63,7 @@ export function useImportFlow() {
       ...result.validation,
       warnings: [
         ...warnings,
-        ...validateForImport(result.data).warnings.filter(
+        ...validateForImport(result.data, { isNewTrip: true }).warnings.filter(
           (warning) => !known.has(warning.code),
         ),
       ],

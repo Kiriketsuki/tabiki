@@ -1,3 +1,4 @@
+import { saveError } from '@/shared/db/storage-full'
 import { ref, hasInjectionContext, inject } from 'vue'
 import type { Ref } from 'vue'
 import { defineStore } from 'pinia'
@@ -90,8 +91,7 @@ export function createBudgetStore(
       summary.value = await svc.computeSummary(input.tripId)
       return created
     } catch (reason) {
-      error.value =
-        reason instanceof Error ? reason.message : 'Failed to create plan'
+      error.value = saveError(reason, 'Failed to create plan')
       throw reason
     } finally {
       loading.value = false
@@ -114,8 +114,7 @@ export function createBudgetStore(
         summary.value = await svc.computeSummary(plan.value.trip_id)
       }
     } catch (reason) {
-      error.value =
-        reason instanceof Error ? reason.message : 'Failed to update allocation'
+      error.value = saveError(reason, 'Failed to update allocation')
       throw reason
     } finally {
       loading.value = false
@@ -134,10 +133,7 @@ export function createBudgetStore(
         summary.value = await svc.computeSummary(plan.value.trip_id)
       }
     } catch (reason) {
-      error.value =
-        reason instanceof Error
-          ? reason.message
-          : 'Failed to set booking override'
+      error.value = saveError(reason, 'Failed to set booking override')
       throw reason
     } finally {
       loading.value = false
@@ -154,8 +150,7 @@ export function createBudgetStore(
       categories.value = []
       summary.value = null
     } catch (reason) {
-      error.value =
-        reason instanceof Error ? reason.message : 'Failed to delete plan'
+      error.value = saveError(reason, 'Failed to delete plan')
       throw reason
     } finally {
       loading.value = false
@@ -172,8 +167,7 @@ export function createBudgetStore(
         summary.value = await svc.computeSummary(plan.value.trip_id)
       }
     } catch (reason) {
-      error.value =
-        reason instanceof Error ? reason.message : 'Failed to refresh rates'
+      error.value = saveError(reason, 'Failed to refresh rates')
       throw reason
     } finally {
       loading.value = false

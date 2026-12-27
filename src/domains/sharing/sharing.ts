@@ -1,4 +1,5 @@
 import { markRaw, type InjectionKey } from 'vue'
+import { storageAdvice } from '@/shared/db/storage-full'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { ShareRepository } from './repositories/ShareRepository'
 import { FirebaseShareStore } from './services/firebase-share-store'
@@ -57,6 +58,7 @@ const RETRY_MS = 60_000
 export function keepSending({ publisher }: Sharing): void {
   const send = () => {
     publisher.resumeAll().catch((error: unknown) => {
+      storageAdvice(error)
       console.error('Tabiki could not send a waiting publish or stop', error)
     })
   }

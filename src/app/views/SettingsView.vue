@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { storageAdvice } from '@/shared/db/storage-full'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { inject, ref, shallowRef, onBeforeUnmount } from 'vue'
 import RestoreDialog from '@/domains/trip-data/components/RestoreDialog.vue'
@@ -11,6 +12,7 @@ import {
   lastBackup,
   saveBackup,
 } from '@/domains/trip-data/adapters/backup-file'
+import { SHARING_KEY, sharingFor } from '@/domains/sharing/sharing'
 import { useThemeStore } from '@/shared/theme/useThemeStore'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
 import AmbientContour from '@/shared/ui/AmbientContour.vue'
@@ -23,6 +25,7 @@ const theme = useThemeStore()
 const prefs = usePreferencesStore()
 const wiping = ref(false)
 const db = inject(DB_KEY, null)
+const givenSharing = inject(SHARING_KEY, null)
 const picker = ref<HTMLInputElement>()
 const busy = ref<'save' | 'restore' | null>(null)
 const last = ref(lastBackup())
@@ -52,9 +55,10 @@ async function backUp() {
           : 'You cancelled the backup.'
   } catch (reason) {
     error.value =
-      reason instanceof BackupError
+      storageAdvice(reason) ??
+      (reason instanceof BackupError
         ? reason.message
-        : 'Tabiki could not save a complete backup. Check your attachments and free space, then try again.'
+        : 'Tabiki could not save a complete backup. Check your attachments and free space, then try again.')
   } finally {
     busy.value = null
   }
@@ -111,19 +115,55 @@ async function restore() {
           : 'Tabiki restored no trips.'
   } catch (reason) {
     error.value =
-      reason instanceof BackupError
+      storageAdvice(reason) ??
+      (reason instanceof BackupError
         ? reason.message
-        : 'Tabiki could not restore the backup. Check the ZIP file and free space, then try again.'
+        : 'Tabiki could not restore the backup. Check the ZIP file and free space, then try again.')
   } finally {
     if (picker.value) picker.value.value = ''
     busy.value = null
   }
 }
 
+/** Stops each link, and returns the names of the trips whose link stays open. */
+async function findOpenLinks(): Promise<readonly string[]> {
+  const sharing = givenSharing ?? (db ? sharingFor(db) : null)
+  if (!db || !sharing) return []
+  const open = await sharing.publisher.stopAll()
+  const rows = await db.execute('SELECT id, name FROM trips')
+  const names = new Map(rows.map(({ id, name }) => [id, String(name)]))
+  return open.map((id) => names.get(id) ?? 'a deleted trip')
+}
+
+/** After the wipe, nobody can stop a link. Returns false when the person waits. */
+async function stopLinks(): Promise<boolean> {
+  let open: readonly string[]
+  try {
+    open = await findOpenLinks()
+  } catch (reason) {
+    // A wipe must also work for a damaged database.
+    console.error('Tabiki could not stop the links before a wipe', reason)
+    return confirm(
+      'Tabiki could not read your shared links. If you shared a trip, your group can still open it after the wipe, and nobody can stop it. Wipe now?',
+    )
+  }
+  if (open.length === 0) return true
+  const list = open.join(', ')
+  return confirm(
+    `Tabiki could not stop the link of: ${list}. Your group can still open it, and after the wipe nobody can stop it. To stop it first, tap Cancel, check the signal and your sign-in, and try again. Wipe now?`,
+  )
+}
+
 async function wipeDatabase(): Promise<void> {
-  if (!confirm('This will delete ALL trips and data. Are you sure?')) return
+  const question =
+    'This will delete ALL trips and data, and stop each link that you shared. Are you sure?'
+  if (!confirm(question)) return
   wiping.value = true
   try {
+    if (!(await stopLinks())) {
+      wiping.value = false
+      return
+    }
     const dbs = await indexedDB.databases()
     for (const db of dbs) {
       if (db.name) indexedDB.deleteDatabase(db.name)
@@ -304,7 +344,9 @@ const guidedPlanningOptions = [
       >
         {{ wiping ? 'Wiping…' : 'Wipe Database' }}
       </button>
-      <p class="settings__hint">Deletes all local data and reloads the app.</p>
+      <p class="settings__hint">
+        Stops your shared links, deletes all local data and reloads the app.
+      </p>
     </section>
   </div>
 </template>

@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { build } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { tile } from './road-tile'
+import { DARK_MAP } from '@/domains/map/services/map-theme'
 
 test('draws saved tiles offline and loads only missing detail online', async ({
   page,
@@ -64,6 +65,16 @@ test('draws saved tiles offline and loads only missing detail online', async ({
     page.evaluate<
       Awaited<ReturnType<typeof import('./saved-map-fixture').view>>
     >(`fixture.view(${lng},${lat},${zoom})`)
+  const water = () =>
+    page.evaluate("fixture.paint('detail-water', 'fill-color')")
+  const lightWater = await water()
+  await page.evaluate("fixture.theme('dark')")
+  await expect.poll(water).toBe(DARK_MAP.water)
+  expect(
+    await page.evaluate("fixture.paint('overview-place', 'text-color')"),
+  ).toBe(DARK_MAP.label)
+  await page.evaluate("fixture.theme('light')")
+  await expect.poll(water).toBe(lightWater)
   const street = await view(-9.151611, 38.71123, 14)
   expect(street.fonts).toContain('Tabiki Sans')
   expect(street.names).toContain('Calçada do Duque')

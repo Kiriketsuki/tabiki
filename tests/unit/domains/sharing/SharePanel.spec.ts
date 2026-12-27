@@ -312,6 +312,51 @@ describe('SharePanel', () => {
     )
   })
 
+  describe('with a second window', () => {
+    const codesAreOn = ({ wrapper }: Awaited<ReturnType<typeof openScreen>>) =>
+      wrapper.find('[role=switch]').attributes('aria-checked')
+
+    it('publishes what this screen shows', async () => {
+      plannerSessions.save(SESSION)
+      const phone = await sampleDevice()
+      const screen = await openScreen(server, phone)
+      const other = await openScreen(server, phone)
+      await other.turnOn('Booking codes')
+      expect(codesAreOn(screen)).toBe('false')
+      await screen.tap('Publish the trip')
+      const { switches } = (await screen.sharing.publisher.find(TRIP))!
+      expect(switches.bookingCodes).toBe(false)
+    })
+
+    it('reads the switches again when the person comes back', async () => {
+      plannerSessions.save(SESSION)
+      const phone = await sampleDevice()
+      const screen = await openScreen(server, phone)
+      const other = await openScreen(server, phone)
+      await other.turnOn('Booking codes')
+      window.dispatchEvent(new Event('focus'))
+      await vi.waitFor(() => expect(codesAreOn(screen)).toBe('true'))
+    })
+  })
+
+  it('signs out, and then sends nothing that waited', async () => {
+    plannerSessions.save(SESSION)
+    const screen = await openScreen(server)
+    expect(screen.wrapper.text()).toContain(
+      'You signed in as planner@example.com.',
+    )
+    screen.store.online = false
+    await screen.tap('Publish the trip')
+    await screen.tap('Sign out')
+    expect(plannerSessions.load()).toBeNull()
+    expect(screen.wrapper.text()).toContain('Only you can see this trip.')
+
+    screen.store.online = true
+    await screen.signIn()
+    await screen.sharing.publisher.resumeAll()
+    expect(server.writes).toHaveLength(0)
+  })
+
   it('tries again with the signal and each minute', async () => {
     plannerSessions.save(SESSION)
     vi.useFakeTimers()

@@ -8,6 +8,7 @@ import {
   type MapCorner,
   type MapViewportState,
 } from '@/domains/map/stores/use-map-core'
+import { followTheme } from '@/domains/map/services/map-theme'
 import { restoreMap, type SavedMap } from '@/domains/map/services/saved-map'
 import { loadMapFont, savedStyle } from '@/domains/map/services/saved-style'
 
@@ -48,11 +49,14 @@ let resizeObserver: ResizeObserver | null = null
 let local: ReturnType<typeof savedStyle> | undefined
 let generation = 0
 let showingPaper = false
+let stopTheme: (() => void) | undefined
 
 function releaseMap() {
   generation++
   showingPaper = false
   mapCore.detachMap()
+  stopTheme?.()
+  stopTheme = undefined
   mapInstance?.remove()
   mapInstance = null
   local?.dispose()
@@ -144,6 +148,9 @@ async function mountMap(
       pitch: viewport?.pitch ?? 0,
       attributionControl: local ? { compact: false } : false,
     })
+
+    // Before the first tile shows, so that a dark map never starts light.
+    stopTheme = followTheme(mapInstance)
 
     mapInstance.on('load', () => {
       if (mount !== generation || !mapInstance) return

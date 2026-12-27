@@ -7,7 +7,18 @@ import {
 } from '@/domains/trip-data/mappers/readable-blocks'
 import { describeDuplicate, findDuplicateIds } from './duplicate-ids'
 
-export function validateForImport(folder: TripFolder): ImportValidation {
+interface ImportTarget {
+  /**
+   * A new trip can hold two days with one date, because older versions made such
+   * trips. A merge matches days by date, so it cannot take them.
+   */
+  readonly isNewTrip?: boolean
+}
+
+export function validateForImport(
+  folder: TripFolder,
+  { isNewTrip = false }: ImportTarget = {},
+): ImportValidation {
   const errors: ValidationIssue[] = []
   const warnings: ValidationIssue[] = []
 
@@ -24,6 +35,15 @@ export function validateForImport(folder: TripFolder): ImportValidation {
   }
 
   for (const date of duplicateDates) {
+    if (isNewTrip) {
+      warnings.push({
+        code: 'DOUBLE_DATE',
+        severity: 'warning',
+        field: 'days',
+        message: `Two days have the date ${date}`,
+      })
+      continue
+    }
     errors.push({
       code: 'DUPLICATE_ID',
       severity: 'error',
