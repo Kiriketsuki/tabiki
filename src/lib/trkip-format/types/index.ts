@@ -19,6 +19,7 @@ export type { Day, Item, ItemType, Location, Cost } from './day'
 export type {
   Booking,
   BookingAttachment,
+  BookingBudget,
   BookingType,
   BookingStatus,
   BookingDetails,

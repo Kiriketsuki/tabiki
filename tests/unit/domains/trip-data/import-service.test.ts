@@ -398,7 +398,9 @@ items: []
       // At least the validation warning about date outside trip range should be present
       expect(result.warnings.length).toBeGreaterThan(0)
       expect(
-        result.warnings.some((w) => w.message.includes('outside trip range')),
+        result.warnings.some((w) =>
+          w.message.includes('before or after the trip'),
+        ),
       ).toBe(true)
     }
   })
@@ -414,7 +416,9 @@ items: []
     expect(result.status).toBe('error')
     if (result.status === 'error') {
       expect(
-        result.errors.some((e) => e.message.includes('could not be loaded')),
+        result.errors.some((e) =>
+          e.message.includes('could not open your saved trip'),
+        ),
       ).toBe(true)
     }
     expect(db.executeBatch).not.toHaveBeenCalled()

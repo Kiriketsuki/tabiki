@@ -84,7 +84,7 @@ function sortedItems(): SidedItem[] {
           style="border-color: var(--color-accent-decorative)"
           aria-hidden="true"
         />
-        <span style="color: var(--color-accent-decorative)">Incoming</span>
+        <span style="color: var(--color-accent-decorative)">From the file</span>
       </span>
     </div>
 

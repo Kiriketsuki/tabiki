@@ -30,7 +30,7 @@ const emit = defineEmits<{
       "
       @click="emit('takeIncoming')"
     >
-      Take incoming
+      Take from the file
     </button>
 
     <button
@@ -46,7 +46,7 @@ const emit = defineEmits<{
       style="font-family: var(--font-body)"
       @click="emit('reset')"
     >
-      Reset
+      Start again
     </button>
 
     <p
@@ -54,8 +54,9 @@ const emit = defineEmits<{
       style="font-family: var(--font-body)"
     >
       These buttons set one day at a time. "Keep yours" leaves your day as it
-      is. "Take incoming" replaces it with the day from the file. "Keep both"
-      adds the stops from the file to yours. "Reset" goes back to your day.
+      is. "Take from the file" replaces it with the day from the file. "Keep
+      both" adds the stops from the file to yours. "Start again" goes back to
+      your day.
     </p>
   </div>
 </template>

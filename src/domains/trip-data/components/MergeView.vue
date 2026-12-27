@@ -94,7 +94,7 @@ function formatDate(date: string): string {
       <button
         class="flex h-11 w-11 items-center justify-center rounded-[var(--radius-stamp)] text-[var(--color-ink-dim)] transition-colors hover:bg-[var(--color-border)] hover:text-[var(--color-ink)] disabled:cursor-not-allowed disabled:opacity-30"
         :disabled="activeDayIndex === 0"
-        aria-label="Previous conflict"
+        aria-label="Day before"
         @click="prevDay"
       >
         <FieldIcon name="back" />
@@ -104,7 +104,7 @@ function formatDate(date: string): string {
         <div
           class="text-[length:var(--text-sm)] font-semibold text-[var(--color-ink)]"
         >
-          Conflict {{ activeDayIndex + 1 }} of {{ conflictCount }}
+          Day {{ activeDayIndex + 1 }} of {{ conflictCount }} to compare
         </div>
         <div
           v-if="activeConflict"
@@ -117,7 +117,7 @@ function formatDate(date: string): string {
       <button
         class="flex h-11 w-11 items-center justify-center rounded-[var(--radius-stamp)] text-[var(--color-ink-dim)] transition-colors hover:bg-[var(--color-border)] hover:text-[var(--color-ink)] disabled:cursor-not-allowed disabled:opacity-30"
         :disabled="activeDayIndex >= conflictCount - 1"
-        aria-label="Next conflict"
+        aria-label="Next day"
         @click="nextDay"
       >
         <FieldIcon name="next" />
@@ -158,7 +158,7 @@ function formatDate(date: string): string {
       class="rounded-[var(--radius-card)] bg-[var(--color-surface)] p-[var(--space-8)] text-center shadow-[var(--shadow-sm)]"
     >
       <div class="text-[length:var(--text-base)] text-[var(--color-ink-dim)]">
-        No conflicts to resolve
+        Both trips are the same
       </div>
     </div>
 
@@ -176,7 +176,7 @@ function formatDate(date: string): string {
         class="rounded-[var(--radius-stamp)] bg-[var(--color-accent-primary)] px-[var(--space-6)] py-[var(--space-3)] text-[length:var(--text-sm)] font-semibold text-on-accent shadow-[var(--shadow-sm)] transition-opacity hover:opacity-90 active:opacity-80"
         @click="handleApply"
       >
-        <FieldIcon name="check" /> Apply Merge
+        <FieldIcon name="check" /> Save this trip
       </button>
     </div>
   </div>

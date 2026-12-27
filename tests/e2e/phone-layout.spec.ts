@@ -122,14 +122,16 @@ for (const viewport of PHONES) {
       emptyPage,
     }) => {
       await emptyPage.goto('/import')
-      for (const name of ['Paste', 'Upload', 'Folder', 'Builder']) {
+      for (const name of ['Text', 'File', 'Folder', 'New']) {
         const tab = emptyPage.getByRole('button', { name, exact: true })
         await expectInsideWidth(emptyPage, tab)
         await expectUncovered(tab)
         await expectTapTarget(tab)
         await tab.tap()
-        if (name === 'Upload') {
-          const picker = emptyPage.getByRole('button', { name: /Choose files/ })
+        if (name === 'File') {
+          const picker = emptyPage.getByRole('button', {
+            name: /Choose a file/,
+          })
           const box = await picker.boundingBox()
           expect(box?.height).toBeGreaterThanOrEqual(300)
         }
@@ -143,24 +145,24 @@ for (const viewport of PHONES) {
       emptyPage,
     }) => {
       await emptyPage.goto('/import')
-      await emptyPage.getByRole('button', { name: 'Builder' }).tap()
-      await emptyPage.getByRole('tab', { name: 'Review' }).tap()
+      await emptyPage.getByRole('button', { name: 'New', exact: true }).tap()
+      await emptyPage.getByRole('tab', { name: 'Check' }).tap()
       for (const step of await emptyPage.getByRole('tab').all()) {
         await expectUncovered(step)
       }
-      await emptyPage.getByRole('button', { name: 'Show .trkip Preview' }).tap()
-      await expect(emptyPage.getByText('Live .trkip Preview')).toBeVisible()
+      await emptyPage.getByRole('button', { name: 'Show the trip file' }).tap()
+      await expect(
+        emptyPage.getByText('Trip file', { exact: true }),
+      ).toBeVisible()
       await expectUncovered(plusButton(emptyPage))
-      await expectUncovered(
-        emptyPage.getByRole('button', { name: 'Hide preview' }),
-      )
+      await expectUncovered(emptyPage.getByLabel('Hide the trip file'))
     })
 
     test('no day in the import preview hides behind the + button', async ({
       emptyPage,
     }) => {
       await emptyPage.goto('/import')
-      await emptyPage.getByRole('button', { name: 'Upload' }).tap()
+      await emptyPage.getByRole('button', { name: 'File', exact: true }).tap()
       await emptyPage.locator('input[type=file]').setInputFiles({
         name: 'portugal-sample.zip',
         mimeType: 'application/zip',
@@ -168,7 +170,7 @@ for (const viewport of PHONES) {
       })
       await emptyPage.getByRole('button', { name: 'Next' }).first().tap()
 
-      const days = emptyPage.getByRole('button', { name: /^Expand / })
+      const days = emptyPage.getByRole('button', { name: /^Open / })
       await expect(days).toHaveCount(7)
       for (const day of await days.all()) await expectUncovered(day)
       await expectUncovered(

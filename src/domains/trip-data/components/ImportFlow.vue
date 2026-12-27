@@ -14,7 +14,10 @@ import PreviewTimeline from './PreviewTimeline.vue'
 import MergeView from './MergeView.vue'
 import { useImportFlow } from '../composables/use-import-flow'
 import { BUDGET_KEPT } from '@/domains/trip-data/validators/budget-currency'
-import { useImportStore } from '@/domains/trip-data/stores/import-store'
+import {
+  IMPORT_FAILED,
+  useImportStore,
+} from '@/domains/trip-data/stores/import-store'
 import {
   DB_KEY,
   FIND_EXISTING_TRIP_KEY,
@@ -31,8 +34,8 @@ const existsBySlug = inject(EXISTS_BY_SLUG_KEY)
 
 const stepLabels = computed<string[]>(() =>
   flow.stepCount.value === 3
-    ? ['Input', 'Preview', 'Merge']
-    : ['Input', 'Preview'],
+    ? ['Choose', 'Check', 'Compare']
+    : ['Choose', 'Check'],
 )
 
 const showBack = computed<boolean>(() => flow.step.value > 1)
@@ -43,7 +46,7 @@ const importErrors = computed<ImportFileError[]>(() => {
   const reasons =
     result?.status === 'error'
       ? result.errors.map((e) => e.message)
-      : [importStore.error ?? 'Import failed']
+      : [importStore.error ?? IMPORT_FAILED]
   return reasons.map((error) => ({ error }))
 })
 
@@ -141,13 +144,13 @@ async function onApplyMerge(choices: Map<string, DayChoice>): Promise<void> {
       {{ notice }}
     </p>
 
-    <!-- Step content with slide transition -->
     <div class="mt-3 relative overflow-hidden">
-      <Transition name="slide" mode="out-in">
+      <!-- Each step gets a new element at once, and only CSS moves it in. So a step
+           never waits for the motion of the step before it. -->
+      <div :key="flow.step.value" class="import-step">
         <!-- Step 1: Input -->
         <InputStep
           v-if="flow.step.value === 1"
-          :key="1"
           @submit="onInputSubmit"
           @change="flow.clearErrors"
         />
@@ -155,7 +158,6 @@ async function onApplyMerge(choices: Map<string, DayChoice>): Promise<void> {
         <!-- Step 2: Preview -->
         <PreviewTimeline
           v-else-if="flow.step.value === 2"
-          :key="2"
           :folder="flow.parsedFolder.value"
           :validation="flow.validationResult.value"
         />
@@ -163,11 +165,10 @@ async function onApplyMerge(choices: Map<string, DayChoice>): Promise<void> {
         <!-- Step 3: Merge (conflict only) -->
         <MergeView
           v-else-if="flow.step.value === 3 && importStore.mergePlan !== null"
-          :key="3"
           :merge-plan="importStore.mergePlan"
           @apply="onApplyMerge"
         />
-      </Transition>
+      </div>
     </div>
 
     <ImportErrors
@@ -242,19 +243,21 @@ async function onApplyMerge(choices: Map<string, DayChoice>): Promise<void> {
   </div>
 </template>
 
-<style>
-.slide-enter-active,
-.slide-leave-active {
-  transition:
-    opacity var(--motion-panel) var(--ease-standard),
-    transform var(--motion-panel) var(--ease-standard);
+<style scoped>
+.import-step {
+  animation: import-step var(--motion-panel) var(--ease-standard);
 }
-.slide-enter-from {
-  opacity: 0;
-  transform: translateX(16px);
+
+@keyframes import-step {
+  from {
+    transform: translateX(16px);
+    opacity: 0;
+  }
 }
-.slide-leave-to {
-  opacity: 0;
-  transform: translateX(-16px);
+
+@media (prefers-reduced-motion: reduce) {
+  .import-step {
+    animation: none;
+  }
 }
 </style>

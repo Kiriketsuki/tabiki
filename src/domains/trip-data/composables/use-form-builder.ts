@@ -52,6 +52,13 @@ export interface FormDay {
   items: FormItem[]
 }
 
+/** The words for the status of a trip. */
+export const TRIP_STAGES: Readonly<Record<string, string>> = {
+  planning: 'Planning',
+  active: 'On the trip',
+  completed: 'Finished',
+}
+
 const WIZARD_STEPS: WizardStep[] = ['trip', 'days', 'items', 'review']
 
 function defaultTripData(): TripFormData {

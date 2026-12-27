@@ -48,7 +48,7 @@ describe('adaptFiles', () => {
       { name: 'trip.trkip.md', content: 'content-b' },
     ]
     expect(() => adaptFiles(files)).toThrow(
-      'Duplicate file after extension normalization',
+      'Two files have the name "trip.trkip".',
     )
   })
 
@@ -88,7 +88,7 @@ describe('adaptFolder', () => {
       ['trip.trkip.md', 'content-b'],
     ])
     expect(() => adaptFolder(input)).toThrow(
-      'Duplicate file after extension normalization',
+      'Two files have the name "trip.trkip".',
     )
   })
 })
