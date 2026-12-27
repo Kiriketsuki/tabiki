@@ -159,7 +159,7 @@ function isBeforeMin(date: Date): boolean {
 
 .month-grid__header {
   display: grid;
-  grid-template-columns: 32px 1fr 32px;
+  grid-template-columns: var(--tap-target) 1fr var(--tap-target);
   align-items: center;
   gap: 8px;
 }
@@ -177,8 +177,8 @@ function isBeforeMin(date: Date): boolean {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: var(--tap-target);
+  height: var(--tap-target);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
@@ -190,7 +190,7 @@ function isBeforeMin(date: Date): boolean {
 .month-grid__days {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
+  gap: 2px;
 }
 
 .month-grid__weekday,
@@ -212,7 +212,7 @@ function isBeforeMin(date: Date): boolean {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 36px;
+  min-height: var(--tap-target);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-paper);
   background: var(--color-surface);

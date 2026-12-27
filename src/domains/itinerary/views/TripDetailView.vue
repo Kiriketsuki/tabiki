@@ -213,8 +213,10 @@ function openBooking(bookingId: string): void {
   })
 }
 
-const viewportHeight = () =>
-  typeof window === 'undefined' ? 800 : window.innerHeight
+const rootEl = ref<HTMLElement | null>(null)
+
+// The sheet lives above the tab bar, so the window is taller than its space.
+const viewportHeight = () => rootEl.value?.clientHeight || window.innerHeight
 
 const sheetBucket = ref<SheetDetent>(preferences.getSheetDetent(slug))
 const sheetRestingPx = ref<number>(
@@ -226,10 +228,44 @@ const persistSheetBucket = (next: SheetDetent) => {
   preferences.setSheetDetent(slug, next)
 }
 
+let measuredViewHeight = 0
+let rootResizeObserver: ResizeObserver | null = null
+
+// Keeps the share of the screen that the user chose when the phone rotates.
+const refitSheet = () => {
+  const nextHeight = viewportHeight()
+  if (nextHeight === measuredViewHeight) return
+  if (sheetBucket.value !== 'peek') {
+    sheetRestingPx.value = Math.round(
+      (sheetRestingPx.value * nextHeight) / measuredViewHeight,
+    )
+  }
+  measuredViewHeight = nextHeight
+}
+
+onMounted(() => {
+  measuredViewHeight = viewportHeight()
+  sheetRestingPx.value = sheetHeightForBucket(
+    sheetBucket.value,
+    measuredViewHeight,
+  )
+  if (!rootEl.value || typeof ResizeObserver === 'undefined') return
+  rootResizeObserver = new ResizeObserver(refitSheet)
+  rootResizeObserver.observe(rootEl.value)
+})
+
+onUnmounted(() => rootResizeObserver?.disconnect())
+
 const setSheetBucket = (next: SheetDetent) => {
   persistSheetBucket(next)
   sheetRestingPx.value = sheetHeightForBucket(next, viewportHeight())
 }
+
+// The day filter sits between the sheet and the chip for unscheduled places.
+const DAY_FILTER_SPACE_PX = 72
+const dayFilterSpacePx = computed(() =>
+  context.days.length > 0 ? DAY_FILTER_SPACE_PX : 0,
+)
 
 // ------- sheet drag -------
 
@@ -710,7 +746,7 @@ const handleEditSubmit = async (payload: {
 </script>
 
 <template>
-  <div class="trip-detail">
+  <div ref="rootEl" class="trip-detail">
     <!-- Full-viewport map -->
     <TripMapSurface
       v-if="context.isLoaded && context.trip"
@@ -734,7 +770,14 @@ const handleEditSubmit = async (payload: {
       Loading trip…
     </div>
     <div v-else-if="context.error" class="trip-detail__error" role="alert">
-      {{ context.error }}
+      <h1 class="trip-detail__error-title">This trip did not open</h1>
+      <p>
+        {{ context.error }}. A link opens only a trip that is saved on this
+        device.
+      </p>
+      <RouterLink to="/" class="trip-detail__error-link">
+        See all trips
+      </RouterLink>
     </div>
     <div
       v-if="pinDropError"
@@ -771,6 +814,7 @@ const handleEditSubmit = async (payload: {
 
     <!-- Parchment banner (top-left overlay) -->
     <header
+      v-if="context.trip"
       class="trip-detail__banner trip-detail__banner--tappable"
       :aria-label="`Trip ${tripTitle} — tap to edit`"
       tabindex="0"
@@ -789,7 +833,7 @@ const handleEditSubmit = async (payload: {
     <div
       v-if="unscheduledPins.length > 0"
       class="trip-detail__unscheduled-chip"
-      :style="{ bottom: `${sheetHeightPx + 16}px` }"
+      :style="{ bottom: `${sheetHeightPx + 16 + dayFilterSpacePx}px` }"
     >
       <UnscheduledChip
         :count="unscheduledPins.length"
@@ -799,6 +843,7 @@ const handleEditSubmit = async (payload: {
 
     <!-- Bottom sheet with free-drag + bucket restore -->
     <section
+      v-if="context.trip"
       ref="sheetEl"
       class="trip-detail__sheet"
       :class="[`trip-detail__sheet--${sheetBucket}`]"
@@ -938,7 +983,27 @@ const handleEditSubmit = async (payload: {
 }
 
 .trip-detail__error {
-  color: var(--color-accent-danger);
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  text-align: center;
+}
+
+.trip-detail__error-title {
+  font-size: var(--text-xl);
+}
+
+.trip-detail__error-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-target);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-accent-primary);
+  border-radius: var(--radius-stamp);
+  background: var(--color-surface);
+  color: var(--color-accent-primary);
+  font-weight: 600;
+  text-decoration: none;
 }
 
 .trip-detail__pin-drop-error,
@@ -984,6 +1049,13 @@ const handleEditSubmit = async (payload: {
   padding: 10px 14px 12px;
   box-shadow: var(--shadow-sm);
   font-family: var(--font-body);
+}
+
+/* The open map tools need the full width of a phone. */
+@media (max-width: 640px) {
+  .trip-detail:has(.map-tools-panel) .trip-detail__banner {
+    visibility: hidden;
+  }
 }
 
 .trip-detail__banner--tappable {

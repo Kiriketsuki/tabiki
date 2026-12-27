@@ -94,10 +94,7 @@ async function onApplyMerge(
 </script>
 
 <template>
-  <div
-    class="import-flow mx-auto w-full"
-    style="max-width: 720px; padding: var(--space-8)"
-  >
+  <div class="import-flow mx-auto w-full py-4 sm:p-8" style="max-width: 720px">
     <!-- Stepper -->
     <DynamicStepper :steps="stepLabels" :active-step="flow.step.value - 1" />
 
@@ -152,7 +149,7 @@ async function onApplyMerge(
       </button>
       <div v-else />
 
-      <!-- Step 2: Import — Step 1: Next — Step 3: MergeView has its own Apply button -->
+      <!-- Step 2: Import. InputStep has its own Next, and MergeView its own Apply. -->
       <button
         v-if="flow.step.value === 2"
         type="button"
@@ -175,30 +172,6 @@ async function onApplyMerge(
         @click="onNext"
       >
         <FieldIcon name="upload" /> Import
-      </button>
-
-      <button
-        v-else-if="flow.step.value === 1"
-        type="button"
-        :disabled="!flow.canAdvance.value"
-        class="transition-colors duration-(--motion-panel)"
-        style="
-          padding: var(--space-2) var(--space-6);
-          border-radius: var(--radius-stamp);
-          border: none;
-          font-family: var(--font-body);
-          font-size: var(--text-sm);
-          font-weight: 600;
-          background: var(--color-accent-primary);
-          color: white;
-        "
-        :style="{
-          opacity: flow.canAdvance.value ? '1' : '0.4',
-          cursor: flow.canAdvance.value ? 'pointer' : 'not-allowed',
-        }"
-        @click="onNext"
-      >
-        <FieldIcon name="next" /> Next
       </button>
 
       <div v-else />

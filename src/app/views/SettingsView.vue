@@ -210,7 +210,7 @@ const guidedPlanningOptions = [
   transition:
     background var(--motion-feedback) var(--ease-standard),
     color var(--motion-feedback) var(--ease-standard);
-  min-height: 36px;
+  min-height: var(--tap-target);
 }
 
 .settings__segment:hover {

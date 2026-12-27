@@ -214,7 +214,7 @@ function handleDrop(dayId: string, event: DragEvent): void {
 }
 
 .unscheduled-swimlane__day-chip {
-  min-height: 32px;
+  min-height: var(--tap-target);
   padding: 6px 10px;
   border: 1px solid var(--color-rule);
   border-radius: var(--radius-pill);

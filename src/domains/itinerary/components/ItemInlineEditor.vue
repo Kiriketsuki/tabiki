@@ -221,8 +221,8 @@ const onNotes = (event: Event) => {
 }
 
 .inline-editor__chevron {
-  width: 32px;
-  height: 32px;
+  width: var(--tap-target);
+  height: var(--tap-target);
   border: 1px solid var(--color-rule);
   border-radius: 50%;
   background: var(--color-surface);

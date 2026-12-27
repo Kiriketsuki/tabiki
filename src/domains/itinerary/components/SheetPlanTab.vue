@@ -354,7 +354,7 @@ const focusedDay = computed(() => {
   cursor: pointer;
   font-family: var(--font-mono);
   font-size: var(--text-sm);
-  min-height: 36px;
+  min-height: var(--tap-target);
 }
 
 .plan-tab__scrubber-panel {
@@ -377,7 +377,7 @@ const focusedDay = computed(() => {
   border-radius: var(--radius-stamp);
   cursor: pointer;
   text-transform: capitalize;
-  min-height: 28px;
+  min-height: var(--tap-target);
 }
 
 .plan-tab__zoom-btn--active {
@@ -418,7 +418,7 @@ const focusedDay = computed(() => {
 }
 
 .plan-tab__hour-empty-btn {
-  min-height: 36px;
+  min-height: var(--tap-target);
   padding: 8px 12px;
   border: 1px solid var(--color-accent-primary);
   border-radius: var(--radius-stamp);

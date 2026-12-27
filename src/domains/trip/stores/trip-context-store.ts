@@ -129,6 +129,7 @@ export const useTripContextStore = defineStore('trip-context', () => {
     try {
       const result = await findWithEverything(slug)
       if (!result) {
+        fullTrip.value = null
         error.value = `Trip "${slug}" not found`
         return
       }

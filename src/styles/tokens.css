@@ -79,6 +79,9 @@
   --space-12: 48px;
   --space-16: 64px;
 
+  /* Smallest touch target (.impeccable.md, Accessibility) */
+  --tap-target: 44px;
+
   /* Border radii — notebook scale (.impeccable.md) */
   --radius-ink: 0; /* rules, grid lines */
   --radius-stamp: 2px; /* buttons, tab cells, badges */

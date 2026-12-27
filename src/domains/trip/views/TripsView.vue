@@ -249,7 +249,7 @@ function onMapReady(map: MapLibreMap) {
     <!-- Field Journal card floats over the map -->
     <div class="trips-view__journal-host">
       <FieldJournalCard
-        v-if="!loading"
+        v-if="!loading && !error"
         :trips="tripRows"
         :continents="allContinents"
         :tags="allTags"

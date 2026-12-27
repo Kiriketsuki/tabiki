@@ -223,8 +223,8 @@ function handleCityBackspace(index: number, event: KeyboardEvent): void {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: var(--tap-target);
+  height: var(--tap-target);
   border: none;
   border-radius: var(--radius-stamp);
   background: transparent;
@@ -250,7 +250,7 @@ function handleCityBackspace(index: number, event: KeyboardEvent): void {
   border-radius: var(--radius-paper);
   padding: var(--space-1) var(--space-2);
   cursor: text;
-  min-height: 38px;
+  min-height: var(--tap-target);
   transition:
     border-color var(--motion-feedback),
     box-shadow var(--motion-feedback);

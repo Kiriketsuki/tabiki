@@ -269,7 +269,11 @@ function statusDot(trip: PersistedTrip): string {
           </button>
         </li>
         <li v-if="filteredTrips.length === 0" class="field-journal__empty">
-          No trips match these filters.
+          {{
+            props.trips.length === 0
+              ? 'No trips yet. Tap the + button to start or import one.'
+              : 'No trips match these filters.'
+          }}
         </li>
       </ul>
     </div>
@@ -401,7 +405,8 @@ function statusDot(trip: PersistedTrip): string {
     background var(--motion-feedback) var(--ease-standard),
     color var(--motion-feedback) var(--ease-standard),
     border-color var(--motion-feedback) var(--ease-standard);
-  min-height: 44px;
+  min-width: var(--tap-target);
+  min-height: var(--tap-target);
 }
 
 .field-journal__chip:focus-visible,

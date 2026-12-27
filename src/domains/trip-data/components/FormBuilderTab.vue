@@ -300,15 +300,15 @@ onUnmounted(() => {
   align-items: center;
   gap: 0;
   flex-wrap: nowrap;
-  overflow-x: auto;
-  padding-bottom: var(--space-1);
 }
 
 .pill {
   display: inline-flex;
+  flex: 1 1 auto;
   align-items: center;
+  justify-content: center;
   gap: 4px;
-  padding: var(--space-1) var(--space-3);
+  padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-stamp);
   border: none;
   font-family: var(--font-body);
@@ -345,7 +345,7 @@ onUnmounted(() => {
 }
 
 .pill-connector {
-  width: 20px;
+  width: 6px;
   height: 1px;
   background: var(--color-border);
   flex-shrink: 0;
@@ -451,7 +451,7 @@ onUnmounted(() => {
   color: var(--color-ink-dim);
   font-size: var(--text-sm);
   cursor: pointer;
-  padding: 2px;
+  min-width: var(--tap-target);
 }
 
 .preview-content {
@@ -510,18 +510,16 @@ onUnmounted(() => {
   padding: var(--space-6) var(--space-4);
 }
 
-/* Mobile preview panel */
-.preview-panel--mobile-open {
-  display: flex;
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  width: 100%;
-  max-height: 50vh;
-  z-index: 50;
-  border-radius: var(--radius-card) var(--radius-card) 0 0;
-  box-shadow: var(--shadow-lg);
+/* On a phone the preview sits in the page. A fixed panel covers the tab bar. */
+@media (max-width: 1023px) {
+  .builder-layout {
+    flex-direction: column;
+  }
+
+  .preview-panel--mobile-open {
+    display: flex;
+    width: 100%;
+  }
 }
 
 .preview-panel--mobile-open .preview-collapse-btn {

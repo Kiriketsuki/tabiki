@@ -204,7 +204,7 @@ useDismissibleOverlay({
     <aside
       v-else
       ref="panelRef"
-      class="pointer-events-auto min-h-0 max-h-full w-[min(92vw,22rem)] shrink overflow-y-auto border p-4 shadow-[var(--shadow-md)]"
+      class="map-tools-panel pointer-events-auto min-h-0 max-h-full w-[min(92vw,22rem)] shrink overflow-y-auto border p-4 shadow-[var(--shadow-md)]"
       style="
         border-radius: var(--radius-modal);
         border-color: var(--color-border);
@@ -237,7 +237,7 @@ useDismissibleOverlay({
 
         <button
           type="button"
-          class="flex h-8 w-8 items-center justify-center border text-[color:var(--color-ink-dim)] transition-colors hover:bg-[color:var(--color-bg)] hover:text-[color:var(--color-ink)]"
+          class="flex h-11 w-11 shrink-0 items-center justify-center border text-[color:var(--color-ink-dim)] transition-colors hover:bg-[color:var(--color-bg)] hover:text-[color:var(--color-ink)]"
           style="
             border-radius: var(--radius-pill);
             border-color: var(--color-border);

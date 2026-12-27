@@ -297,12 +297,12 @@ function nextMonth(): void {
 .date-field__icon-button {
   position: absolute;
   top: 50%;
-  right: 8px;
+  right: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: var(--tap-target);
+  height: 100%;
   border: none;
   border-radius: var(--radius-pill);
   background: transparent;
@@ -326,7 +326,7 @@ function nextMonth(): void {
   border-radius: var(--radius-modal);
   background: var(--color-surface);
   box-shadow: var(--shadow-md);
-  padding: 12px;
+  padding: 12px 8px;
 }
 
 .date-field__hint {
