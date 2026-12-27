@@ -16,6 +16,8 @@ export interface FitMapOptions {
   readonly coveredCorner?: MapCorner | null
   readonly maxZoom?: number
   readonly padding?: number
+  /** The first view of a trip shows its stops with no flight. */
+  readonly atOnce?: boolean
 }
 
 export interface MapCorner {
@@ -118,6 +120,11 @@ function writeViewport(tripKey: string, viewport: MapViewportState): void {
   }
 }
 
+interface Fit {
+  readonly coordinates: readonly [number, number][]
+  readonly options: FitMapOptions
+}
+
 export const useMapCoreStore = defineStore('map-core', () => {
   const map = shallowRef<MapLibreMap | null>(null)
   const booting = ref(false)
@@ -129,10 +136,7 @@ export const useMapCoreStore = defineStore('map-core', () => {
   const activeTripKey = ref<string | null>(null)
 
   let connectivityUsers = 0
-  let runningFit: {
-    readonly coordinates: readonly [number, number][]
-    readonly options: FitMapOptions
-  } | null = null
+  let runningFit: Fit | null = null
 
   function handleOnline(): void {
     isOnline.value = true
@@ -236,8 +240,10 @@ export const useMapCoreStore = defineStore('map-core', () => {
    * Keeps the visual centre of the map above the trip sheet. MapLibre stops a
    * flight when the padding changes, so a fit that runs starts again.
    */
-  function setBottomInset(insetPx: number): void {
-    const instance = map.value
+  function setBottomInset(
+    insetPx: number,
+    instance: MapLibreMap | null = map.value,
+  ): void {
     if (!instance) return
 
     const maxInsetPx = instance.getContainer().clientHeight * MAX_INSET_SHARE
@@ -247,24 +253,30 @@ export const useMapCoreStore = defineStore('map-core', () => {
     const stoppedFit = runningFit
     instance.setPadding({ bottom })
     if (stoppedFit) {
-      fitToCoordinates(stoppedFit.coordinates, stoppedFit.options)
+      fitToCoordinates(stoppedFit.coordinates, stoppedFit.options, instance)
     }
   }
 
-  function restoreViewport(tripKey = activeTripKey.value): boolean {
-    const instance = map.value
-    const saved = getSavedViewport(tripKey)
-    if (!instance || !saved) return false
-
-    instance.jumpTo(saved)
-    return true
+  /**
+   * The trip sheet can still change its height while the page opens. So a view
+   * without a flight counts as running for as long as the flight would take.
+   */
+  function rememberFit(instance: MapLibreMap, fit: Fit): void {
+    if (!fit.options.atOnce) {
+      runningFit = instance.isEasing() ? fit : null
+      return
+    }
+    runningFit = fit
+    setTimeout(() => {
+      if (runningFit === fit) runningFit = null
+    }, cameraDuration('travel'))
   }
 
   function fitToCoordinates(
     coordinates: readonly [number, number][],
     options: FitMapOptions = {},
+    instance: MapLibreMap | null = map.value,
   ): boolean {
-    const instance = map.value
     if (!instance || coordinates.length === 0) return false
 
     const validCoordinates = coordinates.filter(
@@ -280,6 +292,7 @@ export const useMapCoreStore = defineStore('map-core', () => {
     const maxZoom = options.maxZoom ?? 12
 
     const corner = options.coveredCorner
+    const duration = options.atOnce ? 0 : cameraDuration('travel')
 
     if (validCoordinates.length === 1) {
       const offset: [number, number] = [
@@ -290,9 +303,9 @@ export const useMapCoreStore = defineStore('map-core', () => {
         center: validCoordinates[0],
         zoom: maxZoom,
         offset,
-        duration: cameraDuration('travel'),
+        duration,
       })
-      runningFit = instance.isEasing() ? { coordinates, options } : null
+      rememberFit(instance, { coordinates, options })
       return true
     }
 
@@ -321,10 +334,10 @@ export const useMapCoreStore = defineStore('map-core', () => {
         ? paddingBesideCorner(instance, box, corner, padding, visibleHeightPx)
         : padding,
       maxZoom,
-      duration: cameraDuration('travel'),
+      duration,
     })
     // The flight stops the one before it, which fires moveend before this line.
-    runningFit = instance.isEasing() ? { coordinates, options } : null
+    rememberFit(instance, { coordinates, options })
 
     return true
   }
@@ -353,7 +366,6 @@ export const useMapCoreStore = defineStore('map-core', () => {
     captureViewport,
     handleMoveEnd,
     setBottomInset,
-    restoreViewport,
     fitToCoordinates,
     startConnectivity,
     stopConnectivity,

@@ -165,8 +165,8 @@ npm run preview -- --host 127.0.0.1
 ```
 
 1. Import `tests/fixtures/portugal-sample` in the app.
-2. Do the same in a private window. There, open `/trips/portugal-sample/share`, sign in as `stranger-test` and publish. The app must ask for a new sign-in, and `shares` must stay empty.
-3. Close the private window. After a refused planner, another one cannot share the same trip in that window ([#217](https://github.com/Kiriketsuki/tabiki/issues/217)).
+2. Do the same in a private window. There, open `/trips/portugal-sample/share`, sign in as `stranger-test` and publish. The app must say "This account cannot publish trips", and `shares` must stay empty.
+3. Close the private window.
 4. In the normal window, open the same address, sign in as `planner-test` and publish. The screen must show a link.
 5. Look at the document in `shares`. It must have only `owner`, `v`, `state` and `body`. You must not find a word of the trip in it.
 6. Open the link in a private window with no sign-in. The trip must open, with no booking code.

@@ -197,6 +197,90 @@ for (const { name, viewport } of SCREENS) {
   })
 }
 
+/** A made-up style that asks for real tile addresses. */
+async function recordTiles(page: Page): Promise<string[]> {
+  const root = 'https://tiles.openfreemap.org/'
+  const headers = { 'Access-Control-Allow-Origin': '*' }
+  const asked: string[] = []
+  await page.route(`${root}**`, (route) => {
+    const url = route.request().url()
+    if (url.endsWith('.pbf')) {
+      asked.push(url.slice(root.length + 'streets/'.length, -'.pbf'.length))
+      return route.fulfill({ status: 204, headers })
+    }
+    return route.fulfill({
+      headers,
+      json: {
+        version: 8,
+        sources: {
+          streets: {
+            type: 'vector',
+            tiles: [`${root}streets/{z}/{x}/{y}.pbf`],
+          },
+        },
+        layers: [
+          {
+            id: 'roads',
+            type: 'line',
+            source: 'streets',
+            'source-layer': 'transportation',
+          },
+        ],
+      },
+    })
+  })
+  return asked
+}
+
+/** The west and the east edge of a tile, in degrees. */
+function edgesOf(tile: string): [number, number] {
+  const [zoom = 0, x = 0] = tile.split('/').map(Number)
+  const width = 360 / 2 ** zoom
+  return [x * width - 180, (x + 1) * width - 180]
+}
+
+test.describe('Issue 281: the first view of a trip', () => {
+  test.use({ viewport: { width: 390, height: 664 } })
+
+  for (const from of ['its stops', 'the position that the person chose']) {
+    test(`starts at ${from}, and loads no tile of another continent`, async ({
+      page,
+    }) => {
+      await importSample(page)
+      await restingCamera(page)
+      if (from !== 'its stops') {
+        await dragMap(page)
+        await expect.poll(() => savedPosition(page)).not.toBeNull()
+      }
+      const before = await restingCamera(page)
+
+      // A flight of three seconds would show its start.
+      await page.addInitScript(() => {
+        document.addEventListener('DOMContentLoaded', () => {
+          document.documentElement.style.setProperty(
+            '--motion-camera-travel',
+            '3s',
+          )
+        })
+      })
+      const asked = await recordTiles(page)
+      await page.reload()
+      await page.getByTestId('destination-marker').first().waitFor()
+      const after = await restingCamera(page)
+      expect(after.lng).toBeCloseTo(before.lng, 1)
+      expect(after.lat).toBeCloseTo(before.lat, 1)
+      expect(after.zoom).toBeCloseTo(before.zoom, 1)
+      await expect.poll(() => asked.length).toBeGreaterThan(0)
+
+      const far = asked.filter((tile) => {
+        const [west, east] = edgesOf(tile)
+        return east < PORTUGAL.west - 15 || west > PORTUGAL.east + 15
+      })
+      expect(far).toEqual([])
+    })
+  }
+})
+
 test('the compass and the zoom buttons save a position', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1400 })
   await importSample(page)
