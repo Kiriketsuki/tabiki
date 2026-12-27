@@ -192,3 +192,22 @@ test('the sheet keeps the height that a person chooses over a card', async ({
   await expect(placeCard(page)).toHaveCount(0)
   await expect(handle).toHaveAttribute('aria-valuenow', '55')
 })
+
+test.describe('Map cards with a finger', () => {
+  test.use({ viewport: VIEWPORTS[0], hasTouch: true, isMobile: true })
+
+  test('one tap on a stop opens its place card', async ({ page }) => {
+    await openTrip(page)
+    const canvas = await page.locator('.maplibregl-canvas').boundingBox()
+    const sheet = await tripSheet(page).boundingBox()
+    if (!canvas || !sheet) throw new Error('The map has no dimensions')
+
+    // The stops lie on the middle line of the map that the sheet leaves free.
+    await page.touchscreen.tap(
+      canvas.width / 2 - STOP_OFFSET_PX,
+      (canvas.y + sheet.y) / 2,
+    )
+    await expectAboveSheet(page, placeCard(page))
+    await expect(placeCard(page)).toContainText('Lunch at Ichiran')
+  })
+})
