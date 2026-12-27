@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './app/App.vue'
 import { router } from './app/router'
+import { useThemeStore } from '@/shared/theme/useThemeStore'
 import {
   DB_KEY,
   EXISTS_BY_SLUG_KEY,
@@ -53,7 +54,10 @@ async function provideDatabase(
 async function bootstrap(): Promise<void> {
   const app = createApp(App)
 
-  app.use(createPinia())
+  const pinia = createPinia()
+  app.use(pinia)
+  // The store sets the colours when it starts, so start it before the first page.
+  useThemeStore(pinia)
   app.use(router)
 
   try {
