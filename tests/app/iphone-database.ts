@@ -5,6 +5,7 @@
 import { cpSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
+import { setTimeout as wait } from 'node:timers/promises'
 import { bundlePage } from './database/bundle'
 import { testDatabase } from './database/kill-test'
 import { APP, launch, PHONE, simctl } from './iphone-phone'
@@ -15,6 +16,7 @@ const PAGE = `<!doctype html>
 <script src="/page.js"></script>
 `
 const HALF_SAVE = 'Library/Application Support/database/tabiki.db-journal'
+const START_LIMIT = 60_000
 const [built] = process.argv.slice(2)
 if (!built) throw new Error('Name the folder of the built App.app.')
 
@@ -31,19 +33,23 @@ const home = simctl('get_app_container', PHONE, APP, 'data').trim()
 
 let app = 0
 
-function start(onLine: (line: string) => void): Promise<void> {
+/** The log of the app does not name its process, so the phone itself must do that. */
+function processOfApp(): number {
+  const line = simctl('spawn', PHONE, 'launchctl', 'list')
+    .split('\n')
+    .find((text) => text.includes(`UIKitApplication:${APP}[`))
+  return Number(/^\d+/.exec(line ?? '')?.[0] ?? 0)
+}
+
+async function start(onLine: (line: string) => void): Promise<void> {
   const log = createInterface({ input: launch().stdout })
-  return new Promise((resolve) => {
-    log.on('line', (line) => {
-      // The first line holds the name of the app and the number of its process.
-      const [, id] = /^\S+: (\d+)\s*$/.exec(line) ?? []
-      if (id) {
-        app = Number(id)
-        resolve()
-      }
-      onLine(line)
-    })
-  })
+  log.on('line', onLine)
+  const end = Date.now() + START_LIMIT
+  do {
+    if (Date.now() > end) throw new Error('The app did not start.')
+    await wait(200)
+    app = processOfApp()
+  } while (app === 0)
 }
 
 function hasHalfSave(): boolean {
@@ -64,8 +70,8 @@ function switchOff(): Promise<void> {
 }
 
 await testDatabase({ start, hasHalfSave }, [
-  { name: 'Kill the app', times: 20, run: killApp },
-  { name: 'Switch the phone off', times: 2, run: switchOff },
+  { name: 'Kill the app', times: 20, isSudden: true, run: killApp },
+  { name: 'Switch the phone off', times: 2, isSudden: false, run: switchOff },
 ])
 // The script ends only when the reader of the log ends.
 await killApp()

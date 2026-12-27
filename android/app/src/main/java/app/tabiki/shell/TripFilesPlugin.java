@@ -42,14 +42,18 @@ public class TripFilesPlugin extends Plugin {
         });
     }
 
-    /** The folder stays out of a copy at Google, which has only 25 MB for each app. */
+    /**
+     * The shell gives a page only the files of this folder and of the cache. If the owner
+     * ever allows a copy at Google (#12), a rule must leave this folder out. Such a copy
+     * has only 25 MB for each app.
+     */
     private File root() {
-        return new File(getContext().getNoBackupFilesDir(), "tickets");
+        return new File(getContext().getFilesDir(), "tickets");
     }
 
     /** The files without a name yet. The end of the app can leave one here. */
     private File waiting() {
-        return new File(getContext().getNoBackupFilesDir(), "tickets-waiting");
+        return new File(getContext().getFilesDir(), "tickets-waiting");
     }
 
     private static String need(PluginCall call, String name) {

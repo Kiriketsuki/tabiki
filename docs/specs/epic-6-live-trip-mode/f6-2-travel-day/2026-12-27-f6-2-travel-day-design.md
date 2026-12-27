@@ -268,7 +268,7 @@ A viewer sees the same next stop, current stop, list and **Open in Maps**. Skipp
 
 | Detail        | Viewer                                                                                  |
 | ------------- | --------------------------------------------------------------------------------------- |
-| Booking code  | The code, or "Booked. Code not shared." if the planner left it out                      |
+| Booking code  | The code, or "Booked. Your planner has the code." if the planner left it out            |
 | Freshness     | "Published 12:40. Checked 12:58." at the bottom, from the share design                  |
 | Quick changes | No Later, Skip, plus button, Undo or Publish. The screen does not show disabled buttons |
 | Test day      | Yes, on this phone only                                                                 |

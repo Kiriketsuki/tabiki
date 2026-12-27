@@ -9,6 +9,8 @@ import FieldJournalCard from '@/domains/trip/components/FieldJournalCard.vue'
 import TravelYearWaveform from '@/domains/trip/components/TravelYearWaveform.vue'
 import { logger } from '@/shared/logger'
 import AmbientContour from '@/shared/ui/AmbientContour.vue'
+import { useFollowedChanges } from '@/domains/sharing/followed-changes'
+import { readShareConfig } from '@/domains/sharing/share-config'
 import { TripRepository } from '../repositories/TripRepository'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { backupDue, lastBackup } from '@/domains/trip-data/adapters/backup-file'
@@ -19,6 +21,7 @@ import type {
 
 const router = useRouter()
 const db = inject(DB_KEY)
+const canShare = readShareConfig() !== null
 const remind = backupDue(lastBackup())
 
 const trips = ref<PersistedTrip[]>([])
@@ -50,7 +53,7 @@ function continentOf(point: Point | undefined): string {
   return 'No place yet'
 }
 
-onMounted(async () => {
+async function readTrips(): Promise<void> {
   if (!db) {
     error.value = 'Storage is unavailable. Reload Tabiki.'
     loading.value = false
@@ -73,7 +76,10 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
-})
+}
+
+onMounted(readTrips)
+useFollowedChanges(() => void readTrips())
 
 const tripRows = computed(() => {
   return trips.value.map((trip) => {
@@ -254,6 +260,9 @@ function onMapReady(map: MapLibreMap) {
           >
             A week has passed since your last backup. Save a new one in
             Settings.
+          </RouterLink>
+          <RouterLink v-if="canShare" class="backup-reminder" to="/s">
+            Open a shared trip
           </RouterLink>
         </template>
       </FieldJournalCard>

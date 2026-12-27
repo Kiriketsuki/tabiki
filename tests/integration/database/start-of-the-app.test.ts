@@ -53,7 +53,8 @@ describe('The start of the app with a saved trip', () => {
   it('needs few requests, because each one is slow in Safari', async () => {
     const { reads, trips } = await countReads()
     expect(trips).toHaveLength(2)
-    expect(reads).toBeLessThanOrEqual(30)
+    // The lock of the shared trips is text in the schema, and it costs three reads.
+    expect(reads).toBeLessThanOrEqual(32)
   })
 
   it('needs hardly more requests for 20 more trips', async () => {

@@ -42,10 +42,10 @@ const darkPoints = (page: Page): Promise<number> =>
     .evaluate((canvas: HTMLCanvasElement) => {
       const { width, height } = canvas
       const image = canvas.getContext('2d')?.getImageData(0, 0, width, height)
+      const { data = [] } = image ?? {}
       let dark = 0
-      for (let at = 0; at < (image?.data.length ?? 0); at += 4) {
-        const [red = 255, , , alpha = 0] = image?.data.slice(at, at + 4) ?? []
-        if (red < 100 && alpha > 200) dark++
+      for (let at = 0; at < data.length; at += 4) {
+        if (data[at] < 100 && data[at + 3] > 200) dark++
       }
       return dark
     })

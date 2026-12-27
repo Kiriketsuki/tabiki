@@ -44,11 +44,9 @@ async function toBase64(piece: Blob): Promise<string> {
   return btoa(text)
 }
 
-async function readFrom(address: string): Promise<Blob> {
-  const answer = await fetch(Capacitor.convertFileSrc(address))
-  if (!answer.ok) throw new Error(`The phone answered ${answer.status}.`)
-  return answer.blob()
-}
+/** The caller compares the size, because the iPhone gives a film without a status. */
+const readFrom = async (address: string): Promise<Blob> =>
+  (await fetch(Capacitor.convertFileSrc(address))).blob()
 
 export const phoneFiles = (
   phone: TripFiles = tripFiles,
