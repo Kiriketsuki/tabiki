@@ -1221,12 +1221,13 @@ const handleEditSubmit = async ({
 }
 
 .trip-detail__banner > header {
-  flex: 1 1 60%;
+  flex: 1 1 auto;
   min-width: 0;
+  max-width: 100%;
 }
 
 .trip-detail__banner > :deep(:is(.reminder, .paper)) {
-  flex: 1 1 0;
+  flex: 0 1 auto;
   margin: 0;
   padding: 0;
   border: 0;
@@ -1360,11 +1361,17 @@ const handleEditSubmit = async ({
 
 .trip-detail__tabs {
   flex: none;
+  /* A narrow phone gives a long word more room before it breaks. */
+  grid-template-columns: none;
+  grid-auto-columns: minmax(min-content, 1fr);
+  grid-auto-flow: column;
+  overflow-x: auto;
   margin-inline: var(--paper-margin);
   border-block-end: var(--paper-line);
 }
 
 .trip-detail__tab {
+  overflow-wrap: normal;
   text-transform: capitalize;
 }
 
