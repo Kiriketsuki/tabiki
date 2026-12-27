@@ -110,6 +110,9 @@ export type DayResolution =
   | 'take-incoming'
   | { readonly cherryPick: readonly string[] }
 
+/** The four ways to give a trip to the import. */
+export type InputWay = 'paste' | 'upload' | 'drop' | 'builder'
+
 /** Where a stop on the merge page comes from. */
 export type MergeSide = 'yours' | 'incoming'
 

@@ -40,16 +40,12 @@ export async function uploadSample(
   change: ChangeFile = (_name, text) => text,
 ): Promise<void> {
   await page.goto('/import')
-  await page.getByRole('button', { name: /^file$/i }).click()
   await page.locator('input[type=file]').setInputFiles({
     name: 'portugal-sample.zip',
     mimeType: 'application/zip',
     buffer: zipSample(change),
   })
-  // The page also holds a disabled button with a similar name.
-  for (const name of [/^next/i, /^import/i]) {
-    await page.getByRole('button', { name, disabled: false }).last().click()
-  }
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
 }
 
 export async function importSample(
