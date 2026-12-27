@@ -71,8 +71,8 @@ const isEditMode = computed(() => props.mode === 'edit')
 const modalTitle = computed(() => (isEditMode.value ? 'Edit trip' : 'New trip'))
 const modalSubtitle = computed(() =>
   isEditMode.value
-    ? 'Update the trip name or dates.'
-    : 'Give it a name and a rough window — edit later.',
+    ? 'Change the name or the dates.'
+    : 'Give the trip a name and dates. You can change them later.',
 )
 const submitLabel = computed(() => (isEditMode.value ? 'Save' : 'Create trip'))
 const submittingLabel = computed(() =>
@@ -217,7 +217,7 @@ function confirm(): void {
                   v-model="name"
                   type="text"
                   class="new-trip-modal__input"
-                  placeholder="e.g. Kyoto Winter"
+                  placeholder="for example Kyoto in winter"
                   required
                   autofocus
                 />

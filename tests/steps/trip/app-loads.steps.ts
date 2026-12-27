@@ -8,7 +8,7 @@ Given('I open the app', async function (this: TrKipWorld) {
 
 Then('I should see the trips page', async function (this: TrKipWorld) {
   await expect(
-    this.page.getByRole('region', { name: 'Field Journal' }),
+    this.page.getByRole('region', { name: 'Your trips' }),
   ).toBeVisible()
   await expect(this.page.getByRole('link', { name: 'Trips' })).toBeVisible()
 })

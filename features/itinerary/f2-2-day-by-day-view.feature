@@ -57,7 +57,7 @@ Feature: Day-by-Day View
     Scenario: Empty day shows a placeholder message
       Given the trip has a day with no items
       When I expand that day card
-      Then I should see an empty-state message such as "No items planned for this day"
+      Then I should see an empty-state message such as "No stops on this day yet"
 
   Rule: Trip list card style is configurable
 

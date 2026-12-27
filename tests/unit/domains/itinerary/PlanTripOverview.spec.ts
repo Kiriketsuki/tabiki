@@ -79,14 +79,14 @@ describe('PlanTripOverview', () => {
     )
   })
 
-  it('shows item count (e.g., "3 items")', () => {
+  it('shows stop count (e.g., "3 stops")', () => {
     const wrapper = mount(PlanTripOverview, {
       props: { days: makeDays() },
     })
 
     const counts = wrapper.findAll('.plan-trip-overview__count')
-    expect(counts[0].text()).toBe('3 items')
-    expect(counts[1].text()).toBe('1 items')
+    expect(counts[0].text()).toBe('3 stops')
+    expect(counts[1].text()).toBe('1 stop')
   })
 
   it('marks today with plan-trip-overview__day--today class', () => {

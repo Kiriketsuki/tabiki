@@ -118,7 +118,7 @@ const timelineSegments = computed<readonly TimelineSegment[]>(() => {
       <span>{{ formattedDate }}</span>
       <span class="text-ink-dim">&middot;</span>
       <span
-        >{{ items.length }} {{ items.length === 1 ? 'item' : 'items' }}</span
+        >{{ items.length }} {{ items.length === 1 ? 'stop' : 'stops' }}</span
       >
     </div>
 

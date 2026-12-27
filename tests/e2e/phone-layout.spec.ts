@@ -79,7 +79,7 @@ async function swipe(page: Page, yDistance: number): Promise<void> {
 }
 
 const plusButton = (page: Page) =>
-  page.getByRole('button', { name: 'New trip menu' })
+  page.getByRole('button', { name: 'New trip or import' })
 
 for (const viewport of PHONES) {
   test.describe(`Phone layout at ${viewport.width} by ${viewport.height}`, () => {
@@ -110,11 +110,11 @@ for (const viewport of PHONES) {
       await emptyPage.goto('/settings')
       await expectUncovered(emptyPage.getByRole('combobox'))
       await expectUncovered(
-        emptyPage.getByRole('button', { name: 'Wipe Database' }),
+        emptyPage.getByRole('button', { name: 'Delete all trips' }),
       )
       await expectTapTarget(emptyPage.getByRole('combobox'))
       const segments = emptyPage.locator('.settings__segment')
-      await expect(segments).toHaveCount(7)
+      await expect(segments).toHaveCount(5)
       for (const segment of await segments.all()) await expectTapTarget(segment)
     })
 
@@ -171,7 +171,9 @@ for (const viewport of PHONES) {
       const days = emptyPage.getByRole('button', { name: /^Expand / })
       await expect(days).toHaveCount(7)
       for (const day of await days.all()) await expectUncovered(day)
-      await expectUncovered(emptyPage.getByRole('button', { name: 'Import' }))
+      await expectUncovered(
+        emptyPage.getByRole('button', { name: 'Import', exact: true }),
+      )
 
       await emptyPage.getByRole('button', { name: 'Back' }).tap()
       await expect(emptyPage.getByRole('button', { name: 'Next' })).toHaveCount(
@@ -183,7 +185,7 @@ for (const viewport of PHONES) {
       emptyPage,
     }) => {
       await emptyPage.goto('/')
-      const journal = emptyPage.getByRole('region', { name: 'Field Journal' })
+      const journal = emptyPage.getByRole('region', { name: 'Your trips' })
       await expect(journal.getByText(/^No trips yet\./)).toBeVisible()
       await expect(journal.getByText(/match these filters/)).toHaveCount(0)
     })
@@ -196,7 +198,7 @@ for (const viewport of PHONES) {
         emptyPage.getByRole('heading', { name: 'This trip did not open' }),
       ).toBeVisible()
       await expect(
-        emptyPage.getByRole('region', { name: 'Trip sheet' }),
+        emptyPage.getByRole('region', { name: 'Plan and bookings' }),
       ).toHaveCount(0)
       await expect(
         emptyPage.getByRole('heading', { name: 'no-such-trip', exact: true }),
@@ -212,7 +214,7 @@ for (const viewport of PHONES) {
     }) => {
       await seededPage.goto('/trips/japan-2026')
       const handle = seededPage.getByRole('slider', {
-        name: 'Drag to resize sheet',
+        name: 'Drag to change the height',
       })
       await handle.press('ArrowUp')
       await expect(handle).toHaveAttribute('aria-valuenow', '100')
@@ -227,7 +229,7 @@ for (const viewport of PHONES) {
       const sideSpacePx = 12
       for (const part of [
         seededPage.getByRole('button', { name: 'Add day' }),
-        seededPage.getByRole('button', { name: 'Expand all' }),
+        seededPage.getByRole('button', { name: 'Open all days' }),
         seededPage.locator('.day-list__entry').first(),
       ]) {
         await expect(part).toBeVisible()
@@ -280,7 +282,7 @@ for (const viewport of PHONES) {
       await expectTapTarget(collapse)
       await collapse.tap()
       await expect(
-        seededPage.getByRole('button', { name: /^Trip Japan 2026/ }),
+        seededPage.getByRole('button', { name: /^Edit Japan 2026/ }),
       ).toBeVisible()
     })
 
@@ -291,7 +293,7 @@ for (const viewport of PHONES) {
       await plusButton(emptyPage).tap()
       await emptyPage.getByRole('button', { name: 'Start a new trip' }).tap()
       await emptyPage
-        .getByRole('button', { name: 'Open date picker' })
+        .getByRole('button', { name: 'Open the calendar' })
         .last()
         .tap()
       const lastDay = emptyPage.getByTestId('month-grid-day').last()
@@ -310,7 +312,7 @@ for (const viewport of PHONES) {
       await emptyPage.getByRole('button', { name: 'Start a new trip' }).tap()
       const dialog = emptyPage.getByRole('dialog', { name: 'New trip' })
       await dialog
-        .getByRole('button', { name: 'Open date picker' })
+        .getByRole('button', { name: 'Open the calendar' })
         .last()
         .tap()
       const lastDay = dialog.getByTestId('month-grid-day').last()
@@ -366,7 +368,7 @@ for (const viewport of PHONES) {
       await expectUncovered(plusButton(emptyPage))
       await expectInsideWidth(
         emptyPage,
-        install.getByRole('button', { name: 'Dismiss install prompt' }),
+        install.getByRole('button', { name: 'Not now' }),
       )
     })
 
@@ -388,7 +390,7 @@ for (const viewport of PHONES) {
         viewport.height - insets.bottom,
       )
       await expectUncovered(
-        emptyPage.getByRole('button', { name: 'Wipe Database' }),
+        emptyPage.getByRole('button', { name: 'Delete all trips' }),
       )
     })
   })

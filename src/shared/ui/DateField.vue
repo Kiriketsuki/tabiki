@@ -239,7 +239,7 @@ function nextMonth(): void {
           type="button"
           class="date-field__icon-button"
           :disabled="props.disabled"
-          aria-label="Open date picker"
+          aria-label="Open the calendar"
           :aria-expanded="isOpen"
           data-testid="date-field-icon-button"
           @click.stop.prevent="openCalendar"
@@ -254,7 +254,7 @@ function nextMonth(): void {
         role="status"
         aria-live="polite"
       >
-        Couldn't read that date
+        Tabiki cannot read this date. Write it like 2027-05-10.
       </p>
 
       <div
