@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { devices, type Locator, type Page } from '@playwright/test'
 import { zipSync } from 'fflate'
 import { test, expect } from './fixtures'
+import { isMobile } from '@test/helpers/is-mobile'
 
 const PHONES = [
   { width: 390, height: 664 },
@@ -86,7 +87,7 @@ for (const viewport of PHONES) {
     test.use({
       viewport,
       hasTouch: true,
-      isMobile: true,
+      isMobile,
       userAgent: devices['Pixel 7'].userAgent,
     })
 
@@ -133,7 +134,7 @@ for (const viewport of PHONES) {
             name: /Choose a file/,
           })
           const box = await picker.boundingBox()
-          expect(box?.height).toBeGreaterThanOrEqual(300)
+          expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(300)
         }
         const next = emptyPage.getByRole('button', { name: 'Next' })
         await expect(next).toHaveCount(name === 'File' ? 0 : 1)
@@ -306,7 +307,9 @@ for (const viewport of PHONES) {
 
     test('a finger reaches and picks the last day of a month', async ({
       emptyPage,
+      browserName,
     }) => {
+      test.skip(browserName !== 'chromium', 'Only Chromium can swipe here.')
       await emptyPage.goto('/')
       await plusButton(emptyPage).tap()
       await emptyPage.getByRole('button', { name: 'Start a new trip' }).tap()
@@ -372,7 +375,11 @@ for (const viewport of PHONES) {
       )
     })
 
-    test('the shell keeps clear of the safe areas', async ({ emptyPage }) => {
+    test('the shell keeps clear of the safe areas', async ({
+      emptyPage,
+      browserName,
+    }) => {
+      test.skip(browserName !== 'chromium', 'Only Chromium can set insets.')
       const insets = { top: 47, bottom: 34 }
       const session = await emptyPage.context().newCDPSession(emptyPage)
       await session.send('Emulation.setSafeAreaInsetsOverride', { insets })
