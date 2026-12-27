@@ -15,6 +15,8 @@ export interface StopBooking {
   /** Missing when only the mark `booked` in the plan shows the booking. */
   readonly booking?: PersistedBooking
   readonly code?: string
+  /** A ticket or another file lies in the booking. */
+  readonly hasFile: boolean
   /** The number of other bookings that nobody cancelled. */
   readonly more: number
 }
@@ -37,6 +39,7 @@ export function bookingOf(stop: TodayStop): StopBooking | undefined {
   return {
     booking,
     code: filled(booking?.confirmation_code),
+    hasFile: stop.hasFile === true,
     more: Math.max(0, stop.bookings.length - 1),
   }
 }

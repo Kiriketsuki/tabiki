@@ -4,7 +4,11 @@ import { logger } from '@/shared/logger'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import type { StopBooking } from '../stop-details'
 
-const props = defineProps<{ booking: StopBooking; slug: string }>()
+const props = defineProps<{
+  booking: StopBooking
+  stopId: string
+  slug: string
+}>()
 
 const COPIED_MS = 2000
 const result = ref<'copied' | 'failed' | null>(null)
@@ -23,9 +27,14 @@ async function copy(code: string): Promise<void> {
   }
 }
 
+/** Without a booking in the app, the page makes one for this stop. */
 const bookingPage = () => ({
   name: 'booking-detail',
-  params: { slug: props.slug, bookingId: props.booking.booking?.id },
+  params: { slug: props.slug, bookingId: props.booking.booking?.id ?? 'new' },
+  query: {
+    from: 'today',
+    ...(!props.booking.booking && { stop: props.stopId }),
+  },
 })
 </script>
 
@@ -43,14 +52,13 @@ const bookingPage = () => ({
         {{ result === 'copied' ? 'Copied' : 'Copy' }}
       </button>
     </template>
-    <RouterLink
-      v-else-if="booking.booking"
-      class="today-link"
-      :to="bookingPage()"
-    >
-      Booked. No code saved.
+    <RouterLink v-else class="today-link" :to="bookingPage()">
+      {{
+        booking.hasFile
+          ? 'Booked. Open the ticket.'
+          : 'Booked. Add the code or the ticket.'
+      }}
     </RouterLink>
-    <span v-else>Booked. No code saved.</span>
     <RouterLink
       v-if="booking.more > 0"
       class="today-link"

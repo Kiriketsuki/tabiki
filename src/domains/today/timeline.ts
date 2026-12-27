@@ -9,7 +9,12 @@ import type { TripZones } from './time-zones'
 
 export type TodayTrip = Pick<
   FullTrip,
-  'days' | 'items' | 'destinations' | 'bookings' | 'booking_links'
+  | 'days'
+  | 'items'
+  | 'destinations'
+  | 'bookings'
+  | 'booking_links'
+  | 'booking_attachments'
 > & { readonly trip: Pick<FullTrip['trip'], 'start_date' | 'end_date'> }
 
 export interface TodayStop {
@@ -22,6 +27,8 @@ export interface TodayStop {
   readonly item?: PersistedItem
   /** The linked bookings that nobody cancelled. */
   readonly bookings: readonly PersistedBooking[]
+  /** The first booking holds a ticket or another file. */
+  readonly hasFile?: boolean
   /** Both are missing for a stop without a start time. */
   readonly start?: Date
   readonly end?: Date
@@ -120,6 +127,7 @@ function toStop(
     zone,
     item,
     bookings,
+    hasFile: hasFile(trip, bookings.at(0)),
   }
   if (!item.time_start) return stop
 
@@ -178,6 +186,12 @@ function midnightAfter(date: string, zone: string): Date {
   return instantAt(addDaysISO(date, 1), '00:00', zone)
 }
 
+function hasFile(trip: TodayTrip, booking?: PersistedBooking): boolean {
+  return (trip.booking_attachments ?? []).some(
+    (file) => file.booking_id === booking?.id,
+  )
+}
+
 /** The linked bookings that nobody cancelled. */
 export function bookingsOf(
   trip: TodayTrip,
@@ -224,6 +238,7 @@ function flightsBeforeTrip(
         date: departure.date,
         zone: phoneZone,
         bookings: [booking],
+        hasFile: hasFile(trip, booking),
         start,
         end:
           landing && landing > start
