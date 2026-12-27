@@ -354,7 +354,10 @@ describe('unusual trips', () => {
         : booking,
     )
     const trip = { ...sample, bookings }
-    expect(show('2027-05-12', '05:00', trip).next).toBe('train-sintra')
+    expect(show('2027-05-12', '05:00', trip)).toMatchObject({
+      next: 'train-sintra',
+      current: [],
+    })
   })
 
   it('ignores a flight with no usable departure time', () => {
