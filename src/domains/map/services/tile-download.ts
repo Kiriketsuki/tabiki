@@ -18,12 +18,7 @@ export function validTile(key: string) {
 
 function lengthOf(response: Response) {
   const raw = response.headers.get('Content-Length')
-  if (
-    !raw ||
-    !/^\d+$/.test(raw) ||
-    !Number.isSafeInteger(Number(raw)) ||
-    Number(raw) <= 0
-  )
+  if (!raw || !/^\d+$/.test(raw) || !Number.isSafeInteger(Number(raw)))
     throw new Error('The provider gave no valid tile size.')
   return Number(raw)
 }
@@ -43,7 +38,7 @@ async function source(response: Response) {
   const buffer = new Uint8Array(METADATA_LIMIT)
   let used = 0
   for (;;) {
-    const { value, done } = await reader.read()
+    const { value, done } = await reader.read().catch(networkFailure)
     if (done) break
     if (used + value.length > buffer.length) {
       await reader.cancel()
@@ -67,6 +62,43 @@ async function source(response: Response) {
     reserved,
     metadataBytes: response.headers.has('Content-Length') ? reserved : null,
   }
+}
+
+class TemporaryFailure extends Error {}
+
+async function retry<T>(
+  signal: AbortSignal,
+  reserve: () => void,
+  run: () => Promise<T>,
+) {
+  for (let attempt = 0; ; attempt++) {
+    signal.throwIfAborted()
+    try {
+      return await run()
+    } catch (error) {
+      signal.throwIfAborted()
+      if (!(error instanceof TemporaryFailure) || attempt === 3) throw error
+      reserve()
+      await new Promise<void>((resolve) => {
+        const done = () => {
+          clearTimeout(timer)
+          signal.removeEventListener('abort', done)
+          resolve()
+        }
+        const timer = setTimeout(done, 150 * 2 ** attempt)
+        signal.addEventListener('abort', done, { once: true })
+      })
+    }
+  }
+}
+
+function networkFailure(error: unknown): never {
+  if (error instanceof Error && error.name === 'AbortError') throw error
+  throw new TemporaryFailure('The map request failed.', { cause: error })
+}
+
+function empty(response: Response) {
+  return response.status === 204 || response.status === 404
 }
 
 export async function downloadTiles(
@@ -97,8 +129,12 @@ export async function downloadTiles(
       referrerPolicy: 'strict-origin',
       cache: 'no-store',
       redirect: 'error',
-    })
-    if (response.status !== 200)
+    }).catch(networkFailure)
+    if (response.status >= 500) {
+      void response.body?.cancel().catch(() => {})
+      throw new TemporaryFailure('The map provider could not send the map.')
+    }
+    if (response.status !== 200 && (url === PLANET || !empty(response)))
       throw new Error('The map provider could not send the map.')
     return response
   }
@@ -117,40 +153,66 @@ export async function downloadTiles(
     controller.signal.throwIfAborted()
   }
 
+  let downloadBytes = 0
+  function reserve(bytes: number) {
+    if (downloadBytes + bytes > MAX_BYTES)
+      throw new Error('Choose a smaller area under 50 MB.')
+    downloadBytes += bytes
+  }
   try {
-    const { version, reserved, metadataBytes } = await source(
-      await send(PLANET),
+    const { version, reserved, metadataBytes } = await retry(
+      controller.signal,
+      () => reserve(METADATA_LIMIT),
+      async () => source(await send(PLANET)),
     )
+    reserve(reserved)
     const url = (key: string) => `${PLANET}/${version}/${key}.pbf`
     const sizes = new Map<string, number>()
-    let tileBytes = 0
     await pool(async (key) => {
-      const size = lengthOf(await send(url(key), 'HEAD'))
-      tileBytes += size
-      if (tileBytes + reserved > MAX_BYTES)
-        throw new Error('Choose a smaller area under 50 MB.')
+      const response = await retry(
+        controller.signal,
+        () => reserve(0),
+        () => send(url(key), 'HEAD'),
+      )
+      const size = empty(response) ? 0 : lengthOf(response)
+      reserve(size)
       sizes.set(key, size)
     })
 
-    // The first pass reserves every body. Do not retry a failed request.
+    // The first pass reserves each initial body. Charge each repeat before it starts.
     let storageBytes = 0,
       completed = 0
     await pool(async (key) => {
-      const response = await send(url(key))
-      if (lengthOf(response) !== sizes.get(key)) {
-        void response.body?.cancel().catch(() => {})
-        throw new Error('The tile size changed.')
-      }
-      const data = await response.arrayBuffer()
+      const size = sizes.get(key)!
+      const data =
+        size === 0
+          ? new ArrayBuffer(0)
+          : await retry(
+              controller.signal,
+              () => reserve(size),
+              async () => {
+                const response = await send(url(key))
+                if (empty(response)) {
+                  void response.body?.cancel().catch(() => {})
+                  return new ArrayBuffer(0)
+                }
+                if (lengthOf(response) !== size) {
+                  void response.body?.cancel().catch(() => {})
+                  throw new Error('The tile size changed.')
+                }
+                const bytes = await response.arrayBuffer().catch(networkFailure)
+                if (!bytes.byteLength) throw new Error('The tile size changed.')
+                return bytes
+              },
+            )
       controller.signal.throwIfAborted()
-      if (!data.byteLength) throw new Error('The provider sent an empty tile.')
       await write(key, data)
       storageBytes += data.byteLength
       progress?.(++completed, tiles.length)
     })
     return {
       version,
-      downloadBytes: tileBytes + reserved,
+      downloadBytes,
       metadataBytes,
       storageBytes,
     }
