@@ -399,10 +399,27 @@ test('a saved trip opens with no network, and goes away at the next visit after 
     await planner.getByRole('button', { name: 'Stop the link now' }).tap()
     await expect(planner.getByText('You stopped this link.')).toBeVisible()
     await listen(port)
+    await viewer.evaluate(async () => {
+      const trip = location.pathname.split('/').at(-1)!
+      const cache = `tabiki-map-${trip}:${crypto.randomUUID()}`
+      const tiles = await caches.open(cache)
+      await tiles.put('/__map/0/0/0', new Response('tile'))
+      const stops = [{ name: 'Lisbon Airport' }]
+      const map = JSON.stringify({ trip, cache, stops })
+      localStorage.setItem(`tabiki:saved-map:${trip}`, map)
+    })
     await viewer.goto(origin)
     await expect(viewer.getByText('No trips yet.')).toBeVisible({
       timeout: 30_000,
     })
+    // Nothing of the trip stays outside the database either.
+    const traces = () =>
+      viewer.evaluate(async () =>
+        [...Object.entries(localStorage).flat(), ...(await caches.keys())]
+          .filter((text) => /shared-|Lisbon/.test(text))
+          .join(),
+      )
+    await expect.poll(traces).toBe('')
   } finally {
     await context.close()
     server.closeAllConnections()

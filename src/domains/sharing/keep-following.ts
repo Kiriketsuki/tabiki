@@ -1,7 +1,13 @@
 import { tellFollowedChange } from './followed-changes'
+import { forgetGoneTrips } from './forget-followed'
 import type { CheckResult, OpenService } from './services/open-service'
 
 const CHECK_MS = 5 * 60_000
+
+const clearTraces = async (opener: OpenService): Promise<void> => {
+  const trips = await opener.findAll()
+  await forgetGoneTrips(new Set(trips.map(({ tripId }) => tripId)))
+}
 
 /** Checks one trip and tells the pages when it changed. */
 export async function checkFollowedTrip(
@@ -11,6 +17,12 @@ export async function checkFollowedTrip(
   const result = await opener.check(tripId)
   if (result.kind === 'updated' || result.kind === 'stopped') {
     tellFollowedChange(tripId, result.kind)
+  }
+  if (result.kind === 'stopped') {
+    // The next check tries again, so a failure must not hide the stop.
+    await clearTraces(opener).catch((error: unknown) => {
+      console.error('Tabiki could not clear a stopped trip', error)
+    })
   }
   return result
 }
@@ -24,6 +36,7 @@ export function keepFollowing(opener: OpenService): () => void {
     for (const { tripId } of await opener.findAll()) {
       await checkFollowedTrip(opener, tripId)
     }
+    await clearTraces(opener)
   }
   const check = () => {
     // The page of a link loads nothing before the tap.

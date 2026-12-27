@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useFollowedChanges } from '@/domains/sharing/followed-changes'
 import { keepFollowing } from '@/domains/sharing/keep-following'
@@ -22,6 +23,8 @@ describe('keepFollowing', () => {
   }
 
   beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.stubGlobal('localStorage', {})
     vi.useFakeTimers()
     check.mockReset().mockResolvedValue({ kind: 'same' })
   })
@@ -29,6 +32,7 @@ describe('keepFollowing', () => {
     stop()
     vi.useRealTimers()
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
     window.history.replaceState(null, '', '/')
   })
 
