@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PaperButton, PaperSheet, PaperTitle } from '@/shared/ui/paper'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -225,55 +226,53 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
 </script>
 
 <template>
-  <div class="min-h-full bg-bg">
-    <div class="mx-auto max-w-5xl space-y-6 px-4 py-6">
-      <header
-        class="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-border bg-card px-5 py-5 shadow-sm"
-      >
-        <div>
-          <p
-            class="text-xs font-semibold uppercase tracking-[0.24em] text-ink-dim"
-          >
-            Booking
-          </p>
-          <h1 class="text-2xl font-semibold text-ink">
-            {{
+  <div class="min-h-full">
+    <div class="booking-page mx-auto max-w-5xl space-y-6">
+      <div>
+        <PaperSheet>
+          <nav class="booking-back">
+            <router-link
+              v-if="fromToday"
+              class="paper-button"
+              data-kind="quiet"
+              :to="{ name: 'today', params: { slug } }"
+            >
+              <FieldIcon name="back" /> Back to Today
+            </router-link>
+            <router-link
+              v-else
+              class="paper-button"
+              data-kind="quiet"
+              :to="{
+                name: 'trip-detail',
+                params: { slug },
+                query: { sheet: 'bookings' },
+              }"
+            >
+              <FieldIcon name="back" /> Back to bookings
+            </router-link>
+          </nav>
+
+          <PaperTitle
+            :title="
               currentBooking?.name ??
               stopToBook?.name ??
               (readOnly ? 'Booking' : 'New booking')
-            }}
-          </h1>
-        </div>
-
-        <div class="flex gap-2">
-          <router-link
-            v-if="fromToday"
-            class="inline-flex min-h-11 items-center rounded-full border border-edge px-4 py-2 text-sm font-medium text-ink"
-            :to="{ name: 'today', params: { slug } }"
+            "
+            detail="Booking"
           >
-            Back to Today
-          </router-link>
-          <router-link
-            v-else
-            class="inline-flex min-h-11 items-center rounded-full border border-edge px-4 py-2 text-sm font-medium text-ink"
-            :to="{
-              name: 'trip-detail',
-              params: { slug },
-              query: { sheet: 'bookings' },
-            }"
-          >
-            Back to bookings
-          </router-link>
-          <button
-            v-if="currentBooking && !editing && !readOnly"
-            type="button"
-            class="rounded-full bg-accent-primary px-4 py-2 text-sm font-medium text-on-accent"
-            @click="editing = true"
-          >
-            <FieldIcon name="builder" /> Edit
-          </button>
-        </div>
-      </header>
+            <template #action>
+              <PaperButton
+                v-if="currentBooking && !editing && !readOnly"
+                kind="primary"
+                @click="editing = true"
+              >
+                <FieldIcon name="builder" /> Edit
+              </PaperButton>
+            </template>
+          </PaperTitle>
+        </PaperSheet>
+      </div>
 
       <div
         v-if="context.loading"
@@ -293,11 +292,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
         <p v-if="bookingStore.error" role="alert" class="text-accent-danger">
           {{ bookingStore.error }}
         </p>
-        <fieldset
-          v-if="editing"
-          :disabled="bookingStore.loading"
-          class="rounded-3xl border border-border bg-card p-5 shadow-sm"
-        >
+        <fieldset v-if="editing" :disabled="bookingStore.loading">
           <BookingForm
             :booking="currentBooking"
             :trip-id="context.trip?.id ?? ''"
@@ -449,3 +444,14 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
     </div>
   </div>
 </template>
+
+<style scoped>
+.booking-page {
+  padding-block-end: var(--paper-section);
+}
+
+.booking-back a {
+  justify-content: flex-start;
+  padding-inline: 0;
+}
+</style>

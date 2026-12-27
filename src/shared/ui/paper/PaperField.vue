@@ -2,7 +2,13 @@
 import { useId } from 'vue'
 
 defineOptions({ inheritAttrs: false })
-defineProps<{ id?: string; label: string; help?: string; error?: string }>()
+defineProps<{
+  id?: string
+  label: string
+  help?: string
+  error?: string
+  hand?: boolean
+}>()
 const value = defineModel<string>({ required: true })
 const uid = useId()
 </script>
@@ -14,6 +20,7 @@ const uid = useId()
       :id="id ?? uid"
       v-model="value"
       v-bind="$attrs"
+      :class="{ 'tabiki-hand': hand }"
       :aria-invalid="error ? true : undefined"
       :aria-describedby="
         [$attrs['aria-describedby'], error || help ? uid + '-help' : undefined]

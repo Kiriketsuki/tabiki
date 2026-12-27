@@ -140,6 +140,19 @@ describe('Paper map parts', () => {
     expect(field.get('label').text()).toBe('Place')
   })
 
+  it('opts into handwriting for the value and keeps the label in print', async () => {
+    const field = mount(PaperField, {
+      props: { label: 'Name', modelValue: 'Portugal Sample' },
+    })
+    const input = field.get('input')
+    expect(input.classes()).not.toContain('tabiki-hand')
+    await field.setProps({ hand: true })
+    expect(input.classes()).toContain('tabiki-hand')
+    expect(field.get('label').classes()).not.toContain('tabiki-hand')
+    await input.setValue('Belém')
+    expect(field.emitted('update:modelValue')).toEqual([['Belém']])
+  })
+
   it('only prints a supplied code and keeps a stamp separate from the note', async () => {
     const copy = vi.fn()
     const ticket = mount(PaperTicket, {
