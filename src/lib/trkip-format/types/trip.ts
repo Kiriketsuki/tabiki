@@ -6,8 +6,8 @@ export type TripStatus = 'planning' | 'active' | 'completed'
 
 export interface Destination {
   readonly name: string
-  readonly lat: number
-  readonly lng: number
+  readonly lat?: number
+  readonly lng?: number
   readonly country?: string
   readonly [key: string]: unknown
 }

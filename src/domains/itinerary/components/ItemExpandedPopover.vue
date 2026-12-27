@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pointOf } from '@/shared/point'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { PersistedItem } from '../models/persisted'
@@ -70,12 +71,8 @@ onBeforeUnmount(() => {
 })
 
 const coordLabel = computed(() => {
-  const loc = props.item.location
-  if (!loc) return null
-  const lat = typeof loc.lat === 'number' ? loc.lat.toFixed(4) : null
-  const lng = typeof loc.lng === 'number' ? loc.lng.toFixed(4) : null
-  if (!lat || !lng) return null
-  return `${lat}, ${lng}`
+  const point = pointOf(props.item.location)
+  return point ? `${point.lat.toFixed(4)}, ${point.lng.toFixed(4)}` : null
 })
 
 const placeLabel = computed(() => props.item.location?.name ?? null)

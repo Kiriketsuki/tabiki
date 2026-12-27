@@ -257,8 +257,8 @@ function destinationFromRow(row: SqliteAdapterRow): PersistedDestination {
     id: row['id'] as string,
     trip_id: row['trip_id'] as string,
     name: row['name'] as string,
-    lat: row['lat'] as number,
-    lng: row['lng'] as number,
+    lat: (row['lat'] as number) ?? undefined,
+    lng: (row['lng'] as number) ?? undefined,
     country: row['country'] as string | undefined,
     sort_order: row['sort_order'] as number,
   }

@@ -188,6 +188,14 @@ export async function packBackup(
   return zipSync(files, { level: 0 })
 }
 
+/** A backup of an older version has 0, 0 for a destination without a place. */
+function withoutUnknownPlace(
+  destination: TripBackup['destinations'][number],
+): TripBackup['destinations'][number] {
+  const { lat, lng, ...rest } = destination
+  return lat === 0 && lng === 0 ? { ...rest } : destination
+}
+
 export async function unpackBackup(archive: Uint8Array) {
   // Allow ZIP tools to compress the backup, with a bound on extra memory.
   let remaining = archive.length + 256 * 1024 * 1024
@@ -233,10 +241,14 @@ export async function unpackBackup(archive: Uint8Array) {
   const attachments = new Map<string, Uint8Array>()
   for (const id of manifest.trips) {
     const folder = id + '.trkip/'
-    const data: TripBackup = JSON.parse(
+    const records: TripBackup = JSON.parse(
       strFromU8(await verified(folder + 'records.json')),
     )
-    checkTrip(data, id)
+    checkTrip(records, id)
+    const data = {
+      ...records,
+      destinations: records.destinations.map(withoutUnknownPlace),
+    }
     for (const file of data.booking_attachments) {
       for (const path of [file.file_path, file.thumbnail_path]) {
         if (!path) continue

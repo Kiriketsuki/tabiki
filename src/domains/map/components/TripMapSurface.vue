@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isPoint, pointOf } from '@/shared/point'
 import { cameraDuration } from '@/shared/motion'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import {
@@ -141,20 +142,13 @@ const fitCoordinates = computed<readonly [number, number][]>(() => {
     props.destinations.length > 0 ? props.destinations : context.destinations
 
   for (const destination of destinations) {
-    if (Number.isFinite(destination.lng) && Number.isFinite(destination.lat)) {
+    if (isPoint(destination))
       coordinates.push([destination.lng, destination.lat])
-    }
   }
 
   for (const item of context.items) {
-    if (
-      item.location?.lng != null &&
-      item.location?.lat != null &&
-      Number.isFinite(item.location.lng) &&
-      Number.isFinite(item.location.lat)
-    ) {
+    if (isPoint(item.location))
       coordinates.push([item.location.lng, item.location.lat])
-    }
   }
 
   return coordinates
@@ -193,12 +187,11 @@ const mapCenter = computed<{ lat: number; lng: number } | null>(() => {
 
 const poiResultRows = computed(() =>
   visiblePoiPins.value.map((pin) => {
-    const lat = pin.location.lat ?? 0
-    const lng = pin.location.lng ?? 0
+    const { lat, lng } = pin.location
     const center = mapCenter.value
     const distance =
-      center && pin.location.lat != null && pin.location.lng != null
-        ? formatDistanceM(haversineKm(center, { lat, lng }))
+      center && isPoint(pin.location)
+        ? formatDistanceM(haversineKm(center, pin.location))
         : undefined
     return {
       id: pin.id,
@@ -442,11 +435,11 @@ watch(
   ([itemId, map, items]) => {
     if (!itemId || !map || itemId === focusedItemId) return
     const item = items.find((candidate) => candidate.id === itemId)
-    const { lat, lng } = item?.location ?? {}
-    if (!item || lat === undefined || lng === undefined) return
+    const point = pointOf(item?.location)
+    if (!item || !point) return
     focusedItemId = itemId
     showItemCard(item, dayMap.value.get(item.day_id) ?? null)
-    void flyToSight({ lat, lng })
+    void flyToSight(point)
   },
 )
 
@@ -595,7 +588,7 @@ watch(
     const list = destinations ?? []
 
     for (const dest of list) {
-      if (!Number.isFinite(dest.lat) || !Number.isFinite(dest.lng)) continue
+      if (!isPoint(dest)) continue
       const prev = existing.get(dest.id)
       if (prev) {
         prev.setLngLat([dest.lng, dest.lat])
@@ -703,8 +696,8 @@ function handleSelectResult(pinId: string): void {
   if (!pin) return
 
   showPoiCard(pin.id)
-  const { lat, lng } = pin.location
-  if (lat != null && lng != null) void flyToSight({ lat, lng })
+  const point = pointOf(pin.location)
+  if (point) void flyToSight(point)
 }
 
 function handleZoomStep(delta: 1 | -1): void {

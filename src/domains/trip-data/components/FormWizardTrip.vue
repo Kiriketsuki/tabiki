@@ -154,7 +154,7 @@
               class="form-input form-input-sm"
               placeholder="Latitude"
               :aria-invalid="wrong[`${i}:lat`] || undefined"
-              :value="typed[`${i}:lat`] ?? (dest.lat || '')"
+              :value="typed[`${i}:lat`] ?? dest.lat ?? ''"
               @input="
                 typed[`${i}:lat`] = ($event.target as HTMLInputElement).value
               "
@@ -165,7 +165,7 @@
               class="form-input form-input-sm"
               placeholder="Longitude"
               :aria-invalid="wrong[`${i}:lng`] || undefined"
-              :value="typed[`${i}:lng`] ?? (dest.lng || '')"
+              :value="typed[`${i}:lng`] ?? dest.lng ?? ''"
               @input="
                 typed[`${i}:lng`] = ($event.target as HTMLInputElement).value
               "
@@ -307,8 +307,9 @@ function updateDest(index: number, partial: Partial<DestinationForm>): void {
   emit('update', { destinations })
 }
 
-/** An empty field reads as 0. Text that is no number reads as null. */
-function readCoordinate(text = ''): number | null {
+/** An empty field has no coordinate. Text that is no number reads as null. */
+function readCoordinate(text = ''): number | null | undefined {
+  if (!text.trim()) return undefined
   // A pasted text can hold the minus sign of a map app, U+2212.
   const value = Number(text.trim().replace(',', '.').replace('\u2212', '-'))
   return Number.isFinite(value) ? value : null
@@ -318,7 +319,7 @@ function leaveCoordinate(index: number, axis: Axis): void {
   const key = `${index}:${axis}`
   const value = readCoordinate(typed.value[key])
   wrong.value[key] = value === null
-  // A wrong text keeps the number from before. 0 is a real place.
+  // A wrong text keeps the number from before.
   if (value !== null) updateDest(index, { [axis]: value })
 }
 
@@ -357,8 +358,8 @@ function confirmAddDestination(): void {
   if (!newDest.value.name.trim()) return
   const dest: DestinationForm = {
     name: newDest.value.name.trim(),
-    lat: readCoordinate(newDest.value.lat) ?? 0,
-    lng: readCoordinate(newDest.value.lng) ?? 0,
+    lat: readCoordinate(newDest.value.lat) ?? undefined,
+    lng: readCoordinate(newDest.value.lng) ?? undefined,
   }
   if (newDest.value.country?.trim()) {
     dest.country = newDest.value.country.trim()
