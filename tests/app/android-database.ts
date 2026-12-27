@@ -4,8 +4,13 @@
  * npx tsx tests/app/android.ts && npx tsx tests/app/android-database.ts
  */
 import { execFileSync } from 'node:child_process'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { setTimeout as wait } from 'node:timers/promises'
 import { expect } from '@playwright/test'
+import { migrations } from '@/shared/db/migrations'
 import { adb, APP, connect, openApp, startApp, stopApp } from './android-phone'
 import { bundlePage } from './database/bundle'
 import { testDatabase } from './database/kill-test'
@@ -16,8 +21,8 @@ const BOOT_ID = '/proc/sys/kernel/random/boot_id'
 const RESTART_LIMIT = 180_000
 const STOPS = 40
 const FIRST_STARTS = 8
-/** The app makes its database within this time after a tap on its icon. */
-const FIRST_START_MS = 2500
+/** The app makes its tables within this time after it made the file. */
+const LONGEST_FIRST_SAVE_S = 1.5
 
 /** Only the root user of a virtual phone can look into the app and cut the power. */
 function becomeRoot(): void {
@@ -59,27 +64,51 @@ async function cutThePower(): Promise<void> {
   phone = await connect()
 }
 
+/** Reads a copy of the database, because the app must not open it first. */
+function countSteps(): number {
+  const copy = join(mkdtempSync(join(tmpdir(), 'tabiki-')), 'copy.db')
+  for (const end of ['', '-journal']) {
+    if (!answerOf('stat', `${DATABASE}${end}`)) continue
+    execFileSync('adb', ['pull', `${DATABASE}${end}`, `${copy}${end}`])
+  }
+  const db = new DatabaseSync(copy)
+  try {
+    const row = db.prepare('SELECT count(*) AS steps FROM _migrations').get()
+    return Number(row?.['steps'])
+  } catch {
+    return 0
+  } finally {
+    db.close()
+  }
+}
+
 /** A new app makes its tables at the first start, and a kill can hit each step. */
 async function killFirstStarts(): Promise<void> {
-  stopApp()
-  let half = 0
+  const steps: number[] = []
   for (let index = 0; index < FIRST_STARTS; index++) {
     adb('pm', 'clear', APP)
     startApp()
-    await wait(Math.random() * FIRST_START_MS)
-    stopApp()
-    if (answerOf('stat', '-c', '%s', DATABASE)) half++
+    // The phone itself waits for the file, because each question to it is slow.
+    const seconds = ((index / FIRST_STARTS) * LONGEST_FIRST_SAVE_S).toFixed(2)
+    adb(
+      `while [ ! -s ${DATABASE} ]; do sleep 0.01; done; ` +
+        `sleep ${seconds}; am force-stop ${APP}`,
+    )
+    steps.push(countSteps())
     const tabiki = await openApp(phone)
     await expect(
       tabiki.getByRole('button', { name: 'New trip or import' }),
     ).toBeEnabled()
     await expect(tabiki.getByText('Your trips did not open')).toHaveCount(0)
     stopApp()
+    expect(countSteps()).toBe(migrations.length)
   }
   console.log(
-    `OK  Kill the first start: ${FIRST_STARTS} times, ` +
-      `${half} of them with a new database, each next start works`,
+    `OK  Kill the first start: ready steps ${steps.join(', ')} ` +
+      `of ${migrations.length}, each next start works`,
   )
+  // If no kill came between two steps, this test proves nothing.
+  expect(steps.some((count) => count < migrations.length)).toBe(true)
 }
 
 try {
@@ -95,7 +124,7 @@ try {
     },
     [
       { name: 'Kill the app', times: 20, run: killApp },
-      { name: 'Cut the power of the phone', times: 4, run: cutThePower },
+      { name: 'Cut the power of the phone', times: 6, run: cutThePower },
     ],
   )
   stopApp()

@@ -18,6 +18,7 @@ import { DATABASE_RULES, PHONE_RULES, prepare } from './rules'
 const STOPS = 300
 /** Each save writes about 600 kB, so that many kills land inside a save. */
 const NOTE_LENGTH = 2000
+const LONGEST_PAUSE = 100
 const TICKET_BYTES = 200_000
 
 const files = phoneFiles()
@@ -106,6 +107,7 @@ async function saveUntilTheEnd(
 ): Promise<never> {
   for (let next = version + 1; ; next++) {
     const note = `${next} `.padEnd(NOTE_LENGTH, 'x')
+    say('BEGIN', next)
     const path = `kill-${next}/${crypto.randomUUID()}.pdf`
     const old = await db.execute('SELECT path FROM kill_tickets')
     // The file comes first, and then its row.
@@ -119,14 +121,21 @@ async function saveUntilTheEnd(
         sql: 'UPDATE kill_stops SET version = ?, note = ?',
         params: [next, note],
       },
-      ...Array.from({ length: STOPS / 2 }, (_, index) => ({
-        sql: 'INSERT INTO kill_stops VALUES (?, ?, ?)',
-        params: [STOPS / 2 + index, next, note],
-      })),
+      {
+        sql: `WITH RECURSIVE stop (id) AS (
+                SELECT ? UNION ALL SELECT id + 1 FROM stop WHERE id + 1 < ?)
+              INSERT INTO kill_stops SELECT id, ?, ? FROM stop`,
+        params: [STOPS / 2, STOPS, next, note],
+      },
     ])
     say('SAVED', next)
     // A delete goes the other way: the row is gone, and now its file goes.
     for (const row of old) await files.remove(String(row['path']))
+    // The next save also writes the end of this one to the disk. So a cut of the power
+    // must also come in a pause, or it cannot show that the last save was not safe.
+    await new Promise((resolve) =>
+      setTimeout(resolve, Math.random() * LONGEST_PAUSE),
+    )
   }
 }
 

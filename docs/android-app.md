@@ -20,8 +20,10 @@ The app keeps the trips in an SQLite file of the phone. Android never clears tha
 Each run tests the database in three ways:
 
 1. The rules in `tests/app/database/rules.ts` run on the virtual phone. The unit tests run them on the database of the web app too.
-2. The test saves without a pause. It kills the app 20 times at random moments, and it cuts the power of the phone 4 times. After each start, the trip must be whole, and no ready save may be gone.
+2. The test saves again and again. It kills the app 20 times at random moments, and it cuts the power of the phone 6 times. After each start, the trip must be whole, and no ready save may be gone.
 3. The test kills the app 8 times during its very first start, while it makes its tables. The next start must work.
+
+The run prints how many kills came inside a save. It fails when there were none, because it then proves nothing.
 
 ## The tickets
 
