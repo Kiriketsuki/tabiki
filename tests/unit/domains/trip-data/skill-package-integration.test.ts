@@ -158,7 +158,7 @@ describe('Skill package integration', () => {
 
     // Reconstruct a parseable folder from the context files
     const reparseFiles = new Map<string, string>()
-    reparseFiles.set('trip.trkip', result.files.get('context/trip.trkip')!)
+    reparseFiles.set('trip.trkip', result.files.get('context/trip.trkip'))
     for (const [key, content] of result.files) {
       if (key.startsWith('context/existing/')) {
         const filename = key.replace('context/existing/', '')
@@ -178,7 +178,7 @@ describe('Skill package integration', () => {
     const result = await service.buildPackage('japan-2026')
 
     const reparseFiles = new Map<string, string>()
-    reparseFiles.set('trip.trkip', result.files.get('context/trip.trkip')!)
+    reparseFiles.set('trip.trkip', result.files.get('context/trip.trkip'))
     for (const [key, content] of result.files) {
       if (key.startsWith('context/existing/')) {
         const filename = key.replace('context/existing/', '')

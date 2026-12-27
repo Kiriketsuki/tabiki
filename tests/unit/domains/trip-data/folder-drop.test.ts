@@ -36,7 +36,7 @@ async function drop(wrapper: ReturnType<typeof mount>, entry: FileSystemEntry) {
     expect(wrapper.emitted('data')?.length ?? 0).toBeGreaterThan(before),
   )
   await flushPromises()
-  return wrapper.emitted('data')!.at(-1)![0] as Map<string, string> | null
+  return wrapper.emitted('data')!.at(-1)![0]
 }
 
 const TWO_COPIES = folder('trip', file('day-1.trkip'), file('day-1.trkip.md'))

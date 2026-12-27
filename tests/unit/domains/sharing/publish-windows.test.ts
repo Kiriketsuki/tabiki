@@ -149,7 +149,7 @@ describe('a publish in two windows', () => {
     expect(share.version).toBe(2)
     await a.app.saveSwitches(TRIP, OFF)
     const trip = await new TripRepository(phone.db).findWithEverything(TRIP)
-    expect(await a.app.hasChanges(trip!, await find())).toBe(true)
+    expect(await a.app.hasChanges(trip, await find())).toBe(true)
     await a.app.publish(TRIP, { switches: OFF })
     expect(server.writes).toHaveLength(3)
     expect(await now()).not.toContain(CODE)
@@ -222,10 +222,10 @@ describe('a publish in two windows', () => {
     await a.app.publish(TRIP)
     const trip = phone.sql.prepare('SELECT * FROM trips WHERE id = ?').get(TRIP)
     await phone.db.execute('DELETE FROM trips WHERE id = ?', [TRIP])
-    const names = Object.keys(trip!)
+    const names = Object.keys(trip)
     await phone.db.execute(
       `INSERT INTO trips (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`,
-      Object.values(trip!),
+      Object.values(trip),
     )
     a.store.online = true
     await a.app.resumeAll()

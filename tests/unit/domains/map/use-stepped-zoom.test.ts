@@ -7,7 +7,7 @@ function fakeMap(zoom: number) {
   const map = {
     zoom,
     easing: false,
-    targets: [] as number[],
+    targets: [],
     getZoom: () => map.zoom,
     getMinZoom: () => 0,
     getMaxZoom: () => 8,

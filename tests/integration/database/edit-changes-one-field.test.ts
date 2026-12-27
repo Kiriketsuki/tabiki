@@ -39,7 +39,7 @@ describe('An edit of one field', () => {
   /** The same steps as the window of a stop: the form, and then the save. */
   const editStop = async (change: (form: Form) => void): Promise<void> => {
     const stop = await new ItemRepository(app.db).findById(STOP)
-    const form = useItemForm(stop!)
+    const form = useItemForm(stop)
     change(form)
     await crud.updateItem({ id: STOP, ...form.toChanges() })
   }

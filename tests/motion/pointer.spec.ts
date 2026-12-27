@@ -16,7 +16,7 @@ for (const [device, width, height] of [
     await page.getByText('Japan 2026', { exact: true }).first().waitFor()
     await page.evaluate(() => {
       const key = '__trkip_e2e_tables__'
-      const tables = JSON.parse(sessionStorage.getItem(key)!) as SeedTables
+      const tables = JSON.parse(sessionStorage.getItem(key)) as SeedTables
       for (let n = 0; n < 18; n++) {
         const id = 'journal-' + String(n).padStart(2, '0')
         tables.trips.push({ ...tables.trips[0], id, name: 'Journal stop ' + n })

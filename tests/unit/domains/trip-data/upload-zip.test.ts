@@ -28,7 +28,7 @@ async function choose(name: string, bytes: Uint8Array) {
   })
   await input.trigger('change')
   await vi.waitFor(() => expect(wrapper.emitted('data')).toBeDefined())
-  const data = wrapper.emitted('data')!.at(-1)![0] as Map<string, string> | null
+  const data = wrapper.emitted('data')!.at(-1)![0]
   return { wrapper, data }
 }
 
@@ -46,7 +46,7 @@ describe('zip upload', () => {
     expect([...data!.keys()].sort()).toEqual(
       Object.keys(sampleEntries('Trips/portugal/')).sort(),
     )
-    expect(parseFolder(data!).data?.days).toHaveLength(7)
+    expect(parseFolder(data).data?.days).toHaveLength(7)
   })
 
   it('reports a damaged zip in the error box', async () => {

@@ -20,7 +20,7 @@ it('keeps the other trip and its Undo copy, then accepts the deleted trip again'
   expect(await copy.snapshot()).toMatchObject({
     files: (await phone.snapshot()).files,
   })
-  await trips.delete(id, requireUnchanged(preview!))
+  await trips.delete(id, requireUnchanged(preview))
   expect(await trips.findWithEverything(id)).toBeNull()
   expect(await trips.findWithEverything('second')).toEqual(other)
   expect(phone.sql.prepare('SELECT trip_id FROM plan_snapshots').all()).toEqual(
@@ -40,7 +40,7 @@ it('refuses to delete a trip that changed while the question was open', async ()
   const preview = await trips.findWithEverything(id)
   phone.sql.exec("UPDATE items SET name='New stop' WHERE id='arrive-lisbon'")
   const before = await phone.snapshot()
-  await expect(trips.delete(id, requireUnchanged(preview!))).rejects.toThrow(
+  await expect(trips.delete(id, requireUnchanged(preview))).rejects.toThrow(
     'trip changed',
   )
   expect(await phone.snapshot()).toEqual(before)

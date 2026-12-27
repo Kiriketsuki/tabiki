@@ -178,13 +178,13 @@ describe('The budget in Singapore dollars with bookings in euros and yen', () =>
     const update = store.updateRates(TRIP)
     await vi.waitFor(() => expect(service).toHaveBeenCalled())
     await store.loadForTrip(slug)
-    expect(booked(store.summary.value!)).toBe(0)
+    expect(booked(store.summary.value)).toBe(0)
 
     send(answer(TABLE))
     await update
 
     expect(store.plan.value?.trip_id).toBe(slug)
-    expect(booked(store.summary.value!)).toBeCloseTo(1716, 6)
+    expect(booked(store.summary.value)).toBeCloseTo(1716, 6)
   })
 
   it('shows the trip that the person opened last', async () => {

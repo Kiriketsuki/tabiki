@@ -118,7 +118,7 @@ describe('PinRepository', () => {
     it('throws when id field is missing', () => {
       const rowWithoutId = { ...sampleRow } as Record<string, unknown>
       delete rowWithoutId['id']
-      expect(() => repo.fromRow(rowWithoutId as SqliteAdapterRow)).toThrow(
+      expect(() => repo.fromRow(rowWithoutId)).toThrow(
         "Invalid pin row: missing or malformed 'id' field",
       )
     })
@@ -126,7 +126,7 @@ describe('PinRepository', () => {
     it('throws when trip_id field is missing', () => {
       const rowWithoutTripId = { ...sampleRow } as Record<string, unknown>
       delete rowWithoutTripId['trip_id']
-      expect(() => repo.fromRow(rowWithoutTripId as SqliteAdapterRow)).toThrow(
+      expect(() => repo.fromRow(rowWithoutTripId)).toThrow(
         "Invalid pin row: missing or malformed 'trip_id' field",
       )
     })
@@ -246,7 +246,7 @@ describe('pinToRow / pinFromRow (standalone mappers)', () => {
   it('pinFromRow throws on a malformed row (missing id)', () => {
     const rowWithoutId = { ...sampleRow } as Record<string, unknown>
     delete rowWithoutId['id']
-    expect(() => pinFromRow(rowWithoutId as SqliteAdapterRow)).toThrow(
+    expect(() => pinFromRow(rowWithoutId)).toThrow(
       "Invalid pin row: missing or malformed 'id' field",
     )
   })
