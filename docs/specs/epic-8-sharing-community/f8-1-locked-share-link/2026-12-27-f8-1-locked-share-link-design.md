@@ -3,7 +3,7 @@
 **Issue**: [#8](https://github.com/Kiriketsuki/tabiki/issues/8), with the host for [#7](https://github.com/Kiriketsuki/tabiki/issues/7)
 **Epic**: 8 - Sharing & Community
 **Date**: 2026-12-27
-**Status**: Proposed. The owner chose the host, the address, the default switches and the effect of a stop. Three decisions are open in the last section.
+**Status**: Accepted on 27 December 2026. The last section lists the decisions.
 
 ## Goal
 
@@ -392,10 +392,16 @@ Steps 1, 2 and 3 do not depend on each other. Issue #3 must be done before step 
 3. Open the trip in flight mode.
 4. Lose the trip after the planner stops the link.
 
-## Decisions for the owner
+## Decisions
 
-| Open decision                | Recommended                                                                                            | Other option                                                                                  |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| 1. How the planner signs in  | One email address and password for the planner. Google sees the address. Viewers still need no account | Anonymous sign-in. Google sees no address, but the host owner must add each new phone by hand |
-| 2. Attachments in the beta   | Leave them out. The group chat carries the tickets                                                     | The paid plan with Cloud Storage. It needs a credit card and has no fixed cost limit          |
-| 3. Place of the stored trips | Singapore. It is close to the owner, and nobody can change it later                                    | A place in Europe or the United States. A check from Singapore then takes longer              |
+All decisions are from 27 December 2026.
+
+| Topic                     | Decision                                                                                |
+| ------------------------- | --------------------------------------------------------------------------------------- |
+| Host                      | Firebase Hosting for the app and Firestore for the shared trips, on the free Spark plan |
+| Address                   | `tabiki.tetsuhiro.dev` for the alpha and `tabiki.app` for the beta                      |
+| Default switches          | Booking codes and costs are off until the planner turns them on                         |
+| Saved copies after a stop | Each viewer app deletes its copy at the next check                                      |
+| Planner sign-in           | One email address and password. Google sees the address. Viewers need no account        |
+| Attachments               | Not in the beta. The group chat carries the tickets                                     |
+| Place of the stored trips | Singapore. Nobody can change it later                                                   |
