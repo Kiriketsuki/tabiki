@@ -47,6 +47,19 @@ export default defineConfig({
         launchOptions: { firefoxUserPrefs: { 'webgl.force-enabled': true } },
       },
     },
+    {
+      // The engine of Safari at the size of an iPhone. It runs each night and by
+      // hand (webkit.yml), and never in the check of a pull request.
+      name: 'webkit',
+      timeout: 60_000,
+      use: {
+        browserName: 'webkit',
+        viewport: { width: 390, height: 664 },
+        hasTouch: true,
+        isMobile: true,
+        deviceScaleFactor: 3,
+      },
+    },
   ],
   // A browser keeps the data of each port apart. The test of the move to a new address
   // uses the second one as the new address.
