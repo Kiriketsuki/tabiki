@@ -118,11 +118,11 @@ for (const viewport of PHONES) {
       for (const segment of await segments.all()) await expectTapTarget(segment)
     })
 
-    test('all import tabs fit, with one Next button on each', async ({
+    test('all import tabs fit, and only a file needs no Next button', async ({
       emptyPage,
     }) => {
       await emptyPage.goto('/import')
-      for (const name of ['Text', 'File', 'Folder', 'New']) {
+      for (const name of ['File', 'Text', 'New']) {
         const tab = emptyPage.getByRole('button', { name, exact: true })
         await expectInsideWidth(emptyPage, tab)
         await expectUncovered(tab)
@@ -136,8 +136,8 @@ for (const viewport of PHONES) {
           expect(box?.height).toBeGreaterThanOrEqual(300)
         }
         const next = emptyPage.getByRole('button', { name: 'Next' })
-        await expect(next).toHaveCount(1)
-        await expectUncovered(next)
+        await expect(next).toHaveCount(name === 'File' ? 0 : 1)
+        if (name !== 'File') await expectUncovered(next)
       }
     })
 
@@ -162,13 +162,11 @@ for (const viewport of PHONES) {
       emptyPage,
     }) => {
       await emptyPage.goto('/import')
-      await emptyPage.getByRole('button', { name: 'File', exact: true }).tap()
       await emptyPage.locator('input[type=file]').setInputFiles({
         name: 'portugal-sample.zip',
         mimeType: 'application/zip',
         buffer: sampleZip(),
       })
-      await emptyPage.getByRole('button', { name: 'Next' }).first().tap()
 
       const days = emptyPage.getByRole('button', { name: /^Open / })
       await expect(days).toHaveCount(7)
@@ -178,9 +176,9 @@ for (const viewport of PHONES) {
       )
 
       await emptyPage.getByRole('button', { name: 'Back' }).tap()
-      await expect(emptyPage.getByRole('button', { name: 'Next' })).toHaveCount(
-        1,
-      )
+      await expect(
+        emptyPage.getByRole('button', { name: /Choose a file/ }),
+      ).toBeVisible()
     })
 
     test('a new user reads how to start, not a filter message', async ({

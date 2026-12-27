@@ -40,18 +40,12 @@ export async function previewSample(
   change: ChangeFile = (_name, text) => text,
 ): Promise<void> {
   await page.goto('/import')
-  await page.getByRole('button', { name: /^file$/i }).click()
   await page.locator('input[type=file]').setInputFiles({
     name: 'portugal-sample.zip',
     mimeType: 'application/zip',
     buffer: zipSample(change),
   })
-  await clickEnabled(page, /^next/i)
 }
-
-/** The page also holds a disabled button with a similar name. */
-const clickEnabled = (page: Page, name: RegExp): Promise<void> =>
-  page.getByRole('button', { name, disabled: false }).last().click()
 
 /** Uploads the sample trip and stops after the click on "Import". */
 export async function uploadSample(
@@ -59,7 +53,7 @@ export async function uploadSample(
   change?: ChangeFile,
 ): Promise<void> {
   await previewSample(page, change)
-  await clickEnabled(page, /^import/i)
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
 }
 
 export async function importSample(
