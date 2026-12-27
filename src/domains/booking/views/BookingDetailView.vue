@@ -227,7 +227,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
 
 <template>
   <div class="min-h-full">
-    <div class="mx-auto max-w-5xl space-y-6 py-4">
+    <div class="booking-page mx-auto max-w-5xl space-y-6">
       <div>
         <nav class="booking-back">
           <router-link
@@ -444,6 +444,10 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
 </template>
 
 <style scoped>
+.booking-page {
+  padding-block-end: var(--paper-section);
+}
+
 .booking-back {
   padding-inline: var(--paper-margin);
 }
