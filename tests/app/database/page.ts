@@ -5,6 +5,7 @@
  */
 import { PhoneSqliteAdapter } from '@/shared/db/PhoneSqliteAdapter'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
+import { withAttachmentAccess } from '@/domains/booking/services/attachment-cleanup'
 import { phoneFiles } from '@/domains/booking/services/phone-files'
 import {
   contentOf,
@@ -45,8 +46,10 @@ async function checkRules(): Promise<void> {
   }
   for (const { name, check } of [...FILE_RULES, ...PHONE_FILE_RULES]) {
     try {
-      await prepareFiles(files)
-      await check(files)
+      await withAttachmentAccess(async () => {
+        await prepareFiles(files)
+        await check(files)
+      })
       say('RULE', name)
     } catch (error) {
       say('FAULT', `${name}: ${String(error)}`)
@@ -60,7 +63,6 @@ async function makeTrip(db: ISqliteAdapter): Promise<void> {
     {
       sql: 'CREATE TABLE kill_stops (id INTEGER PRIMARY KEY, version INTEGER, note TEXT)',
     },
-    { sql: 'CREATE TABLE kill_tickets (path TEXT, version INTEGER)' },
     { sql: 'INSERT INTO kill_trip VALUES (0)' },
     ...Array.from({ length: STOPS }, (_, id) => ({
       sql: "INSERT INTO kill_stops VALUES (?, 0, '')",
@@ -69,9 +71,35 @@ async function makeTrip(db: ISqliteAdapter): Promise<void> {
   ])
 }
 
+/**
+ * Tabiki removes each file at its start that no row names. It reads this table too, and
+ * a row here needs no booking.
+ */
+const TICKETS = "_removed_rows WHERE removed_at = 'kill test'"
+
+const ticketsOf = (db: ISqliteAdapter) =>
+  db.execute(
+    `SELECT json_extract(row, '$.file_path') AS path,
+       json_extract(row, '$.version') AS version FROM ${TICKETS}`,
+  )
+
+const nameTicket = (path: string, version: number) => ({
+  sql: `INSERT INTO _removed_rows (table_name, row, removed_at)
+        VALUES ('booking_attachments',
+          json_object('file_path', ?, 'version', ?), 'kill test')`,
+  params: [path, version],
+})
+
 /** Each row must have its whole file. A file without a row does no harm. */
-async function lookAtTickets(db: ISqliteAdapter): Promise<void> {
-  for (const row of await db.execute('SELECT * FROM kill_tickets')) {
+async function lookAtTickets(
+  db: ISqliteAdapter,
+  version: number,
+): Promise<void> {
+  const rows = await ticketsOf(db)
+  const versions = rows.map((row) => Number(row['version'])).join()
+  if (version > 0 && versions !== String(version))
+    say('FAULT', `Save ${version} has the tickets of: ${versions}`)
+  for (const row of rows) {
     const wanted = contentOf(TICKET_BYTES, Number(row['version']))
     const file = await files.get(String(row['path']))
     if (!(await hasContent(file, wanted)))
@@ -95,10 +123,36 @@ async function look(db: ISqliteAdapter): Promise<number> {
     trip['newest'] === version &&
     trip['strange'] === 0 &&
     file?.['integrity_check'] === 'ok'
-  await lookAtTickets(db)
+  await lookAtTickets(db, version)
   if (isWhole) say('WHOLE', version)
   else say('FAULT', `Half a save: ${JSON.stringify({ ...trip, ...file })}`)
   return version
+}
+
+async function save(db: ISqliteAdapter, next: number): Promise<void> {
+  const note = `${next} `.padEnd(NOTE_LENGTH, 'x')
+  const path = `kill-${next}/${crypto.randomUUID()}.pdf`
+  const old = await ticketsOf(db)
+  // The file comes first, and then its row.
+  await files.add(path, new Blob([contentOf(TICKET_BYTES, next)]))
+  await db.executeBatch([
+    { sql: `DELETE FROM ${TICKETS}` },
+    nameTicket(path, next),
+    { sql: 'UPDATE kill_trip SET version = ?', params: [next] },
+    { sql: 'DELETE FROM kill_stops WHERE id >= ?', params: [STOPS / 2] },
+    {
+      sql: 'UPDATE kill_stops SET version = ?, note = ?',
+      params: [next, note],
+    },
+    {
+      sql: `WITH RECURSIVE stop (id) AS (
+              SELECT ? UNION ALL SELECT id + 1 FROM stop WHERE id + 1 < ?)
+            INSERT INTO kill_stops SELECT id, ?, ? FROM stop`,
+      params: [STOPS / 2, STOPS, next, note],
+    },
+  ])
+  // A delete goes the other way: the row is gone, and now its file goes.
+  for (const row of old) await files.remove(String(row['path']))
 }
 
 async function saveUntilTheEnd(
@@ -106,31 +160,10 @@ async function saveUntilTheEnd(
   version: number,
 ): Promise<never> {
   for (let next = version + 1; ; next++) {
-    const note = `${next} `.padEnd(NOTE_LENGTH, 'x')
     say('BEGIN', next)
-    const path = `kill-${next}/${crypto.randomUUID()}.pdf`
-    const old = await db.execute('SELECT path FROM kill_tickets')
-    // The file comes first, and then its row.
-    await files.add(path, new Blob([contentOf(TICKET_BYTES, next)]))
-    await db.executeBatch([
-      { sql: 'DELETE FROM kill_tickets' },
-      { sql: 'INSERT INTO kill_tickets VALUES (?, ?)', params: [path, next] },
-      { sql: 'UPDATE kill_trip SET version = ?', params: [next] },
-      { sql: 'DELETE FROM kill_stops WHERE id >= ?', params: [STOPS / 2] },
-      {
-        sql: 'UPDATE kill_stops SET version = ?, note = ?',
-        params: [next, note],
-      },
-      {
-        sql: `WITH RECURSIVE stop (id) AS (
-                SELECT ? UNION ALL SELECT id + 1 FROM stop WHERE id + 1 < ?)
-              INSERT INTO kill_stops SELECT id, ?, ? FROM stop`,
-        params: [STOPS / 2, STOPS, next, note],
-      },
-    ])
+    // The same lock as in the app, so that its cleanup waits for the row.
+    await withAttachmentAccess(() => save(db, next))
     say('SAVED', next)
-    // A delete goes the other way: the row is gone, and now its file goes.
-    for (const row of old) await files.remove(String(row['path']))
     // The next save also writes the end of this one to the disk. So a cut of the power
     // must also come in a pause, or it cannot show that the last save was not safe.
     await new Promise((resolve) =>
