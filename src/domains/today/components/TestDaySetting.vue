@@ -17,13 +17,11 @@ const store = useTestDayStore()
 
 <style scoped>
 .test-setting {
-  min-height: var(--tap-target);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-edge);
-  border-radius: var(--radius-stamp);
-  background: var(--color-surface);
-  color: var(--color-ink);
-  font: inherit;
-  font-weight: 600;
+  min-height: var(--paper-hit);
+  padding: var(--paper-unit) var(--paper-margin);
+  border: var(--paper-line);
+  border-color: var(--paper-quiet);
+  color: var(--paper-ink);
+  font: var(--paper-text);
 }
 </style>

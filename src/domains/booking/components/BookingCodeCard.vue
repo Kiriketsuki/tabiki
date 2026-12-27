@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
+import { PaperButton } from '@/shared/ui/paper'
 
 defineProps<{ busy: boolean }>()
 const emit = defineEmits<{ save: [code: string] }>()
@@ -12,26 +13,29 @@ onMounted(() => field.value?.focus())
 
 <template>
   <form
-    class="rounded-3xl border border-border bg-card p-5 shadow-sm"
+    class="booking-code-card"
     @submit.prevent="typed && emit('save', typed)"
   >
-    <label class="block space-y-1">
-      <span class="text-sm font-medium text-ink">Booking code</span>
+    <div class="paper-field">
+      <label for="booking-code-new">Booking code</label>
       <input
+        id="booking-code-new"
         ref="field"
         v-model="code"
         autocapitalize="characters"
         autocomplete="off"
         spellcheck="false"
-        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
       />
-    </label>
-    <button
-      type="submit"
-      :disabled="busy || !typed"
-      class="mt-3 rounded-xl bg-accent-primary px-4 py-2 text-sm font-medium text-on-accent disabled:cursor-not-allowed disabled:opacity-60"
-    >
+    </div>
+    <PaperButton type="submit" kind="primary" :disabled="busy || !typed">
       Save code
-    </button>
+    </PaperButton>
   </form>
 </template>
+
+<style scoped>
+.booking-code-card {
+  display: grid;
+  gap: var(--paper-gap);
+}
+</style>

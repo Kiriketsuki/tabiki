@@ -69,16 +69,14 @@ async function remove(): Promise<void> {
 
 <style scoped>
 .remove-followed {
-  padding: var(--space-3);
-  color: var(--color-ink);
+  padding: var(--paper-margin);
+  color: var(--paper-ink);
 }
 
 .remove-followed button {
-  min-height: var(--tap-target);
-  margin-right: var(--space-4);
-  padding: var(--space-2) 0;
-  color: var(--color-ink);
-  font: inherit;
+  min-block-size: var(--paper-hit);
+  margin-inline-end: var(--paper-margin);
+  color: inherit;
   text-decoration: underline;
   cursor: pointer;
 }

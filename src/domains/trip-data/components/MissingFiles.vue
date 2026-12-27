@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { PaperButton } from '@/shared/ui/paper'
 
 const props = defineProps<{ names: readonly string[] }>()
 const emit = defineEmits<{ close: [] }>()
@@ -12,25 +13,34 @@ const title = computed(() =>
 </script>
 
 <template>
-  <div
-    role="alert"
-    class="mt-4 rounded-[var(--radius-paper)] border border-accent-danger bg-surface p-4 text-sm text-ink"
-    style="overflow-wrap: anywhere"
-  >
-    <p class="font-semibold">Your trip is here. {{ title }}</p>
-    <ul class="mt-2 list-disc pl-5">
+  <div role="alert" class="missing-files">
+    <p class="missing-files__title">Your trip is here. {{ title }}</p>
+    <ul>
       <li v-for="(name, index) in names" :key="index">{{ name }}</li>
     </ul>
-    <p class="mt-2">
+    <p>
       A trip file holds only the names of tickets and photos. Keep the original
       files, or restore a backup from the other device.
     </p>
-    <button
-      type="button"
-      class="mt-3 min-h-11 rounded-lg border border-edge px-4 text-ink"
-      @click="emit('close')"
-    >
+    <PaperButton kind="primary" @click="emit('close')">
       Open the trip
-    </button>
+    </PaperButton>
   </div>
 </template>
+
+<style scoped>
+.missing-files {
+  display: grid;
+  gap: var(--paper-margin);
+  overflow-wrap: anywhere;
+}
+
+.missing-files__title {
+  font-weight: 700;
+}
+
+.missing-files li {
+  padding-block: var(--paper-gap);
+  border-block-end: var(--paper-line);
+}
+</style>

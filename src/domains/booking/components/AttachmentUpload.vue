@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { PaperButton } from '@/shared/ui/paper'
 import type { PersistedBookingAttachment } from '@/domains/booking/models/persisted'
 
 const props = withDefaults(
@@ -41,17 +42,14 @@ function handleFilePick(event: Event): void {
       @change="handleFilePick"
     />
 
-    <button
-      type="button"
-      class="rounded-xl px-4 py-2 text-sm font-medium"
-      :class="
-        props.kind === 'photo'
-          ? 'bg-accent-primary text-on-accent'
-          : 'border border-edge text-ink'
-      "
-      @click="inputRef?.click()"
-    >
+    <PaperButton class="upload" @click="inputRef?.click()">
       {{ props.label }}
-    </button>
+    </PaperButton>
   </div>
 </template>
+
+<style scoped>
+.upload {
+  inline-size: 100%;
+}
+</style>
