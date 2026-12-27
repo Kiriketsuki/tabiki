@@ -316,6 +316,15 @@ describe('a change of time zone', () => {
     })
   })
 
+  it('stays on the day before while the phone at home already shows the first day', () => {
+    const now = instantAt('2027-05-10', '00:30', PHONE)
+    expect(showAt(now, { ...sample, bookings: [] })).toMatchObject({
+      date: '2027-05-09',
+      phase: 'before',
+      next: 'arrive-lisbon',
+    })
+  })
+
   it('handles a stop with no coordinates', () => {
     const trip = changeItem(sample, 'checkin-porto', { location: undefined })
     expect(show('2027-05-14', '13:05', trip)).toMatchObject({
@@ -333,6 +342,19 @@ describe('unusual trips', () => {
     }))
     const now = instantAt('2027-05-09', '18:00', PHONE)
     expect(showAt(now, { ...sample, bookings }).next).toBe('arrive-lisbon')
+  })
+
+  it('does not add a second stop for a flight during the trip', () => {
+    const bookings = sample.bookings?.map((booking) =>
+      booking.type === 'flight'
+        ? {
+            ...booking,
+            details: { ...booking.details, departure_time: '2027-05-12T06:00' },
+          }
+        : booking,
+    )
+    const trip = { ...sample, bookings }
+    expect(show('2027-05-12', '05:00', trip).next).toBe('train-sintra')
   })
 
   it('ignores a flight with no usable departure time', () => {
