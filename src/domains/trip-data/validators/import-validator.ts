@@ -1,5 +1,9 @@
 import type { TripFolder, ValidationIssue } from '@/lib/trkip-format'
 import type { ImportValidation } from '@/domains/trip-data/types/import-types'
+import {
+  readBudget,
+  readPins,
+} from '@/domains/trip-data/mappers/readable-blocks'
 
 export function validateForImport(folder: TripFolder): ImportValidation {
   const errors: ValidationIssue[] = []
@@ -91,6 +95,22 @@ export function validateForImport(folder: TripFolder): ImportValidation {
         severity: 'warning',
         field: 'bookings',
         message: `Booking "${booking.name}" belongs to a stop that is not in the file: ${unknown.join(', ')}`,
+      })
+    }
+  }
+
+  // Check 6: Entries of the budget and the map that the import leaves out
+  const skippedEntries = [
+    { field: 'budget', skipped: readBudget(folder.trip.budget).skipped },
+    { field: 'map', skipped: readPins(folder.trip.map).skipped },
+  ]
+  for (const { field, skipped } of skippedEntries) {
+    if (skipped > 0) {
+      warnings.push({
+        code: 'UNREADABLE_ENTRY',
+        severity: 'warning',
+        field,
+        message: `The import leaves out ${skipped} unreadable or double entries of "${field}"`,
       })
     }
   }

@@ -30,15 +30,20 @@ export function buildImportReplace(
       items: mapItems(source.items, day.id),
     }
   })
-  const dates = new Set(incoming.days.map((day) => day.date))
+  const usedIds = new Set(days.map((change) => change.day.id))
 
   return buildTripUpdate({
     existing,
     incoming: incoming.trip,
     now,
     days,
+    // Two old days can share a date. Only one of them can stay.
     removedDayIds: existing.days
-      .filter((day) => !dates.has(day.date))
-      .map((day) => day.id),
+      .map((day) => day.id)
+      .filter((id) => !usedIds.has(id)),
+    keptDates: new Set(),
+    fileItemIds: new Set(
+      incoming.days.flatMap((day) => day.items.map((item) => item.id)),
+    ),
   })
 }

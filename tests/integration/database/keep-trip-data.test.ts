@@ -230,6 +230,156 @@ describe('A merge keeps what the incoming file does not mention', () => {
     expect(await app.rowsWithoutParent()).toEqual({})
   })
 
+  it('asks for new routes only where the stops changed', async () => {
+    const staleRoutes = async () =>
+      (await app.tables())['routes']
+        .filter((route) => route['stale'] === 1)
+        .map((route) => route['id'])
+    const [arrive, metro, ...others] = readSampleFolder().days[0].items
+    const takeStops = (items: Day['items']) =>
+      merge(
+        app.db,
+        changeDay(withoutBookings(readSampleFolder()), DAY_1, (day) => ({
+          ...day,
+          items,
+        })),
+        { [DAY_1]: 'take-incoming' },
+      )
+
+    await takeStops([arrive, { ...metro, time_start: '10:30' }, ...others])
+    expect(await staleRoutes()).toEqual([])
+
+    const porto = { name: 'Porto', lat: 41.1, lng: -8.6 }
+    await takeStops([arrive, { ...metro, location: porto }, ...others])
+    expect(await staleRoutes()).toEqual(['route-1', 'route-2'])
+  })
+
+  it('keeps the links of the stops that the user keeps', async () => {
+    const folder = changeDay(readSampleFolder(), DAY_1, (day) => ({
+      ...day,
+      title: 'Changed',
+      items: [
+        ...day.items,
+        { id: 'new-stop', type: 'activity', name: 'New stop' },
+      ],
+    }))
+    const flight = folder.trip.bookings?.[0] as Booking
+    const incoming = changeTrip(folder, {
+      bookings: [{ ...flight, item_ids: ['new-stop'] }],
+    })
+    const linksOfFlight = async () =>
+      (await app.tables())['booking_item_links']
+        .filter((link) => link['booking_id'] === flight.id)
+        .map((link) => link['item_id'])
+
+    await merge(app.db, incoming, { [DAY_1]: 'keep-existing' })
+    expect(await linksOfFlight()).toEqual(['arrive-lisbon'])
+
+    await merge(app.db, incoming, {
+      [DAY_1]: { cherryPick: ['arrive-lisbon', 'new-stop'] },
+    }).catch(() => undefined)
+    expect(await linksOfFlight()).toEqual(['arrive-lisbon'])
+
+    await merge(app.db, incoming, { [DAY_1]: 'take-incoming' })
+    expect(await linksOfFlight()).toEqual(['new-stop'])
+  })
+
+  it('leaves out the entries of the budget and the map that it cannot read', async () => {
+    const pin = {
+      source: 'user',
+      day_id: null,
+      sort_order: null,
+      poi_data: null,
+      created_at: '',
+      updated_at: '',
+      location: { lat: 1, lng: 2 },
+    }
+    const blocks: Array<Record<string, unknown>> = [
+      { budget: { home_currency: 'SGD', total_amount: 1 }, map: {} },
+      { budget: 'much', map: 'a map' },
+      {
+        budget: {
+          home_currency: 'SGD',
+          total_amount: 5,
+          categories: [
+            { category: 'transport', allocated_amount: 1 },
+            { category: 'food', allocated_amount: 2 },
+          ],
+        },
+        map: {
+          pins: [
+            { ...pin, id: 'twice' },
+            { ...pin, id: 'twice' },
+            { ...pin, id: 'other-pin' },
+            { ...pin, id: 'nowhere', location: null },
+            { ...pin, id: 'odd', source: 'odd' },
+          ],
+        },
+      },
+    ]
+    for (const block of blocks) {
+      await merge(app.db, changeTrip(readSampleFolder(), block))
+    }
+
+    const after = await app.tables()
+    expect(idsOf(after['pins'])).toEqual([
+      'day-pin',
+      'other-pin',
+      'trip-pin',
+      'twice',
+    ])
+    expect(rowOf(after, 'pins', 'other-pin')).toEqual(
+      rowOf(before, 'pins', 'other-pin'),
+    )
+    expect(rowOf(after, 'budget_plans', 'plan')['total_amount']).toBe(5)
+    expect(rowOf(after, 'budget_categories', 'plan-food')).toMatchObject({
+      allocated_amount: 2,
+    })
+  })
+
+  it('finishes when the old and the new extra fields do not fit together', async () => {
+    const folder = withoutBookings(readSampleFolder())
+    await merge(app.db, changeTrip(folder, { old: 'x'.repeat(2500), small: 1 }))
+    await merge(app.db, changeTrip(folder, { new: 'y'.repeat(2500) }))
+
+    const extra = rowOf(await app.tables(), 'trips', TRIP)['extra_fields']
+    const fields = JSON.parse(String(extra)) as Record<string, unknown>
+    expect(Object.keys(fields).sort()).toEqual(['new', 'small'])
+  })
+
+  it('moves a pin of a day that has no other change', async () => {
+    const day = rowOf(before, 'pins', 'day-pin')['day_id'] as string
+    const map = {
+      pins: [
+        {
+          id: 'day-pin',
+          trip_id: TRIP,
+          source: 'user' as const,
+          day_id: day,
+          sort_order: 0,
+          location: { lat: 50, lng: 2 },
+          poi_data: null,
+          created_at: '',
+          updated_at: '',
+        },
+      ],
+      tile_regions: [],
+      poi_cache: {},
+    }
+    const incoming = changeTrip(readSampleFolder(), { map })
+    const changed = changeDay(incoming, DAY_1, (d) => ({ ...d, title: 'New' }))
+    await merge(app.db, changed, { [DAY_1]: 'keep-existing' })
+    expect(await app.tables().then((t) => rowOf(t, 'pins', 'day-pin'))).toEqual(
+      rowOf(before, 'pins', 'day-pin'),
+    )
+
+    await merge(app.db, incoming)
+    expect(rowOf(await app.tables(), 'pins', 'day-pin')).toMatchObject({
+      lat: 50,
+      day_id: day,
+    })
+  })
+
   it('changes nothing when a stop of the file belongs to another trip', async () => {
     const incoming = changeDay(readSampleFolder(), DAY_1, (day) => ({
       ...day,
@@ -304,9 +454,31 @@ describe('An import with replace keeps what the file does not mention', () => {
     })
 
     const after = await app.tables()
-    const parts = ['booking_item_links', 'routes', 'pins']
+    const parts = ['booking_item_links', 'pins']
     expect(pick(after, parts)).toEqual(pick(before, parts))
+    // The routes stay, and the route layer computes them again.
+    expect(after['routes'].filter((row) => row['trip_id'] === TRIP)).toEqual(
+      before['routes']
+        .filter((row) => row['trip_id'] === TRIP)
+        .map((row) => ({ ...row, stale: 1 })),
+    )
     expect(after['items']).toHaveLength(before['items'].length)
+  })
+
+  it('removes one of two old days that share a date', async () => {
+    await app.db.execute(
+      `UPDATE days SET date = '${DAY_1}' WHERE date = '${DAY_2}'`,
+    )
+    const folder = withoutBookings(readSampleFolder())
+    await replace(folder)
+
+    const days = (await app.tables())['days'].filter(
+      (day) => day['trip_id'] === TRIP,
+    )
+    expect(days.map((day) => day['date']).sort()).toEqual(
+      folder.days.map((day) => day.date),
+    )
+    expect(await app.rowsWithoutParent()).toEqual({})
   })
 
   it('refuses a trip that does not exist', async () => {

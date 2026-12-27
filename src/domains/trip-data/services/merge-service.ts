@@ -179,6 +179,14 @@ export async function applyMergePlan(
   })
 
   // 2. Conflicting days, as the user resolved them
+  const keptDates = new Set(
+    plan.conflictingDays
+      .map((conflict) => conflict.date)
+      .filter(
+        (date) =>
+          (resolutions.get(date) ?? 'keep-existing') === 'keep-existing',
+      ),
+  )
   const changedDays = plan.conflictingDays.flatMap((conflict): DayChange[] => {
     const resolution = resolutions.get(conflict.date)
     if (!resolution || resolution === 'keep-existing') return []
@@ -215,12 +223,34 @@ export async function applyMergePlan(
     ]
   })
 
+  // 3. Stops that come from the file. The user did not choose the others.
+  const cherryPicked = new Set(
+    [...resolutions.values()].flatMap((resolution) =>
+      typeof resolution === 'object' ? resolution.cherryPick : [],
+    ),
+  )
+  const fileItemIds = new Set(
+    plan.incoming.days
+      .filter((day) => !keptDates.has(day.date))
+      .flatMap((day) =>
+        day.items
+          .map((item) => item.id)
+          .filter(
+            (id) =>
+              typeof resolutions.get(day.date) !== 'object' ||
+              cherryPicked.has(id),
+          ),
+      ),
+  )
+
   const { trip, statements } = buildTripUpdate({
     existing: plan.existing,
     incoming: plan.incoming.trip,
     now,
     days: [...newDays, ...changedDays],
     removedDayIds: [],
+    keptDates,
+    fileItemIds,
   })
 
   // Execute all statements atomically
