@@ -185,6 +185,28 @@
   width: 100%;
   background: var(--paper-bg);
 }
+.paper-field :is(select, textarea) {
+  width: 100%;
+  min-block-size: var(--paper-hit);
+  padding: 0;
+  border: 0;
+  border-block-end: var(--paper-line);
+  border-color: var(--paper-ink);
+  border-radius: 0;
+  background: var(--paper-bg);
+  color: var(--paper-ink);
+  font: var(--paper-text);
+}
+.paper-field textarea {
+  resize: vertical;
+}
+.paper-field textarea.tabiki-hand {
+  font-family: var(--paper-hand);
+}
+.paper-field :is(select, textarea):focus {
+  outline: var(--paper-focus);
+  outline-offset: 2px;
+}
 .paper-field input::placeholder {
   color: var(--paper-quiet);
 }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PaperField, PaperSheet } from '@/shared/ui/paper'
 import type { ActivityDetails } from '@/domains/booking/models/booking-types'
 
 const props = defineProps<{
@@ -21,51 +22,30 @@ function update<K extends keyof ActivityDetails>(
 </script>
 
 <template>
-  <div class="grid gap-3 md:grid-cols-2">
-    <label class="space-y-1 md:col-span-2">
-      <span class="text-sm font-medium text-ink">Place</span>
-      <input
-        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
-        :value="modelValue.venue"
-        @input="update('venue', ($event.target as HTMLInputElement).value)"
-      />
-    </label>
-
-    <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Entry time</span>
-      <input
-        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
-        :value="modelValue.time_slot ?? ''"
-        @input="
-          update(
-            'time_slot',
-            ($event.target as HTMLInputElement).value || undefined,
-          )
-        "
-      />
-    </label>
-
-    <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Number of tickets</span>
-      <input
-        type="number"
-        min="1"
-        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
-        :value="modelValue.ticket_count ?? ''"
-        @input="
-          update(
-            'ticket_count',
-            Number(($event.target as HTMLInputElement).value) || undefined,
-          )
-        "
-      />
-    </label>
-
-    <label class="space-y-1 md:col-span-2">
-      <span class="text-sm font-medium text-ink">Good to know</span>
+  <PaperSheet>
+    <PaperField
+      label="Place"
+      :model-value="modelValue.venue"
+      @update:model-value="update('venue', String($event))"
+    />
+    <PaperField
+      label="Entry time"
+      :model-value="String(modelValue.time_slot ?? '')"
+      @update:model-value="update('time_slot', String($event) || undefined)"
+    />
+    <PaperField
+      label="Number of tickets"
+      type="number"
+      min="1"
+      inputmode="numeric"
+      :model-value="String(modelValue.ticket_count ?? '')"
+      @update:model-value="update('ticket_count', Number($event) || undefined)"
+    />
+    <div class="paper-field">
+      <label for="booking-special-instructions">Good to know</label>
       <textarea
+        id="booking-special-instructions"
         rows="2"
-        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
         :value="modelValue.special_instructions ?? ''"
         @input="
           update(
@@ -74,6 +54,6 @@ function update<K extends keyof ActivityDetails>(
           )
         "
       />
-    </label>
-  </div>
+    </div>
+  </PaperSheet>
 </template>

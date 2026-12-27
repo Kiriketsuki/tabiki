@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { PaperButton, PaperField, PaperSheet } from '@/shared/ui/paper'
 import { computed, reactive, watch } from 'vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
@@ -145,102 +145,59 @@ function handleSubmit(): void {
 </script>
 
 <template>
-  <form class="space-y-6" @submit.prevent="handleSubmit">
-    <div class="grid gap-3 md:grid-cols-2">
-      <label class="space-y-1">
-        <span class="text-sm font-medium text-ink">Kind of booking</span>
-        <select
-          v-model="state.type"
-          class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
-        >
+  <form class="booking-form" @submit.prevent="handleSubmit">
+    <PaperSheet>
+      <div class="paper-field">
+        <label for="booking-kind">Kind of booking</label>
+        <select id="booking-kind" v-model="state.type">
           <option v-for="type in BOOKING_TYPES" :key="type" :value="type">
             {{ bookingTypeText(type) }}
           </option>
         </select>
-      </label>
-
-      <label class="space-y-1">
-        <span class="text-sm font-medium text-ink">Status</span>
-        <select
-          v-model="state.status"
-          class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
-        >
+      </div>
+      <div class="paper-field">
+        <label for="booking-status">Status</label>
+        <select id="booking-status" v-model="state.status">
           <option v-for="status in statusOptions" :key="status" :value="status">
             {{ bookingStatusText(status) }}
           </option>
         </select>
-      </label>
+      </div>
+      <PaperField
+        v-model="state.name"
+        label="Name"
+        hand
+        class="tabiki-hand"
+        placeholder="for example Flight to Lisbon"
+      />
+      <PaperField v-model="state.provider" label="Company" />
+      <PaperField v-model="state.confirmation_code" label="Booking code" />
+      <PaperField
+        v-model="state.date_start"
+        label="Start"
+        type="datetime-local"
+      />
+      <PaperField v-model="state.date_end" label="End" type="datetime-local" />
 
-      <label class="space-y-1 md:col-span-2">
-        <span class="text-sm font-medium text-ink">Name</span>
-        <input
-          v-model="state.name"
-          class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
-          placeholder="for example Flight to Lisbon"
-        />
-      </label>
-
-      <label class="space-y-1">
-        <span class="text-sm font-medium text-ink">Company</span>
-        <input
-          v-model="state.provider"
-          class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
-        />
-      </label>
-
-      <label class="space-y-1">
-        <span class="text-sm font-medium text-ink">Booking code</span>
-        <input
-          v-model="state.confirmation_code"
-          class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
-        />
-      </label>
-
-      <label class="space-y-1">
-        <span class="text-sm font-medium text-ink">Start</span>
-        <input
-          v-model="state.date_start"
-          type="datetime-local"
-          class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
-        />
-      </label>
-
-      <label class="space-y-1">
-        <span class="text-sm font-medium text-ink">End</span>
-        <input
-          v-model="state.date_end"
-          type="datetime-local"
-          class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
-        />
-      </label>
-
-      <label class="space-y-1">
-        <span class="text-sm font-medium text-ink">Price</span>
-        <input
-          v-model="state.cost_amount"
+      <div class="booking-form__price">
+        <PaperField
+          label="Price"
           type="number"
           step="0.01"
-          class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
+          inputmode="decimal"
+          :model-value="state.cost_amount"
+          @update:model-value="state.cost_amount = String($event)"
         />
-      </label>
-
-      <label class="space-y-1">
-        <span class="text-sm font-medium text-ink">Currency</span>
-        <input
+        <PaperField
           v-model="state.cost_currency"
+          label="Currency"
           autocapitalize="characters"
-          class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
         />
-      </label>
-    </div>
+      </div>
+    </PaperSheet>
 
-    <div class="space-y-3">
-      <h2
-        class="text-sm font-semibold uppercase tracking-[0.18em] text-ink-dim"
-      >
-        More about this booking
-      </h2>
-
+    <section class="booking-form__part">
+      <h2>More about this booking</h2>
       <FlightFields
         v-if="state.type === 'flight'"
         :model-value="state.details as FlightDetails"
@@ -266,45 +223,58 @@ function handleSubmit(): void {
         :model-value="state.details as GenericDetails"
         @update:model-value="state.details = $event"
       />
-    </div>
+    </section>
 
-    <div class="space-y-3">
-      <h2
-        class="text-sm font-semibold uppercase tracking-[0.18em] text-ink-dim"
-      >
-        Stops with this booking
-      </h2>
+    <section class="booking-form__part">
+      <h2>Stops with this booking</h2>
       <BookingLinkPicker
         v-model="state.linkedItemIds"
         :items="items"
         :days="days"
       />
-    </div>
+    </section>
 
-    <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Notes</span>
-      <textarea
-        v-model="state.notes"
-        rows="3"
-        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
-      />
-    </label>
+    <PaperSheet fold>
+      <div class="paper-field booking-form__notes">
+        <label for="booking-notes">Notes</label>
+        <textarea
+          id="booking-notes"
+          v-model="state.notes"
+          class="tabiki-hand"
+          rows="3"
+        />
+      </div>
 
-    <div class="flex flex-wrap justify-end gap-3">
-      <button
-        type="button"
-        class="rounded-xl border border-edge px-4 py-2 text-sm font-medium text-ink"
-        @click="emit('cancel')"
-      >
-        <FieldIcon name="close" /> Cancel
-      </button>
-      <button
-        type="submit"
-        class="rounded-xl bg-accent-primary px-4 py-2 text-sm font-medium text-on-accent disabled:cursor-not-allowed disabled:opacity-60"
-        :disabled="!canSubmit"
-      >
+      <PaperButton kind="primary" type="submit" :disabled="!canSubmit">
         {{ submitLabel ?? 'Save booking' }}
-      </button>
-    </div>
+      </PaperButton>
+      <PaperButton @click="emit('cancel')">Cancel</PaperButton>
+    </PaperSheet>
   </form>
 </template>
+
+<style scoped>
+.booking-form {
+  display: grid;
+  gap: var(--paper-section);
+}
+
+.booking-form__price {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--paper-gap);
+}
+
+.booking-form__part {
+  display: grid;
+  gap: var(--paper-gap);
+  border-block-start: var(--paper-fold);
+  padding-block-start: var(--paper-gap);
+}
+
+.booking-form__part > h2 {
+  padding-inline: var(--paper-margin);
+  font: var(--paper-text);
+  font-weight: 700;
+}
+</style>

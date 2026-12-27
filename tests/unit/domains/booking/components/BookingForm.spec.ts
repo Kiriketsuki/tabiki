@@ -3,11 +3,12 @@ import { createPinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
 import BookingForm from '@/domains/booking/components/BookingForm.vue'
 
-const field = (wrapper: ReturnType<typeof mountForm>, label: string) =>
-  wrapper
+const field = (wrapper: ReturnType<typeof mountForm>, label: string) => {
+  const found = wrapper
     .findAll('label')
     .find((element) => element.text().startsWith(label))!
-    .find('input')
+  return wrapper.find(`[id="${found.attributes('for')}"]`)
+}
 
 const mountForm = () =>
   mount(BookingForm, {

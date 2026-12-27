@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PaperField, PaperSheet } from '@/shared/ui/paper'
 import type { FlightDetails } from '@/domains/booking/models/booking-types'
 
 const props = defineProps<{
@@ -21,102 +22,52 @@ function update<K extends keyof FlightDetails>(
 </script>
 
 <template>
-  <div class="grid gap-3 md:grid-cols-2">
-    <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Airline</span>
-      <input
-        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
-        :value="modelValue.airline"
-        @input="update('airline', ($event.target as HTMLInputElement).value)"
-      />
-    </label>
-
-    <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Flight number</span>
-      <input
-        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
-        :value="modelValue.flight_number"
-        @input="
-          update('flight_number', ($event.target as HTMLInputElement).value)
-        "
-      />
-    </label>
-
-    <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Departure time</span>
-      <input
-        type="datetime-local"
-        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
-        :value="modelValue.departure_time"
-        @input="
-          update('departure_time', ($event.target as HTMLInputElement).value)
-        "
-      />
-    </label>
-
-    <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Arrival time</span>
-      <input
-        type="datetime-local"
-        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
-        :value="modelValue.arrival_time"
-        @input="
-          update('arrival_time', ($event.target as HTMLInputElement).value)
-        "
-      />
-    </label>
-
-    <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Departure terminal</span>
-      <input
-        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
-        :value="modelValue.departure_terminal ?? ''"
-        @input="
-          update(
-            'departure_terminal',
-            ($event.target as HTMLInputElement).value || undefined,
-          )
-        "
-      />
-    </label>
-
-    <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Arrival terminal</span>
-      <input
-        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
-        :value="modelValue.arrival_terminal ?? ''"
-        @input="
-          update(
-            'arrival_terminal',
-            ($event.target as HTMLInputElement).value || undefined,
-          )
-        "
-      />
-    </label>
-
-    <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Seat</span>
-      <input
-        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
-        :value="modelValue.seat ?? ''"
-        @input="
-          update('seat', ($event.target as HTMLInputElement).value || undefined)
-        "
-      />
-    </label>
-
-    <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Class</span>
-      <input
-        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
-        :value="modelValue.cabin_class ?? ''"
-        @input="
-          update(
-            'cabin_class',
-            ($event.target as HTMLInputElement).value || undefined,
-          )
-        "
-      />
-    </label>
-  </div>
+  <PaperSheet>
+    <PaperField
+      label="Airline"
+      :model-value="modelValue.airline"
+      @update:model-value="update('airline', String($event))"
+    />
+    <PaperField
+      label="Flight number"
+      :model-value="modelValue.flight_number"
+      @update:model-value="update('flight_number', String($event))"
+    />
+    <PaperField
+      label="Departure time"
+      type="datetime-local"
+      :model-value="modelValue.departure_time"
+      @update:model-value="update('departure_time', String($event))"
+    />
+    <PaperField
+      label="Arrival time"
+      type="datetime-local"
+      :model-value="modelValue.arrival_time"
+      @update:model-value="update('arrival_time', String($event))"
+    />
+    <PaperField
+      label="Departure terminal"
+      :model-value="String(modelValue.departure_terminal ?? '')"
+      @update:model-value="
+        update('departure_terminal', String($event) || undefined)
+      "
+    />
+    <PaperField
+      label="Arrival terminal"
+      :model-value="String(modelValue.arrival_terminal ?? '')"
+      @update:model-value="
+        update('arrival_terminal', String($event) || undefined)
+      "
+    />
+    <PaperField
+      label="Seat"
+      :model-value="String(modelValue.seat ?? '')"
+      @update:model-value="update('seat', String($event) || undefined)"
+    />
+    <PaperField
+      label="Class"
+      :model-value="String(modelValue.cabin_class ?? '')"
+      @update:model-value="update('cabin_class', String($event) || undefined)"
+    />
+  </PaperSheet>
 </template>
