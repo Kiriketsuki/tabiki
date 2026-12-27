@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
   planSmallMap,
-  SMALL_MAP_HEIGHT,
+  scaleOf,
   smallMapView,
   tilesOfView,
 } from '@/domains/today/small-map-view'
 import type { SavedMap } from '@/domains/map/services/saved-map'
 import { selectArea } from '@/domains/map/services/saved-area'
 
-const WIDTH = 390
+const SIZE = { width: 390, height: 130 }
 const BAGS = { lat: 38.7131, lng: -9.1371 }
 const LUNCH = { lat: 38.707, lng: -9.1459 }
 const LISBON_STATION = { lat: 38.7139, lng: -9.1225 }
@@ -22,12 +22,12 @@ function savedMap(...places: { lat: number; lng: number }[]): SavedMap {
 function groundWidth(lat: number, zoom: number): number {
   const metersPerPixel =
     (40_075_016.686 * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** zoom)
-  return metersPerPixel * WIDTH
+  return metersPerPixel * SIZE.width
 }
 
 describe('the small map in section 1 of the design', () => {
   it('Next stop: one pin in the middle, and about 700 m from side to side', () => {
-    const view = smallMapView(LUNCH, undefined, WIDTH)
+    const view = smallMapView(LUNCH, undefined, SIZE)
     expect(view?.next).toEqual({ x: 0, y: 12 })
     expect(view?.now).toBeUndefined()
     expect(view?.distance).toBeUndefined()
@@ -35,7 +35,7 @@ describe('the small map in section 1 of the design', () => {
   })
 
   it('During a stop: a second mark and the straight distance', () => {
-    const view = smallMapView(LUNCH, BAGS, WIDTH)
+    const view = smallMapView(LUNCH, BAGS, SIZE)
     expect(view?.distance).toBe('1.0 km apart')
     // Lunch is south west of the hotel.
     expect(view?.next.x).toBeLessThan(0)
@@ -44,26 +44,27 @@ describe('the small map in section 1 of the design', () => {
   })
 
   it('Same place: one pin', () => {
-    const view = smallMapView(BAGS, { ...BAGS, lat: 38.71312 }, WIDTH)
+    const view = smallMapView(BAGS, { ...BAGS, lat: 38.71312 }, SIZE)
     expect(view?.now).toBeUndefined()
     expect(view?.distance).toBeUndefined()
   })
 
   it('Far apart: only the next stop, as for the train from Lisbon to Porto', () => {
-    const view = smallMapView(PORTO_HOTEL, LISBON_STATION, WIDTH)
-    expect(view).toEqual(smallMapView(PORTO_HOTEL, undefined, WIDTH))
+    const view = smallMapView(PORTO_HOTEL, LISBON_STATION, SIZE)
+    expect(view).toEqual(smallMapView(PORTO_HOTEL, undefined, SIZE))
   })
 
   it.each([
     ['no place', undefined],
     ['the coordinates 0, 0', { lat: 0, lng: 0 }],
   ])('has no map when the next stop has %s', (_name, next) => {
-    expect(smallMapView(next, BAGS, WIDTH)).toBeUndefined()
+    expect(smallMapView(next, BAGS, SIZE)).toBeUndefined()
   })
 })
 
 describe('two pins', () => {
-  const half = SMALL_MAP_HEIGHT / 2
+  const height = 168
+  const half = height / 2
   const directions = [0, 45, 90, 135, 180, 225, 270, 315]
 
   it.each(directions)(
@@ -76,7 +77,7 @@ describe('two pins', () => {
             lat: BAGS.lat + (Math.cos(angle) * km) / 111,
             lng: BAGS.lng + (Math.sin(angle) * km) / 87,
           }
-          const view = smallMapView(BAGS, now, width)
+          const view = smallMapView(BAGS, now, { width, height })
           if (!view?.now) throw new Error('Both pins must show')
           for (const { x } of [view.next, view.now]) {
             expect(Math.abs(x)).toBeLessThanOrEqual(width / 2 - 64)
@@ -95,7 +96,7 @@ describe('two pins', () => {
     const view = smallMapView(
       { lat: -17.8, lng: 179.999 },
       { lat: -17.8, lng: -179.999 },
-      WIDTH,
+      SIZE,
     )
     expect(view?.distance).toBe('212 m apart')
     expect(view?.now?.x).toBeGreaterThan(view?.next.x ?? 0)
@@ -104,9 +105,9 @@ describe('two pins', () => {
 
 describe('the tiles of a view', () => {
   it('are street tiles around the stop', () => {
-    const view = smallMapView(LUNCH, undefined, WIDTH)
+    const view = smallMapView(LUNCH, undefined, SIZE)
     if (!view) throw new Error('No view')
-    const tiles = tilesOfView(view, WIDTH, 14)
+    const tiles = tilesOfView(view, SIZE, 14)
     expect(tiles.length).toBeGreaterThan(0)
     expect(tiles.length).toBeLessThanOrEqual(4)
     expect(tiles).toContain('14/7775/6278')
@@ -115,7 +116,7 @@ describe('the tiles of a view', () => {
 
 describe('where the picture comes from', () => {
   const plan = (saved: SavedMap | null, online: boolean) =>
-    planSmallMap(LUNCH, BAGS, WIDTH, saved, online)
+    planSmallMap(LUNCH, BAGS, SIZE, saved, online)
 
   it('reads the saved map, also with a signal', () => {
     const saved = savedMap(BAGS, LUNCH)
@@ -137,15 +138,29 @@ describe('where the picture comes from', () => {
 
   it('shows the next stop alone when only its area is saved', () => {
     const far = { lat: 38.707, lng: -9.0859 }
-    const view = smallMapView(LUNCH, undefined, WIDTH)
+    const view = smallMapView(LUNCH, undefined, SIZE)
     const saved = {
       ...savedMap(LUNCH),
-      tiles: view ? tilesOfView(view, WIDTH, 14) : [],
+      tiles: view ? tilesOfView(view, SIZE, 14) : [],
     }
-    const both = planSmallMap(LUNCH, far, WIDTH, saved, true)
+    const both = planSmallMap(LUNCH, far, SIZE, saved, true)
     expect(both?.view.now).toBeDefined()
-    const alone = planSmallMap(LUNCH, far, WIDTH, saved, false)
+    const alone = planSmallMap(LUNCH, far, SIZE, saved, false)
     expect(alone?.view.now).toBeUndefined()
     expect(alone?.source.kind).toBe('saved')
+  })
+})
+
+describe('the scale in the margin', () => {
+  it.each([
+    [LUNCH, 100],
+    [{ lat: 1.29, lng: 103.85 }, 100],
+    [{ lat: 64.15, lng: -21.94 }, 100],
+  ])('is a round length that fits at %o', (place, metres) => {
+    const view = smallMapView(place, undefined, SIZE)!
+    const scale = scaleOf(view)
+    expect(scale.text).toBe(`${metres} m`)
+    // The box shows about 700 metres from side to side.
+    expect(scale.width / SIZE.width).toBeCloseTo(metres / 700, 1)
   })
 })

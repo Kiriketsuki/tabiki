@@ -12,6 +12,6 @@ Feature: Hand-drawn curve surfaces render on trip screens
     Then each day has one row with its number, date and stops
     And the map stands in a frame with its scale and credits below
 
-  Scenario: Ambient contour marks appear on the trips screen
+  Scenario: The trips screen has one title and a framed map
     When the user visits "/"
-    Then ambient contour-line SVGs render in empty corners of the Trips screen
+    Then the trips screen has one title and a map frame clear of the index

@@ -225,3 +225,45 @@ test('the trips page still shows all trips', async ({ seededPage }) => {
     ).toBeInViewport()
   }
 })
+
+for (const [width, height, day, label] of [
+  [320, 568, '2026-03-20', 'Next'],
+  [390, 664, '2026-04-05', 'Today'],
+  [565, 1030, '2026-03-20', 'Next'],
+] as const) {
+  test.describe(`Trips map at ${width} by ${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true })
+
+    test('a finger reaches the first trip among distant places', async ({
+      seededPage: page,
+    }) => {
+      await page.clock.setFixedTime(new Date(day + 'T12:00:00Z'))
+      await page.goto('/')
+      await restingCamera(page)
+      const pin = page.getByRole('button', { name: 'Japan 2026 on the map' })
+      const first = page.locator('[data-trip-id]').first()
+      await expect(first).toHaveAttribute('data-trip-id', 'japan-2026')
+      await expect(first.getByText(label, { exact: true })).toBeVisible()
+      await expect(first).toBeInViewport({ ratio: 1 })
+      for (const name of ['London 2025', 'California 2027']) {
+        await expect(
+          page.getByRole('button', { name: name + ' on the map' }),
+        ).toBeInViewport({ ratio: 1 })
+      }
+      // Read the screen before tapping. A locator tap could scroll a hidden pin into view.
+      await expect(pin).toBeInViewport({ ratio: 1 })
+      const point = await pin.evaluate((button) => {
+        const box = button.getBoundingClientRect()
+        const x = box.left + box.width / 2
+        const y = box.top + box.height / 2
+        return { x, y, clear: button.contains(document.elementFromPoint(x, y)) }
+      })
+      expect(point.clear).toBe(true)
+      await page.touchscreen.tap(point.x, point.y)
+      await expect(first).toHaveClass(/field-journal__row--active/)
+      await expect(first).toBeInViewport({ ratio: 1 })
+      await first.getByRole('button').tap()
+      await expect(page).toHaveURL(/\/trips\/japan-2026$/)
+    })
+  })
+}

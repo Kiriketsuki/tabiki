@@ -98,16 +98,17 @@ Use `#213529` for the note on tape with the tint `#E8D79F`.
 | Role       | Size and line height | Where                                                      |
 | ---------- | -------------------- | ---------------------------------------------------------- |
 | Title      | 32 on 40             | Trip or day name, main time, stop heading and booking code |
-| Text       | 17 on 24             | Stops, actions, form values and notes                      |
+| Text       | 17 on 24             | Stops, actions, printed values and notes                   |
 | Small text | 13 on 20             | Dates, counts, captions, map names and sources             |
 
 Use Source Sans 3 for print. Use regular for detail and bold for priority.
 Align digits in a column with tabular numbers. Let people copy the booking code.
 
-Use Tabiki handwriting for names of trips and days and for the words of a note.
+Use Tabiki Hand for trip names, day names and notes, both while typing and after entry.
+Set a handwritten name at 32 on 40. Print labels, placeholders and dates.
 Use the same letter size and baseline when a script needs a local fallback.
 Keep at least 4 pixels clear above the title for marks in Thai and Arabic. Never clip the title.
-Keep a number in a name with the name. Print a time, price, date, code, warning or control.
+Keep a number in a name with the name. Print times, prices, dates, codes, warnings and button text.
 
 Wrap long names at words, then within a word if necessary. A two-line trip title can open to show the full name.
 Isolate bidirectional names from the clock and the price.
@@ -148,7 +149,7 @@ In the strip version, centre the route and stops across eight columns.
 | Choice         | Index tab                | Keep a 48 pixel target and an 8 pixel gap. Mark selection with a check or a 2 pixel underline.                 | A command or a static label               |
 | Tag            | Legend entry             | Set status in words at 13 on 20. Show a change of state with a word or symbol.                                 | An interactive filter                     |
 | Action         | Key to the sheet         | At least 48 by 48. Use reverse ink for the first action, an outline for alternatives and a visible focus ring. | A floating box over the map               |
-| Field          | Line on a form           | At least 48 high. Use a persistent label, a 17 pixel value and 4 pixels before help or an error.               | Placeholder as the only label             |
+| Field          | Line on a form           | At least 48 high. Draw one ink line below the value. Leave 4 pixels before help or an error.                   | Placeholder as the only label             |
 | Stop window    | Scrapbook leaf           | Keep 16 pixel sides, a scrollable body and reachable actions. Restore focus on close.                          | A second open window                      |
 | Ticket         | Perforated booking stub  | Keep 16 pixel insets and a 40 pixel code line. Omit the code if the group cannot see it.                       | Stops without a ticket                    |
 | Stamp          | Booking mark             | Print the state on a double outline. Keep it clear of the code.                                                | A cancelled booking or a promise of entry |
@@ -160,6 +161,7 @@ Keep the same action size at rest, on focus, on press and while saving.
 Preserve the existing roles and names for links, tabs, switches, checkboxes and buttons.
 Show focus on both papers. Announce a change with the existing status region.
 Keep a field label visible when the field is empty, full, read only or invalid.
+Use a single underline for text and dates. Keep the full focus ring and give buttons their own outlines.
 A window has one scrolling body. Keep its action row separate. Return focus to the control that opened it.
 Show a reason beside a disabled action. Announce a failure and keep the entered value.
 When the keyboard opens, scroll the active field into view and keep the way back visible.
@@ -234,7 +236,7 @@ Ship all screens together after the traveller accepts the final set.
 
 Bring the values, shared parts, handwriting and map style into the epic in separate pull requests.
 Start the screen groups only when the shared parts have landed.
-Use one pull request per row. Keep the existing words, roles and links.
+Use one pull request per screen. Keep the existing words, roles and links.
 
 | Group                 | Screens                                                    | Check before moving on                                                   |
 | --------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------ |

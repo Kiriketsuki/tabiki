@@ -9,8 +9,8 @@
  * Checks:
  *   (1) Bottom tab bar always visible, no sidebar.
  *   (2) Plain paper and a line identify the current page.
- *   (3) Trips list mounts FieldJournalCard + TravelYearWaveform, no Cards/List toggle.
- *   (4) Trip detail mounts TripMapSurface fullscreen, its margin, the trip name, Plan/Bookings/Budget tabs.
+ *   (3) A framed map and a trip index share the page. The bar labels Add.
+ *   (4) Trip detail shows a framed map, its margin, the trip name, Plan/Bookings/Budget tabs.
  *   (5) Deprecated routes /trips/:slug/bookings and /budget redirect to ?sheet=.
  *   (6) /map redirects to /.
  *   (7) Captures one screenshot per viewport into playwright-report/.
@@ -63,7 +63,28 @@ for (const viewport of VIEWPORTS) {
       ).toBe('4px')
 
       await expect(page.locator('.field-journal')).toBeVisible()
-      await expect(page.locator('.waveform')).toBeVisible()
+      const map = page.locator('.paper-map')
+      const index = page.locator('.field-journal')
+      await expect(map).toBeVisible()
+      if (viewport.width < 960) {
+        await index.getByRole('button', { name: 'Filters and years' }).click()
+      }
+      await expect(
+        page.getByRole('group', { name: 'Your trips by year' }),
+      ).toBeVisible()
+      const frame = await map.boundingBox()
+      const list = await index.boundingBox()
+      if (!frame || !list) throw new Error('The map or index has no size')
+      if (viewport.width < 960) {
+        expect(list.y).toBeGreaterThanOrEqual(frame.y + frame.height)
+        expect(list.x).toBe(frame.x)
+      } else {
+        expect(list.x).toBeGreaterThanOrEqual(frame.x + frame.width)
+        expect(list.y).toBe(frame.y)
+      }
+      await expect(
+        tabBar.getByRole('button', { name: 'New trip or import' }),
+      ).toHaveText('Add')
 
       await expect(page.locator('[data-view-mode="cards"]')).toHaveCount(0)
       await expect(page.locator('[data-view-mode="list"]')).toHaveCount(0)
