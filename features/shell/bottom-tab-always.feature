@@ -20,7 +20,7 @@ Feature: Bottom tab bar is always visible
       | 768   |
       | 1440  |
 
-  Scenario: The parchment texture is painted on body
+  Scenario: The current page has a line on plain paper
     When the user visits "/"
-    Then the computed "background-image" on the "<body>" element is non-empty
+    Then the shell uses plain paper and marks the current Trips link with a line
     And the "trips-view" root element does not set a solid "background-color"
