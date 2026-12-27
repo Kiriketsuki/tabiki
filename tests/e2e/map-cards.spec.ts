@@ -102,21 +102,30 @@ async function expectAboveSheet(page: Page, card: Locator): Promise<void> {
   }).toPass({ timeout: 5000 })
 }
 
-/** The route line changes the cursor, so the cursor tells where the line is. */
+/**
+ * The cursor changes near a route, on both sides of its line. So the line lies in
+ * the middle of that area.
+ */
 async function findRouteLine(page: Page): Promise<{ x: number; y: number }> {
   const canvas = page.locator('.maplibregl-canvas')
   const box = await canvas.boundingBox()
   if (!box) throw new Error('The map has no dimensions')
   // The destination marker covers the centre, so look beside it.
   const x = box.x + box.width / 2 + 40
+  const near: number[] = []
   for (let y = box.y + 4; y < box.y + box.height; y += 3) {
     await page.mouse.move(x, y)
     const cursor = await canvas.evaluate(
       (element) => (element as HTMLElement).style.cursor,
     )
-    if (cursor === 'pointer') return { x, y }
+    if (cursor === 'pointer') near.push(y)
+    else if (near.length > 0) break
   }
-  throw new Error('The map shows no route line')
+  const [first] = near
+  const last = near.at(-1)
+  if (first === undefined || last === undefined)
+    throw new Error('The map shows no route line')
+  return { x, y: Math.round((first + last) / 2) }
 }
 
 for (const viewport of VIEWPORTS) {
