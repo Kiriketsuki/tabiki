@@ -14,7 +14,25 @@ const ACTIVITY = `${APP}/app.tabiki.shell.MainActivity`
 
 /** Runs one command on the phone and gives its answer. */
 export const adb = (...args: readonly string[]): string =>
-  execFileSync('adb', ['shell', ...args], { encoding: 'utf8', timeout: 30_000 })
+  execFileSync('adb', ['shell', ...args], {
+    encoding: 'utf8',
+    timeout: 30_000,
+    stdio: 'pipe',
+  })
+
+const CLOSED = ['EPIPE', 'ECONNRESET']
+
+/**
+ * A kill closes the connection of Playwright too. Playwright can write to it once more,
+ * and nobody else can hear that error. Each other error still ends the test.
+ */
+export function ignoreClosedConnections(): void {
+  process.on('uncaughtException', (error: NodeJS.ErrnoException) => {
+    if (CLOSED.includes(error.code ?? '')) return
+    console.error(error)
+    process.exit(1)
+  })
+}
 
 export async function connect(): Promise<AndroidDevice> {
   const [phone] = await android.devices()

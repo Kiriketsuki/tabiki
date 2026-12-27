@@ -11,7 +11,15 @@ import { DatabaseSync } from 'node:sqlite'
 import { setTimeout as wait } from 'node:timers/promises'
 import { expect } from '@playwright/test'
 import { migrations } from '@/shared/db/migrations'
-import { adb, APP, connect, openApp, startApp, stopApp } from './android-phone'
+import {
+  adb,
+  APP,
+  connect,
+  ignoreClosedConnections,
+  openApp,
+  startApp,
+  stopApp,
+} from './android-phone'
 import { bundlePage, testDatabase } from './database/kill-test'
 
 const DATABASE = `/data/data/${APP}/databases/tabiki.db`
@@ -37,6 +45,7 @@ function answerOf(...args: readonly string[]): string {
   }
 }
 
+ignoreClosedConnections()
 becomeRoot()
 const page = await bundlePage()
 let phone = await connect()
@@ -68,7 +77,9 @@ function countSteps(): number {
   const copy = join(mkdtempSync(join(tmpdir(), 'tabiki-')), 'copy.db')
   for (const end of ['', '-journal']) {
     if (!answerOf('stat', `${DATABASE}${end}`)) continue
-    execFileSync('adb', ['pull', `${DATABASE}${end}`, `${copy}${end}`])
+    execFileSync('adb', ['pull', `${DATABASE}${end}`, `${copy}${end}`], {
+      stdio: 'pipe',
+    })
   }
   const db = new DatabaseSync(copy)
   try {
