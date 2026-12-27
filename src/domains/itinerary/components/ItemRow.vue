@@ -42,18 +42,18 @@ function dotColor(type: ItemType): string | null {
 
 <template>
   <div
-    class="flex items-center gap-3 py-2 px-1 cursor-pointer hover:bg-gray-50 transition-colors"
+    class="flex items-center gap-3 py-2 px-1 cursor-pointer hover:bg-bg transition-colors"
     :class="{ 'opacity-50': !props.item.time_start }"
     :data-item-id="props.item.id"
     @click="emit('select', props.item)"
   >
-    <span class="w-16 flex-shrink-0 text-sm text-gray-500 tabular-nums">
+    <span class="w-16 flex-shrink-0 text-sm text-ink-dim tabular-nums">
       {{ props.item.time_start ?? '—' }}
     </span>
 
     <span
       class="w-3 h-3 rounded-full flex-shrink-0"
-      :class="{ 'bg-gray-400': !dotColor(props.item.type) }"
+      :class="{ 'bg-ink-dim': !dotColor(props.item.type) }"
       :style="
         dotColor(props.item.type)
           ? { backgroundColor: dotColor(props.item.type)! }
@@ -62,16 +62,16 @@ function dotColor(type: ItemType): string | null {
     />
 
     <div class="flex-1 min-w-0">
-      <span class="text-sm text-gray-900">{{ props.item.name }}</span>
+      <span class="text-sm text-ink">{{ props.item.name }}</span>
       <span
         v-if="props.item.duration"
-        class="ml-2 inline-block rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500"
+        class="ml-2 inline-block rounded-full bg-bg px-2 py-0.5 text-xs text-ink-dim"
       >
         {{ formatDuration(props.item.duration) }}
       </span>
       <span
         v-if="linkedBookingCount > 0"
-        class="ml-2 inline-block rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+        class="ml-2 inline-block rounded-full bg-bg px-2 py-0.5 text-xs font-medium text-ink"
       >
         {{ linkedBookingCount }} booking{{
           linkedBookingCount === 1 ? '' : 's'

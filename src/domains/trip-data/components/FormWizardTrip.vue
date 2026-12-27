@@ -407,7 +407,7 @@ function confirmAddDestination(): void {
 
 .btn-primary {
   background: var(--color-accent-primary);
-  color: white;
+  color: var(--color-on-accent);
   border: none;
   border-radius: var(--radius-stamp);
   padding: var(--space-1) var(--space-3);

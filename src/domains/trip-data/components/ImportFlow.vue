@@ -12,6 +12,7 @@ import ImportErrors from './ImportErrors.vue'
 import PreviewTimeline from './PreviewTimeline.vue'
 import MergeView from './MergeView.vue'
 import { useImportFlow } from '../composables/use-import-flow'
+import { BUDGET_KEPT } from '@/domains/trip-data/validators/budget-currency'
 import { useImportStore } from '@/domains/trip-data/stores/import-store'
 import {
   DB_KEY,
@@ -43,6 +44,15 @@ const importErrors = computed<ImportFileError[]>(() => {
       ? result.errors.map((e) => e.message)
       : [importStore.error ?? 'Import failed']
   return reasons.map((error) => ({ error }))
+})
+
+// The merge page does not show the budget, so it must say when the budget stays.
+const mergeNotices = computed<string[]>(() => {
+  const result = importStore.importResult
+  if (flow.step.value !== 3 || result?.status !== 'conflict') return []
+  return result.warnings
+    .filter((warning) => warning.code === BUDGET_KEPT)
+    .map((warning) => warning.message)
 })
 
 // Drops the last attempt, so that the next one can start. A running import stays.
@@ -123,6 +133,15 @@ async function onApplyMerge(
     <!-- Stepper -->
     <DynamicStepper :steps="stepLabels" :active-step="flow.step.value - 1" />
 
+    <p
+      v-for="notice in mergeNotices"
+      :key="notice"
+      role="status"
+      class="mt-[var(--space-4)] rounded-[var(--radius-paper)] border border-[var(--color-border)] bg-[var(--color-surface)] px-[var(--space-4)] py-[var(--space-3)] text-[length:var(--text-sm)] text-[var(--color-ink)]"
+    >
+      {{ notice }}
+    </p>
+
     <!-- Step content with slide transition -->
     <div class="mt-3 relative overflow-hidden">
       <Transition name="slide" mode="out-in">
@@ -201,7 +220,7 @@ async function onApplyMerge(
           font-size: var(--text-sm);
           font-weight: 600;
           background: var(--color-accent-success);
-          color: white;
+          color: var(--color-on-accent);
         "
         :style="{
           opacity: flow.canAdvance.value ? '1' : '0.4',

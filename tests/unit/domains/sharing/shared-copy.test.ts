@@ -409,7 +409,11 @@ describe('a booking code outside its own field', () => {
   let trip: FullTrip
   beforeAll(async () => {
     const { db, sql } = await sampleDevice()
+    // The stop gets its new ID before the rows that point to it, so the database
+    // checks its rules at the end of the transaction.
     sql.exec(`
+      BEGIN;
+      PRAGMA defer_foreign_keys = ON;
       UPDATE trips SET body = 'Order number 99887766. Flight example-1';
       UPDATE days SET body = 'Call the hotel with EXAMPLE 2', title = 'EXAMPLE1 day';
       UPDATE items SET id = 'stop-example3', name = 'Check in, code EXAMPLE3',
@@ -417,8 +421,11 @@ describe('a booking code outside its own field', () => {
         WHERE id = 'arrive-lisbon';
       UPDATE booking_item_links SET item_id = 'stop-example3'
         WHERE item_id = 'arrive-lisbon';
+      UPDATE routes SET from_item_id = 'stop-example3'
+        WHERE from_item_id = 'arrive-lisbon';
       UPDATE bookings SET name = 'Flight EXAMPLE1' WHERE id = 'sample-flight-out';
       UPDATE pins SET name = 'EXAMPLE2';
+      COMMIT;
     `)
     trip = (await new TripRepository(db).findWithEverything('portugal-sample'))!
   })

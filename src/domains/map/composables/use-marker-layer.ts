@@ -17,6 +17,7 @@ import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import { PERSON_MOVE } from '@/domains/map/utils/person-move'
 import { getDayColour } from '@/domains/map/utils/day-colours'
+import { MAP_FONT } from '@/domains/map/services/saved-style'
 
 export interface MarkerLayerSelection {
   readonly item: PersistedItem
@@ -146,6 +147,7 @@ export function useMarkerLayer(options: MarkerLayerOptions) {
   const clusterCountLayerId =
     options.clusterCountLayerId ?? DEFAULT_CLUSTER_COUNT_LAYER_ID
   const pinLayerId = options.pinLayerId ?? DEFAULT_PIN_LAYER_ID
+  const labelId = pinLayerId + '-name'
   const clusterMaxZoom = options.clusterMaxZoom ?? 9
   const clusterRadius = options.clusterRadius ?? 40
 
@@ -303,6 +305,7 @@ export function useMarkerLayer(options: MarkerLayerOptions) {
     }
 
     if (existing) {
+      if (map.getLayer(labelId)) map.removeLayer(labelId)
       if (map.getLayer(clusterLayerId)) {
         map.removeLayer(clusterLayerId)
       }
@@ -339,6 +342,7 @@ export function useMarkerLayer(options: MarkerLayerOptions) {
       },
     })
 
+    const saved = !!map.getSource('overview')
     map.addLayer({
       id: clusterCountLayerId,
       type: 'symbol',
@@ -346,7 +350,9 @@ export function useMarkerLayer(options: MarkerLayerOptions) {
       filter: ['has', 'point_count'],
       layout: {
         'text-field': '{point_count_abbreviated}',
-        'text-font': ['Inter Bold', 'Arial Unicode MS Bold'],
+        'text-font': saved
+          ? [MAP_FONT, 'sans-serif']
+          : ['Inter Bold', 'Arial Unicode MS Bold'],
         'text-size': 12,
       },
       paint: {
@@ -384,6 +390,31 @@ export function useMarkerLayer(options: MarkerLayerOptions) {
       },
     })
 
+    if (saved)
+      map.addLayer({
+        id: labelId,
+        type: 'symbol',
+        source: sourceId,
+        filter: ['!', ['has', 'point_count']],
+        layout: {
+          'text-field': [
+            'case',
+            ['==', ['get', 'locationName'], ''],
+            ['get', 'itemName'],
+            ['get', 'locationName'],
+          ],
+          'text-font': [MAP_FONT, 'sans-serif'],
+          'text-size': 16,
+          'text-offset': [0, 1],
+          'text-anchor': 'top',
+          'text-allow-overlap': true,
+        },
+        paint: {
+          'text-color': '#392a20',
+          'text-halo-color': '#faf4e7',
+          'text-halo-width': 2,
+        },
+      })
     sourceReady.value = true
     bindInteractions(map)
     applyHighlightState(map)
@@ -402,6 +433,7 @@ export function useMarkerLayer(options: MarkerLayerOptions) {
       pinHandler = null
     }
 
+    if (map.getLayer(labelId)) map.removeLayer(labelId)
     if (map.getLayer(clusterCountLayerId)) {
       map.removeLayer(clusterCountLayerId)
     }

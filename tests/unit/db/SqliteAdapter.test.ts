@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { SqliteAdapter } from '@/shared/db/SqliteAdapter'
+import { SqliteAdapter, type SqliteReader } from '@/shared/db/SqliteAdapter'
 
 // ---- Mock dynamic imports -----------------------------------------------
 // These must be declared before any imports that might trigger them.
@@ -73,6 +73,16 @@ describe('SqliteAdapter', () => {
 
       expect(mockSqlite3.vfs_register).toHaveBeenCalledTimes(1)
       expect(mockSqlite3.open_v2).toHaveBeenCalledWith('trkip.db')
+    })
+
+    it('turns the foreign keys of the connection on', async () => {
+      const adapter = new SqliteAdapter()
+      await adapter.init()
+
+      expect(mockSqlite3.exec).toHaveBeenCalledWith(
+        1,
+        'PRAGMA foreign_keys = ON',
+      )
     })
   })
 
@@ -164,6 +174,7 @@ describe('SqliteAdapter', () => {
     beforeEach(async () => {
       adapter = new SqliteAdapter()
       await adapter.init()
+      mockSqlite3.exec.mockClear()
     })
 
     it('wraps statements in BEGIN … COMMIT', async () => {
@@ -230,6 +241,25 @@ describe('SqliteAdapter', () => {
       await expect(
         adapter.executeBatch([{ sql: 'DELETE FROM old' }]),
       ).rejects.toThrow('database or disk is full')
+    })
+
+    it('runs the check inside the transaction and stops when it fails', async () => {
+      mockSqlite3.execWithParams.mockResolvedValue({
+        rows: [[1]],
+        columns: ['n'],
+      })
+      const check = vi.fn(async (db: SqliteReader) => {
+        expect(mockSqlite3.exec).toHaveBeenLastCalledWith(1, 'BEGIN')
+        expect(await db.execute('SELECT 1 AS n')).toEqual([{ n: 1 }])
+        throw new Error('changed')
+      })
+
+      await expect(
+        adapter.executeBatch([{ sql: 'DELETE FROM old' }], check),
+      ).rejects.toThrow('changed')
+
+      expect(mockSqlite3.execWithParams).toHaveBeenCalledTimes(1)
+      expect(mockSqlite3.exec).toHaveBeenLastCalledWith(1, 'ROLLBACK')
     })
 
     it('does not call COMMIT on error', async () => {

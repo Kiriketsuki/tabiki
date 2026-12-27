@@ -16,13 +16,13 @@
 
   /* Ink scale — body text */
   --ink-900: oklch(0.25 0.04 60);
-  --ink-600: oklch(0.55 0.05 70);
+  --ink-600: oklch(0.45 0.04 70);
 
   /* Pencil — times, meta, secondary marginalia */
   --pencil: oklch(0.5 0.05 250);
 
   /* Accent palette */
-  --compass: oklch(0.55 0.15 55);
+  --compass: oklch(0.52 0.15 55);
   --trail: oklch(0.5 0.12 145);
   --seal: oklch(0.5 0.14 25);
   --leather: oklch(0.5 0.06 55);
@@ -52,6 +52,10 @@
   --color-accent-decorative: var(--leather);
   --color-accent-info: var(--plan-ink);
   --color-on-accent: var(--parchment-100);
+  --color-scrim: oklch(0.15 0.02 60 / 0.55);
+
+  /* Native controls, such as date pickers, follow the theme */
+  color-scheme: light;
 
   /* Typography */
   --font-display: 'Georgia', 'Palatino Linotype', serif;
@@ -129,17 +133,19 @@
 
   /* Ink scale — dark (inverted) */
   --ink-900: oklch(0.9 0.02 75);
-  --ink-600: oklch(0.58 0.04 75);
+  --ink-600: oklch(0.72 0.025 75);
 
   /* Pencil — dark */
   --pencil: oklch(0.72 0.08 250);
 
   /* Accent palette — dark (L bumped for readability) */
-  --compass: oklch(0.6 0.15 55);
-  --trail: oklch(0.55 0.12 145);
-  --seal: oklch(0.55 0.14 25);
-  --leather: oklch(0.55 0.06 55);
+  --compass: oklch(0.7 0.14 55);
+  --trail: oklch(0.7 0.12 145);
+  --seal: oklch(0.72 0.13 25);
+  --leather: oklch(0.68 0.06 55);
   --plan-ink: oklch(0.68 0.13 250);
+
+  color-scheme: dark;
 
   /* Rule — dark */
   --color-rule: oklch(0.55 0.04 75 / 0.35);
@@ -169,6 +175,7 @@
   --color-accent-decorative: var(--leather);
   --color-accent-info: var(--plan-ink);
   --color-on-accent: var(--parchment-100);
+  --color-scrim: oklch(0.15 0.02 60 / 0.55);
 
   /* Typography */
   --font-family-display: 'Georgia', 'Palatino Linotype', serif;

@@ -1,5 +1,11 @@
 import type { TripFolder, ValidationIssue } from '@/lib/trkip-format'
 import type { ImportValidation } from '@/domains/trip-data/types/import-types'
+import {
+  readBudget,
+  readMap,
+  readTags,
+} from '@/domains/trip-data/mappers/readable-blocks'
+import { describeDuplicate, findDuplicateIds } from './duplicate-ids'
 
 export function validateForImport(folder: TripFolder): ImportValidation {
   const errors: ValidationIssue[] = []
@@ -49,6 +55,16 @@ export function validateForImport(folder: TripFolder): ImportValidation {
     })
   }
 
+  // Check 2b: The same ID twice in the bookings, the budget or the map
+  for (const duplicate of findDuplicateIds(folder.trip)) {
+    errors.push({
+      code: 'DUPLICATE_ID',
+      severity: 'error',
+      field: duplicate.field,
+      message: describeDuplicate(duplicate),
+    })
+  }
+
   // Check 3: Slug mismatch
   const tripSlug = folder.trip.slug
 
@@ -76,6 +92,42 @@ export function validateForImport(folder: TripFolder): ImportValidation {
         severity: 'warning',
         field: day.date,
         message: `Day date ${day.date} is outside trip range ${start_date} to ${end_date}`,
+      })
+    }
+  }
+
+  // Check 5: Bookings that name a stop that is not in the file (warning only)
+  for (const booking of folder.trip.bookings ?? []) {
+    const unknown = (booking.item_ids ?? []).filter(
+      (id) => !itemIdToDayDate.has(id),
+    )
+    if (unknown.length > 0) {
+      warnings.push({
+        code: 'UNKNOWN_ITEM',
+        severity: 'warning',
+        field: 'bookings',
+        message: `Booking "${booking.name}" belongs to a stop that is not in the file: ${unknown.join(', ')}`,
+      })
+    }
+  }
+
+  // Check 6: Entries of the budget and the map that the import leaves out
+  const skippedEntries = [
+    { field: 'budget', skipped: readBudget(folder.trip.budget).skipped },
+    { field: 'map', skipped: readMap(folder.trip.map).skipped },
+    {
+      field: 'tags',
+      skipped: readTags((folder.trip as Record<string, unknown>)['tags'])
+        .skipped,
+    },
+  ]
+  for (const { field, skipped } of skippedEntries) {
+    if (skipped > 0) {
+      warnings.push({
+        code: 'UNREADABLE_ENTRY',
+        severity: 'warning',
+        field,
+        message: `The import leaves out ${skipped} unreadable entries of "${field}"`,
       })
     }
   }

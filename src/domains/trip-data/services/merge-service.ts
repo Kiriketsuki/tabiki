@@ -12,27 +12,14 @@ import type {
   DayResolution,
 } from '@/domains/trip-data/types/import-types'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
-import { mapTrip } from '@/domains/trip-data/mappers/trip-mapper'
-import { mapDestination } from '@/domains/trip-data/mappers/dest-mapper'
+import { requireUnchanged } from './unchanged-trip'
 import { mapDay } from '@/domains/trip-data/mappers/day-mapper'
 import { mapItem } from '@/domains/trip-data/mappers/item-mapper'
-import { extractTags } from '@/domains/trip-data/mappers/type-mapper'
 import {
-  mapBooking,
-  mapBookingLinks,
-  mapBookingAttachments,
-} from '@/domains/trip-data/mappers/booking-mapper'
-import {
-  tripToRow,
-  destToRow,
-  dayToRow,
-  itemToRow,
-} from '@/domains/trip-data/mappers/row-fns'
-import {
-  bookingToRow,
-  bookingItemLinkToRow,
-  bookingAttachmentToRow,
-} from '@/domains/booking/mappers/row-fns'
+  buildTripUpdate,
+  mapItems,
+  type DayChange,
+} from '@/domains/trip-data/builders/update-builder'
 
 // ---------------------------------------------------------------------------
 // Normalised item shapes — only semantic content fields, no metadata
@@ -194,233 +181,132 @@ export async function applyMergePlan(
 ): Promise<PersistedTrip> {
   const now = new Date().toISOString()
   const slug = plan.tripSlug
-  const statements: Array<{ sql: string; params: unknown[] }> = []
 
-  // 1. Trip metadata — incoming always wins
-  const mappedTrip = mapTrip(plan.incoming.trip, now)
-  // UPDATE the existing trip, preserving created_at from existing
-  const tripRow = tripToRow({
-    ...mappedTrip,
-    created_at: plan.existing.trip.created_at,
-  })
-  const tripColumns = Object.keys(tripRow).filter((k) => k !== 'id')
-  const setClause = tripColumns.map((c) => `${c} = ?`).join(', ')
-  statements.push({
-    sql: `UPDATE trips SET ${setClause} WHERE id = ?`,
-    params: [...tripColumns.map((c) => tripRow[c]), slug],
+  // 1. New days
+  const newDays = plan.newDays.map((source): DayChange => {
+    const day = mapDay(source, slug)
+    return { day, write: 'insert', items: mapItems(source.items, day.id) }
   })
 
-  // 2. Destinations — replace all (DELETE + INSERT)
-  statements.push({
-    sql: 'DELETE FROM destinations WHERE trip_id = ?',
-    params: [slug],
-  })
-  for (let i = 0; i < plan.incoming.trip.destinations.length; i++) {
-    const dest = mapDestination(plan.incoming.trip.destinations[i], slug, i)
-    const row = destToRow(dest)
-    const cols = Object.keys(row)
-    statements.push({
-      sql: `INSERT INTO destinations (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
-      params: Object.values(row),
-    })
-  }
-
-  // 3. Tags — replace all
-  statements.push({
-    sql: 'DELETE FROM trip_tags WHERE trip_id = ?',
-    params: [slug],
-  })
-  const tags = extractTags(plan.incoming.trip)
-  for (const tag of tags) {
-    statements.push({
-      sql: 'INSERT INTO trip_tags (trip_id, tag) VALUES (?, ?)',
-      params: [slug, tag],
-    })
-  }
-
-  // 3b. Bookings — replace all trip-level booking records
-  statements.push({
-    sql: 'DELETE FROM booking_attachments WHERE booking_id IN (SELECT id FROM bookings WHERE trip_id = ?)',
-    params: [slug],
-  })
-  statements.push({
-    sql: 'DELETE FROM booking_item_links WHERE booking_id IN (SELECT id FROM bookings WHERE trip_id = ?)',
-    params: [slug],
-  })
-  statements.push({
-    sql: 'DELETE FROM bookings WHERE trip_id = ?',
-    params: [slug],
-  })
-  const bookingStatements: Array<{ sql: string; params: unknown[] }> = []
-  const bookings = (plan.incoming.trip.bookings ?? []).map((booking) =>
-    mapBooking(booking, slug, now),
+  // 2. Conflicting days, as the user resolved them
+  const keptDates = new Set(
+    plan.conflictingDays
+      .map((conflict) => conflict.date)
+      .filter(
+        (date) =>
+          (resolutions.get(date) ?? 'keep-existing') === 'keep-existing',
+      ),
   )
-  const incomingBookings = plan.incoming.trip.bookings ?? []
-  for (let i = 0; i < bookings.length; i++) {
-    const booking = bookings[i]
-    const source = incomingBookings[i]
-    const bookingRow = bookingToRow(booking)
-    const bookingCols = Object.keys(bookingRow)
-    bookingStatements.push({
-      sql: `INSERT INTO bookings (${bookingCols.join(', ')}) VALUES (${bookingCols.map(() => '?').join(', ')})`,
-      params: Object.values(bookingRow),
-    })
-    for (const link of mapBookingLinks(booking.id, source.item_ids)) {
-      const row = bookingItemLinkToRow(link)
-      const cols = Object.keys(row)
-      bookingStatements.push({
-        sql: `INSERT INTO booking_item_links (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
-        params: Object.values(row),
-      })
-    }
-    for (const attachment of mapBookingAttachments(
-      booking.id,
-      source.attachments,
-    )) {
-      const row = bookingAttachmentToRow(attachment)
-      const cols = Object.keys(row)
-      bookingStatements.push({
-        sql: `INSERT INTO booking_attachments (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
-        params: Object.values(row),
-      })
-    }
-  }
-
-  // 4. New days — INSERT day + items
-  for (const day of plan.newDays) {
-    const mappedDay = mapDay(day, slug)
-    const dayRow = dayToRow(mappedDay)
-    const dayCols = Object.keys(dayRow)
-    statements.push({
-      sql: `INSERT INTO days (${dayCols.join(', ')}) VALUES (${dayCols.map(() => '?').join(', ')})`,
-      params: Object.values(dayRow),
-    })
-    for (let i = 0; i < day.items.length; i++) {
-      const mappedItem = mapItem(day.items[i], mappedDay.id, i)
-      const itemRow = itemToRow(mappedItem)
-      const itemCols = Object.keys(itemRow)
-      statements.push({
-        sql: `INSERT INTO items (${itemCols.join(', ')}) VALUES (${itemCols.map(() => '?').join(', ')})`,
-        params: Object.values(itemRow),
-      })
-    }
-  }
-
-  // 5. Conflicting days — apply resolution
-  for (const conflict of plan.conflictingDays) {
+  const changedDays = plan.conflictingDays.flatMap((conflict): DayChange[] => {
     const resolution = resolutions.get(conflict.date)
-    if (!resolution || resolution === 'keep-existing') {
-      // No-op — keep existing day and items as-is
-      continue
-    }
+    if (!resolution || resolution === 'keep-existing') return []
 
+    const { existingDay, incomingDay } = conflict
     if (resolution === 'take-incoming') {
-      // Delete existing day's items, delete existing day, insert new day + items
-      statements.push({
-        sql: 'DELETE FROM items WHERE day_id = ?',
-        params: [conflict.existingDay.id],
-      })
-      statements.push({
-        sql: 'DELETE FROM days WHERE id = ?',
-        params: [conflict.existingDay.id],
-      })
-      const mappedDay = mapDay(conflict.incomingDay, slug)
-      const dayRow = dayToRow(mappedDay)
-      const dayCols = Object.keys(dayRow)
-      statements.push({
-        sql: `INSERT INTO days (${dayCols.join(', ')}) VALUES (${dayCols.map(() => '?').join(', ')})`,
-        params: Object.values(dayRow),
-      })
-      for (let i = 0; i < conflict.incomingDay.items.length; i++) {
-        const mappedItem = mapItem(
-          conflict.incomingDay.items[i],
-          mappedDay.id,
-          i,
-        )
-        const itemRow = itemToRow(mappedItem)
-        const itemCols = Object.keys(itemRow)
-        statements.push({
-          sql: `INSERT INTO items (${itemCols.join(', ')}) VALUES (${itemCols.map(() => '?').join(', ')})`,
-          params: Object.values(itemRow),
-        })
-      }
-    } else {
-      // Cherry-pick: resolution is { cherryPick: string[] } — item IDs to keep
-      const keepIds = new Set(resolution.cherryPick)
-
-      // Guard: reject empty cherry-pick — would silently delete all items
-      if (keepIds.size === 0) {
-        throw new Error(
-          'Cherry-pick resolution must select at least one item ID. An empty selection would delete all items for this day.',
-        )
-      }
-
-      // Guard: reject cherry-picks that select the same ID from both sides
-      const existingKeptIds = conflict.existingItems
-        .filter((i) => keepIds.has(i.id))
-        .map((i) => i.id)
-      const incomingKeptIds = conflict.incomingItems
-        .filter((i) => keepIds.has(i.id))
-        .map((i) => i.id)
-      const overlap = existingKeptIds.filter((id) =>
-        incomingKeptIds.includes(id),
-      )
-      if (overlap.length > 0) {
-        throw new Error(
-          `Cherry-pick conflict: item ID(s) ${overlap.join(', ')} exist in both existing and incoming items. Select each ID from only one side.`,
-        )
-      }
-
-      // Guard: reject cherry-picks that reference IDs not found in either item list
-      const allValidIds = new Set([
-        ...conflict.existingItems.map((i) => i.id),
-        ...conflict.incomingItems.map((i) => i.id),
-      ])
-      const unmatchedIds = [...keepIds].filter((id) => !allValidIds.has(id))
-      if (unmatchedIds.length > 0) {
-        throw new Error(
-          `Cherry-pick resolution references unknown item ID(s): ${unmatchedIds.join(', ')}. All IDs must exist in either existing or incoming items.`,
-        )
-      }
-
-      // Delete ALL existing items for this day
-      statements.push({
-        sql: 'DELETE FROM items WHERE day_id = ?',
-        params: [conflict.existingDay.id],
-      })
-
-      // Re-insert existing items that are in the keep list
-      let sortOrder = 0
-      for (const item of conflict.existingItems) {
-        if (keepIds.has(item.id)) {
-          const itemRow = itemToRow({ ...item, sort_order: sortOrder++ })
-          const itemCols = Object.keys(itemRow)
-          statements.push({
-            sql: `INSERT INTO items (${itemCols.join(', ')}) VALUES (${itemCols.map(() => '?').join(', ')})`,
-            params: Object.values(itemRow),
-          })
-        }
-      }
-
-      // Insert incoming items that are in the keep list
-      for (const item of conflict.incomingItems) {
-        if (keepIds.has(item.id)) {
-          const mappedItem = mapItem(item, conflict.existingDay.id, sortOrder++)
-          const itemRow = itemToRow(mappedItem)
-          const itemCols = Object.keys(itemRow)
-          statements.push({
-            sql: `INSERT INTO items (${itemCols.join(', ')}) VALUES (${itemCols.map(() => '?').join(', ')})`,
-            params: Object.values(itemRow),
-          })
-        }
-      }
+      return [
+        {
+          day: { ...mapDay(incomingDay, slug), id: existingDay.id },
+          write: 'update',
+          items: mapItems(conflict.incomingItems, existingDay.id),
+        },
+      ]
     }
-  }
 
-  statements.push(...bookingStatements)
+    const { existingItems, incomingItems } = pickItems(
+      conflict,
+      resolution.cherryPick,
+    )
+    return [
+      {
+        day: existingDay,
+        write: 'keep',
+        items: [
+          ...existingItems.map((item, index) => ({
+            ...item,
+            sort_order: index,
+          })),
+          ...incomingItems.map((item, index) =>
+            mapItem(item, existingDay.id, existingItems.length + index),
+          ),
+        ],
+      },
+    ]
+  })
+
+  // 3. Stops that come from the file. The user did not choose the others.
+  const cherryPicked = new Set(
+    [...resolutions.values()].flatMap((resolution) =>
+      typeof resolution === 'object' ? resolution.cherryPick : [],
+    ),
+  )
+  const fileItemIds = new Set(
+    plan.incoming.days
+      .filter((day) => !keptDates.has(day.date))
+      .flatMap((day) =>
+        day.items
+          .map((item) => item.id)
+          .filter(
+            (id) =>
+              typeof resolutions.get(day.date) !== 'object' ||
+              cherryPicked.has(id),
+          ),
+      ),
+  )
+
+  const { trip, statements } = buildTripUpdate({
+    existing: plan.existing,
+    incoming: plan.incoming.trip,
+    now,
+    days: [...newDays, ...changedDays],
+    removedDayIds: [],
+    keptDates,
+    fileItemIds,
+  })
 
   // Execute all statements atomically
-  await db.executeBatch(statements)
+  await db.executeBatch([...statements], requireUnchanged(plan.existing))
 
-  return { ...mappedTrip, created_at: plan.existing.trip.created_at }
+  return trip
+}
+
+/** Splits a cherry-pick into the stops that stay and the stops that come in. */
+function pickItems(
+  conflict: DayConflict,
+  cherryPick: readonly string[],
+): { existingItems: PersistedItem[]; incomingItems: Item[] } {
+  const keepIds = new Set(cherryPick)
+
+  // Guard: reject empty cherry-pick, because it would delete all items
+  if (keepIds.size === 0) {
+    throw new Error(
+      'Cherry-pick resolution must select at least one item ID. An empty selection would delete all items for this day.',
+    )
+  }
+
+  const existingItems = conflict.existingItems.filter((i) => keepIds.has(i.id))
+  const incomingItems = conflict.incomingItems.filter((i) => keepIds.has(i.id))
+
+  // Guard: reject cherry-picks that select the same ID from both sides
+  const incomingIds = new Set(incomingItems.map((i) => i.id))
+  const overlap = existingItems
+    .map((i) => i.id)
+    .filter((i) => incomingIds.has(i))
+  if (overlap.length > 0) {
+    throw new Error(
+      `Cherry-pick conflict: item ID(s) ${overlap.join(', ')} exist in both existing and incoming items. Select each ID from only one side.`,
+    )
+  }
+
+  // Guard: reject cherry-picks that reference IDs not found in either item list
+  const allValidIds = new Set(
+    [...conflict.existingItems, ...conflict.incomingItems].map((i) => i.id),
+  )
+  const unmatchedIds = [...keepIds].filter((id) => !allValidIds.has(id))
+  if (unmatchedIds.length > 0) {
+    throw new Error(
+      `Cherry-pick resolution references unknown item ID(s): ${unmatchedIds.join(', ')}. All IDs must exist in either existing or incoming items.`,
+    )
+  }
+
+  return { existingItems, incomingItems }
 }

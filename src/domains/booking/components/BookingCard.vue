@@ -19,12 +19,12 @@ const emit = defineEmits<{
 const statusClass = computed(() => {
   switch (props.booking.status) {
     case 'confirmed':
-      return 'bg-emerald-100 text-emerald-700'
+      return 'bg-accent-success/10 text-accent-success'
     case 'cancelled':
-      return 'bg-rose-100 text-rose-700'
+      return 'bg-accent-danger/10 text-accent-danger'
     case 'pending':
     default:
-      return 'bg-amber-100 text-amber-700'
+      return 'bg-accent-primary/10 text-accent-primary'
   }
 })
 
@@ -154,20 +154,20 @@ const detailBadges = computed(() => {
 <template>
   <article
     :data-booking-id="booking.id"
-    class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+    class="rounded-2xl border border-border bg-card p-4 shadow-sm"
     @click="emit('select', booking)"
   >
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
         <p
-          class="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500"
+          class="text-xs font-semibold uppercase tracking-[0.22em] text-ink-dim"
         >
           <FieldIcon :name="typeIcon[booking.type]" /> {{ typeLabel }}
         </p>
-        <h3 class="text-lg font-semibold text-slate-900">
+        <h3 class="text-lg font-semibold text-ink">
           {{ booking.name }}
         </h3>
-        <p v-if="summary" class="mt-1 text-sm text-slate-600">
+        <p v-if="summary" class="mt-1 text-sm text-ink-dim">
           {{ summary }}
         </p>
       </div>
@@ -182,44 +182,44 @@ const detailBadges = computed(() => {
 
     <div
       v-if="dateRangeLabel || detailBadges.length > 0"
-      class="mt-4 flex flex-wrap gap-2 text-xs text-slate-600"
+      class="mt-4 flex flex-wrap gap-2 text-xs text-ink-dim"
     >
-      <span v-if="dateRangeLabel" class="rounded-full bg-slate-100 px-3 py-1">
+      <span v-if="dateRangeLabel" class="rounded-full bg-bg px-3 py-1">
         {{ dateRangeLabel }}
       </span>
       <span
         v-for="badge in detailBadges"
         :key="badge"
-        class="rounded-full bg-slate-100 px-3 py-1"
+        class="rounded-full bg-bg px-3 py-1"
       >
         {{ badge }}
       </span>
     </div>
 
-    <dl class="mt-4 grid gap-3 text-sm text-slate-600 md:grid-cols-2">
+    <dl class="mt-4 grid gap-3 text-sm text-ink-dim md:grid-cols-2">
       <div v-if="booking.provider">
-        <dt class="font-medium text-slate-800">Provider</dt>
+        <dt class="font-medium text-ink">Provider</dt>
         <dd>{{ booking.provider }}</dd>
       </div>
       <div v-if="booking.confirmation_code">
-        <dt class="font-medium text-slate-800">Confirmation</dt>
+        <dt class="font-medium text-ink">Confirmation</dt>
         <dd>{{ booking.confirmation_code }}</dd>
       </div>
       <div v-if="booking.date_start">
-        <dt class="font-medium text-slate-800">Start</dt>
+        <dt class="font-medium text-ink">Start</dt>
         <dd>{{ booking.date_start }}</dd>
       </div>
       <div v-if="booking.date_end">
-        <dt class="font-medium text-slate-800">End</dt>
+        <dt class="font-medium text-ink">End</dt>
         <dd>{{ booking.date_end }}</dd>
       </div>
     </dl>
 
-    <div class="mt-4 flex flex-wrap gap-2 text-xs text-slate-500">
-      <span class="rounded-full bg-slate-100 px-3 py-1">
+    <div class="mt-4 flex flex-wrap gap-2 text-xs text-ink-dim">
+      <span class="rounded-full bg-bg px-3 py-1">
         {{ linkedItemCount ?? 0 }} linked items
       </span>
-      <span class="rounded-full bg-slate-100 px-3 py-1">
+      <span class="rounded-full bg-bg px-3 py-1">
         {{ attachmentCount ?? 0 }} attachments
       </span>
     </div>

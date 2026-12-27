@@ -41,21 +41,21 @@ function toggle(itemId: string): void {
     <div
       v-for="item in orderedItems"
       :key="item.id"
-      class="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-2"
+      class="flex items-center justify-between rounded-xl border border-border px-3 py-2"
     >
       <div>
-        <p class="text-sm font-medium text-slate-900">{{ item.name }}</p>
-        <p class="text-xs text-slate-500">
+        <p class="text-sm font-medium text-ink">{{ item.name }}</p>
+        <p class="text-xs text-ink-dim">
           Day {{ dayById.get(item.day_id)?.day_number ?? '–' }} ·
           <FieldIcon :name="item.type" /> {{ item.type }}
           <template v-if="item.time_start"> · {{ item.time_start }} </template>
         </p>
       </div>
 
-      <label class="inline-flex items-center gap-2 text-sm text-slate-700">
+      <label class="inline-flex items-center gap-2 text-sm text-ink">
         <input
           type="checkbox"
-          class="h-4 w-4 rounded border-slate-300"
+          class="h-4 w-4 rounded border-ink-dim"
           :checked="modelValue.includes(item.id)"
           @change="toggle(item.id)"
         />

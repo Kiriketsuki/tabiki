@@ -111,8 +111,10 @@ export class MigrationRunner {
   }
 
   async #recordMigration(migration: Migration): Promise<void> {
+    // Two tabs can start at once and both run the same migration.
     await this.db.execute(
-      `INSERT INTO ${MIGRATIONS_TABLE} (version, name, applied_at) VALUES (?, ?, ?)`,
+      `INSERT INTO ${MIGRATIONS_TABLE} (version, name, applied_at) VALUES (?, ?, ?)
+       ON CONFLICT(version) DO NOTHING`,
       [migration.version, migration.name, new Date().toISOString()],
     )
   }
