@@ -567,7 +567,8 @@ useDismissibleOverlay({
   position: absolute;
   top: 56px;
   right: 0;
-  pointer-events: none;
+  /* The map rail sets pointer-events: auto on its children with a stronger selector. */
+  pointer-events: none !important;
 }
 
 .map-control-pill-enter-from,

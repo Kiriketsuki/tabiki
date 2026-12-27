@@ -43,6 +43,7 @@ import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import MapCanvas from '@/domains/map/components/MapCanvas.vue'
 import DayChipBar from '@/domains/map/components/DayChipBar.vue'
 import MapLayerControl from '@/domains/map/components/MapLayerControl.vue'
+import { createSteppedZoom } from '@/domains/map/composables/use-stepped-zoom'
 import CompassRosette from '@/domains/map/components/CompassRosette.vue'
 import OfflineBanner from '@/domains/map/components/OfflineBanner.vue'
 import PinBottomSheet from '@/domains/map/components/PinBottomSheet.vue'
@@ -148,6 +149,7 @@ const fitCoordinates = computed<readonly [number, number][]>(() => {
 
 const mappedStopCount = computed(() => fitCoordinates.value.length)
 const mapInstance = shallowRef<MapLibreMap | null>(null)
+const steppedZoom = createSteppedZoom()
 const mapViewportVersion = ref(0)
 const activeDayId = ref<string | null>(null)
 const selectedItem = ref<PersistedItem | null>(null)
@@ -586,6 +588,11 @@ function handleSelectResult(pinId: string): void {
   selectedRoute.value = null
 }
 
+function handleZoomStep(delta: 1 | -1): void {
+  if (!mapInstance.value) return
+  steppedZoom(mapInstance.value, delta, cameraDuration('orient'))
+}
+
 async function handleAddPoiToDay(dayId: string): Promise<void> {
   const key = tripKey.value
   const pin = selectedPoiView.value?.pin
@@ -907,8 +914,8 @@ usePoiLayer({
         @search="handlePoiSearch"
         @clear="clearPoiSearch"
         @select-result="handleSelectResult"
-        @zoom-in="mapInstance?.zoomIn({ duration: cameraDuration('orient') })"
-        @zoom-out="mapInstance?.zoomOut({ duration: cameraDuration('orient') })"
+        @zoom-in="handleZoomStep(1)"
+        @zoom-out="handleZoomStep(-1)"
       />
       <CompassRosette :map="mapInstance" :size="44" />
     </div>
