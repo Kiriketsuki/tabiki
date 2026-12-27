@@ -465,6 +465,18 @@
       .clash svg {
         color: var(--color-accent-danger);
       }
+
+      /* The page also opens on a phone, where each frame fills the width. */
+      @media (max-width: 460px) {
+        body {
+          padding: 24px 0 64px;
+        }
+        body > header,
+        .group-title,
+        .state-text {
+          padding: 0 16px;
+        }
+      }
     </style>
   </head>
   <body>
