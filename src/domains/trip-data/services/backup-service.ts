@@ -16,7 +16,12 @@ import {
   packBackup,
   unpackBackup,
 } from '../adapters/backup-archive'
-import { linksForBackup } from '../adapters/backup-links'
+import {
+  backupTurns,
+  keepContents,
+  type SavedTrip,
+} from '../adapters/backup-file'
+import { linksForBackup, linkStateOf } from '../adapters/backup-links'
 import { BackupFiles } from './backup-files'
 import { readRealTrips } from './test-day-check'
 import { replacementQuestion, type RestoreQuestion } from './backup-comparison'
@@ -62,25 +67,26 @@ export class BackupService {
     skipped?: (name: string) => void,
     skippedTrip?: (name: string) => void,
   ) {
-    return withAttachmentAccess(async () =>
-      packBackup(
-        await readRealTrips(this.db, () =>
-          this.repository.readTrips(undefined, (name) => skippedTrip?.(name)),
-        ),
+    return withAttachmentAccess(async () => {
+      const trips = await readRealTrips(this.db, () =>
+        this.repository.readTrips(undefined, (name) => skippedTrip?.(name)),
+      )
+      const table = new ShareRepository(this.db)
+      const shares = await table.findAll()
+      const orphans = await table.findOrphans()
+      const contents: SavedTrip[] = []
+      const archive = await packBackup(
+        trips,
         await this.repository.rates.findAll(),
         (path) => this.files.readAttachment(path),
         skipped,
         skippedTrip,
-        await this.readLinks(),
-      ),
-    )
-  }
-
-  private async readLinks() {
-    const table = new ShareRepository(this.db)
-    const shares = await table.findAll()
-    const orphans = await table.findOrphans()
-    return (saved: readonly string[]) => linksForBackup(shares, saved, orphans)
+        (saved) => linksForBackup(shares, saved, orphans),
+        ({ id, name, updated_at: date }) =>
+          contents.push({ id, name, date, link: linkStateOf(shares, id) }),
+      )
+      return keepContents(archive, contents)
+    })
   }
 
   // Before a deletion, a partial copy could be the only one left. The copy has no link,
@@ -120,6 +126,7 @@ export class BackupService {
     } finally {
       // Staged files can be discarded only after the transaction has settled.
       await cleanAttachments(this.db, { files: this.files })
+      backupTurns.value += 1
     }
   }
 

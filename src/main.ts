@@ -137,6 +137,11 @@ async function bootstrap(): Promise<void> {
   loadPagesEarly(router)
 }
 
-if (!document.documentElement.hasAttribute('data-browser-issue')) {
+const { documentElement: page } = document
+// boot.js found a reason not to start, or it opens the link at the new address.
+if (
+  !page.hasAttribute('data-browser-issue') &&
+  !page.hasAttribute('data-moving')
+) {
   void bootstrap()
 }
