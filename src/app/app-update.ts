@@ -1,4 +1,5 @@
 import { readonly, ref } from 'vue'
+import { never, requestLock } from '@/shared/page-away'
 
 const WINDOW = 'tabiki:window'
 const RELOADED = 'tabiki:update-reload'
@@ -19,12 +20,10 @@ let lastCheck = -Infinity
 function markWindow(): Promise<boolean> {
   if (!navigator.locks) return Promise.resolve(false)
   return new Promise((resolve) => {
-    void navigator.locks
-      .request(WINDOW, { mode: 'shared' }, () => {
-        resolve(true)
-        return new Promise<void>(() => {})
-      })
-      .catch(() => resolve(false))
+    requestLock(WINDOW, { mode: 'shared' }, () => {
+      resolve(true)
+      return never<void>()
+    }).catch(() => resolve(false))
   })
 }
 

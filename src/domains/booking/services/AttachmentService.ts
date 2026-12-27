@@ -3,7 +3,7 @@ import type {
   BookingAttachmentKind,
   PersistedBookingAttachment,
 } from '@/domains/booking/models/persisted'
-import { withAttachmentStore } from './attachment-store'
+import { askAttachmentStore } from './attachment-store'
 
 export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
 const ROOT_DIR = 'trkip-bookings'
@@ -97,8 +97,8 @@ export class AttachmentService {
     if (bytes.byteLength !== file.size)
       throw new Error('Tabiki could not read the whole file.')
     // add rejects a duplicate key. Wait for the transaction before creating a row.
-    await withAttachmentStore((db) =>
-      db.add('files', { bytes, type: file.type }, path),
+    await askAttachmentStore('readwrite', (files) =>
+      files.add({ bytes, type: file.type }, path),
     )
   }
 
@@ -130,7 +130,9 @@ export class AttachmentService {
       throw new Error(`Invalid attachment path "${path}"`)
     }
 
-    const saved = await withAttachmentStore((db) => db.get('files', path))
+    const saved = await askAttachmentStore('readonly', (files) =>
+      files.get(path),
+    )
     if (saved) return new Blob([saved.bytes], { type: saved.type })
     const parent = await legacyParent(parts.slice(0, -1))
     const fileHandle = await parent.getFileHandle(parts.at(-1) as string)
@@ -150,11 +152,11 @@ export class AttachmentService {
     const parts = path.split('/').filter(Boolean)
     if (parts.length < 2) return
 
-    const removed = await withAttachmentStore(async (db) => {
-      const tx = db.transaction('files', 'readwrite')
-      const found = await tx.store.getKey(path)
-      if (found) await tx.store.delete(path)
-      await tx.done
+    const removed = await askAttachmentStore('readwrite', async (files) => {
+      const [found] = await Promise.all([
+        files.getKey(path),
+        files.delete(path),
+      ])
       return !!found
     })
     if (removed) return
@@ -171,7 +173,9 @@ export class AttachmentService {
   async listAttachmentPaths(): Promise<string[]> {
     // Without a cross-tab lock another tab may be saving a new attachment.
     if (!globalThis.navigator?.locks || !globalThis.indexedDB) return []
-    const paths = await withAttachmentStore((db) => db.getAllKeys('files'))
+    const paths = await askAttachmentStore('readonly', (files) =>
+      files.getAllKeys(),
+    )
     const legacy: string[] = []
     try {
       await collectFiles(await legacyParent([]), '', legacy)

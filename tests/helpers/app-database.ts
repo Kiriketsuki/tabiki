@@ -35,13 +35,15 @@ export interface AppDatabase {
 
 interface OpenOptions {
   readonly state?: Snapshot
+  /** Several pages can use one store. */
+  readonly storage?: FakeIndexedDb
   readonly migrations?: readonly Migration[]
 }
 
 export async function openAppDatabase(
   options: OpenOptions = {},
 ): Promise<AppDatabase> {
-  const storage = new FakeIndexedDb(options.state)
+  const storage = options.storage ?? new FakeIndexedDb(options.state)
   for (const [name, value] of Object.entries(storage.globals())) {
     vi.stubGlobal(name, value)
   }

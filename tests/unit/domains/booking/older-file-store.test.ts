@@ -6,7 +6,7 @@ import {
 } from '@/domains/booking/services/AttachmentService'
 
 vi.mock('@/domains/booking/services/attachment-store', () => ({
-  withAttachmentStore: () => Promise.resolve(undefined),
+  askAttachmentStore: () => Promise.resolve(undefined),
 }))
 
 const fail = (name: string) => () =>
