@@ -27,6 +27,8 @@ export type ScreenTrip = TodayTrip & {
 export interface StopCard {
   readonly id: string
   readonly name: string
+  /** The kind of the stop, which is also the name of its symbol. */
+  readonly kind: string
   readonly start?: string
   readonly end?: string
   readonly place: StopPlace
@@ -106,6 +108,7 @@ function toCard(stop: TodayStop, isRunning = false): StopCard {
   return {
     id: stop.id,
     name: stop.name,
+    kind: kindOf(stop),
     start: startText(stop),
     end: endText(stop),
     place: stop.item ? placeOf(stop) : flightPlace(stop),
@@ -116,6 +119,11 @@ function toCard(stop: TodayStop, isRunning = false): StopCard {
     isSkipped: stop.item?.skipped === true,
     isFixed: stop.item !== undefined && isFixedStop(stop.item, stop.bookings),
   }
+}
+
+function kindOf({ item }: TodayStop): string {
+  // Only a flight can lie in a booking without a stop.
+  return !item || item.category === 'flight' ? 'flight' : item.type
 }
 
 /** No stop holds a flight before the trip, so the booking names the plane. */

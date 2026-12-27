@@ -143,13 +143,14 @@ async function onModalSubmit(payload: {
 
         <PaperButton
           v-if="route.name === 'today' && addStop.isPossible"
-          class="add-stop"
-          kind="primary"
+          class="add-stop tab-action"
+          kind="quiet"
           aria-haspopup="dialog"
           aria-label="Add a stop"
           @click="addStop.isOpen = true"
         >
           <FieldIcon name="add" />
+          <span>Add</span>
         </PaperButton>
         <RadialFab
           v-else
@@ -180,6 +181,19 @@ async function onModalSubmit(payload: {
 <style>
 .app-shell__content {
   position: relative;
+}
+
+.tab-bar .tab-action {
+  place-self: center;
+  flex-direction: column;
+  gap: var(--paper-unit);
+  padding-inline: 0;
+  font: var(--paper-small);
+  font-weight: 700;
+}
+
+.tab-bar .tab-action[data-kind='quiet'] {
+  color: var(--paper-quiet);
 }
 
 .tab-bar:has(.radial-fab--open) > [aria-current='page']::before {
@@ -239,11 +253,6 @@ async function onModalSubmit(payload: {
 
 .tab-item {
   text-align: center;
-}
-
-.add-stop {
-  place-self: center;
-  width: var(--paper-hit);
-  height: var(--paper-hit);
+  white-space: nowrap;
 }
 </style>

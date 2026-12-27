@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test'
 import { stubNetwork } from '@test/helpers/real-database'
 
 // Settings needs this file, and the page waits for it.
-const PAGE_STYLE = /\/assets\/AmbientContour-[^/]+\.css$/
+const PAGE_STYLE = /\/assets\/SettingsView-[^/]+\.css$/
 
 test.use({ serviceWorkers: 'block' })
 

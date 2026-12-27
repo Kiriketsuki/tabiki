@@ -27,7 +27,7 @@ const target = computed(() =>
     :target="target"
     rel="noopener noreferrer"
   >
-    <FieldIcon name="map" />
+    <FieldIcon name="route" />
     Open in Maps
   </a>
 </template>
