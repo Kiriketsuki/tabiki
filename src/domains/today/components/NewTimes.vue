@@ -1,13 +1,9 @@
 <script setup lang="ts">
 import { useId } from 'vue'
-import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import type { MovePreview } from '../quick-change-plan'
 
 defineProps<{
   rows: MovePreview['rows']
-  problem?: MovePreview['problem']
-  /** Why the last save failed. */
-  error?: string
 }>()
 const titleId = useId()
 </script>
@@ -30,11 +26,5 @@ const titleId = useId()
         </span>
       </li>
     </ul>
-  </template>
-  <template v-for="text in [problem?.text, error]" :key="text">
-    <p v-if="text" class="today-problem" role="alert">
-      <FieldIcon name="warning" />
-      <span>{{ text }}</span>
-    </p>
   </template>
 </template>

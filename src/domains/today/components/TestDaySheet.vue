@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { PersistedTrip } from '@/domains/trip/models/persisted'
-import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { MORNING, testDates } from '../test-day'
 import { dayText } from '../today-text'
+import SheetProblem from './SheetProblem.vue'
 import TodaySheet from './TodaySheet.vue'
 
 /** What the running test shows now. */
@@ -108,12 +108,9 @@ function start(): void {
         A change of the plan goes into your trip. At the end of the test, you
         can put the plan back. The test ends by itself after 24 hours.
       </p>
-      <p v-if="error" class="today-problem" role="alert">
-        <FieldIcon name="warning" />
-        <span>{{ error }}</span>
-      </p>
 
       <div class="today-actions">
+        <SheetProblem :texts="[error]" />
         <button
           type="submit"
           class="today-button"
