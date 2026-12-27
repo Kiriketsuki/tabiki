@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isFollowedTripId } from '@/domains/sharing/models/followed-trip'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { PersistedTrip } from '@/domains/trip/models/persisted'
@@ -255,6 +256,9 @@ function statusDot(trip: PersistedTrip): string {
             <span class="field-journal__row-meta">
               <span class="field-journal__row-name">{{ row.trip.name }}</span>
               <span class="field-journal__row-sub">
+                <template v-if="isFollowedTripId(row.trip.id)">
+                  Shared with you ·
+                </template>
                 {{ row.continent }} · {{ row.trip.start_date }}
               </span>
             </span>

@@ -116,20 +116,21 @@ must remain secret.
 
 ### Scripts
 
-| Command                | Description                                                 |
-| ---------------------- | ----------------------------------------------------------- |
-| `npm run dev`          | Start the development server                                |
-| `npm run build`        | Type-check and build the production PWA                     |
-| `npm run preview`      | Serve the existing production build                         |
-| `npm run lint`         | Run ESLint with auto-fix                                    |
-| `npm run lint:check`   | Run ESLint without changing files                           |
-| `npm run format`       | Format tracked source and documentation with Prettier       |
-| `npm run format:check` | Check Prettier formatting                                   |
-| `npm run type-check`   | Run `vue-tsc --noEmit`                                      |
-| `npm test`             | Run the Vitest suite                                        |
-| `npm run test:e2e`     | Build, serve, and run Playwright against production preview |
-| `npm run test:bdd`     | Build, serve, and run active Cucumber scenarios             |
-| `npm run test:all`     | Run lint, formatting, unit, E2E, and BDD gates              |
+| Command                    | Description                                                 |
+| -------------------------- | ----------------------------------------------------------- |
+| `npm run dev`              | Start the development server                                |
+| `npm run build`            | Type-check and build the production PWA                     |
+| `npm run preview`          | Serve the existing production build                         |
+| `npm run lint`             | Run ESLint with auto-fix                                    |
+| `npm run lint:check`       | Run ESLint without changing files                           |
+| `npm run format`           | Format tracked source and documentation with Prettier       |
+| `npm run format:check`     | Check Prettier formatting                                   |
+| `npm run type-check`       | Run `vue-tsc --noEmit`                                      |
+| `npm test`                 | Run the Vitest suite                                        |
+| `npm run test:e2e`         | Build, serve, and run Playwright against production preview |
+| `npm run test:e2e:firefox` | The same for the main walk in Firefox                       |
+| `npm run test:bdd`         | Build, serve, and run active Cucumber scenarios             |
+| `npm run test:all`         | Run lint, formatting, unit, E2E, and BDD gates              |
 
 Cucumber features are under `features/`, with step definitions under
 `tests/steps/`. Scenarios tagged `@legacy` preserve superseded product intent

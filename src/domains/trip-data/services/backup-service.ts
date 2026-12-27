@@ -15,6 +15,7 @@ import {
   unpackBackup,
 } from '../adapters/backup-archive'
 import { BackupFiles } from './backup-files'
+import { readRealTrips } from './test-day-check'
 import { replacementQuestion, type RestoreQuestion } from './backup-comparison'
 import {
   isSameState,
@@ -60,8 +61,8 @@ export class BackupService {
   ) {
     return withAttachmentAccess(async () =>
       packBackup(
-        await this.repository.readTrips(undefined, (name) =>
-          skippedTrip?.(name),
+        await readRealTrips(this.db, () =>
+          this.repository.readTrips(undefined, (name) => skippedTrip?.(name)),
         ),
         await this.repository.rates.findAll(),
         (path) => this.files.readAttachment(path),
@@ -74,7 +75,9 @@ export class BackupService {
   // Before a deletion, a partial copy could be the only one left.
   async createForTrip(id: string) {
     return withAttachmentAccess(async () => {
-      const trips = await this.repository.readTrips(new Set([id]))
+      const trips = await readRealTrips(this.db, () =>
+        this.repository.readTrips(new Set([id])),
+      )
       let missing = false
       const archive = await packBackup(
         trips,

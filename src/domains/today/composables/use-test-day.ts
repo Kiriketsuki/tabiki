@@ -1,5 +1,6 @@
 import { inject, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import type { Ref, ShallowRef } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import type { FullTrip, PersistedTrip } from '@/domains/trip/models/persisted'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
@@ -58,7 +59,7 @@ export function useTestDay(): TestDayActions {
 
   const trips = shallowRef<readonly PersistedTrip[]>()
   const waiting = shallowRef<WaitingPlan>()
-  const isQuestionOpen = ref(false)
+  const { isQuestionOpen } = storeToRefs(store)
   const busy = ref(false)
   const error = ref<string>()
 
@@ -128,6 +129,10 @@ export function useTestDay(): TestDayActions {
       inTurn(readWaiting).catch(logWaiting)
     },
   )
+  // A page can ask for the question, and another window can own the test.
+  watch(isQuestionOpen, (isOpen) => {
+    if (isOpen) inTurn(readWaiting).catch(logWaiting)
+  })
   let firstRead: ReturnType<typeof setTimeout> | undefined
   onMounted(() => {
     firstRead = setTimeout(() => {

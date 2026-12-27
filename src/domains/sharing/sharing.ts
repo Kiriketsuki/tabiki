@@ -1,16 +1,20 @@
 import { markRaw, type InjectionKey } from 'vue'
 import { storageAdvice } from '@/shared/db/storage-full'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
+import { FollowedTripRepository } from './repositories/FollowedTripRepository'
 import { ShareRepository } from './repositories/ShareRepository'
 import { FirebaseShareStore } from './services/firebase-share-store'
+import { OpenService } from './services/open-service'
 import { otherWindows, type OtherWindows } from './services/other-windows'
 import { plannerSessions } from './services/planner-session'
 import { PublishService, type SessionStorage } from './services/publish-service'
 import type { ShareStore } from './services/share-store'
+import { keepFollowing } from './keep-following'
 import { readShareConfig } from './share-config'
 
 export interface Sharing {
   readonly publisher: PublishService
+  readonly opener: OpenService
   readonly store: ShareStore
   readonly sessions: SessionStorage
   readonly windows: OtherWindows
@@ -31,8 +35,12 @@ export function createSharing(
     sessions,
     onWorkEnd: (tripId) => windows.tell(tripId),
   })
+  const opener = new OpenService({
+    followed: new FollowedTripRepository(db),
+    store,
+  })
   // A Vue proxy cannot reach the private fields of these classes.
-  return markRaw({ publisher, store, sessions, windows })
+  return markRaw({ publisher, opener, store, sessions, windows })
 }
 
 const perDatabase = new WeakMap<ISqliteAdapter, Sharing>()
@@ -76,5 +84,7 @@ export function keepSending({ publisher }: Sharing): void {
 
 export function startSharing(db: ISqliteAdapter): void {
   const sharing = sharingFor(db)
-  if (sharing) keepSending(sharing)
+  if (!sharing) return
+  keepSending(sharing)
+  keepFollowing(sharing.opener)
 }
