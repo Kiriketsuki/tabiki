@@ -44,23 +44,50 @@ export function buildTimeline(
   trip: TodayTrip,
   phoneZone: string,
 ): readonly TodayStop[] {
+  return buildStops(trip, phoneZone).planned
+}
+
+/** The skipped stops in order. The list still shows them, with a line through. */
+export function skippedStops(
+  trip: TodayTrip,
+  phoneZone: string,
+): readonly TodayStop[] {
+  return buildStops(trip, phoneZone).skipped
+}
+
+function buildStops(
+  trip: TodayTrip,
+  phoneZone: string,
+): {
+  readonly planned: readonly TodayStop[]
+  readonly skipped: readonly TodayStop[]
+} {
   const zones = resolveZones(trip, phoneZone)
   const days = [...trip.days].sort((a, b) => a.date.localeCompare(b.date))
-  const plan = days.map((day) => ({
-    day,
-    items: trip.items
-      .filter((item) => item.day_id === day.id && item.skipped !== true)
-      .sort(compareStops),
-  }))
+  const plan = days.map((day) => {
+    const all = trip.items
+      .filter((item) => item.day_id === day.id)
+      .sort(compareStops)
+    return {
+      day,
+      items: all.filter((item) => item.skipped !== true),
+      skipped: all.filter((item) => item.skipped === true),
+    }
+  })
   const route = plan.flatMap(({ items }) => items)
   const firstZone = days.length > 0 ? zones.days.get(days[0].id) : undefined
 
-  return [
-    ...flightsBeforeTrip(trip, phoneZone, firstZone?.start ?? phoneZone),
-    ...plan.flatMap(({ day, items }) =>
-      items.map((item) => toStop(trip, zones, day, items, item, route)),
+  return {
+    planned: [
+      ...flightsBeforeTrip(trip, phoneZone, firstZone?.start ?? phoneZone),
+      ...plan.flatMap(({ day, items }) =>
+        items.map((item) => toStop(trip, zones, day, items, item, route)),
+      ),
+    ],
+    skipped: plan.flatMap(({ day, items, skipped }) =>
+      skipped.map((item) => toStop(trip, zones, day, items, item, route)),
     ),
-  ]
+  }
 }
 
 function toStop(
@@ -85,7 +112,8 @@ function toStop(
   if (!item.time_start) return stop
 
   const start = instantAt(day.date, item.time_start, zone)
-  const after = route[route.indexOf(item) + 1]
+  const place = route.indexOf(item)
+  const after = place < 0 ? undefined : route.at(place + 1)
   const flies = isFlight(item, bookings) && after !== undefined
   const endZone = flies ? zoneOf(after.id) : zone
   const nextStart = dayItems
