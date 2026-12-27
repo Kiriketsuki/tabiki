@@ -7,7 +7,11 @@ import { changeItem, sampleTrip } from '@test/helpers/sample-trip'
 
 const sample = sampleTrip()
 
-function nextAt(date: string, time: string, trip = sample): TodayStop {
+function nextAt(
+  date: string,
+  time: string,
+  trip: TodayTrip = sample,
+): TodayStop {
   const now = instantAt(date, time, 'Europe/Lisbon')
   const { next } = findNextStop(trip, now, 'Asia/Singapore')
   if (!next) throw new Error('No next stop')

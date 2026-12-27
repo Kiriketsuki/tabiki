@@ -300,7 +300,7 @@ const yearLabels = computed(() => {
   align-items: center;
   justify-content: center;
   background: color-mix(in srgb, var(--color-card) 92%, white 8%);
-  border: 1px solid color-mix(in srgb, var(--color-border) 82%, white 18%);
+  border: 1px solid var(--color-edge);
   box-shadow:
     0 10px 28px rgba(15, 23, 42, 0.22),
     0 4px 10px rgba(15, 23, 42, 0.14);
@@ -365,7 +365,7 @@ const yearLabels = computed(() => {
   font-size: var(--text-xs);
   padding: 2px 8px;
   background: transparent;
-  border: 1px solid var(--color-rule);
+  border: 1px solid var(--color-edge);
   border-radius: 2px;
   color: var(--color-ink-dim);
   cursor: pointer;

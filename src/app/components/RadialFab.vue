@@ -237,7 +237,7 @@ defineExpose({ close })
 .radial-fab__slice {
   fill: var(--parchment-100);
   fill-opacity: 0.96;
-  stroke: var(--color-border);
+  stroke: var(--color-edge);
   stroke-width: 0.6;
   cursor: pointer;
   transition: fill var(--motion-feedback) var(--ease-standard);

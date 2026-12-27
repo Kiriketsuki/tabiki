@@ -43,6 +43,12 @@ describe('time zones', () => {
     expect(localTime(moment, 'Europe/Lisbon')).toBe('02:30')
   })
 
+  it('takes the first of two equal times when the clock goes back', () => {
+    expect(
+      instantAt('2027-10-31', '01:30', 'Europe/Lisbon').toISOString(),
+    ).toBe('2027-10-31T00:30:00.000Z')
+  })
+
   it.each([
     ['Europe/Lisbon', true],
     ['Lisbon', false],

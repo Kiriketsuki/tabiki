@@ -500,6 +500,19 @@ describe('useMerge', () => {
       })
     })
 
+    it('keeps the own day when the person selects each stop of the file', () => {
+      const { initFromPlan, toggleItem, buildChoices } = useMerge()
+      initFromPlan(MOCK_PLAN)
+
+      for (const id of ['e1', 'e2']) toggleItem('yours', id)
+      for (const id of ['i1', 'i2']) toggleItem('incoming', id)
+
+      expect(buildChoices().get('2026-04-02')).toEqual({
+        yours: [],
+        incoming: ['i1', 'i2'],
+      })
+    })
+
     it('returns empty Map before initFromPlan', () => {
       const { buildChoices } = useMerge()
       expect(buildChoices().size).toBe(0)
@@ -581,5 +594,47 @@ describe('useMerge', () => {
         expect(buildChoices().get(DATE)).toBe('take-incoming')
       },
     )
+  })
+  // -------------------------------------------------------------------------
+  // A file day without stops
+  // -------------------------------------------------------------------------
+
+  describe('a file day without stops', () => {
+    const DATE = dayConflict.date
+    const start = (existingItems: PersistedItem[]) => {
+      const merge = useMerge()
+      merge.initFromPlan({
+        ...MOCK_PLAN,
+        conflictingDays: [{ ...dayConflict, existingItems, incomingItems: [] }],
+      })
+      return merge
+    }
+
+    it.each([[[existingItem1]], [[existingItem1, existingItem2]]])(
+      'asks for a stop when the person turns off each own stop',
+      (ownItems) => {
+        const merge = start(ownItems)
+
+        ownItems.forEach((item) => merge.toggleItem('yours', item.id))
+
+        expect(merge.buildChoices().get(DATE)).toEqual({
+          yours: [],
+          incoming: [],
+        })
+        expect(merge.emptyDayIndex.value).toBe(0)
+      },
+    )
+
+    it('takes the empty day after "Take incoming" only', () => {
+      const merge = start([existingItem1])
+
+      merge.takeIncoming()
+      expect(merge.buildChoices().get(DATE)).toBe('take-incoming')
+      expect(merge.emptyDayIndex.value).toBe(-1)
+
+      merge.toggleItem('yours', 'e1')
+      merge.toggleItem('yours', 'e1')
+      expect(merge.emptyDayIndex.value).toBe(0)
+    })
   })
 })
