@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { onMounted, useTemplateRef } from 'vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import { getDayColourPair } from '@/domains/map/utils/day-colours'
 
@@ -10,6 +11,16 @@ defineProps<{
 const emit = defineEmits<{
   (event: 'select-day', dayId: string | null): void
 }>()
+
+const bar = useTemplateRef<HTMLElement>('bar')
+
+// The chosen day can lie outside a narrow screen.
+onMounted(() => {
+  const chosen = bar.value?.querySelector<HTMLElement>('[aria-pressed="true"]')
+  if (!bar.value || !chosen) return
+  const space = bar.value.clientWidth - chosen.offsetWidth
+  bar.value.scrollLeft = chosen.offsetLeft - bar.value.offsetLeft - space / 2
+})
 
 function dayLabel(day: PersistedDay): string {
   return day.title
@@ -38,6 +49,7 @@ function dayChipStyle(
 
 <template>
   <div
+    ref="bar"
     class="flex min-w-0 gap-2 overflow-x-auto border p-2 shadow-[var(--shadow-md)]"
     style="
       border-radius: var(--radius-card);

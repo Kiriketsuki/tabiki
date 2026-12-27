@@ -21,6 +21,8 @@ When `PUBLISH_LIVE` is `true`, the second job publishes to the live site. When i
 
 A pull request never starts this workflow.
 
+A test on the live site must use `https://tabiki.tetsuhiro.dev`. The place server (Overpass) refuses all pages on `web.app`.
+
 ## Turn the live site on
 
 First make sure that one `Publish` run on `main` passed. That run proves the sign-in on the preview channel. Then run:
