@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { PaperButton, PaperSheet, PaperTag } from '@/shared/ui/paper'
+import { dayWords } from '@/shared/date-words'
 import { toCurrencyCode } from '@/shared/currency-options'
 import type { BookingStatus } from '@/domains/booking/models/booking-types'
 import {
@@ -97,6 +99,11 @@ function totalText(rows: ReadonlyArray<SheetBookingRow>): string {
   return [...sums].map(([code, sum]) => formatMoney(sum, code)).join(' + ')
 }
 
+/** `2027-05-10T10:00` as "Mon 10 May". Other text stays as it is. */
+function dateText(label: string): string {
+  return /^\d{4}-\d{2}-\d{2}/.test(label) ? dayWords(label.slice(0, 10)) : label
+}
+
 /** Shows the cents only when there are some. */
 function formatMoney(value: number, ccy: string): string {
   // A sum such as 0.3 - 0.1 - 0.2 is not exactly zero.
@@ -114,299 +121,163 @@ function formatMoney(value: number, ccy: string): string {
 </script>
 
 <template>
-  <section class="bookings-tab" aria-label="Bookings">
-    <header class="bookings-tab__head">
-      <div>
-        <h2 class="bookings-tab__title">
-          <FieldIcon name="booking" /> Bookings
-        </h2>
-        <p class="bookings-tab__subtitle">
-          {{ countText(bookings.length, 'booking', 'bookings') }}
-        </p>
-      </div>
-      <div class="bookings-tab__head-actions">
-        <div v-if="showCosts" class="bookings-tab__total">
-          <span class="bookings-tab__total-label">Total</span>
-          <span class="bookings-tab__total-amount mono">{{ total }}</span>
+  <section aria-label="Bookings">
+    <PaperSheet class="bookings-tab">
+      <header class="bookings-tab__head">
+        <div>
+          <h2>Bookings</h2>
+          <small>{{ countText(bookings.length, 'booking', 'bookings') }}</small>
         </div>
-        <button
-          v-if="!readOnly"
-          type="button"
-          class="bookings-tab__add"
-          @click="emit('openBooking', 'new')"
-        >
-          <FieldIcon name="add" /> Add booking
-        </button>
-      </div>
-    </header>
+        <div v-if="showCosts" class="bookings-tab__total">
+          <small>Total</small>
+          <strong class="bookings-tab__total-amount">{{ total }}</strong>
+        </div>
+      </header>
 
-    <div v-if="!bookings.length" class="bookings-tab__empty">
-      <FieldIcon name="empty" />
-      {{
-        readOnly
-          ? 'This trip has no bookings.'
-          : 'No bookings yet. Add a flight, a hotel, a table or a ticket.'
-      }}
-    </div>
+      <PaperButton
+        v-if="!readOnly"
+        kind="primary"
+        class="bookings-tab__add"
+        @click="emit('openBooking', 'new')"
+      >
+        <FieldIcon name="add" /> Add booking
+      </PaperButton>
 
-    <div v-for="group in groups" :key="group.key" class="bookings-tab__group">
-      <div class="bookings-tab__group-head">
-        <h3>{{ group.label }}</h3>
-        <span v-if="showCosts" class="mono">{{ group.total }}</span>
-      </div>
-      <ul class="bookings-tab__list">
-        <li v-for="row in group.rows" :key="row.id">
-          <div
-            class="bookings-tab__row"
-            role="button"
-            tabindex="0"
-            @click="emit('openBooking', row.id)"
-            @keydown.enter.prevent="emit('openBooking', row.id)"
-          >
-            <span
-              class="bookings-tab__chip"
-              :class="{
-                'bookings-tab__chip--confirmed': row.status === 'confirmed',
-              }"
+      <p v-if="!bookings.length" class="bookings-tab__empty">
+        <FieldIcon name="empty" />
+        {{
+          readOnly
+            ? 'This trip has no bookings.'
+            : 'No bookings yet. Add a flight, a hotel, a table or a ticket.'
+        }}
+      </p>
+
+      <div v-for="group in groups" :key="group.key">
+        <div class="bookings-tab__group-head">
+          <h3>{{ group.label }}</h3>
+          <span v-if="showCosts">{{ group.total }}</span>
+        </div>
+        <ul>
+          <li v-for="row in group.rows" :key="row.id">
+            <div
+              class="bookings-tab__row"
+              role="button"
+              tabindex="0"
+              @click="emit('openBooking', row.id)"
+              @keydown.enter.prevent="emit('openBooking', row.id)"
             >
-              {{ bookingStatusText(row.status) }}
-            </span>
-            <span class="bookings-tab__row-body">
-              <span class="bookings-tab__row-title">{{ row.title }}</span>
-              <span v-if="row.meta" class="bookings-tab__row-meta">{{
-                row.meta
-              }}</span>
-            </span>
-            <span class="bookings-tab__row-right">
-              <span v-if="row.dateLabel" class="bookings-tab__row-date mono">
-                {{ row.dateLabel }}
+              <span class="bookings-tab__row-body">
+                <strong>{{ row.title }}</strong>
+                <small v-if="row.dateLabel || row.meta">
+                  {{
+                    [row.dateLabel && dateText(row.dateLabel), row.meta]
+                      .filter(Boolean)
+                      .join(' · ')
+                  }}
+                </small>
               </span>
-              <span v-if="showCosts" class="bookings-tab__row-amount mono">
-                {{
-                  formatMoney(
-                    row.amount,
-                    toCurrencyCode(row.currency) || toCurrencyCode(currency),
-                  )
-                }}
+              <span class="bookings-tab__row-right">
+                <PaperTag
+                  class="bookings-tab__chip"
+                  :stamp="row.status === 'confirmed'"
+                >
+                  {{ bookingStatusText(row.status) }}
+                </PaperTag>
+                <small v-if="showCosts">
+                  {{
+                    formatMoney(
+                      row.amount,
+                      toCurrencyCode(row.currency) || toCurrencyCode(currency),
+                    )
+                  }}
+                </small>
               </span>
-            </span>
-          </div>
-        </li>
-      </ul>
-    </div>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </PaperSheet>
   </section>
 </template>
 
 <style scoped>
 .bookings-tab {
+  padding-block: var(--paper-gap) var(--paper-section);
+}
+
+.bookings-tab__head,
+.bookings-tab__group-head,
+.bookings-tab__row {
   display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 16px;
-  color: var(--color-ink);
-  font-family: var(--font-body);
+  justify-content: space-between;
+  gap: var(--paper-gap);
 }
 
 .bookings-tab__head {
-  display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-  padding-bottom: 12px;
-  border-bottom: 1px dashed var(--color-rule);
 }
 
-.bookings-tab__title {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  margin: 0;
-}
-
-.bookings-tab__subtitle {
-  margin: 2px 0 0;
-  color: var(--color-ink-dim);
-  font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
-.bookings-tab__head-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-left: auto;
+h2 {
+  color: inherit;
+  font: var(--paper-title);
 }
 
 .bookings-tab__total {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-}
-
-.bookings-tab__add {
-  flex: none;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid var(--color-ink);
-  border-radius: var(--radius-stamp);
-  background: var(--color-ink);
-  color: var(--color-on-accent);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.bookings-tab__add:focus-visible {
-  outline: 2px solid var(--color-accent-primary);
-  outline-offset: 2px;
-}
-
-.bookings-tab__total-label {
-  font-size: var(--text-xs);
-  color: var(--color-ink-dim);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
-.bookings-tab__total-amount {
-  font-family: var(--font-mono);
-  font-size: var(--text-lg);
-  color: var(--color-ink);
-}
-
-.bookings-tab__empty {
-  padding: 24px 12px;
-  text-align: center;
-  color: var(--color-ink-dim);
-  border: 1px dashed var(--color-rule);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-}
-
-.bookings-tab__group {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.bookings-tab__group-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0 2px 6px;
-}
-
-.bookings-tab__group-head h3 {
-  font-family: var(--font-display);
-  font-size: var(--text-base);
-  margin: 0;
-  color: var(--color-ink);
-}
-
-.bookings-tab__total-amount,
-.bookings-tab__group-head .mono {
+  display: grid;
+  justify-items: end;
+  margin-inline-start: auto;
   text-align: end;
 }
 
-.bookings-tab__group-head .mono {
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  color: var(--color-pencil);
+.bookings-tab__empty {
+  color: var(--paper-quiet);
+  text-align: center;
 }
 
-.bookings-tab__list {
+.bookings-tab__group-head {
+  align-items: baseline;
+  border-block-start: var(--paper-fold);
+  padding-block-start: var(--paper-gap);
+}
+
+.bookings-tab__group-head h3,
+.bookings-tab__group-head span {
+  color: inherit;
+  font: var(--paper-text);
+  font-weight: 700;
+}
+
+.bookings-tab__group-head span {
+  text-align: end;
+}
+
+ul {
   list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
 }
 
 .bookings-tab__row {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 8px;
-  border-top: 1px solid var(--color-rule);
+  min-block-size: var(--paper-hit);
+  border-block-end: var(--paper-line);
+  border-color: var(--paper-rule);
+  padding-block: var(--paper-gap);
   cursor: pointer;
-  min-height: 44px;
 }
 
-li:last-child > .bookings-tab__row {
-  border-bottom: 1px solid var(--color-rule);
-}
-
-.bookings-tab__row:hover,
-.bookings-tab__row:focus-visible {
-  background: color-mix(in oklch, var(--color-accent-primary) 6%, transparent);
-  outline: none;
-}
-
-.bookings-tab__chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--text-xs);
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--color-edge);
-  color: var(--color-ink-dim);
-  background: var(--color-surface);
-  font-family: var(--font-body);
-  min-width: 48px;
-}
-
-.bookings-tab__chip--confirmed {
-  color: var(--color-accent-success);
-  border-color: var(--color-accent-success);
+.bookings-tab__row-body,
+.bookings-tab__row-right {
+  display: grid;
+  align-content: start;
+  gap: var(--paper-unit);
 }
 
 .bookings-tab__row-body {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.bookings-tab__row-title {
-  font-family: var(--font-display);
-  font-size: var(--text-base);
-  color: var(--color-ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.bookings-tab__row-meta {
-  font-size: var(--text-xs);
-  color: var(--color-ink-dim);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 
 .bookings-tab__row-right {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-}
-
-.bookings-tab__row-date {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--color-pencil);
-}
-
-.bookings-tab__row-amount {
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-}
-
-.mono {
-  font-family: var(--font-mono);
+  justify-items: end;
+  text-align: end;
 }
 </style>
