@@ -167,16 +167,16 @@ describe('useMerge', () => {
       const { initFromPlan, isKept } = useMerge()
       initFromPlan(MOCK_PLAN)
 
-      expect(isKept('e1')).toBe(true)
-      expect(isKept('e2')).toBe(true)
+      expect(isKept('yours', 'e1')).toBe(true)
+      expect(isKept('yours', 'e2')).toBe(true)
     })
 
     it('sets all incoming items to "discard"', () => {
       const { initFromPlan, isKept } = useMerge()
       initFromPlan(MOCK_PLAN)
 
-      expect(isKept('i1')).toBe(false)
-      expect(isKept('i2')).toBe(false)
+      expect(isKept('incoming', 'i1')).toBe(false)
+      expect(isKept('incoming', 'i2')).toBe(false)
     })
 
     it('resets activeDayIndex to 0', () => {
@@ -194,8 +194,8 @@ describe('useMerge', () => {
       initFromPlan(MOCK_PLAN)
 
       // second day's items
-      expect(isKept('e3')).toBe(true)
-      expect(isKept('i3')).toBe(false)
+      expect(isKept('yours', 'e3')).toBe(true)
+      expect(isKept('incoming', 'i3')).toBe(false)
     })
   })
 
@@ -208,18 +208,18 @@ describe('useMerge', () => {
       const { initFromPlan, toggleItem, isKept } = useMerge()
       initFromPlan(MOCK_PLAN)
 
-      toggleItem('e1')
+      toggleItem('yours', 'e1')
 
-      expect(isKept('e1')).toBe(false)
+      expect(isKept('yours', 'e1')).toBe(false)
     })
 
     it('flips a "discard" item to "keep"', () => {
       const { initFromPlan, toggleItem, isKept } = useMerge()
       initFromPlan(MOCK_PLAN)
 
-      toggleItem('i1')
+      toggleItem('incoming', 'i1')
 
-      expect(isKept('i1')).toBe(true)
+      expect(isKept('incoming', 'i1')).toBe(true)
     })
 
     it('does nothing for an unknown itemId', () => {
@@ -227,7 +227,7 @@ describe('useMerge', () => {
       initFromPlan(MOCK_PLAN)
       const sizeBefore = selectionMap.value.size
 
-      toggleItem('non-existent')
+      toggleItem('yours', 'non-existent')
 
       expect(selectionMap.value.size).toBe(sizeBefore)
     })
@@ -237,7 +237,7 @@ describe('useMerge', () => {
       initFromPlan(MOCK_PLAN)
       const mapBefore = selectionMap.value
 
-      toggleItem('e1')
+      toggleItem('yours', 'e1')
 
       expect(Object.is(selectionMap.value, mapBefore)).toBe(false)
     })
@@ -251,24 +251,24 @@ describe('useMerge', () => {
     it('sets all existing items to "keep"', () => {
       const { initFromPlan, toggleItem, keepYours, isKept } = useMerge()
       initFromPlan(MOCK_PLAN)
-      toggleItem('e1') // flip existing to discard
-      toggleItem('i1') // flip incoming to keep
+      toggleItem('yours', 'e1') // flip existing to discard
+      toggleItem('incoming', 'i1') // flip incoming to keep
 
       keepYours()
 
-      expect(isKept('e1')).toBe(true)
-      expect(isKept('e2')).toBe(true)
+      expect(isKept('yours', 'e1')).toBe(true)
+      expect(isKept('yours', 'e2')).toBe(true)
     })
 
     it('sets all incoming items to "discard"', () => {
       const { initFromPlan, toggleItem, keepYours, isKept } = useMerge()
       initFromPlan(MOCK_PLAN)
-      toggleItem('i1') // flip incoming to keep
+      toggleItem('incoming', 'i1') // flip incoming to keep
 
       keepYours()
 
-      expect(isKept('i1')).toBe(false)
-      expect(isKept('i2')).toBe(false)
+      expect(isKept('incoming', 'i1')).toBe(false)
+      expect(isKept('incoming', 'i2')).toBe(false)
     })
   })
 
@@ -283,8 +283,8 @@ describe('useMerge', () => {
 
       takeIncoming()
 
-      expect(isKept('i1')).toBe(true)
-      expect(isKept('i2')).toBe(true)
+      expect(isKept('incoming', 'i1')).toBe(true)
+      expect(isKept('incoming', 'i2')).toBe(true)
     })
 
     it('sets all existing items to "discard"', () => {
@@ -293,8 +293,8 @@ describe('useMerge', () => {
 
       takeIncoming()
 
-      expect(isKept('e1')).toBe(false)
-      expect(isKept('e2')).toBe(false)
+      expect(isKept('yours', 'e1')).toBe(false)
+      expect(isKept('yours', 'e2')).toBe(false)
     })
   })
 
@@ -309,10 +309,10 @@ describe('useMerge', () => {
 
       keepBoth()
 
-      expect(isKept('e1')).toBe(true)
-      expect(isKept('e2')).toBe(true)
-      expect(isKept('i1')).toBe(true)
-      expect(isKept('i2')).toBe(true)
+      expect(isKept('yours', 'e1')).toBe(true)
+      expect(isKept('yours', 'e2')).toBe(true)
+      expect(isKept('incoming', 'i1')).toBe(true)
+      expect(isKept('incoming', 'i2')).toBe(true)
     })
   })
 
@@ -328,10 +328,10 @@ describe('useMerge', () => {
 
       resetSelections()
 
-      expect(isKept('e1')).toBe(true)
-      expect(isKept('e2')).toBe(true)
-      expect(isKept('i1')).toBe(false)
-      expect(isKept('i2')).toBe(false)
+      expect(isKept('yours', 'e1')).toBe(true)
+      expect(isKept('yours', 'e2')).toBe(true)
+      expect(isKept('incoming', 'i1')).toBe(false)
+      expect(isKept('incoming', 'i2')).toBe(false)
     })
   })
 
@@ -388,21 +388,21 @@ describe('useMerge', () => {
       const { initFromPlan, isKept } = useMerge()
       initFromPlan(MOCK_PLAN)
 
-      expect(isKept('e1')).toBe(true)
+      expect(isKept('yours', 'e1')).toBe(true)
     })
 
     it('returns false for a discarded item', () => {
       const { initFromPlan, isKept } = useMerge()
       initFromPlan(MOCK_PLAN)
 
-      expect(isKept('i1')).toBe(false)
+      expect(isKept('incoming', 'i1')).toBe(false)
     })
 
     it('returns false for an unknown id', () => {
       const { initFromPlan, isKept } = useMerge()
       initFromPlan(MOCK_PLAN)
 
-      expect(isKept('unknown')).toBe(false)
+      expect(isKept('yours', 'unknown')).toBe(false)
     })
   })
 
@@ -417,7 +417,7 @@ describe('useMerge', () => {
       initFromPlan(MOCK_PLAN)
 
       // Keep both e2 (08:30-09:30) and i1 (09:00-12:00)
-      toggleItem('i1') // flip i1 from discard to keep
+      toggleItem('incoming', 'i1') // flip i1 from discard to keep
 
       const overlaps = getOverlaps()
 
@@ -464,61 +464,122 @@ describe('useMerge', () => {
   })
 
   // -------------------------------------------------------------------------
-  // buildResolutions
+  // buildChoices
   // -------------------------------------------------------------------------
 
-  describe('buildResolutions', () => {
+  describe('buildChoices', () => {
     it('returns "keep-existing" when all existing kept and all incoming discarded', () => {
-      const { initFromPlan, buildResolutions } = useMerge()
+      const { initFromPlan, buildChoices } = useMerge()
       initFromPlan(MOCK_PLAN)
       // Default: existing=keep, incoming=discard
 
-      const resolutions = buildResolutions()
+      const choices = buildChoices()
 
-      expect(resolutions.get('2026-04-02')).toBe('keep-existing')
+      expect(choices.get('2026-04-02')).toBe('keep-existing')
     })
 
     it('returns "take-incoming" when all incoming kept and all existing discarded', () => {
-      const { initFromPlan, takeIncoming, buildResolutions } = useMerge()
+      const { initFromPlan, takeIncoming, buildChoices } = useMerge()
       initFromPlan(MOCK_PLAN)
 
       takeIncoming()
-      const resolutions = buildResolutions()
+      const choices = buildChoices()
 
-      expect(resolutions.get('2026-04-02')).toBe('take-incoming')
+      expect(choices.get('2026-04-02')).toBe('take-incoming')
     })
 
-    it('returns cherryPick object for mixed selections', () => {
-      const { initFromPlan, toggleItem, buildResolutions } = useMerge()
+    it('lists the kept stops of each side for a mixed choice', () => {
+      const { initFromPlan, toggleItem, buildChoices } = useMerge()
       initFromPlan(MOCK_PLAN)
 
-      // Keep e1, e2, and also i1 (cherry-pick)
-      toggleItem('i1')
-      const resolutions = buildResolutions()
+      toggleItem('incoming', 'i1')
 
-      const resolution = resolutions.get('2026-04-02')
-      expect(typeof resolution).toBe('object')
-      expect(resolution).toHaveProperty('cherryPick')
-      const cherryPick = (resolution as { cherryPick: string[] }).cherryPick
-      expect(cherryPick).toContain('e1')
-      expect(cherryPick).toContain('e2')
-      expect(cherryPick).toContain('i1')
-      expect(cherryPick).not.toContain('i2')
+      expect(buildChoices().get('2026-04-02')).toEqual({
+        yours: ['e1', 'e2'],
+        incoming: ['i1'],
+      })
     })
 
     it('returns empty Map before initFromPlan', () => {
-      const { buildResolutions } = useMerge()
-      expect(buildResolutions().size).toBe(0)
+      const { buildChoices } = useMerge()
+      expect(buildChoices().size).toBe(0)
     })
 
-    it('builds resolutions for all conflicting days', () => {
-      const { initFromPlan, buildResolutions } = useMerge()
+    it('builds choices for all conflicting days', () => {
+      const { initFromPlan, buildChoices } = useMerge()
       initFromPlan(MOCK_PLAN)
 
-      const resolutions = buildResolutions()
+      const choices = buildChoices()
 
-      expect(resolutions.has('2026-04-02')).toBe(true)
-      expect(resolutions.has('2026-04-03')).toBe(true)
+      expect(choices.has('2026-04-02')).toBe(true)
+      expect(choices.has('2026-04-03')).toBe(true)
     })
+  })
+  // -------------------------------------------------------------------------
+  // The same stop on both sides
+  // -------------------------------------------------------------------------
+
+  describe('the same stop ID on both sides', () => {
+    const SAME_ID_PLAN: MergePlan = {
+      ...MOCK_PLAN,
+      conflictingDays: [
+        {
+          ...dayConflict,
+          incomingItems: [makeIncomingItem({ id: 'e1', name: 'Evening Run' })],
+        },
+      ],
+    }
+
+    it('keeps the own stop and drops the other one at the start', () => {
+      const { initFromPlan, isKept } = useMerge()
+      initFromPlan(SAME_ID_PLAN)
+
+      expect(isKept('yours', 'e1')).toBe(true)
+      expect(isKept('incoming', 'e1')).toBe(false)
+    })
+
+    it('changes one side only', () => {
+      const { initFromPlan, toggleItem, isKept } = useMerge()
+      initFromPlan(SAME_ID_PLAN)
+
+      toggleItem('yours', 'e1')
+
+      expect(isKept('yours', 'e1')).toBe(false)
+      expect(isKept('incoming', 'e1')).toBe(false)
+    })
+  })
+  // -------------------------------------------------------------------------
+  // An own day without stops
+  // -------------------------------------------------------------------------
+
+  describe('an own day without stops', () => {
+    const DATE = dayConflict.date
+    const planWith = (incomingItems: Item[]): MergePlan => ({
+      ...MOCK_PLAN,
+      conflictingDays: [{ ...dayConflict, existingItems: [], incomingItems }],
+    })
+
+    it('keeps the own day and adds the stops after "Keep both"', () => {
+      const { initFromPlan, takeIncoming, keepBoth, buildChoices } = useMerge()
+      initFromPlan(planWith([incomingItem1]))
+
+      takeIncoming()
+      keepBoth()
+
+      expect(buildChoices().get(DATE)).toEqual({ yours: [], incoming: ['i1'] })
+    })
+
+    it.each([[[incomingItem1]], [[]]])(
+      'takes the day of the file after "Take incoming"',
+      (incomingItems) => {
+        const { initFromPlan, takeIncoming, buildChoices } = useMerge()
+        initFromPlan(planWith(incomingItems))
+        expect(buildChoices().get(DATE)).toBe('keep-existing')
+
+        takeIncoming()
+
+        expect(buildChoices().get(DATE)).toBe('take-incoming')
+      },
+    )
   })
 })

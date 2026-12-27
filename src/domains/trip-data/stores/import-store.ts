@@ -7,13 +7,14 @@ import type {
   ImportPhase,
   ImportResult,
   MergePlan,
-  DayResolution,
+  DayChoice,
 } from '@/domains/trip-data/types/import-types'
 import { ImportService } from '@/domains/trip-data/services/import-service'
 import {
   computeMergePlan,
   applyMergePlan,
 } from '@/domains/trip-data/services/merge-service'
+import { applyChoices } from '@/domains/trip-data/services/merge-choices'
 
 /**
  * useImportStore — manages the lifecycle of a .trkip import operation.
@@ -88,12 +89,12 @@ export const useImportStore = defineStore('import', () => {
   }
 
   /**
-   * Applies the current merge plan with the provided per-day resolutions.
+   * Applies the current merge plan with the choices that the person made for each day.
    * Transitions through 'applying' → 'done' on success, or 'error' on failure.
    * Enforced: no-op if phase !== 'previewing'.
    */
   async function executeMerge(
-    resolutions: Map<string, DayResolution>,
+    choices: ReadonlyMap<string, DayChoice>,
     db: ISqliteAdapter,
   ): Promise<void> {
     // A failed write rolls back, so the same plan can run again.
@@ -108,7 +109,8 @@ export const useImportStore = defineStore('import', () => {
     phase.value = 'applying'
 
     try {
-      const trip = await applyMergePlan(mergePlan.value, resolutions, db)
+      const { plan, resolutions } = applyChoices(mergePlan.value, choices)
+      const trip = await applyMergePlan(plan, resolutions, db)
       importResult.value = {
         status: 'success',
         trip,

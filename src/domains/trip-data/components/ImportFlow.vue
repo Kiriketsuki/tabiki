@@ -3,7 +3,7 @@ import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, inject } from 'vue'
 import { useRouter } from 'vue-router'
 import type {
-  DayResolution,
+  DayChoice,
   ImportFileError,
 } from '@/domains/trip-data/types/import-types'
 import DynamicStepper from './DynamicStepper.vue'
@@ -111,11 +111,9 @@ async function onNext(): Promise<void> {
   }
 }
 
-async function onApplyMerge(
-  resolutions: Map<string, DayResolution>,
-): Promise<void> {
+async function onApplyMerge(choices: Map<string, DayChoice>): Promise<void> {
   if (!db) return
-  await importStore.executeMerge(resolutions, db)
+  await importStore.executeMerge(choices, db)
 
   if (
     importStore.phase === 'done' &&

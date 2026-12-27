@@ -99,6 +99,26 @@ export type DayResolution =
   | 'take-incoming'
   | { readonly cherryPick: readonly string[] }
 
+/** Where a stop on the merge page comes from. */
+export type MergeSide = 'yours' | 'incoming'
+
+/**
+ * What the person chose for one conflicting day on the merge page. The same stop
+ * ID can be on both sides, so each side has its own list of the stops to keep.
+ */
+export type DayChoice =
+  | 'keep-existing'
+  | 'take-incoming'
+  | Readonly<Record<MergeSide, readonly string[]>>
+
+/** Two stops on the merge page that share a part of the day. */
+export interface OverlapEntry {
+  readonly itemA: string
+  readonly itemB: string
+  readonly overlapStart: string
+  readonly overlapEnd: string
+}
+
 export interface MergePlan {
   readonly tripSlug: string
   readonly incoming: TripFolder
