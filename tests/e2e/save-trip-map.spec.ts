@@ -108,6 +108,37 @@ test('saves the map while Firefox still asks to keep the data', async ({
   await expect(panel).toContainText('Map saved', { timeout: 60_000 })
 })
 
+test('says Ready for flight mode only after Tabiki saved itself', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  // The first visit still downloads the app until the test says that it is there.
+  await page.addInitScript(() => {
+    const saved = new Promise((resolve) =>
+      Object.assign(window, { finishCopy: resolve }),
+    )
+    Object.defineProperty(ServiceWorkerContainer.prototype, 'ready', {
+      get: () => saved,
+    })
+  })
+  const calls = await openTrip(page)
+  calls.mode = 'ok'
+  await page
+    .getByRole('button', { name: 'Save the map for use without a signal' })
+    .click()
+  const panel = page.getByRole('dialog', { name: 'Map without a signal' })
+  await panel.getByRole('button', { name: 'Save map', exact: true }).click()
+  await expect(panel).toContainText('Map saved', { timeout: 60_000 })
+  await expect(panel).toContainText('Tabiki saves itself on this device.')
+  await expect(panel).not.toContainText('Ready for flight mode')
+
+  await page.evaluate(() =>
+    (window as unknown as { finishCopy: () => void }).finishCopy(),
+  )
+  await expect(panel).toContainText('Ready for flight mode')
+  await expect(panel).not.toContainText('Tabiki saves itself')
+})
+
 test('keeps the pins visible without a saved map or a signal', async ({
   page,
   context,
