@@ -223,7 +223,7 @@ const onNotes = (event: Event) => {
 .inline-editor__chevron {
   width: var(--tap-target);
   height: var(--tap-target);
-  border: 1px solid var(--color-rule);
+  border: 1px solid var(--color-edge);
   border-radius: 50%;
   background: var(--color-surface);
   color: var(--color-ink-dim);
@@ -272,7 +272,7 @@ const onNotes = (event: Event) => {
   font-size: var(--text-sm);
   color: var(--color-ink);
   background: var(--color-surface);
-  border: 1px solid var(--color-rule);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-paper);
   padding: 6px 8px;
   outline: none;
@@ -303,7 +303,7 @@ const onNotes = (event: Event) => {
   font-family: var(--font-body);
   font-size: var(--text-xs);
   padding: 4px 10px;
-  border: 1px solid var(--color-rule);
+  border: 1px solid var(--color-edge);
   background: var(--color-surface);
   color: var(--color-ink-dim);
   border-radius: var(--radius-stamp);

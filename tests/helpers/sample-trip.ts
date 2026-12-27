@@ -1,14 +1,26 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import {
+  bookingItemLinkToRow,
+  bookingToRow,
+} from '@/domains/booking/mappers/row-fns'
+import {
+  dayToRow,
+  destToRow,
+  itemToRow,
+  tripToRow,
+} from '@/domains/trip-data/mappers/row-fns'
 import { mapTripFolder } from '@/domains/trip-data/mappers/type-mapper'
+import type { MappedEntities } from '@/domains/trip-data/types/import-types'
 import type { TodayTrip } from '@/domains/today/timeline'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import { parseFolder } from '@/lib/trkip-format'
+import type { SeedData } from './seeded-db'
 
 const SAMPLE_DIR = 'tests/fixtures/portugal-sample'
 
 /** The Portugal sample as the app holds it after an import. */
-export function sampleTrip(): TodayTrip {
+export function sampleTrip(): MappedEntities {
   const files = readdirSync(SAMPLE_DIR)
     .filter((name) => name.endsWith('.trkip'))
     .map((name): [string, string] => [
@@ -20,11 +32,11 @@ export function sampleTrip(): TodayTrip {
   return mapTripFolder(data, '2027-01-01T00:00:00.000Z')
 }
 
-export function changeItem(
-  trip: TodayTrip,
+export function changeItem<Trip extends TodayTrip>(
+  trip: Trip,
   id: string,
   change: Partial<PersistedItem>,
-): TodayTrip {
+): Trip {
   if (!trip.items.some((item) => item.id === id)) {
     throw new Error(`The trip has no stop ${id}.`)
   }
@@ -36,10 +48,10 @@ export function changeItem(
   }
 }
 
-export function removeItems(
-  trip: TodayTrip,
+export function removeItems<Trip extends TodayTrip>(
+  trip: Trip,
   ids: readonly string[],
-): TodayTrip {
+): Trip {
   return {
     ...trip,
     items: trip.items.filter((item) => !ids.includes(item.id)),
@@ -51,4 +63,27 @@ export function itemsOfDay(trip: TodayTrip, date: string): string[] {
   return trip.items
     .filter((item) => item.day_id === day?.id)
     .map((item) => item.id)
+}
+
+/** The rows of the trip for a browser test with the seeded database. */
+export function seedOf(trip: MappedEntities): Partial<SeedData> {
+  return {
+    trips: [tripToRow(trip.trip)],
+    destinations: trip.destinations.map(destToRow),
+    days: trip.days.map(dayToRow),
+    items: trip.items.map(itemToRow),
+    bookings: trip.bookings.map(bookingToRow),
+    booking_item_links: trip.booking_links.map(bookingItemLinkToRow),
+  }
+}
+
+export function withNotes(
+  trip: MappedEntities,
+  date: string,
+  body: string,
+): MappedEntities {
+  return {
+    ...trip,
+    days: trip.days.map((day) => (day.date === date ? { ...day, body } : day)),
+  }
 }

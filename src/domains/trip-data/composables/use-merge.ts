@@ -65,8 +65,8 @@ function computeOverlapBetween(
 
 export function useMerge() {
   const selectionMap = ref<Selection>(new Map())
-  // Without own stops, "Take incoming" and "Keep both" select the same stops.
-  // Only "Take incoming" also takes the title and the notes of the file.
+  // The days where "Take incoming" was the last choice. Only this button takes the
+  // title and the notes of the file, or a file day that has no stops.
   const takenDates = ref<ReadonlySet<string>>(new Set())
   const activeDayIndex = ref(0)
   const _plan = ref<MergePlan | null>(null)
@@ -91,6 +91,7 @@ export function useMerge() {
       key,
       current === 'keep' ? 'discard' : 'keep',
     )
+    markTaken(false)
   }
 
   function selectActiveDay(
@@ -103,12 +104,14 @@ export function useMerge() {
       ...selectionMap.value,
       ...selectSides(conflict, yours, incoming),
     ])
-    const otherDates = [...takenDates.value].filter(
-      (date) => date !== conflict.date,
-    )
-    takenDates.value = new Set(
-      yours === 'discard' ? [...otherDates, conflict.date] : otherDates,
-    )
+    markTaken(yours === 'discard')
+  }
+
+  function markTaken(isTaken: boolean): void {
+    const active = activeConflict.value?.date
+    if (!active) return
+    const others = [...takenDates.value].filter((date) => date !== active)
+    takenDates.value = new Set(isTaken ? [...others, active] : others)
   }
 
   const keepYours = (): void => selectActiveDay('keep', 'discard')
@@ -169,7 +172,9 @@ export function useMerge() {
   }
 
   function chooseDay(conflict: DayConflict): DayChoice {
-    const { existingItems, incomingItems } = conflict
+    const { date, existingItems, incomingItems } = conflict
+    if (takenDates.value.has(date)) return 'take-incoming'
+
     const yours = existingItems
       .map((item) => item.id)
       .filter((id) => isKept('yours', id))
@@ -177,12 +182,6 @@ export function useMerge() {
       .map((item) => item.id)
       .filter((id) => isKept('incoming', id))
 
-    const isFileDay =
-      yours.length === 0 && incoming.length === incomingItems.length
-    const canBeFileDay =
-      existingItems.length > 0 || takenDates.value.has(conflict.date)
-
-    if (isFileDay && canBeFileDay) return 'take-incoming'
     if (yours.length === existingItems.length && incoming.length === 0) {
       return 'keep-existing'
     }

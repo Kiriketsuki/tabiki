@@ -357,7 +357,7 @@ const guidedPlanningOptions = [
   gap: 2px;
   padding: 2px;
   background: var(--color-bg);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-card);
 }
 
@@ -368,7 +368,7 @@ const guidedPlanningOptions = [
   font-weight: 500;
   color: var(--color-ink-dim);
   background: transparent;
-  border: none;
+  border: 1px solid transparent;
   border-radius: var(--radius-stamp);
   cursor: pointer;
   transition:
@@ -382,6 +382,7 @@ const guidedPlanningOptions = [
 }
 
 .settings__segment--active {
+  border-color: var(--color-edge);
   background: var(--color-surface);
   color: var(--color-accent-primary);
   font-weight: 600;
@@ -406,7 +407,7 @@ const guidedPlanningOptions = [
   gap: var(--space-2);
   min-height: 44px;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-ink-dim);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-stamp);
   background: var(--color-surface);
   color: var(--color-ink);

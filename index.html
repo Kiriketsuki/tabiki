@@ -15,9 +15,22 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <title>Tabiki</title>
+    <script vite-ignore src="/boot-theme.js"></script>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <!-- Shows until the app mounts here. src/styles/boot.css times it, so
+           a fast start never shows it. -->
+      <div class="boot" aria-hidden="true">
+        <p class="boot__name">Tabiki</p>
+        <p class="boot__line">Opening your trips.</p>
+        <span class="boot__sign"></span>
+        <p class="boot__slow">
+          This takes longer than usual. Closing other Tabiki windows can help.
+        </p>
+      </div>
+      <p class="boot-status" role="status" data-boot-status></p>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -97,7 +97,7 @@ watch(
           "
           type="button"
           :aria-label="`Open ${attachment.filename}`"
-          class="min-h-11 rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink"
+          class="min-h-11 rounded-lg border border-edge px-3 py-2 text-sm text-ink"
           @click="opened = attachment"
         >
           Open
@@ -107,12 +107,12 @@ watch(
           :href="previewUrls[attachment.id]"
           :download="attachment.filename"
           :aria-label="`Download ${attachment.filename}`"
-          class="inline-flex min-h-11 items-center rounded-lg border border-ink-dim px-3 text-sm text-ink"
+          class="inline-flex min-h-11 items-center rounded-lg border border-edge px-3 text-sm text-ink"
           >Download</a
         >
         <button
           type="button"
-          class="min-h-11 rounded-lg border border-ink-dim px-3 py-2 text-sm text-accent-danger"
+          class="min-h-11 rounded-lg border border-edge px-3 py-2 text-sm text-accent-danger"
           @click="emit('delete', attachment.id)"
         >
           <FieldIcon name="delete" /> Delete

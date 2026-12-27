@@ -7,9 +7,9 @@ describe('router', () => {
     expect(router.getRoutes).toBeDefined()
   })
 
-  it('has ten routes (9 views + catch-all redirect)', () => {
+  it('has eleven routes (10 views + catch-all redirect)', () => {
     const routes = router.getRoutes()
-    expect(routes.length).toBe(10)
+    expect(routes.length).toBe(11)
   })
 
   it('defines /trips/:slug as trip-detail', () => {
@@ -17,6 +17,11 @@ describe('router', () => {
     expect(route).toBeDefined()
     expect(route!.path).toBe('/trips/:slug')
     expect(typeof route!.components?.default).toBe('function')
+  })
+
+  it('defines /trips/:slug/today as the Today screen', () => {
+    const route = router.getRoutes().find((r) => r.name === 'today')
+    expect(route?.path).toBe('/trips/:slug/today')
   })
 
   it('defines /trips/:slug/bookings as a redirect to trip-detail', () => {

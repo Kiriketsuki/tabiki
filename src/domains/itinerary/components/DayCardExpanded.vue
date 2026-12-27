@@ -65,7 +65,7 @@ const sortedItems = computed(() => {
       </div>
       <div class="flex items-center gap-1">
         <button
-          class="flex h-11 w-11 items-center justify-center rounded-md border border-border bg-surface text-accent-primary transition-colors hover:border-accent-primary hover:bg-surface"
+          class="flex h-11 w-11 items-center justify-center rounded-md border border-edge bg-surface text-accent-primary transition-colors hover:border-accent-primary hover:bg-surface"
           aria-label="Add item"
           @click="emit('create-item', day.id)"
         >

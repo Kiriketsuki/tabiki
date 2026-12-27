@@ -27,6 +27,9 @@
   --seal: oklch(0.5 0.14 25);
   --leather: oklch(0.5 0.06 55);
   --plan-ink: oklch(0.5 0.13 250);
+
+  /* Edge of a field or a button */
+  --edge: oklch(0.62 0.04 75);
 }
 
 /* ---------------------------------------------------------------------------
@@ -39,6 +42,8 @@
   --color-card: var(--parchment-100);
   --color-border: var(--parchment-300);
   --color-rule: oklch(0.7 0.04 75 / 0.5);
+  /* The edge of a field or a button: 3 to 1. --color-border only divides. */
+  --color-edge: var(--edge);
 
   /* Text */
   --color-ink: var(--ink-900);
@@ -70,6 +75,8 @@
   --text-xl: 1.25rem;
   --text-2xl: 1.5rem;
   --text-3xl: 1.875rem;
+  --text-stop: 2.125rem; /* name of the next stop on the Today screen */
+  --text-clock: 4.5rem; /* time of the next stop on the Today screen */
 
   /* Spacing — 4px base grid */
   --space-1: 4px;
@@ -149,6 +156,7 @@
 
   /* Rule — dark */
   --color-rule: oklch(0.55 0.04 75 / 0.35);
+  --edge: oklch(0.58 0.03 75);
 
   /* Shadows — dark mode (higher alpha, lower L for visibility) */
   --shadow-sm: 0 1px 3px oklch(0.1 0.02 60 / 0.25);
@@ -166,6 +174,7 @@
   --color-card: var(--parchment-100);
   --color-border: var(--parchment-300);
   --color-rule: oklch(0.7 0.04 75 / 0.5);
+  --color-edge: var(--edge);
   --color-ink: var(--ink-900);
   --color-ink-dim: var(--ink-600);
   --color-pencil: var(--pencil);
