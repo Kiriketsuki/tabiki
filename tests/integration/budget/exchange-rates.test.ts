@@ -295,4 +295,63 @@ describe('The budget in Singapore dollars with bookings in euros and yen', () =>
 
     expect(service).toHaveBeenCalledOnce()
   })
+
+  describe('in the budget form', () => {
+    const withoutBudget = (_name: string, text: string): string => text
+    const FORM = {
+      tripId: TRIP,
+      homeCurrency: 'SGD',
+      totalAmount: 5000,
+      allocations: { food: 50_000, hotels: 700, activities: 33.33 },
+      allocationCurrencies: { food: 'JPY', hotels: 'SGD', activities: 'EUR' },
+    }
+    const savedAmounts = async () =>
+      Object.fromEntries(
+        (await app.tables())['budget_categories'].map((row) => [
+          String(row['category']),
+          [row['allocated_amount'], row['currency']],
+        ]),
+      )
+
+    it('saves each amount in the currency of the budget', async () => {
+      await importTrip(withoutBudget)
+      const store = createBudgetStore({ db: app.db })
+      await store.createPlan(FORM)
+
+      // 50,000 yen are SGD 400, and 33.33 euros are SGD 46.662.
+      expect(await savedAmounts()).toEqual({
+        flights: [0, 'SGD'],
+        hotels: [700, 'SGD'],
+        food: [400, 'SGD'],
+        activities: [46.66, 'SGD'],
+        misc: [0, 'SGD'],
+      })
+      expect(store.summary.value?.allocated.food).toBe(400)
+    })
+
+    it('says what to do and saves nothing without a rate', async () => {
+      await importTrip(withoutBudget)
+      service.mockRejectedValue(new Error('no signal'))
+      const store = createBudgetStore({ db: app.db })
+
+      await expect(store.createPlan(FORM)).rejects.toThrow()
+
+      expect(store.error.value).toBe(
+        'Tabiki has no exchange rate for JPY. Write the amount in SGD, or try again with a signal.',
+      )
+      expect((await app.tables())['budget_plans']).toEqual([])
+      expect(await savedAmounts()).toEqual({})
+    })
+
+    it('asks for no rate when each amount has the same currency', async () => {
+      await importTrip(withoutBudget)
+      await createBudgetStore({ db: app.db }).createPlan({
+        ...FORM,
+        allocationCurrencies: { food: 'SGD', hotels: 'SGD', activities: 'SGD' },
+      })
+
+      expect(service).not.toHaveBeenCalled()
+      expect((await savedAmounts())['food']).toEqual([50_000, 'SGD'])
+    })
+  })
 })
