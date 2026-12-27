@@ -84,7 +84,9 @@ async function swipeUp(page: Page, x: number, y: number): Promise<void> {
 
 test('a swipe on the map scrolls the page and opens nothing', async ({
   page,
+  browserName,
 }) => {
+  test.skip(browserName !== 'chromium', 'Only Chromium can send a swipe.')
   await page.setViewportSize({ width: 360, height: 640 })
   await serveTiles(page)
   await checkIn(page)
