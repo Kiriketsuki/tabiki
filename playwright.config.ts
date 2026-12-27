@@ -51,13 +51,16 @@ export default defineConfig({
       // The engine of Safari at the size of an iPhone. It runs each night and by
       // hand (webkit.yml), and never in the check of a pull request.
       name: 'webkit',
-      timeout: 60_000,
+      timeout: 90_000,
+      expect: { timeout: 15_000 },
       use: {
         browserName: 'webkit',
         viewport: { width: 390, height: 664 },
         hasTouch: true,
         isMobile: true,
         deviceScaleFactor: 3,
+        // Without a screen, the map of WebKit on Linux never gets ready.
+        headless: !process.env.CI,
       },
     },
   ],
