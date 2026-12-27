@@ -1,4 +1,4 @@
-import { strFromU8 } from 'fflate'
+import { fromBase64, toBase64 } from './base64'
 import {
   MAX_SHARE_BYTES,
   ShareStoreError,
@@ -59,11 +59,6 @@ function text(value: unknown): string {
   }
   return value
 }
-
-const toBase64 = (bytes: Uint8Array): string => btoa(strFromU8(bytes, true))
-
-const fromBase64 = (value: string): Uint8Array =>
-  Uint8Array.from(atob(value), (char) => char.charCodeAt(0))
 
 function readHead(fields: Json): ShareHead {
   const version = Number(asObject(fields['v'])['integerValue'])
