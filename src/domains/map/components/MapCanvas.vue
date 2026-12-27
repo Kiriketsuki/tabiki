@@ -10,11 +10,17 @@ const props = withDefaults(
     tripKey?: string | null
     fitCoordinates?: readonly [number, number][]
     ariaLabel?: string
+    /** Height of the panel that covers the bottom of the map. */
+    bottomInsetPx?: number
+    /** Height of the banner that covers the top of the map. */
+    topInsetPx?: number
   }>(),
   {
     tripKey: null,
     fitCoordinates: () => [],
     ariaLabel: 'Trip planning map',
+    bottomInsetPx: 0,
+    topInsetPx: 0,
   },
 )
 
@@ -46,6 +52,10 @@ async function ensurePmtilesProtocol(
   const protocol = new Protocol()
   maplibre.addProtocol('pmtiles', protocol.tile)
   protocolState[PMTILES_PROTOCOL_KEY] = true
+}
+
+function applyInsets(): void {
+  mapCore.setInsets({ top: props.topInsetPx, bottom: props.bottomInsetPx })
 }
 
 function maybeFitMap(): void {
@@ -81,13 +91,12 @@ async function mountMap(): Promise<void> {
     mapInstance.on('load', () => {
       if (!mapInstance) return
       mapCore.attachMap(mapInstance)
+      applyInsets()
       maybeFitMap()
       emit('ready', mapInstance)
     })
 
-    mapInstance.on('moveend', () => {
-      mapCore.persistCurrentViewport()
-    })
+    mapInstance.on('moveend', mapCore.handleMoveEnd)
 
     mapInstance.on('error', (event) => {
       const message = normalizeMessage(event.error)
@@ -110,6 +119,7 @@ onMounted(() => {
   if (containerRef.value && typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(() => {
       mapInstance?.resize()
+      applyInsets()
     })
     resizeObserver.observe(containerRef.value)
   }
@@ -131,6 +141,8 @@ watch(
     }
   },
 )
+
+watch(() => [props.bottomInsetPx, props.topInsetPx], applyInsets)
 
 onUnmounted(() => {
   resizeObserver?.disconnect()

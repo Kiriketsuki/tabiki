@@ -268,6 +268,22 @@ onUnmounted(() => rootResizeObserver?.disconnect())
 
 // ------- map cards -------
 
+const bannerRef = ref<HTMLElement | null>(null)
+const bannerBottomPx = ref(0)
+
+// A long trip name wraps, so the banner has no fixed height.
+watch(bannerRef, (banner, _previous, onCleanup) => {
+  if (!banner) return
+  const measure = () => {
+    bannerBottomPx.value = banner.offsetTop + banner.offsetHeight
+  }
+  measure()
+  if (typeof ResizeObserver === 'undefined') return
+  const observer = new ResizeObserver(measure)
+  observer.observe(banner)
+  onCleanup(() => observer.disconnect())
+})
+
 const mapSurfaceRef = ref<{ closeCards?: () => void } | null>(null)
 const isMapCardOpen = ref(false)
 let sheetBeforeCard: { bucket: SheetDetent; heightPx: number } | null = null
@@ -799,6 +815,7 @@ const handleEditSubmit = async (payload: {
       :destinations="context.destinations"
       :trip-end-date="context.trip.end_date"
       :sheet-height-px="sheetHeightPx"
+      :top-inset-px="bannerBottomPx"
       :guided-drop-enabled="guidedDropEnabled"
       :show-first-run-overlay="showFirstRunOverlay"
       :pin-drop-active="pinDrop.active"
@@ -859,6 +876,7 @@ const handleEditSubmit = async (payload: {
     <!-- Parchment banner (top-left overlay) -->
     <header
       v-if="context.trip"
+      ref="bannerRef"
       class="trip-detail__banner trip-detail__banner--tappable"
       :aria-label="`Trip ${tripTitle} — tap to edit`"
       tabindex="0"

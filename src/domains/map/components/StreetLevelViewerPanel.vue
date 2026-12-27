@@ -114,6 +114,7 @@ function openWeb(): void {
     <section
       v-if="visible"
       ref="panelRef"
+      data-map-card="street-level"
       class="pointer-events-auto border p-4 shadow-[var(--shadow-lg)] focus:outline-none"
       style="
         border-radius: var(--radius-modal);

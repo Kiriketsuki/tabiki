@@ -6,9 +6,9 @@
  * area hidden behind the sheet). When the sheet changed detent, operations
  * like fitBounds and easeTo would pan to a point partially hidden by the sheet.
  *
- * Fix: TripDetailView passes `sheetHeightPx` as a prop; TripMapSurface watches
- * it and calls `map.setPadding({ bottom: sheetHeightPx })` so MapLibre always
- * treats the visible area as the effective viewport.
+ * Fix: TripDetailView passes `sheetHeightPx` as a prop. TripMapSurface gives it
+ * to MapCanvas, and the map store sets the padding together with the fit. The
+ * tests of the padding are in tests/unit/domains/map/use-map-core.test.ts.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -40,7 +40,7 @@ vi.mock('maplibre-gl', () => {
 vi.mock('@/domains/map/components/MapCanvas.vue', () => ({
   default: {
     name: 'MapCanvas',
-    props: ['tripKey', 'fitCoordinates', 'ariaLabel'],
+    props: ['tripKey', 'fitCoordinates', 'ariaLabel', 'bottomInsetPx'],
     emits: ['ready', 'error'],
     template: '<div data-testid="map-canvas" />',
   },
@@ -153,7 +153,8 @@ vi.mock('@/domains/map/stores/use-map-core', () => ({
     setError: vi.fn(),
     restoreViewport: vi.fn().mockReturnValue(false),
     fitToCoordinates: vi.fn(),
-    persistCurrentViewport: vi.fn(),
+    handleMoveEnd: vi.fn(),
+    setInsets: vi.fn(),
     hasSavedViewport: vi.fn().mockReturnValue(false),
     startConnectivity: vi.fn(),
     stopConnectivity: vi.fn(),
@@ -257,6 +258,8 @@ function makeMockMap() {
     setZoom: vi.fn(),
     on: vi.fn(),
     off: vi.fn(),
+    project: vi.fn().mockReturnValue({ x: 0, y: 0 }),
+    panBy: vi.fn(),
     getCanvas: vi.fn().mockReturnValue(canvas),
     getCenter: vi.fn().mockReturnValue({ lat: 0, lng: 0 }),
     getBounds: vi.fn().mockReturnValue({
@@ -280,7 +283,7 @@ describe('TripMapSurface — M3 sheet padding', () => {
     pinState.offlineFallbackUsed = false
   })
 
-  it('calls map.setPadding({ bottom }) when sheetHeightPx prop changes', async () => {
+  it('gives each new sheet height to the map and does not move the map itself', async () => {
     const mockMap = makeMockMap()
 
     const wrapper = mount(TripMapSurface, {
@@ -295,8 +298,7 @@ describe('TripMapSurface — M3 sheet padding', () => {
     await mapCanvas.vm.$emit('ready', mockMap)
     await wrapper.vm.$nextTick()
 
-    // Clear calls from the initial watcher fire (mapInstance became ready)
-    mockMap.setPadding.mockClear()
+    expect(mapCanvas.props('bottomInsetPx')).toBe(168)
 
     // Simulate a sheet detent change (peek → half)
     await (
@@ -304,8 +306,8 @@ describe('TripMapSurface — M3 sheet padding', () => {
     )({ sheetHeightPx: 400 })
     await wrapper.vm.$nextTick()
 
-    expect(mockMap.setPadding).toHaveBeenCalledOnce()
-    expect(mockMap.setPadding).toHaveBeenCalledWith({ bottom: 400 })
+    expect(mapCanvas.props('bottomInsetPx')).toBe(400)
+    expect(mockMap.setPadding).not.toHaveBeenCalled()
   })
 
   it('anchors the right rail above the sheet and renders both map tools and compass', async () => {
@@ -351,9 +353,7 @@ describe('TripMapSurface — M3 sheet padding', () => {
     expect(mockMap.setZoom).not.toHaveBeenCalled()
   })
 
-  it('applies initial padding as soon as the map becomes ready', async () => {
-    const mockMap = makeMockMap()
-
+  it('gives the first sheet height to the map before the map is ready', () => {
     const wrapper = mount(TripMapSurface, {
       props: { sheetHeightPx: 300 },
       global: {
@@ -361,15 +361,8 @@ describe('TripMapSurface — M3 sheet padding', () => {
       },
     })
 
-    // Map is not ready yet — setPadding should not have been called
-    expect(mockMap.setPadding).not.toHaveBeenCalled()
-
     const mapCanvas = wrapper.findComponent({ name: 'MapCanvas' })
-    await mapCanvas.vm.$emit('ready', mockMap)
-    await wrapper.vm.$nextTick()
-
-    // Once map is ready, padding is applied with the current sheetHeightPx
-    expect(mockMap.setPadding).toHaveBeenCalledWith({ bottom: 300 })
+    expect(mapCanvas.props('bottomInsetPx')).toBe(300)
   })
 
   it('registers map.on(click) on activate and removes the same handler on deactivate without a click', async () => {
@@ -461,7 +454,8 @@ describe('TripMapSurface — one map card at a time', () => {
     })
     await wrapper.findComponent({ name: 'MapCanvas' }).vm.$emit('ready', map)
     await wrapper.vm.$nextTick()
-    const tapMap = map.on.mock.calls.find(([name]) => name === 'click')![1]
+    const onTap = map.on.mock.calls.find(([name]) => name === 'click')![1]
+    const tapMap = () => onTap({ lngLat: { lng: 1, lat: 1 } })
     const isPlaceOpen = () =>
       wrapper.findComponent({ name: 'PinBottomSheet' }).props('visible')
     const isRouteOpen = () =>
@@ -516,15 +510,23 @@ describe('TripMapSurface — one map card at a time', () => {
     expect(wrapper.emitted('cardOpenChange')).toEqual([[true], [false]])
   })
 
-  it('keeps the map still while a card is open', async () => {
-    const { wrapper, map, settle } = await mountWithMap()
-    map.setPadding.mockClear()
+  it('keeps the padding of the map while a card is open', async () => {
+    const { wrapper, settle } = await mountWithMap()
+    const inset = () =>
+      wrapper.findComponent({ name: 'MapCanvas' }).props('bottomInsetPx')
+    const setSheet = (sheetHeightPx: number) =>
+      (wrapper.setProps as (props: Record<string, unknown>) => Promise<void>)({
+        sheetHeightPx,
+      })
+    expect(inset()).toBe(300)
+
     layers.selectItem(ITEM)
     await settle()
-    await (
-      wrapper.setProps as (props: Record<string, unknown>) => Promise<void>
-    )({ sheetHeightPx: 96 })
+    await setSheet(96)
+    expect(inset()).toBe(300)
 
-    expect(map.setPadding).not.toHaveBeenCalled()
+    wrapper.findComponent({ name: 'PinBottomSheet' }).vm.$emit('close')
+    await settle()
+    expect(inset()).toBe(96)
   })
 })

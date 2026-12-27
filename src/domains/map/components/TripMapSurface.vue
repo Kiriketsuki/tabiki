@@ -5,6 +5,7 @@ import {
   computed,
   inject,
   markRaw,
+  nextTick,
   onUnmounted,
   ref,
   shallowRef,
@@ -40,6 +41,7 @@ import {
 import { haversineKm, formatDistanceM } from '@/domains/map/utils/geo'
 import type { HeatmapMode } from '@/domains/map/workers/heatmap.worker'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
+import { PERSON_MOVE } from '@/domains/map/utils/person-move'
 import MapCanvas from '@/domains/map/components/MapCanvas.vue'
 import DayChipBar from '@/domains/map/components/DayChipBar.vue'
 import MapLayerControl from '@/domains/map/components/MapLayerControl.vue'
@@ -60,6 +62,8 @@ const props = withDefaults(
     emptyTitle?: string
     emptyCopy?: string
     sheetHeightPx?: number
+    /** Height of the trip banner that covers the top of the map. */
+    topInsetPx?: number
     pinDropActive?: boolean
     guidedDropEnabled?: boolean
     showFirstRunOverlay?: boolean
@@ -73,6 +77,7 @@ const props = withDefaults(
     emptyCopy:
       'Open a trip with destination coordinates to frame the map automatically.',
     sheetHeightPx: 0,
+    topInsetPx: 0,
     pinDropActive: false,
     guidedDropEnabled: false,
     showFirstRunOverlay: false,
@@ -93,6 +98,17 @@ const CATEGORY_LOOKUP: Record<string, readonly string[]> = {
   transit: ['transport'],
   stay: ['stay'],
 }
+
+interface LngLat {
+  readonly lng: number
+  readonly lat: number
+}
+
+/** Keeps a whole pin in view, not only its centre. */
+const PIN_CLEARANCE_PX = 20
+
+// The day filter and its gap sit above the trip sheet and hide the map too.
+const DAY_FILTER_INSET_PX = 78
 
 const context = useTripContextStore()
 const mapCore = useMapCoreStore()
@@ -142,6 +158,7 @@ const fitCoordinates = computed<readonly [number, number][]>(() => {
   return coordinates
 })
 
+const cardAreaRef = ref<HTMLElement | null>(null)
 const mapInstance = shallowRef<MapLibreMap | null>(null)
 const steppedZoom = createSteppedZoom()
 const mapViewportVersion = ref(0)
@@ -206,6 +223,19 @@ const openCard = computed<MapCard | null>(() => {
 const isCardOpen = computed(() => openCard.value !== null)
 
 watch(isCardOpen, (isOpen) => emit('cardOpenChange', isOpen))
+
+// An open card takes the space that the sheet and the day filter leave, so the
+// map keeps its padding and stays still.
+const bottomInsetPx = ref(0)
+watch(
+  [() => props.sheetHeightPx, () => context.days.length, isCardOpen],
+  ([sheetHeightPx, dayCount, isOpen]) => {
+    if (isOpen) return
+    bottomInsetPx.value =
+      sheetHeightPx + (dayCount > 0 ? DAY_FILTER_INSET_PX : 0)
+  },
+  { immediate: true },
+)
 
 const shouldShowPoiStatus = computed(() => pinStore.hasSearched)
 const dropModeActive = computed(
@@ -325,11 +355,70 @@ function markTapAsHit(): void {
   tapHitCard = true
 }
 
-function closeCardsOnEmptyTap(): void {
+function handleMapTap({ lngLat }: { lngLat: LngLat }): void {
   queueMicrotask(() => {
-    if (!tapHitCard) closeCards()
+    if (tapHitCard) void keepInSight(lngLat)
+    else closeCards()
     tapHitCard = false
   })
+}
+
+/** The rows of the map that stay free, seen from the column of the point. */
+function freeRows(pointX: number): { top: number; bottom: number } | null {
+  const area = cardAreaRef.value
+  const card = area?.querySelector<HTMLElement>(
+    `[data-map-card="${openCard.value}"]`,
+  )
+  if (!area || !card) return null
+
+  const isBesideCard = pointX < area.offsetLeft - PIN_CLEARANCE_PX
+  const end = isBesideCard ? area.offsetHeight : card.offsetTop
+  const top = props.topInsetPx + PIN_CLEARANCE_PX
+  return {
+    top,
+    bottom: Math.max(top, area.offsetTop + end - PIN_CLEARANCE_PX),
+  }
+}
+
+/** Waits for the card and the smaller sheet, because both decide the free rows. */
+async function cardLayout(): Promise<void> {
+  await nextTick()
+  await nextTick()
+}
+
+/** Pans only when the card or the trip banner covers the tapped place. */
+async function keepInSight(lngLat: LngLat): Promise<void> {
+  await cardLayout()
+  const map = mapInstance.value
+  if (!map) return
+  const point = map.project([lngLat.lng, lngLat.lat])
+  const rows = freeRows(point.x)
+  if (!rows) return
+
+  const targetY = Math.min(Math.max(point.y, rows.top), rows.bottom)
+  if (targetY === point.y) return
+  map.panBy([0, point.y - targetY], { duration: cameraDuration('orient') })
+}
+
+async function flyToSight(lngLat: LngLat): Promise<void> {
+  await cardLayout()
+  const map = mapInstance.value
+  if (!map) return
+  const { clientWidth, clientHeight } = map.getContainer()
+  const { top = 0, bottom = 0 } = map.getPadding()
+  const rows = freeRows(clientWidth / 2)
+  const paddedCenterY = (top + clientHeight - bottom) / 2
+  const targetY = rows ? (rows.top + rows.bottom) / 2 : paddedCenterY
+
+  map.flyTo(
+    {
+      center: [lngLat.lng, lngLat.lat],
+      zoom: Math.max(map.getZoom(), 15),
+      offset: [0, targetY - paddedCenterY],
+      duration: cameraDuration('travel'),
+    },
+    PERSON_MOVE,
+  )
 }
 
 function onMoveEnd(): void {
@@ -339,11 +428,11 @@ function onMoveEnd(): void {
 function handleMapReady(map: MapLibreMap): void {
   if (mapInstance.value) {
     mapInstance.value.off('moveend', onMoveEnd)
-    mapInstance.value.off('click', closeCardsOnEmptyTap)
+    mapInstance.value.off('click', handleMapTap)
   }
   mapInstance.value = markRaw(map)
   map.on('moveend', onMoveEnd)
-  map.on('click', closeCardsOnEmptyTap)
+  map.on('click', handleMapTap)
 }
 
 // ------- pin-drop mode -------
@@ -511,7 +600,7 @@ watch(
 onUnmounted(() => {
   if (mapInstance.value) {
     mapInstance.value.off('moveend', onMoveEnd)
-    mapInstance.value.off('click', closeCardsOnEmptyTap)
+    mapInstance.value.off('click', handleMapTap)
     mapInstance.value.off('click', handlePinDropClick)
     mapInstance.value.off('mousemove', onPointerMove)
     mapInstance.value.off('touchmove', onPointerMove)
@@ -523,17 +612,6 @@ onUnmounted(() => {
   for (const marker of destinationMarkers.value.values()) marker.remove()
   destinationMarkers.value = new Map()
 })
-
-// M3: keep map padding in sync with the bottom sheet height so that
-// MapLibre's visual centre accounts for the sheet overlay at any detent.
-// An open card takes the space that the sheet leaves, so the map stays still.
-watch(
-  [mapInstance, () => props.sheetHeightPx, isCardOpen],
-  ([map, height, cardOpen]) => {
-    if (cardOpen) return
-    map?.setPadding({ bottom: height ?? 0 })
-  },
-)
 
 function getSearchBbox(): readonly [number, number, number, number] | null {
   const bounds = mapInstance.value?.getBounds()
@@ -597,20 +675,9 @@ function handleSelectResult(pinId: string): void {
   const pin = pinStore.getPin(pinId)
   if (!pin) return
 
-  // Fly map to pin
-  if (
-    mapInstance.value &&
-    pin.location.lat != null &&
-    pin.location.lng != null
-  ) {
-    mapInstance.value.flyTo({
-      center: [pin.location.lng, pin.location.lat],
-      zoom: Math.max(mapInstance.value.getZoom(), 15),
-      duration: cameraDuration('travel'),
-    })
-  }
-
   showPoiCard(pin.id)
+  const { lat, lng } = pin.location
+  if (lat != null && lng != null) void flyToSight({ lat, lng })
 }
 
 function handleZoomStep(delta: 1 | -1): void {
@@ -835,6 +902,8 @@ usePoiLayer({
     <MapCanvas
       :trip-key="tripKey"
       :fit-coordinates="fitCoordinates"
+      :bottom-inset-px="bottomInsetPx"
+      :top-inset-px="topInsetPx"
       aria-label="Trip planning map"
       @ready="handleMapReady"
     />
@@ -1003,6 +1072,7 @@ usePoiLayer({
 
     <!-- One card at a time, between the trip banner and the trip sheet -->
     <div
+      ref="cardAreaRef"
       class="trip-map-surface__cards"
       :style="{ bottom: `${props.sheetHeightPx + 16}px` }"
     >
