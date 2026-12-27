@@ -43,3 +43,33 @@ test('the tabs stay above the line at the bottom of an iPhone', async ({
     .poll(geometry)
     .toEqual({ ...baseline, height: 100, clearance: 44 })
 })
+
+test('the open actions clear the current line and the trip dialog returns focus', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 664 })
+  await page.goto('/')
+  const bar = page.locator('nav.tab-bar')
+  const trigger = bar.locator('.radial-fab__button')
+  await trigger.press('Enter')
+  const start = bar.getByRole('button', { name: 'Start a new trip' })
+  await expect(start).toBeVisible()
+  const line = await bar
+    .getByRole('link', { name: 'Trips' })
+    .evaluate((link) => {
+      const marker = getComputedStyle(link, '::before')
+      return link.getBoundingClientRect().top + parseFloat(marker.top)
+    })
+  const bottom = await start.evaluate(
+    (button) => button.getBoundingClientRect().bottom,
+  )
+  expect(line - bottom).toBe(4)
+  await page.keyboard.press('ArrowLeft')
+  await expect(start).toBeFocused()
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'New trip' })
+  await expect(dialog.getByLabel('Name')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+})

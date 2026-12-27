@@ -28,9 +28,13 @@ function close(): void {
   if (open.value) open.value = false
 }
 
+function focus(): void {
+  trigger.value?.focus({ preventScroll: true })
+}
+
 function selectNew(): void {
   close()
-  trigger.value?.focus({ preventScroll: true })
+  focus()
   emit('new')
 }
 
@@ -51,7 +55,7 @@ function onKey(evt: KeyboardEvent): void {
   if (!open.value) return
   if (evt.key === 'Escape' && !props.suppressClose) {
     close()
-    trigger.value?.focus({ preventScroll: true })
+    focus()
     return
   }
   if (evt.key === 'ArrowRight') {
@@ -76,7 +80,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKey)
 })
 
-defineExpose({ close })
+defineExpose({ close, focus })
 </script>
 
 <template>

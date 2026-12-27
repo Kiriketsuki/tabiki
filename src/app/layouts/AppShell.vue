@@ -2,7 +2,7 @@
 import { storageAdvice } from '@/shared/db/storage-full'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperBar, PaperButton, PaperPage } from '@/shared/ui/paper'
-import { inject, ref } from 'vue'
+import { inject, nextTick, ref } from 'vue'
 import { RouterView, RouterLink, useRoute, useRouter } from 'vue-router'
 import { useTabDirection } from '../composables/useTabDirection'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
@@ -30,9 +30,11 @@ const testDay = useTestDayStore()
 const isModalOpen = ref(false)
 const createError = ref<string | null>(null)
 const radialRef = ref<InstanceType<typeof RadialFab> | null>(null)
+let returnToAction = false
 
 function onRadialNew(): void {
   radialRef.value?.close()
+  returnToAction = false
   createError.value = null
   isModalOpen.value = true
 }
@@ -43,8 +45,16 @@ async function onRadialImport(): Promise<void> {
 }
 
 function onModalClose(): void {
+  returnToAction = true
   createError.value = null
   isModalOpen.value = false
+}
+
+// Wait until the dialog releases the page. A successful save opens another page.
+function onModalLeave(): void {
+  if (!returnToAction) return
+  returnToAction = false
+  void nextTick(() => radialRef.value?.focus())
 }
 
 async function onModalSubmit(payload: {
@@ -159,6 +169,7 @@ async function onModalSubmit(payload: {
         :open="isModalOpen"
         :error-message="createError"
         @close="onModalClose"
+        @after-leave="onModalLeave"
         @submit="onModalSubmit"
       />
     </template>
@@ -169,6 +180,10 @@ async function onModalSubmit(payload: {
 <style>
 .app-shell__content {
   position: relative;
+}
+
+.tab-bar:has(.radial-fab--open) > [aria-current='page']::before {
+  inset-block-start: calc(-1 * var(--paper-unit));
 }
 
 .page-slide-left {
