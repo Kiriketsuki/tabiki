@@ -294,34 +294,37 @@ test.describe('ticket resources', () => {
     )
   })
 
-  // Firebase sends each compressed font map as text/html, so the type says nothing.
-  for (const [name, body, status] of [
-    ['prepares a Japanese ticket', undefined, 'Ready for offline use.'],
-    ['rejects a web page', '<!doctype html><p>Tabiki', 'PDF saved.'],
-  ] as const) {
-    test(`${name} when the font map comes as text/html`, async ({ page }) => {
-      await restoreTicket(page, 'UniJIS-UTF16-H.pdf')
-      await page.addInitScript((replacement) => {
-        const fetchFile = window.fetch.bind(window)
-        window.fetch = async (input, init) => {
-          const url = input instanceof Request ? input.url : String(input)
-          const response = await fetchFile(input, init)
-          if (!url.endsWith('.bcmap')) return response
-          return new Response(replacement ?? (await response.arrayBuffer()), {
-            headers: { 'Content-Type': 'text/html; charset=UTF-8' },
-          })
-        }
-      }, body)
-      await page.goto(booking)
-      await expect(page.getByText(status, { exact: false })).toBeVisible()
-      await page.getByRole('button', { name: 'Open ticket.pdf' }).tap()
-      const dialog = page.getByRole('dialog')
-      await expect(dialog.getByText('1 of 1')).toBeVisible()
-      if (body) await expect(dialog.getByRole('alert')).toHaveText(warning)
-      else await expect(dialog.getByRole('alert')).toHaveCount(0)
-      expect(await resources(page)).toHaveLength(body ? 0 : 2)
+  test('rejects a web page in place of a Japanese map', async ({ page }) => {
+    await restoreTicket(page, 'UniJIS-UTF16-H.pdf')
+    await page.addInitScript(() => {
+      const fetchFile = window.fetch.bind(window)
+      window.fetch = (input, init) => {
+        const url = input instanceof Request ? input.url : String(input)
+        return url.endsWith('.bcmap')
+          ? Promise.resolve(new Response('<!doctype html><title>Tabiki'))
+          : fetchFile(input, init)
+      }
     })
-  }
+    await page.goto(booking)
+    await expect(page.getByText('PDF saved.', { exact: false })).toBeVisible()
+    expect(await resources(page)).toEqual([])
+    await page.getByRole('button', { name: 'Open ticket.pdf' }).tap()
+    await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(
+      warning,
+    )
+  })
+
+  // The live site compresses each map and calls it text/html. A test server that
+  // answers in another way hides a fault that every phone sees.
+  test('gets the Japanese map as the live site sends it', async ({
+    request,
+  }) => {
+    const map = await request.get(
+      `/assets/pdfjs/${pdfjs.version}/cmaps/UniJIS-UTF16-H.bcmap`,
+    )
+    expect(map.headers()['content-type']).toBe('text/html; charset=UTF-8')
+    expect(map.headers()['content-encoding']).toBe('gzip')
+  })
 
   test('warns for white text on white paper and accepts an empty page', async ({
     page,
