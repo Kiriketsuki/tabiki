@@ -80,9 +80,14 @@ it('checks included files on each open and keeps both save times when one goes m
       trip,
       ...area,
       cache: 'copy',
+      version: '20261220_080001_pt',
+      styleVersion: 1,
+      metadataBytes: 0,
+      lengths: area.tiles.map(() => 2),
+      storageBytes: area.tiles.length * 2,
       savedAt: '2027-04-26T16:44:00Z',
       persistent: true,
-    } as Awaited<ReturnType<typeof saveMap>>),
+    }),
   )
   const w = await mountTrip()
   await w.get('.reminder').trigger('click')
