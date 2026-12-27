@@ -104,7 +104,7 @@ it('keeps the old attachment if a merge fails and removes it after commit', asyn
   if (!file) throw new Error('Sample file missing')
   Object.assign(file, { file_path: 'sample-flight-out/new.pdf' })
   files.set('sample-flight-out/new.pdf', new Blob(['new']))
-  const plan = computeMergePlan(data, (await find(trip)))
+  const plan = computeMergePlan(data, (await find(trip))!)
   sql.exec(
     "CREATE TRIGGER stop BEFORE UPDATE ON booking_attachments BEGIN SELECT RAISE(ABORT,'No room'); END",
   )

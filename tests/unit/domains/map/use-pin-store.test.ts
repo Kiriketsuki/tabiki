@@ -51,7 +51,7 @@ describe('createPinStore', () => {
     const store = createPinStore({
       pinRepository,
       itemRepository: {
-        findByDayId: vi.fn(() => Promise.resolve([])),
+        findByDayId: vi.fn(() => Promise.resolve([] as PersistedItem[])),
       },
       overpassClient: {
         search: vi.fn(),
@@ -115,7 +115,7 @@ describe('createPinStore', () => {
     const store = createPinStore({
       pinRepository,
       itemRepository: {
-        findByDayId: vi.fn(() => Promise.resolve([])),
+        findByDayId: vi.fn(() => Promise.resolve([] as PersistedItem[])),
       },
       overpassClient: overpassClient as never,
       poiSource,
@@ -199,7 +199,7 @@ describe('createPinStore', () => {
     const store = createPinStore({
       pinRepository,
       itemRepository: {
-        findByDayId: vi.fn(() => Promise.resolve([])),
+        findByDayId: vi.fn(() => Promise.resolve([] as PersistedItem[])),
       },
       overpassClient: overpassClient as never,
       poiSource,
@@ -274,7 +274,7 @@ describe('createPinStore', () => {
         }),
       },
       itemRepository: {
-        findByDayId: vi.fn(() => Promise.resolve([])),
+        findByDayId: vi.fn(() => Promise.resolve([] as PersistedItem[])),
       },
       overpassClient: {
         search: vi.fn(),

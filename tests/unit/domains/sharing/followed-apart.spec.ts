@@ -37,7 +37,7 @@ describe('two followed trips', () => {
   ) => {
     const keys = await deriveShareKeys(secret)
     const files = serializeFolder(buildSharedCopy(trip, NOTHING))
-    files.set('trip.trkip', change(files.get('trip.trkip')))
+    files.set('trip.trkip', change(files.get('trip.trkip')!))
     const body = await lockShare(files, keys, version)
     server.shares.set(keys.shareId, { version, state: 'live', body })
     return keys.shareId

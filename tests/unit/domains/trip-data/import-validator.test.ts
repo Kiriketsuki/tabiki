@@ -31,7 +31,7 @@ function makeDay(date: string, dayNumber: number, trip = 'test-trip') {
     trip,
     date,
     day_number: dayNumber,
-    items: [],
+    items: [] as { id: string; type: 'activity'; name: string }[],
     body: '',
   }
 }

@@ -52,8 +52,8 @@ async function newPhone(server: ShareServer) {
     sql.prepare('UPDATE trips SET name = ? WHERE id = ?').run(name, TRIP)
   const hasChanges = async () =>
     service.hasChanges(
-      (await trips.findWithEverything(TRIP)),
-      (await shares.find(TRIP)),
+      (await trips.findWithEverything(TRIP))!,
+      (await shares.find(TRIP))!,
     )
   const testDay = new TestPlanService(new PlanSnapshotRepository(db))
   const setTime = (time: string) =>
@@ -86,13 +86,13 @@ describe('PublishService', () => {
     return unlockShare(share.body, keys, share.version)
   }
   const nameOnServer = async () =>
-    /^name: (.*)$/m.exec((await read()).get('trip.trkip'))?.[1]
+    /^name: (.*)$/m.exec((await read()).get('trip.trkip')!)?.[1]
 
   it('publishes a trip that the link opens', async () => {
     expect(await phone.service.publish(TRIP)).toEqual({ kind: 'published' })
     const files = await read()
     expect(files.get('trip.trkip')).toContain('Portugal Sample')
-    expect(JSON.parse(files.get(SHARE_INFO_FILE))).toEqual({
+    expect(JSON.parse(files.get(SHARE_INFO_FILE)!)).toEqual({
       published_at: '2027-05-10T06:05:00.000Z',
     })
     expect(await phone.shares.find(TRIP)).toMatchObject({

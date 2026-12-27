@@ -123,7 +123,7 @@ describe('A merge of a changed copy of the sample trip', () => {
     const { incoming, existing } = store.importResult
     store.prepareMerge(incoming, existing)
     const merge = useMerge()
-    merge.initFromPlan(store.mergePlan)
+    merge.initFromPlan(store.mergePlan!)
     choose(merge)
     await store.executeMerge(merge.buildChoices(), db)
     expect(store.error).toBeNull()
