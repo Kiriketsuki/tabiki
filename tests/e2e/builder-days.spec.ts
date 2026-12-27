@@ -25,3 +25,54 @@ test('the trip builder keeps each city on its day in Review', async ({
   await expect(days).toHaveCount(2)
   await expect(days).toContainText(['Lisbon', 'Porto'])
 })
+
+test.describe('city entry on a phone', () => {
+  test.use({
+    viewport: { width: 390, height: 664 },
+    hasTouch: true,
+    isMobile: true,
+  })
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/import')
+    await page.getByRole('button', { name: 'Builder' }).tap()
+    await page.getByLabel('Trip Name').fill('Portugal Sample')
+    await page.getByRole('tab', { name: 'Days' }).tap()
+    await page.getByRole('button', { name: 'Add Day' }).tap()
+    await page.getByLabel('Cities').tap()
+    await page.getByLabel('Cities').fill('Lisbon')
+  })
+
+  test('tapping Review keeps a city without Enter', async ({ page }) => {
+    await page.getByRole('tab', { name: 'Review' }).tap()
+    await expect(page.locator('.review-day .city-chip')).toHaveText(['Lisbon'])
+  })
+
+  test('changing steps without moving focus keeps the city', async ({
+    page,
+  }) => {
+    await expect(page.getByLabel('Cities')).toBeFocused()
+    await page.getByRole('tab', { name: 'Review' }).dispatchEvent('click')
+    await expect(page.locator('.review-day .city-chip')).toHaveText(['Lisbon'])
+  })
+
+  test('leaving the field and pressing Enter add each city once', async ({
+    page,
+  }) => {
+    const input = page.getByLabel('Cities')
+    await page.getByLabel('Title').tap()
+    await expect(
+      page.getByRole('button', { name: 'Remove Lisbon' }),
+    ).toBeVisible()
+    await expect(input).toHaveValue('')
+    await input.fill(' Lisbon ')
+    await input.press('Enter')
+    await input.fill('Porto')
+    await input.press('Enter')
+    await page.getByRole('tab', { name: 'Review' }).tap()
+    await expect(page.locator('.review-day .city-chip')).toHaveText([
+      'Lisbon',
+      'Porto',
+    ])
+  })
+})
