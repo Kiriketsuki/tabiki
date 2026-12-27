@@ -29,8 +29,9 @@ export interface Person {
 
 export const newShareId = (): string => randomBytes(16).toString('hex')
 
-export const newStore = (): FirebaseShareStore =>
+export const newStore = (fetchImpl?: typeof fetch): FirebaseShareStore =>
   new FirebaseShareStore({
+    fetchImpl,
     projectId: PROJECT,
     apiKey: 'made-up-key',
     firestoreUrl: firestore,

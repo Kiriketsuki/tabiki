@@ -12,6 +12,7 @@ const TripDetailView = () =>
   import('@/domains/itinerary/views/TripDetailView.vue')
 const BookingDetailView = () =>
   import('@/domains/booking/views/BookingDetailView.vue')
+const ShareView = () => import('@/domains/sharing/views/ShareView.vue')
 const TodayView = () => import('@/domains/today/views/TodayView.vue')
 const ImportView = () => import('@/domains/trip-data/views/ImportView.vue')
 
@@ -47,6 +48,7 @@ export const router = createRouter({
         query: { sheet: 'budget' },
       }),
     },
+    { path: '/trips/:slug/share', name: 'share', component: ShareView },
     { path: '/import', name: 'import', component: ImportView },
     { path: '/map', redirect: '/' },
     {
