@@ -1,5 +1,9 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { importSample, stubNetwork } from '@test/helpers/real-database'
+import {
+  importSample,
+  openTripForm,
+  stubNetwork,
+} from '@test/helpers/real-database'
 
 // Issue 142: the dates of a trip with a keyboard, in the real form. The sample
 // trip goes from 2027-05-10 to 2027-05-16.
@@ -22,12 +26,10 @@ for (const viewport of SIZES) {
     test.beforeEach(async ({ page }) => {
       await stubNetwork(page)
       await importSample(page)
-      await page.locator('.trip-detail__banner--tappable').tap()
-      dialog = page.getByRole('dialog', { name: 'Edit trip' })
+      dialog = await openTripForm(page)
       start = dialog.getByRole('textbox', { name: 'Start', exact: true })
       end = dialog.getByRole('textbox', { name: 'End', exact: true })
       save = dialog.getByRole('button', { name: 'Save', exact: true })
-      await expect(dialog.getByLabel('Name', { exact: true })).toBeFocused()
     })
 
     /** A finger at one size and a mouse at the other. */
