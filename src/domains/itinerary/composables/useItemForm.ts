@@ -1,6 +1,12 @@
 import { ref, computed, watch } from 'vue'
-import type { ItemType, Location } from '@/lib/trkip-format/types/day'
+import type { Cost, ItemType, Location } from '@/lib/trkip-format/types/day'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
+import { toCurrencyCode } from '@/shared/currency-options'
+import {
+  costAmountText,
+  decimalsAdvice,
+  toMinorUnits,
+} from '@/shared/stop-cost'
 
 export interface ItemPayload {
   readonly day_id: PersistedItem['day_id']
@@ -16,6 +22,9 @@ export interface ItemPayload {
   readonly notes?: PersistedItem['notes']
 }
 
+/** A number field holds text at first, a number later and "" when it is empty. */
+type AmountInput = string | number | null
+
 interface InitialValues {
   dayId: string
   name: string
@@ -25,7 +34,7 @@ interface InitialValues {
   timeEnd: string
   duration: number | null
   locationName: string
-  costAmount: number | null
+  costAmount: AmountInput
   costCurrency: string
   booked: boolean
   notes: string
@@ -57,6 +66,10 @@ const withoutEmpty = (values: ItemPayload): ItemPayload =>
     Object.entries(values).filter(([, value]) => value !== undefined),
   ) as unknown as ItemPayload
 
+function readAmount(input: AmountInput): number | null {
+  return input === null || input === '' ? null : Number(input)
+}
+
 function buildInitials(
   item?: PersistedItem,
   prefillDayId?: string,
@@ -70,7 +83,7 @@ function buildInitials(
     timeEnd: item?.time_end ?? '',
     duration: item?.duration ?? null,
     locationName: item?.location?.name ?? '',
-    costAmount: item?.cost?.amount ?? null,
+    costAmount: item?.cost ? costAmountText(item.cost) : null,
     costCurrency: item?.cost?.currency ?? '',
     booked: item?.booked ?? false,
     notes: item?.notes ?? '',
@@ -88,7 +101,7 @@ export function useItemForm(item?: PersistedItem, prefillDayId?: string) {
   const timeEnd = ref(initial.timeEnd)
   const duration = ref<number | null>(initial.duration)
   const locationName = ref(initial.locationName)
-  const costAmount = ref<number | null>(initial.costAmount)
+  const costAmount = ref<AmountInput>(initial.costAmount)
   const costCurrency = ref(initial.costCurrency)
   const booked = ref(initial.booked)
   const notes = ref(initial.notes)
@@ -130,11 +143,24 @@ export function useItemForm(item?: PersistedItem, prefillDayId?: string) {
         errs['timeEnd'] = 'The end must be later than the start.'
       }
     }
-    if (costAmount.value !== null && costAmount.value < 0) {
+    const amount = readAmount(costAmount.value)
+    if (amount !== null && amount < 0) {
       errs['costAmount'] = 'The price cannot be below 0.'
+    } else if (
+      amount !== null &&
+      costCurrency.value &&
+      toMinorUnits(amount, costCurrency.value) === null
+    ) {
+      errs['costAmount'] = decimalsAdvice(costCurrency.value)
     }
     return errs
   })
+
+  const isCostChanged = computed(
+    () =>
+      readAmount(costAmount.value) !== readAmount(initial.costAmount) ||
+      costCurrency.value !== initial.costCurrency,
+  )
 
   const isValid = computed(() => Object.keys(errors.value).length === 0)
 
@@ -148,9 +174,7 @@ export function useItemForm(item?: PersistedItem, prefillDayId?: string) {
     time_end: timeEnd.value !== initial.timeEnd,
     duration: duration.value !== initial.duration,
     location: locationName.value !== initial.locationName,
-    cost:
-      costAmount.value !== initial.costAmount ||
-      costCurrency.value !== initial.costCurrency,
+    cost: isCostChanged.value,
     booked: booked.value !== initial.booked,
     notes: notes.value !== initial.notes,
   }))
@@ -178,10 +202,20 @@ export function useItemForm(item?: PersistedItem, prefillDayId?: string) {
       : { name: place }
   }
 
+  /**
+   * Rounds the cost to what the form can show. An edit leaves out a cost that the
+   * person did not change, so half a cent from an old file stays half a cent.
+   */
+  function buildCost(): Cost | undefined {
+    const amount = readAmount(costAmount.value)
+    const currency = toCurrencyCode(costCurrency.value)
+    if (amount === null || !currency) return undefined
+    const minorUnits = toMinorUnits(amount, currency)
+    return minorUnits === null ? undefined : { amount: minorUnits, currency }
+  }
+
   /** All fields of the form. An empty field is undefined. */
   function readForm(): ItemPayload {
-    // An empty number field holds "" and not null.
-    const isAmount = typeof costAmount.value === 'number'
     return {
       day_id: dayId.value,
       type: type.value,
@@ -190,10 +224,7 @@ export function useItemForm(item?: PersistedItem, prefillDayId?: string) {
       time_end: timeEnd.value || undefined,
       duration: typeof duration.value === 'number' ? duration.value : undefined,
       location: buildLocation(),
-      cost:
-        isAmount && costCurrency.value
-          ? { amount: costAmount.value as number, currency: costCurrency.value }
-          : undefined,
+      cost: buildCost(),
       category: category.value || undefined,
       booked: booked.value,
       notes: notes.value || undefined,

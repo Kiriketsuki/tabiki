@@ -1,19 +1,8 @@
-/** A currency such as the yen has no decimals. */
-function decimalsOf(currency: string): number {
-  try {
-    const format = new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency,
-    })
-    return format.resolvedOptions().maximumFractionDigits ?? 2
-  } catch {
-    // The text is not a currency code.
-    return 2
-  }
-}
+import { currencyDecimals } from '@/shared/currency-options'
 
+/** Shows a plain amount, such as the cost of a booking: 240 euros are 240. */
 export function formatMoney(amount: number, currency: string): string {
-  const digits = decimalsOf(currency)
+  const digits = currencyDecimals(currency)
   return `${currency} ${amount.toLocaleString('en-US', {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,

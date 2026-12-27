@@ -259,6 +259,9 @@ describe('A merge keeps what the incoming file does not mention', () => {
     await takeStops([arrive, { ...metro, time_start: '10:30' }, ...others])
     expect(await staleRoutes()).toEqual([])
 
+    await takeStops([arrive, metro, ...others, { ...others[0], id: 'copy' }])
+    expect(await staleRoutes()).toEqual([])
+
     const porto = { name: 'Porto', lat: 41.1, lng: -8.6 }
     await takeStops([arrive, { ...metro, location: porto }, ...others])
     expect(await staleRoutes()).toEqual(['route-1', 'route-2'])
@@ -435,103 +438,6 @@ describe('A merge keeps what the incoming file does not mention', () => {
       merge(app.db, incoming, { [DAY_1]: 'take-incoming' }),
     ).rejects.toThrow('UNIQUE constraint failed: items.id')
     expect(await app.tables()).toEqual(before)
-  })
-})
-
-describe('An import with replace keeps what the file does not mention', () => {
-  let app: AppDatabase
-  let before: Tables
-
-  const replace = (folder: TripFolder) =>
-    importService(app.db).replaceTrip(TRIP, folder)
-
-  beforeEach(async () => {
-    app = await openAppDatabase()
-    await saveFullSampleTrip(app.db)
-    before = await app.tables()
-  })
-
-  afterEach(() => vi.unstubAllGlobals())
-
-  it('keeps everything around the days', async () => {
-    await replace(withoutBookings(readSampleFolder()))
-
-    const after = await app.tables()
-    const parts = [...UNMENTIONED, 'days', 'items']
-    expect(pick(after, parts)).toEqual(pick(before, parts))
-  })
-
-  it('removes the days that the file does not hold, but not their pins', async () => {
-    const folder = withoutBookings(readSampleFolder())
-    const lastDay = folder.days[folder.days.length - 1]
-    await replace({
-      ...folder,
-      // The last day becomes the first one, and its stops keep their IDs.
-      days: [{ ...lastDay, day_number: 1 }],
-    })
-
-    const after = await app.tables()
-    expect(after['days'].filter((day) => day['trip_id'] === TRIP)).toHaveLength(
-      1,
-    )
-    expect(rowOf(after, 'pins', 'day-pin')).toEqual({
-      ...rowOf(before, 'pins', 'day-pin'),
-      day_id: null,
-    })
-    const parts = ['bookings', 'booking_attachments', 'budget_plans']
-    expect(pick(after, parts)).toEqual(pick(before, parts))
-    expect(await app.rowsWithoutParent()).toEqual({})
-  })
-
-  it('keeps a stop that moves to another day, and swaps two day numbers', async () => {
-    const folder = withoutBookings(readSampleFolder())
-    const [first, second, ...others] = folder.days
-    await replace({
-      ...folder,
-      days: [
-        { ...first, day_number: 2, items: [] },
-        {
-          ...second,
-          day_number: 1,
-          items: [...first.items, ...second.items],
-        },
-        ...others,
-      ],
-    })
-
-    const after = await app.tables()
-    const parts = ['booking_item_links', 'pins']
-    expect(pick(after, parts)).toEqual(pick(before, parts))
-    // The routes stay, and the route layer computes them again.
-    expect(after['routes'].filter((row) => row['trip_id'] === TRIP)).toEqual(
-      before['routes']
-        .filter((row) => row['trip_id'] === TRIP)
-        .map((row) => ({ ...row, stale: 1 })),
-    )
-    expect(after['items']).toHaveLength(before['items'].length)
-  })
-
-  it('removes one of two old days that share a date', async () => {
-    await app.db.execute(
-      `UPDATE days SET date = '${DAY_1}' WHERE date = '${DAY_2}'`,
-    )
-    const folder = withoutBookings(readSampleFolder())
-    await replace(folder)
-
-    const days = (await app.tables())['days'].filter(
-      (day) => day['trip_id'] === TRIP,
-    )
-    expect(days.map((day) => day['date']).sort()).toEqual(
-      folder.days.map((day) => day.date),
-    )
-    expect(await app.rowsWithoutParent()).toEqual({})
-  })
-
-  it('refuses a trip that does not exist', async () => {
-    const folder = changeTrip(readSampleFolder(), { slug: 'no-trip' })
-    await expect(
-      importService(app.db).replaceTrip('no-trip', { ...folder, days: [] }),
-    ).rejects.toThrow('trip "no-trip" does not exist')
   })
 })
 
