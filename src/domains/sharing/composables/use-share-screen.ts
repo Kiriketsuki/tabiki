@@ -22,6 +22,7 @@ import {
   buildSharedCopy,
   type ShareSwitches,
 } from '@/domains/sharing/services/shared-copy'
+import { ActsClosedError } from '@/domains/sharing/services/act-gate'
 import type { Sharing } from '@/domains/sharing/sharing'
 
 export type ShareStatus =
@@ -41,7 +42,7 @@ const NEW_LINES =
 const UNEXPECTED = 'Tabiki could not do this. Try again.'
 
 const messageOf = (error: unknown): string =>
-  error instanceof ShareStoreError
+  error instanceof ShareStoreError || error instanceof ActsClosedError
     ? error.message
     : (storageAdvice(error) ?? UNEXPECTED)
 
@@ -52,8 +53,12 @@ function problemOf(result: PublishResult, isStop: boolean): string {
       return isStop ? '' : WAITING
     case 'check-lines':
       return NEW_LINES
-    case 'too-large':
+    case 'other-sign-in':
+      return `${result.email} is signed in on this phone now. Tabiki changed nothing. Look at the screen again before you go on.`
     case 'sign-in-needed':
+      // The status already asks for the sign-in.
+      return isStop ? '' : new ShareStoreError(result.kind).message
+    case 'too-large':
       return new ShareStoreError(result.kind).message
     default:
       return ''
@@ -94,6 +99,8 @@ export function useShareScreen(
   const switches = computed(() => share.value?.switches ?? NOTHING_EXTRA)
   const status = computed(() => statusOf(share.value, hasChanges.value))
   const planner = computed(() => session.value?.email ?? null)
+  /** Each tap carries the planner on the screen. */
+  const shownPlanner = () => session.value?.plannerId
   const publishedAt = computed(() =>
     share.value ? (lastPublished(share.value)?.at ?? null) : null,
   )
@@ -195,20 +202,24 @@ export function useShareScreen(
     run(async () => {
       const seen = accepted.value ? codeLines.value.map(({ text }) => text) : []
       // Another window can have changed the switches. The screen that got the tap wins.
-      const shown = switches.value
-      const options = { switches: shown, replace, seen }
+      const options = {
+        switches: switches.value,
+        planner: shownPlanner(),
+        replace,
+        seen,
+      }
       await show(await publisher.publish(tripId, options))
     })
 
   const publish = () => send(false)
   const replaceOther = () => send(true)
-  const stop = () => run(async () => show(await publisher.stop(tripId)))
+  const stop = () =>
+    run(async () => show(await publisher.stop(tripId, shownPlanner())))
 
   const dropWaiting = () =>
     run(async () => {
       askToReplace.value = false
-      await publisher.dropWaiting(tripId)
-      await read()
+      await show(await publisher.dropWaiting(tripId, shownPlanner()))
     })
 
   const setSwitches = (next: ShareSwitches) =>
@@ -226,8 +237,7 @@ export function useShareScreen(
   const signOut = () =>
     run(async () => {
       askToReplace.value = false
-      await publisher.signOut()
-      await read()
+      await show(await publisher.signOut(shownPlanner()))
     })
 
   // Another window can change the switches while this one is out of sight.

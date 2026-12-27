@@ -22,6 +22,11 @@ export interface TripReader {
   read(): Promise<FullTrip | null>
 }
 
+export type ShareDecision<T> = (
+  share: PlannedShare | null,
+  trip: TripReader,
+) => Promise<ShareStep<T>> | ShareStep<T>
+
 /** The only place that keeps the state of a share. The tests have one in memory. */
 export interface ShareTable {
   find(tripId: string): Promise<PlannedShare | null>
@@ -32,13 +37,7 @@ export interface ShareTable {
    * Reads the row, lets `decide` look at it and saves the answer, all in one
    * transaction. No other window can come between.
    */
-  transact<T>(
-    tripId: string,
-    decide: (
-      share: PlannedShare | null,
-      trip: TripReader,
-    ) => Promise<ShareStep<T>> | ShareStep<T>,
-  ): Promise<T>
+  transact<T>(tripId: string, decide: ShareDecision<T>): Promise<T>
   /** Takes the next ticket for each share and withdraws all that waits. */
   withdrawAll(): Promise<void>
 }
@@ -130,10 +129,7 @@ export class ShareRepository implements ShareTable {
     return rows.map((row) => row['id'] as string)
   }
 
-  async transact<T>(
-    tripId: string,
-    decide: Parameters<ShareTable['transact']>[1],
-  ): Promise<T> {
+  async transact<T>(tripId: string, decide: ShareDecision<T>): Promise<T> {
     // The check runs first and fills this list. The adapter then runs the list in the
     // same transaction. The first read locks out each other window.
     const statements: { sql: string; params?: unknown[] }[] = []

@@ -194,6 +194,34 @@ test('two windows send only what the last act allows', async ({ page }) => {
   await expect(page.getByText('You stopped this link.')).toBeVisible()
 })
 
+test('the delete of all trips stops the link and restarts a second window', async ({
+  page,
+}) => {
+  const server = await openApp(page)
+  await signIn(page)
+  await page.getByRole('button', { name: 'Publish the trip' }).tap()
+  await expect(page.getByText('The trip has no changes')).toBeVisible()
+  const second = await page.context().newPage()
+  await second.goto(page.url())
+  await expect(second.getByLabel('Link to the trip')).toBeVisible({
+    timeout: 20_000,
+  })
+
+  await page.goto(`${SITE}/settings`)
+  page.on('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'Delete all trips' }).tap()
+  // An open window must not keep the old trips, because it could share them again.
+  await expect(second.getByText('Tabiki cannot find this trip.')).toBeVisible({
+    timeout: 20_000,
+  })
+  const [share] = server.documents.values()
+  expect(share.state.stringValue).toBe('stopped')
+  await page.goto(`${SITE}/trips/portugal-sample/share`)
+  await expect(page.getByText('Tabiki cannot find this trip.')).toBeVisible({
+    timeout: 20_000,
+  })
+})
+
 test('the screen fits a small phone and shows a waiting publish', async ({
   page,
 }) => {

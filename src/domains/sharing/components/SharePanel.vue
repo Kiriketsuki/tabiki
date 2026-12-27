@@ -85,6 +85,9 @@ const statusText = computed(() => {
     case 'waiting':
       return `${published} The server did not confirm your last publish yet.`.trim()
     case 'stopping':
+      if (!planner.value) {
+        return 'Sign in to stop the link. The group can still open the trip.'
+      }
       return 'Not stopped yet. The group can still open the trip. Tabiki tries again by itself when the phone has a signal.'
     default:
       return 'You stopped this link. It opens nothing now. The app of each person deletes the trip at its next check.'

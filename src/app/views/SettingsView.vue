@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { deleteDatabases } from '@/shared/db/delete-databases'
 import { storageAdvice } from '@/shared/db/storage-full'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { inject, ref, shallowRef, onBeforeUnmount } from 'vue'
@@ -12,6 +13,7 @@ import {
   lastBackup,
   saveBackup,
 } from '@/domains/trip-data/adapters/backup-file'
+import { ActsClosedError } from '@/domains/sharing/services/act-gate'
 import { SHARING_KEY, sharingFor } from '@/domains/sharing/sharing'
 import { useThemeStore } from '@/shared/theme/useThemeStore'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
@@ -23,6 +25,7 @@ import type { ThemeChoice } from '@/shared/theme/useThemeStore'
 const theme = useThemeStore()
 const prefs = usePreferencesStore()
 const wiping = ref(false)
+const wipeError = ref('')
 const db = inject(DB_KEY, null)
 const givenSharing = inject(SHARING_KEY, null)
 const picker = ref<HTMLInputElement>()
@@ -124,33 +127,24 @@ async function restore() {
   }
 }
 
-/** Stops each link, and returns the names of the trips whose link stays open. */
-async function findOpenLinks(): Promise<readonly string[]> {
-  const sharing = givenSharing ?? (db ? sharingFor(db) : null)
-  if (!db || !sharing) return []
-  const open = await sharing.publisher.stopAll()
-  const rows = await db.execute('SELECT id, name FROM trips')
-  const names = new Map(rows.map(({ id, name }) => [id, String(name)]))
-  return open.map((id) => names.get(id) ?? 'a deleted trip')
-}
-
-/** After the delete, nobody can stop a link. Returns false when the person waits. */
-async function stopLinks(): Promise<boolean> {
-  let open: readonly string[]
-  try {
-    open = await findOpenLinks()
-  } catch (reason) {
-    // The delete must also work for a damaged database.
-    console.error('Tabiki could not stop the links before the delete', reason)
+/** Asks again when a link stays open, because nobody can stop it after the delete. */
+async function askForOpenLinks(open: readonly string[] | null) {
+  if (!open || !db) {
     return confirm(
       'Tabiki could not read your shared links. If you shared a trip, your group can still open it later, and nobody can stop it. Delete all trips now?',
     )
   }
-  if (open.length === 0) return true
-  const list = open.join(', ')
+  const rows = await db.execute('SELECT id, name FROM trips')
+  const names = new Map(rows.map(({ id, name }) => [id, String(name)]))
+  const list = open.map((id) => names.get(id) ?? 'a deleted trip').join(', ')
   return confirm(
     `Tabiki could not stop the link of: ${list}. Your group can still open it, and nobody can stop it after you delete the trips. To stop it first, tap Cancel, check the signal and your sign-in, and try again. Delete all trips now?`,
   )
+}
+
+async function eraseAll(): Promise<void> {
+  await deleteDatabases()
+  window.location.reload()
 }
 
 async function wipeDatabase(): Promise<void> {
@@ -161,17 +155,21 @@ async function wipeDatabase(): Promise<void> {
   )
     return
   wiping.value = true
+  wipeError.value = ''
+  const sharing = givenSharing ?? (db ? sharingFor(db) : null)
   try {
-    if (!(await stopLinks())) {
-      wiping.value = false
-      return
-    }
-    const dbs = await indexedDB.databases()
-    for (const db of dbs) {
-      if (db.name) indexedDB.deleteDatabase(db.name)
-    }
-    window.location.reload()
-  } catch {
+    if (!sharing) return await eraseAll()
+    const isDeleted = await sharing.publisher.deleteAll(
+      askForOpenLinks,
+      eraseAll,
+    )
+    if (!isDeleted) wiping.value = false
+  } catch (reason) {
+    console.error('Tabiki could not delete all trips', reason)
+    wipeError.value =
+      reason instanceof ActsClosedError
+        ? reason.message
+        : 'Tabiki could not delete the trips. Try again.'
     wiping.value = false
   }
 }
@@ -317,6 +315,7 @@ const guidedPlanningOptions = [
       >
         {{ wiping ? 'Deleting…' : 'Delete all trips' }}
       </button>
+      <p v-if="wipeError" role="alert">{{ wipeError }}</p>
       <p class="settings__hint">
         Deletes all trips, bookings and files on this device. Each link for a
         group ends too. Save a backup first.

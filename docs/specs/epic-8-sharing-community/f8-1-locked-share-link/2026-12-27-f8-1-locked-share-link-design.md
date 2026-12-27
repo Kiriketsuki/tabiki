@@ -194,7 +194,9 @@ The phone keeps the tap until the server confirms the stop. Until then, the scre
 
 A stop is done only when the server holds the stopped document. If no bytes of the link ever left the phone, the app needs no document.
 
-If the planner deletes a shared trip, the app stops its link. The phone forgets the link only after the server confirms the stop. **Delete all trips** in the settings stops each link first. If a link stays open, the app names the trip and asks again.
+If the planner deletes a shared trip, the app stops its link. The phone forgets the link only after the server confirms the stop.
+
+**Delete all trips** in the settings is one act for all links. The app withdraws all that waits, stops each link and then deletes the trips. Until the end, no window can start a new act. If a link stays open, the app names the trip and asks again. Each other open window then starts again with an empty app.
 
 A share has no end date, because automatic deletion needs billing. About 1,100 shares of the largest size fit into the free storage.
 
@@ -221,10 +223,11 @@ The planner taps **Publish changes**. The app does not publish while the planner
 
 The app can be open in two windows, and each window can wait for a slow network. So no window keeps a state of its own. All of it is in one row of the table `shares`:
 
-- **One ticket for each act.** These acts take the next ticket number: publish, switch, stop, **Keep the newer version**, sign-out and delete. The number and the act change in one transaction.
-- **The copy belongs to the tap.** The same transaction makes the copy and stores it, with the switches that the screen showed.
+- **One ticket for each act.** These acts take the next ticket number: publish, switch, stop, **Keep the newer version**, sign-out and delete. A trigger in the database does this for each delete of a trip. The number and the act change in one transaction.
+- **The copy belongs to the tap.** The same transaction makes the copy and stores it, with the switches that the screen showed. The tap also names the planner on the screen. If another person signed in meanwhile, the app does nothing and shows the new name.
 - **Work writes only with its own ticket.** If the row holds a newer number, the work ends and changes nothing.
 - **The last look and the send are one step.** The app reads the row again after each renewal of the sign-in. It starts the request while it still locks out each other window. The ticket must still be the last one, the sign-in must be the one of the tap, and the trip must exist.
+- **An error ends only its own sign-in.** An old answer never signs out a newer sign-in.
 - **The version only goes up.** The row lists the bytes that left the phone, so the app knows its own bytes when they arrive late.
 
 `tests/unit/domains/sharing/two-windows.test.ts` checks this with 4,000 random sequences. Each one has two windows and up to 12 acts, and each wait can end in any order.

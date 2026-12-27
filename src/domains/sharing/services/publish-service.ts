@@ -1,5 +1,8 @@
 import type { FullTrip } from '@/domains/trip/models/persisted'
-import type { ShareTable } from '@/domains/sharing/repositories/ShareRepository'
+import type {
+  ShareDecision,
+  ShareTable,
+} from '@/domains/sharing/repositories/ShareRepository'
 import {
   isFromOther,
   isMaybeOpen,
@@ -10,6 +13,7 @@ import {
 } from '@/domains/sharing/models/planned-share'
 import { serializeFolder } from '@/lib/trkip-format'
 import { findCodesToCheck } from './code-check'
+import { newActGate, type ActGate } from './act-gate'
 import type { PublishResult } from './publish-results'
 import {
   PublishWork,
@@ -28,6 +32,8 @@ export type { PublishResult } from './publish-results'
 export interface PublishOptions {
   /** The switches that the screen showed at the tap. They win over the saved ones. */
   readonly switches?: ShareSwitches
+  /** The id of the planner that the screen showed. */
+  readonly planner?: string
   /** The planner wants to replace the version of another phone. */
   readonly replace?: boolean
   /** The lines that look like a code, and that the planner accepted on the screen. */
@@ -42,6 +48,7 @@ export interface PublishDependencies {
   readonly sessions: SessionStorage
   readonly now?: () => Date
   readonly sealing?: Sealing
+  readonly gate?: ActGate
 }
 
 export const NOTHING_EXTRA: ShareSwitches = {
@@ -90,6 +97,7 @@ export class PublishService {
   readonly #deps: PublishDependencies
   readonly #sealing: Sealing
   readonly #now: () => Date
+  readonly #gate: ActGate
   /** The app and a tap can work on the same ticket. One of them is enough. */
   readonly #working = new Map<
     string,
@@ -101,6 +109,7 @@ export class PublishService {
     this.#deps = deps
     this.#sealing = deps.sealing ?? webCryptoSealing
     this.#now = deps.now ?? (() => new Date())
+    this.#gate = deps.gate ?? newActGate()
   }
 
   find(tripId: string): Promise<PlannedShare | null> {
@@ -120,21 +129,21 @@ export class PublishService {
   /** Publishes the trip as it is at this moment, with the switches on the screen. */
   async publish(
     tripId: string,
-    { switches, replace = false, seen = [] }: PublishOptions = {},
+    { switches, planner, replace = false, seen = [] }: PublishOptions = {},
   ): Promise<PublishResult> {
-    const session = this.#deps.sessions.load()
-    if (!session) return { kind: 'sign-in-needed' }
-    const tap = await this.#deps.shares.transact<Ticket | PublishResult>(
+    const shown = planner ?? this.#deps.sessions.load()?.plannerId
+    if (!shown) return { kind: 'sign-in-needed' }
+    const tap = await this.#act<Ticket | PublishResult>(
       tripId,
       async (row, trips) => {
         const share = row ?? newShare(tripId)
         if (share.stop) return { result: ticketOf(share) }
         // Another person can sign in before this transaction gets its turn.
-        const isSame =
-          this.#deps.sessions.load()?.plannerId === session.plannerId
-        if (!isSame) return { result: { kind: 'replaced' } }
-        const refusal = this.#refusePlanner(share)
-        if (refusal) return { result: refusal }
+        const session = this.#deps.sessions.load()
+        const refusal = this.#refuseSignIn(shown) ?? this.#refusePlanner(share)
+        if (!session || refusal) {
+          return { result: refusal ?? { kind: 'sign-in-needed' } }
+        }
         const next = {
           ...nextTicket(share),
           switches: switches ?? share.switches,
@@ -166,45 +175,61 @@ export class PublishService {
 
   /** The switches work from the next publish. What waits does not go out any more. */
   async saveSwitches(tripId: string, switches: ShareSwitches): Promise<void> {
-    await this.#act(tripId, (share) =>
-      share.stop ? null : { ...nextTicket(share), switches },
-    )
+    await this.#act(tripId, (row) => {
+      const share = row ?? newShare(tripId)
+      const save = { ...nextTicket(share), switches }
+      return share.stop ? { result: null } : { save, result: null }
+    })
+    this.#cancelOlder(tripId, null)
   }
 
   /** Ends the link for good. The stop waits until the server confirms it. */
-  async stop(tripId: string): Promise<PublishResult> {
-    const act = await this.#deps.shares.transact<Ticket | PublishResult>(
-      tripId,
-      (row) => {
-        if (!row) return { result: { kind: 'stopped' } }
-        const refusal = this.#refusePlanner(row)
-        if (refusal?.kind === 'other-planner') return { result: refusal }
-        const save = {
-          ...nextTicket(row),
-          stop: row.stop ?? 'waiting',
-        } as const
-        return { save, result: ticketOf(save) }
-      },
-    )
+  async stop(tripId: string, planner?: string): Promise<PublishResult> {
+    const act = await this.#gate.enter(() => this.#startStop(tripId, planner))
     this.#cancelOlder(tripId, 'kind' in act ? null : act)
     return 'kind' in act ? act : this.#work(act)
   }
 
+  #startStop(
+    tripId: string,
+    planner?: string,
+  ): Promise<Ticket | PublishResult> {
+    return this.#deps.shares.transact<Ticket | PublishResult>(tripId, (row) => {
+      const other = this.#refuseSignIn(planner)
+      if (other) return { result: other }
+      if (!row) return { result: { kind: 'stopped' } }
+      const refusal = this.#refusePlanner(row)
+      if (refusal?.kind === 'other-planner') return { result: refusal }
+      const save = {
+        ...nextTicket(row),
+        stop: row.stop ?? 'waiting',
+      } as const
+      return { save, result: ticketOf(save) }
+    })
+  }
+
   /** The planner keeps the version of another phone, or drops work of another planner. */
-  async dropWaiting(tripId: string): Promise<void> {
-    await this.#act(tripId, (share) => {
-      if (share.stop) return null
-      const next = nextTicket(share)
+  async dropWaiting(
+    tripId: string,
+    planner?: string,
+  ): Promise<PublishResult | null> {
+    const result = await this.#act<PublishResult | null>(tripId, (row) => {
+      const refusal = this.#refuseSignIn(planner)
+      if (!row || row.stop || refusal) return { result: refusal }
+      const next = nextTicket(row)
       // Nothing of the other planner ever left this phone, so the trip is free again.
-      return isMaybeOpen(share)
+      const save = isMaybeOpen(row)
         ? next
         : { ...newShare(tripId), ticket: next.ticket, switches: next.switches }
+      return { save, result: null }
     })
+    this.#cancelOlder(tripId, null)
+    return result
   }
 
   /** Deletes the trip. The row stays until the server confirms the stop. */
   async deleteTrip(tripId: string): Promise<void> {
-    await this.#deps.shares.transact(tripId, (share) => ({
+    await this.#act(tripId, (share) => ({
       ...leaveNoOpenLink(share),
       deleteTrip: true,
       result: undefined,
@@ -213,21 +238,54 @@ export class PublishService {
     await this.resume(tripId)
   }
 
-  async signOut(): Promise<void> {
-    this.#deps.sessions.save(null)
-    await this.#deps.shares.withdrawAll()
-    for (const tripId of this.#working.keys()) this.#cancelOlder(tripId, null)
+  async signOut(planner?: string): Promise<PublishResult | null> {
+    return this.#gate.enter(async () => {
+      const refusal = this.#refuseSignIn(planner)
+      if (refusal) return refusal
+      this.#deps.sessions.save(null)
+      await this.#withdrawAll()
+      return null
+    })
   }
 
-  /** Stops each link, before a wipe. Returns the trips whose link stays open. */
-  async stopAll(): Promise<readonly string[]> {
+  /**
+   * Deletes all trips. First it withdraws all that waits and stops each link. Until the
+   * end, no window can start a new act. `ask` gets the trips whose link stays open, or
+   * null when nobody can read them. Returns false when the person keeps the trips.
+   */
+  async deleteAll(
+    ask: (open: readonly string[] | null) => boolean | Promise<boolean>,
+    erase: () => Promise<void>,
+  ): Promise<boolean> {
+    return this.#gate.close(async () => {
+      const open = await this.#stopAll().catch((error: unknown) => {
+        // The delete must also work for a damaged database.
+        console.error('Tabiki could not stop the links before a delete', error)
+        return null
+      })
+      const isClosed = open?.length === 0
+      if (!isClosed && !(await ask(open))) return false
+      await erase()
+      return true
+    })
+  }
+
+  async #stopAll(): Promise<readonly string[]> {
+    // Bytes that did not leave yet stay here from now on. All others are in the rows.
+    await this.#withdrawAll()
     const open: string[] = []
     for (const share of await this.#deps.shares.findAll()) {
       if (!isMaybeOpen(share)) continue
-      const { kind } = await this.stop(share.tripId)
+      const act = await this.#startStop(share.tripId)
+      const { kind } = 'kind' in act ? act : await this.#work(act)
       if (kind !== 'stopped') open.push(share.tripId)
     }
     return open
+  }
+
+  async #withdrawAll(): Promise<void> {
+    await this.#deps.shares.withdrawAll()
+    for (const tripId of this.#working.keys()) this.#cancelOlder(tripId, null)
   }
 
   // ---- Work that the app does by itself --------------------------------------
@@ -278,15 +336,17 @@ export class PublishService {
     }
   }
 
-  async #act(
-    tripId: string,
-    change: (share: PlannedShare) => PlannedShare | null,
-  ): Promise<void> {
-    await this.#deps.shares.transact(tripId, (row) => {
-      const save = change(row ?? newShare(tripId))
-      return save ? { save, result: undefined } : { result: undefined }
-    })
-    this.#cancelOlder(tripId, null)
+  /** One act is one transaction. */
+  #act<T>(tripId: string, decide: ShareDecision<T>): Promise<T> {
+    return this.#gate.enter(() => this.#deps.shares.transact<T>(tripId, decide))
+  }
+
+  /** A tap belongs to the planner on the screen. Another window can change the sign-in. */
+  #refuseSignIn(shown: string | undefined): PublishResult | null {
+    const session = this.#deps.sessions.load()
+    return session && shown !== undefined && shown !== session.plannerId
+      ? { kind: 'other-sign-in', email: session.email }
+      : null
   }
 
   /** Returns null when the person who signed in can change this link. */
@@ -317,18 +377,7 @@ export class PublishService {
     }
     const stop = new AbortController()
     const work = new PublishWork(this.#workDeps(), ticket, stop.signal)
-    const session = this.#deps.sessions.load()
-    const result = work.run().then((end) => {
-      const now = this.#deps.sessions.load()
-      // The server does not know this sign-in any more. Another one can be there.
-      if (
-        end.kind === 'sign-in-needed' &&
-        now?.plannerId === session?.plannerId
-      ) {
-        this.#deps.sessions.save(null)
-      }
-      return end
-    })
+    const result = work.run()
     const entry = { ticket, result, stop }
     this.#working.set(tripId, entry)
     const forget = () => {

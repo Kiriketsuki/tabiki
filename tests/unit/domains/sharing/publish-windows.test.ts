@@ -10,6 +10,11 @@ import {
   deriveShareKeys,
   unlockShare,
 } from '@/domains/sharing/services/share-lock'
+import {
+  ActsClosedError,
+  gateInMemory,
+  type ActGate,
+} from '@/domains/sharing/services/act-gate'
 import type {
   PlannerSession,
   Share,
@@ -35,6 +40,7 @@ describe('a publish in two windows', () => {
   let phone: Awaited<ReturnType<typeof sampleDevice>>
   let shares: ShareRepository
   let session: PlannerSession | null
+  let gate: ActGate
   let a: ReturnType<typeof openWindow>
   let b: ReturnType<typeof openWindow>
 
@@ -46,7 +52,8 @@ describe('a publish in two windows', () => {
         session = next
       },
     }
-    return { store, app: new PublishService({ shares, store, sessions }) }
+    const app = new PublishService({ shares, store, sessions, gate })
+    return { store, app }
   }
 
   beforeEach(async () => {
@@ -54,6 +61,7 @@ describe('a publish in two windows', () => {
     phone = await sampleDevice()
     shares = new ShareRepository(phone.db)
     session = planner('anna')
+    gate = gateInMemory()
     a = openWindow()
     b = openWindow()
   })
@@ -186,13 +194,35 @@ describe('a publish in two windows', () => {
     expect(await shares.find(TRIP)).toBeNull()
   })
 
-  it('6. also when something else than the app deletes the trip', async () => {
-    const release = hold(a.store, 'tokenDelay')
-    const tap = a.app.publish(TRIP)
-    await waitsForToken(a.store)
+  it.each(['with', 'without'])(
+    '6. also %s the trigger, for any other delete',
+    async (kind) => {
+      // The look at the trip is a second guard. It must hold on its own too.
+      if (kind === 'without') {
+        await phone.db.execute('DROP TRIGGER shares_after_trip_delete')
+      }
+      const release = hold(a.store, 'tokenDelay')
+      const tap = a.app.publish(TRIP)
+      await waitsForToken(a.store)
+      await phone.db.execute('DELETE FROM trips WHERE id = ?', [TRIP])
+      release()
+      expect(await tap).toEqual({ kind: 'replaced' })
+      expect(server.writes).toHaveLength(0)
+    },
+  )
+
+  it('6. also when a new import brings the same trip back', async () => {
+    a.store.online = false
+    await a.app.publish(TRIP)
+    const trip = phone.sql.prepare('SELECT * FROM trips WHERE id = ?').get(TRIP)
     await phone.db.execute('DELETE FROM trips WHERE id = ?', [TRIP])
-    release()
-    expect(await tap).toEqual({ kind: 'replaced' })
+    const names = Object.keys(trip!)
+    await phone.db.execute(
+      `INSERT INTO trips (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`,
+      Object.values(trip!),
+    )
+    a.store.online = true
+    await a.app.resumeAll()
     expect(server.writes).toHaveLength(0)
   })
 
@@ -241,13 +271,126 @@ describe('a publish in two windows', () => {
       expect(server.writes.at(-1)?.state).toBe('stopped')
       expect(await shares.find(TRIP)).toBeNull()
     })
+  })
 
-    it('before a wipe: it stops each link or names the trip', async () => {
+  describe('the delete of all trips', () => {
+    const erase = () => phone.db.execute('DELETE FROM trips').then(() => {})
+    const never = () => {
+      throw new Error('This link must not stay open')
+    }
+
+    it('stops each link, and names it when it cannot', async () => {
+      await a.app.publish(TRIP)
       a.store.online = false
-      expect(await a.app.stopAll()).toEqual([TRIP])
+      const asked: unknown[] = []
+      const keep = (open: unknown) => {
+        asked.push(open)
+        return false
+      }
+      expect(await a.app.deleteAll(keep, never)).toBe(false)
+      expect(asked).toEqual([[TRIP]])
       a.store.online = true
-      expect(await a.app.stopAll()).toEqual([])
+      expect(await a.app.deleteAll(never, erase)).toBe(true)
       expect(server.writes.at(-1)?.state).toBe('stopped')
+    })
+
+    it('holds back a first publish whose sign-in takes long', async () => {
+      const release = hold(a.store, 'tokenDelay')
+      const tap = a.app.publish(TRIP, { switches: CODES })
+      await waitsForToken(a.store)
+      await b.app.deleteAll(never, async () => {
+        release()
+        expect(await tap).toEqual({ kind: 'replaced' })
+        await erase()
+      })
+      expect(server.writes).toHaveLength(0)
+    })
+
+    it('lets no window start an act before its end', async () => {
+      await b.app.deleteAll(never, async () => {
+        for (const act of [
+          () => a.app.publish(TRIP),
+          () => a.app.saveSwitches(TRIP, CODES),
+          () => a.app.stop(TRIP),
+          () => a.app.dropWaiting(TRIP),
+          () => a.app.deleteTrip(TRIP),
+          () => a.app.signOut(),
+        ]) {
+          await expect(act()).rejects.toThrow(ActsClosedError)
+        }
+      })
+      expect(server.writes).toHaveLength(0)
+      expect(session).toEqual(planner('anna'))
+      expect(await a.app.publish(TRIP)).toEqual({ kind: 'published' })
+    })
+
+    it('still works when nobody can read the links', async () => {
+      await phone.db.execute('DROP TABLE shares')
+      const asked: unknown[] = []
+      const go = (open: unknown) => asked.push(open) > 0
+      expect(await a.app.deleteAll(go, () => Promise.resolve())).toBe(true)
+      expect(asked).toEqual([null])
+    })
+  })
+
+  describe('a window that shows another planner', () => {
+    const other = { kind: 'other-sign-in', email: 'ben@example.com' }
+    beforeEach(() => {
+      session = planner('ben')
+    })
+
+    it('does not publish as the second planner', async () => {
+      expect(await a.app.publish(TRIP, { planner: 'anna' })).toEqual(other)
+      expect(await shares.find(TRIP)).toBeNull()
+      expect(server.writes).toHaveLength(0)
+    })
+
+    it('does not stop, keep or sign out for the second planner', async () => {
+      await b.app.publish(TRIP)
+      expect(await a.app.stop(TRIP, 'anna')).toEqual(other)
+      expect(await a.app.dropWaiting(TRIP, 'anna')).toEqual(other)
+      expect(await a.app.signOut('anna')).toEqual(other)
+      expect((await find()).stop).toBeNull()
+      expect(session).toEqual(planner('ben'))
+    })
+  })
+
+  describe('an old answer about the sign-in', () => {
+    it('does not sign out a newer sign-in, and the stop goes out', async () => {
+      await a.app.publish(TRIP, { switches: CODES })
+      a.store.refusesToken = true
+      const release = hold(a.store, 'tokenDelay')
+      rename('Edited')
+      const tap = a.app.publish(TRIP)
+      await waitsForToken(a.store)
+      await b.app.signOut()
+      const next = { ...planner('anna'), refreshToken: 'a newer one' }
+      session = next
+      b.store.online = false
+      expect(await b.app.stop(TRIP)).toMatchObject({ kind: 'waiting' })
+      release()
+      await tap
+      expect(session).toEqual(next)
+      b.store.online = true
+      await b.app.resumeAll()
+      expect(await now()).toBe('stopped')
+    })
+
+    it('signs out the sign-in that the server refused', async () => {
+      a.store.refusesToken = true
+      expect(await a.app.publish(TRIP)).toEqual({ kind: 'sign-in-needed' })
+      expect(session).toBeNull()
+    })
+
+    it('does not bring an older sign-in back', async () => {
+      const release = hold(a.store, 'answerDelay')
+      const tap = a.app.publish(TRIP)
+      await expect.poll(() => server.writes.length).toBe(1)
+      const next = { ...planner('anna'), refreshToken: 'a newer one' }
+      session = next
+      release()
+      await tap
+      expect(session).toEqual(next)
     })
   })
 })

@@ -54,6 +54,9 @@ const REPLACED = new WorkEnds({ kind: 'replaced' })
  * again, and it ends when the row holds another ticket.
  */
 export class PublishWork {
+  /** The sign-in that the last request used. */
+  #used: PlannerSession | null = null
+
   constructor(
     private readonly deps: WorkDependencies,
     private readonly ticket: Ticket,
@@ -232,6 +235,7 @@ export class PublishWork {
   ): Promise<void> {
     const { store, sessions } = this.deps
     const session = this.#session(await this.#read())
+    this.#used = session
     const renewed = await store.put(session, shareId, next, {
       signal: this.signal,
       leave: async (send) => {
@@ -251,8 +255,22 @@ export class PublishWork {
         })
       },
     })
-    // Another person can have signed in meanwhile.
-    if (sessions.load()?.plannerId === renewed.plannerId) sessions.save(renewed)
+    // A newer sign-in stays, also one of the same planner.
+    if (this.#isStillUsed()) sessions.save(renewed)
+  }
+
+  /** The phone still holds the sign-in that the last request used. */
+  #isStillUsed(): boolean {
+    const now = this.deps.sessions.load()
+    return now !== null && now.refreshToken === this.#used?.refreshToken
+  }
+
+  /** The server refused a sign-in. Only that one goes, and not a newer one. */
+  #refuseSignIn(): PublishResult {
+    if (this.#isStillUsed()) this.deps.sessions.save(null)
+    return this.deps.sessions.load()
+      ? { kind: 'waiting', reason: 'unavailable' }
+      : { kind: 'sign-in-needed' }
   }
 
   /** Only the planner who tapped sends the work. */
@@ -342,8 +360,9 @@ export class PublishWork {
       case 'cancelled':
         return { kind: 'replaced' }
       case 'too-large':
+        return { kind: 'too-large' }
       case 'sign-in-needed':
-        return { kind: error.reason }
+        return this.#refuseSignIn()
       default:
         return { kind: 'waiting', reason: error.reason }
     }

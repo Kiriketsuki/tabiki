@@ -339,6 +339,30 @@ describe('SharePanel', () => {
     })
   })
 
+  it('does not act for a planner whom this screen does not show', async () => {
+    plannerSessions.save(SESSION)
+    const screen = await openScreen(server)
+    plannerSessions.save({ ...SESSION, plannerId: 'ben', email: 'ben@x.com' })
+    await screen.tap('Publish the trip')
+    expect(server.writes).toHaveLength(0)
+    expect(screen.wrapper.text()).toContain('ben@x.com is signed in')
+    expect(screen.wrapper.text()).toContain('You signed in as ben@x.com.')
+  })
+
+  it('asks for the sign-in while a stop waits', async () => {
+    plannerSessions.save(SESSION)
+    const screen = await openScreen(server)
+    await screen.tap('Publish the trip')
+    screen.store.refusesToken = true
+    await screen.tap('Stop sharing…')
+    await screen.tap('Stop the link now')
+    expect(screen.wrapper.text()).toContain(
+      'Sign in to stop the link. The group can still open the trip.',
+    )
+    await screen.signIn()
+    expect(screen.wrapper.text()).toContain('You stopped this link.')
+  })
+
   it('signs out, and then sends nothing that waited', async () => {
     plannerSessions.save(SESSION)
     const screen = await openScreen(server)
