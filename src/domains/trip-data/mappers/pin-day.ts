@@ -2,6 +2,7 @@ import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedPin } from '@/domains/map/models/persisted'
 
 const DATE = /^\d{4}-\d{2}-\d{2}/
+const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}-/
 
 /**
  * Reads the date from the day ID of a pin in a trip file.
@@ -12,6 +13,28 @@ const DATE = /^\d{4}-\d{2}-\d{2}/
 export function pinDate(dayId: string | null, slug: string): string | null {
   if (!dayId?.startsWith(`${slug}/`)) return null
   return DATE.exec(dayId.slice(slug.length + 1))?.[0] ?? null
+}
+
+/**
+ * Writes the date of its day into each pin for a trip file. The ID of a day that
+ * the app made holds no date, and the date of an imported day can change later.
+ * The import needs the right date, because it gives each day a new ID.
+ */
+export function writePinDates(
+  pins: readonly PersistedPin[],
+  days: readonly PersistedDay[],
+  slug: string,
+): PersistedPin[] {
+  const dayById = new Map(days.map((day) => [day.id, day]))
+  return pins.map((pin) => {
+    const day = dayById.get(pin.day_id ?? '')
+    if (!day) return { ...pin, day_id: null }
+    // Only the date counts. The rest keeps the ID the same in each export.
+    const suffix = day.id.startsWith(`${slug}/`)
+      ? day.id.slice(slug.length + 1).replace(DATE_PREFIX, '')
+      : day.id
+    return { ...pin, day_id: `${slug}/${day.date}-${suffix}` }
+  })
 }
 
 /** Points the pins of a trip file to the days that the import makes. */
