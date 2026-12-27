@@ -811,6 +811,11 @@ const openEditModal = () => {
   }
 }
 
+function afterDelete() {
+  pinStore.forgetTrip(slug)
+  void router.replace({ name: 'trips' })
+}
+
 const closeEditModal = () => {
   showEditModal.value = false
   editError.value = null
@@ -1080,6 +1085,8 @@ const handleEditSubmit = async ({
       :initial-values="editInitialValues ?? undefined"
       :error-message="editError"
       :has-plan="hasPlan"
+      :trip="context.fullTrip ?? undefined"
+      @deleted="afterDelete"
       @close="closeEditModal"
       @submit="handleEditSubmit"
     />

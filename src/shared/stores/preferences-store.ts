@@ -279,6 +279,12 @@ export const usePreferencesStore = defineStore('preferences', () => {
     persist()
   }
 
+  function forgetTrip(slug: string) {
+    delete sheetDetentByTrip.value[slug]
+    delete onboardingDismissedTrips.value[slug]
+    persist()
+  }
+
   function getSheetDetent(tripSlug: string): SheetDetent {
     return sheetDetentByTrip.value[tripSlug] ?? 'half'
   }
@@ -325,6 +331,7 @@ export const usePreferencesStore = defineStore('preferences', () => {
     setWaveformWindow,
     setWaveformVisibility,
     setSheetDetent,
+    forgetTrip,
     getSheetDetent,
     isOnboardingDismissed,
     setOnboardingDismissed,
