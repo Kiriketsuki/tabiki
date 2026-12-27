@@ -13,6 +13,15 @@ The Android app shows the same pages as the web app. [Capacitor](https://capacit
 
 GitHub makes a new signing key for each run. So Android refuses a newer test app until you remove the old one. A fixed test key comes later.
 
+## The database
+
+The app keeps the trips in an SQLite file of the phone. Android never clears that file by itself. The app brings its own SQLite, so each phone has the same version. `TripDatabasePlugin.java` knows only three commands: open, run one statement, delete. All rules of a save are in `src/shared/db`, and the web app uses the same ones.
+
+Each run tests the database in two ways:
+
+1. The rules in `tests/app/database/rules.ts` run on the virtual phone. The unit tests run them on the database of the web app too.
+2. The test saves without a pause. It kills the app 20 times at random moments, and it cuts the power of the phone 4 times. After each start, the trip must be whole, and no ready save may be gone.
+
 ## Where things are
 
 | What                      | Where                                                        |
@@ -22,6 +31,7 @@ GitHub makes a new signing key for each run. So Android refuses a newer test app
 | Android versions          | `android/variables.gradle`                                   |
 | Icon and start picture    | `android/app/src/main/res`                                   |
 | Walk on the virtual phone | `tests/app/android.ts`                                       |
+| Test of the database      | `tests/app/android-database.ts`                              |
 
 `npx cap sync android` copies the built pages and the name into the shell. Git does not keep these copies.
 

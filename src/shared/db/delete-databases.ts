@@ -1,3 +1,5 @@
+import { isPhoneApp } from '@/shared/phone-app'
+
 // A new name. The old store, trkip-vfs, can hold damaged keys.
 export const TRIP_DATABASE = 'tabiki-vfs'
 
@@ -6,11 +8,16 @@ const BLOCKED_MS = 3_000
 let isMine = false
 
 /**
- * Deletes everything that this app keeps in IndexedDB. It resolves when the trips are
+ * Deletes everything that this app keeps in IndexedDB, and in the phone app also the
+ * database of the phone. It resolves when the trips are
  * gone, or when a window with an older app still holds them after three seconds.
  */
 export async function deleteDatabases(): Promise<void> {
   isMine = true
+  if (isPhoneApp()) {
+    const { tripDatabase } = await import('./PhoneSqliteAdapter')
+    await tripDatabase.delete()
+  }
   const databases = await indexedDB.databases()
   const requests = databases.map(({ name }) => ({
     name,

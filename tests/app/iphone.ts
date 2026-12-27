@@ -3,16 +3,13 @@
  * inside it. Build the app first, then run on a Mac:
  * npx tsx tests/app/iphone.ts <folder of App.app>
  */
-import { execFileSync, spawn } from 'node:child_process'
 import { appendFileSync, cpSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
-import config from '../../capacitor.config'
+import { APP, launch, PHONE, simctl, startPhone } from './iphone-phone'
 
-const APP = config.appId ?? ''
 const OUT = 'app-check'
 const [built] = process.argv.slice(2)
-const PHONE = 'Tabiki'
 const RESULT = /STORES (\{.*\})/
 
 interface Result {
@@ -20,40 +17,6 @@ interface Result {
   readonly stores?: Readonly<Record<string, string>>
   readonly facts?: Readonly<Record<string, unknown>>
   readonly fault?: string
-}
-interface Simulators {
-  readonly runtimes: ReadonlyArray<{
-    readonly identifier: string
-    readonly platform: string
-    readonly isAvailable: boolean
-    readonly supportedDeviceTypes: ReadonlyArray<{
-      readonly identifier: string
-      readonly productFamily: string
-    }>
-  }>
-}
-
-const simctl = (...args: readonly string[]): string =>
-  execFileSync('xcrun', ['simctl', ...args], {
-    encoding: 'utf8',
-    timeout: 240_000,
-  })
-
-/** Makes a new iPhone with the newest system of this Mac. */
-function startPhone(): void {
-  const { runtimes } = JSON.parse(
-    simctl('list', 'runtimes', '--json'),
-  ) as Simulators
-  const system = runtimes
-    .filter(({ platform, isAvailable }) => platform === 'iOS' && isAvailable)
-    .at(-1)
-  const model = system?.supportedDeviceTypes
-    .filter(({ productFamily }) => productFamily === 'iPhone')
-    .at(-1)
-  if (!system || !model) throw new Error('This Mac has no virtual iPhone.')
-  console.log(`${model.identifier} with ${system.identifier}`)
-  simctl('create', PHONE, model.identifier, system.identifier)
-  simctl('bootstatus', PHONE, '-b')
 }
 
 /**
@@ -65,14 +28,7 @@ async function openApp(
   line: RegExp,
   limit: number,
 ): Promise<string> {
-  const app = spawn('xcrun', [
-    'simctl',
-    'launch',
-    '--console-pty',
-    '--terminate-running-process',
-    PHONE,
-    APP,
-  ])
+  const app = launch()
   let log = ''
   app.stdout.on('data', (part: Buffer) => (log += part.toString()))
   app.stderr.on('data', (part: Buffer) => (log += part.toString()))

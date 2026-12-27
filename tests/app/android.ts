@@ -2,46 +2,19 @@
  * Walks through the test app on a virtual Android phone.
  * Install the app first, then run: npx tsx tests/app/android.ts
  */
-import { execFileSync } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
-import { _android as android, expect, type Page } from '@playwright/test'
-import config from '../../capacitor.config'
+import { expect, type Page } from '@playwright/test'
 import { zipSample } from '../helpers/real-database'
+import { adb, connect, openApp, START_LIMIT, stopApp } from './android-phone'
 
-const APP = config.appId ?? ''
-const ACTIVITY = `${APP}/app.tabiki.shell.MainActivity`
 const OUT = 'app-check'
-const START_LIMIT = 60_000
 const STOPS = 40
-
-const adb = (...args: readonly string[]) =>
-  execFileSync('adb', ['shell', ...args], { timeout: 30_000 })
 
 mkdirSync(OUT, { recursive: true })
 // A slow virtual phone shows a warning about its own start screen on each picture.
 adb('settings', 'put', 'global', 'hide_error_dialogs', '1')
 adb('am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS')
-const [phone] = await android.devices()
-if (!phone) throw new Error('No Android phone is connected.')
-
-/**
- * Opens the app and waits for its first page. Playwright lists the pages of all apps,
- * and for some seconds also the old one, so only the number of the process is safe.
- */
-async function openApp(): Promise<Page> {
-  adb('am', 'start', '-W', '-n', ACTIVITY)
-  const app = Number(adb('pidof', APP).toString())
-  const find = () => phone.webViews().find((view) => view.pid() === app)
-  await expect.poll(() => find()?.pid(), { timeout: START_LIMIT }).toBe(app)
-  const page = await find()!.page()
-  page.setDefaultTimeout(START_LIMIT)
-  await expect(page.getByRole('link', { name: 'Trips' })).toBeVisible({
-    timeout: START_LIMIT,
-  })
-  return page
-}
-
-const stopApp = () => adb('am', 'force-stop', APP)
+const phone = await connect()
 
 const picture = (name: string) =>
   phone.screenshot({ path: `${OUT}/${name}.png` })
@@ -61,7 +34,7 @@ async function step(name: string, run: () => Promise<void>): Promise<void> {
 }
 
 try {
-  let page = await openApp()
+  let page = await openApp(phone)
   await step('Open the app', () => picture('1-start').then(() => undefined))
 
   await step('Import the made-up trip', async () => {
@@ -97,9 +70,9 @@ try {
   })
 
   await step('Start again in flight mode', async () => {
-    stopApp()
+    await stopApp(phone)
     adb('cmd', 'connectivity', 'airplane-mode', 'enable')
-    page = await openApp()
+    page = await openApp(phone)
     await picture('3-flight-mode')
     // The map has a pin with the same name.
     await page
