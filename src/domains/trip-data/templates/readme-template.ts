@@ -22,5 +22,5 @@ This folder contains everything an AI assistant needs to generate valid \`.trkip
 
 - The AI should output complete \`.trkip\` day files with YAML frontmatter
 - Costs use minor units (e.g., 1499 = $14.99)
-- Item IDs follow the format: \`{slugified-name}-{4-random-chars}\``
+- Use \`{slugified-name}-{12-random-chars}\` for new item IDs. Keep existing IDs unchanged.`
 }

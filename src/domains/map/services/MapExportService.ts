@@ -6,6 +6,7 @@ import type {
 } from '@/lib/trkip-format/types/common'
 import type { PersistedPin } from '@/domains/map/models/persisted'
 import type { TileRegion } from '@/domains/map/models/tile-region'
+import { readMap } from '@/domains/trip-data/mappers/readable-blocks'
 import { TILE_STORAGE_KEY } from '@/domains/map/stores/use-tile-manager'
 
 export interface MapExportPayload {
@@ -227,10 +228,12 @@ export class MapExportService {
   }
 
   normalizeMapBlock(
-    block: TripMapBlock | null | undefined,
+    source: TripMapBlock | null | undefined,
   ): TripMapBlock | undefined {
-    if (!block) return undefined
+    if (!source) return undefined
 
+    // Older versions saved the block of a file without a check.
+    const { map: block } = readMap(source)
     const pins = block.pins.map(clonePin)
     const tileRegions = block.tile_regions.map(cloneTileRegion)
     const poiCache = clonePoiCache(block.poi_cache)

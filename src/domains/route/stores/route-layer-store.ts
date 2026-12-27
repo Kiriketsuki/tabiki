@@ -450,6 +450,12 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
           return
         }
 
+        // The user can delete a stop while the route server answers. The
+        // database then refuses the route, because its stop is gone.
+        if (!activeCandidates.some((active) => active.id === candidate.id)) {
+          continue
+        }
+
         const resolvedCandidate = applyUpdatedItems(
           candidate,
           result.updated_items,

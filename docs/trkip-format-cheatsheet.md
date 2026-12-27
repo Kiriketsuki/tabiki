@@ -63,7 +63,7 @@ my-trip/
 ## ID Format
 
 - **Trip slug**: `slugify(name, 50)` or `"trip"` -- ASCII lowercase + hyphens, max 50 chars
-- **Item ID**: `{slugify(name, 36)}-{nanoid(4)}` or `"item-{nanoid(4)}"` -- alphabet: `a-z0-9`
+- For a new **item ID**, append a hyphen and 12 random characters from `a-z` and `0-9` to `slugify(name, 36)` or `item`. Keep existing IDs unchanged.
 
 ## Minimal Trip
 

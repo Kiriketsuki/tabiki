@@ -283,3 +283,44 @@ describe('useImportFlow', () => {
     })
   })
 })
+
+describe('useImportFlow — warnings of the import', () => {
+  it('adds what the import leaves out to the preview', () => {
+    const parserWarning = {
+      code: 'DATE_OUT_OF_RANGE',
+      severity: 'warning' as const,
+      message: 'From the parser',
+    }
+    mockParseFolder.mockReturnValue({
+      data: {
+        ...VALID_FOLDER,
+        trip: {
+          ...VALID_FOLDER.trip,
+          map: { pins: [{ id: 'no-place' }], tile_regions: [], poi_cache: {} },
+        },
+        days: [
+          {
+            type: 'day',
+            format_version: '1.0',
+            trip: 'tokyo-trip',
+            date: '2027-01-01',
+            day_number: 1,
+            items: [],
+            body: '',
+          },
+        ],
+      },
+      validation: { errors: [], warnings: [parserWarning] },
+    })
+    const flow = useImportFlow()
+    flow.setInputData(SAMPLE_INPUT)
+
+    // The parser and the import can report the same thing. One message is enough.
+    expect(
+      flow.validationResult.value?.warnings.map((warning) => warning.message),
+    ).toEqual([
+      'From the parser',
+      'The import leaves out 1 unreadable entries of "map"',
+    ])
+  })
+})
