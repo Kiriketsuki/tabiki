@@ -1,12 +1,13 @@
 import type { ISqliteAdapter, SqliteReader } from '@/shared/db/SqliteAdapter'
 import type { AttachmentService } from '@/domains/booking/services/AttachmentService'
 import { PlanSnapshotRepository } from '@/domains/today/repositories/PlanSnapshotRepository'
-import { BackupError, digest } from '../adapters/backup-archive'
+import { digest } from '../adapters/backup-archive'
 import {
   BackupRepository,
   type TripBackup,
 } from '../repositories/BackupRepository'
 import { hasSameContent } from './backup-comparison'
+import { TestDayOpenError } from './test-day-open-error'
 
 // A person reads the question before a restore for some time. Another window can
 // change the trip meanwhile, and the restore must not drop that change.
@@ -91,7 +92,7 @@ export async function requireNoTestDay(
   const open = new Set(await plans.tripsWith('test'))
   for (const { trip } of trips) {
     if (open.has(trip.id))
-      throw new BackupError(
+      throw new TestDayOpenError(
         `A test day of ${trip.name} is open, so Tabiki restored nothing. End the test day or choose which plan to keep. Then restore the backup again.`,
       )
   }

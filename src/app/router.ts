@@ -3,6 +3,8 @@ import { createRouter, createWebHistory } from 'vue-router'
 declare module 'vue-router' {
   interface RouteMeta {
     tabIndex?: number
+    /** The page shows itself only, with no tab bar and no banner. */
+    bare?: boolean
   }
 }
 
@@ -12,6 +14,7 @@ const TripDetailView = () =>
   import('@/domains/itinerary/views/TripDetailView.vue')
 const BookingDetailView = () =>
   import('@/domains/booking/views/BookingDetailView.vue')
+const OpenLinkView = () => import('@/domains/sharing/views/OpenLinkView.vue')
 const ShareView = () => import('@/domains/sharing/views/ShareView.vue')
 const TodayView = () => import('@/domains/today/views/TodayView.vue')
 const ImportView = () => import('@/domains/trip-data/views/ImportView.vue')
@@ -49,6 +52,12 @@ export const router = createRouter({
       }),
     },
     { path: '/trips/:slug/share', name: 'share', component: ShareView },
+    {
+      path: '/s',
+      name: 'open-link',
+      component: OpenLinkView,
+      meta: { bare: true },
+    },
     { path: '/import', name: 'import', component: ImportView },
     { path: '/map', redirect: '/' },
     {

@@ -1,3 +1,7 @@
+import {
+  isFollowedTripId,
+  NO_CURRENCY,
+} from '@/domains/sharing/models/followed-trip'
 import { plainReason } from '@/domains/trip-data/services/plain-error'
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
@@ -57,6 +61,12 @@ export const useTripContextStore = defineStore('trip-context', () => {
   const tags = computed<readonly string[]>(() => fullTrip.value?.tags ?? [])
 
   const isLoaded = computed(() => fullTrip.value !== null)
+
+  /** A trip from a link belongs to another person. */
+  const readOnly = computed(() => isFollowedTripId(trip.value?.id ?? ''))
+
+  /** The planner left the costs out, so an amount would show a wrong zero. */
+  const hasCosts = computed(() => trip.value?.home_currency !== NO_CURRENCY)
 
   const itemsByDayId = computed<ReadonlyMap<string, readonly PersistedItem[]>>(
     () => {
@@ -201,6 +211,8 @@ export const useTripContextStore = defineStore('trip-context', () => {
     bookingAttachments,
     tags,
     isLoaded,
+    readOnly,
+    hasCosts,
     itemsByDayId,
     bookingLinksByItemId,
     bookingLinksByBookingId,

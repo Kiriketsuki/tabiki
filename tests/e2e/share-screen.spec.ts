@@ -225,6 +225,7 @@ test('the delete of one trip ends its link', async ({ page }) => {
 
   // Nobody can end the link without a sign-in, and a deleted trip has no page for it.
   await page.getByRole('button', { name: 'Sign out' }).tap()
+  await expect(page.getByLabel('Email')).toBeVisible()
   await askToDelete()
   const warning = page.getByText('Only planner@example.com can end it.')
   await expect(warning).toBeVisible()

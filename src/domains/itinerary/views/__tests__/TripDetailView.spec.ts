@@ -70,6 +70,8 @@ const mockContext = {
   loading: false,
   error: null as string | null,
   isLoaded: false,
+  readOnly: false,
+  hasCosts: true,
   trip: null as {
     name: string
     id?: string
