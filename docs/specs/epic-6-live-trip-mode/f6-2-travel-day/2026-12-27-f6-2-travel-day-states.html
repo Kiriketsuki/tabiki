@@ -1,0 +1,943 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tabiki travel day: each state at phone size</title>
+    <!-- The page reads the live tokens of the app, so the colours cannot drift. -->
+    <link rel="stylesheet" href="../../../../src/styles/tokens.css" />
+    <style>
+      /* Run `npm ci` once to see the two web fonts. */
+      @font-face {
+        font-family: 'Source Sans 3';
+        font-weight: 400;
+        src: url('../../../../node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff2')
+          format('woff2');
+      }
+      @font-face {
+        font-family: 'Source Sans 3';
+        font-weight: 600;
+        src: url('../../../../node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff2')
+          format('woff2');
+      }
+      @font-face {
+        font-family: 'JetBrains Mono';
+        font-weight: 400;
+        src: url('../../../../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2')
+          format('woff2');
+      }
+
+      /* tokens.css resolves the semantic colours on :root. Each phone sets its
+         own theme, so each phone resolves them again. */
+      .phone {
+        --color-bg: var(--parchment-200);
+        --color-surface: var(--parchment-100);
+        --color-border: var(--parchment-300);
+        --color-ink: var(--ink-900);
+        --color-accent-primary: var(--compass);
+        --color-accent-danger: var(--seal);
+        --color-on-accent: var(--parchment-100);
+        /* New tokens that this design proposes. */
+        --text-stop: 2.125rem;
+        --text-clock: 4.5rem;
+      }
+      .phone[data-theme='light'] {
+        --color-rule: oklch(0.7 0.04 75 / 0.5);
+        --scrim: oklch(0.25 0.04 60 / 0.45);
+      }
+      .phone[data-theme='dark'] {
+        --scrim: oklch(0.1 0.02 60 / 0.6);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 40px 32px 80px;
+        background: var(--color-bg);
+        color: var(--color-ink);
+        font: 17px/1.5 var(--font-body);
+      }
+      body > header,
+      .group-title,
+      .state-text {
+        max-width: 804px;
+      }
+      h1,
+      h2,
+      h3 {
+        font-family: var(--font-display);
+        line-height: 1.2;
+        text-wrap: balance;
+      }
+      h1 {
+        font-size: 34px;
+        margin: 0 0 12px;
+      }
+      .group-title {
+        font-size: 27px;
+        margin: 64px 0 0;
+      }
+      .state {
+        margin-top: 40px;
+      }
+      .state h3 {
+        font-size: 21px;
+        margin: 0 0 4px;
+      }
+      .state-text p {
+        margin: 0 0 16px;
+      }
+      .pair {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 24px;
+      }
+
+      .phone {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        width: 390px;
+        height: 844px;
+        overflow: hidden;
+        color: var(--color-ink);
+        background-color: var(--color-bg);
+        outline: 1px solid var(--color-ink);
+        font: 18px/1.35 var(--font-body);
+      }
+      .phone p,
+      .phone h4,
+      .phone ul {
+        margin: 0;
+        padding: 0;
+      }
+      .phone button {
+        min-height: 44px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+      }
+      .phone svg {
+        flex: none;
+        width: 24px;
+        height: 24px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.75;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .mono {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .system {
+        flex: none;
+        display: flex;
+        align-items: center;
+        height: 44px;
+        padding: 0 24px;
+        font-size: 15px;
+      }
+      .test {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 4px 20px;
+        background: var(--color-ink);
+        color: var(--color-bg);
+      }
+      .test button {
+        padding: 0 4px;
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+      .top {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 8px 0 20px;
+        border-bottom: 1px dashed var(--color-rule);
+      }
+      .top button {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 52px;
+        padding: 0 12px;
+        font-weight: 600;
+      }
+      .body {
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        padding: 0 20px 24px;
+      }
+
+      .now {
+        position: relative;
+        display: grid !important;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        gap: 0 12px;
+        width: 100%;
+        padding: 14px 0 12px !important;
+        border-bottom: 1px solid var(--color-accent-danger) !important;
+      }
+      .now::after {
+        content: '';
+        position: absolute;
+        bottom: -5px;
+        left: 0;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--color-accent-danger);
+      }
+      .now strong {
+        display: block;
+        font: 400 21px/1.2 var(--font-display);
+      }
+      .now .mono {
+        display: block;
+        margin-top: 4px;
+        font-size: 21px;
+      }
+
+      .main {
+        padding: 18px 0 20px;
+      }
+      .headline {
+        padding-bottom: 14px !important;
+        font: 400 27px/1.2 var(--font-display);
+      }
+      .label {
+        font-weight: 600;
+        font-size: 21px;
+      }
+      .when {
+        display: flex;
+        align-items: baseline;
+        gap: 14px;
+      }
+      .when b {
+        margin-left: -3px;
+        font-weight: 400;
+        font-size: var(--text-clock);
+        line-height: 1.08;
+        letter-spacing: -0.04em;
+      }
+      .when b.any {
+        margin: 6px 0 4px;
+        font: 400 44px/1.1 var(--font-display);
+        letter-spacing: 0;
+      }
+      .name {
+        font: 400 var(--text-stop) / 1.14 var(--font-display);
+        text-wrap: balance;
+        overflow-wrap: anywhere;
+      }
+      .place {
+        padding-top: 8px !important;
+        font-size: 19px;
+      }
+      .booking {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 12px !important;
+        font-size: 19px;
+      }
+      .booking button {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+      }
+      .booking .mono {
+        font-size: 27px;
+        letter-spacing: 0.02em;
+      }
+      .booking u {
+        text-underline-offset: 4px;
+      }
+      .actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        padding-top: 18px;
+      }
+      .phone .btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 54px;
+        padding: 6px 10px;
+        border: 1.5px solid var(--color-ink);
+        border-radius: var(--radius-stamp);
+        font-weight: 600;
+        font-size: 19px;
+        line-height: 1.15;
+        text-align: center;
+      }
+      .phone .btn.fill {
+        background: var(--color-ink);
+        color: var(--color-bg);
+      }
+      .phone .btn.wide {
+        grid-column: 1 / -1;
+      }
+
+      .list h4 {
+        padding: 12px 0 4px;
+        border-top: 1px dashed var(--color-rule);
+        font: 600 17px/1.3 var(--font-body);
+      }
+      .list ul {
+        list-style: none;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 62px 1fr auto;
+        align-items: center;
+        gap: 10px;
+        min-height: 46px;
+        padding: 5px 0;
+        line-height: 1.2;
+      }
+      .row .tag {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 16px;
+      }
+      .row .tag svg {
+        width: 20px;
+        height: 20px;
+      }
+      .row.skipped > :not(.tag) {
+        text-decoration: line-through;
+      }
+
+      .phone .foot {
+        flex: none;
+        padding: 10px 20px;
+        border-top: 1px dashed var(--color-rule);
+        font-size: 16px;
+      }
+      .saved {
+        flex: none;
+        padding: 10px 20px 22px;
+        border-top: 1.5px solid var(--color-ink);
+        background: var(--color-surface);
+      }
+      .saved .actions {
+        grid-template-columns: 1fr 2fr;
+        padding-top: 10px;
+      }
+      .tabs {
+        flex: none;
+        display: grid;
+        grid-template-columns: 1fr 72px 1fr;
+        height: 94px;
+        padding-bottom: 34px;
+        border-top: 1px solid var(--color-border);
+        background: var(--color-surface);
+      }
+      .tabs > div {
+        display: flex;
+      }
+      .tabs button {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        font-size: 15px;
+      }
+      .tabs [aria-current] {
+        font-weight: 600;
+        box-shadow: inset 0 3px 0 var(--color-accent-primary);
+      }
+      .tabs .plus {
+        flex: none;
+        align-self: center;
+        width: 56px;
+        height: 56px;
+        margin: -24px auto 0;
+        border: 3px solid var(--color-surface);
+        border-radius: 50%;
+        background: var(--color-accent-primary);
+        color: var(--color-on-accent);
+      }
+
+      .scrim {
+        position: absolute;
+        inset: 0;
+        background: var(--scrim);
+      }
+      .sheet {
+        position: absolute;
+        inset: auto 0 0;
+        max-height: 780px;
+        padding: 20px 20px 38px;
+        border-radius: var(--radius-modal) var(--radius-modal) 0 0;
+        background: var(--color-surface);
+      }
+      .sheet h4 {
+        font: 400 27px/1.2 var(--font-display);
+      }
+      .sheet .label {
+        padding: 14px 0 8px;
+        font-size: 18px;
+      }
+      .chips {
+        display: flex;
+        gap: 8px;
+      }
+      .phone .chip {
+        flex: 1;
+        min-height: 50px;
+        padding: 4px 6px;
+        border: 1.5px solid var(--color-ink);
+        border-radius: var(--radius-stamp);
+        line-height: 1.15;
+        text-align: center;
+      }
+      .phone .chip[aria-pressed='true'] {
+        background: var(--color-ink);
+        color: var(--color-surface);
+        font-weight: 600;
+      }
+      .phone .more {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        min-height: 50px;
+        margin-top: 6px;
+        border-bottom: 1px dashed var(--color-rule);
+      }
+      .field {
+        display: block;
+        padding: 11px 12px;
+        border: 1.5px solid var(--color-ink);
+        border-radius: var(--radius-paper);
+        background: var(--color-bg);
+      }
+      .change {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        gap: 2px 12px;
+        min-height: 46px;
+        padding: 5px 0;
+        border-bottom: 1px dashed var(--color-rule);
+        line-height: 1.2;
+      }
+      .change .mono {
+        font-size: 17px;
+      }
+      .change b {
+        font-weight: 400;
+        font-size: 21px;
+      }
+      .clash {
+        display: grid;
+        grid-template-columns: 24px 1fr;
+        gap: 10px;
+        margin-top: 14px !important;
+        padding: 12px !important;
+        border: 1.5px solid var(--color-accent-danger);
+        border-radius: var(--radius-paper);
+        line-height: 1.25;
+      }
+      .clash svg {
+        color: var(--color-accent-danger);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Travel day: each state at phone size</h1>
+      <p>
+        Each phone is 390 by 844 px, the size of a common iPhone. The left phone
+        uses the light theme and the right phone the dark theme. The trip is the
+        made-up trip in <code>tests/fixtures/portugal-sample</code>. A note says
+        where a state needs a small change to that trip.
+      </p>
+      <p>
+        The rules behind each state are in
+        <a href="2026-12-27-f6-2-travel-day-design.md">the design file</a>.
+      </p>
+    </header>
+    <main id="states"></main>
+
+    <script>
+      const ICONS = {
+        map: 'M4 6L9 4L15 7L20 5V18L15 20L9 17L4 19Z M9 4V17 M15 7V20',
+        ticket: 'M4 6H20V10Q16 12 20 14V18H4V14Q8 12 4 10Z M14 10V14',
+        next: 'M4 12H20L13 5 M20 12L13 19',
+        add: 'M12 4V20 M4 12H20',
+        warning: 'M12 3.5L21 19H3Z M12 10V12 M12 15.5V15.5',
+        clock: 'M12 4A8 8 0 1 1 12 20A8 8 0 1 1 12 4Z M12 8V12L16 14',
+        trips: 'M12 3A9 9 0 1 1 12 21A9 9 0 1 1 12 3Z M14 7L14 13L10 17L10 11Z',
+        settings:
+          'M4 7H9 M14 7H20 M9 4H14V10H9Z M4 17H13 M17 17H20 M13 14H17V20H13Z',
+      }
+      const icon = (name) =>
+        `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`
+
+      const button = (text, kind = '', mark = '') =>
+        `<button class="btn ${kind}">${mark && icon(mark)}${text}</button>`
+
+      const row = ([time, name, tag = '']) =>
+        `<li class="row ${tag === 'Skipped' ? 'skipped' : ''}">
+          <span class="mono">${time}</span><span>${name}</span>
+          <span class="tag">${tag === 'Fixed' ? icon('ticket') : ''}${tag}</span>
+        </li>`
+
+      const list = ({ title, rows }) =>
+        `<section class="list"><h4>${title}</h4><ul>${rows.map(row).join('')}</ul></section>`
+
+      const nowRow = ({ until, name, code }) =>
+        `<button class="now">
+          <span>Now, until ${until}<strong>${name}</strong>
+          ${code ? `<span class="mono">${code}</span>` : ''}</span>${icon('next')}
+        </button>`
+
+      const booking = ({ code, text }) =>
+        `<p class="booking">${icon('ticket')}${
+          code
+            ? `<button><span class="mono">${code}</span><u>Copy</u></button>`
+            : text
+        }</p>`
+
+      const main = (stop) =>
+        `<section class="main">
+          ${stop.headline ? `<p class="headline">${stop.headline}</p>` : ''}
+          <p class="label">${stop.label}</p>
+          <p class="when">${
+            stop.time
+              ? `<b class="mono">${stop.time}</b>${stop.end ? `to ${stop.end}` : ''}`
+              : '<b class="any">Any time</b>'
+          }</p>
+          <h4 class="name">${stop.name}</h4>
+          ${stop.place ? `<p class="place">${stop.place}</p>` : ''}
+          ${stop.booking ? booking(stop.booking) : ''}
+          <div class="actions">${stop.actions.join('')}</div>
+        </section>`
+
+      const tabs = (viewer) =>
+        `<nav class="tabs" aria-label="Main navigation">
+          <div><button aria-current="page">${icon('clock')}Today</button>
+          <button>${icon('trips')}Trips</button></div>
+          <div>${viewer ? '' : `<button class="plus" aria-label="Add a stop">${icon('add')}</button>`}</div>
+          <div><button>${icon('settings')}Settings</button></div>
+        </nav>`
+
+      const phone = (state, theme) =>
+        `<article class="phone" data-theme="${theme}" data-shot="${state.id}-${theme}"
+          aria-label="${state.title}, ${theme} theme">
+          <div class="system">${state.clock}</div>
+          ${state.test ? `<div class="test">${state.test}<button>Change</button></div>` : ''}
+          <div class="top"><span>${state.day}</span><button>Plan ${icon('next')}</button></div>
+          <div class="body">
+            ${state.now ? nowRow(state.now) : ''}
+            ${main(state.stop)}
+            ${(state.lists ?? []).map(list).join('')}
+          </div>
+          ${state.saved ?? ''}
+          ${state.foot ? `<p class="foot">${state.foot}</p>` : ''}
+          ${tabs(state.viewer)}
+          ${state.sheet ? `<div class="scrim"></div><div class="sheet">${state.sheet}</div>` : ''}
+        </article>`
+
+      const MAPS = button('Open in Maps', 'fill wide', 'map')
+      const PLANNER = [MAPS, button('Later'), button('Skip')]
+
+      const chips = (names, on) =>
+        `<div class="chips">${names
+          .map(
+            (name) =>
+              `<button class="chip" aria-pressed="${name === on}">${name}</button>`,
+          )
+          .join('')}</div>`
+      const change = ([name, from, to]) =>
+        `<li class="change"><span>${name}</span><span class="mono">${
+          to ? `${from} to <b>${to}</b>` : `${from} stays`
+        }</span></li>`
+      const changes = (rows) =>
+        `<p class="label">New times</p><ul>${rows.map(change).join('')}</ul>`
+      const laterSheet = (delay, rows, end) =>
+        `<h4>Tram ride through Alfama</h4>
+        <p class="label">Start later by</p>
+        ${chips(['15 min', '30 min', '1 h', '1 h 30'], delay)}
+        <button class="more">After another stop ${icon('next')}</button>
+        ${changes(rows)}${end}`
+
+      const DAY_4 = 'Day 4 of 7, Thu 13 May'
+      const TRAM = {
+        label: 'Next, in 10 min',
+        time: '11:00',
+        end: '11:40',
+        name: 'Tram ride through Alfama',
+        place: 'Castelo de São Jorge',
+        actions: PLANNER,
+      }
+      const DAY_4_REST = {
+        title: 'After that',
+        rows: [
+          ['12:00', 'Lunch in Alfama'],
+          ['14:00', 'Oceanário de Lisboa', 'Fixed'],
+        ],
+      }
+      const PORTO = {
+        label: 'Next, in 25 min',
+        time: '13:30',
+        end: '14:00',
+        name: 'Check in at Sample House Porto',
+        place: 'Rua do Exemplo 12, Porto',
+      }
+      const PORTO_REST = {
+        title: 'After that',
+        rows: [
+          ['14:15', 'Tile hall at São Bento Station'],
+          ['15:00', 'Climb the Clérigos Tower'],
+          ['19:30', 'Dinner on the riverfront'],
+        ],
+      }
+
+      const GROUPS = [
+        {
+          title: 'What the phone shows',
+          states: [
+            {
+              id: 'morning',
+              title: '07:00, before the first stop',
+              text: 'The first stop of the day is next. It is booked, but the trip holds no code for it.',
+              clock: '07:00',
+              day: 'Day 2 of 7, Tue 11 May',
+              stop: {
+                label: 'Next, in 2 h 30 min',
+                time: '09:30',
+                end: '11:00',
+                name: 'Jerónimos Monastery',
+                booking: { text: 'Booked. No code saved.' },
+                actions: PLANNER,
+              },
+              lists: [
+                {
+                  title: 'After that',
+                  rows: [
+                    ['11:10', 'Coffee and custard tarts'],
+                    ['12:10', 'Belém Tower'],
+                    ['13:20', 'Lunch near the gardens'],
+                    ['14:45', 'MAAT museum'],
+                  ],
+                },
+              ],
+            },
+            {
+              id: 'between',
+              title: 'Between two stops',
+              text: 'The train ended at 12:52. The hotel is next, with its address and its code. The address is made up, and work step 1 adds it to the sample trip.',
+              clock: '13:05',
+              day: 'Day 5 of 7, Fri 14 May',
+              stop: {
+                ...PORTO,
+                booking: { code: 'EXAMPLE3' },
+                actions: PLANNER,
+              },
+              lists: [PORTO_REST],
+            },
+            {
+              id: 'during',
+              title: 'During a stop',
+              text: 'The current stop moves to the top line and keeps its code for the hotel desk. A tap on that line opens its address and Stay longer.',
+              clock: '11:25',
+              day: 'Day 1 of 7, Mon 10 May',
+              now: {
+                until: '11:30',
+                name: 'Leave bags at Sample House Lisbon',
+                code: 'EXAMPLE2',
+              },
+              stop: {
+                label: 'Next, in 50 min',
+                time: '12:15',
+                end: '13:30',
+                name: 'Lunch at the food market',
+                place: 'Time Out Market',
+                actions: PLANNER,
+              },
+              lists: [
+                {
+                  title: 'After that',
+                  rows: [
+                    ['14:00', 'Walk along the river to the square'],
+                    ['19:45', 'Sunset from the viewpoint'],
+                  ],
+                },
+              ],
+            },
+            {
+              id: 'late',
+              title: 'Late at night',
+              text: 'Dinner ended at 21:00 and nothing is left today. The first stop of tomorrow is next.',
+              clock: '22:40',
+              day: 'Day 2 of 7, Tue 11 May',
+              stop: {
+                headline: 'Today is done.',
+                label: 'Tomorrow, Wed 12 May',
+                time: '08:41',
+                end: '09:21',
+                name: 'Train from Rossio to Sintra',
+                place: 'Rossio Square',
+                actions: PLANNER,
+              },
+              lists: [
+                {
+                  title: 'After that',
+                  rows: [
+                    ['10:00', 'Pena Palace', 'Fixed'],
+                    ['13:00', 'Lunch in the old town'],
+                    ['14:20', 'Quinta da Regaleira and its well'],
+                  ],
+                },
+              ],
+            },
+            {
+              id: 'empty',
+              title: 'A day with no plan',
+              text: 'This state removes all stops of day 4. The screen says so and shows the next planned stop.',
+              clock: '10:00',
+              day: DAY_4,
+              stop: {
+                headline: 'No plan today.',
+                label: 'Tomorrow, Fri 14 May',
+                time: '08:30',
+                end: '09:00',
+                name: 'Check out of Sample House Lisbon',
+                place: 'Rua do Exemplo 5, Lisbon',
+                booking: { code: 'EXAMPLE2' },
+                actions: [MAPS, button('Add a stop today', 'wide', 'add')],
+              },
+            },
+            {
+              id: 'before',
+              title: 'The day before the trip',
+              text: 'The flight leaves at 23:50 on the evening before day 1. No stop holds that time, so the screen reads it from the flight booking.',
+              clock: '18:00',
+              day: 'Portugal Sample, Sun 9 May',
+              stop: {
+                headline: 'The trip starts tomorrow.',
+                label: 'Tonight, in 5 h 50 min',
+                time: '23:50',
+                name: 'Flight to Lisbon',
+                place: 'Example Air EX101. No airport saved.',
+                booking: { code: 'EXAMPLE1' },
+                actions: [button('Open the booking', 'wide')],
+              },
+              lists: [
+                {
+                  title: 'Tomorrow, Mon 10 May',
+                  rows: [
+                    ['09:10', 'Arrive in Lisbon on EX101', 'Fixed'],
+                    ['10:20', 'Metro to the hotel'],
+                  ],
+                },
+              ],
+            },
+            {
+              id: 'missing',
+              title: 'A stop with no time, no address and no booking',
+              text: 'This state removes the time and the place from the tile shop, and it removes the last dinner. No timed stop is left today, so the tile shop is next. The Maps button is gone, because the map has nothing to open.',
+              clock: '18:10',
+              day: DAY_4,
+              stop: {
+                label: 'Next',
+                name: 'Buy hand-painted tiles',
+                place: 'No place saved.',
+                actions: [button('Add time or place'), button('Skip')],
+              },
+              lists: [
+                {
+                  title: 'Tomorrow, Fri 14 May',
+                  rows: [
+                    ['08:30', 'Check out of Sample House Lisbon'],
+                    ['09:39', 'Train to Porto', 'Fixed'],
+                    ['13:30', 'Check in at Sample House Porto'],
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          title: 'Quick changes',
+          states: [
+            {
+              id: 'later-fits',
+              title: 'Later, and the day still fits',
+              text: 'The planner tapped Later. Lunch moves too. The aquarium is booked, so it keeps its time.',
+              clock: '10:50',
+              day: DAY_4,
+              stop: TRAM,
+              lists: [DAY_4_REST],
+              sheet: laterSheet(
+                '30 min',
+                [
+                  ['Tram ride through Alfama', '11:00', '11:30'],
+                  ['Lunch in Alfama', '12:00', '12:30'],
+                  ['Oceanário de Lisboa, fixed', '14:00'],
+                ],
+                `<div class="actions">${button('Save new times', 'fill wide')}${button('Cancel', 'wide')}</div>`,
+              ),
+            },
+            {
+              id: 'later-clash',
+              title: 'Later, and a fixed time is in the way',
+              text: 'Lunch now ends at 14:00, and the aquarium starts at 14:00. The app never moves the booking. It offers the one stop that solves the clash.',
+              clock: '10:50',
+              day: DAY_4,
+              stop: TRAM,
+              lists: [DAY_4_REST],
+              sheet: laterSheet(
+                '1 h',
+                [
+                  ['Tram ride through Alfama', '11:00', '12:00'],
+                  ['Lunch in Alfama', '12:00', '13:00'],
+                  ['Oceanário de Lisboa, fixed', '14:00'],
+                ],
+                `<p class="clash">${icon('warning')}<span>You reach Oceanário de Lisboa about 30 min late. Its time is fixed.</span></p>
+                <div class="actions">${button('Skip Lunch in Alfama', 'fill wide')}${button('Save anyway')}${button('Cancel')}</div>`,
+              ),
+            },
+            {
+              id: 'saved',
+              title: 'After the change',
+              text: 'The new times are on the phone. Undo stays until the next change. The group gets the change after Publish changes.',
+              clock: '10:51',
+              day: DAY_4,
+              stop: {
+                ...TRAM,
+                label: 'Next, in 39 min',
+                time: '11:30',
+                end: '12:10',
+              },
+              lists: [
+                {
+                  title: 'After that',
+                  rows: [
+                    ['12:30', 'Lunch in Alfama'],
+                    ['14:00', 'Oceanário de Lisboa', 'Fixed'],
+                  ],
+                },
+              ],
+              saved: `<div class="saved">Saved. 2 stops moved.<div class="actions">${button('Undo')}${button('Publish changes', 'fill')}</div></div>`,
+            },
+            {
+              id: 'add',
+              title: 'Add a stop',
+              text: 'The plus button opens this sheet on the Today screen. Only the name is required.',
+              clock: '10:50',
+              day: DAY_4,
+              stop: TRAM,
+              lists: [DAY_4_REST],
+              sheet: `<h4>Add a stop</h4>
+                <p class="label">Name</p><span class="field">Pharmacy</span>
+                <p class="label">When</p>
+                ${chips(['Now', 'After the tram', 'Any time'], 'Now')}
+                <p class="label">How long</p>
+                ${chips(['15 min', '30 min', '1 h'], '15 min')}
+                <button class="more">Add a place ${icon('next')}</button>
+                ${changes([
+                  ['Tram ride through Alfama', '11:00', '11:20'],
+                  ['Lunch in Alfama', '12:00', '12:20'],
+                  ['Oceanário de Lisboa, fixed', '14:00'],
+                ])}
+                <div class="actions">${button('Add and save new times', 'fill wide')}${button('Cancel', 'wide')}</div>`,
+            },
+          ],
+        },
+        {
+          title: 'Viewer and test day',
+          states: [
+            {
+              id: 'viewer',
+              title: 'A viewer of a shared trip',
+              text: 'The same moment on a phone in the group. The planner did not share booking codes and skipped the tile hall. This phone still uses the time of Singapore.',
+              clock: '20:05',
+              viewer: true,
+              day: 'Day 5 of 7, Fri 14 May',
+              stop: {
+                ...PORTO,
+                booking: { text: 'Booked. Code not shared.' },
+                actions: [MAPS],
+              },
+              lists: [
+                {
+                  ...PORTO_REST,
+                  rows: [
+                    ['14:15', 'Tile hall at São Bento Station', 'Skipped'],
+                    ...PORTO_REST.rows.slice(1),
+                  ],
+                },
+              ],
+              foot: 'Local time is 13:05. Your phone says 20:05.<br />Published 12:40. Checked 12:58.',
+            },
+            {
+              id: 'test',
+              title: 'A test day',
+              text: 'The band stays on every screen while the test runs. A stop that starts stays large for up to 15 minutes, with the label Now.',
+              clock: '16:20',
+              test: 'Test: Tue 11 May, 09:35',
+              day: 'Day 2 of 7, Tue 11 May',
+              stop: {
+                label: 'Now, since 09:30',
+                time: '09:30',
+                end: '11:00',
+                name: 'Jerónimos Monastery',
+                booking: { text: 'Booked. No code saved.' },
+                actions: [MAPS, button('Stay longer'), button('Skip')],
+              },
+              lists: [
+                {
+                  title: 'After that',
+                  rows: [
+                    ['11:10', 'Coffee and custard tarts'],
+                    ['12:10', 'Belém Tower'],
+                    ['13:20', 'Lunch near the gardens'],
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ]
+
+      document.getElementById('states').innerHTML = GROUPS.map(
+        (group) =>
+          `<h2 class="group-title">${group.title}</h2>${group.states
+            .map(
+              (state) =>
+                `<section class="state" id="${state.id}">
+                  <div class="state-text"><h3>${state.title}</h3><p>${state.text}</p></div>
+                  <div class="pair">${phone(state, 'light')}${phone(state, 'dark')}</div>
+                </section>`,
+            )
+            .join('')}`,
+      ).join('')
+    </script>
+  </body>
+</html>
