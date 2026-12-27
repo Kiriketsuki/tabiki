@@ -41,6 +41,7 @@ export type ShareStoreReason =
   | 'refused'
   | 'wrong-password'
   | 'sign-in-needed'
+  | 'not-a-planner'
   | 'too-large'
   | 'cancelled'
 
@@ -52,6 +53,8 @@ const MESSAGES: Readonly<Record<ShareStoreReason, string>> = {
   refused: 'The server refused this change.',
   'wrong-password': 'The email address or the password is wrong.',
   'sign-in-needed': 'Sign in again. The server does not know this phone.',
+  'not-a-planner':
+    'This account cannot publish trips. Sign in with the account of a planner.',
   'too-large': 'This trip is too large to share.',
   cancelled: 'A newer change replaced this one.',
 }

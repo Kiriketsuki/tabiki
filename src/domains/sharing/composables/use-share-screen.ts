@@ -26,6 +26,8 @@ import {
 import { ActsClosedError } from '@/domains/sharing/services/act-gate'
 import type { Sharing } from '@/domains/sharing/sharing'
 
+const CANNOT_STOP =
+  'This account cannot stop the link. Sign in with the account that published it.'
 const WAITING =
   'Tabiki keeps this publish on the phone and tries again by itself.'
 const NEW_LINES =
@@ -51,6 +53,8 @@ function problemOf(result: PublishResult, isStop: boolean): string {
     case 'sign-in-needed':
       // The status already asks for the sign-in.
       return isStop ? '' : new ShareStoreError(result.kind).message
+    case 'not-a-planner':
+      return isStop ? CANNOT_STOP : new ShareStoreError(result.kind).message
     case 'too-large':
       return new ShareStoreError(result.kind).message
     default:

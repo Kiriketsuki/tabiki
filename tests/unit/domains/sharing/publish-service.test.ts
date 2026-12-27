@@ -363,10 +363,10 @@ describe('PublishService', () => {
     expect(await phone.service.publish(TRIP)).toEqual({ kind: 'stopped' })
   })
 
-  it('asks for a new sign-in when the server refuses the planner', async () => {
+  it('asks for another account when the server refuses this one', async () => {
     phone.store.faults = ['refused']
     expect(await phone.service.publish(TRIP)).toEqual({
-      kind: 'sign-in-needed',
+      kind: 'not-a-planner',
     })
     expect(phone.sessions.current).toBeNull()
     phone.sessions.current = SESSION

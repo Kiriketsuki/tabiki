@@ -282,13 +282,31 @@ describe('SharePanel', () => {
     expect([...server.owners.values()]).toEqual(['ben'])
   })
 
+  it('says when an account cannot stop the link', async () => {
+    plannerSessions.save(SESSION)
+    const screen = await openScreen(server)
+    await screen.tap('Publish the trip')
+    server.accept = () => false
+    await screen.tap('Stop sharing…')
+    await screen.tap('Stop the link now')
+    expect(screen.wrapper.text()).toContain('The group can still open the trip')
+    expect(screen.wrapper.text()).toContain(
+      'This account cannot stop the link.',
+    )
+    expect(screen.wrapper.text()).not.toContain('cannot publish')
+  })
+
   it('frees the trip after the server refused another person', async () => {
     plannerSessions.save(SESSION)
     const accept = server.accept.bind(server)
     server.accept = (id, share, who) => who === 'ben' && accept(id, share, who)
     const screen = await openScreen(server)
     await screen.tap('Publish the trip')
-    expect(screen.wrapper.text()).toContain('Sign in again.')
+    // A second sign-in with the same account would never help.
+    expect(screen.wrapper.text()).toContain(
+      'This account cannot publish trips. Sign in with the account of a planner.',
+    )
+    expect(screen.wrapper.text()).not.toContain('Sign in again')
 
     const ben = { ...SESSION, plannerId: 'ben', email: 'ben@x.com' }
     plannerSessions.save(ben)
