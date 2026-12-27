@@ -5,7 +5,7 @@ import type { TrKipWorld } from '../support/world'
 
 interface ScenarioState {
   lastElement?: Locator
-  draggedJournalX?: number
+  indexLeft?: number
 }
 
 const scenarioState = new WeakMap<TrKipWorld, ScenarioState>()
@@ -117,14 +117,16 @@ When(
 )
 
 When(
-  'the user drags the Field Journal card {int} pixels to the right',
+  'the user drags the trips heading {int} pixels to the right',
   async function (this: TrKipWorld, distance: number) {
     if (new URL(this.page.url()).pathname !== '/') await this.goto('/')
 
     const card = this.page.getByRole('region', { name: 'Your trips' })
-    const handle = card.locator('.field-journal__handle')
+    const anchor = await card.boundingBox()
+    if (!anchor) throw new Error('The index has no position')
+    const handle = this.page.getByRole('heading', { name: 'Your trips' })
     const box = await handle.boundingBox()
-    if (!box) throw new Error('Field Journal drag handle is not visible')
+    if (!box) throw new Error('The trips heading has no size')
 
     await this.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     await this.page.mouse.down()
@@ -136,8 +138,9 @@ When(
     await this.page.mouse.up()
 
     const draggedBox = await card.boundingBox()
-    if (!draggedBox) throw new Error('Field Journal disappeared after drag')
-    stateFor(this).draggedJournalX = draggedBox.x
+    if (!draggedBox) throw new Error('The index disappeared after the drag')
+    expect(Math.abs(draggedBox.x - anchor.x)).toBeLessThanOrEqual(2)
+    stateFor(this).indexLeft = anchor.x
   },
 )
 
@@ -239,11 +242,19 @@ Then(
 )
 
 Then(
-  'ambient contour-line SVGs render in empty corners of the Trips screen',
+  'the trips screen has one title and a map frame clear of the index',
   async function (this: TrKipWorld) {
-    await expect(
-      this.page.locator('.trips-view svg.ambient-contour'),
-    ).toHaveCount(2)
+    const title = this.page.locator('main h1')
+    await expect(title).toHaveCount(1)
+    await expect(title).toHaveText('Your trips')
+    const frame = this.page.locator('.paper-map > div')
+    await expect(frame).toHaveCSS('border-top-width', '2px')
+    const map = await frame.boundingBox()
+    const index = await this.page.locator('.field-journal').boundingBox()
+    if (!map || !index) throw new Error('The map or index has no size')
+    expect(map.y + map.height <= index.y || map.x + map.width <= index.x).toBe(
+      true,
+    )
   },
 )
 
@@ -364,7 +375,7 @@ Then(
 )
 
 Then(
-  'a world-map canvas is rendered behind the tab bar',
+  'the trips map is framed above the tab bar',
   async function (this: TrKipWorld) {
     const canvas = this.page.locator('.trips-view__canvas .maplibregl-canvas')
     await expect(canvas).toBeVisible()
@@ -372,7 +383,7 @@ Then(
     const tabBox = await this.page.locator('.tab-bar').boundingBox()
     if (!canvasBox || !tabBox)
       throw new Error('Canvas or tab bar has no dimensions')
-    expect(canvasBox.y).toBeLessThan(tabBox.y)
+    expect(canvasBox.y + canvasBox.height).toBeLessThanOrEqual(tabBox.y)
   },
 )
 
@@ -390,19 +401,16 @@ Then(
 )
 
 Then(
-  'a {string} strip is rendered above the tab bar',
-  async function (this: TrKipWorld, component: string) {
-    expect(component).toBe('TravelYearWaveform')
-    const waveform = this.page.getByRole('group', {
-      name: 'Your trips by year',
-    })
-    const tabBar = this.page.locator('.tab-bar')
-    await expect(waveform).toBeVisible()
-    const waveformBox = await waveform.boundingBox()
-    const tabBox = await tabBar.boundingBox()
-    if (!waveformBox || !tabBox)
-      throw new Error('Waveform or tab bar has no dimensions')
-    expect(waveformBox.y + waveformBox.height).toBeLessThanOrEqual(tabBox.y)
+  'the year index leads to a trip without filtering the others',
+  async function (this: TrKipWorld) {
+    const years = this.page.getByRole('group', { name: 'Your trips by year' })
+    await expect(years).toBeVisible()
+    await years.getByRole('button', { name: 'All years' }).click()
+    await years.getByRole('button', { name: '2025' }).click()
+    await expect(
+      this.page.locator('[data-trip-id="london-2025"] button'),
+    ).toBeFocused()
+    await expect(this.page.locator('[data-trip-id]')).toHaveCount(3)
   },
 )
 
@@ -435,12 +443,13 @@ Then(
 )
 
 Then(
-  'the {string} row is highlighted and scrolled into view inside the card',
+  'the {string} row is highlighted and scrolled into view in the index',
   async function (this: TrKipWorld, label: string) {
     const tripId = tripIdForLabel(label)
     const row = this.page.locator(`[data-trip-id="${tripId}"]`)
     const list = this.page.locator('.field-journal__list')
     await expect(row).toHaveClass(/field-journal__row--active/)
+    await expect(row).toBeInViewport({ ratio: 1 })
     await expect
       .poll(async () => {
         const rowBox = await row.boundingBox()
@@ -455,16 +464,35 @@ Then(
   },
 )
 
+Then('the index stays in the same column', async function (this: TrKipWorld) {
+  const expectedX = stateFor(this).indexLeft
+  if (expectedX === undefined)
+    throw new Error('No original position was recorded')
+  const box = await this.page
+    .getByRole('region', { name: 'Your trips' })
+    .boundingBox()
+  if (!box) throw new Error('The index has no dimensions after reload')
+  expect(Math.abs(box.x - expectedX)).toBeLessThanOrEqual(2)
+})
+
+When('the user hides the trip index', async function (this: TrKipWorld) {
+  await this.page.getByRole('button', { name: 'Hide your trips' }).click()
+  await expect(this.page.locator('.field-journal')).toBeHidden()
+})
+
 Then(
-  'the card appears at the dragged position',
+  'the index stays hidden until the user shows it',
   async function (this: TrKipWorld) {
-    const expectedX = stateFor(this).draggedJournalX
-    if (expectedX === undefined)
-      throw new Error('No dragged position was recorded')
-    const box = await this.page
-      .getByRole('region', { name: 'Your trips' })
-      .boundingBox()
-    if (!box) throw new Error('Field Journal has no dimensions after reload')
-    expect(Math.abs(box.x - expectedX)).toBeLessThanOrEqual(2)
+    const show = this.page.getByRole('button', { name: 'Show your trips' })
+    await expect(show).toHaveAttribute('aria-expanded', 'false')
+    await expect(this.page.locator('.field-journal')).toBeHidden()
+    await expect(
+      this.page.getByRole('list', { name: 'Trips on the map' }),
+    ).toBeVisible()
+    await show.click()
+    await expect(this.page.locator('[data-trip-id]')).toHaveCount(3)
+    await expect(
+      this.page.getByRole('region', { name: 'Your trips' }),
+    ).toBeVisible()
   },
 )
