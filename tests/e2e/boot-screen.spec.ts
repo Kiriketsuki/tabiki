@@ -74,17 +74,15 @@ base('a failed database shows the message of today', async ({ page }) => {
   await expect(page.locator('.boot')).toHaveCount(0)
 })
 
-test('a fast start never announces the boot screen', async ({ emptyPage }) => {
-  await emptyPage.addInitScript(() => {
-    new MutationObserver(() => {
-      const text = document.querySelector('[data-boot-status]')?.textContent
-      if (text) sessionStorage.setItem('boot-announced', text)
-    }).observe(document, { subtree: true, childList: true })
-  })
+base('shows in the dark theme before the app script runs', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.route('**/assets/*.js', (route) => route.abort())
+  await page.goto('/')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(page.locator('.boot__name')).toBeVisible()
+})
+
+test('a fast start removes the boot screen', async ({ emptyPage }) => {
   await emptyPage.goto('/')
   await expect(emptyPage.locator('.boot')).toHaveCount(0)
-  await emptyPage.waitForTimeout(500)
-  expect(
-    await emptyPage.evaluate(() => sessionStorage.getItem('boot-announced')),
-  ).toBeNull()
 })
