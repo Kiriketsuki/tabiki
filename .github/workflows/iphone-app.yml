@@ -46,6 +46,9 @@ jobs:
           npm ci
           npx vite build
           npx cap sync ios
+        env:
+          # A link from the phone app needs the new address too. See docs/hosting.md.
+          VITE_NEW_ADDRESS: ${{ vars.VITE_NEW_ADDRESS }}
 
       # The project file has no name. It comes from capacitor.config.ts.
       - name: Build the app

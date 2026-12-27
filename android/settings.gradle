@@ -1,3 +1,22 @@
 include ':app'
 
+// Maven Central refuses the machines of GitHub when too many builds ask at one time. So each
+// part of the build asks the mirror of Google first. Capacitor names Maven Central in its own
+// files, and only this place comes before them.
+// https://storage-download.googleapis.com/maven-central/index.html
+gradle.beforeProject { project ->
+    def mirror = {
+        maven {
+            url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+            content {
+                // These come only from the store of Google for Android.
+                excludeGroupByRegex 'androidx\\..*'
+                excludeGroupByRegex 'com\\.android(\\..*)?'
+            }
+        }
+    }
+    project.buildscript.repositories mirror
+    project.repositories mirror
+}
+
 apply from: 'capacitor.settings.gradle'
