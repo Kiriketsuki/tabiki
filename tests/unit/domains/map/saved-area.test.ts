@@ -19,6 +19,7 @@ it('estimates the Portugal sample without a network request', () => {
   try {
     const area = selectArea(days)
     expect(area.tiles).toHaveLength(224)
+    expect(area.overviewZoom).toBe(9)
     expect(new Set(area.tiles).size).toBe(224)
     expect(area.stops).toHaveLength(26)
     expect(area.downloadBytes).toBe(20663735)
@@ -52,8 +53,52 @@ it('flags missing stops and uses destinations only for overview', () => {
   expect(selectArea([]).tiles).toEqual([])
 })
 
+const singapore = point(103.9915, 1.3644)
+const lisbon = point(-9.1342, 38.7742)
+it.each([
+  {
+    name: 'Singapore and Japan',
+    pins: [
+      singapore,
+      point(140.3929, 35.772),
+      point(139.7671, 35.6812),
+      point(135.7681, 35.0116),
+      point(135.5023, 34.6937),
+      point(139.7798, 35.5494),
+    ],
+    zoom: 6,
+    count: 289,
+  },
+  {
+    name: 'Singapore and Portugal',
+    pins: [singapore, lisbon, point(-8.6291, 41.1579)],
+    zoom: 5,
+    count: 237,
+  },
+  {
+    name: 'London, Lisbon and Barcelona',
+    pins: [point(-0.4543, 51.47), lisbon, point(2.1686, 41.3874)],
+    zoom: 8,
+    count: 383,
+  },
+])('keeps a continuous overview for $name', ({ pins, zoom, count }) => {
+  const area = selectArea([], pins)
+  expect(area.overviewZoom).toBe(zoom)
+  expect(area.tiles).toHaveLength(count)
+  expect(
+    area.tiles.filter((key) => Number(key.split('/')[0]) <= zoom).length,
+  ).toBeLessThanOrEqual(300)
+})
+
 it('bounds work for a large area and clips polar rows', () => {
-  const area = selectArea([], [point(0, 90), point(150, -90)])
+  const area = selectArea(
+    [],
+    [
+      point(0, 90),
+      point(150, -90),
+      ...Array.from({ length: 360 }, (_, i) => point(i - 180)),
+    ],
+  )
   expect(area.tooLarge).toBe(true)
   expect(area.tiles).toHaveLength(3001)
   for (const key of area.tiles) {
