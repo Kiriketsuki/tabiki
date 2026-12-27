@@ -25,7 +25,7 @@ export interface SqlStatement {
 // Private helper
 // ---------------------------------------------------------------------------
 
-function buildInsert(
+export function buildInsert(
   table: string,
   row: Record<string, unknown>,
 ): SqlStatement {

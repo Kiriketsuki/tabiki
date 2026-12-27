@@ -1,6 +1,8 @@
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SettingsView from '../SettingsView.vue'
+import { DB_KEY } from '@/domains/trip-data/injection-keys'
+import { makeMockAdapter } from '@test/helpers/makeMockAdapter'
 
 const mockTheme = {
   currentTheme: 'system',
@@ -61,12 +63,29 @@ describe('SettingsView', () => {
       .map((node) => node.text())
 
     expect(sectionTitles).toEqual([
+      'Backup',
       'Appearance',
       'Trip Cards',
       'Planning',
       'Trip Defaults',
       'Danger Zone',
     ])
+  })
+
+  it('shows both backup actions and a reminder for an old backup', () => {
+    localStorage.setItem('tabiki.lastBackup', '1')
+    try {
+      const section = mount(SettingsView, {
+        global: { provide: { [DB_KEY]: makeMockAdapter() } },
+      }).get('[aria-labelledby="backup-title"]')
+      expect(section.findAll('button').map((button) => button.text())).toEqual([
+        'Back up everything',
+        'Restore',
+      ])
+      expect(section.text()).toContain('Save a new backup this week.')
+    } finally {
+      localStorage.removeItem('tabiki.lastBackup')
+    }
   })
 
   it('shows the guided planning toggle state from preferences', () => {

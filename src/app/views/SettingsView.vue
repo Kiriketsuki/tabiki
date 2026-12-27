@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { ref } from 'vue'
+import { inject, ref } from 'vue'
+import { DB_KEY } from '@/domains/trip-data/injection-keys'
+import { BackupService } from '@/domains/trip-data/services/backup-service'
+import {
+  backupDue,
+  lastBackup,
+  saveBackup,
+} from '@/domains/trip-data/adapters/backup-file'
 import { useThemeStore } from '@/shared/theme/useThemeStore'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
 import AmbientContour from '@/shared/ui/AmbientContour.vue'
@@ -12,6 +19,58 @@ import type { TripCardStyle } from '@/shared/stores/preferences-store'
 const theme = useThemeStore()
 const prefs = usePreferencesStore()
 const wiping = ref(false)
+const db = inject(DB_KEY, null)
+const picker = ref<HTMLInputElement>()
+const busy = ref<'save' | 'restore' | null>(null)
+const last = ref(lastBackup())
+const message = ref('')
+const error = ref('')
+
+async function backUp() {
+  if (!db || busy.value) return
+  busy.value = 'save'
+  error.value = message.value = ''
+  try {
+    const result = await saveBackup(await new BackupService(db).create())
+    last.value = lastBackup()
+    message.value =
+      result === 'download'
+        ? 'Check your downloads for the ZIP file.'
+        : result === 'shared'
+          ? 'You shared the backup.'
+          : 'You cancelled the backup.'
+  } catch {
+    error.value =
+      'Tabiki could not save a complete backup. Check your attachments and free space, then try again.'
+  } finally {
+    busy.value = null
+  }
+}
+
+async function restore() {
+  const file = picker.value?.files?.[0]
+  if (!db || !file || busy.value) return
+  busy.value = 'restore'
+  error.value = message.value = ''
+  try {
+    const count = await new BackupService(db).restore(
+      new Uint8Array(await file.arrayBuffer()),
+      (question) => window.confirm(question),
+    )
+    message.value =
+      count === 1
+        ? 'Tabiki restored one trip.'
+        : count
+          ? `Tabiki restored ${count} trips.`
+          : 'Tabiki restored no trips.'
+  } catch {
+    error.value =
+      'Tabiki could not restore the backup. Check the ZIP file and free space, then try again.'
+  } finally {
+    if (picker.value) picker.value.value = ''
+    busy.value = null
+  }
+}
 
 async function wipeDatabase(): Promise<void> {
   if (!confirm('This will delete ALL trips and data. Are you sure?')) return
@@ -50,6 +109,44 @@ const guidedPlanningOptions = [
     <AmbientContour corner="top-left" size="160px" :opacity="0.35" />
     <h1 class="settings__title">Settings</h1>
     <DashedDivider variant="waved" />
+
+    <section class="settings__section" aria-labelledby="backup-title">
+      <h2 id="backup-title" class="settings__section-title">Backup</h2>
+      <p class="settings__hint">
+        Save all trips, bookings, budgets and attachments in one ZIP file. Keep
+        it private.
+      </p>
+      <div class="settings__backup">
+        <button :disabled="!db || !!busy || wiping" @click="backUp">
+          <FieldIcon name="download" />
+          {{ busy === 'save' ? 'Saving…' : 'Back up everything' }}
+        </button>
+        <button :disabled="!db || !!busy || wiping" @click="picker?.click()">
+          <FieldIcon name="upload" />
+          {{ busy === 'restore' ? 'Restoring…' : 'Restore' }}
+        </button>
+        <input
+          ref="picker"
+          hidden
+          type="file"
+          accept=".zip,application/zip"
+          aria-label="Choose a backup"
+          @change="restore"
+        />
+      </div>
+      <p v-if="!db" role="alert">Storage is unavailable. Reload Tabiki.</p>
+      <p v-else class="settings__hint">
+        {{
+          last
+            ? 'Last backup on this device: ' +
+              new Date(last).toLocaleDateString()
+            : 'No backup on this device yet.'
+        }}
+        <strong v-if="backupDue(last)">Save a new backup this week.</strong>
+      </p>
+      <p v-if="error" role="alert">{{ error }}</p>
+      <p role="status">{{ message }}</p>
+    </section>
 
     <section class="settings__section">
       <h2 class="settings__section-title">Appearance</h2>
@@ -135,7 +232,7 @@ const guidedPlanningOptions = [
       <h2 class="settings__section-title">Danger Zone</h2>
       <button
         class="settings__danger-btn"
-        :disabled="wiping"
+        :disabled="wiping || !!busy"
         @click="wipeDatabase"
       >
         {{ wiping ? 'Wiping…' : 'Wipe Database' }}
@@ -222,6 +319,38 @@ const guidedPlanningOptions = [
   color: var(--color-accent-primary);
   font-weight: 600;
   box-shadow: var(--shadow-sm);
+}
+
+.settings__backup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.settings__backup button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-ink-dim);
+  border-radius: var(--radius-stamp);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.settings__backup button:first-child {
+  background: var(--color-ink);
+  color: var(--color-surface);
+}
+
+.settings__backup button:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .settings__danger-btn {

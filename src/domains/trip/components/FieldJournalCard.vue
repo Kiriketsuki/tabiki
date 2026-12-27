@@ -197,6 +197,7 @@ function statusDot(trip: PersistedTrip): string {
     </header>
 
     <div class="field-journal__body">
+      <slot name="reminder" />
       <div
         v-if="props.continents.length > 0"
         class="field-journal__chips"
