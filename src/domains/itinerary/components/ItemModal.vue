@@ -247,7 +247,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
         <div class="px-5 pt-5 pb-3">
           <div class="flex items-start justify-between gap-3">
             <div>
-              <h2 class="text-lg font-semibold text-gray-900">
+              <h2 class="text-lg font-semibold text-gray-900!">
                 {{ item?.name }}
               </h2>
               <span
@@ -258,7 +258,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
               </span>
             </div>
             <button
-              class="flex h-7 w-7 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
+              class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-600 transition-colors"
               aria-label="Close"
               @click="tryClose"
             >
@@ -302,7 +302,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
         <div class="border-t border-gray-100 px-5 py-4 space-y-3">
           <div class="flex items-center justify-between gap-3">
             <div>
-              <h3 class="text-sm font-semibold text-gray-900">
+              <h3 class="text-sm font-semibold text-gray-900!">
                 <FieldIcon name="booking" /> Bookings
               </h3>
               <p class="text-xs text-gray-500">

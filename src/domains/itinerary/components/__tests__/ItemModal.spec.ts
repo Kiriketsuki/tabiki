@@ -147,6 +147,24 @@ describe('ItemModal', () => {
     expect(wrapper.text()).toContain('JPY')
   })
 
+  it('has a 44 px close button with an icon that reaches 3:1 on white', () => {
+    const wrapper = mountModal({ item: makeItem(), mode: 'view' })
+
+    const close = wrapper.find('button[aria-label="Close"]')
+    expect(close.classes()).toEqual(
+      expect.arrayContaining(['h-11', 'w-11', 'text-gray-500']),
+    )
+  })
+
+  // base.css colours headings outside a layer, so only an important utility wins.
+  it('keeps the headings dark on the white card in both themes', () => {
+    const wrapper = mountModal({ item: makeItem(), mode: 'view' })
+
+    for (const heading of wrapper.findAll('h2, h3')) {
+      expect(heading.classes()).toContain('text-gray-900!')
+    }
+  })
+
   // 2. Card dismiss: backdrop click emits 'close'
   it('emits close when backdrop is clicked in card state', async () => {
     const item = makeItem()

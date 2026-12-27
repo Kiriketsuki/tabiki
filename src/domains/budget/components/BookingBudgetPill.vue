@@ -147,8 +147,9 @@ function formatAmount(val: number, currency: string): string {
         </span>
         <button
           type="button"
-          class="ml-3"
+          class="ml-3 flex h-11 w-11 shrink-0 items-center justify-center"
           style="color: var(--color-ink-dim)"
+          aria-label="Close budget details"
           @click="expanded = false"
         >
           <FieldIcon name="close" />

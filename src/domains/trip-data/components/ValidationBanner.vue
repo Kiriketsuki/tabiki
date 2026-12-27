@@ -43,21 +43,25 @@ function severityIcon(severity: ValidationIssue['severity']): string {
 <template>
   <div
     :class="[
-      'rounded-[var(--radius-paper)] p-[var(--space-3)] border transition-colors',
+      'rounded-[var(--radius-paper)] border transition-colors',
       state === 'success' &&
         'bg-[color-mix(in_oklch,var(--color-accent-success)_10%,transparent)] border-[var(--color-accent-success)]',
       state === 'warning' &&
         'bg-[color-mix(in_oklch,var(--color-accent-danger)_8%,transparent)] border-[var(--color-accent-danger)]',
       state === 'error' &&
         'bg-[color-mix(in_oklch,var(--color-accent-danger)_10%,transparent)] border-[var(--color-accent-danger)]',
-      allIssues.length > 0 && 'cursor-pointer',
     ]"
-    :role="allIssues.length > 0 ? 'button' : undefined"
-    :aria-expanded="allIssues.length > 0 ? expanded : undefined"
-    @click="toggle"
   >
     <!-- Summary row -->
-    <div class="flex items-center justify-between gap-2">
+    <!-- The rows stay outside the button: screen readers flatten its content. -->
+    <component
+      :is="allIssues.length > 0 ? 'button' : 'div'"
+      :type="allIssues.length > 0 ? 'button' : undefined"
+      class="flex w-full items-center justify-between gap-2 p-[var(--space-3)] text-left"
+      :class="allIssues.length > 0 && 'cursor-pointer'"
+      :aria-expanded="allIssues.length > 0 ? expanded : undefined"
+      @click="toggle"
+    >
       <div class="flex items-center gap-2">
         <span
           :class="[
@@ -79,12 +83,12 @@ function severityIcon(severity: ValidationIssue['severity']): string {
         <FieldIcon :name="expanded ? 'up' : 'down'" />
         {{ expanded ? 'hide' : 'details' }}
       </span>
-    </div>
+    </component>
 
     <!-- Issue list (expanded) -->
     <ul
       v-if="expanded && allIssues.length > 0"
-      class="mt-[var(--space-2)] flex flex-col gap-[var(--space-1)]"
+      class="flex flex-col gap-[var(--space-1)] px-[var(--space-3)] pb-[var(--space-3)]"
     >
       <li
         v-for="(issue, i) in allIssues"
@@ -101,6 +105,9 @@ function severityIcon(severity: ValidationIssue['severity']): string {
           ]"
         >
           <FieldIcon :name="severityIcon(issue.severity)" />
+          <span class="sr-only">{{
+            issue.severity === 'error' ? 'Error:' : 'Warning:'
+          }}</span>
         </span>
         <span class="flex flex-wrap gap-x-[var(--space-2)]">
           <span
