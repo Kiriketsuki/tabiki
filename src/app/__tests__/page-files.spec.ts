@@ -61,6 +61,20 @@ describe('page files', () => {
     expect(load).toHaveBeenCalledTimes(1)
   })
 
+  it('lets a reload of the person finish, and acts only if the page stays', async () => {
+    vi.useFakeTimers()
+    const router = routerWith(missingFile)
+    const load = await start(router)
+
+    window.dispatchEvent(new Event('beforeunload'))
+    await open(router)
+    await vi.advanceTimersByTimeAsync(2_900)
+    expect(load).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(200)
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+
   it.each([
     ['the server gives no answer', () => Promise.reject(new Error('offline'))],
     [
