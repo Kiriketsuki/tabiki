@@ -226,19 +226,19 @@ export async function applyMergePlan(
       conflict,
       resolution.cherryPick,
     )
+    const originalExisting = plan.existing.items.filter(
+      (item) => item.day_id === existingDay.id,
+    )
     return [
       {
         day: existingDay,
         write: 'keep',
-        items: [
-          ...existingItems.map((item, index) => ({
-            ...item,
-            sort_order: index,
-          })),
-          ...incomingItems.map((item, index) =>
-            mapItem(item, existingDay.id, existingItems.length + index),
-          ),
-        ],
+        items: orderCherryPicked(
+          existingDay,
+          originalExisting,
+          existingItems,
+          incomingItems,
+        ),
       },
     ]
   })
@@ -324,4 +324,53 @@ function pickItems(
   }
 
   return { existingItems, incomingItems }
+}
+
+/**
+ * Places the chosen stops in order. A file stop that replaces a dropped own
+ * stop with the same ID takes that stop's place. Other kept own stops stay in
+ * their own order, and any remaining file stops follow in file order.
+ */
+function orderCherryPicked(
+  existingDay: PersistedDay,
+  originalExisting: readonly PersistedItem[],
+  existingItems: readonly PersistedItem[],
+  incomingItems: readonly Item[],
+): PersistedItem[] {
+  const existingById = new Map(existingItems.map((item) => [item.id, item]))
+  const incomingById = new Map(incomingItems.map((item) => [item.id, item]))
+  const placed = new Set<string>()
+  const ordered: PersistedItem[] = []
+
+  const sortedOriginal = [...originalExisting].sort(
+    (a, b) => a.sort_order - b.sort_order,
+  )
+  for (const item of sortedOriginal) {
+    const kept = existingById.get(item.id)
+    if (kept) {
+      ordered.push(kept)
+      placed.add(item.id)
+      continue
+    }
+    const replacement = incomingById.get(item.id)
+    if (replacement) {
+      ordered.push(mapItem(replacement, existingDay.id, 0))
+      placed.add(item.id)
+    }
+  }
+
+  for (const item of existingItems) {
+    if (!placed.has(item.id)) {
+      ordered.push(item)
+      placed.add(item.id)
+    }
+  }
+
+  for (const item of incomingItems) {
+    if (!placed.has(item.id)) {
+      ordered.push(mapItem(item, existingDay.id, 0))
+    }
+  }
+
+  return ordered.map((item, index) => ({ ...item, sort_order: index }))
 }

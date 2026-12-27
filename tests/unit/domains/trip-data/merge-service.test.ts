@@ -776,6 +776,73 @@ describe('applyMergePlan', () => {
     expect(itemInserts[0].params[9]).toBe(1)
   })
 
+  it('cherry-pick replacement — keeps the original sort_order when an incoming stop replaces a dropped stop with the same ID', async () => {
+    const existingDay = makePersistedDay({
+      id: 'japan-2026/2026-04-01-abc',
+      date: '2026-04-01',
+    })
+    const first = makePersistedItem({
+      id: 'stop-1',
+      day_id: existingDay.id,
+      name: 'Old first',
+      sort_order: 0,
+    })
+    const second = makePersistedItem({
+      id: 'stop-2',
+      day_id: existingDay.id,
+      name: 'Second',
+      sort_order: 1,
+    })
+    const third = makePersistedItem({
+      id: 'stop-3',
+      day_id: existingDay.id,
+      name: 'Third',
+      sort_order: 2,
+    })
+    const incomingFirst = makeItem({ id: 'stop-1', name: 'New first' })
+
+    const plan = makePlan({
+      existing: makeFullTrip({
+        days: [existingDay],
+        items: [first, second, third],
+      }),
+      conflictingDays: [
+        {
+          date: '2026-04-01',
+          existingDay,
+          incomingDay: makeDay({ date: '2026-04-01', items: [incomingFirst] }),
+          existingItems: [second, third],
+          incomingItems: [incomingFirst],
+        },
+      ],
+    })
+    const resolutions = new Map<string, DayResolution>([
+      ['2026-04-01', { cherryPick: ['stop-1', 'stop-2', 'stop-3'] }],
+    ])
+    const db = makeMockAdapter()
+
+    await applyMergePlan(plan, resolutions, db)
+
+    const [statements] = (db.executeBatch as ReturnType<typeof vi.fn>).mock
+      .calls[0] as [Array<{ sql: string; params: unknown[] }>]
+    const itemUpdates = statements.filter((s) =>
+      s.sql.startsWith('UPDATE items SET'),
+    )
+    const orderById = new Map(
+      itemUpdates.map((s) => {
+        const orderColumn = /SET (.*) WHERE/
+          .exec(s.sql)![1]
+          .split(', ')
+          .indexOf('sort_order = ?')
+        return [s.params.at(-1), s.params[orderColumn]]
+      }),
+    )
+
+    expect(orderById.get('stop-1')).toBe(0)
+    expect(orderById.get('stop-2')).toBe(1)
+    expect(orderById.get('stop-3')).toBe(2)
+  })
+
   it('cherry-pick collision — same ID in both existing and incoming throws descriptive error', async () => {
     const existingDay = makePersistedDay({
       id: 'japan-2026/2026-04-01-abc',
