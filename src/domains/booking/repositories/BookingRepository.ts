@@ -1,3 +1,8 @@
+import {
+  buildInsert,
+  buildUpdate,
+} from '@/domains/trip-data/builders/statement-builder'
+import { linkStatements } from './BookingItemLinkRepository'
 import { BaseRepository } from '@/shared/db/BaseRepository'
 import type { SqliteAdapterRow } from '@/shared/db/SqliteAdapter'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
@@ -29,6 +34,46 @@ export class BookingRepository extends BaseRepository<PersistedBooking> {
       ...entity,
       updated_at: now,
     })
+  }
+
+  async saveWithLinks(
+    booking: PersistedBooking,
+    itemIds: readonly string[] | undefined,
+    previous?: PersistedBooking,
+  ) {
+    const row = this.toRow(booking)
+    const write = previous ? buildUpdate : buildInsert
+    await this.db.executeBatch(
+      [
+        write(this.tableName, row),
+        ...(itemIds === undefined ? [] : linkStatements(booking.id, itemIds)),
+      ],
+      async (reader) => {
+        if (previous) {
+          const [current] = await reader.execute(
+            'SELECT * FROM bookings WHERE id = ?',
+            [booking.id],
+          )
+          if (
+            !current ||
+            JSON.stringify(this.fromRow(current)) !==
+              JSON.stringify(previous) ||
+            booking.trip_id !== previous.trip_id
+          ) {
+            throw new Error('This booking changed. Open it again.')
+          }
+        }
+        if (itemIds?.length) {
+          const [count] = await reader.execute(
+            `SELECT COUNT(*) AS n FROM items JOIN days ON days.id=items.day_id WHERE days.trip_id=? AND items.id IN (${itemIds.map(() => '?').join(',')})`,
+            [booking.trip_id, ...itemIds],
+          )
+          if (count?.['n'] !== itemIds.length)
+            throw new Error('The stops changed. Open this booking again.')
+        }
+      },
+    )
+    return this.fromRow(row)
   }
 
   async findByTripId(tripId: string): Promise<PersistedBooking[]> {
