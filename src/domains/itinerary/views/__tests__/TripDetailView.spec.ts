@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { useRoute } from 'vue-router'
 import { createPinia, setActivePinia } from 'pinia'
@@ -319,6 +319,43 @@ describe('TripDetailView', () => {
       expect(loadTripSpy).toHaveBeenCalledOnce()
       const [, resolver] = loadTripSpy.mock.calls[0]
       await expect(resolver()).rejects.toThrow('Database not available')
+    })
+  })
+
+  describe('the mark for today', () => {
+    afterEach(() => vi.useRealTimers())
+
+    it('marks the right day at 07:00 in Singapore', async () => {
+      vi.useFakeTimers({
+        now: new Date('2026-06-01T23:00:00Z'),
+        toFake: ['Date'],
+      })
+      mockContext.isLoaded = true
+      mockContext.trip = { name: 'Singapore Trip' }
+      mockContext.days = [
+        makeDay({ cities: ['Singapore'] }),
+        makeDay({
+          id: 'day-2',
+          date: '2026-06-02',
+          day_number: 2,
+          cities: ['Singapore'],
+        }),
+      ]
+      mockContext.destinations = [
+        {
+          id: 'dest-1',
+          trip_id: 'trip-1',
+          name: 'Singapore',
+          lat: 1.3521,
+          lng: 103.8198,
+          sort_order: 0,
+        },
+      ]
+      const wrapper = mountView('singapore-trip')
+      await flushPromises()
+
+      const plan = wrapper.findComponent({ name: 'SheetPlanTab' })
+      expect(plan.props('todayId')).toBe('day-2')
     })
   })
 
