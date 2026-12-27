@@ -69,13 +69,29 @@ export class ExchangeRateCacheRepository extends BaseRepository<PersistedExchang
   }
 
   async upsert(entity: PersistedExchangeRateCache): Promise<void> {
+    const { sql, params } = this.#upsertStatement(entity)
+    await this.db.execute(sql, params)
+  }
+
+  /** Saves all rates or none of them. */
+  async saveAll(
+    entities: readonly PersistedExchangeRateCache[],
+  ): Promise<void> {
+    await this.db.executeBatch(
+      entities.map((entity) => this.#upsertStatement(entity)),
+    )
+  }
+
+  #upsertStatement(entity: PersistedExchangeRateCache): {
+    sql: string
+    params: unknown[]
+  } {
     const row = this.toRow(entity)
     const columns = Object.keys(row)
     const placeholders = columns.map(() => '?').join(', ')
-    const values = columns.map((col) => row[col])
-    await this.db.execute(
-      `INSERT OR REPLACE INTO ${this.tableName} (${columns.join(', ')}) VALUES (${placeholders})`,
-      values,
-    )
+    return {
+      sql: `INSERT OR REPLACE INTO ${this.tableName} (${columns.join(', ')}) VALUES (${placeholders})`,
+      params: columns.map((column) => row[column]),
+    }
   }
 }

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import { CurrencyService } from '../services/CurrencyService'
 import type { ExchangeRateCacheRepository } from '../repositories/ExchangeRateCacheRepository'
 import type { PersistedExchangeRateCache } from '../models/persisted'
@@ -82,87 +82,181 @@ describe('CurrencyService', () => {
     })
   })
 
+  describe('convert() through the euro', () => {
+    // One euro in each currency, as the service sends it.
+    const TABLE: Record<string, number> = { SGD: 1.4, JPY: 175 }
+    const makeTable = (dates: Record<string, string> = {}) => {
+      const repo = makeRepo()
+      repo.findByPair = vi.fn((base: string, target: string) =>
+        Promise.resolve(
+          base === 'EUR' && TABLE[target]
+            ? makeRate(
+                base,
+                target,
+                TABLE[target],
+                dates[target] ?? freshDate(),
+              )
+            : null,
+        ),
+      )
+      return new CurrencyService(repo)
+    }
+
+    it.each([
+      [240, 'EUR', 'SGD', 336],
+      [50_000, 'JPY', 'SGD', 400],
+      [400, 'SGD', 'JPY', 50_000],
+      [336, 'SGD', 'EUR', 240],
+      [50_000, ' jpy ', 'SGD', 400],
+    ])('converts %d %s into %s', async (amount, from, to, expected) => {
+      const result = await makeTable().convert(amount, from, to)
+
+      expect(result.value).toBeCloseTo(expected, 6)
+      expect(result.missing).toBe(false)
+    })
+
+    it('has no rate for an unknown currency', async () => {
+      const result = await makeTable().convert(10, 'XXX', 'SGD')
+
+      expect(result.missing).toBe(true)
+    })
+
+    it('takes the age of the oldest rate that it uses', async () => {
+      const old = staleDate()
+      const result = await makeTable({ JPY: old }).convert(1, 'JPY', 'SGD')
+
+      expect(result.fetchedAt).toBe(old)
+      expect(result.stale).toBe(true)
+    })
+  })
+
+  describe('needsRefresh()', () => {
+    const HOUR = 60 * 60 * 1000
+    it.each<[string, number[], boolean]>([
+      ['no saved rates', [], true],
+      ['rates from one hour ago', [1], false],
+      ['rates from 25 hours ago', [25], true],
+      ['one old rate next to new ones', [1, 900], false],
+      ['a time in the future', [-48], true],
+    ])('with %s', async (_name, ages, expected) => {
+      const repo = makeRepo()
+      repo.findAllForBase = vi
+        .fn()
+        .mockResolvedValue(
+          ages.map((age) =>
+            makeRate(
+              'EUR',
+              'SGD',
+              1.4,
+              new Date(Date.now() - age * HOUR).toISOString(),
+            ),
+          ),
+        )
+
+      expect(await new CurrencyService(repo).needsRefresh()).toBe(expected)
+    })
+  })
+
   describe('refreshRates()', () => {
-    it('parses a valid Frankfurter response and calls upsert for each rate', async () => {
+    const answer = (body: unknown, ok = true) =>
+      vi.fn<typeof fetch>().mockResolvedValue({
+        ok,
+        json: () => Promise.resolve(body),
+      } as Response)
+    const rate = (quote: unknown, value: unknown, base = 'EUR') => ({
+      date: '2026-12-24',
+      base,
+      quote,
+      rate: value,
+    })
+    const setUp = (request: typeof fetch) => {
       const repo = makeRepo()
-      const svc = new CurrencyService(repo)
+      const saveAll = vi.fn().mockResolvedValue(undefined)
+      repo.saveAll = saveAll
+      return { service: new CurrencyService(repo, request), saveAll }
+    }
 
-      const mockFetch = vi.fn().mockResolvedValue({
-        ok: true,
-        json: vi.fn().mockResolvedValue({
-          base: 'SGD',
-          rates: { USD: 0.74, JPY: 110.5, EUR: 0.68 },
-        }),
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    it('saves the whole table in one step', async () => {
+      const { service, saveAll } = setUp(
+        answer([rate('JPY', 173.23), rate('SGD', 1.3898)]),
+      )
+
+      expect(await service.refreshRates()).toBe(true)
+
+      expect(saveAll).toHaveBeenCalledOnce()
+      expect(saveAll.mock.calls[0][0]).toMatchObject([
+        { base_currency: 'EUR', target_currency: 'JPY', rate: 173.23 },
+        { base_currency: 'EUR', target_currency: 'SGD', rate: 1.3898 },
+      ])
+    })
+
+    it('tells the service nothing about the trip', async () => {
+      const request = answer([rate('SGD', 1.4)])
+      await setUp(request).service.refreshRates()
+
+      const [url, options] = request.mock.calls[0]
+      expect(url).toBe('https://api.frankfurter.dev/v2/rates?base=EUR')
+      expect(options).toMatchObject({
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
       })
-      vi.stubGlobal('fetch', mockFetch)
-
-      await svc.refreshRates('SGD')
-
-      // eslint-disable-next-line @typescript-eslint/unbound-method
-      expect(vi.mocked(repo.upsert)).toHaveBeenCalledTimes(3)
-      const calls = (repo.upsert as ReturnType<typeof vi.fn>).mock.calls
-      const targets = calls.map(
-        (c: unknown[]) => (c[0] as PersistedExchangeRateCache).target_currency,
-      )
-      expect(targets).toContain('USD')
-      expect(targets).toContain('JPY')
-      expect(targets).toContain('EUR')
-
-      vi.unstubAllGlobals()
+      expect(options?.body).toBeUndefined()
     })
 
-    it('silently ignores network failures', async () => {
-      const repo = makeRepo()
-      const svc = new CurrencyService(repo)
-
-      vi.stubGlobal(
-        'fetch',
-        vi.fn().mockRejectedValue(new Error('network error')),
+    it('leaves out each entry that is not a usable rate', async () => {
+      const { service, saveAll } = setUp(
+        answer([
+          rate('SGD', 1.4),
+          rate('USDC', 1.07),
+          rate('EUR', 1),
+          rate('JPY', 0),
+          rate('KRW', '1429'),
+          rate('GBP', 0.83, 'USD'),
+          null,
+        ]),
       )
+      await service.refreshRates()
 
-      await expect(svc.refreshRates('SGD')).resolves.toBeUndefined()
-      // eslint-disable-next-line @typescript-eslint/unbound-method
-      expect(vi.mocked(repo.upsert)).not.toHaveBeenCalled()
-
-      vi.unstubAllGlobals()
+      expect(saveAll.mock.calls[0][0]).toMatchObject([
+        { target_currency: 'SGD' },
+      ])
     })
 
-    it('silently ignores invalid response shapes (missing rates)', async () => {
-      const repo = makeRepo()
-      const svc = new CurrencyService(repo)
+    // Each test needs its own mock, because `restoreAllMocks` clears it.
+    it.each<[string, () => typeof fetch]>([
+      ['a network failure', () => vi.fn().mockRejectedValue(new Error('off'))],
+      ['an error answer', () => answer([rate('SGD', 1.4)], false)],
+      ['another shape', () => answer({ base: 'EUR', rates: { SGD: 1.4 } })],
+      ['an empty table', () => answer([])],
+    ])('keeps the saved rates after %s', async (_name, makeRequest) => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      const request = makeRequest()
+      const { service, saveAll } = setUp(request)
 
-      vi.stubGlobal(
-        'fetch',
-        vi.fn().mockResolvedValue({
-          ok: true,
-          json: vi.fn().mockResolvedValue({ base: 'SGD' }),
-        }),
-      )
-
-      await expect(svc.refreshRates('SGD')).resolves.toBeUndefined()
-      // eslint-disable-next-line @typescript-eslint/unbound-method
-      expect(vi.mocked(repo.upsert)).not.toHaveBeenCalled()
-
-      vi.unstubAllGlobals()
+      expect(await service.refreshRates()).toBe(false)
+      expect(request).toHaveBeenCalledOnce()
+      expect(saveAll).not.toHaveBeenCalled()
     })
 
-    it('silently ignores non-object response shapes', async () => {
-      const repo = makeRepo()
-      const svc = new CurrencyService(repo)
+    it('asks for nothing without a signal', async () => {
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      const request = answer([rate('SGD', 1.4)])
 
-      vi.stubGlobal(
-        'fetch',
-        vi.fn().mockResolvedValue({
-          ok: true,
-          json: vi.fn().mockResolvedValue('invalid'),
-        }),
-      )
+      expect(await setUp(request).service.refreshRates()).toBe(false)
+      expect(request).not.toHaveBeenCalled()
+    })
 
-      await expect(svc.refreshRates('SGD')).resolves.toBeUndefined()
-      // eslint-disable-next-line @typescript-eslint/unbound-method
-      expect(vi.mocked(repo.upsert)).not.toHaveBeenCalled()
+    it('sends one request when two screens ask at once', async () => {
+      const request = answer([rate('SGD', 1.4)])
+      const { service } = setUp(request)
 
-      vi.unstubAllGlobals()
+      await Promise.all([service.refreshRates(), service.refreshRates()])
+
+      expect(request).toHaveBeenCalledOnce()
     })
   })
 

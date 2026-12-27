@@ -1,4 +1,4 @@
-import { saveError } from '@/shared/db/storage-full'
+import { saveError, storageAdvice } from '@/shared/db/storage-full'
 import { ref, hasInjectionContext, inject } from 'vue'
 import type { Ref } from 'vue'
 import { defineStore } from 'pinia'
@@ -13,6 +13,7 @@ import type {
 } from '@/domains/budget/models/persisted'
 import type { BudgetCategory } from '@/domains/budget/models/budget-types'
 import { BudgetService } from '@/domains/budget/services/BudgetService'
+import { logger } from '@/shared/logger'
 
 export interface BudgetStoreApi {
   readonly plan: Ref<PersistedBudgetPlan | null>
@@ -30,7 +31,7 @@ export interface BudgetStoreApi {
   ): Promise<void>
   setBookingOverride(input: BookingBudgetOverrideInput): Promise<void>
   deletePlan(planId: string): Promise<void>
-  refreshRates(baseCurrency: string): Promise<void>
+  updateRates(tripId: string): Promise<void>
 }
 
 export interface BudgetStoreDependencies {
@@ -59,22 +60,30 @@ export function createBudgetStore(
     return _service
   }
 
+  /** The last trip that a person opened. A slow answer for another one is late. */
+  let openTripId: string | null = null
+
   async function loadForTrip(tripId: string): Promise<void> {
+    openTripId = tripId
     loading.value = true
     error.value = null
     try {
       const svc = resolveService()
       const loadedPlan = await svc.getPlanForTrip(tripId)
-      plan.value = loadedPlan
-      categories.value = loadedPlan
+      const loadedCategories = loadedPlan
         ? await svc.getCategoriesForPlan(loadedPlan.id)
         : []
-      summary.value = await svc.computeSummary(tripId)
+      const loadedSummary = await svc.computeSummary(tripId)
+      if (openTripId !== tripId) return
+      plan.value = loadedPlan
+      categories.value = loadedCategories
+      summary.value = loadedSummary
     } catch (reason) {
+      if (openTripId !== tripId) return
       error.value =
         reason instanceof Error ? reason.message : 'Failed to load budget'
     } finally {
-      loading.value = false
+      if (openTripId === tripId) loading.value = false
     }
   }
 
@@ -157,20 +166,22 @@ export function createBudgetStore(
     }
   }
 
-  async function refreshRates(baseCurrency: string): Promise<void> {
-    loading.value = true
-    error.value = null
+  /** Works in the background. A failure leaves the budget as it is. */
+  async function updateRates(tripId: string): Promise<void> {
     try {
       const svc = resolveService()
-      await svc.currency.refreshRates(baseCurrency)
-      if (plan.value) {
-        summary.value = await svc.computeSummary(plan.value.trip_id)
-      }
+      if (!(await svc.updateRates(tripId))) return
+      // The new rates are for all trips, and the person can have opened another.
+      const current = plan.value?.trip_id
+      if (!current) return
+      const updated = await svc.computeSummary(current)
+      if (plan.value?.trip_id === current) summary.value = updated
     } catch (reason) {
-      error.value = saveError(reason, 'Failed to refresh rates')
-      throw reason
-    } finally {
-      loading.value = false
+      // The app shows its own message for a full phone. Any other failure needs
+      // none, because the budget says how old its rates are.
+      if (!storageAdvice(reason)) {
+        logger.error('The app did not update the exchange rates.', reason)
+      }
     }
   }
 
@@ -185,7 +196,7 @@ export function createBudgetStore(
     updateAllocation,
     setBookingOverride,
     deletePlan,
-    refreshRates,
+    updateRates,
   }
 }
 
