@@ -36,10 +36,12 @@ async function openApp(): Promise<Page> {
   return page
 }
 
-/** Playwright still offers the old page for a moment after the app stopped. */
+/** Playwright still offers the old page for some seconds after the app stopped. */
 async function stopApp(): Promise<void> {
   adb('am', 'force-stop', APP)
-  await expect.poll(() => phone.webViews().length).toBe(0)
+  await expect
+    .poll(() => phone.webViews().length, { timeout: START_LIMIT })
+    .toBe(0)
 }
 
 const picture = (name: string) =>
