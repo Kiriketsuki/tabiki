@@ -59,7 +59,7 @@ export class CurrencyService {
     let data: unknown
     try {
       const response = await fetch(
-        `https://api.frankfurter.app/latest?from=${encodeURIComponent(base)}`,
+        `https://api.frankfurter.dev/v1/latest?base=${encodeURIComponent(base)}`,
       )
       if (!response.ok) return
       data = await response.json()
