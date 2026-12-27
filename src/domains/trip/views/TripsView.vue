@@ -164,6 +164,11 @@ const pins = computed(() =>
   ),
 )
 
+/** The first trip gets its pin on this map, so it stands here before that trip. */
+const isEmpty = computed(
+  () => !loading.value && !error.value && !trips.value.length,
+)
+
 function pinClass(status: PersistedTrip['status']): string {
   if (status === 'active') return 'trips-pin--upcoming'
   if (status === 'completed') return 'trips-pin--past'
@@ -205,6 +210,11 @@ function fitPins() {
 
 watch(pins, fitPins)
 
+/** Without a trip, the map shows as much of the world as fits in the frame. */
+function showWorld() {
+  map.value?.jumpTo({ center: [15, 20], zoom: 0 })
+}
+
 async function onMapReady(instance: MapLibreMap) {
   map.value = instance
   instance.on('move', () => triggerRef(map))
@@ -212,7 +222,8 @@ async function onMapReady(instance: MapLibreMap) {
   void instance.once('remove', () => {
     if (map.value === instance) map.value = undefined
   })
-  fitPins()
+  if (isEmpty.value) showWorld()
+  else fitPins()
 
   // Keep MapLibre's live links and scale, including changes of source or zoom.
   const frame = instance.getContainer()
@@ -229,8 +240,11 @@ async function onMapReady(instance: MapLibreMap) {
 <template>
   <PaperSheet
     class="trips-view"
-    :class="{ 'trips-view--short': pins.length && trips.length <= 2 }"
-    :split="pins.length > 0"
+    :class="{
+      'trips-view--short': isEmpty || (pins.length && trips.length <= 2),
+      'trips-view--empty': isEmpty,
+    }"
+    :split="isEmpty || pins.length > 0"
   >
     <PaperTitle
       title="Your trips"
@@ -272,15 +286,16 @@ async function onMapReady(instance: MapLibreMap) {
       error
     }}</PaperMessage>
     <template v-else>
-      <PaperMap v-if="pins.length">
+      <PaperMap v-if="isEmpty || pins.length">
         <div class="trips-view__canvas">
           <MapCanvas
-            aria-label="World map of your trips"
+            :aria-label="isEmpty ? 'World map' : 'World map of your trips'"
             @ready="onMapReady"
             @error="mapError = $event"
             @paper="mapError = ''"
           />
           <ul
+            v-if="pins.length"
             ref="pinList"
             class="trips-view__pins"
             aria-label="Trips on the map"
@@ -364,6 +379,11 @@ async function onMapReady(instance: MapLibreMap) {
 
 .trips-view--short :deep(.paper-map > div) {
   flex: 1 0 auto;
+}
+
+/* Both actions stay in sight, so the map gives way on a small phone. */
+.trips-view--empty {
+  --paper-map-height: var(--paper-row);
 }
 
 .trips-view > .paper-title,

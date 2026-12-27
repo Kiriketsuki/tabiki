@@ -4,6 +4,37 @@ import { test, expect, SEED } from './fixtures'
 test.describe('Empty Trips', () => {
   test.use({ viewport: { width: 320, height: 568 }, hasTouch: true })
 
+  for (const online of [true, false]) {
+    test(`the framed world map stands above the first actions ${online ? 'with' : 'without'} a signal`, async ({
+      emptyPage: page,
+    }) => {
+      if (!online) {
+        await page.addInitScript(() =>
+          Object.defineProperty(navigator, 'onLine', { get: () => false }),
+        )
+      }
+      await page.goto('/')
+      const map = page.getByRole('figure')
+      const index = page.getByRole('region', { name: 'Your trips' })
+      await expect(map).toBeInViewport({ ratio: 1 })
+      await expect(
+        page.getByRole('list', { name: 'Trips on the map' }),
+      ).toHaveCount(0)
+
+      const frame = await map.boundingBox()
+      const message = await index.getByText('No trips yet.').boundingBox()
+      expect(message?.y).toBeGreaterThanOrEqual(
+        (frame?.y ?? 0) + (frame?.height ?? 0),
+      )
+      await expect(
+        index.getByRole('button', { name: 'New trip', exact: true }),
+      ).toBeInViewport({ ratio: 1 })
+      await expect(
+        index.getByRole('link', { name: 'Import', exact: true }),
+      ).toBeInViewport({ ratio: 1 })
+    })
+  }
+
   test('the first actions fit at double text size and lead to the form and import', async ({
     emptyPage: page,
   }) => {

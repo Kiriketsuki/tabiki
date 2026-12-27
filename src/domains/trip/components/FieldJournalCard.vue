@@ -102,7 +102,7 @@ defineExpose({ reveal })
 
 <template>
   <section class="field-journal" aria-label="Your trips">
-    <slot name="reminder" />
+    <slot v-if="rows.length" name="reminder" />
     <PaperButton
       v-if="hasFilters || showYears"
       class="field-journal__toggle"
@@ -155,7 +155,23 @@ defineExpose({ reveal })
         @reveal="emit('reveal', $event)"
       />
     </div>
-    <ul class="field-journal__list paper-index">
+    <div v-if="!rows.length" class="field-journal__start">
+      <PaperMessage kind="empty">No trips yet.</PaperMessage>
+      <div v-if="actions" class="field-journal__actions">
+        <PaperButton
+          kind="primary"
+          aria-haspopup="dialog"
+          @click="actions.newTrip"
+        >
+          New trip
+        </PaperButton>
+        <RouterLink class="paper-button" :to="actions.importPage"
+          >Import</RouterLink
+        >
+      </div>
+      <slot name="reminder" />
+    </div>
+    <ul v-else class="field-journal__list paper-index">
       <li
         v-for="row in filtered"
         :key="row.trip.id"
@@ -183,25 +199,7 @@ defineExpose({ reveal })
         />
       </li>
       <li v-if="!filtered.length">
-        <PaperMessage kind="empty">
-          <template #default>{{
-            rows.length ? 'No trips match these filters.' : 'No trips yet.'
-          }}</template>
-          <template v-if="!rows.length && actions" #action>
-            <div class="field-journal__actions">
-              <PaperButton
-                kind="primary"
-                aria-haspopup="dialog"
-                @click="actions.newTrip"
-              >
-                New trip
-              </PaperButton>
-              <RouterLink class="paper-button" :to="actions.importPage"
-                >Import</RouterLink
-              >
-            </div>
-          </template>
-        </PaperMessage>
+        <PaperMessage kind="empty">No trips match these filters.</PaperMessage>
       </li>
     </ul>
   </section>
@@ -218,6 +216,15 @@ defineExpose({ reveal })
 .field-journal__toggle {
   justify-self: start;
   max-width: 100%;
+}
+
+.field-journal__start {
+  display: grid;
+  gap: var(--paper-gap);
+}
+
+.field-journal__actions > * {
+  flex: 1 0 calc(50% - var(--paper-gap));
 }
 
 .field-journal__actions,
