@@ -55,7 +55,7 @@ function toggle(itemId: string): void {
       <label class="inline-flex items-center gap-2 text-sm text-ink">
         <input
           type="checkbox"
-          class="h-4 w-4 rounded border-ink-dim"
+          class="h-4 w-4 rounded border-edge"
           :checked="modelValue.includes(item.id)"
           @change="toggle(item.id)"
         />

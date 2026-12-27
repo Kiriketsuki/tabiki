@@ -136,7 +136,7 @@ const firefoxPrivateBrowsingNote =
   gap: 0.5rem;
   padding: 0.625rem 0.875rem;
   background-color: var(--color-bg);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-paper);
   font-size: 0.875rem;
 }

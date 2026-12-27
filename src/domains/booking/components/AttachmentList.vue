@@ -91,14 +91,14 @@ function openAttachment(attachment: PersistedBookingAttachment): void {
       <div class="flex gap-2">
         <button
           type="button"
-          class="rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink"
+          class="rounded-lg border border-edge px-3 py-2 text-sm text-ink"
           @click="openAttachment(attachment)"
         >
           Open
         </button>
         <button
           type="button"
-          class="rounded-lg border border-ink-dim px-3 py-2 text-sm text-accent-danger"
+          class="rounded-lg border border-edge px-3 py-2 text-sm text-accent-danger"
           @click="emit('delete', attachment.id)"
         >
           <FieldIcon name="delete" /> Delete

@@ -334,6 +334,7 @@ onUnmounted(() => {
 }
 
 .pill--future {
+  border: 1px solid var(--color-edge);
   background: var(--color-border);
   color: var(--color-ink-dim);
   cursor: pointer;
@@ -386,7 +387,7 @@ onUnmounted(() => {
 .nav-btn--back {
   background: transparent;
   color: var(--color-ink-dim);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-edge);
 }
 
 .nav-btn--back:hover {
@@ -535,7 +536,7 @@ onUnmounted(() => {
   width: 100%;
   padding: var(--space-2);
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-stamp);
   font-family: var(--font-body);
   font-size: var(--text-xs);

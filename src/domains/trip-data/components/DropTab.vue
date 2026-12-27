@@ -155,7 +155,7 @@ function readFileEntry(entry: FileSystemFileEntry): Promise<string> {
     :style="{
       borderColor: isDragOver
         ? 'var(--color-accent-primary)'
-        : 'var(--color-border)',
+        : 'var(--color-edge)',
       background: isDragOver
         ? 'oklch(from var(--color-accent-primary) l c h / 0.05)'
         : 'var(--color-surface)',

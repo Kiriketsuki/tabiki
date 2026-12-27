@@ -193,7 +193,7 @@ async function onApplyMerge(
         style="
           padding: var(--space-2) var(--space-4);
           border-radius: var(--radius-stamp);
-          border: 1px solid var(--color-border);
+          border: 1px solid var(--color-edge);
           font-family: var(--font-body);
           font-size: var(--text-sm);
           color: var(--color-ink-dim);

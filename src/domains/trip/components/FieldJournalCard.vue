@@ -399,7 +399,7 @@ function statusDot(trip: PersistedTrip): string {
   padding: 4px 8px;
   background: transparent;
   color: var(--color-ink-dim);
-  border: 1px solid var(--color-rule);
+  border: 1px solid var(--color-edge);
   border-radius: 2px;
   cursor: pointer;
   transition:
