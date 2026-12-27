@@ -44,8 +44,6 @@ export default [
             'scripts/*.mjs',
             'public/boot.js',
           ],
-          // The scripts are small and few, so more than eight of them cost no time.
-          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 16,
         },
         tsconfigRootDir: import.meta.dirname,
       },

@@ -1,7 +1,11 @@
 import { ref } from 'vue'
 
+export type DayExpansion = ReturnType<typeof useDayExpansion>
+
 export function useDayExpansion() {
   const expandedIds = ref<Set<string>>(new Set())
+  /** The plan opens a day by itself only once, so a closed day stays closed. */
+  const openedByPlan = ref<string | null>(null)
 
   function toggle(dayId: string): void {
     const next = new Set(expandedIds.value)
@@ -39,6 +43,7 @@ export function useDayExpansion() {
 
   return {
     expandedIds,
+    openedByPlan,
     toggle,
     expand,
     collapse,

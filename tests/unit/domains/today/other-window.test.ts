@@ -116,3 +116,36 @@ describe('another window changes the stop of an open sheet', () => {
     expect(document.querySelector('[role="dialog"]')).not.toBeNull()
   })
 })
+
+it('keeps the sheet that opens while a change is still in work', async () => {
+  const dialog = () => document.querySelector('[role="dialog"]')
+  const lunch = [...document.querySelectorAll<HTMLElement>('.today-row')].find(
+    (row) => row.textContent?.includes('Lunch in Alfama'),
+  )
+  lunch!.click()
+  await flushPromises()
+
+  // The plan on the page is new, and the last read of the save still waits.
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  const execute = phone.db.execute.bind(phone.db)
+  let hasPlan = false
+  vi.spyOn(phone.db, 'execute').mockImplementation(async (query, params) => {
+    if (query.includes('FROM items')) hasPlan = true
+    if (hasPlan && query.includes('FROM plan_snapshots')) await held
+    return execute(query, params)
+  })
+  document.querySelector<HTMLElement>('[role="switch"]')!.click()
+  await vi.waitFor(() => expect(lunch!.textContent).toContain('Fixed'))
+  const later = [...dialog()!.querySelectorAll('button')].find(
+    (button) => button.textContent?.trim() === 'Later',
+  )
+  later!.click()
+  await flushPromises()
+  expect(dialog()!.textContent).toContain('Cancel')
+
+  release()
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(dialog()).not.toBeNull()
+  expect(dialog()!.textContent).toContain('Cancel')
+})

@@ -2,286 +2,100 @@
 import { computed } from 'vue'
 import type { PersistedItem } from '../models/persisted'
 
-interface DayInkStripProps {
-  items: ReadonlyArray<PersistedItem>
-  dayStart?: number // hour 0-24
-  dayEnd?: number
-  pxPerHour?: number
-  now?: Date | string | null
-  selectedItemId?: string | null
-  dayLabel?: string
-}
-
-const props = withDefaults(defineProps<DayInkStripProps>(), {
-  dayStart: 6,
-  dayEnd: 22,
-  pxPerHour: 44,
-  now: null,
-  selectedItemId: null,
-  dayLabel: '',
-})
-
-const emit = defineEmits<{
-  (e: 'selectItem', id: string): void
-}>()
-
-const STRIP_X = 28
-const RIGHT_PAD = 12
-const TOP_PAD = 16
-const BOTTOM_PAD = 24
-
-const spanHours = computed(() => Math.max(1, props.dayEnd - props.dayStart))
-
-const heightPx = computed(
-  () => spanHours.value * props.pxPerHour + TOP_PAD + BOTTOM_PAD,
+const props = withDefaults(
+  defineProps<{
+    items: ReadonlyArray<PersistedItem>
+    dayLabel?: string
+  }>(),
+  { dayLabel: '' },
 )
 
-const hourTicks = computed(() => {
-  const ticks: Array<{ y: number; label: string }> = []
-  for (let h = props.dayStart; h <= props.dayEnd; h += 1) {
-    const y = TOP_PAD + (h - props.dayStart) * props.pxPerHour
-    const hour = String(h).padStart(2, '0')
-    ticks.push({ y, label: `${hour}:00` })
-  }
-  return ticks
-})
+/** All days share these hours, so a person can compare one day with another. */
+const FIRST_HOUR = 6
+const LAST_HOUR = 24
+const HOURS = [6, 9, 12, 15, 18, 21]
+/** A stop without an end still needs a mark that a person sees. */
+const SHORTEST_HOURS = 0.25
 
-const parseTime = (hhmm?: string): number | null => {
-  if (!hhmm) return null
-  const match = /^([0-9]{1,2}):([0-9]{2})$/.exec(hhmm)
-  if (!match) return null
-  const hours = Number(match[1])
-  const minutes = Number(match[2])
-  if (Number.isNaN(hours) || Number.isNaN(minutes)) return null
-  return hours + minutes / 60
+const share = (hour: number) =>
+  ((hour - FIRST_HOUR) / (LAST_HOUR - FIRST_HOUR)) * 100
+const inDay = (hour: number) => Math.min(LAST_HOUR, Math.max(FIRST_HOUR, hour))
+
+function hourOf(time?: string): number | null {
+  const [, hours, minutes] = /^(\d{1,2}):(\d{2})$/.exec(time ?? '') ?? []
+  return hours === undefined ? null : Number(hours) + Number(minutes) / 60
 }
 
-const hourToY = (hour: number): number =>
-  TOP_PAD + (hour - props.dayStart) * props.pxPerHour
+const stops = computed(() =>
+  props.items.flatMap((item) => {
+    const start = hourOf(item.time_start)
+    if (start === null) return []
+    const planned = hourOf(item.time_end) ?? start + (item.duration ?? 0) / 60
+    // A stop can end after midnight, and this day ends there.
+    const end = planned < start ? LAST_HOUR : planned
+    const from = Math.min(inDay(start), LAST_HOUR - SHORTEST_HOURS)
+    const to = Math.max(from + SHORTEST_HOURS, inDay(end))
+    return [{ id: item.id, left: share(from), width: share(to) - share(from) }]
+  }),
+)
 
-interface Segment {
-  id: string
-  name: string
-  y1: number
-  y2: number
-  dotY: number
-  selected: boolean
-  timeLabel: string
-  category: string
-}
-
-const segments = computed<Segment[]>(() => {
-  const out: Segment[] = []
-  for (const item of props.items) {
-    const startHour = parseTime(item.time_start)
-    if (startHour == null) continue
-    const duration =
-      typeof item.duration === 'number' ? item.duration / 60 : null
-    const endHour =
-      parseTime(item.time_end) ??
-      (duration != null ? startHour + duration : startHour + 0.5)
-    const clampedStart = Math.max(
-      props.dayStart,
-      Math.min(props.dayEnd, startHour),
-    )
-    const clampedEnd = Math.max(props.dayStart, Math.min(props.dayEnd, endHour))
-    const y1 = hourToY(clampedStart)
-    const y2 = Math.max(y1 + 6, hourToY(clampedEnd))
-    out.push({
-      id: item.id,
-      name: item.name,
-      y1,
-      y2,
-      dotY: y1,
-      selected: props.selectedItemId === item.id,
-      timeLabel: item.time_start ?? '',
-      category: item.category ?? item.type,
-    })
-  }
-  return out
-})
-
-const nowY = computed((): number | null => {
-  if (!props.now) return null
-  const d = typeof props.now === 'string' ? new Date(props.now) : props.now
-  if (Number.isNaN(d.getTime())) return null
-  const hour = d.getHours() + d.getMinutes() / 60
-  if (hour < props.dayStart || hour > props.dayEnd) return null
-  return hourToY(hour)
-})
-
-const widthPx = 280
-
-const handleSelect = (id: string) => emit('selectItem', id)
+const hourText = (hour: number) => String(hour).padStart(2, '0')
 </script>
 
 <template>
-  <div class="day-ink-strip" :style="{ height: `${heightPx}px` }">
-    <svg
-      :width="widthPx"
-      :height="heightPx"
-      :viewBox="`0 0 ${widthPx} ${heightPx}`"
-      role="img"
-      :aria-label="dayLabel ? `Times of ${dayLabel}` : 'Times of the day'"
-      xmlns="http://www.w3.org/2000/svg"
+  <div
+    class="day-hours"
+    role="img"
+    :aria-label="dayLabel ? `Times of ${dayLabel}` : 'Times of the day'"
+  >
+    <span
+      v-for="stop in stops"
+      :key="stop.id"
+      class="day-hours__stop"
+      :style="{
+        insetInlineStart: `${stop.left}%`,
+        width: `${stop.width}%`,
+      }"
+    />
+    <span
+      v-for="hour in HOURS"
+      :key="hour"
+      class="day-hours__hour"
+      :style="{ insetInlineStart: `${share(hour)}%` }"
     >
-      <!-- Hour labels + ticks -->
-      <g class="hour-axis">
-        <line
-          v-for="tick in hourTicks"
-          :key="`tick-${tick.y}`"
-          :x1="STRIP_X - 4"
-          :x2="STRIP_X + 4"
-          :y1="tick.y"
-          :y2="tick.y"
-          stroke="var(--paper-rule)"
-          stroke-width="0.5"
-        />
-        <text
-          v-for="tick in hourTicks"
-          :key="`label-${tick.y}`"
-          :x="STRIP_X - 8"
-          :y="tick.y + 3"
-          text-anchor="end"
-          font-family="var(--font-body)"
-          font-size="9"
-          fill="var(--paper-quiet)"
-        >
-          {{ tick.label }}
-        </text>
-      </g>
-
-      <!-- Base ink line: single stroke top-to-bottom -->
-      <line
-        :x1="STRIP_X"
-        :x2="STRIP_X"
-        :y1="TOP_PAD"
-        :y2="heightPx - BOTTOM_PAD"
-        stroke="var(--paper-ink)"
-        stroke-width="1"
-        stroke-linecap="round"
-      />
-
-      <!-- Category-tinted segments -->
-      <g>
-        <g
-          v-for="seg in segments"
-          :key="seg.id"
-          class="segment"
-          :class="{ 'segment--selected': seg.selected }"
-          role="button"
-          tabindex="0"
-          :aria-label="`${seg.name} at ${seg.timeLabel}`"
-          @click="handleSelect(seg.id)"
-          @keydown.enter.prevent="handleSelect(seg.id)"
-          @keydown.space.prevent="handleSelect(seg.id)"
-        >
-          <!-- invisible hit target -->
-          <rect
-            :x="STRIP_X - 14"
-            :y="seg.y1 - 6"
-            :width="widthPx - (STRIP_X - 14) - RIGHT_PAD"
-            :height="Math.max(24, seg.y2 - seg.y1 + 12)"
-            fill="transparent"
-          />
-          <!-- tinted segment line (3px, ink) -->
-          <line
-            :x1="STRIP_X"
-            :x2="STRIP_X"
-            :y1="seg.y1"
-            :y2="seg.y2"
-            stroke="var(--paper-pen)"
-            stroke-width="3"
-            stroke-linecap="round"
-          />
-          <!-- category dot at start -->
-          <circle
-            :cx="STRIP_X"
-            :cy="seg.dotY"
-            r="4"
-            fill="var(--paper-ink)"
-            stroke="var(--paper-bg)"
-            stroke-width="1.2"
-          />
-          <!-- name -->
-          <text
-            :x="STRIP_X + 12"
-            :y="seg.dotY + 4"
-            font-family="var(--font-body)"
-            font-size="13"
-            fill="var(--paper-ink)"
-          >
-            {{ seg.name }}
-          </text>
-          <!-- time -->
-          <text
-            v-if="seg.timeLabel"
-            :x="STRIP_X + 12"
-            :y="seg.dotY + 18"
-            font-family="var(--font-body)"
-            font-size="10"
-            fill="var(--paper-quiet)"
-          >
-            {{ seg.timeLabel }}
-          </text>
-          <!-- selected marker -->
-          <circle
-            v-if="seg.selected"
-            :cx="STRIP_X"
-            :cy="seg.dotY"
-            r="7"
-            fill="none"
-            stroke="var(--paper-pen)"
-            stroke-width="1.2"
-            stroke-dasharray="2 2"
-          />
-        </g>
-      </g>
-
-      <!-- NOW rule -->
-      <g v-if="nowY != null" aria-label="Now">
-        <line
-          :x1="STRIP_X - 10"
-          :x2="widthPx - RIGHT_PAD"
-          :y1="nowY"
-          :y2="nowY"
-          stroke="var(--paper-pen)"
-          stroke-width="1"
-        />
-        <circle
-          :cx="STRIP_X"
-          :cy="nowY"
-          r="3.5"
-          fill="var(--paper-pen)"
-          stroke="var(--paper-bg)"
-          stroke-width="1"
-        />
-      </g>
-    </svg>
+      {{ hourText(hour) }}
+    </span>
   </div>
 </template>
 
 <style scoped>
-.day-ink-strip {
-  width: 100%;
-  max-width: 320px;
+.day-hours {
+  position: relative;
+  height: calc(2 * var(--paper-margin) + var(--paper-unit));
+  color: var(--paper-quiet);
+  font: var(--paper-small);
 }
 
-.day-ink-strip svg {
-  display: block;
-  overflow: visible;
+/* The line of the hours runs through the middle of the stops. */
+.day-hours::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: calc(1.5 * var(--paper-unit));
+  border-block-start: var(--paper-line);
 }
 
-.segment {
-  cursor: pointer;
-  outline: none;
+.day-hours__stop {
+  position: absolute;
+  inset-block-start: 0;
+  height: calc(3 * var(--paper-unit));
+  background: var(--paper-pen);
+  border-inline-end: var(--paper-line);
+  border-color: var(--paper-bg);
 }
 
-.segment:focus-visible rect {
-  fill: color-mix(in oklch, var(--paper-pen) 8%, transparent);
-}
-
-.segment:hover rect {
-  fill: color-mix(in oklch, var(--paper-pen) 5%, transparent);
+.day-hours__hour {
+  position: absolute;
+  inset-block-end: 0;
 }
 </style>

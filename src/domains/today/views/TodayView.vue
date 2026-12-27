@@ -133,11 +133,13 @@ watch(trip, (current) => {
   }
 })
 
-/** A failure keeps the sheet open, so that its text explains the reason. */
+/** A failure keeps the sheet open, so that its text explains the reason. A sheet
+    that opens during the save stays open too. */
 async function save(prepared: PreparedChange, stop?: StopCard): Promise<void> {
+  const shown = sheet.value
   const isSaved = await changes.save(prepared)
   const isGone = trip.value?.items.every((item) => item.id !== stop?.id)
-  if (isSaved) open(undefined)
+  if (isSaved && sheet.value === shown) open(undefined)
   else if (stop && isGone) changes.tell('This stop is no longer in the plan.')
   else if (!sheet.value && stop) sheet.value = { kind: 'stop', stop }
 }

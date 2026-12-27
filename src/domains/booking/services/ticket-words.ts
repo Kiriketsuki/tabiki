@@ -24,7 +24,8 @@ function momentWords(value = '', time = ''): string {
 }
 
 export function ticketWords(booking: PersistedBooking): TicketWords {
-  const details = booking.details as unknown as Record<string, unknown>
+  // An old or imported booking can hold no details at all.
+  const details = (booking.details ?? {}) as unknown as Record<string, unknown>
   const text = (key: string) =>
     typeof details[key] === 'string' ? details[key] : ''
   const count = (key: string, one: string, many: string) =>
@@ -89,4 +90,26 @@ export function ticketWords(booking: PersistedBooking): TicketWords {
     main: main === booking.name ? '' : main,
     times: times.filter(([, value]) => value) as [string, string][],
   }
+}
+
+const TIME_LABELS = ['Departure', 'Time', 'Date', 'Start']
+
+/** The two days of a stay, as "Mon 10 to Fri 14 May". */
+function stayWords(start?: string, end?: string): string {
+  const from = momentWords(start?.slice(0, 10))
+  const to = momentWords(end?.slice(0, 10))
+  if (!from || !to || from === to) return from || to
+  const sameMonth = start!.slice(0, 7) === end!.slice(0, 7)
+  return `${sameMonth ? from.slice(0, from.lastIndexOf(' ')) : from} to ${to}`
+}
+
+/** The one line in the list that says when a booking is. */
+export function whenWords(booking: PersistedBooking): string {
+  if (booking.type === 'hotel') {
+    return stayWords(booking.date_start, booking.date_end)
+  }
+  const first = ticketWords(booking).times.find(([label]) =>
+    TIME_LABELS.includes(label),
+  )
+  return first?.[1] ?? ''
 }

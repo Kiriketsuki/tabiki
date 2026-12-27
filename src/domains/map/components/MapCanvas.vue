@@ -287,33 +287,43 @@ onUnmounted(() => {
       :aria-label="ariaLabel"
     />
 
-    <div
-      v-if="mapCore.booting"
-      class="pointer-events-none absolute inset-0 flex items-center justify-center bg-[color:var(--color-surface)] text-sm font-medium text-[color:var(--color-ink)]"
-      style="font-family: var(--font-body)"
-    >
+    <p v-if="mapCore.booting" class="map-message map-message--whole">
       Loading the map…
-    </div>
-
-    <div
+    </p>
+    <p
       v-else-if="mapCore.error && !tripKey"
-      class="absolute left-4 top-4 max-w-sm border px-4 py-3 text-sm shadow-[var(--shadow-md)]"
-      style="
-        border-radius: var(--radius-card);
-        border-color: var(--color-accent-danger);
-        background-color: var(--color-surface);
-        color: var(--color-accent-danger);
-        font-family: var(--font-body);
-      "
+      class="map-message map-message--problem"
       role="status"
       aria-live="polite"
     >
       {{ mapCore.error }}
-    </div>
+    </p>
   </div>
 </template>
 
 <style scoped>
+.map-message {
+  position: absolute;
+  background: var(--paper-panel);
+  color: var(--paper-ink);
+  font: var(--paper-text);
+  pointer-events: none;
+}
+
+.map-message--whole {
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.map-message--problem {
+  inset-block-start: 0;
+  inset-inline: 0;
+  padding: var(--paper-gap) var(--paper-margin);
+  background: var(--paper-bg);
+  color: var(--paper-pen);
+}
+
 [data-paper] {
   background-color: var(--paper-bg);
 }
