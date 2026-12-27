@@ -9,6 +9,13 @@ import {
 } from '@headlessui/vue'
 import { computed, ref, shallowRef, watch, nextTick } from 'vue'
 import DeleteTripPanel from './DeleteTripPanel.vue'
+import DestinationList from './DestinationList.vue'
+import {
+  changesOf,
+  toDraft,
+  type DestinationChanges,
+  type DestinationDraft,
+} from '../destination-drafts'
 import type { FullTrip } from '../models/persisted'
 import { addDaysISO, daysBetweenISO } from '@/domains/itinerary/utils/date-iso'
 import { localDate, phoneTimeZone } from '@/shared/clock'
@@ -26,6 +33,8 @@ interface NewTripSubmit {
   end_date: string
   /** Only when the person chose to move the whole plan with the dates. */
   move_by?: number
+  /** Only in the form of a saved trip. */
+  destinations?: DestinationChanges
 }
 
 const props = withDefaults(
@@ -104,6 +113,9 @@ watch(container, (element, _, onCleanup) => {
   })
 })
 
+const oldDestinations = shallowRef<readonly DestinationDraft[]>([])
+const destinations = shallowRef<readonly DestinationDraft[]>([])
+const destinationList = ref<InstanceType<typeof DestinationList>>()
 const planChoice = ref<'move' | 'stay' | null>(null)
 const needsChoice = ref(false)
 const startField = ref<InstanceType<typeof DateField>>()
@@ -136,6 +148,8 @@ watch(
         endDate.value = tomorrowISO()
       }
       submitting.value = false
+      oldDestinations.value = (props.trip?.destinations ?? []).map(toDraft)
+      destinations.value = oldDestinations.value
       question.value = undefined
       planChoice.value = null
       needsChoice.value = false
@@ -211,6 +225,7 @@ function readDates(): boolean {
 
 async function confirm(): Promise<void> {
   if (submitting.value || !name.value.trim() || !readDates()) return
+  if (destinationList.value?.check() === false) return
   if (movedBy.value !== 0 && planChoice.value === null) {
     needsChoice.value = true
     await nextTick()
@@ -224,6 +239,9 @@ async function confirm(): Promise<void> {
     end_date: endDate.value,
     ...(movedBy.value !== 0 && planChoice.value === 'move'
       ? { move_by: movedBy.value }
+      : {}),
+    ...(destinationList.value
+      ? { destinations: changesOf(oldDestinations.value, destinations.value) }
       : {}),
   })
 }
@@ -348,6 +366,12 @@ async function confirm(): Promise<void> {
                   </PaperMessage>
                   <small>Your bookings keep their own dates.</small>
                 </fieldset>
+
+                <DestinationList
+                  v-if="isEditMode && trip"
+                  ref="destinationList"
+                  v-model="destinations"
+                />
               </div>
 
               <PaperSheet class="new-trip-modal__actions">

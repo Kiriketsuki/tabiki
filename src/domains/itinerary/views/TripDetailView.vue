@@ -68,6 +68,7 @@ import SheetBudgetTab, {
 } from '../components/SheetBudgetTab.vue'
 import ItemModal from '../components/ItemModal.vue'
 import NewTripModal from '@/domains/trip/components/NewTripModal.vue'
+import type { DestinationChanges } from '@/domains/trip/destination-drafts'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedPin } from '@/domains/map/models/persisted'
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
@@ -997,12 +998,14 @@ const closeEditModal = () => {
 
 const handleEditSubmit = async ({
   move_by: moveBy,
+  destinations,
   ...payload
 }: {
   name: string
   start_date: string
   end_date: string
   move_by?: number
+  destinations?: DestinationChanges
 }) => {
   if (!db) {
     editError.value = 'Storage is unavailable. Reload Tabiki.'
@@ -1017,7 +1020,13 @@ const handleEditSubmit = async ({
   scaffoldError.value = null
   try {
     await context.patchTrip(payload, async (entity) => {
-      const changed = await changeTrip(db, entity, readFrom, moveBy)
+      const changed = await changeTrip(
+        db,
+        entity,
+        readFrom,
+        moveBy,
+        destinations,
+      )
       mergeScaffoldedDayNumbers(changed.createdDayNumbers)
       return changed.trip
     })

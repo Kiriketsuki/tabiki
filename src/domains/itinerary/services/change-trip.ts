@@ -1,6 +1,8 @@
 import { PlainError } from '@/domains/trip-data/services/plain-error'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import type { PersistedTrip } from '@/domains/trip/models/persisted'
+import type { DestinationChanges } from '@/domains/trip/destination-drafts'
+import { destinationStatements } from '@/domains/trip/services/destination-statements'
 import { DayRepository } from '@/domains/trip/repositories/DayRepository'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { EMPTY_PLAN, planDays } from '@/domains/itinerary/services/plan-days'
@@ -34,12 +36,14 @@ function requireCompleteHead({ name, start_date, end_date }: TripHead): void {
  *                 the trip while the form is open. This save then writes nothing.
  * @param moveBy Moves each day by this number of days. 0 leaves each stop on its
  *               date. The app cannot know this, so the person chooses.
+ * @param destinations What the person changed in the list of destinations.
  */
 export async function changeTrip(
   db: ISqliteAdapter,
   trip: PersistedTrip,
   readFrom: TripHead,
   moveBy = 0,
+  destinations?: DestinationChanges,
 ): Promise<ChangedTrip> {
   requireCompleteHead(trip)
   const { name, start_date, end_date } = readFrom
@@ -76,6 +80,7 @@ export async function changeTrip(
         trip.id,
       ],
     },
+    ...(destinations ? destinationStatements(trip.id, days, destinations) : []),
   ])
 
   const changed = await trips.findById(trip.id)
