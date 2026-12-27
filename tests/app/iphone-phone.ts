@@ -4,10 +4,12 @@ import {
   spawn,
   type ChildProcessWithoutNullStreams,
 } from 'node:child_process'
+import { setTimeout as wait } from 'node:timers/promises'
 import config from '../../capacitor.config'
 
 export const APP = config.appId ?? ''
 export const PHONE = 'Tabiki'
+const LIST_LIMIT = 120_000
 
 interface Simulators {
   readonly runtimes: ReadonlyArray<{
@@ -31,21 +33,32 @@ export const simctl = (...args: readonly string[]): string =>
 /** A foldable iPhone has two displays, and the pictures need exactly one. */
 const PLAIN_IPHONE = /^iPhone \d+( Pro)?$/
 
-/** Makes a new iPhone with the newest system of this Mac. */
-export function startPhone(): void {
-  const { runtimes } = JSON.parse(
-    simctl('list', 'runtimes', '--json'),
-  ) as Simulators
-  const system = runtimes
+const isIphone = ({ name }: { readonly name: string }) =>
+  PLAIN_IPHONE.test(name)
+
+/** The newest system of this Mac that has a plain iPhone. */
+const newestSystem = ({ runtimes }: Simulators) =>
+  runtimes
     .filter(({ platform, isAvailable }) => platform === 'iOS' && isAvailable)
-    .at(-1)
-  const model = system?.supportedDeviceTypes
-    .filter(({ name }) => PLAIN_IPHONE.test(name))
-    .at(-1)
-  if (!system || !model) throw new Error('This Mac has no virtual iPhone.')
-  console.log(`${model.identifier} with ${system.identifier}`)
-  simctl('create', PHONE, model.identifier, system.identifier)
-  simctl('bootstatus', PHONE, '-b')
+    .findLast(({ supportedDeviceTypes }) => supportedDeviceTypes.some(isIphone))
+
+/** A Mac that just started can need some time until it knows its systems. */
+export async function startPhone(): Promise<void> {
+  const end = Date.now() + LIST_LIMIT
+  for (;;) {
+    const list = simctl('list', 'runtimes', '--json')
+    const system = newestSystem(JSON.parse(list) as Simulators)
+    const model = system?.supportedDeviceTypes.findLast(isIphone)
+    if (system && model) {
+      console.log(`${model.identifier} with ${system.identifier}`)
+      simctl('create', PHONE, model.identifier, system.identifier)
+      simctl('bootstatus', PHONE, '-b')
+      return
+    }
+    if (Date.now() > end)
+      throw new Error(`This Mac has no plain virtual iPhone, only: ${list}`)
+    await wait(5000)
+  }
 }
 
 /** Opens the app. The new process gives the log of the app. */
