@@ -5,7 +5,7 @@ export const MAX_BYTES = 50_000_000
 const METADATA_LIMIT = 65_536
 export interface DownloadOptions {
   signal?: AbortSignal
-  progress?: (completed: number, total: number) => void
+  progress?: (completed: number, total: number, bytes: number) => void
   request?: (url: string, init: RequestInit) => Promise<Response>
 }
 
@@ -64,7 +64,8 @@ async function source(response: Response) {
   }
 }
 
-class TemporaryFailure extends Error {}
+export class AreaTooLarge extends Error {}
+export class TemporaryFailure extends Error {}
 
 async function retry<T>(
   signal: AbortSignal,
@@ -108,7 +109,7 @@ export async function downloadTiles(
 ) {
   const tiles = [...keys]
   if (tiles.length > MAX_TILES)
-    throw new Error('Choose a smaller area of up to 3,000 tiles.')
+    throw new AreaTooLarge('Choose a smaller area of up to 3,000 tiles.')
   if (
     !tiles.length ||
     !tiles.every(validTile) ||
@@ -156,7 +157,7 @@ export async function downloadTiles(
   let downloadBytes = 0
   function reserve(bytes: number) {
     if (downloadBytes + bytes > MAX_BYTES)
-      throw new Error('Choose a smaller area under 50 MB.')
+      throw new AreaTooLarge('Choose a smaller area under 50 MB.')
     downloadBytes += bytes
   }
   try {
@@ -180,7 +181,8 @@ export async function downloadTiles(
     })
 
     // The first pass reserves each initial body. Charge each repeat before it starts.
-    let storageBytes = 0,
+    let transferred = 0,
+      storageBytes = 0,
       completed = 0
     await pool(async (key) => {
       const size = sizes.get(key)!
@@ -208,7 +210,8 @@ export async function downloadTiles(
       controller.signal.throwIfAborted()
       await write(key, data)
       storageBytes += data.byteLength
-      progress?.(++completed, tiles.length)
+      if (data.byteLength) transferred += size
+      progress?.(++completed, tiles.length, transferred)
     })
     return {
       version,

@@ -11,9 +11,12 @@ type MapSummary = Pick<
 >
 export type SaveMapState =
   | { kind: 'size' | 'too-large' }
-  | { kind: 'progress'; completed: number }
+  | { kind: 'progress'; completed: number; bytes?: number }
   | { kind: 'saved'; map: MapSummary }
-  | { kind: 'cancelled' | 'no-space'; previous?: MapSummary }
+  | {
+      kind: 'cancelled' | 'no-space' | 'lost' | 'failed'
+      previous?: MapSummary
+    }
 
 const props = defineProps<{
   area: SavedArea
@@ -28,13 +31,14 @@ const count = computed(
   () => saved.value?.tiles.length ?? props.area.tiles.length,
 )
 const previous = computed(() =>
-  props.state.kind === 'no-space' || props.state.kind === 'cancelled'
-    ? props.state.previous
-    : null,
+  'previous' in props.state ? props.state.previous : null,
 )
 const excessive = computed(() => props.area.tooLarge || count.value > MAX_TILES)
 const large = computed(
   () => excessive.value || props.state.kind === 'too-large',
+)
+const canReduce = computed(
+  () => props.area.maxZoom === 14 && props.area.stops.length > 0,
 )
 const completed = computed(() =>
   props.state.kind === 'progress'
@@ -58,22 +62,16 @@ function size(bytes: number, estimate = false) {
     <header>
       <div class="caption">
         <FieldIcon name="map" /> Offline map
-        <span v-if="count" class="count"
-          >{{
-            !saved && excessive
-              ? 'Over ' + number.format(MAX_TILES)
-              : number.format(count)
-          }}
-          {{ count === 1 ? 'tile' : 'tiles' }}</span
-        >
+        <slot name="close" />
       </div>
       <h2>
         <bdi>{{ areaName }}</bdi>
       </h2>
-      <p v-if="count && area.stops.length">
-        Street detail within 2 km of each stop and an overview between stops.
+      <p v-if="count && area.stops.length && (!large || saved)">
+        {{ area.maxZoom === 13 ? 'Less detail' : 'Street detail' }} within 2 km
+        of each stop and an overview between stops.
       </p>
-      <p v-else-if="count">An overview of your destinations.</p>
+      <p v-else-if="count && !large">An overview of your destinations.</p>
     </header>
 
     <div aria-live="polite" aria-atomic="true">
@@ -90,27 +88,28 @@ function size(bytes: number, estimate = false) {
         <div class="caption">
           <strong>{{
             !completed
-              ? 'Checking tile sizes'
+              ? 'Checking the size'
               : completed === count
-                ? 'Checking saved tiles'
+                ? 'Checking the map'
                 : 'Saving map'
           }}</strong>
           <span class="count"
             >{{ Math.floor((100 * completed) / count) }}%</span
           >
         </div>
-        <progress aria-label="Tiles saved" :value="completed" :max="count" />
-        <p>
-          {{ number.format(completed) }} of {{ number.format(count) }} tiles
-        </p>
+        <progress aria-label="Map saved" :value="completed" :max="count" />
+        <p>{{ size(state.bytes ?? 0) }} downloaded</p>
       </template>
       <template v-else-if="large">
         <h3 class="warning"><FieldIcon name="warning" /> Area too large</h3>
-        <p>
-          Each save has a limit of {{ number.format(MAX_TILES) }} tiles and
-          <span class="limit">{{ size(MAX_BYTES) }}</span
-          >.
-        </p>
+        <p v-if="canReduce">Save the same stops with less street detail.</p>
+        <p v-else>Save a shorter trip with fewer stops.</p>
+      </template>
+      <template v-else-if="state.kind === 'lost'">
+        <p>The signal was lost. Nothing was saved. Try again.</p>
+      </template>
+      <template v-else-if="state.kind === 'failed'">
+        <p>This phone could not save the map. Try again.</p>
       </template>
       <template v-else-if="state.kind === 'no-space'">
         <h3 class="warning"><FieldIcon name="warning" /> Not enough space</h3>
@@ -141,16 +140,18 @@ function size(bytes: number, estimate = false) {
           <dd>{{ size(saved?.storageBytes ?? area.storageBytes, !saved) }}</dd>
         </div>
       </dl>
-      <p v-if="!saved" class="note">Allow extra space for storage overhead.</p>
+      <p v-if="!saved" class="note">It can need a little more space.</p>
     </template>
     <aside v-if="saved && !saved.persistent">
       <FieldIcon name="warning" />
       <p>
-        This phone may remove the map to free space. An installed app is safer.
+        This phone may remove the map to free space. Add Tabiki to your Home
+        Screen to keep it safer.
       </p>
     </aside>
 
-    <footer v-if="!saved && count">
+    <slot v-if="saved" name="details" />
+    <footer v-if="!saved && count && (!large || canReduce)">
       <button
         v-if="state.kind === 'progress'"
         type="button"
@@ -164,9 +165,9 @@ function size(bytes: number, estimate = false) {
         class="primary"
         @click="emit('smaller')"
       >
-        Choose a smaller area
+        Use less detail
       </button>
-      <template v-else>
+      <slot v-else name="confirm">
         <p class="note">
           OpenFreeMap sees the areas you request. The download limit is
           <span class="limit">{{ size(MAX_BYTES) }}</span
@@ -174,7 +175,9 @@ function size(bytes: number, estimate = false) {
         </p>
         <button type="button" class="primary" @click="emit('save')">
           <FieldIcon name="download" />{{
-            state.kind === 'no-space' ? 'Try again' : 'Save map'
+            ['no-space', 'lost', 'failed'].includes(state.kind)
+              ? 'Try again'
+              : 'Save map'
           }}
         </button>
         <button
@@ -184,7 +187,7 @@ function size(bytes: number, estimate = false) {
         >
           Remove saved map
         </button>
-      </template>
+      </slot>
     </footer>
   </section>
 </template>
@@ -320,7 +323,8 @@ footer {
   display: grid;
   gap: var(--space-3);
 }
-button {
+button,
+footer :slotted(button) {
   width: 100%;
   min-height: var(--tap-target);
   justify-content: center;

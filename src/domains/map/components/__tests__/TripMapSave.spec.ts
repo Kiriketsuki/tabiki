@@ -1,0 +1,138 @@
+import { mount, flushPromises } from '@vue/test-utils'
+import { createPinia } from 'pinia'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { AttachmentService } from '@/domains/booking/services/AttachmentService'
+import type { FullTrip } from '@/domains/trip/models/persisted'
+import { clock } from '@/shared/clock'
+import { restoreMap, saveMap } from '../../services/saved-map'
+import TripMapSave from '../TripMapSave.vue'
+
+vi.mock('../../services/saved-map', () => ({
+  restoreMap: vi.fn(),
+  saveMap: vi.fn(),
+}))
+const sample = {
+  trip: {
+    id: 'portugal-sample',
+    name: 'Portugal Sample',
+    start_date: '2027-05-10',
+    end_date: '2027-05-16',
+    updated_at: '2027-04-22T13:18:00Z',
+  },
+  destinations: [{ name: 'Lisbon', lat: 38.7223, lng: -9.1393 }],
+  days: [{ id: 'day' }],
+  items: [
+    { id: 'stop', day_id: 'day', location: { lat: 38.7223, lng: -9.1393 } },
+  ],
+  bookings: [{ id: 'booking' }],
+  booking_attachments: [
+    {
+      booking_id: 'booking',
+      filename: 'ticket.pdf',
+      file_path: 'flight/ticket.pdf',
+      size_bytes: 1,
+    },
+  ],
+} as unknown as FullTrip
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = vi.fn()
+  vi.spyOn(clock, 'now').mockReturnValue(new Date(2027, 3, 26))
+  vi.mocked(restoreMap).mockResolvedValue(null)
+})
+afterEach(() => {
+  Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
+  vi.restoreAllMocks()
+  vi.clearAllMocks()
+})
+async function mountTrip() {
+  const wrapper = mount(TripMapSave, {
+    props: { trip: sample },
+    global: { plugins: [createPinia()], stubs: { teleport: true } },
+  })
+  await flushPromises()
+  return wrapper
+}
+it.each([
+  ['2027-04-25', false],
+  ['2027-04-26', true],
+  ['2027-05-10', true],
+  ['2027-05-11', true],
+  ['2027-05-16', true],
+  ['2027-05-17', false],
+] as const)(
+  'offers a reminder on %s from two weeks before departure through the last day',
+  async (day, visible) => {
+    vi.spyOn(clock, 'now').mockReturnValue(new Date(day + 'T12:00:00'))
+    const w = await mountTrip()
+    expect(w.find('button.reminder').exists()).toBe(visible)
+    expect(saveMap).not.toHaveBeenCalled()
+    w.unmount()
+  },
+)
+it('checks included files on each open and keeps both save times when one goes missing', async () => {
+  const read = vi
+    .spyOn(AttachmentService.prototype, 'readAttachment')
+    .mockResolvedValueOnce(
+      Object.assign(new Blob(['x']), {
+        arrayBuffer: () => Promise.resolve(new ArrayBuffer(1)),
+      }),
+    )
+    .mockRejectedValueOnce(new Error('gone'))
+  vi.mocked(saveMap).mockImplementation((trip, area) =>
+    Promise.resolve({
+      trip,
+      ...area,
+      cache: 'copy',
+      version: '20261220_080001_pt',
+      styleVersion: 1,
+      metadataBytes: 0,
+      lengths: area.tiles.map(() => 2),
+      storageBytes: area.tiles.length * 2,
+      savedAt: '2027-04-26T16:44:00Z',
+      persistent: true,
+    }),
+  )
+  const w = await mountTrip()
+  await w.get('.reminder').trigger('click')
+  await w.get('button.primary').trigger('click')
+  await flushPromises()
+  expect(read).toHaveBeenCalledWith('flight/ticket.pdf')
+  expect(w.text()).toContain('Ready for flight mode')
+  const times = () =>
+    w.findAll('time').map((time) => time.attributes('datetime'))
+  expect(times()).toEqual(['2027-04-26T16:44:00Z', sample.trip.updated_at])
+  vi.mocked(restoreMap).mockResolvedValueOnce(w.vm.map ?? null)
+  w.vm.open()
+  await flushPromises()
+  expect(w.text()).toContain('ticket.pdf')
+  expect(w.text()).not.toContain('Ready for flight mode')
+  expect(times()).toEqual(['2027-04-26T16:44:00Z', sample.trip.updated_at])
+  expect(saveMap).toHaveBeenCalledOnce()
+  await w.setProps({
+    trip: { ...sample, trip: { ...sample.trip, updated_at: 'invalid' } },
+  })
+  expect(w.text()).toContain('Save time unavailable')
+  expect(times()).toEqual(['2027-04-26T16:44:00Z'])
+  w.unmount()
+})
+
+it('cancels the active save and allows a retry without another request', async () => {
+  vi.mocked(saveMap).mockImplementationOnce(
+    (_trip, _area, options) =>
+      new Promise((_resolve, reject) => {
+        const signal = options!.signal!
+        signal.addEventListener('abort', () =>
+          reject(new DOMException('Cancelled', 'AbortError')),
+        )
+      }),
+  )
+  const w = await mountTrip()
+  await w.get('.reminder').trigger('click')
+  await w.get('button.primary').trigger('click')
+  await w.get('footer button').trigger('click')
+  await flushPromises()
+  expect(w.text()).toContain('Save cancelled')
+  expect(w.get('button.primary').text()).toBe('Save map')
+  expect(saveMap).toHaveBeenCalledOnce()
+  w.unmount()
+})

@@ -8,7 +8,7 @@ import OfflineBanner from '@/shared/ui/OfflineBanner.vue'
 <template>
   <AppShell>
     <template #notice>
-      <OfflineBanner />
+      <OfflineBanner v-if="$route.name !== 'trip-detail'" />
       <DatabaseFailedNotice />
     </template>
     <template #prompt><InstallPrompt /></template>
