@@ -77,6 +77,24 @@ try {
     await picture('2-trip')
   })
 
+  await step('Refuse an address that the app does not know', async () => {
+    const blocked = await page.evaluate(
+      () =>
+        new Promise<string>((resolve) => {
+          document.addEventListener(
+            'securitypolicyviolation',
+            ({ blockedURI }) => resolve(blockedURI),
+            { once: true },
+          )
+          fetch('https://example.com/').then(
+            () => resolve('nothing'),
+            () => setTimeout(() => resolve('no rule'), 1000),
+          )
+        }),
+    )
+    expect(blocked).toContain('https://example.com')
+  })
+
   await step('Start again in flight mode', async () => {
     await stopApp()
     adb('cmd', 'connectivity', 'airplane-mode', 'enable')

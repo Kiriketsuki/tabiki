@@ -1,5 +1,6 @@
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { storageAdvice } from '@/shared/db/storage-full'
+import { webAddress } from '@/shared/phone-app'
 import type { FullTrip } from '@/domains/trip/models/persisted'
 import {
   isFromOther,
@@ -119,7 +120,7 @@ export function useShareScreen(
   })
   const link = computed(() =>
     share.value && share.value.version > 0 && !share.value.stop
-      ? `${window.location.origin}/s#${share.value.linkSecret}`
+      ? `${webAddress()}/s#${share.value.linkSecret}`
       : null,
   )
   // A new line needs a new look.
