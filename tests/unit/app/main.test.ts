@@ -68,13 +68,11 @@ describe('main.ts', () => {
 
   it('leaves the database closed when startup loads the new app', async () => {
     updateBeforeStartup.mockResolvedValueOnce(true)
-    vi.resetModules()
     await import('@/main')
     const { SqliteAdapter } = await import('@/shared/db/SqliteAdapter')
     expect(updateBeforeStartup).toHaveBeenCalledOnce()
     expect(SqliteAdapter).not.toHaveBeenCalled()
     expect(mockApp.mount).not.toHaveBeenCalled()
-    vi.resetModules()
   })
 
   it('creates the app, installs pinia and router, and mounts to #app', async () => {

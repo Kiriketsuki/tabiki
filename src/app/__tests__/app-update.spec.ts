@@ -51,6 +51,22 @@ async function browser({ waiting = false, windows = 1, online = true } = {}) {
   return { app, nav, registration, worker, reload, takeControl }
 }
 
+it('installs the first copy even when the tab opens in the background', async () => {
+  const { app, nav, registration } = await browser()
+  const register = vi.fn().mockResolvedValue(registration)
+  Object.assign(nav.serviceWorker, {
+    register,
+    controller: null,
+    getRegistration: () => Promise.resolve(undefined),
+  })
+  Object.assign(document, { visibilityState: 'hidden' })
+  expect(await app.updateBeforeStartup()).toBe(false)
+  expect(register).toHaveBeenCalledWith('/sw.js')
+  nav.serviceWorker.controller = { postMessage: vi.fn() }
+  nav.serviceWorker.dispatchEvent(new Event('controllerchange'))
+  expect(app.updateReady.value).toBe(false)
+})
+
 it('checks on return once in 15 minutes and never while offline', async () => {
   const { app, nav, registration } = await browser()
   expect(await app.updateBeforeStartup()).toBe(false)
