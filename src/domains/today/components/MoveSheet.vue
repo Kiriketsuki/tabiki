@@ -72,12 +72,11 @@ function save(): void {
     <p id="today-move-label" class="today-sheet__label">
       {{ kind === 'later' ? 'Start later by' : 'Stay longer by' }}
     </p>
-    <div class="today-chips" role="group" aria-labelledby="today-move-label">
+    <div class="paper-choice" role="group" aria-labelledby="today-move-label">
       <button
         v-for="{ value, text } in CHOICES"
         :key="value"
         type="button"
-        class="today-chip"
         :aria-pressed="!validAfterId && minutes === value"
         @click="chooseDelay(value)"
       >
