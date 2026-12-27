@@ -252,7 +252,7 @@ async function onModalSubmit(payload: {
   background: var(--color-surface);
   border-top: 1px solid var(--color-border);
   box-shadow: var(--shadow-sm);
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: var(--safe-bottom);
   overflow: visible;
   position: relative;
   z-index: 10;

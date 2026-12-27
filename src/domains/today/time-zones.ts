@@ -1,3 +1,4 @@
+import { isPoint, pointOf, type Point } from '@/shared/point'
 import tzLookup from '@photostructure/tz-lookup'
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
 import { instantAt, isTimeZone } from '@/shared/clock'
@@ -19,8 +20,8 @@ export interface ZoneStop {
 
 export interface ZonePlace {
   readonly name: string
-  readonly lat: number
-  readonly lng: number
+  readonly lat?: number
+  readonly lng?: number
   readonly time_zone?: unknown
 }
 
@@ -40,11 +41,6 @@ export interface TripZones {
 export interface DayZones {
   readonly start: string
   readonly end: string
-}
-
-export interface Point {
-  readonly lat: number
-  readonly lng: number
 }
 
 /** Timed stops by start time, then stops without a time, as the plan shows them. */
@@ -149,7 +145,10 @@ function cityOf(
     destinations.filter((place) => sameName(place.name, name)),
   )
   if (!point) return cities.at(0)
-  return [...cities].sort((a, b) => distance(point, a) - distance(point, b))[0]
+  const [nearest = cities.at(0)] = cities
+    .filter(isPoint)
+    .sort((a, b) => distance(point, a) - distance(point, b))
+  return nearest
 }
 
 /**
@@ -179,16 +178,6 @@ function isFlight(stop: ZoneStop): boolean {
 
 function sameName(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase()
-}
-
-/** The trip form stores 0, 0 for a place that it does not know. */
-export function pointOf(
-  place: { readonly lat?: number; readonly lng?: number } | undefined,
-): Point | undefined {
-  const { lat, lng } = place ?? {}
-  if (typeof lat !== 'number' || typeof lng !== 'number') return undefined
-  const onGlobe = Math.abs(lat) <= 90 && Math.abs(lng) <= 180
-  return onGlobe && (lat !== 0 || lng !== 0) ? { lat, lng } : undefined
 }
 
 function zoneOfPoint(point: Point | undefined): string | undefined {
