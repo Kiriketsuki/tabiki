@@ -107,3 +107,26 @@ At 412 px the second day loses one pixel from three labels. Allowing 95% visibil
 
 The team keeps the sortable measurements, source locations and screen captures outside the repository.
 The layout study does not establish how a physical phone reports its safe area.
+
+## Try the shared parts
+
+Run `npm run dev -- --host 127.0.0.1`. Open `/tests/fixtures/paper/` on the address that Vite prints.
+Append `?edition=night` for the night map. Open the first day and press Escape to return to its row.
+The sample reads the Portugal files in memory. It has no route in the live app.
+
+Import the [shared parts](../../src/shared/ui/paper/index.ts) together with their styles through `@/shared/ui/paper`.
+Keep the navigation links and action in the page navigation slot. Set `aria-current="page"` on the current link.
+Only the bar adds the bottom inset to the page. A window reserves its own inset while it covers the page.
+
+Headings and rows use print by default. Pass `hand` for a trip or day name.
+Pass a code to the ticket only when the traveller may see it. The caller owns the `copy` and `feedback` slots.
+Use the message part with `kind="empty"` for an empty index.
+
+## Check new styles
+
+Run `node scripts/check-look.mjs --list` for the current findings with file names and line numbers.
+Run `node scripts/check-look.mjs` to compare the working tree with HEAD. Give a base commit as the last argument to compare branches.
+
+GitHub compares each file with its version on the target branch. Each old value can occur at most as often as before.
+Removing a value cannot pay for a different one. The next merge starts with the shorter list.
+The check reads CSS, utility classes, inline styles and literal values in scripts. It cannot resolve values that a program computes at run time.
