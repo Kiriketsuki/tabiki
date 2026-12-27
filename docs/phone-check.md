@@ -24,11 +24,13 @@ The run takes about 5 minutes.
 
 The page of the run shows a table with a time for each step. The file `android` holds a picture of the whole screen after each step. GitHub deletes it after 14 days.
 
-A step with a fault does not stop the walk. Only the first page and the import stop it, because the later steps need them.
+A step with a fault does not stop the walk. Only the first page, the import and the reload without signal stop it, because the later steps need them.
 
 ## What the times mean
 
-A time runs in the page, from the tap to the first frame with the new content. The virtual phone draws without a graphics chip, and other jobs share its computer. Use the times to compare two versions on the same phone. Do not read them as the times of a real phone.
+The column **Found** has the times of the app. A time after a tap runs in the page, from the tap to the first frame with the new content. A time after a reload is the age of the page when the walk first sees the content, so it can be a little too long. The column **Time with the driver** also holds the waits of the walk.
+
+The virtual phone draws without a graphics chip, and other jobs share its computer. These are not the times of a real phone. To compare a branch, start a second run with the branch `main`. The live site is no fair comparison, because its files come over the internet.
 
 ## What a virtual phone does not show
 

@@ -86,6 +86,8 @@ export class AndroidPhone implements Phone {
       ['--port', String(DRIVER_PORT)],
       {
         browserName: 'firefox',
+        // The clock of a step must not wait for the last picture of the page.
+        pageLoadStrategy: 'eager',
         'moz:firefoxOptions': { androidPackage: FIREFOX },
       },
     )
@@ -142,12 +144,17 @@ export class AndroidPhone implements Phone {
 
   async takeBackup(page: Page): Promise<Facts> {
     await page.see({ css: '#backup-title ~ [role=status]' })
-    return {
-      result: await page.driver.run(
-        () =>
-          document.querySelector('#backup-title ~ [role=status]')
+    const [result, fault] = await page.driver.run(() =>
+      ['status', 'alert'].map(
+        (role) =>
+          document.querySelector(`#backup-title ~ [role=${role}]`)
             ?.textContent ?? '',
       ),
+    )
+    // The app still saves the file when it cannot copy a trip or a ticket.
+    if (fault) throw new Error(`The backup is not complete: ${fault}`)
+    return {
+      result,
       files: await this.#downloads(),
     }
   }
@@ -186,6 +193,9 @@ export class AndroidPhone implements Phone {
       'dump',
       '/dev/tty',
     ).toString()
+    if (!screen.includes('<hierarchy')) {
+      throw new Error(`Android does not read its screen: ${screen}`)
+    }
     return [...screen.matchAll(/<node [^>]*>/g)].map(([node]) => ({
       node,
       names: [...node.matchAll(/ (?:text|content-desc)="([^"]+)"/g)].map(

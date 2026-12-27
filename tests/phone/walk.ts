@@ -71,9 +71,8 @@ function tabBar() {
 
 const openDays = (page: Page) => page.tap('Open all days')
 
-async function reload(page: Page, phone: Phone): Promise<number> {
+async function reload(page: Page): Promise<number> {
   await page.driver.reload()
-  void phone
   return page.see(FIRST_DAY)
 }
 
@@ -150,10 +149,10 @@ export const STEPS: readonly Step[] = [
   },
   {
     name: 'Reload the trip',
-    async run(page, phone) {
+    async run(page) {
       const times: number[] = []
       for (let turn = 0; turn < OPENINGS; turn++) {
-        times.push(await reload(page, phone))
+        times.push(await reload(page))
       }
       return {
         'from the reload to the first day': times.map(seconds).join(', '),
@@ -162,7 +161,7 @@ export const STEPS: readonly Step[] = [
   },
   {
     name: 'Change a stop',
-    async run(page, phone) {
+    async run(page) {
       await openDays(page)
       await page.driver.tap(`//*[@data-item-id][contains(., "${STOP}")]`)
       await page.tap('Edit')
@@ -174,7 +173,7 @@ export const STEPS: readonly Step[] = [
         css: '[data-item-id]',
         text: NEW_STOP,
       })
-      await reload(page, phone)
+      await reload(page)
       await openDays(page)
       await page.see({ css: '[data-item-id]', text: NEW_STOP })
       return { 'from "Save" to the new name': seconds(time) }
@@ -200,6 +199,7 @@ export const STEPS: readonly Step[] = [
   },
   {
     name: 'Reload without signal',
+    isBase: true,
     async run(page, phone) {
       await page.driver.run(async () => {
         await navigator.serviceWorker.ready
@@ -236,11 +236,11 @@ export const STEPS: readonly Step[] = [
   {
     name: 'Open the PDF ticket without signal',
     async run(page) {
+      // The canvas has its label at once. The page is there when the note
+      // "Opening page 1" next to it is gone.
       const time = await page.timeTap(control('Open ticket.pdf'), {
-        css: '[role=dialog] [aria-live]',
-        text: '1 of 2',
+        css: '[role=dialog]:has([aria-live]) :not(:has(> [role=status])) > canvas',
       })
-      await new Promise((resolve) => setTimeout(resolve, 3000))
       const colour = await page.driver.run(() => {
         const canvas = document.querySelector<HTMLCanvasElement>(
           '[role=dialog] canvas',

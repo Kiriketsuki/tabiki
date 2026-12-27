@@ -62,10 +62,10 @@ try {
     }
     const seconds = (performance.now() - start) / 1000
     const number = String(index + 1).padStart(2, '0')
-    await wait(PAINT_TIME)
-    phone.picture(`${number}-${name.toLowerCase().replaceAll(' ', '-')}`)
     results.push({ step: name, seconds, facts, fault })
     console.log(JSON.stringify(results.at(-1)))
+    await wait(PAINT_TIME)
+    phone.picture(`${number}-${name.toLowerCase().replaceAll(' ', '-')}`)
     if (fault && isBase) break
   }
 } finally {

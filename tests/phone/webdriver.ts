@@ -4,7 +4,6 @@ import { setTimeout as wait } from 'node:timers/promises'
 
 interface Session {
   readonly sessionId: string
-  readonly capabilities: Readonly<Record<string, unknown>>
 }
 
 interface DriverFault {
@@ -20,23 +19,21 @@ const TAP_LIMIT = 15_000
 
 export class WebDriver {
   readonly #session: string
-  readonly capabilities: Session['capabilities']
 
-  private constructor(session: string, capabilities: Session['capabilities']) {
+  private constructor(session: string) {
     this.#session = session
-    this.capabilities = capabilities
   }
 
   static async start(
     address: string,
-    capabilities: Session['capabilities'],
+    capabilities: Readonly<Record<string, unknown>>,
   ): Promise<WebDriver> {
     const session = (await send('POST', `${address}/session`, {
       capabilities: { alwaysMatch: capabilities },
     })) as Session
     const url = `${address}/session/${session.sessionId}`
     await send('POST', `${url}/timeouts`, { script: SCRIPT_LIMIT })
-    return new WebDriver(url, session.capabilities)
+    return new WebDriver(url)
   }
 
   async open(url: string): Promise<void> {
@@ -88,10 +85,6 @@ export class WebDriver {
       value: xpath,
     })) as Record<string, string>
     return `${this.#session}/element/${found[ELEMENT]}`
-  }
-
-  async end(): Promise<void> {
-    await send('DELETE', this.#session)
   }
 }
 

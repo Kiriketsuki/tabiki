@@ -63,13 +63,15 @@ export function builtSite(folder: string): Site {
   return {
     address: `http://localhost:${PORT}`,
     async open() {
+      if (server) return
       const next = createServer((request, response) => {
         const { pathname } = new URL(request.url ?? '/', 'http://localhost')
         answer(folder, pathname, response)
       })
-      await new Promise<void>((resolve) =>
-        next.listen(PORT, '127.0.0.1', resolve),
-      )
+      await new Promise<void>((resolve, reject) => {
+        next.once('error', reject)
+        next.listen(PORT, '127.0.0.1', resolve)
+      })
       server = next
     },
     close() {
