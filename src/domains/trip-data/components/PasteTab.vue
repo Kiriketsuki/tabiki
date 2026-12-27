@@ -32,19 +32,38 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="relative flex flex-col gap-2">
+  <div class="paste-tab">
     <textarea
       :value="content"
       placeholder="Paste the text of a trip file (.trkip) here"
-      class="w-full resize-y rounded-[var(--radius-paper)] border border-[var(--color-edge)] bg-[var(--color-surface)] p-3 font-mono text-[var(--text-base)] text-[var(--color-ink)] outline-none transition-colors focus:border-[var(--color-accent-primary)] placeholder:text-[var(--color-ink-dim)]"
-      style="min-height: 300px; font-family: var(--font-mono)"
       @input="onInput"
     />
-    <span
-      class="absolute bottom-3 right-3 select-none text-[var(--color-ink-dim)]"
-      style="font-size: var(--text-xs)"
-    >
-      {{ content.length }} letters
-    </span>
+    <small>{{ content.length }} letters</small>
   </div>
 </template>
+
+<style scoped>
+.paste-tab {
+  display: grid;
+  gap: var(--paper-unit);
+}
+
+.paste-tab textarea {
+  inline-size: 100%;
+  min-block-size: calc(5 * var(--paper-hit));
+  padding: var(--paper-gap);
+  resize: vertical;
+  border: var(--paper-line);
+  border-color: var(--paper-quiet);
+  background: var(--paper-bg);
+  color: var(--paper-ink);
+}
+
+.paste-tab textarea::placeholder {
+  color: var(--paper-quiet);
+}
+
+.paste-tab small {
+  text-align: end;
+}
+</style>
