@@ -1,14 +1,9 @@
+import { isPoint } from '@/shared/point'
 import type { Item, TripFolder } from '@/lib/trkip-format'
 
-/**
- * Older versions wrote 0, 0 for a place that nobody knows. It lies in the ocean.
- * A file can also have no place at all, whatever its type says.
- */
-const isNowhere = (place?: { lat?: number; lng?: number }): boolean =>
-  place?.lat === 0 && place.lng === 0
-
+/** Leaves out coordinates that are no real place, for example 0, 0. */
 function withKnownPlace(item: Item): Item {
-  if (!item.location || !isNowhere(item.location)) return item
+  if (!item.location || isPoint(item.location)) return item
   const location = { ...item.location, lat: undefined, lng: undefined }
   return { ...item, location }
 }
@@ -38,7 +33,8 @@ export function toViewerCopy(folder: TripFolder, tripId: string): TripFolder {
             map: {
               ...trip.map,
               pins: trip.map.pins
-                .filter(({ location }) => !isNowhere(location))
+                // A file can have a pin with no place, whatever its type says.
+                .filter(({ location }) => isPoint(location))
                 .map((pin) => ({
                   ...pin,
                   id: own(pin.id),
