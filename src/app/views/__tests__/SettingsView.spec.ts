@@ -85,6 +85,8 @@ describe('SettingsView', () => {
         'Restore',
       ])
       expect(section.text()).toContain('Save a new backup this week.')
+      expect(section.find('[role="status"]').exists()).toBe(false)
+      expect(section.find('[aria-live="polite"]').exists()).toBe(true)
     } finally {
       vi.unstubAllGlobals()
     }

@@ -177,7 +177,9 @@ const guidedPlanningOptions = [
           <li v-for="(name, index) in skipped" :key="index">{{ name }}</li>
         </ul>
       </div>
-      <p role="status">{{ message }}</p>
+      <p aria-live="polite" :role="message ? 'status' : undefined">
+        {{ message }}
+      </p>
     </section>
 
     <section class="settings__section">
