@@ -15,10 +15,7 @@ interface ImportMeta {
 // vue-tsc provides real type information; this shim prevents TS2307 errors.
 declare module '*.vue' {
   import type { DefineComponent } from 'vue'
-  // The two `any` cover what a component exposes to its parent and to a test.
-  /* eslint-disable @typescript-eslint/no-explicit-any */
-  const component: DefineComponent<Record<string, unknown>, any, any>
-  /* eslint-enable @typescript-eslint/no-explicit-any */
+  const component: DefineComponent<Record<string, unknown>>
   export default component
 }
 

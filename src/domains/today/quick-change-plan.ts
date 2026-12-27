@@ -233,3 +233,43 @@ function itemOf(trip: TodayTrip, id: string): PersistedItem {
   if (!item) throw new RangeError(`Stop ${id} is not in this trip.`)
   return item
 }
+
+/** The planner decides whether the app may move this stop by itself. */
+export function fixChange(
+  trip: TodayTrip,
+  id: string,
+  fixed: boolean,
+): PreparedChange {
+  const name = nameOf(trip, id)
+  return {
+    change: {
+      label: fixed ? `${name} has a fixed time` : `${name} can move`,
+      changed: [{ id, fixed }],
+    },
+    savedText: fixed ? 'The time is fixed.' : 'The stop can move.',
+  }
+}
+
+/** Adds what a stop lacks. An empty field changes nothing. */
+export function detailsChange(
+  trip: TodayTrip,
+  id: string,
+  { time, place }: { readonly time: string; readonly place: string },
+): PreparedChange | undefined {
+  const item = itemOf(trip, id)
+  const text = place.trim()
+  if (!time && !text) return undefined
+  return {
+    change: {
+      label: `${item.name} has new details`,
+      changed: [
+        {
+          id,
+          ...(time ? { time_start: time } : {}),
+          ...(text ? { location: { ...item.location, name: text } } : {}),
+        },
+      ],
+    },
+    savedText: 'Saved.',
+  }
+}

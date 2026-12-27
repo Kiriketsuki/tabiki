@@ -62,7 +62,17 @@ function dotColor(type: ItemType): string | null {
     />
 
     <div class="flex-1 min-w-0">
-      <span class="text-sm text-ink">{{ props.item.name }}</span>
+      <span
+        class="text-sm text-ink"
+        :class="{ 'line-through': props.item.skipped === true }"
+        >{{ props.item.name }}</span
+      >
+      <span
+        v-if="props.item.skipped === true"
+        class="ml-2 inline-block rounded-full bg-bg px-2 py-0.5 text-xs font-medium text-ink"
+      >
+        Skipped
+      </span>
       <span
         v-if="props.item.duration"
         class="ml-2 inline-block rounded-full bg-bg px-2 py-0.5 text-xs text-ink-dim"

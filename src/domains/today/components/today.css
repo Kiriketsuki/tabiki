@@ -451,3 +451,147 @@
 .today-map + .today-list .today-list__title {
   border-top: 0;
 }
+
+/* ---- quick changes ---- */
+
+.today-button:disabled {
+  opacity: 0.55;
+}
+
+.today-sheet__label {
+  display: block;
+  padding: 14px 0 var(--space-2);
+}
+
+.today-move__warning {
+  padding-top: var(--space-2);
+  font-weight: 600;
+}
+
+.today-chips {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.today-chip {
+  flex: 1;
+  min-height: 50px;
+  padding: var(--space-1) 6px;
+  border: 1.5px solid var(--color-ink);
+  border-radius: var(--radius-stamp);
+  line-height: 1.15;
+  text-align: center;
+}
+
+.today-chip[aria-pressed='true'] {
+  background: var(--color-ink);
+  color: var(--color-surface);
+  font-weight: 600;
+}
+
+.today-more,
+.today-switch {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 50px;
+  margin-top: 6px;
+  border-bottom: 1px dashed var(--color-rule);
+  text-align: left;
+}
+
+.today-switch {
+  padding: var(--space-2) 0;
+}
+
+.today-switch__hint {
+  display: block;
+  font-size: var(--text-base);
+}
+
+.today-switch__state {
+  font-weight: 600;
+}
+
+.today-change {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px var(--space-3);
+  min-height: 46px;
+  padding: 5px 0;
+  border-bottom: 1px dashed var(--color-rule);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.today-change__hint {
+  display: block;
+  font-size: var(--text-base);
+}
+
+.today-change__time {
+  font: 1.0625rem / 1.2 var(--font-mono);
+}
+
+.today-change__time b {
+  font-weight: 400;
+  font-size: 1.3125rem;
+}
+
+.today-problem {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 10px;
+  margin-top: 14px;
+  padding: var(--space-3);
+  border: 1.5px solid var(--color-accent-danger);
+  border-radius: var(--radius-paper);
+  line-height: 1.25;
+}
+
+.today-problem svg {
+  color: var(--color-accent-danger);
+}
+
+.today-field {
+  width: 100%;
+  min-height: 50px;
+  padding: 10px var(--space-3);
+  border: 1.5px solid var(--color-ink);
+  border-radius: var(--radius-paper);
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+/* The bar covers the end of the list for ten seconds. It never moves a button. */
+.today-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 10px var(--space-5);
+  border-top: 1.5px solid var(--color-ink);
+  background: var(--color-surface);
+}
+
+.today-bar .today-button {
+  flex: none;
+  min-width: 88px;
+}
+
+.today-last {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  margin-top: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px dashed var(--color-rule);
+}
