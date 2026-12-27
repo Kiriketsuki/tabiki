@@ -238,4 +238,6 @@ const anchor = (side: number): 'start' | 'end' => (side < 0 ? 'end' : 'start')
       <slot />
     </template>
   </PaperMap>
+  <!-- Without a place on the map, the offer to save the map still counts. -->
+  <slot v-else />
 </template>
