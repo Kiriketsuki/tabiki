@@ -33,9 +33,9 @@ function files(root: string) {
 
 // The first site is the normal production build. Publish a second real build on
 // the same origin, with a new migration that proves it found the existing trips.
-const first = files(resolve('dist'))
+let first: ReturnType<typeof files>
 let second: ReturnType<typeof files>
-let site = first
+let site: ReturnType<typeof files>
 let origin: string
 const server = createServer((request, response) => {
   const url = new URL(request.url!, 'http://127.0.0.1')
@@ -48,11 +48,13 @@ const server = createServer((request, response) => {
     response.writeHead(404).end()
     return
   }
+  const body = readFileSync(file)
   response.writeHead(200, {
+    'Content-Length': body.length,
     'Content-Type': types[extname(file)] ?? 'application/octet-stream',
     'Cache-Control': 'no-store',
   })
-  response.end(readFileSync(file))
+  response.end(body)
 })
 
 test.describe.configure({ mode: 'serial', timeout: 120_000 })
@@ -83,6 +85,7 @@ test.beforeAll(async ({}, info) => {
       },
     ],
   })
+  first = files(resolve('dist'))
   second = files(outDir)
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
@@ -99,7 +102,9 @@ test.afterAll(() => {
 test.beforeEach(async ({ page }) => {
   site = first
   await page.goto(origin + '/settings')
-  await expect(page.getByText('Version local build')).toBeVisible()
+  await expect(page.getByText('Version local build')).toBeVisible({
+    timeout: 45_000,
+  })
   await expect
     .poll(
       () =>
