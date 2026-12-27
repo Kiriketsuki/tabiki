@@ -148,8 +148,10 @@ export class AndroidPhone implements Phone {
     }
   }
 
-  /** Firefox needs a moment to write the file. */
+  /** Firefox asks before each download and then needs a moment for the file. */
   async #downloads(): Promise<string> {
+    this.picture('backup-question')
+    await this.#tapOnScreen(/^Download$/)
     for (let turn = 0; turn < 10; turn++) {
       const files = shell('adb', 'shell', 'ls', '-s', '/sdcard/Download')
       if (files.includes('.zip')) return files.toString().trim()
@@ -160,7 +162,7 @@ export class AndroidPhone implements Phone {
 
   async showMenu(): Promise<Facts> {
     const isOpen = await this.#tapOnScreen(/^(Menu|More options)/)
-    if (!isOpen) throw new Error('Firefox shows no menu button.')
+    if (!isOpen) throw new Error(`No menu button: ${this.#textsOnScreen()}`)
     this.picture('menu-1')
     const first = this.#textsOnScreen()
     const hasMore = await this.#tapOnScreen(/^More\b/)

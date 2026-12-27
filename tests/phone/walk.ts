@@ -287,8 +287,17 @@ export const STEPS: readonly Step[] = [
       await phone.restoreSignal()
       await page.tap('Settings')
       await page.see({ css: 'button', text: 'Back up everything' })
+      const canShare = await page.driver.run(
+        () =>
+          navigator.canShare?.({
+            files: [new File(['a'], 'a.zip', { type: 'application/zip' })],
+          }) ?? false,
+      )
       await page.tap('Back up everything')
-      return phone.takeBackup(page)
+      return {
+        'the browser can share a ZIP file': canShare,
+        ...(await phone.takeBackup(page)),
+      }
     },
   },
   {
