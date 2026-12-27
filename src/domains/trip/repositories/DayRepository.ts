@@ -12,6 +12,7 @@ import type {
   DayContent,
   DayPlan,
 } from '@/domains/itinerary/services/plan-days'
+import { keepTripDate } from '@/shared/db/trip-date'
 import { deserializeExtraFields } from '@/shared/db/extraFields'
 import { itemFromRow } from '@/domains/trip/repositories/TripRepository'
 import { dayToRow } from '@/domains/trip-data/mappers/row-fns'
@@ -107,9 +108,17 @@ export class DayRepository extends BaseRepository<PersistedDay> {
     plan: DayPlan,
     before: readonly Statement[] = [],
   ): Promise<void> {
+    // Without other statements, the app repairs the days by itself.
+    const isRepair = before.length === 0
+    const date = keepTripDate('?', [tripId])
     await this.db.executeBatch(
-      [...before, ...this.#planStatements(plan)],
+      [
+        ...before,
+        ...this.#planStatements(plan),
+        ...(isRepair ? [date.statement] : []),
+      ],
       async (reader) => {
+        await date.read(reader)
         const [trip] = await reader.execute(
           `SELECT name, start_date, end_date FROM trips WHERE id = ?`,
           [tripId],

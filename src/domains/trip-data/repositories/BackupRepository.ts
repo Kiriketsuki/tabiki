@@ -120,6 +120,12 @@ export class BackupRepository {
         changes.push(
           buildInsert(this.overrides.tableName, this.overrides.toRow(override)),
         )
+      // Each row above sets the date of the trip to now. A restore is no edit, so
+      // the trip gets the date of the backup again.
+      changes.push({
+        sql: 'UPDATE trips SET updated_at = ? WHERE id = ?',
+        params: [trip.trip.updated_at, id],
+      })
     }
     for (const rate of rates) {
       changes.push({

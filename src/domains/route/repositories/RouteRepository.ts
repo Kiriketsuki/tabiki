@@ -6,6 +6,7 @@ import {
 } from '@/domains/trip-data/builders/statement-builder'
 import { BaseRepository } from '@/shared/db/BaseRepository'
 import type { SqliteAdapterRow } from '@/shared/db/SqliteAdapter'
+import { keepTripDate } from '@/shared/db/trip-date'
 import type { PersistedRoute } from '@/domains/route/models/persisted'
 import { routeToRow, routeFromRow } from '@/domains/route/mappers/row-fns'
 
@@ -64,14 +65,22 @@ export class RouteRepository extends BaseRepository<PersistedRoute> {
         throw new Error('Check the stop location.')
       return locationStatement(item.id, item.location)
     })
+    // The app found the coordinates by itself, so the trip keeps its date.
+    const date = keepTripDate(
+      `SELECT trip_id FROM days
+       WHERE id = (SELECT day_id FROM items WHERE id = ?)`,
+      [stops[0]?.id ?? null],
+    )
     await this.db.executeBatch(
       [
         ...statements,
         route
           ? write(this.tableName, this.toRow(route))
           : { sql: 'DELETE FROM routes WHERE id = ?', params: [id] },
+        date.statement,
       ],
       async (reader) => {
+        await date.read(reader)
         for (const stop of stops) {
           const [current] = await reader.execute(
             'SELECT * FROM items WHERE id = ?',

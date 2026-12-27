@@ -10,6 +10,12 @@ const DATE = '2027-05-13'
 const changesOf = ({ db }: AppDatabase) =>
   new QuickChangeService(new PlanSnapshotRepository(db))
 
+type Tables = Awaited<ReturnType<AppDatabase['tables']>>
+const withoutDate = ({ trips, ...tables }: Tables) => ({
+  ...tables,
+  trips: trips.map((trip) => ({ ...trip, updated_at: '' })),
+})
+
 /** Opens the database in each state that the page can leave behind. */
 async function tablesAfterEachCommit(app: AppDatabase) {
   const result = []
@@ -47,11 +53,13 @@ describe('the page dies during a quick change', () => {
 
     const undoing = await openAppDatabase({ state: saving.storage.state })
     expect(await changesOf(undoing).undo(TRIP, DATE)).toBe('undone')
-    expect(await undoing.tables()).toEqual(before)
+    const undone = await undoing.tables()
+    // An undo is an edit, so only the date of the trip differs.
+    expect(withoutDate(undone)).toEqual(withoutDate(before))
     const undoStates = await tablesAfterEachCommit(undoing)
     expect(undoStates.length).toBeGreaterThan(0)
     for (const tables of undoStates) {
-      expect([before, changed]).toContainEqual(tables)
+      expect([undone, changed]).toContainEqual(tables)
     }
   })
 })
