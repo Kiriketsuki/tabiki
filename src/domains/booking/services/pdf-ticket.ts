@@ -9,6 +9,29 @@ type Resource = {
 }
 type Paths = Record<Resource['kind'], string>
 
+// Keep both minified files intact. A second build adds about 16 KB.
+function viewer(): Promise<typeof import('pdfjs-dist')> {
+  return import(/* @vite-ignore */ viewerUrl)
+}
+
+const cacheName = 'tabiki-pdf'
+let cleaned = false
+
+async function removeOldFiles() {
+  if (cleaned || import.meta.env.DEV || !navigator.onLine) return
+  const { version } = await viewer()
+  const cache = await caches.open(cacheName)
+  for (const key of await cache.keys()) {
+    const path = new URL(key.url).pathname
+    const saved = /^\/assets\/pdfjs\/(\d+\.\d+\.\d+)\//.exec(path)?.[1]
+    // A tab that stayed open through an update must leave newer files alone.
+    if (saved && saved.localeCompare(version, 'en', { numeric: true }) < 0) {
+      await cache.delete(key)
+    }
+  }
+  cleaned = true
+}
+
 // The first tab can add a ticket before a service worker controls the page.
 // Only library files enter this cache. Ticket bytes stay in the attachment store.
 async function loadResource(
@@ -21,7 +44,7 @@ async function loadResource(
   const url = paths[kind] + filename
   let cache: Cache | undefined
   try {
-    cache = await caches.open('tabiki-pdf')
+    cache = await caches.open(cacheName)
     const saved = await cache.match(url)
     if (saved) return new Uint8Array(await saved.arrayBuffer())
   } catch (error) {
@@ -48,12 +71,7 @@ export async function openTicket(
   missing: () => void,
   uncached: () => void = () => undefined,
 ) {
-  // Keep both minified files intact. A second build adds about 16 KB.
-  const {
-    getDocument,
-    GlobalWorkerOptions,
-    version,
-  }: typeof import('pdfjs-dist') = await import(/* @vite-ignore */ viewerUrl)
+  const { getDocument, GlobalWorkerOptions, version } = await viewer()
   GlobalWorkerOptions.workerSrc = workerUrl
   const root = import.meta.env.DEV
     ? '/node_modules/pdfjs-dist/'
@@ -100,9 +118,7 @@ export async function missingInk(
       if (pixel !== 0xffffffff) return false
     }
   }
-  const { OPS }: typeof import('pdfjs-dist') = await import(
-    /* @vite-ignore */ viewerUrl
-  )
+  const { OPS } = await viewer()
   const { fnArray } = await page.getOperatorList()
   return Object.entries(OPS).some(
     ([name, code]) =>
@@ -129,6 +145,7 @@ export async function prepareTicket(file: Blob) {
       await page.getOperatorList()
       page.cleanup()
     }
+    if (complete) await removeOldFiles().catch(storageAdvice)
     return complete
   } finally {
     await task.destroy()

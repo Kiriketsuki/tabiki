@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import pdfjs from 'pdfjs-dist/package.json' with { type: 'json' }
 import { expect, test, type Page } from '@playwright/test'
 import { sampleDevice } from '@test/helpers/backup-device'
 
@@ -187,16 +188,31 @@ test.describe('ticket resources', () => {
     })
   }
 
-  test('prepares an existing ticket when the booking opens online', async ({
+  async function seedOldMap(page: Page) {
+    await page.evaluate(async () => {
+      const cache = await caches.open('tabiki-pdf')
+      await cache.put(
+        '/assets/pdfjs/0.0.1/cmaps/UniJIS-UTF16-H.bcmap',
+        new Response('obsolete'),
+      )
+    })
+  }
+
+  test('updates an existing ticket when the booking opens online', async ({
     page,
     context,
   }) => {
     await restoreTicket(page, 'UniJIS-UTF16-H.pdf')
+    await seedOldMap(page)
     await page.goto(booking)
     await expect(page.getByText('Ready for offline use.')).toBeVisible()
-    expect(await resources(page)).toEqual([
-      'Adobe-Japan1-UCS2.bcmap',
-      'UniJIS-UTF16-H.bcmap',
+    const paths = await page.evaluate(async () => {
+      const cache = await caches.open('tabiki-pdf')
+      return (await cache.keys()).map((key) => new URL(key.url).pathname).sort()
+    })
+    expect(paths).toEqual([
+      `/assets/pdfjs/${pdfjs.version}/cmaps/Adobe-Japan1-UCS2.bcmap`,
+      `/assets/pdfjs/${pdfjs.version}/cmaps/UniJIS-UTF16-H.bcmap`,
     ])
     await context.setOffline(true)
     await page.reload()
@@ -209,6 +225,7 @@ test.describe('ticket resources', () => {
 
   test('warns when a Japanese map request fails online', async ({ page }) => {
     await restoreTicket(page, '90ms-RKSJ-H.pdf')
+    await seedOldMap(page)
     // WebKit can send requests through the service worker before Playwright sees them.
     await page.addInitScript(() => {
       const fetchFile = window.fetch.bind(window)
@@ -221,6 +238,7 @@ test.describe('ticket resources', () => {
     })
     await page.goto(booking)
     await expect(page.getByText('PDF saved.', { exact: false })).toBeVisible()
+    expect(await resources(page)).toEqual(['UniJIS-UTF16-H.bcmap'])
     await page.getByRole('button', { name: 'Open ticket.pdf' }).tap()
     await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(
       warning,
