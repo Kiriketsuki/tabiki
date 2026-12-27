@@ -29,6 +29,10 @@ const time = new Intl.DateTimeFormat(undefined, {
   dateStyle: 'medium',
   timeStyle: 'short',
 })
+const tripTime = computed(() => {
+  const stamp = Date.parse(props.trip.trip.updated_at)
+  return Number.isFinite(stamp) ? time.format(stamp) : null
+})
 const title = computed(
   () =>
     props.trip.destinations.map((d) => d.name).join(' · ') ||
@@ -55,8 +59,12 @@ const covered = computed(() => {
 })
 const soon = computed(() => {
   const today = localDate(clock.now(), phoneTimeZone())
-  const start = props.trip.trip.start_date
-  return today <= start && start <= addDaysISO(today, 14)
+  const { start_date, end_date } = props.trip.trip
+  return (
+    !!start_date &&
+    today <= (end_date || start_date) &&
+    start_date <= addDaysISO(today, 14)
+  )
 })
 const label = computed(() =>
   state.value.kind === 'progress'
@@ -206,12 +214,11 @@ async function remove() {
         </template>
         <template #details>
           <div class="trip-check">
-            <p>
+            <p v-if="tripTime">
               Trip saved
-              <time :datetime="trip.trip.updated_at">{{
-                time.format(new Date(trip.trip.updated_at))
-              }}</time>
+              <time :datetime="trip.trip.updated_at">{{ tripTime }}</time>
             </p>
+            <p v-else>Save time unavailable</p>
             <div role="status">
               <p v-if="!missing">Checking the map and booking files…</p>
               <p v-else-if="missing.length">

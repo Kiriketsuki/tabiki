@@ -89,7 +89,7 @@ test('offers a smaller map, saves on request and keeps that map after a lost sig
   ).toHaveCount(0)
 })
 
-test('keeps the pins on paper without a saved map or a signal', async ({
+test('keeps the pins visible without a saved map or a signal', async ({
   page,
   context,
 }) => {

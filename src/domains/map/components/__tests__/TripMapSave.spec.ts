@@ -16,6 +16,7 @@ const sample = {
     id: 'portugal-sample',
     name: 'Portugal Sample',
     start_date: '2027-05-10',
+    end_date: '2027-05-16',
     updated_at: '2027-04-22T13:18:00Z',
   },
   destinations: [{ name: 'Lisbon', lat: 38.7223, lng: -9.1393 }],
@@ -55,9 +56,11 @@ it.each([
   ['2027-04-25', false],
   ['2027-04-26', true],
   ['2027-05-10', true],
-  ['2027-05-11', false],
+  ['2027-05-11', true],
+  ['2027-05-16', true],
+  ['2027-05-17', false],
 ] as const)(
-  'offers a reminder on %s only inside the next fortnight',
+  'offers a reminder on %s from two weeks before departure through the last day',
   async (day, visible) => {
     vi.spyOn(clock, 'now').mockReturnValue(new Date(day + 'T12:00:00'))
     const w = await mountTrip()
@@ -105,6 +108,11 @@ it('checks included files on each open and keeps both save times when one goes m
   expect(w.text()).not.toContain('Ready for flight mode')
   expect(times()).toEqual(['2027-04-26T16:44:00Z', sample.trip.updated_at])
   expect(saveMap).toHaveBeenCalledOnce()
+  await w.setProps({
+    trip: { ...sample, trip: { ...sample.trip, updated_at: 'invalid' } },
+  })
+  expect(w.text()).toContain('Save time unavailable')
+  expect(times()).toEqual(['2027-04-26T16:44:00Z'])
   w.unmount()
 })
 
