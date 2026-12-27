@@ -4,6 +4,7 @@ import { instantAt } from '@/shared/clock'
 import { saveTiles, serveTiles } from '@test/helpers/map-tiles'
 import { changeItem, sampleTrip, seedOf } from '@test/helpers/sample-trip'
 import { installSeededDb } from '@test/helpers/seeded-db'
+import { isMobile } from '@test/helpers/is-mobile'
 
 const LISBON = 'Europe/Lisbon'
 const TRIP = 'portugal-sample'
@@ -14,7 +15,7 @@ test.use({
   timezoneId: LISBON,
   viewport: { width: 390, height: 844 },
   hasTouch: true,
-  isMobile: true,
+  isMobile,
 })
 
 async function prepare(

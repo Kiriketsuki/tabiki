@@ -13,6 +13,13 @@ async function openMapTools(page: Page): Promise<void> {
   await page.waitForTimeout(1000)
 }
 
+/** The first zoom of a test counts only after the app saved it. */
+async function firstSavedZoom(page: Page): Promise<number> {
+  await expect.poll(() => savedZoom(page)).not.toBeNaN()
+  await page.waitForTimeout(600)
+  return savedZoom(page)
+}
+
 /** The app saves the viewport each time the camera stops. */
 function savedZoom(page: Page): Promise<number> {
   return page.evaluate(() => {
@@ -26,8 +33,7 @@ function savedZoom(page: Page): Promise<number> {
 test('a panel that closes does not take a tap', async ({ seededPage }) => {
   await openMapTools(seededPage)
   await seededPage.getByTestId('map-layer-control-zoom-out').click()
-  await seededPage.waitForTimeout(600)
-  const before = await savedZoom(seededPage)
+  const before = await firstSavedZoom(seededPage)
 
   // A long transition keeps the panel on screen while the test taps it.
   await seededPage.addStyleTag({
@@ -47,8 +53,7 @@ test('a panel that closes does not take a tap', async ({ seededPage }) => {
 test('two fast taps zoom two full steps', async ({ seededPage }) => {
   await openMapTools(seededPage)
   await seededPage.getByTestId('map-layer-control-zoom-out').click()
-  await seededPage.waitForTimeout(600)
-  const before = await savedZoom(seededPage)
+  const before = await firstSavedZoom(seededPage)
 
   await seededPage.addStyleTag({
     content: ':root { --motion-camera-orient: 1500ms }',
