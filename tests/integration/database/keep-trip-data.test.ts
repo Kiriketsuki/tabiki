@@ -313,8 +313,7 @@ describe('A merge keeps what the incoming file does not mention', () => {
         },
         map: {
           pins: [
-            { ...pin, id: 'twice' },
-            { ...pin, id: 'twice' },
+            { ...pin, id: 'good' },
             { ...pin, id: 'other-pin' },
             { ...pin, id: 'nowhere', location: null },
             { ...pin, id: 'odd', source: 'odd' },
@@ -329,9 +328,9 @@ describe('A merge keeps what the incoming file does not mention', () => {
     const after = await app.tables()
     expect(idsOf(after['pins'])).toEqual([
       'day-pin',
+      'good',
       'other-pin',
       'trip-pin',
-      'twice',
     ])
     expect(rowOf(after, 'pins', 'other-pin')).toEqual(
       rowOf(before, 'pins', 'other-pin'),
@@ -587,6 +586,7 @@ describe('A trip with a broken map block still exports', () => {
   const blocks: Array<[string, Record<string, unknown>]> = [
     ['without lists', {}],
     ['without tile regions', { pins: [pin] }],
+    ['with a number as the day of a pin', { pins: [{ ...pin, day_id: 5 }] }],
     ['with a place without categories', { pins: [{ ...pin, poi_data: {} }] }],
     [
       'with unreadable entries',

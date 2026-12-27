@@ -320,7 +320,7 @@ describe('useImportFlow — warnings of the import', () => {
       flow.validationResult.value?.warnings.map((warning) => warning.message),
     ).toEqual([
       'From the parser',
-      'The import leaves out 1 unreadable or double entries of "map"',
+      'The import leaves out 1 unreadable entries of "map"',
     ])
   })
 })

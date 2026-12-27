@@ -4,6 +4,7 @@ import {
   readBudget,
   readMap,
 } from '@/domains/trip-data/mappers/readable-blocks'
+import { describeDuplicate, findDuplicateIds } from './duplicate-ids'
 
 export function validateForImport(folder: TripFolder): ImportValidation {
   const errors: ValidationIssue[] = []
@@ -50,6 +51,16 @@ export function validateForImport(folder: TripFolder): ImportValidation {
       severity: 'error',
       field: 'items',
       message: `Duplicate item ID across days: ${id}`,
+    })
+  }
+
+  // Check 2b: The same ID twice in the bookings, the budget or the map
+  for (const duplicate of findDuplicateIds(folder.trip)) {
+    errors.push({
+      code: 'DUPLICATE_ID',
+      severity: 'error',
+      field: duplicate.field,
+      message: describeDuplicate(duplicate),
     })
   }
 
@@ -110,7 +121,7 @@ export function validateForImport(folder: TripFolder): ImportValidation {
         code: 'UNREADABLE_ENTRY',
         severity: 'warning',
         field,
-        message: `The import leaves out ${skipped} unreadable or double entries of "${field}"`,
+        message: `The import leaves out ${skipped} unreadable entries of "${field}"`,
       })
     }
   }

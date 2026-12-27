@@ -687,11 +687,11 @@ describe('applyMergePlan', () => {
 
     // The day keeps its ID, so its pins and routes stay with it
     const dayUpdate = statements.find((s) =>
-      s.sql.startsWith('UPDATE days SET trip_id'),
+      s.sql.startsWith('INSERT INTO days'),
     )
-    expect(dayUpdate?.params.at(-1)).toBe(existingDay.id)
+    expect(dayUpdate?.sql).toContain('ON CONFLICT(id) DO UPDATE')
+    expect(dayUpdate?.params[0]).toBe(existingDay.id)
     expect(sqls.some((s) => s.startsWith('DELETE FROM days'))).toBe(false)
-    expect(sqls.some((s) => s.startsWith('INSERT INTO days'))).toBe(false)
 
     // The new item comes in, and only the old item goes
     const itemInsert = statements.find((s) =>
@@ -699,8 +699,8 @@ describe('applyMergePlan', () => {
     )
     expect(itemInsert?.params[0]).toBe('item-new')
     expect(statements).toContainEqual({
-      sql: 'DELETE FROM items WHERE id = ?',
-      params: ['item-old'],
+      sql: expect.stringMatching(/^DELETE FROM items WHERE id = \?/) as string,
+      params: ['item-old', 'japan-2026'],
     })
   })
 
@@ -749,29 +749,26 @@ describe('applyMergePlan', () => {
       .calls[0] as [Array<{ sql: string; params: unknown[] }>]
 
     // The kept existing item stays in place, so its links and routes stay too
-    const itemUpdates = statements.filter((s) =>
-      s.sql.startsWith('UPDATE items SET'),
-    )
-    expect(itemUpdates.map((s) => s.params.at(-1))).toEqual(['ex-keep'])
-
-    // Only the chosen incoming item comes in
-    const itemInserts = statements.filter((s) =>
+    const itemWrites = statements.filter((s) =>
       s.sql.startsWith('INSERT INTO items'),
     )
+    const itemUpdates = itemWrites.filter((s) => s.sql.includes('ON CONFLICT'))
+    expect(itemUpdates.map((s) => s.params[0])).toEqual(['ex-keep'])
+
+    // Only the chosen incoming item comes in
+    const itemInserts = itemWrites.filter((s) => !itemUpdates.includes(s))
     expect(itemInserts.map((s) => s.params[0])).toEqual(['in-keep'])
 
     // Only the item that the user did not keep goes
     const itemDeletes = statements.filter((s) =>
       s.sql.startsWith('DELETE FROM items'),
     )
-    expect(itemDeletes.map((s) => s.params)).toEqual([['ex-drop']])
+    expect(itemDeletes.map((s) => s.params)).toEqual([
+      ['ex-drop', 'japan-2026'],
+    ])
 
     // Existing items are ordered first (sort_order=0), incoming items follow (sort_order=1)
-    const orderColumn = /SET (.*) WHERE/
-      .exec(itemUpdates[0].sql)![1]
-      .split(', ')
-      .indexOf('sort_order = ?')
-    expect(itemUpdates[0].params[orderColumn]).toBe(0)
+    expect(itemUpdates[0].params[9]).toBe(0)
     expect(itemInserts[0].params[9]).toBe(1)
   })
 

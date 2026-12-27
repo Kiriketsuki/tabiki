@@ -58,7 +58,7 @@ export function readMap(source: unknown): {
   const pinById = new Map(allPins.filter(isPin).map((pin) => [pin.id, pin]))
   const pins = [...pinById.values()].map((pin) => ({
     ...pin,
-    day_id: pin.day_id ?? null,
+    day_id: typeof pin.day_id === 'string' ? pin.day_id : null,
     sort_order: pin.sort_order ?? null,
     poi_data: readPlace(pin.poi_data),
     created_at: pin.created_at ?? '',

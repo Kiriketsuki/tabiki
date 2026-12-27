@@ -4,6 +4,7 @@ import type { PersistedTrip, FullTrip } from '@/domains/trip/models/persisted'
 import type { ImportResult } from '@/domains/trip-data/types/import-types'
 import { parseFolder } from '@/lib/trkip-format'
 import { validateForImport } from '@/domains/trip-data/validators/import-validator'
+import { findBudgetConflict } from '@/domains/trip-data/validators/budget-currency'
 import { mapTripFolder } from '@/domains/trip-data/mappers/type-mapper'
 import { buildInsertStatements } from '@/domains/trip-data/builders/statement-builder'
 import { buildImportReplace } from '@/domains/trip-data/builders/import-replace-builder'
@@ -53,11 +54,14 @@ export class ImportService {
       const existingTrip = await this.findExistingTrip(folder.trip.slug)
 
       if (existingTrip !== null) {
+        const budgetConflict = findBudgetConflict(existingTrip, folder.trip)
         return {
           status: 'conflict',
           existing: existingTrip,
           incoming: folder,
-          warnings: allWarnings,
+          warnings: budgetConflict
+            ? [...allWarnings, budgetConflict]
+            : allWarnings,
         }
       }
 
