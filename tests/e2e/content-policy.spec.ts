@@ -189,7 +189,6 @@ async function importSample(page: Page): Promise<void> {
     strToU8(readFileSync(join(SAMPLE_DIR, name), 'utf8')),
   ])
   await page.goto(`${APP}/import`)
-  await page.getByRole('button', { name: /^file$/i }).click()
   await page.locator('input[type=file]').setInputFiles({
     name: 'portugal-sample.zip',
     mimeType: 'application/zip',
@@ -197,10 +196,7 @@ async function importSample(page: Page): Promise<void> {
       zipSync(Object.fromEntries(files) as Record<string, Uint8Array>),
     ),
   })
-  // The page also holds a disabled button with a similar name.
-  for (const name of [/^next/i, /^import/i]) {
-    await page.getByRole('button', { name, disabled: false }).last().click()
-  }
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.waitForURL(/\/trips\/portugal/)
 }
 
