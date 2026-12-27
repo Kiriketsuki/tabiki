@@ -93,6 +93,16 @@ Then('there is no next stop', async function (this: TrKipWorld) {
 })
 
 Then(
+  'the link {string} leads to {string}',
+  async function (this: TrKipWorld, name: string, path: string) {
+    await expect(this.page.getByRole('link', { name })).toHaveAttribute(
+      'href',
+      path,
+    )
+  },
+)
+
+Then(
   'a sheet with the title {string} shows {string}',
   async function (this: TrKipWorld, title: string, text: string) {
     const sheet = this.page.getByRole('dialog', { name: title })

@@ -38,11 +38,11 @@ describe('router', () => {
     expect(route!.path).toBe('/trips/:slug/bookings/:bookingId')
   })
 
-  it('defines / as trips with tabIndex 0', () => {
+  it('defines / as trips with tabIndex 1', () => {
     const route = router.getRoutes().find((r) => r.name === 'trips')
     expect(route).toBeDefined()
     expect(route!.path).toBe('/')
-    expect(route!.meta.tabIndex).toBe(0)
+    expect(route!.meta.tabIndex).toBe(1)
   })
 
   it('defines /map as a redirect to /', () => {

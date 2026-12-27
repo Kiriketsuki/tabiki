@@ -325,6 +325,21 @@ const setSheetBucket = (next: SheetDetent) => {
   sheetRestingPx.value = sheetHeightForBucket(next, viewportHeight())
 }
 
+const todayId = computed<string | null>(() => {
+  const { days, items, destinations } = context
+  const trip = { days, items, destinations }
+  return findToday(trip, clock.now(), phoneTimeZone())?.id ?? null
+})
+
+const openDayId = computed(() =>
+  route.query.day === 'today' ? todayId.value : null,
+)
+
+// A day that opens by itself must not stay out of sight.
+watch(openDayId, (dayId) => {
+  if (dayId && sheetBucket.value === 'peek') setSheetBucket('half')
+})
+
 // The day filter sits between the sheet and the chip for unscheduled places.
 const DAY_FILTER_SPACE_PX = 72
 const dayFilterSpacePx = computed(() =>
@@ -397,12 +412,6 @@ const tripRangeLabel = computed(() => {
   if (!end) return start
   if (end === start) return start
   return `${start} → ${end}`
-})
-
-const todayId = computed<string | null>(() => {
-  const { days, items, destinations } = context
-  const trip = { days, items, destinations }
-  return findToday(trip, clock.now(), phoneTimeZone())?.id ?? null
 })
 
 const outOfRangeDayNumbers = computed(() =>
@@ -991,6 +1000,7 @@ const handleEditSubmit = async (payload: {
           :days="context.days"
           :items-by-day-id="context.itemsByDayId"
           :today-id="todayId"
+          :open-day-id="openDayId"
           :trip-title="tripTitle"
           :out-of-range-day-count="outOfRangeDayNumbers.length"
           :unscheduled-pins="unscheduledPins"
