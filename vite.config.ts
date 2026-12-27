@@ -4,14 +4,44 @@ import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// The page holds the secret of each shared trip. These lists name each service that
+// the app uses, so that foreign code in the page cannot send a secret anywhere else.
+const SERVICES = [
+  'https://tiles.openfreemap.org',
+  'https://overpass-api.de',
+  'https://api.openrouteservice.org',
+  'https://api.frankfurter.dev',
+  'https://api.foursquare.com',
+  'https://graph.mapillary.com',
+  'https://firestore.googleapis.com',
+  'https://identitytoolkit.googleapis.com',
+  'https://securetoken.googleapis.com',
+]
+
+// Mapillary sends its photos from changing hosts of fbcdn.net.
+const PHOTO_HOSTS = ['https://fastly.4sqi.net', 'https://*.fbcdn.net']
+
+const contentPolicy = [
+  "default-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  `img-src 'self' data: blob: ${PHOTO_HOSTS.join(' ')}`,
+  `connect-src 'self' ${SERVICES.join(' ')}`,
+  "worker-src blob: 'self'",
+  "font-src 'self' data:",
+  "frame-src 'none'",
+  "object-src 'none'",
+  "form-action 'self'",
+  "base-uri 'self'",
+].join('; ')
+
 const coopCoepHeaders = {
   'Cross-Origin-Opener-Policy': 'same-origin',
   'Cross-Origin-Embedder-Policy': 'credentialless',
   // CSP header supplements the meta tag in index.html — worker-src cannot be
   // set via <meta> tag so it must live here. firebase.json holds the same three
   // headers for the live site, and a unit test compares the two files.
-  'Content-Security-Policy':
-    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https:; worker-src blob: 'self'; font-src 'self' data:; frame-src 'none'; object-src 'none'",
+  'Content-Security-Policy': contentPolicy,
 }
 
 export default defineConfig({

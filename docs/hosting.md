@@ -45,6 +45,8 @@ The service worker keeps the old app on a phone until the person closes all Tabi
 
 `firebase.json` and `vite.config.ts` hold the same three security headers. The test `tests/unit/hosting/firebase-config.test.ts` fails when they differ.
 
+The content policy names each service that the app uses. A browser stops data to any other address. When the app gets a new service, add its host to both files and to `tests/e2e/content-policy.spec.ts`. A redirect to another host needs that host too. A build with `VITE_PMTILES_URL` also needs the host of that map file.
+
 | Files                             | Cache                                   |
 | --------------------------------- | --------------------------------------- |
 | `/assets/**`, with a hash in name | One year                                |

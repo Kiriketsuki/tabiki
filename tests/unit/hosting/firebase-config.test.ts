@@ -40,6 +40,25 @@ describe('firebase.json', () => {
     expect(security).toEqual(viteConfig.preview?.headers)
   })
 
+  it('lets the app send data only to hosts that it names', () => {
+    const policy = headersFor('**')['Content-Security-Policy']
+    const sources = Object.fromEntries(
+      policy.split('; ').map((rule) => {
+        const [name, ...values] = rule.split(' ')
+        return [name, values]
+      }),
+    )
+    const plain = ["'self'", 'data:', 'blob:']
+    for (const name of ['connect-src', 'img-src']) {
+      for (const source of sources[name].filter((s) => !plain.includes(s))) {
+        expect(source).toMatch(/^https:\/\/(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+$/)
+      }
+    }
+    // Each of these two would let data out on another way.
+    expect(sources['form-action']).toEqual(["'self'"])
+    expect(sources['base-uri']).toEqual(["'self'"])
+  })
+
   it('sets a security header in one rule only', () => {
     const otherKeys = hosting.headers
       .filter((rule) => rule.source !== '**')
