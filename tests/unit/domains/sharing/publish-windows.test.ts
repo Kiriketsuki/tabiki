@@ -33,6 +33,7 @@ const planner = (plannerId: string): PlannerSession => ({
   plannerId,
   email: `${plannerId}@example.com`,
   refreshToken: plannerId,
+  signInId: `${plannerId}-1`,
 })
 
 describe('a publish in two windows', () => {
@@ -356,6 +357,7 @@ describe('a publish in two windows', () => {
   })
 
   describe('an old answer about the sign-in', () => {
+    // The Auth emulator gave one token to two sign-ins, so the token stays the same.
     it('does not sign out a newer sign-in, and the stop goes out', async () => {
       await a.app.publish(TRIP, { switches: CODES })
       a.store.refusesToken = true
@@ -364,7 +366,7 @@ describe('a publish in two windows', () => {
       const tap = a.app.publish(TRIP)
       await waitsForToken(a.store)
       await b.app.signOut()
-      const next = { ...planner('anna'), refreshToken: 'a newer one' }
+      const next = { ...planner('anna'), signInId: 'anna-2' }
       session = next
       b.store.online = false
       expect(await b.app.stop(TRIP)).toMatchObject({ kind: 'waiting' })
@@ -386,7 +388,7 @@ describe('a publish in two windows', () => {
       const release = hold(a.store, 'answerDelay')
       const tap = a.app.publish(TRIP)
       await expect.poll(() => server.writes.length).toBe(1)
-      const next = { ...planner('anna'), refreshToken: 'a newer one' }
+      const next = { ...planner('anna'), signInId: 'anna-2' }
       session = next
       release()
       await tap

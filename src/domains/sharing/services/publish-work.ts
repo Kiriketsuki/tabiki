@@ -262,7 +262,7 @@ export class PublishWork {
   /** The phone still holds the sign-in that the last request used. */
   #isStillUsed(): boolean {
     const now = this.deps.sessions.load()
-    return now !== null && now.refreshToken === this.#used?.refreshToken
+    return now !== null && now.signInId === this.#used?.signInId
   }
 
   /** The server refused a sign-in. Only that one goes, and not a newer one. */

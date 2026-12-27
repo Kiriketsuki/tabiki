@@ -11,6 +11,7 @@ const SESSION = {
   plannerId: 'planner',
   email: 'planner@example.com',
   refreshToken: 'refresh',
+  signInId: 'first',
 }
 const wrappers: VueWrapper[] = []
 
@@ -101,6 +102,15 @@ describe('SharePanel', () => {
     await screen.signIn()
     expect(saved.size).toBe(1)
     expect([...saved.values()].join()).not.toContain('made-up')
+  })
+
+  it('keeps the name of the sign-in after a reload', () => {
+    plannerSessions.save(SESSION)
+    expect(plannerSessions.load()).toEqual(SESSION)
+    // Without a name, nobody can say which sign-in an old answer belongs to.
+    const unnamed = { ...SESSION, signInId: undefined }
+    plannerSessions.save(unnamed as unknown as typeof SESSION)
+    expect(plannerSessions.load()).toBeNull()
   })
 
   it('has each switch off, and a switch makes a change to publish', async () => {

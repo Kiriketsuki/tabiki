@@ -109,13 +109,14 @@ function randomFrom(seed: number): () => number {
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve))
 
 let signIns = 0
-/** Each sign-in has its own token, also for the same planner. */
+/** Two sign-ins of one planner can get the same token, as on the Auth emulator. */
 const plannerOf = (id: string): PlannerSession => {
   signIns += 1
   return {
     plannerId: id,
     email: `${id}@example.com`,
-    refreshToken: `${id}-${signIns}`,
+    refreshToken: id,
+    signInId: `${id}-${signIns}`,
   }
 }
 
@@ -181,8 +182,6 @@ export class Sequence {
   readonly #gate = gateInMemory()
   /** The server refused these sign-ins. */
   readonly #refused = new Set<string>()
-  /** Each renewed token, with the token that it replaces. */
-  readonly #renewals = new Map<string, string>()
   #session: PlannerSession | null = plannerOf('anna')
   #lastAct: Act | null = null
   #edit = 1
@@ -373,9 +372,9 @@ export class Sequence {
     const now = this.#session
     if (!next) {
       const isSignOut = this.#current.getStore()?.name === 'sign-out'
-      const isRefused = now !== null && this.#refused.has(now.refreshToken)
+      const isRefused = now !== null && this.#refused.has(now.signInId)
       if (!isSignOut && !isRefused) this.#fail('a good sign-in disappears')
-    } else if (this.#renewals.get(next.refreshToken) !== now?.refreshToken) {
+    } else if (next.signInId !== now?.signInId) {
       this.#fail('an older sign-in comes back')
     }
     this.#session = next
@@ -454,12 +453,10 @@ export class Sequence {
         await pause('sign-in renewal')
         if (isLost()) throw new ShareStoreError('offline')
         if (!this.#isCalm && this.#random() < 0.05) {
-          this.#refused.add(session.refreshToken)
-          this.steps.push(`   the server refuses ${session.refreshToken}`)
+          this.#refused.add(session.signInId)
+          this.steps.push(`   the server refuses ${session.signInId}`)
           throw new ShareStoreError('sign-in-needed')
         }
-        const refreshToken = `${session.refreshToken}+`
-        this.#renewals.set(refreshToken, session.refreshToken)
         let arrival: Promise<boolean> = Promise.resolve(false)
         await leave!(() => {
           this.#checkLeaving(session, id, share)
@@ -471,10 +468,10 @@ export class Sequence {
         await pause('put answer')
         if (isLost()) throw new ShareStoreError('unconfirmed')
         if (!isAccepted) {
-          this.#refused.add(session.refreshToken)
+          this.#refused.add(session.signInId)
           throw new ShareStoreError('refused')
         }
-        return { ...session, refreshToken }
+        return session
       },
     }
   }
