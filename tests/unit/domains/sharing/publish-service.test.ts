@@ -236,6 +236,117 @@ describe('PublishService', () => {
     })
   })
 
+  describe('while the app sends a waiting publish by itself', () => {
+    let release: () => void
+
+    beforeEach(async () => {
+      phone.store.online = false
+      await phone.service.publish(TRIP)
+      phone.store.online = true
+      phone.store.delay = new Promise((resolve) => {
+        release = resolve
+      })
+    })
+
+    it('does not lose a tap', async () => {
+      const background = phone.service.resumeAll()
+      phone.rename('Tapped meanwhile')
+      const tap = phone.service.publish(TRIP)
+      release()
+      await Promise.all([background, tap])
+      expect(await nameOnServer()).toBe('Tapped meanwhile')
+    })
+
+    it('does not undo a changed switch', async () => {
+      const background = phone.service.resumeAll()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      const costs = { bookingCodes: false, costs: true, notes: false }
+      await phone.service.saveSwitches(TRIP, costs)
+      release()
+      await background
+      expect((await phone.shares.find(TRIP))!.switches).toEqual(costs)
+      expect((await phone.shares.find(TRIP))!.version).toBe(1)
+    })
+  })
+
+  describe('stop', () => {
+    const stateOnServer = () => [...server.shares.values()][0]
+
+    beforeEach(async () => {
+      await phone.service.publish(TRIP)
+    })
+
+    it('replaces the locked trip, and the link never comes back', async () => {
+      expect(await phone.service.stop(TRIP)).toEqual({ kind: 'stopped' })
+      expect(stateOnServer()).toEqual({ version: 2, state: 'stopped' })
+      expect((await phone.shares.find(TRIP))!.stop).toBe('done')
+      phone.rename('Edited')
+      expect(await phone.service.publish(TRIP)).toEqual({ kind: 'stopped' })
+      expect(server.writes).toHaveLength(2)
+    })
+
+    it('stays pending with no signal and goes out later by itself', async () => {
+      phone.store.online = false
+      expect(await phone.service.stop(TRIP)).toEqual({
+        kind: 'waiting',
+        reason: 'offline',
+      })
+      expect((await phone.shares.find(TRIP))!.stop).toBe('waiting')
+      expect(stateOnServer().state).toBe('live')
+      phone.store.online = true
+      await phone.service.resumeAll()
+      expect(stateOnServer().state).toBe('stopped')
+      expect((await phone.shares.find(TRIP))!.stop).toBe('done')
+    })
+
+    it('finds a stop that arrived before its answer was lost', async () => {
+      phone.store.faults = [null, 'lost answer']
+      expect(await phone.service.stop(TRIP)).toMatchObject({ kind: 'waiting' })
+      expect((await phone.shares.find(TRIP))!.stop).toBe('waiting')
+      expect(await phone.service.resume(TRIP)).toEqual({ kind: 'stopped' })
+      expect(server.writes).toHaveLength(2)
+    })
+
+    it('never sends a publish while a stop waits', async () => {
+      phone.store.online = false
+      phone.rename('Edited')
+      await phone.service.publish(TRIP)
+      await phone.service.stop(TRIP)
+      await phone.service.publish(TRIP)
+      phone.store.online = true
+      await phone.service.resumeAll()
+      expect(server.writes.map((share) => share.state)).toEqual([
+        'live',
+        'stopped',
+      ])
+    })
+
+    it('also stops a publish that waited and did arrive', async () => {
+      phone.rename('Edited')
+      phone.store.faults = ['lost answer']
+      await phone.service.publish(TRIP)
+      expect(await phone.service.stop(TRIP)).toEqual({ kind: 'stopped' })
+      expect(stateOnServer()).toEqual({ version: 3, state: 'stopped' })
+    })
+
+    it('also stops a version from another phone', async () => {
+      const [id] = server.shares.keys()
+      server.accept(id, { version: 2, state: 'live', body: new Uint8Array() })
+      expect(await phone.service.stop(TRIP)).toEqual({ kind: 'stopped' })
+      expect(stateOnServer()).toEqual({ version: 3, state: 'stopped' })
+    })
+
+    it('waits for a new sign-in when the server refuses the planner', async () => {
+      phone.store.faults = [null, 'sign-in-needed']
+      expect(await phone.service.stop(TRIP)).toEqual({
+        kind: 'sign-in-needed',
+      })
+      expect((await phone.shares.find(TRIP))!.stop).toBe('waiting')
+      phone.sessions.current = SESSION
+      expect(await phone.service.resume(TRIP)).toEqual({ kind: 'stopped' })
+    })
+  })
+
   it('says when the planner stopped the link', async () => {
     await phone.service.publish(TRIP)
     const keys = await deriveShareKeys(

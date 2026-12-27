@@ -31,7 +31,8 @@ export const sharesTableMigration: Migration = {
   pending_at TEXT,
   queued_files TEXT,
   queued_digest TEXT,
-  queued_at TEXT
+  queued_at TEXT,
+  stop_state TEXT
 )`,
       },
     ])

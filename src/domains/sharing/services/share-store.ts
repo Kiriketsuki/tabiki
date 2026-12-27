@@ -43,7 +43,7 @@ const MESSAGES: Readonly<Record<ShareStoreReason, string>> = {
     'The server did not confirm this change. The group can still see the old version.',
   refused: 'The server refused this change.',
   'wrong-password': 'The email address or the password is wrong.',
-  'sign-in-needed': 'Sign in again to publish.',
+  'sign-in-needed': 'Sign in again. The server does not know this phone.',
   'too-large': 'This trip is too large to share.',
 }
 

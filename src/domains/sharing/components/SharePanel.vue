@@ -34,6 +34,7 @@ const {
   askToReplace,
   load,
   publish,
+  stop,
   replaceOther,
   keepOther,
   setSwitches,
@@ -53,6 +54,7 @@ const ICONS: Readonly<Record<ShareStatus, string>> = {
   published: 'check',
   changed: 'pending',
   waiting: 'offline',
+  stopping: 'warning',
   stopped: 'close',
 }
 
@@ -78,17 +80,34 @@ const statusText = computed(() => {
       return `${published} Not published yet: your changes since then.`
     case 'waiting':
       return `${published} Your last publish did not reach the server yet.`.trim()
+    case 'stopping':
+      return 'Not stopped yet. The group can still open the trip. Tabiki tries again by itself when the phone has a signal.'
     default:
-      return 'You stopped this link.'
+      return 'You stopped this link. It opens nothing now. The app of each person deletes the trip at its next check.'
   }
 })
+
+// A link that the planner stopped, or wants to stop, has nothing more to set.
+const isOver = computed(
+  () => status.value === 'stopping' || status.value === 'stopped',
+)
+const canStop = computed(
+  () =>
+    !isOver.value && Boolean(share.value?.published ?? share.value?.pending),
+)
+const asksToStop = ref(false)
+
+async function confirmStop(): Promise<void> {
+  asksToStop.value = false
+  await stop()
+}
 
 const canPublish = computed(
   () =>
     signedIn.value &&
     !busy.value &&
     status.value !== 'published' &&
-    status.value !== 'stopped' &&
+    !isOver.value &&
     (codeLines.value.length === 0 || accepted.value),
 )
 
@@ -112,7 +131,7 @@ onMounted(load)
       <ShareLinkBox :link="link" />
     </section>
 
-    <section aria-labelledby="share-content-title">
+    <section v-if="!isOver" aria-labelledby="share-content-title">
       <h2 id="share-content-title">What the group sees</h2>
       <p>
         The group always sees the days, the stops, the places, the times and the
@@ -126,13 +145,25 @@ onMounted(load)
       />
     </section>
 
-    <section v-if="codeLines.length > 0" aria-labelledby="share-codes-title">
+    <section
+      v-if="!isOver && codeLines.length > 0"
+      aria-labelledby="share-codes-title"
+    >
       <h2 id="share-codes-title">Check these lines</h2>
       <CodeLineCheck v-model="accepted" :lines="codeLines" />
     </section>
 
-    <section v-if="!signedIn" aria-labelledby="share-sign-in-title">
-      <h2 id="share-sign-in-title">Sign in to publish</h2>
+    <section
+      v-if="!signedIn && status !== 'stopped'"
+      aria-labelledby="share-sign-in-title"
+    >
+      <h2 id="share-sign-in-title">
+        {{
+          status === 'stopping'
+            ? 'Sign in to stop the link'
+            : 'Sign in to publish'
+        }}
+      </h2>
       <PlannerSignIn :busy="busy" @submit="signIn" />
     </section>
 
@@ -159,7 +190,7 @@ onMounted(load)
     </p>
 
     <button
-      v-if="signedIn && !askToReplace && status !== 'stopped'"
+      v-if="signedIn && !askToReplace && !isOver"
       type="button"
       class="share-panel__publish"
       :disabled="!canPublish"
@@ -173,6 +204,34 @@ onMounted(load)
             : 'Publish changes'
       }}
     </button>
+
+    <section v-if="canStop" aria-labelledby="share-stop-title">
+      <h2 id="share-stop-title">Stop sharing</h2>
+      <template v-if="asksToStop">
+        <p>
+          The link then opens nothing, and you cannot start it again. The app of
+          each person deletes the trip at its next check.
+        </p>
+        <div class="share-panel__actions">
+          <button type="button" :disabled="busy" @click="asksToStop = false">
+            Keep the link
+          </button>
+          <button
+            type="button"
+            class="share-panel__replace"
+            :disabled="busy"
+            @click="confirmStop"
+          >
+            Stop the link now
+          </button>
+        </div>
+      </template>
+      <div v-else class="share-panel__actions">
+        <button type="button" :disabled="busy" @click="asksToStop = true">
+          Stop sharing…
+        </button>
+      </div>
+    </section>
   </div>
 </template>
 

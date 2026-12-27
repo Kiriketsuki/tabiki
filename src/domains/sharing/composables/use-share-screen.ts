@@ -18,19 +18,21 @@ export type ShareStatus =
   | 'published'
   | 'changed'
   | 'waiting'
+  | 'stopping'
   | 'stopped'
 
 const WAITING =
   'This publish did not arrive yet. Tabiki keeps it and sends it when the server answers.'
-const UNEXPECTED = 'Tabiki could not publish the trip. Try again.'
+const UNEXPECTED = 'Tabiki could not do this. Try again.'
 
 const messageOf = (error: unknown): string =>
   error instanceof ShareStoreError ? error.message : UNEXPECTED
 
-function problemOf(result: PublishResult): string {
+function problemOf(result: PublishResult, isStop: boolean): string {
   switch (result.kind) {
     case 'waiting':
-      return WAITING
+      // The status already says in plain words that the stop waits.
+      return isStop ? '' : WAITING
     case 'too-large':
       return new ShareStoreError('too-large').message
     case 'sign-in-needed':
@@ -52,7 +54,6 @@ export function useShareScreen(
   const busy = ref(false)
   const problem = ref('')
   const hasChanges = ref(false)
-  const stopped = ref(false)
   const askToReplace = ref(false)
   const signedIn = ref(sessions.load() !== null)
 
@@ -65,12 +66,13 @@ export function useShareScreen(
     )
   })
   const link = computed(() =>
-    share.value?.published && !stopped.value
+    share.value?.published && !share.value.stop
       ? `${window.location.origin}/s#${share.value.linkSecret}`
       : null,
   )
   const status = computed<ShareStatus>(() => {
-    if (stopped.value) return 'stopped'
+    if (share.value?.stop === 'done') return 'stopped'
+    if (share.value?.stop === 'waiting') return 'stopping'
     if (share.value?.pending ?? share.value?.queued) return 'waiting'
     if (!share.value?.published) return 'not-shared'
     return hasChanges.value ? 'changed' : 'published'
@@ -104,12 +106,10 @@ export function useShareScreen(
   }
 
   async function show(result: PublishResult | null): Promise<void> {
-    if (result) {
-      stopped.value = result.kind === 'stopped'
-      askToReplace.value = result.kind === 'newer'
-      problem.value = problemOf(result)
-    }
     await read()
+    if (!result) return
+    askToReplace.value = result.kind === 'newer'
+    problem.value = problemOf(result, share.value?.stop != null)
   }
 
   const load = () =>
@@ -130,6 +130,8 @@ export function useShareScreen(
       )
       await show(await publisher.publish(tripId))
     })
+
+  const stop = () => run(async () => show(await publisher.stop(tripId)))
 
   const replaceOther = () =>
     run(async () => {
@@ -156,10 +158,11 @@ export function useShareScreen(
       await show(await publisher.resume(tripId))
     })
 
-  // The app sends a waiting publish by itself. The screen then shows the result.
-  const onSignal = () => void load()
-  window.addEventListener('online', onSignal)
-  onUnmounted(() => window.removeEventListener('online', onSignal))
+  // The app also sends a waiting publish or stop by itself.
+  const forget = publisher.onResult((changedTrip, result) => {
+    if (changedTrip === tripId) void run(() => show(result))
+  })
+  onUnmounted(forget)
 
   return {
     trip,
@@ -175,6 +178,7 @@ export function useShareScreen(
     askToReplace: askToReplace as Readonly<Ref<boolean>>,
     load,
     publish,
+    stop,
     replaceOther,
     keepOther,
     setSwitches,

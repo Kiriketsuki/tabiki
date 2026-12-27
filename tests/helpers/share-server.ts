@@ -29,6 +29,8 @@ export class FakeShareStore implements ShareStore {
   /** Each entry spoils one request. Null lets the request pass. */
   faults: (Fault | null)[] = []
   online = true
+  /** A slow network holds each answer until this ends. */
+  delay: Promise<void> = Promise.resolve()
 
   constructor(private readonly server: ShareServer) {}
 
@@ -63,16 +65,13 @@ export class FakeShareStore implements ShareStore {
     })
   }
 
-  #answer<T>(work: () => T): Promise<T> {
+  async #answer<T>(work: () => T): Promise<T> {
+    await this.delay
     const fault = this.faults.shift() ?? (this.online ? null : 'no signal')
-    try {
-      if (fault === 'no signal') throw new ShareStoreError('offline')
-      if (fault && fault !== 'lost answer') throw new ShareStoreError(fault)
-      const result = work()
-      if (fault === 'lost answer') throw new ShareStoreError('unconfirmed')
-      return Promise.resolve(result)
-    } catch (error) {
-      return Promise.reject(error as Error)
-    }
+    if (fault === 'no signal') throw new ShareStoreError('offline')
+    if (fault && fault !== 'lost answer') throw new ShareStoreError(fault)
+    const result = work()
+    if (fault === 'lost answer') throw new ShareStoreError('unconfirmed')
+    return result
   }
 }

@@ -50,21 +50,28 @@ export function sharingFor(db: ISqliteAdapter): Sharing | null {
   return sharing
 }
 
+/** A server can fail with a good signal, and then no event tells the app. */
+const RETRY_MS = 60_000
+
 /**
- * Sends a remembered publish at the start, when the signal comes back and when the
- * person returns to the app.
+ * Sends a waiting publish or stop at the start, when the signal comes back, when the
+ * person returns to the app, and each minute.
  */
-export function startSharing(db: ISqliteAdapter): void {
-  const sharing = sharingFor(db)
-  if (!sharing) return
+export function keepSending({ publisher }: Sharing): void {
   const send = () => {
-    sharing.publisher.resumeAll().catch((error: unknown) => {
-      console.error('Tabiki could not send a waiting publish', error)
+    publisher.resumeAll().catch((error: unknown) => {
+      console.error('Tabiki could not send a waiting publish or stop', error)
     })
   }
   window.addEventListener('online', send)
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') send()
   })
+  window.setInterval(send, RETRY_MS)
   send()
+}
+
+export function startSharing(db: ISqliteAdapter): void {
+  const sharing = sharingFor(db)
+  if (sharing) keepSending(sharing)
 }

@@ -186,6 +186,8 @@ These exact rules passed 33 requests on the Firestore emulator 1.23.0 on 27 Dece
 
 **Stop sharing** replaces the document with `owner`, `v` and `state: stopped`. This removes the locked text, and the state is final. The document stays, so the viewer apps learn about the stop.
 
+The phone keeps the tap until the server confirms the stop. Until then, the screen says "Not stopped yet. The group can still open the trip." The app tries again when the signal comes back, when the planner returns to the app and each minute.
+
 **New link** stops the old link and makes a new share. Use it when the link reached the wrong person. The group needs the new link.
 
 If the planner deletes a shared trip, the app asks to stop the link first. With no signal, the app remembers the stop and sends it later.
@@ -209,7 +211,7 @@ The backup from issue #5 holds the link secrets but not the sign-in. A person wi
 
 ### Publish
 
-The planner taps **Publish changes**. The app does not publish while the planner edits. If the trip differs from the last published copy, the trip screen shows "Not published yet". With no signal, the app remembers the tap. It then sends the trip as it was at the last tap. It tries again at the start, when the signal comes back and when the planner returns to the app.
+The planner taps **Publish changes**. The app does not publish while the planner edits. If the trip differs from the last published copy, the trip screen shows "Not published yet". With no signal, the app remembers the tap. It then sends the trip as it was at the last tap. It tries again at the start, when the signal comes back, when the planner returns to the app and each minute.
 
 1. The app makes the shared copy and locks it with the next version number.
 2. The app saves the locked bytes on the phone and sends them in one write.
@@ -375,19 +377,19 @@ npm run test:share
 
 Each step is one pull request. Each test comes first and fails first.
 
-| Step | Work                                             | Test that proves it                                                                                                                                        |
-| ---- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | Issue #7: the app is online at the alpha address | A request to `/` and to `/s` returns the three headers from `vite.config.ts`                                                                               |
-| 1    | Lock and unlock                                  | A round trip works. A wrong key, a changed byte, a wrong share id and a wrong version number all fail                                                      |
-| 2    | Shared copy with the three switches              | The Portugal sample trip gives the right fields for each switch. An unknown field is gone. `skipped`, `time_zone` and the code mark are there              |
-| 3    | Rules, sign-in and `ShareStore`                  | The table of attempts in section 3 fails on the emulator. The planner makes, publishes and stops a share. The stored bytes hold no readable trip text      |
-| 4    | Share screen and **Publish changes**             | The planner publishes the sample trip and gets a link. A lost answer does not publish twice. A second phone gets the question before it replaces a version |
-| 5    | Open a link, read-only                           | A second browser opens the link and shows the trip. The planner's own browser can open it too. No edit is possible                                         |
-| 6    | Updates and no signal                            | A change reaches the second browser. The trip still opens with the network off. The app refuses a lower version. A `404` and a `429` keep the copy         |
-| 7    | **Stop sharing** and **New link**                | The stopped copy disappears from the second browser. The old link shows the message                                                                        |
-| 8    | Export script                                    | Export from one emulator and import into an empty one. The same link opens the same trip                                                                   |
-| 9    | New phone, after issue #5                        | A restored backup and a sign-in publish the next version. A pasted link can stop the share. The backup and a `.trkip` export hold no sign-in               |
-| 10   | The app is online at `tabiki.app`                | The planner restores the alpha backup there. A link from the new address opens on a second phone                                                           |
+| Step | Work                                                   | Test that proves it                                                                                                                                                                                                  |
+| ---- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | Issue #7: the app is online at the alpha address       | A request to `/` and to `/s` returns the three headers from `vite.config.ts`                                                                                                                                         |
+| 1    | Lock and unlock                                        | A round trip works. A wrong key, a changed byte, a wrong share id and a wrong version number all fail                                                                                                                |
+| 2    | Shared copy with the three switches                    | The Portugal sample trip gives the right fields for each switch. An unknown field is gone. `skipped`, `time_zone` and the code mark are there                                                                        |
+| 3    | Rules, sign-in and `ShareStore`                        | The table of attempts in section 3 fails on the emulator. The planner makes, publishes and stops a share. The stored bytes hold no readable trip text                                                                |
+| 4    | Share screen, **Publish changes** and **Stop sharing** | The planner publishes the sample trip and gets a link. A lost answer does not publish twice. A second phone gets the question before it replaces a version. A stop never shows as done before the server confirms it |
+| 5    | Open a link, read-only                                 | A second browser opens the link and shows the trip. The planner's own browser can open it too. No edit is possible                                                                                                   |
+| 6    | Updates and no signal                                  | A change reaches the second browser. The trip still opens with the network off. The app refuses a lower version. A `404` and a `429` keep the copy                                                                   |
+| 7    | A stop at the viewer and **New link**                  | The stopped copy disappears from the second browser. The old link shows the message                                                                                                                                  |
+| 8    | Export script                                          | Export from one emulator and import into an empty one. The same link opens the same trip                                                                                                                             |
+| 9    | New phone, after issue #5                              | A restored backup and a sign-in publish the next version. A pasted link can stop the share. The backup and a `.trkip` export hold no sign-in                                                                         |
+| 10   | The app is online at `tabiki.app`                      | The planner restores the alpha backup there. A link from the new address opens on a second phone                                                                                                                     |
 
 Steps 1, 2 and 3 do not depend on each other. Issue #3 must be done before step 6, because an update replaces a whole trip in the database. Step 10 comes before the first link for the group.
 

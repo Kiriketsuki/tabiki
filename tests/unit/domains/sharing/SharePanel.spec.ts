@@ -2,7 +2,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SharePanel from '@/domains/sharing/components/SharePanel.vue'
 import { plannerSessions } from '@/domains/sharing/services/planner-session'
-import { createSharing } from '@/domains/sharing/sharing'
+import { createSharing, keepSending } from '@/domains/sharing/sharing'
 import { sampleDevice } from '@test/helpers/backup-device'
 import { FakeShareStore, ShareServer } from '@test/helpers/share-server'
 
@@ -150,7 +150,7 @@ describe('SharePanel', () => {
     expect(screen.wrapper.find('.share-link').exists()).toBe(false)
 
     screen.store.online = true
-    window.dispatchEvent(new Event('online'))
+    await screen.sharing.publisher.resumeAll()
     await vi.waitFor(() => expect(server.writes).toHaveLength(1))
     await vi.waitFor(() =>
       expect(screen.wrapper.text()).toContain('latest version'),
@@ -176,12 +176,71 @@ describe('SharePanel', () => {
     expect(screen.wrapper.text()).toContain('latest version')
   })
 
+  it('stops the link after a question', async () => {
+    plannerSessions.save({ plannerId: 'p', refreshToken: 'r' })
+    const phone = await sampleDevice()
+    const screen = await openScreen(server, phone)
+    expect(screen.button('Stop sharing…')).toBeUndefined()
+    await screen.tap('Publish the trip')
+    await screen.tap('Stop sharing…')
+    await screen.tap('Keep the link')
+    expect(server.writes).toHaveLength(1)
+
+    await screen.tap('Stop sharing…')
+    await screen.tap('Stop the link now')
+    expect(server.writes.at(-1)).toEqual({ version: 2, state: 'stopped' })
+    const again = await openScreen(server, phone)
+    for (const { wrapper } of [screen, again]) {
+      expect(wrapper.text()).toContain('You stopped this link.')
+      expect(wrapper.find('.share-link').exists()).toBe(false)
+      expect(wrapper.text()).not.toContain('Publish')
+    }
+  })
+
+  it('never says that a link is stopped before the server confirms it', async () => {
+    plannerSessions.save({ plannerId: 'p', refreshToken: 'r' })
+    const screen = await openScreen(server)
+    await screen.tap('Publish the trip')
+    screen.store.online = false
+    await screen.tap('Stop sharing…')
+    await screen.tap('Stop the link now')
+    expect(screen.wrapper.text()).toContain(
+      'Not stopped yet. The group can still open the trip.',
+    )
+    expect(screen.wrapper.text()).not.toContain('You stopped this link.')
+
+    screen.store.online = true
+    await screen.sharing.publisher.resumeAll()
+    await vi.waitFor(() =>
+      expect(screen.wrapper.text()).toContain('You stopped this link.'),
+    )
+  })
+
+  it('tries again with the signal and each minute', async () => {
+    plannerSessions.save({ plannerId: 'p', refreshToken: 'r' })
+    vi.useFakeTimers()
+    const { db } = await sampleDevice()
+    const sharing = createSharing(
+      db,
+      new FakeShareStore(server),
+      plannerSessions,
+    )
+    const resume = vi.spyOn(sharing.publisher, 'resumeAll').mockResolvedValue()
+    keepSending(sharing)
+    expect(resume).toHaveBeenCalledTimes(1)
+    window.dispatchEvent(new Event('online'))
+    expect(resume).toHaveBeenCalledTimes(2)
+    vi.advanceTimersByTime(60_000)
+    expect(resume).toHaveBeenCalledTimes(3)
+    vi.useRealTimers()
+  })
+
   it('shows the sign-in again when the server refuses the planner', async () => {
     plannerSessions.save({ plannerId: 'p', refreshToken: 'r' })
     const screen = await openScreen(server)
     screen.store.faults = ['sign-in-needed']
     await screen.tap('Publish the trip')
-    expect(screen.wrapper.text()).toContain('Sign in again to publish.')
+    expect(screen.wrapper.text()).toContain('Sign in again.')
     await screen.signIn()
     expect(server.writes).toHaveLength(1)
   })

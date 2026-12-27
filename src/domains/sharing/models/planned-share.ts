@@ -35,4 +35,9 @@ export interface PlannedShare {
   readonly published: PublishedVersion | null
   readonly pending: PendingPublish | null
   readonly queued: QueuedPublish | null
+  /** The stop waits until the server confirms it. The group sees the trip until then. */
+  readonly stop: 'waiting' | 'done' | null
 }
+
+export const isWaiting = ({ pending, queued, stop }: PlannedShare): boolean =>
+  stop === 'waiting' || (stop === null && Boolean(pending ?? queued))

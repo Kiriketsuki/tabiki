@@ -2,9 +2,10 @@ import type {
   ISqliteAdapter,
   SqliteAdapterRow,
 } from '@/shared/db/SqliteAdapter'
-import type {
-  PlannedShare,
-  QueuedPublish,
+import {
+  isWaiting,
+  type PlannedShare,
+  type QueuedPublish,
 } from '@/domains/sharing/models/planned-share'
 import { fromBase64, toBase64 } from '@/domains/sharing/services/base64'
 
@@ -25,6 +26,7 @@ const COLUMNS = [
   'queued_files',
   'queued_digest',
   'queued_at',
+  'stop_state',
 ] as const
 
 const SAVE = `INSERT OR REPLACE INTO shares (${COLUMNS.join(', ')}) VALUES (${COLUMNS.map(() => '?').join(', ')})`
@@ -48,6 +50,7 @@ function toValues(share: PlannedShare): unknown[] {
     queued ? JSON.stringify(queued.files) : null,
     queued?.digest ?? null,
     queued?.at ?? null,
+    share.stop,
   ]
 }
 
@@ -84,6 +87,7 @@ function fromRow(row: SqliteAdapterRow): PlannedShare {
             digest: text('queued_digest'),
             at: text('queued_at'),
           },
+    stop: (row['stop_state'] ?? null) as PlannedShare['stop'],
   }
 }
 
@@ -97,10 +101,10 @@ export class ShareRepository {
     return rows.length > 0 ? fromRow(rows[0]) : null
   }
 
-  /** Finds each share with a publish that the server did not confirm. */
+  /** Finds each share with a publish or a stop that the server did not confirm. */
   async findWaiting(): Promise<PlannedShare[]> {
     const rows = await this.db.execute(`SELECT * FROM shares`)
-    return rows.map(fromRow).filter((share) => share.pending ?? share.queued)
+    return rows.map(fromRow).filter(isWaiting)
   }
 
   async save(share: PlannedShare): Promise<PlannedShare> {

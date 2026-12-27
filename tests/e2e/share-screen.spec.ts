@@ -98,7 +98,7 @@ async function signIn(page: Page): Promise<void> {
 
 const link = (page: Page) => page.getByLabel('Link to the trip').inputValue()
 
-test('the planner publishes, gets a link and publishes a change', async ({
+test('the planner publishes, gets a link, publishes a change and stops', async ({
   page,
 }) => {
   const server = await openApp(page)
@@ -127,6 +127,13 @@ test('the planner publishes, gets a link and publishes a change', async ({
   await expect(page.getByText('The group can see the latest')).toBeVisible()
   expect(server.writes).toBe(2)
   expect(await link(page)).toBe(first)
+
+  await page.getByRole('button', { name: 'Stop sharing…' }).click()
+  await page.getByRole('button', { name: 'Stop the link now' }).click()
+  await expect(page.getByText('You stopped this link.')).toBeVisible()
+  const [stopped] = server.documents.values()
+  expect(stopped.state.stringValue).toBe('stopped')
+  expect(stopped.body).toBeUndefined()
 })
 
 test('the screen fits a small phone and shows a waiting publish', async ({
