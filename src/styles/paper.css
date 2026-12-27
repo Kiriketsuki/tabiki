@@ -1,0 +1,70 @@
+/* New parts opt in to these values. Existing screens keep their theme. */
+:root {
+  --paper-unit: var(--space-1);
+  --paper-gap: var(--space-2);
+  --paper-margin: var(--space-4);
+  --paper-section: var(--space-6);
+  --paper-hit: var(--space-12);
+  --paper-columns: 4;
+  --paper-width: 83rem;
+  --paper-row: calc(var(--paper-hit) + var(--paper-gap));
+
+  --paper-title: 700 2rem/2.5rem var(--font-body);
+  --paper-text: 400 1.0625rem/1.5rem var(--font-body);
+  --paper-small: 400 0.8125rem/1.25rem var(--font-body);
+  --paper-hand: 'Tabiki Hand', var(--font-body);
+
+  --paper-radius: var(--paper-unit);
+  --paper-press: var(--motion-feedback);
+  --paper-turn: var(--motion-panel);
+  --paper-ease: var(--ease-standard);
+
+  --paper-ticket: #ebe0c8;
+  --paper-ticket-ink: #192e32;
+  --paper-ticket-stamp: #145244;
+  --paper-tape: #e8d79f;
+  --paper-tape-ink: #213529;
+}
+
+:root,
+[data-theme='light'] {
+  --paper-bg: #f8f3e4;
+  --paper-ink: #172f36;
+  --paper-quiet: #476167;
+  --paper-rule: #b6beb1;
+  --paper-pen: #a3321b;
+  --paper-stamp: #17634e;
+  --paper-panel: #eae7d6;
+}
+
+[data-theme='dark'] {
+  --paper-bg: #142329;
+  --paper-ink: #f6eedb;
+  --paper-quiet: #b3c5c6;
+  --paper-rule: #455b60;
+  --paper-pen: #ff986f;
+  --paper-stamp: #9bd8b8;
+  --paper-panel: #20353b;
+}
+
+/* Resolve the ink again when a comparison shows both editions on one page. */
+:root,
+[data-theme] {
+  --paper-line: 1px solid var(--paper-rule);
+  --paper-fold: 1px dotted var(--paper-quiet);
+  --paper-frame: 2px solid var(--paper-quiet);
+  --paper-focus: 2px solid var(--paper-pen);
+}
+
+@media (min-width: 960px) {
+  :root {
+    --paper-columns: 12;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --paper-press: var(--motion-instant);
+    --paper-turn: var(--motion-instant);
+  }
+}
