@@ -10,6 +10,8 @@ export class PlainError extends Error {}
  */
 export function plainReason(error: unknown, fallback: string): string {
   logger.error(`[import] ${fallback}`, error)
-  if (error instanceof PlainError) return error.message
-  return storageAdvice(error) ?? fallback
+  // A full phone can be the cause of a plain error, and it has its own advice.
+  const advice = storageAdvice(error)
+  if (advice) return advice
+  return error instanceof PlainError ? error.message : fallback
 }

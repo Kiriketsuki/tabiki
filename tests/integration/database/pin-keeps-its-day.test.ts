@@ -12,6 +12,7 @@ import {
   applyMergePlan,
   computeMergePlan,
 } from '@/domains/trip-data/services/merge-service'
+import { pinDate } from '@/domains/trip-data/mappers/pin-day'
 import { parseFolder } from '@/lib/trkip-format'
 import { openAppDatabase } from '@test/helpers/app-database'
 import { importService } from '@test/helpers/full-sample-trip'
@@ -188,5 +189,19 @@ describe('A pin keeps its day after an export and an import', () => {
       new Map(files).set('trip.trkip', oldText),
     )
     expect(await pinDates(target)).toEqual({ ...expected, second: null })
+  })
+})
+
+describe('The date in the day ID of a pin', () => {
+  it.each([
+    ['trip/2027-05-10-abc', 'trip', '2027-05-10'],
+    ['old-trip/2027-05-10-abc', 'trip', '2027-05-10'],
+    ['europe/lisbon/2027-05-10-abc', 'europe/lisbon', '2027-05-10'],
+    ['a/2027-05-12/2027-05-10-abc', 'a/2027-05-12', '2027-05-10'],
+    ['trip/no-date', 'trip', null],
+    ['2027-05-10', 'trip', null],
+    [null, 'trip', null],
+  ])('of %s in the trip %s is %s', (dayId, slug, date) => {
+    expect(pinDate(dayId, slug)).toBe(date)
   })
 })

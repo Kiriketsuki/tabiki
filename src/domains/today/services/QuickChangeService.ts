@@ -11,6 +11,8 @@ export interface StopPatch {
   readonly duration?: number
   /** False puts the stop back. */
   readonly skipped?: boolean
+  readonly fixed?: boolean
+  readonly location?: PersistedItem['location']
 }
 
 export interface QuickChange {
