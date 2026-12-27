@@ -12,7 +12,7 @@ import { logger } from '@/shared/logger'
 import { useThemeStore } from '@/shared/theme/useThemeStore'
 import { planSmallMap, SMALL_MAP_HEIGHT } from '../small-map-view'
 import type { Pixel } from '../small-map-view'
-import { pointOf } from '../time-zones'
+import { pointOf } from '@/shared/point'
 import type { StopCard } from '../today-screen'
 
 const props = defineProps<{

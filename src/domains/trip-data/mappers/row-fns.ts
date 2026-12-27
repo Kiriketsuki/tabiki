@@ -1,3 +1,4 @@
+import { toStoredPoint } from '@/shared/point'
 import type {
   PersistedTrip,
   PersistedDestination,
@@ -101,8 +102,7 @@ export function destToRow(
     id: entity.id,
     trip_id: entity.trip_id,
     name: entity.name,
-    lat: entity.lat,
-    lng: entity.lng,
+    ...toStoredPoint(entity),
     country: entity.country ?? null,
     sort_order: entity.sort_order,
     extra_fields: serializeExtraFields(entity, DEST_KNOWN_KEYS, 'destination'),

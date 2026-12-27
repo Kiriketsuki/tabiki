@@ -394,7 +394,7 @@ async function confirm(): Promise<void> {
   display: flex;
   overflow-y: auto;
   padding: calc(16px + env(safe-area-inset-top)) 16px
-    calc(16px + env(safe-area-inset-bottom));
+    calc(16px + var(--safe-bottom));
 }
 
 .new-trip-modal__panel {

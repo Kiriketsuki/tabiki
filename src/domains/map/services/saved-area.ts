@@ -1,3 +1,5 @@
+import { isPoint } from '../../../shared/point'
+
 export const MAX_TILES = 3000
 export const MAX_OVERVIEW_ZOOM = 9
 const OVERVIEW_BUDGET = 300
@@ -51,7 +53,7 @@ function overview(points: readonly Stop[]) {
 export function selectArea(
   days: readonly DayStops[],
   pins: readonly Stop[] = [],
-  destinations: readonly Stop[] = [],
+  destinations: readonly Partial<Stop>[] = [],
   maxZoom: 13 | 14 = 14,
 ) {
   const missing: string[] = []
@@ -63,18 +65,16 @@ export function selectArea(
   for (const day of days) {
     let located = false
     for (const item of day.items) {
-      if (validStop(item.location)) {
+      if (isPoint(item.location)) {
         add(item.location)
         located = true
       } else missing.push(item.id)
     }
     if (!located) fallback = true
   }
-  pins.filter(validStop).forEach(add)
+  pins.filter(isPoint).forEach(add)
   const stops = [...unique.values()]
-  const points = fallback
-    ? [...stops, ...destinations.filter(validStop)]
-    : stops
+  const points = fallback ? [...stops, ...destinations.filter(isPoint)] : stops
   const keys = new Set<string>()
 
   function rectangle(

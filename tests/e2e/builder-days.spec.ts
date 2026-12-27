@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { isMobile } from '@test/helpers/is-mobile'
 
 test('the trip builder keeps each city on its day in Check', async ({
   page,
@@ -30,7 +31,7 @@ test.describe('city entry on a phone', () => {
   test.use({
     viewport: { width: 390, height: 664 },
     hasTouch: true,
-    isMobile: true,
+    isMobile,
   })
 
   test.beforeEach(async ({ page }) => {

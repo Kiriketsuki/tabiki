@@ -8,6 +8,7 @@ import {
   previewSample,
   stubNetwork,
 } from '@test/helpers/real-database'
+import { isMobile } from '@test/helpers/is-mobile'
 
 // WebKit on Windows needs up to ten seconds to read the real database.
 const SLOW = { timeout: 30_000 }
@@ -26,7 +27,7 @@ test.describe('Check before the import at 390 by 664', () => {
   test.use({
     viewport: { width: 390, height: 664 },
     hasTouch: true,
-    isMobile: true,
+    isMobile,
     userAgent: devices['Pixel 7'].userAgent,
     serviceWorkers: 'block',
   })

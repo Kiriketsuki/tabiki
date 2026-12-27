@@ -45,7 +45,7 @@ it('flags missing stops and uses destinations only for overview', () => {
   const area = selectArea(
     [{ items: [{ id: 'missing' }, { id: 'invalid', location: point(5, 91) }] }],
     [],
-    [point(0)],
+    [point(0.1), point(0)],
   )
   expect(area.missing).toEqual(['missing', 'invalid'])
   expect(area.tiles).toContain('9/256/256')

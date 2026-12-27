@@ -79,12 +79,19 @@ async function expectStopsInView(page: Page): Promise<void> {
   }
 }
 
-/** One finger drags the map, as on a phone. */
+/** One finger drags the map, as on a phone. Only Chromium has this gesture. */
 async function dragMap(page: Page): Promise<void> {
   const map = await page.locator('[data-map-canvas]').boundingBox()
   if (!map) throw new Error('The map has no size')
   const x = map.x + map.width * 0.3
   const y = map.y + map.height * 0.25
+  if (page.context().browser()?.browserType().name() !== 'chromium') {
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 60, y, { steps: 6 })
+    await page.mouse.up()
+    return
+  }
   const session = await page.context().newCDPSession(page)
   const touch = (type: 'touchStart' | 'touchMove', moved: number) =>
     session.send('Input.dispatchTouchEvent', {
