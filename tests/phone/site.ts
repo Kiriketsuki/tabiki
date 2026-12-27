@@ -31,8 +31,10 @@ interface HeaderRule {
   readonly headers: readonly { readonly key: string; readonly value: string }[]
 }
 
-function headersOf(path: string): Record<string, string> {
-  const { hosting } = JSON.parse(readFileSync('firebase.json', 'utf8')) as {
+function headersOf(folder: string, path: string): Record<string, string> {
+  const { hosting } = JSON.parse(
+    readFileSync(join(folder, 'firebase.json'), 'utf8'),
+  ) as {
     hosting: { headers: readonly HeaderRule[] }
   }
   return Object.fromEntries(
@@ -44,7 +46,7 @@ function headersOf(path: string): Record<string, string> {
 
 function read(folder: string, path: string): Buffer | undefined {
   try {
-    return readFileSync(join(folder, normalize(path)))
+    return readFileSync(join(folder, 'dist', normalize(path)))
   } catch {
     return undefined
   }
@@ -87,7 +89,7 @@ function answer(folder: string, path: string, response: ServerResponse): void {
     return
   }
   response.writeHead(200, {
-    ...headersOf(path),
+    ...headersOf(folder, path),
     'Content-Type': file ? (TYPES[extname(path)] ?? UNKNOWN) : TYPES['.html'],
     'Content-Encoding': 'gzip',
   })

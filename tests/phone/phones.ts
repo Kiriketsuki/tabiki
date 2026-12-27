@@ -13,22 +13,38 @@ const FIREFOX = 'org.mozilla.firefox'
 const MAP_HOSTS = ['tiles.openfreemap.org']
 const BIG_ANSWER = 64 * 1024 * 1024
 
+/** The folder for the pictures and the results. */
+export const OUT = process.env['PHONE_CHECK_OUT'] ?? 'phone-check'
+const pictureFile = (name: string) => `${OUT}/${name}.png`
+
 export interface Phone {
   readonly name: string
   readonly site: Site
   start(): Promise<WebDriver>
   stop(): void
-  picture(file: string): void
+  /** Takes a picture of the whole screen. */
+  picture(name: string): void
   cutSignal(): Promise<void>
   restoreSignal(): Promise<void>
   /** Answers the question of the browser about the data, if it asks one. */
   allowData(): Promise<Facts>
+  /** Opens the menu of the browser and looks for the way to the home screen. */
+  showMenu(): Promise<Facts>
   /** Follows the backup to its end, after the tap on "Back up everything". */
   takeBackup(page: Page): Promise<Facts>
 }
 
 const shell = (command: string, ...args: readonly string[]): Buffer =>
   execFileSync(command, args, { maxBuffer: BIG_ANSWER })
+
+function onSimulator(script: string): string {
+  const text = `tell application "System Events" to tell process "Simulator"
+    ${script}
+  end tell`
+  return execFileSync('osascript', ['-e', text], { timeout: 90_000 })
+    .toString()
+    .trim()
+}
 
 const shellWithInput = (
   input: string,
@@ -93,8 +109,11 @@ export class AndroidPhone implements Phone {
     this.#driver?.kill()
   }
 
-  picture(file: string): void {
-    writeFileSync(file, shell('adb', 'exec-out', 'screencap', '-p'))
+  picture(name: string): void {
+    writeFileSync(
+      pictureFile(name),
+      shell('adb', 'exec-out', 'screencap', '-p'),
+    )
   }
 
   async cutSignal(): Promise<void> {
@@ -125,12 +144,33 @@ export class AndroidPhone implements Phone {
           document.querySelector('#backup-title ~ [role=status]')
             ?.textContent ?? '',
       ),
-      files: shell('adb', 'shell', 'ls', '-l', '/sdcard/Download').toString(),
+      files: await this.#downloads(),
     }
   }
 
-  /** Taps on a control of the browser or of Android, which no page can reach. */
-  async #tapOnScreen(name: RegExp): Promise<boolean> {
+  /** Firefox needs a moment to write the file. */
+  async #downloads(): Promise<string> {
+    for (let turn = 0; turn < 10; turn++) {
+      const files = shell('adb', 'shell', 'ls', '-s', '/sdcard/Download')
+      if (files.includes('.zip')) return files.toString().trim()
+      await wait(1000)
+    }
+    throw new Error('The download folder of the phone has no ZIP file.')
+  }
+
+  async showMenu(): Promise<Facts> {
+    const isOpen = await this.#tapOnScreen(/^(Menu|More options)/)
+    if (!isOpen) throw new Error('Firefox shows no menu button.')
+    this.picture('menu-1')
+    const first = this.#textsOnScreen()
+    const hasMore = await this.#tapOnScreen(/^More\b/)
+    this.picture('menu-2')
+    const second = hasMore ? this.#textsOnScreen() : ''
+    shell('adb', 'shell', 'input', 'keyevent', 'KEYCODE_BACK')
+    return { menu: first, 'menu after "More"': second }
+  }
+
+  #nodes(): { readonly names: string[]; readonly node: string }[] {
     const screen = shell(
       'adb',
       'exec-out',
@@ -138,10 +178,23 @@ export class AndroidPhone implements Phone {
       'dump',
       '/dev/tty',
     ).toString()
-    for (const [node] of screen.matchAll(/<node [^>]*>/g)) {
-      const names = [...node.matchAll(/(?:text|content-desc)="([^"]*)"/g)]
+    return [...screen.matchAll(/<node [^>]*>/g)].map(([node]) => ({
+      node,
+      names: [...node.matchAll(/ (?:text|content-desc)="([^"]+)"/g)].map(
+        ([, name]) => name,
+      ),
+    }))
+  }
+
+  #textsOnScreen(): string {
+    return [...new Set(this.#nodes().flatMap(({ names }) => names))].join(' / ')
+  }
+
+  /** Taps on a control of the browser or of Android, which no page can reach. */
+  async #tapOnScreen(name: RegExp): Promise<boolean> {
+    for (const { node, names } of this.#nodes()) {
       const box = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node)
-      if (!box || !names.some(([, text]) => name.test(text))) continue
+      if (!box || !names.some((text) => name.test(text))) continue
       const [left, top, right, bottom] = box.slice(1).map(Number)
       shell(
         'adb',
@@ -171,6 +224,19 @@ export class IPhone implements Phone {
   }
 
   async start(): Promise<WebDriver> {
+    // A tip of iOS lies on top of the page and takes the taps.
+    for (const domain of ['com.apple.mobilesafari', '-g']) {
+      const setting = 'com.apple.TipKit.HideAllTips'
+      this.#simctl(
+        'spawn',
+        'defaults',
+        'write',
+        domain,
+        setting,
+        '-bool',
+        'YES',
+      )
+    }
     const [process, page] = await startDriver(
       'safaridriver',
       ['-p', String(DRIVER_PORT)],
@@ -189,8 +255,8 @@ export class IPhone implements Phone {
     this.#driver?.kill()
   }
 
-  picture(file: string): void {
-    shell('xcrun', 'simctl', 'io', this.#id, 'screenshot', file)
+  picture(name: string): void {
+    shell('xcrun', 'simctl', 'io', this.#id, 'screenshot', pictureFile(name))
   }
 
   /**
@@ -226,7 +292,63 @@ export class IPhone implements Phone {
   }
 
   async takeBackup(page: Page): Promise<Facts> {
-    await page.see({ css: '#backup-title ~ [role=status]' })
-    return {}
+    // Safari asks a question or shows its share sheet. The picture shows which.
+    await wait(5000)
+    return {
+      result: await page.driver.run(
+        () =>
+          document.querySelector('#backup-title ~ [role=status]')
+            ?.textContent ?? 'Safari waits for an answer of the person.',
+      ),
+    }
+  }
+
+  /** A person cannot tap while the driver holds Safari, so this starts it again. */
+  async showMenu(): Promise<Facts> {
+    this.stop()
+    this.#simctl('terminate', 'com.apple.mobilesafari')
+    shell('open', '-a', 'Simulator', '--args', '-CurrentDeviceUDID', this.#id)
+    this.#simctl('openurl', this.site.address)
+    await wait(20_000)
+    this.picture('menu-1')
+    const first = this.#textsOnScreen()
+    console.log(first)
+    const steps: string[] = []
+    for (const [index, name] of ['More', 'Share', 'View More'].entries()) {
+      steps.push(`${name}: ${this.#tapOnScreen(name)}`)
+      await wait(4000)
+      this.picture(`menu-${index + 2}`)
+      console.log(name, this.#textsOnScreen())
+    }
+    return { taps: steps.join(', ') }
+  }
+
+  #simctl(command: string, ...args: readonly string[]): void {
+    shell('xcrun', 'simctl', command, this.#id, ...args)
+  }
+
+  /** The Simulator app gives the controls of the iPhone to the Mac by name. */
+  #textsOnScreen(): string {
+    return onSimulator(`
+      set found to ""
+      repeat with part in (entire contents of window 1)
+        try
+          set found to found & (role of part) & ":" & (description of part) & " / "
+        end try
+      end repeat
+      return found`)
+  }
+
+  #tapOnScreen(name: string): string {
+    return onSimulator(`
+      repeat with part in (entire contents of window 1)
+        try
+          if description of part is "${name}" or name of part is "${name}" then
+            click part
+            return "yes"
+          end if
+        end try
+      end repeat
+      return "no"`)
   }
 }

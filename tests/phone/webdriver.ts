@@ -1,3 +1,5 @@
+import { setTimeout as wait } from 'node:timers/promises'
+
 /** A small WebDriver client. geckodriver and safaridriver speak the same protocol. */
 
 interface Session {
@@ -14,6 +16,7 @@ interface DriverFault {
 const ELEMENT = 'element-6066-11e4-a52e-4f735466cecf'
 const COMMAND_LIMIT = 120_000
 const SCRIPT_LIMIT = 90_000
+const TAP_LIMIT = 15_000
 
 export class WebDriver {
   readonly #session: string
@@ -55,9 +58,22 @@ export class WebDriver {
     })) as Awaited<Output>
   }
 
-  /** Taps as a finger does. The driver refuses when something lies on top. */
+  /**
+   * Taps as a finger does. The driver refuses when the page has no such control,
+   * or when something lies on top. A person waits then, and so does this.
+   */
   async tap(find: string): Promise<void> {
-    await send('POST', `${await this.#element(find)}/click`, {})
+    const end = Date.now() + TAP_LIMIT
+    for (;;) {
+      try {
+        await send('POST', `${await this.#element(find)}/click`, {})
+        return
+      } catch (error) {
+        if (Date.now() > end)
+          throw new Error(`No tap on ${find}. ${String(error)}`)
+        await wait(100)
+      }
+    }
   }
 
   async type(find: string, text: string): Promise<void> {

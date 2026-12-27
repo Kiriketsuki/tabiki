@@ -1,14 +1,16 @@
 /**
  * Walks through Tabiki in the browser of a virtual phone.
- * node tests/phone/run.ts <android|iphone> <address, or folder of a built app>
+ * node tests/phone/run.ts <android|iphone> [folder of a repository with a built app]
  */
-import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { setTimeout as wait } from 'node:timers/promises'
 import { Page } from './page.ts'
-import { AndroidPhone, IPhone } from './phones.ts'
+import { AndroidPhone, IPhone, OUT } from './phones.ts'
 import { builtSite, liveSite } from './site.ts'
 import { STEPS, type Facts } from './walk.ts'
 
-const OUT = 'phone-check'
+/** The screen of a virtual phone shows a new page later than the page itself. */
+const PAINT_TIME = 2500
 
 interface Result {
   readonly step: string
@@ -17,8 +19,10 @@ interface Result {
   readonly fault?: string
 }
 
-const [kind, target] = process.argv.slice(2)
-const site = existsSync(target) ? builtSite(target) : liveSite(target)
+const [kind, folder] = process.argv.slice(2)
+const site = folder
+  ? builtSite(folder)
+  : liveSite(process.env['LIVE_SITE'] ?? '')
 const phone =
   kind === 'iphone'
     ? new IPhone(site, process.env['UDID'] ?? '')
@@ -61,14 +65,12 @@ try {
     }
     const seconds = (performance.now() - start) / 1000
     const number = String(index + 1).padStart(2, '0')
-    phone.picture(
-      `${OUT}/${number}-${name.toLowerCase().replaceAll(' ', '-')}.png`,
-    )
+    await wait(PAINT_TIME)
+    phone.picture(`${number}-${name.toLowerCase().replaceAll(' ', '-')}`)
     results.push({ step: name, seconds, facts, fault })
     console.log(JSON.stringify(results.at(-1)))
     if (fault && isBase) break
   }
-  await page.driver.end()
 } finally {
   phone.stop()
   site.close()

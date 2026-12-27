@@ -54,6 +54,21 @@ function screenFacts() {
   }
 }
 
+function tabBar() {
+  const bar = document.querySelector('.tab-bar')
+  if (!bar) throw new Error('The page has no tab bar.')
+  const { top, bottom, height } = bar.getBoundingClientRect()
+  const ends = [...bar.querySelectorAll('.tab-item')].map(
+    (item) => item.getBoundingClientRect().bottom,
+  )
+  const round = (value: number) => Math.round(value * 10) / 10
+  return {
+    height: round(height),
+    content: round(Math.max(...ends) - top),
+    gap: round(innerHeight - bottom),
+  }
+}
+
 const openDays = (page: Page) => page.tap('Open all days')
 
 async function reload(page: Page, phone: Phone): Promise<number> {
@@ -81,6 +96,16 @@ export const STEPS: readonly Step[] = [
   {
     name: 'Answer the question about the data',
     run: (_page, phone) => phone.allowData(),
+  },
+  {
+    name: 'Check the tab bar',
+    async run(page) {
+      const { height, content, gap } = await page.driver.run(tabBar)
+      const facts = `The bar is ${height} px high, its content ${content} px, and ${gap} px stay below it.`
+      // A browser has its own bar below the page, so the bar needs no inset here.
+      if (Math.abs(gap) > 1 || height - content > 1) throw new Error(facts)
+      return { 'tab bar': facts }
+    },
   },
   {
     name: 'Import the made-up trip',
@@ -265,5 +290,9 @@ export const STEPS: readonly Step[] = [
       await page.tap('Back up everything')
       return phone.takeBackup(page)
     },
+  },
+  {
+    name: 'Open the menu of the browser',
+    run: (_page, phone) => phone.showMenu(),
   },
 ]
