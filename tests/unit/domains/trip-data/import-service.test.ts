@@ -15,7 +15,6 @@ vi.mock('@/lib/trkip-format/ids/generate-id', async () => {
 import { ImportService } from '@/domains/trip-data/services/import-service'
 import { makeMockAdapter } from '@test/helpers/makeMockAdapter'
 import type { FullTrip } from '@/domains/trip/models/persisted'
-import type { TripFolder } from '@/lib/trkip-format'
 
 // ---------------------------------------------------------------------------
 // Raw .trkip content helpers
@@ -398,7 +397,9 @@ items: []
       // At least the validation warning about date outside trip range should be present
       expect(result.warnings.length).toBeGreaterThan(0)
       expect(
-        result.warnings.some((w) => w.message.includes('outside trip range')),
+        result.warnings.some((w) =>
+          w.message.includes('before or after the trip'),
+        ),
       ).toBe(true)
     }
   })
@@ -414,7 +415,9 @@ items: []
     expect(result.status).toBe('error')
     if (result.status === 'error') {
       expect(
-        result.errors.some((e) => e.message.includes('could not be loaded')),
+        result.errors.some((e) =>
+          e.message.includes('could not open your saved trip'),
+        ),
       ).toBe(true)
     }
     expect(db.executeBatch).not.toHaveBeenCalled()
@@ -430,110 +433,5 @@ items: []
     await expect(service.importTrip(makeValidInput())).rejects.toThrow(
       'SQLITE_CONSTRAINT',
     )
-  })
-})
-
-describe('ImportService.replaceTrip()', () => {
-  it('throws on invalid folder — duplicate day dates', async () => {
-    const db = makeMockAdapter()
-    const findExistingTrip = vi.fn().mockResolvedValue(null)
-    const existsBySlug = vi.fn().mockResolvedValue(false)
-    const service = new ImportService(db, findExistingTrip, existsBySlug)
-
-    const folder: TripFolder = {
-      trip: {
-        type: 'trip',
-        format_version: '1.0',
-        name: 'Japan 2026',
-        slug: 'japan-2026',
-        start_date: '2026-04-01',
-        end_date: '2026-04-05',
-        home_currency: 'JPY',
-        destinations: [{ name: 'Tokyo', lat: 35.6762, lng: 139.6503 }],
-        body: '',
-      },
-      days: [
-        {
-          type: 'day',
-          format_version: '1.0',
-          trip: 'japan-2026',
-          date: '2026-04-01',
-          day_number: 1,
-          items: [],
-          body: '',
-        },
-        {
-          type: 'day',
-          format_version: '1.0',
-          trip: 'japan-2026',
-          date: '2026-04-01',
-          day_number: 2,
-          items: [],
-          body: '',
-        },
-      ],
-    }
-
-    await expect(service.replaceTrip('japan-2026', folder)).rejects.toThrow(
-      'replaceTrip: validation failed',
-    )
-    expect(db.executeBatch).not.toHaveBeenCalled()
-  })
-
-  it('updates the trip in place in one batch, returns PersistedTrip', async () => {
-    const existing: FullTrip = {
-      trip: {
-        id: 'japan-2026',
-        slug: 'japan-2026',
-        format_version: '1.0',
-        name: 'Old name',
-        start_date: '2026-04-01',
-        end_date: '2026-04-05',
-        home_currency: 'JPY',
-        status: 'active',
-        body: '',
-        created_at: '2026-01-01T00:00:00.000Z',
-        updated_at: '2026-01-01T00:00:00.000Z',
-      },
-      destinations: [],
-      days: [],
-      items: [],
-      tags: [],
-    }
-    const db = makeMockAdapter()
-    const findExistingTrip = vi.fn().mockResolvedValue(existing)
-    const existsBySlug = vi.fn().mockResolvedValue(true)
-    const service = new ImportService(db, findExistingTrip, existsBySlug)
-
-    const folder: TripFolder = {
-      trip: {
-        type: 'trip',
-        format_version: '1.0',
-        name: 'Japan 2026',
-        slug: 'japan-2026',
-        start_date: '2026-04-01',
-        end_date: '2026-04-05',
-        home_currency: 'JPY',
-        destinations: [{ name: 'Tokyo', lat: 35.6762, lng: 139.6503 }],
-        body: '',
-      },
-      days: [],
-    }
-
-    const result = await service.replaceTrip('japan-2026', folder)
-
-    expect(result.slug).toBe('japan-2026')
-    expect(result.name).toBe('Japan 2026')
-
-    expect(db.executeBatch).toHaveBeenCalledOnce()
-    const [statements] = (db.executeBatch as ReturnType<typeof vi.fn>).mock
-      .calls[0] as [Array<{ sql: string }>]
-
-    // The delete of a trip would take its bookings, budget, pins and routes
-    const sqls = statements.map((s) => s.sql)
-    expect(sqls.some((sql) => sql.startsWith('UPDATE trips SET'))).toBe(true)
-    expect(sqls.some((sql) => sql.startsWith('DELETE FROM trips'))).toBe(false)
-    expect(result.status).toBe('active')
-    expect(result.created_at).toBe(existing.trip.created_at)
   })
 })

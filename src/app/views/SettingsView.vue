@@ -19,6 +19,7 @@ import DashedDivider from '@/shared/ui/DashedDivider.vue'
 import CurrencyPicker from '@/domains/budget/components/CurrencyPicker.vue'
 import type { ThemeChoice } from '@/shared/theme/useThemeStore'
 
+const version = import.meta.env.VITE_APP_VERSION || 'local build'
 const theme = useThemeStore()
 const prefs = usePreferencesStore()
 const wiping = ref(false)
@@ -287,6 +288,7 @@ const guidedPlanningOptions = [
         first.
       </p>
     </section>
+    <p class="settings__hint">Version {{ version }}</p>
   </div>
 </template>
 

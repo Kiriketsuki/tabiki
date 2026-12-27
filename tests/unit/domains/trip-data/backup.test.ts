@@ -61,6 +61,10 @@ describe('All trips backup', () => {
     expect(strFromU8(zip['portugal-sample.trkip/trip.trkip'])).toContain(
       'Portugal Sample',
     )
+    // A person can also import the readable files as a trip.
+    expect(strFromU8(zip['portugal-sample.trkip/trip.trkip'])).toMatch(
+      /budget:\n +excluded: (?:true|false)/,
+    )
     expect(strFromU8(zip['portugal-sample.trkip/day-1.trkip'])).toContain(
       'Lisbon',
     )
@@ -190,19 +194,7 @@ describe('All trips backup', () => {
     expect(target.records().trips).toHaveLength(2)
   })
 
-  it('keeps the trip and explains a replacement that does not fit', async () => {
-    const phone = await sampleDevice()
-    const folder = await exportSample(phone)
-    const before = await phone.snapshot()
-    const full = new Error('database or disk is full')
-    vi.spyOn(phone.db, 'executeBatch').mockRejectedValueOnce(full)
-    await expect(
-      importer(phone).replaceTrip('portugal-sample', folder),
-    ).rejects.toThrow('This phone is full')
-    expect(await phone.snapshot()).toEqual(before)
-  })
-
-  it.each(['replace', 'merge', 'import'])(
+  it.each(['merge', 'import'])(
     'saves the pins of the days after a %s',
     async (operation) => {
       const original = await sampleDevice()
@@ -225,8 +217,6 @@ describe('All trips backup', () => {
           ),
           source.db,
         )
-      } else if (operation === 'replace') {
-        await importer(source).replaceTrip('portugal-sample', folder)
       } else {
         await importer(source).importTrip(await exportFiles(original))
       }

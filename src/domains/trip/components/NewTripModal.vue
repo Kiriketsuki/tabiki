@@ -119,6 +119,17 @@ const movedBy = computed(() => {
   return isSameLength || isApart ? start : 0
 })
 
+// An answer belongs to one move. A save reads the dates and checks the answer in one
+// step, so the old answer must go at once and not with the next update of the page.
+watch(
+  movedBy,
+  () => {
+    planChoice.value = null
+    needsChoice.value = false
+  },
+  { flush: 'sync' },
+)
+
 const moveQuestion = computed(() => {
   const count = Math.abs(movedBy.value)
   const days = count === 1 ? '1 day' : `${count} days`

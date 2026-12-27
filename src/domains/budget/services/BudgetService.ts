@@ -5,6 +5,7 @@ import type { BookingBudgetOverrideRepository } from '@/domains/budget/repositor
 import type { ExchangeRateCacheRepository } from '@/domains/budget/repositories/ExchangeRateCacheRepository'
 import type { BookingRepository } from '@/domains/booking/repositories/BookingRepository'
 import type { TripRepository } from '@/domains/trip/repositories/TripRepository'
+import { currencyDecimals, toCurrencyCode } from '@/shared/currency-options'
 import { CurrencyService } from './CurrencyService'
 import { BudgetPlanRepository as BudgetPlanRepo } from '@/domains/budget/repositories/BudgetPlanRepository'
 import { BudgetCategoryRepository as BudgetCategoryRepo } from '@/domains/budget/repositories/BudgetCategoryRepository'
@@ -27,6 +28,7 @@ import type {
   BudgetPlanInput,
   BookingBudgetOverrideInput,
   BudgetSummary,
+  SkippedBooking,
 } from '@/domains/budget/models/persisted'
 
 function tripLengthInDays(startDate: string, endDate: string): number {
@@ -51,7 +53,6 @@ export class BudgetService {
   private readonly planRepo: BudgetPlanRepository
   private readonly categoryRepo: BudgetCategoryRepository
   private readonly overrideRepo: BookingBudgetOverrideRepository
-  private readonly rateRepo: ExchangeRateCacheRepository
   private readonly bookingRepo: BookingRepository
   private readonly tripRepo: TripRepository
   readonly currency: CurrencyService
@@ -68,7 +69,6 @@ export class BudgetService {
     this.planRepo = planRepo
     this.categoryRepo = categoryRepo
     this.overrideRepo = overrideRepo
-    this.rateRepo = rateRepo
     this.bookingRepo = bookingRepo
     this.tripRepo = tripRepo
     this.currency = currencyService ?? new CurrencyService(rateRepo)
@@ -99,10 +99,13 @@ export class BudgetService {
         dailyBurnRate: 0,
         homeCurrency: 'USD',
         hasStaleRates: false,
+        ratesFetchedAt: null,
         skippedBookingIds: [],
+        skippedBookings: [],
       }
     }
 
+    const homeCurrency = toCurrencyCode(plan.home_currency)
     const categories = await this.categoryRepo.findByPlanId(plan.id)
     const bookings = await this.bookingRepo.findByTripId(tripId)
 
@@ -112,11 +115,9 @@ export class BudgetService {
     }
 
     const actual = makeZeroActual()
-    const cachedRates = await this.rateRepo.findAllForBase(plan.home_currency)
-    let hasStaleRates = cachedRates.some((r) =>
-      this.currency.isStale(r.fetched_at),
-    )
-    const skippedBookingIds: string[] = []
+    let hasStaleRates = false
+    let ratesFetchedAt: string | null = null
+    const skippedBookings: SkippedBooking[] = []
 
     for (const booking of bookings) {
       const override = await this.overrideRepo.findByBookingId(booking.id)
@@ -129,19 +130,30 @@ export class BudgetService {
 
       if (!booking.cost_amount || booking.cost_amount === 0) continue
 
-      const from = booking.cost_currency ?? plan.home_currency
+      const from = toCurrencyCode(booking.cost_currency || homeCurrency)
       const result = await this.currency.convert(
         booking.cost_amount,
         from,
-        plan.home_currency,
+        homeCurrency,
       )
 
       if (result.missing) {
-        skippedBookingIds.push(booking.id)
+        skippedBookings.push({
+          id: booking.id,
+          name: booking.name,
+          amount: booking.cost_amount,
+          currency: from,
+        })
         continue
       }
 
       if (result.stale) hasStaleRates = true
+      if (
+        result.fetchedAt &&
+        (!ratesFetchedAt || result.fetchedAt < ratesFetchedAt)
+      ) {
+        ratesFetchedAt = result.fetchedAt
+      }
 
       actual[effectiveCategory] =
         (actual[effectiveCategory] ?? 0) + result.value
@@ -167,13 +179,36 @@ export class BudgetService {
       actual,
       remaining,
       dailyBurnRate,
-      homeCurrency: plan.home_currency,
+      homeCurrency,
       hasStaleRates,
-      skippedBookingIds,
+      ratesFetchedAt,
+      skippedBookingIds: skippedBookings.map((booking) => booking.id),
+      skippedBookings,
     }
   }
 
+  /**
+   * Gets new exchange rates when a booking of this trip needs them and the saved
+   * ones are old or missing. Returns true when the sums can change.
+   */
+  async updateRates(tripId: string): Promise<boolean> {
+    const plan = await this.planRepo.findByTripId(tripId)
+    if (!plan) return false
+    const homeCurrency = toCurrencyCode(plan.home_currency)
+    const bookings = await this.bookingRepo.findByTripId(tripId)
+    const needsRates = bookings.some(
+      ({ cost_amount, cost_currency }) =>
+        cost_amount &&
+        cost_currency &&
+        toCurrencyCode(cost_currency) !== homeCurrency,
+    )
+    if (!needsRates || !(await this.currency.needsRefresh())) return false
+    return this.currency.refreshRates()
+  }
+
+  /** Saves nothing when an amount has no exchange rate. */
   async createPlan(input: BudgetPlanInput): Promise<PersistedBudgetPlan> {
+    const allocated = await this.#convertAllocations(input)
     const id = generateBudgetPlanId(input.tripId)
     const now = new Date().toISOString()
     const plan = {
@@ -188,7 +223,7 @@ export class BudgetService {
       id: generateBudgetCategoryId(id, category),
       plan_id: id,
       category,
-      allocated_amount: input.allocations?.[category] ?? 0,
+      allocated_amount: allocated[category],
       currency: input.homeCurrency,
     }))
     return this.planRepo.createWithCategories(plan, categories)
@@ -203,32 +238,78 @@ export class BudgetService {
     const plan = await this.planRepo.findById(planId)
     const homeCurrency = plan?.home_currency ?? currency
 
-    let convertedAmount = amount
-    if (currency !== homeCurrency) {
-      const result = await this.currency.convert(amount, currency, homeCurrency)
-      if (!result.missing) {
-        convertedAmount = result.value
-      }
-      // If result.missing, convertedAmount stays as the raw input amount.
-      // Intentional graceful degradation: if no rate is cached, the raw foreign
-      // amount is stored in home-currency units. The user can refresh rates and
-      // re-enter the allocation to apply conversion.
-    }
-
     await this.categoryRepo.upsert({
       id: generateBudgetCategoryId(planId, category),
       plan_id: planId,
       category,
-      allocated_amount: convertedAmount,
+      allocated_amount: await this.#toHomeCurrency(
+        amount,
+        currency,
+        homeCurrency,
+      ),
       currency: homeCurrency,
     })
   }
 
+  async #convertAllocations({
+    allocations,
+    allocationCurrencies,
+    homeCurrency,
+  }: BudgetPlanInput): Promise<Record<BudgetCategory, number>> {
+    const amounts = BUDGET_CATEGORIES.map((category) => ({
+      category,
+      amount: allocations?.[category] ?? 0,
+      currency: allocationCurrencies?.[category] ?? homeCurrency,
+    }))
+    const needsRates = amounts.some(
+      ({ amount, currency }) =>
+        amount > 0 && toCurrencyCode(currency) !== toCurrencyCode(homeCurrency),
+    )
+    if (needsRates && (await this.currency.needsRefresh())) {
+      await this.currency.refreshRates()
+    }
+
+    const entries: [BudgetCategory, number][] = []
+    for (const { category, amount, currency } of amounts) {
+      entries.push([
+        category,
+        await this.#toHomeCurrency(amount, currency, homeCurrency),
+      ])
+    }
+    return { ...makeZeroAllocated(), ...Object.fromEntries(entries) }
+  }
+
+  async #toHomeCurrency(
+    amount: number,
+    from: string,
+    homeCurrency: string,
+  ): Promise<number> {
+    if (amount === 0 || toCurrencyCode(from) === toCurrencyCode(homeCurrency)) {
+      return amount
+    }
+    const { value, missing } = await this.currency.convert(
+      amount,
+      from,
+      homeCurrency,
+    )
+    if (missing) {
+      throw new Error(
+        `Tabiki has no exchange rate for ${toCurrencyCode(from)}. Write the amount in ${toCurrencyCode(homeCurrency)}, or try again with a signal.`,
+      )
+    }
+    return Number(value.toFixed(currencyDecimals(homeCurrency)))
+  }
+
   async setBookingOverride(input: BookingBudgetOverrideInput): Promise<void> {
+    // A booking ID alone resets both choices. A single edit keeps the other.
+    const { excluded, overrideCategory } =
+      input.excluded === undefined && input.overrideCategory === undefined
+        ? { excluded: false, overrideCategory: null }
+        : input
     await this.overrideRepo.upsert({
       booking_id: input.bookingId,
-      excluded: input.excluded === true ? 1 : 0,
-      override_category: input.overrideCategory ?? null,
+      excluded: excluded === undefined ? undefined : Number(excluded),
+      override_category: overrideCategory,
       updated_at: new Date().toISOString(),
     })
   }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { FULL_MESSAGE } from '@/shared/db/storage-full'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { computed, inject } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type {
   DayChoice,
@@ -12,9 +12,13 @@ import InputStep from './InputStep.vue'
 import ImportErrors from './ImportErrors.vue'
 import PreviewTimeline from './PreviewTimeline.vue'
 import MergeView from './MergeView.vue'
+import MissingFiles from './MissingFiles.vue'
 import { useImportFlow } from '../composables/use-import-flow'
 import { BUDGET_KEPT } from '@/domains/trip-data/validators/budget-currency'
-import { useImportStore } from '@/domains/trip-data/stores/import-store'
+import {
+  IMPORT_FAILED,
+  useImportStore,
+} from '@/domains/trip-data/stores/import-store'
 import {
   DB_KEY,
   FIND_EXISTING_TRIP_KEY,
@@ -31,8 +35,8 @@ const existsBySlug = inject(EXISTS_BY_SLUG_KEY)
 
 const stepLabels = computed<string[]>(() =>
   flow.stepCount.value === 3
-    ? ['Input', 'Preview', 'Merge']
-    : ['Input', 'Preview'],
+    ? ['Choose', 'Check', 'Compare']
+    : ['Choose', 'Check'],
 )
 
 const showBack = computed<boolean>(() => flow.step.value > 1)
@@ -43,7 +47,7 @@ const importErrors = computed<ImportFileError[]>(() => {
   const reasons =
     result?.status === 'error'
       ? result.errors.map((e) => e.message)
-      : [importStore.error ?? 'Import failed']
+      : [importStore.error ?? IMPORT_FAILED]
   return reasons.map((error) => ({ error }))
 })
 
@@ -77,6 +81,20 @@ function goBack(): void {
   }
 }
 
+// The trip is saved. If files are missing, the person reads the message first.
+const missingFiles = ref<readonly string[]>([])
+
+async function finishImport(): Promise<void> {
+  const result = importStore.importResult
+  if (importStore.phase !== 'done' || result?.status !== 'success') return
+  if (missingFiles.value.length === 0 && result.missingFiles?.length) {
+    missingFiles.value = result.missingFiles
+    return
+  }
+  importStore.reset()
+  await router.push({ name: 'trip-detail', params: { slug: result.trip.slug } })
+}
+
 async function onNext(): Promise<void> {
   if (flow.step.value === 2) {
     if (!flow.inputData.value || !db || !findExistingTrip || !existsBySlug)
@@ -90,15 +108,7 @@ async function onNext(): Promise<void> {
       existsBySlug,
     )
 
-    if (
-      importStore.phase === 'done' &&
-      importStore.importResult?.status === 'success'
-    ) {
-      const slug = importStore.importResult.trip.slug
-      importStore.reset()
-      await router.push({ name: 'trip-detail', params: { slug } })
-      return
-    }
+    await finishImport()
 
     if (
       importStore.phase === 'conflict' &&
@@ -115,20 +125,23 @@ async function onNext(): Promise<void> {
 async function onApplyMerge(choices: Map<string, DayChoice>): Promise<void> {
   if (!db) return
   await importStore.executeMerge(choices, db)
-
-  if (
-    importStore.phase === 'done' &&
-    importStore.importResult?.status === 'success'
-  ) {
-    const slug = importStore.importResult.trip.slug
-    importStore.reset()
-    await router.push({ name: 'trip-detail', params: { slug } })
-  }
+  await finishImport()
 }
 </script>
 
 <template>
-  <div class="import-flow mx-auto w-full py-2 sm:p-8" style="max-width: 720px">
+  <div
+    v-if="missingFiles.length > 0"
+    class="import-flow mx-auto w-full py-2 sm:p-8"
+    style="max-width: 720px"
+  >
+    <MissingFiles :names="missingFiles" @close="finishImport" />
+  </div>
+  <div
+    v-else
+    class="import-flow mx-auto w-full py-2 sm:p-8"
+    style="max-width: 720px"
+  >
     <!-- Stepper -->
     <DynamicStepper :steps="stepLabels" :active-step="flow.step.value - 1" />
 
@@ -141,13 +154,13 @@ async function onApplyMerge(choices: Map<string, DayChoice>): Promise<void> {
       {{ notice }}
     </p>
 
-    <!-- Step content with slide transition -->
     <div class="mt-3 relative overflow-hidden">
-      <Transition name="slide" mode="out-in">
+      <!-- Each step gets a new element at once, and only CSS moves it in. So a step
+           never waits for the motion of the step before it. -->
+      <div :key="flow.step.value" class="import-step">
         <!-- Step 1: Input -->
         <InputStep
           v-if="flow.step.value === 1"
-          :key="1"
           @submit="onInputSubmit"
           @change="flow.clearErrors"
         />
@@ -155,7 +168,6 @@ async function onApplyMerge(choices: Map<string, DayChoice>): Promise<void> {
         <!-- Step 2: Preview -->
         <PreviewTimeline
           v-else-if="flow.step.value === 2"
-          :key="2"
           :folder="flow.parsedFolder.value"
           :validation="flow.validationResult.value"
         />
@@ -163,11 +175,10 @@ async function onApplyMerge(choices: Map<string, DayChoice>): Promise<void> {
         <!-- Step 3: Merge (conflict only) -->
         <MergeView
           v-else-if="flow.step.value === 3 && importStore.mergePlan !== null"
-          :key="3"
           :merge-plan="importStore.mergePlan"
           @apply="onApplyMerge"
         />
-      </Transition>
+      </div>
     </div>
 
     <ImportErrors
@@ -242,19 +253,21 @@ async function onApplyMerge(choices: Map<string, DayChoice>): Promise<void> {
   </div>
 </template>
 
-<style>
-.slide-enter-active,
-.slide-leave-active {
-  transition:
-    opacity var(--motion-panel) var(--ease-standard),
-    transform var(--motion-panel) var(--ease-standard);
+<style scoped>
+.import-step {
+  animation: import-step var(--motion-panel) var(--ease-standard);
 }
-.slide-enter-from {
-  opacity: 0;
-  transform: translateX(16px);
+
+@keyframes import-step {
+  from {
+    transform: translateX(16px);
+    opacity: 0;
+  }
 }
-.slide-leave-to {
-  opacity: 0;
-  transform: translateX(-16px);
+
+@media (prefers-reduced-motion: reduce) {
+  .import-step {
+    animation: none;
+  }
 }
 </style>

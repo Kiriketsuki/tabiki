@@ -59,12 +59,19 @@ describe('DateField', () => {
     expect(wrapper.emitted('change')?.[0]?.[0]).toBeInstanceOf(Date)
   })
 
+  /** The two functions that the field has for a form. */
+  const formOf = (wrapper: ReturnType<typeof mountField>) =>
+    wrapper.vm as unknown as {
+      commit: (min?: string) => string | null
+      focus: () => void
+    }
   const inputOf = (wrapper: ReturnType<typeof mountField>) =>
     wrapper.get<HTMLInputElement>('[data-testid="date-field-input"]')
 
   it.each([
     ['2027-02-30', 'Tabiki cannot read this date. Write it like 2027-05-10.'],
     ['', 'Tabiki cannot read this date.'],
+    ['+123456789d', 'Tabiki cannot read this date.'],
     ['2026-04-09', 'This date is too early.'],
   ])('keeps the wrong text "%s" and says why', async (text, reason) => {
     const wrapper = mountField({ min: '2026-04-10' })
@@ -87,10 +94,10 @@ describe('DateField', () => {
   it('gives a form the text that the person sees', async () => {
     const wrapper = mountField()
     await inputOf(wrapper).setValue('20 Apr 2026')
-    expect(wrapper.vm.commit()).toBe('2026-04-20')
-    expect(wrapper.vm.commit('2026-04-21')).toBeNull()
+    expect(formOf(wrapper).commit()).toBe('2026-04-20')
+    expect(formOf(wrapper).commit('2026-04-21')).toBeNull()
     await inputOf(wrapper).setValue('banana')
-    expect(wrapper.vm.commit()).toBeNull()
+    expect(formOf(wrapper).commit()).toBeNull()
   })
 
   it('checks its date again when the first date that works moves', async () => {
@@ -104,7 +111,7 @@ describe('DateField', () => {
   it('takes a missing year from the date that the field has', async () => {
     const wrapper = mountField({ modelValue: '2031-05-10' })
     await inputOf(wrapper).setValue('18/5')
-    expect(wrapper.vm.commit()).toBe('2031-05-18')
+    expect(formOf(wrapper).commit()).toBe('2031-05-18')
   })
 
   it('opens on the first month with a free day', async () => {
@@ -113,10 +120,20 @@ describe('DateField', () => {
     expect(wrapper.get('.month-grid__label').text()).toBe('July 2026')
   })
 
+  it('shows a month with a free day when that month moves meanwhile', async () => {
+    const wrapper = mountField({ min: '2026-04-10' })
+    await wrapper.get('[data-testid="date-field-surface"]').trigger('click')
+    await wrapper.setProps({ min: '2027-04-10' })
+    expect(wrapper.get('.month-grid__label').text()).toBe('April 2027')
+    expect(
+      wrapper.get('[data-iso="2027-04-10"]').attributes('disabled'),
+    ).toBeUndefined()
+  })
+
   it('stays closed when the person returns to the window', async () => {
     const wrapper = mountField()
     const input = inputOf(wrapper)
-    wrapper.vm.focus()
+    formOf(wrapper).focus()
     // The browser sends both events, and the active element stays the same.
     await input.trigger('focusout', { relatedTarget: null })
     await input.trigger('focus')
@@ -285,6 +302,28 @@ describe('DateField', () => {
       expect(panelOf(wrapper).exists()).toBe(true)
 
       await day.trigger('click')
+      expect(wrapper.emitted('update:modelValue')).toEqual([['2026-04-20']])
+      expect(panelOf(wrapper).exists()).toBe(false)
+    })
+
+    it('at once when the press gives the focus to another text field', async () => {
+      const { wrapper, input } = await openField()
+      const [other, radio] = ['text', 'radio'].map((type) => {
+        const field = document.createElement('input')
+        field.type = type
+        document.body.appendChild(field)
+        return field
+      })
+      await input.setValue('2026-04-20')
+      other.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+      // The click of a radio button still comes, so the page must not move.
+      radio.focus()
+      await nextTick()
+      expect(panelOf(wrapper).exists()).toBe(true)
+
+      input.element.focus()
+      other.focus()
+      await nextTick()
       expect(wrapper.emitted('update:modelValue')).toEqual([['2026-04-20']])
       expect(panelOf(wrapper).exists()).toBe(false)
     })

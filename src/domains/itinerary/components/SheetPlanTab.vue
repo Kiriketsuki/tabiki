@@ -33,7 +33,8 @@ interface Props {
   unscheduledPins?: ReadonlyArray<PersistedPin>
   assigningPinId?: string | null
   highlightedDayNumbers?: ReadonlyArray<number>
-  isAddingDay?: boolean
+  /** Empty days outside the trip dates or without a date. */
+  removableDayCount?: number
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -45,13 +46,14 @@ const props = withDefaults(defineProps<Props>(), {
   unscheduledPins: () => [],
   assigningPinId: null,
   highlightedDayNumbers: () => [],
-  isAddingDay: false,
+  removableDayCount: 0,
 })
 
 const emit = defineEmits<{
   (e: 'createItem', dayId: string): void
   (e: 'selectItem', item: PersistedItem): void
   (e: 'addDay'): void
+  (e: 'removeEmptyDays'): void
   (e: 'assignPin', payload: { pin: PersistedPin; dayId: string }): void
 }>()
 
@@ -272,6 +274,8 @@ const focusedDay = computed(() => {
     <DateRangeWarning
       :out-of-range-day-count="outOfRangeDayCount"
       :double-dates="doubleDates"
+      :removable-day-count="removableDayCount"
+      @remove="emit('removeEmptyDays')"
     />
 
     <UnscheduledSwimlane
@@ -291,7 +295,6 @@ const focusedDay = computed(() => {
       :days="days"
       :items-by-day-id="itemsByDayId"
       :highlighted-day-numbers="highlightedDayNumbers"
-      :is-adding-day="isAddingDay"
       :is-expanded="isExpanded"
       :toggle="toggle"
       :expand-all="expandAll"
@@ -321,7 +324,6 @@ const focusedDay = computed(() => {
       <button
         type="button"
         class="plan-tab__hour-empty-btn"
-        :disabled="isAddingDay"
         @click="emit('addDay')"
       >
         <FieldIcon name="add" /> Add day

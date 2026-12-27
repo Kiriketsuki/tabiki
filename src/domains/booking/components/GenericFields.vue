@@ -19,19 +19,19 @@ function updatePair(previousKey: string, nextKey: string, value: string): void {
   if (nextKey.trim()) {
     updated[nextKey] = value
   }
-  emit('update:modelValue', { custom_fields: updated })
+  emit('update:modelValue', { ...props.modelValue, custom_fields: updated })
 }
 
 function addPair(): void {
   const updated = { ...props.modelValue.custom_fields }
   updated[`Field ${entries.value.length + 1}`] = ''
-  emit('update:modelValue', { custom_fields: updated })
+  emit('update:modelValue', { ...props.modelValue, custom_fields: updated })
 }
 
 function removePair(key: string): void {
   const updated = { ...props.modelValue.custom_fields }
   delete updated[key]
-  emit('update:modelValue', { custom_fields: updated })
+  emit('update:modelValue', { ...props.modelValue, custom_fields: updated })
 }
 </script>
 

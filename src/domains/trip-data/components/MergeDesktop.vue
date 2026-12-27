@@ -47,7 +47,7 @@ function formatDate(date: string): string {
           class="mb-[var(--space-1)] text-[length:var(--text-sm)] font-semibold"
           style="color: var(--color-accent-info); font-family: var(--font-body)"
         >
-          Your Trip
+          Your trip
         </div>
         <MergeItem
           v-for="item in props.conflict.existingItems"
@@ -62,7 +62,7 @@ function formatDate(date: string): string {
           class="text-[length:var(--text-sm)] text-[var(--color-ink-dim)] italic"
           :style="{ fontFamily: 'var(--font-body)' }"
         >
-          <FieldIcon name="empty" /> No items
+          <FieldIcon name="empty" /> No stops
         </div>
       </div>
 
@@ -75,7 +75,7 @@ function formatDate(date: string): string {
             font-family: var(--font-body);
           "
         >
-          Incoming
+          From the file
         </div>
         <MergeItem
           v-for="item in props.conflict.incomingItems"
@@ -92,7 +92,7 @@ function formatDate(date: string): string {
           class="text-[length:var(--text-sm)] text-[var(--color-ink-dim)] italic"
           :style="{ fontFamily: 'var(--font-body)' }"
         >
-          <FieldIcon name="empty" /> No items
+          <FieldIcon name="empty" /> No stops
         </div>
       </div>
     </div>

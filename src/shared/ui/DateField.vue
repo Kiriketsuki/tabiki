@@ -70,10 +70,11 @@ watch(
   { immediate: true },
 )
 
-// Another field can move the first date that works.
+// Another field can move the first date that works, also while the calendar is open.
 watch(
   () => props.min,
   () => {
+    if (isOpen.value) showUsableMonth()
     if (hasTypedDate()) {
       if (fault.value === 'early') commit()
       return
@@ -119,12 +120,16 @@ function commit(min = props.min): string | null {
   return saveDate(result.date)
 }
 
-function openCalendar(): void {
-  if (props.disabled || isOpen.value) return
-  // A month with no free day would be a dead end.
+/** Shows the month of the date. A month with no free day would be a dead end. */
+function showUsableMonth(): void {
   const iso = isTooEarly(lastValidIso.value) ? props.min : lastValidIso.value
   const day = parse(iso ?? '', ISO, new Date())
   calendarMonth.value = startOfMonth(isValid(day) ? day : new Date())
+}
+
+function openCalendar(): void {
+  if (props.disabled || isOpen.value) return
+  showUsableMonth()
   isOpen.value = true
   void nextTick(() => {
     rootRef.value
@@ -159,6 +164,9 @@ defineExpose({ commit, focus })
 
 const isInside = (target: EventTarget | null): boolean =>
   target instanceof Node && rootRef.value?.contains(target) === true
+
+const isTextField = (target: EventTarget | null): boolean =>
+  target instanceof HTMLInputElement && target.type === 'text'
 
 function startPress(): void {
   isPressing.value = true
@@ -224,15 +232,21 @@ function handleInputKeydown(event: KeyboardEvent): void {
  * During a press the click decides, not the focus. Safari gives a tapped button no
  * focus, so the calendar would close before the tap reaches the day. On a phone the
  * calendar is part of the page flow, so an early close also moves the other buttons.
+ *
+ * A tap on another text field is different. It has arrived as soon as that field has
+ * the focus, and the calendar of that field can move the page before the click. Then
+ * Safari sends no click at all.
  */
 function handleFocusOut(event: FocusEvent): void {
-  if (isPressing.value || isInside(event.relatedTarget)) return
+  const { relatedTarget } = event
+  if (isInside(relatedTarget)) return
+  if (isPressing.value && !isTextField(relatedTarget)) return
   // The element keeps its place as the active one when the person leaves the window.
   if (document.activeElement === event.target) {
     isWindowAway = true
     return
   }
-  if (event.relatedTarget) {
+  if (relatedTarget) {
     leaveField()
     return
   }

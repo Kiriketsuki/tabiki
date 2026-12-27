@@ -34,14 +34,7 @@ function parseExact(
   return normalize(format(parsed, token)) === normalized ? parsed : null
 }
 
-/**
- * @param yearFrom A text without a year, such as "18/5", gets the year of this
- *                 date. A form passes the date that the field has now.
- */
-export function parseDate(
-  input: string,
-  yearFrom: Date = new Date(),
-): ParseDateResult {
+function readText(input: string, yearFrom: Date): ParseDateResult {
   const trimmed = normalizeWhitespace(input)
 
   if (trimmed.length === 0) {
@@ -104,4 +97,25 @@ export function parseDate(
   }
 
   return { ok: false }
+}
+
+const FIRST_YEAR = 1900
+const LAST_YEAR = 2199
+
+/**
+ * Reads a date that a person typed. A date far from any trip is a typing error, such
+ * as "+123456789d", and it counts as unreadable.
+ *
+ * @param yearFrom A text without a year, such as "18/5", gets the year of this
+ *                 date. A form passes the date that the field has now.
+ */
+export function parseDate(
+  input: string,
+  yearFrom: Date = new Date(),
+): ParseDateResult {
+  const result = readText(input, yearFrom)
+  if (!result.ok) return result
+  // The year of an invalid date is NaN, so this check also stops that one.
+  const year = result.date.getFullYear()
+  return year >= FIRST_YEAR && year <= LAST_YEAR ? result : { ok: false }
 }

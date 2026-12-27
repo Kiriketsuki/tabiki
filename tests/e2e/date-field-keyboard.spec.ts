@@ -35,7 +35,8 @@ for (const viewport of SIZES) {
       viewport.width === 390 ? button.tap() : button.click()
 
     const expectDates = async (page: Page, range: string) => {
-      await expect(dialog).toHaveCount(0)
+      // The save writes the real database, and that can take a moment.
+      await expect(dialog).toHaveCount(0, { timeout: 15_000 })
       await expect(page.locator('.trip-detail__banner-range')).toHaveText(range)
     }
 
@@ -62,6 +63,62 @@ for (const viewport of SIZES) {
         await expectDates(page, '2027-05-10 → 2027-05-18')
       })
     }
+
+    test('an answer about one move never counts for another move', async ({
+      page,
+    }) => {
+      const setDate = async (field: Locator, date: string) => {
+        await field.fill(date)
+        await field.press('Enter')
+      }
+      const answer = dialog.getByRole('radio', {
+        name: 'Move all stops with the trip',
+      })
+      await setDate(end, '2027-05-23')
+      await setDate(start, '2027-05-17')
+      await answer.check()
+      // The dates go back, and the question goes away.
+      await setDate(start, '2027-05-10')
+      await setDate(end, '2027-05-16')
+      await expect(answer).toHaveCount(0)
+
+      // The save itself reads the new start and must ask about the new move.
+      await setDate(end, '2027-05-27')
+      await start.fill('2027-05-21')
+      await press(save)
+      await expect(dialog).toContainText('Your trip moves 11 days later.')
+      await expect(dialog.getByRole('alert')).toContainText(
+        'Choose what happens with your stops.',
+      )
+      await expect(answer).not.toBeChecked()
+      await answer.check()
+      await press(save)
+      await expectDates(page, '2027-05-21 → 2027-05-27')
+    })
+
+    test('the calendar of the end follows a start that is still typed', async () => {
+      await start.fill('2028-05-10')
+      await end.tap()
+      const calendar = dialog.getByTestId('date-field-panel')
+      await expect(calendar).toContainText('May 2028')
+      await expect(calendar.locator('[data-iso="2028-05-10"]')).toBeEnabled()
+    })
+
+    test('a relative date that is too far away says what is wrong', async ({
+      page,
+    }) => {
+      const errors: string[] = []
+      page.on('pageerror', (error) => errors.push(error.message))
+      await end.fill('+123456789d')
+      await press(save)
+      await expect(dialog.getByRole('alert')).toContainText(
+        'Tabiki cannot read this date.',
+      )
+      await expect(end).toHaveValue('+123456789d')
+      await expect(end).toHaveAttribute('aria-invalid', 'true')
+      await expect(end).toBeFocused()
+      expect(errors).toEqual([])
+    })
 
     test('Escape closes only the calendar', async () => {
       const name = dialog.getByLabel('Name', { exact: true })

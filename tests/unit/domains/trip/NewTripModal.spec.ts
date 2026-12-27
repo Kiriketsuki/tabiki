@@ -286,6 +286,36 @@ describe('NewTripModal — edit mode', () => {
       })
     })
 
+    it('asks again for another move, and forgets the hidden answer', async () => {
+      const wrapper = await mountAndSet('2027-05-17', '2027-05-19')
+      const setDates = async (start: string, end: string) => {
+        const inputs =
+          panel()!.querySelectorAll<HTMLInputElement>('input[type="text"]')
+        for (const [index, value] of [start, end].entries()) {
+          inputs[index + 1].value = value
+          inputs[index + 1].dispatchEvent(new Event('input'))
+        }
+        await nextTick()
+      }
+      options()[0].click()
+      await nextTick()
+      await setDates('2027-05-10', '2027-05-12')
+      expect(options()).toHaveLength(0)
+
+      await setDates('2027-05-21', '2027-05-23')
+      expect(panel()!.textContent).toContain('Your trip moves 11 days later.')
+      expect([...options()].some((option) => option.checked)).toBe(false)
+      submitButton().click()
+      await nextTick()
+      expect(wrapper.emitted('submit')).toBeUndefined()
+
+      options()[0].click()
+      await nextTick()
+      submitButton().click()
+      await nextTick()
+      expect(wrapper.emitted('submit')?.[0]?.[0]).toMatchObject({ move_by: 11 })
+    })
+
     it('asks when the new dates do not touch the old ones', async () => {
       const wrapper = await mountAndSet('2027-05-20', '2027-05-27')
       expect(panel()!.textContent).toContain('Your trip moves 10 days later.')
