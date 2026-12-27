@@ -32,7 +32,7 @@ function onAmountInput(event: Event) {
 <template>
   <div class="flex items-center gap-3">
     <label
-      class="w-36 shrink-0 text-sm font-medium"
+      class="w-24 shrink-0 sm:w-36 text-sm font-medium"
       style="color: var(--color-ink); font-family: var(--font-body)"
     >
       {{ CATEGORY_LABELS[props.category] }}
@@ -43,7 +43,7 @@ function onAmountInput(event: Event) {
       step="0.01"
       :value="props.modelValue"
       :disabled="props.disabled"
-      class="w-32 px-3 py-1.5 text-sm focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+      class="w-32 min-w-0 flex-1 px-3 sm:flex-none py-1.5 text-sm focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
       style="
         border-radius: var(--radius-paper);
         border: 1px solid var(--color-border);

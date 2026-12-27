@@ -33,7 +33,7 @@ async function stubNetwork(page: Page): Promise<void> {
 
 async function importSample(page: Page): Promise<void> {
   await page.goto('/import')
-  await page.getByText('Upload', { exact: true }).first().click()
+  await page.getByRole('button', { name: /^upload$/i }).click()
   await page.locator('input[type=file]').setInputFiles({
     name: 'portugal-sample.zip',
     mimeType: 'application/zip',
@@ -130,7 +130,9 @@ test.describe('Save safety with the real database', () => {
   // Each test starts the real database up to four times.
   test.describe.configure({ timeout: 90_000 })
 
-  test('keeps the trip when a save stops in the middle', async ({ page }) => {
+  test('keeps the trip when the page dies after the fourth write of a save', async ({
+    page,
+  }) => {
     await stubNetwork(page)
     await importSample(page)
     await dieAfterWriteOfSave(page, LAST_WRITE_OF_A_SAVE)

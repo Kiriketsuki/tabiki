@@ -72,7 +72,7 @@ const emit = defineEmits<{
   border: 1px solid var(--color-rule);
   border-radius: var(--radius-paper);
   cursor: pointer;
-  transition: border-color 120ms ease;
+  transition: border-color var(--motion-feedback) var(--ease-standard);
 }
 
 .plan-trip-overview__day:hover {

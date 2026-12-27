@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 defineProps<{
   isPlaying: boolean
   speedLabel: string
@@ -38,7 +39,7 @@ function handleZoomInput(event: Event): void {
         aria-label="Skip backward"
         @click="emit('skip-back')"
       >
-        Back
+        <FieldIcon name="back" /> Back
       </button>
       <button
         type="button"
@@ -46,6 +47,7 @@ function handleZoomInput(event: Event): void {
         :aria-label="isPlaying ? 'Pause playback' : 'Play playback'"
         @click="emit('toggle-play')"
       >
+        <FieldIcon :name="isPlaying ? 'pause' : 'play'" />
         {{ isPlaying ? 'Pause' : 'Play' }}
       </button>
       <button
@@ -54,7 +56,7 @@ function handleZoomInput(event: Event): void {
         aria-label="Skip forward"
         @click="emit('skip-forward')"
       >
-        Next
+        <FieldIcon name="next" /> Next
       </button>
       <div class="mx-1 h-5 w-px bg-slate-200" />
       <button

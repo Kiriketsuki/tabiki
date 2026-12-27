@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import ImportFlow from '../components/ImportFlow.vue'
 </script>
 
@@ -13,7 +14,7 @@ import ImportFlow from '../components/ImportFlow.vue'
         fontWeight: 700,
       }"
     >
-      Import Trip
+      <FieldIcon name="upload" /> Import Trip
     </h1>
     <ImportFlow />
   </div>

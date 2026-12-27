@@ -5,6 +5,7 @@
 
 /* Design tokens must be imported before Tailwind to ensure custom properties are available */
 @import './tokens.css';
+@import './motion.css';
 
 @import 'tailwindcss';
 
@@ -20,10 +21,10 @@
 }
 
 html {
-  /* Smooth theme transitions — color changes animate over 200ms */
+  /* Keep theme colors in sync with panel transitions */
   transition:
-    background-color 200ms ease,
-    color 200ms ease;
+    background-color var(--motion-panel) var(--ease-standard),
+    color var(--motion-panel) var(--ease-standard);
   background-color: var(--color-bg);
   background-image: var(--texture-bg);
   background-attachment: fixed;
@@ -63,6 +64,18 @@ pre {
   font-size: var(--text-sm);
 }
 
+/* Touch screens need a 44px target (.impeccable.md). The base layer lets each
+   component set a larger size. */
+@layer base {
+  @media (pointer: coarse) {
+    button:not([aria-hidden='true']),
+    select,
+    input:not([type='checkbox'], [type='radio'], [type='file']) {
+      min-height: var(--tap-target);
+    }
+  }
+}
+
 /* Focus visible — accessible keyboard navigation ring */
 :focus-visible {
   outline: 2px solid var(--color-accent-primary);
@@ -80,9 +93,11 @@ pre {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
+    animation-duration: var(--motion-instant) !important;
+    animation-delay: 0s !important;
+    transition-delay: 0s !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: var(--motion-instant) !important;
     scroll-behavior: auto !important;
   }
 }

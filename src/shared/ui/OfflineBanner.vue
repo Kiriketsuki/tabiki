@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref, onMounted, onUnmounted } from 'vue'
 
 const isOffline = ref(!navigator.onLine)
@@ -40,11 +41,9 @@ onUnmounted(() => {
     role="status"
     aria-live="polite"
     style="
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      z-index: 9998;
+      flex: none;
+      position: relative;
+      z-index: 10;
       padding: var(--space-2) var(--space-6);
       background: var(--color-surface);
       border-bottom: 1px solid var(--color-border);
@@ -55,7 +54,12 @@ onUnmounted(() => {
       text-align: center;
     "
   >
-    <span v-if="isOffline">You're offline — all data is saved locally</span>
-    <span v-else-if="showBackOnline">Back online!</span>
+    <span v-if="isOffline"
+      ><FieldIcon name="offline" /> You're offline — all data is saved
+      locally</span
+    >
+    <span v-else-if="showBackOnline"
+      ><FieldIcon name="check" /> Back online!</span
+    >
   </div>
 </template>

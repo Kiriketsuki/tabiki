@@ -1,7 +1,8 @@
 <template>
   <div class="space-y-4">
     <div v-if="days.length === 0" class="empty-state">
-      No days added yet. Click "+ Add Day" to start building your itinerary.
+      <FieldIcon name="empty" /> No days added yet. Click "+ Add Day" to start
+      building your itinerary.
     </div>
 
     <div v-for="(day, index) in days" :key="index" class="day-card">
@@ -17,20 +18,7 @@
           :aria-label="`Remove day ${index + 1}`"
           @click="emit('removeDay', index)"
         >
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 14 14"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M2 4h10M5 4V2.5a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 .5.5V4M5.5 6.5v4M8.5 6.5v4M3 4l.7 7a.5.5 0 0 0 .5.5h5.6a.5.5 0 0 0 .5-.5L11 4"
-              stroke="currentColor"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
+          <FieldIcon name="delete" width="14" height="14" />
         </button>
       </div>
 
@@ -63,7 +51,7 @@
               :aria-label="`Remove ${city}`"
               @click.stop="removeCity(index, ci)"
             >
-              ✕
+              <FieldIcon name="close" />
             </button>
           </span>
           <input
@@ -80,13 +68,13 @@
     </div>
 
     <button type="button" class="add-day-btn" @click="emit('addDay')">
-      <span class="add-day-icon">+</span>
-      Add Day
+      <FieldIcon name="add" class="add-day-icon" /> Add Day
     </button>
   </div>
 </template>
 
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref } from 'vue'
 
 interface DayForm {
@@ -187,8 +175,8 @@ function handleCityBackspace(index: number, event: KeyboardEvent): void {
   color: var(--color-ink);
   outline: none;
   transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
+    border-color var(--motion-feedback),
+    box-shadow var(--motion-feedback);
 }
 
 .form-input:focus {
@@ -235,16 +223,16 @@ function handleCityBackspace(index: number, event: KeyboardEvent): void {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: var(--tap-target);
+  height: var(--tap-target);
   border: none;
   border-radius: var(--radius-stamp);
   background: transparent;
   color: var(--color-ink-dim);
   cursor: pointer;
   transition:
-    color 0.15s,
-    background 0.15s;
+    color var(--motion-feedback),
+    background var(--motion-feedback);
 }
 
 .remove-day-btn:hover {
@@ -262,10 +250,10 @@ function handleCityBackspace(index: number, event: KeyboardEvent): void {
   border-radius: var(--radius-paper);
   padding: var(--space-1) var(--space-2);
   cursor: text;
-  min-height: 38px;
+  min-height: var(--tap-target);
   transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
+    border-color var(--motion-feedback),
+    box-shadow var(--motion-feedback);
 }
 
 .tag-input-container:focus-within {
@@ -297,7 +285,7 @@ function handleCityBackspace(index: number, event: KeyboardEvent): void {
   padding: 0;
   line-height: 1;
   opacity: 0.7;
-  transition: opacity 0.1s;
+  transition: opacity var(--motion-feedback);
 }
 
 .city-tag-remove:hover {
@@ -345,9 +333,9 @@ function handleCityBackspace(index: number, event: KeyboardEvent): void {
   cursor: pointer;
   justify-content: center;
   transition:
-    border-color 0.15s,
-    color 0.15s,
-    background 0.15s;
+    border-color var(--motion-feedback),
+    color var(--motion-feedback),
+    background var(--motion-feedback);
 }
 
 .add-day-btn:hover {

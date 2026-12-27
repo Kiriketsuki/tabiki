@@ -215,6 +215,23 @@ describe('SqliteAdapter', () => {
       expect(execArgs).toContain('ROLLBACK')
     })
 
+    it('reports the error of the save when the rollback also fails', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      mockSqlite3.exec.mockImplementation((_db: number, sql: string) => {
+        if (sql === 'COMMIT') {
+          return Promise.reject(new Error('database or disk is full'))
+        }
+        if (sql === 'ROLLBACK') {
+          return Promise.reject(new Error('no transaction is active'))
+        }
+        return Promise.resolve()
+      })
+
+      await expect(
+        adapter.executeBatch([{ sql: 'DELETE FROM old' }]),
+      ).rejects.toThrow('database or disk is full')
+    })
+
     it('does not call COMMIT on error', async () => {
       mockSqlite3.execWithParams.mockRejectedValueOnce(new Error('fail'))
 

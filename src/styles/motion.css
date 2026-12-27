@@ -1,0 +1,48 @@
+:root {
+  --motion-instant: 0.01ms;
+  --motion-exit: 65ms;
+  --motion-feedback: 100ms;
+  --motion-panel: 160ms;
+  --motion-reveal: 230ms;
+  --motion-camera-orient: 240ms;
+  --motion-camera-travel: 480ms;
+  --motion-pulse: 1800ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0.38, 0.9);
+  --ease-enter: cubic-bezier(0, 0, 0.38, 0.9);
+  --ease-exit: cubic-bezier(0.2, 0, 1, 0.9);
+  --ease-linear: linear;
+  /* Sampled critically damped unit step, normalized to its endpoint. */
+  --ease-spring: linear(
+    0,
+    0.195 10%,
+    0.475 20%,
+    0.686 30%,
+    0.821 40%,
+    0.902 50%,
+    0.948 60%,
+    0.988 80%,
+    1
+  );
+}
+
+@theme inline {
+  --default-transition-duration: var(--motion-feedback);
+  --default-transition-timing-function: var(--ease-standard);
+  --animate-pulse: pulse var(--motion-pulse) var(--ease-standard) infinite;
+}
+
+@layer base {
+  @media (prefers-reduced-motion: no-preference) {
+    :where(button:enabled, a.tab-item) {
+      transition: scale var(--motion-feedback) var(--ease-enter);
+    }
+
+    :where(button:enabled, a.tab-item):active {
+      scale: 0.98;
+    }
+
+    :where([role='slider'], [draggable='true']):active {
+      scale: 1;
+    }
+  }
+}

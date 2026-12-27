@@ -6,8 +6,11 @@ import OfflineBanner from '@/shared/ui/OfflineBanner.vue'
 </script>
 
 <template>
-  <OfflineBanner />
-  <DatabaseFailedNotice />
-  <AppShell />
-  <InstallPrompt />
+  <AppShell>
+    <template #notice>
+      <OfflineBanner />
+      <DatabaseFailedNotice />
+    </template>
+    <template #prompt><InstallPrompt /></template>
+  </AppShell>
 </template>

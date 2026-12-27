@@ -214,7 +214,7 @@ function handleDrop(dayId: string, event: DragEvent): void {
 }
 
 .unscheduled-swimlane__day-chip {
-  min-height: 32px;
+  min-height: var(--tap-target);
   padding: 6px 10px;
   border: 1px solid var(--color-rule);
   border-radius: var(--radius-pill);
@@ -225,9 +225,9 @@ function handleDrop(dayId: string, event: DragEvent): void {
   font-weight: 600;
   cursor: pointer;
   transition:
-    border-color 150ms ease,
-    background 150ms ease,
-    color 150ms ease;
+    border-color var(--motion-feedback) var(--ease-standard),
+    background var(--motion-feedback) var(--ease-standard),
+    color var(--motion-feedback) var(--ease-standard);
 }
 
 .unscheduled-swimlane__day-chip:hover:not(:disabled),

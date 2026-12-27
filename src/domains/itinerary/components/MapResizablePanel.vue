@@ -144,7 +144,7 @@ onUnmounted(() => {
   <section
     ref="panelRef"
     class="shrink-0 overflow-hidden rounded-t-[1.75rem] border border-slate-200/80 bg-slate-950 text-slate-100 shadow-[0_-18px_40px_rgba(15,23,42,0.22)]"
-    :class="isDragging ? '' : 'transition-[height] duration-200'"
+    :class="isDragging ? '' : 'transition-[height] duration-(--motion-panel)'"
     data-map-panel="true"
     :data-state="panelState"
     :style="panelStyle"

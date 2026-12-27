@@ -1,3 +1,4 @@
+import { cameraDuration } from '@/shared/motion'
 import {
   computed,
   onScopeDispose,
@@ -261,7 +262,7 @@ export function useMarkerLayer(options: MarkerLayerOptions) {
         map.easeTo({
           center: coordinates,
           zoom,
-          duration: 350,
+          duration: cameraDuration('orient'),
         })
       })
     }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import {
   Dialog,
   DialogPanel,
@@ -181,7 +182,7 @@ function confirm(): void {
                   :disabled="submitting"
                   @click="close"
                 >
-                  Cancel
+                  <FieldIcon name="close" /> Cancel
                 </button>
                 <button
                   type="submit"
@@ -220,9 +221,9 @@ function confirm(): void {
   position: fixed;
   inset: 0;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
+  overflow-y: auto;
+  padding: calc(16px + env(safe-area-inset-top)) 16px
+    calc(16px + env(safe-area-inset-bottom));
 }
 
 .new-trip-modal__panel {
@@ -235,6 +236,8 @@ function confirm(): void {
   padding: 22px 22px 18px;
   width: 100%;
   max-width: 420px;
+  /* Auto margins center the panel and still let a tall panel scroll. */
+  margin: auto;
   font-family: var(--font-body);
 }
 
@@ -302,6 +305,17 @@ function confirm(): void {
   gap: 10px;
 }
 
+/* The calendar is as wide as its field, so a phone needs a full row for it. */
+@media (max-width: 480px) {
+  .new-trip-modal__panel {
+    padding-inline: 16px;
+  }
+
+  .new-trip-modal__row {
+    flex-direction: column;
+  }
+}
+
 .new-trip-modal__actions {
   display: flex;
   justify-content: flex-end;
@@ -336,7 +350,7 @@ function confirm(): void {
 
 .nt-enter,
 .nt-leave {
-  transition: opacity 180ms ease;
+  transition: opacity var(--motion-panel) var(--ease-standard);
 }
 .nt-enter-from,
 .nt-leave-to {
@@ -349,13 +363,13 @@ function confirm(): void {
 
 .nt-panel-enter {
   transition:
-    opacity 220ms ease,
-    transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    opacity var(--motion-panel) var(--ease-standard),
+    transform var(--motion-panel) var(--ease-standard);
 }
 .nt-panel-leave {
   transition:
-    opacity 160ms ease,
-    transform 160ms ease;
+    opacity var(--motion-feedback) var(--ease-standard),
+    transform var(--motion-feedback) var(--ease-standard);
 }
 .nt-panel-enter-from,
 .nt-panel-leave-to {
@@ -371,7 +385,7 @@ function confirm(): void {
 @media (prefers-reduced-motion: reduce) {
   .nt-panel-enter,
   .nt-panel-leave {
-    transition: opacity 150ms ease;
+    transition: opacity var(--motion-feedback) var(--ease-standard);
   }
   .nt-panel-enter-from,
   .nt-panel-leave-to {

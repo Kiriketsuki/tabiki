@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { Popover, PopoverButton, PopoverPanel } from '@headlessui/vue'
 import {
   addMonths,
@@ -8,7 +9,7 @@ import {
   parse,
   startOfMonth,
 } from 'date-fns'
-import { nextTick, ref, watch } from 'vue'
+import { nextTick, onUnmounted, ref, watch } from 'vue'
 import MonthGrid from './dateField/MonthGrid.vue'
 import { parseDate } from './dateField/parseDate'
 
@@ -72,6 +73,8 @@ function showInvalidHint(): void {
   }, 2000)
 }
 
+onUnmounted(clearHintTimer)
+
 function setCalendarMonth(date: Date): void {
   calendarMonth.value = startOfMonth(date)
 }
@@ -121,6 +124,9 @@ function ensureOpen(open: boolean): void {
   toggleButtonRef.value?.click()
   void nextTick(() => {
     opening.value = false
+    rootRef.value
+      ?.querySelector('.date-field__panel')
+      ?.scrollIntoView?.({ block: 'nearest' })
   })
 }
 
@@ -220,22 +226,7 @@ function nextMonth(): void {
           data-testid="date-field-icon-button"
           @click.stop.prevent="handleSurfaceClick(open)"
         >
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.75"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <rect x="3" y="4" width="18" height="18" rx="2" />
-            <line x1="16" y1="2" x2="16" y2="6" />
-            <line x1="8" y1="2" x2="8" y2="6" />
-            <line x1="3" y1="10" x2="21" y2="10" />
-          </svg>
+          <FieldIcon name="calendar" width="16" height="16" />
         </button>
       </div>
 
@@ -309,12 +300,12 @@ function nextMonth(): void {
 .date-field__icon-button {
   position: absolute;
   top: 50%;
-  right: 8px;
+  right: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: var(--tap-target);
+  height: 100%;
   border: none;
   border-radius: var(--radius-pill);
   background: transparent;
@@ -338,7 +329,17 @@ function nextMonth(): void {
   border-radius: var(--radius-modal);
   background: var(--color-surface);
   box-shadow: var(--shadow-md);
-  padding: 12px;
+  padding: 12px 8px;
+}
+
+/* A phone has no room below the field, so the calendar joins the page flow and
+   scrolls with the dialog. */
+@media (max-width: 480px) {
+  .date-field__panel {
+    position: static;
+    width: 100%;
+    margin-top: 8px;
+  }
 }
 
 .date-field__hint {

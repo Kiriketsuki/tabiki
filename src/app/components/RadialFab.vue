@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -127,14 +128,12 @@ defineExpose({ close })
 
         <text class="radial-fab__label">
           <textPath href="#rfab-arcL" startOffset="50%" text-anchor="middle">
-            <tspan class="radial-fab__glyph">+</tspan>
-            <tspan dx="3">New Trip</tspan>
+            <tspan>New Trip</tspan>
           </textPath>
         </text>
         <text class="radial-fab__label">
           <textPath href="#rfab-arcR" startOffset="50%" text-anchor="middle">
             <tspan>Import</tspan>
-            <tspan class="radial-fab__glyph" dx="3">↑</tspan>
           </textPath>
         </text>
       </svg>
@@ -147,16 +146,7 @@ defineExpose({ close })
       :aria-expanded="open"
       @click="toggle"
     >
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2.5"
-        stroke-linecap="round"
-        aria-hidden="true"
-      >
-        <path d="M12 5v14M5 12h14" />
-      </svg>
+      <FieldIcon name="add" />
     </button>
   </div>
 </template>
@@ -168,9 +158,11 @@ defineExpose({ close })
   initial-value: 0deg;
 }
 
+/* The button stays inside the tab bar. A button that rises above the bar covers
+   the last field of every page that scrolls. */
 .radial-fab {
   position: absolute;
-  top: 0;
+  top: 50%;
   left: 50%;
   width: 0;
   height: 0;
@@ -182,15 +174,12 @@ defineExpose({ close })
   left: 50%;
   top: 0;
   transform: translate(-50%, -50%);
-  width: 56px;
-  height: 56px;
+  width: 48px;
+  height: 48px;
   border-radius: var(--radius-full);
   background: var(--color-ink);
   border: 3px solid var(--color-card);
-  box-shadow:
-    0 6px 16px rgba(0, 0, 0, 0.22),
-    0 2px 4px rgba(0, 0, 0, 0.18),
-    0 0 0 1px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--shadow-sm);
   color: var(--color-on-accent);
   display: flex;
   align-items: center;
@@ -198,7 +187,7 @@ defineExpose({ close })
   cursor: pointer;
   pointer-events: auto;
   z-index: 2;
-  transition: transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform var(--motion-reveal) var(--ease-spring);
 }
 
 .radial-fab__button svg {
@@ -229,7 +218,7 @@ defineExpose({ close })
     #000 var(--rfab-sweep),
     transparent 0
   );
-  transition: --rfab-sweep 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: --rfab-sweep var(--motion-reveal) var(--ease-enter);
   z-index: 1;
 }
 
@@ -251,7 +240,7 @@ defineExpose({ close })
   stroke: var(--color-border);
   stroke-width: 0.6;
   cursor: pointer;
-  transition: fill 160ms ease;
+  transition: fill var(--motion-feedback) var(--ease-standard);
   outline: none;
 }
 
@@ -290,7 +279,7 @@ defineExpose({ close })
 
 @media (prefers-reduced-motion: reduce) {
   .radial-fab__radial {
-    transition: opacity 180ms ease;
+    transition: opacity var(--motion-panel) var(--ease-standard);
     -webkit-mask-image: none;
     mask-image: none;
     opacity: 0;
@@ -299,7 +288,7 @@ defineExpose({ close })
     opacity: 1;
   }
   .radial-fab__button {
-    transition: transform 180ms ease;
+    transition: transform var(--motion-panel) var(--ease-standard);
   }
 }
 </style>

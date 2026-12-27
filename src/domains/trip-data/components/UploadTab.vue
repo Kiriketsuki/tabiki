@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref } from 'vue'
 import { unzipSync } from 'fflate'
 import { adaptFiles } from '../adapters/file-adapter'
@@ -112,26 +113,16 @@ function readAsArrayBuffer(file: File): Promise<ArrayBuffer> {
       @click="triggerFileInput"
     >
       <!-- Upload icon -->
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
+      <FieldIcon
+        name="upload"
         width="40"
         height="40"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.5"
-        stroke-linecap="round"
-        stroke-linejoin="round"
         :style="{
           color: errorMessage
             ? 'var(--color-accent-danger)'
             : 'var(--color-ink-dim)',
         }"
-      >
-        <polyline points="16 16 12 12 8 16" />
-        <line x1="12" y1="12" x2="12" y2="21" />
-        <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3" />
-      </svg>
+      />
 
       <div class="flex flex-col items-center gap-1">
         <span
@@ -167,20 +158,12 @@ function readAsArrayBuffer(file: File): Promise<ArrayBuffer> {
         border: 1px solid var(--color-border);
       "
     >
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
+      <FieldIcon
+        name="check"
         width="16"
         height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
         style="color: var(--color-accent-success); flex-shrink: 0"
-      >
-        <polyline points="20 6 9 17 4 12" />
-      </svg>
+      />
       <span
         style="
           font-size: var(--text-sm);

@@ -12,6 +12,7 @@
  */
 
 import type { InjectionKey } from 'vue'
+import { logger } from '@/shared/logger'
 
 // ---- wa-sqlite dynamic imports ----------------------------------------
 // These are loaded lazily so the adapter can be unit-tested without WASM.
@@ -111,7 +112,7 @@ export class SqliteAdapter implements ISqliteAdapter {
         }
         await this.#sqlite3.exec(this.#db, 'COMMIT')
       } catch (err) {
-        await this.#sqlite3.exec(this.#db, 'ROLLBACK')
+        await this.#rollBack()
         throw err
       }
     })
@@ -141,6 +142,16 @@ export class SqliteAdapter implements ISqliteAdapter {
     const task = this.#queue.then(fn, () => fn())
     this.#queue = task.catch(() => {})
     return task
+  }
+
+  /** Never throws, so that the caller can report the error of the save itself. */
+  async #rollBack(): Promise<void> {
+    try {
+      await this.#sqlite3.exec(this.#db, 'ROLLBACK')
+    } catch (error) {
+      // SQLite rolls back by itself when the device is full. ROLLBACK then fails.
+      logger.error('[storage] The rollback did not run.', error)
+    }
   }
 
   #assertReady(): void {

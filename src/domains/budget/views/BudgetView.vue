@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
@@ -34,7 +35,7 @@ function onSaved() {
         class="text-xs font-semibold uppercase tracking-[0.24em]"
         style="color: var(--color-pencil); font-family: var(--font-body)"
       >
-        Budget
+        <FieldIcon name="budget" /> Budget
       </p>
       <h1
         class="text-2xl"

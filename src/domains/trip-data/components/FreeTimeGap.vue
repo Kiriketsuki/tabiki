@@ -25,7 +25,7 @@ const collapsedLabel = computed(() => `${formattedDuration.value} free`)
 
 <template>
   <div
-    class="cursor-pointer transition-[height] duration-300 ease-[ease] overflow-hidden"
+    class="cursor-pointer transition-[height] duration-(--motion-panel) ease-(--ease-standard) overflow-hidden"
     :style="collapsed ? 'height: 8px' : `height: ${heightPercent}%`"
     :title="`${startTime}–${endTime}`"
     role="button"

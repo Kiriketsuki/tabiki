@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, onMounted, watch } from 'vue'
 import { useBudgetStore } from '@/domains/budget/stores/budget-store'
 import { BUDGET_CATEGORIES } from '@/domains/budget/models/budget-types'
@@ -169,7 +170,7 @@ const isOverBudget = computed(() => overBudgetCategories.value.length > 0)
           color: var(--color-accent-danger);
         "
       >
-        <span aria-hidden="true">⚠</span>
+        <span aria-hidden="true"><FieldIcon name="warning" /></span>
         One or more categories are over budget.
       </div>
 
@@ -187,7 +188,7 @@ const isOverBudget = computed(() => overBudgetCategories.value.length > 0)
           color: var(--color-accent-info);
         "
       >
-        <span aria-hidden="true">⚠</span>
+        <span aria-hidden="true"><FieldIcon name="warning" /></span>
         {{ budgetStore.summary.skippedBookingIds.length }}
         booking{{
           budgetStore.summary.skippedBookingIds.length !== 1 ? 's' : ''

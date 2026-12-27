@@ -24,11 +24,9 @@ function reload(): void {
 
 <style scoped>
 .database-failed {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 9999;
+  flex: none;
+  position: relative;
+  z-index: 10;
   padding: calc(var(--space-4) + env(safe-area-inset-top)) var(--space-6)
     var(--space-4);
   background: var(--color-surface);
