@@ -647,7 +647,7 @@ describe('applyMergePlan', () => {
     expect(db.executeBatch).not.toHaveBeenCalled()
   })
 
-  it('take-incoming resolution — deletes existing day and items, inserts new day and items', async () => {
+  it('take-incoming resolution — updates the day in place, inserts new items, deletes old ones', async () => {
     const existingDay = makePersistedDay({
       id: 'japan-2026/2026-04-01-abc',
       date: '2026-04-01',
@@ -658,6 +658,10 @@ describe('applyMergePlan', () => {
       items: [makeItem({ id: 'item-new', name: 'New Activity' })],
     })
     const plan = makePlan({
+      existing: makeFullTrip({
+        days: [existingDay],
+        items: [makePersistedItem({ id: 'item-old', day_id: existingDay.id })],
+      }),
       conflictingDays: [
         {
           date: '2026-04-01',
@@ -681,26 +685,26 @@ describe('applyMergePlan', () => {
       .calls[0] as [Array<{ sql: string; params: unknown[] }>]
     const sqls = statements.map((s) => s.sql)
 
-    // Must delete existing items then existing day
-    const deleteItemsIdx = sqls.findIndex(
-      (s) =>
-        s === 'DELETE FROM items WHERE day_id = ?' &&
-        statements[sqls.indexOf(s)].params[0] === existingDay.id,
+    // The day keeps its ID, so its pins and routes stay with it
+    const dayUpdate = statements.find((s) =>
+      s.sql.startsWith('UPDATE days SET trip_id'),
     )
-    const deleteDayIdx = sqls.findIndex(
-      (s) =>
-        s === 'DELETE FROM days WHERE id = ?' &&
-        statements[sqls.indexOf(s)].params[0] === existingDay.id,
-    )
-    expect(deleteItemsIdx).toBeGreaterThanOrEqual(0)
-    expect(deleteDayIdx).toBeGreaterThan(deleteItemsIdx)
+    expect(dayUpdate?.params.at(-1)).toBe(existingDay.id)
+    expect(sqls.some((s) => s.startsWith('DELETE FROM days'))).toBe(false)
+    expect(sqls.some((s) => s.startsWith('INSERT INTO days'))).toBe(false)
 
-    // Must insert a new day and the new item
-    expect(sqls.some((s) => s.startsWith('INSERT INTO days'))).toBe(true)
-    expect(sqls.some((s) => s.startsWith('INSERT INTO items'))).toBe(true)
+    // The new item comes in, and only the old item goes
+    const itemInsert = statements.find((s) =>
+      s.sql.startsWith('INSERT INTO items'),
+    )
+    expect(itemInsert?.params[0]).toBe('item-new')
+    expect(statements).toContainEqual({
+      sql: 'DELETE FROM items WHERE id = ?',
+      params: ['item-old'],
+    })
   })
 
-  it('cherry-pick resolution — deletes all existing items, re-inserts only kept ones from both sides', async () => {
+  it('cherry-pick resolution — keeps the chosen items of both sides, deletes the others', async () => {
     const existingDay = makePersistedDay({
       id: 'japan-2026/2026-04-01-abc',
       date: '2026-04-01',
@@ -720,6 +724,10 @@ describe('applyMergePlan', () => {
     const dropIncomingItem = makeItem({ id: 'in-drop', name: 'Drop incoming' })
 
     const plan = makePlan({
+      existing: makeFullTrip({
+        days: [existingDay],
+        items: [keepExistingItem, dropExistingItem],
+      }),
       conflictingDays: [
         {
           date: '2026-04-01',
@@ -740,32 +748,31 @@ describe('applyMergePlan', () => {
     const [statements] = (db.executeBatch as ReturnType<typeof vi.fn>).mock
       .calls[0] as [Array<{ sql: string; params: unknown[] }>]
 
-    // Must delete all items for the existing day
-    const deleteItemsStmt = statements.find(
-      (s) =>
-        s.sql === 'DELETE FROM items WHERE day_id = ?' &&
-        s.params[0] === existingDay.id,
+    // The kept existing item stays in place, so its links and routes stay too
+    const itemUpdates = statements.filter((s) =>
+      s.sql.startsWith('UPDATE items SET'),
     )
-    expect(deleteItemsStmt).toBeDefined()
+    expect(itemUpdates.map((s) => s.params.at(-1))).toEqual(['ex-keep'])
 
-    // Only two INSERT INTO items statements (ex-keep and in-keep)
+    // Only the chosen incoming item comes in
     const itemInserts = statements.filter((s) =>
       s.sql.startsWith('INSERT INTO items'),
     )
-    expect(itemInserts).toHaveLength(2)
+    expect(itemInserts.map((s) => s.params[0])).toEqual(['in-keep'])
 
-    // The inserted item params contain the kept item IDs
-    const insertedIds = itemInserts.map((s) => s.params[0])
-    expect(insertedIds).toContain('ex-keep')
-    expect(insertedIds).toContain('in-keep')
-    expect(insertedIds).not.toContain('ex-drop')
-    expect(insertedIds).not.toContain('in-drop')
+    // Only the item that the user did not keep goes
+    const itemDeletes = statements.filter((s) =>
+      s.sql.startsWith('DELETE FROM items'),
+    )
+    expect(itemDeletes.map((s) => s.params)).toEqual([['ex-drop']])
 
     // Existing items are ordered first (sort_order=0), incoming items follow (sort_order=1)
-    const exKeepStmt = itemInserts.find((s) => s.params[0] === 'ex-keep')!
-    const inKeepStmt = itemInserts.find((s) => s.params[0] === 'in-keep')!
-    expect(exKeepStmt.params[9]).toBe(0) // sort_order
-    expect(inKeepStmt.params[9]).toBe(1) // sort_order
+    const orderColumn = /SET (.*) WHERE/
+      .exec(itemUpdates[0].sql)![1]
+      .split(', ')
+      .indexOf('sort_order = ?')
+    expect(itemUpdates[0].params[orderColumn]).toBe(0)
+    expect(itemInserts[0].params[9]).toBe(1)
   })
 
   it('cherry-pick collision — same ID in both existing and incoming throws descriptive error', async () => {

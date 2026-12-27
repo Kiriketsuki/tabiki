@@ -80,5 +80,20 @@ export function validateForImport(folder: TripFolder): ImportValidation {
     }
   }
 
+  // Check 5: Bookings that name a stop that is not in the file (warning only)
+  for (const booking of folder.trip.bookings ?? []) {
+    const unknown = (booking.item_ids ?? []).filter(
+      (id) => !itemIdToDayDate.has(id),
+    )
+    if (unknown.length > 0) {
+      warnings.push({
+        code: 'UNKNOWN_ITEM',
+        severity: 'warning',
+        field: 'bookings',
+        message: `Booking "${booking.name}" belongs to a stop that is not in the file: ${unknown.join(', ')}`,
+      })
+    }
+  }
+
   return { errors, warnings }
 }

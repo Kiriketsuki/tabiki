@@ -4,6 +4,7 @@ import { mapTrip } from './trip-mapper'
 import { mapDestination } from './dest-mapper'
 import { mapDay } from './day-mapper'
 import { mapItem } from './item-mapper'
+import { assignPinDays } from './pin-day'
 import {
   mapBooking,
   mapBookingLinks,
@@ -43,16 +44,25 @@ export function mapTripFolder(folder: TripFolder, now: string): MappedEntities {
   const bookings = sourceBookings.map((booking) =>
     mapBooking(booking, trip.slug, now),
   )
-  const booking_links = bookings.flatMap((booking, index) =>
-    mapBookingLinks(booking.id, sourceBookings[index]?.item_ids),
-  )
+  // The database refuses a link to a stop that does not exist, and the whole
+  // import would fail. validateForImport warns about these links.
+  const itemIds = new Set(items.map((item) => item.id))
+  const booking_links = bookings
+    .flatMap((booking, index) =>
+      mapBookingLinks(booking.id, sourceBookings[index]?.item_ids),
+    )
+    .filter((link) => itemIds.has(link.item_id))
   const booking_attachments = bookings.flatMap((booking, index) =>
     mapBookingAttachments(booking.id, sourceBookings[index]?.attachments),
   )
 
   const tags = extractTags(folder.trip)
   const map = folder.trip.map
-  const pins = mapExportService.mapBlockToPins(map, trip.slug)
+  const pins = assignPinDays(
+    mapExportService.mapBlockToPins(map, trip.slug),
+    days,
+    trip.slug,
+  )
 
   const budgetSource = (folder.trip as Record<string, unknown>)['budget']
   const budget =

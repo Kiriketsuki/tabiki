@@ -5,10 +5,8 @@ import type { ImportResult } from '@/domains/trip-data/types/import-types'
 import { parseFolder } from '@/lib/trkip-format'
 import { validateForImport } from '@/domains/trip-data/validators/import-validator'
 import { mapTripFolder } from '@/domains/trip-data/mappers/type-mapper'
-import {
-  buildInsertStatements,
-  buildReplaceStatements,
-} from '@/domains/trip-data/builders/statement-builder'
+import { buildInsertStatements } from '@/domains/trip-data/builders/statement-builder'
+import { buildImportReplace } from '@/domains/trip-data/builders/import-replace-builder'
 
 export class ImportService {
   constructor(
@@ -103,10 +101,16 @@ export class ImportService {
         `replaceTrip: validation failed — ${validation.errors.map((e) => e.message).join(', ')}`,
       )
     }
-    const now = new Date().toISOString()
-    const entities = mapTripFolder(folder, now)
-    const statements = buildReplaceStatements(slug, entities)
-    await this.db.executeBatch(statements)
-    return entities.trip
+    const existing = await this.findExistingTrip(slug)
+    if (existing === null) {
+      throw new Error(`replaceTrip: trip "${slug}" does not exist`)
+    }
+    const { trip, statements } = buildImportReplace(
+      existing,
+      folder,
+      new Date().toISOString(),
+    )
+    await this.db.executeBatch([...statements])
+    return trip
   }
 }
