@@ -1,11 +1,14 @@
 import { expect, type Page } from '@playwright/test'
 import { stubPlaceServer } from '@test/helpers/place-server'
 import { readSeededTables } from '@test/helpers/seeded-db'
-import { localDate, phoneTimeZone } from '@/shared/clock'
+import { localDate } from '@/shared/clock'
 import { test } from './fixtures'
 
 const TRIP_NAME = 'Singapore Day Trip'
-const TRIP_DATE = localDate(new Date(), phoneTimeZone())
+// The first place lies near Singapore. A phone in the same zone makes the trip run
+// today at each hour, so the test does not depend on the clock of the machine.
+const ZONE = 'Asia/Singapore'
+const TRIP_DATE = localDate(new Date(), ZONE)
 
 async function stubMapAndPoiRequests(page: Page): Promise<void> {
   await page.route(
@@ -55,6 +58,8 @@ async function createSameDayTrip(page: Page): Promise<string> {
     throw new Error('Created trip was not persisted')
   return trip['id']
 }
+
+test.use({ timezoneId: ZONE })
 
 test.describe('F10.2/F10.3 new-trip guided flow', () => {
   // In WebKit, a request passes the service worker and misses the made-up answer.
@@ -175,6 +180,8 @@ test.describe('F10.2/F10.3 new-trip guided flow', () => {
     )
 
     await page.getByRole('tab', { name: /^plan$/i }).click()
+    // The open day of today shows its way beside the list, without the handle.
+    await page.getByRole('button', { name: 'Close this day' }).click()
     const sheet = page.getByRole('region', { name: 'Plan and bookings' })
     const sheetHandle = page.getByRole('slider', {
       name: 'Drag to change the height',
