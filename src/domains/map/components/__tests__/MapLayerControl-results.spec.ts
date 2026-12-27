@@ -185,6 +185,31 @@ describe('MapLayerControl – results list', () => {
     expect(empty.text()).toContain('No places found')
   })
 
+  it.each([
+    ['error', 'The search did not work.'],
+    ['offline', 'The search needs a signal.'],
+  ])(
+    'explains the state "%s" and tries again on a tap',
+    async (state, text) => {
+      const wrapper = mountControl({
+        results: [makeResult()],
+        hasSearched: true,
+        lastSearchState: state,
+        searchQuery: 'ramen',
+      })
+
+      expect(wrapper.get('[role=alert]').text()).toBe(text)
+      expect(wrapper.text()).not.toMatch(/No places found|Ramen Shop/)
+      const again = wrapper
+        .findAll('button')
+        .find((button) => button.text() === 'Try again')
+      await again?.trigger('click')
+      expect(wrapper.emitted('search')).toMatchObject([
+        [{ query: 'ramen', category: 'all' }],
+      ])
+    },
+  )
+
   it('does not render empty-state when search has not run yet', () => {
     const wrapper = mountControl({
       results: [],

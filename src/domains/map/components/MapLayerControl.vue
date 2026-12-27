@@ -32,7 +32,13 @@ type MapLayerCategory = {
 
 type HeatmapMode = 'discovery' | 'coverage'
 
-type SearchState = 'idle' | 'loading' | 'results' | 'empty' | 'error'
+type SearchState =
+  | 'idle'
+  | 'loading'
+  | 'results'
+  | 'empty'
+  | 'offline'
+  | 'error'
 
 type PoiSearchSubmission = {
   readonly query: string
@@ -170,6 +176,14 @@ function toggleButtonClass(active: boolean): string {
 
 const expanded = ref<boolean>(readSessionExpanded())
 const panelRef = ref<HTMLElement | null>(null)
+
+/** The places of an older search must not look like the answer to this one. */
+const searchProblem = computed(() => {
+  if (props.resultsLoading) return null
+  if (props.lastSearchState === 'offline') return 'The search needs a signal.'
+  if (props.lastSearchState === 'error') return 'The search did not work.'
+  return null
+})
 
 const isPanelOpen = computed(() => expanded.value && !props.suspended)
 
@@ -372,7 +386,30 @@ useDismissibleOverlay({
       </form>
 
       <div
-        v-if="
+        v-if="searchProblem"
+        :class="[SECTION_SPACING, 'flex items-center justify-between gap-3']"
+      >
+        <p role="alert" class="text-sm" style="color: var(--color-ink)">
+          {{ searchProblem }}
+        </p>
+        <button
+          type="button"
+          :disabled="props.disabled"
+          class="border px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 hover:bg-[color:var(--color-bg)]"
+          style="
+            border-radius: var(--radius-stamp);
+            border-color: var(--color-edge);
+            background-color: var(--color-surface);
+            color: var(--color-ink);
+          "
+          @click="submitSearch"
+        >
+          Try again
+        </button>
+      </div>
+
+      <div
+        v-else-if="
           results.length > 0 ||
           resultsLoading ||
           (hasSearched && lastSearchState === 'empty')
