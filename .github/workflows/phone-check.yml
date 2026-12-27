@@ -26,6 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        gpu: [lavapipe, swangle]
         try: [1, 2]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -74,11 +75,13 @@ jobs:
           cores: 3
           ram-size: 4096M
           disable-animations: false
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim
           # About 560 x 1225 dp, like the large phone of a user.
           pre-emulator-launch-script: |
             sed -i -E '/^hw\.lcd\.|^skin\./d' ~/.android/avd/test.avd/config.ini
             printf 'hw.lcd.width=1080\nhw.lcd.height=2370\nhw.lcd.density=306\n' >> ~/.android/avd/test.avd/config.ini
           script: |
+            "$ANDROID_HOME/emulator/emulator" -help-gpu
             adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton
             adb shell cmd uimode night yes
             adb shell settings put global hide_error_dialogs 1
@@ -91,6 +94,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: android-${{ matrix.try }}
+          name: android-${{ matrix.gpu }}-${{ matrix.try }}
           path: phone-check
           retention-days: 14
