@@ -5,6 +5,7 @@ import { TestPlanService } from '@/domains/today/services/TestPlanService'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { ShareRepository } from '@/domains/sharing/repositories/ShareRepository'
 import {
+  NOTHING_EXTRA,
   PublishService,
   SHARE_INFO_FILE,
   type SessionStorage,
@@ -419,6 +420,58 @@ describe('PublishService', () => {
       server.accept(id, { version: 2, state: 'live', body: new Uint8Array() })
       expect(await phone.service.stop(TRIP)).toEqual({ kind: 'stopped' })
       expect(stateOnServer()).toEqual({ version: 3, state: 'stopped' })
+    })
+
+    it('makes room for a new link, and the old one stays closed', async () => {
+      await phone.service.saveSwitches(TRIP, { ...NOTHING_EXTRA, costs: true })
+      await phone.service.stop(TRIP)
+      const before = (await phone.shares.find(TRIP))!
+      await phone.service.newLink(TRIP)
+      const after = (await phone.shares.find(TRIP))!
+      expect(after.linkSecret).not.toBe(before.linkSecret)
+      expect(after.ticket).toBe(before.ticket + 1)
+      expect(after).toMatchObject({
+        version: 0,
+        stop: null,
+        sent: [],
+        checkedLines: [],
+        switches: { ...NOTHING_EXTRA, costs: true },
+      })
+      // The new link waits for a tap.
+      await phone.service.resumeAll()
+      expect(server.shares.size).toBe(1)
+
+      expect(await phone.service.publish(TRIP)).toEqual({ kind: 'published' })
+      expect([...server.shares.values()].map(({ state }) => state)).toEqual([
+        'stopped',
+        'live',
+      ])
+    })
+
+    it('makes no new link before the server confirms the stop', async () => {
+      const { linkSecret } = (await phone.shares.find(TRIP))!
+      await phone.service.newLink(TRIP)
+      expect(await phone.shares.find(TRIP)).toMatchObject({
+        linkSecret,
+        version: 1,
+      })
+      phone.store.online = false
+      await phone.service.stop(TRIP)
+      await phone.service.newLink(TRIP)
+      expect(await phone.shares.find(TRIP)).toMatchObject({
+        linkSecret,
+        stop: 'waiting',
+      })
+    })
+
+    it('keeps the new link when a second window asks for one too', async () => {
+      await phone.service.stop(TRIP)
+      await phone.service.newLink(TRIP)
+      const { linkSecret } = (await phone.shares.find(TRIP))!
+      await phone.service.newLink(TRIP)
+      await phone.service.publish(TRIP)
+      await phone.service.newLink(TRIP)
+      expect((await phone.shares.find(TRIP))!.linkSecret).toBe(linkSecret)
     })
 
     it('waits for a new sign-in when the server refuses the planner', async () => {

@@ -147,6 +147,22 @@ describe('two followed trips', () => {
     expect(kept.location?.lat).toBeUndefined()
   })
 
+  it('opens a trip that has a pin with no place', async () => {
+    const secret = createLinkSecret()
+    // The file is broken here, and only this pin should stay out.
+    const noPlace = (text: string) => {
+      const place = /^( +)location:\n(?:\1 +.*\n)+/m
+      const map = text.indexOf('\nmap:')
+      expect(text.slice(map)).toMatch(place)
+      return text.slice(0, map) + text.slice(map).replace(place, '')
+    }
+    await publish(secret, 1, noPlace)
+    const id = await opened(secret)
+    const copy = (await new TripRepository(phone.db).findWithEverything(id))!
+    expect(copy.pins).toHaveLength(trip.pins!.length - 1)
+    expect(copy.items).toHaveLength(trip.items.length)
+  })
+
   it('opens a trip that names one tag twice', async () => {
     const secret = createLinkSecret()
     await publish(secret, 1, (text) =>
