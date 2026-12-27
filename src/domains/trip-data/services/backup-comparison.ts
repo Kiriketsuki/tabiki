@@ -58,7 +58,12 @@ function groups(data: TripBackup) {
     bookings: group('booking', data.bookings, (row) => [row.id, row.name]),
     booking_attachments: group(
       'attachment',
-      data.booking_attachments,
+      // A restore may choose new paths. changedFiles checks the bytes at each path.
+      data.booking_attachments.map((file) => ({
+        ...file,
+        file_path: undefined,
+        thumbnail_path: undefined,
+      })),
       (row) => [row.id, row.filename],
     ),
     pins: group('saved place', data.pins, (row) => [
