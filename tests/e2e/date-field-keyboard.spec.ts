@@ -62,7 +62,7 @@ for (const viewport of SIZES) {
 
         await end.fill('2027-05-18')
         await press(save)
-        await expectDates(page, '2027-05-10 → 2027-05-18')
+        await expectDates(page, '10 to 18 May 2027 · 9 days')
       })
     }
 
@@ -95,7 +95,7 @@ for (const viewport of SIZES) {
       await expect(answer).not.toBeChecked()
       await answer.check()
       await press(save)
-      await expectDates(page, '2027-05-21 → 2027-05-27')
+      await expectDates(page, '21 to 27 May 2027 · 7 days')
     })
 
     test('the calendar of the end follows a start that is still typed', async () => {
@@ -152,7 +152,7 @@ for (const viewport of SIZES) {
       )
       await end.fill('2027-05-18')
       await press(save)
-      await expectDates(page, '2027-05-16 → 2027-05-18')
+      await expectDates(page, '16 to 18 May 2027 · 3 days')
     })
 
     test('the arrow keys choose a day, and Tab stops at one day', async ({
@@ -186,7 +186,7 @@ for (const viewport of SIZES) {
       await page.keyboard.press('Enter')
       await expect(end).toHaveValue('2027-05-18')
       await press(save)
-      await expectDates(page, '2027-05-10 → 2027-05-18')
+      await expectDates(page, '10 to 18 May 2027 · 9 days')
     })
   })
 }
