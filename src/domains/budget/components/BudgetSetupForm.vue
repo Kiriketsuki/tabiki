@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { PaperButton, PaperMessage, PaperSheet } from '@/shared/ui/paper'
 import { ref, watch } from 'vue'
 import { useBudgetStore } from '@/domains/budget/stores/budget-store'
 import { BUDGET_CATEGORIES } from '@/domains/budget/models/budget-types'
@@ -65,130 +65,77 @@ async function onSubmit() {
 </script>
 
 <template>
-  <div
-    class="p-6"
-    style="
-      border-radius: var(--radius-card);
-      border: 1px solid var(--color-border);
-      background: var(--color-surface);
-      box-shadow: var(--shadow-sm);
-    "
-  >
-    <h2
-      class="mb-4 text-xl"
-      style="font-family: var(--font-display); color: var(--color-ink)"
-    >
-      Set up budget
-    </h2>
+  <PaperSheet class="budget-form">
+    <h2>Set up budget</h2>
 
-    <form class="space-y-4" @submit.prevent="onSubmit">
-      <!-- Error banner -->
-      <div
-        v-if="budgetStore.error"
-        class="px-4 py-3 text-sm"
-        style="
-          border-radius: var(--radius-paper);
-          border: 1px solid var(--color-accent-danger);
-          background: var(--color-surface);
-          color: var(--color-accent-danger);
-        "
-      >
+    <form @submit.prevent="onSubmit">
+      <PaperMessage v-if="budgetStore.error" kind="alert">
         {{ budgetStore.error }}
-      </div>
+      </PaperMessage>
 
-      <!-- Total budget + home currency -->
-      <div class="flex flex-wrap items-end gap-4">
-        <div class="flex-1">
-          <label
-            for="budget-total"
-            class="mb-1 block text-sm font-medium"
-            style="color: var(--color-ink); font-family: var(--font-body)"
-          >
-            Budget
-          </label>
-          <input
-            id="budget-total"
-            v-model.number="totalAmount"
-            type="number"
-            min="0"
-            step="0.01"
-            class="w-full px-3 py-2 text-sm focus:outline-none"
-            style="
-              border-radius: var(--radius-paper);
-              border: 1px solid var(--color-border);
-              background: var(--color-surface);
-              color: var(--color-ink);
-              font-family: var(--font-mono);
-            "
-            placeholder="0.00"
-            :disabled="budgetStore.loading"
-            required
-          />
-        </div>
-        <div>
-          <label
-            class="mb-1 block text-sm font-medium"
-            style="color: var(--color-ink); font-family: var(--font-body)"
-          >
-            Your currency
-          </label>
-          <CurrencyPicker
-            v-model="homeCurrency"
-            :disabled="budgetStore.loading"
-          />
-        </div>
-      </div>
-
-      <!-- Category allocations -->
-      <div class="space-y-3">
-        <p
-          class="text-sm font-medium"
-          style="color: var(--color-ink); font-family: var(--font-body)"
-        >
-          How much for what?
-        </p>
-        <CategoryAllocationInput
-          v-for="cat in BUDGET_CATEGORIES"
-          :key="cat"
-          :category="cat"
-          :model-value="allocations[cat]"
-          :currency="allocationCurrencies[cat]"
+      <div class="paper-field">
+        <label for="budget-total">Budget</label>
+        <input
+          id="budget-total"
+          v-model.number="totalAmount"
+          type="number"
+          min="0"
+          step="0.01"
+          placeholder="0.00"
           :disabled="budgetStore.loading"
-          @update:model-value="allocations[cat] = $event"
-          @update:currency="allocationCurrencies[cat] = $event"
+          required
         />
       </div>
 
-      <!-- Actions -->
-      <div class="flex justify-end gap-3">
-        <button
-          type="button"
-          class="px-4 py-2 text-sm font-medium disabled:opacity-50"
-          style="
-            border-radius: var(--radius-stamp);
-            border: 1px solid var(--color-border);
-            background: var(--color-surface);
-            color: var(--color-ink);
-          "
+      <div class="paper-field">
+        <label for="budget-currency">Your currency</label>
+        <CurrencyPicker
+          id="budget-currency"
+          v-model="homeCurrency"
           :disabled="budgetStore.loading"
-          @click="emit('cancel')"
-        >
-          <FieldIcon name="close" /> Cancel
-        </button>
-        <button
-          type="submit"
-          class="px-4 py-2 text-sm font-medium disabled:opacity-50"
-          style="
-            border-radius: var(--radius-stamp);
-            background: var(--color-accent-primary);
-            color: var(--color-surface);
-          "
-          :disabled="budgetStore.loading"
-        >
-          <span v-if="budgetStore.loading">Saving…</span>
-          <span v-else>Save budget</span>
-        </button>
+        />
       </div>
+
+      <p class="budget-form__part">How much for what?</p>
+      <CategoryAllocationInput
+        v-for="cat in BUDGET_CATEGORIES"
+        :key="cat"
+        :category="cat"
+        :model-value="allocations[cat]"
+        :currency="allocationCurrencies[cat]"
+        :disabled="budgetStore.loading"
+        @update:model-value="allocations[cat] = $event"
+        @update:currency="allocationCurrencies[cat] = $event"
+      />
+
+      <PaperButton type="submit" kind="primary" :disabled="budgetStore.loading">
+        <span v-if="budgetStore.loading">Saving…</span>
+        <span v-else>Save budget</span>
+      </PaperButton>
+      <PaperButton :disabled="budgetStore.loading" @click="emit('cancel')">
+        Cancel
+      </PaperButton>
     </form>
-  </div>
+  </PaperSheet>
 </template>
+
+<style scoped>
+.budget-form {
+  padding-block: var(--paper-gap) var(--paper-section);
+}
+
+form {
+  display: grid;
+  gap: var(--paper-gap);
+}
+
+h2 {
+  font: var(--paper-title);
+}
+
+.budget-form__part {
+  border-block-start: var(--paper-fold);
+  padding-block-start: var(--paper-gap);
+  font-weight: 700;
+}
+</style>

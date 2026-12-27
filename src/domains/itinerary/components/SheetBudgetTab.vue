@@ -91,7 +91,6 @@ const headProgressColor = computed(() =>
   />
   <BudgetDashboard
     v-else-if="tripId"
-    class="p-3"
     :trip-id="tripId"
     @setup-clicked="showSetupForm = true"
   />

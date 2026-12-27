@@ -39,7 +39,7 @@ describe('the ring chart of the budget', () => {
     const ring = mount(BudgetDashboard, {
       props: { tripId: 'trip' },
       global: { stubs: { RateNotes: true } },
-    }).get('svg.h-48').element
+    }).get('svg.budget-ring').element
     const [left, top, width, height] = (ring.getAttribute('viewBox') ?? '')
       .split(' ')
       .map(Number)

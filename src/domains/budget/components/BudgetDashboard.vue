@@ -6,6 +6,7 @@ import { BUDGET_CATEGORIES } from '@/domains/budget/models/budget-types'
 import type { BudgetCategory } from '@/domains/budget/models/budget-types'
 import { BUDGET_CATEGORY_WORDS } from '@/domains/budget/budget-words'
 import { formatMoney } from '@/domains/budget/format-money'
+import { PaperMessage, PaperSheet } from '@/shared/ui/paper'
 import EmptyBudgetState from './EmptyBudgetState.vue'
 import RateNotes from './RateNotes.vue'
 
@@ -96,6 +97,9 @@ const donutArcs = computed<DonutArc[]>(() => {
 
 const hasAllocations = computed(() => donutArcs.value.length > 0)
 
+const money = (amount: number) =>
+  formatMoney(amount, budgetStore.summary?.homeCurrency ?? '')
+
 // ─── Stats ────────────────────────────────────────────────────────────────────
 
 const overBudgetCategories = computed(() => {
@@ -110,361 +114,201 @@ const isOverBudget = computed(() => overBudgetCategories.value.length > 0)
 </script>
 
 <template>
-  <div>
-    <!-- Loading skeleton -->
-    <div v-if="budgetStore.loading" class="space-y-4">
-      <div
-        class="h-6 w-1/3 animate-pulse"
-        style="
-          background: var(--color-border);
-          border-radius: var(--radius-paper);
-        "
-      />
-      <div
-        class="h-48 animate-pulse"
-        style="
-          background: var(--color-border);
-          border-radius: var(--radius-card);
-        "
-      />
-    </div>
+  <PaperSheet class="budget">
+    <PaperMessage v-if="budgetStore.loading" kind="status">
+      Opening the budget…
+    </PaperMessage>
 
-    <!-- Error state -->
-    <div
-      v-else-if="budgetStore.error"
-      class="p-6 text-sm"
-      style="
-        border-radius: var(--radius-card);
-        border: 1px solid var(--color-accent-danger);
-        background: var(--color-surface);
-        color: var(--color-accent-danger);
-      "
-    >
+    <PaperMessage v-else-if="budgetStore.error" kind="alert">
       {{ budgetStore.error }}
-    </div>
+    </PaperMessage>
 
-    <!-- Empty state -->
     <EmptyBudgetState
       v-else-if="!budgetStore.plan"
       :trip-id="tripId"
       @setup-clicked="emit('setup-clicked')"
     />
 
-    <!-- Dashboard -->
-    <div v-else class="space-y-4">
-      <!-- Over-budget banner -->
-      <div
-        v-if="isOverBudget"
-        class="flex items-center gap-2 px-4 py-3 text-sm font-medium"
-        style="
-          border-radius: var(--radius-paper);
-          border: 1px solid var(--color-accent-danger);
-          background: var(--color-surface);
-          color: var(--color-accent-danger);
-        "
-      >
-        <span aria-hidden="true"><FieldIcon name="warning" /></span>
-        You planned less than you spent. Look at the red lines.
-      </div>
-
-      <RateNotes v-if="budgetStore.summary" :summary="budgetStore.summary" />
-
-      <!-- Main layout: donut + stats -->
-      <div
-        class="p-6"
-        style="
-          border-radius: var(--radius-card);
-          border: 1px solid var(--color-border);
-          background: var(--color-surface);
-          box-shadow: var(--shadow-sm);
-        "
-      >
-        <div class="flex flex-col gap-8 md:flex-row">
-          <!-- Left: donut chart -->
-          <div class="flex flex-col items-center gap-4 md:w-56 md:shrink-0">
-            <!-- The radius of 45 and half the line of 17 reach 3.5 beyond 0 and 100. -->
-            <svg
-              viewBox="-3.5 -3.5 107 107"
-              class="h-48 w-48"
-              aria-hidden="true"
-            >
-              <!-- Background circle -->
-              <circle
-                cx="50"
-                cy="50"
-                r="45"
-                fill="none"
-                :style="{ stroke: 'var(--color-border)' }"
-                stroke-width="17"
-              />
-
-              <!-- Donut arcs -->
-              <template v-if="hasAllocations">
-                <path
-                  v-for="arc in donutArcs"
-                  :key="arc.category"
-                  :d="arc.path"
-                  fill="none"
-                  :style="{ stroke: arc.colorVar }"
-                  stroke-width="17"
-                  stroke-linecap="butt"
-                />
-              </template>
-
-              <!-- Label for a budget without a plan -->
-              <template v-else>
-                <circle
-                  cx="50"
-                  cy="50"
-                  r="45"
-                  fill="none"
-                  :style="{ stroke: 'var(--color-border)' }"
-                  stroke-width="17"
-                />
-                <text
-                  x="50"
-                  y="54"
-                  text-anchor="middle"
-                  class="text-xs"
-                  :style="{ fill: 'var(--color-pencil)' }"
-                  font-size="7"
-                  font-family="Source Sans 3, sans-serif"
-                >
-                  Nothing planned yet
-                </text>
-              </template>
-            </svg>
-
-            <!-- Legend -->
-            <ul
-              class="w-full space-y-1.5 text-xs"
-              style="color: var(--color-ink-dim)"
-            >
-              <li
-                v-for="cat in BUDGET_CATEGORIES"
-                :key="cat"
-                class="flex items-center gap-2"
-              >
-                <span
-                  class="h-2.5 w-2.5 shrink-0 rounded-full"
-                  :style="{ backgroundColor: CATEGORY_COLOR_VARS[cat] }"
-                />
-                <span class="flex-1">{{ BUDGET_CATEGORY_WORDS[cat] }}</span>
-                <span
-                  v-if="budgetStore.summary"
-                  style="font-family: var(--font-mono); color: var(--color-ink)"
-                >
-                  {{
-                    formatMoney(
-                      budgetStore.summary.allocated[cat] ?? 0,
-                      budgetStore.summary.homeCurrency,
-                    )
-                  }}
-                </span>
-              </li>
-            </ul>
-          </div>
-
-          <!-- Right: stats panel -->
-          <div class="flex-1 space-y-6">
-            <!-- Key figures -->
-            <div class="grid gap-4 sm:grid-cols-2">
-              <div>
-                <p
-                  class="text-xs font-semibold uppercase tracking-wide"
-                  style="
-                    color: var(--color-pencil);
-                    font-family: var(--font-body);
-                  "
-                >
-                  Budget
-                </p>
-                <p
-                  class="mt-1 text-xl"
-                  style="font-family: var(--font-mono); color: var(--color-ink)"
-                >
-                  <template v-if="budgetStore.summary">
-                    {{
-                      formatMoney(
-                        budgetStore.summary.total,
-                        budgetStore.summary.homeCurrency,
-                      )
-                    }}
-                  </template>
-                </p>
-              </div>
-              <div>
-                <p
-                  class="text-xs font-semibold uppercase tracking-wide"
-                  style="
-                    color: var(--color-pencil);
-                    font-family: var(--font-body);
-                  "
-                >
-                  Spent
-                </p>
-                <p
-                  class="mt-1 text-xl"
-                  style="font-family: var(--font-mono); color: var(--color-ink)"
-                  data-testid="budget-booked"
-                >
-                  <template v-if="budgetStore.summary">
-                    {{
-                      formatMoney(
-                        budgetStore.summary.total -
-                          budgetStore.summary.remaining,
-                        budgetStore.summary.homeCurrency,
-                      )
-                    }}
-                  </template>
-                </p>
-              </div>
-              <div>
-                <p
-                  class="text-xs font-semibold uppercase tracking-wide"
-                  style="
-                    color: var(--color-pencil);
-                    font-family: var(--font-body);
-                  "
-                >
-                  Left
-                </p>
-                <p
-                  class="mt-1 text-xl"
-                  :style="{
-                    fontFamily: 'var(--font-mono)',
-                    color:
-                      budgetStore.summary && budgetStore.summary.remaining < 0
-                        ? 'var(--color-accent-danger)'
-                        : 'var(--color-ink)',
-                  }"
-                >
-                  <template v-if="budgetStore.summary">
-                    {{
-                      formatMoney(
-                        budgetStore.summary.remaining,
-                        budgetStore.summary.homeCurrency,
-                      )
-                    }}
-                  </template>
-                </p>
-              </div>
-              <div>
-                <p
-                  class="text-xs font-semibold uppercase tracking-wide"
-                  style="
-                    color: var(--color-pencil);
-                    font-family: var(--font-body);
-                  "
-                >
-                  Planned for each day, without flights and hotels
-                </p>
-                <p
-                  class="mt-1 text-xl"
-                  style="font-family: var(--font-mono); color: var(--color-ink)"
-                >
-                  <template v-if="budgetStore.summary">
-                    {{
-                      formatMoney(
-                        budgetStore.summary.dailyBurnRate,
-                        budgetStore.summary.homeCurrency,
-                      )
-                    }}
-                  </template>
-                </p>
-              </div>
-            </div>
-
-            <!-- Category breakdown table -->
-            <div v-if="budgetStore.summary" class="overflow-x-auto">
-              <table class="w-full text-sm">
-                <thead>
-                  <tr
-                    class="text-left text-xs font-semibold uppercase tracking-wide"
-                    style="
-                      border-bottom: 1px solid var(--color-border);
-                      color: var(--color-pencil);
-                      font-family: var(--font-body);
-                    "
-                  >
-                    <th class="pb-2 pr-4">Category</th>
-                    <th class="pb-2 pr-4 text-right">Planned</th>
-                    <th class="pb-2 pr-4 text-right">Spent</th>
-                    <th class="pb-2 text-right">Left</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr
-                    v-for="cat in BUDGET_CATEGORIES"
-                    :key="cat"
-                    class="text-sm"
-                    :style="{
-                      borderBottom: '1px solid var(--color-rule)',
-                      color:
-                        (budgetStore.summary.actual[cat] ?? 0) >
-                        (budgetStore.summary.allocated[cat] ?? 0)
-                          ? 'var(--color-accent-danger)'
-                          : 'var(--color-ink-dim)',
-                    }"
-                  >
-                    <td class="py-2 pr-4 font-medium">
-                      <span class="flex items-center gap-2">
-                        <span
-                          class="h-2 w-2 rounded-full"
-                          :style="{ backgroundColor: CATEGORY_COLOR_VARS[cat] }"
-                        />
-                        {{ BUDGET_CATEGORY_WORDS[cat] }}
-                      </span>
-                    </td>
-                    <td
-                      class="py-2 pr-4 text-right tabular-nums"
-                      style="font-family: var(--font-mono)"
-                    >
-                      {{
-                        formatMoney(
-                          budgetStore.summary.allocated[cat] ?? 0,
-                          budgetStore.summary.homeCurrency,
-                        )
-                      }}
-                    </td>
-                    <td
-                      class="py-2 pr-4 text-right tabular-nums"
-                      style="font-family: var(--font-mono)"
-                    >
-                      {{
-                        formatMoney(
-                          budgetStore.summary.actual[cat] ?? 0,
-                          budgetStore.summary.homeCurrency,
-                        )
-                      }}
-                    </td>
-                    <td
-                      class="py-2 text-right tabular-nums font-medium"
-                      :style="{
-                        fontFamily: 'var(--font-mono)',
-                        color:
-                          (budgetStore.summary.allocated[cat] ?? 0) -
-                            (budgetStore.summary.actual[cat] ?? 0) <
-                          0
-                            ? 'var(--color-accent-danger)'
-                            : 'var(--color-accent-success)',
-                      }"
-                    >
-                      {{
-                        formatMoney(
-                          (budgetStore.summary.allocated[cat] ?? 0) -
-                            (budgetStore.summary.actual[cat] ?? 0),
-                          budgetStore.summary.homeCurrency,
-                        )
-                      }}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
+    <template v-else-if="budgetStore.summary">
+      <dl class="budget-first">
+        <div>
+          <dt>Spent</dt>
+          <dd data-testid="budget-booked">
+            {{
+              money(budgetStore.summary.total - budgetStore.summary.remaining)
+            }}
+          </dd>
         </div>
-      </div>
-    </div>
-  </div>
+        <div>
+          <dt>Left</dt>
+          <dd :class="{ 'budget-over': budgetStore.summary.remaining < 0 }">
+            {{ money(budgetStore.summary.remaining) }}
+          </dd>
+        </div>
+      </dl>
+
+      <dl class="budget-plan">
+        <div>
+          <dt>Budget</dt>
+          <dd>{{ money(budgetStore.summary.total) }}</dd>
+        </div>
+        <div>
+          <dt>Planned for each day, without flights and hotels</dt>
+          <dd>{{ money(budgetStore.summary.dailyBurnRate) }}</dd>
+        </div>
+      </dl>
+
+      <p v-if="isOverBudget" class="budget-over">
+        <FieldIcon name="warning" />
+        You planned less than you spent. Look at the red lines.
+      </p>
+
+      <RateNotes :summary="budgetStore.summary" />
+
+      <table class="budget-table">
+        <thead>
+          <tr>
+            <th>Category</th>
+            <th>Planned</th>
+            <th>Spent</th>
+            <th>Left</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="cat in BUDGET_CATEGORIES"
+            :key="cat"
+            :class="{ 'budget-over': overBudgetCategories.includes(cat) }"
+          >
+            <td>
+              <span
+                class="budget-dot"
+                :style="{ backgroundColor: CATEGORY_COLOR_VARS[cat] }"
+              />
+              {{ BUDGET_CATEGORY_WORDS[cat] }}
+            </td>
+            <td>{{ money(budgetStore.summary.allocated[cat] ?? 0) }}</td>
+            <td>{{ money(budgetStore.summary.actual[cat] ?? 0) }}</td>
+            <td>
+              {{
+                money(
+                  (budgetStore.summary.allocated[cat] ?? 0) -
+                    (budgetStore.summary.actual[cat] ?? 0),
+                )
+              }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- The radius of 45 and half the line of 17 reach 3.5 beyond 0 and 100. -->
+      <svg viewBox="-3.5 -3.5 107 107" class="budget-ring" aria-hidden="true">
+        <circle cx="50" cy="50" r="45" fill="none" stroke-width="17" />
+        <path
+          v-for="arc in donutArcs"
+          :key="arc.category"
+          :d="arc.path"
+          fill="none"
+          :style="{ stroke: arc.colorVar }"
+          stroke-width="17"
+          stroke-linecap="butt"
+        />
+        <text v-if="!hasAllocations" x="50" y="54" text-anchor="middle">
+          Nothing planned yet
+        </text>
+      </svg>
+    </template>
+  </PaperSheet>
 </template>
+
+<style scoped>
+.budget {
+  padding-block: var(--paper-gap) var(--paper-section);
+}
+
+.budget-first,
+.budget-plan {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(calc(var(--paper-hit) * 3), 1fr)
+  );
+  align-items: end;
+  gap: var(--paper-gap);
+}
+
+/* Each large sum has its own line, so it stays beside its own word. */
+.budget-first {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.budget-first > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: var(--paper-gap);
+}
+
+.budget-first dd {
+  font: var(--paper-title);
+  overflow-wrap: anywhere;
+}
+
+dt {
+  font: var(--paper-small);
+  color: var(--paper-quiet);
+}
+
+.budget-plan dd {
+  font-weight: 700;
+}
+
+.budget-over {
+  color: var(--paper-pen);
+}
+
+.budget-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  border-block-start: var(--paper-fold);
+  font: var(--paper-small);
+}
+
+th,
+td {
+  border-block-end: var(--paper-line);
+  border-color: var(--paper-rule);
+  padding-block: var(--paper-gap);
+  padding-inline-start: var(--paper-unit);
+  text-align: end;
+}
+
+th:first-child,
+td:first-child {
+  padding-inline-start: 0;
+  text-align: start;
+}
+
+.budget-dot {
+  display: inline-block;
+  inline-size: var(--paper-gap);
+  block-size: var(--paper-gap);
+  border-radius: 50%;
+}
+
+.budget-ring {
+  inline-size: calc(var(--paper-hit) * 3);
+  block-size: calc(var(--paper-hit) * 3);
+  margin-inline: auto;
+}
+
+.budget-ring circle {
+  stroke: var(--paper-rule);
+}
+
+.budget-ring text {
+  fill: var(--paper-quiet);
+  font: var(--paper-small);
+}
+</style>

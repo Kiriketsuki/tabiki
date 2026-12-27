@@ -11,9 +11,6 @@ import { describe, expect, it } from 'vitest'
 // These lines were here before the check. Lower a number when you repair one.
 const TODAY: Record<string, number> = {
   'src/app/components/RadialFab.vue': 1,
-  'src/domains/budget/components/BudgetSetupForm.vue': 1,
-  'src/domains/budget/components/CategoryAllocationInput.vue': 1,
-  'src/domains/budget/components/CurrencyPicker.vue': 1,
   'src/domains/itinerary/components/DayInkStrip.vue': 1,
   'src/domains/itinerary/components/ItemInlineEditor.vue': 3,
   'src/domains/itinerary/components/ItemModal.vue': 11,
