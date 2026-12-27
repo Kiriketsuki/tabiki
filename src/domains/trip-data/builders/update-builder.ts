@@ -142,19 +142,22 @@ function mergeTrip({ existing, incoming, now }: TripUpdate): PersistedTrip {
   }
 }
 
-/** The map areas and the place cache. The pins have a table of their own. */
+/**
+ * The map areas and the place cache. The pins have a table of their own. The
+ * saved places all stay, because the merge does not take each pin of the file.
+ */
 function mergeMap(
   saved: unknown,
   incoming: TripMapBlock,
 ): TripMapBlock | undefined {
   const { map: old } = readMap(saved)
-  const { map } = readMap(incoming)
+  const added = mapWithoutPins(readMap(incoming).map)
   return mapWithoutPins({
-    pins: map.pins,
+    pins: [],
     tile_regions: Array.isArray(incoming.tile_regions)
-      ? map.tile_regions
+      ? (added?.tile_regions ?? [])
       : old.tile_regions,
-    poi_cache: { ...old.poi_cache, ...map.poi_cache },
+    poi_cache: { ...old.poi_cache, ...added?.poi_cache },
   })
 }
 

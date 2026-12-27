@@ -144,4 +144,22 @@ describe('A backup of a database that an older version made', () => {
     await backupService(target).restore(archive, () => false)
     expect(await target.tables()).toEqual(expected)
   })
+
+  it('is identical when the same backup comes twice', async () => {
+    const old = await openAppDatabase()
+    await saveFullSampleTrip(old.db)
+    // Older versions kept a second copy of the tags and the budget here.
+    await old.db.execute('UPDATE trips SET extra_fields = ? WHERE id = ?', [
+      JSON.stringify({ tags: ['sample'], budget: { total_amount: 1 } }),
+      TRIP,
+    ])
+    const archive = await backupService(old).create()
+
+    const target = await openAppDatabase()
+    const restore = backupService(target)
+    expect(await restore.restore(archive, () => false)).toBe(2)
+    const ask = vi.fn(() => false)
+    expect(await restore.restore(archive, ask)).toBe('identical')
+    expect(ask).not.toHaveBeenCalled()
+  })
 })
