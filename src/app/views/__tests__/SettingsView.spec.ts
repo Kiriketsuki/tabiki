@@ -68,6 +68,7 @@ describe('SettingsView', () => {
       'Colours',
       'Tips for the first trip',
       'New trips',
+      'Without a signal',
       'Test a travel day',
       'Delete everything',
     ])
