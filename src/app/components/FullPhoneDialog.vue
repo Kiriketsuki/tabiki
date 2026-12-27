@@ -96,7 +96,7 @@ onBeforeUnmount(() => window.removeEventListener('tabiki:storage-full', open))
           </label>
           <strong v-else>{{ choices[0].label }}</strong>
           <p>
-            Remove this offline map? Your trip and pins will stay on this phone.
+            Remove this saved map? Your trip and its stops stay on this phone.
           </p>
         </template>
       </section>

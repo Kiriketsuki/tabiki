@@ -13,7 +13,11 @@ import {
   watch,
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+<<<<<<< HEAD
 import { readShareConfig } from '@/domains/sharing/share-config'
+=======
+import TryToday from '@/domains/today/components/TryToday.vue'
+>>>>>>> feature/8-share-screen
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { DayRepository } from '@/domains/trip/repositories/DayRepository'
@@ -1094,11 +1098,18 @@ const handleEditSubmit = async ({
         role="tabpanel"
         :aria-labelledby="`sheet-tab-${activeTab}`"
       >
+<<<<<<< HEAD
         <component
           :is="TripShareRow"
           v-if="TripShareRow && db && context.fullTrip && activeTab === 'plan'"
           :db="db"
           :trip="context.fullTrip"
+=======
+        <TryToday
+          v-if="activeTab === 'plan'"
+          :trip-id="context.trip.id"
+          :end-date="context.trip.end_date"
+>>>>>>> feature/8-share-screen
         />
         <SheetPlanTab
           v-if="activeTab === 'plan'"

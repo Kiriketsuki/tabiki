@@ -1,12 +1,13 @@
-import { onMounted, onUnmounted, shallowRef } from 'vue'
+import { onMounted, onUnmounted, shallowRef, watch } from 'vue'
 import type { ShallowRef } from 'vue'
-import { clock } from '@/shared/clock'
+import { clock, clockOffset } from '@/shared/clock'
 
 const MS_PER_MINUTE = 60_000
 
 /**
  * The time of the shared clock, new at the start of each minute. A phone stops
  * the timer in the background, so the time is also new when the app comes back.
+ * A test day moves the clock at once.
  */
 export function useNow(): Readonly<ShallowRef<Date>> {
   const now = shallowRef(clock.now())
@@ -24,6 +25,7 @@ export function useNow(): Readonly<ShallowRef<Date>> {
     if (document.visibilityState === 'visible') update()
   }
 
+  watch(clockOffset, update, { flush: 'sync' })
   onMounted(() => {
     update()
     document.addEventListener('visibilitychange', updateWhenVisible)

@@ -57,6 +57,7 @@ export class FakeShareStore implements ShareStore {
       plannerId: email.split('@')[0],
       email,
       refreshToken: 'refresh',
+      signInId: crypto.randomUUID(),
     }))
   }
 

@@ -121,11 +121,17 @@ async function start(canActivate: () => boolean): Promise<boolean> {
     markWindow(),
     sw.getRegistration(),
   ])
-  document.addEventListener('visibilitychange', onReturn)
-  window.addEventListener('online', onReturn)
-  window.addEventListener('offline', refreshNotice)
   if (current) watchRegistration(current)
-  else if (navigator.onLine) register()
+
+  function watchForUpdates() {
+    document.addEventListener('visibilitychange', onReturn)
+    window.addEventListener('online', onReturn)
+    window.addEventListener('offline', refreshNotice)
+    if (!current && navigator.onLine) register()
+  }
+  // Give the first page the connection before fetching the offline copy.
+  if (current || document.readyState === 'complete') watchForUpdates()
+  else window.addEventListener('load', watchForUpdates, { once: true })
 
   if (!canReloadOnce() || !current?.waiting || !marked || !navigator.onLine)
     return false

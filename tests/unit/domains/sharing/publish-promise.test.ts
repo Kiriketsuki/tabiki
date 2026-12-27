@@ -24,11 +24,13 @@ const ANNA: PlannerSession = {
   plannerId: 'anna',
   email: 'anna@example.com',
   refreshToken: 'a',
+  signInId: 'a',
 }
 const BEN: PlannerSession = {
   plannerId: 'ben',
   email: 'ben@example.com',
   refreshToken: 'b',
+  signInId: 'b',
 }
 
 describe('the group never gets more than the last tap allows', () => {

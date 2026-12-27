@@ -40,7 +40,10 @@ async function browser({ waiting = false, windows = 1, online = true } = {}) {
   vi.stubGlobal('window', new EventTarget())
   vi.stubGlobal(
     'document',
-    Object.assign(new EventTarget(), { visibilityState: 'visible' }),
+    Object.assign(new EventTarget(), {
+      visibilityState: 'visible',
+      readyState: 'complete',
+    }),
   )
   vi.stubGlobal('location', { reload })
   const takeControl = () => {
@@ -51,7 +54,7 @@ async function browser({ waiting = false, windows = 1, online = true } = {}) {
   return { app, nav, registration, worker, reload, takeControl }
 }
 
-it('installs the first copy even when the tab opens in the background', async () => {
+async function firstVisit() {
   const { app, nav, registration } = await browser()
   const register = vi.fn().mockResolvedValue(registration)
   Object.assign(nav.serviceWorker, {
@@ -59,12 +62,45 @@ it('installs the first copy even when the tab opens in the background', async ()
     controller: null,
     getRegistration: () => Promise.resolve(undefined),
   })
-  Object.assign(document, { visibilityState: 'hidden' })
+  return { app, nav, register }
+}
+
+it('installs the first copy even when the tab opens in the background', async () => {
+  const { app, nav, register } = await firstVisit()
+  Object.assign(document, {
+    visibilityState: 'hidden',
+    readyState: 'interactive',
+  })
   expect(await app.updateBeforeStartup()).toBe(false)
+  expect(register).not.toHaveBeenCalled()
+  Object.assign(document, { readyState: 'complete' })
+  window.dispatchEvent(new Event('load'))
   expect(register).toHaveBeenCalledWith('/sw.js')
   nav.serviceWorker.controller = { postMessage: vi.fn() }
   nav.serviceWorker.dispatchEvent(new Event('controllerchange'))
   expect(app.updateReady.value).toBe(false)
+})
+
+it('installs immediately if the first page has already loaded', async () => {
+  const { app, register } = await firstVisit()
+  expect(await app.updateBeforeStartup()).toBe(false)
+  expect(register).toHaveBeenCalledWith('/sw.js')
+})
+
+it('waits for both the first page and a signal before installing', async () => {
+  const { app, nav, register } = await firstVisit()
+  Object.assign(document, { readyState: 'interactive' })
+  expect(await app.updateBeforeStartup()).toBe(false)
+  window.dispatchEvent(new Event('online'))
+  document.dispatchEvent(new Event('visibilitychange'))
+  expect(register).not.toHaveBeenCalled()
+  nav.onLine = false
+  Object.assign(document, { readyState: 'complete' })
+  window.dispatchEvent(new Event('load'))
+  expect(register).not.toHaveBeenCalled()
+  nav.onLine = true
+  window.dispatchEvent(new Event('online'))
+  expect(register).toHaveBeenCalledOnce()
 })
 
 it('checks on return once in 15 minutes and never while offline', async () => {

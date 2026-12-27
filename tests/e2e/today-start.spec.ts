@@ -127,12 +127,12 @@ test('keeps an open form after a long time away', async ({ page }) => {
   await expect(page).toHaveURL(/\/settings$/)
 })
 
-test('keeps the panel Offline map, because a download can run in it', async ({
+test('keeps the panel of the saved map, because a download can run in it', async ({
   page,
 }) => {
   await open(page, '/trips/portugal-sample')
   await page.locator('button.reminder').tap()
-  const panel = page.getByRole('dialog', { name: 'Offline map' })
+  const panel = page.getByRole('dialog', { name: 'Map without a signal' })
   await expect(panel).toBeVisible()
   await leaveFor(page, 45)
   await expect(page).toHaveURL(/\/trips\/portugal-sample$/)

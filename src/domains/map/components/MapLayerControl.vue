@@ -71,12 +71,12 @@ const props = withDefaults(
   }>(),
   {
     categories: () => [
-      { value: 'all', label: 'All categories' },
+      { value: 'all', label: 'All places' },
       { value: 'food', label: 'Food and drink' },
-      { value: 'sights', label: 'Attractions' },
+      { value: 'sights', label: 'Sights' },
       { value: 'shopping', label: 'Shopping' },
-      { value: 'transit', label: 'Transit' },
-      { value: 'stay', label: 'Stays' },
+      { value: 'transit', label: 'Trains and buses' },
+      { value: 'stay', label: 'Hotels' },
     ],
     disabled: false,
     suspended: false,
@@ -208,7 +208,7 @@ useDismissibleOverlay({
         background-color: var(--color-surface);
         color: var(--color-ink);
       "
-      aria-label="Open map layers and POI search"
+      aria-label="Find a place"
       aria-expanded="false"
       data-testid="map-layer-control-pill"
       @click="expandPanel"
@@ -228,7 +228,7 @@ useDismissibleOverlay({
         font-family: var(--font-body);
       "
       role="region"
-      aria-label="Map layers and POI search"
+      aria-label="Find a place"
       data-testid="map-layer-control"
     >
       <div class="flex items-start justify-between gap-3">
@@ -237,16 +237,16 @@ useDismissibleOverlay({
             class="text-[11px] font-semibold uppercase tracking-[0.26em]"
             style="color: var(--color-accent-primary)"
           >
-            Map tools
+            Map
           </p>
           <h2
             class="mt-1 text-lg font-semibold"
             style="font-family: var(--font-display); color: var(--color-ink)"
           >
-            Layers and POI search
+            Find a place
           </h2>
           <p class="mt-1 text-sm leading-5" style="color: var(--color-ink-dim)">
-            Search places first, then tune overlays.
+            Search the part of the map that you see.
           </p>
         </div>
 
@@ -258,7 +258,7 @@ useDismissibleOverlay({
             border-color: var(--color-edge);
             background-color: var(--color-bg);
           "
-          aria-label="Collapse map tools"
+          aria-label="Close"
           data-testid="map-layer-control-collapse"
           @click="collapsePanel"
         >
@@ -284,7 +284,7 @@ useDismissibleOverlay({
               class="text-[11px] font-semibold uppercase tracking-[0.2em]"
               style="color: var(--color-ink-dim)"
             >
-              POI search
+              Search
             </span>
             <input
               :value="props.searchQuery"
@@ -293,7 +293,7 @@ useDismissibleOverlay({
               inputmode="search"
               autocomplete="off"
               spellcheck="false"
-              placeholder="Search POIs, names, or streets"
+              placeholder="Name of a place or a street"
               class="border px-3 py-2.5 text-sm outline-none transition"
               style="
                 border-radius: var(--radius-paper);
@@ -311,7 +311,7 @@ useDismissibleOverlay({
               class="text-[11px] font-semibold uppercase tracking-[0.2em]"
               style="color: var(--color-ink-dim)"
             >
-              Category
+              Kind of place
             </span>
             <select
               :value="props.selectedCategory"
@@ -455,7 +455,7 @@ useDismissibleOverlay({
           class="text-[11px] font-semibold uppercase tracking-[0.2em]"
           style="color: var(--color-ink-dim)"
         >
-          Layer visibility
+          Show on the map
         </p>
 
         <div class="mt-2 grid grid-cols-3 gap-2">
@@ -468,7 +468,7 @@ useDismissibleOverlay({
             data-testid="map-layer-control-poi-toggle"
             @click="emitToggle('poi', props.poiEnabled)"
           >
-            POI
+            Places
           </button>
 
           <button
@@ -480,7 +480,7 @@ useDismissibleOverlay({
             data-testid="map-layer-control-heatmap-toggle"
             @click="emitToggle('heatmap', props.heatmapEnabled)"
           >
-            Heatmap
+            Busy areas
           </button>
 
           <button
@@ -492,7 +492,7 @@ useDismissibleOverlay({
             data-testid="map-layer-control-street-toggle"
             @click="emitToggle('streetLevel', props.streetLevelEnabled)"
           >
-            Street
+            Street photos
           </button>
         </div>
       </div>
@@ -544,7 +544,7 @@ useDismissibleOverlay({
           class="text-[11px] font-semibold uppercase tracking-[0.2em]"
           style="color: var(--color-ink-dim)"
         >
-          Heatmap mode
+          Busy areas
         </p>
 
         <div class="mt-2 grid grid-cols-2 gap-2">
@@ -557,7 +557,7 @@ useDismissibleOverlay({
             data-testid="map-layer-control-heatmap-discovery"
             @click="setHeatmapMode('discovery')"
           >
-            Discovery
+            Places to find
           </button>
 
           <button
@@ -569,7 +569,7 @@ useDismissibleOverlay({
             data-testid="map-layer-control-heatmap-coverage"
             @click="setHeatmapMode('coverage')"
           >
-            Coverage
+            Your stops
           </button>
         </div>
       </div>

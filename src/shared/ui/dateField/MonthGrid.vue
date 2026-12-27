@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { computed } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import {
+  addDays,
+  addMonths,
   eachDayOfInterval,
   endOfMonth,
   format,
   isBefore,
   isSameDay,
+  isSameMonth,
   isValid,
   parse,
   startOfMonth,
@@ -29,8 +32,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  previousMonth: []
-  nextMonth: []
+  showMonth: [month: Date]
   select: [date: Date]
 }>()
 
@@ -84,6 +86,49 @@ function isSelected(date: Date): boolean {
 function isBeforeMin(date: Date): boolean {
   return minDay.value ? isBefore(date, minDay.value) : false
 }
+
+const gridRef = ref<HTMLElement | null>(null)
+const movedTo = ref<Date | null>(null)
+
+/** The Tab key stops only at this day. The arrow keys go on from here. */
+const tabDay = computed(() => {
+  const wanted = [movedTo.value, selectedDay.value].find(
+    (day) => day && isSameMonth(day, props.month) && !isBeforeMin(day),
+  )
+  return wanted ?? days.value.find((day) => !isBeforeMin(day)) ?? null
+})
+
+const isTabDay = (date: Date): boolean =>
+  tabDay.value !== null && isSameDay(date, tabDay.value)
+
+function focusDay(): void {
+  gridRef.value?.querySelector<HTMLElement>('[tabindex="0"]')?.focus()
+}
+
+defineExpose({ focusDay })
+
+const STEPS: Record<string, (day: Date) => Date> = {
+  ArrowLeft: (day) => addDays(day, -1),
+  ArrowRight: (day) => addDays(day, 1),
+  ArrowUp: (day) => addDays(day, -7),
+  ArrowDown: (day) => addDays(day, 7),
+  PageUp: (day) => addMonths(day, -1),
+  PageDown: (day) => addMonths(day, 1),
+}
+
+async function handleDayKeydown(event: KeyboardEvent, day: Date) {
+  const step = STEPS[event.key]
+  if (!step) return
+  event.preventDefault()
+  const next = step(day)
+  const target = minDay.value && isBeforeMin(next) ? minDay.value : next
+  movedTo.value = target
+  if (!isSameMonth(target, props.month)) {
+    emit('showMonth', startOfMonth(target))
+  }
+  await nextTick()
+  focusDay()
+}
 </script>
 
 <template>
@@ -93,22 +138,24 @@ function isBeforeMin(date: Date): boolean {
         type="button"
         class="month-grid__nav"
         aria-label="Previous month"
-        @click="emit('previousMonth')"
+        @click="emit('showMonth', addMonths(monthStart, -1))"
       >
         <span aria-hidden="true"><FieldIcon name="back" /></span>
       </button>
-      <p class="month-grid__label">{{ format(month, 'MMMM yyyy') }}</p>
+      <p class="month-grid__label" aria-live="polite">
+        {{ format(month, 'MMMM yyyy') }}
+      </p>
       <button
         type="button"
         class="month-grid__nav"
         aria-label="Next month"
-        @click="emit('nextMonth')"
+        @click="emit('showMonth', addMonths(monthStart, 1))"
       >
         <span aria-hidden="true"><FieldIcon name="next" /></span>
       </button>
     </header>
 
-    <div class="month-grid__weekdays">
+    <div class="month-grid__weekdays" aria-hidden="true">
       <span
         v-for="weekday in WEEKDAY_LABELS"
         :key="weekday"
@@ -118,7 +165,12 @@ function isBeforeMin(date: Date): boolean {
       </span>
     </div>
 
-    <div class="month-grid__days">
+    <div
+      ref="gridRef"
+      class="month-grid__days"
+      role="group"
+      :aria-label="format(month, 'MMMM yyyy')"
+    >
       <span
         v-for="cell in leadingEmptyCells"
         :key="cell"
@@ -135,8 +187,12 @@ function isBeforeMin(date: Date): boolean {
           'month-grid__day--disabled': isBeforeMin(date),
         }"
         :disabled="isBeforeMin(date)"
+        :aria-label="format(date, 'EEEE, d MMMM yyyy')"
+        :aria-pressed="isSelected(date)"
+        :tabindex="isTabDay(date) ? 0 : -1"
         :data-iso="format(date, 'yyyy-MM-dd')"
         data-testid="month-grid-day"
+        @keydown="handleDayKeydown($event, date)"
         @click="emit('select', date)"
       >
         {{ format(date, 'd') }}

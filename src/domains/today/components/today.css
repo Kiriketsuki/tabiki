@@ -595,3 +595,14 @@
   padding-top: var(--space-2);
   border-top: 1px dashed var(--color-rule);
 }
+
+/* ---- the test day ---- */
+
+.today-test__note {
+  padding-top: var(--space-3);
+}
+
+.today-test__jump {
+  width: 100%;
+  margin-top: var(--space-3);
+}

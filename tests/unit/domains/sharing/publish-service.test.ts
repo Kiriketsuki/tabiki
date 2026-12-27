@@ -20,6 +20,7 @@ const SESSION = {
   plannerId: 'planner',
   email: 'planner@example.com',
   refreshToken: 'refresh',
+  signInId: 'first',
 }
 
 type Sessions = SessionStorage & { current: PlannerSession | null }

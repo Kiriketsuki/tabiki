@@ -279,14 +279,15 @@ The share design sends a fixed list of fields. That list needs `skipped` and `ti
 
 ## 6. The test day
 
-**Settings, Test a travel day** asks for a trip, a day and a time. The time then runs on from there, also after a restart.
+**Settings, Test a travel day** asks for a trip, a day and a time. The time then runs on from there, also after a restart. The page of a past trip has **Try the Today screen**. One tap there starts a test on day 1 at 09:00.
 
 - **One clock.** The Today screen, the automatic opening and the mark for today in the plan ask one shared clock. The app stores the distance between the real time and the pretended time.
 - **Real time stays elsewhere.** Saved records, the share checks and the map storage keep the real time. A pretended year must not expire a file.
-- **Always visible.** A band in reverse colours shows the pretended day and time on every screen. The **Change** button opens a sheet with the day and the time. The sheet also has **Jump to the next stop** and **Stop the test**.
-- **Safe for the past trip.** Quick changes work in a test, and they change the real trip. So the app saves all stops of the trip when the test starts. **Stop the test** asks **Put the plan back** or **Keep the changes**. The first one also removes plan edits from the same time.
+- **Always visible.** A band in reverse colours shows the pretended day and time on every screen. One tap on **End** ends the test, and the real clock is back at once. The **Change** button opens a sheet with the day and the time. The sheet also has **Jump to the next stop** and **End the test**.
+- **Safe for the past trip.** Quick changes work in a test, and they change the real trip. So the app saves all stops of the trip when the test starts. If the plan changed, the end of the test asks **Put the plan back** or **Keep the changes**. The first one also removes plan edits from the same time. A real day never offers the undo of a test.
 - **Publishing** still needs its own tap. The band sheet says that a published test change reaches the group.
-- **It ends.** The test stops after 24 hours, or on the day before a real trip. The question about the changes waits until the planner answers it.
+- **It ends.** The test ends after 24 hours, or on the day before a real trip. It also cannot start while a real trip runs. The question about the changes waits in the band until the planner answers it.
+- **One trip.** During a test, the **Today** tab shows only the chosen trip, also when another trip has the same dates.
 
 To replay seven days, the tester picks day 1 and uses **Jump to the next stop**. The day picker moves to day 2.
 

@@ -71,6 +71,14 @@ export class PlanSnapshotRepository {
     return row ? snapshotFromRow(row) : null
   }
 
+  async tripsWith(kind: SnapshotKind): Promise<readonly string[]> {
+    const rows = await this.db.execute(
+      'SELECT trip_id FROM plan_snapshots WHERE kind = ? ORDER BY trip_id',
+      [kind],
+    )
+    return rows.map((row) => row['trip_id'] as string)
+  }
+
   async stopsOfTrip(tripId: string): Promise<readonly PersistedItem[]> {
     return readStops(this.db, tripId)
   }
