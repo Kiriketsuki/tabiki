@@ -1,5 +1,6 @@
 export const MAX_TILES = 3000
-export const OVERVIEW_ZOOM = 9
+export const MAX_OVERVIEW_ZOOM = 9
+const OVERVIEW_BUDGET = 300
 const MAX_LAT = 85.05112878
 const RAD = Math.PI / 180
 
@@ -80,6 +81,7 @@ export function selectArea(
     z: number,
     { west, east, north, south }: ReturnType<typeof overview>,
     pad = 0,
+    fullLevel = false,
   ) {
     const n = 2 ** z
     const left = Math.floor(((west + 180) / 360) * n) - pad
@@ -89,20 +91,39 @@ export function selectArea(
     )
     const top = Math.max(0, row(north, n) - pad)
     const bottom = Math.min(n - 1, row(south, n) + pad)
+    if (
+      fullLevel &&
+      keys.size + (right - left + 1) * (bottom - top + 1) > OVERVIEW_BUDGET
+    )
+      return false
     for (let x = left; x <= right; x++) {
       for (let y = top; y <= bottom; y++) {
         keys.add(`${z}/${((x % n) + n) % n}/${y}`)
-        if (keys.size > MAX_TILES) return
+        if (keys.size > MAX_TILES) return false
+      }
+    }
+    return true
+  }
+
+  let overviewZoom = 0
+  if (points.length) {
+    const bounds = overview(points)
+    for (let z = 0; z <= MAX_OVERVIEW_ZOOM; z++) {
+      if (!rectangle(z, bounds, z >= 6 ? 1 : 0, true)) break
+      overviewZoom = z
+    }
+    for (
+      let z = overviewZoom + 1;
+      z <= MAX_OVERVIEW_ZOOM && keys.size <= MAX_TILES;
+      z++
+    ) {
+      for (const { lat, lng } of points) {
+        if (!rectangle(z, { west: lng, east: lng, north: lat, south: lat }, 1))
+          break
       }
     }
   }
-
-  if (points.length) {
-    const bounds = overview(points)
-    for (let z = 0; z <= OVERVIEW_ZOOM && keys.size <= MAX_TILES; z++) {
-      rectangle(z, bounds, z >= 6 ? 1 : 0)
-    }
-  }
+  const overviewCount = keys.size
   const dy = 2 / 111.32
   for (const { lat, lng } of stops) {
     if (keys.size > MAX_TILES) break
@@ -117,16 +138,19 @@ export function selectArea(
     }
   }
 
-  // Use the Portugal measurements for each preset. Large plans stop at the first excess tile.
-  const [count, download, storage] =
-    maxZoom === 14 ? [224, 20663735, 33697308] : [141, 11220000, 18100000]
+  // Estimate decoded storage with the sample ratio for both groups.
+  const streetAverage = maxZoom === 14 ? 13_302_761 / 138 : 3_858_050 / 55
+  const estimate =
+    overviewCount * (7_360_974 / 86) +
+    (keys.size - overviewCount) * streetAverage
   return {
     tiles: [...keys],
+    overviewZoom,
     maxZoom,
     stops,
     missing,
     tooLarge: keys.size > MAX_TILES,
-    downloadBytes: Math.round((keys.size * download) / count),
-    storageBytes: Math.round((keys.size * storage) / count),
+    downloadBytes: Math.round(estimate),
+    storageBytes: Math.round(estimate * (33_697_308 / 20_663_735)),
   }
 }

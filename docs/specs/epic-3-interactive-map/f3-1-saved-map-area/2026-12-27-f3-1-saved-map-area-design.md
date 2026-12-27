@@ -44,12 +44,14 @@ These measures exclude HTTP headers, cache overhead, attachments and the app. Th
 
 ### Repeat the measurement
 
-1. Read every item location in `day-*.trkip`. At zooms 0 to 9, take the inclusive Web Mercator tile rectangle around all stops. At zooms 6 to 9, add one tile on every side.
+1. Read every item location in `day-*.trkip`. Start at zoom 0 and take the inclusive Web Mercator tile rectangle around all stops. Use the shortest longitude span. At zooms 6 to 9, add one tile on every side. Stop before a level takes the total above 300 tiles, or after zoom 9. Record the last complete level as the overview zoom. Above it through zoom 9, take each stop tile and its eight neighbours.
 2. From zoom 10 through the chosen maximum, take the union of the tile rectangles around each stop. Extend latitude by `2 / 111.32` degrees each way. Extend longitude by that amount divided by the cosine of latitude. Round each corner down to an XYZ tile index. Count each zoom, column and row once.
 3. Read the [OpenFreeMap weekly archive](https://github.com/hyperknot/openfreemap#full-planet-downloads) version `20261220_080001_pt` and the [Protomaps daily build](https://docs.protomaps.com/basemaps/downloads) `20261224.pmtiles` (4.15.2). Both providers rotate builds. New builds can give different results.
 4. Use [Python pmtiles 3.8.2](https://pypi.org/project/pmtiles/3.8.2/) to find tile ids and fetch byte ranges. Sum gzip lengths and decoded lengths separately. Write each subset in tile id order with the original metadata. Read each tile back and compare its bytes with the source.
 
 All 224 tiles matched in each zoom 14 file. OpenFreeMap gave 20,663,735 gzip bytes and 33,697,308 decoded bytes. The complete archives measured 20,666,173 bytes for OpenFreeMap and 11,672,553 for Protomaps. The table uses archive payloads as estimates for the public tile service.
+
+On 27 December 2026, I checked the same version with one `HEAD` request per tile. The 86 tiles at zooms 0 to 9 totalled 7,360,974 gzip bytes. The 138 tiles at zooms 10 to 14 totalled 13,302,761 gzip bytes. Of these, the 55 tiles at zooms 10 to 13 totalled 3,858,050 gzip bytes.
 
 ### Offline drawing test
 
@@ -100,12 +102,12 @@ I traced [revision 0e96207](https://github.com/Kiriketsuki/tabiki/tree/0e9620790
 
 ## Save and draw
 
-1. Build the tile list locally from day stops and pins. Wrap longitude at the date line. Flag stops without coordinates. Use a destination overview for a day with no coordinates.
-2. Estimate bytes from tile count and measured averages per preset. For the default, use 20,663,735 divided by 224 for transfer and 33,697,308 divided by 224 for storage. Replace estimates with actual counts after the save. Density varies by city.
+1. Build the tile list locally from day stops and pins. Wrap longitude at the date line. Flag stops without coordinates. Use a destination overview for a day with no coordinates. Save the highest complete overview zoom that fits the 300 tile budget, up to zoom 9. Above that level through zoom 9, include each stop tile and its eight neighbours. Keep street detail from zoom 10.
+2. Estimate transfer from the two sample averages. Use 7,360,974 divided by 86 for zooms 0 to 9. For street detail use 13,302,761 divided by 138, or 3,858,050 divided by 55 for zoom 13. Estimate storage with the sample ratio of 33,697,308 to 20,663,735. Replace estimates with actual counts after the save. Density varies by city.
 3. After the tap, resolve one version from [TileJSON](https://tiles.openfreemap.org/planet). Check the tile count and sum the [encoded lengths](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Encoding) with `HEAD` before fetching bodies. Reserve the size of each pending request. Include metadata and retries in the budget. Stop if a length is missing, changes or exceeds the remaining budget. Never exceed 3,000 tiles or 50,000,000 body bytes. Offer smaller coverage on failure.
 4. Store decoded tiles in a new cache under local keys. Record the trip, stop coordinates, tile list, source version, style version, bytes and time in a local manifest. Verify all entries before switching the active manifest. On failure, discard the partial copy and keep the last good one.
 5. Bundle a vector style with the app. The current Positron JSON also requests shaded raster tiles, sprites and three font faces. Omit shading and sprites. Draw pins from trip data. Load the local font before the map. Omit [glyphs](https://maplibre.org/maplibre-style-spec/glyphs/) and use a system fallback for other scripts. Cache the map code, worker and fonts with the app.
-6. Register a cache reader before creating MapLibre. Serve the overview through zoom 9 and street tiles through zoom 14. If the viewport leaves street coverage, switch to the overview source with `maxzoom: 9`. Never return a parent tile under a child key. Suppress online search, imagery and route calls in flight mode.
+6. Register a cache reader before creating MapLibre. Serve the overview through the saved overview zoom and detail through zoom 14. If the viewport leaves detail coverage, switch to the overview source. Set its `maxzoom` to the saved overview zoom. Never return a parent tile under a child key. Suppress online search, imagery and route calls in flight mode.
 7. Recheck coverage after a trip update. Reuse tiles for time changes. Flag uncovered stops and offer **Update map**. Keep the last map until a replacement succeeds. Remove both bytes and metadata on explicit removal, trip deletion or a confirmed share stop. Keep the copy for an ended or unknown link.
 
 The [original base map design](../2026-04-10-epic-3-interactive-map-design.md) calls for automatic removal after the trip. Replace that rule with a removal prompt. A return delay should not erase the map.
