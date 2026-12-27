@@ -259,6 +259,9 @@ describe('A merge keeps what the incoming file does not mention', () => {
     await takeStops([arrive, { ...metro, time_start: '10:30' }, ...others])
     expect(await staleRoutes()).toEqual([])
 
+    await takeStops([arrive, metro, ...others, { ...others[0], id: 'copy' }])
+    expect(await staleRoutes()).toEqual([])
+
     const porto = { name: 'Porto', lat: 41.1, lng: -8.6 }
     await takeStops([arrive, { ...metro, location: porto }, ...others])
     expect(await staleRoutes()).toEqual(['route-1', 'route-2'])

@@ -17,7 +17,6 @@ import { cleanAttachments } from '@/domains/booking/services/attachment-cleanup'
 import { saveWithFiles, type AttachmentFiles } from './file-copies'
 import { requireUnchanged } from './unchanged-trip'
 import { mapDay } from '@/domains/trip-data/mappers/day-mapper'
-import { mapItem } from '@/domains/trip-data/mappers/item-mapper'
 import {
   buildTripUpdate,
   mapItems,
@@ -226,19 +225,25 @@ export async function applyMergePlan(
       conflict,
       resolution.cherryPick,
     )
+    // A replacement keeps its place. Append new stops and copies in file order.
+    const positions = new Map(
+      plan.existing.items
+        .filter((item) => item.day_id === existingDay.id)
+        .map((item) => [item.id, item.sort_order]),
+    )
+    const items = [
+      ...existingItems,
+      ...mapItems(incomingItems, existingDay.id),
+    ].sort(
+      (a, b) =>
+        (positions.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
+        (positions.get(b.id) ?? Number.MAX_SAFE_INTEGER),
+    )
     return [
       {
         day: existingDay,
         write: 'keep',
-        items: [
-          ...existingItems.map((item, index) => ({
-            ...item,
-            sort_order: index,
-          })),
-          ...incomingItems.map((item, index) =>
-            mapItem(item, existingDay.id, existingItems.length + index),
-          ),
-        ],
+        items: items.map((item, sort_order) => ({ ...item, sort_order })),
       },
     ]
   })

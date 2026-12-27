@@ -245,7 +245,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
 
       <!-- Card panel -->
       <div
-        class="relative z-10 w-full max-w-md mx-4 rounded-xl border border-border bg-card shadow-lg"
+        class="relative z-10 w-full max-w-md mx-4 max-h-[90dvh] overflow-y-auto overscroll-contain rounded-xl border border-border bg-card shadow-lg"
         @click.stop
       >
         <!-- Header -->

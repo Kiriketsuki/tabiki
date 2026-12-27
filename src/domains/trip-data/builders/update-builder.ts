@@ -10,6 +10,7 @@
  * remove them, because the foreign keys of the database cascade.
  */
 
+import { routeStop } from '@/domains/route/services/route-stop'
 import type { Booking, Item, Trip } from '@/lib/trkip-format'
 import type {
   FullTrip,
@@ -250,19 +251,7 @@ function dayStatements(
 /** Everything about the stops of a day that changes a route between them. */
 const describeStops = (items: readonly PersistedItem[]): string =>
   JSON.stringify(
-    [...items]
-      .sort((a, b) => a.sort_order - b.sort_order)
-      .map(({ id, type, name, category, location }) => [
-        id,
-        type,
-        name,
-        category ?? null,
-        location?.name ?? null,
-        location?.address ?? null,
-        location?.lat ?? null,
-        location?.lng ?? null,
-        location?.place_id ?? null,
-      ]),
+    [...items].sort((a, b) => a.sort_order - b.sort_order).map(routeStop),
   )
 
 /**
@@ -271,20 +260,31 @@ const describeStops = (items: readonly PersistedItem[]): string =>
  * before the changed day and end after it, so the day numbers decide.
  */
 function routeStatements({ existing, days }: TripUpdate): SqlStatement[] {
-  return days
-    .filter(({ day, items }) => {
-      const old = existing.items.filter((item) => item.day_id === day.id)
-      return describeStops(old) !== describeStops(items)
-    })
-    .map(({ day }) => ({
-      sql: `UPDATE routes SET stale = 1
+  return days.flatMap(({ day, items }) => {
+    const old = existing.items.filter((item) => item.day_id === day.id)
+    const previous = describeStops(old)
+    if (previous === describeStops(items)) return []
+    // When Keep both appends copies, only a route leaving the day can
+    // cross the added stops. Keep the saved directions inside the day.
+    const appended =
+      items.length > old.length &&
+      previous === describeStops(items.slice(0, old.length))
+    return [
+      {
+        sql: `UPDATE routes SET stale = 1
             WHERE trip_id = ? AND EXISTS (
               SELECT 1 FROM days AS first, days AS last
               WHERE first.id = routes.from_day_id AND last.id = routes.to_day_id
-                AND ? BETWEEN first.day_number AND last.day_number
+                AND first.day_number <= ? AND last.day_number >= ?
             )`,
-      params: [day.trip_id, day.day_number],
-    }))
+        params: [
+          day.trip_id,
+          day.day_number,
+          day.day_number + (appended ? 1 : 0),
+        ],
+      },
+    ]
+  })
 }
 
 /** The stops that the trip has after the update. */
