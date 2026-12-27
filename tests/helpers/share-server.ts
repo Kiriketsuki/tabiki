@@ -39,6 +39,12 @@ export class FakeShareStore implements ShareStore {
   delay: Promise<void> = Promise.resolve()
   /** A write first waits for its token. The bytes are still on the phone then. */
   tokenDelay: Promise<void> = Promise.resolve()
+  /** The server has the bytes, and its answer takes this long. */
+  answerDelay: Promise<void> = Promise.resolve()
+  /** With true, the phone gives up while the bytes are still on their way. */
+  givesUp = false
+  /** Lets these bytes arrive. Each one returns false when the server refuses them. */
+  readonly underway: (() => boolean)[] = []
   lastSignal: AbortSignal | undefined
 
   constructor(private readonly server: ShareServer) {}
@@ -67,16 +73,24 @@ export class FakeShareStore implements ShareStore {
     session: PlannerSession,
     shareId: string,
     share: Share,
-    { signal, isStillWanted }: PutGuard = {},
+    { signal, leave }: PutGuard = {},
   ): Promise<PlannerSession> {
     this.lastSignal = signal
     return this.#answer(async () => {
       await this.tokenDelay
-      const isWanted = (await isStillWanted?.()) ?? true
-      if (!isWanted || signal?.aborted) throw new ShareStoreError('cancelled')
-      if (!this.server.accept(shareId, share, session.plannerId)) {
-        throw new ShareStoreError('refused')
+      let isAccepted = false
+      const send = () => {
+        if (signal?.aborted) throw new ShareStoreError('cancelled')
+        const arrive = () =>
+          this.server.accept(shareId, share, session.plannerId)
+        if (this.givesUp) this.underway.push(arrive)
+        else isAccepted = arrive()
       }
+      if (leave) await leave(send)
+      else send()
+      if (this.givesUp) throw new ShareStoreError('unconfirmed')
+      await this.answerDelay
+      if (!isAccepted) throw new ShareStoreError('refused')
       return session
     })
   }

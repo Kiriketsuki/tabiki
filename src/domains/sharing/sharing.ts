@@ -1,6 +1,6 @@
 import { markRaw, type InjectionKey } from 'vue'
+import { storageAdvice } from '@/shared/db/storage-full'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
-import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { FollowedTripRepository } from './repositories/FollowedTripRepository'
 import { ShareRepository } from './repositories/ShareRepository'
 import { FirebaseShareStore } from './services/firebase-share-store'
@@ -26,12 +26,10 @@ export function createSharing(
   store: ShareStore,
   sessions: SessionStorage,
 ): Sharing {
-  const trips = new TripRepository(db)
   const publisher = new PublishService({
     shares: new ShareRepository(db),
     store,
     sessions,
-    findTrip: (tripId) => trips.findWithEverything(tripId),
   })
   const opener = new OpenService({
     followed: new FollowedTripRepository(db),
@@ -68,6 +66,7 @@ const RETRY_MS = 60_000
 export function keepSending({ publisher }: Sharing): void {
   const send = () => {
     publisher.resumeAll().catch((error: unknown) => {
+      storageAdvice(error)
       console.error('Tabiki could not send a waiting publish or stop', error)
     })
   }

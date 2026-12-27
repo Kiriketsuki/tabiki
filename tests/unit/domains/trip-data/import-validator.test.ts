@@ -216,4 +216,17 @@ describe('validateForImport', () => {
       'The import leaves out 1 unreadable entries of "tags"',
     ])
   })
+
+  it('two days with one date — warning for a new trip, error for another one', () => {
+    const folder = makeFolder({
+      days: [makeDay('2026-04-01', 1), makeDay('2026-04-01', 2)],
+    })
+    expect(validateForImport(folder).errors).toHaveLength(1)
+
+    const result = validateForImport(folder, { isNewTrip: true })
+    expect(result.errors).toEqual([])
+    expect(result.warnings.map((warning) => warning.message)).toEqual([
+      'Two days have the date 2026-04-01',
+    ])
+  })
 })

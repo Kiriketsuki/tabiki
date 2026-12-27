@@ -23,7 +23,11 @@ interface Fields {
 
 let site = ''
 
-test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } })
+test.use({
+  serviceWorkers: 'block',
+  viewport: { width: 390, height: 844 },
+  hasTouch: true,
+})
 test.describe.configure({ timeout: 60_000 })
 
 test.beforeAll(async ({}, testInfo) => {
@@ -37,7 +41,14 @@ test.beforeAll(async ({}, testInfo) => {
 
 async function openApp(page: Page) {
   const documents = new Map<string, Fields>()
-  const server = { losesNextAnswer: false, documents, writes: 0 }
+  const server = {
+    losesNextAnswer: false,
+    documents,
+    writes: 0,
+    /** A renewal of the sign-in waits for this. */
+    renewal: Promise.resolve(),
+    renewals: 0,
+  }
 
   const answer = (route: Route, status: number, json: unknown) =>
     route.fulfill({ status, headers: CORS, json })
@@ -63,7 +74,8 @@ async function openApp(page: Page) {
     return answer(route, 200, { fields })
   }
 
-  await page.route(/^https:/, (route) => {
+  // All windows of the browser use this server.
+  await page.context().route(/^https:/, async (route) => {
     const { origin, hostname } = new URL(route.request().url())
     if (origin === SITE) return serveSite(route, site)
     if (hostname === 'firestore.googleapis.com') return firestore(route)
@@ -76,6 +88,8 @@ async function openApp(page: Page) {
       })
     }
     if (hostname === 'securetoken.googleapis.com') {
+      server.renewals += 1
+      await server.renewal
       return answer(route, 200, {
         user_id: 'planner',
         id_token: 'id',
@@ -86,14 +100,14 @@ async function openApp(page: Page) {
     return route.abort()
   })
   await importSample(page)
-  await page.getByRole('link', { name: /Share with your group/ }).click()
+  await page.getByRole('link', { name: /Share with your group/ }).tap()
   return server
 }
 
 async function signIn(page: Page): Promise<void> {
   await page.getByLabel('Email').fill('planner@example.com')
   await page.getByLabel('Password').fill('made-up-password')
-  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.getByRole('button', { name: 'Sign in' }).tap()
 }
 
 const link = (page: Page) => page.getByLabel('Link to the trip').inputValue()
@@ -106,7 +120,7 @@ test('the planner publishes, gets a link, publishes a change and stops', async (
   await expect(
     page.getByRole('button', { name: 'Publish the trip' }),
   ).toBeEnabled()
-  await page.getByRole('button', { name: 'Publish the trip' }).click()
+  await page.getByRole('button', { name: 'Publish the trip' }).tap()
   await expect(page.getByText('The trip has no changes')).toBeVisible()
   const first = await link(page)
   expect(first).toMatch(/^https:\/\/tabiki\.example\/s#[\w-]{43}$/)
@@ -121,30 +135,74 @@ test('the planner publishes, gets a link, publishes a change and stops', async (
   await expect(page.getByLabel('Link to the trip')).toHaveValue(first)
 
   server.losesNextAnswer = true
-  await page.getByRole('switch', { name: 'Costs' }).click()
+  await page.getByRole('switch', { name: 'Costs' }).tap()
   await expect(page.getByText('Not published yet')).toBeVisible()
-  await page.getByRole('button', { name: 'Publish changes' }).click()
+  await page.getByRole('button', { name: 'Publish changes' }).tap()
   await expect(page.getByText('The trip has no changes')).toBeVisible()
   expect(server.writes).toBe(2)
   expect(await link(page)).toBe(first)
 
   // The trip page shows the state, also for a change that the group does not see.
   const row = page.getByRole('link', { name: /Share with your group/ })
-  await page.getByRole('link', { name: 'Back to the trip' }).click()
+  await page.getByRole('link', { name: 'Back to the trip' }).tap()
   await expect(row).toContainText('Published')
-  await row.click()
-  await page.getByRole('switch', { name: 'Notes' }).click()
+  await row.tap()
+  await page.getByRole('switch', { name: 'Notes' }).tap()
   await expect(page.getByText('Not published yet')).toBeVisible()
-  await page.getByRole('link', { name: 'Back to the trip' }).click()
+  await page.getByRole('link', { name: 'Back to the trip' }).tap()
   await expect(row).toContainText('Not published yet')
-  await row.click()
+  await row.tap()
 
-  await page.getByRole('button', { name: 'Stop sharing…' }).click()
-  await page.getByRole('button', { name: 'Stop the link now' }).click()
+  await page.getByRole('button', { name: 'Stop sharing…' }).tap()
+  await page.getByRole('button', { name: 'Stop the link now' }).tap()
   await expect(page.getByText('You stopped this link.')).toBeVisible()
   const [stopped] = server.documents.values()
   expect(stopped.state.stringValue).toBe('stopped')
   expect(stopped.body).toBeUndefined()
+})
+
+test('two windows send only what the last act allows', async ({ page }) => {
+  const server = await openApp(page)
+  await signIn(page)
+  const publish = (window: Page) =>
+    window.getByRole('button', { name: 'Publish the trip' })
+  await expect(publish(page)).toBeEnabled()
+
+  // After a reload, a publish must first renew the sign-in.
+  let release = () => {}
+  server.renewal = new Promise((resolve) => {
+    release = resolve
+  })
+  await page.reload()
+  const second = await page.context().newPage()
+  await second.goto(page.url())
+  const costs = second.getByRole('switch', { name: 'Costs' })
+  // The second window waits its turn for the database, and WebKit takes its time.
+  await expect(costs).toBeEnabled({ timeout: 20_000 })
+
+  await publish(page).tap()
+  await expect.poll(() => server.renewals).toBe(1)
+  await costs.tap()
+  await expect(costs).toHaveAttribute('aria-checked', 'true')
+  release()
+  await expect(page.getByText('Only you can see this trip.')).toBeVisible()
+  await expect(publish(page)).toBeEnabled()
+  expect(server.writes).toBe(0)
+
+  // Two taps at the same moment make one version after the other, or only one.
+  await Promise.all([publish(page).tap(), publish(second).tap()])
+  for (const window of [page, second]) {
+    await window.bringToFront()
+    await expect(window.getByText('The trip has no changes')).toBeVisible()
+  }
+  expect(await link(page)).toBe(await link(second))
+  expect(server.documents.size).toBe(1)
+
+  await second.getByRole('button', { name: 'Stop sharing…' }).tap()
+  await second.getByRole('button', { name: 'Stop the link now' }).tap()
+  await expect(second.getByText('You stopped this link.')).toBeVisible()
+  await page.reload()
+  await expect(page.getByText('You stopped this link.')).toBeVisible()
 })
 
 test('the screen fits a small phone and shows a waiting publish', async ({
@@ -157,7 +215,7 @@ test('the screen fits a small phone and shows a waiting publish', async ({
   await page.route('https://firestore.googleapis.com/**', (route) =>
     route.abort(),
   )
-  await page.getByRole('button', { name: 'Publish the trip' }).click()
+  await page.getByRole('button', { name: 'Publish the trip' }).tap()
   await expect(
     page.getByText('did not confirm your last publish yet'),
   ).toBeVisible()

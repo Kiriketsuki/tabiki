@@ -79,6 +79,7 @@ function isHighlightedDay(dayNumber: number): boolean {
       <template v-for="day in sortedDays" :key="day.id">
         <div
           class="day-list__entry"
+          :data-day-id="day.id"
           :class="{
             'day-list__entry--highlighted': isHighlightedDay(day.day_number),
           }"

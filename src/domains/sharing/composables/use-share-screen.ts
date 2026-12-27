@@ -1,6 +1,11 @@
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { storageAdvice } from '@/shared/db/storage-full'
 import type { FullTrip } from '@/domains/trip/models/persisted'
-import type { PlannedShare } from '@/domains/sharing/models/planned-share'
+import {
+  isMaybeOpen,
+  lastPublished,
+  type PlannedShare,
+} from '@/domains/sharing/models/planned-share'
 import {
   findCodesToCheck,
   type CodeLine,
@@ -25,7 +30,9 @@ const NEW_LINES =
 const UNEXPECTED = 'Tabiki could not do this. Try again.'
 
 const messageOf = (error: unknown): string =>
-  error instanceof ShareStoreError ? error.message : UNEXPECTED
+  error instanceof ShareStoreError
+    ? error.message
+    : (storageAdvice(error) ?? UNEXPECTED)
 
 function problemOf(result: PublishResult, isStop: boolean): string {
   switch (result.kind) {
@@ -61,7 +68,17 @@ export function useShareScreen(
 
   const switches = computed(() => share.value?.switches ?? NOTHING_EXTRA)
   const status = computed(() => shareStatusOf(share.value, hasChanges.value))
-  const signedIn = computed(() => session.value !== null)
+  const planner = computed(() => session.value?.email ?? null)
+  const publishedAt = computed(() =>
+    share.value ? (lastPublished(share.value)?.at ?? null) : null,
+  )
+  /** The group can see the trip, or could do it in a moment. */
+  const canStop = computed(
+    () =>
+      share.value !== null &&
+      share.value.stop === null &&
+      isMaybeOpen(share.value),
+  )
   /** The address of the planner who must sign in for this link. */
   const otherPlanner = computed<string | null>(() => {
     const planner = share.value?.planner
@@ -92,13 +109,21 @@ export function useShareScreen(
     },
   )
 
+  let reads = 0
   async function read(): Promise<void> {
-    trip.value = await findTrip(tripId)
-    share.value = await publisher.find(tripId)
-    hasChanges.value =
-      trip.value !== null &&
-      share.value !== null &&
-      (await publisher.hasChanges(trip.value, share.value))
+    reads += 1
+    const turn = reads
+    const nextTrip = await findTrip(tripId)
+    const nextShare = await publisher.find(tripId)
+    const isChanged =
+      nextTrip !== null &&
+      nextShare !== null &&
+      (await publisher.hasChanges(nextTrip, nextShare))
+    // A newer read knows more.
+    if (turn !== reads) return
+    trip.value = nextTrip
+    share.value = nextShare
+    hasChanges.value = isChanged
     session.value = sessions.load()
   }
 
@@ -144,7 +169,10 @@ export function useShareScreen(
   const send = (replace: boolean) =>
     run(async () => {
       const seen = accepted.value ? codeLines.value.map(({ text }) => text) : []
-      await show(await publisher.publish(tripId, { replace, seen }))
+      // Another window can have changed the switches. The screen that got the tap wins.
+      const shown = switches.value
+      const options = { switches: shown, replace, seen }
+      await show(await publisher.publish(tripId, options))
     })
 
   const publish = () => send(false)
@@ -170,15 +198,37 @@ export function useShareScreen(
       await show(await publisher.resume(tripId))
     })
 
+  const signOut = () =>
+    run(async () => {
+      askToReplace.value = false
+      await publisher.signOut()
+      await read()
+    })
+
+  // Another window can change the switches while this one is out of sight.
+  const comeBack = () => {
+    const isIdle = loaded.value && !busy.value
+    if (document.visibilityState !== 'visible' || !isIdle) return
+    // It does not count as an action, because a tap can come in the same moment.
+    read().catch((error: unknown) => {
+      console.error('The share screen could not read again', error)
+    })
+  }
+  document.addEventListener('visibilitychange', comeBack)
+  window.addEventListener('focus', comeBack)
+
   // The app also sends a waiting publish or stop by itself.
   const forget = publisher.onResult((changedTrip, result) => {
     if (changedTrip === tripId) void run(() => show(result))
   })
-  onUnmounted(forget)
+  onUnmounted(() => {
+    forget()
+    document.removeEventListener('visibilitychange', comeBack)
+    window.removeEventListener('focus', comeBack)
+  })
 
   return {
     trip,
-    share,
     loaded,
     busy,
     problem,
@@ -187,7 +237,9 @@ export function useShareScreen(
     codeLines,
     accepted,
     link,
-    signedIn,
+    planner,
+    publishedAt,
+    canStop,
     otherPlanner,
     askToReplace,
     load,
@@ -197,5 +249,6 @@ export function useShareScreen(
     dropWaiting,
     setSwitches,
     signIn,
+    signOut,
   }
 }

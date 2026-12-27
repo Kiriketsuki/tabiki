@@ -12,6 +12,10 @@ import type {
   DayResolution,
 } from '@/domains/trip-data/types/import-types'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
+import {
+  withAttachmentAccess,
+  cleanAttachments,
+} from '@/domains/booking/services/attachment-cleanup'
 import { requireUnchanged } from './unchanged-trip'
 import { mapDay } from '@/domains/trip-data/mappers/day-mapper'
 import { mapItem } from '@/domains/trip-data/mappers/item-mapper'
@@ -77,8 +81,8 @@ function areDaysEqual(
   existingDay: PersistedDay,
   existingItems: readonly PersistedItem[],
 ): boolean {
+  // The number of a day follows from its date, so it is no difference.
   // Compare known semantic fields on the day level — ignore extra fields and metadata
-  if (incoming.day_number !== existingDay.day_number) return false
   if ((incoming.title ?? null) !== (existingDay.title ?? null)) return false
   if (incoming.body !== existingDay.body) return false
 
@@ -264,7 +268,10 @@ export async function applyMergePlan(
   })
 
   // Execute all statements atomically
-  await db.executeBatch([...statements], requireUnchanged(plan.existing))
+  await withAttachmentAccess(() =>
+    db.executeBatch([...statements], requireUnchanged(plan.existing)),
+  )
+  await cleanAttachments(db)
 
   return trip
 }

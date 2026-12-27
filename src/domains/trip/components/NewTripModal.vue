@@ -8,12 +8,15 @@ import {
   TransitionRoot,
 } from '@headlessui/vue'
 import { computed, ref, watch } from 'vue'
+import { daysBetweenISO } from '@/domains/itinerary/utils/date-iso'
 import DateField from '@/shared/ui/DateField.vue'
 
 interface NewTripSubmit {
   name: string
   start_date: string
   end_date: string
+  /** Only when the person chose to move the whole plan with the dates. */
+  move_by?: number
 }
 
 const props = withDefaults(
@@ -22,11 +25,14 @@ const props = withDefaults(
     mode?: 'create' | 'edit'
     initialValues?: { name?: string; start_date?: string; end_date?: string }
     errorMessage?: string | null
+    /** The trip has stops or pins, so a move of its dates needs a question. */
+    hasPlan?: boolean
   }>(),
   {
     mode: 'create',
     initialValues: () => ({}),
     errorMessage: null,
+    hasPlan: false,
   },
 )
 
@@ -49,6 +55,8 @@ const name = ref('')
 const startDate = ref(todayISO())
 const endDate = ref(tomorrowISO())
 const submitting = ref(false)
+
+const planChoice = ref<'move' | 'stay' | null>(null)
 
 const isEditMode = computed(() => props.mode === 'edit')
 const modalTitle = computed(() => (isEditMode.value ? 'Edit trip' : 'New trip'))
@@ -76,10 +84,32 @@ watch(
         endDate.value = tomorrowISO()
       }
       submitting.value = false
+      planChoice.value = null
     }
   },
   { immediate: true },
 )
+
+/**
+ * How far the whole trip moves, or 0 if only one end changed. A trip also moves
+ * when its new dates do not touch the old ones, whatever its new length is.
+ */
+const movedBy = computed(() => {
+  const { start_date: oldStart, end_date: oldEnd } = props.initialValues
+  if (!isEditMode.value || !props.hasPlan || !oldStart || !oldEnd) return 0
+  if (!startDate.value || !endDate.value) return 0
+  const start = daysBetweenISO(oldStart, startDate.value)
+  const isSameLength = start === daysBetweenISO(oldEnd, endDate.value)
+  const isApart = startDate.value > oldEnd || endDate.value < oldStart
+  return isSameLength || isApart ? start : 0
+})
+
+const moveQuestion = computed(() => {
+  const count = Math.abs(movedBy.value)
+  const days = count === 1 ? '1 day' : `${count} days`
+  const direction = movedBy.value > 0 ? 'later' : 'earlier'
+  return `Your trip moves ${days} ${direction}. What about your stops?`
+})
 
 // Re-enable the submit button when the parent reports a failure.
 watch(
@@ -92,6 +122,7 @@ watch(
 const isValid = computed(() => {
   if (name.value.trim().length === 0) return false
   if (!startDate.value || !endDate.value) return false
+  if (movedBy.value !== 0 && planChoice.value === null) return false
   return endDate.value >= startDate.value
 })
 
@@ -107,6 +138,9 @@ function confirm(): void {
     name: name.value.trim(),
     start_date: startDate.value,
     end_date: endDate.value,
+    ...(movedBy.value !== 0 && planChoice.value === 'move'
+      ? { move_by: movedBy.value }
+      : {}),
   })
 }
 </script>
@@ -175,6 +209,23 @@ function confirm(): void {
                 </label>
               </div>
 
+              <fieldset v-if="movedBy !== 0" class="new-trip-modal__choice">
+                <legend class="new-trip-modal__label">
+                  {{ moveQuestion }}
+                </legend>
+                <label class="new-trip-modal__option">
+                  <input v-model="planChoice" type="radio" value="move" />
+                  <span>Move all stops with the trip</span>
+                </label>
+                <label class="new-trip-modal__option">
+                  <input v-model="planChoice" type="radio" value="stay" />
+                  <span>Keep each stop on its date</span>
+                </label>
+                <p class="new-trip-modal__hint">
+                  Your bookings keep their own dates.
+                </p>
+              </fieldset>
+
               <div class="new-trip-modal__actions">
                 <button
                   type="button"
@@ -211,10 +262,32 @@ function confirm(): void {
   z-index: 1000;
 }
 
+.new-trip-modal__choice {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.new-trip-modal__option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap-target);
+  font-size: var(--text-sm);
+}
+
+.new-trip-modal__hint {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--color-ink-dim);
+}
+
 .new-trip-modal__backdrop {
   position: fixed;
   inset: 0;
-  background: color-mix(in srgb, var(--color-ink) 45%, transparent);
+  background: var(--color-scrim);
 }
 
 .new-trip-modal__container {

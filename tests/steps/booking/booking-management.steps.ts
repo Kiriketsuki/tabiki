@@ -287,7 +287,7 @@ async function attachmentPathFor(
   return row['file_path']
 }
 
-async function attachmentSize(
+async function indexedAttachmentSize(
   world: TrKipWorld,
   path: string,
 ): Promise<number | null> {
@@ -311,6 +311,37 @@ async function attachmentSize(
         }
       }),
     path,
+  )
+}
+
+async function legacyAttachmentExists(
+  world: TrKipWorld,
+  path: string,
+  create = false,
+): Promise<boolean> {
+  return world.page.evaluate(
+    async ({ path, create }) => {
+      const parts = path.split('/')
+      const filename = parts.pop()!
+      let folder = await navigator.storage.getDirectory()
+      try {
+        for (const name of ['trkip-bookings', ...parts]) {
+          folder = await folder.getDirectoryHandle(name, { create })
+        }
+        await folder.getFileHandle(filename, { create })
+        return true
+      } catch (error) {
+        if (
+          !create &&
+          error instanceof DOMException &&
+          error.name === 'NotFoundError'
+        ) {
+          return false
+        }
+        throw error
+      }
+    },
+    { path, create },
   )
 }
 
@@ -640,6 +671,9 @@ Then(
 Then(
   'the photo attachment {string} shows a thumbnail',
   async function (this: TrKipWorld, filename: string) {
+    await this.page
+      .getByText(filename, { exact: true })
+      .scrollIntoViewIfNeeded()
     await expect(this.page.locator(`img[alt="${filename}"]`)).toBeVisible()
   },
 )
@@ -648,7 +682,16 @@ Then(
   'the attachment file {string} exists on the device',
   async function (this: TrKipWorld, filename: string) {
     const filePath = await attachmentPathFor(this, filename)
-    expect(await attachmentSize(this, filePath)).toBeGreaterThan(0)
+    expect(await indexedAttachmentSize(this, filePath)).toBeGreaterThan(0)
+  },
+)
+
+Given(
+  'the old private folder holds a file at the same path as {string}',
+  async function (this: TrKipWorld, filename: string) {
+    const filePath = this.attachmentPaths[filename]
+    expect(filePath).toBeTruthy()
+    expect(await legacyAttachmentExists(this, filePath, true)).toBe(true)
   },
 )
 
@@ -657,7 +700,8 @@ Then(
   async function (this: TrKipWorld, filename: string) {
     const filePath = this.attachmentPaths[filename]
     expect(filePath).toBeTruthy()
-    expect(await attachmentSize(this, filePath)).toBeNull()
+    expect(await indexedAttachmentSize(this, filePath)).toBeNull()
+    expect(await legacyAttachmentExists(this, filePath)).toBe(false)
   },
 )
 

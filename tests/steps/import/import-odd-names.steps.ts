@@ -53,6 +53,17 @@ Given(
   },
 )
 
+Given(
+  'a zip of the sample trip where day 2 belongs to the trip {string}',
+  function (this: ImportWorld, slug: string) {
+    this.zip = sampleZip((name, content) =>
+      name === 'day-2.trkip'
+        ? content.replace(/^trip: .*$/m, `trip: ${slug}`)
+        : content,
+    )
+  },
+)
+
 When('I upload the zip on the import page', async function (this: ImportWorld) {
   await this.goto('/import')
   await this.page.getByRole('button', { name: 'Upload', exact: true }).click()
@@ -70,6 +81,14 @@ Then('the import preview opens', async function (this: ImportWorld) {
   ).toBeVisible()
   await expect(this.page.getByRole('alert')).toHaveCount(0)
 })
+
+Then(
+  'the preview warns {string}',
+  async function (this: ImportWorld, warning: string) {
+    await this.page.getByRole('button', { name: 'details' }).click()
+    await expect(this.page.getByText(warning)).toBeVisible()
+  },
+)
 
 Then(
   'the page reports the file {string} and line {int}',

@@ -24,7 +24,7 @@ import {
   useMapCoreStore,
   type MapCorner,
 } from '@/domains/map/stores/use-map-core'
-import { useTileManagerStore } from '@/domains/map/stores/use-tile-manager'
+import type { SavedMap } from '../services/saved-map'
 import { useHeatmapLayer } from '@/domains/map/composables/use-heatmap-layer'
 import { useMarkerLayer } from '@/domains/map/composables/use-marker-layer'
 import { usePoiLayer } from '@/domains/map/composables/use-poi-layer'
@@ -62,7 +62,6 @@ import DayChipBar from '@/domains/map/components/DayChipBar.vue'
 import MapLayerControl from '@/domains/map/components/MapLayerControl.vue'
 import { createSteppedZoom } from '@/domains/map/composables/use-stepped-zoom'
 import CompassRosette from '@/domains/map/components/CompassRosette.vue'
-import OfflineBanner from '@/domains/map/components/OfflineBanner.vue'
 import RouteCard from '@/domains/map/components/RouteCard.vue'
 import PinBottomSheet from '@/domains/map/components/PinBottomSheet.vue'
 import StreetLevelViewerPanel from '@/domains/map/components/StreetLevelViewerPanel.vue'
@@ -71,9 +70,9 @@ import MapFirstRunOverlay from '@/domains/map/components/MapFirstRunOverlay.vue'
 const props = withDefaults(
   defineProps<{
     tripId?: string | null
-    tripName?: string | null
+    saveLabel?: string
+    savedMap?: SavedMap | null
     destinations?: readonly PersistedDestination[]
-    tripEndDate?: string | null
     emptyTitle?: string
     emptyCopy?: string
     sheetHeightPx?: number
@@ -82,12 +81,14 @@ const props = withDefaults(
     pinDropActive?: boolean
     guidedDropEnabled?: boolean
     showFirstRunOverlay?: boolean
+    /** The stop that opens by itself, such as after a tap on the Today map. */
+    focusItemId?: string | null
   }>(),
   {
     tripId: null,
-    tripName: null,
+    savedMap: undefined,
+    saveLabel: undefined,
     destinations: () => [],
-    tripEndDate: null,
     emptyTitle: 'Map workspace',
     emptyCopy:
       'Open a trip with destination coordinates to frame the map automatically.',
@@ -96,11 +97,14 @@ const props = withDefaults(
     pinDropActive: false,
     guidedDropEnabled: false,
     showFirstRunOverlay: false,
+    focusItemId: null,
   },
 )
 
 const emit = defineEmits<{
   (e: 'pinDropDestination', coords: { lat: number; lng: number }): void
+  (e: 'open-save'): void
+  (e: 'paper', visible: boolean): void
   (e: 'cancelPinDrop'): void
   (e: 'cardOpenChange', isOpen: boolean): void
 }>()
@@ -128,26 +132,10 @@ const DAY_FILTER_INSET_PX = 78
 const context = useTripContextStore()
 const mapCore = useMapCoreStore()
 const routeLayer = useRouteLayerStore()
-const tileManager = useTileManagerStore()
 const pinStore = usePinStore()
 const db = inject(DB_KEY, null)
 
 const tripKey = computed(() => props.tripId ?? context.trip?.slug ?? null)
-const tripTitle = computed(
-  () => props.tripName ?? context.trip?.name ?? props.emptyTitle,
-)
-const tripEndDate = computed(
-  () => props.tripEndDate ?? context.trip?.end_date ?? '',
-)
-const archiveUrl = computed(
-  () => import.meta.env.VITE_PMTILES_URL?.trim() || '',
-)
-const usesArchive = computed(
-  () => archiveUrl.value.length > 0 && !/\.json($|\?)/i.test(archiveUrl.value),
-)
-const hasOfflineRegion = computed(() =>
-  tileManager.hasCachedTiles(tripKey.value ?? ''),
-)
 const fitCoordinates = computed<readonly [number, number][]>(() => {
   const coordinates: [number, number][] = []
   const destinations =
@@ -289,55 +277,6 @@ const streetLevelBbox = computed(() => {
   void mapViewportVersion.value
   return getSearchBbox()
 })
-
-function deriveExpiry(endDate: string): string {
-  const parsed = new Date(endDate)
-  if (Number.isNaN(parsed.getTime())) {
-    return new Date(Date.now() + 1000 * 60 * 60 * 24 * 30).toISOString()
-  }
-
-  parsed.setUTCDate(parsed.getUTCDate() + 1)
-  return parsed.toISOString()
-}
-
-function deriveBbox(
-  destinations: readonly PersistedDestination[],
-): readonly [number, number, number, number] {
-  const valid = destinations.filter(
-    (destination) =>
-      Number.isFinite(destination.lat) && Number.isFinite(destination.lng),
-  )
-
-  if (valid.length === 0) {
-    return [-180, -85, 180, 85]
-  }
-
-  const lats = valid.map((destination) => destination.lat)
-  const lngs = valid.map((destination) => destination.lng)
-
-  return [
-    Math.min(...lngs),
-    Math.min(...lats),
-    Math.max(...lngs),
-    Math.max(...lats),
-  ]
-}
-
-function ensureTileRegion(): void {
-  const key = tripKey.value
-  if (!key || !usesArchive.value) return
-
-  const destinations =
-    props.destinations.length > 0 ? props.destinations : context.destinations
-  tileManager.registerTripRegion({
-    tripId: key,
-    name: tripTitle.value,
-    bbox: deriveBbox(destinations),
-    pmtilesUrl: archiveUrl.value,
-    expiresAt: deriveExpiry(tripEndDate.value),
-    bytesEstimate: 0,
-  })
-}
 
 function closeCards(): void {
   selectedItem.value = null
@@ -498,6 +437,23 @@ function handleMapReady(map: MapLibreMap): void {
   map.on('idle', liftDestinationMarkers)
 }
 
+// ------- the stop from the address -------
+
+// A person can close the card, so each stop opens only once.
+let focusedItemId: string | null = null
+watch(
+  [() => props.focusItemId, mapInstance, () => context.items],
+  ([itemId, map, items]) => {
+    if (!itemId || !map || itemId === focusedItemId) return
+    const item = items.find((candidate) => candidate.id === itemId)
+    const { lat, lng } = item?.location ?? {}
+    if (!item || lat === undefined || lng === undefined) return
+    focusedItemId = itemId
+    showItemCard(item, dayMap.value.get(item.day_id) ?? null)
+    void flyToSight({ lat, lng })
+  },
+)
+
 // ------- pin-drop mode -------
 
 function handlePinDropClick(e: { lngLat: { lat: number; lng: number } }) {
@@ -647,6 +603,7 @@ watch(
       const prev = existing.get(dest.id)
       if (prev) {
         prev.setLngLat([dest.lng, dest.lat])
+        if (!prev.getElement().isConnected) prev.addTo(map)
         next.set(dest.id, prev)
         existing.delete(dest.id)
       } else {
@@ -889,8 +846,6 @@ watch(
     selectedCategory.value = 'all'
 
     if (!key) return
-    ensureTileRegion()
-    void tileManager.restoreCachedRegion(key)
     void pinStore.loadPins(key).catch(() => null)
   },
   { immediate: true },
@@ -975,10 +930,12 @@ usePoiLayer({
   >
     <MapCanvas
       :trip-key="tripKey"
+      :saved-map="savedMap"
       :fit-coordinates="fitCoordinates"
       :bottom-inset-px="bottomInsetPx"
       :covered-corner="coveredCorner"
       aria-label="Trip planning map"
+      @paper="emit('paper', $event)"
       @ready="handleMapReady"
     />
 
@@ -1019,17 +976,13 @@ usePoiLayer({
       </button>
     </div>
 
-    <OfflineBanner
-      :visible="!mapCore.isOnline || (usesArchive && !hasOfflineRegion)"
-      :has-offline-region="hasOfflineRegion"
-    />
-
     <div
       class="trip-map-surface__right-rail"
       :style="{ bottom: `${props.sheetHeightPx + 16}px` }"
       data-testid="trip-map-surface-right-rail"
     >
       <MapLayerControl
+        :save-label="saveLabel"
         :poi-enabled="poiEnabled"
         :heatmap-enabled="heatmapEnabled"
         :heatmap-mode="heatmapMode"
@@ -1044,6 +997,7 @@ usePoiLayer({
         :has-searched="pinStore.hasSearched"
         :last-search-state="pinStore.lastSearchState"
         :suspended="isCardOpen"
+        @open-save="emit('open-save')"
         @update:poi-enabled="poiEnabled = $event"
         @update:heatmap-enabled="heatmapEnabled = $event"
         @update:heatmap-mode="heatmapMode = $event"

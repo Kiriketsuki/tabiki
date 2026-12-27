@@ -1,7 +1,9 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
+import { changeTrip } from '@/domains/itinerary/services/change-trip'
 import { scaffoldDays } from '@/domains/itinerary/services/scaffoldDays'
+import { addDaysISO, daysBetweenISO } from '@/domains/itinerary/utils/date-iso'
 import { PinRepository } from '@/domains/map/repositories/PinRepository'
 import { DayRepository } from '@/domains/trip/repositories/DayRepository'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
@@ -109,6 +111,56 @@ describe('A pin keeps its day after an export and an import', () => {
     )
     const third = await importOnNewDevice(await exportTrip(second))
     expect(await pinDates(third)).toEqual({ ...expected, first: '2027-05-20' })
+  })
+
+  // The first pin is on day 1. The last column holds the dates of both pins.
+  it.each([
+    ['one day earlier', FIRST, '2027-05-09', '2027-05-10', -1],
+    ['one day later', FIRST, '2027-05-11', '2027-05-12', 1],
+    ['from December to January', '2027-12-31', '2028-01-01', '2028-01-02', 1],
+    ['from January to December', '2028-01-01', '2027-12-31', '2028-01-01', -1],
+  ])(
+    'after the whole trip moved, %s',
+    async (_name, oldStart, start, end, moveBy) => {
+      const trips = new TripRepository(db)
+      const moveTo = async (from: string, to: string, days: number) => {
+        const trip = await trips.findById(SLUG)
+        if (!trip) throw new Error('The trip is gone.')
+        const moved = { ...trip, start_date: from, end_date: to }
+        await changeTrip(db, moved, trip, days)
+      }
+      if (oldStart !== FIRST) {
+        const daysToOldStart = daysBetweenISO(FIRST, oldStart)
+        await moveTo(oldStart, addDaysISO(oldStart, 1), daysToOldStart)
+      }
+      await moveTo(start, end, moveBy)
+      const moved = { first: start, none: null, second: end }
+      expect(await pinDates(db)).toEqual(moved)
+
+      const second = await importOnNewDevice(await exportTrip(db))
+      expect(await pinDates(second)).toEqual(moved)
+      const third = await importOnNewDevice(await exportTrip(second))
+      expect(await pinDates(third)).toEqual(moved)
+    },
+  )
+
+  it.each([
+    ['the app made', false],
+    ['an import made', true],
+  ])('on a day that a new start adds to days that %s', async (_name, again) => {
+    const source = again ? await importOnNewDevice(await exportTrip(db)) : db
+    const trip = await new TripRepository(source).findById(SLUG)
+    if (!trip) throw new Error('The trip is gone.')
+    await changeTrip(source, { ...trip, start_date: '2027-05-09' }, trip)
+    await source.execute(
+      `UPDATE pins SET day_id = (SELECT id FROM days WHERE date = '2027-05-09')
+       WHERE id = 'none'`,
+    )
+    const onNewDay = { ...expected, none: '2027-05-09' }
+    expect(await pinDates(source)).toEqual(onNewDay)
+
+    const target = await importOnNewDevice(await exportTrip(source))
+    expect(await pinDates(target)).toEqual(onNewDay)
   })
 
   it('in a merge into the same trip', async () => {

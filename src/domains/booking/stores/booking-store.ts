@@ -1,3 +1,4 @@
+import { saveError } from '@/shared/db/storage-full'
 import { computed, hasInjectionContext, inject, ref } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import { defineStore } from 'pinia'
@@ -165,8 +166,7 @@ export function createBookingStore(
       await refreshContext()
       return created
     } catch (reason) {
-      error.value =
-        reason instanceof Error ? reason.message : 'Failed to create booking'
+      error.value = saveError(reason, 'Failed to create booking')
       throw reason
     } finally {
       loading.value = false
@@ -184,8 +184,7 @@ export function createBookingStore(
       await refreshContext()
       return updated
     } catch (reason) {
-      error.value =
-        reason instanceof Error ? reason.message : 'Failed to update booking'
+      error.value = saveError(reason, 'Failed to update booking')
       throw reason
     } finally {
       loading.value = false
@@ -199,8 +198,7 @@ export function createBookingStore(
       await resolveService().deleteBooking(bookingId)
       await refreshContext()
     } catch (reason) {
-      error.value =
-        reason instanceof Error ? reason.message : 'Failed to delete booking'
+      error.value = saveError(reason, 'Failed to delete booking')
       throw reason
     } finally {
       loading.value = false
@@ -217,10 +215,7 @@ export function createBookingStore(
       await resolveService().replaceLinkedItems(bookingId, itemIds)
       await refreshContext()
     } catch (reason) {
-      error.value =
-        reason instanceof Error
-          ? reason.message
-          : 'Failed to update linked items'
+      error.value = saveError(reason, 'Failed to update linked items')
       throw reason
     } finally {
       loading.value = false
@@ -253,8 +248,7 @@ export function createBookingStore(
       await resolveService().deleteAttachment(attachmentId)
       await refreshContext()
     } catch (reason) {
-      error.value =
-        reason instanceof Error ? reason.message : 'Failed to delete attachment'
+      error.value = saveError(reason, 'Failed to delete attachment')
       throw reason
     } finally {
       loading.value = false

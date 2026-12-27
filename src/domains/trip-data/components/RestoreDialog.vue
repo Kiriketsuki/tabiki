@@ -161,7 +161,7 @@ function toggle(line: ComparisonLine) {
 .restore-dialog__backdrop {
   position: absolute;
   inset: 0;
-  background: color-mix(in srgb, var(--color-ink) 45%, transparent);
+  background: var(--color-scrim);
 }
 
 .restore-dialog__panel {

@@ -2,6 +2,7 @@ import {
   isFollowedTripId,
   NO_CURRENCY,
 } from '@/domains/sharing/models/followed-trip'
+import { saveError } from '@/shared/db/storage-full'
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 import type {
@@ -183,7 +184,7 @@ export const useTripContextStore = defineStore('trip-context', () => {
       const result = await updateFn(updatedTrip)
       fullTrip.value = { ...fullTrip.value, trip: result }
     } catch (e: unknown) {
-      error.value = e instanceof Error ? e.message : 'Failed to update trip'
+      error.value = saveError(e, 'Failed to update trip')
       throw e
     }
   }

@@ -31,10 +31,19 @@ describe('DateRangeWarning', () => {
     expect(wrapper.find('[role="status"]').exists()).toBe(true)
   })
 
-  it('mentions that no data was changed', () => {
+  it('says that the stops stay', () => {
     const wrapper = mount(DateRangeWarning, {
       props: { outOfRangeDayCount: 2 },
     })
-    expect(wrapper.text()).toContain('No data was changed')
+    expect(wrapper.text()).toContain('Their stops stay in the trip')
+  })
+
+  it('names the dates that two days share', () => {
+    const wrapper = mount(DateRangeWarning, {
+      props: { outOfRangeDayCount: 0, doubleDates: ['2027-05-11'] },
+    })
+    expect(wrapper.text()).toBe(
+      'Two days have the date 2027-05-11. Move the stops of one day to the other day, then open the trip again.',
+    )
   })
 })

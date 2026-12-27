@@ -146,7 +146,11 @@ async function toggleBookingLink(booking: PersistedBooking): Promise<void> {
   } else {
     currentItemIds.add(props.item.id)
   }
-  await bookingStore.replaceLinkedItems(booking.id, [...currentItemIds])
+  try {
+    await bookingStore.replaceLinkedItems(booking.id, [...currentItemIds])
+  } catch {
+    crudError.value = bookingStore.error
+  }
 }
 
 function openEditor() {

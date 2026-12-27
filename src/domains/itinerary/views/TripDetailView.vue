@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { storageAdvice } from '@/shared/db/storage-full'
 import { prefersReducedMotion } from '@/shared/motion'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import {
@@ -31,6 +32,14 @@ import { clock, phoneTimeZone } from '@/shared/clock'
 import { logger } from '@/shared/logger'
 import { findToday } from '@/domains/today/time-zones'
 import {
+  changeTrip,
+  type TripHead,
+} from '@/domains/itinerary/services/change-trip'
+import {
+  findDoubleDates,
+  holdsText,
+} from '@/domains/itinerary/services/plan-days'
+import {
   findOutOfRangeDayNumbers,
   scaffoldDays,
 } from '@/domains/itinerary/services/scaffoldDays'
@@ -40,6 +49,7 @@ import { useRouteLayerStore } from '@/domains/route/stores/route-layer-store'
 import { usePinDropStore } from '@/domains/map/stores/use-pin-drop-store'
 import { usePinStore } from '@/domains/map/stores/use-pin-store'
 import type { MapCorner } from '@/domains/map/stores/use-map-core'
+import TripMapSave from '@/domains/map/components/TripMapSave.vue'
 import TripMapSurface from '@/domains/map/components/TripMapSurface.vue'
 import UnscheduledChip from '../components/UnscheduledChip.vue'
 import SheetPlanTab from '../components/SheetPlanTab.vue'
@@ -169,11 +179,11 @@ async function runScaffoldRepair(message: string): Promise<void> {
 
     mergeScaffoldedDayNumbers(scaffoldResult.createdDayNumbers)
 
-    if (scaffoldResult.createdDayNumbers.length > 0) {
+    if (scaffoldResult.changed) {
       await refreshTripContext()
     }
   } catch (error) {
-    scaffoldError.value = message
+    scaffoldError.value = storageAdvice(error) ?? message
     logger.error('[trip-detail] day scaffold failed', error)
   }
 }
@@ -319,6 +329,8 @@ watch(bannerRef, (banner, _previous, onCleanup) => {
   onCleanup(() => observer.disconnect())
 })
 
+const offline = ref<InstanceType<typeof TripMapSave> | null>(null)
+const paper = ref(false)
 const mapSurfaceRef = ref<{ closeCards?: () => void } | null>(null)
 const isMapCardOpen = ref(false)
 let sheetBeforeCard: { bucket: SheetDetent; heightPx: number } | null = null
@@ -352,6 +364,25 @@ const setSheetBucket = (next: SheetDetent) => {
   keepChosenSheetHeight()
   sheetRestingPx.value = sheetHeightForBucket(next, viewportHeight())
 }
+
+const todayId = computed<string | null>(() => {
+  const { days, items, destinations } = context
+  const trip = { days, items, destinations }
+  return findToday(trip, clock.now(), phoneTimeZone())?.id ?? null
+})
+
+const openDayId = computed(() =>
+  route.query.day === 'today' ? todayId.value : null,
+)
+
+const focusItemId = computed(() =>
+  typeof route.query.stop === 'string' ? route.query.stop : null,
+)
+
+// A day that opens by itself must not stay out of sight.
+watch(openDayId, (dayId) => {
+  if (dayId && sheetBucket.value === 'peek') setSheetBucket('half')
+})
 
 // The day filter sits between the sheet and the chip for unscheduled places.
 const DAY_FILTER_SPACE_PX = 72
@@ -427,11 +458,7 @@ const tripRangeLabel = computed(() => {
   return `${start} → ${end}`
 })
 
-const todayId = computed<string | null>(() => {
-  const { days, items, destinations } = context
-  const trip = { days, items, destinations }
-  return findToday(trip, clock.now(), phoneTimeZone())?.id ?? null
-})
+const doubleDates = computed(() => findDoubleDates(context.days))
 
 const outOfRangeDayNumbers = computed(() =>
   findOutOfRangeDayNumbers(
@@ -605,7 +632,7 @@ const reportAddDayError = (
   logLabel: string,
   err?: unknown,
 ): AddDayResult => {
-  addDayError.value = message
+  addDayError.value = storageAdvice(err) ?? message
   logger.error(logLabel, err ?? new Error(message))
   return 'error'
 }
@@ -739,6 +766,7 @@ const handlePinDropDestination = async (coords: {
           sort_order: 0,
         } satisfies PersistedDestination)
       } catch (error) {
+        storageAdvice(error)
         logger.error('[pin-drop] destination seed failed', error)
       }
     }
@@ -752,7 +780,8 @@ const handlePinDropDestination = async (coords: {
       scrollPlanToUnscheduled()
     }
   } catch (err) {
-    pinDropError.value = 'Could not save that place. Please try again.'
+    pinDropError.value =
+      storageAdvice(err) ?? 'Could not save that place. Please try again.'
     logger.error('[pin-drop] user pin create failed', err)
   } finally {
     savingPinDrop.value = false
@@ -780,7 +809,8 @@ const handleAssignUnscheduledPin = async (payload: {
     markFirstTripComplete()
     await refreshTripContext()
   } catch (error) {
-    assignPinError.value = 'Could not assign that place. Please try again.'
+    assignPinError.value =
+      storageAdvice(error) ?? 'Could not assign that place. Please try again.'
     logger.error('[unscheduled-pin] promotion failed', error)
   } finally {
     assigningPinId.value = null
@@ -791,16 +821,23 @@ const handleAssignUnscheduledPin = async (payload: {
 
 const showEditModal = ref(false)
 
-const editInitialValues = computed(() => ({
-  name: context.trip?.name ?? '',
-  start_date: context.trip?.start_date ?? '',
-  end_date: context.trip?.end_date ?? '',
-}))
+/** The values from the start of the form. The save compares them. */
+const editInitialValues = ref<TripHead | null>(null)
+
+/** Something on the days that a move of the trip can take along or leave. */
+const hasPlan = computed(
+  () =>
+    context.items.length > 0 ||
+    context.pins.some((pin) => pin.day_id !== null) ||
+    context.days.some(holdsText),
+)
 
 const editError = ref<string | null>(null)
 
 const openEditModal = () => {
   if (context.trip && !context.readOnly) {
+    const { name, start_date, end_date } = context.trip
+    editInitialValues.value = { name, start_date, end_date }
     editError.value = null
     showEditModal.value = true
   }
@@ -811,24 +848,34 @@ const closeEditModal = () => {
   editError.value = null
 }
 
-const handleEditSubmit = async (payload: {
+const handleEditSubmit = async ({
+  move_by: moveBy,
+  ...payload
+}: {
   name: string
   start_date: string
   end_date: string
+  move_by?: number
 }) => {
   if (!db) {
     editError.value = 'Storage is unavailable. Please reload and try again.'
     return
   }
-  const repo = new TripRepository(db)
+  const readFrom = editInitialValues.value
+  if (!readFrom) {
+    editError.value = 'Tabiki could not save the trip. Open the form again.'
+    return
+  }
   editError.value = null
   scaffoldError.value = null
   try {
-    await context.patchTrip(payload, (entity) => repo.update(entity))
+    await context.patchTrip(payload, async (entity) => {
+      const changed = await changeTrip(db, entity, readFrom, moveBy)
+      mergeScaffoldedDayNumbers(changed.createdDayNumbers)
+      return changed.trip
+    })
     showEditModal.value = false
-    await runScaffoldRepair(
-      'Trip saved, but the missing days could not be created. Reload to try again.',
-    )
+    await refreshTripContext()
   } catch (e) {
     editError.value =
       context.error ??
@@ -843,18 +890,25 @@ const handleEditSubmit = async (payload: {
   <div ref="rootEl" class="trip-detail">
     <!-- Full-viewport map -->
     <TripMapSurface
-      v-if="context.isLoaded && context.trip"
+      v-if="
+        context.isLoaded &&
+        context.trip &&
+        (!context.fullTrip || offline?.map !== undefined)
+      "
       ref="mapSurfaceRef"
       class="trip-detail__map"
       :trip-id="context.trip.id"
-      :trip-name="context.trip.name"
+      :saved-map="offline?.map"
+      :save-label="offline?.label"
       :destinations="context.destinations"
-      :trip-end-date="context.trip.end_date"
       :sheet-height-px="sheetHeightPx"
       :covered-corner="bannerCorner"
       :guided-drop-enabled="guidedDropEnabled"
       :show-first-run-overlay="showFirstRunOverlay"
+      :focus-item-id="focusItemId"
       :pin-drop-active="pinDrop.active"
+      @open-save="offline?.open()"
+      @paper="paper = $event"
       @pin-drop-destination="handlePinDropDestination"
       @cancel-pin-drop="pinDrop.deactivate()"
       @card-open-change="handleCardOpenChange"
@@ -917,28 +971,34 @@ const handleEditSubmit = async (payload: {
     </div>
 
     <!-- Parchment banner (top-left overlay) -->
-    <header
-      v-if="context.trip"
-      ref="bannerRef"
-      class="trip-detail__banner"
-      :class="{ 'trip-detail__banner--tappable': !context.readOnly }"
-      :aria-label="
-        context.readOnly ? undefined : `Trip ${tripTitle} — tap to edit`
-      "
-      :tabindex="context.readOnly ? undefined : 0"
-      :role="context.readOnly ? undefined : 'button'"
-      @click="openEditModal"
-      @keydown.enter="openEditModal"
-      @keydown.space.prevent="openEditModal"
-    >
-      <p class="trip-detail__banner-eyebrow">
-        {{ context.readOnly ? 'Shared with you' : 'Field journal' }}
-      </p>
-      <h1 class="trip-detail__banner-title">{{ tripTitle }}</h1>
-      <p v-if="tripRangeLabel" class="trip-detail__banner-range mono">
-        {{ tripRangeLabel }}
-      </p>
-    </header>
+    <div v-if="context.trip" ref="bannerRef" class="trip-detail__banner">
+      <header
+        :class="{ 'trip-detail__banner--tappable': !context.readOnly }"
+        :aria-label="
+          context.readOnly ? undefined : `Trip ${tripTitle} — tap to edit`
+        "
+        :tabindex="context.readOnly ? undefined : 0"
+        :role="context.readOnly ? undefined : 'button'"
+        @click="openEditModal"
+        @keydown.enter="openEditModal"
+        @keydown.space.prevent="openEditModal"
+      >
+        <p class="trip-detail__banner-eyebrow">
+          {{ context.readOnly ? 'Shared with you' : 'Field journal' }}
+        </p>
+        <h1 class="trip-detail__banner-title">{{ tripTitle }}</h1>
+        <p v-if="tripRangeLabel" class="trip-detail__banner-range mono">
+          {{ tripRangeLabel }}
+        </p>
+      </header>
+      <TripMapSave
+        v-if="context.fullTrip"
+        :key="context.trip.id"
+        ref="offline"
+        :trip="context.fullTrip"
+        :paper="paper"
+      />
+    </div>
 
     <div
       v-if="unscheduledPins.length > 0 && !isMapCardOpen"
@@ -1036,8 +1096,10 @@ const handleEditSubmit = async (payload: {
           :days="context.days"
           :items-by-day-id="context.itemsByDayId"
           :today-id="todayId"
+          :open-day-id="openDayId"
           :trip-title="tripTitle"
           :out-of-range-day-count="outOfRangeDayNumbers.length"
+          :double-dates="doubleDates"
           :unscheduled-pins="unscheduledPins"
           :assigning-pin-id="assigningPinId"
           :highlighted-day-numbers="scaffoldedDayNumbers"
@@ -1076,8 +1138,9 @@ const handleEditSubmit = async (payload: {
     <NewTripModal
       :open="showEditModal"
       mode="edit"
-      :initial-values="editInitialValues"
+      :initial-values="editInitialValues ?? undefined"
       :error-message="editError"
+      :has-plan="hasPlan"
       @close="closeEditModal"
       @submit="handleEditSubmit"
     />
@@ -1177,6 +1240,9 @@ const handleEditSubmit = async (payload: {
   padding: 10px 14px 12px;
   box-shadow: var(--shadow-sm);
   font-family: var(--font-body);
+  transition:
+    box-shadow var(--motion-feedback) var(--ease-standard),
+    border-color var(--motion-feedback) var(--ease-standard);
 }
 
 /* The open map tools need the full width of a phone. */
@@ -1188,12 +1254,9 @@ const handleEditSubmit = async (payload: {
 
 .trip-detail__banner--tappable {
   cursor: pointer;
-  transition:
-    box-shadow var(--motion-feedback) var(--ease-standard),
-    border-color var(--motion-feedback) var(--ease-standard);
 }
 
-.trip-detail__banner--tappable:hover {
+.trip-detail__banner:has(.trip-detail__banner--tappable:hover) {
   border-color: var(--color-accent-primary);
   box-shadow: var(--shadow-md);
 }

@@ -31,10 +31,20 @@ export interface SavedMap {
   readonly savedAt: string
 }
 
-const storageKey = (trip: string) => 'tabiki:saved-map:' + trip
+const MAP_PREFIX = 'tabiki:saved-map:'
+const storageKey = (trip: string) => MAP_PREFIX + trip
 const prefix = (trip: string) => 'tabiki-map-' + encodeURIComponent(trip) + ':'
 const localKey = (key: string) => new URL('/__map/' + key, location.origin).href
 const positive = (value: number) => Number.isSafeInteger(value) && value > 0
+
+/** Reads only the list of the saved tiles. `restoreMap` also checks the tiles. */
+export function savedMapOf(trip: string): SavedMap | null {
+  try {
+    return current(trip)
+  } catch {
+    return null
+  }
+}
 
 function current(trip: string): SavedMap | null {
   const data = localStorage.getItem(storageKey(trip))
@@ -112,11 +122,14 @@ async function complete(
   return caches.has(map.cache)
 }
 
-export async function restoreMap(trip: string) {
+export async function restoreMap(
+  trip: string,
+  check: 'headers' | 'bodies' = 'headers',
+) {
   try {
     const map = current(trip)
     return map &&
-      (await complete(map, 'headers')) &&
+      (await complete(map, check)) &&
       current(trip)?.cache === map.cache
       ? map
       : null
@@ -199,4 +212,25 @@ export async function saveMap(
     await caches.delete(name).catch(() => false)
     throw error
   }
+}
+
+// List only published maps. Other caches can belong to an unfinished save.
+export async function savedMaps(): Promise<SavedMap[]> {
+  const names = new Set(await caches.keys())
+  const maps: SavedMap[] = []
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i)
+    if (!key?.startsWith(MAP_PREFIX)) continue
+    const map = current(key.slice(MAP_PREFIX.length))
+    if (map && names.has(map.cache)) maps.push(map)
+  }
+  return maps.sort((a, b) => b.storageBytes - a.storageBytes)
+}
+
+export async function removeMap(map: SavedMap) {
+  if (current(map.trip)?.cache !== map.cache) return false
+  await caches.delete(map.cache)
+  if (current(map.trip)?.cache !== map.cache) return false
+  localStorage.removeItem(storageKey(map.trip))
+  return true
 }

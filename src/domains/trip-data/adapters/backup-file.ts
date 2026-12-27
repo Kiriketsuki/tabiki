@@ -1,3 +1,4 @@
+import { isStorageFull } from '@/shared/db/storage-full'
 import { downloadZip } from './zip-adapter'
 
 const key = 'tabiki.lastBackup'
@@ -30,6 +31,7 @@ export async function saveBackup(bytes: Uint8Array) {
       shared = true
     }
   } catch (error) {
+    if (isStorageFull(error)) throw error
     if (error instanceof DOMException && error.name === 'AbortError')
       return 'cancelled'
   }

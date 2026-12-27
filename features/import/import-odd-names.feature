@@ -25,8 +25,15 @@ Feature: Import a trip with unusual stop names
     And I import the previewed trip
     Then the trip "portugal-sample" opens
 
-  Scenario: A trip that fails the check on import
+  Scenario: A new trip where two days have the same date
     Given a zip of the sample trip where two days have the same date
     When I upload the zip on the import page
+    Then the preview warns "Two days have the date 2027-05-10"
+    When I import the previewed trip
+    Then the trip "portugal-sample" opens
+
+  Scenario: A trip that fails the check on import
+    Given a zip of the sample trip where day 2 belongs to the trip "other-trip"
+    When I upload the zip on the import page
     And I import the previewed trip
-    Then the page shows the reason "Duplicate date: 2027-05-10"
+    Then the page shows the reason 'Day references trip "other-trip"'

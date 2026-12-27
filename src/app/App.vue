@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { RouterView, useRoute } from 'vue-router'
+import FullPhoneDialog from './components/FullPhoneDialog.vue'
 import AppShell from './layouts/AppShell.vue'
 import InstallPrompt from '@/shared/ui/InstallPrompt.vue'
 import DatabaseFailedNotice from '@/shared/ui/DatabaseFailedNotice.vue'
@@ -12,9 +13,10 @@ const route = useRoute()
   <RouterView v-if="route.meta.bare" />
   <AppShell v-else>
     <template #notice>
-      <OfflineBanner />
+      <OfflineBanner v-if="$route.name !== 'trip-detail'" />
       <DatabaseFailedNotice />
     </template>
     <template #prompt><InstallPrompt /></template>
   </AppShell>
+  <FullPhoneDialog />
 </template>
