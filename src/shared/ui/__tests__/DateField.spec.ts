@@ -40,6 +40,12 @@ describe('DateField', () => {
     expect(wrapper.find('[data-testid="date-field-panel"]').exists()).toBe(true)
   })
 
+  it('keeps the keyboard of a phone away, because it covers the calendar', () => {
+    const input = mountField().find('[data-testid="date-field-input"]')
+
+    expect(input.attributes('inputmode')).toBe('none')
+  })
+
   it('emits ISO value and Date on Enter with a valid typed date', async () => {
     const wrapper = mountField()
     const input = wrapper.find('[data-testid="date-field-input"]')

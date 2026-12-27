@@ -217,6 +217,7 @@ function nextMonth(): void {
         data-testid="date-field-surface"
         @click="openCalendar"
       >
+        <!-- A phone keyboard would cover the calendar. A real keyboard still works. -->
         <input
           ref="inputRef"
           v-model="inputValue"
@@ -225,7 +226,7 @@ function nextMonth(): void {
           :placeholder="props.placeholder"
           :disabled="props.disabled"
           :required="props.required"
-          inputmode="text"
+          inputmode="none"
           autocomplete="off"
           spellcheck="false"
           data-testid="date-field-input"
