@@ -25,7 +25,7 @@ export abstract class BaseRepository<T> {
 
   /**
    * @remarks `db.getDatabase()` is reserved for {@link MigrationRunner} only.
-   * Domain repositories must use `db.execute()` / `db.executeBatch()` exclusively.
+   * Use execute() for queries, transaction() for related reads and executeBatch() for saves.
    * Direct handle access bypasses parameterized-query safety — never call it here.
    */
   constructor(protected readonly db: ISqliteAdapter) {}
