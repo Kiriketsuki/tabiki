@@ -104,7 +104,7 @@ const openPasted = () => open(secretFromPaste(pasted.value))
   gap: var(--space-5);
   min-height: 100dvh;
   padding: calc(var(--space-6) + env(safe-area-inset-top)) var(--space-6)
-    calc(var(--space-6) + env(safe-area-inset-bottom));
+    calc(var(--space-6) + var(--safe-bottom));
   text-align: center;
   color: var(--color-ink);
 }
