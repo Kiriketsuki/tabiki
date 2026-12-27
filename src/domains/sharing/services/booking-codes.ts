@@ -7,7 +7,7 @@ const MIN_CODE_LENGTH = 4
 // A code of this length is still rare when the search ignores spaces and dashes.
 const MIN_LOOSE_LENGTH = 6
 
-const PATTERN_CHARACTERS = /[\\^$.*+?()[\]{}|/-]/g
+const PATTERN_CHARACTERS = /[\\^$.*+?()[\]{}|/]/g
 const NOT_LETTER_OR_DIGIT = /[^\p{L}\p{N}]/gu
 
 /** One field can hold two codes, or a word and a code. */
@@ -17,12 +17,19 @@ function codesOf({ confirmation_code }: PersistedBooking): string[] {
   return [whole, ...parts].filter((code) => code.length >= MIN_CODE_LENGTH)
 }
 
-/** People write "ABC123" also as "abc 123" or "ABC-123". */
-function patternOf(code: string): string {
+/**
+ * Finds the code as the booking holds it, and then in other forms. People write
+ * "ABC123" also as "abc 123" or "ABC-123".
+ */
+function patternsOf(code: string): string[] {
+  const exact = code
+    .split(/\s+/)
+    .map((part) => part.replace(PATTERN_CHARACTERS, '\\$&'))
+    .join('\\s+')
   const characters = [...code.replace(NOT_LETTER_OR_DIGIT, '')]
   return characters.length >= MIN_LOOSE_LENGTH
-    ? characters.join('[^\\p{L}\\p{N}]{0,2}')
-    : code.replace(PATTERN_CHARACTERS, '\\$&')
+    ? [exact, characters.join('[^\\p{L}\\p{N}]{0,3}')]
+    : [exact]
 }
 
 /** Returns a function that takes each code of these bookings out of a text. */
@@ -34,7 +41,7 @@ export function createCodeFilter(
   // The longest code goes first, because it can hold a shorter one.
   const patterns = codes
     .sort((a, b) => b.length - a.length)
-    .map(patternOf)
+    .flatMap(patternsOf)
     .join('|')
   const search = new RegExp(patterns, 'giu')
   return (text) => text.replace(search, CODE_PLACEHOLDER)

@@ -208,16 +208,20 @@ function createFilter(source: FullTrip, switches: ShareSwitches): CodeFilter {
   }
   const bookings = source.bookings ?? []
   const text = createCodeFilter(bookings)
-  const names = new Map(
-    [
-      source.trip.slug,
-      ...[source.items, bookings, source.pins ?? []].flatMap(
-        (rows: readonly { readonly id: string }[]) => rows.map(({ id }) => id),
-      ),
-    ]
-      .filter((id) => text(id) !== id)
-      .map((id, index) => [id, `code-not-shared-${index + 1}`]),
-  )
+  const ids = [
+    source.trip.slug,
+    ...[source.items, bookings, source.pins ?? []].flatMap(
+      (rows: readonly { readonly id: string }[]) => rows.map(({ id }) => id),
+    ),
+  ]
+  const taken = new Set(ids)
+  const hidden = [...new Set(ids.filter((id) => text(id) !== id))]
+  // Each id of the trip can block one name at most, so this list is long enough.
+  const free = Array.from(
+    { length: hidden.length + taken.size },
+    (_, index) => `code-not-shared-${index + 1}`,
+  ).filter((name) => !taken.has(name))
+  const names = new Map(hidden.map((id, index) => [id, free[index]]))
   return { text, id: (value) => names.get(value) ?? value }
 }
 
@@ -358,6 +362,13 @@ export function buildSharedCopy(
   const pins = (source.pins ?? []).map((pin) =>
     sharePin(pin, slug, dates, rules),
   )
+  // A link can stay behind after its stop is gone. Its id can then hold a code.
+  const stops = new Set(
+    source.items.filter((item) => dates.has(item.day_id)).map(({ id }) => id),
+  )
+  const links = (source.booking_links ?? []).filter((link) =>
+    stops.has(link.item_id),
+  )
   const budget = switches.costs ? shareBudget(source, rules) : undefined
 
   const trip: Trip = {
@@ -375,7 +386,7 @@ export function buildSharedCopy(
         pick<Destination>(destination, DESTINATION_FIELDS, codes),
       ),
     bookings: (source.bookings ?? []).map((booking) =>
-      shareBooking(booking, source.booking_links ?? [], rules),
+      shareBooking(booking, links, rules),
     ),
     ...(pins.length > 0
       ? { map: { pins, tile_regions: [], poi_cache: {} } }
