@@ -197,10 +197,11 @@ function buildTripSeed(name: string, slug: string): SeedData {
 }
 
 function bookingCard(world: TrKipWorld, name: string) {
+  // The name is the heading of the page. The ticket does not say it again.
   return world.page
+    .locator('.booking-page')
+    .filter({ has: world.page.getByRole('heading', { level: 1, name }) })
     .locator('[data-booking-id]')
-    .filter({ hasText: name })
-    .first()
 }
 
 function normalizeType(value: string): string {
@@ -423,6 +424,10 @@ When(
 When(
   'I link the current booking to item {string}',
   async function (this: TrKipWorld, itemName: string) {
+    const others = this.page.locator('.booking-stops details')
+    if ((await others.getAttribute('open')) === null) {
+      await others.locator('summary').click()
+    }
     const row = this.page
       .locator('[data-stop-row]')
       .filter({

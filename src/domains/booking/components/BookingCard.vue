@@ -2,8 +2,10 @@
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import BookingCode from './BookingCode.vue'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { PaperTag, PaperTicket } from '@/shared/ui/paper'
-import { computed } from 'vue'
+import { PaperButton, PaperTag, PaperTicket } from '@/shared/ui/paper'
+import { computed, onUnmounted, ref } from 'vue'
+import { logger } from '@/shared/logger'
+import { ticketWords } from '@/domains/booking/services/ticket-words'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
 import type { BudgetSummary } from '@/domains/budget/models/persisted'
 import {
@@ -25,31 +27,6 @@ const emit = defineEmits<{
   select: [booking: PersistedBooking]
 }>()
 
-function formatShortDate(value: string): string {
-  const parts = value.match(/^(\d{4})-(\d{2})-(\d{2})/)
-  if (!parts) return value
-
-  const [, year, month, day] = parts
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(Date.UTC(Number(year), Number(month) - 1, Number(day))))
-}
-
-function detailText(details: Record<string, unknown>, key: string): string {
-  const value = details[key]
-  return typeof value === 'string' ? value : ''
-}
-
-function detailNumber(
-  details: Record<string, unknown>,
-  key: string,
-): number | null {
-  const value = details[key]
-  return typeof value === 'number' ? value : null
-}
-
 const typeIcon = {
   flight: 'flight',
   hotel: 'stay',
@@ -63,72 +40,24 @@ const statusIcon = {
   cancelled: 'close',
 }
 
-const dateRangeLabel = computed(() => {
-  const start = props.booking.date_start
-  const end = props.booking.date_end
+const words = computed(() => ticketWords(props.booking))
 
-  if (!start && !end) return ''
-  if (start && end) {
-    const formattedStart = formatShortDate(start)
-    const formattedEnd = formatShortDate(end)
-    return formattedStart === formattedEnd
-      ? formattedStart
-      : `${formattedStart} - ${formattedEnd}`
+const COPIED_MS = 2000
+const copied = ref<boolean | null>(null)
+let timer: ReturnType<typeof setTimeout> | undefined
+onUnmounted(() => clearTimeout(timer))
+
+async function copy(code: string): Promise<void> {
+  clearTimeout(timer)
+  try {
+    await navigator.clipboard.writeText(code)
+    copied.value = true
+    timer = setTimeout(() => (copied.value = null), COPIED_MS)
+  } catch (error) {
+    logger.error('[booking] the code was not copied', error)
+    copied.value = false
   }
-
-  return formatShortDate(start ?? end ?? '')
-})
-
-const summary = computed(() => {
-  const details = props.booking.details as unknown as Record<string, unknown>
-  switch (props.booking.type) {
-    case 'flight':
-      return [
-        detailText(details, 'airline'),
-        detailText(details, 'flight_number'),
-      ]
-        .filter(Boolean)
-        .join(' ')
-    case 'hotel':
-      return detailText(details, 'property_name')
-    case 'activity':
-      return detailText(details, 'venue')
-    case 'restaurant':
-      return detailText(details, 'restaurant_name')
-    case 'generic':
-    default:
-      return props.booking.provider ?? ''
-  }
-})
-
-const detailBadges = computed(() => {
-  const details = props.booking.details as unknown as Record<string, unknown>
-
-  switch (props.booking.type) {
-    case 'activity': {
-      const ticketCount = detailNumber(details, 'ticket_count')
-      const timeSlot = detailText(details, 'time_slot')
-      return [
-        ticketCount != null
-          ? countText(ticketCount, 'ticket', 'tickets')
-          : null,
-        timeSlot ? `Entry at ${timeSlot}` : null,
-      ].filter((value): value is string => Boolean(value))
-    }
-    case 'restaurant': {
-      const partySize = detailNumber(details, 'party_size')
-      return [
-        partySize != null ? countText(partySize, 'person', 'people') : null,
-      ].filter((value): value is string => Boolean(value))
-    }
-    case 'hotel':
-      return [detailText(details, 'room_type') || null].filter(
-        (value): value is string => Boolean(value),
-      )
-    default:
-      return []
-  }
-})
+}
 </script>
 
 <template>
@@ -140,38 +69,52 @@ const detailBadges = computed(() => {
     <PaperTicket :code="booking.confirmation_code">
       <small>
         <FieldIcon :name="typeIcon[booking.type]" />
-        {{ bookingTypeText(booking.type) }}
+        {{
+          [bookingTypeText(booking.type), words.company]
+            .filter(Boolean)
+            .join(' · ')
+        }}
       </small>
       <PaperTag stamp>
         <FieldIcon :name="statusIcon[booking.status]" />
         {{ bookingStatusText(booking.status) }}
       </PaperTag>
-      <h2>{{ booking.name }}</h2>
-      <p v-if="summary">{{ summary }}</p>
-      <p v-if="dateRangeLabel || detailBadges.length > 0">
-        {{ [dateRangeLabel, ...detailBadges].filter(Boolean).join(' · ') }}
-      </p>
+      <p v-if="words.main" class="booking-main">{{ words.main }}</p>
+      <dl v-if="words.times.length > 0" class="booking-times">
+        <template v-for="[label, value] in words.times" :key="label">
+          <dt>{{ label }}</dt>
+          <dd>{{ value }}</dd>
+        </template>
+      </dl>
       <template v-if="!booking.confirmation_code && readOnly">
         <small>Booking code</small>
         <BookingCode :booking="booking" />
       </template>
+      <template #copy="{ code }">
+        <PaperButton
+          :aria-label="`Copy the code ${code}`"
+          @click.stop="copy(code ?? '')"
+        >
+          {{ copied ? 'Copied' : 'Copy' }}
+        </PaperButton>
+      </template>
+      <template #feedback>
+        <small role="status">
+          {{
+            copied === false
+              ? 'Copy failed. Hold the code to select it.'
+              : copied
+                ? 'Code copied.'
+                : ''
+          }}
+        </small>
+      </template>
     </PaperTicket>
 
-    <dl
-      v-if="booking.provider || booking.date_start || booking.date_end"
-      class="booking-facts"
-    >
-      <div v-if="booking.provider">
+    <dl v-if="words.otherCompany" class="booking-facts">
+      <div>
         <dt>Company</dt>
-        <dd>{{ booking.provider }}</dd>
-      </div>
-      <div v-if="booking.date_start">
-        <dt>Start</dt>
-        <dd>{{ booking.date_start }}</dd>
-      </div>
-      <div v-if="booking.date_end">
-        <dt>End</dt>
-        <dd>{{ booking.date_end }}</dd>
+        <dd>{{ words.otherCompany }}</dd>
       </div>
     </dl>
 
@@ -196,11 +139,24 @@ const detailBadges = computed(() => {
   gap: var(--paper-gap);
 }
 
-h2 {
+.booking-main {
   font: var(--paper-title);
-  /* The page colour of a heading does not show on a ticket at night. */
-  color: inherit;
   overflow-wrap: anywhere;
+}
+
+.booking-times {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--paper-unit) var(--paper-gap);
+  align-items: baseline;
+}
+
+.booking-times dt {
+  font: var(--paper-small);
+}
+
+.booking-times dd {
+  font-weight: 700;
 }
 
 .booking-counts {

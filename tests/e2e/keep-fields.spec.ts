@@ -161,7 +161,12 @@ test('link and unlink one stop', async ({ page }) => {
   await checkChange(
     page,
     async () => {
-      await page.getByRole('button', { name: 'Add', exact: true }).first().tap()
+      await page.getByText('Other stops').tap()
+      await page
+        .locator('.booking-stops')
+        .getByRole('button', { name: 'Add', exact: true })
+        .first()
+        .tap()
       await expect(links).toHaveCount(2)
     },
     (db) => {

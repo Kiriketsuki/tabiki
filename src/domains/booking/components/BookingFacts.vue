@@ -6,17 +6,10 @@ const props = defineProps<{ booking: PersistedBooking }>()
 
 // The planner sees these in the form. A viewer has no form.
 const LABELS: Readonly<Record<string, string>> = {
-  flight_number: 'Flight',
-  departure_time: 'Departure',
   departure_terminal: 'Departure terminal',
-  arrival_time: 'Arrival',
   arrival_terminal: 'Arrival terminal',
   seat: 'Seat',
   address: 'Address',
-  check_in_time: 'Check-in from',
-  check_out_time: 'Check-out until',
-  time_slot: 'Time',
-  reservation_time: 'Time',
   special_instructions: 'Good to know',
 }
 
@@ -31,10 +24,7 @@ const facts = computed(() => {
     ...Object.entries(custom),
     ['Notes', props.booking.notes] as const,
   ].flatMap(([label, value]) =>
-    typeof value === 'string' && value !== ''
-      ? // A trip file writes a time as 2027-05-09T23:50.
-        [{ label, value: value.replace(/^(\d{4}-\d{2}-\d{2})T/, '$1 ') }]
-      : [],
+    typeof value === 'string' && value !== '' ? [{ label, value }] : [],
   )
 })
 </script>

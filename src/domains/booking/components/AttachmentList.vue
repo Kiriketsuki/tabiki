@@ -123,7 +123,7 @@ async function open(attachment: PersistedBookingAttachment) {
         >
           {{ action(attachment) }}
         </PaperButton>
-        <PaperButton kind="quiet" @click="emit('delete', attachment.id)">
+        <PaperButton @click="emit('delete', attachment.id)">
           <FieldIcon name="delete" /> Delete
         </PaperButton>
       </div>

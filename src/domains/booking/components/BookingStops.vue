@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { PaperButton } from '@/shared/ui/paper'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
@@ -12,6 +13,9 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ toggle: [item: PersistedItem] }>()
+
+// The other stops are a task for home. They start open only with no stop yet.
+const otherOpen = ref(props.linkedItems.length === 0)
 
 function dayLabel(item: PersistedItem): string {
   const day = props.days.find((candidate) => candidate.id === item.day_id)
@@ -37,11 +41,7 @@ function dayLabel(item: PersistedItem): string {
           <p>{{ item.name }}</p>
           <small>{{ dayLabel(item) }} · {{ item.type }}</small>
         </div>
-        <PaperButton
-          v-if="!readOnly"
-          kind="quiet"
-          @click="emit('toggle', item)"
-        >
+        <PaperButton v-if="!readOnly" @click="emit('toggle', item)">
           Remove
         </PaperButton>
       </div>
@@ -50,8 +50,12 @@ function dayLabel(item: PersistedItem): string {
       </p>
     </div>
 
-    <template v-if="!readOnly">
-      <h3>Other stops</h3>
+    <details
+      v-if="!readOnly"
+      :open="otherOpen"
+      @toggle="otherOpen = ($event.target as HTMLDetailsElement).open"
+    >
+      <summary>Other stops</summary>
       <div v-for="day in days" :key="day.id">
         <p class="stop-day">
           Day {{ day.day_number
@@ -69,15 +73,12 @@ function dayLabel(item: PersistedItem): string {
             <p>{{ item.name }}</p>
             <small>{{ item.time_start ?? 'All day' }}</small>
           </div>
-          <PaperButton
-            :kind="linkedItemIds.includes(item.id) ? 'quiet' : undefined"
-            @click="emit('toggle', item)"
-          >
+          <PaperButton @click="emit('toggle', item)">
             {{ linkedItemIds.includes(item.id) ? 'Added' : 'Add' }}
           </PaperButton>
         </div>
       </div>
-    </template>
+    </details>
   </section>
 </template>
 
@@ -89,8 +90,14 @@ function dayLabel(item: PersistedItem): string {
   padding-block-start: var(--paper-gap);
 }
 
+summary {
+  min-block-size: var(--paper-hit);
+  align-content: center;
+  cursor: pointer;
+}
+
 h2,
-h3,
+summary,
 .stop-day {
   font: var(--paper-text);
   font-weight: 700;
