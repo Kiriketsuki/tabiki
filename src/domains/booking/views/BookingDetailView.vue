@@ -363,6 +363,10 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
   padding-block-end: var(--paper-section);
 }
 
+.booking-page > fieldset {
+  margin-block-start: var(--paper-section);
+}
+
 .booking-back a {
   justify-content: flex-start;
   padding-inline: 0;
