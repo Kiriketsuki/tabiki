@@ -19,6 +19,7 @@ import { useThemeStore } from '@/shared/theme/useThemeStore'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
 import AmbientContour from '@/shared/ui/AmbientContour.vue'
 import DashedDivider from '@/shared/ui/DashedDivider.vue'
+import { appCopy } from '@/app/app-copy'
 import TestDaySetting from '@/domains/today/components/TestDaySetting.vue'
 import CurrencyPicker from '@/domains/budget/components/CurrencyPicker.vue'
 import type { ThemeChoice } from '@/shared/theme/useThemeStore'
@@ -176,6 +177,13 @@ async function wipeDatabase(): Promise<void> {
   }
 }
 
+const APP_COPY_TEXT = {
+  none: 'This browser cannot keep Tabiki for use without a signal. A private window is one possible reason.',
+  saving:
+    'Tabiki saves itself on this device. Keep it open and stay online for a moment.',
+  saved: 'Tabiki works without a signal on this device.',
+} as const
+
 const themeOptions: { value: ThemeChoice; label: string }[] = [
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
@@ -306,6 +314,11 @@ const guidedPlanningOptions = [
         />
       </label>
       <p class="settings__hint">New trips start in this currency.</p>
+    </section>
+
+    <section class="settings__section">
+      <h2 class="settings__section-title">Without a signal</h2>
+      <p>{{ APP_COPY_TEXT[appCopy] }}</p>
     </section>
 
     <section class="settings__section">
