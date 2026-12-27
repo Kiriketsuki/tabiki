@@ -157,7 +157,7 @@
 
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { ref, watch } from 'vue'
+import { ref, watch, onUnmounted } from 'vue'
 import { useFormBuilder } from '../composables/use-form-builder'
 import FormWizardTrip from './FormWizardTrip.vue'
 import FormWizardDays from './FormWizardDays.vue'
@@ -265,6 +265,10 @@ watch(
   },
   { deep: true },
 )
+
+onUnmounted(() => {
+  if (debounceTimer !== null) clearTimeout(debounceTimer)
+})
 </script>
 
 <style scoped>

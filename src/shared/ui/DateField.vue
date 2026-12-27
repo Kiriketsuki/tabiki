@@ -9,7 +9,7 @@ import {
   parse,
   startOfMonth,
 } from 'date-fns'
-import { nextTick, ref, watch } from 'vue'
+import { nextTick, onUnmounted, ref, watch } from 'vue'
 import MonthGrid from './dateField/MonthGrid.vue'
 import { parseDate } from './dateField/parseDate'
 
@@ -72,6 +72,8 @@ function showInvalidHint(): void {
     hintTimer.value = null
   }, 2000)
 }
+
+onUnmounted(clearHintTimer)
 
 function setCalendarMonth(date: Date): void {
   calendarMonth.value = startOfMonth(date)
