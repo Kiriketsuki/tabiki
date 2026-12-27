@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref } from 'vue'
 import { useThemeStore } from '@/shared/theme/useThemeStore'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
@@ -62,6 +63,7 @@ const guidedPlanningOptions = [
           }"
           @click="theme.setTheme(option.value)"
         >
+          <FieldIcon :name="option.value === 'dark' ? 'rest' : option.value" />
           {{ option.label }}
         </button>
       </div>
@@ -83,7 +85,7 @@ const guidedPlanningOptions = [
           }"
           @click="prefs.setTripCardStyle(option.value)"
         >
-          {{ option.label }}
+          <FieldIcon :name="option.value" /> {{ option.label }}
         </button>
       </div>
     </section>
@@ -105,6 +107,7 @@ const guidedPlanningOptions = [
           }"
           @click="prefs.setGuidedPlanningEnabled(option.value)"
         >
+          <FieldIcon :name="option.value ? 'check' : 'close'" />
           {{ option.label }}
         </button>
       </div>
@@ -205,9 +208,9 @@ const guidedPlanningOptions = [
   border-radius: var(--radius-stamp);
   cursor: pointer;
   transition:
-    background 150ms ease,
-    color 150ms ease;
-  min-height: 36px;
+    background var(--motion-feedback) var(--ease-standard),
+    color var(--motion-feedback) var(--ease-standard);
+  min-height: var(--tap-target);
 }
 
 .settings__segment:hover {

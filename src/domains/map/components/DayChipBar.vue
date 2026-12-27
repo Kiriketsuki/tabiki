@@ -30,7 +30,7 @@ function dayChipStyle(
       }
     : {
         backgroundColor: soft,
-        color: '#e2e8f0',
+        color: 'var(--color-ink)',
         borderColor: `${solid}55`,
       }
 }
@@ -38,7 +38,7 @@ function dayChipStyle(
 
 <template>
   <div
-    class="flex flex-wrap gap-2 border p-3 shadow-[var(--shadow-md)]"
+    class="flex min-w-0 gap-2 overflow-x-auto border p-2 shadow-[var(--shadow-md)]"
     style="
       border-radius: var(--radius-card);
       border-color: var(--color-border);
@@ -49,7 +49,7 @@ function dayChipStyle(
   >
     <button
       type="button"
-      class="rounded-[var(--radius-pill)] border px-4 py-2 text-sm font-semibold transition-colors"
+      class="min-h-11 shrink-0 rounded-[var(--radius-pill)] border px-4 py-2 text-sm font-semibold transition-colors"
       :class="
         activeDayId === null
           ? 'bg-[color:var(--color-accent-primary)] text-[color:var(--color-surface)] border-[color:var(--color-accent-primary)]'
@@ -67,7 +67,7 @@ function dayChipStyle(
       v-for="day in days"
       :key="day.id"
       type="button"
-      class="rounded-[var(--radius-pill)] border px-4 py-2 text-sm font-semibold transition-colors"
+      class="min-h-11 shrink-0 rounded-[var(--radius-pill)] border px-4 py-2 text-sm font-semibold transition-colors"
       style="font-family: var(--font-body)"
       :style="dayChipStyle(day, activeDayId === day.id)"
       :aria-pressed="activeDayId === day.id"

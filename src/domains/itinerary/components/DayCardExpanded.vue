@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed } from 'vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
@@ -64,18 +65,18 @@ const sortedItems = computed(() => {
       </div>
       <div class="flex items-center gap-1">
         <button
-          class="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-surface text-accent-primary transition-colors hover:border-accent-primary hover:bg-surface"
+          class="flex h-11 w-11 items-center justify-center rounded-md border border-border bg-surface text-accent-primary transition-colors hover:border-accent-primary hover:bg-surface"
           aria-label="Add item"
           @click="emit('create-item', day.id)"
         >
-          +
+          <FieldIcon name="add" />
         </button>
         <button
-          class="flex h-8 w-8 items-center justify-center rounded-md text-ink-dim transition-colors hover:bg-surface hover:text-pencil"
+          class="flex h-11 w-11 items-center justify-center rounded-md text-ink-dim transition-colors hover:bg-surface hover:text-pencil"
           aria-label="Collapse day"
           @click="emit('toggle')"
         >
-          ▲
+          <FieldIcon name="up" />
         </button>
       </div>
     </div>
@@ -91,7 +92,7 @@ const sortedItems = computed(() => {
         />
       </template>
       <p v-else class="py-8 text-center text-sm text-ink-dim">
-        No items planned for this day
+        <FieldIcon name="empty" /> No items planned for this day
       </p>
     </div>
   </div>

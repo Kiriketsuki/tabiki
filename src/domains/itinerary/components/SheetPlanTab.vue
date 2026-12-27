@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, ref } from 'vue'
 import DayList from './DayList.vue'
 import { useDayExpansion } from '../composables/use-day-expansion'
@@ -221,15 +222,11 @@ const focusedDay = computed(() => {
           @click="scrubberExpanded = !scrubberExpanded"
         >
           <span class="mono">{{ windowLabel }}</span>
-          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-            <path
-              :d="scrubberExpanded ? 'M 2 6 L 5 3 L 8 6' : 'M 2 4 L 5 7 L 8 4'"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.4"
-              stroke-linecap="round"
-            />
-          </svg>
+          <FieldIcon
+            :name="scrubberExpanded ? 'up' : 'down'"
+            width="10"
+            height="10"
+          />
         </button>
       </div>
       <div v-if="scrubberExpanded" class="plan-tab__scrubber-panel">
@@ -287,9 +284,11 @@ const focusedDay = computed(() => {
       class="plan-tab__hour-empty"
       role="status"
     >
-      <p class="plan-tab__hour-empty-title">No days yet</p>
+      <p class="plan-tab__hour-empty-title">
+        <FieldIcon name="empty" /> No days yet
+      </p>
       <p class="plan-tab__hour-empty-hint">
-        Add a day to see the hour-by-hour view.
+        <FieldIcon name="add" /> Add a day to see the hour-by-hour view.
       </p>
       <button
         type="button"
@@ -297,7 +296,7 @@ const focusedDay = computed(() => {
         :disabled="isAddingDay"
         @click="emit('addDay')"
       >
-        + Add day
+        <FieldIcon name="add" /> Add day
       </button>
     </div>
 
@@ -355,7 +354,7 @@ const focusedDay = computed(() => {
   cursor: pointer;
   font-family: var(--font-mono);
   font-size: var(--text-sm);
-  min-height: 36px;
+  min-height: var(--tap-target);
 }
 
 .plan-tab__scrubber-panel {
@@ -378,7 +377,7 @@ const focusedDay = computed(() => {
   border-radius: var(--radius-stamp);
   cursor: pointer;
   text-transform: capitalize;
-  min-height: 28px;
+  min-height: var(--tap-target);
 }
 
 .plan-tab__zoom-btn--active {
@@ -419,7 +418,7 @@ const focusedDay = computed(() => {
 }
 
 .plan-tab__hour-empty-btn {
-  min-height: 36px;
+  min-height: var(--tap-target);
   padding: 8px 12px;
   border: 1px solid var(--color-accent-primary);
   border-radius: var(--radius-stamp);

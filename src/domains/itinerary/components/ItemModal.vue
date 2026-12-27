@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type {
@@ -246,7 +247,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
         <div class="px-5 pt-5 pb-3">
           <div class="flex items-start justify-between gap-3">
             <div>
-              <h2 class="text-lg font-semibold text-gray-900">
+              <h2 class="text-lg font-semibold text-gray-900!">
                 {{ item?.name }}
               </h2>
               <span
@@ -257,11 +258,11 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
               </span>
             </div>
             <button
-              class="flex h-7 w-7 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
+              class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-600 transition-colors"
               aria-label="Close"
               @click="tryClose"
             >
-              ✕
+              <FieldIcon name="close" />
             </button>
           </div>
         </div>
@@ -287,7 +288,10 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
           </div>
           <div class="flex gap-1">
             <span class="font-medium text-gray-700">Booked:</span>
-            <span>{{ item?.booked ? '✓ Yes' : '✗ No' }}</span>
+            <span
+              ><FieldIcon :name="item?.booked ? 'check' : 'close'" />
+              {{ item?.booked ? 'Yes' : 'No' }}</span
+            >
           </div>
           <div v-if="item?.category" class="flex gap-1">
             <span class="font-medium text-gray-700">Category:</span>
@@ -298,7 +302,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
         <div class="border-t border-gray-100 px-5 py-4 space-y-3">
           <div class="flex items-center justify-between gap-3">
             <div>
-              <h3 class="text-sm font-semibold text-gray-900">Bookings</h3>
+              <h3 class="text-sm font-semibold text-gray-900!">
+                <FieldIcon name="booking" /> Bookings
+              </h3>
               <p class="text-xs text-gray-500">
                 Link this item to one or more bookings.
               </p>
@@ -328,7 +334,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
             </div>
           </div>
 
-          <p v-else class="text-sm text-gray-500">No bookings linked yet.</p>
+          <p v-else class="text-sm text-gray-500">
+            <FieldIcon name="empty" /> No bookings linked yet.
+          </p>
 
           <div v-if="availableBookings.length > 0" class="space-y-2">
             <p
@@ -376,13 +384,13 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
               class="rounded-lg bg-red-50 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-100 transition-colors"
               @click="showDeleteConfirm = true"
             >
-              Delete
+              <FieldIcon name="delete" /> Delete
             </button>
             <button
               class="rounded-lg bg-indigo-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 transition-colors"
               @click="openEditor"
             >
-              Edit
+              <FieldIcon name="builder" /> Edit
             </button>
           </template>
           <template v-else>
@@ -392,13 +400,13 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
                 class="rounded-lg px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-100 transition-colors"
                 @click="showDeleteConfirm = false"
               >
-                Cancel
+                <FieldIcon name="close" /> Cancel
               </button>
               <button
                 class="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 transition-colors"
                 @click="confirmDelete"
               >
-                Confirm Delete
+                <FieldIcon name="check" /> Confirm Delete
               </button>
             </div>
           </template>
@@ -429,7 +437,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
             class="flex items-center gap-1 rounded-lg px-2 py-1 text-sm text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors"
             @click="tryClose"
           >
-            ← Back
+            <FieldIcon name="back" /> Back
           </button>
           <span class="text-sm font-medium text-gray-700">
             {{ item ? 'Edit Item' : 'New Item' }}
@@ -439,7 +447,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
             :disabled="!canSave"
             @click="handleSave"
           >
-            Save
+            <FieldIcon name="check" /> Save
           </button>
         </div>
 
@@ -454,7 +462,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
               class="rounded-lg px-3 py-1 text-sm font-medium text-gray-600 hover:bg-gray-100 transition-colors"
               @click="cancelDiscard"
             >
-              Cancel
+              <FieldIcon name="close" /> Cancel
             </button>
             <button
               class="rounded-lg bg-amber-600 px-3 py-1 text-sm font-medium text-white hover:bg-amber-700 transition-colors"
@@ -475,7 +483,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
             class="text-sm font-medium text-red-600 hover:text-red-800 transition-colors"
             @click="crudError = null"
           >
-            Dismiss
+            <FieldIcon name="close" /> Dismiss
           </button>
         </div>
 
@@ -570,10 +578,18 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
               >
               <input
                 v-model="formTimeEnd"
+                :aria-invalid="Boolean(formErrors['timeEnd'])"
+                :aria-describedby="
+                  formErrors['timeEnd'] ? 'item-time-end-error' : undefined
+                "
                 type="time"
                 class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 focus:border-indigo-400 focus:outline-none"
               />
-              <p v-if="formErrors['timeEnd']" class="mt-1 text-xs text-red-500">
+              <p
+                id="item-time-end-error"
+                aria-live="polite"
+                class="mt-1 min-h-[2lh] text-xs text-red-500"
+              >
                 {{ formErrors['timeEnd'] }}
               </p>
             </div>
@@ -694,8 +710,8 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
 .modal-fade-enter-active,
 .modal-fade-leave-active {
   transition:
-    opacity 200ms ease-out,
-    transform 200ms ease-out;
+    opacity var(--motion-panel) var(--ease-enter),
+    transform var(--motion-panel) var(--ease-enter);
 }
 
 .modal-fade-enter-from,

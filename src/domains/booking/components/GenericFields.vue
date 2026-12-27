@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed } from 'vue'
 import type { GenericDetails } from '@/domains/booking/models/booking-types'
 
@@ -60,7 +61,7 @@ function removePair(key: string): void {
         class="rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-600"
         @click="removePair(key)"
       >
-        Remove
+        <FieldIcon name="delete" /> Remove
       </button>
     </div>
 
@@ -69,7 +70,7 @@ function removePair(key: string): void {
       class="rounded-xl border border-dashed border-slate-300 px-4 py-2 text-sm text-slate-700"
       @click="addPair"
     >
-      Add Custom Field
+      <FieldIcon name="add" /> Add Custom Field
     </button>
   </div>
 </template>

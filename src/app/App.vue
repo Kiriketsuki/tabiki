@@ -5,7 +5,8 @@ import OfflineBanner from '@/shared/ui/OfflineBanner.vue'
 </script>
 
 <template>
-  <OfflineBanner />
-  <AppShell />
-  <InstallPrompt />
+  <AppShell>
+    <template #notice><OfflineBanner /></template>
+    <template #prompt><InstallPrompt /></template>
+  </AppShell>
 </template>

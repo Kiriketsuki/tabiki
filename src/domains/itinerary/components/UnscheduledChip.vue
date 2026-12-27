@@ -45,8 +45,8 @@ const label = computed(() => `${props.count} unscheduled`)
   cursor: pointer;
   box-shadow: var(--shadow-sm);
   transition:
-    transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    background-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    transform var(--motion-feedback) var(--ease-standard),
+    background-color var(--motion-feedback) var(--ease-standard);
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }

@@ -1,0 +1,37 @@
+[
+  {
+    "action": "compass hover",
+    "first": null,
+    "settled": 0,
+    "shift": 0.004247462591839403,
+    "fps": 135.97873787208232
+  },
+  {
+    "action": "press menu",
+    "first": null,
+    "settled": 0,
+    "shift": 0,
+    "fps": 181.48143544142158
+  },
+  {
+    "action": "keyboard focus",
+    "first": 2.455000013113022,
+    "settled": 2.455000013113022,
+    "shift": 0,
+    "fps": 181.38448541093877
+  },
+  {
+    "action": "pin to journal row",
+    "first": 1.2650000154972076,
+    "settled": 2.9000000059604645,
+    "shift": 0,
+    "fps": 183.72996659876776
+  },
+  {
+    "action": "loading trips",
+    "first": 16.44999998807907,
+    "settled": 200.9050000011921,
+    "shift": 0,
+    "fps": 180.81860304562935
+  }
+]

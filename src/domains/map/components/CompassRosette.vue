@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cameraDuration } from '@/shared/motion'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 type MapLike = {
@@ -69,7 +70,7 @@ onBeforeUnmount(() => detach(props.map))
 const resetNorth = () => {
   const m = props.map
   if (!m?.easeTo) return
-  m.easeTo({ bearing: 0, pitch: 0, duration: 300 })
+  m.easeTo({ bearing: 0, pitch: 0, duration: cameraDuration('orient') })
 }
 </script>
 
@@ -174,7 +175,7 @@ const resetNorth = () => {
   box-shadow: var(--shadow-sm);
   padding: 4px;
   cursor: pointer;
-  transition: background-color 140ms ease;
+  transition: background-color var(--motion-feedback) var(--ease-standard);
 }
 
 .compass-rosette:hover {
@@ -190,7 +191,7 @@ const resetNorth = () => {
   width: 100%;
   height: 100%;
   display: block;
-  transition: transform 120ms linear;
+  transition: transform var(--motion-feedback) var(--ease-linear);
   will-change: transform;
 }
 

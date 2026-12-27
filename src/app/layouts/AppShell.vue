@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { inject, ref } from 'vue'
 import { RouterView, RouterLink, useRoute, useRouter } from 'vue-router'
 import { useTabDirection } from '../composables/useTabDirection'
@@ -100,6 +101,8 @@ async function onModalSubmit(payload: {
 
 <template>
   <div class="app-shell">
+    <slot name="notice" />
+
     <main class="app-shell__content">
       <RouterView v-slot="{ Component }">
         <Transition :name="transitionName" mode="out-in">
@@ -108,29 +111,19 @@ async function onModalSubmit(payload: {
       </RouterView>
     </main>
 
+    <slot name="prompt" />
+
     <!-- Bottom tab bar: always visible, full-width, every viewport -->
     <nav class="tab-bar" aria-label="Main navigation">
       <div class="tab-bar__group">
         <RouterLink
           to="/"
-          class="tab-item"
+          class="tab-item icon-trigger"
           :class="{ 'tab-item--active': route.name === 'trips' }"
           aria-label="Trips"
         >
           <span class="tab-item__icon">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <circle cx="12" cy="12" r="10" />
-              <path d="m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36z" />
-            </svg>
+            <FieldIcon name="compass" />
           </span>
           <span class="tab-item__label">Trips</span>
         </RouterLink>
@@ -153,21 +146,7 @@ async function onModalSubmit(payload: {
           aria-label="Settings"
         >
           <span class="tab-item__icon">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path
-                d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
-              />
-              <circle cx="12" cy="12" r="3" />
-            </svg>
+            <FieldIcon name="settings" />
           </span>
           <span class="tab-item__label">Settings</span>
         </RouterLink>
@@ -190,8 +169,14 @@ async function onModalSubmit(payload: {
 .slide-right-enter-active,
 .slide-right-leave-active {
   transition:
-    transform 220ms cubic-bezier(0.4, 0, 0.2, 1),
-    opacity 220ms ease;
+    transform var(--motion-panel) var(--ease-standard),
+    opacity var(--motion-panel) var(--ease-standard);
+}
+
+.slide-left-leave-active,
+.slide-right-leave-active {
+  transition-duration: var(--motion-exit);
+  transition-timing-function: var(--ease-exit);
 }
 
 .slide-left-enter-from {
@@ -221,7 +206,7 @@ async function onModalSubmit(payload: {
   .slide-left-leave-active,
   .slide-right-enter-active,
   .slide-right-leave-active {
-    transition: opacity 150ms ease;
+    transition: opacity var(--motion-feedback) var(--ease-standard);
     transform: none !important;
   }
 }
@@ -235,6 +220,9 @@ async function onModalSubmit(payload: {
   color: var(--color-ink);
   font-family: var(--font-body);
   overflow: hidden;
+  /* The tab bar pads the bottom inset, so its paper reaches the screen edge. */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0
+    env(safe-area-inset-left);
 }
 
 .app-shell__content {
@@ -272,7 +260,7 @@ async function onModalSubmit(payload: {
   padding: 10px 4px;
   text-decoration: none;
   color: var(--color-ink-dim);
-  transition: color 150ms ease;
+  transition: color var(--motion-feedback) var(--ease-standard);
   min-height: 60px;
   -webkit-tap-highlight-color: transparent;
 }
@@ -308,29 +296,5 @@ async function onModalSubmit(payload: {
   align-items: center;
   justify-content: center;
   position: relative;
-}
-
-.tab-bar__fab {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, calc(-50% - 12px));
-  width: 56px;
-  height: 56px;
-  border-radius: var(--radius-full);
-  background: var(--color-accent-primary);
-  border: 3px solid var(--color-card);
-  box-shadow: var(--shadow-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-on-accent);
-  cursor: pointer;
-  z-index: 1;
-}
-
-.tab-bar__fab svg {
-  width: 22px;
-  height: 22px;
 }
 </style>

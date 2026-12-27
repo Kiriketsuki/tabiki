@@ -64,7 +64,7 @@ withDefaults(
   width: 40px;
   height: 40px;
   flex-shrink: 0;
-  animation: crosshair-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  animation: crosshair-pulse var(--motion-pulse) var(--ease-standard) infinite;
 }
 
 .map-first-run-overlay__crosshair-h,
@@ -130,7 +130,7 @@ withDefaults(
 /* Transition classes */
 .map-first-run-overlay--enter-active,
 .map-first-run-overlay--leave-active {
-  transition: opacity 250ms ease;
+  transition: opacity var(--motion-panel) var(--ease-standard);
 }
 
 .map-first-run-overlay--enter-from,

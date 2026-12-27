@@ -1,9 +1,14 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, inject } from 'vue'
 import { useRouter } from 'vue-router'
-import type { DayResolution } from '@/domains/trip-data/types/import-types'
+import type {
+  DayResolution,
+  ImportFileError,
+} from '@/domains/trip-data/types/import-types'
 import DynamicStepper from './DynamicStepper.vue'
 import InputStep from './InputStep.vue'
+import ImportErrors from './ImportErrors.vue'
 import PreviewTimeline from './PreviewTimeline.vue'
 import MergeView from './MergeView.vue'
 import { useImportFlow } from '../composables/use-import-flow'
@@ -30,13 +35,33 @@ const stepLabels = computed<string[]>(() =>
 
 const showBack = computed<boolean>(() => flow.step.value > 1)
 
+const importErrors = computed<ImportFileError[]>(() => {
+  if (flow.step.value === 1 || importStore.phase !== 'error') return []
+  const result = importStore.importResult
+  const reasons =
+    result?.status === 'error'
+      ? result.errors.map((e) => e.message)
+      : [importStore.error ?? 'Import failed']
+  return reasons.map((error) => ({ error }))
+})
+
+// Drops the last attempt, so that the next one can start. A running import stays.
+function resetImport(): void {
+  if (importStore.phase === 'validating' || importStore.phase === 'applying') {
+    return
+  }
+  importStore.reset()
+}
+
 function onInputSubmit(data: Map<string, string>): void {
+  resetImport()
   flow.setInputData(data)
   // processInput() is called inside setInputData; on success, step advances to 2
 }
 
 function goBack(): void {
   if (flow.step.value > 1) {
+    resetImport()
     flow.step.value = (flow.step.value - 1) as 1 | 2 | 3
   }
 }
@@ -46,6 +71,7 @@ async function onNext(): Promise<void> {
     if (!flow.inputData.value || !db || !findExistingTrip || !existsBySlug)
       return
 
+    resetImport()
     await importStore.startImport(
       flow.inputData.value,
       db,
@@ -93,10 +119,7 @@ async function onApplyMerge(
 </script>
 
 <template>
-  <div
-    class="import-flow mx-auto w-full"
-    style="max-width: 720px; padding: var(--space-8)"
-  >
+  <div class="import-flow mx-auto w-full py-4 sm:p-8" style="max-width: 720px">
     <!-- Stepper -->
     <DynamicStepper :steps="stepLabels" :active-step="flow.step.value - 1" />
 
@@ -108,6 +131,7 @@ async function onApplyMerge(
           v-if="flow.step.value === 1"
           :key="1"
           @submit="onInputSubmit"
+          @change="flow.clearErrors"
         />
 
         <!-- Step 2: Preview -->
@@ -128,13 +152,25 @@ async function onApplyMerge(
       </Transition>
     </div>
 
+    <ImportErrors
+      v-if="flow.step.value === 1 && flow.parseErrors.value.length > 0"
+      :errors="flow.parseErrors.value"
+    />
+
+    <ImportErrors
+      v-if="importErrors.length > 0"
+      :errors="importErrors"
+      title="Tabiki cannot import your trip."
+      advice="Try once more. If your files are wrong, correct them, press Back and add your trip again."
+    />
+
     <!-- Navigation buttons -->
     <div class="flex items-center justify-between mt-8">
       <!-- Back -->
       <button
         v-if="showBack"
         type="button"
-        class="transition-colors duration-200"
+        class="transition-colors duration-(--motion-panel)"
         style="
           padding: var(--space-2) var(--space-4);
           border-radius: var(--radius-stamp);
@@ -147,16 +183,16 @@ async function onApplyMerge(
         "
         @click="goBack"
       >
-        Back
+        <FieldIcon name="back" /> Back
       </button>
       <div v-else />
 
-      <!-- Step 2: Import — Step 1: Next — Step 3: MergeView has its own Apply button -->
+      <!-- Step 2: Import. InputStep has its own Next, and MergeView its own Apply. -->
       <button
         v-if="flow.step.value === 2"
         type="button"
         :disabled="!flow.canAdvance.value"
-        class="transition-colors duration-200"
+        class="transition-colors duration-(--motion-panel)"
         style="
           padding: var(--space-2) var(--space-6);
           border-radius: var(--radius-stamp);
@@ -173,31 +209,7 @@ async function onApplyMerge(
         }"
         @click="onNext"
       >
-        Import
-      </button>
-
-      <button
-        v-else-if="flow.step.value === 1"
-        type="button"
-        :disabled="!flow.canAdvance.value"
-        class="transition-colors duration-200"
-        style="
-          padding: var(--space-2) var(--space-6);
-          border-radius: var(--radius-stamp);
-          border: none;
-          font-family: var(--font-body);
-          font-size: var(--text-sm);
-          font-weight: 600;
-          background: var(--color-accent-primary);
-          color: white;
-        "
-        :style="{
-          opacity: flow.canAdvance.value ? '1' : '0.4',
-          cursor: flow.canAdvance.value ? 'pointer' : 'not-allowed',
-        }"
-        @click="onNext"
-      >
-        Next
+        <FieldIcon name="upload" /> Import
       </button>
 
       <div v-else />
@@ -209,8 +221,8 @@ async function onApplyMerge(
 .slide-enter-active,
 .slide-leave-active {
   transition:
-    opacity 0.2s ease,
-    transform 0.2s ease;
+    opacity var(--motion-panel) var(--ease-standard),
+    transform var(--motion-panel) var(--ease-standard);
 }
 .slide-enter-from {
   opacity: 0;

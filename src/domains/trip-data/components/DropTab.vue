@@ -1,6 +1,10 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref } from 'vue'
 import { adaptFolder } from '../adapters/folder-adapter'
+import { isTripEntry } from '../adapters/trip-entry'
+import ImportErrors from './ImportErrors.vue'
+import type { ImportFileError } from '../types/import-types'
 
 const emit = defineEmits<{
   data: [result: Map<string, string> | null]
@@ -9,6 +13,7 @@ const emit = defineEmits<{
 const isDragOver = ref(false)
 const droppedFileCount = ref<number | null>(null)
 const warningMessage = ref<string | null>(null)
+const readError = ref<ImportFileError | null>(null)
 
 function onDragOver(event: DragEvent) {
   event.preventDefault()
@@ -24,10 +29,22 @@ async function onDrop(event: DragEvent) {
   isDragOver.value = false
   warningMessage.value = null
   droppedFileCount.value = null
+  readError.value = null
 
   const items = event.dataTransfer?.items
   if (!items) return
 
+  try {
+    await readDrop(items)
+  } catch (e: unknown) {
+    readError.value = {
+      error: e instanceof Error ? e.message : 'The folder cannot be opened.',
+    }
+    emit('data', null)
+  }
+}
+
+async function readDrop(items: DataTransferItemList) {
   const filesMap = new Map<string, string>()
 
   for (let i = 0; i < items.length; i++) {
@@ -40,7 +57,7 @@ async function onDrop(event: DragEvent) {
       for (const [path, content] of dirMap) {
         filesMap.set(path, content)
       }
-    } else if (entry.isFile && isTrkipFile(entry.name)) {
+    } else if (entry.isFile && isTripEntry(entry.name)) {
       const content = await readFileEntry(entry as FileSystemFileEntry)
       filesMap.set(entry.name, content)
     }
@@ -52,13 +69,9 @@ async function onDrop(event: DragEvent) {
     return
   }
 
-  droppedFileCount.value = filesMap.size
   const result = adaptFolder(filesMap)
+  droppedFileCount.value = result.size
   emit('data', result)
-}
-
-function isTrkipFile(name: string): boolean {
-  return name.endsWith('.trkip') || name.endsWith('.trkip.md')
 }
 
 async function readDirectory(
@@ -79,7 +92,7 @@ async function readDirectory(
       for (const [path, content] of nested) {
         result.set(path, content)
       }
-    } else if (child.isFile && isTrkipFile(child.name)) {
+    } else if (child.isFile && isTripEntry(relativePath)) {
       const content = await readFileEntry(child as FileSystemFileEntry)
       result.set(relativePath, content)
     }
@@ -146,26 +159,16 @@ function readFileEntry(entry: FileSystemFileEntry): Promise<string> {
     @drop="onDrop"
   >
     <!-- Folder icon -->
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
+    <FieldIcon
+      name="folder"
       width="40"
       height="40"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.5"
-      stroke-linecap="round"
-      stroke-linejoin="round"
       :style="{
         color: isDragOver
           ? 'var(--color-accent-primary)'
           : 'var(--color-ink-dim)',
       }"
-    >
-      <path
-        d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"
-      />
-    </svg>
+    />
 
     <div class="flex flex-col items-center gap-1 text-center">
       <span
@@ -193,20 +196,12 @@ function readFileEntry(entry: FileSystemFileEntry): Promise<string> {
 
     <!-- Success state -->
     <div v-if="droppedFileCount !== null" class="flex items-center gap-2">
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
+      <FieldIcon
+        name="check"
         width="16"
         height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
         style="color: var(--color-accent-success)"
-      >
-        <polyline points="20 6 9 17 4 12" />
-      </svg>
+      />
       <span
         style="
           font-size: var(--text-sm);
@@ -230,5 +225,12 @@ function readFileEntry(entry: FileSystemFileEntry): Promise<string> {
     >
       {{ warningMessage }}
     </p>
+
+    <ImportErrors
+      v-if="readError"
+      class="mx-4"
+      :errors="[readError]"
+      advice="Correct the folder. Then drop the folder again."
+    />
   </div>
 </template>

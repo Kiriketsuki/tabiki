@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, ref, watch } from 'vue'
 import type { PersistedItem } from '../models/persisted'
 
@@ -112,16 +113,7 @@ const onNotes = (event: Event) => {
         aria-label="Expand item details"
         @click="emit('escalate', item.id)"
       >
-        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-          <path
-            d="M3 5 L7 9 L11 5"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.4"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
+        <FieldIcon name="down" width="14" height="14" />
       </button>
     </div>
 
@@ -229,8 +221,8 @@ const onNotes = (event: Event) => {
 }
 
 .inline-editor__chevron {
-  width: 32px;
-  height: 32px;
+  width: var(--tap-target);
+  height: var(--tap-target);
   border: 1px solid var(--color-rule);
   border-radius: 50%;
   background: var(--color-surface);
@@ -240,8 +232,8 @@ const onNotes = (event: Event) => {
   justify-content: center;
   cursor: pointer;
   transition:
-    color 120ms ease,
-    border-color 120ms ease;
+    color var(--motion-feedback) var(--ease-standard),
+    border-color var(--motion-feedback) var(--ease-standard);
 }
 
 .inline-editor__chevron:hover,
@@ -318,9 +310,9 @@ const onNotes = (event: Event) => {
   cursor: pointer;
   text-transform: capitalize;
   transition:
-    color 120ms ease,
-    border-color 120ms ease,
-    background 120ms ease;
+    color var(--motion-feedback) var(--ease-standard),
+    border-color var(--motion-feedback) var(--ease-standard),
+    background var(--motion-feedback) var(--ease-standard);
 }
 
 .inline-editor__chip:hover {

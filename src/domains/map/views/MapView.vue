@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, inject, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import TripMapSurface from '@/domains/map/components/TripMapSurface.vue'
@@ -70,7 +71,7 @@ onUnmounted(() => {
         class="text-xs font-semibold uppercase tracking-[0.24em]"
         style="color: var(--color-accent-primary)"
       >
-        Map
+        <FieldIcon name="map" /> Map
       </p>
       <h1
         class="text-2xl font-semibold"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed } from 'vue'
 
 const props = defineProps<{
@@ -20,7 +21,9 @@ const label = computed(() => {
     role="status"
     aria-live="polite"
   >
-    <span class="date-range-warning__icon" aria-hidden="true">⚠</span>
+    <span class="date-range-warning__icon" aria-hidden="true"
+      ><FieldIcon name="warning"
+    /></span>
     <span class="date-range-warning__text"
       >{{ label }} No data was changed.</span
     >

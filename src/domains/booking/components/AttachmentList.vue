@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { onUnmounted, ref, watch } from 'vue'
 import type { PersistedBookingAttachment } from '@/domains/booking/models/persisted'
 import { AttachmentService } from '@/domains/booking/services/AttachmentService'
@@ -71,6 +72,9 @@ function openAttachment(attachment: PersistedBookingAttachment): void {
           class="h-full w-full object-cover"
         />
         <span v-else class="text-xs font-semibold uppercase">
+          <FieldIcon
+            :name="attachment.kind === 'photo' ? 'cover' : 'attachment'"
+          />
           {{ attachment.kind }}
         </span>
       </div>
@@ -97,13 +101,13 @@ function openAttachment(attachment: PersistedBookingAttachment): void {
           class="rounded-lg border border-red-200 px-3 py-2 text-sm text-red-600"
           @click="emit('delete', attachment.id)"
         >
-          Delete
+          <FieldIcon name="delete" /> Delete
         </button>
       </div>
     </div>
 
     <p v-if="attachments.length === 0" class="text-sm text-slate-500">
-      No attachments yet.
+      <FieldIcon name="empty" /> No attachments yet.
     </p>
   </div>
 </template>

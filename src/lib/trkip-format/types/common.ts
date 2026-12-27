@@ -4,6 +4,7 @@ export interface ValidationIssue {
   readonly severity: 'error' | 'warning'
   readonly field?: string
   readonly file?: string
+  readonly line?: number
   readonly value?: unknown
 }
 

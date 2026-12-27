@@ -1,7 +1,11 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref } from 'vue'
 import { unzipSync } from 'fflate'
 import { adaptFiles } from '../adapters/file-adapter'
+import { isTripEntry } from '../adapters/trip-entry'
+import ImportErrors from './ImportErrors.vue'
+import type { ImportFileError } from '../types/import-types'
 
 const emit = defineEmits<{
   data: [result: Map<string, string> | null]
@@ -10,7 +14,7 @@ const emit = defineEmits<{
 const fileInputRef = ref<HTMLInputElement | null>(null)
 const selectedFileName = ref<string | null>(null)
 const selectedFileSize = ref<number | null>(null)
-const errorMessage = ref<string | null>(null)
+const readError = ref<ImportFileError | null>(null)
 
 function triggerFileInput() {
   fileInputRef.value?.click()
@@ -28,10 +32,6 @@ function getExtension(filename: string): string {
   return dot >= 0 ? filename.slice(dot) : ''
 }
 
-function isTrkipFile(name: string): boolean {
-  return name.endsWith('.trkip') || name.endsWith('.trkip.md')
-}
-
 async function onFileChange(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
@@ -39,35 +39,49 @@ async function onFileChange(event: Event) {
 
   selectedFileName.value = file.name
   selectedFileSize.value = file.size
-  errorMessage.value = null
+  readError.value = null
+  // An empty value lets the user choose the same file again after a correction.
+  input.value = ''
 
+  try {
+    emit('data', await readTripFiles(file))
+  } catch (e: unknown) {
+    readError.value = {
+      file: file.name,
+      error: e instanceof Error ? e.message : 'The file cannot be opened.',
+    }
+    emit('data', null)
+  }
+}
+
+async function readTripFiles(file: File): Promise<Map<string, string>> {
   const ext = getExtension(file.name)
 
   if (ext === '.trkip' || ext === '.trkip.md') {
     const content = await readAsText(file)
-    const result = adaptFiles([{ name: file.name, content }])
-    emit('data', result)
-    return
+    return adaptFiles([{ name: file.name, content }])
   }
 
   if (ext === '.zip') {
-    const buffer = await readAsArrayBuffer(file)
-    const uint8 = new Uint8Array(buffer)
-    const unzipped = unzipSync(uint8)
+    const unzipped = unzip(new Uint8Array(await readAsArrayBuffer(file)))
     const decoder = new TextDecoder('utf-8')
     const files = Object.entries(unzipped)
-      .filter(([name]) => isTrkipFile(name))
+      .filter(([name]) => isTripEntry(name))
       .map(([name, data]) => ({ name, content: decoder.decode(data) }))
-    const result = adaptFiles(files)
-    emit('data', result)
-    return
+    return adaptFiles(files)
   }
 
-  errorMessage.value = `Unsupported file type: ${ext || '(none)'}. Expected .trkip or .zip`
-  emit('data', null)
+  throw new Error(
+    `Unsupported file type: ${ext || '(none)'}. Expected .trkip or .zip`,
+  )
+}
 
-  // reset so same file can be re-selected after error
-  input.value = ''
+function unzip(bytes: Uint8Array): Record<string, Uint8Array> {
+  try {
+    return unzipSync(bytes)
+  } catch {
+    throw new Error('The zip file is damaged.')
+  }
 }
 
 function readAsText(file: File): Promise<string> {
@@ -105,39 +119,29 @@ function readAsArrayBuffer(file: File): Promise<ArrayBuffer> {
       type="button"
       class="flex min-h-[300px] w-full flex-col items-center justify-center gap-3 rounded-[var(--radius-paper)] border-2 border-dashed transition-colors"
       :class="
-        errorMessage
+        readError
           ? 'border-[var(--color-accent-danger)] bg-[var(--color-surface)]'
           : 'border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-accent-primary)]'
       "
       @click="triggerFileInput"
     >
       <!-- Upload icon -->
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
+      <FieldIcon
+        name="upload"
         width="40"
         height="40"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.5"
-        stroke-linecap="round"
-        stroke-linejoin="round"
         :style="{
-          color: errorMessage
+          color: readError
             ? 'var(--color-accent-danger)'
             : 'var(--color-ink-dim)',
         }"
-      >
-        <polyline points="16 16 12 12 8 16" />
-        <line x1="12" y1="12" x2="12" y2="21" />
-        <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3" />
-      </svg>
+      />
 
       <div class="flex flex-col items-center gap-1">
         <span
           class="font-medium"
           :style="{
-            color: errorMessage
+            color: readError
               ? 'var(--color-accent-danger)'
               : 'var(--color-ink)',
             fontFamily: 'var(--font-body)',
@@ -160,27 +164,19 @@ function readAsArrayBuffer(file: File): Promise<ArrayBuffer> {
 
     <!-- File info -->
     <div
-      v-if="selectedFileName && !errorMessage"
+      v-if="selectedFileName && !readError"
       class="flex items-center gap-2 rounded-[var(--radius-paper)] px-3 py-2"
       style="
         background: var(--color-surface);
         border: 1px solid var(--color-border);
       "
     >
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
+      <FieldIcon
+        name="check"
         width="16"
         height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
         style="color: var(--color-accent-success); flex-shrink: 0"
-      >
-        <polyline points="20 6 9 17 4 12" />
-      </svg>
+      />
       <span
         style="
           font-size: var(--text-sm);
@@ -203,16 +199,10 @@ function readAsArrayBuffer(file: File): Promise<ArrayBuffer> {
       </span>
     </div>
 
-    <!-- Error message -->
-    <p
-      v-if="errorMessage"
-      style="
-        font-size: var(--text-sm);
-        color: var(--color-accent-danger);
-        font-family: var(--font-body);
-      "
-    >
-      {{ errorMessage }}
-    </p>
+    <ImportErrors
+      v-if="readError"
+      :errors="[readError]"
+      advice="Choose a .trkip file, or make the zip file again. Then add your trip."
+    />
   </div>
 </template>

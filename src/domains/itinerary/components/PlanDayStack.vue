@@ -162,8 +162,8 @@ const handleSelect = (itemId: string) => {
   font-size: var(--text-sm);
   cursor: pointer;
   transition:
-    border-color 160ms ease,
-    color 160ms ease;
+    border-color var(--motion-feedback) var(--ease-standard),
+    color var(--motion-feedback) var(--ease-standard);
 }
 
 .plan-day-stack__add-day:hover {

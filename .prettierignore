@@ -28,3 +28,6 @@ src/**/*.js
 .ktemplate/
 hierarchy.json
 ktemplate.json
+
+# kiconmaker build output
+src/assets/icons/

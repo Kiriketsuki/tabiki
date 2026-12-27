@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref, onMounted, onUnmounted } from 'vue'
 
 const DISMISSED_KEY = 'trkip:install-prompt-dismissed'
@@ -71,30 +72,25 @@ onUnmounted(() => {
       aria-label="Dismiss install prompt"
       @click="dismiss"
     >
-      ×
+      <FieldIcon name="close" />
     </button>
   </div>
 </template>
 
 <style scoped>
 .install-prompt {
-  position: fixed;
-  bottom: 1rem;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 9999;
+  flex: none;
+  position: relative;
+  z-index: 10;
   display: flex;
   align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-4) var(--space-6);
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-paper);
-  box-shadow: var(--shadow-md);
+  border-top: 1px solid var(--color-border);
   font-family: var(--font-body);
   color: var(--color-ink);
-  max-width: 90vw;
-  white-space: nowrap;
 }
 
 .install-prompt__text {
@@ -102,6 +98,7 @@ onUnmounted(() => {
 }
 
 .install-prompt__install-btn {
+  min-height: var(--tap-target);
   padding: var(--space-2) var(--space-4);
   background: var(--color-accent-primary);
   color: var(--color-surface);
@@ -114,7 +111,8 @@ onUnmounted(() => {
 }
 
 .install-prompt__dismiss-btn {
-  padding: var(--space-1);
+  min-width: var(--tap-target);
+  min-height: var(--tap-target);
   background: transparent;
   border: none;
   color: var(--color-ink-dim);

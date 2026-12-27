@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onUnmounted } from 'vue'
 import { adaptPaste } from '../adapters/paste-adapter'
 
 const emit = defineEmits<{
@@ -25,6 +25,10 @@ function onInput(event: Event) {
     }
   }, 300)
 }
+
+onUnmounted(() => {
+  if (debounceTimer !== null) clearTimeout(debounceTimer)
+})
 </script>
 
 <template>
