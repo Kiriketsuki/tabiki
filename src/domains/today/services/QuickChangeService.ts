@@ -1,4 +1,5 @@
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
+import { PlanChangedError } from '../repositories/PlanSnapshotRepository'
 import type { PlanSnapshotRepository } from '../repositories/PlanSnapshotRepository'
 import { isSameStop } from '../same-stop'
 
@@ -39,7 +40,8 @@ export class QuickChangeService {
     if (changed.length + added.length === 0) {
       throw new RangeError('A quick change needs at least one stop.')
     }
-    const stops = byId(await this.plans.stopsOfTrip(tripId))
+    const current = await this.plans.stopsOfTrip(tripId)
+    const stops = byId(current)
     const pairs = changed.map((patch) => {
       const before = stops.get(patch.id)
       if (!before) {
@@ -50,6 +52,7 @@ export class QuickChangeService {
     const update = pairs.map(({ after }) => after)
 
     await this.plans.write({
+      expected: { tripId, stops: current },
       update,
       insert: added,
       saveSnapshot: {
@@ -73,18 +76,25 @@ export class QuickChangeService {
     const snapshot = await this.plans.find(tripId, 'undo')
     if (snapshot?.date !== date) return 'none'
 
-    const now = byId(await this.plans.stopsOfTrip(tripId))
+    const current = await this.plans.stopsOfTrip(tripId)
+    const now = byId(current)
     const { before, after } = snapshot
     if (!after.every((stop) => isSameStop(now.get(stop.id), stop))) {
       return 'changed'
     }
     const oldIds = byId(before.stops)
-    await this.plans.write({
-      update: before.stops,
-      deleteIds: after.map(({ id }) => id).filter((id) => !oldIds.has(id)),
-      dropSnapshots: { tripId, kinds: ['undo'] },
-    })
-    return 'undone'
+    try {
+      await this.plans.write({
+        expected: { tripId, stops: current },
+        update: before.stops,
+        deleteIds: after.map(({ id }) => id).filter((id) => !oldIds.has(id)),
+        dropSnapshots: { tripId, kinds: ['undo'] },
+      })
+      return 'undone'
+    } catch (error) {
+      if (error instanceof PlanChangedError) return 'changed'
+      throw error
+    }
   }
 }
 

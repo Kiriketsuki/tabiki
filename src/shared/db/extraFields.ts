@@ -1,6 +1,8 @@
 import { ExtraFieldsError } from './errors'
 
-const MAX_EXTRA_FIELDS_BYTES = 4096
+// The map of a trip and the details of a booking live here, so a normal trip can
+// need more than a few kilobytes. The limit only stops a file that is not a trip.
+export const MAX_EXTRA_FIELDS_BYTES = 1024 * 1024
 
 export function serializeExtraFields(
   entity: Record<string, unknown>,
@@ -23,7 +25,7 @@ export function serializeExtraFields(
   const byteLength = new TextEncoder().encode(json).byteLength
 
   if (byteLength > MAX_EXTRA_FIELDS_BYTES) {
-    throw new ExtraFieldsError(entityType, byteLength)
+    throw new ExtraFieldsError(entityType, byteLength, MAX_EXTRA_FIELDS_BYTES)
   }
 
   return json

@@ -2,7 +2,10 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { PlanSnapshotRepository } from '@/domains/today/repositories/PlanSnapshotRepository'
+import {
+  PlanChangedError,
+  PlanSnapshotRepository,
+} from '@/domains/today/repositories/PlanSnapshotRepository'
 import { QuickChangeService } from '@/domains/today/services/QuickChangeService'
 import type { QuickChange } from '@/domains/today/services/QuickChangeService'
 import { TestPlanService } from '@/domains/today/services/TestPlanService'
@@ -48,7 +51,7 @@ async function edit(id: string, change: Partial<PersistedItem>): Promise<void> {
 /** Closes the database and opens it again, as a restart of the app does. */
 async function restart(): Promise<void> {
   phone.sql.close()
-  phone = await device({ path, foreignKeys: true })
+  phone = await device({ path })
 }
 
 /** SQLite then refuses one write, after the writes before it already ran. */
@@ -72,7 +75,7 @@ async function addedStop(): Promise<PersistedItem> {
 beforeEach(async () => {
   folder = mkdtempSync(join(tmpdir(), 'tabiki-undo-'))
   path = join(folder, 'trip.db')
-  phone = await sampleDevice({ path, foreignKeys: true })
+  phone = await sampleDevice({ path })
 })
 
 afterEach(() => {
@@ -324,6 +327,47 @@ describe('the plan before a test day', () => {
     await start()
     await testPlan().putBack(TRIP)
     expect((await stop('other-stop')).name).toBe('Walk')
+  })
+})
+
+describe('an edit in another tab, right before the write', () => {
+  const NEW_NAME = 'Edited in another tab'
+
+  /** The other tab writes after this tab read the stops. */
+  class SlowTab extends PlanSnapshotRepository {
+    override async stopsOfTrip(tripId: string) {
+      const stops = await super.stopsOfTrip(tripId)
+      await edit('lunch-alfama', { name: NEW_NAME })
+      return stops
+    }
+  }
+  const slowTab = () => new SlowTab(phone.db)
+
+  it('stops a quick change', async () => {
+    await expect(
+      new QuickChangeService(slowTab()).save(tramLater),
+    ).rejects.toThrow(PlanChangedError)
+    expect((await stop('tram-ride')).time_start).toBe('11:00')
+    expect((await stop('lunch-alfama')).name).toBe(NEW_NAME)
+    expect(snapshots()).toEqual([])
+  })
+
+  it('stops an undo', async () => {
+    await changes().save(tramLater)
+    const undo = new QuickChangeService(slowTab()).undo(TRIP, DATE)
+    expect(await undo).toBe('changed')
+    expect((await stop('tram-ride')).time_start).toBe('11:30')
+    expect((await stop('lunch-alfama')).name).toBe(NEW_NAME)
+  })
+
+  it('stops the restore after a test', async () => {
+    await testPlan().start(TRIP, 'Day 4', DATE)
+    await changes().save(tramLater)
+    await expect(new TestPlanService(slowTab()).putBack(TRIP)).rejects.toThrow(
+      PlanChangedError,
+    )
+    expect((await stop('tram-ride')).time_start).toBe('11:30')
+    expect(await testPlan().saved(TRIP)).toBeDefined()
   })
 })
 

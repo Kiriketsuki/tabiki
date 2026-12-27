@@ -467,10 +467,29 @@ describe('ImportService.replaceTrip()', () => {
     expect(db.executeBatch).not.toHaveBeenCalled()
   })
 
-  it('executeBatch called with DELETE + INSERT statements, returns PersistedTrip', async () => {
+  it('updates the trip in place in one batch, returns PersistedTrip', async () => {
+    const existing: FullTrip = {
+      trip: {
+        id: 'japan-2026',
+        slug: 'japan-2026',
+        format_version: '1.0',
+        name: 'Old name',
+        start_date: '2026-04-01',
+        end_date: '2026-04-05',
+        home_currency: 'JPY',
+        status: 'active',
+        body: '',
+        created_at: '2026-01-01T00:00:00.000Z',
+        updated_at: '2026-01-01T00:00:00.000Z',
+      },
+      destinations: [],
+      days: [],
+      items: [],
+      tags: [],
+    }
     const db = makeMockAdapter()
-    const findExistingTrip = vi.fn().mockResolvedValue(null)
-    const existsBySlug = vi.fn().mockResolvedValue(false)
+    const findExistingTrip = vi.fn().mockResolvedValue(existing)
+    const existsBySlug = vi.fn().mockResolvedValue(true)
     const service = new ImportService(db, findExistingTrip, existsBySlug)
 
     const folder: TripFolder = {
@@ -497,13 +516,11 @@ describe('ImportService.replaceTrip()', () => {
     const [statements] = (db.executeBatch as ReturnType<typeof vi.fn>).mock
       .calls[0] as [Array<{ sql: string }>]
 
-    // First 10 statements must be DELETEs
-    const deletes = statements.slice(0, 10)
-    expect(deletes.every((s) => s.sql.startsWith('DELETE'))).toBe(true)
-
-    // Remaining must be INSERTs
-    const inserts = statements.slice(10)
-    expect(inserts.length).toBeGreaterThan(0)
-    expect(inserts.every((s) => s.sql.startsWith('INSERT'))).toBe(true)
+    // The delete of a trip would take its bookings, budget, pins and routes
+    const sqls = statements.map((s) => s.sql)
+    expect(sqls.some((sql) => sql.startsWith('UPDATE trips SET'))).toBe(true)
+    expect(sqls.some((sql) => sql.startsWith('DELETE FROM trips'))).toBe(false)
+    expect(result.status).toBe('active')
+    expect(result.created_at).toBe(existing.trip.created_at)
   })
 })

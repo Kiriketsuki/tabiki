@@ -7,7 +7,9 @@ import { itemToRow } from '@/domains/trip-data/mappers/row-fns'
 import type {
   ISqliteAdapter,
   SqliteAdapterRow,
+  SqliteReader,
 } from '@/shared/db/SqliteAdapter'
+import { areSameStops } from '../same-stop'
 
 /** `undo` is the last quick change. `test` is the plan before a test day. */
 export type SnapshotKind = 'undo' | 'test'
@@ -29,6 +31,11 @@ export interface SavedStops {
 }
 
 export interface PlanWrites {
+  /** The stops that the caller read. The write fails if the trip has others now. */
+  readonly expected?: {
+    readonly tripId: string
+    readonly stops: readonly PersistedItem[]
+  }
   readonly update?: readonly PersistedItem[]
   readonly insert?: readonly PersistedItem[]
   readonly deleteIds?: readonly string[]
@@ -40,6 +47,14 @@ export interface PlanWrites {
   readonly dropSnapshots?: {
     readonly tripId: string
     readonly kinds: readonly SnapshotKind[]
+  }
+}
+
+/** Another tab changed the stops, so nothing changed here. */
+export class PlanChangedError extends Error {
+  constructor(tripId: string) {
+    super(`The stops of trip ${tripId} changed. Read them again.`)
+    this.name = 'PlanChangedError'
   }
 }
 
@@ -56,12 +71,7 @@ export class PlanSnapshotRepository {
   }
 
   async stopsOfTrip(tripId: string): Promise<readonly PersistedItem[]> {
-    const rows = await this.db.execute(
-      `SELECT items.* FROM items JOIN days ON days.id = items.day_id
-       WHERE days.trip_id = ? ORDER BY days.day_number, items.sort_order`,
-      [tripId],
-    )
-    return rows.map(itemFromRow)
+    return readStops(this.db, tripId)
   }
 
   async linksOfTrip(
@@ -89,6 +99,7 @@ export class PlanSnapshotRepository {
 
   /** Runs all writes in one transaction. A failure leaves the trip as it was. */
   async write({
+    expected,
     update = [],
     insert = [],
     deleteIds = [],
@@ -97,7 +108,7 @@ export class PlanSnapshotRepository {
     saveSnapshot,
     dropSnapshots,
   }: PlanWrites): Promise<void> {
-    await this.db.executeBatch([
+    const statements = [
       ...deleteIds.map((id) => ({
         sql: 'DELETE FROM items WHERE id = ?',
         params: [id],
@@ -118,8 +129,27 @@ export class PlanSnapshotRepository {
         params: [dropSnapshots?.tripId, kind],
       })),
       ...(saveSnapshot ? [replaceSnapshot(saveSnapshot)] : []),
-    ])
+    ]
+    await this.db.executeBatch(statements, async (db) => {
+      if (!expected) return
+      const now = await readStops(db, expected.tripId)
+      if (!areSameStops(now, expected.stops)) {
+        throw new PlanChangedError(expected.tripId)
+      }
+    })
   }
+}
+
+async function readStops(
+  db: SqliteReader,
+  tripId: string,
+): Promise<readonly PersistedItem[]> {
+  const rows = await db.execute(
+    `SELECT items.* FROM items JOIN days ON days.id = items.day_id
+     WHERE days.trip_id = ? ORDER BY days.day_number, items.sort_order, items.id`,
+    [tripId],
+  )
+  return rows.map(itemFromRow)
 }
 
 /** The columns come from itemToRow, which returns fixed names only. */

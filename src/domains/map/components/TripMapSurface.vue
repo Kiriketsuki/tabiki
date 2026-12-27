@@ -40,6 +40,7 @@ import {
 import { haversineKm, formatDistanceM } from '@/domains/map/utils/geo'
 import type { HeatmapMode } from '@/domains/map/workers/heatmap.worker'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
+import { PERSON_MOVE } from '@/domains/map/utils/person-move'
 import MapCanvas from '@/domains/map/components/MapCanvas.vue'
 import DayChipBar from '@/domains/map/components/DayChipBar.vue'
 import MapLayerControl from '@/domains/map/components/MapLayerControl.vue'
@@ -91,6 +92,9 @@ const CATEGORY_LOOKUP: Record<string, readonly string[]> = {
   transit: ['transport'],
   stay: ['stay'],
 }
+
+// The day filter and its gap sit above the trip sheet and hide the map too.
+const DAY_FILTER_INSET_PX = 78
 
 const context = useTripContextStore()
 const mapCore = useMapCoreStore()
@@ -147,6 +151,10 @@ const fitCoordinates = computed<readonly [number, number][]>(() => {
   return coordinates
 })
 
+const bottomInsetPx = computed(
+  () =>
+    props.sheetHeightPx + (context.days.length > 0 ? DAY_FILTER_INSET_PX : 0),
+)
 const mappedStopCount = computed(() => fitCoordinates.value.length)
 const mapInstance = shallowRef<MapLibreMap | null>(null)
 const steppedZoom = createSteppedZoom()
@@ -498,12 +506,6 @@ onUnmounted(() => {
   destinationMarkers.value = new Map()
 })
 
-// M3: keep map padding in sync with the bottom sheet height so that
-// MapLibre's visual centre accounts for the sheet overlay at any detent.
-watch([mapInstance, () => props.sheetHeightPx], ([map, height]) => {
-  map?.setPadding({ bottom: height ?? 0 })
-})
-
 function getSearchBbox(): readonly [number, number, number, number] | null {
   const bounds = mapInstance.value?.getBounds()
   if (!bounds) return null
@@ -572,11 +574,14 @@ function handleSelectResult(pinId: string): void {
     pin.location.lat != null &&
     pin.location.lng != null
   ) {
-    mapInstance.value.flyTo({
-      center: [pin.location.lng, pin.location.lat],
-      zoom: Math.max(mapInstance.value.getZoom(), 15),
-      duration: cameraDuration('travel'),
-    })
+    mapInstance.value.flyTo(
+      {
+        center: [pin.location.lng, pin.location.lat],
+        zoom: Math.max(mapInstance.value.getZoom(), 15),
+        duration: cameraDuration('travel'),
+      },
+      PERSON_MOVE,
+    )
   }
 
   // Open PinBottomSheet
@@ -840,6 +845,7 @@ usePoiLayer({
     <MapCanvas
       :trip-key="tripKey"
       :fit-coordinates="fitCoordinates"
+      :bottom-inset-px="bottomInsetPx"
       aria-label="Trip planning map"
       @ready="handleMapReady"
     />

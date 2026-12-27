@@ -9,15 +9,12 @@ import { BackupService } from '@/domains/trip-data/services/backup-service'
 interface DeviceOptions {
   /** A file keeps the data, so that a test can close it and open it again. */
   readonly path?: string
-  readonly foreignKeys?: boolean
 }
 
-export async function device({
-  path = ':memory:',
-  foreignKeys = false,
-}: DeviceOptions = {}) {
+export async function device({ path = ':memory:' }: DeviceOptions = {}) {
+  // The same rule as in SqliteAdapter.init.
   const sql = new DatabaseSync(path, {
-    enableForeignKeyConstraints: foreignKeys,
+    enableForeignKeyConstraints: true,
   })
   const db: ISqliteAdapter = {
     async init() {},
@@ -29,9 +26,10 @@ export async function device({
         sql.prepare(query).all(...(params as SQLInputValue[])),
       )
     },
-    async executeBatch(statements) {
+    async executeBatch(statements, check) {
       sql.exec('BEGIN')
       try {
+        await check?.(this)
         for (const { sql: query, params } of statements)
           await this.execute(query, params)
         sql.exec('COMMIT')
@@ -62,7 +60,7 @@ export async function device({
   function records() {
     const tables = sql
       .prepare(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('_migrations', 'plan_snapshots')",
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB '_*' AND name != 'plan_snapshots'",
       )
       .all()
     return Object.fromEntries(

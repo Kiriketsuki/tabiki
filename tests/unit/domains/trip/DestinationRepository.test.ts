@@ -6,6 +6,7 @@ import type {
 import { makeMockAdapter } from '@test/helpers/makeMockAdapter'
 import { DestinationRepository } from '@/domains/trip/repositories/DestinationRepository'
 import type { PersistedDestination } from '@/domains/trip/models/persisted'
+import { MAX_EXTRA_FIELDS_BYTES } from '@/shared/db/extraFields'
 import { ExtraFieldsError } from '@/shared/db/errors'
 
 const sampleDest: PersistedDestination = {
@@ -67,7 +68,7 @@ describe('DestinationRepository', () => {
     })
 
     it('throws ExtraFieldsError on oversized extras', () => {
-      const dest = { ...sampleDest, huge: 'x'.repeat(5000) }
+      const dest = { ...sampleDest, huge: 'x'.repeat(MAX_EXTRA_FIELDS_BYTES) }
       expect(() => repo.toRow(dest)).toThrow(ExtraFieldsError)
     })
   })

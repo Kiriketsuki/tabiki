@@ -45,13 +45,13 @@ export class TestPlanService {
     const dayIds = await this.plans.dayIdsOfTrip(tripId)
     if (!stops.every((stop) => dayIds.has(stop.day_id))) return 'day-missing'
 
-    const now = new Map(
-      (await this.plans.stopsOfTrip(tripId)).map((stop) => [stop.id, stop]),
-    )
+    const current = await this.plans.stopsOfTrip(tripId)
+    const now = new Map(current.map((stop) => [stop.id, stop]))
     const savedIds = new Set(stops.map(({ id }) => id))
     const insert = stops.filter(({ id }) => !now.has(id))
     const insertedIds = new Set(insert.map(({ id }) => id))
     await this.plans.write({
+      expected: { tripId, stops: current },
       update: stops.filter(
         (stop) => now.has(stop.id) && !isSameStop(now.get(stop.id), stop),
       ),

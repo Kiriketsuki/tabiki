@@ -1,16 +1,20 @@
 <script setup lang="ts">
 import { cameraDuration } from '@/shared/motion'
+import { PERSON_MOVE } from '@/domains/map/utils/person-move'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 type MapLike = {
   getBearing: () => number
   on: (event: string, handler: () => void) => void
   off: (event: string, handler: () => void) => void
-  easeTo?: (options: {
-    bearing?: number
-    pitch?: number
-    duration?: number
-  }) => void
+  easeTo?: (
+    options: {
+      bearing?: number
+      pitch?: number
+      duration?: number
+    },
+    eventData?: object,
+  ) => void
 }
 
 const props = withDefaults(
@@ -70,7 +74,10 @@ onBeforeUnmount(() => detach(props.map))
 const resetNorth = () => {
   const m = props.map
   if (!m?.easeTo) return
-  m.easeTo({ bearing: 0, pitch: 0, duration: cameraDuration('orient') })
+  m.easeTo(
+    { bearing: 0, pitch: 0, duration: cameraDuration('orient') },
+    PERSON_MOVE,
+  )
 }
 </script>
 

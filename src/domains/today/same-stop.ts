@@ -8,6 +8,13 @@ export function isSameStop(
   return toText(a) === toText(b)
 }
 
+export function areSameStops(
+  a: readonly PersistedItem[],
+  b: readonly PersistedItem[],
+): boolean {
+  return toText(a) === toText(b)
+}
+
 export function isSamePlace(a: PersistedItem, b: PersistedItem): boolean {
   return toText(a.location) === toText(b.location)
 }

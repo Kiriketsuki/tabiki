@@ -13,12 +13,30 @@ import {
   computeMergePlan,
 } from '@/domains/trip-data/services/merge-service'
 
-async function exportSample(source: Awaited<ReturnType<typeof device>>) {
+type Device = Awaited<ReturnType<typeof device>>
+
+// Older versions of the app did not turn the rules of the database on.
+const AS_OLD_VERSION = 'PRAGMA foreign_keys = OFF;'
+
+async function exportFiles(source: Device) {
   const repo = new TripRepository(source.db)
   const exported = await new ExportService((id) =>
     repo.findWithEverything(id),
   ).exportTrip('portugal-sample')
-  const folder = parseFolder(new Map(exported.files)).data
+  return new Map(exported.files)
+}
+
+function importer(target: Device) {
+  const repo = new TripRepository(target.db)
+  return new ImportService(
+    target.db,
+    (id) => repo.findWithEverything(id),
+    async (id) => (await repo.findById(id)) !== null,
+  )
+}
+
+async function exportSample(source: Device) {
+  const folder = parseFolder(await exportFiles(source)).data
   if (!folder) throw new Error('Could not parse sample')
   return folder
 }
@@ -130,9 +148,11 @@ describe('All trips backup', () => {
     expect(await target.snapshot()).toEqual(before)
   })
 
-  it('omits links and routes after a stop disappears, without editing the device', async () => {
+  it('omits links and routes that an older version left, without editing the device', async () => {
     const source = await sampleDevice()
-    source.sql.exec("DELETE FROM items WHERE id='arrive-lisbon'")
+    source.sql.exec(
+      `${AS_OLD_VERSION} DELETE FROM items WHERE id='arrive-lisbon'`,
+    )
     const target = await device()
     await target.backup.restore(await source.backup.create(), () => false)
     const deletedStop = { item_id: 'arrive-lisbon' }
@@ -151,7 +171,7 @@ describe('All trips backup', () => {
   })
 
   it.each(['replace', 'merge', 'import'])(
-    'saves trips after a day ID changes during %s',
+    'saves the pins of the days after a %s',
     async (operation) => {
       const original = await sampleDevice()
       const folder = await exportSample(original)
@@ -173,20 +193,21 @@ describe('All trips backup', () => {
           ),
           source.db,
         )
+      } else if (operation === 'replace') {
+        await importer(source).replaceTrip('portugal-sample', folder)
       } else {
-        await new ImportService(
-          source.db,
-          () => Promise.resolve(null),
-          () => Promise.resolve(false),
-        ).replaceTrip('portugal-sample', folder)
+        await importer(source).importTrip(await exportFiles(original))
       }
       if (operation === 'import')
         for (const [name, file] of original.files) source.files.set(name, file)
       const target = await device()
       await target.backup.restore(await source.backup.create(), () => false)
       expect(target.records().days).toHaveLength(7)
-      expect(target.records().pins).toHaveLength(0)
-      expect(target.records().routes).toHaveLength(0)
+      const { days, pins, routes } = target.records()
+      const firstDay = days.find((day) => day.day_number === 1)
+      expect(pins.map((pin) => pin.day_id)).toEqual([firstDay?.id])
+      // A trip file holds no routes. The app computes them after an import.
+      expect(routes).toHaveLength(operation === 'import' ? 0 : 1)
     },
   )
 
@@ -194,7 +215,9 @@ describe('All trips backup', () => {
     const target = await sampleDevice()
     const before = await target.snapshot()
     const archive = await target.backup.create()
-    target.sql.exec("DELETE FROM bookings WHERE id='sample-flight-out'")
+    target.sql.exec(
+      `${AS_OLD_VERSION} DELETE FROM bookings WHERE id='sample-flight-out'`,
+    )
     expect(target.records().booking_attachments).toHaveLength(1)
     await target.backup.restore(archive, () => true)
     expect(await target.snapshot()).toEqual(before)
@@ -204,11 +227,7 @@ describe('All trips backup', () => {
     const original = await sampleDevice()
     original.sql.exec('DELETE FROM pins')
     const source = await device()
-    await new ImportService(
-      source.db,
-      () => Promise.resolve(null),
-      () => Promise.resolve(false),
-    ).replaceTrip('portugal-sample', await exportSample(original))
+    await importer(source).importTrip(await exportFiles(original))
     const skipped = vi.fn()
     const archive = await source.backup.create(skipped)
     expect(skipped).toHaveBeenCalledWith('ticket.pdf')
@@ -358,7 +377,7 @@ describe('All trips backup', () => {
   ])('leaves out only the invalid trip after %s', async (sql) => {
     const source = await sampleDevice()
     source.sql.exec("UPDATE trips SET name='Other trip' WHERE id='second'")
-    source.sql.exec(sql)
+    source.sql.exec(`${AS_OLD_VERSION} ${sql}`)
     const skippedTrip = vi.fn()
     const archive = await source.backup.create(undefined, skippedTrip)
     expect(skippedTrip).toHaveBeenCalledExactlyOnceWith('Portugal Sample')
