@@ -70,7 +70,7 @@ try {
   })
 
   await step('Start again in flight mode', async () => {
-    await stopApp(phone)
+    stopApp()
     adb('cmd', 'connectivity', 'airplane-mode', 'enable')
     page = await openApp(phone)
     await picture('3-flight-mode')

@@ -36,6 +36,11 @@ becomeRoot()
 const page = await bundlePage()
 let phone = await connect()
 
+function killApp(): Promise<void> {
+  stopApp()
+  return Promise.resolve()
+}
+
 /** The phone starts again at once. It writes nothing that waits in its memory. */
 async function cutThePower(): Promise<void> {
   const old = adb('cat', BOOT_ID).trim()
@@ -55,20 +60,20 @@ async function cutThePower(): Promise<void> {
 
 /** A new app makes its tables at the first start, and a kill can hit each step. */
 async function killFirstStarts(): Promise<void> {
-  await stopApp(phone)
+  stopApp()
   let half = 0
   for (let index = 0; index < FIRST_STARTS; index++) {
     adb('pm', 'clear', APP)
     startApp()
     await wait(Math.random() * FIRST_START_MS)
-    await stopApp(phone)
+    stopApp()
     if (answerOf('stat', '-c', '%s', DATABASE)) half++
     const tabiki = await openApp(phone)
     await expect(
       tabiki.getByRole('button', { name: 'New trip or import' }),
     ).toBeEnabled()
     await expect(tabiki.getByText('Your trips did not open')).toHaveCount(0)
-    await stopApp(phone)
+    stopApp()
   }
   console.log(
     `OK  Kill the first start: ${FIRST_STARTS} times, ` +
@@ -88,11 +93,11 @@ try {
       hasHalfSave: () => Number(answerOf('stat', '-c', '%s', HALF_SAVE)) > 0,
     },
     [
-      { name: 'Kill the app', times: 20, run: () => stopApp(phone) },
+      { name: 'Kill the app', times: 20, run: killApp },
       { name: 'Cut the power of the phone', times: 4, run: cutThePower },
     ],
   )
-  await stopApp(phone)
+  stopApp()
   const tabiki = await openApp(phone)
   await tabiki
     .locator('.field-journal')

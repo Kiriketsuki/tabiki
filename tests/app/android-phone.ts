@@ -25,11 +25,16 @@ export async function connect(): Promise<AndroidDevice> {
 /** Without a wait, so that a test can end the app at once. */
 export const startApp = () => adb('am', 'start', '-n', ACTIVITY)
 
-/** Opens the app and waits for its first page. */
+/**
+ * Opens the app and waits for its first page. Playwright lists the pages of all apps,
+ * and for some seconds also the old one, so only the number of the process is safe.
+ */
 export async function openApp(phone: AndroidDevice): Promise<Page> {
   adb('am', 'start', '-W', '-n', ACTIVITY)
-  const view = await phone.webView({ pkg: APP }, { timeout: START_LIMIT })
-  const page = await view.page()
+  const app = Number(adb('pidof', APP))
+  const find = () => phone.webViews().find((view) => view.pid() === app)
+  await expect.poll(() => find()?.pid(), { timeout: START_LIMIT }).toBe(app)
+  const page = await find()!.page()
   page.setDefaultTimeout(START_LIMIT)
   await expect(page.getByRole('link', { name: 'Trips' })).toBeVisible({
     timeout: START_LIMIT,
@@ -37,10 +42,4 @@ export async function openApp(phone: AndroidDevice): Promise<Page> {
   return page
 }
 
-/** Playwright still offers the old page for some seconds after the app stopped. */
-export async function stopApp(phone: AndroidDevice): Promise<void> {
-  adb('am', 'force-stop', APP)
-  await expect
-    .poll(() => phone.webViews().length, { timeout: START_LIMIT })
-    .toBe(0)
-}
+export const stopApp = () => adb('am', 'force-stop', APP)
