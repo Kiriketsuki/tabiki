@@ -2,6 +2,7 @@
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import BookingCode from './BookingCode.vue'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { PaperTag, PaperTicket } from '@/shared/ui/paper'
 import { computed } from 'vue'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
 import type { BudgetSummary } from '@/domains/budget/models/persisted'
@@ -23,18 +24,6 @@ const readOnly = useTripReadOnly()
 const emit = defineEmits<{
   select: [booking: PersistedBooking]
 }>()
-
-const statusClass = computed(() => {
-  switch (props.booking.status) {
-    case 'confirmed':
-      return 'bg-accent-success/10 text-accent-success'
-    case 'cancelled':
-      return 'bg-accent-danger/10 text-accent-danger'
-    case 'pending':
-    default:
-      return 'bg-accent-primary/10 text-accent-primary'
-  }
-})
 
 function formatShortDate(value: string): string {
   const parts = value.match(/^(\d{4})-(\d{2})-(\d{2})/)
@@ -145,77 +134,53 @@ const detailBadges = computed(() => {
 <template>
   <article
     :data-booking-id="booking.id"
-    class="rounded-2xl border border-border bg-card p-4 shadow-sm"
+    class="booking-stack"
     @click="emit('select', booking)"
   >
-    <div class="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <p
-          class="text-xs font-semibold uppercase tracking-[0.22em] text-ink-dim"
-        >
-          <FieldIcon :name="typeIcon[booking.type]" />
-          {{ bookingTypeText(booking.type) }}
-        </p>
-        <h2 class="text-lg font-semibold text-ink">
-          {{ booking.name }}
-        </h2>
-        <p v-if="summary" class="mt-1 text-sm text-ink-dim">
-          {{ summary }}
-        </p>
-      </div>
-
-      <span
-        class="rounded-full px-3 py-1 text-xs font-semibold"
-        :class="statusClass"
-      >
+    <PaperTicket :code="booking.confirmation_code">
+      <small>
+        <FieldIcon :name="typeIcon[booking.type]" />
+        {{ bookingTypeText(booking.type) }}
+      </small>
+      <PaperTag stamp>
         <FieldIcon :name="statusIcon[booking.status]" />
         {{ bookingStatusText(booking.status) }}
-      </span>
-    </div>
+      </PaperTag>
+      <h2>{{ booking.name }}</h2>
+      <p v-if="summary">{{ summary }}</p>
+      <p v-if="dateRangeLabel || detailBadges.length > 0">
+        {{ [dateRangeLabel, ...detailBadges].filter(Boolean).join(' · ') }}
+      </p>
+      <template v-if="!booking.confirmation_code && readOnly">
+        <small>Booking code</small>
+        <BookingCode :booking="booking" />
+      </template>
+    </PaperTicket>
 
-    <div
-      v-if="dateRangeLabel || detailBadges.length > 0"
-      class="mt-4 flex flex-wrap gap-2 text-xs text-ink-dim"
+    <dl
+      v-if="booking.provider || booking.date_start || booking.date_end"
+      class="booking-facts"
     >
-      <span v-if="dateRangeLabel" class="rounded-full bg-bg px-3 py-1">
-        {{ dateRangeLabel }}
-      </span>
-      <span
-        v-for="badge in detailBadges"
-        :key="badge"
-        class="rounded-full bg-bg px-3 py-1"
-      >
-        {{ badge }}
-      </span>
-    </div>
-
-    <dl class="mt-4 grid gap-3 text-sm text-ink-dim md:grid-cols-2">
       <div v-if="booking.provider">
-        <dt class="font-medium text-ink">Company</dt>
+        <dt>Company</dt>
         <dd>{{ booking.provider }}</dd>
       </div>
-      <div v-if="booking.confirmation_code || readOnly">
-        <dt class="font-medium text-ink">Booking code</dt>
-        <dd><BookingCode :booking="booking" /></dd>
-      </div>
       <div v-if="booking.date_start">
-        <dt class="font-medium text-ink">Start</dt>
+        <dt>Start</dt>
         <dd>{{ booking.date_start }}</dd>
       </div>
       <div v-if="booking.date_end">
-        <dt class="font-medium text-ink">End</dt>
+        <dt>End</dt>
         <dd>{{ booking.date_end }}</dd>
       </div>
     </dl>
 
-    <div class="mt-4 flex flex-wrap gap-2 text-xs text-ink-dim">
-      <span class="rounded-full bg-bg px-3 py-1">
-        {{ countText(linkedItemCount ?? 0, 'stop', 'stops') }}
-      </span>
-      <span v-if="!readOnly" class="rounded-full bg-bg px-3 py-1">
+    <p class="booking-counts">
+      <span>{{ countText(linkedItemCount ?? 0, 'stop', 'stops') }}</span>
+      <span v-if="!readOnly">
         {{ countText(attachmentCount ?? 0, 'file', 'files') }}
       </span>
-    </div>
+    </p>
 
     <BookingBudgetPill
       v-if="props.summary !== undefined"
@@ -224,3 +189,47 @@ const detailBadges = computed(() => {
     />
   </article>
 </template>
+
+<style scoped>
+.booking-stack {
+  display: grid;
+  gap: var(--paper-gap);
+}
+
+h2 {
+  font: var(--paper-title);
+  /* The page colour of a heading does not show on a ticket at night. */
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+.booking-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--paper-section);
+  font: var(--paper-small);
+  color: var(--paper-quiet);
+}
+
+.booking-facts {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(calc(var(--paper-hit) * 3), 1fr)
+  );
+  gap: var(--paper-gap);
+}
+
+.booking-facts > div {
+  min-inline-size: 0;
+  border-block-end: var(--paper-line);
+  border-color: var(--paper-rule);
+  padding-block-end: var(--paper-unit);
+  overflow-wrap: anywhere;
+}
+
+.booking-facts dt {
+  font: var(--paper-small);
+  color: var(--paper-quiet);
+}
+</style>

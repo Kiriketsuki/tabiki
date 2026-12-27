@@ -424,7 +424,7 @@ When(
   'I link the current booking to item {string}',
   async function (this: TrKipWorld, itemName: string) {
     const row = this.page
-      .locator('div.flex.items-center.justify-between.rounded-xl.border')
+      .locator('[data-stop-row]')
       .filter({
         has: this.page.getByText(itemName, { exact: true }),
         hasNot: this.page.getByRole('button', { name: 'Remove' }),
@@ -475,7 +475,7 @@ When(
   'I delete the attachment {string}',
   async function (this: TrKipWorld, filename: string) {
     const row = this.page
-      .locator('div.flex.items-center.gap-3.rounded-xl.border')
+      .locator('[data-file-row]')
       .filter({ has: this.page.getByText(filename, { exact: true }) })
       .first()
     await row.getByRole('button', { name: /^Delete$/ }).click()

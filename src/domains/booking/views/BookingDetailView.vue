@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { PaperButton, PaperSheet, PaperTitle } from '@/shared/ui/paper'
+import {
+  PaperButton,
+  PaperMessage,
+  PaperSheet,
+  PaperTitle,
+} from '@/shared/ui/paper'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -14,6 +19,7 @@ import BookingCard from '@/domains/booking/components/BookingCard.vue'
 import BookingForm from '@/domains/booking/components/BookingForm.vue'
 import BookingCodeCard from '@/domains/booking/components/BookingCodeCard.vue'
 import BookingFiles from '@/domains/booking/components/BookingFiles.vue'
+import BookingStops from '@/domains/booking/components/BookingStops.vue'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import { bookingForStop } from '@/domains/booking/services/booking-for-stop'
@@ -127,11 +133,6 @@ const linkedItemIds = computed<readonly string[]>(() =>
   bookingStore.getLinkedItemIds(currentBooking.value?.id ?? ''),
 )
 
-function itemDayLabel(item: PersistedItem): string {
-  const day = context.days.find((candidate) => candidate.id === item.day_id)
-  return day ? `Day ${day.day_number}` : 'Unknown day'
-}
-
 /**
  * Makes the booking of the stop with the first code or file of the person. The
  * address stays, because a new one builds the page again and loses a typed code.
@@ -227,220 +228,132 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
 
 <template>
   <div class="min-h-full">
-    <div class="booking-page mx-auto max-w-5xl space-y-6">
-      <div>
-        <PaperSheet>
-          <nav class="booking-back">
-            <router-link
-              v-if="fromToday"
-              class="paper-button"
-              data-kind="quiet"
-              :to="{ name: 'today', params: { slug } }"
-            >
-              <FieldIcon name="back" /> Back to Today
-            </router-link>
-            <router-link
-              v-else
-              class="paper-button"
-              data-kind="quiet"
-              :to="{
-                name: 'trip-detail',
-                params: { slug },
-                query: { sheet: 'bookings' },
-              }"
-            >
-              <FieldIcon name="back" /> Back to bookings
-            </router-link>
-          </nav>
-
-          <PaperTitle
-            :title="
-              currentBooking?.name ??
-              stopToBook?.name ??
-              (readOnly ? 'Booking' : 'New booking')
-            "
-            detail="Booking"
+    <div class="booking-page">
+      <PaperSheet>
+        <nav class="booking-back">
+          <router-link
+            v-if="fromToday"
+            class="paper-button"
+            data-kind="quiet"
+            :to="{ name: 'today', params: { slug } }"
           >
-            <template #action>
-              <PaperButton
-                v-if="currentBooking && !editing && !readOnly"
-                kind="primary"
-                @click="editing = true"
-              >
-                <FieldIcon name="builder" /> Edit
-              </PaperButton>
-            </template>
-          </PaperTitle>
-        </PaperSheet>
-      </div>
+            <FieldIcon name="back" /> Back to Today
+          </router-link>
+          <router-link
+            v-else
+            class="paper-button"
+            data-kind="quiet"
+            :to="{
+              name: 'trip-detail',
+              params: { slug },
+              query: { sheet: 'bookings' },
+            }"
+          >
+            <FieldIcon name="back" /> Back to bookings
+          </router-link>
+        </nav>
 
-      <div
-        v-if="context.loading"
-        class="rounded-3xl border border-border bg-card p-8 text-ink-dim"
-      >
-        Opening the booking…
-      </div>
-
-      <div
-        v-else-if="context.error"
-        class="rounded-3xl border border-rule bg-accent-danger/10 p-6 text-accent-danger"
-      >
-        {{ context.error }}
-      </div>
-
-      <template v-else>
-        <p v-if="bookingStore.error" role="alert" class="text-accent-danger">
-          {{ bookingStore.error }}
-        </p>
-        <fieldset v-if="editing" :disabled="bookingStore.loading">
-          <BookingForm
-            :booking="currentBooking"
-            :trip-id="context.trip?.id ?? ''"
-            :items="context.items"
-            :days="context.days"
-            :linked-item-ids="linkedItemIds"
-            :default-currency="context.trip?.home_currency ?? ''"
-            :status-options="
-              bookingStore.allowedStatuses(currentBooking?.status ?? 'pending')
-            "
-            @save="(payload, ids) => write(handleSave(payload, ids))"
-            @cancel="editing = false"
-          />
-        </fieldset>
-
-        <div v-else-if="currentBooking || stopToBook" class="space-y-6">
-          <template v-if="fromToday && !readOnly">
-            <BookingCodeCard
-              v-if="!currentBooking?.confirmation_code"
-              :busy="bookingStore.loading"
-              @save="write(saveCode($event))"
-            />
-            <BookingFiles
-              :booking-id="currentBookingId"
-              :ensure-booking="ensureBooking"
-            />
-          </template>
-
-          <template v-if="currentBooking">
-            <BookingCard
-              :booking="currentBooking"
-              :linked-item-count="linkedItems.length"
-              :attachment-count="
-                bookingStore.getAttachments(currentBooking.id).length
-              "
-            />
-            <BookingFacts v-if="readOnly" :booking="currentBooking" />
-
-            <section
-              class="rounded-3xl border border-border bg-card p-5 shadow-sm"
+        <PaperTitle
+          :title="
+            currentBooking?.name ??
+            stopToBook?.name ??
+            (readOnly ? 'Booking' : 'New booking')
+          "
+          detail="Booking"
+        >
+          <template #action>
+            <PaperButton
+              v-if="currentBooking && !editing && !readOnly"
+              kind="primary"
+              @click="editing = true"
             >
-              <div class="flex items-center justify-between gap-3">
-                <div>
-                  <h2 class="text-lg font-semibold text-ink">
-                    Stops with this booking
-                  </h2>
-                  <p v-if="!readOnly" class="text-sm text-ink-dim">
-                    Add the stops that belong to this booking.
-                  </p>
-                </div>
-              </div>
+              <FieldIcon name="builder" /> Edit
+            </PaperButton>
+          </template>
+        </PaperTitle>
 
-              <div class="mt-4 space-y-3">
-                <div
-                  v-for="item in linkedItems"
-                  :key="item.id"
-                  class="flex items-center justify-between rounded-xl border border-border px-3 py-2"
-                >
-                  <div>
-                    <p class="text-sm font-medium text-ink">
-                      {{ item.name }}
-                    </p>
-                    <p class="text-xs text-ink-dim">
-                      {{ itemDayLabel(item) }} · {{ item.type }}
-                    </p>
-                  </div>
-                  <button
-                    v-if="!readOnly"
-                    type="button"
-                    class="rounded-full px-3 py-1 text-xs font-semibold text-accent-danger hover:bg-accent-danger/10"
-                    @click="write(toggleItemLink(item))"
-                  >
-                    Remove
-                  </button>
-                </div>
-                <p v-if="linkedItems.length === 0" class="text-sm text-ink-dim">
-                  {{ readOnly ? 'No stop has this booking.' : 'No stops yet.' }}
-                </p>
-              </div>
+        <PaperMessage v-if="context.loading" kind="status">
+          Opening the booking…
+        </PaperMessage>
+        <PaperMessage v-else-if="context.error" kind="alert">
+          {{ context.error }}
+        </PaperMessage>
 
-              <div v-if="!readOnly" class="mt-5 space-y-2">
-                <h3
-                  class="text-sm font-semibold uppercase tracking-[0.2em] text-ink-dim"
-                >
-                  Other stops
-                </h3>
-                <div
-                  v-for="day in context.days"
-                  :key="day.id"
-                  class="space-y-2"
-                >
-                  <p class="text-sm font-medium text-ink">
-                    Day {{ day.day_number
-                    }}{{ day.title ? ` · ${day.title}` : '' }}
-                  </p>
-                  <div
-                    v-for="item in context.itemsByDayId.get(day.id) ?? []"
-                    :key="item.id"
-                    class="flex items-center justify-between rounded-xl border border-border px-3 py-2"
-                  >
-                    <div>
-                      <p class="text-sm text-ink">{{ item.name }}</p>
-                      <p class="text-xs text-ink-dim">
-                        {{ item.time_start ?? 'All day' }}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      class="rounded-full border px-3 py-1 text-xs font-semibold"
-                      :class="
-                        linkedItemIds.includes(item.id)
-                          ? 'border-edge bg-bg text-ink'
-                          : 'border-accent-primary bg-accent-primary text-on-accent'
-                      "
-                      @click="write(toggleItemLink(item))"
-                    >
-                      {{ linkedItemIds.includes(item.id) ? 'Added' : 'Add' }}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </section>
+        <template v-else>
+          <PaperMessage v-if="bookingStore.error" kind="alert">
+            {{ bookingStore.error }}
+          </PaperMessage>
 
-            <BookingFiles
-              v-if="!fromToday && !readOnly"
-              :booking-id="currentBookingId"
-              :ensure-booking="ensureBooking"
-            />
+          <template v-if="editing" />
+          <template v-else-if="currentBooking || stopToBook">
+            <template v-if="fromToday && !readOnly">
+              <BookingCodeCard
+                v-if="!currentBooking?.confirmation_code"
+                :busy="bookingStore.loading"
+                @save="write(saveCode($event))"
+              />
+              <BookingFiles
+                :booking-id="currentBookingId"
+                :ensure-booking="ensureBooking"
+              />
+            </template>
 
-            <div v-if="!readOnly" class="flex justify-end">
-              <button
-                type="button"
-                class="rounded-full border border-edge bg-accent-danger/10 px-4 py-2 text-sm font-semibold text-accent-danger"
+            <template v-if="currentBooking">
+              <BookingCard
+                :booking="currentBooking"
+                :linked-item-count="linkedItems.length"
+                :attachment-count="
+                  bookingStore.getAttachments(currentBooking.id).length
+                "
+              />
+              <BookingFacts v-if="readOnly" :booking="currentBooking" />
+
+              <BookingFiles
+                v-if="!fromToday && !readOnly"
+                :booking-id="currentBookingId"
+                :ensure-booking="ensureBooking"
+              />
+
+              <BookingStops
+                :linked-items="linkedItems"
+                :linked-item-ids="linkedItemIds"
+                :days="context.days"
+                :items-by-day-id="context.itemsByDayId"
+                :read-only="readOnly"
+                @toggle="write(toggleItemLink($event))"
+              />
+
+              <PaperButton
+                v-if="!readOnly"
+                kind="quiet"
                 @click="write(deleteCurrentBooking())"
               >
                 <FieldIcon name="delete" /> Delete booking
-              </button>
-            </div>
+              </PaperButton>
+            </template>
           </template>
-        </div>
+          <PaperMessage v-else kind="empty">Booking not found.</PaperMessage>
+        </template>
+      </PaperSheet>
 
-        <div
-          v-else
-          class="rounded-3xl border border-dashed border-border bg-card p-8 text-center text-ink-dim"
-        >
-          Booking not found.
-        </div>
-      </template>
+      <fieldset
+        v-if="editing && !context.loading && !context.error"
+        :disabled="bookingStore.loading"
+      >
+        <BookingForm
+          :booking="currentBooking"
+          :trip-id="context.trip?.id ?? ''"
+          :items="context.items"
+          :days="context.days"
+          :linked-item-ids="linkedItemIds"
+          :default-currency="context.trip?.home_currency ?? ''"
+          :status-options="
+            bookingStore.allowedStatuses(currentBooking?.status ?? 'pending')
+          "
+          @save="(payload, ids) => write(handleSave(payload, ids))"
+          @cancel="editing = false"
+        />
+      </fieldset>
     </div>
   </div>
 </template>

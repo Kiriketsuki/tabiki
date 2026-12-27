@@ -40,13 +40,38 @@ const facts = computed(() => {
 </script>
 
 <template>
-  <dl
-    v-if="facts.length > 0"
-    class="grid gap-3 rounded-2xl border border-border bg-card p-4 text-sm shadow-sm md:grid-cols-2"
-  >
+  <dl v-if="facts.length > 0" class="booking-facts">
     <div v-for="{ label, value } in facts" :key="label">
-      <dt class="font-medium text-ink">{{ label }}</dt>
-      <dd class="whitespace-pre-line text-ink">{{ value }}</dd>
+      <dt>{{ label }}</dt>
+      <dd :class="{ 'tabiki-hand': label === 'Notes' }">{{ value }}</dd>
     </div>
   </dl>
 </template>
+
+<style scoped>
+.booking-facts {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(calc(var(--paper-hit) * 3), 1fr)
+  );
+  gap: var(--paper-gap);
+}
+
+.booking-facts > div {
+  min-inline-size: 0;
+  border-block-end: var(--paper-line);
+  border-color: var(--paper-rule);
+  padding-block-end: var(--paper-unit);
+  overflow-wrap: anywhere;
+}
+
+.booking-facts dt {
+  font: var(--paper-small);
+  color: var(--paper-quiet);
+}
+
+dd {
+  white-space: pre-line;
+}
+</style>
