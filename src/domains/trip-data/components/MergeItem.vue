@@ -120,17 +120,15 @@ function typeBg(type: string): string {
       </div>
     </div>
 
-    <!-- Toggle switch -->
-    <button
-      class="shrink-0 flex h-5 w-9 items-center rounded-full border border-edge transition-colors duration-(--motion-panel)"
+    <!-- The switch shows the state. The whole row is the checkbox. -->
+    <span
+      class="shrink-0 flex h-5 w-9 pointer-coarse:min-h-(--tap-target) items-center rounded-full border border-edge transition-colors duration-(--motion-panel)"
       :style="{
         background: props.kept
           ? 'var(--color-accent-primary)'
           : 'var(--color-border)',
       }"
-      :aria-label="props.kept ? 'Keep this stop' : 'Leave this stop out'"
-      tabindex="-1"
-      @click.stop="emit('toggle')"
+      aria-hidden="true"
     >
       <span
         class="block size-4 rounded-full shadow-sm transition-transform duration-(--motion-panel)"
@@ -139,6 +137,6 @@ function typeBg(type: string): string {
           transform: props.kept ? 'translateX(18px)' : 'translateX(2px)',
         }"
       />
-    </button>
+    </span>
   </div>
 </template>

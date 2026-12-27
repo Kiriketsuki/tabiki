@@ -179,6 +179,10 @@
   user-select: all;
 }
 
+.today-booking__add {
+  flex: 1;
+}
+
 .today-booking__status {
   flex-basis: 100%;
   font-size: var(--text-base);
