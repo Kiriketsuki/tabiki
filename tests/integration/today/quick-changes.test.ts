@@ -34,7 +34,14 @@ const changes = () =>
   new QuickChangeService(new PlanSnapshotRepository(phone.db))
 const testPlan = () => new TestPlanService(new PlanSnapshotRepository(phone.db))
 const items = () => new ItemRepository(phone.db)
-const plan = () => phone.records()
+/** The date of a trip changes with each edit, and an undo is an edit too. */
+const plan = () => {
+  const { trips, ...tables } = phone.records()
+  return {
+    ...tables,
+    trips: trips.map((trip) => ({ ...trip, updated_at: '' })),
+  }
+}
 const snapshots = () =>
   phone.sql.prepare('SELECT trip_id, kind FROM plan_snapshots').all()
 
@@ -105,25 +112,25 @@ describe('a quick change', () => {
   ])(
     'leaves every stop as it was when the write of %s fails',
     async (_name, event, condition) => {
-      const before = plan()
+      const before = phone.records()
       failOn(event, condition)
       await expect(changes().save(tramLater)).rejects.toThrow(
         'The write failed.',
       )
-      expect(plan()).toEqual(before)
+      expect(phone.records()).toEqual(before)
       expect(snapshots()).toEqual([])
     },
   )
 
   it('explains a full phone when the Undo copy fails and keeps the plan', async () => {
-    const before = plan()
+    const before = phone.records()
     phone.sql.exec(`CREATE TRIGGER full BEFORE INSERT ON plan_snapshots
       WHEN NEW.kind = 'undo'
       BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END`)
     await expect(changes().save(tramLater)).rejects.toThrow(
       'This phone is full',
     )
-    expect(plan()).toEqual(before)
+    expect(phone.records()).toEqual(before)
     expect(snapshots()).toEqual([])
   })
 
