@@ -99,6 +99,9 @@ interface RouteItemLookup {
 const SOURCE_ID = 'trkip-route-threads'
 const EDGE_ID = SOURCE_ID + '-edge'
 const LINK_ID = SOURCE_ID + '-pencil'
+const POINTER_ID = SOURCE_ID + '-pointer'
+/** The pencil line is two pixels wide. A mouse needs more to find it. */
+const POINTER_WIDTH_PX = 24
 
 function getPoint(
   location: PersistedItem['location'] | undefined,
@@ -399,6 +402,15 @@ function ensureSource(map: RouteLayerMap, dataset: RouteThreadDataset): void {
     )
   }
 
+  // Nobody sees this line. It only tells when the mouse is near a route.
+  ensureLayer(map, POINTER_ID, {
+    type: 'line',
+    source: SOURCE_ID,
+    filter: ['!=', ['get', 'layer_kind'], 'pencil'],
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-width': POINTER_WIDTH_PX, 'line-opacity': 0 },
+  })
+
   // A paper edge separates the pencil line from roads, even in grey.
   ensureLayer(map, EDGE_ID, {
     type: 'line',
@@ -501,8 +513,14 @@ export function useRouteLayer(options: RouteLayerPayload) {
 
     const layerIds = Object.values(ROUTE_LAYER_IDS)
     const clickHandlers = new Map<string, (event: unknown) => void>()
-    const enterHandlers = new Map<string, () => void>()
-    const leaveHandlers = new Map<string, () => void>()
+    const enterHandler = () => {
+      map.getCanvas().style.cursor = 'pointer'
+    }
+    const leaveHandler = () => {
+      map.getCanvas().style.cursor = ''
+    }
+    map.on('mouseenter', POINTER_ID, enterHandler)
+    map.on('mouseleave', POINTER_ID, leaveHandler)
 
     for (const layerId of layerIds) {
       const clickHandler = (event: unknown) => {
@@ -514,30 +532,17 @@ export function useRouteLayer(options: RouteLayerPayload) {
         selectedRoute.value = payload
         options.onRouteClick?.(payload)
       }
-      const enterHandler = () => {
-        map.getCanvas().style.cursor = 'pointer'
-      }
-      const leaveHandler = () => {
-        map.getCanvas().style.cursor = ''
-      }
 
       clickHandlers.set(layerId, clickHandler)
-      enterHandlers.set(layerId, enterHandler)
-      leaveHandlers.set(layerId, leaveHandler)
-
       map.on('click', layerId, clickHandler)
-      map.on('mouseenter', layerId, enterHandler)
-      map.on('mouseleave', layerId, leaveHandler)
     }
 
     detachMapListeners = () => {
+      map.off('mouseenter', POINTER_ID, enterHandler)
+      map.off('mouseleave', POINTER_ID, leaveHandler)
       for (const layerId of layerIds) {
         const clickHandler = clickHandlers.get(layerId)
-        const enterHandler = enterHandlers.get(layerId)
-        const leaveHandler = leaveHandlers.get(layerId)
         if (clickHandler) map.off('click', layerId, clickHandler)
-        if (enterHandler) map.off('mouseenter', layerId, enterHandler)
-        if (leaveHandler) map.off('mouseleave', layerId, leaveHandler)
       }
     }
   }
@@ -565,6 +570,7 @@ export function useRouteLayer(options: RouteLayerPayload) {
     if (!map || typeof map.getLayer !== 'function') return
 
     for (const layerId of [
+      POINTER_ID,
       EDGE_ID,
       LINK_ID,
       ...Object.values(ROUTE_LAYER_IDS),
