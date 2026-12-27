@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { isOnHomeScreen } from '@/app/home-screen'
 import { areTripsKept, askToKeepTrips } from '@/shared/db/persistent-storage'
 import { cacheKey } from '@/shared/cache-key'
 import { isPhoneApp, webAddress } from '@/shared/phone-app'
@@ -17,6 +18,12 @@ describe('the phone app', () => {
     expect(isPhoneApp()).toBe(false)
     inPhoneApp()
     expect(isPhoneApp()).toBe(true)
+  })
+
+  it('gives no steps for the home screen, where it is already', () => {
+    expect(isOnHomeScreen()).toBe(false)
+    inPhoneApp()
+    expect(isOnHomeScreen()).toBe(true)
   })
 
   it('never asks a browser to keep the trips', async () => {
