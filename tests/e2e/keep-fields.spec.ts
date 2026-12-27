@@ -39,6 +39,68 @@ test('rename a trip', async ({ page }) => {
   )
 })
 
+test('extend the trip by two empty days and keep the original plan', async ({
+  page,
+}) => {
+  await page.goto(trip)
+  await page.locator('.trip-detail__banner--tappable').tap()
+  const end = page.getByRole('textbox', { name: 'End', exact: true })
+  await end.fill('2027-05-18')
+  await checkChange(
+    page,
+    async () => {
+      await tap(page, 'Save')
+      await expect(page.locator('.trip-detail__banner-range')).toHaveText(
+        '2027-05-10 → 2027-05-18',
+      )
+    },
+    (db, after) => {
+      db.trips['portugal-sample'].end_date = '2027-05-18'
+      for (const [day, date] of [
+        [8, '2027-05-17'],
+        [9, '2027-05-18'],
+      ] as const) {
+        const id = Object.keys(after.days).find(
+          (key) => !db.days[key] && after.days[key].date === date,
+        )
+        if (!id) throw new Error('Missing day for ' + date)
+        db.days[id] = {
+          id,
+          trip_id: 'portugal-sample',
+          format_version: '1.0',
+          date,
+          day_number: day,
+          title: null,
+          cities: null,
+          body: '',
+          extra_fields: null,
+        }
+      }
+    },
+  )
+})
+
+test('edit only the price of a stop with a linked booking', async ({
+  page,
+}) => {
+  await plan(page)
+  await page.getByText('Lunch at the food market', { exact: true }).tap()
+  await tap(page, 'Edit')
+  const amount = page.locator('input[inputmode="decimal"]')
+  await expect(amount).toHaveValue('18.00')
+  await amount.fill('20.5')
+  await checkChange(
+    page,
+    async () => {
+      await tap(page, 'Save')
+      await expect(amount).toBeHidden()
+    },
+    (db) => {
+      db.items['lunch-market'].cost_amount = 2050
+    },
+  )
+})
+
 test('rename one stop with a saved address and extra fields', async ({
   page,
 }) => {
@@ -73,11 +135,11 @@ test('rename a booking of each kind', async ({ page }) => {
       await page.goto(booking(id))
       await tap(page, 'Edit')
       const name = 'Changed ' + id
-      await page.getByLabel('Display Name').fill(name)
+      await page.getByLabel('Name', { exact: true }).fill(name)
       await checkChange(
         page,
         async () => {
-          await tap(page, 'Save Booking')
+          await tap(page, 'Save booking')
           await expect(
             page.getByRole('button', { name: 'Edit', exact: true }),
           ).toBeVisible()
@@ -92,17 +154,14 @@ test('rename a booking of each kind', async ({ page }) => {
 
 test('link and unlink one stop', async ({ page }) => {
   await page.goto(booking(flight))
-  const links = page.getByRole('button', { name: 'Unlink', exact: true })
+  const links = page.getByRole('button', { name: 'Remove', exact: true })
   await expect(links).toHaveCount(1)
   const link = { booking_id: flight, item_id: 'metro-to-hotel' }
   const key = flight + '/metro-to-hotel'
   await checkChange(
     page,
     async () => {
-      await page
-        .getByRole('button', { name: 'Link', exact: true })
-        .first()
-        .tap()
+      await page.getByRole('button', { name: 'Add', exact: true }).first().tap()
       await expect(links).toHaveCount(2)
     },
     (db) => {
@@ -174,12 +233,12 @@ test('add and remove a photo beside the ticket and its thumbnail', async ({
 
 test('add and delete one booking', async ({ page }) => {
   await page.goto(booking('new'))
-  await page.getByLabel('Display Name').fill('New ticket')
+  await page.getByLabel('Name', { exact: true }).fill('New ticket')
   let id = ''
   await checkChange(
     page,
     async () => {
-      await tap(page, 'Save Booking')
+      await tap(page, 'Save booking')
       await expect(
         page.getByRole('button', { name: 'Delete booking' }),
       ).toBeVisible()
@@ -267,7 +326,7 @@ test('set up a budget on the other trip', async ({ page }) => {
   await tap(page, 'Set up budget')
   await page.locator('#budget-total').fill('900')
   await page
-    .getByText('Food & Dining', { exact: true })
+    .getByText('Food', { exact: true })
     .locator('..')
     .locator('input[type=number]')
     .fill('200')
@@ -276,7 +335,7 @@ test('set up a budget on the other trip', async ({ page }) => {
     async () => {
       await tap(page, 'Save budget')
       await expect(
-        page.getByText('Total Budget', { exact: true }),
+        page.getByText('Left', { exact: true }).first(),
       ).toBeVisible()
     },
     (db, after) => {
@@ -301,7 +360,7 @@ test('set up a budget on the other trip', async ({ page }) => {
 // The dashboard currently has no edit controls. Use the store it loaded on this phone.
 test('edit an allocation and change how a booking counts', async ({ page }) => {
   await page.goto(trip + '?sheet=budget')
-  await expect(page.getByText('Total Budget', { exact: true })).toBeVisible()
+  await expect(page.getByText('Left', { exact: true }).first()).toBeVisible()
   const change = (allocation: boolean) =>
     page.evaluate(async (allocation) => {
       const root = document.querySelector('#app') as HTMLElement & {

@@ -11,6 +11,13 @@ import {
   removeMap,
 } from '@/domains/map/services/saved-map'
 
+vi.mock('@/shared/db/persistent-storage', () => ({
+  areTripsKept: () =>
+    navigator.storage?.persisted?.() ?? Promise.resolve(false),
+  askToKeepTrips: () =>
+    navigator.storage?.persist?.().catch(() => false) ?? Promise.resolve(false),
+}))
+
 const area = selectArea([], [{ lat: 38.7742, lng: -9.1342 }])
 const version = '20261220_080001_pt'
 const trip = 'sample'
@@ -112,6 +119,13 @@ it.each(['declined', 'unsupported', 'error'])(
     expect(await restoreMap(trip)).toEqual(map)
   },
 )
+
+it('saves the map while the browser still waits for the answer of the person', async () => {
+  persist.mockReturnValueOnce(new Promise(() => {}))
+  const map = await saveMap(trip, area, { request })
+  expect(map.persistent).toBe(false)
+  expect(await restoreMap(trip)).toEqual(map)
+})
 
 it('removes abandoned copies before the space check and keeps other trips', async () => {
   const active = await saveMap(trip, area, { request })

@@ -41,8 +41,9 @@ function dotColor(type: ItemType): string | null {
 </script>
 
 <template>
-  <div
-    class="flex items-center gap-3 py-2 px-1 cursor-pointer hover:bg-bg transition-colors"
+  <button
+    type="button"
+    class="flex w-full items-center gap-3 py-2 px-1 text-left cursor-pointer hover:bg-bg transition-colors"
     :class="{ 'opacity-50': !props.item.time_start }"
     :data-item-id="props.item.id"
     @click="emit('select', props.item)"
@@ -61,7 +62,7 @@ function dotColor(type: ItemType): string | null {
       "
     />
 
-    <div class="flex-1 min-w-0">
+    <span class="block flex-1 min-w-0">
       <span
         class="text-sm text-ink"
         :class="{ 'line-through': props.item.skipped === true }"
@@ -87,6 +88,6 @@ function dotColor(type: ItemType): string | null {
           linkedBookingCount === 1 ? '' : 's'
         }}
       </span>
-    </div>
-  </div>
+    </span>
+  </button>
 </template>

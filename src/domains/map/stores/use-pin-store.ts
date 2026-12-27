@@ -1,3 +1,4 @@
+import { logger } from '@/shared/logger'
 import { saveError } from '@/shared/db/storage-full'
 import { computed, hasInjectionContext, inject, ref } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
@@ -87,7 +88,13 @@ export interface PinStoreDependencies {
   readonly now?: () => Date
 }
 
-export type SearchState = 'idle' | 'loading' | 'results' | 'empty' | 'error'
+export type SearchState =
+  | 'idle'
+  | 'loading'
+  | 'results'
+  | 'empty'
+  | 'offline'
+  | 'error'
 
 const DEFAULT_CATEGORY = 'activity'
 
@@ -183,12 +190,12 @@ function chooseLabel(pin: PersistedPin): string {
     pin.poi_data?.name?.trim() ||
     pin.location.name?.trim() ||
     pin.location.address?.trim() ||
-    'POI'
+    'Place'
   )
 }
 
 function chooseLocationName(pin: PersistedPin): string {
-  return pin.location.name?.trim() || pin.poi_data?.name || 'POI'
+  return pin.location.name?.trim() || pin.poi_data?.name || 'Place'
 }
 
 export function createPinStore(deps: PinStoreDependencies = {}): PinStoreApi {
@@ -325,11 +332,12 @@ export function createPinStore(deps: PinStoreDependencies = {}): PinStoreApi {
     try {
       if (!isOnline()) {
         const cached = searchCache.get(searchKey)
-        const fallback =
+        // Saved places stay on the map, but they are no answer to this search.
+        const shown =
           cached ?? persistedPins.value.filter((pin) => pin.source === 'poi')
-        poiPins.value = fallback.map(clonePin)
+        poiPins.value = shown.map(clonePin)
         offlineFallbackUsed.value = true
-        lastSearchState.value = fallback.length > 0 ? 'results' : 'empty'
+        lastSearchState.value = cached?.length ? 'results' : 'offline'
         return poiPins.value
       }
 
@@ -383,17 +391,19 @@ export function createPinStore(deps: PinStoreDependencies = {}): PinStoreApi {
       searchCache.set(searchKey, resultPins.map(clonePin))
       return poiPins.value
     } catch (reason) {
+      if (searchId !== thisSearchId) return []
+      logger.error('[map] The place search failed', reason)
       const cached = searchCache.get(searchKey)
       if (cached) {
         poiPins.value = cached.map(clonePin)
         offlineFallbackUsed.value = true
+        lastSearchState.value = cached.length > 0 ? 'results' : 'empty'
         return poiPins.value
       }
 
       poiPins.value = persistedPins.value.filter((pin) => pin.source === 'poi')
       offlineFallbackUsed.value = true
-      error.value =
-        reason instanceof Error ? reason.message : 'Failed to search POIs'
+      error.value = 'The search did not work. Try again.'
       lastSearchState.value = 'error'
       return poiPins.value
     } finally {

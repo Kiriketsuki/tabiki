@@ -7,7 +7,12 @@ import { ShareStoreError } from '@/domains/sharing/services/share-store'
 // that the emulators do not give.
 
 const ID = 'a'.repeat(32)
-const SESSION = { plannerId: 'planner', refreshToken: 'refresh-1' }
+const SESSION = {
+  plannerId: 'planner',
+  email: 'a@example.com',
+  refreshToken: 'refresh-1',
+  signInId: 'sign-in-1',
+}
 const STOP = { version: 2, state: 'stopped' } as const
 const HOUR_MS = 3_600_000
 
@@ -167,6 +172,15 @@ describe('FirebaseShareStore', () => {
       },
     )
 
+    it('gives two sign-ins with the same token two names', async () => {
+      const body = { localId: 'p', idToken: 'i', refreshToken: 'same' }
+      const { store } = setup(answer(200, body), answer(200, body))
+      const first = await store.signIn('a@example.com', 'x')
+      const second = await store.signIn('a@example.com', 'x')
+      expect(second.refreshToken).toBe(first.refreshToken)
+      expect(second.signInId).not.toBe(first.signInId)
+    })
+
     it('puts the password in no address and no error', async () => {
       const { store, urls } = setup(answer(400, {}))
       const error: unknown = await store
@@ -207,7 +221,7 @@ describe('FirebaseShareStore', () => {
         head(2, 'stopped'),
       )
       const next = await store.put(SESSION, ID, STOP)
-      expect(next).toEqual({ plannerId: 'planner', refreshToken: 'refresh-2' })
+      expect(next).toEqual({ ...SESSION, refreshToken: 'refresh-2' })
       expect(await store.put(next, ID, STOP)).toEqual(next)
     })
 
@@ -219,7 +233,7 @@ describe('FirebaseShareStore', () => {
         head(2, 'stopped'),
       )
       await store.put(SESSION, ID, STOP)
-      await store.put({ plannerId: 'b', refreshToken: 'other' }, ID, STOP)
+      await store.put({ ...SESSION, refreshToken: 'other' }, ID, STOP)
       expect(bearer(3)).toBe('Bearer id-2')
     })
 
@@ -251,6 +265,60 @@ describe('FirebaseShareStore', () => {
     ])('sends no share when the token gets a %i', async (status, reason) => {
       const { store, fetchImpl } = setup(answer(status))
       expect(await reasonOf(store.put(SESSION, ID, STOP))).toBe(reason)
+      expect(fetchImpl).toHaveBeenCalledTimes(1)
+    })
+
+    it('sends no share that the planner replaced while the token came', async () => {
+      const cancelled = setup(token('id-1'))
+      const signal = AbortSignal.abort()
+      const work = cancelled.store.put(SESSION, ID, STOP, { signal })
+      expect(await reasonOf(work)).toBe('cancelled')
+      expect(cancelled.urls().every((url) => url.includes('/token'))).toBe(true)
+
+      const unwanted = setup(token('id-1'))
+      const leave = () => Promise.reject(new Error('Held back'))
+      await expect(
+        unwanted.store.put(SESSION, ID, STOP, { leave }),
+      ).rejects.toThrow('Held back')
+      expect(unwanted.fetchImpl).toHaveBeenCalledTimes(1)
+    })
+
+    it('starts the request at the moment that the caller gives', async () => {
+      const { store, fetchImpl } = setup(token('id-1'), head(2, 'stopped'))
+      const calls: number[] = []
+      const leave = (send: () => void) => {
+        calls.push(fetchImpl.mock.calls.length)
+        send()
+        calls.push(fetchImpl.mock.calls.length)
+        return Promise.resolve()
+      }
+      await store.put(SESSION, ID, STOP, { leave })
+      expect(calls).toEqual([1, 2])
+    })
+
+    it('cancels a share that is on its way', async () => {
+      const controller = new AbortController()
+      const { store, fetchImpl } = setup(token('id-1'))
+      const first = fetchImpl.getMockImplementation()!
+      fetchImpl.mockImplementation((url, init) =>
+        init?.method === 'PATCH'
+          ? new Promise((_, reject) => {
+              init.signal!.addEventListener('abort', () =>
+                reject(new DOMException('Aborted', 'AbortError')),
+              )
+              controller.abort()
+            })
+          : first(url, init),
+      )
+      const work = store.put(SESSION, ID, STOP, { signal: controller.signal })
+      expect(await reasonOf(work)).toBe('cancelled')
+      expect(fetchImpl).toHaveBeenCalledTimes(2)
+    })
+
+    it('does not take the token of another planner for its own', async () => {
+      const { store, fetchImpl } = setup(token('id-1'))
+      const other = { ...SESSION, plannerId: 'someone-else' }
+      expect(await reasonOf(store.put(other, ID, STOP))).toBe('sign-in-needed')
       expect(fetchImpl).toHaveBeenCalledTimes(1)
     })
 

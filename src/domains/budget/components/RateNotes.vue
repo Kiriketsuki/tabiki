@@ -39,8 +39,8 @@ const age = computed(() => {
       <p>
         {{
           summary.skippedBookings.length === 1
-            ? 'This booking is not in the sums, because the app has no exchange rate for it:'
-            : 'These bookings are not in the sums, because the app has no exchange rate for them:'
+            ? '1 booking does not count, because Tabiki has no exchange rate for it:'
+            : `${summary.skippedBookings.length} bookings do not count, because Tabiki has no exchange rate for them:`
         }}
       </p>
       <ul class="my-1 list-disc pl-5">
@@ -50,7 +50,7 @@ const age = computed(() => {
         </li>
       </ul>
       <p>
-        The app looks for new rates when you open the budget with a signal. If
+        Tabiki looks for new rates when you open the budget with a signal. If
         this message stays, check the currency of the booking.
       </p>
     </div>
@@ -70,7 +70,7 @@ const age = computed(() => {
       ><FieldIcon name="warning"
     /></span>
     <span>
-      Bookings in other currencies use exchange rates that the app got
+      Bookings in other currencies use exchange rates that Tabiki got
       {{ age }}.
       <template v-if="summary.hasStaleRates">
         These rates are old, so the sums can be wrong.

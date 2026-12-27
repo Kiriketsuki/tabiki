@@ -2,6 +2,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import {
   importSample,
   openStoredDatabase,
+  openTripForm,
   stubNetwork,
   uploadSample,
 } from '@test/helpers/real-database'
@@ -135,9 +136,7 @@ test.describe('Rules of the real database', () => {
         page,
       }, testInfo) => {
         const [firstDate, lastDate] = range
-        await page.locator('.trip-detail__banner--tappable').tap()
-        // The dialog gives this field the focus after it opens.
-        await expect(page.getByLabel('Name')).toBeFocused()
+        await openTripForm(page)
         await setDates(page, ['2027-05-17', '2027-05-23'])
         await expect(page.getByTestId('date-field-panel')).toHaveCount(0)
 
@@ -145,9 +144,12 @@ test.describe('Rules of the real database', () => {
         await expect(
           page.getByText('Your trip moves 7 days later.'),
         ).toBeVisible()
-        await expect(save).toBeDisabled()
+        await save.tap()
+        await expect(page.getByRole('alert')).toContainText(
+          'Choose what happens with your stops.',
+        )
         await page.getByText(choice, { exact: true }).tap()
-        await save.click()
+        await save.tap()
         await expect(page.getByRole('dialog')).toHaveCount(0)
 
         const file = testInfo.outputPath('moved.db')
