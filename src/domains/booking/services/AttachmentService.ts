@@ -1,9 +1,37 @@
 import { generateNanoid, slugify } from '@/lib/trkip-format/ids/generate-id'
 import type { PersistedBookingAttachment } from '@/domains/booking/models/persisted'
 import type { BookingAttachmentKind } from '@/domains/booking/models/persisted'
+import type { AttachmentWrite } from './attachment.worker'
 
-const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
+export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
 const ROOT_DIR = 'trkip-bookings'
+
+// A null request checks support before the planner picks a file.
+async function runWriter(input: AttachmentWrite | null): Promise<boolean> {
+  const worker = new Worker(
+    new URL('./attachment.worker.ts', import.meta.url),
+    {
+      type: 'module',
+    },
+  )
+  try {
+    return await new Promise<boolean>((resolve) => {
+      worker.onmessage = (event: MessageEvent<boolean>) => resolve(event.data)
+      worker.onerror = worker.onmessageerror = () => resolve(false)
+      worker.postMessage(input, input ? [input.bytes] : [])
+    })
+  } finally {
+    worker.terminate()
+  }
+}
+
+export async function canSaveAttachments(): Promise<boolean> {
+  try {
+    return await runWriter(null)
+  } catch {
+    return false
+  }
+}
 
 function splitFilename(filename: string): {
   readonly base: string
@@ -74,11 +102,24 @@ export class AttachmentService {
     }
     const [bookingId, name] = parts
     const parent = await resolveParentDir([bookingId], true)
-    const handle = await parent.getFileHandle(name, { create: true })
     try {
-      const writable = await handle.createWritable()
-      await writable.write(file)
-      await writable.close()
+      await parent.getFileHandle(name)
+      throw new Error('This attachment already exists.')
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'NotFoundError'))
+        throw error
+    }
+    await parent.getFileHandle(name, { create: true })
+    try {
+      const written = await runWriter({
+        directory: ROOT_DIR,
+        bookingId,
+        name,
+        bytes: await file.arrayBuffer(),
+      })
+      if (!written || (await this.readAttachment(path)).size !== file.size) {
+        throw new Error('Tabiki could not save the whole file.')
+      }
     } catch (error) {
       await parent.removeEntry(name)
       throw error
@@ -89,7 +130,7 @@ export class AttachmentService {
     input: SaveAttachmentInput,
   ): Promise<SavedAttachmentFile> {
     if (input.file.size > MAX_ATTACHMENT_BYTES) {
-      throw new Error('Attachment exceeds 25MB limit')
+      throw new Error('Choose a file of 25 MB or less.')
     }
 
     const storedName = sanitizeFilename(input.filename)
