@@ -120,9 +120,8 @@ export function computeMergePlan(
     string,
     { day: PersistedDay; items: PersistedItem[] }
   >()
-  for (const day of existing.days) {
-    const dayItems = existing.items.filter((item) => item.day_id === day.id)
-    existingByDate.set(day.date, { day, items: dayItems })
+  for (const entry of daysWithItems(existing)) {
+    existingByDate.set(entry.day.date, entry)
   }
 
   const newDays: Day[] = []
@@ -158,6 +157,16 @@ export function computeMergePlan(
     conflictingDays,
     unchangedDays,
   }
+}
+
+export function daysWithItems(trip: FullTrip) {
+  const byDay = new Map<string, PersistedItem[]>()
+  for (const item of trip.items) {
+    const items = byDay.get(item.day_id) ?? []
+    items.push(item)
+    byDay.set(item.day_id, items)
+  }
+  return trip.days.map((day) => ({ day, items: byDay.get(day.id) ?? [] }))
 }
 
 // ---------------------------------------------------------------------------

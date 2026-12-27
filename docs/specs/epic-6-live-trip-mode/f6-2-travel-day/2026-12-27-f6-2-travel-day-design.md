@@ -3,7 +3,7 @@
 **Issues**: [#9](https://github.com/Kiriketsuki/tabiki/issues/9), the Today screen, and [#11](https://github.com/Kiriketsuki/tabiki/issues/11), quick changes
 **Epic**: 6 - Live Trip Mode
 **Date**: 2026-12-27
-**Status**: Proposed. The owner still has to make the decisions in the last section.
+**Status**: The owner looked at the pictures on 27 December 2026, asked for a small map and changed nothing else.
 
 ## Goal
 
@@ -11,20 +11,20 @@ On a travel day, one screen shows what is next, when, where and with which booki
 
 [The states page](2026-12-27-f6-2-travel-day-states.html) shows every state at phone size in both themes. Open it from a checkout of this repository, because it reads the live tokens of the app.
 
-This design replaces F6.2 and F6.3 of the [older design](../2026-04-12-epic-6-live-trip-mode-design.md). It keeps the next stop, the countdown and the three quick changes. It drops the map panel, the manual "Go live" step, photos, live location and the outbox.
+This design replaces F6.2 and F6.3 of the [older design](../2026-04-12-epic-6-live-trip-mode-design.md). It keeps the next stop, the countdown and the three quick changes. It makes the map panel small and still. It drops the manual "Go live" step, photos, live location and the outbox.
 
 ## Summary
 
-| Question        | Answer                                                                                      |
-| --------------- | ------------------------------------------------------------------------------------------- |
-| Screen          | One large next stop, with **Open in Maps** below it. The rest of the day is a list          |
-| Opens by itself | From the day before the trip until the end of the last day. **Plan** and **Trips** leave it |
-| Later           | The next stops move only as far as they must. A fixed stop never moves                      |
-| Undo            | One step back. It survives a restart and lasts until the next change                        |
-| Viewer          | The same screen with no button that changes the trip                                        |
-| Test day        | Only the clock of the Today screen changes. A band shows the test on every screen           |
-| Time zone       | The place of the stop decides. The zone of the phone never changes a plan time              |
-| New data        | Two optional fields on a stop, one on a destination and one small table                     |
+| Question        | Answer                                                                                        |
+| --------------- | --------------------------------------------------------------------------------------------- |
+| Screen          | One large next stop, with **Open in Maps** below it. Then a small map and the rest of the day |
+| Opens by itself | From the day before the trip until the end of the last day. **Plan** and **Trips** leave it   |
+| Later           | The next stops move only as far as they must. A fixed stop never moves                        |
+| Undo            | One step back. It survives a restart and lasts until the next change                          |
+| Viewer          | The same screen with no button that changes the trip                                          |
+| Test day        | Only the clock of the Today screen changes. A band shows the test on every screen             |
+| Time zone       | The place of the stop decides. The zone of the phone never changes a plan time                |
+| New data        | Two optional fields on a stop, one on a destination and one small table                       |
 
 ## Words
 
@@ -77,13 +77,56 @@ A stop can have more than one booking. The screen shows the first one that nobod
 
 ### Layout
 
-- **Order:** current stop, next stop, **Open in Maps**, quick changes, list, tab bar. The buttons start near the middle of the screen, where a thumb reaches them.
+- **Order:** current stop, next stop, **Open in Maps**, quick changes, small map, list, tab bar. The buttons start near the middle of the screen, where a thumb reaches them.
 - **Size:** the time is 72 px and the name of the stop is 34 px. Capital letters of the name are about 4 mm high on a 6.1 inch iPhone. This needs two new tokens, `--text-clock` and `--text-stop`.
 - **Sun:** all text and both button styles use `--color-ink`. It has a contrast of 13.9 to 1 in light mode and 12.2 to 1 in dark mode.
 - **Weak tokens:** `--color-ink-dim` reaches only 4.2 and 3.8 on the page background. `--color-accent-primary` reaches 4.4 and 4.0. This screen uses neither for text.
 - **Tap targets:** every button is at least 44 px high and wide. The main buttons are 54 px high.
 - **Any stop in the list** opens a sheet with its details, **Open in Maps** and the quick changes.
-- **No map panel.** `.impeccable.md` asks for the map on every screen that can show it. Here the map would take the space of the large text. Step 4 adds this exception to that file.
+
+### The small map
+
+The map shows where the next stop is. It is 130 px high, as wide as the phone, and it sits between the quick changes and the list. The time, the name and the buttons keep their size and their place. Only the list gets less room.
+
+I compared a map above **Open in Maps**, the button on top of the map, and a map below the quick changes. The last one won for three reasons:
+
+- The map appears after the text. Below the buttons, it never moves a button under the thumb.
+- On a small phone, the map leaves the first view before the buttons do.
+- A button on a map of 130 px covers almost half of it. During a stop, it hid the pin of the next stop.
+
+I also compared 110, 130 and 160 px. At 130 px, the map with two pins still ends above the tab bar. At 160 px, its lower edge goes below the tab bar and the list almost disappears. At 110 px, the pins and their labels get too close.
+
+| Topic         | Rule                                                                                                         |
+| ------------- | ------------------------------------------------------------------------------------------------------------ |
+| Next stop     | One large pin in the middle. The map shows about 700 m from side to side                                     |
+| During a stop | A second mark, "Now", for the current stop. A dotted line joins them, and a text gives the straight distance |
+| Same place    | One pin                                                                                                      |
+| Far apart     | If both pins need a zoom below 11, only the next stop shows. The train from Lisbon to Porto is an example    |
+| Tap           | The same as **Open in Maps**. Screen readers skip the map, because the button does the same                  |
+| Movement      | None. The app sets `interactive: false` in MapLibre, so a swipe on the map scrolls the page                  |
+| Credit        | "OpenFreeMap © OpenMapTiles © OpenStreetMap" in the corner. The map in the full plan holds the links         |
+
+**When it appears.** The time and the name never wait for the map. The app shows them first and then loads the map code, which is about 270 KB compressed. The map appears only when it is complete, and the list then moves down. While a finger touches the screen, the app waits.
+
+**Where it comes from.** If the [saved map area](../../epic-3-interactive-map/f3-1-saved-map-area/2026-12-27-f3-1-saved-map-area-design.md) covers the view, the app draws from it, also with a signal. If not, the app gets the tiles from the network.
+
+**When there is no map.** The screen then shows the list right below the buttons, with no box and no message. This happens in three cases:
+
+- The stop has no coordinates.
+- The phone has no signal, and the saved area does not cover the view.
+- A tile does not arrive.
+
+If only the next stop is in the saved area, the map shows that stop alone.
+
+**Look.** The map looks like a drawing in ink on paper. It uses the bundled style from the saved map design with colours from `tokens.css`.
+
+- Main streets have a contrast of 8.1 to 1 in light mode and 5.9 to 1 in dark mode. Pins and names use `--color-ink`.
+- With two pins, the map hides small streets. Metro tunnels never show.
+- Street names have a size of 14 px. They keep away from the pins.
+- MapLibre does not read `oklch()` colours. The app converts the tokens to RGB and draws the map again when the theme changes.
+- The map needs a font name without a digit, such as `Tabiki Map Semibold`. MapLibre 5.22.0 does not put quotes around `Source Sans 3`. The browser then ignores the font, and the names come out about four times too small.
+
+**Live position** is not part of this version. A later version can add a location button, because the phone asks for permission after that tap.
 
 ### Open in Maps
 
@@ -261,26 +304,27 @@ New code lives in `src/domains/today/`. The rules for the next stop and for the 
 
 Each step is one pull request. Each test comes first and fails first. Steps 1 to 6 finish issue #9 for the planner, and steps 7 to 10 finish issue #11 for the planner.
 
-| Step | Work                                                                                              | Test that proves it                                                                                                                                                  |
-| ---- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | Link the sample bookings to their stops with `item_ids`, and add a made-up address to both hotels | After the import, the check-in in Porto gives code EXAMPLE3 and an address. Today no sample stop has a linked booking                                                |
-| 2    | Shared clock and time zones                                                                       | 13:05 in Porto is 20:05 in Singapore. The plan marks the right day at 07:00 in Singapore. A stop with no coordinates gets a zone                                     |
-| 3    | The function that finds the next stop                                                             | One case for each row in section 1. Also the 15 minutes, a stop past midnight, a missing end time and a skipped stop                                                 |
-| 4    | The Today screen, the map links and the code                                                      | At 390 by 844 px, the next stop and its buttons are visible without a scroll. Each target has 44 px. Each phone type gets its own link                               |
-| 5    | Open by itself, the **Today** tab and the ways to leave                                           | The app opens on Today on the day before and on the last day. It does not on the day after. A link to a booking still opens the booking                              |
-| 6    | The test day, without the saved plan                                                              | A trip from the past shows all seven days. A new record keeps the real date. The band shows after a restart                                                          |
-| 7    | The function that moves the stops                                                                 | The table in section 3 gives the same times. Also a moved fixed stop, an overlap, midnight and a new order                                                           |
-| 8    | Store a change, undo it and put a test back                                                       | A failure in the middle leaves every stop as it was. Undo works after a restart. Undo refuses after an edit in the plan                                              |
-| 9    | **Skip**, **Later** and **Stay longer** on the screen                                             | Two taps move the tram by 30 minutes. The preview shows the clash at 1 hour. Skipped stops stay visible in the plan                                                  |
-| 10   | **Add a stop**                                                                                    | A name and one tap add a stop with no signal. The next stops move by the same rule                                                                                   |
-| 11   | Viewer and publish, after steps 5 and 6 of the share design                                       | A second browser shows the change and no change button. A direct write to a shared trip fails. A publish with no signal goes out later                               |
-| 12   | Real phones                                                                                       | An iPhone and an Android phone replay seven days in flight mode. A person reads the next stop at 65 cm in the sun. **Open in Maps** opens the map app on both phones |
+| Step | Work                                                                                              | Test that proves it                                                                                                                                                                                                                                                                                                                                                                                           |
+| ---- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | Link the sample bookings to their stops with `item_ids`, and add a made-up address to both hotels | After the import, the check-in in Porto gives code EXAMPLE3 and an address. Today no sample stop has a linked booking                                                                                                                                                                                                                                                                                         |
+| 2    | Shared clock and time zones                                                                       | 13:05 in Porto is 20:05 in Singapore. The plan marks the right day at 07:00 in Singapore. A stop with no coordinates gets a zone                                                                                                                                                                                                                                                                              |
+| 3    | The function that finds the next stop                                                             | One case for each row in section 1. Also the 15 minutes, a stop past midnight, a missing end time and a skipped stop                                                                                                                                                                                                                                                                                          |
+| 4    | The Today screen, the map links and the code                                                      | With no map, at 390 by 844 px, the next stop and its buttons are visible without a scroll. Each target has 44 px. Each phone type gets its own link                                                                                                                                                                                                                                                           |
+| 4b   | The small map, after steps 2 to 4 of the saved map design                                         | The time and the name show while the map code is still blocked. The buttons have the same place before and after the map appears. A swipe on the map scrolls the page, and a tap opens the map app. With the network off, the saved area draws the map. With no saved area, no coordinates or a failed tile, the screen has no map element. Two pins fit in both themes, and the train to Porto shows one pin |
+| 5    | Open by itself, the **Today** tab and the ways to leave                                           | The app opens on Today on the day before and on the last day. It does not on the day after. A link to a booking still opens the booking                                                                                                                                                                                                                                                                       |
+| 6    | The test day, without the saved plan                                                              | A trip from the past shows all seven days. A new record keeps the real date. The band shows after a restart                                                                                                                                                                                                                                                                                                   |
+| 7    | The function that moves the stops                                                                 | The table in section 3 gives the same times. Also a moved fixed stop, an overlap, midnight and a new order                                                                                                                                                                                                                                                                                                    |
+| 8    | Store a change, undo it and put a test back                                                       | A failure in the middle leaves every stop as it was. Undo works after a restart. Undo refuses after an edit in the plan                                                                                                                                                                                                                                                                                       |
+| 9    | **Skip**, **Later** and **Stay longer** on the screen                                             | Two taps move the tram by 30 minutes. The preview shows the clash at 1 hour. Skipped stops stay visible in the plan                                                                                                                                                                                                                                                                                           |
+| 10   | **Add a stop**                                                                                    | A name and one tap add a stop with no signal. The next stops move by the same rule                                                                                                                                                                                                                                                                                                                            |
+| 11   | Viewer and publish, after steps 5 and 6 of the share design                                       | A second browser shows the change and no change button. A direct write to a shared trip fails. A publish with no signal goes out later                                                                                                                                                                                                                                                                        |
+| 12   | Real phones                                                                                       | An iPhone and an Android phone replay seven days in flight mode. A person reads the next stop at 65 cm in the sun. The small map shows for each stop with coordinates. **Open in Maps** opens the map app on both phones                                                                                                                                                                                      |
 
 Steps 1, 2 and 7 do not depend on each other. Step 8 needs issue #3, because it writes many stops in one save. Step 4 uses the icons from [pull request 16](https://github.com/Kiriketsuki/tabiki/pull/16).
 
 ## Left out
 
-- The map on the Today screen and live location
+- Live location, and a map that moves on the Today screen
 - A move to another day. The full plan does this
 - A stop that moves earlier. The full plan does this too
 - Travel times from a route service. A later version can use a saved route time in place of the 30 minutes
@@ -290,9 +334,8 @@ Steps 1, 2 and 7 do not depend on each other. Step 8 needs issue #3, because it 
 
 | Decision                   | Recommended                                                                         | Other option                                                                    |
 | -------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| 1. No map on Today         | Large text and one tap to the map app. It reads better in the sun                   | A small map above the next stop. The text then gets smaller                     |
-| 2. Gaps in the plan        | Keep up to 30 minutes and use the rest for the delay. Dinner then stays at its time | Move all later stops by the full delay. This is simpler but moves the whole day |
-| 3. Fixed stops             | Booked stops and flights, but no hotels. A switch changes each stop                 | The planner marks every fixed stop by hand                                      |
-| 4. Opens by itself         | From the day before the trip, and again after 30 minutes away                       | Only on trip days and only at a fresh start                                     |
-| 5. The group gets a change | The planner taps **Publish changes**                                                | The app publishes each quick change by itself. A mistake then reaches the group |
-| 6. Changes during a test   | The app saves the plan first and offers to put it back                              | Block quick changes in a test. The beta test then cannot check them             |
+| 1. Gaps in the plan        | Keep up to 30 minutes and use the rest for the delay. Dinner then stays at its time | Move all later stops by the full delay. This is simpler but moves the whole day |
+| 2. Fixed stops             | Booked stops and flights, but no hotels. A switch changes each stop                 | The planner marks every fixed stop by hand                                      |
+| 3. Opens by itself         | From the day before the trip, and again after 30 minutes away                       | Only on trip days and only at a fresh start                                     |
+| 4. The group gets a change | The planner taps **Publish changes**                                                | The app publishes each quick change by itself. A mistake then reaches the group |
+| 5. Changes during a test   | The app saves the plan first and offers to put it back                              | Block quick changes in a test. The beta test then cannot check them             |
