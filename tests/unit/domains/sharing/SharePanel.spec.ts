@@ -282,6 +282,33 @@ describe('SharePanel', () => {
     expect([...server.owners.values()]).toEqual(['ben'])
   })
 
+  it('frees the trip after the server refused another person', async () => {
+    plannerSessions.save(SESSION)
+    const accept = server.accept.bind(server)
+    server.accept = (id, share, who) => who === 'ben' && accept(id, share, who)
+    const screen = await openScreen(server)
+    await screen.tap('Publish the trip')
+    expect(screen.wrapper.text()).toContain('Sign in again.')
+
+    const ben = { ...SESSION, plannerId: 'ben', email: 'ben@x.com' }
+    plannerSessions.save(ben)
+    window.dispatchEvent(new Event('focus'))
+    await vi.waitFor(() =>
+      expect(screen.wrapper.text()).toContain('belongs to planner@example.com'),
+    )
+    screen.store.online = false
+    await screen.tap('Drop the publish that waits')
+    expect(screen.wrapper.text()).toContain('Tabiki could not drop the publish')
+    expect(screen.wrapper.text()).not.toContain('The group can already see it')
+
+    screen.store.online = true
+    await screen.tap('Drop the publish that waits')
+    expect(screen.wrapper.text()).toContain('Only you can see this trip.')
+    expect(screen.wrapper.text()).not.toContain('could not drop')
+    await screen.tap('Publish the trip')
+    expect(screen.wrapper.text()).toContain('no changes since then')
+  })
+
   it('stops the link after a question', async () => {
     plannerSessions.save(SESSION)
     const phone = await sampleDevice()

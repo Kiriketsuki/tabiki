@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The compass of public/icons in reversed colours, so that nobody takes the test
+     app for the real one. It fits into the circle that Android never cuts. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.17"
+        android:scaleY="0.17"
+        android:translateX="10.48"
+        android:translateY="10.48">
+        <path
+            android:pathData="M256,96a160,160 0,1 1,0 320a160,160 0,1 1,0 -320z"
+            android:strokeColor="@color/paper"
+            android:strokeWidth="28" />
+        <path
+            android:fillColor="@color/needle"
+            android:pathData="M317,168L225,234L288,278z" />
+        <path
+            android:fillColor="@color/paper"
+            android:pathData="M195,343L225,234L288,278z" />
+        <path
+            android:fillColor="@color/ink"
+            android:pathData="M256,242a14,14 0,1 1,0 28a14,14 0,1 1,0 -28z" />
+    </group>
+</vector>

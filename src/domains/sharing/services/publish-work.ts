@@ -8,6 +8,7 @@ import {
 } from '@/domains/sharing/models/planned-share'
 import { WorkEnds, type PublishResult } from './publish-results'
 import { markOf, type Sealing } from './sealing'
+import { createLinkSecret } from './share-lock'
 import {
   MAX_SHARE_BYTES,
   ShareStoreError,
@@ -56,6 +57,8 @@ const REPLACED = new WorkEnds({ kind: 'replaced' })
 export class PublishWork {
   /** The sign-in that the last request used. */
   #used: PlannerSession | null = null
+  /** The trip has a new link, and a tap that waits needs new work. */
+  gaveNewLink = false
 
   constructor(
     private readonly deps: WorkDependencies,
@@ -290,7 +293,7 @@ export class PublishWork {
   async #learn(shareId: string): Promise<PublishResult | null> {
     const server = await this.deps.store.get(shareId)
     if (!server) return null
-    if (server.state === 'stopped') return this.#stopIsDone()
+    if (server.state === 'stopped') return this.#linkIsClosed()
     const mark = markOf(server.body)
     return this.#step<PublishResult | null>((share) => {
       const { version, serverMark, sent } = share
@@ -306,6 +309,59 @@ export class PublishWork {
             change: { ...change, queued: null, pending: null },
           }
     })
+  }
+
+  /**
+   * Closes a link that never had a version on the server, for a planner who did not
+   * make it. The stopped document takes version 1, so the bytes of the first person
+   * can never arrive. Returns null after that, or the reason why the link stays.
+   */
+  async closeUnused(planner: PlannerSession): Promise<PublishResult | null> {
+    try {
+      const { store, sealing } = this.deps
+      const share = await this.#read()
+      const shareId = await sealing.shareId(share.linkSecret)
+      const isClosed = async (): Promise<boolean | null> => {
+        const head = await store.check(shareId)
+        return head && head.state === 'stopped'
+      }
+      const before = await isClosed()
+      if (before === null) {
+        try {
+          await this.#putClosed(shareId, planner)
+        } catch (error) {
+          if (!isRefusal(error)) throw error
+          const now = await isClosed()
+          if (now === null) throw new ShareStoreError('sign-in-needed')
+          if (!now) return this.#belongsToFirst(shareId)
+        }
+      } else if (!before) return await this.#belongsToFirst(shareId)
+      return null
+    } catch (error) {
+      return this.#explain(error)
+    }
+  }
+
+  async #putClosed(shareId: string, planner: PlannerSession): Promise<void> {
+    this.#used = planner
+    const closed = { version: 1, state: 'stopped' } as const
+    const renewed = await this.deps.store.put(planner, shareId, closed, {
+      signal: this.signal,
+      leave: (send) =>
+        this.#step(() => {
+          if (!this.#isStillUsed()) throw REPLACED
+          send()
+          return { result: undefined }
+        }),
+    })
+    if (this.#isStillUsed()) this.deps.sessions.save(renewed)
+  }
+
+  /** The first publish did arrive, so the link is in use. */
+  async #belongsToFirst(shareId: string): Promise<PublishResult> {
+    await this.#learn(shareId)
+    const { planner } = await this.#read()
+    return { kind: 'other-planner', email: planner?.email ?? '' }
   }
 
   /** A stop replaces each version, also one from another phone. */
@@ -340,17 +396,38 @@ export class PublishWork {
     return this.#stopIsDone()
   }
 
+  /**
+   * The server says that the link is stopped, and this work did not stop it.
+   *
+   * The screen shows a link only after its first version. So nobody ever got a link
+   * without one, and the trip can have a new link. This happens when the phone did not
+   * see the end of `closeUnused`. A tap that waits goes out with the new link.
+   */
+  #linkIsClosed(): Promise<PublishResult> {
+    return this.#step<PublishResult>(async (share, hasTrip) => {
+      if (share.version > 0 || share.stop || !(await hasTrip())) {
+        return stopped(await hasTrip())
+      }
+      const { queued, planner, checkedLines } = share
+      this.gaveNewLink = true
+      return {
+        result: { kind: 'replaced' },
+        change: {
+          linkSecret: createLinkSecret(),
+          ticket: share.ticket + 1,
+          serverMark: null,
+          sent: [],
+          pending: null,
+          planner: queued && planner,
+          checkedLines: queued ? checkedLines : [],
+        },
+      }
+    })
+  }
+
   /** The row of a deleted trip has done its work now. */
   #stopIsDone(): Promise<PublishResult> {
-    return this.#step(async (_, hasTrip) => {
-      const result = { kind: 'stopped' as const }
-      return (await hasTrip())
-        ? {
-            result,
-            change: { stop: 'done', queued: null, pending: null },
-          }
-        : { result, remove: true }
-    })
+    return this.#step(async (_, hasTrip) => stopped(await hasTrip()))
   }
 
   #explain(error: unknown): PublishResult {
@@ -374,6 +451,13 @@ interface StepOfWork<T> {
   readonly change?: Partial<PlannedShare>
   readonly remove?: boolean
 }
+
+const stopped = (hasTrip: boolean): StepOfWork<PublishResult> => ({
+  result: { kind: 'stopped' },
+  ...(hasTrip
+    ? { change: { stop: 'done', queued: null, pending: null } }
+    : { remove: true }),
+})
 
 const isRefusal = (error: unknown): boolean =>
   error instanceof ShareStoreError && error.reason === 'refused'
