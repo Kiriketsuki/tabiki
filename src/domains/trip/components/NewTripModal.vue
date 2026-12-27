@@ -11,7 +11,7 @@ import { computed, ref, shallowRef, watch, nextTick } from 'vue'
 import DeleteTripPanel from './DeleteTripPanel.vue'
 import type { FullTrip } from '../models/persisted'
 import { addDaysISO, daysBetweenISO } from '@/domains/itinerary/utils/date-iso'
-import { clock, localDate, phoneTimeZone } from '@/shared/clock'
+import { localDate, phoneTimeZone } from '@/shared/clock'
 import DateField from '@/shared/ui/DateField.vue'
 
 interface NewTripSubmit {
@@ -48,7 +48,8 @@ const emit = defineEmits<{
 }>()
 
 function todayISO(): string {
-  return localDate(clock.now(), phoneTimeZone())
+  // A new trip is real data, so a test day does not change its date.
+  return localDate(new Date(), phoneTimeZone())
 }
 
 function tomorrowISO(): string {

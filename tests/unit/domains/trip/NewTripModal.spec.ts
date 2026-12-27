@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import NewTripModal from '@/domains/trip/components/NewTripModal.vue'
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
-import { localDate, phoneTimeZone } from '@/shared/clock'
+import { localDate, phoneTimeZone, setClockOffset } from '@/shared/clock'
 import { PHONES, resetPhone, setPhone } from '@test/helpers/phone-time'
 
 vi.mock('@/shared/ui/DateField.vue', () => ({
@@ -98,6 +98,18 @@ describe('NewTripModal (F10.2) — New Trip requires explicit name and dates', (
       }
     },
   )
+
+  it('starts on the real date also during a test day', async () => {
+    setClockOffset(30 * 24 * 60 * 60 * 1000)
+    try {
+      await mountModal(true)
+      const inputs = panel()!.querySelectorAll<HTMLInputElement>('input')
+      expect(inputs[1].value).toBe(todayISO())
+      expect(inputs[2].value).toBe(tomorrowISO())
+    } finally {
+      setClockOffset(0)
+    }
+  })
 
   it('Scenario: Submitting the new trip modal emits (name, start_date, end_date) trimmed', async () => {
     const wrapper = await mountModal(true)

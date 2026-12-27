@@ -32,3 +32,12 @@ describe.each(PHONES)('the days of the trip builder at $place', (phone) => {
     expect(shown[2]).toContain('Mon, Mar 15')
   })
 })
+
+it('gives the next test its own time zone back', () => {
+  const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
+  const before = zone()
+  setPhone(PHONES[before === PHONES[0].zone ? 1 : 0])
+  expect(zone()).not.toBe(before)
+  resetPhone()
+  expect(zone()).toBe(before)
+})

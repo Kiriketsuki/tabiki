@@ -18,6 +18,8 @@ export const PHONES = [
   },
 ] as const
 
+const home = Intl.DateTimeFormat().resolvedOptions().timeZone
+
 /** Sets the time and the time zone of the phone. End it with `resetPhone`. */
 export function setPhone({ zone, now }: { zone: string; now: string }): void {
   vi.stubEnv('TZ', zone)
@@ -25,6 +27,8 @@ export function setPhone({ zone, now }: { zone: string; now: string }): void {
 }
 
 export function resetPhone(): void {
+  // Node keeps the last zone when the variable only goes away.
+  vi.stubEnv('TZ', home)
   vi.unstubAllEnvs()
   vi.useRealTimers()
 }
