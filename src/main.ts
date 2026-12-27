@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './app/App.vue'
 import { router } from './app/router'
+import { watchAppCopy } from './app/app-copy'
 import { updateBeforeStartup } from './app/app-update'
 import { announceBoot } from './app/boot-announcer'
 import { loadPagesEarly, watchPageFiles } from './app/page-files'
@@ -15,7 +16,7 @@ import {
 import { MigrationRunner } from '@/shared/db/MigrationRunner'
 import { migrations } from '@/shared/db/migrations'
 import { SqliteAdapter, type ISqliteAdapter } from '@/shared/db/SqliteAdapter'
-import { requestPersistentStorage } from '@/shared/db/persistent-storage'
+import { keepTripsAtStart } from '@/shared/db/persistent-storage'
 import { logger } from '@/shared/logger'
 import { DATABASE_FAILED_KEY } from '@/shared/db/database-status'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
@@ -24,6 +25,33 @@ import { cleanAttachments } from '@/domains/booking/services/attachment-cleanup'
 import './styles/tokens.css'
 import './styles/base.css'
 import './styles/boot.css'
+
+/** Loads the sharing code after the start, so that the first screen stays fast. */
+function sendWaitingPublishes(db: ISqliteAdapter): void {
+  import('@/domains/sharing/sharing')
+    .then(({ startSharing }) => startSharing(db))
+    .catch((error: unknown) => {
+      console.error('Tabiki could not start sharing', error)
+    })
+}
+
+/** Gets the font maps of PDF tickets, so that they also open in the plane. */
+function prepareTicketsBeforeTrips(db: ISqliteAdapter): void {
+  import('@/domains/booking/services/ticket-preparation')
+    .then(({ keepTicketsReady }) => {
+      const openTripId = () => {
+        const { slug } = router.currentRoute.value.params
+        return typeof slug === 'string' ? slug : undefined
+      }
+      const prepare = keepTicketsReady(db, openTripId)
+      router.afterEach((to, from) => {
+        if (to.params.slug !== from.params.slug) prepare()
+      })
+    })
+    .catch((error: unknown) => {
+      logger.error('[tickets] the preparation did not start', error)
+    })
+}
 
 async function provideDatabase(
   app: ReturnType<typeof createApp>,
@@ -45,7 +73,7 @@ async function provideDatabase(
   const migrationRunner = new MigrationRunner(db)
   await migrationRunner.run(migrations)
   void cleanAttachments(db, { startup: true })
-  void requestPersistentStorage()
+  keepTripsAtStart()
 
   const tripRepo = new TripRepository(db)
 
@@ -78,6 +106,8 @@ async function bootstrap(): Promise<void> {
 
   try {
     const db = await provideDatabase(app)
+    sendWaitingPublishes(db)
+    prepareTicketsBeforeTrips(db)
     await firstPage
       .then(() => openOnToday(router, db))
       .catch((error: unknown) => {
@@ -91,6 +121,7 @@ async function bootstrap(): Promise<void> {
 
   stopAnnouncing()
   app.mount('#app')
+  void watchAppCopy()
   loadPagesEarly(router)
 }
 

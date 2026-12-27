@@ -14,7 +14,16 @@ import {
   packBackup,
   unpackBackup,
 } from '../adapters/backup-archive'
+import { BackupFiles } from './backup-files'
 import { replacementQuestion, type RestoreQuestion } from './backup-comparison'
+import {
+  isSameState,
+  readState,
+  requireNoTestDay,
+  requireSameTrips,
+  TripChangedError,
+  type TripState,
+} from './restore-check'
 
 type AttachmentFiles = Pick<
   AttachmentService,
@@ -24,10 +33,15 @@ type AttachmentFiles = Pick<
   | 'listAttachmentPaths'
 >
 
-async function matches(file: Blob, bytes: Uint8Array) {
-  if (file.size !== bytes.length) return false
-  const existing = new Uint8Array(await file.arrayBuffer())
-  return bytes.every((byte, i) => existing[i] === byte)
+interface OpenBackup extends Awaited<ReturnType<typeof unpackBackup>> {
+  readonly files: BackupFiles
+}
+type Confirm = (question: RestoreQuestion) => boolean | Promise<boolean>
+
+/** The answers so far. A trip that the person replaces has the state that they saw. */
+interface Answers {
+  readonly keep: Set<string>
+  readonly replace: Map<string, TripState>
 }
 
 export class BackupService {
@@ -77,12 +91,12 @@ export class BackupService {
 
   async restore(
     archive: Uint8Array,
-    confirm: (question: RestoreQuestion) => boolean | Promise<boolean>,
+    confirm: Confirm,
     skipped?: (name: string) => void,
   ): Promise<number | 'identical'> {
     try {
       return await withAttachmentAccess(async () =>
-        this.restoreTrips(await unpackBackup(archive), confirm, skipped),
+        this.restoreTrips(await this.open(archive), confirm, skipped),
       )
     } finally {
       // Staged files can be discarded only after the transaction has settled.
@@ -90,135 +104,131 @@ export class BackupService {
     }
   }
 
+  private async open(archive: Uint8Array): Promise<OpenBackup> {
+    const backup = await unpackBackup(archive)
+    return { ...backup, files: new BackupFiles(this.files, backup) }
+  }
+
   private async restoreTrips(
-    { trips, rates, attachments }: Awaited<ReturnType<typeof unpackBackup>>,
-    confirm: (question: RestoreQuestion) => boolean | Promise<boolean>,
+    archive: OpenBackup,
+    confirm: Confirm,
     skipped?: (name: string) => void,
   ): Promise<number | 'identical'> {
-    const replacements = new Set<string>()
-    const selected: TripBackup[] = []
-    const conflicts = []
-    const existing = await this.repository.readTrips(
-      new Set(trips.map((data) => data.trip.id)),
-    )
-    const byId = new Map(existing.map((data) => [data.trip.id, data]))
-    for (const data of trips) {
-      const local = byId.get(data.trip.id)
-      if (local) {
-        const question = replacementQuestion(
-          local,
-          data,
-          await this.changedFiles(local, data, attachments),
-        )
-        if (!question) continue
-        conflicts.push({ data, question })
-      } else {
-        selected.push(data)
+    const answers: Answers = { keep: new Set(), replace: new Map() }
+    for (;;) {
+      const added = await this.askAboutTrips(archive, answers, confirm)
+      try {
+        return await this.writeTrips(archive, answers, added, skipped)
+      } catch (error) {
+        // Nothing changed so far. Only the trips with a new state get a question.
+        if (!(error instanceof TripChangedError)) throw error
       }
     }
-    for (const [index, { data, question }] of conflicts.entries()) {
-      const replace = await confirm({
+  }
+
+  /**
+   * Asks about each trip that differs from the backup. An answer stays as long as
+   * the trip stays the same. "Keep my trip" always stays, because it loses nothing.
+   *
+   * @returns The trips of the backup that the device does not have.
+   */
+  private async askAboutTrips(
+    { trips, files }: OpenBackup,
+    { keep, replace }: Answers,
+    confirm: Confirm,
+  ): Promise<Set<string>> {
+    const open = trips.filter((data) => !keep.has(data.trip.id))
+    const existing = await this.repository.readTrips(
+      new Set(open.map((data) => data.trip.id)),
+    )
+    const byId = new Map(existing.map((data) => [data.trip.id, data]))
+    const added = new Set<string>()
+    const conflicts = []
+    for (const data of open) {
+      const { id } = data.trip
+      const local = byId.get(id)
+      const seen = replace.get(id)
+      replace.delete(id)
+      if (!local) {
+        added.add(id)
+        continue
+      }
+      const state = await readState(local, this.files)
+      if (seen && isSameState(seen, state)) {
+        replace.set(id, state)
+        continue
+      }
+      const question = replacementQuestion(
+        local,
+        data,
+        files.changedIn(data, state),
+      )
+      if (question) conflicts.push({ id, state, question, isRepeat: !!seen })
+    }
+    await requireNoTestDay(
+      this.db,
+      conflicts.map(({ state }) => state.trip),
+    )
+    for (const [index, conflict] of conflicts.entries()) {
+      const { id, state, question, isRepeat } = conflict
+      const isAgreed = await confirm({
         ...question,
+        isRepeat,
         position: index + 1,
         total: conflicts.length,
       })
-      if (replace) {
-        replacements.add(data.trip.id)
-        selected.push(data)
-      }
+      if (isAgreed) replace.set(id, state)
+      else keep.add(id)
     }
+    return added
+  }
+
+  private async writeTrips(
+    { trips, rates, files }: OpenBackup,
+    { keep, replace }: Answers,
+    added: ReadonlySet<string>,
+    skipped?: (name: string) => void,
+  ): Promise<number | 'identical'> {
+    const selected = trips.filter(
+      ({ trip }) => replace.has(trip.id) || added.has(trip.id),
+    )
     if (!selected.length) {
       // Rates belong to the device. The database keeps the newer rate per pair.
-      if (rates.length) await this.repository.restore([], replacements, rates)
-      return trips.length && !conflicts.length ? 'identical' : 0
+      if (rates.length) await this.repository.restore([], new Set(), rates)
+      return trips.length > 0 && keep.size === 0 ? 'identical' : 0
     }
 
-    const keep = await new BookingAttachmentRepository(
+    // This restore holds the lock for the files, so they cannot change after this.
+    const onDevice = new Map<string, string>()
+    for (const seen of replace.values()) {
+      const now = await readState(seen.trip, this.files)
+      if (!isSameState(seen, now)) {
+        throw new TripChangedError('A file changed during the restore.')
+      }
+      for (const [path, hash] of now.files) onDevice.set(path, hash)
+    }
+
+    const kept = await new BookingAttachmentRepository(
       this.db,
     ).referencedPaths()
+    const names: string[] = []
     const ready: TripBackup[] = []
     for (const data of selected) {
       ready.push(
         await copyAttachments(
           data,
-          (path) => this.stage(path, attachments, keep),
-          skipped,
+          (path) => files.place(path, onDevice, kept),
+          (name) => names.push(name),
         ),
       )
     }
-    await this.repository.restore(ready, replacements, rates)
+    await this.repository.restore(
+      ready,
+      new Set(replace.keys()),
+      rates,
+      requireSameTrips(replace, added),
+    )
+    for (const name of names) skipped?.(name)
     return ready.length
   }
-
-  private async changedFiles(
-    local: TripBackup,
-    incoming: TripBackup,
-    attachments: Map<string, Uint8Array>,
-  ) {
-    const existing = new Map(
-      local.booking_attachments.map((file) => [file.id, file]),
-    )
-    const changed = new Set<string>()
-    for (const file of incoming.booking_attachments) {
-      const current = existing.get(file.id)
-      if (
-        !current ||
-        current.file_path !== file.file_path ||
-        current.thumbnail_path !== file.thumbnail_path
-      )
-        continue
-      for (const path of [file.file_path, file.thumbnail_path]) {
-        if (!path) continue
-        const bytes = attachments.get(path)
-        try {
-          if (
-            bytes &&
-            (await matches(await this.files.readAttachment(path), bytes))
-          )
-            continue
-        } catch {
-          // A missing or unreadable local file also differs from the backup.
-        }
-        changed.add(file.id)
-        break
-      }
-    }
-    return changed
-  }
-
-  private async stage(
-    path: string,
-    attachments: Map<string, Uint8Array>,
-    keep: Set<string>,
-  ) {
-    const bytes = attachments.get(path)
-    if (!bytes) throw new Error('The backup lacks an attachment.')
-    let target = path
-    try {
-      if (await matches(await this.files.readAttachment(path), bytes))
-        return path
-      target = freshPath(path)
-    } catch (error) {
-      // Preserve a missing file's path as well. A failed restore must not
-      // change what a row in the old trip opens.
-      if (
-        keep.has(path) ||
-        !(error instanceof DOMException && error.name === 'NotFoundError')
-      )
-        target = freshPath(path)
-    }
-    await this.files.writeAttachment(
-      target,
-      new Blob([bytes as Uint8Array<ArrayBuffer>]),
-    )
-    if ((await this.files.readAttachment(target)).size !== bytes.length) {
-      throw new Error('The file size changed during restore.')
-    }
-    return target
-  }
-}
-
-function freshPath(path: string) {
-  const [folder, name] = path.split('/')
-  return `${folder}/${crypto.randomUUID()}-${name}`
 }

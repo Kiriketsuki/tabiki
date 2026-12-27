@@ -1,0 +1,78 @@
+import type { ShareSwitches } from '@/domains/sharing/services/shared-copy'
+
+/** The copy of one tap on publish. It stays until the server confirms it. */
+export interface QueuedPublish {
+  /** File names and texts, as `serializeFolder` makes them. */
+  readonly files: readonly (readonly [string, string])[]
+  readonly at: string
+}
+
+/** The queued copy as locked bytes, ready to send. */
+export interface PendingPublish {
+  readonly version: number
+  readonly body: Uint8Array
+  /** Says which bytes these are. See `markOf`. */
+  readonly mark: string
+  readonly digest: string
+}
+
+/** Bytes that left this phone, or were about to. */
+export interface SentBytes {
+  readonly mark: string
+  readonly version: number
+  /** Two copies with the same content have the same digest. */
+  readonly digest: string
+  readonly at: string
+}
+
+/** The person who tapped. The server accepts a change of the link only from them. */
+export interface SharePlanner {
+  readonly id: string
+  readonly email: string
+}
+
+/**
+ * The link that the planner has for one trip.
+ *
+ * All windows of the app share this row, and no window keeps a state of its own. Each
+ * act that changes what the group may see takes the next ticket. Work for a tap goes
+ * on only while the row still holds the ticket of that tap.
+ */
+export interface PlannedShare {
+  readonly tripId: string
+  readonly linkSecret: string
+  readonly ticket: number
+  /** The highest version that this phone knows on the server. It only goes up. */
+  readonly version: number
+  /** The bytes that the server holds in that version. */
+  readonly serverMark: string | null
+  readonly sent: readonly SentBytes[]
+  readonly switches: ShareSwitches
+  /** Lines that look like a code, and that the planner wants to share. */
+  readonly checkedLines: readonly string[]
+  readonly planner: SharePlanner | null
+  readonly queued: QueuedPublish | null
+  readonly pending: PendingPublish | null
+  /** The stop waits until the server confirms it. The group sees the trip until then. */
+  readonly stop: 'waiting' | 'done' | null
+}
+
+/** The app has something to send by itself. */
+export const isWaiting = ({ queued, stop }: PlannedShare): boolean =>
+  stop === 'waiting' || (stop === null && queued !== null)
+
+/** What the server holds, when it came from this phone. */
+export const lastPublished = (share: PlannedShare): SentBytes | null =>
+  share.sent.find(({ mark }) => mark === share.serverMark) ?? null
+
+/** Another phone published the last version. This phone does not know its content. */
+export const isFromOther = (share: PlannedShare): boolean =>
+  share.version > 0 && lastPublished(share) === null
+
+/** Bytes are on their way, and they can still arrive. */
+export const isUnsure = (share: PlannedShare): boolean =>
+  share.sent.some(({ version }) => version > share.version)
+
+/** The group can open the link, or could do it in a moment. */
+export const isMaybeOpen = (share: PlannedShare): boolean =>
+  share.stop !== 'done' && (share.version > 0 || share.sent.length > 0)

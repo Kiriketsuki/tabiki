@@ -15,6 +15,22 @@ const setUp = (failure: Error) => {
   return { store, summary }
 }
 
+it('hides the technical reason when the budget does not open', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  const store = createBudgetStore({
+    service: {
+      getPlanForTrip: () => Promise.reject(new Error('no such table')),
+    } as unknown as BudgetService,
+  })
+
+  await store.loadForTrip('trip')
+
+  expect(store.error.value).toBe(
+    'Tabiki could not open the budget. Reload the page.',
+  )
+  vi.restoreAllMocks()
+})
+
 describe('The budget when the app cannot save new rates', () => {
   afterEach(() => vi.restoreAllMocks())
 

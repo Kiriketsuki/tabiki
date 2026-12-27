@@ -125,7 +125,7 @@ describe('createPinStore', () => {
 
     const onlinePins = await store.searchPois({
       tripId: 'trip-1',
-      bbox: [139, 35, 140, 36],
+      bbox: { south: 35, west: 139, north: 36, east: 140 },
       query: 'ramen',
       categories: ['food'],
       limit: 10,
@@ -137,7 +137,7 @@ describe('createPinStore', () => {
     online = false
     const offlinePins = await store.searchPois({
       tripId: 'trip-1',
-      bbox: [139, 35, 140, 36],
+      bbox: { south: 35, west: 139, north: 36, east: 140 },
       query: 'ramen',
       categories: ['food'],
       limit: 10,
@@ -210,7 +210,7 @@ describe('createPinStore', () => {
     // Start first search — it will pause waiting for firstEnrichmentDone
     const firstSearch = store.searchPois({
       tripId: 'trip-1',
-      bbox: [139, 35, 140, 36],
+      bbox: { south: 35, west: 139, north: 36, east: 140 },
       query: 'ramen',
     })
 
@@ -221,7 +221,7 @@ describe('createPinStore', () => {
     // Start second search before first completes
     const secondSearch = store.searchPois({
       tripId: 'trip-1',
-      bbox: [139, 35, 140, 36],
+      bbox: { south: 35, west: 139, north: 36, east: 140 },
       query: 'sushi',
     })
 

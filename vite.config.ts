@@ -1,5 +1,7 @@
 import { fileURLToPath, URL } from 'node:url'
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { gzipSync } from 'node:zlib'
 import pdfjs from 'pdfjs-dist/package.json' with { type: 'json' }
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
@@ -75,6 +77,22 @@ export default defineConfig({
             })
           }
         }
+      },
+    },
+    {
+      // Firebase sends each compressed file of a type that it does not know as
+      // text/html. The browser tests use this server, so it does the same.
+      name: 'firebase-font-maps',
+      configurePreviewServer({ config, middlewares }) {
+        middlewares.use((request, response, next) => {
+          const path = new URL(request.url ?? '/', 'http://localhost').pathname
+          const file = resolve(config.root, config.build.outDir, `.${path}`)
+          if (!/^\/assets\/pdfjs\/[\w./-]+\.bcmap$/.test(path)) return next()
+          if (!existsSync(file)) return next()
+          response.setHeader('Content-Type', 'text/html; charset=UTF-8')
+          response.setHeader('Content-Encoding', 'gzip')
+          response.end(gzipSync(readFileSync(file)))
+        })
       },
     },
     VitePWA({

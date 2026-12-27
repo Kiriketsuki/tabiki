@@ -2,6 +2,7 @@
  * Issue 22: a map card stays above the trip sheet, and only one card is open.
  */
 import type { Locator, Page } from '@playwright/test'
+import { stubPlaceServer } from '@test/helpers/place-server'
 import { installSeededDb, type SeedData } from '@test/helpers/seeded-db'
 import { test, expect, SEED } from './fixtures'
 
@@ -41,6 +42,9 @@ const SEED_WITH_STOPS: SeedData = {
   }),
 }
 
+// In WebKit, a request passes the service worker and misses the made-up answer.
+test.use({ serviceWorkers: 'block' })
+
 async function openTrip(page: Page): Promise<void> {
   await installSeededDb(page, SEED_WITH_STOPS)
   await page.addInitScript(
@@ -54,21 +58,9 @@ async function openTrip(page: Page): Promise<void> {
   await page.route('https://tiles.openfreemap.org/**', (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
-  await page.route('https://overpass-api.de/**', (route) =>
-    route.fulfill({
-      json: {
-        elements: [
-          {
-            type: 'node',
-            id: 1,
-            lat: 35.68,
-            lon: 139.7,
-            tags: { name: PLACE_NAME, tourism: 'museum' },
-          },
-        ],
-      },
-    }),
-  )
+  await stubPlaceServer(page, [
+    { lat: 35.68, lon: 139.7, tags: { name: PLACE_NAME, tourism: 'museum' } },
+  ])
   await page.goto('/trips/japan-2026')
   await expect(page.locator('.maplibregl-canvas')).toBeVisible()
   // Lets the map draw its stops and routes before a test taps them.
@@ -76,10 +68,8 @@ async function openTrip(page: Page): Promise<void> {
 }
 
 async function openPlaceFromSearch(page: Page): Promise<void> {
-  await page
-    .getByRole('button', { name: 'Open map layers and POI search' })
-    .click()
-  const tools = page.getByRole('region', { name: 'Map layers and POI search' })
+  await page.getByRole('button', { name: 'Find a place' }).click()
+  const tools = page.getByRole('region', { name: 'Find a place' })
   await tools.getByTestId('map-layer-control-category').selectOption('sights')
   await tools.getByRole('button', { name: 'Search', exact: true }).click()
   await tools.getByRole('button', { name: new RegExp(PLACE_NAME) }).click()
@@ -90,7 +80,7 @@ const routeCard = (page: Page) => page.getByTestId('route-card')
 const tripSheet = (page: Page) =>
   page.getByRole('region', { name: 'Plan and bookings' })
 const dayFilter = (page: Page) =>
-  page.getByRole('toolbar', { name: 'Select visible trip day' })
+  page.getByRole('toolbar', { name: 'Show the stops of one day' })
 
 async function heightOf(locator: Locator): Promise<number> {
   return Math.round((await locator.boundingBox())?.height ?? 0)
@@ -142,12 +132,10 @@ for (const viewport of VIEWPORTS) {
       await openPlaceFromSearch(page)
       await expectAboveSheet(page, placeCard(page))
       await expect(
-        page.getByRole('region', { name: 'Map layers and POI search' }),
+        page.getByRole('region', { name: 'Find a place' }),
       ).toHaveCount(0)
 
-      await placeCard(page)
-        .getByRole('button', { name: 'Close pin details' })
-        .click()
+      await placeCard(page).getByRole('button', { name: 'Close' }).click()
       await expect(placeCard(page)).toHaveCount(0)
       await expect.poll(() => heightOf(tripSheet(page))).toBe(before)
       await expect(dayFilter(page)).toBeVisible()

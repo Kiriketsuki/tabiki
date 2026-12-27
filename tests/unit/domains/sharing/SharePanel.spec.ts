@@ -1,0 +1,496 @@
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import SharePanel from '@/domains/sharing/components/SharePanel.vue'
+import { plannerSessions } from '@/domains/sharing/services/planner-session'
+import { createSharing, keepSending } from '@/domains/sharing/sharing'
+import { sampleDevice } from '@test/helpers/backup-device'
+import { FakeShareStore, ShareServer } from '@test/helpers/share-server'
+
+const TRIP = 'portugal-sample'
+const SESSION = {
+  plannerId: 'planner',
+  email: 'planner@example.com',
+  refreshToken: 'refresh',
+  signInId: 'first',
+}
+const wrappers: VueWrapper[] = []
+
+async function openScreen(
+  server: ShareServer,
+  phone?: Awaited<ReturnType<typeof sampleDevice>>,
+) {
+  const { db, sql } = phone ?? (await sampleDevice())
+  const store = new FakeShareStore(server)
+  const sharing = createSharing(db, store, plannerSessions)
+  const wrapper = mount(SharePanel, {
+    props: { db, sharing, slug: TRIP },
+    attachTo: document.body,
+  })
+  wrappers.push(wrapper)
+  await settled(wrapper)
+
+  const button = (name: string) =>
+    wrapper.findAll('button').find((each) => each.text() === name)
+  const tap = async (name: string) => {
+    const target = button(name)
+    if (!target) throw new Error(`No button "${name}" in: ${wrapper.text()}`)
+    await target.trigger('click')
+    await settled(wrapper)
+  }
+  const turnOn = async (name: string) => {
+    const target = wrapper
+      .findAll('[role=switch]')
+      .find((each) => each.text().startsWith(name))
+    await target!.trigger('click')
+    await settled(wrapper)
+  }
+  const signIn = async () => {
+    await wrapper.find('input[type=email]').setValue('planner@example.com')
+    await wrapper.find('input[type=password]').setValue('made-up')
+    await wrapper.find('form').trigger('submit')
+    await settled(wrapper)
+  }
+  const link = () =>
+    wrapper.find<HTMLInputElement>('.share-link input').element.value
+  return { wrapper, sql, store, sharing, button, tap, turnOn, signIn, link }
+}
+
+/** Web Crypto and the database answer outside the microtask queue. */
+async function settled(wrapper: VueWrapper): Promise<void> {
+  await vi.waitFor(async () => {
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('Please wait…')
+    expect(wrapper.text()).not.toContain('Loading…')
+  })
+}
+
+describe('SharePanel', () => {
+  const saved = new Map<string, string>()
+  let server: ShareServer
+  beforeEach(() => {
+    server = new ShareServer()
+    saved.clear()
+    // The Node on GitHub has its own localStorage, which hides the one of jsdom.
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => saved.get(key) ?? null,
+      setItem: (key: string, value: string) => saved.set(key, value),
+      removeItem: (key: string) => saved.delete(key),
+    })
+  })
+  afterEach(() => {
+    wrappers.splice(0).forEach((wrapper) => wrapper.unmount())
+    vi.unstubAllGlobals()
+  })
+
+  it('asks for the sign-in once and then gives a link', async () => {
+    const screen = await openScreen(server)
+    expect(screen.wrapper.text()).toContain('Only you can see this trip.')
+    expect(screen.button('Publish the trip')).toBeUndefined()
+
+    await screen.signIn()
+    expect(screen.wrapper.find('form').exists()).toBe(false)
+    expect(screen.wrapper.find('.share-link').exists()).toBe(false)
+
+    await screen.tap('Publish the trip')
+    expect(screen.link()).toMatch(/^https?:\/\/[^/]+\/s#[\w-]{43}$/)
+    expect(screen.wrapper.text()).toContain('no changes since then')
+    expect(server.writes).toHaveLength(1)
+  })
+
+  it('never keeps the password', async () => {
+    const screen = await openScreen(server)
+    await screen.signIn()
+    expect(saved.size).toBe(1)
+    expect([...saved.values()].join()).not.toContain('made-up')
+  })
+
+  it('keeps the name of the sign-in after a reload', () => {
+    plannerSessions.save(SESSION)
+    expect(plannerSessions.load()).toEqual(SESSION)
+    // Without a name, nobody can say which sign-in an old answer belongs to.
+    const unnamed = { ...SESSION, signInId: undefined }
+    plannerSessions.save(unnamed as unknown as typeof SESSION)
+    expect(plannerSessions.load()).toBeNull()
+  })
+
+  it('has each switch off, and a switch makes a change to publish', async () => {
+    plannerSessions.save(SESSION)
+    const screen = await openScreen(server)
+    const states = () =>
+      screen.wrapper
+        .findAll('[role=switch]')
+        .map((each) => each.attributes('aria-checked'))
+    expect(states()).toEqual(['false', 'false', 'false'])
+
+    await screen.tap('Publish the trip')
+    const before = screen.link()
+    await screen.turnOn('Costs')
+    expect(states()).toEqual(['false', 'true', 'false'])
+    expect(screen.wrapper.text()).toContain('Not published yet')
+    await screen.tap('Publish changes')
+    expect(server.writes).toHaveLength(2)
+    expect(screen.link()).toBe(before)
+  })
+
+  it('asks about lines that look like a code, and asks only once', async () => {
+    plannerSessions.save(SESSION)
+    const phone = await sampleDevice()
+    phone.sql.exec(`UPDATE trips SET body = 'Order number 99887766'`)
+    const screen = await openScreen(server, phone)
+    expect(screen.wrapper.text()).not.toContain('99887766')
+
+    await screen.turnOn('Notes')
+    expect(screen.wrapper.text()).toContain('Order number 99887766')
+    expect(screen.button('Publish the trip')!.attributes()).toHaveProperty(
+      'disabled',
+    )
+    await screen.wrapper.find('input[type=checkbox]').setValue(true)
+    await screen.tap('Publish the trip')
+    expect(server.writes).toHaveLength(1)
+    expect(screen.wrapper.text()).not.toContain('Check these lines')
+
+    phone.sql.exec(`UPDATE trips SET body = body || char(10) || 'PIN 4821'`)
+    const again = await openScreen(server, phone)
+    expect(again.wrapper.text()).toContain('PIN 4821')
+    expect(again.wrapper.text()).not.toContain('99887766')
+  })
+
+  it('finds a code in the name of a stop with each switch off', async () => {
+    const phone = await sampleDevice()
+    phone.sql.exec(
+      `UPDATE items SET name = 'Museum X7K2PQ' WHERE id = 'arrive-lisbon'`,
+    )
+    const screen = await openScreen(server, phone)
+    expect(screen.wrapper.text()).toContain('Name of a stop on day 1')
+  })
+
+  it('says that a publish waits, and sends it with the signal', async () => {
+    plannerSessions.save(SESSION)
+    const screen = await openScreen(server)
+    screen.store.online = false
+    await screen.tap('Publish the trip')
+    expect(screen.wrapper.text()).toContain(
+      'did not confirm your last publish yet',
+    )
+    expect(screen.button('Publish the trip')).toBeDefined()
+    expect(screen.wrapper.text()).not.toContain('no changes since then')
+    expect(screen.wrapper.find('.share-link').exists()).toBe(false)
+
+    screen.store.online = true
+    await screen.sharing.publisher.resumeAll()
+    await vi.waitFor(() => expect(server.writes).toHaveLength(1))
+    await vi.waitFor(() =>
+      expect(screen.wrapper.text()).toContain('no changes since then'),
+    )
+  })
+
+  it('asks before it replaces the version of another phone', async () => {
+    plannerSessions.save(SESSION)
+    const phone = await sampleDevice()
+    const screen = await openScreen(server, phone)
+    await screen.tap('Publish the trip')
+    const [id] = server.shares.keys()
+    server.accept(id, { version: 2, state: 'live', body: new Uint8Array([1]) })
+
+    await screen.turnOn('Costs')
+    await screen.tap('Publish changes')
+    expect(screen.wrapper.text()).toContain('Another phone published')
+    expect(screen.button('Publish changes')).toBeUndefined()
+    expect(server.writes).toHaveLength(2)
+
+    await screen.tap('Replace it with this trip')
+    expect(server.writes).toHaveLength(3)
+    expect(screen.wrapper.text()).toContain('no changes since then')
+  })
+
+  it('checks the trip that it publishes, and not the one on the screen', async () => {
+    plannerSessions.save(SESSION)
+    const phone = await sampleDevice()
+    const screen = await openScreen(server, phone)
+    phone.sql.exec(
+      `UPDATE items SET name = 'Museum X7K2PQ' WHERE id = 'arrive-lisbon'`,
+    )
+    await screen.tap('Publish the trip')
+    expect(server.writes).toHaveLength(0)
+    expect(screen.wrapper.text()).toContain('Tabiki sent nothing')
+    expect(screen.wrapper.text()).toContain('Museum X7K2PQ')
+    await screen.wrapper.find('input[type=checkbox]').setValue(true)
+    await screen.tap('Publish the trip')
+    expect(server.writes).toHaveLength(1)
+  })
+
+  it('checks the lines also before it replaces another version', async () => {
+    plannerSessions.save(SESSION)
+    const phone = await sampleDevice()
+    const screen = await openScreen(server, phone)
+    await screen.tap('Publish the trip')
+    const [id] = server.shares.keys()
+    server.accept(id, { version: 2, state: 'live', body: new Uint8Array([1]) })
+    await screen.turnOn('Costs')
+    await screen.tap('Publish changes')
+    phone.sql.exec(
+      `UPDATE items SET name = 'Museum X7K2PQ' WHERE id = 'arrive-lisbon'`,
+    )
+    await screen.tap('Replace it with this trip')
+    expect(server.writes).toHaveLength(2)
+    const replace = () => screen.button('Replace it with this trip')!
+    expect(replace().attributes()).toHaveProperty('disabled')
+    await screen.wrapper.find('input[type=checkbox]').setValue(true)
+    await screen.tap('Replace it with this trip')
+    expect(server.writes).toHaveLength(3)
+  })
+
+  it('claims nothing about a version that another phone published', async () => {
+    plannerSessions.save(SESSION)
+    const phone = await sampleDevice()
+    const first = await openScreen(server, phone)
+    await first.tap('Publish the trip')
+    const [id] = server.shares.keys()
+    server.accept(id, { version: 2, state: 'live', body: new Uint8Array([1]) })
+
+    const screen = await openScreen(server, phone)
+    const expectNoClaim = () => {
+      expect(screen.wrapper.text()).toContain(
+        'Another phone published the last version.',
+      )
+      expect(screen.wrapper.text()).not.toContain('no changes since then')
+      expect(screen.button('Publish changes')!.attributes()).not.toHaveProperty(
+        'disabled',
+      )
+    }
+    expectNoClaim()
+    await screen.tap('Publish changes')
+    await screen.tap('Keep the newer version')
+    expectNoClaim()
+    expect(server.writes).toHaveLength(2)
+  })
+
+  it('says who must sign in for work of another planner', async () => {
+    plannerSessions.save(SESSION)
+    const phone = await sampleDevice()
+    const first = await openScreen(server, phone)
+    first.store.online = false
+    await first.tap('Publish the trip')
+
+    plannerSessions.save({ ...SESSION, plannerId: 'ben', email: 'ben@x.com' })
+    const screen = await openScreen(server, phone)
+    expect(server.writes).toHaveLength(0)
+    expect(screen.wrapper.text()).toContain('belongs to planner@example.com')
+    expect(screen.button('Publish the trip')).toBeUndefined()
+    await screen.tap('Drop the publish that waits')
+    await screen.tap('Publish the trip')
+    expect([...server.owners.values()]).toEqual(['ben'])
+  })
+
+  it('stops the link after a question', async () => {
+    plannerSessions.save(SESSION)
+    const phone = await sampleDevice()
+    const screen = await openScreen(server, phone)
+    expect(screen.button('Stop sharing…')).toBeUndefined()
+    await screen.tap('Publish the trip')
+    await screen.tap('Stop sharing…')
+    await screen.tap('Keep the link')
+    expect(server.writes).toHaveLength(1)
+
+    await screen.tap('Stop sharing…')
+    await screen.tap('Stop the link now')
+    expect(server.writes.at(-1)).toEqual({ version: 2, state: 'stopped' })
+    const again = await openScreen(server, phone)
+    for (const { wrapper } of [screen, again]) {
+      expect(wrapper.text()).toContain('You stopped this link.')
+      expect(wrapper.find('.share-link').exists()).toBe(false)
+      expect(wrapper.text()).not.toContain('Publish')
+    }
+  })
+
+  it('never says that a link is stopped before the server confirms it', async () => {
+    plannerSessions.save(SESSION)
+    const screen = await openScreen(server)
+    await screen.tap('Publish the trip')
+    screen.store.online = false
+    await screen.tap('Stop sharing…')
+    await screen.tap('Stop the link now')
+    expect(screen.wrapper.text()).toContain(
+      'Not stopped yet. The group can still open the trip.',
+    )
+    expect(screen.wrapper.text()).not.toContain('You stopped this link.')
+
+    screen.store.online = true
+    await screen.sharing.publisher.resumeAll()
+    await vi.waitFor(() =>
+      expect(screen.wrapper.text()).toContain('You stopped this link.'),
+    )
+  })
+
+  describe('with a second window', () => {
+    const codesAreOn = ({ wrapper }: Awaited<ReturnType<typeof openScreen>>) =>
+      wrapper.find('[role=switch]').attributes('aria-checked')
+
+    it('publishes what this screen shows', async () => {
+      plannerSessions.save(SESSION)
+      const phone = await sampleDevice()
+      const screen = await openScreen(server, phone)
+      const other = await openScreen(server, phone)
+      await other.turnOn('Booking codes')
+      expect(codesAreOn(screen)).toBe('false')
+      await screen.tap('Publish the trip')
+      const { switches } = (await screen.sharing.publisher.find(TRIP))!
+      expect(switches.bookingCodes).toBe(false)
+    })
+
+    it('shows the end of a publish that the other window did', async () => {
+      plannerSessions.save(SESSION)
+      const phone = await sampleDevice()
+      const screen = await openScreen(server, phone)
+      const other = await openScreen(server, phone)
+      other.store.online = false
+      await other.tap('Publish the trip')
+      await vi.waitFor(() =>
+        expect(screen.wrapper.text()).toContain('did not confirm'),
+      )
+      other.store.online = true
+      await other.sharing.publisher.resumeAll()
+      await vi.waitFor(() =>
+        expect(screen.wrapper.text()).toContain('no changes since then'),
+      )
+    })
+
+    it('takes the question away when the other window stops the link', async () => {
+      plannerSessions.save(SESSION)
+      const phone = await sampleDevice()
+      const other = await openScreen(server, phone)
+      await other.tap('Publish the trip')
+      const screen = await openScreen(server, phone)
+      const [id] = server.shares.keys()
+      const body = new Uint8Array([1])
+      server.accept(id, { version: 2, state: 'live', body })
+      await screen.turnOn('Costs')
+      await screen.tap('Publish changes')
+      expect(screen.wrapper.text()).toContain('You can replace it')
+
+      await other.tap('Stop sharing…')
+      await other.tap('Stop the link now')
+      window.dispatchEvent(new Event('focus'))
+      await vi.waitFor(() =>
+        expect(screen.wrapper.text()).toContain('You stopped this link.'),
+      )
+      expect(screen.wrapper.text()).not.toContain('replace')
+      expect(screen.wrapper.find('[role=alert]').exists()).toBe(false)
+    })
+
+    it('takes an old problem away when the other window sends or stops', async () => {
+      plannerSessions.save(SESSION)
+      const phone = await sampleDevice()
+      const other = await openScreen(server, phone)
+      const screen = await openScreen(server, phone)
+      const alert = () => screen.wrapper.find('[role=alert]')
+      screen.store.online = false
+      await screen.tap('Publish the trip')
+      expect(alert().text()).toContain('keeps this publish on the phone')
+
+      await other.sharing.publisher.resumeAll()
+      await vi.waitFor(() =>
+        expect(screen.wrapper.text()).toContain('no changes since then'),
+      )
+      expect(alert().exists()).toBe(false)
+
+      await screen.turnOn('Costs')
+      await screen.tap('Publish changes')
+      expect(alert().exists()).toBe(true)
+      window.dispatchEvent(new Event('focus'))
+      await settled(screen.wrapper)
+      // Nothing changed, so the text is still true.
+      expect(alert().exists()).toBe(true)
+      await vi.waitFor(() =>
+        expect(other.button('Stop sharing…')).toBeDefined(),
+      )
+      await other.tap('Stop sharing…')
+      await other.tap('Stop the link now')
+      await vi.waitFor(() =>
+        expect(screen.wrapper.text()).toContain('You stopped this link.'),
+      )
+      expect(alert().exists()).toBe(false)
+    })
+
+    it('reads the switches again when the person comes back', async () => {
+      plannerSessions.save(SESSION)
+      const phone = await sampleDevice()
+      const screen = await openScreen(server, phone)
+      const other = await openScreen(server, phone)
+      await other.turnOn('Booking codes')
+      window.dispatchEvent(new Event('focus'))
+      await vi.waitFor(() => expect(codesAreOn(screen)).toBe('true'))
+    })
+  })
+
+  it('does not act for a planner whom this screen does not show', async () => {
+    plannerSessions.save(SESSION)
+    const screen = await openScreen(server)
+    plannerSessions.save({ ...SESSION, plannerId: 'ben', email: 'ben@x.com' })
+    await screen.tap('Publish the trip')
+    expect(server.writes).toHaveLength(0)
+    expect(screen.wrapper.text()).toContain('ben@x.com is signed in')
+    expect(screen.wrapper.text()).toContain('You signed in as ben@x.com.')
+  })
+
+  it('asks for the sign-in while a stop waits', async () => {
+    plannerSessions.save(SESSION)
+    const screen = await openScreen(server)
+    await screen.tap('Publish the trip')
+    screen.store.refusesToken = true
+    await screen.tap('Stop sharing…')
+    await screen.tap('Stop the link now')
+    expect(screen.wrapper.text()).toContain(
+      'Sign in to stop the link. The group can still open the trip.',
+    )
+    await screen.signIn()
+    expect(screen.wrapper.text()).toContain('You stopped this link.')
+  })
+
+  it('signs out, and then sends nothing that waited', async () => {
+    plannerSessions.save(SESSION)
+    const screen = await openScreen(server)
+    expect(screen.wrapper.text()).toContain(
+      'You signed in as planner@example.com.',
+    )
+    screen.store.online = false
+    await screen.tap('Publish the trip')
+    await screen.tap('Sign out')
+    expect(plannerSessions.load()).toBeNull()
+    expect(screen.wrapper.text()).toContain('Only you can see this trip.')
+
+    screen.store.online = true
+    await screen.signIn()
+    await screen.sharing.publisher.resumeAll()
+    expect(server.writes).toHaveLength(0)
+  })
+
+  it('tries again with the signal and each minute', async () => {
+    plannerSessions.save(SESSION)
+    vi.useFakeTimers()
+    const { db } = await sampleDevice()
+    const sharing = createSharing(
+      db,
+      new FakeShareStore(server),
+      plannerSessions,
+    )
+    const resume = vi.spyOn(sharing.publisher, 'resumeAll').mockResolvedValue()
+    keepSending(sharing)
+    expect(resume).toHaveBeenCalledTimes(1)
+    window.dispatchEvent(new Event('online'))
+    expect(resume).toHaveBeenCalledTimes(2)
+    vi.advanceTimersByTime(60_000)
+    expect(resume).toHaveBeenCalledTimes(3)
+    vi.useRealTimers()
+  })
+
+  it('shows the sign-in again when the server refuses the planner', async () => {
+    plannerSessions.save(SESSION)
+    const screen = await openScreen(server)
+    screen.store.faults = ['sign-in-needed']
+    await screen.tap('Publish the trip')
+    expect(screen.wrapper.text()).toContain('Sign in again.')
+    await screen.signIn()
+    expect(server.writes).toHaveLength(1)
+  })
+})
