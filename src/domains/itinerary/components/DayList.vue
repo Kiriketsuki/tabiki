@@ -58,7 +58,7 @@ function isHighlightedDay(dayNumber: number): boolean {
       <button
         v-if="!readOnly"
         type="button"
-        class="mr-auto rounded-md border border-dashed border-border bg-surface px-3 py-1.5 text-sm font-medium text-accent-primary transition-colors hover:border-accent-primary hover:bg-surface"
+        class="mr-auto rounded-md border border-dashed border-edge bg-surface px-3 py-1.5 text-sm font-medium text-accent-primary transition-colors hover:border-accent-primary hover:bg-surface"
         data-testid="add-day"
         :disabled="isAddingDay"
         @click="emit('add-day')"
@@ -67,7 +67,7 @@ function isHighlightedDay(dayNumber: number): boolean {
       </button>
       <button
         type="button"
-        class="rounded-md border border-border bg-surface px-3 py-1.5 text-sm font-medium text-accent-primary transition-colors hover:border-accent-primary hover:bg-surface"
+        class="rounded-md border border-edge bg-surface px-3 py-1.5 text-sm font-medium text-accent-primary transition-colors hover:border-accent-primary hover:bg-surface"
         @click="anyExpanded ? collapseAll() : expandAll(allDayIds)"
       >
         {{ anyExpanded ? 'Collapse all' : 'Expand all' }}

@@ -36,7 +36,7 @@ onUnmounted(() => {
     <textarea
       :value="content"
       placeholder="Paste your .trkip file content here..."
-      class="w-full resize-y rounded-[var(--radius-paper)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3 font-mono text-[var(--text-base)] text-[var(--color-ink)] outline-none transition-colors focus:border-[var(--color-accent-primary)] placeholder:text-[var(--color-ink-dim)]"
+      class="w-full resize-y rounded-[var(--radius-paper)] border border-[var(--color-edge)] bg-[var(--color-surface)] p-3 font-mono text-[var(--text-base)] text-[var(--color-ink)] outline-none transition-colors focus:border-[var(--color-accent-primary)] placeholder:text-[var(--color-ink-dim)]"
       style="min-height: 300px; font-family: var(--font-mono)"
       @input="onInput"
     />

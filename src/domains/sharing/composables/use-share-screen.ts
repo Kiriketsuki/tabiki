@@ -9,6 +9,7 @@ import {
   NOTHING_EXTRA,
   type PublishResult,
 } from '@/domains/sharing/services/publish-service'
+import { linkFor } from '@/domains/sharing/link-address'
 import { shareStatusOf } from '@/domains/sharing/services/share-status'
 import { ShareStoreError } from '@/domains/sharing/services/share-store'
 import {
@@ -80,7 +81,7 @@ export function useShareScreen(
   })
   const link = computed(() =>
     share.value && share.value.version > 0 && !share.value.stop
-      ? `${window.location.origin}/s#${share.value.linkSecret}`
+      ? linkFor(share.value.linkSecret)
       : null,
   )
   // A new line needs a new look.

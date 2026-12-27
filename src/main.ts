@@ -3,6 +3,7 @@ import { createPinia } from 'pinia'
 import App from './app/App.vue'
 import { router } from './app/router'
 import { announceBoot } from './app/boot-announcer'
+import '@/shared/install-prompt'
 import { useThemeStore } from '@/shared/theme/useThemeStore'
 import {
   DB_KEY,

@@ -6,6 +6,7 @@ import type { TodayStop } from './timeline'
 export interface StopPlace {
   /** The address, or the place name if it differs from the name of the stop. */
   readonly text?: string
+  readonly address?: string
   /** False when the stop has no address, no place name and no coordinates. */
   readonly saved: boolean
 }
@@ -23,6 +24,7 @@ export function placeOf(stop: TodayStop): StopPlace {
   const address = filled(location?.address) ?? hotelAddress(stop)
   const name = filled(location?.name)
   return {
+    address,
     text: address ?? (name === stop.name.trim() ? undefined : name),
     saved: Boolean(address ?? name ?? pointOf(location)),
   }

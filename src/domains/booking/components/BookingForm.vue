@@ -175,7 +175,7 @@ function handleSubmit(): void {
         <span class="text-sm font-medium text-ink">Booking Type</span>
         <select
           v-model="state.type"
-          class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
+          class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
         >
           <option value="flight">Flight</option>
           <option value="hotel">Hotel</option>
@@ -189,7 +189,7 @@ function handleSubmit(): void {
         <span class="text-sm font-medium text-ink">Status</span>
         <select
           v-model="state.status"
-          class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
+          class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
         >
           <option v-for="status in statusOptions" :key="status" :value="status">
             {{ status }}
@@ -201,7 +201,7 @@ function handleSubmit(): void {
         <span class="text-sm font-medium text-ink">Display Name</span>
         <input
           v-model="state.name"
-          class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
+          class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
           placeholder="ANA NH203"
         />
       </label>
@@ -210,7 +210,7 @@ function handleSubmit(): void {
         <span class="text-sm font-medium text-ink">Provider</span>
         <input
           v-model="state.provider"
-          class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
+          class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
         />
       </label>
 
@@ -218,7 +218,7 @@ function handleSubmit(): void {
         <span class="text-sm font-medium text-ink">Confirmation Code</span>
         <input
           v-model="state.confirmation_code"
-          class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
+          class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
         />
       </label>
 
@@ -227,7 +227,7 @@ function handleSubmit(): void {
         <input
           v-model="state.date_start"
           type="datetime-local"
-          class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
+          class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
         />
       </label>
 
@@ -236,7 +236,7 @@ function handleSubmit(): void {
         <input
           v-model="state.date_end"
           type="datetime-local"
-          class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
+          class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
         />
       </label>
 
@@ -246,7 +246,7 @@ function handleSubmit(): void {
           v-model="state.cost_amount"
           type="number"
           step="0.01"
-          class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
+          class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
         />
       </label>
 
@@ -254,7 +254,7 @@ function handleSubmit(): void {
         <span class="text-sm font-medium text-ink">Cost Currency</span>
         <input
           v-model="state.cost_currency"
-          class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
+          class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
         />
       </label>
     </div>
@@ -311,14 +311,14 @@ function handleSubmit(): void {
       <textarea
         v-model="state.notes"
         rows="3"
-        class="w-full rounded-xl border border-ink-dim px-3 py-2 text-sm"
+        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
       />
     </label>
 
     <div class="flex flex-wrap justify-end gap-3">
       <button
         type="button"
-        class="rounded-xl border border-ink-dim px-4 py-2 text-sm font-medium text-ink"
+        class="rounded-xl border border-edge px-4 py-2 text-sm font-medium text-ink"
         @click="emit('cancel')"
       >
         <FieldIcon name="close" /> Cancel

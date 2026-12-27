@@ -64,6 +64,9 @@ const TripShareRow = readShareConfig()
       () => import('@/domains/sharing/components/TripShareRow.vue'),
     )
   : null
+const FollowedTripRow = defineAsyncComponent(
+  () => import('@/domains/sharing/components/FollowedTripRow.vue'),
+)
 
 type SheetTab = 'plan' | 'bookings' | 'budget'
 type AddDayResult = 'added' | 'missing-dates' | 'busy' | 'error'
@@ -993,9 +996,20 @@ const handleEditSubmit = async (payload: {
       >
         <component
           :is="TripShareRow"
-          v-if="TripShareRow && db && context.fullTrip && activeTab === 'plan'"
+          v-if="
+            TripShareRow &&
+            db &&
+            context.fullTrip &&
+            !context.readOnly &&
+            activeTab === 'plan'
+          "
           :db="db"
           :trip="context.fullTrip"
+        />
+        <FollowedTripRow
+          v-if="db && context.trip && context.readOnly && activeTab === 'plan'"
+          :db="db"
+          :trip-id="context.trip.id"
         />
         <SheetPlanTab
           v-if="activeTab === 'plan'"

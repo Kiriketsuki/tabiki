@@ -37,7 +37,7 @@ const collapsedLabel = computed(() => `${formattedDuration.value} free`)
       v-if="!collapsed"
       class="flex h-full min-h-[24px] items-center justify-center"
       :style="{
-        border: `1px dashed var(--color-border)`,
+        border: `1px dashed var(--color-edge)`,
         background: `repeating-linear-gradient(
           -45deg,
           transparent,
@@ -61,8 +61,8 @@ const collapsedLabel = computed(() => `${formattedDuration.value} free`)
       v-else
       class="flex h-full items-center justify-center"
       :style="{
-        borderTop: `1px dashed var(--color-border)`,
-        borderBottom: `1px dashed var(--color-border)`,
+        borderTop: `1px dashed var(--color-edge)`,
+        borderBottom: `1px dashed var(--color-edge)`,
       }"
     >
       <span

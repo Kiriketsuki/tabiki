@@ -1,0 +1,355 @@
+/* The Today screen. The sheets mount outside the page, so no style is scoped.
+   Text uses --color-ink only, because people read this screen in the sun. */
+
+.today {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  width: min(100%, 34rem);
+  margin-inline: auto;
+  color: var(--color-ink);
+  font: var(--text-lg) / 1.35 var(--font-body);
+}
+
+.today :is(ul, li),
+.today-sheet :is(ul, li) {
+  list-style: none;
+  padding: 0;
+}
+
+.today svg,
+.today-sheet svg {
+  width: 24px;
+  height: 24px;
+}
+
+.today__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 0 var(--space-2) 0 var(--space-5);
+  border-bottom: 1px dashed var(--color-rule);
+}
+
+.today__day {
+  font: 400 var(--text-lg) / 1.25 var(--font-body);
+}
+
+.today__plan {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 52px;
+  padding: 0 var(--space-3);
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.today__body {
+  flex: 1;
+  padding: 0 var(--space-5) var(--space-6);
+}
+
+.today__headline {
+  padding-top: 18px;
+  font: 400 1.6875rem / 1.2 var(--font-display);
+}
+
+.today__foot {
+  padding: 10px var(--space-5);
+  border-top: 1px dashed var(--color-rule);
+  background: var(--color-bg);
+  font-size: var(--text-base);
+}
+
+/* On a low screen, the buttons need this room more than the note. */
+@media (min-height: 700px) {
+  .today__foot {
+    position: sticky;
+    bottom: 0;
+  }
+}
+
+.today__error {
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+
+.today__error .today-button {
+  flex: none;
+}
+
+/* ---- the stop that runs now ---- */
+
+.today-current {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0 var(--space-3);
+  width: 100%;
+  padding: 14px 0 var(--space-3);
+  border-bottom: 1px solid var(--color-accent-danger);
+  text-align: left;
+}
+
+.today-current::after {
+  content: '';
+  position: absolute;
+  bottom: -5px;
+  left: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--color-accent-danger);
+}
+
+.today-current__name {
+  display: block;
+  font: 400 1.3125rem / 1.2 var(--font-display);
+  overflow-wrap: anywhere;
+}
+
+.today-current__code {
+  display: block;
+  margin-top: var(--space-1);
+  font: 1.3125rem / 1.35 var(--font-mono);
+}
+
+/* ---- the next stop ---- */
+
+.today-next {
+  padding: 18px 0 var(--space-5);
+}
+
+.today-next__label {
+  font-size: 1.3125rem;
+  font-weight: 600;
+}
+
+.today-next__when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 14px;
+}
+
+.today-next__clock {
+  margin-left: -3px;
+  font: var(--text-clock) / 1.08 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
+
+.today-next__any {
+  margin: 6px 0 var(--space-1);
+  font: 2.75rem / 1.1 var(--font-display);
+}
+
+.today-next__name {
+  font: 400 var(--text-stop) / 1.14 var(--font-display);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.today-place {
+  padding-top: var(--space-2);
+  font-size: 1.1875rem;
+  overflow-wrap: anywhere;
+}
+
+.today-booking {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+  min-height: var(--tap-target);
+  margin-top: var(--space-2);
+  font-size: 1.1875rem;
+}
+
+.today-booking__code {
+  font: 1.6875rem / 1.35 var(--font-mono);
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.today-booking__status {
+  flex-basis: 100%;
+  font-size: var(--text-base);
+}
+
+.today-booking__status:empty {
+  display: none;
+}
+
+.today-link {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--tap-target);
+  min-height: var(--tap-target);
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* ---- buttons ---- */
+
+/* Each button is as wide as its words need, and the row shares the rest. */
+.today-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 18px;
+}
+
+.today-actions:empty {
+  display: none;
+}
+
+.today-button {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 54px;
+  padding: 6px var(--space-2);
+  border: 1.5px solid var(--color-ink);
+  border-radius: var(--radius-stamp);
+  color: var(--color-ink);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  text-decoration: none;
+}
+
+.today-button--wide,
+.today-button--main {
+  flex-basis: 100%;
+}
+
+.today-button--main {
+  background: var(--color-ink);
+  color: var(--color-bg);
+}
+
+/* ---- the lists ---- */
+
+.today-list__title {
+  padding: var(--space-3) 0 var(--space-1);
+  border-top: 1px dashed var(--color-rule);
+  font: 600 1.0625rem / 1.3 var(--font-body);
+}
+
+.today-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 5px 0;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.today-row__time {
+  flex: none;
+  min-width: 62px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.today-row__name {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.today-row__tag {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-base);
+}
+
+.today-row__tag svg {
+  width: 20px;
+  height: 20px;
+}
+
+.today-row--skipped :is(.today-row__time, .today-row__name) {
+  text-decoration: line-through;
+}
+
+/* ---- the sheets ---- */
+
+.today-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  color: var(--color-ink);
+  font: var(--text-lg) / 1.35 var(--font-body);
+}
+
+.today-sheet__scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--color-scrim);
+}
+
+.today-sheet__panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 34rem);
+  max-height: calc(100% - env(safe-area-inset-top) - var(--space-6));
+  padding: var(--space-3) var(--space-5)
+    calc(var(--space-6) + env(safe-area-inset-bottom));
+  border-radius: var(--radius-modal) var(--radius-modal) 0 0;
+  background: var(--color-surface);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.today-sheet__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.today-sheet__title {
+  padding-top: 7px;
+  font: 400 1.6875rem / 1.2 var(--font-display);
+  overflow-wrap: anywhere;
+}
+
+.today-sheet__close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--tap-target);
+  height: var(--tap-target);
+  margin-right: calc(-1 * var(--space-2));
+}
+
+.today-sheet__time {
+  padding-top: var(--space-2);
+  font-family: var(--font-mono);
+}
+
+.today-sheet__notes {
+  padding-top: var(--space-3);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

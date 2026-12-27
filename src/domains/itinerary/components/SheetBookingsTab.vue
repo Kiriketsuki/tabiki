@@ -321,7 +321,7 @@ const formatMoney = (value: number, ccy: string): string => {
   font-size: var(--text-xs);
   padding: 2px 8px;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--color-rule);
+  border: 1px solid var(--color-edge);
   color: var(--color-ink-dim);
   background: var(--color-surface);
   font-family: var(--font-body);

@@ -1,8 +1,10 @@
 import { markRaw, type InjectionKey } from 'vue'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
+import { FollowedTripRepository } from './repositories/FollowedTripRepository'
 import { ShareRepository } from './repositories/ShareRepository'
 import { FirebaseShareStore } from './services/firebase-share-store'
+import { OpenService } from './services/open-service'
 import { plannerSessions } from './services/planner-session'
 import { PublishService, type SessionStorage } from './services/publish-service'
 import type { ShareStore } from './services/share-store'
@@ -10,6 +12,7 @@ import { readShareConfig } from './share-config'
 
 export interface Sharing {
   readonly publisher: PublishService
+  readonly opener: OpenService
   readonly store: ShareStore
   readonly sessions: SessionStorage
 }
@@ -29,8 +32,12 @@ export function createSharing(
     sessions,
     findTrip: (tripId) => trips.findWithEverything(tripId),
   })
+  const opener = new OpenService({
+    followed: new FollowedTripRepository(db),
+    store,
+  })
   // A Vue proxy cannot reach the private fields of these classes.
-  return markRaw({ publisher, store, sessions })
+  return markRaw({ publisher, opener, store, sessions })
 }
 
 const perDatabase = new WeakMap<ISqliteAdapter, Sharing>()

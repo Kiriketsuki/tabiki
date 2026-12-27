@@ -1,39 +1,28 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { ref, onMounted, onUnmounted } from 'vue'
+import { computed, ref } from 'vue'
+import { installEvent } from '@/shared/install-prompt'
 
 const DISMISSED_KEY = 'trkip:install-prompt-dismissed'
 
-interface BeforeInstallPromptEvent extends Event {
-  prompt(): Promise<void>
-  readonly userChoice: Promise<{
-    outcome: 'accepted' | 'dismissed'
-    platform: string
-  }>
-}
-
-const visible = ref(false)
-let deferredPrompt: BeforeInstallPromptEvent | null = null
-
-function onBeforeInstallPrompt(e: Event) {
-  e.preventDefault()
-  deferredPrompt = e as BeforeInstallPromptEvent
+function wasDismissed(): boolean {
   try {
-    if (!localStorage.getItem(DISMISSED_KEY)) {
-      visible.value = true
-    }
+    return localStorage.getItem(DISMISSED_KEY) !== null
   } catch {
-    // localStorage may be unavailable — show prompt anyway
-    visible.value = true
+    // localStorage may be unavailable, so show the prompt.
+    return false
   }
 }
 
+const dismissed = ref(wasDismissed())
+const visible = computed(() => installEvent.value !== null && !dismissed.value)
+
 async function install() {
-  if (!deferredPrompt) return
-  await deferredPrompt.prompt()
-  await deferredPrompt.userChoice
-  deferredPrompt = null
-  visible.value = false
+  const event = installEvent.value
+  if (!event) return
+  await event.prompt()
+  await event.userChoice
+  installEvent.value = null
 }
 
 function dismiss() {
@@ -42,16 +31,8 @@ function dismiss() {
   } catch {
     // localStorage may be unavailable in some browsing contexts
   }
-  visible.value = false
+  dismissed.value = true
 }
-
-onMounted(() => {
-  window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt)
-})
 </script>
 
 <template>
