@@ -121,7 +121,7 @@ function readAsArrayBuffer(file: File): Promise<ArrayBuffer> {
       :class="
         readError
           ? 'border-[var(--color-accent-danger)] bg-[var(--color-surface)]'
-          : 'border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-accent-primary)]'
+          : 'border-[var(--color-edge)] bg-[var(--color-surface)] hover:border-[var(--color-accent-primary)]'
       "
       @click="triggerFileInput"
     >
@@ -168,7 +168,7 @@ function readAsArrayBuffer(file: File): Promise<ArrayBuffer> {
       class="flex items-center gap-2 rounded-[var(--radius-paper)] px-3 py-2"
       style="
         background: var(--color-surface);
-        border: 1px solid var(--color-border);
+        border: 1px solid var(--color-edge);
       "
     >
       <FieldIcon

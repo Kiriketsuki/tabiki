@@ -123,7 +123,7 @@ function typeBg(type: string): string {
 
     <!-- Toggle switch -->
     <button
-      class="shrink-0 flex h-5 w-9 items-center rounded-full transition-colors duration-(--motion-panel)"
+      class="shrink-0 flex h-5 w-9 items-center rounded-full border border-edge transition-colors duration-(--motion-panel)"
       :style="{
         background: props.kept
           ? 'var(--color-accent-primary)'

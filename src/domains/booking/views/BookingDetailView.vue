@@ -184,7 +184,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
 
         <div class="flex gap-2">
           <router-link
-            class="inline-flex min-h-11 items-center rounded-full border border-ink-dim px-4 py-2 text-sm font-medium text-ink"
+            class="inline-flex min-h-11 items-center rounded-full border border-edge px-4 py-2 text-sm font-medium text-ink"
             :to="{
               name: 'trip-detail',
               params: { slug },
@@ -313,7 +313,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
                     class="rounded-full border px-3 py-1 text-xs font-semibold"
                     :class="
                       linkedItemIds.includes(item.id)
-                        ? 'border-ink-dim bg-bg text-ink'
+                        ? 'border-edge bg-bg text-ink'
                         : 'border-accent-primary bg-accent-primary text-on-accent'
                     "
                     @click="toggleItemLink(item)"
@@ -375,7 +375,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
           <div class="flex justify-end">
             <button
               type="button"
-              class="rounded-full border border-ink-dim bg-accent-danger/10 px-4 py-2 text-sm font-semibold text-accent-danger"
+              class="rounded-full border border-edge bg-accent-danger/10 px-4 py-2 text-sm font-semibold text-accent-danger"
               @click="deleteCurrentBooking"
             >
               <FieldIcon name="delete" /> Delete booking

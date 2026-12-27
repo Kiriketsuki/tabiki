@@ -115,7 +115,7 @@ function formatDuration(durationS: number): string {
 }
 
 .route-card__close {
-  border-color: var(--color-border);
+  border-color: var(--color-edge);
   border-radius: var(--radius-stamp);
 }
 

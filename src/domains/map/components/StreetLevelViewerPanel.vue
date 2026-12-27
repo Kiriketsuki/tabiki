@@ -153,7 +153,7 @@ function openWeb(): void {
           class="border px-3 py-1.5 text-sm transition-colors hover:bg-[color:var(--color-bg)]"
           style="
             border-radius: var(--radius-stamp);
-            border-color: var(--color-border);
+            border-color: var(--color-edge);
             background-color: var(--color-surface);
             color: var(--color-ink);
           "
