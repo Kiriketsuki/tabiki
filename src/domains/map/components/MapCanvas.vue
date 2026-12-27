@@ -272,6 +272,7 @@ onUnmounted(() => {
       ref="containerRef"
       class="absolute inset-0 h-full w-full"
       data-map-canvas="true"
+      role="group"
       :aria-label="ariaLabel"
     />
 

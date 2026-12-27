@@ -105,6 +105,32 @@ function fromRow(row: SqliteAdapterRow): PlannedShare {
   }
 }
 
+/**
+ * Brings a link of a backup back. The link of the device stays, because the group can
+ * have it. Only a row that nobody used gives way. A link without a trip comes back only
+ * to end.
+ */
+export function restoreLink(
+  link: Omit<PlannedShare, 'ticket' | 'queued' | 'pending'>,
+): {
+  sql: string
+  params: unknown[]
+} {
+  const share = { ...link, ticket: 1, queued: null, pending: null }
+  const changes = COLUMNS.filter((name) => name !== 'id' && name !== 'ticket')
+    .map((name) => `${name} = excluded.${name}`)
+    .join(', ')
+  return {
+    sql: `INSERT INTO shares (${COLUMNS.join(', ')})
+      SELECT ${COLUMNS.map(() => '?').join(', ')}
+      WHERE ? = 'waiting' OR EXISTS (SELECT 1 FROM trips WHERE id = ?)
+      ON CONFLICT (id) DO UPDATE SET ticket = shares.ticket + 1, ${changes}
+      WHERE shares.version = 0 AND shares.sent = '[]'
+        AND shares.queued IS NULL AND shares.stop_state IS NULL`,
+    params: [...toValues(share), share.stop, share.tripId],
+  }
+}
+
 async function findIn(
   db: SqliteReader,
   tripId: string,

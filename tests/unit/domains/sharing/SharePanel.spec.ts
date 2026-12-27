@@ -370,6 +370,32 @@ describe('SharePanel', () => {
     }
   })
 
+  it('makes a new link after a stop, and the old one stays closed', async () => {
+    plannerSessions.save(SESSION)
+    const phone = await sampleDevice()
+    const screen = await openScreen(server, phone)
+    await screen.tap('Publish the trip')
+    const old = screen.link()
+    expect(screen.button('Make a new link')).toBeUndefined()
+    await screen.tap('Stop sharing…')
+    await screen.tap('Stop the link now')
+
+    const other = await openScreen(server, phone)
+    await screen.tap('Make a new link')
+    expect(screen.wrapper.text()).toContain('Only you can see this trip.')
+    expect(screen.button('Make a new link')).toBeUndefined()
+    expect(server.writes).toHaveLength(2)
+    await screen.tap('Publish the trip')
+    const next = screen.link()
+    expect(next).not.toBe(old)
+    // The second window learns about the new link by itself.
+    await vi.waitFor(() => expect(other.link()).toBe(next))
+    expect([...server.shares.values()].map(({ state }) => state)).toEqual([
+      'stopped',
+      'live',
+    ])
+  })
+
   it('never says that a link is stopped before the server confirms it', async () => {
     plannerSessions.save(SESSION)
     const screen = await openScreen(server)
@@ -381,6 +407,7 @@ describe('SharePanel', () => {
       'Not stopped yet. The group can still open the trip.',
     )
     expect(screen.wrapper.text()).not.toContain('You stopped this link.')
+    expect(screen.button('Make a new link')).toBeUndefined()
 
     screen.store.online = true
     await screen.sharing.publisher.resumeAll()

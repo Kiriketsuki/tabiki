@@ -259,6 +259,14 @@ export function useShareScreen(
       if (result?.kind === 'waiting') problem.value = NOT_DROPPED
     })
 
+  const newLink = () =>
+    run(async () => {
+      // The new link can go to other people, so the lines need a new look.
+      accepted.value = false
+      await publisher.newLink(tripId)
+      await read()
+    })
+
   const setSwitches = (next: ShareSwitches) =>
     run(async () => {
       await publisher.saveSwitches(tripId, next)
@@ -319,6 +327,7 @@ export function useShareScreen(
     stop,
     replaceOther,
     dropWaiting,
+    newLink,
     setSwitches,
     signIn,
     signOut,

@@ -24,8 +24,8 @@ const CORS = {
 const EDIT =
   /\b(add|edit|delete|remove|skip|later|longer|put back|undo|unlink|link|attach|assign|save|set up|move|rename|new booking|share with)\b/i
 const SAVE_MAP = 'Save the map for use without a signal'
-/** The map stays on this phone, so everybody can save it. */
-const ALLOWED = ['Copy link', SAVE_MAP]
+/** These change only what this phone keeps, so everybody can use them. */
+const ALLOWED = ['Copy link', SAVE_MAP, 'Remove this trip from my phone']
 
 let site = ''
 
@@ -202,6 +202,42 @@ test('the group opens the link, reads the trip and cannot change it', async ({
 
   await test.step('the list says that the trip is shared', async () => {
     await viewer.goto(SITE)
+    await expect(viewer.getByText('Shared with you')).toBeVisible()
+  })
+
+  await test.step('the viewer removes the trip, and the link brings it back', async () => {
+    const open = viewer.getByRole('button', { name: 'Open trip' })
+    await viewer.goto(link)
+    await open.tap()
+    const start = { name: 'Remove this trip from my phone' }
+    await viewer.getByRole('button', start).tap()
+    await expect(viewer.getByText('The link still works.')).toBeVisible()
+    await viewer.getByRole('button', { name: 'Keep trip' }).tap()
+    await viewer.getByRole('button', start).tap()
+    const second = await viewer.context().newPage()
+    await firestore.connect(second)
+    await second.goto(viewer.url())
+    const checkNow = second.getByRole('button', { name: 'Check now' })
+    await expect(checkNow).toBeVisible({ timeout: 20_000 })
+    await viewer.bringToFront()
+    firestore.asked.length = 0
+    await viewer.getByRole('button', { name: 'Remove trip' }).tap()
+    await expect(viewer.getByText('No trips yet.')).toBeVisible()
+    // The start page draws a map, so only the map server gets a request.
+    expect(firestore.asked.join()).not.toContain('googleapis')
+
+    // The second window learns that the trip is gone, and it blames nobody.
+    await second.bringToFront()
+    await checkNow.tap()
+    const gone = { name: 'This trip is not on this phone any more' }
+    await expect(second.getByRole('heading', gone)).toBeVisible()
+    await expect(second.getByText('Shared with you')).toHaveCount(0)
+    await expect(second.getByText('The planner stopped')).toHaveCount(0)
+    await second.close()
+    await viewer.bringToFront()
+
+    await viewer.goto(link)
+    await open.tap()
     await expect(viewer.getByText('Shared with you')).toBeVisible()
   })
 })

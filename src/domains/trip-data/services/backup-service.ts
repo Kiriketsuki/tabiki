@@ -4,6 +4,8 @@ import {
 } from '@/domains/booking/services/attachment-cleanup'
 import { BookingAttachmentRepository } from '@/domains/booking/repositories/BookingAttachmentRepository'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
+import { isMaybeOpen } from '@/domains/sharing/models/planned-share'
+import { ShareRepository } from '@/domains/sharing/repositories/ShareRepository'
 import { AttachmentService } from '@/domains/booking/services/AttachmentService'
 import {
   BackupRepository,
@@ -14,6 +16,7 @@ import {
   packBackup,
   unpackBackup,
 } from '../adapters/backup-archive'
+import { linksForBackup } from '../adapters/backup-links'
 import { BackupFiles } from './backup-files'
 import { readRealTrips } from './test-day-check'
 import { replacementQuestion, type RestoreQuestion } from './backup-comparison'
@@ -68,11 +71,20 @@ export class BackupService {
         (path) => this.files.readAttachment(path),
         skipped,
         skippedTrip,
+        await this.readLinks(),
       ),
     )
   }
 
-  // Before a deletion, a partial copy could be the only one left.
+  private async readLinks() {
+    const table = new ShareRepository(this.db)
+    const shares = await table.findAll()
+    const orphans = await table.findOrphans()
+    return (saved: readonly string[]) => linksForBackup(shares, saved, orphans)
+  }
+
+  // Before a deletion, a partial copy could be the only one left. The copy has no link,
+  // because the link ends with the trip.
   async createForTrip(id: string) {
     return withAttachmentAccess(async () => {
       const trips = await readRealTrips(this.db, () =>
@@ -96,14 +108,33 @@ export class BackupService {
     archive: Uint8Array,
     confirm: Confirm,
     skipped?: (name: string) => void,
+    otherLink?: (tripName: string) => void,
   ): Promise<number | 'identical'> {
     try {
-      return await withAttachmentAccess(async () =>
-        this.restoreTrips(await this.open(archive), confirm, skipped),
-      )
+      return await withAttachmentAccess(async () => {
+        const backup = await this.open(archive)
+        const result = await this.restoreTrips(backup, confirm, skipped)
+        await this.findOtherLinks(backup, otherLink)
+        return result
+      })
     } finally {
       // Staged files can be discarded only after the transaction has settled.
       await cleanAttachments(this.db, { files: this.files })
+    }
+  }
+
+  /** Two links of one trip cannot share a row, so the link of the backup stays out. */
+  private async findOtherLinks(
+    { trips, links }: OpenBackup,
+    otherLink?: (tripName: string) => void,
+  ): Promise<void> {
+    const table = new ShareRepository(this.db)
+    for (const link of links) {
+      const onDevice = await table.find(link.tripId)
+      const isOther = onDevice && onDevice.linkSecret !== link.linkSecret
+      if (!isOther || !isMaybeOpen(link)) continue
+      const saved = trips.find(({ trip }) => trip.id === link.tripId)
+      otherLink?.(saved?.trip.name ?? 'A deleted trip')
     }
   }
 
@@ -187,7 +218,7 @@ export class BackupService {
   }
 
   private async writeTrips(
-    { trips, rates, files }: OpenBackup,
+    { trips, rates, links, files }: OpenBackup,
     { keep, replace }: Answers,
     added: ReadonlySet<string>,
     skipped?: (name: string) => void,
@@ -197,7 +228,8 @@ export class BackupService {
     )
     if (!selected.length) {
       // Rates belong to the device. The database keeps the newer rate per pair.
-      if (rates.length) await this.repository.restore([], new Set(), rates)
+      if (rates.length || links.length)
+        await this.repository.restore([], new Set(), rates, links)
       return trips.length > 0 && keep.size === 0 ? 'identical' : 0
     }
 
@@ -229,6 +261,7 @@ export class BackupService {
       ready,
       new Set(replace.keys()),
       rates,
+      links,
       requireSameTrips(replace, added),
     )
     for (const name of names) skipped?.(name)

@@ -1,6 +1,8 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { forgetGoneTrips } from '@/domains/sharing/forget-followed'
+import { removeFollowedTrip } from '@/domains/sharing/keep-following'
+import type { OpenService } from '@/domains/sharing/services/open-service'
 import { withMapAccess } from '@/domains/map/services/saved-map'
 
 const GONE = `shared-${'a'.repeat(32)}`
@@ -54,6 +56,17 @@ it('clears each trace of a followed trip that is gone, and nothing else', async 
   for (const trip of [KEPT, OWN]) {
     expect(count(everything(), trip)).toBe(count(before, trip))
   }
+})
+
+it('takes the traces away when the person removes the trip', async () => {
+  const opener = {
+    remove: vi.fn(() => Promise.resolve()),
+    findAll: () => Promise.resolve([{ tripId: KEPT }]),
+  }
+  await removeFollowedTrip(opener as unknown as OpenService, GONE)
+  expect(opener.remove).toHaveBeenCalledWith(GONE)
+  expect(everything()).not.toContain(GONE)
+  expect(everything()).toContain(KEPT)
 })
 
 it('waits for a map that still saves, and clears it the next time', async () => {

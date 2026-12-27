@@ -101,7 +101,11 @@ export class FakeShareStore implements ShareStore {
     })
   }
 
+  /** How many requests began. */
+  requests = 0
+
   async #answer<T>(work: () => T | Promise<T>): Promise<T> {
+    this.requests += 1
     await this.delay
     const fault = this.faults.shift() ?? (this.online ? null : 'no signal')
     if (fault === 'no signal') throw new ShareStoreError('offline')
