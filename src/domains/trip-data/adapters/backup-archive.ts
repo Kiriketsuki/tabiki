@@ -1,4 +1,4 @@
-import { fromStoredPoint, toStoredPoint } from '@/shared/point'
+import { fromStoredPoint, toStoredPoint, withoutNoPlace } from '@/shared/point'
 import { isStorageFull } from '@/shared/db/storage-full'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import type { PersistedExchangeRateCache } from '@/domains/budget/models/persisted'
@@ -249,6 +249,11 @@ export async function unpackBackup(archive: Uint8Array) {
     checkTrip(records, id)
     const data = {
       ...records,
+      items: records.items.map((item) =>
+        item.location
+          ? { ...item, location: withoutNoPlace(item.location) }
+          : item,
+      ),
       destinations: records.destinations.map(({ lat, lng, ...rest }) => ({
         ...rest,
         ...fromStoredPoint(toStoredPoint({ lat, lng })),

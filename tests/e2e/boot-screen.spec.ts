@@ -68,6 +68,7 @@ for (const feature of ['locks', 'indexedDB', 'WebAssembly', 'replaceAll']) {
     await expect(advice).toContainText('iOS 16.4')
     await expect(advice).toContainText('Android 7')
     await expect(advice).toContainText('Chrome 111')
+    await expect(advice).toContainText('Firefox 128')
     await expect(page.locator('.boot')).toBeHidden()
     await expect(page.getByRole('status')).toHaveCount(0)
     expect(databases).toEqual([])

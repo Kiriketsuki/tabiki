@@ -62,6 +62,8 @@ function firstInRange(
 export class FakeIndexedDb {
   commits: Snapshot[] = []
   failCommit: FailCommit = () => false
+  /** The number of read requests. In Safari, each one takes several milliseconds. */
+  reads = 0
   #state: Snapshot
   #queue: Promise<void> = Promise.resolve()
 
@@ -106,6 +108,7 @@ export class FakeIndexedDb {
       objectStore: () => ({
         get: (range: KeyRange): FakeRequest => {
           const request: FakeRequest = {}
+          this.reads += 1
           steps.push((draft) => {
             request.result = firstInRange(draft, range)
             request.onsuccess?.()

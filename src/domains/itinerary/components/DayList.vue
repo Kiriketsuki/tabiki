@@ -37,8 +37,10 @@ const sortedDays = computed(() =>
 
 const allDayIds = computed(() => props.days.map((d) => d.id))
 
-const anyExpanded = computed(() =>
-  props.days.some((d) => props.isExpanded(d.id)),
+// Today can be open already, and a person must still open all days with one tap.
+const allExpanded = computed(
+  () =>
+    props.days.length > 0 && props.days.every((d) => props.isExpanded(d.id)),
 )
 
 function isHighlightedDay(dayNumber: number): boolean {
@@ -61,9 +63,9 @@ function isHighlightedDay(dayNumber: number): boolean {
       <button
         type="button"
         class="rounded-md border border-edge bg-surface px-3 py-1.5 text-sm font-medium text-accent-primary transition-colors hover:border-accent-primary hover:bg-surface"
-        @click="anyExpanded ? collapseAll() : expandAll(allDayIds)"
+        @click="allExpanded ? collapseAll() : expandAll(allDayIds)"
       >
-        {{ anyExpanded ? 'Close all days' : 'Open all days' }}
+        {{ allExpanded ? 'Close all days' : 'Open all days' }}
       </button>
     </div>
 

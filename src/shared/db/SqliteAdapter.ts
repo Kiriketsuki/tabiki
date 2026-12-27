@@ -13,8 +13,8 @@
  */
 
 import type { InjectionKey } from 'vue'
-import { logger } from '@/shared/logger'
 import { restartAfterDelete, TRIP_DATABASE } from './delete-databases'
+import { SerialSqlite } from './SerialSqlite'
 
 // ---- wa-sqlite dynamic imports ----------------------------------------
 // These are loaded lazily so the adapter can be unit-tested without WASM.
@@ -46,11 +46,10 @@ export const SQLITE_ADAPTER_KEY: InjectionKey<ISqliteAdapter> =
 
 // ---- SqliteAdapter implementation -------------------------------------
 
-export class SqliteAdapter implements ISqliteAdapter {
+export class SqliteAdapter extends SerialSqlite implements ISqliteAdapter {
   #db: number | null = null
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   #sqlite3: any = null
-  #queue: Promise<unknown> = Promise.resolve()
 
   /**
    * Initialize the SQLite engine with the IndexedDB backend.
@@ -87,60 +86,6 @@ export class SqliteAdapter implements ISqliteAdapter {
   }
 
   /**
-   * Execute a single parameterized SQL query and return all result rows.
-   *
-   * @param sql     - SQL string with `?` placeholders
-   * @param params  - Values bound to placeholders in order
-   * @returns       - Array of row objects keyed by column name
-   */
-  async execute(
-    sql: string,
-    params: unknown[] = [],
-  ): Promise<SqliteAdapterRow[]> {
-    this.#assertReady()
-
-    return this.#enqueue(() => this.#run(sql, params))
-  }
-
-  /**
-   * Execute multiple statements inside a single transaction.
-   *
-   * All statements succeed or all are rolled back. The transaction is
-   * committed only after all statements step without error.
-   */
-  async executeBatch(
-    statements: Array<{ sql: string; params?: unknown[] }>,
-    check?: (db: SqliteReader) => Promise<void>,
-  ): Promise<void> {
-    return this.transaction(async (db) => {
-      await check?.(db)
-      for (const { sql, params = [] } of statements) {
-        await this.#sqlite3.execWithParams(this.#db, sql, params)
-      }
-    })
-  }
-
-  /** Use the supplied reader for all queries so they hold one SQLite lock. */
-  async transaction<T>(run: (db: SqliteReader) => Promise<T>): Promise<T> {
-    this.#assertReady()
-
-    return this.#enqueue(async () => {
-      await this.#sqlite3.exec(this.#db, 'BEGIN')
-      try {
-        // This read must not wait in the queue, because the queue waits for it.
-        const result = await run({
-          execute: (sql, params) => this.#run(sql, params),
-        })
-        await this.#sqlite3.exec(this.#db, 'COMMIT')
-        return result
-      } catch (err) {
-        await this.#rollBack()
-        throw err
-      }
-    })
-  }
-
-  /**
    * Return the raw wa-sqlite database handle.
    *
    * Intended for migration `up()` implementations that need direct handle
@@ -149,40 +94,26 @@ export class SqliteAdapter implements ISqliteAdapter {
    * interact with the handle directly.
    */
   getDatabase(): number {
-    this.#assertReady()
+    this.assertReady()
     return this.#db as number
   }
 
   // ---- private helpers -------------------------------------------------
 
-  /**
-   * Serialize all DB operations through a single queue. wa-sqlite's
-   * Asyncify stack does not support concurrent async operations — two
-   * overlapping execWithParams calls corrupt the WASM memory.
-   */
-  #enqueue<T>(fn: () => Promise<T>): Promise<T> {
-    const task = this.#queue.then(fn, () => fn())
-    this.#queue = task.catch(() => {})
-    return task
-  }
-
-  /** Never throws, so that the caller can report the error of the save itself. */
-  async #rollBack(): Promise<void> {
-    try {
-      await this.#sqlite3.exec(this.#db, 'ROLLBACK')
-    } catch (error) {
-      // SQLite rolls back by itself when the device is full. ROLLBACK then fails.
-      logger.error('[storage] The rollback did not run.', error)
-    }
-  }
-
-  #assertReady(): void {
+  protected assertReady(): void {
     if (this.#db === null || this.#sqlite3 === null) {
       throw new Error('SqliteAdapter.init() must be awaited before querying.')
     }
   }
 
-  async #run(sql: string, params: unknown[] = []): Promise<SqliteAdapterRow[]> {
+  protected async command(sql: string): Promise<void> {
+    await this.#sqlite3.exec(this.#db, sql)
+  }
+
+  protected async run(
+    sql: string,
+    params: unknown[] = [],
+  ): Promise<SqliteAdapterRow[]> {
     const result = await this.#sqlite3.execWithParams(this.#db, sql, params)
     return this.#toRows(result.rows, result.columns)
   }

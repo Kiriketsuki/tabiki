@@ -1,3 +1,4 @@
+import { withoutNoPlace } from '@/shared/point'
 import { rethrowSaveError } from '@/shared/db/storage-full'
 import type { PersistedBookingItemLink } from '@/domains/booking/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
@@ -189,13 +190,19 @@ function replaceSnapshot(snapshot: PlanSnapshot): SqlStatement {
   }
 }
 
+/** A plan that an older version saved can hold 0, 0. */
+const readStop = (stop: PersistedItem): PersistedItem =>
+  stop.location ? { ...stop, location: withoutNoPlace(stop.location) } : stop
+
 function snapshotFromRow(row: SqliteAdapterRow): PlanSnapshot {
+  const before = JSON.parse(row['stops_before'] as string) as SavedStops
+  const after = JSON.parse(row['stops_after'] as string) as PersistedItem[]
   return {
     tripId: row['trip_id'] as string,
     kind: row['kind'] as SnapshotKind,
     label: row['label'] as string,
     date: row['trip_date'] as string,
-    before: JSON.parse(row['stops_before'] as string) as SavedStops,
-    after: JSON.parse(row['stops_after'] as string) as PersistedItem[],
+    before: { ...before, stops: before.stops.map(readStop) },
+    after: after.map(readStop),
   }
 }
