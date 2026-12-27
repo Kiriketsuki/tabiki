@@ -29,11 +29,16 @@ vi.mock('@/shared/theme/useThemeStore', () => ({
 const openOnToday = vi.fn().mockRejectedValue(new Error('No trips table'))
 vi.mock('@/domains/today/open-on-today', () => ({ openOnToday }))
 
+vi.mock('@/domains/booking/services/ticket-preparation', () => ({
+  keepTicketsReady: vi.fn(() => vi.fn()),
+}))
+
 vi.mock('@/app/App.vue', () => ({ default: {} }))
 
 const router = {
   install: vi.fn(),
   isReady: vi.fn().mockResolvedValue(undefined),
+  afterEach: vi.fn(),
 }
 vi.mock('@/app/router', () => ({ router }))
 
