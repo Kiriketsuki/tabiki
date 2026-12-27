@@ -19,6 +19,7 @@ import {
   bookingStatusText,
   bookingTypeText,
 } from '@/domains/booking/services/booking-words'
+import { emptyDetails } from '@/domains/booking/services/booking-for-stop'
 import FlightFields from './FlightFields.vue'
 import HotelFields from './HotelFields.vue'
 import ActivityFields from './ActivityFields.vue'
@@ -69,37 +70,6 @@ const emit = defineEmits<{
   cancel: []
 }>()
 
-function defaultDetails(type: BookingType): FormState['details'] {
-  switch (type) {
-    case 'flight':
-      return {
-        airline: '',
-        flight_number: '',
-        departure_time: '',
-        arrival_time: '',
-      }
-    case 'hotel':
-      return {
-        property_name: '',
-      }
-    case 'activity':
-      return {
-        venue: '',
-      }
-    case 'restaurant':
-      return {
-        restaurant_name: '',
-        reservation_time: '',
-        party_size: 1,
-      }
-    case 'generic':
-    default:
-      return {
-        custom_fields: {},
-      }
-  }
-}
-
 function buildState(): FormState {
   const booking = props.booking
   return {
@@ -117,7 +87,7 @@ function buildState(): FormState {
     notes: booking?.notes ?? '',
     details:
       (booking?.details as MutableBookingDetails | undefined) ??
-      defaultDetails(booking?.type ?? 'generic'),
+      emptyDetails(booking?.type ?? 'generic'),
     linkedItemIds: [...(props.linkedItemIds ?? [])],
   }
 }
@@ -136,7 +106,7 @@ watch(
   () => state.type,
   (next, previous) => {
     if (next !== previous) {
-      state.details = defaultDetails(next)
+      state.details = emptyDetails(next)
     }
   },
 )
