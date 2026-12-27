@@ -174,6 +174,20 @@ describe('The date of a trip', () => {
     expect((await dates())[TRIP]).toBe(OLD_DATE)
   })
 
+  it('a route alone never writes to the trip, because it can be read-only', async () => {
+    await app.db.execute(
+      `CREATE TRIGGER locked BEFORE UPDATE ON trips
+       BEGIN SELECT RAISE(ABORT, 'This trip is read-only'); END`,
+    )
+    const items = new ItemRepository(app.db)
+    const stop = await items.findById('arrive-lisbon')
+    const routes = new RouteRepository(app.db)
+    const route = await routes.findById('route-1')
+    if (!stop || !route) throw new Error('The sample changed.')
+    await routes.saveComputed('route-1', { ...route, stale: true }, [stop], [])
+    expect((await routes.findById('route-1'))?.stale).toBe(true)
+  })
+
   it('changes when the person changes the dates of the trip', async () => {
     const trip = await new TripRepository(app.db).findById(TRIP)
     if (!trip) throw new Error('The trip is gone.')
