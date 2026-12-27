@@ -131,6 +131,9 @@ function placeFileStops(
  * A link in the file means the stop of the file, so it follows that stop to its
  * new ID. It goes away when the person did not take the stop. A link that the
  * trip has already means the own stop, and it stays there.
+ *
+ * An empty list in the file removes the saved links. A list that is empty only
+ * because the person took none of its stops says nothing, so the links stay.
  */
 function moveLinks(
   { incoming, existing }: MergePlan,
@@ -142,16 +145,14 @@ function moveLinks(
     )
 
   return incoming.trip.bookings?.map((booking) => {
-    if (!booking.item_ids) return booking
-    return {
-      ...booking,
-      item_ids: booking.item_ids.flatMap((itemId) => {
-        if (isOwnLink(booking.id, itemId)) return [itemId]
-        // The file can name a stop of a day that it does not hold.
-        const id = fileStops.has(itemId) ? fileStops.get(itemId) : itemId
-        return id ? [id] : []
-      }),
-    }
+    if (!booking.item_ids?.length) return booking
+    const itemIds = booking.item_ids.flatMap((itemId) => {
+      if (isOwnLink(booking.id, itemId)) return [itemId]
+      // The file can name a stop of a day that it does not hold.
+      const id = fileStops.has(itemId) ? fileStops.get(itemId) : itemId
+      return id ? [id] : []
+    })
+    return { ...booking, item_ids: itemIds.length ? itemIds : undefined }
   })
 }
 

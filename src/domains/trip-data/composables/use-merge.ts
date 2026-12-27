@@ -198,6 +198,15 @@ export function useMerge() {
     )
   }
 
+  /** A day needs a stop, unless the person takes a file day that has none. */
+  const emptyDayIndex = computed(() =>
+    [...buildChoices().values()].findIndex(
+      (choice) =>
+        typeof choice === 'object' &&
+        choice.yours.length + choice.incoming.length === 0,
+    ),
+  )
+
   const activeConflict = computed<DayConflict | null>(() => {
     if (!_plan.value) return null
     return _plan.value.conflictingDays[activeDayIndex.value] ?? null
@@ -212,6 +221,7 @@ export function useMerge() {
     activeDayIndex,
     activeConflict,
     hasOverlaps,
+    emptyDayIndex,
     conflictCount,
     initFromPlan,
     toggleItem,

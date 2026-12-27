@@ -23,6 +23,7 @@ const {
   activeDayIndex,
   activeConflict,
   conflictCount,
+  emptyDayIndex,
   initFromPlan,
   toggleItem,
   keepYours,
@@ -59,6 +60,10 @@ onUnmounted(() => {
 })
 
 function handleApply(): void {
+  if (emptyDayIndex.value !== -1) {
+    activeDayIndex.value = emptyDayIndex.value
+    return
+  }
   emit('apply', buildChoices())
 }
 
@@ -156,6 +161,14 @@ function formatDate(date: string): string {
         No conflicts to resolve
       </div>
     </div>
+
+    <p
+      v-if="emptyDayIndex === activeDayIndex"
+      class="text-right text-[length:var(--text-sm)] text-[var(--color-ink)]"
+      role="alert"
+    >
+      <FieldIcon name="warning" /> Keep at least one stop on this day.
+    </p>
 
     <!-- Apply button -->
     <div class="flex justify-end">

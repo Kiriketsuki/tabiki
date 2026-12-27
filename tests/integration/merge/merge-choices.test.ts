@@ -371,4 +371,44 @@ describe('A merge of a changed copy of the sample trip', () => {
       expect(await flights()).toEqual([[NEW_BOOKING, null], OWN_LINK])
     })
   })
+
+  describe('with a flight that the file links to other stops', () => {
+    const linkFlight = (files: Files, list: string): Files =>
+      new Map(files).set(
+        'trip.trkip',
+        files
+          .get('trip.trkip')!
+          .replace(`item_ids:\n      - ${FIRST_STOP}\n`, `item_ids:${list}\n`),
+      )
+    const addStopOnDay2 = (files: Files): Files =>
+      new Map(files).set(
+        'day-2.trkip',
+        files
+          .get('day-2.trkip')!
+          .replace(
+            'items:\n',
+            'items:\n  - id: new-stop\n    type: activity\n    name: New stop\n',
+          ),
+      )
+
+    it.each<[string, (merge: Merge) => void]>([
+      ['no choice', () => {}],
+      ['"Keep yours"', (merge) => merge.keepYours()],
+    ])('keeps the saved link after %s', async (_name, choose) => {
+      const files = addStopOnDay2(readSample())
+
+      await mergeFiles(linkFlight(files, '\n      - new-stop'), choose)
+
+      expect(await countStops()).toBe(40)
+      expect(await linksOf(ownStops)).toEqual(ownLinks)
+    })
+
+    it('removes the saved link when the list of the file is empty', async () => {
+      await mergeFiles(linkFlight(readSample(), ' []'))
+
+      expect(await linksOf(ownStops)).toEqual([
+        { item_id: 'drop-bags', booking_id: 'sample-hotel-lisbon' },
+      ])
+    })
+  })
 })
