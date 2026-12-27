@@ -148,7 +148,7 @@ const ANSWERS: Readonly<Record<string, (url: URL) => unknown>> = {
           ],
         },
   'graph.mapillary.com': () => ({ data: [] }),
-  'api.frankfurter.dev': () => ({ base: 'SGD', rates: { EUR: 0.7 } }),
+  'api.frankfurter.dev': () => [{ base: 'EUR', quote: 'SGD', rate: 1.4 }],
 }
 
 interface Traffic {
@@ -251,7 +251,7 @@ test('the policy lets the app use its services', async ({ page }) => {
         )
       return Promise.all([
         load('https://scontent-sin1-1.xx.fbcdn.net/street.jpg'),
-        ask('https://api.frankfurter.dev/v1/latest?base=SGD'),
+        ask('https://api.frankfurter.dev/v2/rates?base=EUR'),
         ask('https://firestore.googleapis.com/v1/projects/demo'),
         ask('https://identitytoolkit.googleapis.com/v1/accounts'),
         ask('https://securetoken.googleapis.com/v1/token'),
