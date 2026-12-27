@@ -201,14 +201,15 @@ describe('useImportFlow', () => {
       expect(parsedFolder.value).toBeNull()
     })
 
-    it('only includes PARSE_ERROR codes in parseErrors', () => {
+    it('includes validation errors, so a failed import is never silent', () => {
       mockParseFolder.mockReturnValue(NON_PARSE_ERROR_RESULT)
       const { parseErrors, setInputData } = useImportFlow()
 
       setInputData(SAMPLE_INPUT)
 
-      // MISSING_TYPE error is not a PARSE_ERROR — filtered out
-      expect(parseErrors.value).toHaveLength(0)
+      expect(parseErrors.value).toEqual([
+        { file: 'trip.type', error: 'Type is required' },
+      ])
     })
   })
 

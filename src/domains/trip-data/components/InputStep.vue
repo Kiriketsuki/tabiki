@@ -10,6 +10,7 @@ type TabId = 'paste' | 'upload' | 'drop' | 'builder'
 
 const emit = defineEmits<{
   submit: [data: Map<string, string>]
+  change: []
 }>()
 
 const activeTab = ref<TabId>('paste')
@@ -25,10 +26,12 @@ const tabs: Array<{ id: TabId; label: string }> = [
 function selectTab(id: TabId) {
   activeTab.value = id
   tabData.value = null
+  emit('change')
 }
 
 function onTabData(data: Map<string, string> | null) {
   tabData.value = data
+  emit('change')
 }
 
 function onNext() {
