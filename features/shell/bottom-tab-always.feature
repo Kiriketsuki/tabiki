@@ -1,5 +1,5 @@
 Feature: Bottom tab bar is always visible
-  As a trKip Planner user
+  As a Tabiki user
   I want the bottom tab bar on every viewport
   So that navigation stays consistent on phone, tablet and desktop
 

@@ -20,7 +20,7 @@
       <h1 class="unsupported-browser__title">Browser not supported</h1>
 
       <p class="unsupported-browser__body">
-        trKip requires a modern browser with
+        Tabiki requires a modern browser with
         <strong>Origin Private File System (OPFS)</strong> support to store your
         trips offline. Please upgrade to one of the browsers below.
       </p>

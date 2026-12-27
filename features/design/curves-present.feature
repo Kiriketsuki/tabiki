@@ -1,5 +1,5 @@
 Feature: Hand-drawn curve surfaces render on trip screens
-  As a trKip Planner user
+  As a Tabiki user
   I want the app's signature curves to appear where the design calls for them
   So that the interface reads as a field journal, not a dashboard
 

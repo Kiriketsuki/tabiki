@@ -1,7 +1,7 @@
 @legacy
 # Superseded by the restored modal CRUD flow in F10.2.
 Feature: Item tap expands inline, escalates to popover
-  As a trKip Planner user
+  As a Tabiki user
   I want tapping an item to expand its fields in place
   So that quick edits never take over the whole sheet
 

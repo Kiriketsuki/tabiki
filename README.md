@@ -1,19 +1,20 @@
-# trKip Planner
+# Tabiki
 
-![Lint](https://github.com/Kiriketsuki/trKip-planner/actions/workflows/ci-lint.yml/badge.svg?branch=main)
-![Type Check](https://github.com/Kiriketsuki/trKip-planner/actions/workflows/ci-type-check.yml/badge.svg?branch=main)
-![Unit Tests](https://github.com/Kiriketsuki/trKip-planner/actions/workflows/ci-unit.yml/badge.svg?branch=main)
-![BDD Tests](https://github.com/Kiriketsuki/trKip-planner/actions/workflows/ci-bdd.yml/badge.svg?branch=main)
-![E2E Tests](https://github.com/Kiriketsuki/trKip-planner/actions/workflows/ci-e2e.yml/badge.svg?branch=main)
-![Release](https://img.shields.io/github/v/release/Kiriketsuki/trKip-planner)
+![Lint](https://github.com/Kiriketsuki/tabiki/actions/workflows/ci-lint.yml/badge.svg?branch=main)
+![Type Check](https://github.com/Kiriketsuki/tabiki/actions/workflows/ci-type-check.yml/badge.svg?branch=main)
+![Unit Tests](https://github.com/Kiriketsuki/tabiki/actions/workflows/ci-unit.yml/badge.svg?branch=main)
+![BDD Tests](https://github.com/Kiriketsuki/tabiki/actions/workflows/ci-bdd.yml/badge.svg?branch=main)
+![E2E Tests](https://github.com/Kiriketsuki/tabiki/actions/workflows/ci-e2e.yml/badge.svg?branch=main)
+![Release](https://img.shields.io/github/v/release/Kiriketsuki/tabiki)
 
-An offline-first trip-planning PWA built around the `.trkip` interchange
-format: Obsidian-compatible Markdown with YAML frontmatter. Core trip data stays
-in the browser and does not require a cloud account.
+An offline-first trip planner for one person and their travel group. A trip is a
+set of `.trkip` files: Obsidian-compatible Markdown with YAML frontmatter. Trip
+data stays in the browser and needs no cloud account. The name joins _tabi_
+(journey) and _ki_ (record).
 
-> **Project stage:** alpha. The local planning flow works. Native
-> Capacitor packaging, Live Trip Mode, cloud sync, sharing, and rehearsal mode
-> are not yet product features.
+> **Project stage:** before the alpha. Do not keep your only copy of a trip here
+> yet, because a page reload during a save can damage the trip database. The
+> [roadmap](docs/roadmap.md) lists what comes next.
 
 ---
 
@@ -30,11 +31,7 @@ in the browser and does not require a cloud account.
 
 ## Planned Features
 
-- Trip Rehearsal Mode ([#164](https://github.com/Kiriketsuki/trKip-planner/issues/164))
-- Live Trip Mode ([#7](https://github.com/Kiriketsuki/trKip-planner/issues/7))
-- Cloud Sync & Accounts ([#8](https://github.com/Kiriketsuki/trKip-planner/issues/8))
-- Sharing & Community ([#9](https://github.com/Kiriketsuki/trKip-planner/issues/9))
-- Native iOS/Android packaging
+The [roadmap](docs/roadmap.md) holds the plan from the alpha to version 1.
 
 ---
 
@@ -143,40 +140,19 @@ the default `not @legacy` expression.
 
 ## Versioning
 
-The release version is the latest Git tag, `vYY.Major.Minor.Patch` (for
-example, `v26.7.0.3`). No file holds the version. A maintainer runs
-`npx github:Kiriketsuki/kTemplate#v0.1.1 release --dry-run` on `main`, then
-pushes the tag that it prints. The `Release` workflow makes the GitHub release.
-The bump comes from the Conventional Commit types of the squash commits since
-the last tag. The highest bump wins.
+The release version is the latest Git tag, `vMajor.Minor.Patch`. No file holds
+the version. `v0.8` is the alpha, `v0.9` is the beta and `v1.0` is version 1.
 
-| Commit type                                   | Bump                 |
-| --------------------------------------------- | -------------------- |
-| `epic`, `saga`, `type!:` or `BREAKING CHANGE` | Major                |
-| `feat`                                        | Minor                |
-| `hotfix`                                      | Suffix letter (a, b) |
-| Any other type                                | Patch                |
-
-The `package.json` version is not the release version. Nothing reads it.
-
----
-
-## Roadmap
-
-| Epic                                                                                               | Status               |
-| -------------------------------------------------------------------------------------------------- | -------------------- |
-| Foundation through Budget & Money (Epics 0 to 5)                                                   | Merged               |
-| Full Flow Stabilization (Epic 10, [#144](https://github.com/Kiriketsuki/trKip-planner/issues/144)) | Closeout in progress |
-| Trip Rehearsal Mode (Epic 5.5)                                                                     | Planned              |
-| Live Trip Mode (Epic 6)                                                                            | Planned              |
-| Cloud Sync & Accounts (Epic 7)                                                                     | Planned              |
-| Sharing & Community (Epic 8)                                                                       | Planned              |
+A maintainer runs `npx github:Kiriketsuki/kTemplate#v0.1.1 release --dry-run` on
+`main` and pushes the tag that fits the stage. The `Release` workflow then makes
+the GitHub release. The `package.json` version is not the release version.
 
 ---
 
 ## Documentation
 
 ```text
+docs/roadmap.md          — the plan to version 1
 docs/specs/
   project/               — project-wide design
   epic-N-<slug>/         — epic and feature design records
@@ -189,4 +165,4 @@ docs/trkip-format-cheatsheet.md
 
 ## License
 
-MIT
+[MIT](LICENSE)

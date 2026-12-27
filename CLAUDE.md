@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-trKip Planner is an offline-first trip planning app targeting App Store and Play Store. AI-agnostic with `.trkip` structured interchange format (Obsidian-compatible). Full design spec: `docs/specs/project/2026-03-22-trkip-planner-design.md`.
+Tabiki is an offline-first trip planner for one person and their travel group. It runs as a web app now and becomes an app for iPhone and Android in version 1. Trips use the `.trkip` file format (Obsidian-compatible). Full design spec: `docs/specs/project/2026-03-22-trkip-planner-design.md`.
 
 ## Specs & Documentation
 
@@ -18,30 +18,22 @@ Vue 3 + Vite + TypeScript, Pinia, TailwindCSS + Headless UI, MapLibre GL JS, wa-
 
 BDD + TDD. Write Gherkin `.feature` files first, then red-green-refactor. Domain-first folder structure (`src/domains/{trip,itinerary,booking,budget,map}/`). Offline-first with repository pattern (business logic never touches SQL directly). Immutable data patterns.
 
-## Active Epics
+## Private Data
 
-| Epic                                | Issue | PR  | Branch                                            |
-| ----------------------------------- | ----- | --- | ------------------------------------------------- |
-| 0: Foundation                       | #1    | #10 | `epic/1-epic-foundation`                          |
-| 1: Data Model & Structured Language | #2    | #11 | `epic/2-epic-trip-data-model-structured-language` |
-| 2: Itinerary Planner                | #3    | #12 | `epic/3-epic-itinerary-planner`                   |
-| 3: Interactive Map                  | #4    | #13 | `epic/4-epic-interactive-map`                     |
-| 4: Booking Management               | #5    | #14 | `epic/5-epic-booking-management`                  |
-| 5: Budget & Money                   | #6    | #15 | `epic/6-epic-budget-money`                        |
-| 6: Live Trip Mode                   | #7    | #140 | `epic/7-epic-live-trip-mode`                    |
-| 7: Cloud Sync & Accounts            | #8    | #141 | `epic/8-epic-cloud-sync-accounts`               |
-| 8: Sharing & Community              | #9    | #142 | `epic/9-epic-sharing-community`                 |
-| 9: Full Flow Stabilization          | #144  | #146 | `epic/10-full-flow-stabilization`               |
+This repository is public. Never commit a real trip. Booking codes, names, dates of travel and hotel orders stay out of code, tests, issues, pull requests and screenshots. Use the made-up trip in `tests/fixtures/portugal-sample/`.
+
+## Roadmap
+
+`docs/roadmap.md` holds the approved plan. Each stage is one GitHub milestone: `v0.8.0` alpha, `v0.9.0` beta and `v1.0.0` version 1. In commit messages, `old-146` means issue or pull request 146 of the private archive.
 
 ## Versioning
 
-The release version is the latest Git tag `vYY.Major.Minor.Patch[hotfix]` (for example, `v26.7.0.3`). No file holds it. kTemplate v0.1.1 owns the release flow (`ktemplate.json`, scheme `calver`). The bump comes from the Conventional Commit types of the squash commits since the last tag.
+The release version is the latest Git tag `vMajor.Minor.Patch`. No file holds it. kTemplate v0.1.1 owns the release flow (`ktemplate.json`, scheme `semver`).
 
 ## Branch Strategy
 
 ```
 main              ← protected, requires PR
-release           ← old release branch from the previous flow, kept and unused
 epic/{n}-...      ← large work units (from main)
 feature/{n}-...   ← features (from epic or main)
 task/{n}-...      ← tasks (from feature/epic or main)
@@ -57,24 +49,13 @@ The kTemplate branch handler (`issue-branch-handler.yml`) makes the branch and a
 - Repo setting "Allow GitHub Actions to create and approve pull requests" must be enabled (Settings > Actions > General > Workflow permissions).
 - If PRs are missing after you add `start`, create them manually with `gh pr create --head <branch> --base main --draft`.
 
-## Version Bump Rules
-
-| Commit type                                   | Bump                      |
-| --------------------------------------------- | ------------------------- |
-| `epic`, `saga`, `type!:` or `BREAKING CHANGE` | Major +1                  |
-| `feat`                                        | Minor +1, Patch → 0       |
-| `hotfix`                                      | Suffix letter (a, b, ...) |
-| Any other type                                | Patch +1                  |
-
-Year rollover resets to `YY.0.0.0`.
-
 ## CI/CD Workflows
 
 | Workflow                   | Trigger                                      |
 | -------------------------- | -------------------------------------------- |
 | `ci.yml`                   | PR or push to `main` (kTemplate checks)      |
 | `ste-lint.yml`             | PR (kilint on the title, body and Markdown)  |
-| `release.yml`              | Push of a tag `vYY.Major.Minor.Patch`        |
+| `release.yml`              | Push of a tag `vMajor.Minor.Patch`           |
 | `issue-branch-handler.yml` | Issue labeled `start` with a type label      |
 | `ci-lint.yml`              | PR or push (ESLint and Prettier)             |
 | `ci-type-check.yml`        | PR or push (`vue-tsc`)                       |
@@ -89,5 +70,5 @@ Year rollover resets to `YY.0.0.0`.
 ## Release Process
 
 1. Run `npx github:Kiriketsuki/kTemplate#v0.1.1 release --dry-run` on `main`.
-2. Push the tag that it prints.
+2. Push the tag that fits the stage. The dry run prints a proposal.
 3. The `Release` workflow makes the GitHub Release.

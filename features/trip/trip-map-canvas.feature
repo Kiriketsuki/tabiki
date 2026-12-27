@@ -1,5 +1,5 @@
 Feature: Trip detail is map-first
-  As a trKip Planner user
+  As a Tabiki user
   I want the trip detail view to be a full-viewport map with a resizable sheet
   So that planning lives on top of the map, not inside a sidebar
 

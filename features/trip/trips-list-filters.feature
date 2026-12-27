@@ -1,5 +1,5 @@
 Feature: Trips list uses the world canvas + Field Journal card
-  As a trKip Planner user
+  As a Tabiki user
   I want the root screen to be a world map with a floating Field Journal
   So that my trips feel spatial, not listed in a dashboard
 

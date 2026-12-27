@@ -61,7 +61,7 @@ onUnmounted(() => {
     aria-label="Install app prompt"
   >
     <span class="install-prompt__text">
-      Add trKip to your home screen for the best experience
+      Add Tabiki to your home screen for the best experience
     </span>
     <button class="install-prompt__install-btn" @click="install">
       Install

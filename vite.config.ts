@@ -21,8 +21,8 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['favicon.ico'],
       manifest: {
-        name: 'trKip Planner',
-        short_name: 'trKip',
+        name: 'Tabiki',
+        short_name: 'Tabiki',
         description: 'Your offline-first trip planning companion',
         theme_color: '#b5885c',
         background_color: '#efe5d5',
