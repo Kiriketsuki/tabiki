@@ -80,6 +80,13 @@ export class PlanSnapshotRepository {
     return rows.map((row) => row['trip_id'] as string)
   }
 
+  /** Tells if the trip holds the pretended plan of a test day. */
+  async holdsTestPlan(tripId: string): Promise<boolean> {
+    const real = await this.find(tripId, 'test')
+    if (!real) return false
+    return !areSameStops(real.before.stops, await this.stopsOfTrip(tripId))
+  }
+
   async stopsOfTrip(tripId: string): Promise<readonly PersistedItem[]> {
     return readStops(this.db, tripId)
   }
