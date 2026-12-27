@@ -21,7 +21,7 @@ export async function checkFollowedTrip(
   tripId: string,
 ): Promise<CheckResult> {
   const result = await opener.check(tripId)
-  if (result.kind === 'updated' || result.kind === 'stopped') {
+  if (result.kind !== 'same' && result.kind !== 'kept') {
     tellFollowedChange(tripId, result.kind)
   }
   if (result.kind === 'stopped') await clearTracesNowOrLater(opener)

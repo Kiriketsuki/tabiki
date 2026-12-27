@@ -156,14 +156,15 @@ async function refreshTripContext(): Promise<void> {
   )
 }
 
-const isStopped = ref(false)
+const goneBecause = ref<'stopped' | 'removed'>()
 useFollowedChanges((tripId, change) => {
   if (tripId !== slug) return
   if (change === 'updated') {
     void refreshTripContext()
     return
   }
-  isStopped.value = true
+  // The first reason stays, because a later check only finds that the trip is gone.
+  goneBecause.value ??= change
   routeLayer.stop()
   context.clear()
 })
@@ -980,9 +981,17 @@ const handleEditSubmit = async ({
     >
       Loading trip…
     </div>
-    <div v-else-if="isStopped" class="trip-detail__error" role="alert">
-      <h1 class="trip-detail__error-title">The planner stopped this link</h1>
-      <p>Ask the person who planned the trip for a new link.</p>
+    <div v-else-if="goneBecause" class="trip-detail__error" role="alert">
+      <template v-if="goneBecause === 'stopped'">
+        <h1 class="trip-detail__error-title">The planner stopped this link</h1>
+        <p>Ask the person who planned the trip for a new link.</p>
+      </template>
+      <template v-else>
+        <h1 class="trip-detail__error-title">
+          This trip is not on this phone any more
+        </h1>
+        <p>Open the link again to get the trip back.</p>
+      </template>
       <RouterLink to="/" class="trip-detail__error-link">
         See all trips
       </RouterLink>

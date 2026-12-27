@@ -83,8 +83,6 @@ async function checkNow(): Promise<void> {
   try {
     const result = await checkFollowedTrip(sharing.opener, props.tripId)
     if (result.kind === 'updated') answer.value = 'You see the new version.'
-    if (result.kind === 'removed')
-      answer.value = 'This trip is not on this phone any more.'
     if (result.kind === 'same') answer.value = 'You have the latest version.'
     if (result.kind === 'kept') {
       answer.value = PROBLEMS[result.problem] ?? SAVED
