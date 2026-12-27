@@ -69,3 +69,7 @@ council-fix-manifest.json
 /FEATURE_SPEC.md
 .playwright-mcp/
 map-fixed.png
+
+# Firebase
+.firebase/
+firebase-debug*.log
