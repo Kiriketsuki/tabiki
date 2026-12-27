@@ -3,7 +3,8 @@ import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
 import { savedMapOf } from '@/domains/map/services/saved-map'
-import { phoneTimeZone } from '@/shared/clock'
+import { savedWalks } from '@/domains/route/services/saved-walks'
+import { clockOffset, phoneTimeZone } from '@/shared/clock'
 import { isPoint } from '@/shared/point'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperSheet } from '@/shared/ui/paper'
@@ -23,6 +24,7 @@ import { useNow } from '../composables/use-now'
 import { useQuickChanges } from '../composables/use-quick-changes'
 import { useAddStopStore } from '../stores/add-stop-store'
 import { useSavedTrip } from '../composables/use-saved-trip'
+import { loadWalks } from '../load-walks'
 import { firstDate, lastDate } from '../timeline'
 import { describeToday } from '../today-screen'
 import {
@@ -49,9 +51,14 @@ const now = useNow()
 const trip = computed(() =>
   saved.value.status === 'ready' ? saved.value.trip : undefined,
 )
+// The page reads the ways only with the trip. A line that arrives later would
+// move the buttons below it under a finger.
+const walks = computed(() => (trip.value ? savedWalks(slug) : []))
 const phoneZone = computed(() => (now.value ? phoneTimeZone() : ''))
 const screen = computed(
-  () => trip.value && describeToday(trip.value, now.value, phoneZone.value),
+  () =>
+    trip.value &&
+    describeToday(trip.value, now.value, phoneZone.value, walks.value),
 )
 
 // The list of the saved map lies outside Vue, so the page reads it again after
@@ -73,6 +80,27 @@ const needsMap = computed(() => {
     trip.value.items.some((item) => isPoint(item.location))
   )
 })
+
+// The ways load for the next visit. A test day sends nothing.
+let loading: AbortController | undefined
+watch(
+  trip,
+  (current) => {
+    loading?.abort()
+    const today = screen.value?.date
+    if (!current || !today || !needsMap.value || clockOffset.value !== 0) return
+    loading = new AbortController()
+    void loadWalks(
+      slug,
+      current,
+      phoneZone.value,
+      [today, addDaysISO(today, 1)],
+      loading.signal,
+    )
+  },
+  { immediate: true },
+)
+onUnmounted(() => loading?.abort())
 
 const tripName = computed(() => trip.value?.trip.name ?? '')
 /** Outside the days of the trip, the line of the day names the trip already. */
@@ -213,6 +241,7 @@ function setFixed(stop: StopCard, isFixed: boolean): void {
           :key="screen.next.id"
           :label="screen.label"
           :stop="screen.next"
+          :leave="screen.leave"
           :slug="slug"
           :notes-title="screen.notes?.title"
           :busy="busy"
@@ -245,6 +274,7 @@ function setFixed(stop: StopCard, isFixed: boolean): void {
           :current="screen.current[0]?.stop"
           :slug="slug"
           :saved-map="savedMap"
+          :has-walk="screen.leave !== undefined"
         >
           <SaveMapOffer
             v-if="trip && needsMap"

@@ -214,6 +214,19 @@
   overflow-wrap: anywhere;
 }
 
+.today-map__walks a {
+  text-decoration: underline;
+}
+
+.today-leave {
+  padding-block-start: var(--paper-gap);
+  overflow-wrap: anywhere;
+}
+
+.today-leave strong {
+  display: inline-block;
+}
+
 .today-booking {
   display: flex;
   flex-wrap: wrap;
