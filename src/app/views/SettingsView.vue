@@ -26,6 +26,7 @@ import { usePreferencesStore } from '@/shared/stores/preferences-store'
 import AmbientContour from '@/shared/ui/AmbientContour.vue'
 import DashedDivider from '@/shared/ui/DashedDivider.vue'
 import { appCopy } from '@/app/app-copy'
+import { homeScreenSteps, isOnHomeScreen } from '@/app/home-screen'
 import TestDaySetting from '@/domains/today/components/TestDaySetting.vue'
 import CurrencyPicker from '@/domains/budget/components/CurrencyPicker.vue'
 import type { ThemeChoice } from '@/shared/theme/useThemeStore'
@@ -40,6 +41,7 @@ const givenSharing = inject(SHARING_KEY, null)
 const picker = ref<HTMLInputElement>()
 const busy = ref<'save' | 'restore' | null>(null)
 const last = ref(lastBackup())
+const homeScreen = isOnHomeScreen() ? [] : homeScreenSteps(navigator)
 const kept = ref(true)
 const keeping = ref<'waiting' | 'refused' | null>(null)
 
@@ -362,6 +364,16 @@ const guidedPlanningOptions = [
       <p>{{ APP_COPY_TEXT[appCopy] }}</p>
     </section>
 
+    <section v-if="homeScreen.length > 0" class="settings__section">
+      <h2 class="settings__section-title">Home screen</h2>
+      <p class="settings__hint">
+        Put Tabiki on your home screen. Then it opens like an app.
+      </p>
+      <ol class="settings__steps">
+        <li v-for="step in homeScreen" :key="step">{{ step }}</li>
+      </ol>
+    </section>
+
     <section class="settings__section">
       <h2 class="settings__section-title">Test a travel day</h2>
       <TestDaySetting />
@@ -533,6 +545,13 @@ const guidedPlanningOptions = [
 .settings__danger-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.settings__steps {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-6);
+  font-size: var(--text-sm);
+  list-style: decimal;
 }
 
 .settings__hint {
