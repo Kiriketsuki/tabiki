@@ -1,3 +1,5 @@
+import { PlainError } from '../services/plain-error'
+
 export function adaptFolder(
   files: ReadonlyMap<string, string>,
 ): Map<string, string> {
@@ -5,8 +7,8 @@ export function adaptFolder(
   for (const [key, value] of files) {
     const normalizedKey = normalizeTrkipExtension(key)
     if (result.has(normalizedKey)) {
-      throw new Error(
-        `Duplicate file after extension normalization: "${normalizedKey}" (both .trkip and .trkip.md variants exist)`,
+      throw new PlainError(
+        `Two files have the name "${normalizedKey}". Keep one of them.`,
       )
     }
     result.set(normalizedKey, value)

@@ -15,7 +15,10 @@ import MergeView from './MergeView.vue'
 import MissingFiles from './MissingFiles.vue'
 import { useImportFlow } from '../composables/use-import-flow'
 import { BUDGET_KEPT } from '@/domains/trip-data/validators/budget-currency'
-import { useImportStore } from '@/domains/trip-data/stores/import-store'
+import {
+  IMPORT_FAILED,
+  useImportStore,
+} from '@/domains/trip-data/stores/import-store'
 import {
   DB_KEY,
   FIND_EXISTING_TRIP_KEY,
@@ -32,8 +35,8 @@ const existsBySlug = inject(EXISTS_BY_SLUG_KEY)
 
 const stepLabels = computed<string[]>(() =>
   flow.stepCount.value === 3
-    ? ['Input', 'Preview', 'Merge']
-    : ['Input', 'Preview'],
+    ? ['Choose', 'Check', 'Compare']
+    : ['Choose', 'Check'],
 )
 
 const showBack = computed<boolean>(() => flow.step.value > 1)
@@ -44,7 +47,7 @@ const importErrors = computed<ImportFileError[]>(() => {
   const reasons =
     result?.status === 'error'
       ? result.errors.map((e) => e.message)
-      : [importStore.error ?? 'Import failed']
+      : [importStore.error ?? IMPORT_FAILED]
   return reasons.map((error) => ({ error }))
 })
 

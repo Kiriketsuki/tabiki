@@ -3,6 +3,7 @@ import type { SqlStatement } from '@/domains/trip-data/builders/statement-builde
 import type { FileCopy } from '@/domains/trip-data/types/import-types'
 import { logger } from '@/shared/logger'
 import { withAttachmentAccess } from '@/domains/booking/services/attachment-cleanup'
+import { PlainError } from './plain-error'
 import { AttachmentService } from '@/domains/booking/services/AttachmentService'
 
 export type AttachmentFiles = Pick<
@@ -58,7 +59,7 @@ async function copyFiles(
       written.push(to)
     } catch (cause) {
       await removeFiles(files, written)
-      throw new Error(
+      throw new PlainError(
         `Tabiki could not copy the file "${filename}". Try the import again.`,
         { cause },
       )

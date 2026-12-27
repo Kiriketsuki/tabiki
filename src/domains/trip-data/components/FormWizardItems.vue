@@ -1,8 +1,7 @@
 <template>
   <div class="space-y-4">
     <div v-if="days.length === 0" class="empty-state">
-      <FieldIcon name="add" /> Add days in the previous step to start adding
-      items.
+      <FieldIcon name="add" /> Add days first. Then add your stops.
     </div>
 
     <!-- Day sections -->
@@ -17,7 +16,7 @@
         <span class="day-badge">Day {{ dayIndex + 1 }}</span>
         <span class="day-title">{{ day.title || `Day ${dayIndex + 1}` }}</span>
         <span class="day-item-count"
-          >{{ day.items.length }} item{{
+          >{{ day.items.length }} stop{{
             day.items.length !== 1 ? 's' : ''
           }}</span
         >
@@ -84,13 +83,13 @@
                 v-model="newItem.name"
                 type="text"
                 class="form-input"
-                placeholder="e.g. Senso-ji Temple Visit"
+                placeholder="for example Belém Tower"
               />
             </div>
 
             <!-- Type -->
             <div>
-              <label class="form-label">Type</label>
+              <label class="form-label">Kind of stop</label>
               <select v-model="newItem.type" class="form-input">
                 <option v-for="t in ITEM_TYPES" :key="t" :value="t">
                   {{ t }}
@@ -100,12 +99,12 @@
 
             <!-- Category -->
             <div>
-              <label class="form-label">Category</label>
+              <label class="form-label">Theme</label>
               <input
                 v-model="newItem.category"
                 type="text"
                 class="form-input"
-                placeholder="e.g. sightseeing"
+                placeholder="for example sightseeing"
                 list="categories-list"
               />
               <datalist id="categories-list">
@@ -119,7 +118,7 @@
 
             <!-- Time start -->
             <div>
-              <label class="form-label">Start Time</label>
+              <label class="form-label">Start</label>
               <input
                 v-model="newItem.time_start"
                 type="time"
@@ -130,7 +129,7 @@
 
             <!-- Time end -->
             <div>
-              <label class="form-label">End Time</label>
+              <label class="form-label">End</label>
               <input
                 v-model="newItem.time_end"
                 type="time"
@@ -141,24 +140,24 @@
 
             <!-- Duration (auto-calc, readonly) -->
             <div>
-              <label class="form-label">Duration (min)</label>
+              <label class="form-label">How long, in minutes</label>
               <input
                 type="number"
                 class="form-input"
                 :value="newItem.duration ?? ''"
                 readonly
-                placeholder="Auto-calculated"
+                placeholder="Tabiki works it out"
               />
             </div>
 
             <!-- Location name -->
             <div>
-              <label class="form-label">Location</label>
+              <label class="form-label">Place</label>
               <input
                 v-model="newItemLocation"
                 type="text"
                 class="form-input"
-                placeholder="Location name"
+                placeholder="Name of the place"
               />
             </div>
 
@@ -169,13 +168,13 @@
                 v-model="newItemAddress"
                 type="text"
                 class="form-input"
-                placeholder="Street address (optional)"
+                placeholder="Street and number (optional)"
               />
             </div>
 
             <!-- Cost amount -->
             <div>
-              <label class="form-label">Cost</label>
+              <label class="form-label">Price</label>
               <input
                 v-model.number="newItemCostAmount"
                 type="number"
@@ -211,7 +210,7 @@
                 class="booked-checkbox"
               />
               <label for="item-booked" class="form-label mb-0 cursor-pointer"
-                >Already booked</label
+                >Booked</label
               >
             </div>
           </div>
@@ -226,7 +225,7 @@
               :disabled="!newItem.name.trim()"
               @click="confirmAddItem(dayIndex)"
             >
-              <FieldIcon name="check" /> Save item
+              <FieldIcon name="check" /> Save stop
             </button>
           </div>
         </div>
@@ -238,7 +237,7 @@
           class="add-item-btn"
           @click="startAddingItem(dayIndex)"
         >
-          <FieldIcon name="add" /> Add item
+          <FieldIcon name="add" /> Add stop
         </button>
       </div>
     </div>

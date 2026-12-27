@@ -179,7 +179,7 @@ describe('useImportFlow', () => {
       expect(parseErrors.value).toHaveLength(1)
       expect(parseErrors.value[0]).toEqual({
         file: 'trip.trkip',
-        error: 'Invalid frontmatter',
+        error: 'Tabiki cannot read this file.',
       })
     })
 
@@ -320,7 +320,7 @@ describe('useImportFlow — warnings of the import', () => {
       flow.validationResult.value?.warnings.map((warning) => warning.message),
     ).toEqual([
       'From the parser',
-      'The import leaves out 1 unreadable entries of "map"',
+      'Tabiki left out 1 entry of the map that it cannot read.',
     ])
   })
 })

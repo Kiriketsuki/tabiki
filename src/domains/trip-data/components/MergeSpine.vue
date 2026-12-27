@@ -66,7 +66,7 @@ function interleaved(): SidedItem[] {
         class="text-[length:var(--text-xs)] font-semibold text-center"
         style="color: var(--color-accent-info); font-family: var(--font-body)"
       >
-        Your Trip
+        Your trip
       </div>
       <div
         class="text-[length:var(--text-xs)] font-semibold text-center"
@@ -75,7 +75,7 @@ function interleaved(): SidedItem[] {
           font-family: var(--font-body);
         "
       >
-        Incoming
+        From the file
       </div>
     </div>
 

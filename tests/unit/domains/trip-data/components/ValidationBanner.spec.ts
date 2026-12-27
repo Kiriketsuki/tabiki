@@ -17,8 +17,16 @@ describe('ValidationBanner', () => {
     await wrapper.find('button').trigger('click')
 
     const rows = wrapper.findAll('li')
-    expect(rows[0]?.find('.sr-only').text()).toBe('Error:')
-    expect(rows[1]?.find('.sr-only').text()).toBe('Warning:')
+    expect(rows[0]?.find('.sr-only').text()).toBe('To correct:')
+    expect(rows[1]?.find('.sr-only').text()).toBe('To check:')
+  })
+
+  it('hides the code of a problem', async () => {
+    const wrapper = mountBanner()
+    await wrapper.find('button').trigger('click')
+
+    expect(wrapper.text()).toContain('Day has no date')
+    expect(wrapper.text()).not.toContain('E1')
   })
 
   it('keeps the rows outside the button, so a screen reader reads each row', async () => {

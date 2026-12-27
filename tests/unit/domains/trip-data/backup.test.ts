@@ -61,6 +61,10 @@ describe('All trips backup', () => {
     expect(strFromU8(zip['portugal-sample.trkip/trip.trkip'])).toContain(
       'Portugal Sample',
     )
+    // A person can also import the readable files as a trip.
+    expect(strFromU8(zip['portugal-sample.trkip/trip.trkip'])).toMatch(
+      /budget:\n +excluded: (?:true|false)/,
+    )
     expect(strFromU8(zip['portugal-sample.trkip/day-1.trkip'])).toContain(
       'Lisbon',
     )

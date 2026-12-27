@@ -4,6 +4,7 @@ import { ref } from 'vue'
 import { unzipSync } from 'fflate'
 import { adaptFiles } from '../adapters/file-adapter'
 import { isTripEntry } from '../adapters/trip-entry'
+import { PlainError, plainReason } from '../services/plain-error'
 import ImportErrors from './ImportErrors.vue'
 import type { ImportFileError } from '../types/import-types'
 
@@ -48,7 +49,7 @@ async function onFileChange(event: Event) {
   } catch (e: unknown) {
     readError.value = {
       file: file.name,
-      error: e instanceof Error ? e.message : 'The file cannot be opened.',
+      error: plainReason(e, 'Tabiki could not open the file.'),
     }
     emit('data', null)
   }
@@ -71,16 +72,14 @@ async function readTripFiles(file: File): Promise<Map<string, string>> {
     return adaptFiles(files)
   }
 
-  throw new Error(
-    `Unsupported file type: ${ext || '(none)'}. Expected .trkip or .zip`,
-  )
+  throw new PlainError('Tabiki cannot read this kind of file.')
 }
 
 function unzip(bytes: Uint8Array): Record<string, Uint8Array> {
   try {
     return unzipSync(bytes)
   } catch {
-    throw new Error('The zip file is damaged.')
+    throw new PlainError('The ZIP file is damaged.')
   }
 }
 
@@ -148,7 +147,7 @@ function readAsArrayBuffer(file: File): Promise<ArrayBuffer> {
             fontSize: 'var(--text-sm)',
           }"
         >
-          Choose files
+          Choose a file
         </span>
         <span
           style="
@@ -157,7 +156,7 @@ function readAsArrayBuffer(file: File): Promise<ArrayBuffer> {
             font-family: var(--font-body);
           "
         >
-          .trkip, .trkip.md, or .zip
+          Trip file (.trkip) or ZIP file
         </span>
       </div>
     </button>
@@ -202,7 +201,7 @@ function readAsArrayBuffer(file: File): Promise<ArrayBuffer> {
     <ImportErrors
       v-if="readError"
       :errors="[readError]"
-      advice="Choose a .trkip file, or make the zip file again. Then add your trip."
+      advice="Choose a trip file (.trkip), or make the ZIP file again. Then add your trip."
     />
   </div>
 </template>

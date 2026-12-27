@@ -51,7 +51,7 @@ const totalCost = computed(() => {
       border: `1px solid ${hasWarnings ? 'var(--color-accent-danger)' : 'var(--color-border)'}`,
     }"
     role="button"
-    :aria-label="`Expand ${title}`"
+    :aria-label="`Open ${title}`"
     tabindex="0"
     @click="emit('expand')"
     @keydown.enter="emit('expand')"
@@ -73,7 +73,7 @@ const totalCost = computed(() => {
         <span
           class="rounded-[var(--radius-full)] bg-[color-mix(in_oklch,var(--color-accent-primary)_15%,transparent)] px-[var(--space-2)] py-px text-[length:var(--text-xs)] text-[var(--color-accent-primary)]"
         >
-          {{ itemCount }} item{{ itemCount === 1 ? '' : 's' }}
+          {{ itemCount }} stop{{ itemCount === 1 ? '' : 's' }}
         </span>
         <span v-if="totalCost" class="text-[length:var(--text-xs)]">{{
           totalCost

@@ -17,10 +17,10 @@ const activeTab = ref<TabId>('paste')
 const tabData = ref<Map<string, string> | null>(null)
 
 const tabs: Array<{ id: TabId; label: string }> = [
-  { id: 'paste', label: 'Paste' },
-  { id: 'upload', label: 'Upload' },
+  { id: 'paste', label: 'Text' },
+  { id: 'upload', label: 'File' },
   { id: 'drop', label: 'Folder' },
-  { id: 'builder', label: 'Builder' },
+  { id: 'builder', label: 'New' },
 ]
 
 function selectTab(id: TabId) {

@@ -30,6 +30,8 @@ export const BOOKING_KNOWN_KEYS = new Set([
   'notes',
   'created_at',
   'updated_at',
+  // It has a table of its own. See booking-budget.ts.
+  'budget',
 ])
 
 function readBookingDetails(

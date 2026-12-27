@@ -4,37 +4,24 @@
       <!-- Trip Name -->
       <div class="sm:col-span-2">
         <label class="form-label" for="trip-name"
-          >Trip Name
+          >Name of the trip
           <span class="text-[color:var(--color-accent-danger)]">*</span></label
         >
         <input
           id="trip-name"
           type="text"
           class="form-input"
-          placeholder="e.g. Tokyo Spring 2025"
+          placeholder="for example Tokyo in spring"
           :value="tripData.name"
           required
           @input="handleNameInput"
         />
       </div>
 
-      <!-- Slug (readonly) -->
-      <div class="sm:col-span-2">
-        <label class="form-label" for="trip-slug">Slug (auto-generated)</label>
-        <input
-          id="trip-slug"
-          type="text"
-          class="form-input font-mono text-[color:var(--color-ink-dim)]"
-          :value="tripData.slug"
-          readonly
-          tabindex="-1"
-        />
-      </div>
-
       <!-- Start Date -->
       <div>
         <label class="form-label" for="trip-start"
-          >Start Date
+          >Start
           <span class="text-[color:var(--color-accent-danger)]">*</span></label
         >
         <input
@@ -54,7 +41,7 @@
       <!-- End Date -->
       <div>
         <label class="form-label" for="trip-end"
-          >End Date
+          >End
           <span class="text-[color:var(--color-accent-danger)]">*</span></label
         >
         <input
@@ -75,7 +62,7 @@
       <!-- Home Currency -->
       <div>
         <label class="form-label" for="trip-currency"
-          >Home Currency
+          >Your currency
           <span class="text-[color:var(--color-accent-danger)]">*</span></label
         >
         <select
@@ -100,7 +87,7 @@
 
       <!-- Status -->
       <div>
-        <label class="form-label" for="trip-status">Status</label>
+        <label class="form-label" for="trip-status">Stage of the trip</label>
         <select
           id="trip-status"
           class="form-input"
@@ -111,9 +98,13 @@
             })
           "
         >
-          <option value="planning">Planning</option>
-          <option value="active">Active</option>
-          <option value="completed">Completed</option>
+          <option
+            v-for="(label, stage) in TRIP_STAGES"
+            :key="stage"
+            :value="stage"
+          >
+            {{ label }}
+          </option>
         </select>
       </div>
     </div>
@@ -135,7 +126,7 @@
         v-if="tripData.destinations.length === 0"
         class="text-[color:var(--color-ink-dim)] text-sm italic py-2"
       >
-        No destinations added yet.
+        No destinations yet.
       </div>
 
       <div class="space-y-3">
@@ -161,7 +152,7 @@
             <input
               type="number"
               class="form-input form-input-sm"
-              placeholder="Lat"
+              placeholder="Latitude"
               step="0.0001"
               :value="dest.lat || ''"
               @input="
@@ -174,7 +165,7 @@
             <input
               type="number"
               class="form-input form-input-sm"
-              placeholder="Lng"
+              placeholder="Longitude"
               step="0.0001"
               :value="dest.lng || ''"
               @input="
@@ -224,14 +215,14 @@
             v-model.number="newDest.lat"
             type="number"
             class="form-input form-input-sm"
-            placeholder="Lat"
+            placeholder="Latitude"
             step="0.0001"
           />
           <input
             v-model.number="newDest.lng"
             type="number"
             class="form-input form-input-sm"
-            placeholder="Lng"
+            placeholder="Longitude"
             step="0.0001"
           />
           <input
@@ -267,6 +258,7 @@
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref, computed, nextTick } from 'vue'
 import { COMMON_CURRENCIES } from '../../../lib/trkip-format'
+import { TRIP_STAGES } from '../composables/use-form-builder'
 import type {
   TripFormData,
   DestinationForm,
@@ -287,12 +279,10 @@ const sortedCurrencies = computed(() => Array.from(COMMON_CURRENCIES).sort())
 
 const showDestForm = ref(false)
 const newDestNameRef = ref<HTMLInputElement | null>(null)
-const newDest = ref<DestinationForm>({
-  name: '',
-  lat: 0,
-  lng: 0,
-  country: undefined,
-})
+// Without a number, the empty field shows what belongs in it.
+type NewDestination = Omit<DestinationForm, 'lat' | 'lng'> &
+  Partial<Pick<DestinationForm, 'lat' | 'lng'>>
+const newDest = ref<NewDestination>({ name: '' })
 
 function handleNameInput(event: Event): void {
   const name = (event.target as HTMLInputElement).value
@@ -307,7 +297,7 @@ function updateDest(index: number, partial: Partial<DestinationForm>): void {
 }
 
 function startAddingDestination(): void {
-  newDest.value = { name: '', lat: 0, lng: 0, country: undefined }
+  newDest.value = { name: '' }
   showDestForm.value = true
   void nextTick(() => newDestNameRef.value?.focus())
 }
@@ -320,8 +310,8 @@ function confirmAddDestination(): void {
   if (!newDest.value.name.trim()) return
   const dest: DestinationForm = {
     name: newDest.value.name.trim(),
-    lat: newDest.value.lat ?? 0,
-    lng: newDest.value.lng ?? 0,
+    lat: newDest.value.lat || 0,
+    lng: newDest.value.lng || 0,
   }
   if (newDest.value.country?.trim()) {
     dest.country = newDest.value.country.trim()

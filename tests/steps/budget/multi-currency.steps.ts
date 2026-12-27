@@ -13,6 +13,29 @@ interface BudgetWorld {
   lastComputedSummary: BudgetSummary
 }
 
+async function insertBooking(
+  world: BudgetWorld,
+  currency: string,
+  cost: string,
+): Promise<void> {
+  const now = new Date().toISOString()
+  await world.db.execute(
+    `INSERT INTO bookings (id, trip_id, type, status, name, cost_amount, cost_currency, extra_fields, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      `booking-${currency.toLowerCase()}-test`,
+      world.currentTripId,
+      'generic',
+      'confirmed',
+      `${currency} Booking`,
+      Number(cost),
+      currency,
+      '{}',
+      now,
+      now,
+    ],
+  )
+}
+
 Given(
   'a budget plan for {string} with home currency {string}',
   async function (tripName: string, currency: string) {
@@ -81,15 +104,12 @@ Given(
     const staleDate = new Date(
       Date.now() - days * 24 * 60 * 60 * 1000,
     ).toISOString()
-    await world.db.execute(
-      `UPDATE exchange_rate_cache SET fetched_at = ? WHERE base_currency = ? AND target_currency = ?`,
-      [staleDate, base, target],
-    )
-    // Update the inverse direction too
-    await world.db.execute(
-      `UPDATE exchange_rate_cache SET fetched_at = ? WHERE base_currency = ? AND target_currency = ?`,
-      [staleDate, target, base],
-    )
+    for (const currency of [base, target]) {
+      await world.db.execute(
+        `UPDATE exchange_rate_cache SET fetched_at = ? WHERE base_currency = ? AND target_currency = ?`,
+        [staleDate, 'EUR', currency],
+      )
+    }
   },
 )
 
@@ -131,6 +151,11 @@ Then('the summary computes using the stale cached rate', async function () {
   world.lastComputedSummary = summary as unknown as BudgetSummary
 })
 
+Given('a booking has cost {string} JPY', async function (cost: string) {
+  const world = this as unknown as BudgetWorld
+  await insertBooking(world, 'JPY', cost)
+})
+
 Given('the app is offline', function () {
   // No-op for service layer — network is not used in service tests
 })
@@ -139,21 +164,7 @@ Given(
   'a booking has cost {string} USD but the cache has no SGD→USD pair',
   async function (cost: string) {
     const world = this as unknown as BudgetWorld
-    await world.db.execute(
-      `INSERT INTO bookings (id, trip_id, type, status, name, cost_amount, cost_currency, extra_fields, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        'booking-usd-test',
-        world.currentTripId,
-        'generic',
-        'confirmed',
-        'USD Booking',
-        Number(cost),
-        'USD',
-        '{}',
-        new Date().toISOString(),
-        new Date().toISOString(),
-      ],
-    )
+    await insertBooking(world, 'USD', cost)
   },
 )
 

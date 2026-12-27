@@ -49,6 +49,14 @@ export interface BookingBudgetOverrideInput {
   readonly overrideCategory?: BudgetCategory | null
 }
 
+/** A booking that is not in the sums, because the app has no rate for it. */
+export interface SkippedBooking {
+  readonly id: string
+  readonly name: string
+  readonly amount: number
+  readonly currency: string
+}
+
 export interface BudgetSummary {
   readonly total: number
   readonly allocated: Record<BudgetCategory, number>
@@ -57,5 +65,8 @@ export interface BudgetSummary {
   readonly dailyBurnRate: number
   readonly homeCurrency: string
   readonly hasStaleRates: boolean
+  /** When the app got the oldest rate in the sums. Null when it used no rate. */
+  readonly ratesFetchedAt: string | null
   readonly skippedBookingIds: string[]
+  readonly skippedBookings: readonly SkippedBooking[]
 }
