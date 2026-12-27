@@ -459,6 +459,39 @@ describe('a booking code outside its own field', () => {
     expect(shared.bookings?.[0].item_ids).toContain(stop.id)
   })
 
+  it('is not in a link to a stop that is gone', () => {
+    const next: FullTrip = {
+      ...trip,
+      booking_links: [
+        ...(trip.booking_links ?? []),
+        { booking_id: 'sample-flight-out', item_id: 'gone-example1' },
+      ],
+    }
+    for (const switches of EACH_MIX) {
+      expect(textOf(next, switches)).not.toContain('gone-example1')
+    }
+  })
+
+  it('gives no id that the trip already has', () => {
+    const next: FullTrip = {
+      ...trip,
+      items: trip.items.map((item, index) =>
+        item.id === 'metro-to-hotel' || index === 5
+          ? { ...item, id: `code-not-shared-${index === 5 ? 2 : 1}` }
+          : item,
+      ),
+    }
+    const { trip: shared, days } = buildSharedCopy(next, NOTHING)
+    const ids = [
+      shared.slug,
+      ...days.flatMap((day) => day.items.map((item) => item.id)),
+      ...(shared.bookings ?? []).map((booking) => booking.id),
+    ]
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(ids).toContain('code-not-shared-1')
+    expect(ids).toContain('code-not-shared-2')
+  })
+
   it('stays in the text with the switch for booking codes', () => {
     const { days } = buildSharedCopy(trip, CODES)
     expect(days[0].items[0].name).toBe('Check in, code EXAMPLE3')
