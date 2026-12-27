@@ -16,7 +16,7 @@ export const DEFAULT_HOUR_END = 22
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { dayWords } from '../utils/date-words'
+import { dayWords } from '@/shared/date-words'
 
 interface Props {
   day: PlanDay

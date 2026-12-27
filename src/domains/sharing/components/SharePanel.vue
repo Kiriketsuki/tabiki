@@ -39,6 +39,7 @@ const {
   stop,
   replaceOther,
   dropWaiting,
+  newLink,
   setSwitches,
   signIn,
   signOut,
@@ -245,6 +246,16 @@ onMounted(load)
       <div v-else class="share-panel__actions">
         <button type="button" :disabled="busy" @click="asksToStop = true">
           Stop sharing…
+        </button>
+      </div>
+    </section>
+
+    <section v-if="status === 'stopped'" aria-labelledby="share-again-title">
+      <h2 id="share-again-title">Share again</h2>
+      <p>The old link stays closed. Send the new link only to your group.</p>
+      <div class="share-panel__actions">
+        <button type="button" :disabled="busy" @click="newLink">
+          Make a new link
         </button>
       </div>
     </section>

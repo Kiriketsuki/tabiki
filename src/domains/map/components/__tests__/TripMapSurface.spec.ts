@@ -46,10 +46,6 @@ vi.mock('@/domains/map/components/MapCanvas.vue', () => ({
   },
 }))
 
-vi.mock('@/domains/map/components/DayChipBar.vue', () => ({
-  default: { name: 'DayChipBar', template: '<div />' },
-}))
-
 vi.mock('@/domains/map/components/MapLayerControl.vue', () => ({
   default: {
     name: 'MapLayerControl',
@@ -81,8 +77,8 @@ vi.mock('@/domains/map/components/MapLayerControl.vue', () => ({
 vi.mock('@/domains/map/components/CompassRosette.vue', () => ({
   default: {
     name: 'CompassRosette',
-    props: ['map', 'size'],
-    template: '<div data-testid="compass-rosette" :data-size="size" />',
+    props: ['map'],
+    template: '<div data-testid="compass-rosette" />',
   },
 }))
 
@@ -143,7 +139,6 @@ vi.mock('@/domains/map/stores/use-map-core', () => ({
     setActiveTripKey: vi.fn(),
     setBooting: vi.fn(),
     setError: vi.fn(),
-    restoreViewport: vi.fn().mockReturnValue(false),
     fitToCoordinates: vi.fn(),
     handleMoveEnd: vi.fn(),
     setInsets: vi.fn(),
@@ -293,21 +288,29 @@ describe('TripMapSurface — M3 sheet padding', () => {
     expect(mockMap.setPadding).not.toHaveBeenCalled()
   })
 
-  it('anchors the right rail above the sheet and renders both map tools and compass', async () => {
+  it('gives the tools, the messages and the margin their places on the page', async () => {
+    pinState.hasSearched = true
+    pinState.lastSearchState = 'results'
+    const [tools, messages, margin] = ['tools', 'messages', 'margin'].map(() =>
+      document.createElement('div'),
+    )
     const wrapper = mount(TripMapSurface, {
-      props: { sheetHeightPx: 168 },
-      global: {
-        provide: { [DB_KEY as symbol]: null },
+      props: {
+        sheetHeightPx: 168,
+        toolsTarget: tools,
+        messagesTarget: messages,
+        marginTarget: margin,
       },
+      global: { provide: { [DB_KEY as symbol]: null } },
     })
     await wrapper.vm.$nextTick()
 
-    const rail = wrapper.find('[data-testid="trip-map-surface-right-rail"]')
-
-    expect(rail.exists()).toBe(true)
-    expect(rail.attributes('style')).toContain('bottom: 184px')
-    expect(rail.find('[data-testid="map-layer-control"]').exists()).toBe(true)
-    expect(rail.find('[data-testid="compass-rosette"]').exists()).toBe(true)
+    expect(
+      tools.querySelector('[data-testid="map-layer-control"]'),
+    ).toBeTruthy()
+    expect(messages.textContent).toContain('0 places')
+    expect(margin.querySelector('[data-testid="compass-rosette"]')).toBeTruthy()
+    expect(wrapper.find('[data-testid="map-canvas"]').exists()).toBe(true)
   })
 
   it('does NOT call map.setCenter or map.setZoom on a detent change', async () => {

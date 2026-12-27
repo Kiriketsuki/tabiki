@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { instantAt } from '@/shared/clock'
 import { sampleTrip, seedOf } from '@test/helpers/sample-trip'
 import { installSeededDb } from '@test/helpers/seeded-db'
+import { isMobile } from '@test/helpers/is-mobile'
 
 const LISBON = 'Europe/Lisbon'
 const ADD = 'Booked. Add the code or the ticket.'
@@ -11,7 +12,7 @@ test.use({
   timezoneId: LISBON,
   viewport: { width: 390, height: 844 },
   hasTouch: true,
-  isMobile: true,
+  isMobile,
   serviceWorkers: 'block',
 })
 

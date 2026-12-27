@@ -74,5 +74,7 @@ export const isUnsure = (share: PlannedShare): boolean =>
   share.sent.some(({ version }) => version > share.version)
 
 /** The group can open the link, or could do it in a moment. */
-export const isMaybeOpen = (share: PlannedShare): boolean =>
+export const isMaybeOpen = (
+  share: Pick<PlannedShare, 'stop' | 'version' | 'sent'>,
+): boolean =>
   share.stop !== 'done' && (share.version > 0 || share.sent.length > 0)

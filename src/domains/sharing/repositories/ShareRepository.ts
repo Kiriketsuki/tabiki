@@ -4,6 +4,7 @@ import type {
   SqliteReader,
 } from '@/shared/db/SqliteAdapter'
 import type { FullTrip } from '@/domains/trip/models/persisted'
+import { PlanSnapshotRepository } from '@/domains/today/repositories/PlanSnapshotRepository'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import type { PlannedShare } from '@/domains/sharing/models/planned-share'
 import { fromBase64, toBase64 } from '@/domains/sharing/services/base64'
@@ -18,6 +19,8 @@ export interface ShareStep<T> {
 /** Reads inside the same transaction. */
 export interface TripReader {
   exists(): Promise<boolean>
+  /** A test day changed the plan, and the real one lies outside the trip. */
+  holdsTestPlan(): Promise<boolean>
   read(): Promise<FullTrip | null>
 }
 
@@ -102,6 +105,32 @@ function fromRow(row: SqliteAdapterRow): PlannedShare {
   }
 }
 
+/**
+ * Brings a link of a backup back. The link of the device stays, because the group can
+ * have it. Only a row that nobody used gives way. A link without a trip comes back only
+ * to end.
+ */
+export function restoreLink(
+  link: Omit<PlannedShare, 'ticket' | 'queued' | 'pending'>,
+): {
+  sql: string
+  params: unknown[]
+} {
+  const share = { ...link, ticket: 1, queued: null, pending: null }
+  const changes = COLUMNS.filter((name) => name !== 'id' && name !== 'ticket')
+    .map((name) => `${name} = excluded.${name}`)
+    .join(', ')
+  return {
+    sql: `INSERT INTO shares (${COLUMNS.join(', ')})
+      SELECT ${COLUMNS.map(() => '?').join(', ')}
+      WHERE ? = 'waiting' OR EXISTS (SELECT 1 FROM trips WHERE id = ?)
+      ON CONFLICT (id) DO UPDATE SET ticket = shares.ticket + 1, ${changes}
+      WHERE shares.version = 0 AND shares.sent = '[]'
+        AND shares.queued IS NULL AND shares.stop_state IS NULL`,
+    params: [...toValues(share), share.stop, share.tripId],
+  }
+}
+
 async function findIn(
   db: SqliteReader,
   tripId: string,
@@ -138,6 +167,10 @@ export class ShareRepository implements ShareTable {
         exists: async () =>
           (await db.execute(`SELECT 1 FROM trips WHERE id = ?`, [tripId]))
             .length > 0,
+        holdsTestPlan: () =>
+          new PlanSnapshotRepository(db as ISqliteAdapter).holdsTestPlan(
+            tripId,
+          ),
         read: () =>
           new TripRepository(db as ISqliteAdapter).findWithEverything(tripId),
       })
