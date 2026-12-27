@@ -12,6 +12,7 @@ import {
   watch,
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import TryToday from '@/domains/today/components/TryToday.vue'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { DayRepository } from '@/domains/trip/repositories/DayRepository'
@@ -1085,6 +1086,11 @@ const handleEditSubmit = async ({
         role="tabpanel"
         :aria-labelledby="`sheet-tab-${activeTab}`"
       >
+        <TryToday
+          v-if="activeTab === 'plan'"
+          :trip-id="context.trip.id"
+          :end-date="context.trip.end_date"
+        />
         <SheetPlanTab
           v-if="activeTab === 'plan'"
           :days="context.days"

@@ -49,6 +49,23 @@ async function restore(page: Page, bytes: Uint8Array) {
   })
 }
 
+test('a newer exchange rate needs no answer when both trips match', async ({
+  page,
+}) => {
+  const { backup, sql } = await sampleDevice()
+  try {
+    await page.goto('/settings')
+    await restore(page, await backup.create())
+    await expect(page.getByRole('status')).toContainText('restored 2 trips')
+    sql.exec("UPDATE exchange_rate_cache SET rate=1.5, fetched_at='2027-01-03'")
+    await restore(page, await backup.create())
+    await expect(page.getByRole('status')).toContainText('already match')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  } finally {
+    sql.close()
+  }
+})
+
 test('an 80-stop restore keeps the attachment warning and both choices accessible on a phone', async ({
   page,
 }) => {

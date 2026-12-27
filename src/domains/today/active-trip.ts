@@ -73,7 +73,7 @@ export async function findNearTrips(
 /** Reads the near trips in full and picks the one that runs now. */
 export async function findActiveTrip(
   db: ISqliteAdapter,
-  { slugs }: NearTrips,
+  slugs: readonly string[],
   now: Date,
   phoneZone: string,
 ): Promise<string | undefined> {

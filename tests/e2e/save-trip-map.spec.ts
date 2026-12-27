@@ -46,10 +46,10 @@ test('offers a smaller map, saves on request and keeps that map after a lost sig
   test.setTimeout(120000)
   const calls = await openTrip(page)
   const reminder = page.getByRole('button', {
-    name: 'Save map for offline use',
+    name: 'Save the map for use without a signal',
   })
   await reminder.click()
-  const panel = page.getByRole('dialog', { name: 'Offline map' })
+  const panel = page.getByRole('dialog', { name: 'Map without a signal' })
   await expect(panel).toContainText('About 21 MB')
   expect(calls.count).toBe(0)
   const save = panel.getByRole('button', { name: 'Save map', exact: true })
@@ -72,7 +72,7 @@ test('offers a smaller map, saves on request and keeps that map after a lost sig
   calls.mode = 'lost'
   await save.click()
   await expect(panel).toContainText(
-    'The signal was lost. Nothing was saved. Try again.',
+    'The signal is gone. Tabiki saved nothing. Try again.',
     { timeout: 20000 },
   )
   await expect(panel).toContainText('is still on this phone')
@@ -82,10 +82,12 @@ test('offers a smaller map, saves on request and keeps that map after a lost sig
   )
   await panel.getByRole('button', { name: 'Close' }).click()
   await context.setOffline(true)
-  await expect(page.getByText('Using your saved map offline.')).toBeVisible()
+  await expect(
+    page.getByText('No signal. You see your saved map.'),
+  ).toBeVisible()
   await expect(page.getByTestId('destination-marker').first()).toBeVisible()
   await expect(
-    page.getByText('Your pins stay visible', { exact: false }),
+    page.getByText('Your stops stay on the map', { exact: false }),
   ).toHaveCount(0)
 })
 
@@ -98,7 +100,7 @@ test('keeps the pins visible without a saved map or a signal', async ({
   await expect(page.getByTestId('destination-marker').first()).toBeVisible()
   await context.setOffline(true)
   await expect(
-    page.getByText('Your pins stay visible without a signal.'),
+    page.getByText('Your stops stay on the map without a signal.'),
   ).toBeVisible()
   await expect(page.getByTestId('destination-marker').first()).toBeVisible()
   await expect(
@@ -106,6 +108,8 @@ test('keeps the pins visible without a saved map or a signal', async ({
   ).toHaveCount(0)
   await context.setOffline(false)
   await (await tools(page)).getByRole('button', { name: 'Save map' }).click()
-  await expect(page.getByRole('dialog', { name: 'Offline map' })).toBeVisible()
+  await expect(
+    page.getByRole('dialog', { name: 'Map without a signal' }),
+  ).toBeVisible()
   expect(calls.count).toBe(0)
 })
