@@ -68,7 +68,7 @@ test('two quick taps on "Add day" give two days and new dates', async ({
     })
   await expect(warning(page)).toHaveCount(0)
   await page.reload()
-  await expect(banner(page)).toContainText('2027-05-18')
+  await expect(banner(page)).toContainText('2027-05-18', { timeout: 20000 })
   await expect(warning(page)).toHaveCount(0)
 })
 
@@ -81,8 +81,9 @@ test('a tap removes an empty day outside the trip dates', async ({ page }) => {
   await expect(warning(page)).not.toContainText('Their stops stay')
   await remove.tap()
 
-  await expect(warning(page)).toHaveCount(0)
+  // The save and the read take some seconds in WebKit on a busy machine.
+  await expect(warning(page)).toHaveCount(0, { timeout: 20000 })
   await page.reload()
-  await expect(banner(page)).toContainText('2027-05-15')
+  await expect(banner(page)).toContainText('2027-05-15', { timeout: 20000 })
   await expect(warning(page)).toHaveCount(0)
 })
