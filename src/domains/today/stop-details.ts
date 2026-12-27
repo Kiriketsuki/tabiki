@@ -1,6 +1,6 @@
 import type { HotelDetails } from '@/domains/booking/models/booking-types'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
-import { pointOf } from './time-zones'
+import { pointOf } from '@/shared/point'
 import type { TodayStop } from './timeline'
 
 export interface StopPlace {

@@ -277,7 +277,11 @@ test('the policy stops data to any other address', async ({ page }) => {
     form.method = 'post'
     form.target = '_blank'
     document.body.append(form)
-    form.submit()
+    try {
+      form.submit()
+    } catch {
+      // Firefox throws when the policy blocks a form.
+    }
     await new Promise((resolve) => setTimeout(resolve, 500))
     return found
   })

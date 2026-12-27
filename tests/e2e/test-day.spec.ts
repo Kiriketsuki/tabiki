@@ -4,6 +4,7 @@ import {
   openStoredDatabase,
   stubNetwork,
 } from '@test/helpers/real-database'
+import { isMobile } from '@test/helpers/is-mobile'
 
 const TODAY = /\/trips\/portugal-sample\/today$/
 const HOUR = 3_600_000
@@ -12,7 +13,7 @@ test.use({
   timezoneId: 'Asia/Singapore',
   viewport: { width: 360, height: 640 },
   hasTouch: true,
-  isMobile: true,
+  isMobile,
   serviceWorkers: 'block',
 })
 

@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
 import { savedMapOf } from '@/domains/map/services/saved-map'
 import { phoneTimeZone } from '@/shared/clock'
+import { isPoint } from '@/shared/point'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { addContextOf } from '../add-stop-plan'
 import AddStopSheet from '../components/AddStopSheet.vue'
@@ -21,7 +22,6 @@ import { useNow } from '../composables/use-now'
 import { useQuickChanges } from '../composables/use-quick-changes'
 import { useAddStopStore } from '../stores/add-stop-store'
 import { useSavedTrip } from '../composables/use-saved-trip'
-import { pointOf } from '../time-zones'
 import { firstDate, lastDate } from '../timeline'
 import { describeToday } from '../today-screen'
 import {
@@ -63,7 +63,7 @@ const needsMap = computed(() => {
   return (
     addDaysISO(firstDate(trip.value), -1) <= date &&
     date <= lastDate(trip.value) &&
-    trip.value.items.some((item) => pointOf(item.location))
+    trip.value.items.some((item) => isPoint(item.location))
   )
 })
 

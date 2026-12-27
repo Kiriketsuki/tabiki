@@ -8,6 +8,7 @@ import {
   withNotes,
 } from '@test/helpers/sample-trip'
 import { installSeededDb } from '@test/helpers/seeded-db'
+import { isMobile } from '@test/helpers/is-mobile'
 
 const LISBON = 'Europe/Lisbon'
 const TAP_TARGET = 44
@@ -30,7 +31,7 @@ const checkInPorto = (page: Page, trip?: MappedEntities) =>
   open(page, '2027-05-14', '13:05', trip)
 const maps = (page: Page) => page.getByRole('link', { name: 'Open in Maps' })
 
-test.use({ timezoneId: LISBON, hasTouch: true, isMobile: true })
+test.use({ timezoneId: LISBON, hasTouch: true, isMobile })
 
 for (const viewport of [
   { width: 390, height: 844 },
@@ -101,14 +102,18 @@ for (const [phone, userAgent, link] of [
 test.describe('Today', () => {
   test.use({ viewport: { width: 390, height: 844 } })
 
-  test('copies the code', async ({ page, context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  test('copies the code', async ({ page, context, browserName }) => {
+    // Only Chromium has these permissions. The others copy after a tap.
+    const isChromium = browserName === 'chromium'
+    if (isChromium)
+      await context.grantPermissions(['clipboard-read', 'clipboard-write'])
     await checkInPorto(page)
     await page.getByRole('button', { name: 'Copy the code EXAMPLE3' }).tap()
     await expect(page.getByText('Code copied.')).toBeVisible()
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      'EXAMPLE3',
-    )
+    if (isChromium)
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+        'EXAMPLE3',
+      )
   })
 
   test('shows the notes with their line breaks', async ({ page }) => {
