@@ -16,7 +16,7 @@
   padding: 0;
 }
 
-.today :is(button, a) svg,
+.today :is(button, a) > svg,
 .today-sheet svg {
   width: var(--paper-section);
   height: var(--paper-section);
@@ -35,6 +35,7 @@
 }
 
 .today__top {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -48,6 +49,16 @@
 
 .today__trip {
   overflow-wrap: anywhere;
+  color: var(--paper-ink);
+}
+
+.today-hint {
+  display: block;
+}
+
+.today__day .today__trip {
+  font: var(--paper-text);
+  font-family: var(--paper-hand);
 }
 
 .today__day,
@@ -80,15 +91,23 @@
 }
 
 /* The rule under the head has the width of the sheet and not of the screen. */
+.today__top::after {
+  content: '';
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline: var(--paper-margin);
+  border-block-end: var(--paper-line);
+}
+
 .paper-sheet.today__body {
   flex: 1;
   width: 100%;
-  gap: var(--paper-margin) var(--paper-section);
+  gap: 0 var(--paper-section);
   padding-block-end: var(--paper-section);
 }
 
-.today__now {
-  border-block-start: var(--paper-line);
+.today__rest {
+  padding-block-start: var(--paper-margin);
 }
 
 .today__headline {
@@ -280,6 +299,7 @@
   font: var(--paper-small);
   font-weight: 700;
   text-transform: uppercase;
+  color: inherit;
 }
 
 .today-row {
@@ -438,9 +458,7 @@
   fill: var(--paper-pen);
 }
 
-.today .today-map__link .today-map__kind {
-  width: var(--paper-margin);
-  height: var(--paper-margin);
+.today-map__kind {
   color: var(--paper-bg);
 }
 

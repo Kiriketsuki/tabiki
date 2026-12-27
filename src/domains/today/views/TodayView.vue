@@ -74,11 +74,11 @@ const needsMap = computed(() => {
   )
 })
 
+const tripName = computed(() => trip.value?.trip.name ?? '')
 /** Outside the days of the trip, the line of the day names the trip already. */
-const tripName = computed(() => {
-  const name = trip.value?.trip.name
-  return name && !screen.value?.day.startsWith(name) ? name : ''
-})
+const dayNamesTrip = computed(
+  () => screen.value?.day.startsWith(tripName.value) === true,
+)
 
 /** One sheet is open at a time. */
 type Sheet =
@@ -159,10 +159,16 @@ function setFixed(stop: StopCard, isFixed: boolean): void {
   <div v-if="screen" class="today">
     <header class="today__top">
       <div>
-        <p v-if="tripName" class="today__trip tabiki-hand">
+        <p v-if="!dayNamesTrip" class="today__trip tabiki-hand">
           <bdi dir="auto">{{ tripName }}</bdi>
         </p>
-        <h1 class="today__day">{{ screen.day }}</h1>
+        <h1 class="today__day">
+          <template v-if="dayNamesTrip">
+            <bdi class="today__trip tabiki-hand">{{ tripName }}</bdi
+            >{{ screen.day.slice(tripName.length) }}
+          </template>
+          <template v-else>{{ screen.day }}</template>
+        </h1>
       </div>
       <RouterLink
         class="today__plan"

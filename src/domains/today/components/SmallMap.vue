@@ -193,6 +193,8 @@ const anchor = (side: number): 'start' | 'end' => (side < 0 ? 'end' : 'start')
               :name="next.kind"
               x="-8"
               y="-8"
+              width="16"
+              height="16"
               class="today-map__kind"
             />
             <path
