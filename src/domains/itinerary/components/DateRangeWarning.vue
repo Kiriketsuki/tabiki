@@ -18,8 +18,8 @@ const emit = defineEmits<{ remove: [] }>()
 const label = computed(() => {
   const n = props.outOfRangeDayCount
   return n === 1
-    ? '1 day falls outside the trip date range.'
-    : `${n} days fall outside the trip date range.`
+    ? '1 day is before or after your trip.'
+    : `${n} days are before or after your trip.`
 })
 
 const doubleLabel = computed(

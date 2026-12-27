@@ -1,9 +1,19 @@
 import { generateNanoid, slugify } from '@/lib/trkip-format/ids/generate-id'
-import type { BookingAttachmentKind } from '@/domains/booking/models/persisted'
+import type {
+  BookingAttachmentKind,
+  PersistedBookingAttachment,
+} from '@/domains/booking/models/persisted'
 import { withAttachmentStore } from './attachment-store'
 
 export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
 const ROOT_DIR = 'trkip-bookings'
+
+export function isPdf(attachment: PersistedBookingAttachment) {
+  return (
+    attachment.mime_type === 'application/pdf' ||
+    /\.pdf$/i.test(attachment.filename)
+  )
+}
 
 function splitFilename(filename: string): {
   readonly base: string

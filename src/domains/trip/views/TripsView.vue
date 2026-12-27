@@ -6,6 +6,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 import MapCanvas from '@/domains/map/components/MapCanvas.vue'
 import FieldJournalCard from '@/domains/trip/components/FieldJournalCard.vue'
 import TravelYearWaveform from '@/domains/trip/components/TravelYearWaveform.vue'
+import { logger } from '@/shared/logger'
 import AmbientContour from '@/shared/ui/AmbientContour.vue'
 import { TripRepository } from '../repositories/TripRepository'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
@@ -33,22 +34,22 @@ const activeFilters = ref<{ continents: string[]; tags: string[] }>({
 
 function continentFromLatLng(lat: number | null, lng: number | null): string {
   if (lat === null || lng === null || Number.isNaN(lat) || Number.isNaN(lng)) {
-    return 'Unknown'
+    return 'No place yet'
   }
   // Very coarse continent mapping — acceptable for filter buckets only.
   if (lng >= -20 && lng <= 60 && lat >= 35 && lat <= 72) return 'Europe'
   if (lng >= 60 && lng <= 180 && lat >= 0 && lat <= 80) return 'Asia'
-  if (lng >= -170 && lng <= -30 && lat >= 15) return 'Americas'
-  if (lat < 15 && lng >= -90 && lng <= -30) return 'Americas'
+  if (lng >= -170 && lng <= -30 && lat >= 15) return 'America'
+  if (lat < 15 && lng >= -90 && lng <= -30) return 'America'
   if (lng >= -20 && lng <= 55 && lat < 35 && lat >= -40) return 'Africa'
   if (lng >= 110 && lng <= 180 && lat < 0) return 'Oceania'
   if (lat < -60) return 'Antarctica'
-  return 'Unknown'
+  return 'No place yet'
 }
 
 onMounted(async () => {
   if (!db) {
-    error.value = 'Database not available'
+    error.value = 'Storage is unavailable. Reload Tabiki.'
     loading.value = false
     return
   }
@@ -80,7 +81,9 @@ onMounted(async () => {
     destinationsByTrip.value = destMap
     tagsByTrip.value = tagMap
   } catch (err: unknown) {
-    error.value = err instanceof Error ? err.message : 'Failed to load trips'
+    error.value =
+      'Tabiki could not open your trips. Close the app and open it again.'
+    logger.error('[trips] load failed', err)
   } finally {
     loading.value = false
   }
@@ -132,6 +135,7 @@ const filteredTripIds = computed(
 const pinPositions = computed(() => {
   const items: {
     tripId: string
+    name: string
     lat: number
     lng: number
     status: PersistedTrip['status']
@@ -142,6 +146,7 @@ const pinPositions = computed(() => {
       if (Number.isFinite(d.lat) && Number.isFinite(d.lng)) {
         items.push({
           tripId: row.trip.id,
+          name: row.trip.name,
           lat: d.lat,
           lng: d.lng,
           status: row.trip.status,
@@ -224,7 +229,7 @@ function onMapReady(map: MapLibreMap) {
       />
 
       <!-- Trip pin overlay -->
-      <ul class="trips-view__pins" aria-label="Trip pins">
+      <ul class="trips-view__pins" aria-label="Trips on the map">
         <li
           v-for="pin in pinPositions"
           :key="pin.tripId"
@@ -241,7 +246,7 @@ function onMapReady(map: MapLibreMap) {
                 'trips-pin--dim': !filteredTripIds.has(pin.tripId),
               },
             ]"
-            :aria-label="`Trip pin ${pin.tripId}`"
+            :aria-label="`${pin.name} on the map`"
             @click="onPinTap(pin.tripId)"
           />
         </li>

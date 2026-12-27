@@ -68,8 +68,8 @@ const stop = (page: Page, name: string | RegExp) =>
 /** Opens the trip and adds up the number of stops that each day shows. */
 async function expectStops(page: Page, perDay: number[]): Promise<void> {
   await page.waitForURL(/\/trips\/portugal/)
-  const counts = page.getByText(/^\d+ items?$/)
-  await expect(counts).toHaveText(perDay.map((count) => `${count} items`))
+  const counts = page.getByText(/^\d+ stops?$/)
+  await expect(counts).toHaveText(perDay.map((count) => `${count} stops`))
 }
 
 test.describe('Merge of a changed trip at 390 by 664', () => {

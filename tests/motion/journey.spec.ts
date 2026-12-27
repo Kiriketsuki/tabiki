@@ -16,7 +16,7 @@ for (const [device, width, height] of [
     await page.goto('/trips/japan-2026')
     const button = (name: string) =>
       page.getByRole('button', { name, exact: true }).first()
-    await button('Expand all').click()
+    await button('Open all days').click()
     await record(
       page,
       'docs/motion/' + phase + '-detail-' + device + '.mp4',
@@ -24,8 +24,10 @@ for (const [device, width, height] of [
         await page.getByTestId('map-layer-control-pill').click()
         await page.waitForTimeout(400)
         await page.getByTestId('map-layer-control-collapse').click()
-        await button('Add item').click()
-        await page.getByPlaceholder('Item name').fill('Kyoto noodle stop')
+        await button('Add stop').click()
+        await page
+          .getByPlaceholder('Name of the stop')
+          .fill('Kyoto noodle stop')
         await button('meal').click()
         const times = page.locator('input[type="time"]')
         await times.nth(0).fill('14:00')
@@ -35,13 +37,13 @@ for (const [device, width, height] of [
         await button('Save').click()
         await page.getByText('Kyoto noodle stop', { exact: true }).click()
         await button('Delete').click()
-        await button('Confirm Delete').click()
+        await button('Delete stop').click()
         for (const tab of ['bookings', 'budget', 'plan']) {
           await page.locator('#sheet-tab-' + tab).click()
           await page.waitForTimeout(400)
         }
         const handle = await page
-          .getByRole('slider', { name: 'Drag to resize sheet' })
+          .getByRole('slider', { name: 'Drag to change the height' })
           .boundingBox()
         if (!handle) throw Error('Missing sheet handle')
         const x = handle.x + handle.width / 2,

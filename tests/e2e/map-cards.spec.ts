@@ -88,7 +88,7 @@ async function openPlaceFromSearch(page: Page): Promise<void> {
 const placeCard = (page: Page) => page.getByTestId('pin-bottom-sheet')
 const routeCard = (page: Page) => page.getByTestId('route-card')
 const tripSheet = (page: Page) =>
-  page.getByRole('region', { name: 'Trip sheet' })
+  page.getByRole('region', { name: 'Plan and bookings' })
 const dayFilter = (page: Page) =>
   page.getByRole('toolbar', { name: 'Select visible trip day' })
 
@@ -190,7 +190,7 @@ test('the sheet keeps the height that a person chooses over a card', async ({
   await openPlaceFromSearch(page)
   await expectAboveSheet(page, placeCard(page))
 
-  const handle = page.getByRole('slider', { name: 'Drag to resize sheet' })
+  const handle = page.getByRole('slider', { name: 'Drag to change the height' })
   await handle.press('ArrowUp')
   await expect(placeCard(page)).toHaveCount(0)
   await expect(handle).toHaveAttribute('aria-valuenow', '55')
@@ -232,7 +232,9 @@ test.describe('Map cards with a finger', () => {
 
   test('a stop low on the map moves above its card', async ({ page }) => {
     await openTrip(page)
-    const handle = page.getByRole('slider', { name: 'Drag to resize sheet' })
+    const handle = page.getByRole('slider', {
+      name: 'Drag to change the height',
+    })
     await handle.press('ArrowDown')
     await expect.poll(() => heightOf(tripSheet(page))).toBe(SMALLEST_SHEET_PX)
     const line = await findRouteLine(page)

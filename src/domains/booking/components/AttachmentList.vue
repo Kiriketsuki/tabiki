@@ -5,10 +5,14 @@ import AttachmentPreview from './AttachmentPreview.vue'
 import { downloadBlob } from '@/shared/download'
 import { Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
 import type { PersistedBookingAttachment } from '@/domains/booking/models/persisted'
-import { AttachmentService } from '@/domains/booking/services/AttachmentService'
+import {
+  AttachmentService,
+  isPdf,
+} from '@/domains/booking/services/AttachmentService'
 
 const props = defineProps<{
   attachments: readonly PersistedBookingAttachment[]
+  ticketStatus?: Record<string, string>
 }>()
 
 const emit = defineEmits<{
@@ -44,13 +48,6 @@ function reset() {
 
 watch(() => props.attachments, reset)
 onUnmounted(reset)
-
-function isPdf(attachment: PersistedBookingAttachment) {
-  return (
-    attachment.mime_type === 'application/pdf' ||
-    /\.pdf$/i.test(attachment.filename)
-  )
-}
 
 function action(attachment: PersistedBookingAttachment) {
   return isPdf(attachment) || attachment.mime_type.startsWith('image/')
@@ -108,6 +105,13 @@ async function open(attachment: PersistedBookingAttachment) {
         </p>
         <p class="text-xs text-ink-dim">
           {{ attachment.mime_type }} · {{ attachment.size_bytes }} bytes
+        </p>
+        <p
+          v-if="ticketStatus?.[attachment.id]"
+          role="status"
+          class="text-xs text-ink"
+        >
+          {{ ticketStatus[attachment.id] }}
         </p>
       </div>
 

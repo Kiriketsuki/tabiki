@@ -63,7 +63,7 @@ function isHighlightedDay(dayNumber: number): boolean {
         class="rounded-md border border-edge bg-surface px-3 py-1.5 text-sm font-medium text-accent-primary transition-colors hover:border-accent-primary hover:bg-surface"
         @click="anyExpanded ? collapseAll() : expandAll(allDayIds)"
       >
-        {{ anyExpanded ? 'Collapse all' : 'Expand all' }}
+        {{ anyExpanded ? 'Close all days' : 'Open all days' }}
       </button>
     </div>
 

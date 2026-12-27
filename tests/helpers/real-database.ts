@@ -17,7 +17,7 @@ interface StoredBlock {
 
 export type ChangeFile = (name: string, text: string) => string
 
-function zipSample(change: ChangeFile): Buffer {
+export function zipSample(change: ChangeFile): Buffer {
   const files = readdirSync(SAMPLE_DIR).map((name) => [
     name,
     strToU8(change(name, readFileSync(join(SAMPLE_DIR, name), 'utf8'))),
