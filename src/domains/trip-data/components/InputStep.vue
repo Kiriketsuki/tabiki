@@ -6,24 +6,27 @@ import UploadTab from './UploadTab.vue'
 import DropTab from './DropTab.vue'
 import FormBuilderTab from './FormBuilderTab.vue'
 
-type TabId = 'paste' | 'upload' | 'drop' | 'builder'
+import type { InputWay } from '../types/import-types'
 
 const emit = defineEmits<{
   submit: [data: Map<string, string>]
   change: []
 }>()
 
-const activeTab = ref<TabId>('paste')
+const activeTab = defineModel<InputWay>('way', { default: 'upload' })
 const tabData = ref<Map<string, string> | null>(null)
 
-const tabs: Array<{ id: TabId; label: string }> = [
-  { id: 'paste', label: 'Text' },
+// A finger cannot drop a folder on a page.
+const hasMouse = globalThis.matchMedia?.('(any-pointer: fine)')?.matches ?? true
+
+const tabs: Array<{ id: InputWay; label: string }> = [
   { id: 'upload', label: 'File' },
-  { id: 'drop', label: 'Folder' },
+  { id: 'paste', label: 'Text' },
+  ...(hasMouse ? [{ id: 'drop' as const, label: 'Folder' }] : []),
   { id: 'builder', label: 'New' },
 ]
 
-function selectTab(id: TabId) {
+function selectTab(id: InputWay) {
   activeTab.value = id
   tabData.value = null
   emit('change')
@@ -32,6 +35,12 @@ function selectTab(id: TabId) {
 function onTabData(data: Map<string, string> | null) {
   tabData.value = data
   emit('change')
+}
+
+// A chosen file is a clear choice, so it needs no "Next".
+function onFile(data: Map<string, string> | null) {
+  emit('change')
+  if (data) emit('submit', data)
 }
 
 function onBuilderData(data: Map<string, string>) {
@@ -51,7 +60,12 @@ function onNext() {
     style="background: var(--color-surface)"
   >
     <!-- Tab bar -->
-    <div class="flex border-b" style="border-color: var(--color-border)">
+    <div
+      class="flex border-b"
+      style="border-color: var(--color-border)"
+      role="group"
+      aria-label="Where the trip comes from"
+    >
       <button
         v-for="tab in tabs"
         :key="tab.id"
@@ -107,7 +121,7 @@ function onNext() {
     <!-- Tab content -->
     <div class="p-4">
       <PasteTab v-if="activeTab === 'paste'" @data="onTabData" />
-      <UploadTab v-else-if="activeTab === 'upload'" @data="onTabData" />
+      <UploadTab v-else-if="activeTab === 'upload'" @data="onFile" />
       <DropTab v-else-if="activeTab === 'drop'" @data="onTabData" />
       <FormBuilderTab
         v-else-if="activeTab === 'builder'"
@@ -115,8 +129,11 @@ function onNext() {
       />
     </div>
 
-    <!-- Footer with Next button. The builder has its own Next and Import. -->
-    <div v-if="activeTab !== 'builder'" class="flex justify-end px-4 pb-4">
+    <!-- A file goes on by itself, and the builder has its own Next and Import. -->
+    <div
+      v-if="activeTab === 'paste' || activeTab === 'drop'"
+      class="flex justify-end px-4 pb-4"
+    >
       <button
         type="button"
         :disabled="tabData === null"

@@ -81,15 +81,12 @@ function savedPosition(page: Page): Promise<string | null> {
 
 async function importSample(page: Page): Promise<void> {
   await page.goto('/import')
-  await page.getByRole('button', { name: 'File', exact: true }).click()
   await page.locator('input[type=file]').setInputFiles({
     name: 'portugal-sample.zip',
     mimeType: 'application/zip',
     buffer: sampleZip(),
   })
-  for (const name of [/^next/i, /^import/i]) {
-    await page.getByRole('button', { name, disabled: false }).last().click()
-  }
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.waitForURL(`**${TRIP_PATH}`)
 }
 
