@@ -67,6 +67,14 @@ function toggle(line: ComparisonLine) {
         role="region"
         aria-label="Backup comparison"
       >
+        <p
+          v-if="question.isRepeat"
+          class="restore-dialog__repeat"
+          role="status"
+        >
+          Another window changed this trip. Tabiki replaced nothing yet. Look at
+          the differences again.
+        </p>
         <dl>
           <dt>On this device</dt>
           <dd>
@@ -188,6 +196,11 @@ function toggle(line: ComparisonLine) {
   white-space: nowrap;
   font-weight: 600;
   color: var(--color-pencil);
+}
+
+.restore-dialog__repeat {
+  margin: 0 0 var(--space-3);
+  font-weight: 600;
 }
 
 .restore-dialog h2,

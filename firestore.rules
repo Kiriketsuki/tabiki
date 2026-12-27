@@ -22,7 +22,7 @@ service cloud.firestore {
         && id.matches('[0-9a-f]{32}')
         && request.resource.data.owner == request.auth.uid
         && request.resource.data.v == 1
-        && isLive(request.resource.data);
+        && (isLive(request.resource.data) || isStopped(request.resource.data));
       allow update: if isPlanner()
         && resource.data.owner == request.auth.uid
         && request.resource.data.owner == request.auth.uid

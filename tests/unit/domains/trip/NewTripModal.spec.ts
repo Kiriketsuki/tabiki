@@ -7,6 +7,12 @@ vi.mock('@/shared/ui/DateField.vue', () => ({
   default: {
     props: ['modelValue', 'min', 'required'],
     emits: ['update:modelValue'],
+    methods: {
+      commit(this: { modelValue: string }, min = '') {
+        return this.modelValue >= min ? this.modelValue : null
+      },
+      focus() {},
+    },
     template:
       '<input type="text" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
   },
@@ -116,8 +122,8 @@ describe('NewTripModal (F10.2) — New Trip requires explicit name and dates', (
     expect(submit.disabled).toBe(true)
   })
 
-  it('Submit button is disabled when end_date is before start_date', async () => {
-    await mountModal(true)
+  it('does not submit when end_date is before start_date', async () => {
+    const wrapper = await mountModal(true)
     const p = panel()!
     const inputs = p.querySelectorAll<HTMLInputElement>('input')
 
@@ -130,7 +136,11 @@ describe('NewTripModal (F10.2) — New Trip requires explicit name and dates', (
     await nextTick()
 
     const submit = p.querySelector<HTMLButtonElement>('button[type="submit"]')!
-    expect(submit.disabled).toBe(true)
+    // A button that is off could not say what is wrong.
+    expect(submit.disabled).toBe(false)
+    submit.click()
+    await nextTick()
+    expect(wrapper.emitted('submit')).toBeUndefined()
   })
 
   it('Scenario: Cancelling the modal creates nothing and emits close', async () => {
@@ -255,7 +265,14 @@ describe('NewTripModal — edit mode', () => {
     ])('asks, and option %i means %s', async (index, _name, expected) => {
       const wrapper = await mountAndSet('2027-05-17', '2027-05-19')
       expect(panel()!.textContent).toContain('Your trip moves 7 days later.')
-      expect(submitButton().disabled).toBe(true)
+      submitButton().click()
+      await nextTick()
+      await nextTick()
+      expect(wrapper.emitted('submit')).toBeUndefined()
+      expect(panel()!.textContent).toContain(
+        'Choose what happens with your stops.',
+      )
+      expect(document.activeElement).toBe(options()[0])
 
       options()[index].click()
       await nextTick()
@@ -267,6 +284,52 @@ describe('NewTripModal — edit mode', () => {
         end_date: '2027-05-19',
         ...expected,
       })
+    })
+
+    it('asks again for another move, and forgets the hidden answer', async () => {
+      const wrapper = await mountAndSet('2027-05-17', '2027-05-19')
+      const setDates = async (start: string, end: string) => {
+        const inputs =
+          panel()!.querySelectorAll<HTMLInputElement>('input[type="text"]')
+        for (const [index, value] of [start, end].entries()) {
+          inputs[index + 1].value = value
+          inputs[index + 1].dispatchEvent(new Event('input'))
+        }
+        await nextTick()
+      }
+      options()[0].click()
+      await nextTick()
+      await setDates('2027-05-10', '2027-05-12')
+      expect(options()).toHaveLength(0)
+
+      await setDates('2027-05-21', '2027-05-23')
+      expect(panel()!.textContent).toContain('Your trip moves 11 days later.')
+      expect([...options()].some((option) => option.checked)).toBe(false)
+      submitButton().click()
+      await nextTick()
+      expect(wrapper.emitted('submit')).toBeUndefined()
+
+      options()[0].click()
+      await nextTick()
+      submitButton().click()
+      await nextTick()
+      expect(wrapper.emitted('submit')?.[0]?.[0]).toMatchObject({ move_by: 11 })
+    })
+
+    it('asks again when only the end changes and the move stays', async () => {
+      const wrapper = await mountAndSet('2027-05-20', '2027-05-27')
+      options()[0].click()
+      await nextTick()
+      const end =
+        panel()!.querySelectorAll<HTMLInputElement>('input[type="text"]')[2]
+      end.value = '2027-05-28'
+      end.dispatchEvent(new Event('input'))
+      await nextTick()
+      expect(panel()!.textContent).toContain('Your trip moves 10 days later.')
+      expect([...options()].some((option) => option.checked)).toBe(false)
+      submitButton().click()
+      await nextTick()
+      expect(wrapper.emitted('submit')).toBeUndefined()
     })
 
     it('asks when the new dates do not touch the old ones', async () => {

@@ -7,36 +7,36 @@ import { InMemorySqliteAdapter, type SeedData } from '@test/helpers/seeded-db'
 import type { TrKipWorld } from '../support/world'
 
 const FIELD_LABELS: Record<string, string> = {
-  name: 'Display Name',
-  provider: 'Provider',
-  confirmation_code: 'Confirmation Code',
+  name: 'Name',
+  provider: 'Company',
+  confirmation_code: 'Booking code',
   date_start: 'Start',
   date_end: 'End',
-  cost_amount: 'Cost Amount',
-  cost_currency: 'Cost Currency',
+  cost_amount: 'Price',
+  cost_currency: 'Currency',
   notes: 'Notes',
   airline: 'Airline',
-  flight_number: 'Flight Number',
-  departure_time: 'Departure Time',
-  arrival_time: 'Arrival Time',
-  departure_terminal: 'Departure Terminal',
-  arrival_terminal: 'Arrival Terminal',
+  flight_number: 'Flight number',
+  departure_time: 'Departure time',
+  arrival_time: 'Arrival time',
+  departure_terminal: 'Departure terminal',
+  arrival_terminal: 'Arrival terminal',
   seat: 'Seat',
-  cabin_class: 'Cabin Class',
-  property_name: 'Property Name',
-  check_in_time: 'Check-in Time',
-  check_out_time: 'Check-out Time',
-  room_type: 'Room Type',
+  cabin_class: 'Class',
+  property_name: 'Name of the hotel',
+  check_in_time: 'Check-in time',
+  check_out_time: 'Check-out time',
+  room_type: 'Room type',
   address: 'Address',
   phone: 'Phone',
-  venue: 'Venue',
-  time_slot: 'Time Slot',
-  ticket_count: 'Ticket Count',
-  special_instructions: 'Special Instructions',
-  restaurant_name: 'Restaurant Name',
-  reservation_time: 'Reservation Time',
-  party_size: 'Party Size',
-  dietary_notes: 'Dietary Notes',
+  venue: 'Place',
+  time_slot: 'Entry time',
+  ticket_count: 'Number of tickets',
+  special_instructions: 'Good to know',
+  restaurant_name: 'Name of the restaurant',
+  reservation_time: 'Time',
+  party_size: 'Number of people',
+  dietary_notes: 'Food wishes',
 }
 
 function buildTripSeed(name: string, slug: string): SeedData {
@@ -230,7 +230,7 @@ async function fillBookingField(
   value: string,
 ): Promise<void> {
   if (key === 'type') {
-    await bookingFormControl(world, 'Booking Type').selectOption(
+    await bookingFormControl(world, 'Kind of booking').selectOption(
       normalizeType(value),
     )
     return
@@ -255,7 +255,7 @@ async function ensureEditMode(world: TrKipWorld): Promise<void> {
     await editButton.click()
   }
   await expect(
-    world.page.getByRole('button', { name: 'Save Booking' }),
+    world.page.getByRole('button', { name: 'Save booking' }),
   ).toBeVisible()
 }
 
@@ -386,7 +386,7 @@ When(
   'I start creating a booking using:',
   async function (this: TrKipWorld, table: DataTable) {
     await this.page.getByRole('button', { name: 'Add booking' }).click()
-    await expect(bookingFormControl(this, 'Display Name')).toBeVisible()
+    await expect(bookingFormControl(this, 'Name')).toBeVisible()
 
     const fields = table.rowsHash()
     for (const [key, value] of Object.entries(fields)) {
@@ -398,7 +398,7 @@ When(
 )
 
 When('I save the booking form', async function (this: TrKipWorld) {
-  await this.page.getByRole('button', { name: 'Save Booking' }).click()
+  await this.page.getByRole('button', { name: 'Save booking' }).click()
   if (this.currentBookingName) {
     await expect(bookingCard(this, this.currentBookingName)).toBeVisible()
   }
@@ -407,9 +407,9 @@ When('I save the booking form', async function (this: TrKipWorld) {
 When(
   'I add the custom field {string} with value {string}',
   async function (this: TrKipWorld, key: string, value: string) {
-    await this.page.getByRole('button', { name: 'Add Custom Field' }).click()
-    const fieldInputs = this.page.getByPlaceholder('Field')
-    const valueInputs = this.page.getByPlaceholder('Value')
+    await this.page.getByRole('button', { name: 'Add your own line' }).click()
+    const fieldInputs = this.page.getByPlaceholder('Title')
+    const valueInputs = this.page.getByPlaceholder('Text')
     const index = (await fieldInputs.count()) - 1
     await fieldInputs.nth(index).fill(key)
     await valueInputs.nth(index).fill(value)
@@ -421,7 +421,7 @@ When(
   async function (this: TrKipWorld, status: string) {
     await ensureEditMode(this)
     await bookingFormControl(this, 'Status').selectOption(status.toLowerCase())
-    await this.page.getByRole('button', { name: 'Save Booking' }).click()
+    await this.page.getByRole('button', { name: 'Save booking' }).click()
     if (this.currentBookingName) {
       await expect(bookingCard(this, this.currentBookingName)).toBeVisible()
     }
@@ -435,10 +435,10 @@ When(
       .locator('div.flex.items-center.justify-between.rounded-xl.border')
       .filter({
         has: this.page.getByText(itemName, { exact: true }),
-        hasNot: this.page.getByRole('button', { name: 'Unlink' }),
+        hasNot: this.page.getByRole('button', { name: 'Remove' }),
       })
       .first()
-    await row.getByRole('button', { name: /^Link$/ }).click()
+    await row.getByRole('button', { name: /^Add$/ }).click()
   },
 )
 
@@ -446,8 +446,8 @@ When(
   'I update the current booking flight number to {string}',
   async function (this: TrKipWorld, flightNumber: string) {
     await ensureEditMode(this)
-    await bookingFormControl(this, 'Flight Number').fill(flightNumber)
-    await this.page.getByRole('button', { name: 'Save Booking' }).click()
+    await bookingFormControl(this, 'Flight number').fill(flightNumber)
+    await this.page.getByRole('button', { name: 'Save booking' }).click()
   },
 )
 
@@ -622,14 +622,14 @@ Then(
 )
 
 Then(
-  'the current booking shows {int} linked items',
+  'the current booking shows {int} stops',
   async function (this: TrKipWorld, count: number) {
     if (!this.currentBookingName) {
       throw new Error('Current booking name is not set')
     }
 
     await expect(bookingCard(this, this.currentBookingName)).toContainText(
-      `${count} linked items`,
+      `${count} stops`,
     )
   },
 )

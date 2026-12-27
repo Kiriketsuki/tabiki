@@ -134,7 +134,7 @@ test('a browser without write access warns before the picker and opens existing 
   })
   await page.reload()
   await expect(
-    page.getByText('This browser cannot save attachments.', { exact: false }),
+    page.getByText('This browser cannot save files.', { exact: false }),
   ).toBeVisible()
   await expect(page.locator('input[capture]')).toHaveCount(0)
   await page.getByRole('button', { name: 'Open ticket.pdf' }).click()

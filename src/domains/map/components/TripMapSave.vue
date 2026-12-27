@@ -6,6 +6,10 @@ import { clock, localDate, phoneTimeZone } from '@/shared/clock'
 import type { FullTrip } from '@/domains/trip/models/persisted'
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
 import { AttachmentService } from '@/domains/booking/services/AttachmentService'
+import {
+  checkFlightFiles,
+  type FlightFiles,
+} from '@/domains/booking/services/flight-files'
 import { useMapCoreStore } from '../stores/use-map-core'
 import { selectArea } from '../services/saved-area'
 import {
@@ -24,7 +28,8 @@ const map = shallowRef<SavedMap | null>()
 const state = shallowRef<SaveMapState>({ kind: 'size' })
 const detail = ref<13 | 14>(14)
 const confirming = ref(false)
-const missing = ref<string[] | null>(null)
+const files = shallowRef<FlightFiles | null>(null)
+const checked = ref(0)
 const tripId = props.trip.trip.id
 const time = new Intl.DateTimeFormat(undefined, {
   dateStyle: 'medium',
@@ -97,21 +102,29 @@ onBeforeUnmount(() =>
 let check = 0
 async function checkFiles() {
   const run = ++check
-  missing.value = null
-  const files = new AttachmentService()
-  const unavailable: string[] = []
-  for (const file of props.trip.booking_attachments ?? []) {
-    try {
-      const blob = await files.readAttachment(file.file_path)
-      if ((await blob.arrayBuffer()).byteLength !== file.size_bytes)
-        unavailable.push(file.filename)
-    } catch {
-      unavailable.push(file.filename)
-    }
-    if (run !== check) return
-  }
-  missing.value = unavailable
+  checked.value = 0
+  files.value = null
+  const attachments = new AttachmentService()
+  const answer = await checkFlightFiles(props.trip.booking_attachments ?? [], {
+    read: (path) => attachments.readAttachment(path),
+    prepare: async (ticket) =>
+      (await import('@/domains/booking/services/pdf-ticket')).prepareTicket(
+        ticket,
+      ),
+    progress: (count) => (checked.value = count),
+    isStopped: () => run !== check,
+  })
+  if (answer) files.value = answer
 }
+onBeforeUnmount(() => ++check)
+
+// With the signal back, the app can get the font maps that a PDF still needs.
+watch(
+  () => core.isOnline,
+  (isOnline) => {
+    if (isOnline && files.value?.notReady.length) void checkFiles()
+  },
+)
 
 watch(
   () => props.trip,
@@ -126,7 +139,8 @@ async function open() {
   if (!map.value || controller) return
   const current = state.value
   ++check
-  missing.value = null
+  checked.value = 0
+  files.value = null
   const verified = await restoreMap(tripId, 'bodies')
   if (state.value !== current) return
   showMap(verified)
@@ -181,7 +195,7 @@ async function remove() {
 <template>
   <template v-if="map === null">
     <p v-if="!core.isOnline || paper" class="paper" role="status">
-      Your pins stay visible without a signal.
+      Your stops stay on the map without a signal.
     </p>
     <button
       v-else-if="soon && area.tiles.length"
@@ -190,15 +204,17 @@ async function remove() {
       @click="open"
     >
       <FieldIcon name="download" />{{
-        state.kind === 'progress' ? 'Saving map' : 'Save map for offline use'
+        state.kind === 'progress'
+          ? 'Saving map'
+          : 'Save the map for use without a signal'
       }}
     </button>
   </template>
   <p v-else-if="map && !core.isOnline" class="paper" role="status">
-    Using your saved map offline.
+    No signal. You see your saved map.
   </p>
   <Teleport to="body">
-    <dialog ref="dialog" aria-label="Offline map">
+    <dialog ref="dialog" aria-label="Map without a signal">
       <SaveMapPanel
         :area="area"
         :area-name="title"
@@ -224,12 +240,27 @@ async function remove() {
               Trip saved
               <time :datetime="trip.trip.updated_at">{{ tripTime }}</time>
             </p>
-            <p v-else>Save time unavailable</p>
+            <p v-else>Tabiki does not know when you saved it.</p>
             <div role="status">
-              <p v-if="!missing">Checking the map and booking files…</p>
-              <p v-else-if="missing.length">
-                Missing files: {{ missing.join(', ') }}
+              <p v-if="!files">
+                Checking the map and booking files…
+                <!-- A screen reader would read each new number aloud. -->
+                <span v-if="checked" aria-hidden="true">
+                  {{ checked }} of {{ trip.booking_attachments?.length }}
+                </span>
               </p>
+              <template
+                v-else-if="files.missing.length || files.notReady.length"
+              >
+                <p v-if="files.missing.length">
+                  Missing files: {{ files.missing.join(', ') }}
+                </p>
+                <p v-if="files.notReady.length">
+                  These tickets may show an empty page without a signal:
+                  {{ files.notReady.join(', ') }}. Download them before you
+                  travel.
+                </p>
+              </template>
               <p v-else-if="!covered">Some stops are outside the saved map.</p>
               <p v-else>Ready for flight mode</p>
             </div>

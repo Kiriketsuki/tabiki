@@ -10,7 +10,7 @@ const props = withDefaults(
     capture?: 'user' | 'environment'
   }>(),
   {
-    label: 'Attach File',
+    label: 'Add a file',
     accept: '*/*',
     capture: undefined,
   },

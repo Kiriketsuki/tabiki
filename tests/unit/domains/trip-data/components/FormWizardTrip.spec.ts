@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
+import type { TripFormData } from '@/domains/trip-data/composables/use-form-builder'
 import FormWizardTrip from '@/domains/trip-data/components/FormWizardTrip.vue'
 
 async function openDestinationForm() {
@@ -66,10 +67,12 @@ describe('a coordinate in the list of destinations', () => {
         },
         onUpdate: (partial: object) =>
           wrapper.setProps({
-            tripData: { ...wrapper.props('tripData'), ...partial },
+            tripData: { ...tripData(), ...partial },
           }),
       } as never,
     })
+    // Plain tsc does not know the properties of a Vue component.
+    const tripData = () => wrapper.props('tripData') as TripFormData
     const field = wrapper.get('[placeholder="Longitude"]')
     const element = field.element as HTMLInputElement
     const type = async (text: string) => {
@@ -79,7 +82,7 @@ describe('a coordinate in the list of destinations', () => {
         await field.trigger('input')
       }
     }
-    const stored = () => wrapper.props('tripData').destinations[0].lng
+    const stored = () => tripData().destinations[0].lng
     return { wrapper, field, element, type, stored }
   }
 

@@ -37,7 +37,7 @@ it('reads none of 20 tickets until a tap, then reads only that ticket', async ()
   await wrapper.get('[aria-label="Open ticket-13.pdf"]').trigger('click')
   await flushPromises()
   expect(read).toHaveBeenCalledExactlyOnceWith('flight/13.pdf')
-  expect(wrapper.get('[role=alert]').text()).toBe('File unavailable')
+  expect(wrapper.get('[role=alert]').text()).toBe('This file is missing')
   wrapper.unmount()
 })
 

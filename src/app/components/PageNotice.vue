@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appCopyIsNew } from '@/app/app-copy'
 import { updateApp, updateReady, updating } from '@/app/app-update'
 import { loadWantedPage, pageState } from '@/app/page-files'
 </script>
@@ -29,6 +30,13 @@ import { loadWantedPage, pageState } from '@/app/page-files'
         Update
       </button>
     </div>
+    <p
+      v-else-if="appCopyIsNew"
+      class="page-notice__bar page-notice__bar--quiet"
+      aria-live="polite"
+    >
+      Tabiki now works without a signal.
+    </p>
   </div>
 </template>
 
@@ -57,6 +65,11 @@ import { loadWantedPage, pageState } from '@/app/page-files'
   font-family: var(--font-body);
   font-size: var(--text-sm);
   color: var(--color-ink);
+}
+
+/* This line asks for nothing, so a tap goes to the page below it. */
+.page-notice__bar--quiet {
+  pointer-events: none;
 }
 
 .page-notice__button {

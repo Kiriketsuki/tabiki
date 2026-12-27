@@ -34,7 +34,7 @@ describe('StreetLevelViewerPanel – Mapillary token warning', () => {
 
     const warning = wrapper.find('[data-testid="street-level-token-warning"]')
     expect(warning.exists()).toBe(true)
-    expect(warning.text()).toContain("Street-level photos aren't available yet")
+    expect(warning.text()).toContain('Street photos are not available yet')
   })
 
   it('hides token warning when mapillaryToken is set', () => {
@@ -51,12 +51,9 @@ describe('StreetLevelViewerPanel – Mapillary token warning', () => {
     expect(warning.exists()).toBe(true)
   })
 
-  it('warning contains settings link', () => {
+  it('does not send the person to the settings, which cannot turn it on', () => {
     const wrapper = mountPanel({ mapillaryToken: '' })
 
-    const link = wrapper.find(
-      '[data-testid="street-level-token-warning"] a[href="/settings"]',
-    )
-    expect(link.exists()).toBe(true)
+    expect(wrapper.find('a[href="/settings"]').exists()).toBe(false)
   })
 })

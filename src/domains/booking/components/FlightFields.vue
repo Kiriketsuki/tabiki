@@ -32,7 +32,7 @@ function update<K extends keyof FlightDetails>(
     </label>
 
     <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Flight Number</span>
+      <span class="text-sm font-medium text-ink">Flight number</span>
       <input
         class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
         :value="modelValue.flight_number"
@@ -43,7 +43,7 @@ function update<K extends keyof FlightDetails>(
     </label>
 
     <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Departure Time</span>
+      <span class="text-sm font-medium text-ink">Departure time</span>
       <input
         type="datetime-local"
         class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
@@ -55,7 +55,7 @@ function update<K extends keyof FlightDetails>(
     </label>
 
     <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Arrival Time</span>
+      <span class="text-sm font-medium text-ink">Arrival time</span>
       <input
         type="datetime-local"
         class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
@@ -67,7 +67,7 @@ function update<K extends keyof FlightDetails>(
     </label>
 
     <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Departure Terminal</span>
+      <span class="text-sm font-medium text-ink">Departure terminal</span>
       <input
         class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
         :value="modelValue.departure_terminal ?? ''"
@@ -81,7 +81,7 @@ function update<K extends keyof FlightDetails>(
     </label>
 
     <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Arrival Terminal</span>
+      <span class="text-sm font-medium text-ink">Arrival terminal</span>
       <input
         class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
         :value="modelValue.arrival_terminal ?? ''"
@@ -106,7 +106,7 @@ function update<K extends keyof FlightDetails>(
     </label>
 
     <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Cabin Class</span>
+      <span class="text-sm font-medium text-ink">Class</span>
       <input
         class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
         :value="modelValue.cabin_class ?? ''"

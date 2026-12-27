@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SqliteAdapterRow } from '@/shared/db/SqliteAdapter'
 import { withAttachmentAccess } from '@/domains/booking/services/attachment-cleanup'
+import { OldStoreRefusedError } from '@/domains/booking/services/AttachmentService'
 import { isStorageFull } from '@/shared/db/storage-full'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { ExportService } from '@/domains/trip-data/services/export-service'
@@ -59,7 +60,10 @@ describe('A copy of a trip under a new name', () => {
     copy = renameTrip(await exportTrip(TRIP))
   })
 
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
 
   async function exportTrip(slug: string): Promise<Map<string, string>> {
     const trips = new TripRepository(app.db)
@@ -90,6 +94,12 @@ describe('A copy of a trip under a new name', () => {
       device.files,
     )
   }
+
+  /** No file is in the new store, and the browser does not open the older one. */
+  const refuseOldStore = () =>
+    vi
+      .spyOn(device.files, 'readAttachment')
+      .mockRejectedValue(new OldStoreRefusedError('No store'))
 
   async function importCopy(files = copy) {
     const result = await service().importTrip(files)
@@ -204,6 +214,18 @@ describe('A copy of a trip under a new name', () => {
         readAttachment: refuse,
       }),
     ).toEqual(['ticket.pdf'])
+  })
+
+  it('imports when the browser refuses the older file store, and names the file', async () => {
+    refuseOldStore()
+    const { missingFiles } = await importCopy()
+    expect(missingFiles).toEqual(['ticket.pdf'])
+    await expectSameOldTrip()
+
+    // The older store opens again later, and the next import brings the file.
+    vi.restoreAllMocks()
+    await mergeAgain(copy)
+    expect(device.saved.get(TICKET_COPY)).toBe('pdf')
   })
 
   it('imports again after the person deleted the copy', async () => {
@@ -363,6 +385,15 @@ describe('A copy of a trip under a new name', () => {
         { booking_id: 'my-flight', file_path: 'my-flight/ticket.pdf' },
       ])
       expect(device.saved.get('my-flight/ticket.pdf')).toBe('pdf')
+    })
+
+    it('stops when the older store can have the file and does not open', async () => {
+      refuseOldStore()
+      await expect(mergeIntoSameTrip(moveToNewBooking)).rejects.toThrow(
+        'could not copy the file "ticket.pdf"',
+      )
+      expect(await app.tables()).toEqual(before)
+      expect([...device.saved.keys()]).toEqual([TICKET])
     })
 
     it.each([

@@ -1,3 +1,4 @@
+import { PlainError } from '@/domains/trip-data/services/plain-error'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import type { PersistedTrip } from '@/domains/trip/models/persisted'
 import { DayRepository } from '@/domains/trip/repositories/DayRepository'
@@ -21,7 +22,7 @@ function requireCompleteHead({ name, start_date, end_date }: TripHead): void {
     isISODate(end_date) &&
     start_date <= end_date
   if (!isComplete) {
-    throw new Error('A trip needs a name, a start date and an end date.')
+    throw new PlainError('A trip needs a name, a start date and an end date.')
   }
 }
 
@@ -78,7 +79,8 @@ export async function changeTrip(
   ])
 
   const changed = await trips.findById(trip.id)
-  if (!changed) throw new Error('This trip is not on this device any more.')
+  if (!changed)
+    throw new PlainError('This trip is not on this device any more.')
   return {
     trip: changed,
     createdDayNumbers: plan.create.map((day) => day.day_number),
