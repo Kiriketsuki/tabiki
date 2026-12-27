@@ -1,0 +1,82 @@
+/* The screen before the app mounts. Each part starts hidden and CSS shows it
+   after its delay, so it needs no script. */
+.boot {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  text-align: center;
+  color: var(--color-ink-dim);
+}
+
+.boot > * {
+  visibility: hidden;
+  animation: boot-show 1ms linear 300ms forwards;
+}
+
+.boot__name {
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  color: var(--color-ink);
+}
+
+/* A dashed route that moves along, like a line drawn on a map */
+.boot__sign {
+  width: 96px;
+  height: 2px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--color-accent-primary) 0 8px,
+    transparent 8px 16px
+  );
+}
+
+.boot > .boot__sign {
+  animation:
+    boot-show 1ms linear 300ms forwards,
+    boot-travel var(--motion-pulse) linear infinite;
+}
+
+.boot__slow {
+  max-width: 18rem;
+}
+
+.boot > .boot__slow {
+  animation-delay: 10s;
+}
+
+.boot-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes boot-show {
+  to {
+    visibility: visible;
+  }
+}
+
+@keyframes boot-travel {
+  to {
+    background-position-x: 16px;
+  }
+}
+
+/* base.css removes every delay here, and these delays are not motion. */
+@media (prefers-reduced-motion: reduce) {
+  .boot > * {
+    animation-delay: 300ms !important;
+  }
+
+  .boot > .boot__slow {
+    animation-delay: 10s !important;
+  }
+}
