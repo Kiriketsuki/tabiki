@@ -59,8 +59,9 @@
             :ref="(el) => setCityInputRef(el as HTMLInputElement | null, index)"
             type="text"
             class="city-input"
-            placeholder="Type city, press Enter"
-            @keydown.enter.prevent="addCity(index, $event)"
+            placeholder="Type a city"
+            @blur="addCity(index)"
+            @keydown.enter.prevent="addCity(index)"
             @keydown.backspace="handleCityBackspace(index, $event)"
           />
         </div>
@@ -74,6 +75,7 @@
 </template>
 
 <script setup lang="ts">
+import { onBeforeUnmount } from 'vue'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 
 interface DayForm {
@@ -123,17 +125,19 @@ function formatDate(dateStr: string): string {
   })
 }
 
-function addCity(index: number, event: KeyboardEvent): void {
-  const input = event.target as HTMLInputElement
+// WebKit can remove a focused field without firing blur on a step change.
+onBeforeUnmount(() => {
+  for (const index of cityInputRefs.keys()) addCity(index)
+})
+
+function addCity(index: number): void {
+  const input = cityInputRefs.get(index)
+  if (!input) return
   const value = input.value.trim()
-  if (!value) return
-  const day = props.days[index]
-  if (!day || day.cities.includes(value)) {
-    input.value = ''
-    return
-  }
-  emit('updateDay', index, { cities: [...day.cities, value] })
   input.value = ''
+  const day = props.days[index]
+  if (!day || !value || day.cities.includes(value)) return
+  emit('updateDay', index, { cities: [...day.cities, value] })
 }
 
 function removeCity(dayIndex: number, cityIndex: number): void {
