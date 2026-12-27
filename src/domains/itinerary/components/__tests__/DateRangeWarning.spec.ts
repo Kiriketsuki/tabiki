@@ -46,4 +46,31 @@ describe('DateRangeWarning', () => {
       'Two days have the date 2027-05-11. Move the stops of one day to the other day, then open the trip again.',
     )
   })
+
+  it('offers no removal without an empty day', () => {
+    const wrapper = mount(DateRangeWarning, {
+      props: { outOfRangeDayCount: 1 },
+    })
+    expect(wrapper.find('button').exists()).toBe(false)
+  })
+
+  it('removes empty days and then says nothing about stops', async () => {
+    const wrapper = mount(DateRangeWarning, {
+      props: { outOfRangeDayCount: 2, removableDayCount: 2 },
+    })
+    expect(wrapper.text()).not.toContain('Their stops stay')
+
+    await wrapper.get('button').trigger('click')
+
+    expect(wrapper.get('button').text()).toBe('Remove empty days')
+    expect(wrapper.emitted('remove')).toHaveLength(1)
+  })
+
+  it('still says that stops stay when one day holds some', () => {
+    const wrapper = mount(DateRangeWarning, {
+      props: { outOfRangeDayCount: 2, removableDayCount: 1 },
+    })
+    expect(wrapper.text()).toContain('Their stops stay in the trip')
+    expect(wrapper.get('button').text()).toBe('Remove empty day')
+  })
 })

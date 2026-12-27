@@ -1,5 +1,8 @@
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
-import type { PersistedDay, PersistedTrip } from '@/domains/trip/models/persisted'
+import type {
+  PersistedDay,
+  PersistedTrip,
+} from '@/domains/trip/models/persisted'
 import { DayRepository } from '@/domains/trip/repositories/DayRepository'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { changeTrip } from '@/domains/itinerary/services/change-trip'

@@ -61,12 +61,17 @@ import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedPin } from '@/domains/map/models/persisted'
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
 import {
+  addTripDay,
+  findRemovableDays,
+  removeEmptyDays,
+} from '@/domains/itinerary/services/day-actions'
+import {
   sheetBucketForHeight,
   sheetHeightForBucket,
 } from '@/domains/itinerary/utils/sheet-height'
 
 type SheetTab = 'plan' | 'bookings' | 'budget'
-type AddDayResult = 'added' | 'missing-dates' | 'busy' | 'error'
+type AddDayResult = 'added' | 'missing-dates' | 'error'
 
 const route = useRoute()
 const router = useRouter()
@@ -558,7 +563,6 @@ async function handleOpenUnscheduled(): Promise<void> {
   scrollPlanToUnscheduled()
 }
 
-const isAddingDay = ref(false)
 const getNextDayDate = (
   existingDays: readonly PersistedDay[],
   tripStartDate?: string,
@@ -605,9 +609,7 @@ const reportAddDayError = (
   return 'error'
 }
 
-const handleAddDay = async (): Promise<AddDayResult> => {
-  if (isAddingDay.value) return 'busy'
-
+const addOneDay = async (): Promise<AddDayResult> => {
   addDayError.value = null
 
   if (!db) {
@@ -628,8 +630,13 @@ const handleAddDay = async (): Promise<AddDayResult> => {
     return 'missing-dates'
   }
 
-  isAddingDay.value = true
   try {
+    // A longer trip gets its new day from the change of the dates.
+    if ((await addTripDay(db, context.trip.id)) === 'added') {
+      await refreshTripContext()
+      return 'added'
+    }
+
     const { DayRepository } =
       await import('@/domains/trip/repositories/DayRepository')
     const { generateNanoid } =
@@ -650,10 +657,44 @@ const handleAddDay = async (): Promise<AddDayResult> => {
       '[add-day] create or refresh failed',
       err,
     )
-  } finally {
-    isAddingDay.value = false
   }
 }
+
+// One change of the days at a time, so that two quick taps give two days.
+let dayQueue: Promise<unknown> = Promise.resolve()
+function inTurn<T>(change: () => Promise<T>): Promise<T> {
+  const run = dayQueue.then(change)
+  dayQueue = run.catch(() => undefined)
+  return run
+}
+
+const handleAddDay = () => inTurn(addOneDay)
+
+const removableDayCount = computed(() => {
+  if (!context.trip) return 0
+  const withStops = [...context.itemsByDayId]
+    .filter(([, items]) => items.length > 0)
+    .map(([dayId]) => dayId)
+  const withPins = context.pins.flatMap((pin) => pin.day_id ?? [])
+  return findRemovableDays(context.trip, context.days, {
+    withStops: new Set(withStops),
+    withPins: new Set(withPins),
+  }).length
+})
+
+const handleRemoveEmptyDays = () =>
+  inTurn(async () => {
+    if (!db || !context.trip) return
+    addDayError.value = null
+    try {
+      await removeEmptyDays(db, context.trip.id)
+      await refreshTripContext()
+    } catch (err) {
+      addDayError.value =
+        storageAdvice(err) ?? 'Tabiki could not remove the day. Try again.'
+      logger.error('[remove-day] remove or refresh failed', err)
+    }
+  })
 
 const promptForTripDates = () => {
   if (hasNameAndDates.value) return
@@ -1043,10 +1084,11 @@ const handleEditSubmit = async ({
           :unscheduled-pins="unscheduledPins"
           :assigning-pin-id="assigningPinId"
           :highlighted-day-numbers="scaffoldedDayNumbers"
-          :is-adding-day="isAddingDay"
+          :removable-day-count="removableDayCount"
           @create-item="handleCreateItem"
           @select-item="handleSelectItem"
           @add-day="handlePlanAddDay"
+          @remove-empty-days="handleRemoveEmptyDays"
           @assign-pin="handleAssignUnscheduledPin"
         />
         <SheetBookingsTab

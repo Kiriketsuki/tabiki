@@ -20,6 +20,8 @@ const findWithEverythingSpy = vi.fn().mockResolvedValue(null)
 const findDaysByTripIdSpy = vi.fn().mockResolvedValue([])
 const getNextDayNumberSpy = vi.fn().mockResolvedValue(1)
 const createDaySpy = vi.fn().mockResolvedValue(undefined)
+const addTripDaySpy = vi.fn()
+const removeEmptyDaysSpy = vi.fn()
 const saveDaysSpy = vi.fn().mockResolvedValue(undefined)
 const promotePoiToItinerarySpy = vi.fn().mockResolvedValue(undefined)
 const emptyMap = new Map<string, readonly PersistedItem[]>()
@@ -142,6 +144,13 @@ vi.mock('vue-router', async (importOriginal) => {
   }
 })
 
+vi.mock('@/domains/itinerary/services/day-actions', async (importOriginal) => ({
+  ...(await importOriginal()),
+  addTripDay: (...args: unknown[]) => addTripDaySpy(...args) as unknown,
+  removeEmptyDays: (...args: unknown[]) =>
+    removeEmptyDaysSpy(...args) as unknown,
+}))
+
 vi.mock('@/domains/trip/repositories/TripRepository', () => ({
   TripRepository: vi.fn().mockImplementation(() => ({
     findWithEverything: findWithEverythingSpy,
@@ -196,12 +205,11 @@ vi.mock('../../components/SheetPlanTab.vue', () => ({
       'unscheduledPins',
       'assigningPinId',
       'highlightedDayNumbers',
-      'isAddingDay',
     ],
     emits: ['createItem', 'selectItem', 'addDay', 'assignPin'],
     template:
-      '<div data-testid="sheet-plan-tab" :data-is-adding-day="String(Boolean(isAddingDay))" :data-unscheduled-count="String(unscheduledPins?.length ?? 0)" :data-warning-count="String(outOfRangeDayCount ?? 0)">' +
-      '<button data-testid="sheet-plan-tab-add-day" :disabled="isAddingDay" @click="$emit(\'addDay\')" />' +
+      '<div data-testid="sheet-plan-tab" :data-unscheduled-count="String(unscheduledPins?.length ?? 0)" :data-warning-count="String(outOfRangeDayCount ?? 0)">' +
+      '<button data-testid="sheet-plan-tab-add-day" @click="$emit(\'addDay\')" />' +
       '<button data-testid="sheet-plan-tab-assign-pin" @click="$emit(\'assignPin\', { pin: unscheduledPins?.[0], dayId: days[0]?.id })" />' +
       '<button data-testid="sheet-plan-tab-create-item" @click="$emit(\'createItem\', days[1]?.id ?? days[0]?.id)" />' +
       '<button data-testid="sheet-plan-tab-select-item" @click="$emit(\'selectItem\', itemsByDayId.get(days[0]?.id)?.[0])" />' +
@@ -255,6 +263,7 @@ describe('TripDetailView', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    addTripDaySpy.mockResolvedValue('no-dates')
 
     mockContext.loading = false
     mockContext.error = null
@@ -678,7 +687,7 @@ describe('TripDetailView', () => {
         ['day-1', [makeItem()]],
         ['day-2', []],
       ])
-      getNextDayNumberSpy.mockResolvedValue(3)
+      addTripDaySpy.mockResolvedValue('added')
       refreshSpy.mockImplementation(
         async (findWithEverything: (slug: string) => Promise<unknown>) => {
           await findWithEverything('japan-2026')
@@ -693,15 +702,8 @@ describe('TripDetailView', () => {
         .trigger('click')
       await flushPromises()
 
-      expect(getNextDayNumberSpy).toHaveBeenCalledWith('trip-1')
-      expect(createDaySpy).toHaveBeenCalledWith({
-        id: 'generated-day-id',
-        trip_id: 'trip-1',
-        format_version: '1.0',
-        date: '2026-06-03',
-        day_number: 3,
-        body: '',
-      })
+      expect(addTripDaySpy).toHaveBeenCalledWith(expect.anything(), 'trip-1')
+      expect(createDaySpy).not.toHaveBeenCalled()
       expect(refreshSpy).toHaveBeenCalledOnce()
       expect(findWithEverythingSpy).toHaveBeenCalledWith('japan-2026')
     })
@@ -745,7 +747,7 @@ describe('TripDetailView', () => {
         end_date: '2026-06-01',
       }
       mockContext.days = [makeDay()]
-      createDaySpy.mockRejectedValue(new Error('insert failed'))
+      addTripDaySpy.mockRejectedValue(new Error('insert failed'))
 
       const wrapper = mountView('japan-2026')
       await flushPromises()
@@ -764,7 +766,7 @@ describe('TripDetailView', () => {
       expect(refreshSpy).not.toHaveBeenCalled()
     })
 
-    it('does not open the edit modal when add-day is already in flight', async () => {
+    it('adds two days for two quick taps, one after the other', async () => {
       mockContext.isLoaded = true
       mockContext.trip = {
         id: 'trip-1',
@@ -774,37 +776,23 @@ describe('TripDetailView', () => {
         end_date: '2026-06-01',
       }
       mockContext.days = [makeDay()]
-      const pendingCreate = createDeferred<void>()
-      createDaySpy.mockReturnValue(pendingCreate.promise)
+      const first = createDeferred<string>()
+      addTripDaySpy
+        .mockReturnValueOnce(first.promise)
+        .mockResolvedValue('added')
 
       const wrapper = mountView('japan-2026')
       await flushPromises()
 
       const planTab = wrapper.getComponent({ name: 'SheetPlanTab' })
       planTab.vm.$emit('addDay')
-      await wrapper.vm.$nextTick()
-
-      expect(
-        wrapper
-          .get('[data-testid="sheet-plan-tab"]')
-          .attributes('data-is-adding-day'),
-      ).toBe('true')
-      expect(
-        wrapper
-          .get('[data-testid="sheet-plan-tab-add-day"]')
-          .attributes('disabled'),
-      ).toBeDefined()
-
       planTab.vm.$emit('addDay')
       await flushPromises()
+      expect(addTripDaySpy).toHaveBeenCalledOnce()
 
-      expect(createDaySpy).toHaveBeenCalledOnce()
-      expect(
-        wrapper.find('[data-testid="new-trip-modal"]').attributes('data-open'),
-      ).toBe('false')
-
-      pendingCreate.resolve(undefined)
+      first.resolve('added')
       await flushPromises()
+      expect(addTripDaySpy).toHaveBeenCalledTimes(2)
     })
 
     it('repairs missing scaffolded days on mount when the trip has dates', async () => {
