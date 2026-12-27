@@ -24,11 +24,16 @@ adb('am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS')
 const [phone] = await android.devices()
 if (!phone) throw new Error('No Android phone is connected.')
 
-/** Opens the app and waits for its first page. */
+/**
+ * Opens the app and waits for its first page. Playwright lists the pages of all apps,
+ * and for some seconds also the old one, so only the number of the process is safe.
+ */
 async function openApp(): Promise<Page> {
   adb('am', 'start', '-W', '-n', ACTIVITY)
-  const view = await phone.webView({ pkg: APP }, { timeout: START_LIMIT })
-  const page = await view.page()
+  const app = Number(adb('pidof', APP).toString())
+  const find = () => phone.webViews().find((view) => view.pid() === app)
+  await expect.poll(() => find()?.pid(), { timeout: START_LIMIT }).toBe(app)
+  const page = await find()!.page()
   page.setDefaultTimeout(START_LIMIT)
   await expect(page.getByRole('link', { name: 'Trips' })).toBeVisible({
     timeout: START_LIMIT,
@@ -36,11 +41,7 @@ async function openApp(): Promise<Page> {
   return page
 }
 
-/** Playwright still offers the old page for a moment after the app stopped. */
-async function stopApp(): Promise<void> {
-  adb('am', 'force-stop', APP)
-  await expect.poll(() => phone.webViews().length).toBe(0)
-}
+const stopApp = () => adb('am', 'force-stop', APP)
 
 const picture = (name: string) =>
   phone.screenshot({ path: `${OUT}/${name}.png` })
@@ -77,8 +78,26 @@ try {
     await picture('2-trip')
   })
 
+  await step('Refuse an address that the app does not know', async () => {
+    const blocked = await page.evaluate(
+      () =>
+        new Promise<string>((resolve) => {
+          document.addEventListener(
+            'securitypolicyviolation',
+            ({ blockedURI }) => resolve(blockedURI),
+            { once: true },
+          )
+          fetch('https://example.com/').then(
+            () => resolve('nothing'),
+            () => setTimeout(() => resolve('no rule'), 1000),
+          )
+        }),
+    )
+    expect(blocked).toContain('https://example.com')
+  })
+
   await step('Start again in flight mode', async () => {
-    await stopApp()
+    stopApp()
     adb('cmd', 'connectivity', 'airplane-mode', 'enable')
     page = await openApp()
     await picture('3-flight-mode')

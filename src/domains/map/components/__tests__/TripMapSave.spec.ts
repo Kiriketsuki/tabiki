@@ -1,6 +1,8 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
+import type { AppCopy } from '@/app/app-copy'
 import { AttachmentService } from '@/domains/booking/services/AttachmentService'
 import type { FullTrip } from '@/domains/trip/models/persisted'
 import { clock } from '@/shared/clock'
@@ -9,6 +11,12 @@ import { useMapCoreStore } from '../../stores/use-map-core'
 import { restoreMap, saveMap } from '../../services/saved-map'
 import TripMapSave from '../TripMapSave.vue'
 
+const appCopy = ref<AppCopy>('saved')
+vi.mock('@/app/app-copy', () => ({
+  get appCopy() {
+    return appCopy
+  },
+}))
 vi.mock('../../services/saved-map', () => ({
   restoreMap: vi.fn(),
   saveMap: vi.fn(),
@@ -43,6 +51,7 @@ beforeEach(() => {
   HTMLDialogElement.prototype.showModal = vi.fn()
   vi.spyOn(clock, 'now').mockReturnValue(new Date(2027, 3, 26))
   vi.mocked(restoreMap).mockResolvedValue(null)
+  appCopy.value = 'saved'
 })
 afterEach(() => {
   Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
@@ -173,3 +182,30 @@ it('cancels the active save and allows a retry without another request', async (
   expect(saveMap).toHaveBeenCalledOnce()
   w.unmount()
 })
+
+it.each([
+  ['saving', 'Tabiki saves itself on this device. Keep it open'],
+  ['none', 'This browser cannot keep Tabiki for use without a signal.'],
+] as const)(
+  'does not say ready when the copy of the app is %s, and does so later',
+  async (copy, text) => {
+    vi.spyOn(AttachmentService.prototype, 'readAttachment').mockResolvedValue(
+      Object.assign(new Blob(['x']), {
+        arrayBuffer: () => Promise.resolve(new ArrayBuffer(1)),
+      }),
+    )
+    appCopy.value = copy
+    answerWithMap()
+    const w = await mountTrip()
+    await w.get('.reminder').trigger('click')
+    await w.get('button.primary').trigger('click')
+    await vi.waitFor(() => expect(w.text()).toContain(text))
+    expect(w.text()).toContain('Map saved')
+    expect(w.text()).not.toContain('Ready for flight mode')
+
+    appCopy.value = 'saved'
+    await vi.waitFor(() => expect(w.text()).toContain('Ready for flight mode'))
+    expect(w.text()).not.toContain(text)
+    w.unmount()
+  },
+)

@@ -16,6 +16,8 @@ export default [
       '**/playwright-report/**',
       '**/node_modules/**',
       'android/**',
+      'ios/**',
+      'tests/app/stores/**',
       '.claude/**',
       '.gitnexus/**',
       'tests/steps/support/raw-require.cjs',

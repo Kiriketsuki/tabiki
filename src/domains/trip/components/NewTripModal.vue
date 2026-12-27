@@ -10,7 +10,8 @@ import {
 import { computed, ref, shallowRef, watch, nextTick } from 'vue'
 import DeleteTripPanel from './DeleteTripPanel.vue'
 import type { FullTrip } from '../models/persisted'
-import { daysBetweenISO } from '@/domains/itinerary/utils/date-iso'
+import { addDaysISO, daysBetweenISO } from '@/domains/itinerary/utils/date-iso'
+import { localDate, phoneTimeZone } from '@/shared/clock'
 import DateField from '@/shared/ui/DateField.vue'
 import {
   PaperButton,
@@ -53,13 +54,12 @@ const emit = defineEmits<{
 }>()
 
 function todayISO(): string {
-  return new Date().toISOString().slice(0, 10)
+  // A new trip is real data, so a test day does not change its date.
+  return localDate(new Date(), phoneTimeZone())
 }
 
 function tomorrowISO(): string {
-  const d = new Date()
-  d.setDate(d.getDate() + 1)
-  return d.toISOString().slice(0, 10)
+  return addDaysISO(todayISO(), 1)
 }
 
 const name = ref('')

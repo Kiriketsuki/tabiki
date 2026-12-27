@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appCopy } from '@/app/app-copy'
 import { isStorageFull } from '@/shared/db/storage-full'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
@@ -268,6 +269,14 @@ async function remove() {
                 </p>
               </template>
               <p v-else-if="!covered">Some stops are outside the saved map.</p>
+              <!-- Without its own copy, the app does not start without a signal. -->
+              <p v-else-if="appCopy === 'saving'">
+                Tabiki saves itself on this device. Keep it open and stay online
+                for a moment.
+              </p>
+              <p v-else-if="appCopy === 'none'">
+                This browser cannot keep Tabiki for use without a signal.
+              </p>
               <p v-else>Ready for flight mode</p>
             </div>
             <button class="again" type="button" @click="estimate(14)">

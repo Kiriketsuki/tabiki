@@ -1,4 +1,5 @@
 import { phoneKind } from '@/domains/today/maps-link'
+import { isPhoneApp } from '@/shared/phone-app'
 
 interface Browser {
   readonly userAgent: string
@@ -30,10 +31,11 @@ export function homeScreenSteps({
   return []
 }
 
-/** True when the person opened Tabiki from the home screen. */
+/** True when the person opened Tabiki from the home screen, as each phone app does. */
 export function isOnHomeScreen(): boolean {
   const { standalone } = navigator as { standalone?: boolean }
   return (
+    isPhoneApp() ||
     standalone === true ||
     (globalThis.matchMedia?.('(display-mode: standalone)')?.matches ?? false)
   )
