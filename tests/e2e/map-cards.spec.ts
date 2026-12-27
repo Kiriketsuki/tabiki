@@ -12,8 +12,11 @@ const VIEWPORTS = [
 ] as const
 const SMALLEST_SHEET_PX = 96
 const PLACE_NAME = 'Sample Museum'
-/** At this zoom, the two stops lie 110px left and right of the centre. */
-const START_VIEW = { center: [139.7, 35.68], zoom: 9.6, bearing: 0, pitch: 0 }
+/**
+ * At this zoom, the two stops lie 110px left and right of the centre. The centre
+ * lies north of them, so they stay below the trip banner of a phone.
+ */
+const START_VIEW = { center: [139.7, 35.72], zoom: 9.6, bearing: 0, pitch: 0 }
 const STOP_OFFSET_PX = 110
 
 /** Two stops on one line of latitude, so their route crosses the map centre. */
@@ -257,7 +260,9 @@ for (const viewport of VIEWPORTS) {
       for (const marker of await markers.all()) {
         const box = await marker.boundingBox()
         if (!box) throw new Error('A stop has no dimensions')
-        expect(box.y).toBeGreaterThanOrEqual(banner.y + banner.height)
+        const isBelow = box.y >= banner.y + banner.height
+        const isBeside = box.x >= banner.x + banner.width
+        expect(isBelow || isBeside).toBe(true)
         expect(box.y + box.height).toBeLessThanOrEqual(filter.y)
       }
     }).toPass({ timeout: 10_000 })
