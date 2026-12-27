@@ -3,7 +3,6 @@ import { computed, ref, watch } from 'vue'
 import type { WatchStopHandle } from 'vue'
 import { defineStore } from 'pinia'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
-import { ItemRepository } from '@/domains/itinerary/repositories/ItemRepository'
 import type { FullTrip, PersistedDay } from '@/domains/trip/models/persisted'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
@@ -23,6 +22,7 @@ export interface PlannedRouteCandidate extends RouteCandidate {
 }
 
 interface RouteRepositoryContract {
+  saveComputed: RouteRepository['saveComputed']
   findByTripId(tripId: string): Promise<PersistedRoute[]>
   upsert(route: PersistedRoute): Promise<PersistedRoute>
   markStale(ids: readonly string[], stale: boolean): Promise<void>
@@ -429,8 +429,15 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
 
     let refreshContext = false
     const errors: string[] = []
+    const resolved = new Map<string, PersistedItem>()
 
-    for (const candidate of candidates) {
+    for (const original of candidates) {
+      const candidate = applyUpdatedItems(
+        original,
+        [original.from_item, original.to_item].flatMap(
+          (item) => resolved.get(item.id) ?? [],
+        ),
+      )
       const route = workingRoutes.get(candidate.id) ?? null
       if (
         knownSignatures.get(candidate.id) === candidate.signature &&
@@ -457,24 +464,32 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
           continue
         }
 
-        const resolvedCandidate = applyUpdatedItems(
-          candidate,
-          result.updated_items,
-        )
-        knownSignatures.set(candidate.id, resolvedCandidate.signature)
-        if (result.updated_items.length > 0) {
+        const hasLocations = result.updated_items.length > 0
+        if (hasLocations) {
+          await routeRepository.saveComputed(
+            candidate.id,
+            result.kind === 'route' ? result.route : null,
+            [candidate.from_item, candidate.to_item],
+            result.updated_items,
+          )
+          for (const item of result.updated_items) resolved.set(item.id, item)
           refreshContext = true
         }
-
         if (result.kind === 'route') {
-          const saved = await routeRepository.upsert(result.route)
+          const saved = hasLocations
+            ? result.route
+            : await routeRepository.upsert(result.route)
           workingRoutes.set(saved.id, saved)
           gapMap.delete(saved.id)
         } else {
-          await routeRepository.deleteMany([result.gap.id])
+          if (!hasLocations) await routeRepository.deleteMany([result.gap.id])
           workingRoutes.delete(result.gap.id)
           gapMap.set(result.gap.id, result.gap)
         }
+        knownSignatures.set(
+          candidate.id,
+          applyUpdatedItems(candidate, result.updated_items).signature,
+        )
       } catch (reason) {
         errors.push(saveError(reason, 'Failed to recompute routes'))
       }
@@ -515,11 +530,7 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
 
     debounceMs = options.debounceMs ?? 2000
     routeRepository = options.routeRepository ?? new RouteRepository(options.db)
-    computeService =
-      options.computeService ??
-      new RouteComputeService({
-        itemRepository: new ItemRepository(options.db),
-      })
+    computeService = options.computeService ?? new RouteComputeService()
     findTrip = options.findTrip ?? defaultFindTrip(options.db)
     started.value = true
     stopWatcher = watch(

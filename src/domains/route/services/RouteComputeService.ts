@@ -8,7 +8,6 @@ import {
   type RouteGapReason,
   type TransitMode,
 } from '@/domains/route/models/persisted'
-import type { Location } from '@/lib/trkip-format/types/day'
 import {
   HaversineService,
   type Coordinates,
@@ -38,9 +37,6 @@ export interface RouteComputeDependencies {
   >
   readonly ors?: Pick<OrsClient, 'directions' | 'hasApiKey'>
   readonly classifier?: TransitClassifier
-  readonly itemRepository?: {
-    updateLocation(itemId: string, location: Location): Promise<PersistedItem>
-  }
   readonly isOnline?: () => boolean
 }
 
@@ -97,9 +93,6 @@ export class RouteComputeService {
   >
   readonly #ors: Pick<OrsClient, 'directions' | 'hasApiKey'>
   readonly #classifier: TransitClassifier
-  readonly #itemRepository?: {
-    updateLocation(itemId: string, location: Location): Promise<PersistedItem>
-  }
   readonly #isOnline: () => boolean
 
   constructor(dependencies: RouteComputeDependencies = {}) {
@@ -107,7 +100,6 @@ export class RouteComputeService {
     this.#geocoding = dependencies.geocoding ?? new GeocodingService()
     this.#ors = dependencies.ors ?? new OrsClient()
     this.#classifier = dependencies.classifier ?? new TransitClassifier()
-    this.#itemRepository = dependencies.itemRepository
     this.#isOnline = dependencies.isOnline ?? defaultIsOnline
   }
 
@@ -248,15 +240,8 @@ export class RouteComputeService {
         }
       }
 
-      const persisted = this.#itemRepository
-        ? await this.#itemRepository.updateLocation(item.id, location)
-        : {
-            ...item,
-            location,
-          }
-
       return {
-        item: persisted,
+        item: { ...item, location },
         coordinates: {
           lat: location.lat,
           lng: location.lng,

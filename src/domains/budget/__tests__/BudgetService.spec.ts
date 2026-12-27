@@ -109,7 +109,9 @@ function makeDeps(
   const planRepo = {
     findByTripId: vi.fn().mockResolvedValue(plan),
     findById: vi.fn().mockResolvedValue(plan),
-    create: vi.fn().mockImplementation((e: PersistedBudgetPlan) => e),
+    createWithCategories: vi
+      .fn()
+      .mockImplementation((e: PersistedBudgetPlan) => e),
     update: vi.fn(),
     upsert: vi.fn(),
   } as unknown as BudgetPlanRepository
@@ -396,16 +398,20 @@ describe('BudgetService', () => {
       })
       expect(plan.trip_id).toBe('trip-abc')
       // eslint-disable-next-line @typescript-eslint/unbound-method
-      expect(vi.mocked(deps.planRepo.create)).toHaveBeenCalledTimes(1)
-      // eslint-disable-next-line @typescript-eslint/unbound-method
-      expect(vi.mocked(deps.categoryRepo.upsert)).toHaveBeenCalledTimes(5)
+      const save = vi.mocked(deps.planRepo.createWithCategories)
+      expect(save).toHaveBeenCalledTimes(1)
+      const categories = save.mock.calls[0][1]
+      expect(categories).toHaveLength(5)
+      expect(
+        categories.find((c) => c.category === 'food')?.allocated_amount,
+      ).toBe(500)
     })
 
     it('propagates repository errors from createPlan', async () => {
       const deps = makeDeps()
-      ;(deps.planRepo.create as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
-        new Error('DB write failed'),
-      )
+      ;(
+        deps.planRepo.createWithCategories as ReturnType<typeof vi.fn>
+      ).mockRejectedValueOnce(new Error('DB write failed'))
       const svc = new BudgetService(
         deps.planRepo,
         deps.categoryRepo,

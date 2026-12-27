@@ -176,26 +176,22 @@ export class BudgetService {
   async createPlan(input: BudgetPlanInput): Promise<PersistedBudgetPlan> {
     const id = generateBudgetPlanId(input.tripId)
     const now = new Date().toISOString()
-    const plan = await this.planRepo.create({
+    const plan = {
       id,
       trip_id: input.tripId,
       home_currency: input.homeCurrency,
       total_amount: input.totalAmount,
       created_at: now,
       updated_at: now,
-    })
-
-    for (const category of BUDGET_CATEGORIES) {
-      await this.categoryRepo.upsert({
-        id: generateBudgetCategoryId(id, category),
-        plan_id: id,
-        category,
-        allocated_amount: input.allocations?.[category] ?? 0,
-        currency: input.homeCurrency,
-      })
     }
-
-    return plan
+    const categories = BUDGET_CATEGORIES.map((category) => ({
+      id: generateBudgetCategoryId(id, category),
+      plan_id: id,
+      category,
+      allocated_amount: input.allocations?.[category] ?? 0,
+      currency: input.homeCurrency,
+    }))
+    return this.planRepo.createWithCategories(plan, categories)
   }
 
   async updateAllocation(

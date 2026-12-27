@@ -115,18 +115,15 @@ export class BookingService {
     linkedItemIds: readonly string[] = [],
   ): Promise<PersistedBooking> {
     const now = new Date().toISOString()
-    const created = await this.#bookingRepository.create({
-      ...input,
-      id: input.id ?? generateBookingId(String(input.name)),
-      created_at: 'created_at' in input ? input.created_at : now,
-      updated_at: now,
-    } as PersistedBooking)
-
-    await this.#bookingItemLinkRepository.replaceLinks(
-      created.id,
+    return this.#bookingRepository.saveWithLinks(
+      {
+        ...input,
+        id: input.id ?? generateBookingId(String(input.name)),
+        created_at: ('created_at' in input && input.created_at) || now,
+        updated_at: now,
+      } as PersistedBooking,
       linkedItemIds,
     )
-    return created
   }
 
   async updateBooking(
@@ -144,19 +141,15 @@ export class BookingService {
       )
     }
 
-    const updated = await this.#bookingRepository.update({
-      ...input,
-      created_at: existing.created_at,
-    })
-
-    if (linkedItemIds !== undefined) {
-      await this.#bookingItemLinkRepository.replaceLinks(
-        updated.id,
-        linkedItemIds,
-      )
-    }
-
-    return updated
+    return this.#bookingRepository.saveWithLinks(
+      {
+        ...input,
+        created_at: existing.created_at,
+        updated_at: new Date().toISOString(),
+      },
+      linkedItemIds,
+      existing,
+    )
   }
 
   async deleteBooking(bookingId: string): Promise<void> {
