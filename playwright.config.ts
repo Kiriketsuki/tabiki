@@ -1,19 +1,18 @@
 import { defineConfig, devices } from '@playwright/test'
 
-/** Import, edit, a save that stops, a load without a signal, Today and backup. */
+/**
+ * The main walk of a traveller and the saves. Firefox runs these for each pull
+ * request, and the complete suite each night (FIREFOX_ALL).
+ */
 const FIREFOX_WALK = [
   'import-on-a-phone',
-  'keep-fields',
+  'edit-stop-place',
   'close-during-save',
   'save-safety',
+  'reload-while-loading',
   'app-copy',
-  'page-files',
-  'save-trip-map',
-  'pdf-ticket',
   'today-screen',
-  'quick-changes',
   'backup-dialog',
-  'keep-transfer-fields',
 ].map((name) => `**/${name}.spec.ts`)
 
 export default defineConfig({
@@ -34,9 +33,9 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
     {
-      // The main walk of a traveller, on a large phone with Firefox.
+      // A large phone with Firefox.
       name: 'firefox',
-      testMatch: FIREFOX_WALK,
+      ...(process.env.FIREFOX_ALL ? {} : { testMatch: FIREFOX_WALK }),
       timeout: 60_000,
       use: {
         browserName: 'firefox',

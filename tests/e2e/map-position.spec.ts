@@ -251,6 +251,8 @@ test('the compass and the zoom buttons save a position', async ({ page }) => {
 })
 
 test('the trips page still shows all trips', async ({ seededPage }) => {
+  // On a phone, no pin is in view (issue 233). The new trips page changes this.
+  await seededPage.setViewportSize({ width: 1280, height: 720 })
   await seededPage.goto('/')
   await restingCamera(seededPage)
   for (const name of ['Japan 2026', 'London 2025', 'California 2027']) {
