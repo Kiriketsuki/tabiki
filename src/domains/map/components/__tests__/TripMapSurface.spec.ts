@@ -241,6 +241,8 @@ function makeMockMap() {
     off: vi.fn(),
     project: vi.fn().mockReturnValue({ x: 0, y: 0 }),
     panBy: vi.fn(),
+    getLayer: vi.fn(),
+    queryRenderedFeatures: vi.fn().mockReturnValue([]),
     getCanvas: vi.fn().mockReturnValue(canvas),
     getCenter: vi.fn().mockReturnValue({ lat: 0, lng: 0 }),
     getBounds: vi.fn().mockReturnValue({
@@ -436,7 +438,8 @@ describe('TripMapSurface — one map card at a time', () => {
     await wrapper.findComponent({ name: 'MapCanvas' }).vm.$emit('ready', map)
     await wrapper.vm.$nextTick()
     const onTap = map.on.mock.calls.find(([name]) => name === 'click')![1]
-    const tapMap = () => onTap({ lngLat: { lng: 1, lat: 1 } })
+    const tapMap = () =>
+      onTap({ point: { x: 0, y: 0 }, lngLat: { lng: 1, lat: 1 } })
     const isPlaceOpen = () =>
       wrapper.findComponent({ name: 'PinBottomSheet' }).props('visible')
     const isRouteOpen = () =>

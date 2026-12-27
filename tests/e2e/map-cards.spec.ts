@@ -210,6 +210,26 @@ test.describe('Map cards with a finger', () => {
     await expect(placeCard(page)).toContainText('Lunch at Ichiran')
   })
 
+  test('a tap 18px beside a route or a stop opens its card', async ({
+    page,
+  }) => {
+    await openTrip(page)
+    const line = await findRouteLine(page)
+    const middleX = VIEWPORTS[0].width / 2
+
+    await page.touchscreen.tap(middleX + 40, line.y + 18)
+    await expectAboveSheet(page, routeCard(page))
+    await expect(routeCard(page)).toContainText('Way to the next stop')
+    await page.keyboard.press('Escape')
+    await expect(routeCard(page)).toHaveCount(0)
+    // MapLibre reads a second tap within half a second as a zoom.
+    await page.waitForTimeout(700)
+
+    await page.touchscreen.tap(middleX - STOP_OFFSET_PX + 18, line.y)
+    await expectAboveSheet(page, placeCard(page))
+    await expect(routeCard(page)).toHaveCount(0)
+  })
+
   test('a stop low on the map moves above its card', async ({ page }) => {
     await openTrip(page)
     const handle = page.getByRole('slider', { name: 'Drag to resize sheet' })

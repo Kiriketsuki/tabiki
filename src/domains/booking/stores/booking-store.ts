@@ -241,10 +241,6 @@ export function createBookingStore(
       })
       await refreshContext()
       return attachment
-    } catch (reason) {
-      error.value =
-        reason instanceof Error ? reason.message : 'Failed to attach file'
-      throw reason
     } finally {
       loading.value = false
     }
