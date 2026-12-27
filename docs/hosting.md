@@ -80,6 +80,41 @@ The build reads the server for the share link from two repository variables:
 
 A [Firebase web key](https://firebase.google.com/docs/projects/api-keys) names the project and gives no access to data. The rules decide who can read and write.
 
+## Move to a new address
+
+A browser ties all trips to the web address, so each person moves their own trips with a backup. The repository variable `VITE_NEW_ADDRESS` starts the move. While it is empty, nothing changes. `publish.yml` gives it to the build.
+
+Both addresses show the same build. The app compares its own address with the variable:
+
+| Place                     | What the app does                                                        |
+| ------------------------- | ------------------------------------------------------------------------ |
+| The old address           | Says that Tabiki moved, leads to the backup and links to the new address |
+| The old address, later    | Names each trip that changed after the last backup                       |
+| The new address           | Offers the restore while the device has no trip                          |
+| A group link, old address | Opens at the new address. The old address does not load the trip         |
+| A new group link          | Has the new address from the start                                       |
+
+### Start the move
+
+1. Connect the new address to the same Firebase project. Keep the old one.
+2. Open the new address on a phone and make sure that it works.
+3. Set the variable, with `https://` and with no slash at the end:
+
+   ```bash
+   gh variable set VITE_NEW_ADDRESS --body https://tabiki.app -R Kiriketsuki/tabiki
+   ```
+
+4. Run the `Publish` workflow. A wrong form of the address stops the build.
+5. Move a made-up trip on a phone from the old address to the new one.
+
+### End the move
+
+Keep the old address online for at least three months. A person who opens it later loses the way to their trips, so do not send it to the new address before that. A group link in a chat needs the old address too.
+
+To stop the move, delete the variable and run the `Publish` workflow again. No trip changes.
+
+The preview channel has an address of its own. It shows the notice of the old address while the variable has a value.
+
 ## Turn the share link on
 
 Only the host owner does these steps, in this order. The strangers stay out at each point, because the rules come first. Use made-up trips until step 7 is done.

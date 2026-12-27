@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import pdfjs from 'pdfjs-dist/package.json' with { type: 'json' }
-import { defineConfig } from 'vite'
+import { defineConfig, type HtmlTagDescriptor } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -48,10 +48,40 @@ const coopCoepHeaders = {
   'Content-Security-Policy': contentPolicy,
 }
 
+/**
+ * The address must be a bare origin, because the app compares it with its own. A wrong
+ * value would send each group link to a page that does not exist.
+ */
+function moveTags(address: string | undefined): HtmlTagDescriptor[] {
+  if (!address) return []
+  const { protocol, origin } = new URL(address)
+  if (protocol !== 'https:' || origin !== address)
+    throw new Error(
+      'VITE_NEW_ADDRESS must look like https://tabiki.app, with no slash at the end.',
+    )
+  return [
+    {
+      tag: 'meta',
+      attrs: { name: 'tabiki-new-address', content: address },
+      injectTo: 'head-prepend',
+    },
+  ]
+}
+
+let newAddress: string | undefined
+
 export default defineConfig({
   plugins: [
     vue(),
     tailwindcss(),
+    {
+      // docs/hosting.md says how the move to a new address works.
+      name: 'new-address',
+      configResolved({ env }) {
+        newAddress = env.VITE_NEW_ADDRESS as string | undefined
+      },
+      transformIndexHtml: () => moveTags(newAddress?.trim()),
+    },
     {
       name: 'ticket-resources',
       apply: 'build',

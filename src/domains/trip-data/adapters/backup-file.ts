@@ -1,3 +1,4 @@
+import { ref } from 'vue'
 import { isStorageFull } from '@/shared/db/storage-full'
 import { downloadZip } from './zip-adapter'
 
@@ -11,6 +12,23 @@ export function lastBackup(): number | null {
   } catch {
     return null
   }
+}
+
+/** The same as lastBackup, for a part of the page that waits for the next backup. */
+export const backedUpAt = ref(lastBackup())
+
+const readTimes = new WeakMap<Uint8Array, number>()
+
+/**
+ * Keeps the time when the app began to read the trips for a backup. A change after
+ * that time is not in the backup, also when the person saves the file much later.
+ */
+export function keepReadTime<T extends Uint8Array>(
+  bytes: T,
+  readAt: number,
+): T {
+  readTimes.set(bytes, readAt)
+  return bytes
 }
 
 export function backupDue(timestamp: number | null) {
@@ -41,7 +59,8 @@ export async function saveBackup(
   if (!shared) downloadZip(file, filename)
   if (scope === 'trip') return shared ? 'shared' : 'download'
   try {
-    localStorage.setItem(key, String(now.getTime()))
+    localStorage.setItem(key, String(readTimes.get(bytes) ?? now.getTime()))
+    backedUpAt.value = lastBackup()
   } catch {
     // The device can still save a file when the browser blocks local storage.
   }

@@ -14,6 +14,7 @@ import {
   packBackup,
   unpackBackup,
 } from '../adapters/backup-archive'
+import { keepReadTime } from '../adapters/backup-file'
 import { BackupFiles } from './backup-files'
 import { readRealTrips } from './test-day-check'
 import { replacementQuestion, type RestoreQuestion } from './backup-comparison'
@@ -59,8 +60,9 @@ export class BackupService {
     skipped?: (name: string) => void,
     skippedTrip?: (name: string) => void,
   ) {
-    return withAttachmentAccess(async () =>
-      packBackup(
+    return withAttachmentAccess(async () => {
+      const readAt = Date.now()
+      const archive = await packBackup(
         await readRealTrips(this.db, () =>
           this.repository.readTrips(undefined, (name) => skippedTrip?.(name)),
         ),
@@ -68,8 +70,9 @@ export class BackupService {
         (path) => this.files.readAttachment(path),
         skipped,
         skippedTrip,
-      ),
-    )
+      )
+      return keepReadTime(archive, readAt)
+    })
   }
 
   // Before a deletion, a partial copy could be the only one left.
