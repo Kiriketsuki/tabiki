@@ -2,11 +2,13 @@
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton, PaperMessage } from '@/shared/ui/paper'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
-import { computed } from 'vue'
+import { computed, useTemplateRef } from 'vue'
+import { useDayMapSpace } from '../composables/use-day-map'
+import { useStripSize } from '../composables/use-strip-size'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import { stopsInOrder } from '../utils/stop-order'
-import { dayWords } from '../utils/date-words'
+import { dayWords } from '@/shared/date-words'
 import ItemRow from './ItemRow.vue'
 
 const props = defineProps<{
@@ -24,6 +26,14 @@ const emit = defineEmits<{
 
 const readOnly = useTripReadOnly()
 
+const mapSpace = useTemplateRef<HTMLElement>('mapSpace')
+const stripSize = useStripSize(mapSpace, useTemplateRef<HTMLElement>('heading'))
+const stripDayId = useDayMapSpace(
+  mapSpace,
+  useTemplateRef<HTMLElement>('marginSpace'),
+)
+const isStrip = computed(() => stripDayId.value === props.day.id)
+
 const label = computed(() => `Day ${props.day.day_number}`)
 const title = computed(() =>
   props.day.title === label.value ? '' : props.day.title,
@@ -40,7 +50,7 @@ const nextIndex = computed(() =>
     :data-day-id="day.id"
     :aria-current="isToday ? 'date' : undefined"
   >
-    <header class="open-day__head" data-day-heading>
+    <header ref="heading" class="open-day__head" data-day-heading>
       <div class="open-day__name">
         <p class="open-day__when">
           <strong v-if="isToday" class="open-day__today">Today</strong>
@@ -70,25 +80,34 @@ const nextIndex = computed(() =>
       </PaperButton>
     </header>
 
-    <ol v-if="stops.length > 0" class="open-day__stops">
-      <li v-for="(item, index) in stops" :key="item.id">
-        <ItemRow
-          :item="item"
-          :number="index + 1"
-          :mark="
-            index === nextIndex
-              ? 'next'
-              : index < nextIndex
-                ? 'past'
-                : undefined
-          "
-          @select="emit('select-item', $event)"
-        />
-      </li>
-    </ol>
-    <PaperMessage v-else kind="empty">
-      <FieldIcon name="empty" /> No stops on this day yet
-    </PaperMessage>
+    <div class="open-day__way" :class="{ 'open-day__way--strip': isStrip }">
+      <div
+        v-if="isStrip"
+        ref="mapSpace"
+        class="open-day__map"
+        :style="stripSize"
+      />
+      <ol v-if="stops.length > 0" class="open-day__stops">
+        <li v-for="(item, index) in stops" :key="item.id">
+          <ItemRow
+            :item="item"
+            :number="index + 1"
+            :mark="
+              index === nextIndex
+                ? 'next'
+                : index < nextIndex
+                  ? 'past'
+                  : undefined
+            "
+            @select="emit('select-item', $event)"
+          />
+        </li>
+      </ol>
+      <PaperMessage v-else kind="empty">
+        <FieldIcon name="empty" /> No stops on this day yet
+      </PaperMessage>
+    </div>
+    <div v-if="isStrip" ref="marginSpace" />
   </div>
 </template>
 
@@ -138,6 +157,19 @@ const nextIndex = computed(() =>
   font-weight: 400;
   color: inherit;
   text-wrap: balance;
+}
+
+.open-day__way--strip {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--paper-margin);
+}
+
+/* The whole way stays in sight while the list scrolls beside it. */
+.open-day__map {
+  position: sticky;
+  align-self: start;
+  height: 100%;
 }
 
 .open-day__stops {

@@ -33,7 +33,9 @@ import { findToday } from '@/domains/today/time-zones'
 import { findNextStop } from '@/domains/today/next-stop'
 import { useNow } from '@/domains/today/composables/use-now'
 import { PaperMessage } from '@/shared/ui/paper'
-import { tripDatesWords } from '@/domains/itinerary/utils/date-words'
+import { isPoint } from '@/shared/point'
+import { provideDayMap } from '@/domains/itinerary/composables/use-day-map'
+import { tripDatesWords } from '@/shared/date-words'
 import {
   changeTrip,
   type TripHead,
@@ -271,7 +273,12 @@ function openBooking(bookingId: string): void {
 
 // The map and the sheet share the space between the title and the tab bar.
 const stageEl = ref<HTMLElement | null>(null)
-const viewportHeight = () => stageEl.value?.clientHeight || window.innerHeight
+/** The margin of the map holds its scale, its credits and the handle. */
+const marginPx = ref(48)
+const viewportHeight = () =>
+  stageEl.value?.clientHeight
+    ? Math.max(1, stageEl.value.clientHeight - marginPx.value)
+    : window.innerHeight
 
 const sheetBucket = ref<SheetDetent>(preferences.getSheetDetent(slug))
 const sheetRestingPx = ref<number>(
@@ -284,6 +291,8 @@ const persistSheetBucket = (next: SheetDetent) => {
 }
 
 let measuredViewHeight = 0
+/** The open tools of the map take at most the space below the title. */
+const stageHeightPx = ref(0)
 /** The next stop of today needs this height until a person moves the sheet. */
 let smallestSheetPx = 0
 const fitNextStop = () => {
@@ -297,6 +306,7 @@ let stageResizeObserver: ResizeObserver | null = null
 
 // Keeps the share of the screen that the user chose when the phone rotates.
 const refitSheet = () => {
+  stageHeightPx.value = stageEl.value?.clientHeight ?? 0
   const nextHeight = viewportHeight()
   if (nextHeight === measuredViewHeight) return
   if (sheetBucket.value !== 'peek') {
@@ -318,6 +328,7 @@ const refitSheet = () => {
 
 onMounted(() => {
   measuredViewHeight = viewportHeight()
+  stageHeightPx.value = stageEl.value?.clientHeight ?? 0
   sheetRestingPx.value = sheetHeightForBucket(
     sheetBucket.value,
     measuredViewHeight,
@@ -328,6 +339,8 @@ onMounted(() => {
 })
 
 onUnmounted(() => stageResizeObserver?.disconnect())
+// The credits wrap on a small phone, and then the margin needs more lines.
+watch(marginPx, refitSheet)
 
 // ------- map cards -------
 
@@ -409,11 +422,25 @@ const raiseSheet = (planPx: number) => {
   fitNextStop()
 }
 
-// The day filter sits between the sheet and the chip for unscheduled places.
-const DAY_FILTER_SPACE_PX = 72
-const dayFilterSpacePx = computed(() =>
-  context.days.length > 0 ? DAY_FILTER_SPACE_PX : 0,
-)
+// ------- the map of an open day -------
+
+const toolsEl = ref<HTMLElement | null>(null)
+const messagesEl = ref<HTMLElement | null>(null)
+
+const shownDayId = ref<string | null>(null)
+/** A day without a place has no way, and a card or a first place needs a wide map. */
+const stripDayId = computed(() => {
+  const needsWideMap =
+    isMapCardOpen.value || pinDrop.active || guidedDropEnabled.value
+  const hasPlace = context.items.some(
+    (item) => item.day_id === shownDayId.value && isPoint(item.location),
+  )
+  return activeTab.value === 'plan' && hasPlace && !needsWideMap
+    ? shownDayId.value
+    : null
+})
+const dayMapSpace = provideDayMap(stripDayId)
+const stripSpace = computed(() => (stripDayId.value ? dayMapSpace.value : null))
 
 // ------- sheet drag -------
 
@@ -469,6 +496,12 @@ const onHandlePointerUp = (event?: PointerEvent) => {
 }
 
 const isDragging = computed(() => dragStartY.value != null)
+
+/** Under this height a strip of map shows nothing. */
+const SMALLEST_MAP_PX = 32
+const isMapCovered = computed(
+  () => viewportHeight() - sheetHeightPx.value < SMALLEST_MAP_PX,
+)
 
 // ------- derived data -------
 
@@ -948,7 +981,7 @@ const handleEditSubmit = async ({
 </script>
 
 <template>
-  <div class="trip-detail">
+  <div class="trip-detail" :style="{ '--stage-height': `${stageHeightPx}px` }">
     <div v-if="context.trip" class="trip-detail__banner">
       <header
         :class="{ 'trip-detail__banner--tappable': !context.readOnly }"
@@ -976,7 +1009,14 @@ const handleEditSubmit = async ({
         :trip="context.fullTrip"
         :paper="paper"
       />
+      <UnscheduledChip
+        v-if="unscheduledPins.length > 0 && !isMapCardOpen"
+        :count="unscheduledPins.length"
+        @click="handleOpenUnscheduled"
+      />
+      <div ref="toolsEl" class="trip-detail__tools" />
     </div>
+    <div ref="messagesEl" class="trip-detail__map-messages" />
 
     <PaperMessage
       v-if="pinDropError"
@@ -1009,30 +1049,43 @@ const handleEditSubmit = async ({
 
     <div ref="stageEl" class="trip-detail__stage">
       <!-- Full-viewport map -->
-      <TripMapSurface
+      <Teleport
         v-if="
           context.isLoaded &&
           context.trip &&
           (!context.fullTrip || offline?.map !== undefined)
         "
-        ref="mapSurfaceRef"
-        class="trip-detail__map"
-        :trip-id="context.trip.id"
-        :saved-map="offline?.map"
-        :save-label="offline?.label"
-        :destinations="context.destinations"
-        :sheet-height-px="sheetHeightPx"
-        :guided-drop-enabled="guidedDropEnabled"
-        :show-first-run-overlay="showFirstRunOverlay"
-        :focus-item-id="focusItemId"
-        :open-day-id="openDayId"
-        :pin-drop-active="pinDrop.active"
-        @open-save="offline?.open()"
-        @paper="paper = $event"
-        @pin-drop-destination="handlePinDropDestination"
-        @cancel-pin-drop="pinDrop.deactivate()"
-        @card-open-change="handleCardOpenChange"
-      />
+        :to="stripSpace?.map"
+        :disabled="!stripSpace"
+      >
+        <TripMapSurface
+          ref="mapSurfaceRef"
+          class="trip-detail__map"
+          :trip-id="context.trip.id"
+          :saved-map="offline?.map"
+          :save-label="offline?.label"
+          :destinations="context.destinations"
+          :class="{ 'trip-detail__map--strip': stripSpace }"
+          :sheet-height-px="stripSpace ? 0 : sheetHeightPx + marginPx"
+          :shown-day-id="shownDayId"
+          :is-strip="stripSpace !== null"
+          :is-covered="!stripSpace && isMapCovered"
+          :tools-target="toolsEl"
+          :messages-target="stripSpace && messagesEl"
+          :margin-target="stripSpace?.margin"
+          :guided-drop-enabled="guidedDropEnabled"
+          :show-first-run-overlay="showFirstRunOverlay"
+          :focus-item-id="focusItemId"
+          :open-day-id="openDayId"
+          :pin-drop-active="pinDrop.active"
+          @open-save="offline?.open()"
+          @paper="paper = $event"
+          @pin-drop-destination="handlePinDropDestination"
+          @cancel-pin-drop="pinDrop.deactivate()"
+          @card-open-change="handleCardOpenChange"
+          @margin-height="marginPx = $event"
+        />
+      </Teleport>
       <div
         v-else-if="context.loading"
         class="trip-detail__loading"
@@ -1058,14 +1111,25 @@ const handleEditSubmit = async ({
         </RouterLink>
       </div>
       <div
-        v-if="unscheduledPins.length > 0 && !isMapCardOpen"
-        class="trip-detail__unscheduled-chip"
-        :style="{ bottom: `${sheetHeightPx + 16 + dayFilterSpacePx}px` }"
+        v-if="context.trip && !stripSpace"
+        class="trip-detail__handle"
+        :style="{ bottom: `${sheetHeightPx}px`, height: `${marginPx}px` }"
+        role="slider"
+        aria-orientation="vertical"
+        tabindex="0"
+        :aria-valuemin="0"
+        :aria-valuemax="100"
+        :aria-valuenow="sheetHeightRatio"
+        aria-label="Drag to change the height"
+        @pointerdown="onHandlePointerDown"
+        @keydown.arrow-up.prevent="
+          setSheetBucket(sheetBucket === 'peek' ? 'half' : 'full')
+        "
+        @keydown.arrow-down.prevent="
+          setSheetBucket(sheetBucket === 'full' ? 'half' : 'peek')
+        "
       >
-        <UnscheduledChip
-          :count="unscheduledPins.length"
-          @click="handleOpenUnscheduled"
-        />
+        <span class="trip-detail__grip" aria-hidden="true" />
       </div>
 
       <!-- Bottom sheet with free-drag + bucket restore -->
@@ -1075,32 +1139,12 @@ const handleEditSubmit = async ({
         class="trip-detail__sheet"
         :class="[`trip-detail__sheet--${sheetBucket}`]"
         :style="{
-          height: `${sheetHeightPx}px`,
-          transition: isDragging ? 'none' : undefined,
+          height: stripSpace ? '100%' : `${sheetHeightPx}px`,
+          transition: isDragging || stripSpace ? 'none' : undefined,
         }"
         role="region"
         aria-label="Plan and bookings"
       >
-        <div
-          class="trip-detail__handle"
-          role="slider"
-          aria-orientation="vertical"
-          tabindex="0"
-          :aria-valuemin="0"
-          :aria-valuemax="100"
-          :aria-valuenow="sheetHeightRatio"
-          aria-label="Drag to change the height"
-          @pointerdown="onHandlePointerDown"
-          @keydown.arrow-up.prevent="
-            setSheetBucket(sheetBucket === 'peek' ? 'half' : 'full')
-          "
-          @keydown.arrow-down.prevent="
-            setSheetBucket(sheetBucket === 'full' ? 'half' : 'peek')
-          "
-        >
-          <span class="trip-detail__grip" aria-hidden="true" />
-        </div>
-
         <nav
           class="trip-detail__tabs paper-choice"
           role="tablist"
@@ -1165,6 +1209,7 @@ const handleEditSubmit = async ({
             @add-day="handlePlanAddDay"
             @remove-empty-days="handleRemoveEmptyDays"
             @needs-height="raiseSheet"
+            @show-day="shownDayId = $event"
             @assign-pin="handleAssignUnscheduledPin"
           />
           <SheetBookingsTab
@@ -1232,6 +1277,8 @@ const handleEditSubmit = async ({
 
 /* The title stands in the margin of the sheet, clear of the map. */
 .trip-detail__banner {
+  position: relative;
+  z-index: 5;
   flex: none;
   display: flex;
   flex-wrap: wrap;
@@ -1248,7 +1295,7 @@ const handleEditSubmit = async ({
 }
 
 .trip-detail__banner > :deep(:is(.reminder, .paper)) {
-  flex: 0 1 auto;
+  flex: 1 1 calc(3 * var(--paper-hit));
   margin: 0;
   padding: 0;
   border: 0;
@@ -1293,13 +1340,22 @@ const handleEditSubmit = async ({
   position: relative;
   flex: 1;
   min-height: 0;
-  border-block-start: var(--paper-frame);
 }
 
 .trip-detail__map {
   position: absolute;
-  inset: 0;
+  inset-block: 0;
+  inset-inline: var(--paper-margin);
   z-index: 0;
+}
+
+.trip-detail__map--strip {
+  inset: 0;
+}
+
+.trip-detail__map-messages {
+  flex: none;
+  padding-inline: var(--paper-margin);
 }
 
 .trip-detail__loading,
@@ -1335,12 +1391,6 @@ const handleEditSubmit = async ({
   text-decoration: none;
 }
 
-.trip-detail__unscheduled-chip {
-  position: absolute;
-  inset-inline-end: var(--paper-margin);
-  z-index: 3;
-}
-
 .trip-detail__sheet {
   position: absolute;
   inset-inline: 0;
@@ -1349,7 +1399,6 @@ const handleEditSubmit = async ({
   display: flex;
   flex-direction: column;
   min-height: var(--space-16);
-  border-block-start: var(--paper-frame);
   background: var(--paper-bg);
   transition: height var(--motion-panel) var(--ease-standard);
   touch-action: none;
@@ -1362,11 +1411,13 @@ const handleEditSubmit = async ({
 }
 
 .trip-detail__handle {
-  flex: none;
+  position: absolute;
+  inset-inline-start: var(--paper-margin);
+  z-index: 4;
   display: flex;
   align-items: center;
-  justify-content: center;
-  height: var(--tap-target);
+  width: var(--paper-hit);
+  transition: bottom var(--motion-panel) var(--ease-standard);
   cursor: grab;
   touch-action: none;
 }
@@ -1376,8 +1427,9 @@ const handleEditSubmit = async ({
 }
 
 .trip-detail__grip {
-  width: var(--paper-hit);
-  border-block-end: var(--paper-frame);
+  width: calc(2 * var(--paper-margin));
+  height: var(--paper-gap);
+  border-block: var(--paper-frame);
 }
 
 .trip-detail__tabs {

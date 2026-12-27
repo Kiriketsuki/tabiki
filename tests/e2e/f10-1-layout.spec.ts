@@ -10,7 +10,7 @@
  *   (1) Bottom tab bar always visible, no sidebar.
  *   (2) Plain paper and a line identify the current page.
  *   (3) A framed map and a trip index share the page. The bar labels Add.
- *   (4) Trip detail mounts TripMapSurface fullscreen, CompassRosette, banner, Plan/Bookings/Budget tabs.
+ *   (4) Trip detail shows a framed map, its margin, the trip name, Plan/Bookings/Budget tabs.
  *   (5) Deprecated routes /trips/:slug/bookings and /budget redirect to ?sheet=.
  *   (6) /map redirects to /.
  *   (7) Captures one screenshot per viewport into playwright-report/.
@@ -114,8 +114,9 @@ for (const viewport of VIEWPORTS) {
       await expect(page.locator('[data-view-mode="cards"]')).toHaveCount(0)
       await expect(page.locator('[data-view-mode="list"]')).toHaveCount(0)
 
-      const compass = page.locator('.compass-rosette, [data-compass-rosette]')
-      await expect(compass.first()).toBeVisible()
+      // A map with north at the top needs no arrow. Its margin has the scale.
+      await expect(page.locator('.map-margin')).toBeVisible()
+      await expect(page.locator('.compass-rosette')).toBeHidden()
 
       const tabs = page.locator('[data-sheet-tab], [role="tab"]')
       await expect(tabs.filter({ hasText: /Plan/i }).first()).toBeVisible()

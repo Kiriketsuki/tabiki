@@ -65,6 +65,8 @@ const emit = defineEmits<{
   (e: 'selectItem', item: PersistedItem): void
   (e: 'addDay'): void
   (e: 'removeEmptyDays'): void
+  /** The day that a person opened last. The map shows its way. */
+  (e: 'showDay', dayId: string | null): void
   /** The day and its next stop fit into so many pixels of the page. */
   (e: 'needsHeight', px: number): void
   (e: 'assignPin', payload: { pin: PersistedPin; dayId: string }): void
@@ -81,11 +83,50 @@ const ZOOM_LABELS = {
 
 const { isExpanded, toggle, expand, expandAll, collapseAll } = useDayExpansion()
 
+onBeforeUnmount(() => emit('showDay', null))
+
 const root = useTemplateRef<HTMLElement>('root')
+
+const pageOf = (day: HTMLElement) =>
+  day.closest<HTMLElement>('[role="tabpanel"]')
+
+const dayElement = (dayId: string) =>
+  root.value?.querySelector<HTMLElement>(`[data-day-id="${CSS.escape(dayId)}"]`)
+
+/** The map moves beside the list after the page knows the shown day. */
+async function showDay(dayId: string | null): Promise<void> {
+  emit('showDay', dayId)
+  await nextTick()
+  await nextTick()
+}
+
+async function toggleDay(dayId: string): Promise<void> {
+  toggle(dayId)
+  const isOpen = isExpanded(dayId)
+  await showDay(isOpen ? dayId : null)
+  const day = dayElement(dayId)
+  const page = day && pageOf(day)
+  if (!page) return
+  const top = day.getBoundingClientRect().top - page.getBoundingClientRect().top
+  // The way of the day starts at its heading. A closed day only stays in view.
+  if (isOpen || top < 0 || top + day.offsetHeight > page.clientHeight) {
+    page.scrollTo({ top: page.scrollTop + top, behavior: 'instant' })
+  }
+}
+
+function openAllDays(dayIds: string[]): void {
+  expandAll(dayIds)
+  void showDay(null)
+}
+
+function closeAllDays(): void {
+  collapseAll()
+  void showDay(null)
+}
 
 /** The heading of the day stays at the top, so the next stop fits below it. */
 function showNextStopOf(day: HTMLElement): void {
-  const page = day.closest<HTMLElement>('[role="tabpanel"]')
+  const page = pageOf(day)
   const heading = day.querySelector<HTMLElement>('[data-day-heading]')
   const stop = day.querySelector<HTMLElement>('[data-mark="next"]')
   if (!page || !heading || !stop) {
@@ -111,7 +152,7 @@ onBeforeUnmount(() => stopFollowing())
 function keepNextStopInSight(day: HTMLElement): void {
   stopFollowing()
   showNextStopOf(day)
-  const page = day.closest<HTMLElement>('[role="tabpanel"]')
+  const page = pageOf(day)
   if (!page || typeof ResizeObserver === 'undefined') return
 
   const observer = new ResizeObserver(() => showNextStopOf(day))
@@ -132,10 +173,8 @@ watch(
   async (dayId) => {
     if (!dayId) return
     expand(dayId)
-    await nextTick()
-    const day = root.value?.querySelector<HTMLElement>(
-      `[data-day-id="${CSS.escape(dayId)}"]`,
-    )
+    await showDay(dayId)
+    const day = dayElement(dayId)
     if (day) keepNextStopInSight(day)
   },
   { immediate: true, flush: 'post' },
@@ -222,9 +261,9 @@ const focusedDay = computed(() => {
       :today-id="todayId"
       :next-item-id="nextItemId"
       :is-expanded="isExpanded"
-      :toggle="toggle"
-      :expand-all="expandAll"
-      :collapse-all="collapseAll"
+      :toggle="toggleDay"
+      :expand-all="openAllDays"
+      :collapse-all="closeAllDays"
       @add-day="emit('addDay')"
       @create-item="(dayId) => emit('createItem', dayId)"
       @select-item="(item) => emit('selectItem', item)"

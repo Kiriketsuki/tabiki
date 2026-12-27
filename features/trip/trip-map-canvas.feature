@@ -10,8 +10,8 @@ Feature: Trip detail is map-first
   Scenario: Trip detail renders full-viewport map + sheet
     When the user visits "/trips/japan-2026"
     Then the trip name and its dates stand above the map
-    And "TripMapSurface" fills the space below the trip name
-    And a "CompassRosette" is kept in the right-side rail above the sheet
+    And "TripMapSurface" stands below the trip name
+    And the arrow to the north shows only on a turned map
     And the bottom sheet exposes the tabs "Plan", "Bookings", and "Budget"
     And no heading with text "List Editor" is rendered
     And the Cards/List toggle is not rendered
