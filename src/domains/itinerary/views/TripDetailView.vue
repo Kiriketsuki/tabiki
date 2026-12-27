@@ -13,6 +13,7 @@ import {
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { readShareConfig } from '@/domains/sharing/share-config'
+import { useFollowedChanges } from '@/domains/sharing/followed-changes'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
 import { provideTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
@@ -136,6 +137,18 @@ async function refreshTripContext(): Promise<void> {
     tripRepository.findWithEverything(currentSlug),
   )
 }
+
+const isStopped = ref(false)
+useFollowedChanges((tripId, change) => {
+  if (tripId !== slug) return
+  if (change === 'updated') {
+    void refreshTripContext()
+    return
+  }
+  isStopped.value = true
+  routeLayer.stop()
+  context.clear()
+})
 
 async function runScaffoldRepair(message: string): Promise<void> {
   if (!db || !context.trip || context.readOnly) {
@@ -852,6 +865,13 @@ const handleEditSubmit = async (payload: {
       aria-live="polite"
     >
       Loading trip…
+    </div>
+    <div v-else-if="isStopped" class="trip-detail__error" role="alert">
+      <h1 class="trip-detail__error-title">The planner stopped this link</h1>
+      <p>Ask the person who planned the trip for a new link.</p>
+      <RouterLink to="/" class="trip-detail__error-link">
+        See all trips
+      </RouterLink>
     </div>
     <div v-else-if="context.error" class="trip-detail__error" role="alert">
       <h1 class="trip-detail__error-title">This trip did not open</h1>

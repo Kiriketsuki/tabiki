@@ -8,6 +8,7 @@ import { OpenService } from './services/open-service'
 import { plannerSessions } from './services/planner-session'
 import { PublishService, type SessionStorage } from './services/publish-service'
 import type { ShareStore } from './services/share-store'
+import { keepFollowing } from './keep-following'
 import { readShareConfig } from './share-config'
 
 export interface Sharing {
@@ -80,5 +81,7 @@ export function keepSending({ publisher }: Sharing): void {
 
 export function startSharing(db: ISqliteAdapter): void {
   const sharing = sharingFor(db)
-  if (sharing) keepSending(sharing)
+  if (!sharing) return
+  keepSending(sharing)
+  keepFollowing(sharing.opener)
 }

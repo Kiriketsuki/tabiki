@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { provideTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
+import { useFollowedChanges } from '@/domains/sharing/followed-changes'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
 import { useBookingStore } from '@/domains/booking/stores/booking-store'
 import BookingFacts from '@/domains/booking/components/BookingFacts.vue'
@@ -69,6 +70,14 @@ onMounted(async () => {
 })
 
 watch(() => route.params.slug, loadTrip)
+useFollowedChanges((tripId, change) => {
+  if (tripId === slug.value && change === 'updated') {
+    void context.refresh((s) => getTripRepo().findWithEverything(s))
+  } else if (tripId === slug.value) {
+    context.clear()
+    void loadTrip()
+  }
+})
 watch(
   () => route.params.bookingId,
   () => {

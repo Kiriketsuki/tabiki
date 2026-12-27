@@ -38,6 +38,9 @@ function fromRow(row: SqliteAdapterRow): FollowedTrip {
   }
 }
 
+/** Another tab already saved this version or a newer one. */
+export class OutdatedVersionError extends Error {}
+
 export class FollowedTripRepository {
   constructor(private readonly db: ISqliteAdapter) {}
 
@@ -49,6 +52,19 @@ export class FollowedTripRepository {
     return rows.length > 0 ? fromRow(rows[0]) : null
   }
 
+  async findAll(): Promise<FollowedTrip[]> {
+    const rows = await this.db.execute(`SELECT * FROM followed_trips`)
+    return rows.map(fromRow)
+  }
+
+  /** The server answered, and this phone has its last version. */
+  async saveCheck(tripId: string, checkedAt: string): Promise<void> {
+    await this.db.execute(
+      `UPDATE followed_trips SET checked_at = ? WHERE id = ?`,
+      [checkedAt, tripId],
+    )
+  }
+
   /**
    * Replaces the whole trip in one transaction. The lock opens at the start and
    * closes at the end, so a page that dies in between leaves a locked old trip.
@@ -57,11 +73,24 @@ export class FollowedTripRepository {
     followed: FollowedTrip,
     entities: MappedEntities,
   ): Promise<void> {
-    await this.db.executeBatch([
-      save(followed, true),
-      ...buildReplaceStatements(followed.tripId, entities),
-      save(followed, false),
-    ])
+    const { tripId, version } = followed
+    await this.db.executeBatch(
+      [
+        save(followed, true),
+        ...buildReplaceStatements(tripId, entities),
+        save(followed, false),
+      ],
+      // The check runs inside the transaction, so no other tab can come between.
+      async (db) => {
+        const [row] = await db.execute(
+          `SELECT version FROM followed_trips WHERE id = ?`,
+          [tripId],
+        )
+        if (row && Number(row['version']) >= version) {
+          throw new OutdatedVersionError()
+        }
+      },
+    )
   }
 
   /** Deletes the trip from this phone, for example after a stop. */

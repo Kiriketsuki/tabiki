@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { FollowedTripRepository } from '@/domains/sharing/repositories/FollowedTripRepository'
 import { OpenService } from '@/domains/sharing/services/open-service'
@@ -184,6 +184,97 @@ describe('OpenService', () => {
     })
   })
 
+  describe('check', () => {
+    let id: string
+    const check = () => viewer.service.check(id)
+    const nameOf = async () => (await viewer.read(id))!.trip.name
+
+    beforeEach(async () => {
+      await publish(1)
+      id = await openedId()
+    })
+
+    it('takes a new version and keeps the ids that a page uses', async () => {
+      const before = (await viewer.read(id))!
+      await publish(2, named('Version 2'))
+      expect(await check()).toEqual({ kind: 'updated' })
+      const after = (await viewer.read(id))!
+      expect(after.trip.name).toBe('Version 2')
+      const idsOf = ({ days, items, bookings }: FullTrip) =>
+        [...days, ...items, ...bookings!].map((row) => row.id).sort()
+      expect(idsOf(after)).toEqual(idsOf(before))
+    })
+
+    it('reads only the version when nothing changed, and saves the time', async () => {
+      const get = vi.spyOn(viewer.store, 'get')
+      const { checkedAt } = (await viewer.followed.find(id))!
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      expect(await check()).toEqual({ kind: 'same' })
+      expect(get).not.toHaveBeenCalled()
+      const after = (await viewer.followed.find(id))!
+      expect(after.checkedAt > checkedAt).toBe(true)
+      expect(after.publishedAt).toBe(PUBLISHED)
+    })
+
+    it('refuses a lower version', async () => {
+      await publish(3, named('Version 3'))
+      await check()
+      await publish(2, named('Version 2'))
+      expect(await check()).toEqual({ kind: 'same' })
+      expect(await nameOf()).toBe('Version 3')
+    })
+
+    it.each([
+      ['no signal', 'offline'],
+      ['unavailable', 'unavailable'],
+    ] as const)('keeps the copy after "%s"', async (fault, problem) => {
+      const { checkedAt } = (await viewer.followed.find(id))!
+      viewer.store.faults = [fault]
+      expect(await check()).toEqual({ kind: 'kept', problem })
+      expect(await nameOf()).toBe('Portugal Sample')
+      expect((await viewer.followed.find(id))!.checkedAt).toBe(checkedAt)
+    })
+
+    it('keeps the copy when the share is gone or cannot be read', async () => {
+      const [shareId] = server.shares.keys()
+      const share = server.shares.get(shareId)!
+      server.shares.delete(shareId)
+      expect(await check()).toEqual({ kind: 'kept', problem: 'not-online' })
+      const body = new Uint8Array([9, ...new Uint8Array(60)])
+      server.shares.set(shareId, { ...share, version: 2, body } as never)
+      expect(await check()).toEqual({ kind: 'kept', problem: 'newer-format' })
+      expect(await nameOf()).toBe('Portugal Sample')
+    })
+
+    it('deletes the copy after a stop', async () => {
+      const [shareId] = server.shares.keys()
+      server.shares.set(shareId, { version: 2, state: 'stopped' })
+      expect(await check()).toEqual({ kind: 'stopped' })
+      expect(await viewer.read(id)).toBeNull()
+      expect(await viewer.service.findAll()).toEqual([])
+    })
+
+    it('asks once for three questions at the same moment', async () => {
+      const ask = vi.spyOn(viewer.store, 'check')
+      await Promise.all([check(), check(), check()])
+      expect(ask).toHaveBeenCalledTimes(1)
+    })
+
+    it('never puts an older version over a newer one of another tab', async () => {
+      const newer = (await viewer.followed.find(id))!
+      const entities = (await viewer.read(id))!
+      const replace = (version: number, name: string) =>
+        viewer.followed.replace({ ...newer, version }, {
+          ...entities,
+          trip: { ...entities.trip, name },
+        } as never)
+      await replace(5, 'Version 5')
+      await expect(replace(4, 'Version 4')).rejects.toThrow()
+      await expect(replace(5, 'Again')).rejects.toThrow()
+      expect(await nameOf()).toBe('Version 5')
+    })
+  })
+
   describe('the lock', () => {
     // Work that the app does by itself, or that belongs to no trip.
     const FREE = ['routes', 'shares', 'followed_trips', 'exchange_rate_cache']
@@ -266,12 +357,10 @@ describe('OpenService', () => {
       const id = `shared-${(await deriveShareKeys(secret)).shareId}`
       const before = await viewer.read(id)
       const broken = { ...before!, items: [before!.items[0], before!.items[0]] }
+      const followed = (await viewer.followed.find(id))!
       await expect(
-        viewer.followed.replace(
-          (await viewer.followed.find(id))!,
-          broken as never,
-        ),
-      ).rejects.toThrow()
+        viewer.followed.replace({ ...followed, version: 2 }, broken as never),
+      ).rejects.toThrow('UNIQUE')
       expect(await viewer.read(id)).toEqual(before)
       expect(() => phone.sql.exec(`UPDATE trips SET name = 'x'`)).toThrow(
         'read-only',

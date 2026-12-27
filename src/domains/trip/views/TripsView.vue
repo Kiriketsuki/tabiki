@@ -7,6 +7,7 @@ import MapCanvas from '@/domains/map/components/MapCanvas.vue'
 import FieldJournalCard from '@/domains/trip/components/FieldJournalCard.vue'
 import TravelYearWaveform from '@/domains/trip/components/TravelYearWaveform.vue'
 import AmbientContour from '@/shared/ui/AmbientContour.vue'
+import { useFollowedChanges } from '@/domains/sharing/followed-changes'
 import { readShareConfig } from '@/domains/sharing/share-config'
 import { TripRepository } from '../repositories/TripRepository'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
@@ -48,7 +49,7 @@ function continentFromLatLng(lat: number | null, lng: number | null): string {
   return 'Unknown'
 }
 
-onMounted(async () => {
+async function readTrips(): Promise<void> {
   if (!db) {
     error.value = 'Database not available'
     loading.value = false
@@ -86,7 +87,10 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
-})
+}
+
+onMounted(readTrips)
+useFollowedChanges(() => void readTrips())
 
 const tripRows = computed(() => {
   return trips.value.map((trip) => {

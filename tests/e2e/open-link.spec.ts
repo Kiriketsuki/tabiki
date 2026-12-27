@@ -35,6 +35,8 @@ test.beforeAll(async ({}, testInfo) => {
 
 class Firestore {
   readonly documents = new Map<string, unknown>()
+  /** While it is set, the server gives no other answer. */
+  fault: 'no signal' | 404 | 429 | null = null
   /** Each address that a page asked for outside the app. */
   readonly asked: string[] = []
 
@@ -43,6 +45,7 @@ class Firestore {
       const url = new URL(route.request().url())
       if (url.origin === SITE) return serveSite(route, site)
       this.asked.push(url.href)
+      if (this.fault === 'no signal') return route.abort()
       const answer = (json: unknown, status = 200) =>
         route.fulfill({ status, headers: CORS, json })
       if (url.hostname === 'firestore.googleapis.com') {
@@ -70,6 +73,9 @@ class Firestore {
       const { fields } = route.request().postDataJSON() as { fields: unknown }
       this.documents.set(id, fields)
       return answer({ fields })
+    }
+    if (this.fault) {
+      return answer({ error: { code: this.fault } }, Number(this.fault))
     }
     const fields = this.documents.get(id)
     return fields ? answer({ fields }) : answer({ error: { code: 404 } }, 404)
@@ -222,4 +228,89 @@ test('an iPhone gets the steps for the home screen after the trip is open', asyn
   await phone.getByLabel('Link to the trip').fill(link)
   await phone.getByRole('button', { name: 'Open trip' }).click()
   await expect(phone.getByText('Shared with you')).toBeVisible()
+})
+
+test('the group gets a change, keeps the trip with no signal and loses it after a stop', async ({
+  browser,
+}) => {
+  const firestore = new Firestore()
+  const planner = await browser.newPage()
+  await firestore.connect(planner)
+  const link = await publish(planner)
+  const context = await browser.newContext()
+  const viewer = await context.newPage()
+  await firestore.connect(viewer)
+  await viewer.goto(link)
+  await viewer.getByRole('button', { name: 'Open trip' }).click()
+  const title = viewer.getByRole('heading', { level: 1 })
+  await expect(title).toHaveText('Portugal Sample')
+  await viewer.getByRole('button', { name: 'Expand all' }).click()
+
+  const checkNow = () =>
+    viewer.getByRole('button', { name: 'Check now' }).click()
+
+  await test.step('a change arrives by itself, and the open day stays open', async () => {
+    await planner.getByRole('link', { name: 'Back to the trip' }).click()
+    await planner.getByRole('button', { name: /tap to edit/ }).click()
+    await planner.getByLabel('Name').fill('Portugal in May')
+    await planner.locator('button[type=submit]').click()
+    await planner.getByRole('link', { name: /Not published yet/ }).click()
+    await planner.getByRole('button', { name: 'Publish changes' }).click()
+    await expect(planner.getByText('The trip has no changes')).toBeVisible()
+
+    await viewer.evaluate(() => window.dispatchEvent(new Event('online')))
+    await expect(title).toHaveText('Portugal in May')
+    await expect(
+      viewer.getByRole('button', { name: 'Collapse all' }),
+    ).toBeVisible()
+    await expect(viewer.getByText(/Published .* Checked/)).toBeVisible()
+  })
+
+  await test.step('a missing share and a busy server keep the copy', async () => {
+    for (const [fault, text] of [
+      [404, 'This trip is not online.'],
+      [429, 'The server cannot answer now.'],
+      ['no signal', 'No signal.'],
+    ] as const) {
+      firestore.fault = fault
+      await checkNow()
+      await expect(viewer.getByText(text)).toBeVisible()
+      await expect(title).toHaveText('Portugal in May')
+    }
+  })
+
+  await test.step('the trip opens with no signal', async () => {
+    await viewer.reload()
+    await expect(title).toHaveText('Portugal in May', { timeout: 30_000 })
+    await expect(viewer.getByText('Arrive in Lisbon').first()).toBeVisible()
+    firestore.fault = null
+  })
+
+  await test.step('the phone refuses an older version', async () => {
+    const [[id, newest]] = firestore.documents
+    firestore.documents.set(id, {
+      ...(newest as object),
+      v: { integerValue: '1' },
+    })
+    await checkNow()
+    await expect(viewer.getByText('You have the latest version.')).toBeVisible()
+    await expect(title).toHaveText('Portugal in May')
+    firestore.documents.set(id, newest)
+  })
+
+  await test.step('a stop deletes the copy', async () => {
+    await planner.getByRole('button', { name: 'Stop sharing…' }).click()
+    await planner.getByRole('button', { name: 'Stop the link now' }).click()
+    await expect(planner.getByText('You stopped this link.')).toBeVisible()
+    await checkNow()
+    const stopped = viewer.getByRole('heading', {
+      name: 'The planner stopped this link',
+    })
+    await expect(stopped).toBeVisible()
+    await viewer.getByRole('link', { name: 'See all trips' }).click()
+    await expect(viewer.getByText('No trips yet.')).toBeVisible()
+    await viewer.goto(link)
+    await viewer.getByRole('button', { name: 'Open trip' }).click()
+    await expect(stopped).toBeVisible()
+  })
 })
