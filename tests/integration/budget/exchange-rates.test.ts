@@ -2,6 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createBudgetStore } from '@/domains/budget/stores/budget-store'
 import type { BudgetSummary } from '@/domains/budget/models/persisted'
+import { LAST_TABLE_KEY } from '@/domains/budget/services/last-rate-table'
+import { BackupRepository } from '@/domains/trip-data/repositories/BackupRepository'
 import {
   openAppDatabase,
   readSampleFiles,
@@ -18,6 +20,7 @@ import {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const service = vi.fn<typeof fetch>()
+const storage = new Map<string, string>()
 
 const answer = (table: Record<string, number>) =>
   ({ ok: true, json: () => Promise.resolve(rateRows(table)) }) as Response
@@ -44,13 +47,37 @@ describe('The budget in Singapore dollars with bookings in euros and yen', () =>
     await store.updateRates(TRIP)
     return { before, after: store.summary.value! }
   }
-  const makeRatesOlder = (days: number) =>
-    app.db.execute('UPDATE exchange_rate_cache SET fetched_at = ?', [
-      new Date(Date.now() - days * DAY_MS).toISOString(),
+  const daysAgo = (days: number): string =>
+    new Date(Date.now() - days * DAY_MS).toISOString()
+  const makeRatesOlder = async (days: number) => {
+    await app.db.execute('UPDATE exchange_rate_cache SET fetched_at = ?', [
+      daysAgo(days),
+    ])
+    storage.set(LAST_TABLE_KEY, daysAgo(days))
+  }
+  /** Writes what a restore writes. The time of the last table is no part of it. */
+  const restoreRate = (
+    base: string,
+    target: string,
+    rate: number,
+    fetchedAt: string,
+  ) =>
+    new BackupRepository(app.db).restore([], new Set(), [
+      {
+        base_currency: base,
+        target_currency: target,
+        rate,
+        fetched_at: fetchedAt,
+      },
     ])
 
   beforeEach(async () => {
     app = await openAppDatabase()
+    storage.clear()
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+    })
     vi.stubGlobal('fetch', service)
     service.mockReset().mockResolvedValue(answer(TABLE))
   })
@@ -219,5 +246,57 @@ describe('The budget in Singapore dollars with bookings in euros and yen', () =>
     expect(after.skippedBookings).toMatchObject([
       { name: 'Made-up Ryokan', amount: 50_000, currency: 'EUX' },
     ])
+  })
+
+  describe('after a restore of a backup', () => {
+    it('ignores an old direct pair', async () => {
+      await importTrip((name, text) =>
+        addYenAndBudget(name, text)
+          .replace('home_currency: SGD\n  total', 'home_currency: JPY\n  total')
+          .replaceAll(/cost_currency: \w+/g, 'cost_currency: SGD')
+          .replaceAll(/cost_amount: \d+/g, 'cost_amount: 20'),
+      )
+      await restoreRate('SGD', 'JPY', 100, daysAgo(20))
+      const { before, after } = await openBudget()
+
+      // Four bookings of SGD 20 are SGD 80, and SGD 1.40 are JPY 175.
+      expect(booked(before)).toBe(0)
+      expect(booked(after)).toBeCloseTo(10_000, 6)
+      expect(after.hasStaleRates).toBe(false)
+    })
+
+    it('gets a full table when the backup brought one new rate', async () => {
+      await importTrip()
+      await restoreRate('EUR', 'JPY', 175, new Date().toISOString())
+      const { before, after } = await openBudget()
+
+      expect(before.skippedBookings).toHaveLength(4)
+      expect(service).toHaveBeenCalledOnce()
+      expect(booked(after)).toBeCloseTo(1716, 6)
+      expect(after.skippedBookings).toEqual([])
+    })
+
+    it('gets a full table when a person wiped the database before', async () => {
+      await importTrip()
+      await openBudget()
+      await app.db.execute('DELETE FROM exchange_rate_cache')
+      await restoreRate('EUR', 'JPY', 175, new Date().toISOString())
+      const { after } = await openBudget()
+
+      expect(service).toHaveBeenCalledTimes(2)
+      expect(booked(after)).toBeCloseTo(1716, 6)
+    })
+  })
+
+  it('does not ask at each opening for a code that does not exist', async () => {
+    await importTrip((name, text) =>
+      addYenAndBudget(name, text).replace(
+        'cost_currency: JPY',
+        'cost_currency: EUX',
+      ),
+    )
+    for (let opening = 0; opening < 3; opening += 1) await openBudget()
+
+    expect(service).toHaveBeenCalledOnce()
   })
 })

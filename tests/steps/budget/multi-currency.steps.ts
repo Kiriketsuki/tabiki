@@ -104,15 +104,12 @@ Given(
     const staleDate = new Date(
       Date.now() - days * 24 * 60 * 60 * 1000,
     ).toISOString()
-    await world.db.execute(
-      `UPDATE exchange_rate_cache SET fetched_at = ? WHERE base_currency = ? AND target_currency = ?`,
-      [staleDate, base, target],
-    )
-    // Update the inverse direction too
-    await world.db.execute(
-      `UPDATE exchange_rate_cache SET fetched_at = ? WHERE base_currency = ? AND target_currency = ?`,
-      [staleDate, target, base],
-    )
+    for (const currency of [base, target]) {
+      await world.db.execute(
+        `UPDATE exchange_rate_cache SET fetched_at = ? WHERE base_currency = ? AND target_currency = ?`,
+        [staleDate, 'EUR', currency],
+      )
+    }
   },
 )
 

@@ -1,5 +1,8 @@
 import type { ExchangeRateCacheRepository } from '@/domains/budget/repositories/ExchangeRateCacheRepository'
-import type { PersistedExchangeRateCache } from '@/domains/budget/models/persisted'
+import {
+  readLastTableTime,
+  saveLastTableTime,
+} from '@/domains/budget/services/last-rate-table'
 import { browserFetch } from '@/shared/browser-fetch'
 import { toCurrencyCode } from '@/shared/currency-options'
 import { logger } from '@/shared/logger'
@@ -62,19 +65,26 @@ export class CurrencyService {
     return Date.now() - new Date(fetchedAt).getTime() > STALE_THRESHOLD_MS
   }
 
+  /**
+   * Uses the euro table only. A backup can hold a pair with another base, but
+   * two sources for one rate would need a rule about which one is right.
+   */
   async getRate(from: string, to: string): Promise<CachedRate | null> {
     const base = toCurrencyCode(from)
     const target = toCurrencyCode(to)
-    const saved =
-      (await this.rateRepo.findByPair(base, target)) ??
-      (await this.#throughPivot(base, target))
-    if (!saved || !isUsable(saved.rate)) return null
+    const legs = await Promise.all(
+      [base, target].map((currency) => this.#pivotRate(currency)),
+    )
+    const [fromLeg, toLeg] = legs
+    if (!fromLeg || !toLeg) return null
+    // The rate is as old as the older of its two parts.
+    const [fetchedAt] = legs.flatMap((leg) => leg?.fetched_at ?? []).sort()
     return {
       base,
       target,
-      rate: saved.rate,
-      fetchedAt: saved.fetched_at,
-      stale: this.isStale(saved.fetched_at),
+      rate: toLeg.rate / fromLeg.rate,
+      fetchedAt,
+      stale: this.isStale(fetchedAt),
     }
   }
 
@@ -97,15 +107,19 @@ export class CurrencyService {
     }
   }
 
-  /** The service has new rates each day. */
+  /**
+   * The service has new rates each day. A single new rate says nothing about the
+   * table, because it can come from a backup. So the app keeps the time of the
+   * last full table, and checks that the saved rates still hold that table.
+   */
   async needsRefresh(): Promise<boolean> {
-    const table = await this.rateRepo.findAllForBase(PIVOT)
-    const newest = Math.max(
-      ...table.map((row) => new Date(row.fetched_at).getTime()),
-    )
-    const age = Date.now() - newest
+    const lastTable = readLastTableTime()
+    if (!lastTable) return true
+    const age = Date.now() - new Date(lastTable).getTime()
     // A phone with a wrong clock can save a time in the future.
-    return !(age >= 0 && age < DAY_MS)
+    if (!(age >= 0 && age < DAY_MS)) return true
+    const saved = await this.rateRepo.findAllForBase(PIVOT)
+    return !saved.some((row) => row.fetched_at === lastTable)
   }
 
   /**
@@ -150,26 +164,15 @@ export class CurrencyService {
         fetched_at: fetchedAt,
       })),
     )
+    saveLastTableTime(fetchedAt)
     return true
-  }
-
-  async #throughPivot(
-    from: string,
-    to: string,
-  ): Promise<Pick<PersistedExchangeRateCache, 'rate' | 'fetched_at'> | null> {
-    const legs = await Promise.all(
-      [from, to].map((currency) => this.#pivotRate(currency)),
-    )
-    const [fromLeg, toLeg] = legs
-    if (!fromLeg || !toLeg) return null
-    const times = legs.flatMap((leg) => leg?.fetched_at ?? []).sort()
-    return { rate: toLeg.rate / fromLeg.rate, fetched_at: times[0] }
   }
 
   async #pivotRate(
     currency: string,
   ): Promise<{ rate: number; fetched_at?: string } | null> {
     if (currency === PIVOT) return { rate: 1 }
-    return this.rateRepo.findByPair(PIVOT, currency)
+    const saved = await this.rateRepo.findByPair(PIVOT, currency)
+    return saved && isUsable(saved.rate) ? saved : null
   }
 }

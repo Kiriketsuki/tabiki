@@ -53,7 +53,7 @@ export class ExchangeRateCacheRepository extends BaseRepository<PersistedExchang
     target: string,
   ): Promise<PersistedExchangeRateCache | null> {
     const rows = await this.db.execute(
-      `SELECT * FROM ${this.tableName} WHERE base_currency = ? AND target_currency = ? LIMIT 1`,
+      `SELECT * FROM ${this.tableName} WHERE base_currency = ? AND target_currency = ?`,
       [base, target],
     )
     if (rows.length === 0) return null

@@ -1,5 +1,6 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import { CurrencyService } from '../services/CurrencyService'
+import { saveLastTableTime } from '../services/last-rate-table'
 import type { ExchangeRateCacheRepository } from '../repositories/ExchangeRateCacheRepository'
 import type { PersistedExchangeRateCache } from '../models/persisted'
 
@@ -55,24 +56,6 @@ describe('CurrencyService', () => {
       expect(vi.mocked(repo.findByPair)).not.toHaveBeenCalled()
     })
 
-    it('converts correctly with a fresh rate', async () => {
-      const repo = makeRepo(makeRate('SGD', 'USD', 0.74, freshDate()))
-      const svc = new CurrencyService(repo)
-      const result = await svc.convert(100, 'SGD', 'USD')
-      expect(result.value).toBeCloseTo(74)
-      expect(result.stale).toBe(false)
-      expect(result.missing).toBe(false)
-    })
-
-    it('converts with stale: true when rate is >7 days old', async () => {
-      const repo = makeRepo(makeRate('SGD', 'USD', 0.74, staleDate()))
-      const svc = new CurrencyService(repo)
-      const result = await svc.convert(200, 'SGD', 'USD')
-      expect(result.value).toBeCloseTo(148)
-      expect(result.stale).toBe(true)
-      expect(result.missing).toBe(false)
-    })
-
     it('returns missing: true when no rate is found', async () => {
       const repo = makeRepo(null)
       const svc = new CurrencyService(repo)
@@ -121,6 +104,16 @@ describe('CurrencyService', () => {
       expect(result.missing).toBe(true)
     })
 
+    it.each([0, -1, Number.NaN])(
+      'has no rate when the saved one is %d',
+      async (broken) => {
+        const repo = makeRepo(makeRate('EUR', 'JPY', broken, freshDate()))
+        const service = new CurrencyService(repo)
+
+        expect((await service.convert(1, 'JPY', 'EUR')).missing).toBe(true)
+      },
+    )
+
     it('takes the age of the oldest rate that it uses', async () => {
       const old = staleDate()
       const result = await makeTable({ JPY: old }).convert(1, 'JPY', 'SGD')
@@ -132,28 +125,31 @@ describe('CurrencyService', () => {
 
   describe('needsRefresh()', () => {
     const HOUR = 60 * 60 * 1000
-    it.each<[string, number[], boolean]>([
-      ['no saved rates', [], true],
-      ['rates from one hour ago', [1], false],
-      ['rates from 25 hours ago', [25], true],
-      ['one old rate next to new ones', [1, 900], false],
-      ['a time in the future', [-48], true],
-    ])('with %s', async (_name, ages, expected) => {
+    const hoursAgo = (hours: number): string =>
+      new Date(Date.now() - hours * HOUR).toISOString()
+
+    afterEach(() => localStorage.clear())
+
+    it.each<[string, number | null, number[], boolean]>([
+      ['no table so far', null, [], true],
+      ['one new rate from a backup', null, [0], true],
+      ['a table from one hour ago', 1, [1, 1], false],
+      ['a table from 25 hours ago', 25, [25, 25], true],
+      ['a table and a newer rate from a backup', 1, [0, 1], false],
+      ['a table that a person wiped', 1, [0], true],
+      ['a time in the future', -48, [-48], true],
+    ])('with %s', async (_name, table, rates, expected) => {
+      vi.useFakeTimers({ now: new Date('2026-12-27T12:00:00Z') })
+      if (table !== null) saveLastTableTime(hoursAgo(table))
       const repo = makeRepo()
       repo.findAllForBase = vi
         .fn()
         .mockResolvedValue(
-          ages.map((age) =>
-            makeRate(
-              'EUR',
-              'SGD',
-              1.4,
-              new Date(Date.now() - age * HOUR).toISOString(),
-            ),
-          ),
+          rates.map((age) => makeRate('EUR', 'SGD', 1.4, hoursAgo(age))),
         )
 
       expect(await new CurrencyService(repo).needsRefresh()).toBe(expected)
+      vi.useRealTimers()
     })
   })
 
