@@ -307,7 +307,7 @@ const placeLabel = computed(() => props.item.location?.name ?? null)
   font-family: var(--font-body);
   font-size: var(--text-sm);
   padding: 6px 12px;
-  border: 1px solid var(--color-rule);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-stamp);
   background: var(--color-surface);
   color: var(--color-ink);
