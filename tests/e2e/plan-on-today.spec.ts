@@ -47,7 +47,8 @@ async function open(
   await expect(plan(page)).toBeVisible()
 }
 
-const plan = (page: Page) => page.getByRole('region', { name: 'Plan' })
+const plan = (page: Page) =>
+  page.getByRole('region', { name: 'Plan', exact: true })
 const chosenDay = (page: Page) =>
   page
     .getByRole('toolbar', { name: 'Show the stops of one day' })
