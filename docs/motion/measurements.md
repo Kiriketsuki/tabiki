@@ -1,6 +1,6 @@
 # Browser measurements
 
-Values are median [25th, 75th percentile]. A dash means the observed element had no detectable change. Raw JSON files retain individual trials.
+Values are median [25th, 75th percentile]. The word none means the observed element had no detectable change. Raw JSON files retain individual trials.
 
 ## Desktop
 
@@ -59,10 +59,10 @@ Values are median [25th, 75th percentile]. A dash means the observed element had
 | Plan tab           | reduced |             1/1 |                  5.7 |                  5.7 |                181.2 |                  0.0000 |
 | compass hover      | before  |           10/10 |    11.9 [11.8, 11.9] | 367.3 [367.3, 367.3] | 182.2 [182.2, 182.2] | 0.0002 [0.0002, 0.0003] |
 | compass hover      | after   |           10/10 |    11.7 [11.6, 11.7] | 238.9 [238.9, 239.0] | 182.5 [182.5, 182.6] | 0.0000 [0.0000, 0.0000] |
-| compass hover      | reduced |             0/1 |                    — |                    — |                113.8 |                  0.0000 |
-| press menu         | before  |            0/10 |                    — |                    — | 181.6 [181.6, 181.7] | 0.0000 [0.0000, 0.0000] |
+| compass hover      | reduced |             0/1 |                 none |                 none |                113.8 |                  0.0000 |
+| press menu         | before  |            0/10 |                 none |                 none | 181.6 [181.6, 181.7] | 0.0000 [0.0000, 0.0000] |
 | press menu         | after   |           10/10 |       1.7 [0.9, 2.5] |       1.7 [0.9, 2.5] | 181.8 [181.6, 182.1] | 0.0000 [0.0000, 0.0000] |
-| press menu         | reduced |             0/1 |                    — |                    — |                182.2 |                  0.0000 |
+| press menu         | reduced |             0/1 |                 none |                 none |                182.2 |                  0.0000 |
 | keyboard focus     | before  |           10/10 |       3.4 [3.1, 3.5] | 364.5 [364.3, 367.5] | 181.0 [181.0, 181.4] | 0.0000 [0.0000, 0.0000] |
 | keyboard focus     | after   |           10/10 |       4.3 [2.2, 5.2] | 237.7 [235.5, 238.6] | 182.0 [181.1, 182.1] | 0.0000 [0.0000, 0.0000] |
 | keyboard focus     | reduced |             1/1 |                  1.8 |                  1.8 |                181.7 |                  0.0000 |
@@ -130,10 +130,10 @@ Values are median [25th, 75th percentile]. A dash means the observed element had
 | Plan tab           | reduced |             1/1 |                  6.0 |                  6.0 |                181.2 |                  0.0000 |
 | compass hover      | before  |           10/10 |    11.6 [11.6, 11.7] | 367.1 [367.1, 367.2] | 182.5 [182.4, 182.5] | 0.0000 [0.0000, 0.0001] |
 | compass hover      | after   |           10/10 |    11.1 [11.1, 11.2] | 238.8 [238.7, 238.9] | 182.5 [182.5, 182.6] | 0.0000 [0.0000, 0.0000] |
-| compass hover      | reduced |             0/1 |                    — |                    — |                136.0 |                  0.0042 |
-| press menu         | before  |            0/10 |                    — |                    — | 181.2 [181.2, 181.3] | 0.0000 [0.0000, 0.0000] |
+| compass hover      | reduced |             0/1 |                 none |                 none |                136.0 |                  0.0042 |
+| press menu         | before  |            0/10 |                 none |                 none | 181.2 [181.2, 181.3] | 0.0000 [0.0000, 0.0000] |
 | press menu         | after   |           10/10 |       2.6 [1.9, 2.8] |       2.6 [1.9, 2.8] | 181.3 [181.2, 181.5] | 0.0000 [0.0000, 0.0000] |
-| press menu         | reduced |             0/1 |                    — |                    — |                181.5 |                  0.0000 |
+| press menu         | reduced |             0/1 |                 none |                 none |                181.5 |                  0.0000 |
 | keyboard focus     | before  |           10/10 |       3.4 [3.1, 3.7] | 364.6 [364.3, 364.9] | 181.0 [180.9, 181.2] | 0.0000 [0.0000, 0.0000] |
 | keyboard focus     | after   |           10/10 |       2.5 [2.1, 3.2] | 236.4 [235.7, 236.9] | 181.4 [181.1, 181.6] | 0.0000 [0.0000, 0.0000] |
 | keyboard focus     | reduced |             1/1 |                  2.5 |                  2.5 |                181.4 |                  0.0000 |

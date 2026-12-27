@@ -4,7 +4,7 @@ import json
 from statistics import median, quantiles
 
 directory = Path(__file__).parent
-lines = ["# Browser measurements", "", "Values are median [25th, 75th percentile]. A dash means the observed element had no detectable change. Raw JSON files retain individual trials.", ""]
+lines = ["# Browser measurements", "", "Values are median [25th, 75th percentile]. The word none means the observed element had no detectable change. Raw JSON files retain individual trials.", ""]
 for viewport in ("desktop", "phone"):
     lines.extend([f"## {viewport.title()}", "", "| Interaction | Variant | Observed / runs | First (ms) | Settled (ms) | Frames/s | Shift |", "| --- | --- | ---: | ---: | ---: | ---: | ---: |"])
     for suite in ("", "-detail", "-pointer"):
@@ -20,7 +20,7 @@ for viewport in ("desktop", "phone"):
                 for key in ("first", "settled", "fps", "shift"):
                     numbers = [row[key] for row in (observed if key in ("first", "settled") else selected)]
                     if not numbers:
-                        values.append("—")
+                        values.append("none")
                         continue
                     digits = 4 if key == "shift" else 1
                     result = f"{median(numbers):.{digits}f}"
