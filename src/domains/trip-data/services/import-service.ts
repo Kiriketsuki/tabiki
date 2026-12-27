@@ -1,3 +1,4 @@
+import { rethrowSaveError } from '@/shared/db/storage-full'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import {
   withAttachmentAccess,
@@ -121,7 +122,7 @@ export class ImportService {
     )
     await withAttachmentAccess(() =>
       this.db.executeBatch([...statements], requireUnchanged(existing)),
-    )
+    ).catch(rethrowSaveError)
     await cleanAttachments(this.db)
     return trip
   }

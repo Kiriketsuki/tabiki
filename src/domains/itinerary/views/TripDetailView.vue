@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { storageAdvice } from '@/shared/db/storage-full'
 import { prefersReducedMotion } from '@/shared/motion'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import {
@@ -147,7 +148,7 @@ async function runScaffoldRepair(message: string): Promise<void> {
       await refreshTripContext()
     }
   } catch (error) {
-    scaffoldError.value = message
+    scaffoldError.value = storageAdvice(error) ?? message
     logger.error('[trip-detail] day scaffold failed', error)
   }
 }
@@ -585,7 +586,7 @@ const reportAddDayError = (
   logLabel: string,
   err?: unknown,
 ): AddDayResult => {
-  addDayError.value = message
+  addDayError.value = storageAdvice(err) ?? message
   logger.error(logLabel, err ?? new Error(message))
   return 'error'
 }
@@ -719,6 +720,7 @@ const handlePinDropDestination = async (coords: {
           sort_order: 0,
         } satisfies PersistedDestination)
       } catch (error) {
+        storageAdvice(error)
         logger.error('[pin-drop] destination seed failed', error)
       }
     }
@@ -732,7 +734,8 @@ const handlePinDropDestination = async (coords: {
       scrollPlanToUnscheduled()
     }
   } catch (err) {
-    pinDropError.value = 'Could not save that place. Please try again.'
+    pinDropError.value =
+      storageAdvice(err) ?? 'Could not save that place. Please try again.'
     logger.error('[pin-drop] user pin create failed', err)
   } finally {
     savingPinDrop.value = false
@@ -760,7 +763,8 @@ const handleAssignUnscheduledPin = async (payload: {
     markFirstTripComplete()
     await refreshTripContext()
   } catch (error) {
-    assignPinError.value = 'Could not assign that place. Please try again.'
+    assignPinError.value =
+      storageAdvice(error) ?? 'Could not assign that place. Please try again.'
     logger.error('[unscheduled-pin] promotion failed', error)
   } finally {
     assigningPinId.value = null

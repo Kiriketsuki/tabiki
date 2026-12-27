@@ -338,7 +338,10 @@ describe('useImportStore — executeMerge', () => {
     await store.executeMerge(new Map(), adapter)
 
     expect(store.phase).toBe('error')
-    expect(store.error).toBe('SQLITE_FULL')
+    expect(store.error).toBe(
+      'This phone is full. Tabiki could not save your last change. Your earlier saves are safe. Free some space and try again.',
+    )
+    expect(store.mergePlan).not.toBeNull()
   })
 
   it('non-Error throw in executeMerge uses fallback message', async () => {

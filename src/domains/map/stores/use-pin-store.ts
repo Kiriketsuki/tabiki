@@ -1,3 +1,4 @@
+import { saveError } from '@/shared/db/storage-full'
 import { computed, hasInjectionContext, inject, ref } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import { defineStore } from 'pinia'
@@ -505,8 +506,7 @@ export function createPinStore(deps: PinStoreDependencies = {}): PinStoreApi {
         item: createdItem,
       }
     } catch (reason) {
-      error.value =
-        reason instanceof Error ? reason.message : 'Failed to promote POI'
+      error.value = saveError(reason, 'Failed to promote POI')
       throw reason
     } finally {
       promoting.value = false
