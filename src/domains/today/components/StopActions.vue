@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import type { StopCard } from '../today-screen'
 
 /** What the planner asks for. The page opens the sheet or saves the change. */
@@ -8,14 +9,17 @@ export type StopAction = 'later' | 'longer' | 'skip' | 'unskip' | 'details'
 const props = defineProps<{ stop: StopCard; busy: boolean }>()
 const emit = defineEmits<{ act: [action: StopAction] }>()
 
+const readOnly = useTripReadOnly()
+
 const lacksDetails = computed(
   () => !props.stop.start || !props.stop.place.saved,
 )
 </script>
 
 <template>
+  <template v-if="readOnly" />
   <button
-    v-if="stop.isSkipped"
+    v-else-if="stop.isSkipped"
     type="button"
     class="today-button"
     :disabled="busy"

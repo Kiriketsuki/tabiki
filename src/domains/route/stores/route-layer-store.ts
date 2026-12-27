@@ -1,4 +1,5 @@
 import { routeStop } from '@/domains/route/services/route-stop'
+import { isFollowedTripId } from '@/domains/sharing/models/followed-trip'
 import { saveError } from '@/shared/db/storage-full'
 import { computed, ref, watch } from 'vue'
 import type { WatchStopHandle } from 'vue'
@@ -399,6 +400,9 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
     const gapMap = new Map(gaps.value.map((gap) => [gap.id, gap]))
 
     let refreshContext = false
+    // Nobody can change a trip from a link, so its stops do not keep the places that
+    // the lookup finds. Only the route stays.
+    const savesPlaces = !isFollowedTripId(tripId)
     const errors: string[] = []
     const resolved = new Map<string, PersistedItem>()
 
@@ -409,9 +413,10 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
           (item) => resolved.get(item.id) ?? [],
         ),
       )
+      const signed = savesPlaces ? candidate : original
       const route = workingRoutes.get(candidate.id) ?? null
       if (
-        knownSignatures.get(candidate.id) === candidate.signature &&
+        knownSignatures.get(candidate.id) === signed.signature &&
         route &&
         !route.stale
       ) {
@@ -435,7 +440,7 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
           continue
         }
 
-        const hasLocations = result.updated_items.length > 0
+        const hasLocations = savesPlaces && result.updated_items.length > 0
         if (hasLocations) {
           await routeRepository.saveComputed(
             candidate.id,
@@ -443,9 +448,10 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
             [candidate.from_item, candidate.to_item],
             result.updated_items,
           )
-          for (const item of result.updated_items) resolved.set(item.id, item)
           refreshContext = true
         }
+        // The next route of this run uses the same places.
+        for (const item of result.updated_items) resolved.set(item.id, item)
         if (result.kind === 'route') {
           const saved = hasLocations
             ? result.route
@@ -459,7 +465,9 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
         }
         knownSignatures.set(
           candidate.id,
-          applyUpdatedItems(candidate, result.updated_items).signature,
+          savesPlaces
+            ? applyUpdatedItems(candidate, result.updated_items).signature
+            : original.signature,
         )
       } catch (reason) {
         errors.push(saveError(reason, 'Failed to recompute routes'))

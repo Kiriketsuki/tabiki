@@ -7,9 +7,9 @@ describe('router', () => {
     expect(router.getRoutes).toBeDefined()
   })
 
-  it('has eleven routes (10 views + catch-all redirect)', () => {
+  it('has twelve routes (11 views + catch-all redirect)', () => {
     const routes = router.getRoutes()
-    expect(routes.length).toBe(11)
+    expect(routes.length).toBe(12)
   })
 
   it('defines /trips/:slug as trip-detail', () => {
