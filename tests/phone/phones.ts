@@ -12,6 +12,7 @@ const FIREFOX = 'org.mozilla.firefox'
 /** The emulator sometimes never answers, and the run must still end. */
 const COMMAND_LIMIT = 20_000
 const PICTURE_TRIES = 3
+const WELCOME_LIMIT = 90_000
 const BIG_ANSWER = 64 * 1024 * 1024
 
 /** The folder for the pictures and the results. */
@@ -99,12 +100,15 @@ export class AndroidPhone implements Phone {
 
   /** A new Firefox shows its welcome cards on top of the first page. */
   async #leaveWelcome(): Promise<void> {
-    for (let card = 0; card < 6; card++) {
+    const end = Date.now() + WELCOME_LIMIT
+    for (let quiet = 0; quiet < 3; ) {
+      if (Date.now() > end) throw new Error('The welcome of Firefox stays.')
       await wait(1500)
-      if (!(await this.#tapOnScreen(/^(Continue|Cancel|Not now|Skip)$/i)))
-        return
+      const isCard = await this.#tapOnScreen(
+        /^(Continue|Cancel|Not now|Skip)$/i,
+      )
+      quiet = isCard ? 0 : quiet + 1
     }
-    throw new Error('The welcome cards of Firefox do not end.')
   }
 
   stop(): void {
