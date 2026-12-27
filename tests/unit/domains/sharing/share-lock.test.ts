@@ -2,7 +2,7 @@
 import { createDecipheriv, hkdfSync } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { strFromU8, unzipSync } from 'fflate'
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import {
   createLinkSecret,
@@ -154,6 +154,21 @@ describe('lock and unlock', () => {
   )
 })
 
+/** Locks any bytes as version 5, as a planner with a changed app could do. */
+async function seal(content: Uint8Array): Promise<Uint8Array> {
+  const { contentKey } = await deriveShareKeys(SECRET)
+  const iv = new Uint8Array(12)
+  const additionalData = strToU8(`tabiki-share/1/${SHARE_ID}/5`)
+  const text = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv, additionalData: new Uint8Array(additionalData) },
+    contentKey,
+    new Uint8Array(content),
+  )
+  return new Uint8Array(
+    await new Blob([new Uint8Array([1]), iv, text]).arrayBuffer(),
+  )
+}
+
 describe('unlock refuses', () => {
   const setup = async () => {
     const keys = await deriveShareKeys(SECRET)
@@ -193,6 +208,59 @@ describe('unlock refuses', () => {
       const changed = flip(locked, place)
       expect(await reasonOf(unlockShare(changed, keys, 5))).toBe('damaged')
     }
+  })
+
+  it('a copy that grows too large or has too many files', async () => {
+    const keys = await deriveShareKeys(SECRET)
+    const large = 'a'.repeat(11_000_000)
+    const one = await lockShare(new Map([['a', large]]), keys, 5)
+    expect((await unlockShare(one, keys, 5)).get('a')).toHaveLength(11_000_000)
+    const two = [
+      ['a', large],
+      ['b', large],
+    ] as const
+    const many = Array.from({ length: 1_001 }, (_, n) => [`${n}`, ''] as const)
+    for (const files of [two, many]) {
+      const locked = await lockShare(new Map(files), keys, 5)
+      expect(locked.length).toBeLessThan(900_000)
+      expect(await reasonOf(unlockShare(locked, keys, 5))).toBe('damaged')
+    }
+  })
+
+  it('stored files that hide their size', async () => {
+    const keys = await deriveShareKeys(SECRET)
+    const zip = zipSync({ a: [strToU8('b'.repeat(800_000)), { level: 0 }] })
+    // The list at the end names the file. Many names can point to one stored part.
+    const view = new DataView(zip.buffer, zip.byteOffset)
+    const end = zip.length - 22
+    const list = view.getUint32(end + 16, true)
+    const entry = zip.slice(list, end)
+    new DataView(entry.buffer).setUint32(24, 0, true)
+    const many = Array.from({ length: 100 }, (_, n) => {
+      const named = new Uint8Array([
+        ...entry.slice(0, 46),
+        ...strToU8(String(n).padStart(3, '0')),
+        ...entry.slice(47),
+      ])
+      new DataView(named.buffer).setUint16(28, 3, true)
+      return named
+    })
+    const tail = zip.slice(end)
+    const tailView = new DataView(tail.buffer)
+    tailView.setUint16(8, many.length, true)
+    tailView.setUint16(10, many.length, true)
+    const parts = [zip.slice(0, list), ...many, tail]
+    const crafted = new Uint8Array(await new Blob(parts).arrayBuffer())
+    expect(Object.keys(unzipSync(crafted))).toHaveLength(100)
+    expect(await reasonOf(unlockShare(await seal(crafted), keys, 5))).toBe(
+      'damaged',
+    )
+  })
+
+  it('locked bytes that hold no zip', async () => {
+    const keys = await deriveShareKeys(SECRET)
+    const locked = await seal(strToU8('This is no zip file.'))
+    expect(await reasonOf(unlockShare(locked, keys, 5))).toBe('damaged')
   })
 
   it('bytes that are missing or extra', async () => {

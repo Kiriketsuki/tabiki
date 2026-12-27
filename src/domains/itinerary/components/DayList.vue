@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed } from 'vue'
+import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import DayCardCollapsed from './DayCardCollapsed.vue'
 import DayCardExpanded from './DayCardExpanded.vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
@@ -31,6 +32,8 @@ const emit = defineEmits<{
   'select-item': [item: PersistedItem]
 }>()
 
+const readOnly = useTripReadOnly()
+
 const sortedDays = computed(() =>
   props.days.slice().sort((a, b) => a.day_number - b.day_number),
 )
@@ -53,6 +56,7 @@ function isHighlightedDay(dayNumber: number): boolean {
     <!-- Header with expand/collapse toggle -->
     <div class="mb-3 flex items-center justify-end">
       <button
+        v-if="!readOnly"
         type="button"
         class="mr-auto rounded-md border border-dashed border-edge bg-surface px-3 py-1.5 text-sm font-medium text-accent-primary transition-colors hover:border-accent-primary hover:bg-surface"
         data-testid="add-day"

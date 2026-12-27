@@ -44,3 +44,35 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+  test-firefox:
+    name: Playwright in Firefox
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Firefox
+        run: npx playwright install firefox --with-deps
+
+      - name: Run Playwright tests
+        run: xvfb-run -a npm run test:e2e:firefox
+        env:
+          CI: true
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-firefox
+          path: playwright-report/
+          retention-days: 7

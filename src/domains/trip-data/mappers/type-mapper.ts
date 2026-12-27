@@ -20,7 +20,8 @@ const mapExportService = new MapExportService()
 export function extractTags(trip: Trip): string[] {
   const tags = (trip as Record<string, unknown>)['tags']
   if (Array.isArray(tags) && tags.every((t) => typeof t === 'string')) {
-    return tags
+    // The database takes each tag of a trip once.
+    return [...new Set(tags)]
   }
   return []
 }

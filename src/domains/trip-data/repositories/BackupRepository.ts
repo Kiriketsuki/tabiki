@@ -1,3 +1,4 @@
+import { isFollowedTripId } from '@/domains/sharing/models/followed-trip'
 import type { ISqliteAdapter, SqliteReader } from '@/shared/db/SqliteAdapter'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { RouteRepository } from '@/domains/route/repositories/RouteRepository'
@@ -45,6 +46,8 @@ export class BackupRepository {
     const result: TripBackup[] = []
     for (const { id, name } of await this.trips.findAll()) {
       if (only && !only.has(id)) continue
+      // The trip belongs to another person, and the link brings it back.
+      if (isFollowedTripId(id)) continue
       try {
         result.push(await this.readTrip(id))
       } catch (error) {
