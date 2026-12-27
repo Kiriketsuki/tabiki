@@ -34,8 +34,8 @@ export async function stubNetwork(page: Page): Promise<void> {
   )
 }
 
-/** Uploads the sample trip and stops after the click on "Import". */
-export async function uploadSample(
+/** Uploads the sample trip and stops on the preview. */
+export async function previewSample(
   page: Page,
   change: ChangeFile = (_name, text) => text,
 ): Promise<void> {
@@ -45,6 +45,14 @@ export async function uploadSample(
     mimeType: 'application/zip',
     buffer: zipSample(change),
   })
+}
+
+/** Uploads the sample trip and stops after the click on "Import". */
+export async function uploadSample(
+  page: Page,
+  change?: ChangeFile,
+): Promise<void> {
+  await previewSample(page, change)
   await page.getByRole('button', { name: 'Import', exact: true }).click()
 }
 
