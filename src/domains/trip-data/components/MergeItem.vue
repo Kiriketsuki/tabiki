@@ -134,7 +134,7 @@ function typeBg(type: string): string {
       @click.stop="emit('toggle')"
     >
       <span
-        class="block size-4 rounded-full bg-white shadow-sm transition-transform duration-(--motion-panel)"
+        class="block size-4 rounded-full bg-card shadow-sm transition-transform duration-(--motion-panel)"
         :style="{
           transform: props.kept ? 'translateX(18px)' : 'translateX(2px)',
         }"

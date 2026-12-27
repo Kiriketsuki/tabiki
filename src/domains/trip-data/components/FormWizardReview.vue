@@ -328,7 +328,7 @@ function formatDate(dateStr: string): string {
 
 .day-badge {
   background: var(--color-accent-primary);
-  color: white;
+  color: var(--color-on-accent);
   font-family: var(--font-body);
   font-size: var(--text-xs);
   font-weight: 600;
@@ -485,7 +485,7 @@ function formatDate(dateStr: string): string {
 
 .import-btn {
   background: var(--color-accent-primary);
-  color: white;
+  color: var(--color-on-accent);
   border: none;
   border-radius: var(--radius-stamp);
   padding: var(--space-3) var(--space-8);
