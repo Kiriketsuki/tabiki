@@ -60,13 +60,11 @@ async function expectPortugal(page: Page): Promise<void> {
   expect(camera.zoom).toBeGreaterThan(4)
 }
 
-/** The day filter is above the trip sheet, so stops above it are above both. */
+/** The margin of the map is above the trip sheet, so stops above it are above both. */
 async function expectStopsInView(page: Page): Promise<void> {
   const map = await page.locator('[data-map-canvas]').boundingBox()
-  const filter = await page
-    .getByRole('toolbar', { name: 'Show the stops of one day' })
-    .boundingBox()
-  if (!map || !filter) throw new Error('The map or the day filter has no size')
+  const margin = await page.locator('.map-margin').boundingBox()
+  if (!map || !margin) throw new Error('The map or its margin has no size')
   const markers = page.getByTestId('destination-marker')
   await expect(markers).toHaveCount(2)
   for (const marker of await markers.all()) {
@@ -75,7 +73,7 @@ async function expectStopsInView(page: Page): Promise<void> {
     expect(box.x).toBeGreaterThanOrEqual(map.x)
     expect(box.x + box.width).toBeLessThanOrEqual(map.x + map.width)
     expect(box.y).toBeGreaterThanOrEqual(map.y)
-    expect(box.y + box.height).toBeLessThanOrEqual(filter.y)
+    expect(box.y + box.height).toBeLessThanOrEqual(margin.y)
   }
 }
 
@@ -197,12 +195,103 @@ for (const { name, viewport } of SCREENS) {
   })
 }
 
+/** A made-up style that asks for real tile addresses. */
+async function recordTiles(page: Page): Promise<string[]> {
+  const root = 'https://tiles.openfreemap.org/'
+  const headers = { 'Access-Control-Allow-Origin': '*' }
+  const asked: string[] = []
+  await page.route(`${root}**`, (route) => {
+    const url = route.request().url()
+    if (url.endsWith('.pbf')) {
+      asked.push(url.slice(root.length + 'streets/'.length, -'.pbf'.length))
+      return route.fulfill({ status: 204, headers })
+    }
+    return route.fulfill({
+      headers,
+      json: {
+        version: 8,
+        sources: {
+          streets: {
+            type: 'vector',
+            tiles: [`${root}streets/{z}/{x}/{y}.pbf`],
+          },
+        },
+        layers: [
+          {
+            id: 'roads',
+            type: 'line',
+            source: 'streets',
+            'source-layer': 'transportation',
+          },
+        ],
+      },
+    })
+  })
+  return asked
+}
+
+/** The west and the east edge of a tile, in degrees. */
+function edgesOf(tile: string): [number, number] {
+  const [zoom = 0, x = 0] = tile.split('/').map(Number)
+  const width = 360 / 2 ** zoom
+  return [x * width - 180, (x + 1) * width - 180]
+}
+
+test.describe('Issue 281: the first view of a trip', () => {
+  test.use({ viewport: { width: 390, height: 664 } })
+
+  for (const from of ['its stops', 'the position that the person chose']) {
+    test(`starts at ${from}, and loads no tile of another continent`, async ({
+      page,
+    }) => {
+      await importSample(page)
+      await restingCamera(page)
+      if (from !== 'its stops') {
+        await dragMap(page)
+        await expect.poll(() => savedPosition(page)).not.toBeNull()
+      }
+      const before = await restingCamera(page)
+
+      // A flight of three seconds would show its start.
+      await page.addInitScript(() => {
+        document.addEventListener('DOMContentLoaded', () => {
+          document.documentElement.style.setProperty(
+            '--motion-camera-travel',
+            '3s',
+          )
+        })
+      })
+      const asked = await recordTiles(page)
+      await page.reload()
+      await page.getByTestId('destination-marker').first().waitFor()
+      const after = await restingCamera(page)
+      expect(after.lng).toBeCloseTo(before.lng, 1)
+      expect(after.lat).toBeCloseTo(before.lat, 1)
+      expect(after.zoom).toBeCloseTo(before.zoom, 1)
+      await expect.poll(() => asked.length).toBeGreaterThan(0)
+
+      const far = asked.filter((tile) => {
+        const [west, east] = edgesOf(tile)
+        return east < PORTUGAL.west - 15 || west > PORTUGAL.east + 15
+      })
+      expect(far).toEqual([])
+    })
+  }
+})
+
 test('the compass and the zoom buttons save a position', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1400 })
   await importSample(page)
   await restingCamera(page)
 
-  await page.getByTitle('Turn the map to north').click()
+  // The arrow shows only on a turned map. The turn saves a position too.
+  const north = page.getByTitle('Turn the map to north')
+  await expect(north).toBeHidden()
+  await page.locator('.maplibregl-canvas').focus()
+  await page.keyboard.press('Shift+ArrowRight')
+  await restingCamera(page)
+  await page.evaluate((key) => localStorage.removeItem(key), VIEWPORT_KEY)
+  await north.click()
   await expect.poll(() => savedPosition(page)).not.toBeNull()
 
   await page.evaluate((key) => localStorage.removeItem(key), VIEWPORT_KEY)
@@ -212,6 +301,8 @@ test('the compass and the zoom buttons save a position', async ({ page }) => {
 })
 
 test('the trips page still shows all trips', async ({ seededPage }) => {
+  // On a phone, no pin is in view (issue 233). The new trips page changes this.
+  await seededPage.setViewportSize({ width: 1280, height: 720 })
   await seededPage.goto('/')
   await restingCamera(seededPage)
   for (const name of ['Japan 2026', 'London 2025', 'California 2027']) {

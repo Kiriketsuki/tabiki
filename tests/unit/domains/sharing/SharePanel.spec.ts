@@ -1,5 +1,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PlanSnapshotRepository } from '@/domains/today/repositories/PlanSnapshotRepository'
+import { TestPlanService } from '@/domains/today/services/TestPlanService'
 import SharePanel from '@/domains/sharing/components/SharePanel.vue'
 import { plannerSessions } from '@/domains/sharing/services/planner-session'
 import { createSharing, keepSending } from '@/domains/sharing/sharing'
@@ -282,13 +284,31 @@ describe('SharePanel', () => {
     expect([...server.owners.values()]).toEqual(['ben'])
   })
 
+  it('says when an account cannot stop the link', async () => {
+    plannerSessions.save(SESSION)
+    const screen = await openScreen(server)
+    await screen.tap('Publish the trip')
+    server.accept = () => false
+    await screen.tap('Stop sharing…')
+    await screen.tap('Stop the link now')
+    expect(screen.wrapper.text()).toContain('The group can still open the trip')
+    expect(screen.wrapper.text()).toContain(
+      'This account cannot stop the link.',
+    )
+    expect(screen.wrapper.text()).not.toContain('cannot publish')
+  })
+
   it('frees the trip after the server refused another person', async () => {
     plannerSessions.save(SESSION)
     const accept = server.accept.bind(server)
     server.accept = (id, share, who) => who === 'ben' && accept(id, share, who)
     const screen = await openScreen(server)
     await screen.tap('Publish the trip')
-    expect(screen.wrapper.text()).toContain('Sign in again.')
+    // A second sign-in with the same account would never help.
+    expect(screen.wrapper.text()).toContain(
+      'This account cannot publish trips. Sign in with the account of a planner.',
+    )
+    expect(screen.wrapper.text()).not.toContain('Sign in again')
 
     const ben = { ...SESSION, plannerId: 'ben', email: 'ben@x.com' }
     plannerSessions.save(ben)
@@ -307,6 +327,26 @@ describe('SharePanel', () => {
     expect(screen.wrapper.text()).not.toContain('could not drop')
     await screen.tap('Publish the trip')
     expect(screen.wrapper.text()).toContain('no changes since then')
+  })
+
+  it('says why it sends nothing during a test day', async () => {
+    plannerSessions.save(SESSION)
+    const phone = await sampleDevice()
+    const testDay = new TestPlanService(new PlanSnapshotRepository(phone.db))
+    await testDay.start(TRIP, 'Portugal', '2027-05-10')
+    phone.sql.exec("UPDATE items SET time_start = '23:11'")
+    const screen = await openScreen(server, phone)
+    await screen.tap('Publish the trip')
+    expect(screen.wrapper.text()).toContain(
+      'A test day changed the plan of this trip, so Tabiki sent nothing.',
+    )
+    expect(screen.wrapper.text()).toContain('Only you can see this trip.')
+    expect(server.writes).toHaveLength(0)
+
+    await testDay.putBack(TRIP)
+    await screen.tap('Publish the trip')
+    expect(screen.wrapper.text()).toContain('no changes since then')
+    expect(screen.wrapper.text()).not.toContain('A test day')
   })
 
   it('stops the link after a question', async () => {
@@ -330,6 +370,32 @@ describe('SharePanel', () => {
     }
   })
 
+  it('makes a new link after a stop, and the old one stays closed', async () => {
+    plannerSessions.save(SESSION)
+    const phone = await sampleDevice()
+    const screen = await openScreen(server, phone)
+    await screen.tap('Publish the trip')
+    const old = screen.link()
+    expect(screen.button('Make a new link')).toBeUndefined()
+    await screen.tap('Stop sharing…')
+    await screen.tap('Stop the link now')
+
+    const other = await openScreen(server, phone)
+    await screen.tap('Make a new link')
+    expect(screen.wrapper.text()).toContain('Only you can see this trip.')
+    expect(screen.button('Make a new link')).toBeUndefined()
+    expect(server.writes).toHaveLength(2)
+    await screen.tap('Publish the trip')
+    const next = screen.link()
+    expect(next).not.toBe(old)
+    // The second window learns about the new link by itself.
+    await vi.waitFor(() => expect(other.link()).toBe(next))
+    expect([...server.shares.values()].map(({ state }) => state)).toEqual([
+      'stopped',
+      'live',
+    ])
+  })
+
   it('never says that a link is stopped before the server confirms it', async () => {
     plannerSessions.save(SESSION)
     const screen = await openScreen(server)
@@ -341,6 +407,7 @@ describe('SharePanel', () => {
       'Not stopped yet. The group can still open the trip.',
     )
     expect(screen.wrapper.text()).not.toContain('You stopped this link.')
+    expect(screen.button('Make a new link')).toBeUndefined()
 
     screen.store.online = true
     await screen.sharing.publisher.resumeAll()

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import DayInkStrip from './DayInkStrip.vue'
-import { dayWords } from '../utils/date-words'
+import { dayWords } from '@/shared/date-words'
 import type { PersistedItem } from '../models/persisted'
 
 export interface PlanDay {

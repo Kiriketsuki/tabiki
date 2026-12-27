@@ -10,7 +10,7 @@ Feature: Hand-drawn curve surfaces render on trip screens
   Scenario: The trip detail shows the days as a plain index
     When the user visits "/trips/japan-2026"
     Then each day has one row with its number, date and stops
-    And a "CompassRosette" SVG is overlaid on the map
+    And the map stands in a frame with its scale and credits below
 
   Scenario: The trips screen has one title and a framed map
     When the user visits "/"

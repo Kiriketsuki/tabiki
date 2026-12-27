@@ -4,7 +4,7 @@ import { PaperRow } from '@/shared/ui/paper'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import { stopsInOrder } from '../utils/stop-order'
-import { dayWords } from '../utils/date-words'
+import { dayWords } from '@/shared/date-words'
 
 const props = defineProps<{
   day: PersistedDay

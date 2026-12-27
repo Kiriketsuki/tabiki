@@ -19,7 +19,9 @@ export function homeScreenSteps({
   if (phone === 'android' && /Firefox\//.test(userAgent)) {
     return [
       'Open the menu of Firefox and tap "More".',
-      'Tap "Add app to Home screen".',
+      'Tap "Add app to Home screen", and confirm the next window.',
+      'Look for the Tabiki icon. It can be on another page of the home screen.',
+      'Your phone can ask about notifications from Firefox. Tabiki sends none.',
     ]
   }
   if (phone === 'iphone' && !OTHER_BROWSERS_ON_IPHONE.test(userAgent)) {

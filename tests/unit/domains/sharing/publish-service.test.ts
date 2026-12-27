@@ -1,8 +1,11 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it } from 'vitest'
+import { PlanSnapshotRepository } from '@/domains/today/repositories/PlanSnapshotRepository'
+import { TestPlanService } from '@/domains/today/services/TestPlanService'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { ShareRepository } from '@/domains/sharing/repositories/ShareRepository'
 import {
+  NOTHING_EXTRA,
   PublishService,
   SHARE_INFO_FILE,
   type SessionStorage,
@@ -52,7 +55,15 @@ async function newPhone(server: ShareServer) {
       (await trips.findWithEverything(TRIP))!,
       (await shares.find(TRIP))!,
     )
-  return { shares, store, sessions, service, rename, hasChanges }
+  const testDay = new TestPlanService(new PlanSnapshotRepository(db))
+  const setTime = (time: string) =>
+    sql
+      .prepare("UPDATE items SET time_start = ? WHERE id = 'arrive-lisbon'")
+      .run(time)
+  return {
+    ...{ shares, store, sessions, service, rename, hasChanges },
+    ...{ testDay, setTime },
+  }
 }
 
 type Phone = Awaited<ReturnType<typeof newPhone>>
@@ -275,6 +286,75 @@ describe('PublishService', () => {
     })
   })
 
+  describe('during a test day', () => {
+    const startTest = () => phone.testDay.start(TRIP, 'Portugal', '2027-05-10')
+    const published = { kind: 'published' }
+    const plan = async () => [...(await read()).values()].join()
+
+    it('sends nothing when the test changed the plan', async () => {
+      await startTest()
+      phone.setTime('23:11')
+      expect(await phone.service.publish(TRIP)).toEqual({ kind: 'test-day' })
+      await phone.service.resumeAll()
+      expect(server.writes).toHaveLength(0)
+    })
+
+    it('takes a waiting publish back at a tap during the test', async () => {
+      phone.store.online = false
+      await phone.service.publish(TRIP)
+      await startTest()
+      phone.setTime('23:11')
+      expect(await phone.service.publish(TRIP)).toEqual({ kind: 'test-day' })
+      phone.store.online = true
+      await phone.service.resumeAll()
+      expect(server.writes).toHaveLength(0)
+      expect((await phone.shares.find(TRIP))!.queued).toBeNull()
+    })
+
+    it('publishes the real plan again after the test', async () => {
+      phone.setTime('05:55')
+      await startTest()
+      phone.setTime('23:11')
+      await phone.service.publish(TRIP)
+      await phone.testDay.putBack(TRIP)
+      expect(await phone.service.publish(TRIP)).toEqual(published)
+      expect(await plan()).toContain('05:55')
+      expect(await plan()).not.toContain('23:11')
+    })
+
+    it('publishes the changes that the planner keeps', async () => {
+      await startTest()
+      phone.setTime('23:11')
+      await phone.testDay.keepChanges(TRIP)
+      expect(await phone.service.publish(TRIP)).toEqual(published)
+      expect(await plan()).toContain('23:11')
+    })
+
+    it('publishes when the test changed nothing', async () => {
+      await startTest()
+      expect(await phone.service.publish(TRIP)).toEqual(published)
+    })
+
+    it('sends a publish from before the test with the real plan', async () => {
+      phone.setTime('05:55')
+      phone.store.online = false
+      await phone.service.publish(TRIP)
+      await startTest()
+      phone.setTime('23:11')
+      phone.store.online = true
+      await phone.service.resumeAll()
+      expect(await plan()).toContain('05:55')
+      expect(await plan()).not.toContain('23:11')
+    })
+
+    it('still stops the link', async () => {
+      await phone.service.publish(TRIP)
+      await startTest()
+      phone.setTime('23:11')
+      expect(await phone.service.stop(TRIP)).toEqual({ kind: 'stopped' })
+    })
+  })
+
   describe('stop', () => {
     const stateOnServer = () => [...server.shares.values()][0]
 
@@ -342,6 +422,58 @@ describe('PublishService', () => {
       expect(stateOnServer()).toEqual({ version: 3, state: 'stopped' })
     })
 
+    it('makes room for a new link, and the old one stays closed', async () => {
+      await phone.service.saveSwitches(TRIP, { ...NOTHING_EXTRA, costs: true })
+      await phone.service.stop(TRIP)
+      const before = (await phone.shares.find(TRIP))!
+      await phone.service.newLink(TRIP)
+      const after = (await phone.shares.find(TRIP))!
+      expect(after.linkSecret).not.toBe(before.linkSecret)
+      expect(after.ticket).toBe(before.ticket + 1)
+      expect(after).toMatchObject({
+        version: 0,
+        stop: null,
+        sent: [],
+        checkedLines: [],
+        switches: { ...NOTHING_EXTRA, costs: true },
+      })
+      // The new link waits for a tap.
+      await phone.service.resumeAll()
+      expect(server.shares.size).toBe(1)
+
+      expect(await phone.service.publish(TRIP)).toEqual({ kind: 'published' })
+      expect([...server.shares.values()].map(({ state }) => state)).toEqual([
+        'stopped',
+        'live',
+      ])
+    })
+
+    it('makes no new link before the server confirms the stop', async () => {
+      const { linkSecret } = (await phone.shares.find(TRIP))!
+      await phone.service.newLink(TRIP)
+      expect(await phone.shares.find(TRIP)).toMatchObject({
+        linkSecret,
+        version: 1,
+      })
+      phone.store.online = false
+      await phone.service.stop(TRIP)
+      await phone.service.newLink(TRIP)
+      expect(await phone.shares.find(TRIP)).toMatchObject({
+        linkSecret,
+        stop: 'waiting',
+      })
+    })
+
+    it('keeps the new link when a second window asks for one too', async () => {
+      await phone.service.stop(TRIP)
+      await phone.service.newLink(TRIP)
+      const { linkSecret } = (await phone.shares.find(TRIP))!
+      await phone.service.newLink(TRIP)
+      await phone.service.publish(TRIP)
+      await phone.service.newLink(TRIP)
+      expect((await phone.shares.find(TRIP))!.linkSecret).toBe(linkSecret)
+    })
+
     it('waits for a new sign-in when the server refuses the planner', async () => {
       phone.store.faults = [null, 'sign-in-needed']
       expect(await phone.service.stop(TRIP)).toEqual({
@@ -363,10 +495,10 @@ describe('PublishService', () => {
     expect(await phone.service.publish(TRIP)).toEqual({ kind: 'stopped' })
   })
 
-  it('asks for a new sign-in when the server refuses the planner', async () => {
+  it('asks for another account when the server refuses this one', async () => {
     phone.store.faults = ['refused']
     expect(await phone.service.publish(TRIP)).toEqual({
-      kind: 'sign-in-needed',
+      kind: 'not-a-planner',
     })
     expect(phone.sessions.current).toBeNull()
     phone.sessions.current = SESSION
