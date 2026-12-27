@@ -8,6 +8,7 @@ import type { AddContext, NewStopMoment } from '../add-stop-plan'
 import type { PreparedChange } from '../quick-change-plan'
 import type { TodayTrip } from '../timeline'
 import NewTimes from './NewTimes.vue'
+import SheetProblem from './SheetProblem.vue'
 import TodaySheet from './TodaySheet.vue'
 
 const props = defineProps<{
@@ -115,13 +116,10 @@ function save(): void {
         <FieldIcon name="add" />
       </button>
 
-      <NewTimes
-        :rows="preview.rows"
-        :problem="preview.problem"
-        :error="error"
-      />
+      <NewTimes :rows="preview.rows" />
 
       <div class="today-actions">
+        <SheetProblem :texts="[preview.problem?.text, error]" />
         <button
           v-if="preview.solution"
           type="button"

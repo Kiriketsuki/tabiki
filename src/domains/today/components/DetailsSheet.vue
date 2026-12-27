@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperField } from '@/shared/ui/paper'
 import { detailsChange } from '../quick-change-plan'
 import type { PreparedChange } from '../quick-change-plan'
 import type { TodayTrip } from '../timeline'
 import type { StopCard } from '../today-screen'
+import SheetProblem from './SheetProblem.vue'
 import TodaySheet from './TodaySheet.vue'
 
 const props = defineProps<{
@@ -45,11 +45,8 @@ const change = computed(() =>
         autocomplete="off"
         maxlength="200"
       />
-      <p v-if="error" class="today-problem" role="alert">
-        <FieldIcon name="warning" />
-        <span>{{ error }}</span>
-      </p>
       <div class="today-actions">
+        <SheetProblem :texts="[error]" />
         <button
           type="submit"
           class="today-button today-button--main"

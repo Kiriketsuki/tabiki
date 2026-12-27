@@ -583,9 +583,9 @@
 
 .today-problem {
   display: grid;
+  flex: 1 0 100%;
   grid-template-columns: auto 1fr;
   gap: var(--paper-gap);
-  padding-block-start: var(--paper-margin);
   color: var(--paper-pen);
 }
 
