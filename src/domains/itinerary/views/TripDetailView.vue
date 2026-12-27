@@ -35,6 +35,7 @@ import { useTripViewportStore } from '@/domains/itinerary/stores/trip-viewport-s
 import { useRouteLayerStore } from '@/domains/route/stores/route-layer-store'
 import { usePinDropStore } from '@/domains/map/stores/use-pin-drop-store'
 import { usePinStore } from '@/domains/map/stores/use-pin-store'
+import type { MapCorner } from '@/domains/map/stores/use-map-core'
 import TripMapSurface from '@/domains/map/components/TripMapSurface.vue'
 import UnscheduledChip from '../components/UnscheduledChip.vue'
 import SheetPlanTab from '../components/SheetPlanTab.vue'
@@ -269,13 +270,16 @@ onUnmounted(() => rootResizeObserver?.disconnect())
 // ------- map cards -------
 
 const bannerRef = ref<HTMLElement | null>(null)
-const bannerBottomPx = ref(0)
+const bannerCorner = ref<MapCorner | null>(null)
 
 // A long trip name wraps, so the banner has no fixed height.
 watch(bannerRef, (banner, _previous, onCleanup) => {
   if (!banner) return
   const measure = () => {
-    bannerBottomPx.value = banner.offsetTop + banner.offsetHeight
+    bannerCorner.value = {
+      rightPx: banner.offsetLeft + banner.offsetWidth,
+      bottomPx: banner.offsetTop + banner.offsetHeight,
+    }
   }
   measure()
   if (typeof ResizeObserver === 'undefined') return
@@ -815,7 +819,7 @@ const handleEditSubmit = async (payload: {
       :destinations="context.destinations"
       :trip-end-date="context.trip.end_date"
       :sheet-height-px="sheetHeightPx"
-      :top-inset-px="bannerBottomPx"
+      :covered-corner="bannerCorner"
       :guided-drop-enabled="guidedDropEnabled"
       :show-first-run-overlay="showFirstRunOverlay"
       :pin-drop-active="pinDrop.active"

@@ -20,7 +20,10 @@ import type {
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { useRouteLayerStore } from '@/domains/route/stores/route-layer-store'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
-import { useMapCoreStore } from '@/domains/map/stores/use-map-core'
+import {
+  useMapCoreStore,
+  type MapCorner,
+} from '@/domains/map/stores/use-map-core'
 import { useTileManagerStore } from '@/domains/map/stores/use-tile-manager'
 import { useHeatmapLayer } from '@/domains/map/composables/use-heatmap-layer'
 import { useMarkerLayer } from '@/domains/map/composables/use-marker-layer'
@@ -62,8 +65,8 @@ const props = withDefaults(
     emptyTitle?: string
     emptyCopy?: string
     sheetHeightPx?: number
-    /** Height of the trip banner that covers the top of the map. */
-    topInsetPx?: number
+    /** The part that the trip banner covers, from the top left. */
+    coveredCorner?: MapCorner | null
     pinDropActive?: boolean
     guidedDropEnabled?: boolean
     showFirstRunOverlay?: boolean
@@ -77,7 +80,7 @@ const props = withDefaults(
     emptyCopy:
       'Open a trip with destination coordinates to frame the map automatically.',
     sheetHeightPx: 0,
-    topInsetPx: 0,
+    coveredCorner: null,
     pinDropActive: false,
     guidedDropEnabled: false,
     showFirstRunOverlay: false,
@@ -373,7 +376,9 @@ function freeRows(pointX: number): { top: number; bottom: number } | null {
 
   const isBesideCard = pointX < area.offsetLeft - PIN_CLEARANCE_PX
   const end = isBesideCard ? area.offsetHeight : card.offsetTop
-  const top = props.topInsetPx + PIN_CLEARANCE_PX
+  const corner = props.coveredCorner
+  const isUnderBanner = corner && pointX < corner.rightPx + PIN_CLEARANCE_PX
+  const top = (isUnderBanner ? corner.bottomPx : 0) + PIN_CLEARANCE_PX
   return {
     top,
     bottom: Math.max(top, area.offsetTop + end - PIN_CLEARANCE_PX),
@@ -903,7 +908,7 @@ usePoiLayer({
       :trip-key="tripKey"
       :fit-coordinates="fitCoordinates"
       :bottom-inset-px="bottomInsetPx"
-      :top-inset-px="topInsetPx"
+      :covered-corner="coveredCorner"
       aria-label="Trip planning map"
       @ready="handleMapReady"
     />

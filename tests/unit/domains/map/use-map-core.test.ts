@@ -26,7 +26,7 @@ const STOPS: [number, number][] = [
 function fakeMap(height: number) {
   const state = {
     easing: false,
-    padding: { top: 0, bottom: 0 },
+    padding: 0,
     bearing: 0,
     center: { lng: -8.9, lat: 39.9 },
   }
@@ -40,15 +40,15 @@ function fakeMap(height: number) {
     state,
     stop,
     getContainer: () => ({ clientHeight: height }),
-    getPadding: () => state.padding,
+    getPadding: () => ({ bottom: state.padding }),
     getCenter: () => state.center,
     getZoom: () => 6,
     getBearing: () => state.bearing,
     getPitch: () => 0,
     isEasing: () => state.easing,
-    setPadding: vi.fn((padding: { top: number; bottom: number }) => {
+    setPadding: vi.fn(({ bottom }: { bottom: number }) => {
       stop()
-      state.padding = padding
+      state.padding = bottom
       store.handleMoveEnd({ type: 'moveend' })
     }),
     fitBounds: vi.fn((_bounds: unknown, _options: { padding: number }) => {
@@ -142,9 +142,9 @@ describe('useMapCoreStore', () => {
   it('starts the fit again when the sheet changes during the flight', () => {
     const { map, store } = fakeMap(600)
     store.fitToCoordinates(STOPS)
-    store.setInsets({ top: 0, bottom: 330 })
+    store.setBottomInset(330)
 
-    expect(map.setPadding).toHaveBeenCalledWith({ top: 0, bottom: 330 })
+    expect(map.setPadding).toHaveBeenCalledWith({ bottom: 330 })
     expect(map.fitBounds).toHaveBeenCalledTimes(2)
     expect(map.state.easing).toBe(true)
   })
@@ -153,7 +153,7 @@ describe('useMapCoreStore', () => {
     const { map, store } = fakeMap(600)
     store.fitToCoordinates(STOPS)
     map.stop()
-    store.setInsets({ top: 0, bottom: 330 })
+    store.setBottomInset(330)
 
     expect(map.fitBounds).toHaveBeenCalledOnce()
     expect(store.hasSavedViewport()).toBe(false)
@@ -161,12 +161,30 @@ describe('useMapCoreStore', () => {
 
   it('leaves room for the stops under a full sheet', () => {
     const { map, store } = fakeMap(600)
-    store.setInsets({ top: 104, bottom: 600 })
+    store.setBottomInset(600)
     store.fitToCoordinates(STOPS)
 
     const { padding } = map.fitBounds.mock.calls[0][1]
-    const { top, bottom } = map.state.padding
-    expect(top).toBeGreaterThan(0)
-    expect(top + bottom + 2 * padding).toBeLessThan(600)
+    expect(map.state.padding + 2 * padding).toBeLessThan(600)
+  })
+
+  it.each([
+    ['right of the trip banner', 7, 5, { left: 214, top: 56 }],
+    ['below the trip banner', 5, 7, { left: 56, top: 124 }],
+  ])('shows the stops %s when they are larger there', (...row) => {
+    const [, zoomBeside, zoomBelow, expected] = row
+    const { map, store } = fakeMap(600)
+    const cameraForBounds = vi.fn(
+      (_box: unknown, { padding }: { padding: { left: number } }) => ({
+        zoom: padding.left > 56 ? zoomBeside : zoomBelow,
+      }),
+    )
+    Object.assign(map, { cameraForBounds })
+    store.fitToCoordinates(STOPS, {
+      coveredCorner: { rightPx: 194, bottomPx: 104 },
+    })
+
+    const { padding } = map.fitBounds.mock.calls[0][1]
+    expect(padding).toMatchObject(expected)
   })
 })

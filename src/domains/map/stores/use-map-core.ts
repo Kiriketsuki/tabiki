@@ -1,7 +1,7 @@
 import { cameraDuration } from '@/shared/motion'
 import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
-import type { Map as MapLibreMap } from 'maplibre-gl'
+import type { Map as MapLibreMap, PaddingOptions } from 'maplibre-gl'
 import { isPersonMove } from '@/domains/map/utils/person-move'
 
 export interface MapViewportState {
@@ -12,13 +12,15 @@ export interface MapViewportState {
 }
 
 export interface FitMapOptions {
+  /** The part of the map that the trip banner covers, from the top left. */
+  readonly coveredCorner?: MapCorner | null
   readonly maxZoom?: number
   readonly padding?: number
 }
 
-export interface MapInsets {
-  readonly top: number
-  readonly bottom: number
+export interface MapCorner {
+  readonly rightPx: number
+  readonly bottomPx: number
 }
 
 const VIEWPORT_STORAGE_PREFIX = 'trkip:map:viewport:'
@@ -27,9 +29,10 @@ const DEFAULT_CENTER: [number, number] = [103.8198, 1.3521]
 const DEFAULT_ZOOM = 2.2
 const START_TOLERANCE = 0.01
 const EDGE_PADDING_PX = 56
+/** A pin stands on its point, so it needs its whole height above the point. */
+const PIN_HEIGHT_PX = 20
 // A full sheet hides the whole map, and MapLibre cannot fit stops into no space.
 const MAX_INSET_SHARE = 0.75
-const MIN_VISIBLE_SHARE = 0.1
 // MapLibre turns the map to north by itself below this angle. It does so after
 // the gesture ends, so the end of the gesture still holds the old angle.
 const BEARING_SNAP_DEG = 7
@@ -64,6 +67,31 @@ function isStartPosition({ center, zoom }: MapViewportState): boolean {
     Math.abs(center[1] - DEFAULT_CENTER[1]) < START_TOLERANCE &&
     Math.abs(zoom - DEFAULT_ZOOM) < START_TOLERANCE
   )
+}
+
+/**
+ * The trip banner covers one corner. The stops fit below it or to the right of
+ * it, and the area that shows them larger wins.
+ */
+function paddingBesideCorner(
+  map: MapLibreMap,
+  box: [[number, number], [number, number]],
+  corner: MapCorner,
+  edgePx: number,
+  visibleHeightPx: number,
+): PaddingOptions {
+  const edges = { top: edgePx, right: edgePx, bottom: edgePx, left: edgePx }
+  const top = corner.bottomPx + PIN_HEIGHT_PX
+  const below = {
+    ...edges,
+    top,
+    bottom: Math.min(edgePx, Math.max(0, visibleHeightPx - top) / 4),
+  }
+  const beside = { ...edges, left: corner.rightPx + PIN_HEIGHT_PX }
+  const zoomIn = (padding: PaddingOptions) =>
+    map.cameraForBounds(box, { padding })?.zoom ?? Number.NEGATIVE_INFINITY
+
+  return zoomIn(beside) > zoomIn(below) ? beside : below
 }
 
 function toStorageKey(tripKey: string): string {
@@ -200,25 +228,19 @@ export const useMapCoreStore = defineStore('map-core', () => {
   }
 
   /**
-   * Keeps the visual centre of the map between the trip banner and the trip
-   * sheet. MapLibre stops a flight when the padding changes, so a fit that runs
-   * starts again.
+   * Keeps the visual centre of the map above the trip sheet. MapLibre stops a
+   * flight when the padding changes, so a fit that runs starts again.
    */
-  function setInsets(insets: MapInsets): void {
+  function setBottomInset(insetPx: number): void {
     const instance = map.value
     if (!instance) return
 
-    const heightPx = instance.getContainer().clientHeight
-    const bottom = Math.min(insets.bottom, heightPx * MAX_INSET_SHARE)
-    const top = Math.min(
-      insets.top,
-      heightPx * (1 - MIN_VISIBLE_SHARE) - bottom,
-    )
-    const current = instance.getPadding()
-    if (current.bottom === bottom && current.top === top) return
+    const maxInsetPx = instance.getContainer().clientHeight * MAX_INSET_SHARE
+    const bottom = Math.min(insetPx, maxInsetPx)
+    if (instance.getPadding().bottom === bottom) return
 
     const stoppedFit = runningFit
-    instance.setPadding({ top, bottom })
+    instance.setPadding({ bottom })
     if (stoppedFit) {
       fitToCoordinates(stoppedFit.coordinates, stoppedFit.options)
     }
@@ -246,16 +268,23 @@ export const useMapCoreStore = defineStore('map-core', () => {
     if (validCoordinates.length === 0) return false
 
     // A small map keeps at least half of its visible height for the stops.
-    const { top = 0, bottom = 0 } = instance.getPadding()
-    const visibleHeightPx = instance.getContainer().clientHeight - top - bottom
+    const visibleHeightPx =
+      instance.getContainer().clientHeight - (instance.getPadding().bottom ?? 0)
     const padding =
       options.padding ?? Math.min(EDGE_PADDING_PX, visibleHeightPx / 4)
     const maxZoom = options.maxZoom ?? 12
 
+    const corner = options.coveredCorner
+
     if (validCoordinates.length === 1) {
+      const offset: [number, number] = [
+        0,
+        corner ? (corner.bottomPx + PIN_HEIGHT_PX) / 2 : 0,
+      ]
       instance.easeTo({
         center: validCoordinates[0],
         zoom: maxZoom,
+        offset,
         duration: cameraDuration('travel'),
       })
       runningFit = instance.isEasing() ? { coordinates, options } : null
@@ -278,17 +307,17 @@ export const useMapCoreStore = defineStore('map-core', () => {
       },
     )
 
-    instance.fitBounds(
-      [
-        [bounds.minLng, bounds.minLat],
-        [bounds.maxLng, bounds.maxLat],
-      ],
-      {
-        padding,
-        maxZoom,
-        duration: cameraDuration('travel'),
-      },
-    )
+    const box: [[number, number], [number, number]] = [
+      [bounds.minLng, bounds.minLat],
+      [bounds.maxLng, bounds.maxLat],
+    ]
+    instance.fitBounds(box, {
+      padding: corner
+        ? paddingBesideCorner(instance, box, corner, padding, visibleHeightPx)
+        : padding,
+      maxZoom,
+      duration: cameraDuration('travel'),
+    })
     // The flight stops the one before it, which fires moveend before this line.
     runningFit = instance.isEasing() ? { coordinates, options } : null
 
@@ -317,7 +346,7 @@ export const useMapCoreStore = defineStore('map-core', () => {
     saveViewport,
     captureViewport,
     handleMoveEnd,
-    setInsets,
+    setBottomInset,
     restoreViewport,
     fitToCoordinates,
     startConnectivity,
