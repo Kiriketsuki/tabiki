@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PaperField, PaperSheet } from '@/shared/ui/paper'
+import { PaperField } from '@/shared/ui/paper'
 import type { HotelDetails } from '@/domains/booking/models/booking-types'
 
 const props = defineProps<{
@@ -22,36 +22,42 @@ function update<K extends keyof HotelDetails>(
 </script>
 
 <template>
-  <PaperSheet>
+  <div class="booking-stack">
     <PaperField
       label="Name of the hotel"
       :model-value="modelValue.property_name"
       @update:model-value="update('property_name', String($event))"
     />
-    <PaperField
-      label="Check-in time"
-      type="time"
-      :model-value="String(modelValue.check_in_time ?? '')"
-      @update:model-value="update('check_in_time', String($event) || undefined)"
-    />
-    <PaperField
-      label="Check-out time"
-      type="time"
-      :model-value="String(modelValue.check_out_time ?? '')"
-      @update:model-value="
-        update('check_out_time', String($event) || undefined)
-      "
-    />
-    <PaperField
-      label="Room type"
-      :model-value="String(modelValue.room_type ?? '')"
-      @update:model-value="update('room_type', String($event) || undefined)"
-    />
-    <PaperField
-      label="Phone"
-      :model-value="String(modelValue.phone ?? '')"
-      @update:model-value="update('phone', String($event) || undefined)"
-    />
+    <div class="booking-pair">
+      <PaperField
+        label="Check-in time"
+        type="time"
+        :model-value="String(modelValue.check_in_time ?? '')"
+        @update:model-value="
+          update('check_in_time', String($event) || undefined)
+        "
+      />
+      <PaperField
+        label="Check-out time"
+        type="time"
+        :model-value="String(modelValue.check_out_time ?? '')"
+        @update:model-value="
+          update('check_out_time', String($event) || undefined)
+        "
+      />
+    </div>
+    <div class="booking-pair">
+      <PaperField
+        label="Room type"
+        :model-value="String(modelValue.room_type ?? '')"
+        @update:model-value="update('room_type', String($event) || undefined)"
+      />
+      <PaperField
+        label="Phone"
+        :model-value="String(modelValue.phone ?? '')"
+        @update:model-value="update('phone', String($event) || undefined)"
+      />
+    </div>
     <div class="paper-field">
       <label for="booking-address">Address</label>
       <textarea
@@ -66,5 +72,5 @@ function update<K extends keyof HotelDetails>(
         "
       />
     </div>
-  </PaperSheet>
+  </div>
 </template>

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { PaperSheet } from '@/shared/ui/paper'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed } from 'vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
@@ -38,7 +37,7 @@ function toggle(itemId: string): void {
 </script>
 
 <template>
-  <PaperSheet>
+  <div class="booking-stack">
     <div v-for="item in orderedItems" :key="item.id" class="link-row">
       <div>
         <p>{{ item.name }}</p>
@@ -58,7 +57,7 @@ function toggle(itemId: string): void {
         Added
       </label>
     </div>
-  </PaperSheet>
+  </div>
 </template>
 
 <style scoped>

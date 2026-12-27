@@ -145,41 +145,51 @@ function handleSubmit(): void {
 </script>
 
 <template>
-  <form class="booking-form" @submit.prevent="handleSubmit">
+  <form @submit.prevent="handleSubmit">
     <PaperSheet>
-      <div class="paper-field">
-        <label for="booking-kind">Kind of booking</label>
-        <select id="booking-kind" v-model="state.type">
-          <option v-for="type in BOOKING_TYPES" :key="type" :value="type">
-            {{ bookingTypeText(type) }}
-          </option>
-        </select>
-      </div>
-      <div class="paper-field">
-        <label for="booking-status">Status</label>
-        <select id="booking-status" v-model="state.status">
-          <option v-for="status in statusOptions" :key="status" :value="status">
-            {{ bookingStatusText(status) }}
-          </option>
-        </select>
+      <div class="booking-pair">
+        <div class="paper-field">
+          <label for="booking-kind">Kind of booking</label>
+          <select id="booking-kind" v-model="state.type">
+            <option v-for="type in BOOKING_TYPES" :key="type" :value="type">
+              {{ bookingTypeText(type) }}
+            </option>
+          </select>
+        </div>
+        <div class="paper-field">
+          <label for="booking-status">Status</label>
+          <select id="booking-status" v-model="state.status">
+            <option
+              v-for="status in statusOptions"
+              :key="status"
+              :value="status"
+            >
+              {{ bookingStatusText(status) }}
+            </option>
+          </select>
+        </div>
       </div>
       <PaperField
         v-model="state.name"
         label="Name"
-        hand
-        class="tabiki-hand"
         placeholder="for example Flight to Lisbon"
       />
       <PaperField v-model="state.provider" label="Company" />
       <PaperField v-model="state.confirmation_code" label="Booking code" />
-      <PaperField
-        v-model="state.date_start"
-        label="Start"
-        type="datetime-local"
-      />
-      <PaperField v-model="state.date_end" label="End" type="datetime-local" />
+      <div class="booking-pair booking-pair--wide">
+        <PaperField
+          v-model="state.date_start"
+          label="Start"
+          type="datetime-local"
+        />
+        <PaperField
+          v-model="state.date_end"
+          label="End"
+          type="datetime-local"
+        />
+      </div>
 
-      <div class="booking-form__price">
+      <div class="booking-pair">
         <PaperField
           label="Price"
           type="number"
@@ -194,48 +204,46 @@ function handleSubmit(): void {
           autocapitalize="characters"
         />
       </div>
-    </PaperSheet>
 
-    <section class="booking-form__part">
-      <h2>More about this booking</h2>
-      <FlightFields
-        v-if="state.type === 'flight'"
-        :model-value="state.details as FlightDetails"
-        @update:model-value="state.details = $event"
-      />
-      <HotelFields
-        v-else-if="state.type === 'hotel'"
-        :model-value="state.details as HotelDetails"
-        @update:model-value="state.details = $event"
-      />
-      <ActivityFields
-        v-else-if="state.type === 'activity'"
-        :model-value="state.details as ActivityDetails"
-        @update:model-value="state.details = $event"
-      />
-      <RestaurantFields
-        v-else-if="state.type === 'restaurant'"
-        :model-value="state.details as RestaurantDetails"
-        @update:model-value="state.details = $event"
-      />
-      <GenericFields
-        v-else
-        :model-value="state.details as GenericDetails"
-        @update:model-value="state.details = $event"
-      />
-    </section>
+      <section class="booking-form__part">
+        <h2>More about this booking</h2>
+        <FlightFields
+          v-if="state.type === 'flight'"
+          :model-value="state.details as FlightDetails"
+          @update:model-value="state.details = $event"
+        />
+        <HotelFields
+          v-else-if="state.type === 'hotel'"
+          :model-value="state.details as HotelDetails"
+          @update:model-value="state.details = $event"
+        />
+        <ActivityFields
+          v-else-if="state.type === 'activity'"
+          :model-value="state.details as ActivityDetails"
+          @update:model-value="state.details = $event"
+        />
+        <RestaurantFields
+          v-else-if="state.type === 'restaurant'"
+          :model-value="state.details as RestaurantDetails"
+          @update:model-value="state.details = $event"
+        />
+        <GenericFields
+          v-else
+          :model-value="state.details as GenericDetails"
+          @update:model-value="state.details = $event"
+        />
+      </section>
 
-    <section class="booking-form__part">
-      <h2>Stops with this booking</h2>
-      <BookingLinkPicker
-        v-model="state.linkedItemIds"
-        :items="items"
-        :days="days"
-      />
-    </section>
+      <section class="booking-form__part">
+        <h2>Stops with this booking</h2>
+        <BookingLinkPicker
+          v-model="state.linkedItemIds"
+          :items="items"
+          :days="days"
+        />
+      </section>
 
-    <PaperSheet fold>
-      <div class="paper-field booking-form__notes">
+      <div class="paper-field">
         <label for="booking-notes">Notes</label>
         <textarea
           id="booking-notes"
@@ -254,26 +262,42 @@ function handleSubmit(): void {
 </template>
 
 <style scoped>
-.booking-form {
+/* Two short fields share one row while each keeps room for its value. */
+:deep(.booking-pair) {
   display: grid;
-  gap: var(--paper-section);
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(calc(var(--paper-hit) * 3), 1fr)
+  );
+  align-items: end;
+  gap: var(--paper-gap);
 }
 
-.booking-form__price {
+:deep(.booking-pair--wide) {
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, calc(var(--paper-hit) * 5)), 1fr)
+  );
+}
+
+:deep(.booking-pair :is(input, select)) {
+  min-inline-size: 0;
+}
+
+:deep(.booking-stack) {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--paper-gap);
 }
 
 .booking-form__part {
   display: grid;
   gap: var(--paper-gap);
+  margin-block-start: var(--paper-gap);
   border-block-start: var(--paper-fold);
   padding-block-start: var(--paper-gap);
 }
 
 .booking-form__part > h2 {
-  padding-inline: var(--paper-margin);
   font: var(--paper-text);
   font-weight: 700;
 }

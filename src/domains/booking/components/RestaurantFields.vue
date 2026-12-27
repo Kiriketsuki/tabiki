@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PaperField, PaperSheet } from '@/shared/ui/paper'
+import { PaperField } from '@/shared/ui/paper'
 import type { RestaurantDetails } from '@/domains/booking/models/booking-types'
 
 const props = defineProps<{
@@ -22,7 +22,7 @@ function update<K extends keyof RestaurantDetails>(
 </script>
 
 <template>
-  <PaperSheet>
+  <div class="booking-stack">
     <PaperField
       label="Name of the restaurant"
       :model-value="modelValue.restaurant_name"
@@ -56,5 +56,5 @@ function update<K extends keyof RestaurantDetails>(
         "
       />
     </div>
-  </PaperSheet>
+  </div>
 </template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PaperButton, PaperField, PaperSheet } from '@/shared/ui/paper'
+import { PaperButton, PaperField } from '@/shared/ui/paper'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed } from 'vue'
 import type { GenericDetails } from '@/domains/booking/models/booking-types'
@@ -37,7 +37,7 @@ function removePair(key: string): void {
 </script>
 
 <template>
-  <PaperSheet>
+  <div class="booking-stack">
     <div v-for="[key, value] in entries" :key="key" class="own-line">
       <PaperField
         label="Title"
@@ -59,7 +59,7 @@ function removePair(key: string): void {
     <PaperButton @click="addPair">
       <FieldIcon name="add" /> Add your own line
     </PaperButton>
-  </PaperSheet>
+  </div>
 </template>
 
 <style scoped>

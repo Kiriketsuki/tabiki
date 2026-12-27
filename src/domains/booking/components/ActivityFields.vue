@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PaperField, PaperSheet } from '@/shared/ui/paper'
+import { PaperField } from '@/shared/ui/paper'
 import type { ActivityDetails } from '@/domains/booking/models/booking-types'
 
 const props = defineProps<{
@@ -22,25 +22,29 @@ function update<K extends keyof ActivityDetails>(
 </script>
 
 <template>
-  <PaperSheet>
+  <div class="booking-stack">
     <PaperField
       label="Place"
       :model-value="modelValue.venue"
       @update:model-value="update('venue', String($event))"
     />
-    <PaperField
-      label="Entry time"
-      :model-value="String(modelValue.time_slot ?? '')"
-      @update:model-value="update('time_slot', String($event) || undefined)"
-    />
-    <PaperField
-      label="Number of tickets"
-      type="number"
-      min="1"
-      inputmode="numeric"
-      :model-value="String(modelValue.ticket_count ?? '')"
-      @update:model-value="update('ticket_count', Number($event) || undefined)"
-    />
+    <div class="booking-pair">
+      <PaperField
+        label="Entry time"
+        :model-value="String(modelValue.time_slot ?? '')"
+        @update:model-value="update('time_slot', String($event) || undefined)"
+      />
+      <PaperField
+        label="Number of tickets"
+        type="number"
+        min="1"
+        inputmode="numeric"
+        :model-value="String(modelValue.ticket_count ?? '')"
+        @update:model-value="
+          update('ticket_count', Number($event) || undefined)
+        "
+      />
+    </div>
     <div class="paper-field">
       <label for="booking-special-instructions">Good to know</label>
       <textarea
@@ -55,5 +59,5 @@ function update<K extends keyof ActivityDetails>(
         "
       />
     </div>
-  </PaperSheet>
+  </div>
 </template>

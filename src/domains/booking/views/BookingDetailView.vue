@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PaperButton, PaperTitle } from '@/shared/ui/paper'
+import { PaperButton, PaperSheet, PaperTitle } from '@/shared/ui/paper'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -229,47 +229,49 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
   <div class="min-h-full">
     <div class="booking-page mx-auto max-w-5xl space-y-6">
       <div>
-        <nav class="booking-back">
-          <router-link
-            v-if="fromToday"
-            class="paper-button"
-            data-kind="quiet"
-            :to="{ name: 'today', params: { slug } }"
-          >
-            <FieldIcon name="back" /> Back to Today
-          </router-link>
-          <router-link
-            v-else
-            class="paper-button"
-            data-kind="quiet"
-            :to="{
-              name: 'trip-detail',
-              params: { slug },
-              query: { sheet: 'bookings' },
-            }"
-          >
-            <FieldIcon name="back" /> Back to bookings
-          </router-link>
-        </nav>
-
-        <PaperTitle
-          :title="
-            currentBooking?.name ??
-            stopToBook?.name ??
-            (readOnly ? 'Booking' : 'New booking')
-          "
-          detail="Booking"
-        >
-          <template #action>
-            <PaperButton
-              v-if="currentBooking && !editing && !readOnly"
-              kind="primary"
-              @click="editing = true"
+        <PaperSheet>
+          <nav class="booking-back">
+            <router-link
+              v-if="fromToday"
+              class="paper-button"
+              data-kind="quiet"
+              :to="{ name: 'today', params: { slug } }"
             >
-              <FieldIcon name="builder" /> Edit
-            </PaperButton>
-          </template>
-        </PaperTitle>
+              <FieldIcon name="back" /> Back to Today
+            </router-link>
+            <router-link
+              v-else
+              class="paper-button"
+              data-kind="quiet"
+              :to="{
+                name: 'trip-detail',
+                params: { slug },
+                query: { sheet: 'bookings' },
+              }"
+            >
+              <FieldIcon name="back" /> Back to bookings
+            </router-link>
+          </nav>
+
+          <PaperTitle
+            :title="
+              currentBooking?.name ??
+              stopToBook?.name ??
+              (readOnly ? 'Booking' : 'New booking')
+            "
+            detail="Booking"
+          >
+            <template #action>
+              <PaperButton
+                v-if="currentBooking && !editing && !readOnly"
+                kind="primary"
+                @click="editing = true"
+              >
+                <FieldIcon name="builder" /> Edit
+              </PaperButton>
+            </template>
+          </PaperTitle>
+        </PaperSheet>
       </div>
 
       <div
@@ -448,11 +450,8 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
   padding-block-end: var(--paper-section);
 }
 
-.booking-back {
-  padding-inline: var(--paper-margin);
-}
-
 .booking-back a {
+  justify-content: flex-start;
   padding-inline: 0;
 }
 </style>
