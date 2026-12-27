@@ -121,9 +121,7 @@ watch(
     </div>
 
     <Dialog :open="!!opened" class="relative z-50" @close="opened = undefined">
-      <div
-        class="fixed inset-0 flex items-center justify-center bg-black/70 p-4"
-      >
+      <div class="fixed inset-0 flex items-center justify-center bg-scrim p-4">
         <DialogPanel
           v-if="opened"
           class="w-full max-w-2xl rounded-xl bg-card p-4"
