@@ -15,7 +15,7 @@ interface ImportMeta {
 // vue-tsc provides real type information; this shim prevents TS2307 errors.
 declare module '*.vue' {
   import type { DefineComponent } from 'vue'
-  const component: DefineComponent
+  const component: DefineComponent<Record<string, unknown>>
   export default component
 }
 
