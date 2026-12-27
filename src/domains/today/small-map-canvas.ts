@@ -4,7 +4,7 @@ import { readTile } from '@/domains/map/services/saved-map'
 import { loadMapFont, MAP_FONT } from '@/domains/map/services/saved-style'
 import { mapColours, PIN_SPACE_IMAGE, smallMapStyle } from './small-map-style'
 import type { Rgb } from './small-map-style'
-import type { SmallMapPlan, TileSource } from './small-map-view'
+import type { SmallMapView, TileSource } from './small-map-view'
 import type { Point } from './time-zones'
 
 const ONLINE_TILES = 'https://tiles.openfreemap.org/planet'
@@ -18,7 +18,7 @@ const PIN_HEIGHT = 48
  */
 export async function drawSmallMap(
   container: HTMLElement,
-  { view, source }: SmallMapPlan,
+  { view, source }: { view: SmallMapView; source: TileSource },
   next: Point,
   signal: AbortSignal,
 ): Promise<void> {

@@ -32,12 +32,23 @@ const checkIn = (page: Page, trip?: MappedEntities) =>
 const box = (page: Page) => page.locator('.today-map__box')
 const drawn = (page: Page) => page.locator('.today-map__canvas--drawn')
 
-/** The app then believes that the phone has no signal. */
+/** The app then believes that the phone has no signal, until `signalReturns`. */
 async function noSignal(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'onLine', { get: () => false })
+    Object.defineProperty(navigator, 'onLine', {
+      configurable: true,
+      get: () => false,
+    })
   })
 }
+const signalReturns = (page: Page) =>
+  page.evaluate(() => {
+    Object.defineProperty(navigator, 'onLine', { get: () => true })
+    window.dispatchEvent(new Event('online'))
+  })
+
+const offer = (page: Page) =>
+  page.getByRole('button', { name: 'Save the map for use without a signal' })
 
 test('the text shows while the map code is still blocked, and nothing jumps', async ({
   page,
@@ -129,16 +140,83 @@ test('the saved map draws the picture without a signal', async ({ page }) => {
   expect(requests).toEqual([])
 })
 
-test('there is no box without a signal and without a saved map', async ({
+test('without a signal and without a saved map the box gives the reason', async ({
   page,
 }) => {
-  await serveTiles(page)
+  const requests = await serveTiles(page)
   await noSignal(page)
   await checkIn(page)
   await page.goto(TODAY)
-  await expect(page.getByText('EXAMPLE3', { exact: true })).toBeVisible()
-  await expect(box(page)).toHaveCount(0)
+  const reason = 'No signal. Save the map on the Plan page next time.'
+  await expect(box(page)).toContainText(reason)
+  await expect(page.locator('.today-map__pin')).toBeVisible()
+  expect((await box(page).boundingBox())?.height).toBe(130)
+  await expect(
+    page.getByRole('link', {
+      name: `Show Check in at Sample House Porto on the map of the trip. ${reason}`,
+    }),
+  ).toBeVisible()
+  await expect(offer(page)).toHaveCount(0)
+  expect(requests).toEqual([])
+
+  await signalReturns(page)
+  await expect(drawn(page)).toBeVisible({ timeout: 20_000 })
+  await expect(box(page)).not.toContainText('No signal')
+  await expect(offer(page)).toBeVisible()
 })
+
+test('a stop outside the saved map has its own reason', async ({ page }) => {
+  await serveTiles(page)
+  await noSignal(page)
+  await checkIn(page)
+  await page.goto('/settings')
+  await saveTiles(page, TRIP, [{ lat: 38.7101, lng: -9.1375 }])
+  await page.goto(TODAY)
+  await expect(box(page)).toContainText(
+    'No signal. This stop is outside your saved map.',
+  )
+})
+
+test('one tap opens the panel with the size, and the save ends the offer', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  const checks: string[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'HEAD') checks.push(request.url())
+  })
+  await serveTiles(page)
+  await checkIn(page)
+  await page.goto(TODAY)
+  const buttons = page.getByRole('link', { name: 'Open in Maps' })
+  const low = (await buttons.boundingBox())!.y
+  expect((await offer(page).boundingBox())!.y).toBeGreaterThan(low)
+
+  await offer(page).tap()
+  const panel = page.getByRole('dialog', { name: 'Map without a signal' })
+  await expect(panel).toContainText(/About \d+ MB/)
+  expect(checks).toEqual([])
+
+  await panel.getByRole('button', { name: 'Save map', exact: true }).tap()
+  await expect(panel).toContainText('Map saved', { timeout: 60_000 })
+  await panel.getByRole('button', { name: 'Close' }).tap()
+  await expect(offer(page)).toHaveCount(0)
+})
+
+for (const [name, date, count] of [
+  ['the day before the trip', '2027-05-09', 1],
+  ['two days before the trip', '2027-05-08', 0],
+  ['the last day', '2027-05-16', 1],
+  ['the day after the trip', '2027-05-17', 0],
+] as const) {
+  test(`the offer on ${name}: ${count}`, async ({ page }) => {
+    await serveTiles(page)
+    await prepare(page, date, '08:00')
+    await page.goto(TODAY)
+    await expect(page.locator('.today__day')).toBeVisible()
+    await expect(offer(page)).toHaveCount(count)
+  })
+}
 
 test('there is no box for a stop without a place', async ({ page }) => {
   await serveTiles(page)

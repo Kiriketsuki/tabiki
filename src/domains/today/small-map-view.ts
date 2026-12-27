@@ -28,7 +28,8 @@ export type TileSource =
 
 export interface SmallMapPlan {
   readonly view: SmallMapView
-  readonly source: TileSource
+  /** No signal and no saved area give `paper`: only the pins on the page. */
+  readonly source: TileSource | { readonly kind: 'paper' }
 }
 
 interface MaybePlace {
@@ -67,7 +68,7 @@ export function smallMapView(
   return both ?? { center: moved(next, ALONE, zoom), zoom, next: ALONE }
 }
 
-/** Decides whether the box shows, and where its picture comes from. */
+/** Decides where the picture of the box comes from. */
 export function planSmallMap(
   nextPlace: MaybePlace | undefined,
   currentPlace: MaybePlace | undefined,
@@ -85,7 +86,7 @@ export function planSmallMap(
   const alone = smallMapView(nextPlace, undefined, width)
   return saved && alone && covers(saved, alone, width)
     ? { view: alone, source: { kind: 'saved', map: saved } }
-    : undefined
+    : { view, source: { kind: 'paper' } }
 }
 
 /** The names of the map tiles that a view needs, such as `14/7775/6279`. */
