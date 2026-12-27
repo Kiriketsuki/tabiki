@@ -395,7 +395,7 @@ describe('TripDetailView', () => {
   })
 
   describe('tripRangeLabel', () => {
-    it('renders the arrow range when end_date differs from start_date', async () => {
+    it('renders the dates in words when end_date differs from start_date', async () => {
       mockContext.isLoaded = true
       mockContext.trip = {
         name: 'Japan 2026',
@@ -406,9 +406,9 @@ describe('TripDetailView', () => {
       const wrapper = mountView('japan-2026')
       await Promise.resolve()
 
-      expect(wrapper.text()).toContain('2026-06-01')
-      expect(wrapper.text()).toContain('→')
-      expect(wrapper.text()).toContain('2026-06-10')
+      expect(wrapper.get('.trip-detail__banner-range').text()).toBe(
+        '1 to 10 Jun 2026 · 10 days',
+      )
     })
 
     it('renders just the start date when start_date equals end_date (single-day trip)', async () => {
@@ -422,10 +422,9 @@ describe('TripDetailView', () => {
       const wrapper = mountView('day-trip')
       await Promise.resolve()
 
-      const text = wrapper.text()
-      expect(text).toContain('2026-06-01')
-      expect(text).not.toContain('→')
-      expect(text.match(/2026-06-01/g)?.length ?? 0).toBe(1)
+      expect(wrapper.get('.trip-detail__banner-range').text()).toBe(
+        '1 Jun 2026 · 1 day',
+      )
     })
 
     it('returns empty string when start_date is absent', async () => {
@@ -439,7 +438,7 @@ describe('TripDetailView', () => {
       const wrapper = mountView('no-dates')
       await Promise.resolve()
 
-      expect(wrapper.text()).not.toContain('→')
+      expect(wrapper.find('.trip-detail__banner-range').exists()).toBe(false)
     })
 
     it('renders just the start date when end_date is empty string', async () => {
@@ -453,9 +452,9 @@ describe('TripDetailView', () => {
       const wrapper = mountView('half-dates')
       await Promise.resolve()
 
-      const text = wrapper.text()
-      expect(text).toContain('2026-06-01')
-      expect(text).not.toContain('→')
+      expect(wrapper.get('.trip-detail__banner-range').text()).toBe(
+        '1 Jun 2026',
+      )
     })
   })
 

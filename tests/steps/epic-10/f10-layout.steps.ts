@@ -219,11 +219,17 @@ Then(
 )
 
 Then(
-  'a horizontal planning waveform SVG renders inside the sheet',
+  'each day has one row with its number, date and stops',
   async function (this: TrKipWorld) {
-    await expect(
-      this.page.locator('.trip-detail__sheet svg.plan-tab__waveform'),
-    ).toBeVisible()
+    const plan = this.page.locator('.trip-detail__sheet')
+    await expect(plan.locator('svg.plan-tab__waveform')).toHaveCount(0)
+    const rows = plan.locator('.day-list__entry')
+    await expect(rows.first()).toBeVisible()
+    for (const [index, row] of (await rows.all()).entries()) {
+      await expect(row).toContainText(`Day ${index + 1}`)
+      await expect(row).toContainText(/\d+ [A-Z][a-z]{2}/)
+      await expect(row).toContainText(/\d+ stops?/)
+    }
   },
 )
 
@@ -253,7 +259,22 @@ Then(
 )
 
 Then(
-  '{string} fills the viewport',
+  'the trip name and its dates stand above the map',
+  async function (this: TrKipWorld) {
+    const banner = this.page.locator('.trip-detail__banner')
+    await expect(banner.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(banner.locator('.trip-detail__banner-range')).toBeVisible()
+    const box = await banner.boundingBox()
+    const map = await this.page.locator('[data-trip-map-surface]').boundingBox()
+    if (!box || !map) throw new Error('A part of the trip has no dimensions')
+    expect(box.x).toBeLessThanOrEqual(20)
+    expect(box.y).toBeLessThanOrEqual(20)
+    expect(box.y + box.height).toBeLessThanOrEqual(map.y)
+  },
+)
+
+Then(
+  '{string} fills the space below the trip name',
   async function (this: TrKipWorld, component: string) {
     expect(component).toBe('TripMapSurface')
     const surfaceBox = await this.page
@@ -262,26 +283,20 @@ Then(
     const contentBox = await this.page
       .locator('.app-shell__content')
       .boundingBox()
-    if (!surfaceBox || !contentBox)
+    const bannerBox = await this.page
+      .locator('.trip-detail__banner')
+      .boundingBox()
+    if (!surfaceBox || !contentBox || !bannerBox)
       throw new Error('Map surface is not laid out')
+    const top = bannerBox.y + bannerBox.height
+    const bottom = contentBox.y + contentBox.height
     expect(Math.abs(surfaceBox.x - contentBox.x)).toBeLessThanOrEqual(1)
-    expect(Math.abs(surfaceBox.y - contentBox.y)).toBeLessThanOrEqual(1)
     expect(Math.abs(surfaceBox.width - contentBox.width)).toBeLessThanOrEqual(2)
-    expect(Math.abs(surfaceBox.height - contentBox.height)).toBeLessThanOrEqual(
-      2,
-    )
-  },
-)
-
-Then(
-  'a parchment banner is overlaid at the top-left',
-  async function (this: TrKipWorld) {
-    const banner = this.page.locator('.trip-detail__banner')
-    await expect(banner).toBeVisible()
-    const box = await banner.boundingBox()
-    if (!box) throw new Error('Trip banner has no dimensions')
-    expect(box.x).toBeLessThanOrEqual(20)
-    expect(box.y).toBeLessThanOrEqual(20)
+    // One line of two pixels parts the name and the map.
+    expect(Math.abs(surfaceBox.y - top)).toBeLessThanOrEqual(2)
+    expect(
+      Math.abs(surfaceBox.y + surfaceBox.height - bottom),
+    ).toBeLessThanOrEqual(2)
   },
 )
 

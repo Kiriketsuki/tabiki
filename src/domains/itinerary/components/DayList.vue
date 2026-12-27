@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { computed } from 'vue'
+import { computed, nextTick, useTemplateRef } from 'vue'
+import { PaperButton } from '@/shared/ui/paper'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import DayCardCollapsed from './DayCardCollapsed.vue'
 import DayCardExpanded from './DayCardExpanded.vue'
@@ -12,6 +13,9 @@ const props = withDefaults(
     days: readonly PersistedDay[]
     itemsByDayId: ReadonlyMap<string, readonly PersistedItem[]>
     highlightedDayNumbers?: readonly number[]
+    todayId?: string | null
+    /** The next stop of the trip. The map draws a ring around it. */
+    nextItemId?: string
     isExpanded?: (dayId: string) => boolean
     toggle?: (dayId: string) => void
     expandAll?: (dayIds: string[]) => void
@@ -19,6 +23,8 @@ const props = withDefaults(
   }>(),
   {
     highlightedDayNumbers: () => [],
+    todayId: null,
+    nextItemId: undefined,
     isExpanded: () => () => false,
     toggle: () => () => {},
     expandAll: () => () => {},
@@ -46,6 +52,19 @@ const allExpanded = computed(
     props.days.length > 0 && props.days.every((d) => props.isExpanded(d.id)),
 )
 
+const list = useTemplateRef<HTMLElement>('list')
+
+// The row and the open day are two elements. The keyboard stays on this day.
+async function handleToggle(dayId: string): Promise<void> {
+  props.toggle(dayId)
+  await nextTick()
+  list.value
+    ?.querySelector<HTMLElement>(
+      `[data-day-id="${CSS.escape(dayId)}"] [data-day-toggle]`,
+    )
+    ?.focus({ preventScroll: true })
+}
+
 function isHighlightedDay(dayNumber: number): boolean {
   return props.highlightedDayNumbers?.includes(dayNumber) ?? false
 }
@@ -53,71 +72,96 @@ function isHighlightedDay(dayNumber: number): boolean {
 
 <template>
   <div>
-    <!-- Header with expand/collapse toggle -->
-    <div class="mb-3 flex items-center justify-end">
-      <button
+    <ul ref="list" class="day-list">
+      <li
+        v-for="day in sortedDays"
+        :key="day.id"
+        class="day-list__entry"
+        :data-day-id="day.id"
+        :class="{
+          'day-list__entry--highlighted': isHighlightedDay(day.day_number),
+        }"
+      >
+        <DayCardExpanded
+          v-if="isExpanded(day.id)"
+          :day="day"
+          :items="itemsByDayId.get(day.id) ?? []"
+          :is-today="day.id === todayId"
+          :next-item-id="nextItemId"
+          @toggle="handleToggle(day.id)"
+          @create-item="emit('create-item', $event)"
+          @select-item="emit('select-item', $event)"
+        />
+        <DayCardCollapsed
+          v-else
+          :day="day"
+          :items="itemsByDayId.get(day.id) ?? []"
+          :is-today="day.id === todayId"
+          @toggle="handleToggle(day.id)"
+        />
+      </li>
+    </ul>
+
+    <div class="day-list__actions">
+      <PaperButton
         v-if="!readOnly"
-        type="button"
-        class="mr-auto rounded-md border border-dashed border-edge bg-surface px-3 py-1.5 text-sm font-medium text-accent-primary transition-colors hover:border-accent-primary hover:bg-surface"
+        kind="quiet"
+        class="day-list__add"
         data-testid="add-day"
         @click="emit('add-day')"
       >
         <FieldIcon name="add" /> Add day
-      </button>
-      <button
-        type="button"
-        class="rounded-md border border-edge bg-surface px-3 py-1.5 text-sm font-medium text-accent-primary transition-colors hover:border-accent-primary hover:bg-surface"
+      </PaperButton>
+      <PaperButton
+        kind="quiet"
+        class="day-list__all"
         @click="allExpanded ? collapseAll() : expandAll(allDayIds)"
       >
         {{ allExpanded ? 'Close all days' : 'Open all days' }}
-      </button>
-    </div>
-
-    <!-- Day cards -->
-    <div class="space-y-2">
-      <template v-for="day in sortedDays" :key="day.id">
-        <div
-          class="day-list__entry"
-          :data-day-id="day.id"
-          :class="{
-            'day-list__entry--highlighted': isHighlightedDay(day.day_number),
-          }"
-        >
-          <DayCardExpanded
-            v-if="isExpanded(day.id)"
-            :day="day"
-            :items="itemsByDayId.get(day.id) ?? []"
-            @toggle="toggle(day.id)"
-            @create-item="emit('create-item', $event)"
-            @select-item="emit('select-item', $event)"
-          />
-          <DayCardCollapsed
-            v-else
-            :day="day"
-            :items="itemsByDayId.get(day.id) ?? []"
-            @toggle="toggle(day.id)"
-          />
-        </div>
-      </template>
+      </PaperButton>
     </div>
   </div>
 </template>
 
 <style scoped>
-@keyframes day-list-entry-reveal {
-  0% {
-    opacity: 0;
-    transform: translateY(10px);
-  }
+.day-list {
+  list-style: none;
+  padding: 0;
+}
 
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.day-list__entry {
+  padding-block: var(--paper-unit);
 }
 
 .day-list__entry--highlighted {
   animation: day-list-entry-reveal var(--motion-reveal) var(--ease-standard)
     both;
+}
+
+.day-list__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--paper-gap);
+  padding-block: var(--paper-gap);
+}
+
+/* The words start and end on the margin of the page. */
+.day-list__actions > * {
+  padding-inline: 0;
+}
+
+.day-list__all {
+  margin-inline-start: auto;
+}
+
+@keyframes day-list-entry-reveal {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 </style>
