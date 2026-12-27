@@ -39,6 +39,9 @@ async function leaveFor(page: Page, minutes: number): Promise<void> {
   await show('hidden')
   await page.clock.fastForward(minutes * MINUTE)
   await show('visible')
+  // The app reads the trips first and changes the page a moment later. A test
+  // that expects no change must not look before that.
+  await new Promise((resolve) => setTimeout(resolve, 1000))
 }
 
 const tab = (page: Page, name: string) =>
@@ -122,6 +125,18 @@ test('keeps an open form after a long time away', async ({ page }) => {
   await leaveFor(page, 45)
   await expect(name).toHaveValue('Weekend in Porto')
   await expect(page).toHaveURL(/\/settings$/)
+})
+
+test('keeps the panel Offline map, because a download can run in it', async ({
+  page,
+}) => {
+  await open(page, '/trips/portugal-sample')
+  await page.locator('button.reminder').tap()
+  const panel = page.getByRole('dialog', { name: 'Offline map' })
+  await expect(panel).toBeVisible()
+  await leaveFor(page, 45)
+  await expect(page).toHaveURL(/\/trips\/portugal-sample$/)
+  await expect(panel).toBeVisible()
 })
 
 test('Plan opens the day of today in the full plan', async ({ page }) => {
