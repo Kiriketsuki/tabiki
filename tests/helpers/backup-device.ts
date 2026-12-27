@@ -7,8 +7,9 @@ import { ImportService } from '@/domains/trip-data/services/import-service'
 import { BackupService } from '@/domains/trip-data/services/backup-service'
 
 export async function device() {
+  // The same rule as in SqliteAdapter.init.
   const sql = new DatabaseSync(':memory:', {
-    enableForeignKeyConstraints: false,
+    enableForeignKeyConstraints: true,
   })
   const db: ISqliteAdapter = {
     async init() {},
@@ -53,7 +54,7 @@ export async function device() {
   function records() {
     const tables = sql
       .prepare(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name != '_migrations'",
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB '_*'",
       )
       .all()
     return Object.fromEntries(

@@ -160,7 +160,7 @@ function formatDate(date: string): string {
     <!-- Apply button -->
     <div class="flex justify-end">
       <button
-        class="rounded-[var(--radius-stamp)] bg-[var(--color-accent-primary)] px-[var(--space-6)] py-[var(--space-3)] text-[length:var(--text-sm)] font-semibold text-white shadow-[var(--shadow-sm)] transition-opacity hover:opacity-90 active:opacity-80"
+        class="rounded-[var(--radius-stamp)] bg-[var(--color-accent-primary)] px-[var(--space-6)] py-[var(--space-3)] text-[length:var(--text-sm)] font-semibold text-on-accent shadow-[var(--shadow-sm)] transition-opacity hover:opacity-90 active:opacity-80"
         @click="handleApply"
       >
         <FieldIcon name="check" /> Apply Merge

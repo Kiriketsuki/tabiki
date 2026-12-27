@@ -55,10 +55,10 @@ watch(
     <div
       v-for="attachment in attachments"
       :key="attachment.id"
-      class="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 px-3 py-3"
+      class="flex flex-wrap items-center gap-3 rounded-xl border border-border px-3 py-3"
     >
       <div
-        class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100 text-slate-500"
+        class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-bg text-ink-dim"
       >
         <img
           v-if="attachment.kind === 'photo' && previewUrls[attachment.id]"
@@ -75,10 +75,10 @@ watch(
       </div>
 
       <div class="min-w-28 flex-1">
-        <p class="truncate text-sm font-medium text-slate-900">
+        <p class="truncate text-sm font-medium text-ink">
           {{ attachment.filename }}
         </p>
-        <p class="text-xs text-slate-500">
+        <p class="text-xs text-ink-dim">
           {{ attachment.mime_type }} · {{ attachment.size_bytes }} bytes
         </p>
       </div>
@@ -86,7 +86,7 @@ watch(
       <div class="flex gap-2">
         <span
           v-if="previewUrls[attachment.id] === ''"
-          class="text-sm text-rose-700"
+          class="text-sm text-accent-danger"
         >
           File unavailable
         </span>
@@ -97,7 +97,7 @@ watch(
           "
           type="button"
           :aria-label="`Open ${attachment.filename}`"
-          class="min-h-11 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700"
+          class="min-h-11 rounded-lg border border-ink-dim px-3 py-2 text-sm text-ink"
           @click="opened = attachment"
         >
           Open
@@ -107,12 +107,12 @@ watch(
           :href="previewUrls[attachment.id]"
           :download="attachment.filename"
           :aria-label="`Download ${attachment.filename}`"
-          class="inline-flex min-h-11 items-center rounded-lg border border-slate-200 px-3 text-sm text-slate-700"
+          class="inline-flex min-h-11 items-center rounded-lg border border-ink-dim px-3 text-sm text-ink"
           >Download</a
         >
         <button
           type="button"
-          class="rounded-lg border border-red-200 px-3 py-2 text-sm text-red-600"
+          class="min-h-11 rounded-lg border border-ink-dim px-3 py-2 text-sm text-accent-danger"
           @click="emit('delete', attachment.id)"
         >
           <FieldIcon name="delete" /> Delete
@@ -126,15 +126,15 @@ watch(
       >
         <DialogPanel
           v-if="opened"
-          class="w-full max-w-2xl rounded-xl bg-white p-4"
+          class="w-full max-w-2xl rounded-xl bg-card p-4"
         >
           <div class="flex items-center justify-between gap-3">
-            <DialogTitle class="truncate font-medium text-slate-900">{{
+            <DialogTitle class="truncate font-medium text-ink">{{
               opened.filename
             }}</DialogTitle>
             <button
               type="button"
-              class="min-h-11 px-3 text-slate-900"
+              class="min-h-11 px-3 text-ink"
               @click="opened = undefined"
             >
               Close
@@ -148,7 +148,7 @@ watch(
         </DialogPanel>
       </div>
     </Dialog>
-    <p v-if="attachments.length === 0" class="text-sm text-slate-500">
+    <p v-if="attachments.length === 0" class="text-sm text-ink-dim">
       <FieldIcon name="empty" /> No attachments yet.
     </p>
   </div>

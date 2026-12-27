@@ -2,6 +2,7 @@ import { ref, computed } from 'vue'
 import type { TripFolder, ValidationResult } from '@/lib/trkip-format'
 import type { ImportFileError } from '@/domains/trip-data/types/import-types'
 import { parseFolder } from '@/lib/trkip-format'
+import { validateForImport } from '@/domains/trip-data/validators/import-validator'
 
 export function useImportFlow() {
   // ---------------------------------------------------------------------------
@@ -52,6 +53,20 @@ export function useImportFlow() {
         error: e.message,
       }))
       return
+    }
+
+    // The preview is the last screen before the import, so it also shows what
+    // the import leaves out.
+    const { warnings } = result.validation
+    const known = new Set(warnings.map((warning) => warning.code))
+    validationResult.value = {
+      ...result.validation,
+      warnings: [
+        ...warnings,
+        ...validateForImport(result.data).warnings.filter(
+          (warning) => !known.has(warning.code),
+        ),
+      ],
     }
 
     parsedFolder.value = result.data

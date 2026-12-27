@@ -67,7 +67,7 @@ const expanded = ref(false)
         v-for="(overlap, i) in props.overlaps"
         :key="i"
         class="text-[length:var(--text-xs)]"
-        :style="{ fontFamily: 'var(--font-body)', color: 'oklch(0.42 0.1 65)' }"
+        :style="{ fontFamily: 'var(--font-body)', color: 'var(--color-ink)' }"
       >
         <span :style="{ fontFamily: 'var(--font-mono)' }"
           >{{ overlap.overlapStart }}–{{ overlap.overlapEnd }}</span

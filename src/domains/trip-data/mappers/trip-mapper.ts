@@ -1,5 +1,6 @@
 import type { Trip } from '@/lib/trkip-format'
 import type { PersistedTrip } from '@/domains/trip/models/persisted'
+import { readMap } from './readable-blocks'
 
 export function mapTrip(trip: Trip, now: string): PersistedTrip {
   // Build the persisted trip from the format trip, stripping format-only fields
@@ -24,6 +25,8 @@ export function mapTrip(trip: Trip, now: string): PersistedTrip {
       extra[key] = (trip as Record<string, unknown>)[key]
     }
   }
+  // The export and the backup read this block again, so it must be complete.
+  if (trip.map) extra['map'] = readMap(trip.map).map
   return {
     ...extra,
     id: trip.slug,

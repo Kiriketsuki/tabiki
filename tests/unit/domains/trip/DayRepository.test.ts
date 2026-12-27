@@ -6,6 +6,7 @@ import type {
 import { makeMockAdapter } from '@test/helpers/makeMockAdapter'
 import { DayRepository } from '@/domains/trip/repositories/DayRepository'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
+import { MAX_EXTRA_FIELDS_BYTES } from '@/shared/db/extraFields'
 import { ExtraFieldsError } from '@/shared/db/errors'
 
 const sampleDay: PersistedDay = {
@@ -72,7 +73,7 @@ describe('DayRepository', () => {
     })
 
     it('throws ExtraFieldsError on oversized extras', () => {
-      const day = { ...sampleDay, huge: 'x'.repeat(5000) }
+      const day = { ...sampleDay, huge: 'x'.repeat(MAX_EXTRA_FIELDS_BYTES) }
       expect(() => repo.toRow(day)).toThrow(ExtraFieldsError)
     })
   })
