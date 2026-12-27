@@ -23,6 +23,7 @@ export type {
   TripFolder,
   Booking,
   BookingAttachment,
+  BookingBudget,
   BookingType,
   BookingStatus,
   BookingDetails,

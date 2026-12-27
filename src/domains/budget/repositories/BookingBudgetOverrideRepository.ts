@@ -63,6 +63,18 @@ export class BookingBudgetOverrideRepository extends BaseRepository<PersistedBoo
     return this.fromRow(rows[0])
   }
 
+  async findByTripId(
+    tripId: string,
+  ): Promise<PersistedBookingBudgetOverride[]> {
+    const rows = await this.db.execute(
+      `SELECT * FROM ${this.tableName}
+       WHERE booking_id IN (SELECT id FROM bookings WHERE trip_id = ?)
+       ORDER BY booking_id`,
+      [tripId],
+    )
+    return rows.map((row) => this.fromRow(row))
+  }
+
   async upsert(entity: PersistedBookingBudgetOverride): Promise<void> {
     const row = this.toRow(entity)
     const columns = Object.keys(row)

@@ -13,9 +13,12 @@ import {
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { ItemPayload } from './useItemForm'
 
+/** The ID of a saved stop and the fields to change. Undefined empties a field. */
+export type ItemChange = Partial<PersistedItem> & Pick<PersistedItem, 'id'>
+
 export interface UseItemCrud {
   createItem(payload: ItemPayload, dayItemCount: number): Promise<PersistedItem>
-  updateItem(item: PersistedItem): Promise<PersistedItem>
+  updateItem(change: ItemChange): Promise<PersistedItem>
   deleteItem(id: string): Promise<void>
   loading: Ref<boolean>
   error: Ref<string | null>
@@ -70,15 +73,23 @@ export function useItemCrud(): UseItemCrud {
     }
   }
 
-  async function updateItem(item: PersistedItem): Promise<PersistedItem> {
+  async function updateItem(change: ItemChange): Promise<PersistedItem> {
     loading.value = true
     error.value = null
     try {
       const itemRepo = getItemRepo()
-      const existing = await itemRepo.findById(item.id)
+      const existing = await itemRepo.findById(change.id)
+      if (!existing) throw new Error(`The stop "${change.id}" is gone.`)
+      // The saved stop is the base, so each field that the change does not name
+      // stays.
+      const item = Object.fromEntries(
+        Object.entries({ ...existing, ...change }).filter(
+          ([, value]) => value !== undefined,
+        ),
+      ) as unknown as PersistedItem
 
       let updated: PersistedItem
-      if (existing && existing.day_id !== item.day_id) {
+      if (existing.day_id !== item.day_id) {
         const sourceItems = await itemRepo.findByDayId(existing.day_id)
         const targetItems = await itemRepo.findByDayId(item.day_id)
         const desiredIndex = Math.min(

@@ -2,6 +2,7 @@ import { ref, computed } from 'vue'
 import type { TripFolder, ValidationResult } from '@/lib/trkip-format'
 import type { ImportFileError } from '@/domains/trip-data/types/import-types'
 import { parseFolder } from '@/lib/trkip-format'
+import { explainTripFiles } from '@/domains/trip-data/services/trip-file-words'
 import { validateForImport } from '@/domains/trip-data/validators/import-validator'
 
 export function useImportFlow() {
@@ -38,7 +39,11 @@ export function useImportFlow() {
   function processInput(): void {
     if (inputData.value === null) return
 
-    const result = parseFolder(inputData.value)
+    const parsed = parseFolder(inputData.value)
+    const result = {
+      data: parsed.data,
+      validation: explainTripFiles(parsed.validation),
+    }
     validationResult.value = result.validation
 
     if (result.data === null) {

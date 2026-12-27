@@ -15,6 +15,7 @@ import type {
   PersistedBookingItemLink,
 } from '@/domains/booking/models/persisted'
 import type {
+  PersistedBookingBudgetOverride,
   PersistedBudgetPlan,
   PersistedBudgetCategory,
 } from '@/domains/budget/models/persisted'
@@ -195,7 +196,11 @@ export function reverseMapBookings(
   bookings: readonly PersistedBooking[],
   bookingLinks: readonly PersistedBookingItemLink[],
   bookingAttachments: readonly PersistedBookingAttachment[],
+  budgetChoices: readonly PersistedBookingBudgetOverride[] = [],
 ): Booking[] {
+  const choiceByBookingId = new Map(
+    budgetChoices.map((choice) => [choice.booking_id, choice]),
+  )
   const linksByBookingId = groupByBookingId(bookingLinks)
   const attachmentsByBookingId = groupByBookingId(bookingAttachments)
 
@@ -204,6 +209,7 @@ export function reverseMapBookings(
       booking,
       linksByBookingId.get(booking.id) ?? [],
       attachmentsByBookingId.get(booking.id) ?? [],
+      choiceByBookingId.get(booking.id),
     ),
   )
 }
@@ -242,6 +248,7 @@ export function reverseMapFolder(
     fullTrip.bookings ?? [],
     fullTrip.booking_links ?? [],
     fullTrip.booking_attachments ?? [],
+    fullTrip.booking_budget_overrides,
   )
 
   return { trip: { ...trip, bookings }, days }

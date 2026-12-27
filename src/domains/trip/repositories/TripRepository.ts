@@ -28,6 +28,7 @@ import type {
   PersistedBudgetCategory,
 } from '@/domains/budget/models/persisted'
 import type { BudgetCategory } from '@/domains/budget/models/budget-types'
+import { BookingBudgetOverrideRepository } from '@/domains/budget/repositories/BookingBudgetOverrideRepository'
 import { isBudgetCategory } from '@/domains/budget/models/budget-types'
 
 export class TripRepository extends BaseRepository<PersistedTrip> {
@@ -222,6 +223,9 @@ export class TripRepository extends BaseRepository<PersistedTrip> {
       pins: pinRows.map((row) => pinFromRow(row)),
       tags: tagRows.map((r) => r['tag'] as string),
       ...(await this.loadBudget(slug)),
+      booking_budget_overrides: await new BookingBudgetOverrideRepository(
+        this.db,
+      ).findByTripId(slug),
     }
   }
 
