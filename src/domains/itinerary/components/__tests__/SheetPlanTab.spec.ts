@@ -41,10 +41,6 @@ function makeItem(id: string, dayId: string, sortOrder: number): PersistedItem {
   }
 }
 
-vi.mock('../ItemExpandedPopover.vue', () => ({
-  default: { name: 'ItemExpandedPopover', template: '<div />' },
-}))
-
 vi.mock('../DayList.vue', () => ({
   default: {
     name: 'DayList',

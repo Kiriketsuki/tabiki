@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ticketWords } from '@/domains/booking/services/ticket-words'
+import { ticketWords, whenWords } from '@/domains/booking/services/ticket-words'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
 
 const booking = (part: Record<string, unknown>) =>
@@ -106,5 +106,40 @@ describe('the words on the ticket of a booking', () => {
       ['Start', 'Mon 10 May, 10:00'],
       ['End', 'later'],
     ])
+  })
+})
+
+describe('the day or the time of a booking in the list', () => {
+  it('shows when a flight leaves, not the day that it arrives', () => {
+    const flight = booking({
+      date_start: '2027-05-10',
+      details: { departure_time: '2027-05-09T23:50' },
+    })
+
+    expect(whenWords(flight)).toBe('Sun 9 May, 23:50')
+  })
+
+  it.each([
+    ['2027-05-10', '2027-05-14', 'Mon 10 to Fri 14 May'],
+    ['2027-04-30', '2027-05-02', 'Fri 30 Apr to Sun 2 May'],
+    ['2027-05-10', '2027-05-10', 'Mon 10 May'],
+    ['2027-05-10', undefined, 'Mon 10 May'],
+    [undefined, undefined, ''],
+  ])('shows the days of a hotel from %s to %s', (start, end, words) => {
+    const stay = booking({ type: 'hotel', date_start: start, date_end: end })
+
+    expect(whenWords(stay)).toBe(words)
+  })
+
+  it('takes a booking that holds no details', () => {
+    const old = booking({ date_start: '2027-05-10', details: undefined })
+
+    expect(whenWords(old)).toBe('Mon 10 May')
+  })
+
+  it('shows no number of people in place of a time', () => {
+    const table = booking({ type: 'restaurant', details: { party_size: 2 } })
+
+    expect(whenWords(table)).toBe('')
   })
 })

@@ -156,6 +156,7 @@ test('the switch Fixed time decides whether a stop can move', async ({
   await expect(isFixed).toHaveAttribute('aria-checked', 'false')
   await isFixed.tap()
   await expect(row(page, 'Lunch in Alfama')).toContainText('Fixed')
+  await expect(sheet(page, 'Lunch in Alfama')).toHaveCount(0)
   await tap(page, 'Later')
   await expect(page.getByRole('alert')).toContainText(
     'You reach Lunch in Alfama about 30 min late.',
