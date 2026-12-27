@@ -10,6 +10,7 @@ import {
   rateRows,
   TABLE,
 } from '@test/helpers/two-currency-trip'
+import { isMobile } from '@test/helpers/is-mobile'
 
 const SERVICE = 'https://api.frankfurter.dev/**'
 const BUDGET = '/trips/portugal-sample?sheet=budget'
@@ -40,7 +41,7 @@ test.describe('Budget with two currencies at 390 by 664', () => {
   test.use({
     viewport: { width: 390, height: 664 },
     hasTouch: true,
-    isMobile: true,
+    isMobile,
     userAgent: devices['Pixel 7'].userAgent,
     serviceWorkers: 'block',
   })
@@ -107,7 +108,7 @@ test.describe('Budget form with two currencies at 390 by 664', () => {
   test.use({
     viewport: { width: 390, height: 664 },
     hasTouch: true,
-    isMobile: true,
+    isMobile,
     userAgent: devices['Pixel 7'].userAgent,
     serviceWorkers: 'block',
   })
