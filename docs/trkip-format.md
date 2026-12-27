@@ -319,6 +319,16 @@ The `.trkip` format uses [ISO 4217](https://en.wikipedia.org/wiki/ISO_4217) thre
 
 Write costs as integers in **minor units** such as cents, pence or sen. For example, write $12.50 USD as `1250`. The parser warns about non-integer amounts.
 
+ISO 4217 sets the number of decimals for each currency:
+
+| Decimals | Currencies                                                                          | Example                 |
+| -------- | ----------------------------------------------------------------------------------- | ----------------------- |
+| 0        | BIF, CLP, DJF, GNF, ISK, JPY, KMF, KRW, PYG, RWF, UGX, UYI, VND, VUV, XAF, XOF, XPF | `2000` JPY is ¥2,000    |
+| 3        | BHD, IQD, JOD, KWD, LYD, OMR, TND                                                   | `2000` BHD is 2.000 BHD |
+| 2        | All others                                                                          | `2000` EUR is €20.00    |
+
+The cost of a booking is different. Its `cost_amount` is a plain amount, so `240` with EUR is €240.
+
 ### Recognized Currency Codes
 
 The parser recognizes these 35 common currencies. It accepts other codes with a warning.

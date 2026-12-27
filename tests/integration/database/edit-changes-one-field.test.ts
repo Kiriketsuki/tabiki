@@ -78,7 +78,7 @@ describe('An edit of one field', () => {
     [
       'price',
       (form) => (form.costAmount.value = 25),
-      { cost_amount: 25, cost_currency: 'EUR' },
+      { cost_amount: 2500, cost_currency: 'EUR' },
     ],
     [
       'end',

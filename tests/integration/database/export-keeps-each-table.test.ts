@@ -215,7 +215,7 @@ describe('An export and an import', () => {
     const { target, warnings } = await importOnNewDevice(files)
     expect(await choices(target)).toEqual([])
     expect(warnings.map((warning) => warning.message)).toEqual([
-      'The import leaves out 1 unreadable entries of "budget"',
+      'Tabiki left out 1 entry of the budget that it cannot read.',
     ])
     await mergeInto(app, files)
     expect(await choices(app)).toEqual(saved)

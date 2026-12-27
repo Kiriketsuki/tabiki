@@ -372,7 +372,7 @@ describe('shared copy of the Portugal sample trip', () => {
       excluded: true,
       category: 'misc',
     })
-    expect(days[0].items[1].cost).toEqual({ amount: 2, currency: 'EUR' })
+    expect(days[0].items[1].cost).toEqual({ amount: 200, currency: 'EUR' })
   })
 
   it('holds the notes of the trip, the days and the stops only with the switch', () => {

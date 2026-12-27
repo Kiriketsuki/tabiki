@@ -3,6 +3,8 @@ import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { bookingStatusText } from '@/domains/booking/services/booking-words'
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
+import { toCurrencyCode } from '@/shared/currency-options'
+import { costAmountText, costStep } from '@/shared/stop-cost'
 import type {
   PersistedDay,
   PersistedDestination,
@@ -289,7 +291,10 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
           </div>
           <div v-if="item?.cost" class="flex gap-1">
             <span class="font-medium text-ink">Price:</span>
-            <span>{{ item.cost.amount }} {{ item.cost.currency }}</span>
+            <span
+              >{{ costAmountText(item.cost) }}
+              {{ toCurrencyCode(item.cost.currency) }}</span
+            >
           </div>
           <div class="flex gap-1">
             <span
@@ -655,9 +660,11 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
                 >Price</label
               >
               <input
-                v-model.number="formCostAmount"
+                v-model="formCostAmount"
                 type="number"
+                inputmode="decimal"
                 min="0"
+                :step="costStep(formCostCurrency)"
                 placeholder="0"
                 class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
               />
