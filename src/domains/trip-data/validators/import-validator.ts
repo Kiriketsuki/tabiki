@@ -15,6 +15,8 @@ interface ImportTarget {
   readonly isNewTrip?: boolean
 }
 
+const sameDate = (date: string): string => `Two days have the date ${date}.`
+
 export function validateForImport(
   folder: TripFolder,
   { isNewTrip = false }: ImportTarget = {},
@@ -40,7 +42,7 @@ export function validateForImport(
         code: 'DOUBLE_DATE',
         severity: 'warning',
         field: 'days',
-        message: `Two days have the date ${date}`,
+        message: sameDate(date),
       })
       continue
     }
@@ -48,30 +50,27 @@ export function validateForImport(
       code: 'DUPLICATE_ID',
       severity: 'error',
       field: 'days',
-      message: `Duplicate date: ${date}`,
+      message: sameDate(date),
     })
   }
 
   // Check 2: Duplicate item IDs across days
-  const itemIdToDayDate = new Map<string, string>()
-  const duplicateItemIds = new Set<string>()
+  const stopsById = new Map<string, readonly string[]>()
 
   for (const day of folder.days) {
     for (const item of day.items) {
-      if (itemIdToDayDate.has(item.id)) {
-        duplicateItemIds.add(item.id)
-      } else {
-        itemIdToDayDate.set(item.id, day.date)
-      }
+      const stop = `${item.name} (${day.date})`
+      stopsById.set(item.id, [...(stopsById.get(item.id) ?? []), stop])
     }
   }
 
-  for (const id of duplicateItemIds) {
+  for (const stops of stopsById.values()) {
+    if (stops.length < 2) continue
     errors.push({
       code: 'DUPLICATE_ID',
       severity: 'error',
       field: 'items',
-      message: `Duplicate item ID across days: ${id}`,
+      message: `${stops.length === 2 ? 'Two' : stops.length} stops have the same id: ${stops.join(', ')}.`,
     })
   }
 
@@ -97,7 +96,7 @@ export function validateForImport(
         code: 'ORPHAN_DAY',
         severity: 'error',
         field: day.date,
-        message: `Day references trip "${day.trip}" but folder trip slug is "${tripSlug}"`,
+        message: `The day ${day.date} belongs to another trip.`,
       })
     }
   }
@@ -111,22 +110,20 @@ export function validateForImport(
         code: 'DATE_OUT_OF_RANGE',
         severity: 'warning',
         field: day.date,
-        message: `Day date ${day.date} is outside trip range ${start_date} to ${end_date}`,
+        message: `The day ${day.date} is before or after the trip.`,
       })
     }
   }
 
   // Check 5: Bookings that name a stop that is not in the file (warning only)
   for (const booking of folder.trip.bookings ?? []) {
-    const unknown = (booking.item_ids ?? []).filter(
-      (id) => !itemIdToDayDate.has(id),
-    )
+    const unknown = (booking.item_ids ?? []).filter((id) => !stopsById.has(id))
     if (unknown.length > 0) {
       warnings.push({
         code: 'UNKNOWN_ITEM',
         severity: 'warning',
         field: 'bookings',
-        message: `Booking "${booking.name}" belongs to a stop that is not in the file: ${unknown.join(', ')}`,
+        message: `The booking "${booking.name}" belongs to a stop that is not in the file.`,
       })
     }
   }
@@ -147,7 +144,7 @@ export function validateForImport(
         code: 'UNREADABLE_ENTRY',
         severity: 'warning',
         field,
-        message: `The import leaves out ${skipped} unreadable entries of "${field}"`,
+        message: `Tabiki left out ${skipped} ${skipped === 1 ? 'entry' : 'entries'} of the ${field} that it cannot read.`,
       })
     }
   }

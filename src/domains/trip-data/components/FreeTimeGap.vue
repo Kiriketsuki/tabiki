@@ -29,7 +29,7 @@ const collapsedLabel = computed(() => `${formattedDuration.value} free`)
     :style="collapsed ? 'height: 8px' : `height: ${heightPercent}%`"
     :title="`${startTime}–${endTime}`"
     role="button"
-    :aria-label="`${label}. Click to ${collapsed ? 'expand' : 'collapse'}.`"
+    :aria-label="`${label}. Tap to ${collapsed ? 'open' : 'close'}.`"
     @click="collapsed = !collapsed"
   >
     <!-- Expanded state -->

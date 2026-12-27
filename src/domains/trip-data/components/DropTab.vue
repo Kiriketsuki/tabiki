@@ -3,6 +3,7 @@ import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref } from 'vue'
 import { adaptFolder } from '../adapters/folder-adapter'
 import { isTripEntry } from '../adapters/trip-entry'
+import { plainReason } from '../services/plain-error'
 import ImportErrors from './ImportErrors.vue'
 import type { ImportFileError } from '../types/import-types'
 
@@ -38,7 +39,7 @@ async function onDrop(event: DragEvent) {
     await readDrop(items)
   } catch (e: unknown) {
     readError.value = {
-      error: e instanceof Error ? e.message : 'The folder cannot be opened.',
+      error: plainReason(e, 'Tabiki could not open the folder.'),
     }
     emit('data', null)
   }
@@ -70,7 +71,7 @@ async function readDrop(items: DataTransferItemList) {
   }
 
   if (filesMap.size === 0) {
-    warningMessage.value = 'No .trkip files found in the dropped folder'
+    warningMessage.value = 'This folder holds no trip file (.trkip).'
     emit('data', null)
     return
   }
@@ -196,7 +197,7 @@ function readFileEntry(entry: FileSystemFileEntry): Promise<string> {
           font-family: var(--font-body);
         "
       >
-        .trkip and .trkip.md files will be imported
+        Tabiki takes the trip files (.trkip) from it
       </span>
     </div>
 
@@ -215,8 +216,8 @@ function readFileEntry(entry: FileSystemFileEntry): Promise<string> {
           font-family: var(--font-body);
         "
       >
-        Dropped {{ droppedFileCount }}
-        {{ droppedFileCount === 1 ? 'file' : 'files' }}
+        {{ droppedFileCount }}
+        {{ droppedFileCount === 1 ? 'file' : 'files' }} found
       </span>
     </div>
 

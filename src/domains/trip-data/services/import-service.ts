@@ -10,6 +10,7 @@ import type {
 import { parseFolder } from '@/lib/trkip-format'
 import { validateForImport } from '@/domains/trip-data/validators/import-validator'
 import { findBudgetConflict } from '@/domains/trip-data/validators/budget-currency'
+import { explainTripFiles } from './trip-file-words'
 import { saveWithFiles, type AttachmentFiles } from './file-copies'
 import { withOwnIds } from './foreign-ids'
 import { requireUnchanged } from './unchanged-trip'
@@ -29,7 +30,11 @@ export class ImportService {
 
   async importTrip(input: Map<string, string>): Promise<ImportResult> {
     // Step 1: Parse
-    const parseResult = parseFolder(input)
+    const parsed = parseFolder(input)
+    const parseResult = {
+      data: parsed.data,
+      validation: explainTripFiles(parsed.validation),
+    }
 
     if (parseResult.data === null) {
       return {
@@ -89,7 +94,8 @@ export class ImportService {
             code: 'PARSE_ERROR',
             severity: 'error',
             field: 'slug',
-            message: `Trip "${folder.trip.slug}" exists but could not be loaded for conflict resolution`,
+            message:
+              'Tabiki could not open your saved trip. Reload and try again.',
           },
         ],
         warnings: allWarnings,
