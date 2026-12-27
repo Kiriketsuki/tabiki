@@ -12,6 +12,8 @@ export default [
     ignores: [
       '**/dist/**',
       '**/coverage/**',
+      '**/test-results/**',
+      '**/playwright-report/**',
       '**/node_modules/**',
       '.claude/**',
       '.gitnexus/**',
