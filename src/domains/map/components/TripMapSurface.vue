@@ -133,8 +133,9 @@ interface LngLat {
 /** Keeps a whole pin in view, not only its centre. */
 const PIN_CLEARANCE_PX = 20
 
-// The day filter and its gap sit above the trip sheet and hide the map too.
-const DAY_FILTER_INSET_PX = 78
+// The day filter and the line under it sit above the trip sheet and hide the map too.
+const DAY_FILTER_PX = 62
+const SMALLEST_LINE_PX = 16
 
 const context = useTripContextStore()
 const mapCore = useMapCoreStore()
@@ -235,12 +236,34 @@ watch(isCardOpen, (isOpen) => emit('cardOpenChange', isOpen))
 // An open card takes the space that the sheet and the day filter leave, so the
 // map keeps its padding and stays still.
 const bottomInsetPx = ref(0)
+// The map credits need two lines on a small phone, and a finger must reach them.
+const creditLinePx = ref(SMALLEST_LINE_PX)
+let creditObserver: ResizeObserver | undefined
+
+function watchCredits(map: MapLibreMap): void {
+  creditObserver?.disconnect()
+  const credits = map
+    .getContainer?.()
+    ?.querySelector<HTMLElement>('.maplibregl-ctrl-bottom-right')
+  if (!credits || typeof ResizeObserver === 'undefined') return
+  creditObserver = new ResizeObserver(() => {
+    creditLinePx.value = Math.max(SMALLEST_LINE_PX, credits.offsetHeight)
+  })
+  creditObserver.observe(credits)
+}
+onUnmounted(() => creditObserver?.disconnect())
+
 watch(
-  [() => props.sheetHeightPx, () => context.days.length, isCardOpen],
+  [
+    () => props.sheetHeightPx,
+    () => context.days.length,
+    isCardOpen,
+    creditLinePx,
+  ],
   ([sheetHeightPx, dayCount, isOpen]) => {
     if (isOpen) return
     bottomInsetPx.value =
-      sheetHeightPx + (dayCount > 0 ? DAY_FILTER_INSET_PX : 0)
+      sheetHeightPx + (dayCount > 0 ? DAY_FILTER_PX + creditLinePx.value : 0)
   },
   { immediate: true },
 )
@@ -441,6 +464,7 @@ function handleMapReady(map: MapLibreMap): void {
   map.on('moveend', onMoveEnd)
   map.on('click', handleMapTap)
   map.on('idle', liftDestinationMarkers)
+  watchCredits(map)
 }
 
 // ------- the stop from the address -------
@@ -1099,7 +1123,7 @@ usePoiLayer({
     <div
       v-if="context.days.length > 0 && !showFirstRunOverlay && !isCardOpen"
       class="absolute inset-x-4 z-10 flex justify-center"
-      :style="{ bottom: `${props.sheetHeightPx + 16}px` }"
+      :style="{ bottom: `${props.sheetHeightPx + creditLinePx}px` }"
     >
       <DayChipBar
         :days="context.days"
@@ -1154,7 +1178,7 @@ usePoiLayer({
 </style>
 
 <style scoped>
-/* The day buttons and open cards leave 16 px above the sheet. */
+/* The day buttons leave this line free. Open cards leave 16 px above the sheet. */
 .trip-map-surface :deep(.maplibregl-ctrl-bottom-right) {
   bottom: var(--sheet-height);
 }
