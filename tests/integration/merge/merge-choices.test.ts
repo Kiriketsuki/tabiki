@@ -288,4 +288,87 @@ describe('A merge of a changed copy of the sample trip', () => {
       expect(await linksOf(ownStops)).toEqual(linksBefore)
     },
   )
+
+  describe('with a new booking of the file on a stop that both sides have', () => {
+    const NEW_BOOKING = 'sample-flight-in'
+    const OWN_LINK = ['sample-flight-out', OWN_NAME]
+
+    const addBooking = (files: Files): Files =>
+      new Map(files).set(
+        'trip.trkip',
+        files.get('trip.trkip')!.replace(
+          'bookings:\n',
+          `bookings:
+  - id: ${NEW_BOOKING}
+    type: generic
+    name: 'Flight to Lisbon on EX102'
+    details:
+      custom_fields: {}
+    item_ids:
+      - ${FIRST_STOP}
+`,
+        ),
+      )
+
+    /** Returns the name of the stop that each of the two flights belongs to. */
+    const flights = async (): Promise<unknown[][]> => {
+      const rows = await db.execute(
+        `SELECT bookings.id, items.name FROM bookings
+         LEFT JOIN booking_item_links AS link ON link.booking_id = bookings.id
+         LEFT JOIN items ON items.id = link.item_id
+         WHERE bookings.id IN ('${NEW_BOOKING}', 'sample-flight-out')
+         ORDER BY 1, 2`,
+      )
+      return rows.map((row) => [row['id'], row['name']])
+    }
+
+    it.each<[string, (merge: Merge) => void]>([
+      ['"Keep both"', (merge) => merge.keepBoth()],
+      ['one added stop', (merge) => merge.toggleItem('incoming', FIRST_STOP)],
+    ])('hangs it on the stop of the file after %s', async (_name, choose) => {
+      await mergeFiles(addBooking(changeDay1(readSample())), choose)
+
+      expect(await flights()).toEqual([[NEW_BOOKING, NEW_NAME], OWN_LINK])
+    })
+
+    it('hangs it on the stop of the file on another day', async () => {
+      const files = addBooking(changeDay1(readSample()))
+      const day1 = files.get('day-1.trkip')!
+      const moved = itemBlocks(day1)[0]
+      files.set('day-1.trkip', day1.replace(moved, ''))
+      files.set(
+        'day-2.trkip',
+        files.get('day-2.trkip')!.replace('items:\n', `items:\n${moved}`),
+      )
+
+      await mergeFiles(files, (merge) => {
+        merge.nextDay()
+        merge.takeIncoming()
+      })
+
+      expect((await stopsOf(DAY_2))[0].name).toBe(NEW_NAME)
+      expect(await flights()).toEqual([[NEW_BOOKING, NEW_NAME], OWN_LINK])
+    })
+
+    it('hangs both flights on the stop that replaces the own stop', async () => {
+      await mergeFiles(addBooking(changeDay1(readSample())), (merge) =>
+        merge.takeIncoming(),
+      )
+
+      expect(await flights()).toEqual([
+        [NEW_BOOKING, NEW_NAME],
+        ['sample-flight-out', NEW_NAME],
+      ])
+    })
+
+    it.each<[string, (merge: Merge) => void]>([
+      ['no choice', () => {}],
+      ['"Keep yours"', (merge) => merge.keepYours()],
+      ['another stop', (merge) => merge.toggleItem('incoming', 'drop-bags')],
+    ])('keeps it without a stop after %s', async (_name, choose) => {
+      await mergeFiles(addBooking(changeDay1(readSample())), choose)
+
+      expect(await flights()).toEqual([[NEW_BOOKING, null], OWN_LINK])
+    })
+  })
 })
