@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './app/App.vue'
 import { router } from './app/router'
+import { announceBoot } from './app/boot-announcer'
 import { useThemeStore } from '@/shared/theme/useThemeStore'
 import {
   DB_KEY,
@@ -17,6 +18,7 @@ import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 
 import './styles/tokens.css'
 import './styles/base.css'
+import './styles/boot.css'
 
 async function provideDatabase(
   app: ReturnType<typeof createApp>,
@@ -59,6 +61,7 @@ async function bootstrap(): Promise<void> {
   // The store sets the colours when it starts, so start it before the first page.
   useThemeStore(pinia)
   app.use(router)
+  const stopAnnouncing = announceBoot()
 
   try {
     await provideDatabase(app)
@@ -67,6 +70,7 @@ async function bootstrap(): Promise<void> {
     app.provide(DATABASE_FAILED_KEY, true)
   }
 
+  stopAnnouncing()
   app.mount('#app')
 }
 
