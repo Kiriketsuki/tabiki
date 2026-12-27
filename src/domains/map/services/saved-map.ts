@@ -31,7 +31,8 @@ export interface SavedMap {
   readonly savedAt: string
 }
 
-const storageKey = (trip: string) => 'tabiki:saved-map:' + trip
+const MAP_PREFIX = 'tabiki:saved-map:'
+const storageKey = (trip: string) => MAP_PREFIX + trip
 const prefix = (trip: string) => 'tabiki-map-' + encodeURIComponent(trip) + ':'
 const localKey = (key: string) => new URL('/__map/' + key, location.origin).href
 const positive = (value: number) => Number.isSafeInteger(value) && value > 0
@@ -213,9 +214,23 @@ export async function saveMap(
   }
 }
 
+// List only published maps. Other caches can belong to an unfinished save.
+export async function savedMaps(): Promise<SavedMap[]> {
+  const names = new Set(await caches.keys())
+  const maps: SavedMap[] = []
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i)
+    if (!key?.startsWith(MAP_PREFIX)) continue
+    const map = current(key.slice(MAP_PREFIX.length))
+    if (map && names.has(map.cache)) maps.push(map)
+  }
+  return maps.sort((a, b) => b.storageBytes - a.storageBytes)
+}
+
 export async function removeMap(map: SavedMap) {
-  if (current(map.trip)?.cache !== map.cache) return
+  if (current(map.trip)?.cache !== map.cache) return false
   await caches.delete(map.cache)
-  if (current(map.trip)?.cache === map.cache)
-    localStorage.removeItem(storageKey(map.trip))
+  if (current(map.trip)?.cache !== map.cache) return false
+  localStorage.removeItem(storageKey(map.trip))
+  return true
 }

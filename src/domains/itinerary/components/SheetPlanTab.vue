@@ -29,6 +29,7 @@ interface Props {
   openDayId?: string | null
   tripTitle?: string
   outOfRangeDayCount?: number
+  doubleDates?: ReadonlyArray<string>
   unscheduledPins?: ReadonlyArray<PersistedPin>
   assigningPinId?: string | null
   highlightedDayNumbers?: ReadonlyArray<number>
@@ -40,6 +41,7 @@ const props = withDefaults(defineProps<Props>(), {
   openDayId: null,
   tripTitle: '',
   outOfRangeDayCount: 0,
+  doubleDates: () => [],
   unscheduledPins: () => [],
   assigningPinId: null,
   highlightedDayNumbers: () => [],
@@ -262,7 +264,10 @@ const focusedDay = computed(() => {
       </div>
     </div>
 
-    <DateRangeWarning :out-of-range-day-count="outOfRangeDayCount" />
+    <DateRangeWarning
+      :out-of-range-day-count="outOfRangeDayCount"
+      :double-dates="doubleDates"
+    />
 
     <UnscheduledSwimlane
       :pins="unscheduledPins"

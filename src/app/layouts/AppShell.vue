@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { storageAdvice } from '@/shared/db/storage-full'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { inject, ref } from 'vue'
 import { RouterView, RouterLink, useRoute, useRouter } from 'vue-router'
@@ -82,6 +83,7 @@ async function onModalSubmit(payload: {
       )
       createdDayNumbers = scaffoldResult.createdDayNumbers
     } catch (error) {
+      storageAdvice(error)
       logger.error('[trip-create] day scaffold failed', error)
     }
 
@@ -95,7 +97,8 @@ async function onModalSubmit(payload: {
           : undefined,
     })
   } catch (error) {
-    createError.value = 'Could not create that trip. Please try again.'
+    createError.value =
+      storageAdvice(error) ?? 'Could not create that trip. Please try again.'
     logger.error('[trip-create] create failed', error)
   }
 }

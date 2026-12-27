@@ -114,6 +114,26 @@ describe('All trips backup', () => {
     )
   })
 
+  it.each([1, 2])(
+    'keeps the original trips if file %i fills the phone',
+    async (failure) => {
+      const archive = await (await sampleDevice()).backup.create()
+      const target = await device()
+      const before = await target.snapshot()
+      const full = new DOMException('No room', 'QuotaExceededError')
+      const set = target.files.set.bind(target.files)
+      let writes = 0
+      vi.spyOn(target.files, 'set').mockImplementation((path, file) => {
+        if (++writes === failure) throw full
+        return set(path, file)
+      })
+      await expect(target.backup.restore(archive, () => true)).rejects.toBe(
+        full,
+      )
+      expect(await target.snapshot()).toEqual(before)
+    },
+  )
+
   it('rolls back replacements and staged files if a later insert fails', async () => {
     const target = await sampleDevice()
     const backup = await target.backup.create()
@@ -168,6 +188,18 @@ describe('All trips backup', () => {
     expect(target.records().routes).toHaveLength(0)
     expect(target.records().bookings).toHaveLength(3)
     expect(target.records().trips).toHaveLength(2)
+  })
+
+  it('keeps the trip and explains a replacement that does not fit', async () => {
+    const phone = await sampleDevice()
+    const folder = await exportSample(phone)
+    const before = await phone.snapshot()
+    const full = new Error('database or disk is full')
+    vi.spyOn(phone.db, 'executeBatch').mockRejectedValueOnce(full)
+    await expect(
+      importer(phone).replaceTrip('portugal-sample', folder),
+    ).rejects.toThrow('This phone is full')
+    expect(await phone.snapshot()).toEqual(before)
   })
 
   it.each(['replace', 'merge', 'import'])(

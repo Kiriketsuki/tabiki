@@ -1,3 +1,4 @@
+import { saveError } from '@/shared/db/storage-full'
 import { computed, ref, watch } from 'vue'
 import type { WatchStopHandle } from 'vue'
 import { defineStore } from 'pinia'
@@ -475,11 +476,7 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
           gapMap.set(result.gap.id, result.gap)
         }
       } catch (reason) {
-        errors.push(
-          reason instanceof Error
-            ? reason.message
-            : 'Failed to recompute routes',
-        )
+        errors.push(saveError(reason, 'Failed to recompute routes'))
       }
     }
 
@@ -493,15 +490,11 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
         }
         obsoleteRouteIds = new Set()
       } catch (reason) {
-        errors.push(
-          reason instanceof Error
-            ? reason.message
-            : 'Failed to clean up obsolete routes',
-        )
+        errors.push(saveError(reason, 'Failed to clean up obsolete routes'))
       }
     }
 
-    error.value = errors.length > 0 ? errors.join('; ') : null
+    error.value = errors.length > 0 ? [...new Set(errors)].join('; ') : null
 
     if (version !== recomputeVersion || currentTripId !== tripId) {
       computing.value = false
@@ -567,12 +560,18 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
       return null
     }
 
-    const saved = await routeRepository.upsert({
-      ...existing,
-      mode,
-      mode_override: true,
-      stale: true,
-    })
+    let saved: PersistedRoute
+    try {
+      saved = await routeRepository.upsert({
+        ...existing,
+        mode,
+        mode_override: true,
+        stale: true,
+      })
+    } catch (reason) {
+      error.value = saveError(reason, 'Failed to save route')
+      throw reason
+    }
 
     if (!started.value) {
       return null
