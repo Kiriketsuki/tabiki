@@ -79,6 +79,19 @@ function statusOf(
   return hasChanges ? 'changed' : 'published'
 }
 
+/** Changes with each act and with each answer of the server, in any window. */
+const stateOf = (share: PlannedShare | null): string =>
+  JSON.stringify(
+    share && [
+      share.linkSecret,
+      share.ticket,
+      share.version,
+      share.serverMark,
+      share.stop,
+      share.queued !== null,
+    ],
+  )
+
 /** The state and the actions of the share screen for one trip. */
 export function useShareScreen(
   tripId: string,
@@ -142,7 +155,8 @@ export function useShareScreen(
   )
 
   let reads = 0
-  async function read(): Promise<void> {
+  /** Returns true when the share is not the one that the screen showed before. */
+  async function read(): Promise<boolean> {
     reads += 1
     const turn = reads
     const nextTrip = await findTrip(tripId)
@@ -152,11 +166,13 @@ export function useShareScreen(
       nextShare !== null &&
       (await publisher.hasChanges(nextTrip, nextShare))
     // A newer read knows more.
-    if (turn !== reads) return
+    if (turn !== reads) return false
+    const isOther = stateOf(share.value) !== stateOf(nextShare)
     trip.value = nextTrip
     share.value = nextShare
     hasChanges.value = isChanged
     session.value = sessions.load()
+    return isOther
   }
 
   /** Another window changed the share while this one was busy. */
@@ -166,9 +182,16 @@ export function useShareScreen(
   function readAgain(): void {
     isOutdated = !loaded.value || busy.value
     if (isOutdated) return
-    read().catch((error: unknown) => {
-      console.error('The share screen could not read again', error)
-    })
+    read()
+      .then((isOther) => {
+        if (!isOther) return
+        // These belong to the last tap here, and another window went on since then.
+        problem.value = ''
+        askToReplace.value = false
+      })
+      .catch((error: unknown) => {
+        console.error('The share screen could not read again', error)
+      })
   }
 
   /** One action at a time. A second tap does nothing. */
@@ -192,11 +215,17 @@ export function useShareScreen(
   async function show(result: PublishResult | null): Promise<void> {
     await read()
     if (!result) return
+    // Another window can have finished the work since this answer.
+    const now = share.value
+    const isStop = now !== null && now.stop !== null
+    const isStillOpen = now !== null && !isStop && isFromOther(now)
     // The question stays open while the planner checks the lines.
     askToReplace.value =
-      result.kind === 'newer' ||
-      (askToReplace.value && result.kind === 'check-lines')
-    problem.value = problemOf(result, share.value?.stop != null)
+      isStillOpen &&
+      (result.kind === 'newer' ||
+        (askToReplace.value && result.kind === 'check-lines'))
+    const isOver = result.kind === 'waiting' && now !== null && !isWaiting(now)
+    problem.value = isOver ? '' : problemOf(result, isStop)
   }
 
   const load = () =>

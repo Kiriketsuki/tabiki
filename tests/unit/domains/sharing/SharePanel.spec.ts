@@ -355,6 +355,63 @@ describe('SharePanel', () => {
       )
     })
 
+    it('takes the question away when the other window stops the link', async () => {
+      plannerSessions.save(SESSION)
+      const phone = await sampleDevice()
+      const other = await openScreen(server, phone)
+      await other.tap('Publish the trip')
+      const screen = await openScreen(server, phone)
+      const [id] = server.shares.keys()
+      const body = new Uint8Array([1])
+      server.accept(id, { version: 2, state: 'live', body })
+      await screen.turnOn('Costs')
+      await screen.tap('Publish changes')
+      expect(screen.wrapper.text()).toContain('You can replace it')
+
+      await other.tap('Stop sharing…')
+      await other.tap('Stop the link now')
+      window.dispatchEvent(new Event('focus'))
+      await vi.waitFor(() =>
+        expect(screen.wrapper.text()).toContain('You stopped this link.'),
+      )
+      expect(screen.wrapper.text()).not.toContain('replace')
+      expect(screen.wrapper.find('[role=alert]').exists()).toBe(false)
+    })
+
+    it('takes an old problem away when the other window sends or stops', async () => {
+      plannerSessions.save(SESSION)
+      const phone = await sampleDevice()
+      const other = await openScreen(server, phone)
+      const screen = await openScreen(server, phone)
+      const alert = () => screen.wrapper.find('[role=alert]')
+      screen.store.online = false
+      await screen.tap('Publish the trip')
+      expect(alert().text()).toContain('keeps this publish on the phone')
+
+      await other.sharing.publisher.resumeAll()
+      await vi.waitFor(() =>
+        expect(screen.wrapper.text()).toContain('no changes since then'),
+      )
+      expect(alert().exists()).toBe(false)
+
+      await screen.turnOn('Costs')
+      await screen.tap('Publish changes')
+      expect(alert().exists()).toBe(true)
+      window.dispatchEvent(new Event('focus'))
+      await settled(screen.wrapper)
+      // Nothing changed, so the text is still true.
+      expect(alert().exists()).toBe(true)
+      await vi.waitFor(() =>
+        expect(other.button('Stop sharing…')).toBeDefined(),
+      )
+      await other.tap('Stop sharing…')
+      await other.tap('Stop the link now')
+      await vi.waitFor(() =>
+        expect(screen.wrapper.text()).toContain('You stopped this link.'),
+      )
+      expect(alert().exists()).toBe(false)
+    })
+
     it('reads the switches again when the person comes back', async () => {
       plannerSessions.save(SESSION)
       const phone = await sampleDevice()
