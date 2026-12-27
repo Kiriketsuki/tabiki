@@ -45,6 +45,9 @@ vi.mock('@/domains/trip/repositories/TripRepository', () => ({
   })),
 }))
 
+const startSharing = vi.fn()
+vi.mock('@/domains/sharing/sharing', () => ({ startSharing }))
+
 describe('main.ts', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -61,5 +64,6 @@ describe('main.ts', () => {
     expect(createPinia).toHaveBeenCalledTimes(1)
     expect(mockApp.mount).toHaveBeenCalledWith('#app')
     expect(startTheme).toHaveBeenCalledBefore(mockApp.mount)
+    await vi.waitFor(() => expect(startSharing).toHaveBeenCalledTimes(1))
   })
 })

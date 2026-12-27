@@ -15,6 +15,7 @@ const COLUMNS = [
   'booking_codes',
   'costs',
   'notes',
+  'checked_lines',
   'published_digest',
   'published_at',
   'pending_version',
@@ -37,6 +38,7 @@ function toValues(share: PlannedShare): unknown[] {
     Number(switches.bookingCodes),
     Number(switches.costs),
     Number(switches.notes),
+    JSON.stringify(share.checkedLines),
     published?.digest ?? null,
     published?.at ?? null,
     pending?.version ?? null,
@@ -60,6 +62,7 @@ function fromRow(row: SqliteAdapterRow): PlannedShare {
       costs: row['costs'] === 1,
       notes: row['notes'] === 1,
     },
+    checkedLines: JSON.parse(text('checked_lines')) as string[],
     published:
       row['published_digest'] == null
         ? null

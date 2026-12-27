@@ -4,7 +4,10 @@ import { defineConfig } from 'vitest/config'
 // These tests need the Firebase emulators. `npm run test:share` starts them.
 export default defineConfig({
   resolve: {
-    alias: { '@': fileURLToPath(new URL('../../src', import.meta.url)) },
+    alias: {
+      '@': fileURLToPath(new URL('../../src', import.meta.url)),
+      '@test': fileURLToPath(new URL('..', import.meta.url)),
+    },
   },
   test: {
     globals: true,

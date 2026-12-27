@@ -14,7 +14,7 @@ export const sharesTableMigration: Migration = {
     await db.executeBatch([
       {
         // The id is the id of the trip. The pending body is Base64, the queued files
-        // are JSON.
+        // and the checked lines are JSON.
         sql: `CREATE TABLE IF NOT EXISTS shares (
   id TEXT PRIMARY KEY,
   link_secret TEXT NOT NULL,
@@ -22,6 +22,7 @@ export const sharesTableMigration: Migration = {
   booking_codes INTEGER NOT NULL DEFAULT 0,
   costs INTEGER NOT NULL DEFAULT 0,
   notes INTEGER NOT NULL DEFAULT 0,
+  checked_lines TEXT NOT NULL DEFAULT '[]',
   published_digest TEXT,
   published_at TEXT,
   pending_version INTEGER,

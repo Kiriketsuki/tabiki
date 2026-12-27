@@ -30,6 +30,8 @@ export interface PlannedShare {
   /** The last version that the app knows on the server. Zero means none. */
   readonly version: number
   readonly switches: ShareSwitches
+  /** Lines that look like a code, and that the planner wants to share. */
+  readonly checkedLines: readonly string[]
   readonly published: PublishedVersion | null
   readonly pending: PendingPublish | null
   readonly queued: QueuedPublish | null

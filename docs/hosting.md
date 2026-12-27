@@ -63,6 +63,17 @@ GitHub signs in through Workload Identity Federation. No key exists. The provide
 
 The service account `tabiki-publisher` has one role in the project, `roles/firebasehosting.admin`. If the repository or the workflow gets a new name, change the condition of the provider.
 
+## Settings for the share link
+
+The build reads the server for the share link from two settings:
+
+| Setting                    | Value                                          |
+| -------------------------- | ---------------------------------------------- |
+| `VITE_FIREBASE_PROJECT_ID` | The name of the Firebase project               |
+| `VITE_FIREBASE_API_KEY`    | The web key of the project. It is not a secret |
+
+`publish.yml` does not set them yet. Until then, the share screen says that this version cannot share trips.
+
 ## Rules for shared trips
 
 `firestore.rules` holds the rules for the shared trips. No workflow deploys them yet, and no database exists.

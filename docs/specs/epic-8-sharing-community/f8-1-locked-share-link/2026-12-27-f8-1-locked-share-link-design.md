@@ -209,7 +209,7 @@ The backup from issue #5 holds the link secrets but not the sign-in. A person wi
 
 ### Publish
 
-The planner taps **Publish changes**. The app does not publish while the planner edits. If the trip differs from the last published copy, the trip screen shows "Not published yet". With no signal, the app remembers the tap.
+The planner taps **Publish changes**. The app does not publish while the planner edits. If the trip differs from the last published copy, the trip screen shows "Not published yet". With no signal, the app remembers the tap. It then sends the trip as it was at the last tap. It tries again at the start, when the signal comes back and when the planner returns to the app.
 
 1. The app makes the shared copy and locks it with the next version number.
 2. The app saves the locked bytes on the phone and sends them in one write.
@@ -316,7 +316,7 @@ The defaults are safe because a booking code and a last name are often enough to
 - With the costs off, the currency of the trip is `XXX`, the ISO code for "no currency", because a trip file needs one.
 - **Notes** is off by default. People keep order numbers in their notes.
 - With **Booking codes** off, the app replaces each known booking code in each shared text with `[code not shared]`. A known code is a `confirmation_code` of this trip with four characters or more. A stop or a booking whose id holds a code gets another id.
-- The share screen looks for text that looks like a code. It reads the names of the trip, the days, the stops and the bookings, and with **Notes** on also the notes. It shows these lines and asks the planner before the first publish.
+- The share screen looks for text that looks like a code. It reads the names of the trip, the days, the stops and the bookings, and with **Notes** on also the notes. It shows these lines and asks the planner before a publish. The app asks only once for each line.
 - The app remembers the switches for each trip. A changed switch works from the next publish. It cannot take back what a viewer already saw.
 
 ### Attachments stay out of the beta
@@ -343,15 +343,16 @@ The export file holds the same locked text that Google has. Without a link, nobo
 
 ## Fit with the code
 
-| Part                                   | Change                                                                                                                                                                  |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/domains/sharing/`                 | New domain for the lock, the shared copy, `ShareStore`, publish, open and update                                                                                        |
-| `firebase.json` and `firestore.rules`  | The three headers from `vite.config.ts`, the path `/s` and the rules. `firebase.emulators.json` names the rules for the tests, so that no deploy sends them by accident |
-| `scripts/export-shares`                | New script for the move to another host                                                                                                                                 |
-| `trip-data/services/export-service.ts` | No change. Sharing builds its own `TripFolder` from the lists in section 5 and uses only `serializeFolder`                                                              |
-| `trip-data/services/import-service.ts` | The viewer uses the same parser, checks and replace statements                                                                                                          |
-| Database                               | Two new tables: `shares` for the planner and `followed_trips` for the viewer. They have no `CASCADE` link to `trips`, because a replace deletes the trip row first      |
-| Router                                 | New path `/s`. The app removes the secret from the address bar after it saves the link. A **Copy link** button gives it back                                            |
+| Part                                   | Change                                                                                                                                                                                 |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/domains/sharing/`                 | New domain for the lock, the shared copy, `ShareStore`, publish, open and update                                                                                                       |
+| `firebase.json` and `firestore.rules`  | The three headers from `vite.config.ts`, the path `/s` and the rules. `firebase.emulators.json` names the rules for the tests, so that no deploy sends them by accident                |
+| Build settings                         | `VITE_FIREBASE_PROJECT_ID` and `VITE_FIREBASE_API_KEY` name the server. Without them, the app has no sharing                                                                           |
+| `scripts/export-shares`                | New script for the move to another host                                                                                                                                                |
+| `trip-data/services/export-service.ts` | No change. Sharing builds its own `TripFolder` from the lists in section 5 and uses only `serializeFolder`                                                                             |
+| `trip-data/services/import-service.ts` | The viewer uses the same parser, checks and replace statements                                                                                                                         |
+| Database                               | Two new tables: `shares` for the planner and `followed_trips` for the viewer. They have no `CASCADE` link to `trips`, because a replace deletes the trip row first                     |
+| Router                                 | New paths `/s` for the viewer and `/trips/<trip>/share` for the planner. The app removes the secret from the address bar after it saves the link. A **Copy link** button gives it back |
 
 **Ids are global.** Stops and bookings use the id from the file as the primary key, and the trip id is its slug. The planner's own trip and its shared copy then collide on one phone. The viewer app gives the slug and all these ids a prefix from the share id. It also updates the links between them.
 

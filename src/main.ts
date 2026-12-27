@@ -18,6 +18,15 @@ import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import './styles/tokens.css'
 import './styles/base.css'
 
+/** Loads the sharing code after the start, so that the first screen stays fast. */
+function sendWaitingPublishes(db: ISqliteAdapter): void {
+  import('@/domains/sharing/sharing')
+    .then(({ startSharing }) => startSharing(db))
+    .catch((error: unknown) => {
+      console.error('Tabiki could not start sharing', error)
+    })
+}
+
 async function provideDatabase(
   app: ReturnType<typeof createApp>,
 ): Promise<void> {
@@ -29,6 +38,7 @@ async function provideDatabase(
 
   if (e2eDb) {
     app.provide(DB_KEY, e2eDb)
+    sendWaitingPublishes(e2eDb)
     return
   }
 
@@ -42,6 +52,7 @@ async function provideDatabase(
   const tripRepo = new TripRepository(db)
 
   app.provide(DB_KEY, db)
+  sendWaitingPublishes(db)
   app.provide(FIND_EXISTING_TRIP_KEY, (slug: string) =>
     tripRepo.findWithEverything(slug),
   )

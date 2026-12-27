@@ -1,0 +1,188 @@
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import SharePanel from '@/domains/sharing/components/SharePanel.vue'
+import { plannerSessions } from '@/domains/sharing/services/planner-session'
+import { createSharing } from '@/domains/sharing/sharing'
+import { sampleDevice } from '@test/helpers/backup-device'
+import { FakeShareStore, ShareServer } from '@test/helpers/share-server'
+
+const TRIP = 'portugal-sample'
+const wrappers: VueWrapper[] = []
+
+async function openScreen(
+  server: ShareServer,
+  phone?: Awaited<ReturnType<typeof sampleDevice>>,
+) {
+  const { db, sql } = phone ?? (await sampleDevice())
+  const store = new FakeShareStore(server)
+  const sharing = createSharing(db, store, plannerSessions)
+  const wrapper = mount(SharePanel, {
+    props: { db, sharing, slug: TRIP },
+    attachTo: document.body,
+  })
+  wrappers.push(wrapper)
+  await settled(wrapper)
+
+  const button = (name: string) =>
+    wrapper.findAll('button').find((each) => each.text() === name)
+  const tap = async (name: string) => {
+    const target = button(name)
+    if (!target) throw new Error(`No button "${name}" in: ${wrapper.text()}`)
+    await target.trigger('click')
+    await settled(wrapper)
+  }
+  const turnOn = async (name: string) => {
+    const target = wrapper
+      .findAll('[role=switch]')
+      .find((each) => each.text().startsWith(name))
+    await target!.trigger('click')
+    await settled(wrapper)
+  }
+  const signIn = async () => {
+    await wrapper.find('input[type=email]').setValue('planner@example.com')
+    await wrapper.find('input[type=password]').setValue('made-up')
+    await wrapper.find('form').trigger('submit')
+    await settled(wrapper)
+  }
+  const link = () =>
+    wrapper.find<HTMLInputElement>('.share-link input').element.value
+  return { wrapper, sql, store, sharing, button, tap, turnOn, signIn, link }
+}
+
+/** Web Crypto and the database answer outside the microtask queue. */
+async function settled(wrapper: VueWrapper): Promise<void> {
+  await vi.waitFor(async () => {
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('Please wait…')
+    expect(wrapper.text()).not.toContain('Loading…')
+  })
+}
+
+describe('SharePanel', () => {
+  let server: ShareServer
+  beforeEach(() => {
+    server = new ShareServer()
+    localStorage.clear()
+  })
+  afterEach(() => {
+    wrappers.splice(0).forEach((wrapper) => wrapper.unmount())
+  })
+
+  it('asks for the sign-in once and then gives a link', async () => {
+    const screen = await openScreen(server)
+    expect(screen.wrapper.text()).toContain('Only you can see this trip.')
+    expect(screen.button('Publish the trip')).toBeUndefined()
+
+    await screen.signIn()
+    expect(screen.wrapper.find('form').exists()).toBe(false)
+    expect(screen.wrapper.find('.share-link').exists()).toBe(false)
+
+    await screen.tap('Publish the trip')
+    expect(screen.link()).toMatch(/^https?:\/\/[^/]+\/s#[\w-]{43}$/)
+    expect(screen.wrapper.text()).toContain('The group can see the latest')
+    expect(server.writes).toHaveLength(1)
+  })
+
+  it('never keeps the password', async () => {
+    const screen = await openScreen(server)
+    await screen.signIn()
+    expect(JSON.stringify({ ...localStorage })).not.toContain('made-up')
+  })
+
+  it('has each switch off, and a switch makes a change to publish', async () => {
+    plannerSessions.save({ plannerId: 'p', refreshToken: 'r' })
+    const screen = await openScreen(server)
+    const states = () =>
+      screen.wrapper
+        .findAll('[role=switch]')
+        .map((each) => each.attributes('aria-checked'))
+    expect(states()).toEqual(['false', 'false', 'false'])
+
+    await screen.tap('Publish the trip')
+    const before = screen.link()
+    await screen.turnOn('Costs')
+    expect(states()).toEqual(['false', 'true', 'false'])
+    expect(screen.wrapper.text()).toContain('Not published yet')
+    await screen.tap('Publish changes')
+    expect(server.writes).toHaveLength(2)
+    expect(screen.link()).toBe(before)
+  })
+
+  it('asks about lines that look like a code, and asks only once', async () => {
+    plannerSessions.save({ plannerId: 'p', refreshToken: 'r' })
+    const phone = await sampleDevice()
+    phone.sql.exec(`UPDATE trips SET body = 'Order number 99887766'`)
+    const screen = await openScreen(server, phone)
+    expect(screen.wrapper.text()).not.toContain('99887766')
+
+    await screen.turnOn('Notes')
+    expect(screen.wrapper.text()).toContain('Order number 99887766')
+    expect(screen.button('Publish the trip')!.attributes()).toHaveProperty(
+      'disabled',
+    )
+    await screen.wrapper.find('input[type=checkbox]').setValue(true)
+    await screen.tap('Publish the trip')
+    expect(server.writes).toHaveLength(1)
+    expect(screen.wrapper.text()).not.toContain('Check these lines')
+
+    phone.sql.exec(`UPDATE trips SET body = body || char(10) || 'PIN 4821'`)
+    const again = await openScreen(server, phone)
+    expect(again.wrapper.text()).toContain('PIN 4821')
+    expect(again.wrapper.text()).not.toContain('99887766')
+  })
+
+  it('finds a code in the name of a stop with each switch off', async () => {
+    const phone = await sampleDevice()
+    phone.sql.exec(
+      `UPDATE items SET name = 'Museum X7K2PQ' WHERE id = 'arrive-lisbon'`,
+    )
+    const screen = await openScreen(server, phone)
+    expect(screen.wrapper.text()).toContain('Name of a stop on day 1')
+  })
+
+  it('says that a publish waits, and sends it with the signal', async () => {
+    plannerSessions.save({ plannerId: 'p', refreshToken: 'r' })
+    const screen = await openScreen(server)
+    screen.store.online = false
+    await screen.tap('Publish the trip')
+    expect(screen.wrapper.text()).toContain('did not reach the server yet')
+    expect(screen.wrapper.text()).not.toContain('latest version')
+    expect(screen.wrapper.find('.share-link').exists()).toBe(false)
+
+    screen.store.online = true
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect(server.writes).toHaveLength(1))
+    await vi.waitFor(() =>
+      expect(screen.wrapper.text()).toContain('latest version'),
+    )
+  })
+
+  it('asks before it replaces the version of another phone', async () => {
+    plannerSessions.save({ plannerId: 'p', refreshToken: 'r' })
+    const phone = await sampleDevice()
+    const screen = await openScreen(server, phone)
+    await screen.tap('Publish the trip')
+    const [id] = server.shares.keys()
+    server.accept(id, { version: 2, state: 'live', body: new Uint8Array([1]) })
+
+    await screen.turnOn('Costs')
+    await screen.tap('Publish changes')
+    expect(screen.wrapper.text()).toContain('Another phone published')
+    expect(screen.button('Publish changes')).toBeUndefined()
+    expect(server.writes).toHaveLength(2)
+
+    await screen.tap('Replace it with this trip')
+    expect(server.writes).toHaveLength(3)
+    expect(screen.wrapper.text()).toContain('latest version')
+  })
+
+  it('shows the sign-in again when the server refuses the planner', async () => {
+    plannerSessions.save({ plannerId: 'p', refreshToken: 'r' })
+    const screen = await openScreen(server)
+    screen.store.faults = ['sign-in-needed']
+    await screen.tap('Publish the trip')
+    expect(screen.wrapper.text()).toContain('Sign in again to publish.')
+    await screen.signIn()
+    expect(server.writes).toHaveLength(1)
+  })
+})

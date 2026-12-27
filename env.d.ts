@@ -5,6 +5,8 @@ interface ImportMetaEnv {
   readonly VITE_PMTILES_URL?: string
   readonly VITE_FSQ_API_KEY?: string
   readonly VITE_MAPILLARY_TOKEN?: string
+  readonly VITE_FIREBASE_PROJECT_ID?: string
+  readonly VITE_FIREBASE_API_KEY?: string
 }
 
 interface ImportMeta {

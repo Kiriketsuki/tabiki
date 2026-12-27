@@ -85,6 +85,16 @@ export class PublishService {
     return this.#deps.shares.save({ ...share, switches })
   }
 
+  /** The planner looked at these lines and shares them. The app asks only once. */
+  async saveCheckedLines(
+    tripId: string,
+    lines: readonly string[],
+  ): Promise<PlannedShare> {
+    const share = await this.#findOrCreate(tripId)
+    const checkedLines = [...new Set([...share.checkedLines, ...lines])]
+    return this.#deps.shares.save({ ...share, checkedLines })
+  }
+
   /** Says if the trip differs from the last version that the server confirmed. */
   async hasChanges(trip: FullTrip, share: PlannedShare): Promise<boolean> {
     if (!share.published) return true
@@ -144,6 +154,7 @@ export class PublishService {
         linkSecret: createLinkSecret(),
         version: 0,
         switches: NOTHING_EXTRA,
+        checkedLines: [],
         published: null,
         pending: null,
         queued: null,

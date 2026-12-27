@@ -1,0 +1,70 @@
+import { markRaw, type InjectionKey } from 'vue'
+import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
+import { TripRepository } from '@/domains/trip/repositories/TripRepository'
+import { ShareRepository } from './repositories/ShareRepository'
+import { FirebaseShareStore } from './services/firebase-share-store'
+import { plannerSessions } from './services/planner-session'
+import { PublishService, type SessionStorage } from './services/publish-service'
+import type { ShareStore } from './services/share-store'
+
+export interface Sharing {
+  readonly publisher: PublishService
+  readonly store: ShareStore
+  readonly sessions: SessionStorage
+}
+
+/** The tests put their own server here. */
+export const SHARING_KEY: InjectionKey<Sharing> = Symbol('sharing')
+
+export function createSharing(
+  db: ISqliteAdapter,
+  store: ShareStore,
+  sessions: SessionStorage,
+): Sharing {
+  const trips = new TripRepository(db)
+  const publisher = new PublishService({
+    shares: new ShareRepository(db),
+    store,
+    sessions,
+    findTrip: (tripId) => trips.findWithEverything(tripId),
+  })
+  // A Vue proxy cannot reach the private fields of these classes.
+  return markRaw({ publisher, store, sessions })
+}
+
+const perDatabase = new WeakMap<ISqliteAdapter, Sharing>()
+
+/**
+ * Returns the same object each time, so that two parts of the app never publish one
+ * trip at the same moment. Null means that this build has no server.
+ */
+export function sharingFor(db: ISqliteAdapter): Sharing | null {
+  const existing = perDatabase.get(db)
+  if (existing) return existing
+  const projectId = import.meta.env.VITE_FIREBASE_PROJECT_ID?.trim()
+  const apiKey = import.meta.env.VITE_FIREBASE_API_KEY?.trim()
+  if (!projectId || !apiKey) return null
+  const store = new FirebaseShareStore({ projectId, apiKey })
+  const sharing = createSharing(db, store, plannerSessions)
+  perDatabase.set(db, sharing)
+  return sharing
+}
+
+/**
+ * Sends a remembered publish at the start, when the signal comes back and when the
+ * person returns to the app.
+ */
+export function startSharing(db: ISqliteAdapter): void {
+  const sharing = sharingFor(db)
+  if (!sharing) return
+  const send = () => {
+    sharing.publisher.resumeAll().catch((error: unknown) => {
+      console.error('Tabiki could not send a waiting publish', error)
+    })
+  }
+  window.addEventListener('online', send)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') send()
+  })
+  send()
+}

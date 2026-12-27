@@ -1,0 +1,156 @@
+import { expect, test, type Page, type Route } from '@playwright/test'
+import {
+  buildSite,
+  importSample,
+  serveSite,
+  SITE,
+} from '@test/helpers/built-site'
+
+// The built app, the real database and a made-up Firestore. The rules have their own
+// tests in tests/share.
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': '*',
+  'Access-Control-Allow-Methods': '*',
+}
+
+interface Fields {
+  readonly v: { readonly integerValue: string }
+  readonly state: { readonly stringValue: string }
+  readonly body?: { readonly bytesValue: string }
+}
+
+let site = ''
+
+test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } })
+test.describe.configure({ timeout: 60_000 })
+
+test.beforeAll(async ({}, testInfo) => {
+  test.setTimeout(120_000)
+  site = testInfo.outputPath('site')
+  await buildSite(site, {
+    VITE_FIREBASE_PROJECT_ID: 'demo-tabiki',
+    VITE_FIREBASE_API_KEY: 'made-up',
+  })
+})
+
+async function openApp(page: Page) {
+  const documents = new Map<string, Fields>()
+  const server = { losesNextAnswer: false, documents, writes: 0 }
+
+  const answer = (route: Route, status: number, json: unknown) =>
+    route.fulfill({ status, headers: CORS, json })
+
+  const firestore = (route: Route): Promise<void> => {
+    const id = new URL(route.request().url()).pathname.split('/').at(-1)!
+    const old = documents.get(id)
+    if (route.request().method() === 'GET') {
+      return old
+        ? answer(route, 200, { fields: old })
+        : answer(route, 404, { error: { code: 404 } })
+    }
+    const { fields } = route.request().postDataJSON() as { fields: Fields }
+    const isNext =
+      Number(fields.v.integerValue) === Number(old?.v.integerValue ?? 0) + 1
+    if (!isNext) return answer(route, 403, { error: { code: 403 } })
+    documents.set(id, fields)
+    server.writes += 1
+    if (server.losesNextAnswer) {
+      server.losesNextAnswer = false
+      return route.abort()
+    }
+    return answer(route, 200, { fields })
+  }
+
+  await page.route(/^https:/, (route) => {
+    const { origin, hostname } = new URL(route.request().url())
+    if (origin === SITE) return serveSite(route, site)
+    if (hostname === 'firestore.googleapis.com') return firestore(route)
+    if (hostname === 'identitytoolkit.googleapis.com') {
+      return answer(route, 200, {
+        localId: 'planner',
+        idToken: 'id',
+        refreshToken: 'refresh',
+        expiresIn: '3600',
+      })
+    }
+    if (hostname === 'securetoken.googleapis.com') {
+      return answer(route, 200, {
+        user_id: 'planner',
+        id_token: 'id',
+        refresh_token: 'refresh',
+        expires_in: '3600',
+      })
+    }
+    return route.abort()
+  })
+  await importSample(page)
+  await page.goto(`${SITE}/trips/portugal-sample/share`)
+  return server
+}
+
+async function signIn(page: Page): Promise<void> {
+  await page.getByLabel('Email').fill('planner@example.com')
+  await page.getByLabel('Password').fill('made-up-password')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+}
+
+const link = (page: Page) => page.getByLabel('Link to the trip').inputValue()
+
+test('the planner publishes, gets a link and publishes a change', async ({
+  page,
+}) => {
+  const server = await openApp(page)
+  await signIn(page)
+  await expect(
+    page.getByRole('button', { name: 'Publish the trip' }),
+  ).toBeEnabled()
+  await page.getByRole('button', { name: 'Publish the trip' }).click()
+  await expect(page.getByText('The group can see the latest')).toBeVisible()
+  const first = await link(page)
+  expect(first).toMatch(/^https:\/\/tabiki\.example\/s#[\w-]{43}$/)
+
+  // The server gets no part of the secret and no text of the trip.
+  const stored = JSON.stringify([...server.documents])
+  expect(stored).not.toContain(first.split('#')[1])
+  expect(stored).not.toContain('Portugal')
+
+  // The link and the sign-in stay after a reload.
+  await page.reload()
+  await expect(page.getByLabel('Link to the trip')).toHaveValue(first)
+
+  server.losesNextAnswer = true
+  await page.getByRole('switch', { name: 'Costs' }).click()
+  await expect(page.getByText('Not published yet')).toBeVisible()
+  await page.getByRole('button', { name: 'Publish changes' }).click()
+  await expect(page.getByText('The group can see the latest')).toBeVisible()
+  expect(server.writes).toBe(2)
+  expect(await link(page)).toBe(first)
+})
+
+test('the screen fits a small phone and shows a waiting publish', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  const server = await openApp(page)
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await signIn(page)
+  await page.route('https://firestore.googleapis.com/**', (route) =>
+    route.abort(),
+  )
+  await page.getByRole('button', { name: 'Publish the trip' }).click()
+  await expect(page.getByText('did not reach the server yet')).toBeVisible()
+  expect(server.writes).toBe(0)
+
+  const width = await page.evaluate(() => document.body.scrollWidth)
+  expect(width).toBeLessThanOrEqual(320)
+  const small = await page
+    .locator('.share-view :is(button, a, input:not([type=checkbox]))')
+    .evaluateAll((elements) =>
+      elements
+        .filter((element) => element.getBoundingClientRect().height < 44)
+        .map((element) => element.textContent),
+    )
+  expect(small).toEqual([])
+})
