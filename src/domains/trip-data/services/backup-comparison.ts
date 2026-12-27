@@ -57,7 +57,10 @@ function groups(data: TripBackup) {
     budget_plan: group(
       'budget',
       data.budget_plan ? [data.budget_plan] : [],
-      (row) => [row.trip_id, row.home_currency],
+      (row) => [
+        row.trip_id,
+        `${row.home_currency} ${row.total_amount.toLocaleString('en-US', { maximumFractionDigits: 20 })}`,
+      ],
     ),
     budget_categories: group(
       'budget category',
@@ -87,10 +90,31 @@ function groups(data: TripBackup) {
 
 function describe(label: string, names: string[]) {
   if (label === 'budget' || label === 'map' || label === 'trip details')
-    return 'the ' + label
+    return label[0].toUpperCase() + label.slice(1)
   const plural = label === 'budget category' ? 'budget categories' : label + 's'
   return `${names.length} ${names.length === 1 ? label : plural}`
 }
+
+export interface ComparisonLine {
+  label: string
+  names: string[]
+}
+
+export interface ComparisonSection {
+  heading: string
+  lines: ComparisonLine[]
+}
+
+export type RestoreQuestion =
+  | {
+      kind: 'trip'
+      device: string
+      backup: string
+      position: number
+      total: number
+      sections: ComparisonSection[]
+    }
+  | { kind: 'rates'; sections: ComparisonSection[] }
 
 function compare(
   local: Group,
@@ -104,31 +128,16 @@ function compare(
     const other = incoming.rows.get(id)
     if (!other) removed.push(row.name)
     else if (row.value !== other.value || fileChanges?.has(id))
-      different.push(row.name)
+      different.push(
+        local.label === 'budget'
+          ? `Device: ${row.name} · Backup: ${other.name}`
+          : row.name,
+      )
   }
   for (const [id, row] of incoming.rows) {
     if (!local.rows.has(id)) added.push(row.name)
   }
-  const lines: string[] = []
-  if (removed.length)
-    lines.push(
-      `You will lose ${describe(local.label, removed)}: ${removed.join(', ')}.`,
-    )
-  if (different.length) {
-    const subject = describe(local.label, different)
-    const verb =
-      different.length === 1 && local.label !== 'trip details'
-        ? 'differs'
-        : 'differ'
-    lines.push(
-      `${subject[0].toUpperCase() + subject.slice(1)} ${verb} on this device: ${different.join(', ')}.`,
-    )
-  }
-  if (added.length)
-    lines.push(
-      `The backup adds ${describe(local.label, added)}: ${added.join(', ')}.`,
-    )
-  return lines
+  return { removed, different, added }
 }
 
 export function replacementQuestion(
@@ -138,28 +147,39 @@ export function replacementQuestion(
 ) {
   const before = groups(local)
   const after = groups(incoming)
-  const lines = (Object.keys(before) as (keyof TripBackup)[]).flatMap((key) =>
-    compare(
+  const changes: Record<'removed' | 'different' | 'added', ComparisonSection> =
+    {
+      removed: { heading: 'You will lose', lines: [] },
+      different: { heading: 'Different on this device', lines: [] },
+      added: { heading: 'The backup adds', lines: [] },
+    }
+  for (const key of Object.keys(before) as (keyof TripBackup)[]) {
+    const diff = compare(
       before[key],
       after[key],
       key === 'booking_attachments' ? fileChanges : undefined,
-    ),
+    )
+    for (const kind of ['removed', 'different', 'added'] as const) {
+      const names = diff[kind]
+      if (names.length)
+        changes[kind].lines.push({
+          label: describe(before[key].label, names),
+          names,
+        })
+    }
+  }
+  const sections = Object.values(changes).filter(
+    (section) => section.lines.length,
   )
-  if (!lines.length) return null
-  return [
-    'Replace the trip on this device?',
-    `Device: “${local.trip.name}”`,
-    `Backup: “${incoming.trip.name}”`,
-    ...lines,
-    'Choose Cancel to keep the trip on this device.',
-  ].join('\n')
+  if (!sections.length) return null
+  return { device: local.trip.name, backup: incoming.trip.name, sections }
 }
 
 // Rates belong to the device. Restore only updates a pair when the backup has a newer rate.
 export function rateQuestion(
   local: PersistedExchangeRateCache[],
   incoming: PersistedExchangeRateCache[],
-) {
+): RestoreQuestion | null {
   const pair = (row: PersistedExchangeRateCache) =>
     row.base_currency + '/' + row.target_currency
   const existing = new Map(local.map((row) => [pair(row), row]))
@@ -172,6 +192,14 @@ export function rateQuestion(
     )
   })
   return updates.length
-    ? `Update the exchange rates for ${updates.map(pair).join(', ')} from the backup?`
+    ? {
+        kind: 'rates',
+        sections: [
+          {
+            heading: 'Newer in the backup',
+            lines: [{ label: 'Exchange rates', names: updates.map(pair) }],
+          },
+        ],
+      }
     : null
 }

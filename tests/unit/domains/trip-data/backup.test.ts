@@ -2,6 +2,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { unzipSync, strFromU8, zipSync, strToU8 } from 'fflate'
 import { device, sampleDevice } from '@test/helpers/backup-device'
+import type { RestoreQuestion } from '@/domains/trip-data/services/backup-comparison'
 import { BackupService } from '@/domains/trip-data/services/backup-service'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { ExportService } from '@/domains/trip-data/services/export-service'
@@ -67,7 +68,11 @@ describe('All trips backup', () => {
     const confirm = vi.fn(() => false)
     expect(await target.backup.restore(backup, confirm)).toBe(1)
     expect(confirm).toHaveBeenCalledExactlyOnceWith(
-      expect.stringContaining('Portugal Sample'),
+      expect.objectContaining({
+        backup: 'Portugal Sample',
+        position: 1,
+        total: 1,
+      }),
     )
     expect(target.records().trips).toHaveLength(2)
     expect(target.records().bookings).toEqual(before.records.bookings)
@@ -225,7 +230,7 @@ describe('All trips backup', () => {
     const target = await sampleDevice()
     target.sql.exec("UPDATE trips SET updated_at='2027-01-01'")
     const archive = await target.backup.create()
-    const confirm = vi.fn((_question: string) => false)
+    const confirm = vi.fn((_question: RestoreQuestion) => false)
     expect(await target.backup.restore(archive, confirm)).toBe('identical')
     expect(confirm).not.toHaveBeenCalled()
     target.sql.exec(`
@@ -242,7 +247,9 @@ describe('All trips backup', () => {
     target.files.set('sample-flight-out/pass.pdf', new Blob(['123']))
     expect(await target.backup.restore(archive, confirm)).toBe(0)
     expect(confirm).toHaveBeenCalledTimes(1)
-    expect(confirm.mock.calls[0][0]).not.toMatch(
+    const question = confirm.mock.calls[0][0]
+    expect(question.sections[0].heading).toBe('You will lose')
+    expect(JSON.stringify(question)).not.toMatch(
       /changed|2027-01-01|2027-02-02/i,
     )
     for (const text of [
@@ -259,7 +266,7 @@ describe('All trips backup', () => {
       '1 saved place',
       'Secret beach',
     ])
-      expect(confirm.mock.calls[0][0]).toContain(text)
+      expect(JSON.stringify(question)).toContain(text)
     expect(target.records().days).toHaveLength(10)
   })
 
@@ -273,10 +280,10 @@ describe('All trips backup', () => {
         /1 destination/i,
       ],
       days: ["SET body='Walk' WHERE day_number=1", /1 day/i],
-      items: ["SET duration=44 WHERE id='arrive-lisbon'", /1 stop.*differ/i],
+      items: ["SET duration=44 WHERE id='arrive-lisbon'", /1 stop/i],
       bookings: [
         "SET notes='Check in' WHERE id='sample-flight-out'",
-        /1 booking.*differ/i,
+        /1 booking/i,
       ],
       trip_tags: ["SET tag='train'", /1 tag/i],
       routes: ['SET distance_m=456', /1 route/i],
@@ -286,7 +293,7 @@ describe('All trips backup', () => {
         "SET filename='boarding-pass.pdf'",
         /1 attachment.*boarding-pass\.pdf/i,
       ],
-      budget_plans: ['SET total_amount=3000', /budget.*differ/i],
+      budget_plans: ['SET total_amount=3000', /budget.*SGD 3,000.*SGD 2,500/i],
       budget_categories: ['SET allocated_amount=800', /1 budget category/i],
       booking_budget_overrides: [
         'SET excluded=0',
@@ -302,9 +309,17 @@ describe('All trips backup', () => {
     )
     for (const [table, [change, expected]] of Object.entries(edits)) {
       target.sql.exec(`BEGIN; UPDATE ${table} ${change}`)
-      const confirm = vi.fn((_question: string) => false)
+      const confirm = vi.fn((_question: RestoreQuestion) => false)
       await target.backup.restore(archive, confirm)
-      expect(confirm.mock.calls.flat().join('\n'), table).toMatch(expected)
+      const lines = confirm.mock.calls.flatMap(([question]) =>
+        question.sections.flatMap((section) => section.lines),
+      )
+      expect(
+        lines.some((line) =>
+          expected.test([line.label, ...line.names].join(' ')),
+        ),
+        table,
+      ).toBe(true)
       target.sql.exec('ROLLBACK')
     }
   })
@@ -315,7 +330,16 @@ describe('All trips backup', () => {
     target.files.set('sample-flight-out/ticket.pdf', new Blob(['new']))
     const confirm = vi.fn(() => false)
     await target.backup.restore(archive, confirm)
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('ticket.pdf'))
+    expect(confirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sections: [
+          {
+            heading: 'Different on this device',
+            lines: [{ label: '1 attachment', names: ['ticket.pdf'] }],
+          },
+        ],
+      }),
+    )
   })
 
   it.each([

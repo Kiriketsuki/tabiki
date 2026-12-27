@@ -9,7 +9,11 @@ import {
   packBackup,
   unpackBackup,
 } from '../adapters/backup-archive'
-import { rateQuestion, replacementQuestion } from './backup-comparison'
+import {
+  rateQuestion,
+  replacementQuestion,
+  type RestoreQuestion,
+} from './backup-comparison'
 
 type AttachmentFiles = Pick<
   AttachmentService,
@@ -47,13 +51,13 @@ export class BackupService {
 
   async restore(
     archive: Uint8Array,
-    confirm: (question: string) => boolean,
+    confirm: (question: RestoreQuestion) => boolean | Promise<boolean>,
     skipped?: (name: string) => void,
   ): Promise<number | 'identical'> {
     const { trips, rates, attachments } = await unpackBackup(archive)
     const replacements = new Set<string>()
     const selected: TripBackup[] = []
-    let declined = false
+    const conflicts = []
     const existing = await this.repository.readTrips(
       new Set(trips.map((data) => data.trip.id)),
     )
@@ -67,20 +71,29 @@ export class BackupService {
           await this.changedFiles(local, data, attachments),
         )
         if (!question) continue
-        if (!confirm(question)) {
-          declined = true
-          continue
-        }
-        replacements.add(data.trip.id)
+        conflicts.push({ data, question })
+      } else {
+        selected.push(data)
       }
-      selected.push(data)
     }
-    if (!selected.length && declined) return 0
+    for (const [index, { data, question }] of conflicts.entries()) {
+      const replace = await confirm({
+        kind: 'trip',
+        ...question,
+        position: index + 1,
+        total: conflicts.length,
+      })
+      if (replace) {
+        replacements.add(data.trip.id)
+        selected.push(data)
+      }
+    }
+    if (!selected.length && conflicts.length) return 0
     const rateChange = rateQuestion(
       await this.repository.rates.findAll(),
       rates,
     )
-    const restoreRates = !rateChange || confirm(rateChange)
+    const restoreRates = !rateChange || (await confirm(rateChange))
     if (!selected.length && trips.length) {
       if (rateChange && restoreRates)
         await this.repository.restore([], replacements, rates)

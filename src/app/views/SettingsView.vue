@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { inject, ref } from 'vue'
+import { inject, ref, shallowRef, onBeforeUnmount } from 'vue'
+import RestoreDialog from '@/domains/trip-data/components/RestoreDialog.vue'
+import type { RestoreQuestion } from '@/domains/trip-data/services/backup-comparison'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { BackupService } from '@/domains/trip-data/services/backup-service'
 import { BackupError } from '@/domains/trip-data/adapters/backup-archive'
@@ -58,6 +60,32 @@ async function backUp() {
   }
 }
 
+const pending = shallowRef<{
+  question: RestoreQuestion
+  resolve: (replace: boolean) => void
+  cancel: () => void
+}>()
+let closed = false
+onBeforeUnmount(() => {
+  closed = true
+  pending.value?.cancel()
+})
+
+function ask(question: RestoreQuestion) {
+  return new Promise<boolean>((resolve, reject) => {
+    const cancel = () => reject(new Error('Settings closed during restore.'))
+    if (closed) return cancel()
+    pending.value = { question, resolve, cancel }
+  })
+}
+
+function answer(replace: boolean) {
+  // Unmount before the next question so focus and scroll start fresh.
+  const current = pending.value
+  pending.value = undefined
+  current?.resolve(replace)
+}
+
 async function restore() {
   const file = picker.value?.files?.[0]
   if (!db || !file || busy.value) return
@@ -68,7 +96,7 @@ async function restore() {
   try {
     const count = await new BackupService(db).restore(
       new Uint8Array(await file.arrayBuffer()),
-      (question) => window.confirm(question),
+      ask,
       (name) => skipped.value.push(name),
     )
     if (count === 'identical') {
@@ -125,6 +153,11 @@ const guidedPlanningOptions = [
 
 <template>
   <div class="settings">
+    <RestoreDialog
+      v-if="pending"
+      :question="pending.question"
+      @answer="answer"
+    />
     <AmbientContour corner="bottom-right" size="220px" :opacity="0.45" />
     <AmbientContour corner="top-left" size="160px" :opacity="0.35" />
     <h1 class="settings__title">Settings</h1>
