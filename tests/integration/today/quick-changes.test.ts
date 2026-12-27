@@ -330,6 +330,34 @@ describe('the plan before a test day', () => {
     ])
   })
 
+  it('takes the last change of a real day out of reach during the test', async () => {
+    await changes().save(tramLater)
+    await testPlan().start(TRIP, 'Portugal', DATE)
+    expect(await changes().lastChange(TRIP, DATE)).toBeUndefined()
+    expect(await changes().undo(TRIP, DATE)).toBe('none')
+  })
+
+  it('waits for an answer after a restart, but only when the plan changed', async () => {
+    await testPlan().start(TRIP, 'Portugal', DATE)
+    await changes().save(tramLater)
+    expect(await testPlan().waiting(TRIP)).toEqual([])
+    await restart()
+    expect(await testPlan().waiting()).toEqual([
+      { tripId: TRIP, name: 'Portugal' },
+    ])
+    await changes().undo(TRIP, DATE)
+    expect(await testPlan().waiting()).toEqual([])
+    expect(snapshots()).toEqual([])
+  })
+
+  it('leaves no undo of the test for the real day', async () => {
+    await testPlan().start(TRIP, 'Portugal', DATE)
+    await changes().save(tramLater)
+    await testPlan().keepChanges(TRIP)
+    expect(await changes().lastChange(TRIP, DATE)).toBeUndefined()
+    expect((await stop('tram-ride')).time_start).toBe('11:30')
+  })
+
   it('does not touch another trip', async () => {
     phone.sql
       .exec(`INSERT INTO days (id, trip_id, format_version, date, day_number)

@@ -11,6 +11,8 @@ import { logger } from '@/shared/logger'
 import { useActiveTrip } from '@/domains/today/composables/use-active-trip'
 import PageNotice from '@/app/components/PageNotice.vue'
 import { useAddStopStore } from '@/domains/today/stores/add-stop-store'
+import { useTestDayStore } from '@/domains/today/stores/test-day-store'
+import TestDay from '@/domains/today/components/TestDay.vue'
 import RadialFab from '@/app/components/RadialFab.vue'
 import NewTripModal from '@/domains/trip/components/NewTripModal.vue'
 
@@ -21,6 +23,7 @@ const db = inject(DB_KEY)
 const prefs = usePreferencesStore()
 const activeTrip = useActiveTrip()
 const addStop = useAddStopStore()
+const testDay = useTestDayStore()
 
 const isModalOpen = ref(false)
 const createError = ref<string | null>(null)
@@ -90,6 +93,7 @@ async function onModalSubmit(payload: {
 
 <template>
   <div class="app-shell">
+    <TestDay />
     <slot name="notice" />
 
     <main class="app-shell__content">
@@ -99,7 +103,7 @@ async function onModalSubmit(payload: {
       <RouterView v-slot="{ Component }">
         <component
           :is="Component"
-          :key="route.path"
+          :key="`${route.path}#${testDay.planVersion}`"
           :class="`page-${transitionName}`"
         />
       </RouterView>
