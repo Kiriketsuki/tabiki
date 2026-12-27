@@ -20,11 +20,18 @@ import { logger } from '@/shared/logger'
 
 export type SqliteAdapterRow = Record<string, unknown>
 
+export type SqliteReader = Pick<ISqliteAdapter, 'execute'>
+
 export interface ISqliteAdapter {
   init(): Promise<void>
   execute(sql: string, params?: unknown[]): Promise<SqliteAdapterRow[]>
+  /**
+   * The check runs inside the transaction, before the first statement. If it
+   * throws, nothing changes. No other tab can write between the check and the end.
+   */
   executeBatch(
     statements: Array<{ sql: string; params?: unknown[] }>,
+    check?: (db: SqliteReader) => Promise<void>,
   ): Promise<void>
   getDatabase(): number
 }
@@ -91,10 +98,7 @@ export class SqliteAdapter implements ISqliteAdapter {
   ): Promise<SqliteAdapterRow[]> {
     this.#assertReady()
 
-    return this.#enqueue(async () => {
-      const result = await this.#sqlite3.execWithParams(this.#db, sql, params)
-      return this.#toRows(result.rows, result.columns)
-    })
+    return this.#enqueue(() => this.#run(sql, params))
   }
 
   /**
@@ -105,12 +109,15 @@ export class SqliteAdapter implements ISqliteAdapter {
    */
   async executeBatch(
     statements: Array<{ sql: string; params?: unknown[] }>,
+    check?: (db: SqliteReader) => Promise<void>,
   ): Promise<void> {
     this.#assertReady()
 
     return this.#enqueue(async () => {
       await this.#sqlite3.exec(this.#db, 'BEGIN')
       try {
+        // This read must not wait in the queue, because the queue waits for it.
+        await check?.({ execute: (sql, params) => this.#run(sql, params) })
         for (const { sql, params = [] } of statements) {
           await this.#sqlite3.execWithParams(this.#db, sql, params)
         }
@@ -162,6 +169,11 @@ export class SqliteAdapter implements ISqliteAdapter {
     if (this.#db === null || this.#sqlite3 === null) {
       throw new Error('SqliteAdapter.init() must be awaited before querying.')
     }
+  }
+
+  async #run(sql: string, params: unknown[] = []): Promise<SqliteAdapterRow[]> {
+    const result = await this.#sqlite3.execWithParams(this.#db, sql, params)
+    return this.#toRows(result.rows, result.columns)
   }
 
   #toRows(rows: unknown[][], columns: string[]): SqliteAdapterRow[] {

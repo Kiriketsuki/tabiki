@@ -39,8 +39,6 @@ export async function saveFullSampleTrip(db: ISqliteAdapter): Promise<void> {
        'walk', 1, 125, 90, NULL, 'ors', 0, 0, '${NOW}', '${NOW}')`
   const statements = [
     `INSERT INTO trip_tags VALUES ('${TRIP}', 'sample')`,
-    `INSERT INTO booking_item_links VALUES ('sample-flight-out', 'arrive-lisbon')`,
-    `INSERT INTO booking_item_links VALUES ('sample-hotel-lisbon', 'drop-bags')`,
     `INSERT INTO booking_attachments VALUES ('ticket', 'sample-flight-out', 'document',
        'ticket.pdf', 'application/pdf', 'sample-flight-out/ticket.pdf', NULL, 3, '${NOW}')`,
     `INSERT INTO booking_budget_overrides VALUES ('sample-flight-out', 1, 'misc', '${NOW}')`,

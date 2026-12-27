@@ -48,9 +48,13 @@ const isTileRegion = (value: unknown): value is MapTileRegion =>
   value['bbox'].length === 4 &&
   value['bbox'].every((side) => Number.isFinite(side))
 
-/** Returns a complete map block and the number of entries that it left out. */
+/**
+ * Returns a complete map block and the number of entries that it left out. The
+ * pins of the file are there too, because a complete pin hides what was absent.
+ */
 export function readMap(source: unknown): {
   map: TripMapBlock
+  filePins: ReadonlyMap<string, Partial<MapPin>>
   skipped: number
 } {
   const allPins = listOf(source, 'pins')
@@ -81,12 +85,27 @@ export function readMap(source: unknown): {
       tile_regions: regions,
       poi_cache: Object.fromEntries(places),
     },
+    filePins: pinById,
     skipped:
       allPins.length -
       pins.length +
       (allRegions.length - regions.length) +
       (allPlaces.length - places.length),
   }
+}
+
+/** An absent list is null. A list with anything but texts counts as absent. */
+export function readTags(source: unknown): {
+  tags: string[] | null
+  skipped: number
+} {
+  if (source === undefined) return { tags: null, skipped: 0 }
+  if (source === null) return { tags: [], skipped: 0 }
+  const isReadable =
+    Array.isArray(source) && source.every((tag) => typeof tag === 'string')
+  return isReadable
+    ? { tags: [...new Set(source)], skipped: 0 }
+    : { tags: null, skipped: 1 }
 }
 
 export function readBudget(source: unknown): {

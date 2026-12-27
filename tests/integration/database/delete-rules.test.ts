@@ -42,7 +42,7 @@ interface DeletePlace {
 const wholeTrip: RowCounts = {
   booking_attachments: 1,
   booking_budget_overrides: 1,
-  booking_item_links: 2,
+  booking_item_links: 5,
   bookings: 3,
   budget_categories: 2,
   budget_plans: 1,
@@ -119,7 +119,8 @@ const PLACES: readonly DeletePlace[] = [
   },
   {
     name: 'restore a backup over a trip (buildReplaceStatements)',
-    // The backup adds its routes and overrides after these statements.
+    // The backup adds its routes and overrides after these statements. The links
+    // of the sample trip come back with its bookings.
     run: (db) => {
       const now = new Date().toISOString()
       const trip = mapTripFolder(readSampleFolder(), now)
@@ -127,7 +128,6 @@ const PLACES: readonly DeletePlace[] = [
     },
     deletes: {
       booking_attachments: 1,
-      booking_item_links: 2,
       budget_plans: 1,
       pins: 2,
       trip_tags: 1,

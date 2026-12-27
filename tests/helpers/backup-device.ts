@@ -97,7 +97,6 @@ export async function sampleDevice() {
     UPDATE items SET extra_fields='{"sample":true}', location_address='Lisbon', location_place_id='airport' WHERE id='arrive-lisbon';
     UPDATE bookings SET notes='Sample note';
     INSERT INTO trip_tags VALUES ('portugal-sample','sample');
-    INSERT INTO booking_item_links VALUES ('sample-flight-out','arrive-lisbon');
     INSERT INTO booking_attachments VALUES ('file','sample-flight-out','document','ticket.pdf','application/pdf','sample-flight-out/ticket.pdf','sample-flight-out/thumb.png',3,'2027-01-01');
     INSERT INTO pins SELECT 'pin',trip_id,'poi',id,2,38.7742,-9.1342,'Airport','Lisbon','airport','{"fsq_id":"airport","name":"Airport","categories":[],"fetched_at":"2027-01-01"}','2027-01-01','2027-01-02' FROM days WHERE day_number=1;
     INSERT INTO routes SELECT 'route',trip_id,'arrive-lisbon','metro-to-hotel',id,id,'walk',1,125,90,'{"type":"LineString","coordinates":[[-9,38],[-9,39]]}','ors',0,1,'2027-01-01','2027-01-02' FROM days WHERE day_number=1;

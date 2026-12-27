@@ -204,4 +204,16 @@ describe('validateForImport', () => {
       'Booking "Sample House" belongs to a stop that is not in the file: no-such-stop',
     ])
   })
+
+  it('unreadable tags — warning, and the import leaves them out', () => {
+    const folder = makeFolder()
+    const result = validateForImport({
+      ...folder,
+      trip: { ...folder.trip, tags: [123] },
+    })
+    expect(result.errors).toEqual([])
+    expect(result.warnings.map((warning) => warning.message)).toEqual([
+      'The import leaves out 1 unreadable entries of "tags"',
+    ])
+  })
 })

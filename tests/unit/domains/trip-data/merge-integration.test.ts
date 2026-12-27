@@ -335,11 +335,11 @@ describe('Merge integration — computeMergePlan + applyMergePlan full flows', (
 
     // The day keeps its ID, so its pins and routes stay with it
     const dayUpdate = statements.find((s) =>
-      s.sql.startsWith('INSERT INTO days'),
+      s.sql.startsWith('UPDATE days SET trip_id'),
     )
-    expect(dayUpdate?.sql).toContain('ON CONFLICT(id) DO UPDATE')
-    expect(dayUpdate?.params[0]).toBe(dayId)
+    expect(dayUpdate?.params.at(-1)).toBe(dayId)
     expect(sqls.some((s) => s.startsWith('DELETE FROM days'))).toBe(false)
+    expect(sqls.some((s) => s.startsWith('INSERT INTO days'))).toBe(false)
 
     // The new item comes in, and only the old item goes
     const itemInsert = statements.find((s) =>
@@ -347,8 +347,8 @@ describe('Merge integration — computeMergePlan + applyMergePlan full flows', (
     )
     expect(itemInsert?.params[0]).toBe('new-item')
     expect(statements).toContainEqual({
-      sql: expect.stringMatching(/^DELETE FROM items WHERE id = \?/) as string,
-      params: ['old-item', 'japan-2026'],
+      sql: 'DELETE FROM items WHERE id = ?',
+      params: ['old-item'],
     })
   })
 
@@ -403,21 +403,22 @@ describe('Merge integration — computeMergePlan + applyMergePlan full flows', (
       .calls[0] as [Array<{ sql: string; params: unknown[] }>]
 
     // The kept existing item stays in place, so its links and routes stay too
-    const itemWrites = statements.filter((s) =>
-      s.sql.startsWith('INSERT INTO items'),
+    const itemUpdates = statements.filter((s) =>
+      s.sql.startsWith('UPDATE items SET'),
     )
-    const itemUpdates = itemWrites.filter((s) => s.sql.includes('ON CONFLICT'))
-    expect(itemUpdates.map((s) => s.params[0])).toEqual(['ex-A'])
+    expect(itemUpdates.map((s) => s.params.at(-1))).toEqual(['ex-A'])
 
     // Only the chosen incoming item comes in
-    const itemInserts = itemWrites.filter((s) => !itemUpdates.includes(s))
+    const itemInserts = statements.filter((s) =>
+      s.sql.startsWith('INSERT INTO items'),
+    )
     expect(itemInserts.map((s) => s.params[0])).toEqual(['in-D'])
 
     // Only the item that the user did not keep goes
     const itemDeletes = statements.filter((s) =>
       s.sql.startsWith('DELETE FROM items'),
     )
-    expect(itemDeletes.map((s) => s.params)).toEqual([['ex-B', 'japan-2026']])
+    expect(itemDeletes.map((s) => s.params)).toEqual([['ex-B']])
   })
 
   // -------------------------------------------------------------------------
@@ -522,13 +523,13 @@ describe('Merge integration — computeMergePlan + applyMergePlan full flows', (
     expect(dayInserts.length).toBeGreaterThanOrEqual(1)
 
     // day2 conflict (take-incoming): the day is updated in place
-    const dayUpdates = statements.filter(
-      (s) => s.sql.includes('INTO days') && s.sql.includes('ON CONFLICT'),
+    const dayUpdates = statements.filter((s) =>
+      s.sql.startsWith('UPDATE days SET trip_id'),
     )
-    expect(dayUpdates.map((s) => s.params[0])).toEqual([day2Id])
+    expect(dayUpdates.map((s) => s.params.at(-1))).toEqual([day2Id])
     expect(statements).toContainEqual({
-      sql: expect.stringMatching(/^DELETE FROM items WHERE id = \?/) as string,
-      params: ['item-day2', 'japan-2026'],
+      sql: 'DELETE FROM items WHERE id = ?',
+      params: ['item-day2'],
     })
 
     // No day goes, and nothing touches day1 (it is unchanged)

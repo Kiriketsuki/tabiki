@@ -155,9 +155,16 @@ describe('All trips backup', () => {
     )
     const target = await device()
     await target.backup.restore(await source.backup.create(), () => false)
-    expect(source.records().booking_item_links).toHaveLength(1)
+    const deletedStop = { item_id: 'arrive-lisbon' }
+    expect(source.records().booking_item_links).toHaveLength(5)
+    expect(source.records().booking_item_links).toContainEqual(
+      expect.objectContaining(deletedStop),
+    )
     expect(source.records().routes).toHaveLength(1)
-    expect(target.records().booking_item_links).toHaveLength(0)
+    expect(target.records().booking_item_links).toHaveLength(4)
+    expect(target.records().booking_item_links).not.toContainEqual(
+      expect.objectContaining(deletedStop),
+    )
     expect(target.records().routes).toHaveLength(0)
     expect(target.records().bookings).toHaveLength(3)
     expect(target.records().trips).toHaveLength(2)
@@ -307,7 +314,10 @@ describe('All trips backup', () => {
       trip_tags: ["SET tag='train'", /1 tag/i],
       routes: ['SET distance_m=456', /1 route/i],
       pins: ["SET name='Secret beach'", /1 saved place.*Secret beach/i],
-      booking_item_links: ["SET item_id='metro-to-hotel'", /1 booking link/i],
+      booking_item_links: [
+        "SET item_id='metro-to-hotel' WHERE item_id='arrive-lisbon'",
+        /1 booking link/i,
+      ],
       booking_attachments: [
         "SET filename='boarding-pass.pdf'",
         /1 attachment.*boarding-pass\.pdf/i,

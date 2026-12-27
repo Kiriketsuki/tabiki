@@ -23,7 +23,9 @@ import {
   usePreferencesStore,
   type SheetDetent,
 } from '@/shared/stores/preferences-store'
+import { clock, phoneTimeZone } from '@/shared/clock'
 import { logger } from '@/shared/logger'
+import { findToday } from '@/domains/today/time-zones'
 import {
   findOutOfRangeDayNumbers,
   scaffoldDays,
@@ -335,9 +337,9 @@ const tripRangeLabel = computed(() => {
 })
 
 const todayId = computed<string | null>(() => {
-  const today = new Date().toISOString().slice(0, 10)
-  const match = context.days.find((d) => d.date === today)
-  return match?.id ?? null
+  const { days, items, destinations } = context
+  const trip = { days, items, destinations }
+  return findToday(trip, clock.now(), phoneTimeZone())?.id ?? null
 })
 
 const outOfRangeDayNumbers = computed(() =>

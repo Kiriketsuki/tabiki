@@ -12,6 +12,7 @@ import type {
   DayResolution,
 } from '@/domains/trip-data/types/import-types'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
+import { requireUnchanged } from './unchanged-trip'
 import { mapDay } from '@/domains/trip-data/mappers/day-mapper'
 import { mapItem } from '@/domains/trip-data/mappers/item-mapper'
 import {
@@ -263,7 +264,7 @@ export async function applyMergePlan(
   })
 
   // Execute all statements atomically
-  await db.executeBatch([...statements])
+  await db.executeBatch([...statements], requireUnchanged(plan.existing))
 
   return trip
 }

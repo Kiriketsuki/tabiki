@@ -1,0 +1,40 @@
+import { test, expect } from '@playwright/test'
+import { resolve } from 'node:path'
+
+test('one drop imports the trip and both loose day files', async ({
+  page,
+  browserName,
+}) => {
+  await page.goto('/import')
+  await page.getByRole('button', { name: 'Folder' }).click()
+  const files = ['trip.trkip', 'day-1.trkip', 'day-2.trkip'].map((name) =>
+    resolve('tests/fixtures/portugal-sample', name),
+  )
+  const target = page.getByText('Drop a folder here')
+  if (browserName === 'chromium') {
+    // A native drop clears the item list when the event returns.
+    // Playwright's synthetic DataTransfer keeps it alive.
+    await target.scrollIntoViewIfNeeded()
+    const box = await target.boundingBox()
+    if (!box) throw new Error('Missing drop target')
+    const client = await page.context().newCDPSession(page)
+    for (const type of ['dragEnter', 'dragOver', 'drop'] as const) {
+      await client.send('Input.dispatchDragEvent', {
+        type,
+        x: box.x + box.width / 2,
+        y: box.y + box.height / 2,
+        data: { items: [], files, dragOperationsMask: 1 },
+      })
+    }
+    await client.detach()
+  } else {
+    await target.drop({ files })
+  }
+  await expect(page.getByText('Dropped 3 files')).toBeVisible()
+  await page.getByRole('button', { name: 'Next' }).click()
+  await expect(
+    page.getByRole('heading', { name: 'Portugal Sample' }),
+  ).toBeVisible()
+  await expect(page.getByText('Arrive in Lisbon')).toBeVisible()
+  await expect(page.getByText('Belém by the river')).toBeVisible()
+})

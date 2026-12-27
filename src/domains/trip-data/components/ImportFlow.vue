@@ -129,7 +129,7 @@ async function onApplyMerge(
 </script>
 
 <template>
-  <div class="import-flow mx-auto w-full py-4 sm:p-8" style="max-width: 720px">
+  <div class="import-flow mx-auto w-full py-2 sm:p-8" style="max-width: 720px">
     <!-- Stepper -->
     <DynamicStepper :steps="stepLabels" :active-step="flow.step.value - 1" />
 
@@ -143,7 +143,7 @@ async function onApplyMerge(
     </p>
 
     <!-- Step content with slide transition -->
-    <div class="mt-8 relative overflow-hidden">
+    <div class="mt-3 relative overflow-hidden">
       <Transition name="slide" mode="out-in">
         <!-- Step 1: Input -->
         <InputStep
@@ -184,7 +184,7 @@ async function onApplyMerge(
     />
 
     <!-- Navigation buttons -->
-    <div class="flex items-center justify-between mt-8">
+    <div class="flex items-center justify-between mt-4">
       <!-- Back -->
       <button
         v-if="showBack"

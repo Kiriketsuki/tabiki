@@ -10,13 +10,8 @@ import {
 
 const STOP = 'Arrive in Lisbon on EX101'
 
-const linkFlightToStop = (name: string, text: string): string =>
-  name === 'trip.trkip'
-    ? text.replace(
-        '- id: sample-flight-out',
-        '- id: sample-flight-out\n    item_ids: [arrive-lisbon]',
-      )
-    : text
+// The bookings of the sample trip hold five links to its stops.
+const LINKS = 5
 
 const removeBookings = (name: string, text: string): string =>
   name === 'trip.trkip' ? text.replace(/^bookings:\n(?: .*\n)*/m, '') : text
@@ -41,7 +36,7 @@ test.describe('Rules of the real database', () => {
 
   test.beforeEach(async ({ page }) => {
     await stubNetwork(page)
-    await importSample(page, linkFlightToStop)
+    await importSample(page)
   })
 
   test('a deleted stop takes its booking link and its routes along', async ({
@@ -50,7 +45,7 @@ test.describe('Rules of the real database', () => {
     // The routes of the stop are saved after the import.
     await expect
       .poll(async () => (await readCounts(page, testInfo)).links)
-      .toBe(1)
+      .toBe(LINKS)
 
     await page.getByRole('button', { name: 'Expand all' }).click()
     await page.getByText(STOP, { exact: true }).first().click()
@@ -64,7 +59,7 @@ test.describe('Rules of the real database', () => {
       .toBe(0)
     expect(await readCounts(page, testInfo)).toEqual({
       stop: 0,
-      links: 0,
+      links: LINKS - 1,
       bookings: 3,
       withoutParent: 0,
     })
@@ -79,7 +74,7 @@ test.describe('Rules of the real database', () => {
 
     expect(await readCounts(page, testInfo)).toEqual({
       stop: 1,
-      links: 1,
+      links: LINKS,
       bookings: 3,
       withoutParent: 0,
     })

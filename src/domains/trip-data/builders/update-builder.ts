@@ -18,7 +18,7 @@ import type {
 } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedPin } from '@/domains/map/models/persisted'
-import type { MapPin, TripMapBlock } from '@/lib/trkip-format/types/common'
+import type { TripMapBlock } from '@/lib/trkip-format/types/common'
 import type { SqlStatement } from './statement-builder'
 import { mapTrip } from '@/domains/trip-data/mappers/trip-mapper'
 import { mapDestination } from '@/domains/trip-data/mappers/dest-mapper'
@@ -30,6 +30,7 @@ import {
 import {
   readBudget,
   readMap,
+  readTags,
 } from '@/domains/trip-data/mappers/readable-blocks'
 import {
   mergeBody,
@@ -103,57 +104,25 @@ function insert(table: string, row: Row, verb = 'INSERT'): SqlStatement {
   }
 }
 
-/** Rows that belong to a trip. The one parameter is the ID of the trip. */
-const OF_TRIP = {
-  days: 'days.trip_id = ?',
-  items: 'items.day_id IN (SELECT id FROM days WHERE trip_id = ?)',
-  bookings: 'bookings.trip_id = ?',
-  booking_attachments:
-    'booking_attachments.booking_id IN (SELECT id FROM bookings WHERE trip_id = ?)',
-  pins: 'pins.trip_id = ?',
-} as const
-
-type TripTable = keyof typeof OF_TRIP
-
-/**
- * Updates a row that this trip had when the person opened the preview, and
- * inserts any other row. An ID that belongs to another trip fails the insert,
- * and nothing changes. A row can also move to another trip after the preview.
- * The check inside the statement then leaves that row alone.
- */
-function save(
-  table: TripTable,
-  row: Row,
-  tripId: string,
-  ownIds: ReadonlySet<string>,
-): SqlStatement {
-  const { sql, params } = insert(table, row)
-  if (!ownIds.has(String(row['id']))) return { sql, params }
-  const changes = Object.keys(row)
-    .filter((column) => column !== 'id')
-    .map((column) => `${column} = excluded.${column}`)
-  return {
-    sql: `${sql} ON CONFLICT(id) DO UPDATE SET ${changes.join(', ')} WHERE ${OF_TRIP[table]}`,
-    params: [...params, tripId],
-  }
-}
-
-const remove = (
-  table: TripTable,
-  id: string,
-  tripId: string,
-): SqlStatement => ({
-  sql: `DELETE FROM ${table} WHERE id = ? AND ${OF_TRIP[table]}`,
-  params: [id, tripId],
-})
-
-function updateTrip(row: Row): SqlStatement {
+function update(table: string, row: Row): SqlStatement {
   const columns = Object.keys(row).filter((column) => column !== 'id')
   return {
-    sql: `UPDATE trips SET ${columns.map((column) => `${column} = ?`).join(', ')} WHERE id = ?`,
+    sql: `UPDATE ${table} SET ${columns.map((column) => `${column} = ?`).join(', ')} WHERE id = ?`,
     params: [...columns.map((column) => row[column]), row['id']],
   }
 }
+
+/**
+ * Updates a row that this trip already has and inserts any other row. An ID that
+ * belongs to another trip then fails the insert, and nothing changes. The caller
+ * runs requireUnchanged in the same transaction, so the known IDs are right.
+ */
+const save = (
+  table: string,
+  row: Row,
+  ownIds: ReadonlySet<string>,
+): SqlStatement =>
+  ownIds.has(String(row['id'])) ? update(table, row) : insert(table, row)
 
 const idsOf = (rows: readonly { id: string }[] = []): Set<string> =>
   new Set(rows.map((row) => row.id))
@@ -208,14 +177,11 @@ function destinationStatements({
 }
 
 function tagStatements({ incoming }: TripUpdate): SqlStatement[] {
-  const tags = (incoming as Row)['tags']
-  if (tags !== null && !Array.isArray(tags)) return []
-  const names = new Set(
-    (tags ?? []).filter((tag: unknown) => typeof tag === 'string'),
-  )
+  const { tags } = readTags((incoming as Row)['tags'])
+  if (!tags) return []
   return [
     { sql: 'DELETE FROM trip_tags WHERE trip_id = ?', params: [incoming.slug] },
-    ...[...names].map((tag) => ({
+    ...tags.map((tag) => ({
       sql: 'INSERT INTO trip_tags (trip_id, tag) VALUES (?, ?)',
       params: [incoming.slug, tag],
     })),
@@ -227,7 +193,6 @@ function dayStatements({
   days,
   removedDayIds,
 }: TripUpdate): SqlStatement[] {
-  const tripId = existing.trip.id
   const oldDayIds = idsOf(existing.days)
   const updatedIds = days
     .filter((change) => change.write === 'update')
@@ -245,20 +210,23 @@ function dayStatements({
     // A trip can hold each day number once. Two days can swap their numbers, so
     // the days that change give up their number first.
     ...[...updatedIds, ...removedDayIds].map((id) => ({
-      sql: 'UPDATE days SET day_number = -day_number WHERE id = ? AND trip_id = ?',
-      params: [id, tripId],
+      sql: 'UPDATE days SET day_number = -day_number WHERE id = ?',
+      params: [id],
     })),
     ...days
       .filter((change) => change.write !== 'keep')
-      .map(({ day }) => save('days', dayToRow(day), tripId, oldDayIds)),
+      .map(({ day }) => save('days', dayToRow(day), oldDayIds)),
     // Stops move before a day goes, because the delete of a day takes its stops.
     ...days
       .flatMap((change) => change.items)
-      .map((item) => save('items', itemToRow(item), tripId, oldItemIds)),
+      .map((item) => save('items', itemToRow(item), oldItemIds)),
     ...[...oldItemIds]
       .filter((id) => !newItemIds.has(id))
-      .map((id) => remove('items', id, tripId)),
-    ...removedDayIds.map((id) => remove('days', id, tripId)),
+      .map((id) => ({ sql: 'DELETE FROM items WHERE id = ?', params: [id] })),
+    ...removedDayIds.map((id) => ({
+      sql: 'DELETE FROM days WHERE id = ?',
+      params: [id],
+    })),
   ]
 }
 
@@ -320,7 +288,6 @@ function itemIdsAfter({
 
 function bookingStatements(change: TripUpdate): SqlStatement[] {
   const { existing, incoming, now, fileItemIds } = change
-  const tripId = existing.trip.id
   const oldBookings = new Map(
     (existing.bookings ?? []).map((booking) => [booking.id, booking]),
   )
@@ -351,24 +318,14 @@ function bookingStatements(change: TripUpdate): SqlStatement[] {
         !itemIds.includes(link.item_id),
     )
     return [
-      save(
-        'bookings',
-        bookingToRow(booking),
-        tripId,
-        new Set(oldBookings.keys()),
-      ),
+      save('bookings', bookingToRow(booking), new Set(oldBookings.keys())),
       ...droppedLinks.map((link) => ({
-        sql: `DELETE FROM booking_item_links WHERE booking_id = ? AND item_id = ?
-              AND booking_id IN (SELECT id FROM bookings WHERE trip_id = ?)`,
-        params: [link.booking_id, link.item_id, tripId],
+        sql: 'DELETE FROM booking_item_links WHERE booking_id = ? AND item_id = ?',
+        params: [link.booking_id, link.item_id],
       })),
       ...itemIds.map((itemId) => ({
-        sql: `INSERT OR IGNORE INTO booking_item_links (booking_id, item_id)
-              SELECT bookings.id, items.id FROM bookings
-              JOIN days ON days.trip_id = bookings.trip_id
-              JOIN items ON items.day_id = days.id
-              WHERE bookings.id = ? AND items.id = ? AND bookings.trip_id = ?`,
-        params: [source.id, itemId, tripId],
+        sql: 'INSERT OR IGNORE INTO booking_item_links (booking_id, item_id) VALUES (?, ?)',
+        params: [source.id, itemId],
       })),
       ...(source.attachments ?? []).flatMap((file) =>
         mapBookingAttachments(source.id, [file]).map((mapped) => {
@@ -380,7 +337,6 @@ function bookingStatements(change: TripUpdate): SqlStatement[] {
           return save(
             'booking_attachments',
             bookingAttachmentToRow(merged),
-            tripId,
             new Set(oldFiles.keys()),
           )
         }),
@@ -405,10 +361,7 @@ function pinStatements({
     ...days.map(({ day }): [string, string] => [day.date, day.id]),
   ])
   const liveIds = new Set(idByDate.values())
-  const { map } = readMap(incoming.map)
-  const sources = new Map(
-    (incoming.map?.pins ?? []).map((pin) => [pin?.id, pin as Partial<MapPin>]),
-  )
+  const { map, filePins } = readMap(incoming.map)
 
   return mapExportService.mapBlockToPins(map, incoming.slug).flatMap((pin) => {
     const old = oldPins.get(pin.id)
@@ -419,11 +372,13 @@ function pinStatements({
     const oldDate = oldDates.get(old?.day_id ?? '')
     if ([date, oldDate].some((day) => day && keptDates.has(day))) return []
 
-    // readMap fills in what a pin lacks, so the source tells what is absent. A
-    // day without a match says nothing, so the pin keeps the day that it has.
-    const source = sources.get(pin.id) ?? {}
+    // Only an empty day in the file clears the day. A day that this trip does not
+    // have says nothing, so the pin keeps the day that it has.
+    const source = filePins.get(pin.id) ?? {}
     const dayId =
-      source.day_id === null ? null : date ? idByDate.get(date) : old?.day_id
+      source.day_id === null
+        ? null
+        : ((date && idByDate.get(date)) ?? old?.day_id)
     const merged: PersistedPin = {
       ...pin,
       day_id: dayId && liveIds.has(dayId) ? dayId : null,
@@ -440,11 +395,7 @@ function pinStatements({
     }
     const row = pinToRow(merged)
     // A pin with this ID can belong to another trip. That trip keeps it.
-    return [
-      old
-        ? save('pins', row, incoming.slug, new Set(oldPins.keys()))
-        : insert('pins', row, 'INSERT OR IGNORE'),
-    ]
+    return [old ? update('pins', row) : insert('pins', row, 'INSERT OR IGNORE')]
   })
 }
 
@@ -466,14 +417,8 @@ function budgetStatements({
     old
       ? {
           sql: `UPDATE budget_plans SET home_currency = ?, total_amount = ?, updated_at = ?
-                WHERE id = ? AND trip_id = ?`,
-          params: [
-            plan.home_currency,
-            plan.total_amount,
-            now,
-            old.id,
-            old.trip_id,
-          ],
+                WHERE id = ?`,
+          params: [plan.home_currency, plan.total_amount, now, old.id],
         }
       : insert('budget_plans', budgetPlanToRow(plan)),
     ...categories.map((category) => {
@@ -521,7 +466,7 @@ export function buildTripUpdate(source: TripUpdate): TripUpdateResult {
   return {
     trip,
     statements: [
-      updateTrip(tripToRow(trip)),
+      update('trips', tripToRow(trip)),
       ...destinationStatements(change),
       ...tagStatements(change),
       ...dayStatements(change),

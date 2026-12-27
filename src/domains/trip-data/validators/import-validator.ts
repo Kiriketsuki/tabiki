@@ -3,6 +3,7 @@ import type { ImportValidation } from '@/domains/trip-data/types/import-types'
 import {
   readBudget,
   readMap,
+  readTags,
 } from '@/domains/trip-data/mappers/readable-blocks'
 import { describeDuplicate, findDuplicateIds } from './duplicate-ids'
 
@@ -114,6 +115,11 @@ export function validateForImport(folder: TripFolder): ImportValidation {
   const skippedEntries = [
     { field: 'budget', skipped: readBudget(folder.trip.budget).skipped },
     { field: 'map', skipped: readMap(folder.trip.map).skipped },
+    {
+      field: 'tags',
+      skipped: readTags((folder.trip as Record<string, unknown>)['tags'])
+        .skipped,
+    },
   ]
   for (const { field, skipped } of skippedEntries) {
     if (skipped > 0) {

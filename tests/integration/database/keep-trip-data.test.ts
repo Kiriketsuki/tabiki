@@ -137,7 +137,10 @@ describe('A merge keeps what the incoming file does not mention', () => {
     // The stop "arrive-lisbon" is gone, and its link and its route go with it.
     expect(after['booking_item_links']).toEqual([
       { booking_id: 'other-booking', item_id: 'other-stop-1' },
+      { booking_id: 'sample-hotel-lisbon', item_id: 'checkout-lisbon' },
       { booking_id: 'sample-hotel-lisbon', item_id: 'drop-bags' },
+      { booking_id: 'sample-hotel-porto', item_id: 'checkin-porto' },
+      { booking_id: 'sample-hotel-porto', item_id: 'checkout-porto' },
     ])
     expect(idsOf(after['routes'])).toEqual(['other-route', 'route-2'])
     expect(await app.rowsWithoutParent()).toEqual({})

@@ -5,6 +5,7 @@ import type { ImportResult } from '@/domains/trip-data/types/import-types'
 import { parseFolder } from '@/lib/trkip-format'
 import { validateForImport } from '@/domains/trip-data/validators/import-validator'
 import { findBudgetConflict } from '@/domains/trip-data/validators/budget-currency'
+import { requireUnchanged } from './unchanged-trip'
 import { mapTripFolder } from '@/domains/trip-data/mappers/type-mapper'
 import { buildInsertStatements } from '@/domains/trip-data/builders/statement-builder'
 import { buildImportReplace } from '@/domains/trip-data/builders/import-replace-builder'
@@ -114,7 +115,7 @@ export class ImportService {
       folder,
       new Date().toISOString(),
     )
-    await this.db.executeBatch([...statements])
+    await this.db.executeBatch([...statements], requireUnchanged(existing))
     return trip
   }
 }

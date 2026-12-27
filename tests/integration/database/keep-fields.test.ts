@@ -10,6 +10,7 @@ import {
   applyMergePlan,
   computeMergePlan,
 } from '@/domains/trip-data/services/merge-service'
+import { ImportService } from '@/domains/trip-data/services/import-service'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { openAppDatabase, type AppDatabase } from '@test/helpers/app-database'
 import {
@@ -358,6 +359,37 @@ describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
     })
   })
 
+  it('pin: a day that the trip does not have changes nothing', async () => {
+    const pin = { id: 'day-pin', source: 'user', location: { lat: 5, lng: 6 } }
+    for (const day of [`${TRIP}/2030-01-01-old`, 'unknown', 5]) {
+      await run(
+        app.db,
+        changeTrip(readSampleFolder(), {
+          map: { pins: [{ ...pin, day_id: day }] },
+        }),
+      )
+      expect(await changes('pins', 'day-pin')).not.toHaveProperty('day_id')
+    }
+  })
+
+  it('map: pins that are not a list change nothing', async () => {
+    await run(
+      app.db,
+      changeTrip(readSampleFolder(), { map: { pins: { id: 'day-pin' } } }),
+    )
+    expect((await app.tables())['pins']).toEqual(before['pins'])
+  })
+
+  it('tags: a list that the app cannot read changes nothing', async () => {
+    const tags = async () => (await app.tables())['trip_tags']
+    for (const broken of [[123], ['good', 5], 'beach', {}]) {
+      await run(app.db, changeTrip(readSampleFolder(), { tags: broken }))
+      expect(await tags()).toEqual(before['trip_tags'])
+    }
+    await run(app.db, changeTrip(readSampleFolder(), { tags: [] }))
+    expect(await tags()).toEqual([{ trip_id: 'other-trip', tag: 'other' }])
+  })
+
   it('map: absent areas and places stay', async () => {
     const region = { id: 'area', bbox: [1, 2, 3, 4], name: 'Lisbon' }
     const place = { fsq_id: 'a', name: 'A', categories: [], fetched_at: '' }
@@ -480,40 +512,56 @@ describe.each(ways)('A %s changes only the fields of the file', (_way, run) => {
   )
 })
 
-describe('A merge after the trip changed in another tab', () => {
+describe('A merge or a replace after the trip changed in another tab', () => {
+  const CHANGED = 'This trip changed. Open the file again.'
+  const moves: Array<[string, string]> = [
+    ['a stop', `UPDATE items SET day_id = 'other-day' WHERE id = '${STOP}'`],
+    [
+      'a booking',
+      `UPDATE bookings SET trip_id = 'other-trip' WHERE id = '${FLIGHT}'`,
+    ],
+    [
+      'a pin',
+      `UPDATE pins SET trip_id = 'other-trip', day_id = NULL WHERE id = 'day-pin'`,
+    ],
+    [
+      'the budget',
+      `UPDATE budget_plans SET trip_id = 'third-trip' WHERE id = 'plan'`,
+    ],
+    ['an edit', `UPDATE items SET name = 'Edited' WHERE id = 'drop-bags'`],
+    ['a deleted trip', `DELETE FROM trips WHERE id = '${TRIP}'`],
+  ]
+  let app: AppDatabase
+
+  beforeEach(async () => {
+    app = await openAppDatabase()
+    await saveFullSampleTrip(app.db)
+    await app.db.execute(
+      `INSERT INTO trips SELECT 'third-trip', format_version, name, start_date, end_date,
+         home_currency, status, body, extra_fields, created_at, updated_at
+       FROM trips WHERE id = 'other-trip'`,
+    )
+  })
+
   afterEach(() => vi.unstubAllGlobals())
 
-  it('leaves the rows alone that belong to another trip now', async () => {
-    const app = await openAppDatabase()
-    await saveFullSampleTrip(app.db)
-    const existing = await new TripRepository(app.db).findWithEverything(TRIP)
-    if (!existing) throw new Error('The trip is gone.')
+  /** A file that writes to each kind of row. */
+  function fullChange(): TripFolder {
     const folder = readSampleFolder()
     const flight = folder.trip.bookings?.[0] as Booking
-    const incoming = changeTrip(
+    return changeTrip(
       {
         ...folder,
-        days: folder.days.map((day) =>
-          day.date === DAY_1
-            ? {
-                ...day,
-                title: 'Changed',
-                // The file drops "metro-to-hotel" and changes "arrive-lisbon".
-                items: day.items
-                  .filter((item) => item.id !== 'metro-to-hotel')
-                  .map((item) =>
-                    item.id === STOP
-                      ? { ...item, name: 'From the file' }
-                      : item,
-                  ),
-              }
-            : day,
-        ),
+        days: folder.days.map((day) => ({ ...day, title: 'From the file' })),
       },
       {
-        bookings: [
-          { ...flight, name: 'From the file', item_ids: ['drop-bags'] },
-        ],
+        tags: ['from the file'],
+        bookings: [{ ...flight, name: 'From the file' }],
+        budget: {
+          home_currency: 'SGD',
+          total_amount: 1,
+          categories: [{ category: 'food', allocated_amount: 1 }],
+        },
         map: {
           pins: [
             { id: 'day-pin', source: 'user', location: { lat: 1, lng: 1 } },
@@ -521,35 +569,41 @@ describe('A merge after the trip changed in another tab', () => {
         },
       },
     )
-    const plan = computeMergePlan(incoming, existing)
+  }
 
-    // Meanwhile, these rows move to the other trip.
-    await app.db.executeBatch([
-      {
-        sql: `UPDATE items SET day_id = 'other-day' WHERE id IN ('metro-to-hotel', '${STOP}')`,
-      },
-      {
-        sql: `UPDATE bookings SET trip_id = 'other-trip' WHERE id = '${FLIGHT}'`,
-      },
-      { sql: `UPDATE pins SET trip_id = 'other-trip' WHERE id = 'day-pin'` },
-    ])
-    const moved = async () => {
-      const tables = await app.tables()
-      return {
-        items: tables['items'].filter((row) => row['day_id'] === 'other-day'),
-        bookings: tables['bookings'].filter((row) => row['id'] === FLIGHT),
-        links: tables['booking_item_links'].filter(
-          (row) => row['booking_id'] === FLIGHT,
-        ),
-        pins: tables['pins'].filter((row) => row['id'] === 'day-pin'),
-      }
-    }
-    const before = await moved()
-    expect(before.items).toHaveLength(4)
+  const load = async () => {
+    const trip = await new TripRepository(app.db).findWithEverything(TRIP)
+    if (!trip) throw new Error('The trip is gone.')
+    return trip
+  }
 
-    await applyMergePlan(plan, new Map([[DAY_1, 'take-incoming']]), app.db)
+  it.each(moves)('writes nothing after %s', async (_name, sql) => {
+    const preview = await load()
+    const plan = computeMergePlan(fullChange(), preview)
+    const takeAll = new Map(
+      plan.conflictingDays.map((day): [string, DayResolution] => [
+        day.date,
+        'take-incoming',
+      ]),
+    )
+    await app.db.execute(sql)
+    const before = await app.tables()
 
-    expect(await moved()).toEqual(before)
-    expect(await app.rowsWithoutParent()).toEqual({})
+    await expect(applyMergePlan(plan, takeAll, app.db)).rejects.toThrow(CHANGED)
+    expect(await app.tables()).toEqual(before)
+
+    const replace = new ImportService(
+      app.db,
+      () => Promise.resolve(preview),
+      () => Promise.resolve(true),
+    ).replaceTrip(TRIP, fullChange())
+    await expect(replace).rejects.toThrow(CHANGED)
+    expect(await app.tables()).toEqual(before)
+  })
+
+  it('writes when nothing changed', async () => {
+    const plan = computeMergePlan(fullChange(), await load())
+    await applyMergePlan(plan, new Map(), app.db)
+    expect((await load()).tags).toEqual(['from the file'])
   })
 })

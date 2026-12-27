@@ -59,8 +59,9 @@
             :ref="(el) => setCityInputRef(el as HTMLInputElement | null, index)"
             type="text"
             class="city-input"
-            placeholder="Type city, press Enter"
-            @keydown.enter.prevent="addCity(index, $event)"
+            placeholder="Type a city"
+            @blur="addCity(index)"
+            @keydown.enter.prevent="addCity(index)"
             @keydown.backspace="handleCityBackspace(index, $event)"
           />
         </div>
@@ -74,8 +75,8 @@
 </template>
 
 <script setup lang="ts">
+import { onBeforeUnmount } from 'vue'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { ref } from 'vue'
 
 interface DayForm {
   title: string
@@ -94,16 +95,16 @@ const emit = defineEmits<{
   updateDay: [index: number, partial: { title?: string; cities?: string[] }]
 }>()
 
-const cityInputRefs = ref<Map<number, HTMLInputElement>>(new Map())
+// Vue calls this ref during rendering. Tracking the inputs must not trigger another render.
+const cityInputRefs = new Map<number, HTMLInputElement>()
 
 function setCityInputRef(el: HTMLInputElement | null, index: number): void {
-  if (el) {
-    cityInputRefs.value = new Map(cityInputRefs.value).set(index, el)
-  }
+  if (el) cityInputRefs.set(index, el)
+  else cityInputRefs.delete(index)
 }
 
 function focusCityInput(index: number): void {
-  cityInputRefs.value.get(index)?.focus()
+  cityInputRefs.get(index)?.focus()
 }
 
 function dayDate(index: number): string {
@@ -124,17 +125,19 @@ function formatDate(dateStr: string): string {
   })
 }
 
-function addCity(index: number, event: KeyboardEvent): void {
-  const input = event.target as HTMLInputElement
+// WebKit can remove a focused field without firing blur on a step change.
+onBeforeUnmount(() => {
+  for (const index of cityInputRefs.keys()) addCity(index)
+})
+
+function addCity(index: number): void {
+  const input = cityInputRefs.get(index)
+  if (!input) return
   const value = input.value.trim()
-  if (!value) return
-  const day = props.days[index]
-  if (!day || day.cities.includes(value)) {
-    input.value = ''
-    return
-  }
-  emit('updateDay', index, { cities: [...day.cities, value] })
   input.value = ''
+  const day = props.days[index]
+  if (!day || !value || day.cities.includes(value)) return
+  emit('updateDay', index, { cities: [...day.cities, value] })
 }
 
 function removeCity(dayIndex: number, cityIndex: number): void {
