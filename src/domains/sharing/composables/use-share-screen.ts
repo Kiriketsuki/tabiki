@@ -1,9 +1,6 @@
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import type { FullTrip } from '@/domains/trip/models/persisted'
-import {
-  isWaiting,
-  type PlannedShare,
-} from '@/domains/sharing/models/planned-share'
+import type { PlannedShare } from '@/domains/sharing/models/planned-share'
 import {
   findCodesToCheck,
   type CodeLine,
@@ -12,22 +9,13 @@ import {
   NOTHING_EXTRA,
   type PublishResult,
 } from '@/domains/sharing/services/publish-service'
+import { shareStatusOf } from '@/domains/sharing/services/share-status'
 import { ShareStoreError } from '@/domains/sharing/services/share-store'
 import {
   buildSharedCopy,
   type ShareSwitches,
 } from '@/domains/sharing/services/shared-copy'
 import type { Sharing } from '@/domains/sharing/sharing'
-
-export type ShareStatus =
-  | 'not-shared'
-  | 'published'
-  | 'changed'
-  | 'from-other'
-  | 'unsure'
-  | 'waiting'
-  | 'stopping'
-  | 'stopped'
 
 const WAITING =
   'Tabiki keeps this publish on the phone and tries again by itself.'
@@ -53,20 +41,6 @@ function problemOf(result: PublishResult, isStop: boolean): string {
   }
 }
 
-function statusOf(
-  share: PlannedShare | null,
-  hasChanges: boolean,
-): ShareStatus {
-  if (!share) return 'not-shared'
-  if (share.stop === 'done') return 'stopped'
-  if (share.stop === 'waiting') return 'stopping'
-  if (isWaiting(share)) return 'waiting'
-  if (share.pending) return 'unsure'
-  if (share.version === 0) return 'not-shared'
-  if (share.lastFromOther) return 'from-other'
-  return hasChanges ? 'changed' : 'published'
-}
-
 /** The state and the actions of the share screen for one trip. */
 export function useShareScreen(
   tripId: string,
@@ -85,7 +59,7 @@ export function useShareScreen(
   const accepted = ref(false)
 
   const switches = computed(() => share.value?.switches ?? NOTHING_EXTRA)
-  const status = computed(() => statusOf(share.value, hasChanges.value))
+  const status = computed(() => shareStatusOf(share.value, hasChanges.value))
   const signedIn = computed(() => session.value !== null)
   /** The address of the planner who must sign in for this link. */
   const otherPlanner = computed<string | null>(() => {

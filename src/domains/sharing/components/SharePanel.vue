@@ -2,10 +2,8 @@
 import { computed, onMounted, ref } from 'vue'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
-import {
-  useShareScreen,
-  type ShareStatus,
-} from '@/domains/sharing/composables/use-share-screen'
+import { useShareScreen } from '@/domains/sharing/composables/use-share-screen'
+import type { ShareStatus } from '@/domains/sharing/services/share-status'
 import type { Sharing } from '@/domains/sharing/sharing'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import CodeLineCheck from './CodeLineCheck.vue'

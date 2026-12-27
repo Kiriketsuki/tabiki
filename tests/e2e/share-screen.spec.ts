@@ -86,7 +86,7 @@ async function openApp(page: Page) {
     return route.abort()
   })
   await importSample(page)
-  await page.goto(`${SITE}/trips/portugal-sample/share`)
+  await page.getByRole('link', { name: /Share with your group/ }).click()
   return server
 }
 
@@ -127,6 +127,17 @@ test('the planner publishes, gets a link, publishes a change and stops', async (
   await expect(page.getByText('The trip has no changes')).toBeVisible()
   expect(server.writes).toBe(2)
   expect(await link(page)).toBe(first)
+
+  // The trip page shows the state, also for a change that the group does not see.
+  const row = page.getByRole('link', { name: /Share with your group/ })
+  await page.getByRole('link', { name: 'Back to the trip' }).click()
+  await expect(row).toContainText('Published')
+  await row.click()
+  await page.getByRole('switch', { name: 'Notes' }).click()
+  await expect(page.getByText('Not published yet')).toBeVisible()
+  await page.getByRole('link', { name: 'Back to the trip' }).click()
+  await expect(row).toContainText('Not published yet')
+  await row.click()
 
   await page.getByRole('button', { name: 'Stop sharing…' }).click()
   await page.getByRole('button', { name: 'Stop the link now' }).click()

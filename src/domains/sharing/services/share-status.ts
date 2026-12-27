@@ -1,0 +1,28 @@
+import {
+  isWaiting,
+  type PlannedShare,
+} from '@/domains/sharing/models/planned-share'
+
+export type ShareStatus =
+  | 'not-shared'
+  | 'published'
+  | 'changed'
+  | 'from-other'
+  | 'unsure'
+  | 'waiting'
+  | 'stopping'
+  | 'stopped'
+
+export function shareStatusOf(
+  share: PlannedShare | null,
+  hasChanges: boolean,
+): ShareStatus {
+  if (!share) return 'not-shared'
+  if (share.stop === 'done') return 'stopped'
+  if (share.stop === 'waiting') return 'stopping'
+  if (isWaiting(share)) return 'waiting'
+  if (share.pending) return 'unsure'
+  if (share.version === 0) return 'not-shared'
+  if (share.lastFromOther) return 'from-other'
+  return hasChanges ? 'changed' : 'published'
+}
