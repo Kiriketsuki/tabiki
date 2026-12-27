@@ -162,9 +162,9 @@ const title = computed(() => props.day.title ?? `Day ${props.day.day_number}`)
     <!-- Header -->
     <button
       class="flex w-full cursor-pointer items-center justify-between gap-[var(--space-3)] border-b border-[var(--color-border)] px-[var(--space-4)] py-[var(--space-3)] text-left hover:bg-[color-mix(in_oklch,var(--color-accent-primary)_5%,transparent)] transition-colors"
-      :aria-label="`Close ${title}`"
       @click="emit('collapse')"
     >
+      <span class="sr-only">Close</span>
       <div>
         <div
           class="text-[length:var(--text-lg)] text-[var(--color-ink)]"

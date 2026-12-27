@@ -2,7 +2,11 @@
  * Issue 188: a person opens and closes a stop with the keyboard only.
  */
 import { test, expect, type Locator, type Page } from '@playwright/test'
-import { importSample, stubNetwork } from '@test/helpers/real-database'
+import {
+  importSample,
+  stubNetwork,
+  zipSample,
+} from '@test/helpers/real-database'
 
 test.use({ viewport: { width: 390, height: 664 }, serviceWorkers: 'block' })
 
@@ -59,4 +63,45 @@ test('a stop opens, keeps the focus and closes with the keyboard', async ({
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(row).toBeFocused()
+})
+
+test('a trip file goes in and a stop changes with the keyboard', async ({
+  page,
+}) => {
+  await stubNetwork(page)
+  await page.goto('/import')
+  const chooser = page.waitForEvent('filechooser')
+  await tabTo(page, page.getByRole('button', { name: /choose|browse|zip/i }))
+  await page.keyboard.press('Enter')
+  await (
+    await chooser
+  ).setFiles({
+    name: 'portugal-sample.zip',
+    mimeType: 'application/zip',
+    buffer: zipSample((_name, text) => text),
+  })
+  const start = page.getByRole('button', { name: 'Import', exact: true })
+  await tabTo(page, start)
+  await page.keyboard.press('Enter')
+  await page.waitForURL(/\/trips\/portugal/)
+
+  await tabTo(page, page.getByRole('button', { name: 'Open all days' }))
+  await page.keyboard.press('Enter')
+  const row = page.getByRole('button', { name: /Arrive in Lisbon on EX101/ })
+  await tabTo(page, row)
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog')
+  await tabTo(page, dialog.getByRole('button', { name: 'Edit', exact: true }))
+  await page.keyboard.press('Enter')
+  const name = page.getByLabel('Name', { exact: true })
+  await tabTo(page, name)
+  await page.keyboard.press('End')
+  await page.keyboard.type(' early')
+  await tabTo(page, page.getByRole('button', { name: 'Save', exact: true }))
+  await page.keyboard.press('Enter')
+
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: /Arrive in Lisbon on EX101 early/ }),
+  ).toBeVisible()
 })

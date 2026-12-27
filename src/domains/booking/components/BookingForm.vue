@@ -235,11 +235,11 @@ function handleSubmit(): void {
     </div>
 
     <div class="space-y-3">
-      <h3
+      <h2
         class="text-sm font-semibold uppercase tracking-[0.18em] text-ink-dim"
       >
         More about this booking
-      </h3>
+      </h2>
 
       <FlightFields
         v-if="state.type === 'flight'"
@@ -269,11 +269,11 @@ function handleSubmit(): void {
     </div>
 
     <div class="space-y-3">
-      <h3
+      <h2
         class="text-sm font-semibold uppercase tracking-[0.18em] text-ink-dim"
       >
         Stops with this booking
-      </h3>
+      </h2>
       <BookingLinkPicker
         v-model="state.linkedItemIds"
         :items="items"
