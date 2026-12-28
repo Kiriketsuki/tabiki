@@ -49,7 +49,7 @@ The last line gets the pictures and the log of the phone. Look at the pictures a
 
 **WebKit changes the backup after 24 hours.** In the first day, it keeps its own folders out of the copy at Apple. After that, it puts them back. A test on a new phone does not show this. So `iphone-backup.ts` makes the files look two days old. WebKit does not always react to this during the test. Then the test takes the notes of WebKit away itself, and looks if our own note still holds.
 
-**A web view does not see everything.** Without the right `ACCESS_NETWORK_STATE`, the page on Android always believes that it has a signal. When an app behaves in a strange way, look at the rights in the manifest first.
+**A web view does not see everything.** Without the right `ACCESS_NETWORK_STATE`, the page on Android always believes that it has a signal. When an app behaves in a strange way, look at the rights in the manifest first. The web view can also miss a signal that goes in the second of its start. So use `startFlightMode` before you open the app.
 
 **The page can end while the shell lives on.** After that, Playwright still shows the old page. Close the connection and make a new one, as `android-lost-page.ts` does.
 

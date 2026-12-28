@@ -12,9 +12,11 @@ import {
   APP,
   connect,
   expect,
+  flightMode,
   ignoreClosedConnections,
   openApp,
   START_LIMIT,
+  startFlightMode,
   stopApp,
 } from './android-phone'
 import {
@@ -37,9 +39,6 @@ const RESTART_LIMIT = 420_000
 const MAP_MS = 20_000
 /** A saved map had more than 500 colours, and pins on an empty paper had fewer than 200. */
 const COLOURS = 250
-
-const flightMode = (state: 'enable' | 'disable') =>
-  adb('cmd', 'connectivity', 'airplane-mode', state)
 
 mkdirSync(OUT, { recursive: true })
 ignoreClosedConnections()
@@ -96,7 +95,7 @@ async function lookAtTheTrip(page: Page, when: string): Promise<void> {
 
 try {
   // Without a signal, the new app has no piece of a map.
-  flightMode('enable')
+  await startFlightMode()
   adb('pm', 'clear', APP)
   let page = await openApp(phone)
   await page.getByRole('button', { name: 'New trip or import' }).click()
@@ -141,7 +140,7 @@ try {
   console.log('OK  The map is saved, and the trip is ready for flight mode')
 
   stopApp()
-  flightMode('enable')
+  await startFlightMode()
   page = await openApp(phone)
   await lookAtTheTrip(page, 'after-a-stop')
 
