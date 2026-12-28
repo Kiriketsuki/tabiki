@@ -39,4 +39,6 @@
     </application>
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Without this right, the page always believes that it has a signal. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 </manifest>
