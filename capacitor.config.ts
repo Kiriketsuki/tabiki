@@ -9,6 +9,8 @@ const config: CapacitorConfig = {
   appId: 'app.tabiki.test',
   appName: 'Tabiki Test',
   webDir: 'dist',
+  // The bridge sees every value that goes into the database, including share links.
+  loggingBehavior: 'none',
 }
 
 export default config
