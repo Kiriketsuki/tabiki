@@ -1,0 +1,61 @@
+import { logger } from '@/shared/logger'
+import { readPlaces, type PlaceList } from './place-search'
+
+/** make-places.mjs writes a file for each of these. English is in the list itself. */
+const LANGUAGES = 'de fr es it pt nl pl ja zh ko ru'.split(' ')
+const KEEP = 'tabiki-places'
+
+let list: Promise<PlaceList> | undefined
+
+/** Reads the list once, when a form with a goal opens. It works without a signal. */
+export function loadPlaces(): Promise<PlaceList> {
+  list ??= readList().catch((reason: unknown) => {
+    // The next form tries again.
+    list = undefined
+    throw reason
+  })
+  return list
+}
+
+async function readList(): Promise<PlaceList> {
+  const { default: file } = await import('./places.txt?raw')
+  const places = readPlaces(file)
+  // Nothing waits for these names. Without them, English and local names still work.
+  void addOwnNames(places)
+  return places
+}
+
+function ownLanguage(): string | undefined {
+  return navigator.languages
+    .map((language) => language.slice(0, 2).toLowerCase())
+    .find((language) => language === 'en' || LANGUAGES.includes(language))
+}
+
+/** The names fit only the list of the same version. */
+async function readNames(
+  answer: Response | undefined,
+  version: string,
+): Promise<string[] | undefined> {
+  if (!answer?.ok) return undefined
+  const [own, ...names] = (await answer.text()).split('\n')
+  return own === version ? names : undefined
+}
+
+async function addOwnNames(places: PlaceList): Promise<void> {
+  const language = ownLanguage()
+  if (!language || language === 'en') return
+  const address = `/places/${language}.txt`
+  try {
+    const kept = await caches.open(KEEP)
+    let names = await readNames(await kept.match(address), places.version)
+    if (!names) {
+      const answer = await fetch(address)
+      names = await readNames(answer.clone(), places.version)
+      if (names) await kept.put(address, answer)
+    }
+    if (names) places.addNames(names)
+  } catch (reason) {
+    // Without a signal, the next form with a signal gets them.
+    logger.error('[places] the names in the own language are missing', reason)
+  }
+}
