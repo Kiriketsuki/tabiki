@@ -180,6 +180,11 @@ const searchProblem = computed(() => {
   return null
 })
 
+const showResults = computed(() =>
+  !searchProblem.value && (props.resultsLoading || props.results.length > 0 ||
+    (props.hasSearched && props.lastSearchState === 'empty')),
+)
+
 const isPanelOpen = computed(() => expanded.value && !props.suspended)
 
 function expandPanel(): void {
@@ -310,28 +315,9 @@ useDismissibleOverlay({
       </PaperButton>
     </div>
 
-    <div
-      v-else-if="
-        results.length > 0 ||
-        resultsLoading ||
-        (hasSearched && lastSearchState === 'empty')
-      "
-      class="map-part"
-      role="status"
-      aria-live="polite"
-      aria-atomic="false"
-    >
-      <strong>Results</strong>
-      <p v-if="resultsLoading && results.length === 0">Searching…</p>
-      <p
-        v-else-if="
-          !resultsLoading && results.length === 0 && lastSearchState === 'empty'
-        "
-        data-testid="map-layer-control-empty-state"
-      >
-        No places found.
-      </p>
-      <ul v-else class="paper-results" role="list">
+    <div class="map-part" :class="{ 'map-tools-panel__idle': !showResults }">
+      <strong v-if="showResults">Results</strong>
+      <ul v-if="showResults && !resultsLoading && results.length" class="paper-results" role="list">
         <li v-for="result in results" :key="result.id" role="listitem">
           <button
             type="button"
@@ -346,10 +332,16 @@ useDismissibleOverlay({
           </button>
         </li>
       </ul>
-      <small v-if="results.length > 0">
-        {{ results.length }} {{ results.length === 1 ? 'place' : 'places' }}
-      </small>
-      <small v-if="!resultsLoading">
+      <p role="status" aria-atomic="true">
+        <template v-if="resultsLoading">Searching…</template>
+        <small v-else-if="showResults && results.length">
+          {{ results.length }} {{ results.length === 1 ? 'place' : 'places' }}
+        </small>
+        <span v-else-if="showResults" data-testid="map-layer-control-empty-state">
+          No places found.
+        </span>
+      </p>
+      <small v-if="showResults && !resultsLoading">
         Places:
         <a
           href="https://www.openstreetmap.org/copyright"
@@ -464,6 +456,11 @@ useDismissibleOverlay({
   inline-size: min(100%, calc(8 * var(--paper-hit)));
   max-block-size: 100%;
   overflow-y: auto;
+}
+
+/* The live line must exist before the first search. */
+.map-tools-panel__idle {
+  position: absolute;
 }
 
 .map-tools-panel__search {

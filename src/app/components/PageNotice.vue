@@ -1,16 +1,40 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { appCopyIsNew } from '@/app/app-copy'
 import { updateApp, updateReady, updating } from '@/app/app-update'
 import { loadWantedPage, pageState } from '@/app/page-files'
+
+const showUpdate = computed(() => pageState.value === 'ready' && updateReady.value)
+const message = computed(() => {
+  if (pageState.value === 'slow') return 'Loading…'
+  if (pageState.value === 'missing') return ''
+  if (showUpdate.value) return 'A new version of Tabiki is ready.'
+  return appCopyIsNew.value ? 'Tabiki now works without a signal.' : ''
+})
 </script>
 
 <template>
   <div class="page-notice">
-    <p v-if="pageState === 'slow'" class="page-notice__bar" role="status">
-      Loading…
-    </p>
     <div
-      v-else-if="pageState === 'missing'"
+      :class="{
+        'page-notice__bar': message,
+        'page-notice__bar--quiet': pageState === 'ready' && !showUpdate && appCopyIsNew,
+      }"
+    >
+      <span aria-live="polite" aria-atomic="true">{{ message }}</span>
+      <button
+        v-if="showUpdate"
+        type="button"
+        class="paper-button"
+        data-kind="primary"
+        :disabled="updating"
+        @click="updateApp"
+      >
+        Update
+      </button>
+    </div>
+    <div
+      v-if="pageState === 'missing'"
       class="page-notice__bar"
       role="alert"
     >
@@ -24,25 +48,6 @@ import { loadWantedPage, pageState } from '@/app/page-files'
         Try again
       </button>
     </div>
-    <div v-else-if="updateReady" class="page-notice__bar" role="status">
-      <span>A new version of Tabiki is ready.</span>
-      <button
-        type="button"
-        class="paper-button"
-        data-kind="primary"
-        :disabled="updating"
-        @click="updateApp"
-      >
-        Update
-      </button>
-    </div>
-    <p
-      v-else-if="appCopyIsNew"
-      class="page-notice__bar page-notice__bar--quiet"
-      aria-live="polite"
-    >
-      Tabiki now works without a signal.
-    </p>
   </div>
 </template>
 
