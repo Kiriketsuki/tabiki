@@ -92,6 +92,52 @@ async function shape(page:Page) {
   })
 }
 const tree = (page:Page) => page.locator('body').ariaSnapshot()
+async function pageOrder(page:Page,name:string) {
+  const saved=await page.evaluateHandle(()=>({
+    seen:new Set<Element>(),
+    first:document.activeElement,
+    scroll:[document.documentElement,...document.querySelectorAll<HTMLElement>('*')].filter(e=>e.scrollHeight>e.clientHeight||e.scrollWidth>e.clientWidth)
+      .map(e=>({e,top:e.scrollTop,left:e.scrollLeft})),
+  }))
+  const log:unknown[]=[]
+  let pictures=0
+  try {
+    for(let index=0;index<80;index++) {
+      await page.keyboard.press('Tab')
+      await settle(page)
+      const step=await saved.evaluate(({seen})=>{
+        const e=document.activeElement
+        if(!e||e===document.body)return 'browser'
+        if(seen.has(e))return 'again'
+        seen.add(e)
+        const box=e.getBoundingClientRect()
+        const x=Math.max(0,box.left),y=Math.max(0,box.top)
+        const width=Math.min(innerWidth,box.right)-x,height=Math.min(innerHeight,box.bottom)-y
+        const hit=width>0&&height>0&&[.5,.15,.85].some(i=>[.5,.15,.85].some(j=>e.contains(document.elementFromPoint(x+width*i,y+height*j))))
+        const style=getComputedStyle(e)
+        const line=style.outlineStyle!=='none'&&parseFloat(style.outlineWidth)>=1
+        const label=e.getAttribute('aria-label')||e.id||e.textContent?.trim().slice(0,55)
+        return {label,node:e.tagName,part:e.classList[0],hit,line,outline:style.outline,shadow:style.boxShadow,
+          rect:[box.x,box.y,box.width,box.height].map(Math.round)}
+      })
+      if(typeof step==='string'){
+        if(step==='again'||log.at(-1)==='browser')break
+      } else if(!step.hit&&pictures<3&&test.info().project.name==='chromium'){
+        await page.screenshot({path:out+'/'+name+'-tab-'+index+'.png'})
+        pictures++
+      }
+      log.push(step)
+    }
+  } finally {
+    await saved.evaluate(({first,scroll})=>{
+      if(first instanceof HTMLElement&&first.isConnected&&first!==document.body)first.focus({preventScroll:true})
+      else if(document.activeElement instanceof HTMLElement)document.activeElement.blur()
+      for(const {e,top,left} of scroll)if(e.isConnected)e.scrollTo({top,left,behavior:'instant'})
+    })
+    await saved.dispose()
+  }
+  return log
+}
 async function measure(page:Page,name:string) {
   await settle(page)
   keep(name+'-tree',await tree(page))
@@ -188,6 +234,8 @@ async function measure(page:Page,name:string) {
     }
     await original.evaluate(e=>e?.isConnected&&e.focus())
     report.tab=log
+  } else if(name!=='calendar') {
+    report.pageTabs=await pageOrder(page,name)
   }
   keep(name,report)
 }
