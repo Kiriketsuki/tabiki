@@ -806,12 +806,15 @@ describe('TripDetailView', () => {
       addTripDaySpy.mockRejectedValueOnce(new PlainError(message))
       const wrapper = mountView('portugal-sample')
       await flushPromises()
+      // Opening the trip can fill gaps and refresh before the tap.
+      const beforeTap = refreshSpy.mock.calls.length
       await wrapper
         .get('[data-testid="sheet-plan-tab-add-day"]')
         .trigger('click')
       await flushPromises()
+      expect(addTripDaySpy).toHaveBeenCalledOnce()
       expect(wrapper.get('.trip-detail__add-day-error').text()).toBe(message)
-      expect(refreshSpy).not.toHaveBeenCalled()
+      expect(refreshSpy).toHaveBeenCalledTimes(beforeTap)
     })
 
     it('adds two days for two quick taps, one after the other', async () => {
