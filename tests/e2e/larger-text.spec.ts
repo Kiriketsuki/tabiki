@@ -107,6 +107,23 @@ test.describe('windows at 320 pixels with twice the text size', () => {
     expect(await badWords(dialog.locator('footer'))).toEqual([])
   })
 
+  test('the buttons below the plan leave room for the stops and days', async ({ page }) => {
+    await page.goto(sample)
+    for (const [view, selector] of [
+      ['By hour', '.plan-hour-column__item'],
+      ['Whole trip', '[data-overview-day]'],
+    ]) {
+      await page.getByRole('button', { name: view, exact: true }).press('Enter')
+      const first = page.locator(selector).first()
+      await first.focus()
+      await first.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+      await expect.poll(() => first.evaluate((el) => {
+        const box = el.getBoundingClientRect()
+        return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
+      })).toBe(true)
+    }
+  })
+
   test('a warning leaves room to type the name of a stop', async ({ page }) => {
     await page.goto(sample + '/today')
     await page.getByRole('button', { name: 'Add a stop', exact: true }).press('Enter')

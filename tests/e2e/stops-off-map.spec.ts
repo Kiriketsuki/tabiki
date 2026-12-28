@@ -26,6 +26,22 @@ const withoutPlaces = (trip: ReturnType<typeof sampleTrip>) => ({
   ),
 })
 
+test('the map takes the focus and returns it to the chosen stop', async ({ page }) => {
+  await installSeededDb(page, seedOf(withoutPlaces(sampleTrip())))
+  await page.goto('/trips/portugal-sample')
+  const line = page.getByRole('button', { name: /not on the map/ })
+  await line.press('Enter')
+  const dialog = page.getByRole('dialog')
+  const stop = dialog.getByRole('button', { name: /Arrive in Lisbon/ })
+  await stop.press('Enter')
+  await expect(dialog.getByRole('heading', { name: /Where is/ })).toBeVisible()
+  await expect.poll(() => dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(stop).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(line).toBeFocused()
+})
+
 test('the list gets shorter with each place, and the line goes away', async ({
   page,
 }) => {

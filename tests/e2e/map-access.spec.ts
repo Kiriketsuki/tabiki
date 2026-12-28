@@ -75,9 +75,14 @@ test('a late search says the count and its window gives the focus back', async (
   await expect.soft(notice.getByRole('button')).toHaveCount(0)
 
   for (const close of ['Escape', 'Back']) {
+    if (close === 'Back') {
+      await page.setViewportSize({ width: 320, height: 568 })
+      await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
+    }
     await result.press('Enter')
     const card = page.getByRole('dialog', { name: 'Lisbon Airport' })
     await expect(card).toBeVisible()
+    await expect(card.getByRole('button', { name: 'Close', exact: true })).toBeInViewport()
     const inside = () => card.evaluate((el) => el.contains(document.activeElement))
     await expect.poll(inside).toBe(true)
     for (const key of ['Shift+Tab', 'Tab', 'Shift+Tab']) {
