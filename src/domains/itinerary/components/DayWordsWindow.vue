@@ -65,7 +65,7 @@ const isChanged = computed(() => isNameChanged.value || isNoteChanged.value)
 function tryClose(): void {
   if (saving.value) return
   // The back button of a phone closes the question first, and the words stay.
-  if (asksToLeave.value) return keepWriting()
+  if (asksToLeave.value) return void keepWriting()
   if (readOnly.value || !isChanged.value) return emit('close')
   asksToLeave.value = true
 }
