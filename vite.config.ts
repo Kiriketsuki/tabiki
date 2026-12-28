@@ -95,7 +95,9 @@ function pdfViewerWorker(): Plugin {
     closeBundle: {
       sequential: true,
       order: 'post',
-      handler() {
+      handler(error?: Error) {
+        // A build that broke before must show its own error.
+        if (error) return
         if (files.length !== 2)
           throw new Error(`The PDF viewer has two files, not ${files.length}.`)
         const part = readFileSync(
