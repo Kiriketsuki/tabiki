@@ -409,6 +409,19 @@ async function confirm(): Promise<void> {
                   ref="destinationList"
                   v-model="destinations"
                 />
+
+                <!-- Below the fields, so that it takes no room from them. -->
+                <button
+                  v-if="isEditMode && trip"
+                  ref="deleteButton"
+                  type="button"
+                  class="paper-button new-trip-modal__delete"
+                  data-kind="quiet"
+                  :disabled="submitting"
+                  @click="question = trip"
+                >
+                  <FieldIcon name="delete" /> Delete trip
+                </button>
               </div>
 
               <PaperSheet class="new-trip-modal__actions">
@@ -423,17 +436,6 @@ async function confirm(): Promise<void> {
                 >
                   {{ submitting ? submittingLabel : submitLabel }}
                 </PaperButton>
-                <button
-                  v-if="isEditMode && trip"
-                  ref="deleteButton"
-                  type="button"
-                  class="paper-button new-trip-modal__delete"
-                  data-kind="quiet"
-                  :disabled="submitting"
-                  @click="question = trip"
-                >
-                  <FieldIcon name="delete" /> Delete trip
-                </button>
               </PaperSheet>
             </form>
           </DialogPanel>
@@ -509,11 +511,11 @@ async function confirm(): Promise<void> {
   flex: none;
 }
 
-.new-trip-modal__actions .paper-button:not(.new-trip-modal__delete) {
+.new-trip-modal__actions .paper-button {
   grid-column: span calc(var(--paper-columns) / 2);
 }
 
-.new-trip-modal__actions .new-trip-modal__delete:enabled {
+.new-trip-modal .new-trip-modal__delete:enabled {
   color: var(--paper-pen);
 }
 
