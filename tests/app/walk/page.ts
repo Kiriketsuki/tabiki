@@ -10,8 +10,7 @@ const STOPS = 40
 const DAY = 'Day 4'
 const BOOKING = '/trips/portugal-sample/bookings/sample-flight-out'
 const STEP_LIMIT = 120_000
-/** The Mac takes its picture in this time. The map loads its pieces first. */
-const PICTURE_MS = 30_000
+const PICTURE_LIMIT = 240_000
 const WINDOW = ':is(dialog, [role="dialog"])'
 const MAP_LIMIT = 300_000
 /** An empty page has no dark point, and the letters have some thousand. */
@@ -31,6 +30,19 @@ async function until<T>(
     if (found) return found
     if (performance.now() > end) throw new Error(`Not there: ${what}`)
     await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+}
+
+/** A Mac can be slow. It puts this file into the app when it has its picture. */
+async function untilSeen(part: string): Promise<void> {
+  const end = performance.now() + PICTURE_LIMIT
+  for (;;) {
+    const answer = await fetch(`/seen-${part}.txt?${performance.now()}`).catch(
+      () => undefined,
+    )
+    if (answer?.ok && (await answer.text()) === part) return
+    if (performance.now() > end) throw new Error(`No picture of: ${part}`)
+    await new Promise((resolve) => setTimeout(resolve, 500))
   }
 }
 
@@ -139,7 +151,7 @@ async function walk(): Promise<void> {
   await until('the map', () => document.querySelector('.maplibregl-canvas'))
   if (!navigator.onLine) await text('No signal. You see your saved map.')
   say('MAP', `The map is open after ${seconds()}`)
-  await new Promise((resolve) => setTimeout(resolve, PICTURE_MS))
+  await untilSeen('map')
   const day = await until(DAY, () =>
     [...document.querySelectorAll<HTMLElement>('button')].find((button) =>
       nameOf(button).startsWith(DAY),
@@ -147,7 +159,7 @@ async function walk(): Promise<void> {
   )
   day.click()
   say('DAY', `${DAY} is open`)
-  await new Promise((resolve) => setTimeout(resolve, PICTURE_MS))
+  await untilSeen('day')
   localStorage.setItem(STAGE, 'stops')
   location.reload()
 }

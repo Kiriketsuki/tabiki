@@ -12,6 +12,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -30,7 +31,7 @@ import {
 import { backupBeforeATrip } from './walk/backup'
 
 const OUT = 'app-check'
-const LIMIT = 600_000
+const LIMIT = 900_000
 const END_MS = 2000
 /** The map loads its pieces first, and the names come last. */
 const MAP_MS = 20_000
@@ -73,8 +74,15 @@ function coloursOfTheDay(picture: string): number {
   return colours.size
 }
 
+/** The page looks for this file, and it goes on only after the picture. */
+const seenFile = (part: string): string => {
+  const app = simctl('get_app_container', PHONE, APP, 'app').trim()
+  return join(app, 'public', `seen-${part}.txt`)
+}
+
 /** Starts the app and waits for the end of the walk. */
 async function walk(name: string): Promise<void> {
+  for (const part of ['map', 'day']) rmSync(seenFile(part), { force: true })
   const app = launch()
   let log = ''
   app.stdout.on('data', (part: Buffer) => (log += part.toString()))
@@ -92,9 +100,12 @@ async function walk(name: string): Promise<void> {
   if (/WALK MAP/.test(log)) {
     await wait(MAP_MS)
     picture('map')
+    writeFileSync(seenFile('map'), 'map')
     await until(/WALK (DAY|FAULT)/)
     await wait(MAP_MS)
-    const colours = coloursOfTheDay(picture('day'))
+    const day = picture('day')
+    writeFileSync(seenFile('day'), 'day')
+    const colours = coloursOfTheDay(day)
     console.log(`${name}: the map of the day has ${colours} colours`)
     if (colours < COLOURS) throw new Error(`The map is empty: ${name}`)
   }
