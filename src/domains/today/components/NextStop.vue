@@ -2,6 +2,7 @@
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperTag } from '@/shared/ui/paper'
+import type { LeaveTime } from '../leave-time'
 import type { StopCard } from '../today-screen'
 import BookingLine from './BookingLine.vue'
 import MapsButton from './MapsButton.vue'
@@ -12,6 +13,7 @@ const readOnly = useTripReadOnly()
 defineProps<{
   label?: string
   stop: StopCard
+  leave?: LeaveTime
   slug: string
   /** Missing on a day without notes. */
   notesTitle?: string
@@ -52,6 +54,12 @@ const emit = defineEmits<{
       :stop-id="stop.id"
       :slug="slug"
     />
+
+    <p v-if="leave" class="today-leave">
+      About {{ leave.minutes }} min on foot from <bdi>{{ leave.from }}</bdi
+      >.
+      <strong v-if="leave.leaveBy">Leave by {{ leave.leaveBy }}.</strong>
+    </p>
 
     <div class="today-actions">
       <MapsButton :stop="stop" />

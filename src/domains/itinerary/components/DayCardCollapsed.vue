@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { PaperRow } from '@/shared/ui/paper'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
+import { dayName } from '../utils/day-name'
 import { stopsInOrder } from '../utils/stop-order'
 import { dayWords } from '@/shared/date-words'
 
@@ -17,10 +18,7 @@ const emit = defineEmits<{
 }>()
 
 const label = computed(() => `Day ${props.day.day_number}`)
-/** A title that only repeats the number answers nothing. */
-const name = computed(() =>
-  props.day.title === label.value ? '' : (props.day.title ?? ''),
-)
+const name = computed(() => dayName(props.day))
 const firstTime = computed(
   () => stopsInOrder(props.items).at(0)?.time_start || undefined,
 )

@@ -80,6 +80,18 @@ The build reads the server for the share link from two repository variables:
 
 A [Firebase web key](https://firebase.google.com/docs/projects/api-keys) names the project and gives no access to data. The rules decide who can read and write.
 
+## The server for ways on foot
+
+The line "Leave by" on the Today screen needs street routes. The app asks a route server only when the build has the variable `VITE_WALK_SERVER`. Today the variable is empty, so no request leaves the phone.
+
+The server can be [Valhalla of FOSSGIS](https://github.com/valhalla/valhalla), with the address `https://valhalla1.openstreetmap.de/route`. Before you turn it on:
+
+1. Read the [terms of FOSSGIS](https://www.fossgis.de/arbeitsgruppen/osm-server/nutzungsbedingungen/) and tell the Valhalla team about the app. Issue 278 holds the text.
+2. Add the variable to the step "Build" in `publish.yml`.
+3. Add the host to `vite.config.ts`, `firebase.json` and `tests/e2e/content-policy.spec.ts`.
+
+The terms allow all phones together 10 requests in a minute. Each phone waits 6.5 seconds between two requests, but it cannot see the other phones. If the group of users grows, run an own server.
+
 ## Move to a new address
 
 A browser ties all trips to the web address, so each person moves their own trips with a backup. The repository variable `VITE_NEW_ADDRESS` starts the move. While it is empty, nothing changes. `publish.yml` gives it to the build.

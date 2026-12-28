@@ -1,9 +1,19 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onMounted,
+  onUnmounted,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue'
 import { useRoute } from 'vue-router'
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
 import { savedMapOf } from '@/domains/map/services/saved-map'
-import { phoneTimeZone } from '@/shared/clock'
+import { savedWalks } from '@/domains/route/services/saved-walks'
+import { readShareConfig } from '@/domains/sharing/share-config'
+import { clockOffset, phoneTimeZone } from '@/shared/clock'
 import { isPoint } from '@/shared/point'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperSheet } from '@/shared/ui/paper'
@@ -23,6 +33,7 @@ import { useNow } from '../composables/use-now'
 import { useQuickChanges } from '../composables/use-quick-changes'
 import { useAddStopStore } from '../stores/add-stop-store'
 import { useSavedTrip } from '../composables/use-saved-trip'
+import { loadWalks } from '../load-walks'
 import { firstDate, lastDate } from '../timeline'
 import { describeToday } from '../today-screen'
 import {
@@ -37,6 +48,15 @@ import '../components/today.css'
 import { isFollowedTripId } from '@/domains/sharing/models/followed-trip'
 import { provideTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 
+// The code of the sharing loads after the page, and only in a build with a server.
+const SendChangeLine = readShareConfig()
+  ? defineAsyncComponent(
+      () => import('@/domains/sharing/components/SendChangeLine.vue'),
+    )
+  : null
+const sendLine = ref<{ send(): Promise<string | undefined> }>()
+const canSend = ref(false)
+
 const { params } = useRoute()
 const slug = Array.isArray(params.slug) ? params.slug[0] : params.slug
 
@@ -49,9 +69,14 @@ const now = useNow()
 const trip = computed(() =>
   saved.value.status === 'ready' ? saved.value.trip : undefined,
 )
+// The page reads the ways only with the trip. A line that arrives later would
+// move the buttons below it under a finger.
+const walks = computed(() => (trip.value ? savedWalks(slug) : []))
 const phoneZone = computed(() => (now.value ? phoneTimeZone() : ''))
 const screen = computed(
-  () => trip.value && describeToday(trip.value, now.value, phoneZone.value),
+  () =>
+    trip.value &&
+    describeToday(trip.value, now.value, phoneZone.value, walks.value),
 )
 
 // The list of the saved map lies outside Vue, so the page reads it again after
@@ -73,6 +98,27 @@ const needsMap = computed(() => {
     trip.value.items.some((item) => isPoint(item.location))
   )
 })
+
+// The ways load for the next visit. A test day sends nothing.
+let loading: AbortController | undefined
+watch(
+  trip,
+  (current) => {
+    loading?.abort()
+    const today = screen.value?.date
+    if (!current || !today || !needsMap.value || clockOffset.value !== 0) return
+    loading = new AbortController()
+    void loadWalks(
+      slug,
+      current,
+      phoneZone.value,
+      [today, addDaysISO(today, 1)],
+      loading.signal,
+    )
+  },
+  { immediate: true },
+)
+onUnmounted(() => loading?.abort())
 
 const tripName = computed(() => trip.value?.trip.name ?? '')
 /** Outside the days of the trip, the line of the day names the trip already. */
@@ -152,6 +198,12 @@ function act(action: StopAction, stop: StopCard): void {
   } else open({ kind: action, stop })
 }
 
+/** The bar goes away by itself, so its answer starts the time again. */
+async function sendToGroup(): Promise<void> {
+  const answer = await sendLine.value?.send()
+  if (answer) changes.tell(answer)
+}
+
 function setFixed(stop: StopCard, isFixed: boolean): void {
   if (trip.value) void save(fixChange(trip.value, stop.id, isFixed), stop)
 }
@@ -213,6 +265,7 @@ function setFixed(stop: StopCard, isFixed: boolean): void {
           :key="screen.next.id"
           :label="screen.label"
           :stop="screen.next"
+          :leave="screen.leave"
           :slug="slug"
           :notes-title="screen.notes?.title"
           :busy="busy"
@@ -245,6 +298,7 @@ function setFixed(stop: StopCard, isFixed: boolean): void {
           :current="screen.current[0]?.stop"
           :slug="slug"
           :saved-map="savedMap"
+          :has-walk="screen.leave !== undefined"
         >
           <SaveMapOffer
             v-if="trip && needsMap"
@@ -270,12 +324,27 @@ function setFixed(stop: StopCard, isFixed: boolean): void {
             Undo
           </button>
         </p>
+        <component
+          :is="SendChangeLine"
+          v-if="SendChangeLine && trip"
+          ref="sendLine"
+          v-model:can-send="canSend"
+          :trip="trip"
+          :aria-live="bar ? 'off' : 'polite'"
+        />
       </div>
     </PaperSheet>
 
     <p v-if="screen.zoneNote" class="today__foot">{{ screen.zoneNote }}</p>
 
-    <ChangeBar v-if="bar" :bar="bar" :busy="busy" @undo="changes.undo()" />
+    <ChangeBar
+      v-if="bar"
+      :bar="bar"
+      :busy="busy"
+      :can-send="canSend"
+      @undo="changes.undo()"
+      @send="sendToGroup"
+    />
 
     <StopSheet
       v-if="sheet?.kind === 'stop'"

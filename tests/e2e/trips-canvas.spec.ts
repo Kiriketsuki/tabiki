@@ -35,6 +35,41 @@ test.describe('Empty Trips', () => {
     })
   }
 
+  test('nothing moves when a slow map comes', async ({ emptyPage: page }) => {
+    let send: () => void = () => {}
+    const held = new Promise<void>((resolve) => (send = resolve))
+    const root = 'https://tiles.openfreemap.org/'
+    await page.route(root + '**', async (route) => {
+      const path = route.request().url().slice(root.length)
+      if (path.startsWith('styles/')) {
+        const openmaptiles = { type: 'vector', url: root + 'planet' }
+        await route.fulfill({
+          json: { version: 8, sources: { openmaptiles }, layers: [] },
+        })
+      } else if (path === 'planet') {
+        await held
+        await route.fulfill({
+          json: { tiles: [root + 'planet/{z}/{x}/{y}.pbf'], maxzoom: 14 },
+        })
+      } else await route.fulfill({ status: 204 })
+    })
+    await page.goto('/')
+    const margin = page.locator('.paper-map figcaption')
+    const credit = margin.getByRole('link', { name: '© OpenMapTiles' })
+    const message = page.getByText('No trips yet.')
+    await expect(credit).toBeVisible()
+    await expect(margin.locator('.maplibregl-ctrl-attrib')).toHaveCount(0)
+    const before = [await credit.boundingBox(), await message.boundingBox()]
+
+    send()
+    await expect(margin.locator('.maplibregl-ctrl-attrib')).toBeVisible()
+    await expect(margin.locator('.maplibregl-ctrl-scale')).toBeVisible()
+    await expect(credit).toHaveCount(1)
+    expect([await credit.boundingBox(), await message.boundingBox()]).toEqual(
+      before,
+    )
+  })
+
   test('the first actions fit at double text size and lead to the form and import', async ({
     emptyPage: page,
   }) => {

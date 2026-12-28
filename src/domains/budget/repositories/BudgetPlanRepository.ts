@@ -1,5 +1,8 @@
 import { PlainError } from '@/domains/trip-data/services/plain-error'
-import { buildInsert } from '@/domains/trip-data/builders/statement-builder'
+import {
+  buildInsert,
+  buildUpdate,
+} from '@/domains/trip-data/builders/statement-builder'
 import { budgetCategoryToRow, budgetPlanToRow } from '../mappers/budget-mapper'
 import { BaseRepository } from '@/shared/db/BaseRepository'
 import type { SqliteAdapterRow } from '@/shared/db/SqliteAdapter'
@@ -59,6 +62,23 @@ export class BudgetPlanRepository extends BaseRepository<PersistedBudgetPlan> {
       },
     )
     return plan
+  }
+
+  /** Changes the plan and its five categories in one write. */
+  async updateWithCategories(
+    plan: PersistedBudgetPlan,
+    categories: readonly PersistedBudgetCategory[],
+  ): Promise<void> {
+    await this.db.executeBatch([
+      buildUpdate(this.tableName, this.toRow(plan)),
+      ...categories.map((category) => {
+        const { sql, params } = buildInsert(
+          'budget_categories',
+          budgetCategoryToRow(category),
+        )
+        return { sql: sql.replace('INSERT', 'INSERT OR REPLACE'), params }
+      }),
+    ])
   }
 
   async update(entity: PersistedBudgetPlan): Promise<PersistedBudgetPlan> {

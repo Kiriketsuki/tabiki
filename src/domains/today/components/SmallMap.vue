@@ -24,6 +24,8 @@ const props = defineProps<{
   slug: string
   /** The map on this phone. The page reads it again after each save. */
   savedMap: SavedMap | null
+  /** The page shows a way on foot, so its source needs a credit. */
+  hasWalk?: boolean
 }>()
 
 // The frame has one of two heights, as the shared part sets them. The first
@@ -235,6 +237,15 @@ const anchor = (side: number): 'start' | 'end' => (side < 0 ? 'end' : 'start')
           OpenFreeMap © OpenMapTiles © OpenStreetMap
         </span>
       </template>
+      <span v-if="hasWalk" class="today-map__walks">
+        Ways on foot: Valhalla, FOSSGIS.
+        <a
+          href="https://www.openstreetmap.org/fixthemap"
+          target="_blank"
+          rel="noopener"
+          >Fix the map</a
+        >
+      </span>
       <slot />
     </template>
   </PaperMap>

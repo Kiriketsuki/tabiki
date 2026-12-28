@@ -23,27 +23,17 @@ function onAmountInput(event: Event) {
 </script>
 
 <template>
-  <div class="flex items-center gap-3">
-    <label
-      class="w-24 shrink-0 sm:w-36 text-sm font-medium"
-      style="color: var(--color-ink); font-family: var(--font-body)"
-    >
+  <div class="allocation">
+    <label :for="`budget-${props.category}`">
       {{ BUDGET_CATEGORY_WORDS[props.category] }}
     </label>
     <input
+      :id="`budget-${props.category}`"
       type="number"
       min="0"
       step="0.01"
       :value="props.modelValue"
       :disabled="props.disabled"
-      class="w-32 min-w-0 flex-1 px-3 sm:flex-none py-1.5 text-sm focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-      style="
-        border-radius: var(--radius-paper);
-        border: 1px solid var(--color-border);
-        background: var(--color-surface);
-        color: var(--color-ink);
-        font-family: var(--font-mono);
-      "
       @input="onAmountInput"
     />
     <CurrencyPicker
@@ -53,3 +43,31 @@ function onAmountInput(event: Event) {
     />
   </div>
 </template>
+
+<style scoped>
+.allocation {
+  display: flex;
+  align-items: end;
+  gap: var(--paper-gap);
+}
+
+label {
+  flex: 1;
+  min-inline-size: 0;
+  align-self: center;
+}
+
+input {
+  inline-size: calc(var(--paper-hit) * 3);
+  min-inline-size: 0;
+  min-block-size: var(--paper-hit);
+  border-block-end: var(--paper-line);
+  font: var(--paper-text);
+  text-align: end;
+  appearance: textfield;
+}
+
+input::-webkit-inner-spin-button {
+  appearance: none;
+}
+</style>

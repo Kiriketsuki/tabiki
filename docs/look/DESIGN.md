@@ -171,6 +171,8 @@ The shared value handles the [Firefox issue](https://bugzilla.mozilla.org/show_b
 
 ## Changes of state
 
+- Give one way to make a trip: the form "New trip" with a name and dates. "New" in the import opens the same form.
+  Edit trip holds the destinations. The page of the trip holds the days and the stops.
 - Start an empty library with the framed world map, New trip and Import. The first trip gets its pin on this map. Draw no pin and no route before that.
 - Keep dates and Add stop when a trip has no places.
 - Show the plan while a map loads. Keep the times, route marks and list when a tile fails.

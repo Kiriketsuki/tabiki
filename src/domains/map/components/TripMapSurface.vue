@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { isPoint, pointOf } from '@/shared/point'
 import { cameraDuration } from '@/shared/motion'
+import { FULL_MESSAGE, isStorageFull } from '@/shared/db/storage-full'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton } from '@/shared/ui/paper'
 import {
@@ -191,6 +192,7 @@ const selectedItem = ref<PersistedItem | null>(null)
 const selectedDay = ref<PersistedDay | null>(null)
 const selectedRoute = ref<RouteThreadTooltipData | null>(null)
 const selectedPoiView = ref<PinView | null>(null)
+const addProblem = ref('')
 const activePoiId = ref<string | null>(null)
 const poiEnabled = ref(true)
 const heatmapEnabled = ref(false)
@@ -298,6 +300,7 @@ const streetLevelBbox = computed(() => {
 })
 
 function closeCards(): void {
+  addProblem.value = ''
   selectedItem.value = null
   selectedDay.value = null
   activePoiId.value = null
@@ -738,6 +741,7 @@ async function handleAddPoiToDay(dayId: string): Promise<void> {
   const key = tripKey.value
   const pin = selectedPoiView.value?.pin
   if (!key || !pin) return
+  addProblem.value = ''
 
   try {
     const result = await pinStore.promotePoiToItinerary({
@@ -753,8 +757,12 @@ async function handleAddPoiToDay(dayId: string): Promise<void> {
       context.items.find((item) => item.id === result.item.id) ?? result.item,
       dayMap.value.get(dayId) ?? null,
     )
-  } catch {
-    // The bottom sheet keeps the pin selected so the user can retry.
+  } catch (reason) {
+    // The card of another place must not show the problem of this one.
+    if (selectedPoiView.value?.pin.id !== pin.id) return
+    addProblem.value = isStorageFull(reason)
+      ? FULL_MESSAGE
+      : 'This place is not in the plan. Try again.'
   }
 }
 
@@ -839,19 +847,19 @@ const streetLevelStatusCopy = computed(() => {
 
 const messages = computed(() =>
   [
-    shouldShowPoiStatus.value && {
-      title: 'Places',
-      text: poiStatusCopy.value,
-    },
-    shouldShowHeatmapStatus.value && {
-      title: 'Busy areas',
-      text: heatmapStatusCopy.value,
-    },
-    shouldShowStreetLevelStatus.value && {
-      title: 'Street photos',
-      text: streetLevelStatusCopy.value,
-    },
-  ].filter((message) => message !== false),
+    shouldShowPoiStatus.value && poiStatusCopy.value,
+    shouldShowHeatmapStatus.value && heatmapStatusCopy.value,
+    shouldShowStreetLevelStatus.value && streetLevelStatusCopy.value,
+  ]
+    .filter((text): text is string => Boolean(text))
+    .map((text) => (/[.…]$/.test(text) ? text : `${text}.`)),
+)
+/** The room for the messages stays, so a message that goes never moves the map. */
+const messageRoom = ref(0)
+watch(
+  () => messages.value.length,
+  (count) => (messageRoom.value = Math.max(messageRoom.value, count)),
+  { immediate: true },
 )
 
 function openExternalUrl(url: string): void {
@@ -1061,11 +1069,15 @@ usePoiLayer({
             </PaperButton>
           </div>
           <div
-            v-if="messages.length > 0 && !isCardOpen"
-            class="trip-map-surface__message"
+            v-if="messageRoom > 0"
+            class="trip-map-surface__lines"
+            :class="{ 'trip-map-surface__lines--two': messageRoom > 1 }"
           >
-            <p v-for="message in messages" :key="message.title">
-              <strong>{{ message.title }}</strong> {{ message.text }}
+            <p>
+              <template v-for="message in messages" :key="message">
+                <span>{{ message }}</span
+                >{{ ' ' }}
+              </template>
             </p>
           </div>
         </div>
@@ -1138,6 +1150,7 @@ usePoiLayer({
         :active-day-id="activeDayId"
         :is-online="mapCore.isOnline"
         :promoting="pinStore.promoting"
+        :problem="addProblem"
         @close="closeCards"
         @add-to-day="handleAddPoiToDay"
       />
@@ -1241,6 +1254,17 @@ usePoiLayer({
   flex: none;
   background: var(--paper-bg);
   pointer-events: auto;
+}
+
+/* One or two lines of small text. */
+.trip-map-surface__lines {
+  min-block-size: calc(var(--paper-section) + var(--paper-unit));
+  padding-block: var(--paper-unit);
+  font: var(--paper-small);
+}
+
+.trip-map-surface__lines--two {
+  min-block-size: var(--paper-hit);
 }
 
 .trip-map-surface__message {
