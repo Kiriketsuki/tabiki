@@ -140,19 +140,12 @@ test('Issue 519: no store holds a trace of a trip after the delete', async ({
   await serveTiles(page)
   await restoreTicket(page, 'ticket.pdf')
   await saveTiles(page, 'portugal-sample', [{ lat: 41.1462, lng: -8.6119 }])
-  await page.evaluate(async (hasFolder) => {
+  await page.evaluate(() => {
     localStorage.setItem('trkip:theme', 'dark')
     localStorage.setItem('tabiki:walks:portugal-sample', '[]')
     localStorage.setItem('trkip:map:viewport:portugal-sample', '{}')
     sessionStorage.setItem('tabiki:page-load', '1 /trips/portugal-sample')
-    if (!hasFolder) return
-    const root = await navigator.storage.getDirectory()
-    const files = await root.getDirectoryHandle('trkip-bookings', {
-      create: true,
-    })
-    const booking = await files.getDirectoryHandle('old', { create: true })
-    await booking.getFileHandle('old.pdf', { create: true })
-  }, browserName !== 'webkit')
+  })
   // These pages write their own notes about the trip.
   await page.goto('/trips/portugal-sample')
   await expect(page.getByText('Arrive in Lisbon').first()).toBeVisible()
@@ -173,6 +166,18 @@ test('Issue 519: no store holds a trace of a trip after the delete', async ({
   })
 
   await page.goto('/settings')
+  await expect(page.getByLabel('Choose a backup')).toBeEnabled()
+  // The app deletes an old ticket by itself when no booking names it. So this one comes
+  // last. The WebKit of the tests refuses the private folder.
+  if (browserName !== 'webkit')
+    await page.evaluate(async () => {
+      const root = await navigator.storage.getDirectory()
+      const files = await root.getDirectoryHandle('trkip-bookings', {
+        create: true,
+      })
+      const booking = await files.getDirectoryHandle('new', { create: true })
+      await booking.getFileHandle('old.pdf', { create: true })
+    })
   const before = lines(await allStores(page)).join('\n')
   for (const trace of [
     'tabiki:saved-map:portugal-sample',
