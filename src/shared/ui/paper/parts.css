@@ -845,9 +845,13 @@ select:disabled {
   padding: var(--paper-unit);
   margin: calc(-1 * var(--paper-unit));
 }
-/* At the largest phone size, the heading and answers can fill a window.
-   Scroll them with the fields instead of leaving a sliver for each field. */
-@container paper-leaf (width < 7rem) {
+/* Leave room for a field even while a phone changes the size of its text. */
+.paper-window[open] > .paper-body {
+  min-block-size: 3em;
+}
+/* Use the letters of the window itself. They can grow while it stays open.
+   At the largest size the title and answers scroll with the fields. */
+@container paper-leaf (width < 6.5em) {
   .paper-window > form,
   .paper-window :is(.paper-body, .paper-window__body) {
     flex: none;
