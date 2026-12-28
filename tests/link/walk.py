@@ -73,6 +73,10 @@ def scroll_to(pattern, turns=14):
         adb("shell", "input", "swipe", "540", "1700", "540", "900", "400"); time.sleep(1)
     show("fault"); raise SystemExit(f"NOT ON THE PAGE: {pattern}")
 
+def bars(paper):
+    # Android lists only a request for dark signs. An empty list means light signs.
+    print("BARS on", paper, sorted(set(re.findall(r"apr=[A-Z_ ]*", adb("shell", "dumpsys", "window", APP)))))
+
 def is_dark():
     raw = adb("exec-out", "screencap", raw=True)
     wide, high = (int.from_bytes(raw[i:i + 4], "little") for i in (0, 4))
@@ -83,8 +87,7 @@ def need_dark(name):
     show(name)
     if not is_dark(): raise SystemExit("The app forgot the setting Dark.")
     print("OK   The setting Dark is there")
-    # An app asks here for dark signs. Without the word LIGHT, the signs are light.
-    print("BARS", sorted(set(re.findall(r"apr=[A-Z_ ]*", adb("shell", "dumpsys", "window", APP)))))
+    bars("dark paper")
 
 older, backup, has_back = sys.argv[1], sys.argv[2], "yes" in sys.argv[3:]
 adb("shell", "cmd", "uimode", "night", "no")
@@ -148,6 +151,7 @@ adb("shell", "cmd", "connectivity", "airplane-mode", "disable")
 
 print("### The first start of a new person")
 adb("shell", "pm", "clear", APP); start(); need("No trips yet", 90); time.sleep(4); show("first-start")
+bars("light paper")
 if tap("made-up trip", 8, must=False):
     need("^Day 1 ", 90); time.sleep(4); show("made-up-trip")
     tap("Add to this trip"); tap("^Add a stop$|^Stop$"); time.sleep(4); show("form-of-a-stop")
