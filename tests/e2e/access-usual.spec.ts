@@ -37,6 +37,8 @@ async function settle(page: Page) {
 }
 async function photograph(page: Page, label: string, root:string, width:number) {
   // Hold the same time and scroll position in both builds. Do not hide any app controls.
+  if(label==='test-day')await page.locator('nav a[aria-label="Today"]').waitFor()
+  if(label==='booking')await page.getByText(/PDF saved\. Open it while online/).waitFor()
   if(label==='file')await page.getByText(/Tabiki could not open this PDF/).waitFor()
   if(label==='ticket'){
     await page.locator('.paper-viewer canvas,.paper-viewer img').first().waitFor()
@@ -150,8 +152,12 @@ const groups:Record<string,Group>={
   },
   'folder':async(p,check)=>{
     await p.goto('/import')
-    await button(p,'Folder').press('Enter')
-    await check('folder',p.getByText('Drop a folder here'))
+    await button(p,'Choose a file').waitFor()
+    await settle(p)
+    const tab=p.getByRole('group',{name:'Where the trip comes from'}).getByRole('button',{name:'Folder',exact:true})
+    await tab.press('Enter')
+    await expect(tab).toHaveAttribute('aria-pressed','true')
+    await check('folder',p.locator('.drop-tab'))
   },
   'offset':async(p,check)=>{
     await p.goto(trip+'?sheet=bookings')
@@ -527,7 +533,7 @@ for(const [batch,port] of [['before',4174],['after',4173]] as const){
      test('read each screen',async({page})=>{
        if(!process.env.CHECK_USUAL)throw Error('The second copy of Tabiki is missing.')
     page.setDefaultTimeout(15_000)
-    if(['off-map','public','slow','no-data'].includes(name))await stubNetwork(page)
+    if(['off-map','public','slow','no-data','folder'].includes(name))await stubNetwork(page)
     else if(name==='adjust')await fillPhone(page,{missingTime:true})
     else if(['import','ticket','test'].includes(name)){
       await stubNetwork(page)
@@ -553,4 +559,64 @@ for(const [batch,port] of [['before',4174],['after',4173]] as const){
    }
   })
  }
+}
+
+const notes = [
+ 'Your booking confirmation for the train from Lisbon to Porto on Friday.pdf',
+ 'ticket_without_a_space_'.repeat(6)+'.pdf',
+ ...Array.from({length:6},(_,index)=>'A long name of a made-up ticket from an email '+index+'.pdf')
+].map((name,index)=>({name,id:'attachment-'+index}))
+
+for (const [stage,port] of [['before',4174],['after',4173]] as const) {
+ test.describe('Ticket names '+stage,()=>{
+  test.use({baseURL:'http://127.0.0.1:'+port, colorScheme:'light'})
+  const dir='pictures/waiting/'+stage
+  mkdirSync(dir,{recursive:true})
+  for (const [width,height] of [[320,568],[390,844],[565,800],[568,320]] as const) {
+   test('lost tickets at '+width,async({page})=>{
+    await page.setViewportSize({width,height})
+    await page.route(/^https:/, (route) => route.abort())
+    await page.addInitScript((items) => {
+     Object.assign(window, { Capacitor: { isNativePlatform: () => true } })
+     localStorage.setItem('tabiki:waiting-files', JSON.stringify(items))
+    }, notes)
+    await installSeededDb(page, seedOf(sampleTrip()))
+    await clock(page,'2027-05-13','13:30')
+    const list=page.locator('.waiting-file__words')
+    const ok=button(page,'OK')
+    const facts:Record<string,unknown>={}
+    for(const size of [100,200,312]){
+     await page.goto('/')
+     await ok.waitFor()
+     await page.evaluate(n=>document.documentElement.style.fontSize=n+'%',size)
+     await settle(page)
+     const shot=async (name:string)=>{
+      const id=[name,size,width].join('-')
+      const factsOf=async (target:Locator)=>target.evaluate(el=>{
+       const b=el.getBoundingClientRect()
+       const sees=(y:number)=>el.contains(document.elementFromPoint(b.left+b.width/2,y))
+       return {y:b.y,height:b.height,head:sees(b.y+2),middle:sees(b.y+b.height/2),foot:sees(b.bottom-2),active:el===document.activeElement,scroll:el.scrollTop,overflow:el.scrollHeight-el.clientHeight}
+      })
+      facts[id]={ok:await factsOf(ok),words:await factsOf(list),room:await page.locator('main').evaluate(e=>e.clientHeight)}
+      for (const colorScheme of ['light','dark'] as const) {
+       await page.emulateMedia({colorScheme, reducedMotion:'reduce'})
+       await expect(page.locator('html')).toHaveAttribute('data-theme',colorScheme)
+       await settle(page)
+       await page.screenshot({path:dir+'/'+id+'-'+colorScheme+'.png',animations:'disabled'})
+      }
+      writeFileSync(dir+'/'+width+'.json',JSON.stringify(facts,null,2))
+     }
+     await shot('tickets')
+     await list.focus()
+     await page.keyboard.press('End')
+     await expect.poll(()=>list.evaluate(e=>e.scrollHeight-e.scrollTop-e.clientHeight)).toBeLessThan(2)
+     await settle(page)
+     await shot('end-tickets')
+     await page.keyboard.press('Tab')
+     await settle(page)
+     await shot('ok')
+    }
+   })
+  }
+ })
 }
