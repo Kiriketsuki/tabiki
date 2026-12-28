@@ -92,6 +92,6 @@ The virtual phone itself can end. The run then says "The virtual phone ended", a
 
 ## Rules
 
-- The app asks only for the right to use the internet.
+- The app asks for two rights: to use the internet, and to see if there is a signal. Android asks the person nothing for them.
 - A key never goes into this repository.
 - The real app gets the name `app.tabiki` and its own key.

@@ -113,6 +113,23 @@ try {
     await page.getByRole('link', { name: 'Trips' }).click()
   })
 
+  await step('Ask for two rights and no more', async () => {
+    const [, asked = ''] =
+      /requested permissions:\s*([^]*?)\n\s*\S+ permissions:/.exec(
+        adb('dumpsys', 'package', APP),
+      ) ?? []
+    const rights = asked
+      .split('\n')
+      .map((line) => line.trim().split(':')[0])
+      // A part of Android makes this one for the app itself, and no other app sees it.
+      .filter((name) => !name.startsWith(APP))
+    expect(rights.toSorted()).toEqual([
+      'android.permission.ACCESS_NETWORK_STATE',
+      'android.permission.INTERNET',
+    ])
+    return Promise.resolve()
+  })
+
   await step('Import the made-up trip', async () => {
     await page.getByRole('button', { name: 'New trip or import' }).click()
     await page.getByRole('button', { name: 'Import a trip' }).click()
@@ -166,12 +183,24 @@ try {
     stopApp()
     adb('cmd', 'connectivity', 'airplane-mode', 'enable')
     page = await openApp(phone)
+    const noSignal = page.getByText(
+      'No signal. Tabiki saves everything on this device.',
+    )
+    await expect(noSignal).toBeVisible({ timeout: START_LIMIT })
     await picture('3-flight-mode')
+    adb('cmd', 'connectivity', 'airplane-mode', 'disable')
+    await expect(noSignal).toHaveCount(0, { timeout: START_LIMIT })
+    adb('cmd', 'connectivity', 'airplane-mode', 'enable')
+    await expect(noSignal).toBeVisible({ timeout: START_LIMIT })
     // The map has a pin with the same name.
     await page
       .locator('.field-journal')
       .getByRole('button', { name: 'Portugal Sample' })
       .click()
+    // Nobody saved the map of this trip.
+    await expect(
+      page.getByText('Your stops stay on the map without a signal.'),
+    ).toBeVisible({ timeout: START_LIMIT })
     await countStops(page)
     await picture('4-trip-in-flight-mode')
   })
