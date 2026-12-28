@@ -195,3 +195,21 @@ test('the calendar closes before the form of a booking asks', async ({
   await expect(question).toBeVisible()
   await expect(name).toHaveValue('Half a booking')
 })
+
+test('a window of the browser keeps typed words after each Escape', async ({
+  page,
+}) => {
+  // Chrome lets a page refuse only once. Then it closes the window by force, also with
+  // the back button of Android.
+  await openPlan(page)
+  await page.locator('.open-day__rename').first().tap()
+  const field = page.getByLabel('Name of the day')
+  await field.fill('')
+  await field.pressSequentially('Half a day')
+  for (let press = 0; press < 5; press++) {
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(200)
+    await expect(field).toBeVisible()
+    await expect(field).toHaveValue('Half a day')
+  }
+})
