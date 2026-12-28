@@ -1,8 +1,10 @@
 import {
   isMaybeOpen,
   isOtherLink,
+  otherLinkId,
   type PlannedShare,
 } from '@/domains/sharing/models/planned-share'
+import { generateNanoid } from '@/lib/trkip-format/ids/generate-id'
 
 /**
  * A link of the planner in a backup. It has all that is necessary to change or stop
@@ -22,7 +24,7 @@ export type BackupLink = Pick<
   | 'stop'
 >
 
-const toLink = (share: PlannedShare): BackupLink => ({
+const toLink = (share: BackupLink): BackupLink => ({
   tripId: share.tripId,
   linkSecret: share.linkSecret,
   version: share.version,
@@ -35,8 +37,17 @@ const toLink = (share: PlannedShare): BackupLink => ({
 })
 
 // Nobody ever got a link from a row that nobody used.
-const isUsed = (share: PlannedShare): boolean =>
+const isUsed = (share: BackupLink): boolean =>
   isMaybeOpen(share) || share.stop !== null
+
+/** If the old phone never got an answer, the planner can still stop that link. */
+export function linksToRestore(links: readonly BackupLink[]): BackupLink[] {
+  return links.filter(isUsed).map((link) => {
+    const { tripId, version, stop } = link
+    if (version > 0 || stop !== null || isOtherLink(tripId)) return toLink(link)
+    return { ...toLink(link), tripId: otherLinkId(tripId, generateNanoid()) }
+  })
+}
 
 /**
  * Says what the link of a trip is like now. Each act of the planner and each answer of

@@ -422,10 +422,11 @@ const currency = computed({
     </section>
 
     <section class="settings__section paper-fold">
-      <h2 class="settings__section-title">Delete everything</h2>
+      <h2 class="settings__section-title">Delete all trips</h2>
       <p>
-        Deletes all trips, bookings and files on this device. Each link for a
-        group ends too. Save a backup first.
+        Deletes all trips, bookings and files on this device. Tabiki stops your
+        links for a group first, and asks you again if one stays open. Save a
+        backup first.
       </p>
       <DeleteAllTrips v-model:wiping="wiping" :disabled="!!busy" />
     </section>

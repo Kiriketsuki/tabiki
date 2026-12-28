@@ -97,7 +97,8 @@ export function noticesFor(files: string[]) {
 export function webLicences(): Plugin {
   return {
     name: 'phone-licences',
-    apply: 'build',
+    // measures.yml builds out/measure after dist. The phone only takes dist.
+    apply: (_, { command, mode }) => command === 'build' && mode !== 'measure',
     enforce: 'post',
     writeBundle(_options, bundle) {
       const files = new Set<string>()

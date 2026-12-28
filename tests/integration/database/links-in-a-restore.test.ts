@@ -75,14 +75,20 @@ describe('A link of a backup, when the device already has the trip', () => {
     })
   })
 
-  it('a kept trip asks too when the old device never saw the answer', async () => {
+  it('keeps a separate link after a lost answer', async () => {
     old.store.faults = ['lost answer', 'no signal']
     await old.publisher.publish(TRIP)
     expect(server.writes).toHaveLength(1)
     await next.rename('My own trip')
-    await restore(next, await old.backup.create())
-    expect(await next.publisher.publish(TRIP)).toEqual({ kind: 'newer' })
-    expect(server.writes).toHaveLength(1)
+    const [other] = await restore(next, await old.backup.create())
+    expect(other).toMatchObject({ tripName: 'My own trip' })
+    await publish(next)
+    expect((await secretOn(next)) === (await secretOn(old))).toBe(false)
+    expect([...server.shares.values()][0]).toEqual(server.writes[0])
+    expect(await next.publisher.endOtherLink(other.id)).toEqual({
+      kind: 'stopped',
+    })
+    expect(states()).toEqual(['stopped', 'live'])
   })
 
   it('takes the place of a stopped link, so the planner can stop it too', async () => {

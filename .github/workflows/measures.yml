@@ -1,0 +1,71 @@
+name: Measure Tabiki
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/measures.yml'
+      - 'tests/measure/**'
+      - 'src/shared/measure.ts'
+      - 'vite.config.ts'
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PLAYWRIGHT_HTML_OPEN: never
+      COMPARE: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.title, '(loop):') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 'lts/*'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Compare the normal and test builds
+        run: |
+          npx vite build
+          # The phone takes the notices of the normal build only.
+          sha256sum build/licences/{modules,web}.json > "$RUNNER_TEMP/phone-licences.txt"
+          npx vite build --mode measure
+          sha256sum --check "$RUNNER_TEMP/phone-licences.txt"
+          node --test tests/measure/*.test.ts
+      - name: Get the main commit that GitHub used for this test
+        if: env.COMPARE == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: out/base
+          persist-credentials: false
+      - name: Compare every normal file with main
+        id: compare
+        if: env.COMPARE == 'true'
+        run: |
+          (cd out/base && npm ci --ignore-scripts && npx vite build)
+          diff --recursive --brief out/base/dist dist
+          echo "Every byte matches main in all $(find dist -type f | wc -l) files."
+      - name: Keep the two builds if they differ
+        if: failure() && steps.compare.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-difference
+          path: |
+            dist/
+            out/base/dist/
+          retention-days: 1
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - name: Measure the sample trip
+        run: xvfb-run -a npx playwright test -c tests/measure/playwright.config.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: spans
+          path: out/spans/
+          retention-days: 7

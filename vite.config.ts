@@ -71,6 +71,59 @@ function moveTags(address: string | undefined): HtmlTagDescriptor[] {
 
 let newAddress: string | undefined
 
+function testTraces(): Plugin {
+  let measured = false
+  return {
+    name: 'test-traces',
+    apply: 'build',
+    enforce: 'pre',
+    config(_, { mode }) {
+      measured = mode === 'measure'
+      if (measured) {
+        return {
+          build: { outDir: 'out/measure' },
+          resolve: {
+            alias: [
+              {
+                find: /^@\/shared\/measure$/,
+                replacement: resolve('tests/measure/browser.ts'),
+              },
+            ],
+          },
+        }
+      }
+    },
+    // Vue hashes the whole source to name a style. Remove trace lines before that hash.
+    transform(source, id) {
+      if (measured || !/\.(ts|vue)$/.test(id)) return
+      if (!source.includes("from '@/shared/measure'")) return
+      const code = source
+        .replace(/^\/\/ #measure\r?\n[\s\S]*?^\/\/ #end-measure\r?\n/gm, '')
+        .replace(/^.* \/\/ @measure\r?\n/gm, '')
+      if (
+        /\/\/ (?:#(?:end-)?|@)measure\b/.test(code) ||
+        code.includes("from '@/shared/measure'")
+      )
+        this.error('An incomplete test trace remains in ' + id)
+      return { code, map: null }
+    },
+    generateBundle(_, bundle) {
+      const modules = Object.values(bundle).flatMap((file) =>
+        file.type === 'chunk' ? Object.keys(file.modules) : [],
+      )
+      if (!measured && modules.some((id) => id.includes('/@opentelemetry/')))
+        this.error('The normal build must exclude OpenTelemetry.')
+      if (
+        measured &&
+        !modules.some((id) =>
+          id.includes('/@opentelemetry/exporter-trace-otlp-http/'),
+        )
+      )
+        this.error('The test build needs the trace exporter.')
+    },
+  }
+}
+
 /** The line between the parts of Tabiki and the worker of Workbox. */
 const WORKER_STARTS = '// workbox'
 const PDF_VIEWER = /^assets\/pdf\.(?:worker\.)?min-[\w-]+\.mjs$/
@@ -166,6 +219,7 @@ function workerParts(): Plugin {
 
 export default defineConfig({
   plugins: [
+    testTraces(),
     vue(),
     tailwindcss(),
     {

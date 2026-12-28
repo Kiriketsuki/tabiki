@@ -302,14 +302,21 @@ The project name `demo-tabiki` reaches no real project. The tests need no accoun
 
 ## Free limits
 
-| Limit            | Spark plan    | At the limit                        |
-| ---------------- | ------------- | ----------------------------------- |
-| Hosting storage  | 10 GB         | A new publish fails                 |
-| Hosting transfer | 10 GB a month | The site stops until the next month |
+The whole group shares the free limits. A phone that already has the app can still open its saved trips without a signal.
 
-Firestore allows 50,000 reads and 20,000 writes a day. Those limits matter when the share link arrives.
+| Service          | Free limit   | What a person sees                        |
+| ---------------- | ------------ | ----------------------------------------- |
+| Firestore reads  | 50,000 a day | The app cannot get a new copy of the trip |
+| Firestore writes | 20,000 a day | The planner cannot update or stop a link  |
+| Hosting transfer | 360 MB a day | A new visitor can lose access to the site |
+| Hosting storage  | 10 GB        | The owner cannot publish a new version    |
 
-The [pricing page](https://firebase.google.com/pricing) gives the transfer limit as 360 MB a day. The [Hosting page](https://firebase.google.com/docs/hosting/usage-quotas-pricing) gives it as 10 GB a month. Plan with the lower number. One first visit loads less than 5 MB, so 360 MB covers about 70 first visits a day.
+[Firestore](https://firebase.google.com/docs/firestore/quotas) starts the daily count again around midnight Pacific time. If a stop fails, check the link again later.
+
+The [price page](https://firebase.google.com/pricing) lists 360 MB a day. At about 5 MB for a first visit, plan for about 70 first visits a day.
+The [Hosting guide](https://firebase.google.com/docs/hosting/usage-quotas-pricing) gives a limit of 10 GB a month. After a short grace period, the site can stop until the next month.
+
+The owner can open the project in the Firebase console. Check **Usage** under **Firestore Database** for reads and writes, and under **Hosting** for transfer and storage.
 
 ## DNS
 
