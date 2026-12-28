@@ -48,6 +48,12 @@ describe('the Today tab before the database is open', () => {
     expect(guessTodayTab('lisbon').slug).toBe('lisbon-slug')
   })
 
+  it('waits for the database when the list misses the trip of a test day', () => {
+    rememberTrips(TRIPS)
+    on('2027-05-14')
+    expect(guessTodayTab('rome')).toEqual({ isKnown: false })
+  })
+
   it('forgets a trip that is gone', () => {
     rememberTrips(TRIPS)
     on('2027-05-12')

@@ -70,6 +70,8 @@ export function guessTodayTab(testTripId?: string): {
   const mine = trips
     .filter(({ id }) => !testTripId || id === testTripId)
     .sort((a, b) => b.start_date.localeCompare(a.start_date))
+  // The list can be older than the test day. Then the database gives the answer.
+  if (testTripId && mine.length === 0) return { isKnown: false }
   const trip =
     mine.find((one) => one.start_date <= date && date <= one.end_date) ??
     mine.find((one) => date === addDaysISO(one.start_date, -1))
