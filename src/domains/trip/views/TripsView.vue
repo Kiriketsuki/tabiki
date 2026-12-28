@@ -464,6 +464,11 @@ function onMapReady(instance: MapLibreMap) {
   width: 100%;
 }
 
+/* The credits stand here before the map, so the scale keeps its room all the time. */
+.trips-view__margin :deep(.map-scale) {
+  min-inline-size: calc(2.5 * var(--paper-hit) + var(--paper-gap));
+}
+
 /* The empty page keeps its first actions in sight, so it has no room for a line more. */
 .trips-view--empty :deep(.map-credits) {
   flex-basis: 0;
