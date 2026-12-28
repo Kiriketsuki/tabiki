@@ -17,16 +17,18 @@ function reload(): void {
       Tabiki cannot open the trip database on this device. Close other Tabiki
       tabs, then reload. New changes are not saved while you see this message.
     </p>
-    <PaperButton kind="primary" @click="reload">Reload</PaperButton>
+    <div class="paper-notice-actions">
+      <PaperButton kind="primary" @click="reload">Reload</PaperButton>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .database-failed {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   flex: none;
   gap: var(--paper-gap);
-  justify-items: start;
   padding: var(--paper-gap) var(--paper-margin) var(--paper-margin);
   border-block-end: var(--paper-line);
 }

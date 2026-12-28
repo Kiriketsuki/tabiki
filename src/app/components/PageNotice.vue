@@ -19,27 +19,30 @@ const message = computed(() => {
   <div class="page-notice">
     <div :class="{ 'page-notice__bar': message }">
       <span aria-live="polite" aria-atomic="true">{{ message }}</span>
-      <button
-        v-if="showUpdate"
-        type="button"
-        class="paper-button"
-        data-kind="primary"
-        :disabled="updating"
-        @click="updateApp"
-      >
-        Update
-      </button>
+      <div v-if="showUpdate" class="paper-notice-actions">
+        <button
+          type="button"
+          class="paper-button"
+          data-kind="primary"
+          :disabled="updating"
+          @click="updateApp"
+        >
+          Update
+        </button>
+      </div>
     </div>
     <div v-if="pageState === 'missing'" class="page-notice__bar" role="alert">
       <h1>This page did not open. Check your signal, then try again.</h1>
-      <button
-        type="button"
-        class="paper-button"
-        data-kind="primary"
-        @click="loadWantedPage"
-      >
-        Try again
-      </button>
+      <div class="paper-notice-actions">
+        <button
+          type="button"
+          class="paper-button"
+          data-kind="primary"
+          @click="loadWantedPage"
+        >
+          Try again
+        </button>
+      </div>
     </div>
   </div>
 </template>
@@ -61,8 +64,9 @@ const message = computed(() => {
   flex: 1 1 var(--paper-words);
 }
 
-.page-notice__bar button {
-  flex: none;
+.page-notice__bar .paper-notice-actions {
+  background: var(--paper-panel);
+  justify-content: center;
 }
 
 .page-notice__bar h1 {

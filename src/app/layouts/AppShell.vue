@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { storageAdvice } from '@/shared/db/storage-full'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { PaperBar, PaperButton, PaperPage } from '@/shared/ui/paper'
+import {
+  PaperBar,
+  PaperButton,
+  PaperNotices,
+  PaperPage,
+} from '@/shared/ui/paper'
 import { computed, inject, nextTick, provide, ref } from 'vue'
 import { RouterView, RouterLink, useRoute, useRouter } from 'vue-router'
 import { useTabDirection } from '../composables/useTabDirection'
@@ -149,10 +154,10 @@ async function onModalSubmit(payload: {
 <template>
   <PaperPage class="app-shell" main-class="app-shell__content">
     <template #notice>
-      <div class="paper-notices">
+      <PaperNotices label="Notices">
         <TestDay />
         <slot name="notice" />
-      </div>
+      </PaperNotices>
     </template>
 
     <!-- The new page comes at once, and only CSS moves it in. A transition that
@@ -167,10 +172,10 @@ async function onModalSubmit(payload: {
     </RouterView>
 
     <template #navigation>
-      <div class="paper-notices">
+      <PaperNotices label="Updates and installation">
         <slot name="prompt" />
         <PageNotice />
-      </div>
+      </PaperNotices>
 
       <PaperBar class="tab-bar" :class="{ 'tab-bar--today': todayTab }">
         <RouterLink

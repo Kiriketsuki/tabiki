@@ -28,6 +28,25 @@
   overflow: auto;
   scroll-padding-block: var(--paper-gap);
 }
+.paper-page .paper-notices:focus-visible {
+  outline-offset: calc(-1 * var(--paper-unit));
+}
+/* A long message can scroll under its answers. On a phone on its side,
+   the answers need to scroll too so they leave room for the words. */
+.paper-notice-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--paper-gap);
+  background: var(--paper-bg);
+}
+@media (min-height: 480px) {
+  .paper-notices[tabindex] .paper-notice-actions {
+    position: sticky;
+    inset-block-end: 0;
+    padding-block: var(--paper-unit);
+    flex: auto;
+  }
+}
 .paper-sheet {
   display: grid;
   grid-template-columns: repeat(var(--paper-columns), minmax(0, 1fr));
