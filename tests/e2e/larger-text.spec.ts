@@ -54,7 +54,7 @@ const badWords = (root: Locator) =>
   root.evaluate((element) => {
     const bad: string[] = []
     const range = document.createRange()
-    for (const button of element.querySelectorAll('button, [role=tab]')) {
+    for (const button of element.querySelectorAll('button, a')) {
       const texts = document.createTreeWalker(button, NodeFilter.SHOW_TEXT)
       for (let text = texts.nextNode(); text; text = texts.nextNode()) {
         for (const word of (text.textContent ?? '').matchAll(/\S+/g)) {
@@ -137,6 +137,31 @@ for (const [name, width, height, percent, trip] of [
       // Two lines of the name, and a screen reader still says all of it.
       expect(name.height).toBeLessThan(2.5 * 40 * (percent / 100) + 8)
       await expect(title).toHaveText(trip().trip.name)
+    })
+
+    test('the lists and the bar keep their words', async ({ page }) => {
+      await open(page, trip(), percent)
+      const bar = page.getByRole('navigation', { name: 'Main navigation' })
+      expect(await badWords(bar)).toEqual([])
+      // A word of the long trip fits no line of this phone.
+      if (trip === sampleTrip)
+        expect(await badWords(page.locator('.day-list'))).toEqual([])
+
+      await bar.getByRole('link', { name: 'Trips' }).tap()
+      const row = page.locator('.field-journal__row').first()
+      await expect(row).toBeVisible()
+      if (trip === sampleTrip) expect(await badWords(row)).toEqual([])
+      const map = page.locator('.paper-map')
+      const [frame, first] = await Promise.all(
+        [map, row].map((part) => part.boundingBox()),
+      )
+      if (!frame || !first) throw new Error('The page has no map or no trip')
+      const end = await map.evaluate(
+        (part) =>
+          part.getBoundingClientRect().top +
+          Math.max(part.scrollHeight, part.offsetHeight),
+      )
+      expect(end).toBeLessThanOrEqual(first.y)
     })
 
     test('the forms keep their words and their room', async ({ page }) => {

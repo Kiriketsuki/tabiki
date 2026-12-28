@@ -59,7 +59,7 @@ describe('DayCardCollapsed', () => {
     const wrapper = mount(DayCardCollapsed, {
       props: { day: makeDay(), items: [] },
     })
-    await wrapper.trigger('click')
+    await wrapper.get('button').trigger('click')
     expect(wrapper.emitted('toggle')).toHaveLength(1)
   })
 
@@ -91,7 +91,8 @@ describe('DayCardCollapsed', () => {
     const wrapper = mount(DayCardCollapsed, {
       props: { day: makeDay(), items: [], isToday: true },
     })
-    expect(wrapper.attributes('aria-current')).toBe('date')
-    expect(wrapper.attributes('aria-expanded')).toBe('false')
+    const row = wrapper.get('button')
+    expect(row.attributes('aria-current')).toBe('date')
+    expect(row.attributes('aria-expanded')).toBe('false')
   })
 })

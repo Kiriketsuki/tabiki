@@ -370,6 +370,25 @@ select:disabled {
 .paper-row::after {
   inset-block-start: calc(100% + var(--paper-unit) - 1px);
 }
+/* With larger text the time and the count stand below the name. */
+.paper-row-line {
+  container-type: inline-size;
+}
+@container (width < 15.5rem) {
+  .paper-row-line > .paper-row {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) var(--paper-margin);
+  }
+  .paper-row-line > .paper-row > :is(span:first-child, svg) {
+    grid-row: 1 / span 2;
+  }
+  .paper-row-line > .paper-row > svg {
+    grid-column: 3;
+  }
+  .paper-row-line > .paper-row > .paper-meta {
+    grid-column: 2;
+    justify-content: start;
+  }
+}
 .paper-row > svg {
   grid-column: 4;
   width: var(--paper-margin);
