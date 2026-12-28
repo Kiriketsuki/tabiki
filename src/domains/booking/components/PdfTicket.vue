@@ -263,6 +263,11 @@ function end() {
   padding: 0;
 }
 
+.control :deep(svg) {
+  max-inline-size: 100%;
+  max-block-size: 100%;
+}
+
 .control:disabled {
   color: var(--paper-quiet);
   border-color: var(--paper-rule);

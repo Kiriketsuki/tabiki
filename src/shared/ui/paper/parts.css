@@ -372,8 +372,57 @@ select:disabled {
     position: static;
   }
 }
+.paper-hours {
+  height: var(--hours-height);
+}
+.paper-hours > [aria-hidden] {
+  display: flex;
+}
+.paper-hours > button {
+  position: absolute;
+  height: var(--stop-height);
+}
+/* A short time on the graph cannot hold several lines. Give each stop a row
+   with its own start and end. The date or price can go below a name too. */
+@container paper-list (width < 19rem) {
+  .paper-list__pair,
+  .paper-hours {
+    --paper-name-wrap: normal;
+  }
+  .paper-hours {
+    height: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--paper-gap);
+  }
+  .paper-hours > [aria-hidden] {
+    display: none;
+  }
+  .paper-hours > button {
+    position: static;
+    height: auto;
+  }
+  .paper-list__pair {
+    flex-wrap: wrap;
+  }
+  .paper-list__pair > :first-child {
+    flex-basis: 100%;
+  }
+}
 @container paper-list (width < 9rem) {
+  .paper-button.paper-edge {
+    inline-size: var(--paper-hit);
+    padding-inline: 0;
+  }
+  .paper-button.paper-edge svg {
+    max-inline-size: 100%;
+  }
   .paper-choice--wrap {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.25rem), 1fr));
+  }
+}
+@container paper-window (width < 9rem) {
+  .paper-choice {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.25rem), 1fr));
   }
 }
@@ -645,7 +694,11 @@ select:disabled {
 /* Cancel stands left and the main action right, in each window and on each page. */
 .paper-actions {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Two equal parts, or one full line when even Cancel would lose a letter. */
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, max((100% - var(--paper-gap)) / 2, 3.75rem)), 1fr)
+  );
   gap: var(--paper-gap);
   flex: 1;
   min-width: 0;

@@ -107,7 +107,7 @@ defineExpose({ close, focus })
 
 <template>
   <div ref="rootRef" class="radial-fab" :class="{ 'radial-fab--open': open }">
-    <div v-show="open" class="radial-fab__radial">
+    <div v-show="open" class="radial-fab__radial paper-actions">
       <button
         v-for="{ choice, text, label } in choices"
         :key="choice"
@@ -150,11 +150,10 @@ defineExpose({ close, focus })
 }
 
 .radial-fab__radial {
-  display: grid;
+  /* The words of the open menu do not set the width of the bar below it. */
+  contain: inline-size;
   grid-row: 1;
   grid-column: 1 / -1;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--paper-gap);
   max-height: calc(3 * var(--paper-hit));
   overflow: auto;
   padding: var(--paper-unit);

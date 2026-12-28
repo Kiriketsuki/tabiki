@@ -53,7 +53,7 @@ function toggle(line: ComparisonLine) {
     @close="answer(false)"
   >
     <div class="restore-dialog__backdrop" aria-hidden="true" />
-    <div class="paper-window__frame">
+    <div class="paper-window__frame paper-window__frame--scroll">
       <DialogPanel class="paper-window paper-window--placed">
         <header>
           <DialogTitle>Replace this trip?</DialogTitle>
@@ -63,7 +63,7 @@ function toggle(line: ComparisonLine) {
         </header>
 
         <div
-          class="restore-dialog__body"
+          class="restore-dialog__body paper-window__body"
           tabindex="0"
           role="region"
           aria-label="Backup comparison"
@@ -178,6 +178,7 @@ function toggle(line: ComparisonLine) {
 
 .restore-dialog__body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--paper-margin);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -212,7 +213,6 @@ function toggle(line: ComparisonLine) {
 }
 
 .restore-dialog__more {
-  white-space: nowrap;
   text-decoration: underline;
 }
 
