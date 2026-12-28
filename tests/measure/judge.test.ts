@@ -1,4 +1,5 @@
 import { deepEqual, equal, throws } from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { steps, summarize, type Run } from './numbers.ts'
 import { calibrate, judge } from './judge.ts'
@@ -28,6 +29,36 @@ function run(id: number, time = 100, faults = 0): Run {
 
 const trials = Array.from({ length: 10 }, (_, i) => run(i + 1, 96 + i))
 const past = Array.from({ length: 6 }, (_, i) => run(20 + i))
+
+void test('the recorded trials cover all core measures and distinguish one delay from two', () => {
+  const file = new URL('./noise.json', import.meta.url)
+  const profile = JSON.parse(readFileSync(file, 'utf8')) as ReturnType<
+    typeof calibrate
+  >
+  const key = 'webkit.save.p95'
+  const times = profile.ranges[key].values
+  function sample(id: number, time: number) {
+    const result = run(id)
+    result.browsers.webkit = structuredClone(result.browsers.webkit)
+    result.browsers.webkit.steps.save.p95 = time
+    return result
+  }
+  const history = times.map((time, i) => sample(i + 1, time))
+  const quiet = judge(history.at(-1)!, history.slice(0, -1), profile)
+  deepEqual(quiet.missing, [])
+  deepEqual(quiet.alarms, [])
+  const delay = Math.max(...times) * 10 + 1000
+  const once = sample(times.length + 1, delay)
+  const twice = sample(times.length + 2, delay)
+  deepEqual(
+    judge(once, history, profile).watch.map((p) => p.name),
+    [key],
+  )
+  deepEqual(
+    judge(twice, [...history, once], profile).alarms.map((p) => p.name),
+    [key],
+  )
+})
 
 void test('calibration needs ten distinct runs of one commit with the same metrics', () => {
   throws(() => calibrate(trials.slice(1)))
