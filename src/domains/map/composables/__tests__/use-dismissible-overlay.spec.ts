@@ -117,6 +117,23 @@ describe('use-dismissible-overlay', () => {
     expect(onClose).toHaveBeenCalledOnce()
   })
 
+  it('leaves a map open under a warning on the page', async () => {
+    isOpen.value = true
+    await nextTick()
+    const warning = document.createElement('dialog')
+    warning.open = true
+    document.body.append(warning)
+    try {
+      warning.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      pressEscape()
+      expect(onClose).not.toHaveBeenCalled()
+    } finally {
+      warning.remove()
+    }
+    pressEscape()
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
   it('does NOT call onClose when clicking inside the root while open', async () => {
     isOpen.value = true
     await nextTick()

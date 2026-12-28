@@ -148,6 +148,16 @@ test('the search and the saved map', async ({ page }) => {
   await tools.press('Enter')
   const search = page.getByRole('region', { name: 'Find a place' })
   await expect(search).toBeFocused()
+  const field = search.getByTestId('map-layer-control-search')
+  await field.focus()
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event('tabiki:storage-full')),
+  )
+  const warning = page.getByRole('dialog', { name: 'This phone is full' })
+  await expect(warning).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(warning).toHaveCount(0)
+  await expect(field).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(search).toHaveCount(0)
   await expect(tools).toBeFocused()
