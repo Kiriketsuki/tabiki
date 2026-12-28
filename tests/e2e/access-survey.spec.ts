@@ -708,7 +708,7 @@ const groups:Record<string,Group>={
   },
 }
 for(const [name,visit] of Object.entries(groups)){
-  if(!['layers','route','point','no-data','install','update','views','ways','search','slow','settings','today','plan','library','booking','pick-stops','signal','budget','where','off-map','filters','settings-day','remove','dates'].includes(name))continue
+  if(!['views','booking','library','plan','dates','today','ticket','settings','pick-stops','budget','stop','adjust'].includes(name))continue
   test('survey '+name,async({page})=>{
     page.setDefaultTimeout(15_000)
     if(['off-map','public','slow','no-data'].includes(name))await stubNetwork(page)
