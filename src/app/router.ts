@@ -16,6 +16,7 @@ const TripDetailView = () =>
   import('@/domains/itinerary/views/TripDetailView.vue')
 const BookingDetailView = () =>
   import('@/domains/booking/views/BookingDetailView.vue')
+const OpenFileView = () => import('@/domains/booking/views/OpenFileView.vue')
 const OpenLinkView = () => import('@/domains/sharing/views/OpenLinkView.vue')
 const ShareView = () => import('@/domains/sharing/views/ShareView.vue')
 const TodayView = () => import('@/domains/today/views/TodayView.vue')
@@ -61,6 +62,8 @@ export const router = createRouter({
       meta: { bare: true },
     },
     { path: '/import', name: 'import', component: ImportView },
+    // Only the phone app opens this page, for a file from another app.
+    { path: '/open-file', name: 'open-file', component: OpenFileView },
     { path: '/map', redirect: '/' },
     {
       path: '/settings',
@@ -82,6 +85,7 @@ const TITLES: Record<string, string> = {
   today: 'Today',
   'booking-detail': 'Booking',
   import: 'Import',
+  'open-file': 'Open a file',
   settings: 'Settings',
   share: 'Share',
 }

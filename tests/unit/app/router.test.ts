@@ -7,9 +7,13 @@ describe('router', () => {
     expect(router.getRoutes).toBeDefined()
   })
 
-  it('has twelve routes (11 views + catch-all redirect)', () => {
+  it('has thirteen routes (12 views + catch-all redirect)', () => {
     const routes = router.getRoutes()
-    expect(routes.length).toBe(12)
+    expect(routes.length).toBe(13)
+  })
+
+  it('has a page for a file from another app', () => {
+    expect(router.resolve('/open-file').name).toBe('open-file')
   })
 
   it('defines /trips/:slug as trip-detail', () => {

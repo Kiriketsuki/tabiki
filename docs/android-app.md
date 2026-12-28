@@ -42,6 +42,10 @@ The run prints how many kills came inside a save. It fails when there were none,
 
 Each attached file is a normal file in the folder of the app. The part `TripFilesPlugin.java` gives a file its name only when all of it is on the disk. The kill test saves a ticket with each trip, and it looks for the whole file after each start.
 
+## A file from another app
+
+A person can open or share a ticket in another app and choose Tabiki. PDF files, pictures and emails work. `IncomingFilesPlugin.java` copies the file at once, and Tabiki asks which booking gets it. Another app chooses the address of the file. So the part takes only the safe way between two apps, and it never opens a file of Tabiki itself.
+
 ## The copy of the phone
 
 Android can copy the trips to the Google account of the person, about once in a night. `backup_rules.xml` says what goes where.
