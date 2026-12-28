@@ -148,7 +148,10 @@ test.describe('The goal of a trip', () => {
   test.describe('on a German phone', () => {
     test.use({ locale: 'de-DE' })
 
-    test('the German names come with a signal and stay', async ({ page }) => {
+    test('the German names come with a signal and stay', async ({
+      page,
+      browserName,
+    }) => {
       const address = '**/places/de.txt'
       await page.route(address, (route) => route.abort())
       await page.goto('/')
@@ -173,6 +176,8 @@ test.describe('The goal of a trip', () => {
         )
       }).toPass()
 
+      // Without a service worker, a new page load empties the caches of WebKit.
+      if (browserName === 'webkit') return
       await page.route(address, (route) => route.abort())
       await page.reload()
       await openForm(page)
