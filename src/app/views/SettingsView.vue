@@ -454,6 +454,11 @@ const currency = computed({
     </section>
     <small class="paper-fold settings__version">
       Version {{ version }}
+      <br />
+      <!-- A page of its own, so a person can read it before the app starts. -->
+      <a class="settings__privacy" href="/privacy.html"
+        >What Tabiki knows about you</a
+      >
       <template v-if="contact">
         <br />
         Questions about Tabiki:
@@ -479,6 +484,13 @@ const currency = computed({
 .settings__section.paper-fold,
 .settings__version {
   padding-block-start: var(--paper-margin);
+}
+
+.settings__privacy {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--paper-hit);
+  text-decoration: underline;
 }
 
 .settings__section-title {
