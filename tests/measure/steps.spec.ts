@@ -1,5 +1,5 @@
+import { writeFileSync } from 'node:fs'
 import { expect } from '@playwright/test'
-import { serveTiles } from '../helpers/map-tiles'
 import { importSample, stubNetwork } from '../helpers/real-database'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { test } from './fixture'
@@ -7,8 +7,30 @@ import { test } from './fixture'
 test(
   'one trace follows the sample to flight mode',
   { tag: '@sample' },
-  async ({ page, browserName, recording }) => {
-    await serveTiles(page)
+  async ({ page, browserName, recording }, info) => {
+    await stubNetwork(page)
+    // WebKit can bypass page routes when the offline worker takes over.
+    // Keep the worker and direct both requests for each tile to the local server.
+    const tile = info.outputPath('sample.pbf')
+    writeFileSync(tile, new Uint8Array([26, 0]))
+    recording.site.site.set('/sample.pbf', tile)
+    await page.addInitScript(() => {
+      const read = window.fetch.bind(window)
+      let request = 0
+      window.fetch = async (input, init) => {
+        const url = input instanceof Request ? input.url : String(input)
+        const root = 'https://tiles.openfreemap.org/'
+        if (url === root + 'planet')
+          return Response.json({
+            tiles: [root + 'planet/20261220_080001_pt/{z}/{x}/{y}.pbf'],
+          })
+        if (url.startsWith(root + 'planet/'))
+          return read('/sample.pbf?' + ++request, init)
+        if (url.startsWith(root))
+          return Response.json({ version: 8, sources: {}, layers: [] })
+        return read(input, init)
+      }
+    })
     await importSample(page)
     await page.getByTestId('map-layer-control-pill').click()
     await page
@@ -20,6 +42,16 @@ test(
     await expect(panel).toContainText('Ready for flight mode', {
       timeout: 90_000,
     })
+    const saved = await page.evaluate(async () => {
+      const name = (await caches.keys()).find((s) =>
+        s.startsWith('tabiki-map-'),
+      )
+      if (!name) return 0
+      return (await (await caches.open(name)).keys()).length
+    })
+    expect(saved).toBeGreaterThan(0)
+    const requests = recording.site.asked.filter((url) => url === '/sample.pbf')
+    expect(requests.length).toBe(2 * saved)
     await page.screenshot({ path: `pictures/flight-${browserName}.png` })
     await expect
       .poll(() => [...new Set(recording.read().map((s) => s.name))].sort())

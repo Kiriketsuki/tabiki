@@ -89,7 +89,7 @@ table {
 }
 th,
 td {
-  padding: 0.75rem;
+  padding: 0.75rem 0.375rem;
   border-bottom: 1px solid #dfdacd;
 }
 th:first-child {
@@ -117,7 +117,8 @@ small {
     gap: 1rem;
   }
   nav a {
-    grid-template-columns: 5rem 1fr 40%;
+    grid-template-columns: 6.5rem max-content minmax(0, 1fr);
+    gap: 0.75rem;
     align-items: center;
   }
   nav strong {
@@ -125,5 +126,32 @@ small {
   }
   nav span {
     height: 2rem;
+  }
+  /* Keep the labels in view as each run slides past. */
+  table,
+  tbody {
+    display: flex;
+  }
+  tbody {
+    flex: 1;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+  }
+  tr {
+    flex: 0 0 100%;
+    display: grid;
+    grid-auto-rows: 2.5rem;
+    scroll-snap-align: start;
+  }
+  thead th {
+    position: static;
+    text-align: left;
+  }
+  th,
+  td {
+    padding: 0.5rem;
+  }
+  tbody th:first-child {
+    text-align: right;
   }
 }

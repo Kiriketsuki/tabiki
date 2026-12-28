@@ -8,9 +8,13 @@ The page needs no server or script. Only the links to GitHub need a connection.
 The file `runs/<run>-<attempt>.json` holds one summary.
 The page shows the last 30 runs. It keeps the latest attempt of each run.
 Each browser gets its own table.
+On a phone, slide a table to the side to see earlier runs.
 
 - We use only traces from the successful attempts of the sample trip.
   One trip can save several times. Each save counts once.
+- The map test asks the local server for each tile size and then its bytes.
+  The time includes the save and the check of the real offline copy.
+  It says nothing about the speed of a map provider.
 - The middle time is the median. With two middle times, we take their mean.
 - The slow time is the 95th percentile. We round the rank up.
 - The retry rate counts the tests that needed a second try, once per test.
