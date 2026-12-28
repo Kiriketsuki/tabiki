@@ -44,6 +44,8 @@ Tabiki removes local trips, bookings, tickets and saved maps. It [keeps settings
 
 Both apps show [local pages](../scripts/shell-pages.mjs) in a web view. The phone tests use debug builds. Before release, check the release builds for debug access, the picture in the app switcher and file access while the phone stays locked.
 
+After you open a shared trip, the phone can include its link secret in a normal backup at Apple or Google. The [viewer](../src/domains/sharing/repositories/FollowedTripRepository.ts) keeps it in the trip database.
+
 - [Android](android-app.md) accepts tickets through the system file picker and share menu. Its [backup rules](../android/app/src/main/res/xml/backup_rules.xml) allow the database and its journal in an encrypted cloud backup. A direct transfer to another phone can include tickets.
 - The [iPhone test app](iphone-app.md) accepts files through the system. It allows the trip database in iCloud and asks the phone to leave tickets and web data out. [Apple explains who can read the backup](https://support.apple.com/en-us/102651). The [iPhone release checklist](https://github.com/Kiriketsuki/tabiki/issues/13) requires a change to the privacy page before release.
 
