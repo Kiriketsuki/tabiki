@@ -6,14 +6,14 @@ When a draft changes the shell or its tests, GitHub builds and checks the packag
 
 ## The parts
 
-| Android (`android-app.yml`) | What it does                                                                       | Time   |
-| --------------------------- | ---------------------------------------------------------------------------------- | ------ |
-| `walk`                      | Uses the app as a person does, updates it, and ends its page                       | 10 min |
-| `database`                  | Kills the app 20 times, cuts the power 6 times, and looks for each trip and ticket | 13 min |
-| `backup`                    | Copies the phone and restores it, also while the app saves                         | 10 min |
-| `both`                      | Puts Tabiki and Tabiki Test on one phone, and looks if each keeps its own trip     | 4 min  |
-| `flight`                    | Opens a trip, its saved map and a ticket without a signal, also after a restart    | 7 min  |
-| `links`                     | Opens a shared trip from a chat and checks the phone log and a crash report        | 4 min  |
+| Android (`android-app.yml`) | What it does                                                                             | Time   |
+| --------------------------- | ---------------------------------------------------------------------------------------- | ------ |
+| `walk`                      | Uses the app as a person does, updates it, and ends its page                             | 10 min |
+| `database`                  | Kills the app 20 times, cuts the power 6 times, and looks for each trip and ticket       | 13 min |
+| `backup`                    | Copies the phone and restores it, also while the app saves                               | 10 min |
+| `both`                      | Puts Tabiki and Tabiki Test on one phone, looks if each keeps its trip, and freezes apps | 4 min  |
+| `flight`                    | Opens a trip, its saved map and a ticket without a signal, also after a restart          | 7 min  |
+| `links`                     | Opens a shared trip from a chat and checks the phone log and a crash report              | 4 min  |
 
 The Play bundle uses the Android parts without `links`, and adds `pages` for a phone with 16 KB memory pages.
 
