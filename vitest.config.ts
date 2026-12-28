@@ -8,6 +8,14 @@ export default mergeConfig(
     test: {
       globals: true,
       environment: 'jsdom',
+      poolOptions: {
+        forks: {
+          // Since version 25, Node has its own localStorage, and it does not work
+          // without a file. Vitest then leaves out the one of jsdom, so a test passed
+          // on Node 24 and failed on GitHub. This switch makes each version the same.
+          execArgv: ['--no-experimental-webstorage'],
+        },
+      },
       include: [
         'src/**/*.{test,spec}.ts',
         'tests/integration/**/*.ts',

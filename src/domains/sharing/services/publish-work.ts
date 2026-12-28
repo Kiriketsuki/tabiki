@@ -1,6 +1,7 @@
 import type { ShareTable } from '@/domains/sharing/repositories/ShareRepository'
 import {
   isFromOther,
+  isUnchecked,
   isUnsure,
   lastPublished,
   type PendingPublish,
@@ -145,6 +146,8 @@ export class PublishWork {
       if (news) return news
     }
     const now = await this.#read()
+    // The server does not know the link of the backup now. A later look can tell more.
+    if (isUnchecked(now)) return { kind: 'waiting', reason: 'unconfirmed' }
     const digest = await sealing.digest(new Map(queued.files))
     // Older bytes can still arrive under the next number. Then the same content needs
     // a new version too, so that the number is taken.

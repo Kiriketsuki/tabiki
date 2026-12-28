@@ -1,0 +1,995 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Tabiki · Portugal Sample</title>
+    <link rel="stylesheet" href="samples.css" />
+  </head>
+  <body>
+    <main id="content"></main>
+    <script>
+      // Start, name, map symbol, optional end, place, cents in EUR, booking state.
+      // A flight uses its category as its symbol instead of the general transport type.
+      const days = [
+        [
+          'Arrive in Lisbon',
+          [
+            [
+              '09:10',
+              'Arrive in Lisbon on EX101',
+              'flight',
+              '10:00',
+              'Lisbon Airport',
+              0,
+              true,
+            ],
+            [
+              '10:20',
+              'Metro to the hotel',
+              'transport',
+              '11:00',
+              'Rossio Square',
+              200,
+              false,
+            ],
+            [
+              '11:10',
+              'Leave bags at Sample House Lisbon',
+              'stay',
+              '11:30',
+              'Sample House Lisbon',
+              0,
+              true,
+            ],
+            [
+              '12:15',
+              'Lunch at the food market',
+              'meal',
+              '13:30',
+              'Time Out Market',
+              1800,
+              false,
+            ],
+            [
+              '14:00',
+              'Walk along the river to the square',
+              'activity',
+              '15:30',
+              'Praça do Comércio',
+              0,
+              false,
+            ],
+            [
+              '19:45',
+              'Sunset from the viewpoint',
+              'activity',
+              '20:45',
+              'Miradouro da Senhora do Monte',
+              0,
+              false,
+            ],
+          ],
+        ],
+        [
+          'Belém by the river',
+          [
+            [
+              '09:30',
+              'Jerónimos Monastery',
+              'activity',
+              '11:00',
+              'Jerónimos Monastery',
+              1800,
+              true,
+            ],
+            [
+              '11:10',
+              'Coffee and custard tarts',
+              'meal',
+              '11:50',
+              'Pastéis de Belém',
+              600,
+              false,
+            ],
+            [
+              '12:10',
+              'Belém Tower',
+              'activity',
+              '13:10',
+              'Belém Tower',
+              1500,
+              false,
+            ],
+            [
+              '13:20',
+              'Lunch near the gardens',
+              'meal',
+              '14:20',
+              'Pastéis de Belém',
+              1600,
+              false,
+            ],
+            ['14:45', 'MAAT museum', 'activity', '16:30', 'MAAT', 1100, false],
+            [
+              '19:30',
+              'Dinner near Rossio',
+              'meal',
+              '21:00',
+              'Rossio Square',
+              2400,
+              false,
+            ],
+          ],
+        ],
+        [
+          'Day trip to Sintra',
+          [
+            [
+              '08:41',
+              'Train from Rossio to Sintra',
+              'transport',
+              '09:21',
+              'Rossio Square',
+              500,
+              false,
+            ],
+            [
+              '10:00',
+              'Pena Palace',
+              'activity',
+              '12:30',
+              'Pena Palace',
+              2000,
+              true,
+            ],
+            [
+              '13:00',
+              'Lunch in the old town',
+              'meal',
+              '14:00',
+              'Sintra Station',
+              1700,
+              false,
+            ],
+            [
+              '14:20',
+              'Quinta da Regaleira and its well',
+              'activity',
+              '16:20',
+              'Quinta da Regaleira',
+              1500,
+              false,
+            ],
+            [
+              '17:10',
+              'Train back to Lisbon',
+              'transport',
+              '17:50',
+              'Sintra Station',
+              500,
+              false,
+            ],
+            [
+              '21:00',
+              'Early night',
+              'rest',
+              null,
+              'Sample House Lisbon',
+              0,
+              false,
+            ],
+          ],
+        ],
+        [
+          'Castle and aquarium',
+          [
+            [
+              '09:00',
+              'Castelo de São Jorge',
+              'activity',
+              '10:45',
+              'Castelo de São Jorge',
+              1500,
+              false,
+            ],
+            [
+              '11:00',
+              'Tram ride through Alfama',
+              'transport',
+              '11:40',
+              'Castelo de São Jorge',
+              300,
+              false,
+            ],
+            [
+              '12:00',
+              'Lunch in Alfama',
+              'meal',
+              '13:00',
+              'Santa Apolónia Station',
+              1500,
+              false,
+            ],
+            [
+              '14:00',
+              'Oceanário de Lisboa',
+              'activity',
+              '16:30',
+              'Oceanário de Lisboa',
+              2500,
+              true,
+            ],
+            [
+              '17:15',
+              'Buy hand-painted tiles',
+              'shopping',
+              '18:00',
+              'Rossio Square',
+              3000,
+              false,
+            ],
+            [
+              '19:30',
+              'Last dinner in Lisbon',
+              'meal',
+              '21:00',
+              'Praça do Comércio',
+              2800,
+              false,
+            ],
+          ],
+        ],
+        [
+          'Train to Porto',
+          [
+            [
+              '08:30',
+              'Check out of Sample House Lisbon',
+              'stay',
+              '09:00',
+              'Sample House Lisbon',
+              0,
+              false,
+            ],
+            [
+              '09:39',
+              'Train to Porto',
+              'transport',
+              '12:52',
+              'Santa Apolónia Station',
+              3200,
+              true,
+            ],
+            [
+              '13:30',
+              'Check in at Sample House Porto',
+              'stay',
+              '14:00',
+              'Sample House Porto',
+              0,
+              true,
+            ],
+            [
+              '14:15',
+              'Tile hall at São Bento Station',
+              'activity',
+              '14:45',
+              'São Bento Station',
+              0,
+              false,
+            ],
+            [
+              '15:00',
+              'Climb the Clérigos Tower',
+              'activity',
+              '16:00',
+              'Clérigos Tower',
+              800,
+              false,
+            ],
+            [
+              '19:30',
+              'Dinner on the riverfront',
+              'meal',
+              '21:00',
+              'Cais da Ribeira',
+              2600,
+              false,
+            ],
+          ],
+        ],
+        [
+          'Bridges and gardens',
+          [
+            [
+              '09:00',
+              'Livraria Lello',
+              'activity',
+              '10:00',
+              'Livraria Lello',
+              1000,
+              true,
+            ],
+            [
+              '10:20',
+              'Snack at the market',
+              'meal',
+              '11:00',
+              'Mercado do Bolhão',
+              700,
+              false,
+            ],
+            [
+              '11:20',
+              'Walk across the bridge',
+              'activity',
+              '12:00',
+              'Dom Luís I Bridge',
+              0,
+              false,
+            ],
+            [
+              '12:15',
+              'Lunch across the river',
+              'meal',
+              '13:30',
+              'Vila Nova de Gaia Riverside',
+              2000,
+              false,
+            ],
+            [
+              '14:30',
+              'Serralves Park',
+              'activity',
+              '17:00',
+              'Serralves Park',
+              2400,
+              false,
+            ],
+            [
+              '19:30',
+              'Dinner near the hotel',
+              'meal',
+              '21:00',
+              'Sample House Porto',
+              2200,
+              false,
+            ],
+          ],
+        ],
+        [
+          'Fly home',
+          [
+            [
+              '08:30',
+              'Last breakfast',
+              'meal',
+              '09:15',
+              'Mercado do Bolhão',
+              900,
+              false,
+            ],
+            [
+              '10:00',
+              'Check out of Sample House Porto',
+              'stay',
+              '10:30',
+              'Sample House Porto',
+              0,
+              false,
+            ],
+            [
+              '10:45',
+              'Metro to the airport',
+              'transport',
+              '11:25',
+              'Porto Airport',
+              300,
+              false,
+            ],
+            [
+              '13:40',
+              'Fly home on EX102',
+              'flight',
+              null,
+              'Porto Airport',
+              0,
+              true,
+            ],
+          ],
+        ],
+      ]
+      const ring = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40" fill="currentColor">
+  <path d="M30.2 4.8C21.1 0.3 8.3 4.3 3.6 13.1C-2.3 24.1 2.3 36 14 37.8C24.9 39.5 36.7 31.8 38.6 20.5C40.4 9.8 34.2 2.4 24.4 1.2C16.1 0.2 7 3.2 1.6 9Q0.7 10.2 2.2 9.6C9.2 4.9 17.2 2.5 24.2 3.3C32.9 4.3 37 11.4 35.6 20.3C34 30.6 24 36.4 14.5 35.1C4.9 33.8 1.1 23.4 6.2 14.1C10.4 6.4 20.8 2.6 28.7 7.7C30.9 9.1 32.5 6 30.2 4.8Z"/>
+</svg>`
+      const tape = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="40" viewBox="0 0 160 40" preserveAspectRatio="none">
+  <path fill="currentColor" fill-opacity=".92" d="M2 1L158 .7L156.7 4L159 6L157 10L158.5 13.2L156 15L159 19L157.2 22.5L158.4 25L156 28L158 31L157 34L159 39L1.5 39.2L3 36L1 32.5L3 30L.7 26L2.6 23.5L1 20L3.1 17L2 13L4 10L1 8L2.8 5Z"/></svg>`
+
+      const query = new URLSearchParams(location.search)
+      const requested = query.get('view')
+      const view = ['atlas', 'folded', 'strip', 'today', 'stop'].includes(
+        requested,
+      )
+        ? requested
+        : 'atlas'
+      const state = query.get('state')
+      const count = [1, 12, 49].find((n) => n === Number(query.get('stops')))
+      const isEmpty = state === 'no-places'
+      const chosenDay = Number(query.get('day'))
+      const selected =
+        view === 'today' || view === 'atlas'
+          ? 4
+          : Number.isInteger(chosenDay) && chosenDay >= 1 && chosenDay <= 7
+            ? chosenDay
+            : view === 'stop'
+              ? 1
+              : 4
+      const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+      const titleByCase = new Map([
+        [
+          'long',
+          'Portugal Sample · Lisbon to Porto · Castle and aquarium · Bridges and gardens',
+        ],
+        ['ja', 'ポルトガルの旅'],
+        ['th', 'ทริปโปรตุเกส'],
+        ['ar', 'رحلة إلى البرتغال'],
+      ])
+      const language = ['ja', 'th', 'ar'].includes(state) ? state : 'en'
+      const title = titleByCase.get(state) || 'Portugal Sample'
+      const tripName = `<bdi lang="${language}">${title}</bdi>`
+      const scenario = days.map(([name, list], i) => {
+        if (isEmpty) return [name, []]
+        if (count === 1) return [name, i === 3 ? [list[3]] : []]
+        if (count === 12) return [name, i === 0 || i === 3 ? list : []]
+        if (count === 49)
+          return [
+            name,
+            list
+              .concat(list.slice(0, i < 2 ? 2 : 1))
+              .sort((a, b) => a[0].localeCompare(b[0])),
+          ]
+        return [name, list]
+      })
+      const edition = query.get('edition') === 'day' ? 'day' : 'night'
+      document.documentElement.dataset.edition = edition
+      document.body.className = view
+      const paths = {
+        delete: 'M5 7H19 M9 7V4H15V7 M7 11L8 20H16L17 11 M12 11V16',
+        down: 'M5 9L12 15L19 9',
+        clock: 'M12 4A8 8 0 1 1 12 20A8 8 0 1 1 12 4Z M12 8V12L16 14',
+        meal: 'M4 4V10Q7 14 10 10V4 M7 12V20 M18 20V4Q13 7 14 13H18',
+        back: 'M20 12H4L11 5 M4 12L11 19',
+        settings:
+          'M4 7H9 M14 7H20 M9 4H14V10H9Z M4 17H13 M17 17H20 M13 14H17V20H13Z',
+        shopping: 'M5 9H19L20 20H4Z M9 9V6Q12 1 15 6V9',
+        activity: 'M3 19L10 6L14 13L16 10L21 19Z M8 10L10 12L12 10',
+        offline: 'M4 8Q10 3 17 6 M7 12Q10 9 13 10 M14 17L15 18 M4 20L20 4',
+        flight:
+          'M11 10L4 14V16L11 14V18L8 20H16L13 18V14L20 16V14L13 10V5Q12 2 11 5Z',
+        close: 'M6 5L18 19 M18 5L6 19',
+        copy: 'M8 8H20V21H8Z M4 16V4H16',
+        budget: 'M4 7L16 4V7 M4 7H20V19H4Z M20 11H15V15H20',
+        journal: 'M6 4H19V20H6Z M10 4V20 M14 9H15.5',
+        location:
+          'M12 5A7 7 0 1 1 12 19A7 7 0 1 1 12 5Z M12 3V7 M12 17V21 M3 12H7 M17 12H21',
+        stay: 'M4 7V20 M4 16H20V20 M4 10H9V16 M9 11H17L20 14V16',
+        rest: 'M15 4Q7 10 13 16Q16 19 20 16Q14 25 6 17Q0 8 11 4Z',
+        route: 'M14 4H20V10M20 4L10 14M10 5H4V20H19V14',
+        map: 'M4 6L9 4L15 7L20 5V18L15 20L9 17L4 19Z M9 4V17 M15 7V20',
+        transport: 'M6 4H18V16H6Z M6 11H18 M9 17L6 21 M15 17L18 21',
+        builder: 'M10 6H4V20H18V15 M9 15L10 11L17 4L20 7L13 14Z',
+        add: 'M12 4V20 M4 12H20',
+        search: 'M4 10A6 6 0 1 0 16 10A6 6 0 1 0 4 10Z M14 15L20 21',
+        next: 'M4 12H20L13 5 M20 12L13 19',
+        booking: 'M4 6H20V10Q16 12 20 14V18H4V14Q8 12 4 10Z M14 10V14',
+      }
+      const icon = (name) =>
+        `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`
+      function link(name, day = selected) {
+        const target = new URLSearchParams(query)
+        target.set('view', name)
+        target.set('day', String(day))
+        target.delete('item')
+        target.delete('from')
+        if (name === 'stop') target.set('from', view)
+        return '?' + target
+      }
+      const [label, stops] = scenario[selected - 1]
+      const date = (n) => n + 9 + ' May'
+      const heading =
+        title.length > 36
+          ? `<button id="name-toggle" aria-expanded="false">${tripName}${icon('down')}</button>`
+          : tripName
+      const backToTrip =
+        view === 'strip'
+          ? `<a href="${link('atlas')}" aria-label="Whole trip">${icon('back')}</a>`
+          : ''
+      const mast = `<header class="mast row">${backToTrip}<div><h1 class="hand">${heading}</h1><small>10 to 16 May 2027 &nbsp;·&nbsp; 7 days</small></div><button id="find" aria-label="Find a place" aria-controls="places" aria-expanded="false">${icon('search')}</button></header>`
+      const search = `<section id="places" hidden><div class="row"><label for="keyword">Find a place</label><button id="dismiss" aria-label="Close">${icon('close')}</button></div><input type="search" id="keyword" value="Lisboa"><p role="status"></p><ol></ol></section>`
+      const parts = `<nav class="parts" role="tablist" aria-label="Parts of the trip">${[
+        ['Plan', 'journal'],
+        ['Bookings', 'booking'],
+        ['Budget', 'budget'],
+      ]
+        .map(
+          ([n, symbol], i) =>
+            `<button role="tab" id="tab-${i}" aria-controls="panel-${i}" tabindex="${n === 'Plan' ? 0 : -1}" aria-selected="${n === 'Plan'}">${icon(symbol)}${n}</button>`,
+        )
+        .join('')}</nav>`
+      const bottom = `<nav class="bottom" aria-label="Main navigation"><a href="${link('today')}" ${view === 'today' ? 'aria-current="page"' : ''}>${icon('clock')}Today</a><a href="${link('atlas')}" ${view === 'today' ? '' : 'aria-current="page"'}>${icon('map')}Trips</a><button>${icon('add')}Add stop</button><button>${icon('settings')}Settings</button></nav>`
+      const collar = `<div class="collar"><span>${selected > 4 ? 'Porto' : selected === 3 ? 'Sintra' : 'Lisboa'} &nbsp;·&nbsp; ${date(selected)}</span><span>${state === 'error' ? 'The map did not load.' : '<i class="scale"></i>1 km'}</span></div>`
+      const dayHeader = `<div class="pager"><a ${selected > 1 ? `href="${link(view, selected - 1)}"` : 'aria-disabled="true"'} aria-label="Day before">${icon('back')}</a><div><b class="cap">${selected === 4 ? '<span class="mark">Today</span> &nbsp;·&nbsp; ' : ''}Day ${selected} &nbsp;·&nbsp; ${date(selected)}</b><span class="hand">${label}</span></div><a ${selected < 7 ? `href="${link(view, selected + 1)}"` : 'aria-disabled="true"'} aria-label="Next day">${icon('next')}</a></div>`
+      function stopList(list, day, band = false) {
+        const rows = list.map(([time, name, type, end, place], i) => {
+          const next =
+            day === 4 &&
+            name === 'Oceanário de Lisboa' &&
+            list.findIndex((row) => row[1] === name) === i
+          const original = days[day - 1][1].findIndex((row) => row[1] === name)
+          const badge = `<span class="symbol">${next ? ring : ''}${band ? '<b>' + (i + 1) + '</b>' : icon(type)}</span>`
+          const until =
+            band && end ? `<small class="wide-detail">to ${end}</small>` : ''
+          const location =
+            band && name !== place
+              ? `<small class="wide-detail">${place}</small>`
+              : ''
+          const past = day < 4 || (day === 4 && (end || time) <= '13:30')
+          const clock = `<span class="when">${band ? icon(type) : ''}<span class="start">${time}</span>${until}${band && next ? '<small class="cap mark">Next</small>' : ''}</span>`
+          const style = next ? 'current' : past ? 'past' : ''
+          return `<li class="${style} ${band ? '' : 'rule'}"><a class="stop-row" href="${link('stop', day)}&item=${original}">${band ? '' : clock}${badge}<span class="words">${!band && next ? '<small class="cap mark">Next</small>' : ''}${band ? clock : ''}${next ? '<strong>' + name + '</strong>' : name}${location}</span>${band ? '' : icon('next')}</a></li>`
+        })
+        const earlier = list.findIndex(
+          (row) => row[1] === 'Oceanário de Lisboa',
+        )
+        const compact =
+          innerHeight <= 640 ||
+          (innerHeight <= 760 && (view === 'folded' || innerWidth < 390)) ||
+          (innerHeight <= 840 && count === 49)
+        if (
+          compact &&
+          earlier > 0 &&
+          day === 4 &&
+          (view === 'folded' || view === 'strip')
+        ) {
+          const previous = rows.splice(0, earlier).join('')
+          rows.unshift(
+            `<li class="earlier rule"><details><summary>Earlier · ${earlier} stops${icon('next')}</summary><ol class="stops">${previous}</ol></details></li>`,
+          )
+          if ((innerHeight < 620 || count === 49) && rows.length > 2) {
+            const later = rows.splice(2)
+            rows.push(
+              `<li class="earlier rule"><details><summary>After that · ${later.length} stops${icon('next')}</summary><ol class="stops">${later.join('')}</ol></details></li>`,
+            )
+          }
+        }
+        return `<ol class="stops">${rows.join('')}</ol>`
+      }
+      const index = `<ol class="days" id="days">${scenario
+        .map(([title, list], i) => {
+          const start = list.length
+            ? `<small class="wide-detail">${icon('clock')}${list[0][0]}</small>`
+            : '<span class="wide-detail"></span>'
+          const entries = list.length
+            ? stopList(list, i + 1)
+            : '<p class="empty-day">No stops on this day yet</p>'
+          return `<li class="rule ${i === 3 ? 'current' : ''}"><a class="day-link" href="${link('strip', i + 1)}"><span><b>Day ${i + 1}</b><span class="date"><span class="wide-detail">${dayNames[i]} </span>${date(i + 1)}</span></span><span class="day-name hand">${title}</span>${start}<small>${list.length} ${list.length === 1 ? 'stop' : 'stops'}</small>${icon('next')}</a><div class="entries" hidden>${entries}</div></li>`
+        })
+        .join('')}</ol>`
+      const actions = `<div class="section-controls row"><button>${icon('add')}Add day</button><button id="toggle" aria-controls="days" aria-expanded="false">Open all days</button></div>`
+      const [arrival, destination, , departure, , cost, booked] = days[3][1][3]
+      const nextStop = `<a class="next ${booked ? 'booked' : ''}" href="${link('stop', 4)}&item=3"><span class="time"><strong class="large">${arrival}</strong><small class="wide-detail">to ${departure}</small></span><span class="place"><small class="cap">Today · Day 4 · Next</small><strong>${destination}</strong></span><span class="fare">${booked ? '<span class="seal">Booked</span>' : icon('next')}<small class="wide-detail">${cost / 100} EUR</small></span></a>`
+
+      function trip() {
+        const overview =
+          mast +
+          search +
+          (view === 'atlas' && !isEmpty
+            ? '<div class="atlas-map">' + map() + collar + '</div>'
+            : '') +
+          parts
+        let plan
+        if (isEmpty)
+          plan =
+            '<p class="empty-copy">Tap the map or add a stop to start your plan.</p>' +
+            index +
+            actions
+        else if (view === 'atlas') plan = nextStop + index + actions
+        else if (!stops.length)
+          plan =
+            dayHeader + '<p class="empty-copy">No stops on this day yet</p>'
+        else if (view === 'folded')
+          plan =
+            dayHeader +
+            '<div class="day-map">' +
+            map() +
+            collar +
+            '</div>' +
+            `<div class="fold">${stopList(stops, selected)}</div>`
+        else
+          plan =
+            dayHeader +
+            `<div class="strip-body">${map('strip')}${stopList(stops, selected, true)}</div>` +
+            collar
+        const bookings = [
+          'Flight to Lisbon',
+          'Sample House Lisbon',
+          'Sample House Porto',
+        ]
+          .map(
+            (name, i) =>
+              `<div class="booking rule"><strong>${name}</strong><small>EXAMPLE${i + 1}</small></div>`,
+          )
+          .join('')
+        const budget = '<p class="empty-copy">Nothing planned yet</p>'
+        return (
+          overview +
+          [plan, bookings, budget]
+            .map(
+              (content, i) =>
+                `<section role="tabpanel" id="panel-${i}" aria-labelledby="tab-${i}" ${i ? 'hidden' : ''}>${content}</section>`,
+            )
+            .join('')
+        )
+      }
+
+      function map(kind = 'city', stopType = 'activity') {
+        const strip = kind === 'strip'
+        const flight = kind === 'flight'
+        const w = strip ? 112 : 372,
+          h = strip ? 544 : 216
+        const coast = strip
+          ? 'M94 -5C80 48 107 78 91 123L80 170L89 192L66 233L71 278L48 330L61 347L34 391L55 439L61 490L40 557H-10V-10Z'
+          : 'M-8 187L24 180L41 182L66 174L90 174L107 169L137 170L156 166L171 169L187 159L196 158L217 137L228 130L232 118L253 99L260 86L278 76L275 70L284 63L286 42L297 41L303 18L318 -10H-10Z'
+        const roads = strip
+          ? 'M17 -6Q10 22 47 59T53 121L34 173L55 189L67 230L44 303L17 351L44 388L18 439L29 478L12 570M0 128L32 106L92 119M-4 216L42 203L80 210M0 291L60 294M-4 450L65 483'
+          : 'M-8 75L41 79L77 99L118 103L147 137L169 159M-8 135Q39 113 83 118L126 151L176 146L208 134L244 87L278 58L304 -8M23 0L41 79L74 132L98 179M91 -5L86 53L116 79L159 80L181 96L207 102L236 83L238 42L218 -6M160 -5L156 33L143 76L145 101L165 122L176 147M0 170L39 155L85 158L110 151L144 163L171 160L205 144L230 117M255 -8L244 29L260 64L286 80'
+        const high = strip
+          ? 'M-5 37L41 67L72 97L63 137L15 183L20 233L46 269L-5 323'
+          : 'M-5 47L49 44L83 58L120 49L143 28L180 26L208 44L210 76L223 108L218 135M65 -5L96 23L146 26L178 7L205 5L234 24L272 31L327 -5'
+        const grouped = count > 6 && view !== 'stop' && view !== 'today'
+        const way = strip
+          ? 'M40 48Q78 96 56 136L31 224L59 317L27 407L37 497'
+          : grouped
+            ? 'M140 128L166 128L202 124L224 122L244 93L272 53L255 95L232 124L214 148L180 178'
+            : 'M146 148L158 135L189 136L212 129L229 99L249 91L254 70L272 53L264 66L261 95L224 118L203 137L177 146L151 154L166 163'
+        const marks = strip
+          ? [
+              [40, 48],
+              [56, 136],
+              [31, 224],
+              [59, 317],
+              [27, 407],
+              [37, 497],
+            ]
+          : flight
+            ? [[184, 93]]
+            : grouped
+              ? [
+                  [140, 128],
+                  [189, 136],
+                  [224, 122],
+                  [272, 53],
+                  [146, 148],
+                  [180, 178],
+                ]
+              : [
+                  [158, 135],
+                  [189, 136],
+                  [212, 129],
+                  [272, 53],
+                  [146, 148],
+                  [166, 163],
+                ]
+        const lines = (d, stroke, width) =>
+          `<path d="${d}" stroke="${stroke}" stroke-width="${width}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`
+        const city =
+          selected > 4 ? 'Porto' : selected === 3 ? 'Sintra' : 'Lisboa'
+        const labels =
+          state === 'error'
+            ? []
+            : selected !== 4 && !flight
+              ? [[strip ? 54 : 76, strip ? 180 : 82, city, 'city']]
+              : strip
+                ? [[76, 452, 'Tejo', 'water']]
+                : flight
+                  ? [
+                      [79, 64, 'Lisboa', 'city'],
+                      [188, 160, 'Lisbon Airport'],
+                      [283, 175, 'Rio Tejo', 'water'],
+                    ]
+                  : [
+                      [60, 87, 'Lisboa', 'city'],
+                      [72, 145, 'Rossio'],
+                      [184, 85, 'Alfama'],
+                      [166, 40, 'Olivais'],
+                      [295, 161, 'Rio Tejo', 'water'],
+                    ]
+        const place = (x, y, role, word) =>
+          `<span class="${role}" style="left:${(100 * x) / w}%;--y:${(100 * y) / h}%;${role.includes('maplabel') || role === 'cluster' ? '' : 'top:var(--y)'}">${word}</span>`
+        const total =
+          flight || kind === 'place' || view === 'today'
+            ? 1
+            : count || Math.min(stops.length, marks.length)
+        const next = flight
+          ? 0
+          : kind === 'place' || selected === 4 || total === 1
+            ? 3
+            : -1
+        const symbol = (x, y, i) =>
+          i === next
+            ? place(
+                x,
+                y,
+                'ring',
+                ring +
+                  '<b>' +
+                  (strip && !count
+                    ? i + 1
+                    : icon(flight ? 'flight' : stopType)) +
+                  '</b>',
+              )
+            : total === 1 || i >= total
+              ? ''
+              : total > 6 && [0, 2, 5].includes(i)
+                ? place(
+                    x,
+                    y,
+                    'cluster',
+                    '<b>' +
+                      (total === 12
+                        ? [3, 0, 4, 0, 0, 4][i]
+                        : [12, 0, 21, 0, 0, 15][i]) +
+                      ' stops</b>',
+                  )
+                : total > 6
+                  ? ''
+                  : strip
+                    ? place(x, y, 'numbered', '<b>' + (i + 1) + '</b>')
+                    : place(x, y, 'dot', '')
+        return `<figure class="neat"><div class="drawing ${state === 'error' ? 'loading' : ''}" role="img" aria-label="${flight ? 'Lisbon Airport' : total === 1 ? '1 stop' : total + ' stops'}">
+ <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
+ <defs>
+ <pattern id="streets" patternUnits="userSpaceOnUse" width="70" height="52" patternTransform="rotate(-23)">
+ ${lines('M0 1H70M0 10H40L53 14H70M0 20H26L43 27H70M0 35H43M30 42H70M0 47H18M8 0V52M19 0V52M31 0V19L28 52M44 0V27L49 52M55 14V42M65 0V52', 'var(--street)', 0.7)}
+ </pattern>
+ <clipPath id="land"><path d="${coast}"/></clipPath>
+ </defs>
+ <g class="geography"><rect width="100%" height="100%" fill="var(--sea)"/>
+ <path d="${coast}" fill="var(--earth)" stroke="var(--road)" stroke-width="2"/>
+ <g clip-path="url(#land)">
+ <rect width="100%" height="100%" fill="url(#streets)"/>
+ <path fill="var(--park)" d="M-2 13L17 22L20 45L48 76L40 95L11 113L0 103ZM96 0L89 26L105 41L117 28L143 2ZM137 64L147 70L131 92L118 79ZM209 0L208 15L231 26L243 21L230 -8ZM82 122L73 130L78 140L93 136ZM5 233L22 188L40 199L18 251ZM14 430L24 448L-1 471V430Z"/>
+ ${lines(roads, 'var(--earth)', 4)}${lines(roads, 'var(--road)', 1.4)}
+ ${lines(high, 'var(--paper)', 4)}${lines(high, 'var(--highway)', 2.5)}
+ </g>
+ </g>${flight || total === 1 ? '' : '<g stroke-dasharray="5 3 12 2" opacity=".85">' + lines(way, 'var(--paper)', 3) + lines(way, 'var(--pen)', 1.5) + '</g>'}
+ </svg>
+ ${labels.map(([x, y, label, cls = '']) => place(x, y, 'maplabel ' + cls, label)).join('')}
+ ${marks.map(([x, y], i) => symbol(x, y, i)).join('')}
+ </div></figure>`
+      }
+
+      function todayPage() {
+        return `<header class="mast row rule"><div><b class="hand">${tripName}</b><small>Day 4 · Thu 13 May</small></div><a href="${link('atlas')}">Plan ${icon('next')}</a></header>
+ <section class="destination"><div class="row"><b class="cap mark">Next, in 30 min</b><span class="seal">Booked</span></div><div class="row"><b class="large">14:00</b>to 16:30</div><h1>Oceanário de Lisboa</h1></section>
+ <button class="primary">${icon('route')}Open in Maps</button><div class="row changes"><button>${icon('clock')}Later</button><button>${icon('next')}Skip</button></div>
+ <p class="booking-hint">Later and Skip change your plan. Your booking stays.</p>
+ <div class="day-map">${map()}${collar}</div>
+ <section class="fold"><h2 class="cap">After that</h2>${stopList(days[3][1].slice(4), 4)}</section>`
+      }
+
+      function stopPage() {
+        const list = days[selected - 1][1]
+        const [start, name, symbol, end, place, cost, booked] =
+          list[Number(query.get('item'))] || list[0]
+        const time = end ? start + ' to ' + end : start
+        const flight = name === 'Arrive in Lisbon on EX101'
+        const stub = `<section class="stub"><div class="row"><span class="cap">${icon('flight')} Example Air</span><span class="seal">Booked</span></div>
+ <div class="row"><b class="large">EX101</b><span class="end">Flight to Lisbon</span></div>
+ <div class="tear"><button id="copy" aria-label="Copy the code EXAMPLE1"><span class="cap" role="status">Booking code</span><strong class="large">EXAMPLE1 ${icon('copy')}</strong></button><div class="arrival"><span class="cap">10 May</span><strong>09:10</strong></div></div></section>`
+        const note = `<div class="memo">${tape}<span class="hand">Metro to the hotel<br>Leave bags at Sample House Lisbon</span></div>`
+        const details = `<div class="row booking rule"><strong>${cost / 100} EUR</strong><span class="end">${booked ? 'Booked' : 'Not booked'}</span></div>`
+        const from = query.get('from')
+        const back = ['today', 'strip', 'folded'].includes(from)
+          ? from
+          : 'atlas'
+        return `<article role="dialog" aria-labelledby="stop-title" class="leaf"><div class="leaf-content"><header class="mast row rule"><div><strong class="hand">${tripName}</strong><small>Day ${selected} · ${dayNames[selected - 1]} ${date(selected)}</small></div><a href="${link(back)}" aria-label="Close">${icon('close')}</a></header>
+ <section class="destination"><h1 id="stop-title">${name}</h1><div class="row"><strong>${flight ? 'Arrive at ' + start : time}</strong><span class="end">${flight ? place + ' until ' + end : place}</span></div></section>
+ ${flight ? stub : details}
+ <div class="clipping">${map(flight ? 'flight' : 'place', symbol)}${collar}</div>
+ ${flight ? note : ''}</div>
+ <div class="row tools"><button>${icon('delete')}Delete</button><button class="primary">${icon('builder')}Edit</button></div></article>`
+      }
+      function emptyPage() {
+        return `<section class="intro"><h1>Your trips</h1>
+ <p>No trips yet. Tap the + button to start or import one.</p>
+ <button class="primary" aria-label="New trip or import">${icon('add')}New trip</button>
+ <button>Import</button></section>`
+      }
+
+      const screen =
+        state === 'empty'
+          ? emptyPage()
+          : view === 'stop'
+            ? stopPage()
+            : view === 'today'
+              ? todayPage()
+              : trip()
+      const content = document.getElementById('content')
+      content.innerHTML = screen
+      const stamp = `<svg aria-hidden="true" viewBox="0 0 96 36" preserveAspectRatio="none" fill="none" stroke="currentColor"><path stroke-width="2" d="M4 6L29 5M31 5L48 5.5M50 5L90 4M2 29L19 29M22 29L58 30M59 30L88 29M90 29L94 29"/><path stroke-width=".8" d="M6 2L42 2.6M44 2.5L89 1M1 33L26 32M29 32L92 33"/></svg>`
+      for (const seal of content.querySelectorAll('.seal'))
+        seal.insertAdjacentHTML('afterbegin', stamp)
+      const copy = document.getElementById('copy')
+      copy?.addEventListener('click', async () => {
+        const status = copy.querySelector('[role=status]')
+        try {
+          await navigator.clipboard.writeText('EXAMPLE1')
+          status.textContent = 'Code copied.'
+        } catch {
+          status.textContent = 'Copy failed. Hold the code to select it.'
+        }
+      })
+      const find = document.getElementById('find')
+      if (find) {
+        const places = document.getElementById('places')
+        const input = document.getElementById('keyword')
+        function searchSample() {
+          const offline = ['offline', 'search-offline'].includes(state)
+          const failed = state === 'search-error'
+          const term = input.value.trim().toLocaleLowerCase()
+          const matches = days
+            .flatMap(([label, rows], i) =>
+              rows.map((row, j) => ({ place: row[4], day: i + 1, item: j })),
+            )
+            .filter(
+              ({ place }) => term && place.toLocaleLowerCase().includes(term),
+            )
+          const unique = new Map(matches.map((hit) => [hit.place, hit]))
+          places.querySelector('[role=status]').textContent = offline
+            ? 'The search needs a signal.'
+            : failed
+              ? 'The search did not work. Try again.'
+              : term && !unique.size
+                ? 'No places found.'
+                : ''
+          places.querySelector('ol').innerHTML =
+            offline || failed
+              ? ''
+              : Array.from(
+                  unique.values(),
+                  (hit) =>
+                    `<li class="rule"><a href="${link('stop', hit.day)}&item=${hit.item}"><bdi>${hit.place}</bdi>${icon('next')}</a></li>`,
+                ).join('')
+        }
+        function toggleSearch(open) {
+          places.hidden = !open
+          find.setAttribute('aria-expanded', String(open))
+          if (open) searchSample()
+          ;(open ? input : find).focus()
+        }
+        find.addEventListener('click', () => toggleSearch(places.hidden))
+        document
+          .getElementById('dismiss')
+          .addEventListener('click', () => toggleSearch(false))
+        input.addEventListener('input', searchSample)
+        places.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape') toggleSearch(false)
+        })
+        if (['search', 'search-error', 'search-offline'].includes(state))
+          toggleSearch(true)
+      }
+      const update =
+        state === 'update'
+          ? '<div class="notice" role="status"><span>A new version of Tabiki is ready.</span><button>Update</button></div>'
+          : ''
+      if (state === 'test')
+        content.insertAdjacentHTML(
+          'beforebegin',
+          '<section class="notice reverse" aria-label="Test day"><span>Test: Thu 13 May, 13:30</span><button>Change</button><button>End</button></section>',
+        )
+      if (state === 'offline')
+        content.insertAdjacentHTML(
+          'beforebegin',
+          `<div role="status" class="notice">${icon('offline')}<span>No signal. Tabiki saves everything on this device.</span></div>`,
+        )
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        update + (view === 'stop' || state === 'empty' ? '' : bottom),
+      )
+
+      // Spend the space left by complete day rows on the map.
+      const atlasMap = document.querySelector('.atlas-map .neat')
+      if (atlasMap) {
+        const daysList = document.getElementById('days')
+        const fitIndex = () => {
+          if (innerWidth >= 960) {
+            atlasMap.style.removeProperty('--map-height')
+            return
+          }
+          if (
+            !daysList.offsetHeight ||
+            document.querySelector('.entries:not([hidden])')
+          )
+            return
+          const room =
+            content.clientHeight -
+            (daysList.offsetTop - content.offsetTop) +
+            atlasMap.offsetHeight
+          const target =
+            innerWidth >= 520 ? 240 : innerHeight <= 700 ? 168 : 192
+          const heights = []
+          let taken = 0
+          for (const day of daysList.children) {
+            taken += day.offsetHeight
+            heights.push(room - taken)
+          }
+          heights.push(
+            room -
+              taken -
+              document.querySelector('.section-controls').offsetHeight,
+          )
+          const best = heights
+            .filter((height) => height >= 128 && height <= 280)
+            .sort((a, b) => Math.abs(a - target) - Math.abs(b - target))[0]
+          atlasMap.style.setProperty('--map-height', (best ?? target) + 'px')
+        }
+        const observer = new ResizeObserver(fitIndex)
+        for (const box of [
+          content,
+          daysList,
+          document.querySelector('.mast'),
+          document.querySelector('.next'),
+        ]) {
+          observer.observe(box)
+        }
+        document.fonts.ready.then(fitIndex)
+      }
+
+      const nameToggle = document.querySelector('#name-toggle')
+      nameToggle?.addEventListener('click', () => {
+        const open = nameToggle.getAttribute('aria-expanded') === 'true'
+        nameToggle.setAttribute('aria-expanded', String(!open))
+      })
+      const toggle = document.querySelector('#toggle')
+      toggle?.addEventListener('click', () => {
+        const open = toggle.getAttribute('aria-expanded') !== 'true'
+        toggle.setAttribute('aria-expanded', String(open))
+        toggle.textContent = open ? 'Close all days' : 'Open all days'
+        for (const list of document.querySelectorAll('.entries'))
+          list.hidden = !open
+      })
+      const tabs = Array.from(document.querySelectorAll('[role=tab]'))
+      function selectTab(index) {
+        tabs.forEach((tab, i) => {
+          const active = i === index
+          tab.tabIndex = active ? 0 : -1
+          tab.setAttribute('aria-selected', String(active))
+          document.getElementById('panel-' + i).hidden = !active
+        })
+        tabs[index].focus()
+      }
+      tabs.forEach((tab, index) => {
+        tab.addEventListener('click', () => selectTab(index))
+        tab.addEventListener('keydown', (event) => {
+          const target = {
+            ArrowLeft: (index + 2) % 3,
+            ArrowRight: (index + 1) % 3,
+            Home: 0,
+            End: 2,
+          }[event.key]
+          if (typeof target === 'number') {
+            event.preventDefault()
+            selectTab(target)
+          }
+        })
+      })
+      // The study has no storage, search service or live trip.
+      for (const button of document.querySelectorAll(
+        'button:not([role=tab],#toggle,#name-toggle,#copy,#find,#dismiss)',
+      ))
+        button.disabled = true
+    </script>
+  </body>
+</html>

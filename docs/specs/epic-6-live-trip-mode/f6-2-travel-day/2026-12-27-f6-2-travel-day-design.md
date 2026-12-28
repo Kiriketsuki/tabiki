@@ -157,6 +157,31 @@ One tap leaves Tabiki and opens the map app of the phone with a pin. The link ho
 
 In flight mode, the map app needs its own offline map. The address stays on the Today screen in every case.
 
+### When to leave
+
+One line stands between the next stop and **Open in Maps**: "About 15 min on foot from Pastéis de Belém. **Leave by 14:25.**" After that time, only the way on foot stays.
+
+**A wrong time is worse than no time.** So each doubt takes the line away:
+
+- The time comes only from a real street route between the two saved places. A straight line can cross a river, a railway or a hill, so it never gives a time.
+- A stop that moved to another place has no route, until a new one is there.
+- The first stop of a day has no line. A transport before or after the way has none either.
+- An earlier stop of the day can end after the time to leave. Then the plan has no room, and the line stays away.
+
+The line names the start of the way, because the app does not know where the person is.
+
+These numbers are a choice. Each one makes the person early and not late:
+
+| Number                                  | Reason                                                                                                                                      |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| 4.3 km an hour                          | A person with a bag and a map is slower than the [5.1 km an hour of Valhalla](https://valhalla.github.io/valhalla/api/route/api-reference/) |
+| 5 minutes of reserve                    | A person packs, pays and looks for the way                                                                                                  |
+| 10 minutes for a stop with a fixed time | Nobody waits there                                                                                                                          |
+| Ways of at most 3 km in a straight line | A longer way is no walk for most people                                                                                                     |
+| Rounding to 5 minutes                   | The way rounds up and the time to leave rounds down                                                                                         |
+
+**The routes** load with a signal and wait on the phone, so the line works without one. The app asks for the ways of today and tomorrow, one after the other, and stops at the first failure. A request holds two points and no name, date or trip. A test day asks nothing. A backup leaves the routes out, and they go away with the trip. `docs/hosting.md` tells how to turn the route server on.
+
 ## 2. Open and leave
 
 **Open.** The app opens on Today when all of these are true:

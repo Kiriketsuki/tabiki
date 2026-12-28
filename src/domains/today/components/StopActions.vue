@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import type { StopCard } from '../today-screen'
 
 /** What the planner asks for. The page opens the sheet or saves the change. */
@@ -44,6 +45,7 @@ const lacksDetails = computed(
       aria-haspopup="dialog"
       @click="emit('act', stop.isRunning ? 'longer' : 'later')"
     >
+      <FieldIcon name="clock" />
       {{ stop.isRunning ? 'Stay longer' : 'Later' }}
     </button>
     <button
@@ -52,6 +54,7 @@ const lacksDetails = computed(
       :disabled="busy"
       @click="emit('act', 'skip')"
     >
+      <FieldIcon name="next" />
       Skip
     </button>
   </template>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { inject, onBeforeUnmount, ref, shallowRef } from 'vue'
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { FULL_PHONE, SAVE_ADVICE } from '@/shared/db/storage-full'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
@@ -25,13 +26,16 @@ function open() {
 
 async function loadMaps() {
   try {
-    const { savedMaps } = await import('@/domains/map/services/saved-map')
+    const [{ savedMaps }, { format }] = await Promise.all([
+      import('@/domains/map/services/saved-map'),
+      import('date-fns'),
+    ])
     const maps = await savedMaps()
     const trips = db && new TripRepository(db)
     choices.value = await Promise.all(
       maps.map(async (map) => {
         const trip = await trips?.findById(map.trip).catch(() => null)
-        const date = new Date(map.savedAt).toLocaleDateString()
+        const date = format(new Date(map.savedAt), 'EEE d MMM yyyy')
         return { map, label: (trip?.name ?? 'Saved map') + ' · ' + date }
       }),
     )
@@ -70,6 +74,7 @@ onBeforeUnmount(() => window.removeEventListener('tabiki:storage-full', open))
   <Teleport to="body">
     <dialog
       ref="dialog"
+      class="paper-window full-phone"
       aria-labelledby="full-title"
       aria-describedby="full-advice"
       @keydown.stop
@@ -78,12 +83,17 @@ onBeforeUnmount(() => window.removeEventListener('tabiki:storage-full', open))
       <h2 id="full-title">{{ result ? 'Saved map' : FULL_PHONE }}</h2>
       <p id="full-advice" role="status">{{ result || SAVE_ADVICE }}</p>
       <section v-if="choices.length && !result">
-        <button v-if="!confirming" type="button" @click="confirming = true">
+        <button
+          v-if="!confirming"
+          type="button"
+          class="paper-button"
+          @click="confirming = true"
+        >
           Remove a saved map…
         </button>
         <template v-else>
-          <label v-if="choices.length > 1">
-            Saved map
+          <label v-if="choices.length > 1" class="paper-field">
+            <span>Saved map</span>
             <select v-model="selected" :disabled="busy">
               <option
                 v-for="(choice, index) in choices"
@@ -101,16 +111,23 @@ onBeforeUnmount(() => window.removeEventListener('tabiki:storage-full', open))
         </template>
       </section>
       <footer>
-        <button type="button" :disabled="busy" @click="dialog?.close()">
+        <button
+          type="button"
+          class="paper-button"
+          data-kind="primary"
+          :disabled="busy"
+          @click="dialog?.close()"
+        >
           {{ confirming && !result ? 'Keep map' : 'Back' }}
         </button>
         <button
           v-if="confirming && !result"
-          class="remove"
+          class="paper-button full-phone__remove"
           type="button"
           :disabled="busy"
           @click="remove"
         >
+          <FieldIcon name="delete" />
           Remove map
         </button>
       </footer>
@@ -119,62 +136,37 @@ onBeforeUnmount(() => window.removeEventListener('tabiki:storage-full', open))
 </template>
 
 <style scoped>
-dialog {
-  margin: auto;
-  width: min(26rem, calc(100% - var(--space-6)));
-  max-height: calc(100dvh - var(--space-6));
-  padding: var(--space-5);
-  border: 0;
-  border-radius: var(--radius-modal);
-  background: var(--color-surface);
-  color: var(--color-ink);
-  overflow-wrap: anywhere;
+/* This message can come above another window, so it stands in the middle. */
+.full-phone {
+  --leaf-bottom: 0%;
+  inset: 0;
+  margin-block: auto;
+  overflow: auto;
   overscroll-behavior: contain;
 }
-dialog::backdrop {
-  background: var(--color-scrim);
+
+.full-phone footer {
+  margin-block: var(--paper-gap);
 }
-h2 {
-  font: bold var(--text-2xl)/1.2 var(--font-display);
+
+.full-phone h2 {
+  font: var(--paper-title);
 }
-p {
-  margin-top: var(--space-2);
+
+.full-phone section {
+  display: grid;
+  gap: var(--paper-gap);
+  padding-block: var(--paper-margin);
+  border-block: var(--paper-line);
 }
-section {
-  border-top: 1px dashed var(--color-rule);
-  margin-top: var(--space-4);
-  padding-top: var(--space-3);
-}
-footer {
-  display: flex;
-  margin-top: var(--space-4);
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-button,
-select {
-  width: 100%;
-  min-height: var(--tap-target);
-  border-radius: var(--radius-stamp);
-  border: 1px solid currentColor;
-  font-weight: 600;
-  cursor: pointer;
-  color: var(--color-accent-primary);
-  padding: var(--space-2);
-}
-footer button {
+
+.full-phone footer button {
   flex: 1 0 auto;
-  width: auto;
-  background: var(--color-accent-primary);
-  color: var(--color-on-accent);
-  border-color: transparent;
 }
-footer button:has(+ .remove) {
-  color: var(--color-ink);
-  background: transparent;
+
+/* The sign and the outline tell the two actions apart without the colour. */
+.full-phone__remove:enabled {
   border-color: currentColor;
-}
-.remove {
-  background: var(--color-accent-danger);
+  color: var(--paper-pen);
 }
 </style>

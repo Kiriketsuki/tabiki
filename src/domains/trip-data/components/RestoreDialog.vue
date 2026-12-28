@@ -126,6 +126,8 @@ function toggle(line: ComparisonLine) {
         <button
           ref="keep"
           type="button"
+          class="paper-button"
+          data-kind="primary"
           :aria-disabled="!ready"
           @click="answer(false)"
         >
@@ -133,7 +135,7 @@ function toggle(line: ComparisonLine) {
         </button>
         <button
           type="button"
-          class="restore-dialog__replace"
+          class="paper-button restore-dialog__replace"
           :aria-disabled="!ready"
           :tabindex="ready ? 0 : -1"
           @click="answer(true)"
@@ -152,8 +154,8 @@ function toggle(line: ComparisonLine) {
   inset: 0;
   z-index: 1000;
   display: flex;
-  padding: calc(16px + env(safe-area-inset-top)) 16px
-    calc(16px + var(--safe-bottom));
+  padding: calc(var(--paper-margin) + env(safe-area-inset-top))
+    var(--paper-margin) calc(var(--paper-margin) + var(--safe-bottom));
 }
 
 .restore-dialog__backdrop {
@@ -164,146 +166,105 @@ function toggle(line: ComparisonLine) {
 
 .restore-dialog__panel {
   position: relative;
-  margin: auto;
-  width: min(100%, 32rem);
-  max-height: 100%;
   display: flex;
   flex-direction: column;
-  color: var(--color-ink);
-  background: var(--color-card);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-modal);
-  box-shadow: var(--shadow-sm);
-  font: var(--text-base)/1.35 var(--font-body);
+  margin: auto;
+  inline-size: min(100%, calc(12 * var(--paper-hit)));
+  max-block-size: 100%;
+  border: var(--paper-line);
+  background: var(--paper-bg);
+  color: var(--paper-ink);
+  font: var(--paper-text);
   overflow-wrap: anywhere;
 }
 
-.restore-dialog header,
-.restore-dialog footer {
+.restore-dialog :is(header, footer) {
   display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--paper-gap);
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--space-5);
-  flex: none;
+  padding: var(--paper-gap) var(--paper-margin);
 }
 
-.restore-dialog header {
-  border-bottom: 1px solid var(--color-rule);
+.restore-dialog :is(h2, h3, strong, dd) {
+  font-weight: 700;
 }
 
-.restore-dialog header span {
-  white-space: nowrap;
-  font-weight: 600;
-  color: var(--color-pencil);
+.restore-dialog :is(header span, dt) {
+  font: var(--paper-small);
+  color: var(--paper-quiet);
 }
 
 .restore-dialog__repeat {
-  margin: 0 0 var(--space-3);
-  font-weight: 600;
-}
-
-.restore-dialog h2,
-.restore-dialog h3 {
-  font-family: var(--font-display);
-  font-weight: bold;
-  line-height: 1.2;
-  margin: 0;
-}
-
-.restore-dialog h2 {
-  font-size: var(--text-2xl);
-}
-.restore-dialog h3 {
-  font-size: var(--text-lg);
-  margin: var(--space-4) 0 var(--space-1);
+  color: var(--paper-pen);
 }
 
 .restore-dialog__body {
+  display: grid;
+  gap: var(--paper-margin);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: var(--space-4) var(--space-5);
+  padding: var(--paper-gap) var(--paper-margin);
 }
 
-.restore-dialog dl {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--space-1) var(--space-4);
-  margin: 0;
-  padding-bottom: var(--space-4);
-  border-bottom: 1px dashed var(--color-rule);
-}
-
-.restore-dialog dd {
-  margin: 0;
-  font-weight: 600;
+.restore-dialog section {
+  border-block-start: var(--paper-fold);
+  padding-block-start: var(--paper-gap);
 }
 
 .restore-dialog__line {
   display: block;
-  width: 100%;
-  padding: var(--space-2) 0;
-  margin: 0;
-  text-align: left;
+  inline-size: 100%;
+  padding-block: var(--paper-gap);
   color: inherit;
   font: inherit;
+  text-align: start;
 }
 
 .restore-dialog__line + .restore-dialog__line {
-  border-top: 1px dashed var(--color-rule);
+  border-block-start: var(--paper-line);
 }
 
 .restore-dialog__line strong {
   display: block;
-  font-weight: 600;
 }
 
 .restore-dialog button {
+  min-block-size: var(--paper-hit);
   cursor: pointer;
-  min-height: var(--tap-target);
 }
 
 .restore-dialog__more {
   white-space: nowrap;
-  font-weight: 600;
-  color: var(--color-accent-info);
+  text-decoration: underline;
 }
 
 .restore-dialog [aria-expanded='true'] svg {
   transform: rotate(180deg);
 }
 
-.restore-dialog footer {
-  border-top: 1px solid var(--color-rule);
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
 .restore-dialog footer button {
   flex: 1 0 auto;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-stamp);
-  border: 1px solid var(--color-ink);
-  color: var(--color-ink);
-  font-weight: 600;
 }
 
 .restore-dialog footer .restore-dialog__replace {
-  background: var(--color-accent-danger);
-  border-color: var(--color-accent-danger);
-  color: var(--color-on-accent);
+  color: var(--paper-pen);
 }
 
 .restore-dialog footer button[aria-disabled='true'] {
   cursor: default;
-  opacity: 0.55;
+  background: var(--paper-panel);
+  color: var(--paper-quiet);
 }
 
 .restore-dialog :focus-visible {
-  outline: 2px solid var(--color-accent-primary);
-  outline-offset: 2px;
+  outline: var(--paper-focus);
+  outline-offset: calc(var(--paper-unit) / 2);
 }
+
 .restore-dialog .restore-dialog__body:focus-visible {
-  outline-offset: -3px;
+  outline-offset: calc(-1 * var(--paper-unit));
 }
 </style>

@@ -80,8 +80,8 @@ const placeCard = (page: Page) => page.getByTestId('pin-bottom-sheet')
 const routeCard = (page: Page) => page.getByTestId('route-card')
 const tripSheet = (page: Page) =>
   page.getByRole('region', { name: 'Plan and bookings' })
-const dayFilter = (page: Page) =>
-  page.getByRole('toolbar', { name: 'Show the stops of one day' })
+/** The scale and the credits stand below the frame of the map. */
+const mapMargin = (page: Page) => page.locator('.map-margin')
 
 async function heightOf(locator: Locator): Promise<number> {
   return Math.round((await locator.boundingBox())?.height ?? 0)
@@ -90,7 +90,6 @@ async function heightOf(locator: Locator): Promise<number> {
 async function expectAboveSheet(page: Page, card: Locator): Promise<void> {
   await expect(card).toBeVisible()
   await expect.poll(() => heightOf(tripSheet(page))).toBe(SMALLEST_SHEET_PX)
-  await expect(dayFilter(page)).toHaveCount(0)
   await expect(async () => {
     const cardBox = await card.boundingBox()
     const sheetBox = await tripSheet(page).boundingBox()
@@ -102,21 +101,30 @@ async function expectAboveSheet(page: Page, card: Locator): Promise<void> {
   }).toPass({ timeout: 5000 })
 }
 
-/** The route line changes the cursor, so the cursor tells where the line is. */
+/**
+ * The cursor changes near a route, on both sides of its line. So the line lies in
+ * the middle of that area.
+ */
 async function findRouteLine(page: Page): Promise<{ x: number; y: number }> {
   const canvas = page.locator('.maplibregl-canvas')
   const box = await canvas.boundingBox()
   if (!box) throw new Error('The map has no dimensions')
   // The destination marker covers the centre, so look beside it.
   const x = box.x + box.width / 2 + 40
+  const near: number[] = []
   for (let y = box.y + 4; y < box.y + box.height; y += 3) {
     await page.mouse.move(x, y)
     const cursor = await canvas.evaluate(
       (element) => (element as HTMLElement).style.cursor,
     )
-    if (cursor === 'pointer') return { x, y }
+    if (cursor === 'pointer') near.push(y)
+    else if (near.length > 0) break
   }
-  throw new Error('The map shows no route line')
+  const [first] = near
+  const last = near.at(-1)
+  if (first === undefined || last === undefined)
+    throw new Error('The map shows no route line')
+  return { x, y: Math.round((first + last) / 2) }
 }
 
 for (const viewport of VIEWPORTS) {
@@ -139,7 +147,7 @@ for (const viewport of VIEWPORTS) {
       await placeCard(page).getByRole('button', { name: 'Close' }).click()
       await expect(placeCard(page)).toHaveCount(0)
       await expect.poll(() => heightOf(tripSheet(page))).toBe(before)
-      await expect(dayFilter(page)).toBeVisible()
+      await expect(mapMargin(page)).toBeVisible()
     })
 
     test('a route card sits above the sheet, and a tap on the map closes it', async ({
@@ -152,7 +160,9 @@ for (const viewport of VIEWPORTS) {
       await page.mouse.click(line.x, line.y)
       await expectAboveSheet(page, routeCard(page))
 
-      await page.mouse.click(viewport.width * 0.7, 20)
+      const map = await page.locator('.maplibregl-canvas').boundingBox()
+      if (!map) throw new Error('The map has no dimensions')
+      await page.mouse.click(viewport.width * 0.7, map.y + 20)
       await expect(routeCard(page)).toHaveCount(0)
       await expect.poll(() => heightOf(tripSheet(page))).toBe(before)
     })
@@ -266,15 +276,13 @@ for (const viewport of VIEWPORTS) {
 
     await expect(async () => {
       const banner = await page.locator('.trip-detail__banner').boundingBox()
-      const filter = await dayFilter(page).boundingBox()
-      if (!banner || !filter) throw new Error('A part has no dimensions')
+      const margin = await mapMargin(page).boundingBox()
+      if (!banner || !margin) throw new Error('A part has no dimensions')
       for (const marker of await markers.all()) {
         const box = await marker.boundingBox()
         if (!box) throw new Error('A stop has no dimensions')
-        const isBelow = box.y >= banner.y + banner.height
-        const isBeside = box.x >= banner.x + banner.width
-        expect(isBelow || isBeside).toBe(true)
-        expect(box.y + box.height).toBeLessThanOrEqual(filter.y)
+        expect(box.y).toBeGreaterThanOrEqual(banner.y + banner.height)
+        expect(box.y + box.height).toBeLessThanOrEqual(margin.y)
       }
     }).toPass({ timeout: 10_000 })
   })

@@ -1,49 +1,15 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
-import { ShareRepository } from '@/domains/sharing/repositories/ShareRepository'
-import { PublishService } from '@/domains/sharing/services/publish-service'
-import type { PlannerSession } from '@/domains/sharing/services/share-store'
-import { BackupService } from '@/domains/trip-data/services/backup-service'
 import { ExportService } from '@/domains/trip-data/services/export-service'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
-import { openAppDatabase } from '@test/helpers/app-database'
 import {
   OTHER_TRIP,
   saveFullSampleTrip,
   TRIP,
 } from '@test/helpers/full-sample-trip'
-import { FakeShareStore, ShareServer } from '@test/helpers/share-server'
-
-const SESSION: PlannerSession = {
-  plannerId: 'planner',
-  email: 'planner@example.com',
-  refreshToken: 'refresh-token-of-the-planner',
-  signInId: 'first',
-}
-
-/** One browser at one address, with its own database and its own sign-in. */
-async function newDevice(server: ShareServer, session: PlannerSession | null) {
-  const app = await openAppDatabase()
-  const shares = new ShareRepository(app.db)
-  const store = new FakeShareStore(server)
-  const sessions = {
-    current: session,
-    load: () => sessions.current,
-    save: (next: PlannerSession | null) => void (sessions.current = next),
-  }
-  const publisher = new PublishService({ shares, store, sessions })
-  const backup = new BackupService(app.db, {
-    readAttachment: () => Promise.resolve(new Blob(['abc'])),
-    writeAttachment: () => Promise.resolve(),
-    deleteAttachment: () => Promise.resolve(),
-    listAttachmentPaths: () => Promise.resolve([]),
-  })
-  const rename = (name: string) =>
-    app.db.execute(`UPDATE trips SET name = ? WHERE id = '${TRIP}'`, [name])
-  return { ...app, shares, store, sessions, publisher, backup, rename }
-}
-type Device = Awaited<ReturnType<typeof newDevice>>
+import { newDevice, SESSION, type Device } from '@test/helpers/planner-device'
+import { ShareServer } from '@test/helpers/share-server'
 
 describe('The links of the planner in a backup', () => {
   let server: ShareServer
@@ -65,15 +31,9 @@ describe('The links of the planner in a backup', () => {
   async function move(from = old) {
     const archive = await from.backup.create()
     const next = await newDevice(server, null)
-    const others: string[] = []
-    await next.backup.restore(
-      archive,
-      () => true,
-      undefined,
-      (name) => others.push(name),
-    )
+    await next.backup.restore(archive, () => true)
     next.sessions.save(SESSION)
-    return { ...next, others, archive }
+    return { ...next, archive }
   }
   const textOf = (archive: Uint8Array) =>
     Object.values(unzipSync(archive))
@@ -102,6 +62,8 @@ describe('The links of the planner in a backup', () => {
   it('looks published and without a change after a move', async () => {
     await publish(old)
     const next = await move()
+    // The phone asks the server first, because the backup can be old.
+    await next.publisher.look(TRIP)
     const share = await next.shares.find(TRIP)
     const trip = await new TripRepository(next.db).findWithEverything(TRIP)
     if (!share || !trip) throw new Error('The trip or its link is gone.')
@@ -182,14 +144,8 @@ describe('The links of the planner in a backup', () => {
     await publish(next)
     const before = await next.shares.find(TRIP)
 
-    const others: string[] = []
-    await next.backup.restore(
-      archive,
-      () => true,
-      undefined,
-      (name) => others.push(name),
-    )
-    expect(others).toHaveLength(1)
+    await next.backup.restore(archive, () => true)
+    expect(await next.shares.findOtherLinks()).toHaveLength(1)
     expect((await next.shares.find(TRIP))?.linkSecret).toBe(before?.linkSecret)
   })
 

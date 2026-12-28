@@ -2,10 +2,10 @@
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import type { StopCard } from '../today-screen'
 import BookingLine from './BookingLine.vue'
-import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import MapsButton from './MapsButton.vue'
 import StopActions from './StopActions.vue'
 import type { StopAction } from './StopActions.vue'
+import SheetProblem from './SheetProblem.vue'
 import TodaySheet from './TodaySheet.vue'
 
 defineProps<{ stop: StopCard; slug: string; busy: boolean; error?: string }>()
@@ -55,11 +55,8 @@ const readOnly = useTripReadOnly()
       </span>
       <span class="today-switch__state">{{ stop.isFixed ? 'On' : 'Off' }}</span>
     </button>
-    <p v-if="error" class="today-problem" role="alert">
-      <FieldIcon name="warning" />
-      <span>{{ error }}</span>
-    </p>
     <div class="today-actions">
+      <SheetProblem :texts="[error]" />
       <MapsButton :stop="stop" />
       <StopActions
         v-if="stop.hasItem"

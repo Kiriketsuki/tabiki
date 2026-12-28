@@ -57,7 +57,7 @@ test.describe('Budget with two currencies at 390 by 664', () => {
     const requests = await mockService(page)
     await page.goto(BUDGET)
 
-    await expect(booked(page)).toHaveText('SGD 1,716.00', SLOW)
+    await expect(booked(page)).toHaveText('SGD 1,716', SLOW)
     await expect(age(page)).toContainText(
       'exchange rates that Tabiki got today',
     )
@@ -71,7 +71,7 @@ test.describe('Budget with two currencies at 390 by 664', () => {
     await page.route(SERVICE, () => new Promise(() => undefined))
     await page.goto(BUDGET)
 
-    await expect(booked(page)).toHaveText('SGD 0.00', SLOW)
+    await expect(booked(page)).toHaveText('SGD 0', SLOW)
     await expect(skipped(page)).toContainText('Made-up Ryokan, JPY 50,000')
   })
 
@@ -80,14 +80,14 @@ test.describe('Budget with two currencies at 390 by 664', () => {
   }) => {
     await mockService(page)
     await page.goto(BUDGET)
-    await expect(booked(page)).toHaveText('SGD 1,716.00', SLOW)
+    await expect(booked(page)).toHaveText('SGD 1,716', SLOW)
 
     await page.unroute(SERVICE)
     await page.route(SERVICE, (route) => route.abort())
     await page.clock.setFixedTime(Date.now() + 12 * DAY_MS)
     await page.reload()
 
-    await expect(booked(page)).toHaveText('SGD 1,716.00', SLOW)
+    await expect(booked(page)).toHaveText('SGD 1,716', SLOW)
     await expect(age(page)).toContainText('rates that Tabiki got 12 days ago')
     await expect(age(page)).toContainText('These rates are old')
   })
@@ -96,7 +96,7 @@ test.describe('Budget with two currencies at 390 by 664', () => {
     await mockService(page, { SGD: TABLE.SGD })
     await page.goto(BUDGET)
 
-    await expect(booked(page)).toHaveText('SGD 1,316.00', SLOW)
+    await expect(booked(page)).toHaveText('SGD 1,316', SLOW)
     await expect(skipped(page).getByRole('listitem')).toHaveText([
       'Made-up Ryokan, JPY 50,000',
     ])
@@ -137,7 +137,31 @@ test.describe('Budget form with two currencies at 390 by 664', () => {
 
     await mockService(page)
     await saveBudget.tap()
-    const food = page.getByRole('row', { name: /Food/ })
-    await expect(food).toContainText('SGD 400.00', SLOW)
+    const food = page.getByRole('listitem').filter({ hasText: 'Food' })
+    await expect(food).toContainText('planned 400', SLOW)
   })
+})
+
+test('change a saved budget, and keep it after a reload', async ({ page }) => {
+  await stubNetwork(page)
+  await importSample(page)
+  await page.goto(BUDGET)
+  const total = page.getByLabel('Budget', { exact: true })
+  await page.getByRole('button', { name: 'Set up budget' }).click()
+  await total.fill('5000')
+  await page.locator('#budget-food').fill('400')
+  await page.getByRole('button', { name: 'Save budget' }).click()
+
+  await page.getByRole('button', { name: 'Change' }).click(SLOW)
+  await expect(total).toHaveValue('5000')
+  await expect(page.locator('#budget-food')).toHaveValue('400')
+  await total.fill('6000')
+  await page.locator('#budget-food').fill('450')
+  await page.getByRole('button', { name: 'Save budget' }).click()
+
+  const food = page.getByRole('listitem').filter({ hasText: 'Food' })
+  await expect(food).toContainText('planned 450', SLOW)
+  await page.reload()
+  await expect(food).toContainText('planned 450', SLOW)
+  await expect(page.getByText('6,000', { exact: true })).toBeVisible()
 })

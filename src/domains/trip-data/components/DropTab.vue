@@ -151,93 +151,60 @@ function readFileEntry(entry: FileSystemFileEntry): Promise<string> {
 
 <template>
   <div
-    class="flex flex-col items-center justify-center gap-3 rounded-[var(--radius-paper)] border-2 border-dashed transition-colors"
-    style="min-height: 300px"
-    :style="{
-      borderColor: isDragOver
-        ? 'var(--color-accent-primary)'
-        : 'var(--color-edge)',
-      background: isDragOver
-        ? 'oklch(from var(--color-accent-primary) l c h / 0.05)'
-        : 'var(--color-surface)',
-    }"
+    class="drop-tab"
+    :data-over="isDragOver || undefined"
     @dragover="onDragOver"
     @dragleave="onDragLeave"
     @drop="onDrop"
   >
-    <!-- Folder icon -->
-    <FieldIcon
-      name="folder"
-      width="40"
-      height="40"
-      :style="{
-        color: isDragOver
-          ? 'var(--color-accent-primary)'
-          : 'var(--color-ink-dim)',
-      }"
-    />
+    <FieldIcon name="folder" />
+    <p>Drop a folder here</p>
+    <small>Tabiki takes the trip files (.trkip) from it</small>
 
-    <div class="flex flex-col items-center gap-1 text-center">
-      <span
-        class="font-medium"
-        :style="{
-          fontFamily: 'var(--font-body)',
-          fontSize: 'var(--text-sm)',
-          color: isDragOver
-            ? 'var(--color-accent-primary)'
-            : 'var(--color-ink)',
-        }"
-      >
-        Drop a folder here
-      </span>
-      <span
-        style="
-          font-size: var(--text-xs);
-          color: var(--color-ink-dim);
-          font-family: var(--font-body);
-        "
-      >
-        Tabiki takes the trip files (.trkip) from it
-      </span>
-    </div>
-
-    <!-- Success state -->
-    <div v-if="droppedFileCount !== null" class="flex items-center gap-2">
-      <FieldIcon
-        name="check"
-        width="16"
-        height="16"
-        style="color: var(--color-accent-success)"
-      />
-      <span
-        style="
-          font-size: var(--text-sm);
-          color: var(--color-accent-success);
-          font-family: var(--font-body);
-        "
-      >
-        {{ droppedFileCount }}
-        {{ droppedFileCount === 1 ? 'file' : 'files' }} found
-      </span>
-    </div>
-
-    <!-- Warning state -->
-    <p
-      v-if="warningMessage"
-      style="
-        font-size: var(--text-sm);
-        color: var(--color-accent-danger);
-        font-family: var(--font-body);
-      "
-    >
+    <p v-if="droppedFileCount !== null" class="drop-tab__found">
+      <FieldIcon name="check" />
+      {{ droppedFileCount }}
+      {{ droppedFileCount === 1 ? 'file' : 'files' }} found
+    </p>
+    <p v-if="warningMessage" class="drop-tab__warning">
       {{ warningMessage }}
     </p>
 
     <ImportErrors
       v-if="readError"
-      class="mx-4"
       :errors="[readError]"
       advice="Correct the folder. Then drop the folder again."
     />
   </div>
 </template>
+
+<style scoped>
+.drop-tab {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--paper-unit);
+  min-block-size: calc(5 * var(--paper-hit));
+  padding: var(--paper-margin);
+  border: var(--paper-fold);
+}
+
+.drop-tab[data-over] {
+  background: var(--paper-panel);
+}
+
+.drop-tab svg {
+  inline-size: var(--paper-section);
+  block-size: var(--paper-section);
+}
+
+.drop-tab__found {
+  display: flex;
+  gap: var(--paper-gap);
+  font-weight: 700;
+}
+
+.drop-tab__warning {
+  color: var(--paper-pen);
+}
+</style>

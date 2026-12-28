@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Tabiki · Map studies</title>
+    <style>
+      :root {
+        background: #0c191f;
+        color: #f6eedb;
+        font:
+          17px/24px 'Segoe UI',
+          sans-serif;
+        color-scheme: dark;
+        --screen: 412px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        max-width: 1348px;
+        padding: 24px 32px 48px;
+        margin: 0 auto;
+      }
+      h1 {
+        font-size: 32px;
+        line-height: 40px;
+        margin: 0;
+      }
+      h2 {
+        font-size: 17px;
+        margin: 0;
+      }
+      p {
+        max-width: 72ch;
+        color: #b3c5c6;
+        margin: 8px 0 16px;
+      }
+      form,
+      nav {
+        display: flex;
+        gap: 12px 16px;
+        flex-wrap: wrap;
+        align-items: end;
+      }
+      form {
+        padding: 16px 0;
+        border-block: 1px solid #455b60;
+        margin-bottom: 16px;
+      }
+      label {
+        font-weight: 700;
+      }
+      select,
+      a {
+        font: inherit;
+        display: flex;
+        align-items: center;
+        min-height: 48px;
+        color: inherit;
+      }
+      select {
+        height: 48px;
+        padding-inline: 12px 24px;
+        background: #142329;
+        margin-top: 4px;
+        font-weight: 400;
+        border: 1px solid #b3c5c6;
+        border-radius: 0;
+        max-width: 100%;
+      }
+      a {
+        text-underline-offset: 4px;
+      }
+      :focus-visible {
+        outline: 3px solid #ff986f;
+        outline-offset: 3px;
+      }
+      section {
+        display: grid;
+        grid-template-columns: repeat(
+          auto-fit,
+          minmax(min(var(--screen), 100%), var(--screen))
+        );
+        gap: 24px;
+      }
+      article {
+        max-width: 100%;
+        min-width: 0;
+      }
+      iframe {
+        border: 0;
+        outline: 1px solid #455b60;
+        display: block;
+        max-width: 100%;
+        background: #142329;
+      }
+      .grey iframe {
+        filter: grayscale(1);
+      }
+      details {
+        margin-top: 24px;
+        border-block: 1px solid #455b60;
+      }
+      summary {
+        cursor: pointer;
+        padding-block: 12px;
+      }
+      li {
+        margin-block: 8px;
+      }
+      @media (max-width: 480px) {
+        body {
+          padding: 16px 0;
+        }
+        header,
+        details,
+        article h2 {
+          padding-inline: 16px;
+        }
+        article {
+          margin-inline: auto;
+        }
+        section {
+          justify-content: center;
+        }
+        form label {
+          flex: 1 1 128px;
+          min-width: 0;
+        }
+        select {
+          width: 100%;
+        }
+        iframe {
+          outline-offset: -1px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Tabiki</h1>
+      <p>
+        Portugal Sample, Thursday 13 May at 13:30. Compare the same trip three
+        ways. Open a heading for the full screen.
+      </p>
+      <form>
+        <label
+          >Screen
+          <select name="view">
+            <option value="compare">Compare all three</option>
+            <option value="atlas">A · Atlas page</option>
+            <option value="folded">B · Folded map</option>
+            <option value="strip">C · Strip map</option>
+            <option value="today">Today</option>
+            <option value="stop">Stop window</option>
+          </select></label
+        >
+        <label
+          >Size
+          <select name="size">
+            <option>412 × 915</option>
+            <option>565 × 1030</option>
+            <option>390 × 664</option>
+            <option>360 × 640</option>
+            <option>320 × 568</option>
+            <option>1280 × 800</option>
+          </select></label
+        >
+        <label
+          >Edition
+          <select name="edition">
+            <option value="night">Night</option>
+            <option value="day">Day</option>
+            <option value="grey">Night in grey</option>
+            <option value="grey-day">Day in grey</option>
+          </select></label
+        >
+        <label
+          >Situation
+          <select name="state">
+            <option value="plan">Sample plan</option>
+            <option value="empty">No trip</option>
+            <option value="no-places">No places</option>
+            <option value="long">Long name</option>
+            <option value="ja">Japanese</option>
+            <option value="th">Thai</option>
+            <option value="ar">Arabic</option>
+            <option value="offline">No signal</option>
+            <option value="error">Map error</option>
+            <option value="search">Places</option>
+            <option value="search-error">Search error</option>
+            <option value="search-offline">Search without a signal</option>
+            <option value="update">Update</option>
+            <option value="test">Test day</option>
+          </select></label
+        >
+        <label
+          >Stops
+          <select name="stops">
+            <option value="all">Sample</option>
+            <option>1</option>
+            <option>12</option>
+            <option>49</option>
+          </select></label
+        >
+      </form>
+    </header>
+    <section aria-label="Samples"></section>
+    <details>
+      <summary>How to read these samples</summary>
+      <ul>
+        <li>
+          Choose a day in the atlas to open its strip map. The arrow beside the
+          title returns to the atlas. The folded map turns a day at a time.
+        </li>
+        <li>
+          Use the tabs, day controls and stop links. Search looks through the
+          sample places. The copy button copies the sample flight code. The
+          samples cannot save, edit or open directions.
+        </li>
+        <li>
+          The day starts in Lisbon. The next stop at 14:00 is Oceanário de
+          Lisboa. The stop window shows the flight on the first day.
+        </li>
+        <li>
+          The sample trip has no note. The tape copies two lines of the plan to
+          show how a note fits.
+        </li>
+        <li>
+          For one stop, keep the aquarium. For twelve, keep days one and four.
+          For 49, repeat nine stops from the plan.
+        </li>
+        <li>
+          These drawings show spacing. Use the app for geography and distance.
+          The title uses local handwriting until the Tabiki font arrives.
+        </li>
+        <li>
+          Frames fit the available width. Open one on a wider screen to check
+          its exact size.
+        </li>
+      </ul>
+    </details>
+    <script>
+      const labels = {
+        atlas: 'A · Atlas page',
+        folded: 'B · Folded map',
+        strip: 'C · Strip map',
+        today: 'Today',
+        stop: 'Stop window',
+      }
+      const form = document.querySelector('form')
+      const area = document.querySelector('section')
+      const initial = new URLSearchParams(location.search)
+      for (const select of form.querySelectorAll('select')) {
+        const value = initial.get(select.name)
+        if (Array.from(select.options).some((option) => option.value === value))
+          select.value = value
+      }
+      function show() {
+        const { view, edition, size, state, stops } = form.elements
+        const [width, height] = size.value.split(' × ').map(Number)
+        const trip = ['compare', 'atlas', 'folded', 'strip'].includes(
+          view.value,
+        )
+        const empty = state.value === 'empty'
+        const showCount = trip && !empty && state.value !== 'no-places'
+        state.querySelector('[value=no-places]').disabled = !trip
+        for (const option of state.querySelectorAll('[value^=search]'))
+          option.disabled = !trip
+        if (
+          !trip &&
+          (state.value === 'no-places' || state.value.startsWith('search'))
+        )
+          state.value = 'plan'
+        stops.disabled = !showCount
+        area.classList.toggle('grey', edition.value.startsWith('grey'))
+        area.style.setProperty('--screen', width + 'px')
+        const pages = empty
+          ? ['atlas']
+          : view.value === 'compare'
+            ? ['atlas', 'folded', 'strip']
+            : [view.value]
+        area.replaceChildren()
+        for (const name of pages) {
+          const url = new URL('samples.html', location.href)
+          url.searchParams.set('view', name)
+          url.searchParams.set(
+            'edition',
+            edition.value.endsWith('day') ? 'day' : 'night',
+          )
+          if (state.value !== 'plan') url.searchParams.set('state', state.value)
+          if (showCount && stops.value !== 'all')
+            url.searchParams.set('stops', stops.value)
+          const article = document.createElement('article')
+          const title = document.createElement('h2')
+          const link = document.createElement('a')
+          const frame = document.createElement('iframe')
+          link.textContent = empty ? 'No trip' : labels[name]
+          link.href = url.href
+          frame.src = url.href
+          frame.title = link.textContent
+          frame.width = width
+          frame.height = height
+          title.append(link)
+          article.append(title, frame)
+          area.append(article)
+        }
+      }
+      form.addEventListener('change', () => {
+        show()
+        const params = new URLSearchParams(new FormData(form))
+        if (location.protocol !== 'file:')
+          history.replaceState(null, '', '?' + params)
+      })
+      show()
+    </script>
+  </body>
+</html>

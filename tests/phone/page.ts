@@ -15,9 +15,33 @@ type WatchedWindow = Window & { phoneCheck?: Watch }
 
 const WAIT_LIMIT = 60_000
 
+/** What a screen reader can say. It says nothing of a window that is closed. */
+const CONTROL =
+  '//*[self::button or self::a or @role="button"][not(ancestor::dialog[not(@open)])]'
+
 /** The control with this name, as a person reads it on the screen. */
 export function control(name: string): string {
-  return `//*[self::button or self::a or @role="button"][@aria-label="${name}" or (not(@aria-label) and normalize-space(.)="${name}")]`
+  return `${CONTROL}[@aria-label="${name}" or (not(@aria-label) and normalize-space(.)="${name}")]`
+}
+
+/** The control that says this text and more, for example a row of a list. */
+export function row(text: string): string {
+  return `${CONTROL}[contains(normalize-space(.), "${text}")]`
+}
+
+/** The field with this label. */
+export function field(label: string): string {
+  return `//*[@id=//label[normalize-space(.)="${label}"]/@for]`
+}
+
+/** The tab with this name. Its style can change the size of the letters. */
+export function tab(name: string): string {
+  return `//*[@role="tab"][normalize-space(.)="${name}" or normalize-space(.)="${name.toLowerCase()}"]`
+}
+
+/** The same element, but only in the window that is open. */
+export function inWindow(find: string): string {
+  return `//*[self::dialog[@open] or @role="dialog"]${find}`
 }
 
 export class Page {

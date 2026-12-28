@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import DayCardExpanded from '../DayCardExpanded.vue'
+import DayWordsWindow from '../DayWordsWindow.vue'
 import ItemRow from '../ItemRow.vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
@@ -53,6 +54,20 @@ describe('DayCardExpanded', () => {
       props: { day: makeDay(), items: [] },
     })
     expect(wrapper.text()).toContain('No stops on this day yet')
+  })
+
+  it('holds the window for the words only while it is open', async () => {
+    const wrapper = mount(DayCardExpanded, {
+      props: { day: makeDay({ body: 'Take the tram' }), items: [] },
+      global: { stubs: { DayWordsWindow: true } },
+    })
+    const words = () => wrapper.findComponent(DayWordsWindow)
+    expect(words().exists()).toBe(false)
+    await wrapper.get('.open-day__notes').trigger('click')
+    expect(words().props()).toMatchObject({ open: true, start: 'note' })
+    words().vm.$emit('close')
+    await wrapper.vm.$nextTick()
+    expect(words().exists()).toBe(false)
   })
 
   it('emits toggle when collapse button is clicked', async () => {
@@ -121,13 +136,47 @@ describe('DayCardExpanded', () => {
     ])
   })
 
-  it('uses project token classes for the expanded card surface', () => {
+  it('numbers the stops as the map does and marks the next one', () => {
+    const items = [
+      makeItem({ id: 'timeless', sort_order: 0 }),
+      makeItem({ id: 'second', time_start: '14:00', sort_order: 1 }),
+      makeItem({ id: 'first', time_start: '09:00', sort_order: 2 }),
+    ]
     const wrapper = mount(DayCardExpanded, {
-      props: { day: makeDay(), items: [] },
+      props: { day: makeDay(), items, nextItemId: 'second' },
     })
+    const rows = wrapper.findAllComponents(ItemRow)
+    expect(
+      rows.map((row) => {
+        // Plain tsc does not know the props of a component, so the test names them.
+        const { item, number, mark } = row.props()
+        return [(item as { id: string }).id, number, mark]
+      }),
+    ).toEqual([
+      ['first', 1, 'past'],
+      ['second', 2, 'next'],
+      ['timeless', 3, undefined],
+    ])
+    expect(rows[1].text()).toContain('Next')
+  })
 
-    expect(wrapper.classes()).toEqual(
-      expect.arrayContaining(['rounded-card', 'border-border', 'bg-card']),
-    )
+  it('keeps the place, the length and a skipped stop in words', () => {
+    const wrapper = mount(DayCardExpanded, {
+      props: {
+        day: makeDay(),
+        items: [
+          makeItem({
+            time_start: '09:00',
+            duration: 90,
+            skipped: true,
+            location: { name: 'Rossio Square', lat: 38.7, lng: -9.1 },
+          }),
+        ],
+      },
+    })
+    const text = wrapper.getComponent(ItemRow).text()
+    expect(text).toContain('Rossio Square')
+    expect(text).toContain('1h 30m')
+    expect(text).toContain('Skipped')
   })
 })

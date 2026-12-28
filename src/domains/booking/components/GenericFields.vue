@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PaperButton, PaperField } from '@/shared/ui/paper'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed } from 'vue'
 import type { GenericDetails } from '@/domains/booking/models/booking-types'
@@ -36,41 +37,34 @@ function removePair(key: string): void {
 </script>
 
 <template>
-  <div class="space-y-3">
-    <div
-      v-for="[key, value] in entries"
-      :key="key"
-      class="grid gap-2 md:grid-cols-[1fr_1fr_auto]"
-    >
-      <input
-        class="rounded-xl border border-edge px-3 py-2 text-sm"
-        :value="key"
+  <div class="booking-stack">
+    <div v-for="[key, value] in entries" :key="key" class="own-line">
+      <PaperField
+        label="Title"
         placeholder="Title"
-        @input="
-          updatePair(key, ($event.target as HTMLInputElement).value, value)
-        "
+        :model-value="key"
+        @update:model-value="updatePair(key, String($event), value)"
       />
-      <input
-        class="rounded-xl border border-edge px-3 py-2 text-sm"
-        :value="value"
+      <PaperField
+        label="Text"
         placeholder="Text"
-        @input="updatePair(key, key, ($event.target as HTMLInputElement).value)"
+        :model-value="value"
+        @update:model-value="updatePair(key, key, String($event))"
       />
-      <button
-        type="button"
-        class="rounded-xl border border-edge px-3 py-2 text-sm text-ink-dim"
-        @click="removePair(key)"
-      >
+      <PaperButton kind="quiet" @click="removePair(key)">
         <FieldIcon name="delete" /> Remove
-      </button>
+      </PaperButton>
     </div>
 
-    <button
-      type="button"
-      class="rounded-xl border border-dashed border-edge px-4 py-2 text-sm text-ink"
-      @click="addPair"
-    >
+    <PaperButton @click="addPair">
       <FieldIcon name="add" /> Add your own line
-    </button>
+    </PaperButton>
   </div>
 </template>
+
+<style scoped>
+.own-line {
+  display: grid;
+  gap: var(--paper-gap);
+}
+</style>

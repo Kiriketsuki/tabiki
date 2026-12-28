@@ -19,7 +19,7 @@ async function open(page: Page): Promise<void> {
   await stubNetwork(page)
   await page.clock.setFixedTime(new Date('2027-04-27T12:00:00Z'))
   await importSample(page)
-  await expect(banner(page)).toContainText('2027-05-16', { timeout: 20000 })
+  await expect(banner(page)).toContainText('16 May 2027', { timeout: 20000 })
 }
 
 /** Leaves the last day outside the trip and without its stops and pins. */
@@ -61,14 +61,14 @@ test('two quick taps on "Add day" give two days and new dates', async ({
 
   // Two saves in turn take some seconds in WebKit on a busy machine.
   await expect(banner(page))
-    .toContainText('2027-05-18', { timeout: 20000 })
+    .toContainText('18 May 2027', { timeout: 20000 })
     .catch(async (error: unknown) => {
       console.log('ALERTS', await page.getByRole('alert').allInnerTexts())
       throw error
     })
   await expect(warning(page)).toHaveCount(0)
   await page.reload()
-  await expect(banner(page)).toContainText('2027-05-18', { timeout: 20000 })
+  await expect(banner(page)).toContainText('18 May 2027', { timeout: 20000 })
   await expect(warning(page)).toHaveCount(0)
 })
 
@@ -84,6 +84,6 @@ test('a tap removes an empty day outside the trip dates', async ({ page }) => {
   // The save and the read take some seconds in WebKit on a busy machine.
   await expect(warning(page)).toHaveCount(0, { timeout: 20000 })
   await page.reload()
-  await expect(banner(page)).toContainText('2027-05-15', { timeout: 20000 })
+  await expect(banner(page)).toContainText('15 May 2027', { timeout: 20000 })
   await expect(warning(page)).toHaveCount(0)
 })

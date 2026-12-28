@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>Tabiki · Portugal Sample</title>
+  </head>
+  <body>
+    <div id="plan"></div>
+    <script type="module">
+      import { createApp } from 'vue'
+      import '/src/styles/base.css'
+      import Preview from '/src/shared/ui/paper/__tests__/PaperPreview.vue'
+
+      const night =
+        new URLSearchParams(location.search).get('edition') === 'night'
+      document.documentElement.dataset.theme = night ? 'dark' : 'light'
+      createApp(Preview).mount('#plan')
+    </script>
+  </body>
+</html>

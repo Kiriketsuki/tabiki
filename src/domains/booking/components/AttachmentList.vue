@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { PaperButton } from '@/shared/ui/paper'
 import { defineAsyncComponent, h, ref, watch, onUnmounted } from 'vue'
 import AttachmentPreview from './AttachmentPreview.vue'
 import { downloadBlob } from '@/shared/download'
@@ -83,15 +84,14 @@ async function open(attachment: PersistedBookingAttachment) {
 </script>
 
 <template>
-  <div class="space-y-3">
+  <div>
     <div
       v-for="attachment in attachments"
       :key="attachment.id"
-      class="flex flex-wrap items-center gap-3 rounded-xl border border-border px-3 py-3"
+      class="file-row"
+      data-file-row
     >
-      <div
-        class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-bg text-ink-dim"
-      >
+      <div class="file-row__picture">
         <AttachmentPreview
           v-if="attachment.kind === 'photo'"
           :path="attachment.thumbnail_path || attachment.file_path"
@@ -100,46 +100,32 @@ async function open(attachment: PersistedBookingAttachment) {
         <FieldIcon v-else name="attachment" />
       </div>
 
-      <div class="min-w-28 flex-1">
-        <p class="truncate text-sm font-medium text-ink">
-          {{ attachment.filename }}
-        </p>
-        <p class="text-xs text-ink-dim">
-          {{ fileSizeText(attachment.size_bytes) }}
-        </p>
-        <p
-          v-if="ticketStatus?.[attachment.id]"
-          role="status"
-          class="text-xs text-ink"
-        >
+      <div class="file-row__text">
+        <p>{{ attachment.filename }}</p>
+        <small>{{ fileSizeText(attachment.size_bytes) }}</small>
+        <small v-if="ticketStatus?.[attachment.id]" role="status">
           {{ ticketStatus[attachment.id] }}
-        </p>
+        </small>
       </div>
 
-      <div class="flex gap-2">
+      <div class="file-row__actions">
         <span
           v-if="failed === attachment.id"
           role="alert"
-          class="text-sm text-accent-danger"
+          class="file-row__fault"
         >
           This file is missing
         </span>
-        <button
-          type="button"
+        <PaperButton
           :disabled="loading"
           :aria-label="`${action(attachment)} ${attachment.filename}`"
-          class="min-h-11 rounded-lg border border-edge px-3 py-2 text-sm text-ink"
           @click="open(attachment)"
         >
           {{ action(attachment) }}
-        </button>
-        <button
-          type="button"
-          class="min-h-11 rounded-lg border border-edge px-3 py-2 text-sm text-accent-danger"
-          @click="emit('delete', attachment.id)"
-        >
+        </PaperButton>
+        <PaperButton @click="emit('delete', attachment.id)">
           <FieldIcon name="delete" /> Delete
-        </button>
+        </PaperButton>
       </div>
     </div>
 
@@ -187,8 +173,47 @@ async function open(attachment: PersistedBookingAttachment) {
         </DialogPanel>
       </div>
     </Dialog>
-    <p v-if="attachments.length === 0" class="text-sm text-ink-dim">
+    <p v-if="attachments.length === 0">
       <FieldIcon name="empty" /> No files yet.
     </p>
   </div>
 </template>
+
+<style scoped>
+.file-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--paper-gap);
+  border-block-end: var(--paper-line);
+  border-color: var(--paper-rule);
+  padding-block: var(--paper-gap);
+}
+
+.file-row__picture {
+  display: grid;
+  place-items: center;
+  inline-size: var(--paper-hit);
+  block-size: var(--paper-hit);
+  overflow: hidden;
+}
+
+.file-row__text {
+  display: grid;
+  flex: 1;
+  min-inline-size: calc(var(--paper-hit) * 2);
+  overflow-wrap: anywhere;
+}
+
+.file-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--paper-gap);
+  margin-inline-start: auto;
+}
+
+.file-row__fault {
+  color: var(--paper-pen);
+}
+</style>
