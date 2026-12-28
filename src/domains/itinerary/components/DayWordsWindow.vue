@@ -1,13 +1,5 @@
 <script setup lang="ts">
-import {
-  computed,
-  nextTick,
-  ref,
-  shallowRef,
-  useId,
-  useTemplateRef,
-  watch,
-} from 'vue'
+import { computed, nextTick, ref, shallowRef, useId, watch } from 'vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { dayWords } from '@/shared/date-words'
@@ -18,6 +10,7 @@ import {
   PaperSheet,
   PaperWindow,
 } from '@/shared/ui/paper'
+import LeaveQuestion from '@/shared/ui/LeaveQuestion.vue'
 import { useDayWords } from '../composables/use-day-words'
 import { dayName } from '../utils/day-name'
 
@@ -47,7 +40,6 @@ const name = ref('')
 const note = ref('')
 const asksToLeave = ref(false)
 const ids = { name: useId(), note: useId() }
-const stay = useTemplateRef<InstanceType<typeof PaperButton>>('stay')
 
 const focus = (id: string) => document.getElementById(id)?.focus()
 
@@ -70,12 +62,10 @@ const isNameChanged = computed(() => name.value !== dayName(opened.value))
 const isNoteChanged = computed(() => note.value !== opened.value.body)
 const isChanged = computed(() => isNameChanged.value || isNoteChanged.value)
 
-async function tryClose(): Promise<void> {
+function tryClose(): void {
   if (saving.value) return
   if (readOnly.value || !isChanged.value) return emit('close')
   asksToLeave.value = true
-  await nextTick()
-  ;(stay.value?.$el as HTMLElement | undefined)?.focus()
 }
 
 async function keepWriting(): Promise<void> {
@@ -107,13 +97,11 @@ async function handleSave(): Promise<void> {
     </template>
     <template v-else>
       <PaperMessage v-if="error" kind="alert">{{ error }}</PaperMessage>
-      <div v-if="asksToLeave" class="day-words__ask">
-        <span>Leave without saving?</span>
-        <PaperButton ref="stay" @click="keepWriting">Cancel</PaperButton>
-        <PaperButton class="day-words__leave" @click="emit('close')">
-          Leave
-        </PaperButton>
-      </div>
+      <LeaveQuestion
+        v-if="asksToLeave"
+        @stay="keepWriting"
+        @leave="emit('close')"
+      />
       <PaperField
         :id="ids.name"
         v-model="name"
@@ -160,17 +148,6 @@ async function handleSave(): Promise<void> {
   white-space: pre-wrap;
 }
 
-.day-words__ask {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--paper-gap);
-}
-
-.day-words__ask > span {
-  flex: 1;
-}
-
 /* The window supplies the side margins. Both buttons share the line. */
 .day-words__actions.paper-sheet {
   flex: 1;
@@ -179,9 +156,5 @@ async function handleSave(): Promise<void> {
 
 .day-words__actions > .paper-button {
   grid-column: span calc(var(--paper-columns) / 2);
-}
-
-.day-words__leave {
-  color: var(--paper-pen);
 }
 </style>

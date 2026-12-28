@@ -11,6 +11,11 @@ import {
   MAX_ATTACHMENT_BYTES,
   isPdf,
 } from '@/domains/booking/services/AttachmentService'
+import {
+  VIEWER_NEEDS_SIGNAL,
+  ViewerMissingError,
+  hasViewer,
+} from '@/domains/booking/services/pdf-viewer'
 import type {
   BookingAttachmentKind,
   PersistedBookingAttachment,
@@ -36,6 +41,7 @@ watch(
 )
 
 // Prepare one PDF at a time to limit memory on phones.
+const READY = 'Ready for offline use.'
 const ticketStatus = ref<Record<string, string>>({})
 let preparing = Promise.resolve()
 
@@ -43,6 +49,7 @@ const attachments = new AttachmentService()
 let closed = false
 onBeforeUnmount(() => {
   closed = true
+  window.removeEventListener('online', prepareSaved)
 })
 
 function prepareOffline(ticket: PersistedBookingAttachment, file?: File) {
@@ -60,24 +67,36 @@ function prepareOffline(ticket: PersistedBookingAttachment, file?: File) {
       .then(async ({ prepareTicket }) =>
         prepareTicket(file ?? (await attachments.readAttachment(file_path))),
       )
-      .catch(() => false)
-    ticketStatus.value[id] = ready
-      ? 'Ready for offline use.'
-      : 'PDF saved. Open it while online or download it before you travel.'
+      .catch((error: unknown) =>
+        error instanceof ViewerMissingError ? 'no viewer' : false,
+      )
+    ticketStatus.value[id] =
+      ready === 'no viewer'
+        ? VIEWER_NEEDS_SIGNAL
+        : ready
+          ? READY
+          : 'PDF saved. Open it while online or download it before you travel.'
   })
 }
 
 // Older tickets and restored backups have no saved maps yet.
-watch(
-  () => props.bookingId,
-  (id) => {
-    if (!id || !navigator.onLine) return
-    for (const ticket of bookingStore.getAttachments(id)) {
-      if (isPdf(ticket)) prepareOffline(ticket)
+function prepareSaved(): void {
+  const id = props.bookingId
+  if (!id) return
+  const tickets = bookingStore.getAttachments(id).filter(isPdf)
+  if (navigator.onLine) {
+    for (const ticket of tickets) {
+      if (ticketStatus.value[ticket.id] !== READY) prepareOffline(ticket)
     }
-  },
-  { immediate: true },
-)
+    return
+  }
+  void hasViewer().then((isThere) => {
+    if (isThere || navigator.onLine) return
+    for (const { id } of tickets) ticketStatus.value[id] = VIEWER_NEEDS_SIGNAL
+  })
+}
+watch(() => props.bookingId, prepareSaved, { immediate: true })
+window.addEventListener('online', prepareSaved)
 
 async function attach(kind: BookingAttachmentKind, file: File) {
   attachmentError.value = ''

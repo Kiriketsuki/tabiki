@@ -16,6 +16,10 @@ test.beforeEach(async ({ page }) => fillPhone(page))
 async function plan(page: Page) {
   await page.goto(trip)
   await tap(page, 'Open all days')
+  // The days open in pairs, and a test can ask for the last one.
+  await expect(
+    page.getByRole('button', { name: 'Close all days' }),
+  ).toBeAttached()
   await expect(
     page.getByText('Lunch at the food market', { exact: true }),
   ).toBeVisible()

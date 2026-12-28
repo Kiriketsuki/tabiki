@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mapsLink, phoneKind } from '@/domains/today/maps-link'
+import { mapsLink, phoneKind, walkLink } from '@/domains/today/maps-link'
 
 const TOWER = {
   name: 'Clérigos Tower (north)',
@@ -52,6 +52,22 @@ describe('Open in Maps in section 1 of the design', () => {
     ['the coordinates 0, 0', { lat: 0, lng: 0 }],
   ])('gives no link for %s', (_name, place) => {
     expect(mapsLink(place, 'Rest', 'iphone')).toBeUndefined()
+  })
+})
+
+describe('the way on foot', () => {
+  it('holds only the place', () => {
+    expect(walkLink(TOWER, 'iphone')).toBe(
+      'https://maps.apple.com/?daddr=41.1458,-8.6139&dirflg=w',
+    )
+    expect(walkLink(TOWER, 'android')).toBe(
+      'https://www.google.com/maps/dir/?api=1&destination=41.1458,-8.6139&travelmode=walking',
+    )
+  })
+
+  it('needs the coordinates', () => {
+    expect(walkLink(TEXT_ONLY, 'iphone')).toBeUndefined()
+    expect(walkLink({ lat: 0, lng: 0 }, 'android')).toBeUndefined()
   })
 })
 

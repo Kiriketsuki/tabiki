@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { appCopy } from '@/app/app-copy'
+import { finishAppCopy } from '@/app/app-update'
 import { isStorageFull } from '@/shared/db/storage-full'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
@@ -145,6 +146,8 @@ watch(
 async function open() {
   confirming.value = false
   isOpen.value = true
+  // This window promises flight mode, and that needs the copy of the app itself.
+  finishAppCopy()
   if (!map.value || controller) return
   const current = state.value
   ++check

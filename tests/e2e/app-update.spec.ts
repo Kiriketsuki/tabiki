@@ -1,70 +1,65 @@
-import { createServer } from 'node:http'
-import { readFileSync, readdirSync } from 'node:fs'
-import { extname, join, resolve, sep } from 'node:path'
-import { once } from 'node:events'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { build } from 'vite'
 import { sampleDevice } from '@test/helpers/backup-device'
 import { openStoredDatabase } from '@test/helpers/real-database'
+import {
+  keptViewer,
+  restoreTicket,
+  restoreTicketHere,
+} from '@test/helpers/restore-ticket'
+import { filesOf, SiteServer, type SiteFiles } from '@test/helpers/site-server'
 
 const version = '27 December 2026, abc1234'
 const notice = 'A new version of Tabiki is ready.'
-const types: Record<string, string> = {
-  '.js': 'text/javascript',
-  '.mjs': 'text/javascript',
-  '.wasm': 'application/wasm',
-  '.css': 'text/css',
-  '.html': 'text/html',
-  '.webmanifest': 'application/manifest+json',
-}
-
-function files(root: string) {
-  const listing = new Map<string, string>()
-  for (const file of readdirSync(root, {
-    recursive: true,
-    withFileTypes: true,
-  })) {
-    if (!file.isFile()) continue
-    const path = join(file.parentPath, file.name)
-    listing.set(path.slice(root.length).split(sep).join('/'), path)
-  }
-  return listing
-}
-
 // The first site is the normal production build. Publish a second real build on
 // the same origin, with a new migration that proves it found the existing trips.
-let first: ReturnType<typeof files>
-let second: ReturnType<typeof files>
-let site: ReturnType<typeof files>
+let first: SiteFiles
+let second: SiteFiles
+let server: SiteServer
+/** The version before the late PDF viewer. Its offline copy holds the viewer. */
+let live: SiteFiles
+/** The second build with another viewer, as after an update of PDF.js. */
+let newViewer: SiteFiles
 let origin: string
-const server = createServer((request, response) => {
-  const url = new URL(request.url!, 'http://127.0.0.1')
-  const file =
-    site.get(url.pathname) ??
-    (request.headers.accept?.includes('text/html')
-      ? site.get('/index.html')
-      : undefined)
-  if (!file) {
-    response.writeHead(404).end()
-    return
-  }
-  const body = readFileSync(file)
-  response.writeHead(200, {
-    'Content-Length': body.length,
-    'Content-Type': types[extname(file)] ?? 'application/octet-stream',
-    'Cache-Control': 'no-store',
-  })
-  response.end(body)
-})
+const VIEWER = /^\/assets\/pdf\.(?:worker\.)?min-[\w-]+\.mjs$/
+
+function withOldWorker(from: SiteFiles, folder: string): SiteFiles {
+  const viewer = [...from.keys()].filter((path) => VIEWER.test(path))
+  const entries = viewer.map(
+    (path) => `{url:"${path.slice(1)}",revision:null},`,
+  )
+  const worker = readFileSync(from.get('/sw.js')!, 'utf8')
+  const old = worker
+    .replace('importScripts("pdf-viewer-worker.js"),', '')
+    .replace('precacheAndRoute([', `precacheAndRoute([${entries.join('')}`)
+  if (viewer.length !== 2 || old.length <= worker.length)
+    throw new Error('The worker of the live version is not right.')
+  const path = join(folder, 'old-sw.js')
+  writeFileSync(path, old)
+  return new Map([...from, ['/sw.js', path]])
+}
 
 test.describe.configure({ mode: 'serial', timeout: 120_000 })
 test.use({ hasTouch: true, viewport: { width: 390, height: 664 } })
 
-test.beforeAll(async ({}, info) => {
-  const outDir = join(info.project.outputDir, 'update-' + info.workerIndex)
+/** Builds the next version of the app, with a migration of its own. */
+async function buildNext(outDir: string, viewer?: string): Promise<void> {
   await build({
     logLevel: 'error',
-    build: { outDir },
+    build: {
+      outDir,
+      // A new version of PDF.js gives its files new names.
+      rollupOptions: {
+        output: {
+          assetFileNames: ({ names }) =>
+            viewer && /^pdf\..*min\.mjs$/.test(names[0] ?? '')
+              ? `assets/[name]-${viewer}[extname]`
+              : 'assets/[name]-[hash][extname]',
+        },
+      },
+    },
     define: { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(version) },
     plugins: [
       {
@@ -85,22 +80,30 @@ test.beforeAll(async ({}, info) => {
       },
     ],
   })
-  first = files(resolve('dist'))
-  second = files(outDir)
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  const address = server.address()
-  if (!address || typeof address === 'string') throw new Error('No test server')
-  origin = 'http://127.0.0.1:' + address.port
+}
+
+test.beforeAll(async ({}, info) => {
+  // It builds the app two times, and other tests run beside it.
+  test.setTimeout(300_000)
+  const folder = (name: string) =>
+    join(info.project.outputDir, `update-${name}-${info.workerIndex}`)
+  const outDir = folder('second')
+  await buildNext(outDir)
+  await buildNext(folder('viewer'), 'NewViewer')
+  first = filesOf(resolve('dist'))
+  second = filesOf(outDir)
+  live = withOldWorker(first, outDir)
+  newViewer = filesOf(folder('viewer'))
+  server = new SiteServer(first)
+  await server.open()
+  origin = server.origin
 })
 
-test.afterAll(() => {
-  server.close()
-  server.closeAllConnections()
-})
+test.afterAll(() => server.close())
 
-test.beforeEach(async ({ page }) => {
-  site = first
+test.beforeEach(async ({ page }, { title }) => {
+  server.isMissing = () => false
+  server.site = title.includes('from the live version') ? live : first
   await page.goto(origin + '/settings')
   await expect(page.getByText('Version local build')).toBeVisible({
     timeout: 45_000,
@@ -126,7 +129,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 async function publish(page: Page) {
-  site = second
+  server.site = second
   await page.bringToFront()
   await page.evaluate(() =>
     document.dispatchEvent(new Event('visibilitychange')),
@@ -146,7 +149,7 @@ async function restoreTrips(page: Page) {
 
 test('an offline return keeps the installed app', async ({ page, context }) => {
   await context.setOffline(true)
-  site = second
+  server.site = second
   await page.evaluate(() =>
     document.dispatchEvent(new Event('visibilitychange')),
   )
@@ -205,4 +208,113 @@ test('only the window that taps Update reloads', async ({ page, context }) => {
   await expect(name).toHaveValue('')
   await page.getByRole('link', { name: 'Settings' }).tap()
   await expect(page.getByText('Version ' + version)).toBeVisible()
+})
+
+const TICKET = '/trips/portugal-sample/bookings/sample-flight-out'
+
+async function openTicketOffline(page: Page) {
+  await page.goto(origin + TICKET)
+  await page.getByRole('button', { name: 'Open ticket.pdf' }).tap()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText('1 of 2')).toBeVisible({ timeout: 20_000 })
+  await expect(dialog.getByRole('alert')).toHaveCount(0)
+}
+
+/** The new version takes over when the app starts again. */
+async function startNewVersion(page: Page) {
+  // A start waits only three seconds for the new version. A busy computer can need
+  // more, and then the next start gets it.
+  await expect(async () => {
+    await page.goto(origin + '/settings')
+    await expect(page.getByText('Version ' + version)).toBeVisible({
+      timeout: 8_000,
+    })
+  }).toPass({ timeout: 60_000 })
+}
+
+test.describe('the PDF viewer', () => {
+  test('stays through the update from the live version', async ({
+    page,
+    context,
+  }) => {
+    await restoreTicket(page, 'ticket.pdf', 'EXAMPLE1', origin)
+    // The live version keeps the viewer only in its offline copy.
+    await page.evaluate(() => caches.delete('tabiki-pdf-viewer'))
+    // The old copy already holds the viewer, so the update needs no server for it.
+    server.isMissing = (path) => VIEWER.test(path)
+    await publish(page)
+    await startNewVersion(page)
+    await context.setOffline(true)
+    await openTicketOffline(page)
+  })
+
+  test('is there for a ticket that comes while the update from the live version waits', async ({
+    page,
+    context,
+  }) => {
+    await publish(page)
+    // The live version does not keep the viewer apart, and it never asks for it.
+    server.isMissing = (path) => VIEWER.test(path)
+    const before = await keptViewer(page)
+    await restoreTicketHere(page, 'ticket.pdf')
+    expect(before).toHaveLength(2)
+    await context.setOffline(true)
+    // The new version also starts without a signal, when no page is open any more.
+    let later = await context.newPage()
+    await page.close()
+    await expect(async () => {
+      // The browser changes the version a moment after the last page closed.
+      await later.close()
+      later = await context.newPage()
+      await later.goto(origin + '/settings')
+      await expect(later.getByText('Version ' + version)).toBeVisible({
+        timeout: 5_000,
+      })
+    }).toPass({ timeout: 60_000 })
+    await openTicketOffline(later)
+  })
+
+  test('leaves a phone without a file in the update from the live version', async ({
+    page,
+  }) => {
+    await publish(page)
+    await startNewVersion(page)
+    await expect.poll(() => keptViewer(page)).toEqual([])
+  })
+
+  test('keeps the old version until a new viewer is complete', async ({
+    page,
+    context,
+  }) => {
+    await restoreTicket(page, 'ticket.pdf', 'EXAMPLE1', origin)
+    const check = () =>
+      page.evaluate(async () => {
+        const worker = await navigator.serviceWorker.getRegistration()
+        await worker?.update().catch(() => undefined)
+        const { installing } = worker ?? {}
+        if (installing) {
+          await new Promise<void>((done) => {
+            installing.addEventListener('statechange', () => done())
+          })
+        }
+        return worker?.waiting ? 'waits' : 'nothing new'
+      })
+    server.site = newViewer
+    server.isMissing = (path) => path.includes('worker.min-NewViewer')
+    expect(await check()).toBe('nothing new')
+    await context.setOffline(true)
+    await page.goto(origin + '/settings')
+    await expect(page.getByText('Version local build')).toBeVisible()
+    await openTicketOffline(page)
+
+    await context.setOffline(false)
+    server.isMissing = () => false
+    await expect.poll(check, { timeout: 30_000 }).toBe('waits')
+    await startNewVersion(page)
+    await context.setOffline(true)
+    await openTicketOffline(page)
+    await expect
+      .poll(async () => (await keptViewer(page)).join())
+      .toMatch(/^[^,]*NewViewer[^,]*,[^,]*NewViewer[^,]*$/)
+  })
 })

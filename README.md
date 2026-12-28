@@ -1,5 +1,61 @@
 # Tabiki
 
+Tabiki is a trip planner for one person and the people who travel with them. One
+person makes the plan. On each day of the trip, the phone of each person shows the
+next stop with its time and its place, also without a signal.
+
+**Open it at [tabiki.tetsuhiro.dev](https://tabiki.tetsuhiro.dev).** It runs in the
+browser of a phone or a computer. You need no account, and a phone can put it on the
+home screen.
+
+| Today                                                                                                                                               | The plan of a day                                                                                                      | The same day at night                                                                                                          |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| <img src="docs/pictures/today.webp" width="260" alt="The Today screen with the next stop at 09:30, a button that opens a map app, and a small map"> | <img src="docs/pictures/plan.webp" width="260" alt="The six stops of a day in Lisbon beside a map with their numbers"> | <img src="docs/pictures/plan-by-night.webp" width="260" alt="The same plan in dark colours, with the dinner as the next stop"> |
+
+The pictures show a made-up trip.
+
+## What you can do with it
+
+- **Plan each day.** Add stops with a time, a place and a price. The list and the map
+  show the same numbers.
+- **Keep your bookings together.** Flights, hotels, activities, restaurants and other
+  bookings hold their codes and their tickets, as a PDF or a picture.
+- **See today first.** On a travel day Tabiki opens on the next stop. If the day
+  changes, you skip a stop, move it or add a new one.
+- **Travel without a signal.** The plan, the bookings and the tickets are on the
+  phone. You can save the map of a trip too.
+- **Watch the money.** Give each kind of cost a limit, and see all prices in your own
+  currency.
+- **Send the trip to your group.** The others open one link and see the newest plan.
+  They need no account. During the beta, only a planner with an account from the owner
+  of the site can make such a link.
+- **Take your trips with you.** A trip is a set of text files that you can read, also
+  in [Obsidian](https://obsidian.md). One tap saves a copy of everything.
+
+## What stays on your phone
+
+Your trips, bookings, tickets and prices are in the browser of your phone. Tabiki has
+no server that stores your trips, and it has no advertisement and no tracking.
+
+- **The link for your group is the one exception.** The phone locks a copy of the trip
+  before it sends it. The key is only in the link, so the server cannot read the copy.
+- **The map, the search for places and the exchange rates** come from other servers.
+  They see which area you look at or what you search for, but not your trip.
+- **A browser can delete its data** when the phone is full. Go to **Settings** and tap
+  **Back up everything** now and then. Keep the file private.
+
+## Where the project stands
+
+The alpha is in use, and the beta for a travel group is near. After it come apps for
+iPhone and Android from the same code. The [roadmap](docs/roadmap.md) holds the plan,
+without dates.
+
+The name joins _tabi_ (journey) and _ki_ (record).
+
+---
+
+## For developers
+
 ![Lint](https://github.com/Kiriketsuki/tabiki/actions/workflows/ci-lint.yml/badge.svg?branch=main)
 ![Type Check](https://github.com/Kiriketsuki/tabiki/actions/workflows/ci-type-check.yml/badge.svg?branch=main)
 ![Unit Tests](https://github.com/Kiriketsuki/tabiki/actions/workflows/ci-unit.yml/badge.svg?branch=main)
@@ -7,95 +63,74 @@
 ![E2E Tests](https://github.com/Kiriketsuki/tabiki/actions/workflows/ci-e2e.yml/badge.svg?branch=main)
 ![Release](https://img.shields.io/github/v/release/Kiriketsuki/tabiki)
 
-An offline-first trip planner for one person and their travel group. A trip is a
-set of `.trkip` files: Obsidian-compatible Markdown with YAML frontmatter. Trip
-data stays in the browser and needs no cloud account. The name joins _tabi_
-(journey) and _ki_ (record).
+### Architecture
 
-> **Project stage:** before the alpha. Do not keep your only copy of a trip here
-> yet, because a page reload during a save can damage the trip database. The
-> [roadmap](docs/roadmap.md) lists what comes next.
+#### Tech Stack
 
----
+| Layer           | Technology                                                                          |
+| --------------- | ----------------------------------------------------------------------------------- |
+| UI              | Vue 3 + TypeScript                                                                  |
+| Build and PWA   | Vite + `vite-plugin-pwa`                                                            |
+| State           | Pinia                                                                               |
+| Styling         | Tailwind CSS + Headless UI, with the paper parts of [the look](docs/look/DESIGN.md) |
+| Map             | MapLibre GL JS + OpenFreeMap, or a PMTiles file                                     |
+| Database        | `wa-sqlite` in the browser, SQLite of the phone in the apps                         |
+| Phone apps      | Capacitor                                                                           |
+| Links to a trip | Firestore + Firebase sign-in, with the Web Crypto of the browser                    |
+| Testing         | Vitest + Playwright + Cucumber.js                                                   |
 
-## Implemented Features
-
-| Domain              | What it does                                                                                                          |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| **Trips**           | World-map canvas, trip pins, Field Journal filters, persisted card position, and travel-year waveform                 |
-| **Itinerary**       | Map-first Plan sheet, inclusive day scaffolding, day/item CRUD, Hour/Day/Trip views, and guided first-drop assignment |
-| **Interactive Map** | MapLibre map, user and POI pins, route overlays, map tools, PMTiles support, and optional street-level imagery        |
-| **Bookings**        | Flight, hotel, activity, restaurant, and generic booking management with item links and attachments                   |
-| **Budget & Money**  | Multi-currency plans, category allocation, exchange-rate caching, and booking cost rollups                            |
-| **Import / Export** | `.trkip` folder and bundle import/export, validation, merge handling, and AI skill-package export                     |
-
-## Planned Features
-
-The [roadmap](docs/roadmap.md) holds the plan from the alpha to version 1.
-
----
-
-## Architecture
-
-### Tech Stack
-
-| Layer         | Technology                        |
-| ------------- | --------------------------------- |
-| UI            | Vue 3 + TypeScript                |
-| Build and PWA | Vite + `vite-plugin-pwa`          |
-| State         | Pinia                             |
-| Styling       | Tailwind CSS + Headless UI        |
-| Map           | MapLibre GL JS + optional PMTiles |
-| Database      | `wa-sqlite` in the browser        |
-| Testing       | Vitest + Playwright + Cucumber.js |
-
-### Domain Structure
+#### Domain Structure
 
 ```text
 src/
-  app/             — router, root shell, and settings
+  app/             — router, root shell, updates and settings
   domains/
-    trip/          — trip CRUD and world-canvas UI
-    itinerary/     — day/item planning and guided flow
-    booking/       — booking management and attachments
-    budget/        — plans, currencies, and cost rollups
-    map/           — MapLibre, pins, POI search, and map tools
-    route/         — route computation and overlays
-    trip-data/     — import, export, merge, and skill packages
+    trip/          — the trips and their map of the world
+    itinerary/     — days, stops and the page of a trip
+    today/         — the Today screen, quick changes and time zones
+    booking/       — bookings and their tickets
+    budget/        — plans, currencies and sums
+    map/           — MapLibre, saved maps, places and map tools
+    route/         — ways between the stops
+    sharing/       — locked links for the group
+    trip-data/     — import, export, merge and backup
   lib/
-    trkip-format/  — .trkip parser, serializer, and validation
+    trkip-format/  — .trkip parser, serializer and validation
   shared/
-    db/            — SQLite adapter, repositories, and migrations
-    stores/        — persisted preferences
+    db/            — SQLite adapters, repositories and migrations
+    ui/            — the parts of the paper look
+android/, ios/     — the shells of the phone apps
 ```
 
-Repository and service classes wrap data access. The app initializes the browser
-database at startup and injects it into the domain stores and views.
+Repository and service classes wrap data access. The app opens the database at the
+start and gives it to the stores and the views of each domain.
 
-### Database Migrations
+A trip is a set of `.trkip` files: Markdown with YAML in front. The
+[format reference](docs/trkip-format.md) describes them.
 
-Migrations live in `src/shared/db/migrations/` and run in sequence at startup.
-The current schema version is **006**, which makes `(trip_id, day_number)` unique
-for scaffolded itinerary days.
+#### Database Migrations
+
+Migrations live in `src/shared/db/migrations/` and run in sequence at the start. The
+current schema version is **12**. The list in `index.ts` there is the source.
 
 ---
 
-## Getting Started
+### Getting Started
 
-### Prerequisites
+#### Prerequisites
 
 - Node.js 22 or 24
 - npm 10+
 
-### Install and Run
+#### Install and Run
 
 ```bash
 npm ci
 npm run dev
 ```
 
-The default map uses OpenFreeMap. Create `.env.local` only when you need optional map
-services:
+The default map uses OpenFreeMap. Create `.env.local` only when you need an optional
+service:
 
 ```dotenv
 # MapLibre style JSON URL or PMTiles archive URL
@@ -116,12 +151,16 @@ VITE_WALK_SERVER=
 # Optional Overpass server for the place search, and an address for questions
 VITE_PLACE_SERVER=
 VITE_CONTACT=
+
+# Firebase project for the links to a trip. Without both, the app shows no link
+VITE_FIREBASE_PROJECT_ID=
+VITE_FIREBASE_API_KEY=
 ```
 
 Vite bundles all `VITE_*` values into client code. Do not use credentials that
 must remain secret.
 
-### Scripts
+#### Scripts
 
 | Command                    | Description                                                 |
 | -------------------------- | ----------------------------------------------------------- |
@@ -136,6 +175,7 @@ must remain secret.
 | `npm test`                 | Run the Vitest suite                                        |
 | `npm run test:e2e`         | Build, serve, and run Playwright against production preview |
 | `npm run test:e2e:firefox` | The same for the main walk in Firefox                       |
+| `npm run test:share`       | Test the links to a trip against the Firebase emulators     |
 | `npm run test:bdd`         | Build, serve, and run active Cucumber scenarios             |
 | `npm run test:all`         | Run lint, formatting, unit, E2E, and BDD gates              |
 
@@ -146,7 +186,7 @@ the default `not @legacy` expression.
 
 ---
 
-## Versioning
+### Versioning
 
 The release version is the latest Git tag, `vMajor.Minor.Patch`. No file holds
 the version. `v0.8` is the alpha, `v0.9` is the beta and `v1.0` is version 1.
@@ -157,17 +197,18 @@ the GitHub release. The `package.json` version is not the release version.
 
 ---
 
-## Documentation
+### Documentation
 
-```text
-docs/roadmap.md          — the plan to version 1
-docs/specs/
-  project/               — project-wide design
-  epic-N-<slug>/         — epic and feature design records
-  CONVENTIONS.md         — spec naming rules
-docs/trkip-format.md     — .trkip format reference
-docs/trkip-format-cheatsheet.md
-```
+| Document                                                                          | What it holds                               |
+| --------------------------------------------------------------------------------- | ------------------------------------------- |
+| [Roadmap](docs/roadmap.md)                                                        | The plan to version 1                       |
+| [Hosting](docs/hosting.md)                                                        | The live site, its servers and the links    |
+| [Android app](docs/android-app.md), [iPhone app](docs/iphone-app.md)              | The phone apps and their checks             |
+| [Phone check](docs/phone-check.md)                                                | The walk through the app on a virtual phone |
+| [The look](docs/look/DESIGN.md)                                                   | Colours, type and parts of the paper look   |
+| [Plain words](docs/plain-words.md)                                                | The words that the app uses                 |
+| [Trip files](docs/trkip-format.md), [short form](docs/trkip-format-cheatsheet.md) | The `.trkip` format                         |
+| [Specs](docs/specs/CONVENTIONS.md)                                                | The design records and their naming rules   |
 
 ---
 
