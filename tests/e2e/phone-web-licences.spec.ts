@@ -13,6 +13,7 @@ test('the phone notices cover the packages that made the pages', () => {
     packages: Record<string, { version: string }>
   }
   const names = parts.map(({ name, version }) => `${name}@${version}`)
+  console.log(`The phone pages use ${names.length} packages.`, names.sort())
   expect(new Set(names).size).toBe(parts.length)
   for (const { text } of parts)
     expect(texts[text].trim().length).toBeGreaterThan(100)
@@ -32,17 +33,19 @@ test('the phone notices cover the packages that made the pages', () => {
   }
 
   const packages = parts.map(({ name }) => name)
-  for (const name of [
-    'vue',
-    'maplibre-gl',
-    'pdfjs-dist',
-    'wa-sqlite',
-    'tailwindcss',
-    '@fontsource/jetbrains-mono',
-    '@fontsource/source-sans-3',
-  ]) {
-    expect(packages).toContain(name)
-  }
+  // Vite can omit the entry file of Vue. The runtime still makes the pages.
+  expect(packages).toEqual(
+    expect.arrayContaining([
+      '@vue/runtime-core',
+      '@vue/runtime-dom',
+      'maplibre-gl',
+      'pdfjs-dist',
+      'wa-sqlite',
+      'tailwindcss',
+      '@fontsource/jetbrains-mono',
+      '@fontsource/source-sans-3',
+    ]),
+  )
   expect(packages).not.toContain('vitest')
   expect(packages).not.toContain('@capacitor/cli')
   const viewer = parts.find((part) => part.name === 'pdfjs-dist')!
