@@ -35,6 +35,22 @@ function zoneOf(
 }
 
 describe('the zone of a stop', () => {
+  it.each([
+    ['Lisbon', 'Europe/Lisbon'],
+    [[7, 'Lisbon', { name: 'Porto' }], 'Europe/Lisbon'],
+    [7, 'Asia/Singapore'],
+  ] as const)('reads the names in %j', (cities, expected) => {
+    const zone = zoneOf('a', {
+      days: [day({ cities } as unknown as ZoneDay)],
+      items: [stop('a')],
+      destinations: [
+        { name: 'Singapore', ...SINGAPORE },
+        { name: 'Lisbon', ...LISBON },
+      ],
+    })
+    expect(zone).toBe(expected)
+  })
+
   it('1. time_zone on the destination that matches the city of the day', () => {
     const zone = zoneOf('a', {
       items: [stop('a', at(LISBON))],

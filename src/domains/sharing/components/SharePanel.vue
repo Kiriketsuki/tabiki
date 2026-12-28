@@ -202,7 +202,7 @@ onMounted(load)
 
     <section v-if="canChange && askToReplace && !isOver" role="alert">
       <h2>Another phone published a newer version</h2>
-      <p>The group sees that version now. You can replace it with this trip.</p>
+      <p>If you replace it, everyone with this link will see this trip.</p>
       <div class="share-panel__actions">
         <PaperButton :disabled="busy" @click="dropWaiting">
           Keep the newer version

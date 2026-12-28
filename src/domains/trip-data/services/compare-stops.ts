@@ -1,6 +1,7 @@
 import type { Item } from '@/lib/trkip-format'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { DayConflict } from '@/domains/trip-data/types/import-types'
+import { cityNames } from '@/domains/trip/city-names'
 import { pointOf } from '@/shared/point'
 
 /** One line of the comparison. A line with both sides is one stop. */
@@ -194,7 +195,7 @@ export const equalIds = (
 export type DayField = 'title' | 'cities' | 'body'
 
 const citiesOf = (day: { cities?: readonly string[] }): string =>
-  JSON.stringify([...(day.cities ?? [])].sort())
+  JSON.stringify(cityNames(day.cities).sort())
 
 /** The number of a day follows from its date, so it is no difference. */
 export function changedDayFields({

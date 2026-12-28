@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { storageAdvice } from '@/shared/db/storage-full'
+import { plainReason } from '@/domains/trip-data/services/plain-error'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperBar, PaperButton, PaperPage } from '@/shared/ui/paper'
 import { computed, inject, nextTick, provide, ref } from 'vue'
@@ -10,7 +10,6 @@ import type { DestinationChanges } from '@/domains/trip/destination-drafts'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
 import { askToKeepTrips } from '@/shared/db/persistent-storage'
-import { logger } from '@/shared/logger'
 import { useActiveTrip } from '@/domains/today/composables/use-active-trip'
 import PageNotice from '@/app/components/PageNotice.vue'
 import { useAddStopStore } from '@/domains/today/stores/add-stop-store'
@@ -139,9 +138,10 @@ async function onModalSubmit(payload: {
           : undefined,
     })
   } catch (error) {
-    createError.value =
-      storageAdvice(error) ?? 'Tabiki could not create the trip. Try again.'
-    logger.error('[trip-create] create failed', error)
+    createError.value = plainReason(
+      error,
+      'Tabiki could not create the trip. Try again.',
+    )
   }
 }
 </script>
