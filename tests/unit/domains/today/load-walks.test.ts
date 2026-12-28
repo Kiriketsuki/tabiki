@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { savedWalks, saveWalks } from '@/domains/route/services/saved-walks'
 import { loadWalks, waysOf } from '@/domains/today/load-walks'
 import { forgetTripMap } from '@/domains/map/services/saved-map'
+import { stubLocalStorage } from '@test/helpers/fake-local-storage'
 import { changeItem, sampleTrip } from '@test/helpers/sample-trip'
 
 const ZONE = 'Europe/Lisbon'
@@ -26,7 +27,7 @@ const load = (fetchImpl: typeof fetch, more = {}) =>
   })
 
 describe('loadWalks', () => {
-  beforeEach(() => localStorage.clear())
+  beforeEach(stubLocalStorage)
 
   it('sends nothing in a build without the address of a server', async () => {
     const fetchImpl = server()
