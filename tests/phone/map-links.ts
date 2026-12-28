@@ -161,6 +161,13 @@ async function android(): Promise<void> {
   }
   const position = ['emu', 'geo', 'fix', '-8.6119', '41.1500']
   execFileSync('adb', position, { timeout: 30_000 })
+  if (maps === 'with') {
+    // The first start of Maps asks for a sign-in and can lose the link.
+    adb(`monkey -p ${MAPS} -c android.intent.category.LAUNCHER 1`)
+    await tapOn(/^Skip$/i, 30_000)
+    await look('0-maps-is-ready', 8000)
+    adb(`am force-stop ${MAPS}`)
+  }
   await serveLink(GOOGLE)
   await site.open()
   for (const [name, browser] of Object.entries(BROWSERS)) {
@@ -175,11 +182,10 @@ async function android(): Promise<void> {
       }
       await look(`${name}-link-1-after-the-tap`, 9000)
       for (let turn = 2; turn < 5; turn++) {
-        if (!(await tapOn(question, 1500))) break
+        // The window of Google also has "Continue", and that opens its store.
+        const isWeb = await tapOn(/^Keep using web$/i, 1500)
+        if (!isWeb && !(await tapOn(question, 1500))) break
         await look(`${name}-link-${turn}-after-the-answer`, 9000)
-      }
-      if (await tapOn(/^Keep using web$/i, 3000)) {
-        await look(`${name}-link-6-in-the-browser`, 8000)
       }
       // Google Maps asks for a sign-in first, and the way comes after that.
       if (inFront().includes(MAPS) && (await tapOn(/^Skip$/i, 5000))) {
@@ -217,8 +223,8 @@ async function android(): Promise<void> {
           }
         })
         const screen = adb('uiautomator dump /dev/tty')
-        const top = /WebView"[^>]*bounds="\[\d+,(\d+)\]/.exec(screen)?.[1]
-        if (!top) throw new Error('No page on the screen.')
+        const top = /Web ?View"[^>]*bounds="\[\d+,(\d+)\]/.exec(screen)?.[1]
+        if (!top) throw new Error(`No page on the screen: ${screen}`)
         note(`- a tap by position: ${JSON.stringify(spot)}, top ${top}`)
         adb(`input tap ${spot.x} ${spot.y + Number(top)}`)
         await wait(1500)
