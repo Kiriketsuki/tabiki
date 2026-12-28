@@ -83,6 +83,7 @@ test('keeps the saved booking and the draft after a real full disk error', async
   await page.getByRole('button', { name: 'Edit', exact: true }).tap()
   const name = page.getByLabel('Name', { exact: true })
   await name.fill('Evening flight to Lisbon')
+  await page.getByRole('button', { name: 'Choose stops' }).tap()
   const link = page.getByRole('checkbox', { name: /^Add/ }).last()
   if (!(await link.isChecked())) await link.tap()
   const links =

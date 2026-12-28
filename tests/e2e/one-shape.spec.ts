@@ -1,7 +1,13 @@
 /** Issue 476: the same thing has the same shape in each window and on each page. */
 import { expect, test, type Page } from '@playwright/test'
 import { instantAt } from '@/shared/clock'
-import { fillPhone, phone, trip } from '@test/helpers/filled-trip'
+import {
+  booking,
+  fillPhone,
+  flight,
+  phone,
+  trip,
+} from '@test/helpers/filled-trip'
 
 const LISBON = 'Europe/Lisbon'
 const SIDE = 16
@@ -139,4 +145,28 @@ test('only a filled button has bold words', async ({ page }) => {
       )
     expect(wrong, path).toEqual([])
   }
+})
+
+test('the form of a booking shows its own stops and keeps Save in sight', async ({
+  page,
+}) => {
+  await page.goto(booking(flight))
+  await tap(page, 'Edit')
+  const save = page.getByRole('button', { name: 'Save booking' })
+  await expect(save).toBeInViewport({ ratio: 1 })
+  const stops = page.getByRole('checkbox')
+  await expect(stops).toHaveCount(1)
+  await expect(stops).toHaveAccessibleName('Added Arrive in Lisbon on EX101')
+
+  // A stop that a person takes off by mistake stays there for a second tap.
+  await stops.uncheck()
+  await expect(stops).toHaveAccessibleName('Add Arrive in Lisbon on EX101')
+  await stops.check()
+
+  await tap(page, 'Choose stops')
+  await expect(stops).toHaveCount(40)
+  await stops.nth(1).check()
+  await tap(page, 'Show only the chosen stops')
+  await expect(stops).toHaveCount(2)
+  await expect(save).toBeInViewport({ ratio: 1 })
 })
