@@ -34,11 +34,6 @@ const typeIcon = {
   activity: 'activity',
   generic: 'booking',
 }
-const statusIcon = {
-  pending: 'pending',
-  confirmed: 'check',
-  cancelled: 'close',
-}
 
 const words = computed(() => ticketWords(props.booking))
 
@@ -75,8 +70,8 @@ async function copy(code: string): Promise<void> {
             .join(' · ')
         }}
       </small>
-      <PaperTag stamp>
-        <FieldIcon :name="statusIcon[booking.status]" />
+      <!-- A stamp has room for one word only. -->
+      <PaperTag :stamp="booking.status === 'confirmed'">
         {{ bookingStatusText(booking.status) }}
       </PaperTag>
       <p v-if="words.main" class="booking-main">{{ words.main }}</p>
