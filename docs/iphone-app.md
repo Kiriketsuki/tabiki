@@ -2,7 +2,7 @@
 
 The iPhone app shows the same pages as the web app, in the same way as the [Android app](android-app.md). Its shell is in the folder `ios`.
 
-**Today it is a test app for a virtual iPhone.** It cannot go on a real iPhone, because that needs an account at Apple. The owner decides about it in #12.
+**The checks use a virtual iPhone.** The store build targets iPhones from iOS 16.4. An install on a real iPhone needs a signature.
 
 ## Start the check
 
@@ -55,3 +55,52 @@ WebKit keeps the map, the sign-in and the settings in its own folders. It puts t
 An iPhone does not tell an app that its copy came back. So `PhoneBackupPlugin.swift` leaves a mark on each phone, and the copy leaves the mark out. Trips without a mark came from a copy, and then the list of trips names each missing ticket.
 
 A virtual iPhone makes no copy at Apple. The test `tests/app/iphone-backup.ts` looks which files may go there. It also opens the app with trips and without the mark. Then it takes the notes off the folders of WebKit, as WebKit does it after a day, and starts the app again.
+
+## Before the first iPhone release
+
+1. The privacy page changes first, see [issue 13](https://github.com/Kiriketsuki/tabiki/issues/13). The owner must approve the words about the iCloud copy.
+2. Check the answers below against the build and the services it uses. Answer the questions in App Store Connect.
+3. Check the rules for encryption in each country of sale. The owner must decide which answer applies.
+
+### What the privacy file says
+
+Xcode copies `ios/App/App/PrivacyInfo.xcprivacy` into the app. [Apple counts data a service can read and keeps beyond the request](https://developer.apple.com/app-store/app-privacy-details/).
+The file names four kinds of data for the planner account. Each serves a function of the app. None serves ads or tracking.
+
+- **Email address.** `signIn` in `src/domains/sharing/services/firebase-share-store.ts` sends the address to Firebase Authentication.
+- **User ID.** `signIn` reads the account number. `writeShare` in the same file saves it as the owner of a shared trip.
+- **Product interaction.** `put` and `writeShare` save the version and whether the planner still shares the trip.
+- **Other data.** `signIn` sends the password. [Firebase](https://firebase.google.com/support/privacy) also keeps network addresses to prevent abuse.
+
+The code in `firebase-share-store.ts` uses HTTPS requests. It adds no service for ads or measurements.
+`share-lock.ts` locks the trip before `put` sends it. The server keeps the locked bytes. It gets no key and cannot read the trip.
+The iPhone can include the trips in its own backup. The app maker cannot read that copy either.
+
+Some requests work without a planner account. The map asks for areas in `use-map-core.ts` and `tile-download.ts`.
+The search in `OverpassClient.ts` sends the area and the kind of place. The request in `CurrencyService.ts` asks for the same rates for everyone.
+The map area may be far from the phone. These calls never ask the phone for its location.
+Before submission, check what each server keeps, including search terms and network addresses. Check the actual server in `VITE_PLACE_SERVER`.
+
+The app calls none of the [APIs that need a reason](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api).
+`TripFilesPlugin.swift` and `IncomingFilesPlugin.swift` read file sizes. They use neither a file date nor a call to `stat`.
+`PageKeeper.swift` reads the clock with `Date()`. It never asks how long the phone has run.
+Capacitor has its own privacy file in `node_modules/@capacitor/ios/Sources/Capacitor`.
+Review the report from Xcode before you submit the app.
+
+### What Tabiki locks
+
+`src/domains/sharing/services/share-lock.ts` uses Web Crypto in the system web view. It uses HKDF with SHA-256 and AES-GCM with a 256-bit key.
+The group needs the complete link to open its copy. The transport also uses HTTPS.
+`src/domains/trip-data/adapters/backup-archive.ts` checks the files with SHA-256. That check does not lock the backup ZIP.
+
+[Apple asks about encryption](https://developer.apple.com/help/app-store-connect/manage-app-information/overview-of-export-compliance/) even when the operating system supplies it.
+The build leaves [`ITSAppUsesNonExemptEncryption`](https://developer.apple.com/documentation/bundleresources/information-property-list/itsappusesnonexemptencryption) out of `Info.plist`.
+The value `NO` means no encryption or only exempt uses. The value `YES` means the app uses non-exempt encryption.
+The owner must decide with [the questions from Apple](https://developer.apple.com/help/app-store-connect/manage-app-information/determine-and-upload-app-encryption-documentation/).
+Apple may ask for documents and give a code for `ITSEncryptionExportComplianceCode`.
+
+## The unsigned archive
+
+**iPhone archive** builds Tabiki with Xcode 27 for a real iPhone. It keeps `Tabiki.xcarchive.zip`.
+`tests/app/iphone-archive.py` checks the privacy file, name, version, build number and supported phones inside the archive.
+The workflow checks the ARM code and stops if it finds a signature. The archive cannot go on a phone as it stands.
