@@ -130,45 +130,30 @@ async function open(attachment: PersistedBookingAttachment) {
     </div>
 
     <Dialog :open="!!opened" class="relative z-50" @close="close">
-      <div
-        class="fixed inset-0 flex items-center justify-center bg-scrim"
-        :class="{ 'p-4': !opened?.pdf }"
-      >
+      <div class="fixed inset-0">
         <DialogPanel
           v-if="opened"
-          class="w-full bg-card"
-          :class="
-            opened.pdf
-              ? 'flex h-dvh flex-col pt-[env(safe-area-inset-top)] pb-(--safe-bottom)'
-              : 'max-w-2xl rounded-xl p-4'
-          "
+          class="viewer flex h-dvh flex-col pt-[env(safe-area-inset-top)] pb-(--safe-bottom)"
         >
-          <div
-            class="flex items-center justify-between gap-3"
-            :class="{ 'pl-3': opened.pdf }"
-          >
-            <DialogTitle class="truncate font-medium text-ink">{{
+          <div class="viewer__head">
+            <DialogTitle class="viewer__name">{{
               opened.filename
             }}</DialogTitle>
-            <button
+            <PaperButton
               v-if="opened.pdf"
-              type="button"
-              class="ml-auto min-h-11 px-1 text-ink"
               :aria-label="`Download ${opened.filename}`"
               @click="downloadBlob(opened.pdf, opened.filename)"
             >
               Download
-            </button>
-            <button type="button" class="min-h-11 px-3 text-ink" @click="close">
-              Close
-            </button>
+            </PaperButton>
+            <PaperButton @click="close">Close</PaperButton>
           </div>
           <PdfTicket v-if="opened.pdf" :file="opened.pdf" />
           <img
             v-else
             :src="opened.url"
             :alt="opened.filename"
-            class="mx-auto max-h-[70dvh] object-contain"
+            class="viewer__photo"
           />
         </DialogPanel>
       </div>
@@ -215,5 +200,35 @@ async function open(attachment: PersistedBookingAttachment) {
 
 .file-row__fault {
   color: var(--paper-pen);
+}
+
+.viewer {
+  inline-size: 100%;
+  background: var(--paper-bg);
+  color: var(--paper-ink);
+  font: var(--paper-text);
+}
+
+.viewer__head {
+  display: flex;
+  align-items: center;
+  gap: var(--paper-gap);
+  padding: var(--paper-unit) var(--paper-gap);
+}
+
+.viewer__name {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.viewer__photo {
+  flex: 1;
+  min-block-size: 0;
+  inline-size: 100%;
+  object-fit: contain;
 }
 </style>
