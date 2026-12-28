@@ -87,6 +87,8 @@ test('the name OpenFreeMap stays whole at the largest phone size', async ({
   const name = page
     .locator('.map-credits')
     .getByRole('link', { name: 'OpenFreeMap' })
+  // The credit has the whole line until the map brings its scale.
+  await expect(page.locator('.map-scale__bar')).toBeVisible()
   await expect(name).toBeVisible()
   await page.evaluate(async () => {
     document.documentElement.style.fontSize = '312%'
@@ -94,13 +96,12 @@ test('the name OpenFreeMap stays whole at the largest phone size', async ({
   })
   await expect
     .poll(() =>
-      name.evaluate((el) => {
-        const range = document.createRange()
-        range.selectNodeContents(el)
-        return new Set([...range.getClientRects()].map((part) => part.top)).size
+      name.evaluate((link) => {
+        const line = parseFloat(getComputedStyle(link).lineHeight)
+        return link.getBoundingClientRect().height / line
       }),
     )
-    .toBe(1)
+    .toBeCloseTo(1, 1)
 })
 
 test('the credits take two lines beside the scale and the size of the map', async ({

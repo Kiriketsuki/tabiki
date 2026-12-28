@@ -96,3 +96,20 @@ test('the two scans keep a bad colour and a nameless button on each paper',async
     expect(bad.some(f=>f.startsWith('test, '+paper+': button-name ')),bad.join('\n')).toBe(true)
   }
 })
+
+test('the old margin split the first name at the largest text size',async({page})=>{
+  await page.setViewportSize({width:414,height:896})
+  await open(page,'/')
+  const name=page.locator('.map-credits').getByRole('link',{name:'OpenFreeMap'})
+  await expect(page.locator('.map-scale__bar')).toBeVisible()
+  await expect(name).toBeVisible()
+  const lines=()=>name.evaluate(el=>el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))
+  await page.evaluate(async()=>{
+    document.documentElement.style.fontSize='312%'
+    document.documentElement.style.setProperty('--paper-credit','calc(3.75 * var(--paper-hit))')
+    await document.fonts.ready
+  })
+  await expect.poll(lines).toBeGreaterThan(1.5)
+  await page.evaluate(()=>document.documentElement.style.removeProperty('--paper-credit'))
+  await expect.poll(lines).toBeCloseTo(1,1)
+})
