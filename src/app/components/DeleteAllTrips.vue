@@ -27,9 +27,11 @@ const start = useTemplateRef<InstanceType<typeof PaperButton>>('start')
 const { open, ask, keep, lose, signal } = useAsk(
   () => start.value?.$el as HTMLElement | undefined,
 )
-// A page can stay while the part with the delete button goes away.
+// A page can stay while this button goes away. Once files start to go,
+// no backup can begin until the delete ends.
+let erasing = false
 onBeforeUnmount(() => {
-  if (isWiping.value) isWiping.value = false
+  if (isWiping.value && !erasing) isWiping.value = false
 })
 
 const FIRST_QUESTION = 'Delete all trips?'
@@ -66,6 +68,7 @@ async function askForOpenLinks(links: readonly string[] | null) {
 
 async function eraseAll(): Promise<void> {
   if (signal.aborted) return
+  erasing = true
   noteDelete()
   try {
     await deleteDatabases()
@@ -108,6 +111,7 @@ async function wipe(): Promise<void> {
     )
     if (!isDeleted) isWiping.value = false
   } catch (reason) {
+    erasing = false
     console.error('Tabiki could not delete all trips', reason)
     problem.value =
       reason instanceof ActsClosedError
