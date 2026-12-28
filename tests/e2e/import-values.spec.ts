@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { sampleDevice } from '@test/helpers/backup-device'
 import { twoCodes } from '@test/helpers/import-values'
 import {
@@ -55,14 +55,16 @@ test('a second import explains that a saved price keeps its currency', async ({
   await page.screenshot({ path: `pictures/pair-${browserName}.png` })
 })
 
-test('a day without a date still opens with all its stops', async ({
-  page,
-  browserName,
-}) => {
+const resizeNotice =
+  'ResizeObserver loop completed with undelivered notifications.'
+
+async function openStopOnDayEight(page: Page, date: string) {
   const { backup, sql } = await sampleDevice()
-  sql.exec(
-    "UPDATE days SET date='' WHERE trip_id='portugal-sample' AND day_number=1",
-  )
+  sql
+    .prepare(
+      "UPDATE days SET date=? WHERE trip_id='portugal-sample' AND day_number=1",
+    )
+    .run(date)
   const bytes = await backup.create()
   sql.close()
   await page.clock.setFixedTime(new Date('2027-05-11T10:00:00Z'))
@@ -74,20 +76,56 @@ test('a day without a date still opens with all its stops', async ({
   })
   await expect(page.getByRole('status')).toContainText('restored 2 trips')
   const errors: string[] = []
-  page.on('pageerror', (error) => errors.push(error.message))
+  let expanding = false
+  let notices = 0
+  page.on('pageerror', (error) => {
+    if (expanding && error.message === resizeNotice) notices++
+    else errors.push(error.message)
+  })
   await page.goto('/trips/portugal-sample')
+  await expect(page.locator('.day-list [aria-current="date"]')).toContainText(
+    'Day 2',
+  )
+  expanding = true
+  await page
+    .getByRole('button', { name: 'Open all days' })
+    .click({ timeout: 15_000 })
+  await page.getByRole('button', { name: /Metro to the hotel/ }).click()
+  expanding = false
+  const stop = page.getByRole('dialog')
+  await expect(stop).toContainText('Metro to the hotel')
+  await expect(stop).toContainText('Day 8')
+  expect(errors).toEqual([])
+  return notices
+}
+
+test('a day without a date still opens with all its stops', async ({
+  browser,
+  page,
+  browserName,
+}) => {
+  let allowed = 0
+  if (browserName === 'webkit') {
+    // One day beyond the trip puts the same stop on Day 8 with a valid date.
+    // Only count a delayed resize if WebKit reports it on that page too.
+    const dated = await browser.newPage()
+    try {
+      await stubNetwork(dated)
+      allowed = await openStopOnDayEight(dated, '2027-05-17')
+      await dated.screenshot({ path: 'pictures/dated-webkit.png' })
+      expect(allowed).toBeLessThanOrEqual(1)
+    } finally {
+      await dated.close()
+    }
+  }
   try {
-    await expect(page.locator('.day-list [aria-current="date"]')).toContainText(
-      'Day 2',
-    )
-    await page
-      .getByRole('button', { name: 'Open all days' })
-      .click({ timeout: 15_000 })
-    await page.getByRole('button', { name: /Metro to the hotel/ }).click()
-    const stop = page.getByRole('dialog')
-    await expect(stop).toContainText('Metro to the hotel')
-    await expect(stop).toContainText('Day 8')
-    expect(errors).toEqual([])
+    const notices = await openStopOnDayEight(page, '')
+    if (browserName === 'webkit') {
+      console.log(
+        `Resize notices during expansion with a date ${allowed}, without a date ${notices}.`,
+      )
+    }
+    expect(notices).toBeLessThanOrEqual(allowed)
   } finally {
     await page.screenshot({ path: `pictures/undated-${browserName}.png` })
   }
