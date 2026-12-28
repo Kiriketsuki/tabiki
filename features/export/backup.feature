@@ -7,4 +7,4 @@ Feature: Back up every trip
   Scenario: Reject a backup with a wrong date
     Given I have the Portugal sample with a booking attachment and a budget
     When I choose a backup with a wrong trip date
-    Then Tabiki tells me to check the date and keeps my trips
+    Then Tabiki tells me about the wrong date and keeps my trips

@@ -67,7 +67,7 @@ test('a wrong date leaves Settings open for another backup', async ({
   ).toBeVisible()
   await page.screenshot({ path: `pictures/backup-date-${browserName}.png` })
   await expect(section.getByRole('alert')).toHaveText(
-    'Check the trip dates in this backup and try again.',
+    'A trip in this backup has a wrong date. Nothing changed on this device.',
   )
   await restore(page, archive)
   await expect(page.getByRole('status')).toContainText('restored 2 trips')

@@ -10,7 +10,8 @@ import {
 import type { TripBackup } from '@/domains/trip-data/repositories/BackupRepository'
 
 const sample = 'portugal-sample.trkip/records.json'
-const dateMessage = 'Check the trip dates in this backup and try again.'
+const dateMessage =
+  'A trip in this backup has a wrong date. Nothing changed on this device.'
 type Rows = Record<string, Record<string, unknown>[]>
 
 describe('The records of a backup', () => {

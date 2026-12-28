@@ -60,12 +60,14 @@ When(
     await this.target.backup.restore(archive, () => false)
     await expect(
       this.target.backup.restore(await wrongDate(archive), () => true),
-    ).rejects.toThrow('Check the trip dates in this backup and try again.')
+    ).rejects.toThrow(
+      'A trip in this backup has a wrong date. Nothing changed on this device.',
+    )
   },
 )
 
 Then(
-  'Tabiki tells me to check the date and keeps my trips',
+  'Tabiki tells me about the wrong date and keeps my trips',
   async function (this: BackupWorld) {
     expect(await this.target.snapshot()).toEqual(await this.source.snapshot())
   },

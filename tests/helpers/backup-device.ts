@@ -96,12 +96,14 @@ export async function device({ path = ':memory:' }: DeviceOptions = {}) {
       return Promise.resolve()
     },
   })
-  function records() {
+  function records(allTables = false) {
     // Step 9 of the share link design puts the links into the backup. A followed
     // trip never goes there.
     const tables = sql
       .prepare(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB '_*' AND name NOT IN ('plan_snapshots', 'shares', 'followed_trips')",
+        allTables
+          ? "SELECT name FROM sqlite_master WHERE type='table'"
+          : "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB '_*' AND name NOT IN ('plan_snapshots', 'shares', 'followed_trips')",
       )
       .all()
     return Object.fromEntries(
@@ -111,14 +113,14 @@ export async function device({ path = ':memory:' }: DeviceOptions = {}) {
       ]),
     )
   }
-  async function snapshot() {
+  async function snapshot({ allTables = false } = {}) {
     const bytes = await Promise.all(
       [...files].map(async ([path, file]) => [
         path,
         new Uint8Array(await file.arrayBuffer()),
       ]),
     )
-    return { records: records(), files: Object.fromEntries(bytes) }
+    return { records: records(allTables), files: Object.fromEntries(bytes) }
   }
   return { db, sql, files, backup, snapshot, records }
 }
