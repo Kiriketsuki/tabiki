@@ -17,6 +17,7 @@ export const KEPT_NOTES: ReadonlySet<string> = new Set([
   'tabiki:told-works-without-signal',
   'tabiki:keep-trips-refused',
   'tabiki:home-screen-hint-hidden',
+  'tabiki:lost-trips-hint-hidden',
   'tabiki:planner-session',
   'tabiki.lastBackup',
   'tabiki.nothingToMove',
@@ -108,6 +109,15 @@ export function noteDelete(): void {
   }
 }
 
+/** The moment of the last "Delete all trips", or 0. An older backup lost its list then. */
+export function tripsDeletedAt(): number {
+  try {
+    return Number(localStorage.getItem(DELETED_AT)) || 0
+  } catch {
+    return 0
+  }
+}
+
 /** Starts this window again after the delete. */
 export function restartClean(): void {
   try {
@@ -123,7 +133,7 @@ export async function deleteLateTraces(): Promise<void> {
   try {
     if (!sessionStorage.getItem(RESTARTS)) return
     sessionStorage.removeItem(RESTARTS)
-    const age = Date.now() - Number(localStorage.getItem(DELETED_AT))
+    const age = Date.now() - tripsDeletedAt()
     if (age < LATE_NOTES_MS) await deleteTraces()
   } catch (error) {
     logger.error('[delete] the late notes stay', error)
