@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { whenWords } from '@/domains/booking/services/ticket-words'
 import { plainReason } from '@/domains/trip-data/services/plain-error'
+import { afterPaint } from '@/shared/after-paint'
 import { storageAdvice } from '@/shared/db/storage-full'
 import { prefersReducedMotion } from '@/shared/motion'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
@@ -12,6 +13,7 @@ import {
   onMounted,
   onUnmounted,
   ref,
+  shallowRef,
   watch,
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -31,11 +33,14 @@ import {
 import { clock, phoneTimeZone } from '@/shared/clock'
 import { logger } from '@/shared/logger'
 import { findToday } from '@/domains/today/time-zones'
-import { findNextStop } from '@/domains/today/next-stop'
+import { markStops } from '@/domains/today/next-stop'
 import { useNow } from '@/domains/today/composables/use-now'
 import { PaperMessage } from '@/shared/ui/paper'
 import { isPoint } from '@/shared/point'
-import { provideDayMap } from '@/domains/itinerary/composables/use-day-map'
+import {
+  provideDayMap,
+  type DayMapSpace,
+} from '@/domains/itinerary/composables/use-day-map'
 import { useDayExpansion } from '@/domains/itinerary/composables/use-day-expansion'
 import { tripDatesWords } from '@/shared/date-words'
 import {
@@ -454,9 +459,9 @@ const todayId = computed<string | null>(() => {
 })
 
 const now = useNow()
-const nextItemId = computed(() =>
+const stopMarks = computed(() =>
   context.fullTrip
-    ? findNextStop(context.fullTrip, now.value, phoneTimeZone()).next?.item?.id
+    ? markStops(context.fullTrip, now.value, phoneTimeZone())
     : undefined,
 )
 
@@ -660,6 +665,8 @@ const budgetCategories = computed<BudgetCategory[]>(() => {
 // The strip stays a strip while a person looks at another tab. So the map keeps
 // its place and its zoom, and nothing moves when the person comes back.
 const isStripKept = ref(false)
+/** Another tab opens at once. Only a person or a card moves the sheet slowly. */
+const isTabChanging = ref(false)
 watch(
   stripSpace,
   (space, before) => {
@@ -668,16 +675,41 @@ watch(
   },
   { flush: 'sync' },
 )
+
+/** Where the map is, and the day that it shows. */
+const mapSpace = shallowRef<DayMapSpace | null>(null)
+const mapDayId = ref<string | null>(null)
+let stopMapEntry = (): void => {}
+// The map draws its first picture slowly, and the browser shows the stops only
+// together with it. So the open day gets on the screen first, and the map enters
+// its frame after that.
+watch(
+  [stripSpace, shownDayId],
+  () => {
+    const enter = () => {
+      mapSpace.value = stripSpace.value
+      mapDayId.value = shownDayId.value
+    }
+    stopMapEntry()
+    // The day is known a moment before its frame is on the page.
+    const isEntering = stripDayId.value !== null && mapSpace.value === null
+    if (!isEntering || !mapSurfaceRef.value || isTabChanging.value) {
+      return enter()
+    }
+    stopMapEntry = afterPaint(enter)
+  },
+  { flush: 'sync' },
+)
+onUnmounted(() => stopMapEntry())
+
 const isStrip = computed(
   () =>
-    stripSpace.value !== null ||
+    mapSpace.value !== null ||
     (isStripKept.value && wantedStripId.value !== null),
 )
 
 const dayExpansion = useDayExpansion()
 let planTopPx = 0
-/** Another tab opens at once. Only a person or a card moves the sheet slowly. */
-const isTabChanging = ref(false)
 watch(activeTab, async (tab, before) => {
   const { value: page } = sheetBodyRef
   if (before === 'plan') planTopPx = page?.scrollTop ?? 0
@@ -1108,7 +1140,10 @@ const handleEditSubmit = async ({
   <div
     class="trip-detail"
     :class="{ 'trip-detail--low': isPageLow }"
-    :style="{ '--stage-height': `${stageHeightPx}px` }"
+    :style="{
+      '--stage-height': `${stageHeightPx}px`,
+      '--map-margin': `${marginPx}px`,
+    }"
   >
     <div v-if="context.trip" class="trip-detail__banner">
       <header
@@ -1190,8 +1225,8 @@ const handleEditSubmit = async ({
           context.trip &&
           (!context.fullTrip || offline?.map !== undefined)
         "
-        :to="stripSpace?.map"
-        :disabled="!stripSpace"
+        :to="mapSpace?.map"
+        :disabled="!mapSpace"
       >
         <TripMapSurface
           ref="mapSurfaceRef"
@@ -1201,17 +1236,17 @@ const handleEditSubmit = async ({
           :save-label="offline?.label"
           :destinations="context.destinations"
           :class="{
-            'trip-detail__map--strip': stripSpace,
+            'trip-detail__map--strip': mapSpace,
             'trip-detail__map--away':
               isMapAway || (!stripSpace && isMapCovered),
           }"
           :sheet-height-px="isStrip ? 0 : sheetHeightPx + marginPx"
-          :shown-day-id="shownDayId"
+          :shown-day-id="mapDayId"
           :is-strip="isStrip"
           :is-covered="!stripSpace && isMapCovered"
           :tools-target="toolsEl"
-          :messages-target="stripSpace && messagesEl"
-          :margin-target="stripSpace?.margin"
+          :messages-target="mapSpace && messagesEl"
+          :margin-target="mapSpace?.margin"
           :guided-drop-enabled="guidedDropEnabled"
           :show-first-run-overlay="showFirstRunOverlay"
           :focus-item-id="focusItemId"
@@ -1355,7 +1390,8 @@ const handleEditSubmit = async ({
             :unscheduled-pins="unscheduledPins"
             :assigning-pin-id="assigningPinId"
             :highlighted-day-numbers="scaffoldedDayNumbers"
-            :next-item-id="nextItemId"
+            :next-item-id="stopMarks?.nextId"
+            :now-item-ids="stopMarks?.nowIds"
             :removable-day-count="removableDayCount"
             :expansion="dayExpansion"
             @create-item="handleCreateItem"

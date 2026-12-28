@@ -370,6 +370,14 @@ select:disabled {
 .paper-row-line {
   container-type: inline-size;
 }
+/* A long name must not push the other rows away. The open part shows all of it. */
+.paper-row-line > .paper-row > bdi {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
 @container (width < 15.5rem) {
   .paper-row-line > .paper-row {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) var(--paper-margin);

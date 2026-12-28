@@ -1,3 +1,4 @@
+import { phoneOfAppWindow } from '@/app/app-window'
 import { phoneKind } from '@/domains/today/maps-link'
 import { isPhoneApp } from '@/shared/phone-app'
 
@@ -8,14 +9,15 @@ interface Browser {
 
 const OTHER_BROWSERS_ON_IPHONE = /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/
 
-/** Safari on an iPhone or an iPad. A page inside another app does not name Safari. */
+/** Safari on an iPhone or an iPad, and not a window that only calls itself Safari. */
 export const isSafariOnPhone = ({
   userAgent,
   maxTouchPoints,
 }: Browser): boolean =>
   phoneKind(userAgent, maxTouchPoints) === 'iphone' &&
   /Safari\//.test(userAgent) &&
-  !OTHER_BROWSERS_ON_IPHONE.test(userAgent)
+  !OTHER_BROWSERS_ON_IPHONE.test(userAgent) &&
+  !phoneOfAppWindow({ userAgent, maxTouchPoints })
 
 /**
  * The way to the home screen in a browser that gives an app no install button.

@@ -45,6 +45,8 @@ interface Props {
   highlightedDayNumbers?: ReadonlyArray<number>
   /** The next stop of the trip. The map draws a ring around it. */
   nextItemId?: string
+  /** The stops that run now. Today calls each of them "Now". */
+  nowItemIds?: ReadonlyArray<string>
   /** Empty days outside the trip dates or without a date. */
   removableDayCount?: number
   /** The page keeps the open days while a person looks at another tab. */
@@ -61,6 +63,7 @@ const props = withDefaults(defineProps<Props>(), {
   assigningPinId: null,
   highlightedDayNumbers: () => [],
   nextItemId: undefined,
+  nowItemIds: () => [],
   removableDayCount: 0,
   expansion: undefined,
 })
@@ -268,6 +271,7 @@ const focusedDay = computed(() => {
       :highlighted-day-numbers="highlightedDayNumbers"
       :today-id="todayId"
       :next-item-id="nextItemId"
+      :now-item-ids="nowItemIds"
       :is-expanded="isExpanded"
       :toggle="toggleDay"
       :expand-all="openAllDays"
