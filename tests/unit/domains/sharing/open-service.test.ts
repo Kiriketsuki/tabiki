@@ -167,11 +167,13 @@ describe('OpenService', () => {
       const shareId = await publish(1)
       const share = server.shares.get(shareId)!
       if (share.state !== 'live') throw new Error('Not live')
-      const withByte = (index: number, value: number) =>
-        share.body.map((byte, i) => (i === index ? value : byte))
-      server.shares.set(shareId, { ...share, body: withByte(0, 9) })
+      const withByte = (index: number, change: (byte: number) => number) =>
+        share.body.map((byte, i) => (i === index ? change(byte) : byte))
+      server.shares.set(shareId, { ...share, body: withByte(0, () => 9) })
       expect(await problemOf()).toBe('newer-format')
-      server.shares.set(shareId, { ...share, body: withByte(40, 0) })
+      // A locked byte can have any value, so only a flip always changes it.
+      const flipped = withByte(40, (byte) => byte ^ 1)
+      server.shares.set(shareId, { ...share, body: flipped })
       expect(await problemOf()).toBe('damaged')
     })
 

@@ -69,6 +69,12 @@ async function open(
             source: 'streets',
             'source-layer': 'transportation',
           },
+          {
+            id: 'names',
+            type: 'symbol',
+            source: 'streets',
+            'source-layer': 'place',
+          },
         ],
       },
     })
@@ -230,9 +236,21 @@ test('a theme change repaints the live map in place', async ({ page }) => {
   const roads = () =>
     live.evaluate((map) => map.getPaintProperty('roads', 'line-color'))
 
+  // The names of the map print over the route in both editions.
+  const order = () =>
+    live.evaluate((map) =>
+      map
+        .getStyle()
+        .layers.map(({ id }) => id.replace(/^trkip-route.*/, 'route'))
+        .filter((id) => ['roads', 'route', 'names'].includes(id))
+        .filter((id, at, all) => id !== all[at - 1]),
+    )
+  expect(await order()).toEqual(['roads', 'route', 'names'])
+
   await page.emulateMedia({ colorScheme: 'dark' })
   await expect.poll(roads).toBe(DARK_MAP.road)
   expect(await view(live)).toEqual(before)
+  expect(await order()).toEqual(['roads', 'route', 'names'])
 
   await page.emulateMedia({ colorScheme: 'light' })
   await expect.poll(roads).toBeUndefined()

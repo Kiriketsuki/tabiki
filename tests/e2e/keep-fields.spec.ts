@@ -51,7 +51,7 @@ test('extend the trip by two empty days and keep the original plan', async ({
     async () => {
       await tap(page, 'Save')
       await expect(page.locator('.trip-detail__banner-range')).toHaveText(
-        '2027-05-10 → 2027-05-18',
+        '10 to 18 May 2027 · 9 days',
       )
     },
     (db, after) => {
@@ -161,7 +161,12 @@ test('link and unlink one stop', async ({ page }) => {
   await checkChange(
     page,
     async () => {
-      await page.getByRole('button', { name: 'Add', exact: true }).first().tap()
+      await page.getByText('Other stops').tap()
+      await page
+        .locator('.booking-stops')
+        .getByRole('button', { name: 'Add', exact: true })
+        .first()
+        .tap()
       await expect(links).toHaveCount(2)
     },
     (db) => {

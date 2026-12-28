@@ -7,6 +7,7 @@ import {
 import type { PublishResult } from '@/domains/sharing/services/publish-service'
 import type { Sharing } from '@/domains/sharing/sharing'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
+import { PaperButton } from '@/shared/ui/paper'
 
 const props = defineProps<{
   db: ISqliteAdapter
@@ -118,12 +119,12 @@ async function leaveAll(): Promise<void> {
           <bdi>{{ tripName }}</bdi>
         </li>
       </ul>
-      <button type="button" :disabled="isBusy" @click="stopAll">
+      <PaperButton :disabled="isBusy" @click="stopAll">
         {{ isBusy ? 'One moment…' : 'Stop the links of the backup' }}
-      </button>
-      <button type="button" :disabled="isBusy" @click="leaveAll">
+      </PaperButton>
+      <PaperButton :disabled="isBusy" @click="leaveAll">
         Let them stay open
-      </button>
+      </PaperButton>
     </template>
     <p v-if="answer">{{ answer }}</p>
     <p v-else-if="stopping.length">
@@ -135,25 +136,7 @@ async function leaveAll(): Promise<void> {
 
 <style scoped>
 .other-links {
-  margin-top: var(--space-2);
-}
-
-.other-links button {
-  min-height: 48px;
-  margin-block-start: var(--space-2);
-  margin-inline-end: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-edge);
-  border-radius: var(--radius-stamp);
-  background: var(--color-surface);
-  color: var(--color-ink);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.other-links button:disabled {
-  opacity: 0.6;
-  cursor: wait;
+  display: grid;
+  gap: var(--paper-gap);
 }
 </style>

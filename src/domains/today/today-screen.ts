@@ -1,6 +1,10 @@
+import { stopSign } from '@/shared/stop-sign'
 import type { FlightDetails } from '@/domains/booking/models/booking-types'
 import { localTime } from '@/shared/clock'
 import { isFixedStop } from './fixed-stops'
+import type { Walk } from '@/domains/route/services/saved-walks'
+import { leaveTime } from './leave-time'
+import type { LeaveTime } from './leave-time'
 import { findNextStop } from './next-stop'
 import type { TodayView } from './next-stop'
 import { bookingOf, placeOf } from './stop-details'
@@ -27,6 +31,8 @@ export type ScreenTrip = TodayTrip & {
 export interface StopCard {
   readonly id: string
   readonly name: string
+  /** The kind of the stop, which is also the name of its symbol. */
+  readonly kind: string
   readonly start?: string
   readonly end?: string
   readonly place: StopPlace
@@ -64,6 +70,8 @@ export interface TodayScreen {
   }>
   readonly label?: string
   readonly next?: StopCard
+  /** The way on foot to the next stop. Missing when the app is not sure. */
+  readonly leave?: LeaveTime
   readonly lists: readonly StopList[]
   readonly notes?: { readonly title: string; readonly text: string }
   /** Both times, when the phone does not show the time of the place. */
@@ -75,6 +83,7 @@ export function describeToday(
   trip: ScreenTrip,
   now: Date,
   phoneZone: string,
+  walks: readonly Walk[] = [],
 ): TodayScreen {
   const view = findNextStop(trip, now, phoneZone)
   const tripStart = firstDate(trip)
@@ -89,6 +98,7 @@ export function describeToday(
     })),
     label: nextLabel(view, now),
     next: view.next && toCard(view.next, view.nextIsNow),
+    leave: leaveTime(trip, view.next, walks, now, phoneZone),
     lists: view.next ? listsOf(trip, view, now, phoneZone) : [],
     notes: notesOf(trip, view),
     zoneNote: zoneNoteOf(trip, view, now, phoneZone),
@@ -106,6 +116,7 @@ function toCard(stop: TodayStop, isRunning = false): StopCard {
   return {
     id: stop.id,
     name: stop.name,
+    kind: kindOf(stop),
     start: startText(stop),
     end: endText(stop),
     place: stop.item ? placeOf(stop) : flightPlace(stop),
@@ -116,6 +127,11 @@ function toCard(stop: TodayStop, isRunning = false): StopCard {
     isSkipped: stop.item?.skipped === true,
     isFixed: stop.item !== undefined && isFixedStop(stop.item, stop.bookings),
   }
+}
+
+function kindOf({ item }: TodayStop): string {
+  // Only a flight can lie in a booking without a stop.
+  return item ? stopSign(item) : 'flight'
 }
 
 /** No stop holds a flight before the trip, so the booking names the plane. */

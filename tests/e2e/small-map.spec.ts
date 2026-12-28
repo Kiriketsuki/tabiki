@@ -31,6 +31,10 @@ const checkIn = (page: Page, trip?: MappedEntities) =>
   prepare(page, '2027-05-14', '13:05', trip)
 
 const box = (page: Page) => page.locator('.today-map__box')
+/** The frame of a narrow phone, without its two lines. */
+const FRAME_PX = 168
+/** The map with its margin, where the scale, the credits and the reasons stand. */
+const figure = (page: Page) => page.locator('.today-map')
 const drawn = (page: Page) => page.locator('.today-map__canvas--drawn')
 
 /** The app then believes that the phone has no signal, until `signalReturns`. */
@@ -76,7 +80,7 @@ test('the text shows while the map code is still blocked, and nothing jumps', as
   release()
   await expect(drawn(page)).toBeVisible({ timeout: 20_000 })
   expect(await places()).toEqual(before)
-  expect((await box(page).boundingBox())?.height).toBe(130)
+  expect((await box(page).boundingBox())?.height).toBe(FRAME_PX)
 })
 
 /** Moves one finger up. These are the touch events that a phone sends. */
@@ -150,9 +154,9 @@ test('without a signal and without a saved map the box gives the reason', async 
   await checkIn(page)
   await page.goto(TODAY)
   const reason = 'No signal. Save the map on the Plan page next time.'
-  await expect(box(page)).toContainText(reason)
+  await expect(figure(page)).toContainText(reason)
   await expect(page.locator('.today-map__pin')).toBeVisible()
-  expect((await box(page).boundingBox())?.height).toBe(130)
+  expect((await box(page).boundingBox())?.height).toBe(FRAME_PX)
   await expect(
     page.getByRole('link', {
       name: `Show Check in at Sample House Porto on the map of the trip. ${reason}`,
@@ -163,7 +167,7 @@ test('without a signal and without a saved map the box gives the reason', async 
 
   await signalReturns(page)
   await expect(drawn(page)).toBeVisible({ timeout: 20_000 })
-  await expect(box(page)).not.toContainText('No signal')
+  await expect(figure(page)).not.toContainText('No signal')
   await expect(offer(page)).toBeVisible()
 })
 
@@ -174,7 +178,7 @@ test('a stop outside the saved map has its own reason', async ({ page }) => {
   await page.goto('/settings')
   await saveTiles(page, TRIP, [{ lat: 38.7101, lng: -9.1375 }])
   await page.goto(TODAY)
-  await expect(box(page)).toContainText(
+  await expect(figure(page)).toContainText(
     'No signal. This stop is outside your saved map.',
   )
 })
@@ -246,7 +250,7 @@ test('a missing tile keeps the box and says so, and a new signal draws it', asyn
   await expect(page.getByText('The map did not load.')).toBeVisible({
     timeout: 20_000,
   })
-  expect((await box(page).boundingBox())?.height).toBe(130)
+  expect((await box(page).boundingBox())?.height).toBe(FRAME_PX)
   answer = 'tile'
   await page.evaluate(() => window.dispatchEvent(new Event('online')))
   await expect(drawn(page)).toBeVisible({ timeout: 20_000 })
@@ -261,7 +265,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await prepare(page, '2027-05-10', '11:25')
     await page.goto(TODAY)
     await expect(drawn(page)).toBeVisible({ timeout: 20_000 })
-    await expect(box(page).getByText('1.0 km apart')).toBeVisible()
+    await expect(figure(page).getByText('1.0 km apart')).toBeVisible()
     const frame = await box(page).boundingBox()
     for (const label of ['Now', 'Next']) {
       const place = await box(page)

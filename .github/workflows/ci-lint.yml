@@ -18,6 +18,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The first parent of the test merge holds the target branch.
+          fetch-depth: 2
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -27,6 +30,11 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Check new styles against the base
+        run: |
+          node --test scripts/check-look.test.mjs
+          node scripts/check-look.mjs HEAD^1
 
       - name: Run ESLint
         run: npm run lint:check

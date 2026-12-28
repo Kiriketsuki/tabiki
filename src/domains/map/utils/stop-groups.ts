@@ -26,7 +26,15 @@ export function visibleStopGroups(map: MapLibreMap): StopGroup[] {
       if (geometry.type !== 'Point') return []
       const [lng, lat] = geometry.coordinates
       const { x, y } = map.project([lng, lat])
-      return [{ x, y, radius: clusterRadiusPx(Number(properties.point_count)) }]
+      return [
+        {
+          x: x + Number(properties.shiftX ?? 0),
+          y: y + Number(properties.shiftY ?? 0),
+          radius: clusterRadiusPx(
+            Number(properties.overflowCount ?? properties.point_count),
+          ),
+        },
+      ]
     })
 }
 

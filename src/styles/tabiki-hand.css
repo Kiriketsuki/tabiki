@@ -1,0 +1,78 @@
+/* The pen and the local script faces share the printed baseline. */
+@font-face {
+  font-family: 'Tabiki Hand';
+  src: url('/fonts/tabiki-hand.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+  ascent-override: 103%;
+  descent-override: 38%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Tabiki Hand';
+  src:
+    local('Noto Sans CJK JP'), local('Noto Sans JP'),
+    local('Yu Gothic Regular'), local('Hiragino Sans');
+  unicode-range:
+    U+3000-30FF, U+31F0-31FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF,
+    U+FF01-FFEF, U+20000-2FFFF;
+  ascent-override: 103%;
+  descent-override: 38%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Tabiki Hand';
+  src:
+    local('Leelawadee UI'), local('Noto Sans Thai'), local('Thonburi'),
+    local('Tahoma');
+  unicode-range: U+0E00-0E7F;
+  size-adjust: 94%;
+  ascent-override: 103%;
+  descent-override: 38%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Tabiki Hand';
+  src:
+    local('Noto Naskh Arabic'), local('Geeza Pro'), local('Segoe UI'),
+    local('Noto Sans Arabic');
+  unicode-range:
+    U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFF;
+  ascent-override: 103%;
+  descent-override: 38%;
+  line-gap-override: 0%;
+}
+
+/* Apply only to the traveller's own words. The surrounding type sets the size. */
+.tabiki-hand {
+  font-family: 'Tabiki Hand', var(--font-body, system-ui), sans-serif;
+  font-weight: 400;
+  font-style: normal;
+  font-synthesis: none;
+  font-kerning: normal;
+  font-variant-ligatures: contextual;
+  overflow-wrap: anywhere;
+}
+
+/* The paper and ink come from the ticket. Keep its status as printed text. */
+.tabiki-stamp {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  padding: 0.35em 0.7em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: rotate(-6deg);
+}
+
+.tabiki-stamp::before {
+  content: '';
+  position: absolute;
+  inset: 0.16em 0;
+  background-color: currentColor;
+  mask: url('../assets/pen/booked.svg') center / 100% 100% no-repeat;
+  pointer-events: none;
+}

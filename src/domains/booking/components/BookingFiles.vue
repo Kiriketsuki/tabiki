@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storageAdvice } from '@/shared/db/storage-full'
+import { PaperMessage } from '@/shared/ui/paper'
 import { useBookingStore } from '@/domains/booking/stores/booking-store'
 import AttachmentList from '@/domains/booking/components/AttachmentList.vue'
 import AttachmentUpload from '@/domains/booking/components/AttachmentUpload.vue'
@@ -107,46 +108,60 @@ async function remove(attachmentId: string): Promise<void> {
 </script>
 
 <template>
-  <section class="rounded-3xl border border-border bg-card p-5 shadow-sm">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h2 class="text-lg font-semibold text-ink">Files</h2>
-        <p class="text-sm text-ink-dim">
-          Keep emails, tickets and photos with the booking.
-        </p>
-      </div>
-      <div v-if="attachmentSupport" class="flex flex-wrap gap-2">
-        <AttachmentUpload
-          kind="document"
-          label="Add a file"
-          accept=".pdf,image/*,message/rfc822"
-          @select="attach('document', $event)"
-        />
-        <AttachmentUpload
-          kind="photo"
-          label="Take photo"
-          accept="image/*"
-          capture="environment"
-          @select="attach('photo', $event)"
-        />
-      </div>
-      <p v-else-if="attachmentSupport === false" role="status">
-        This browser cannot save files. Update it and try again.
-      </p>
+  <section class="booking-files">
+    <div>
+      <h2>Files</h2>
+      <small>Keep emails, tickets and photos with the booking.</small>
     </div>
-
-    <p
-      v-if="attachmentError"
-      role="alert"
-      class="mt-3 text-sm text-accent-danger"
-    >
-      {{ attachmentError }}
+    <div v-if="attachmentSupport" class="booking-files__add">
+      <AttachmentUpload
+        kind="document"
+        label="Add a file"
+        accept=".pdf,image/*,message/rfc822"
+        @select="attach('document', $event)"
+      />
+      <AttachmentUpload
+        kind="photo"
+        label="Take photo"
+        accept="image/*"
+        capture="environment"
+        @select="attach('photo', $event)"
+      />
+    </div>
+    <p v-else-if="attachmentSupport === false" role="status">
+      This browser cannot save files. Update it and try again.
     </p>
+
+    <PaperMessage v-if="attachmentError" kind="alert">
+      {{ attachmentError }}
+    </PaperMessage>
     <AttachmentList
       :ticket-status="ticketStatus"
-      class="mt-4"
       :attachments="bookingStore.getAttachments(bookingId)"
       @delete="remove"
     />
   </section>
 </template>
+
+<style scoped>
+.booking-files {
+  display: grid;
+  gap: var(--paper-gap);
+  border-block-start: var(--paper-fold);
+  padding-block-start: var(--paper-gap);
+}
+
+h2 {
+  font: var(--paper-text);
+  font-weight: 700;
+}
+
+.booking-files__add {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(calc(var(--paper-hit) * 3), 1fr)
+  );
+  gap: var(--paper-gap);
+}
+</style>

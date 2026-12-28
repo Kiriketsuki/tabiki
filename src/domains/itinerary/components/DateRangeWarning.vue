@@ -61,42 +61,30 @@ const doubleLabel = computed(
 <style scoped>
 .date-range-warning {
   display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  margin: 0 var(--space-3) var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-accent-danger);
-  border-radius: var(--radius-paper);
-  background: color-mix(
-    in oklab,
-    var(--color-accent-danger) 8%,
-    var(--color-surface)
-  );
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  color: var(--color-accent-danger);
-  line-height: 1.4;
+  gap: var(--paper-gap);
+  padding-block: var(--paper-gap);
+  border-block-end: var(--paper-line);
+  color: var(--paper-pen);
+  font: var(--paper-text);
 }
 
 .date-range-warning__icon {
-  flex-shrink: 0;
-  font-size: var(--text-sm);
+  flex: none;
 }
 
 .date-range-warning__text {
   flex: 1;
+  min-width: 0;
 }
 
 .date-range-warning__button {
   display: block;
-  margin-top: var(--space-2);
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--color-accent-danger);
-  border-radius: var(--radius-stamp);
-  background: var(--color-surface);
-  color: var(--color-accent-danger);
-  font: inherit;
-  font-weight: 600;
+  min-height: var(--paper-hit);
+  margin-block-start: var(--paper-gap);
+  padding-inline: var(--paper-gap);
+  border: var(--paper-line);
+  border-color: currentColor;
+  font-weight: 700;
   cursor: pointer;
 }
 </style>

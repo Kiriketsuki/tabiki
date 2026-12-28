@@ -1,14 +1,10 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import {
-  bookingStatusText,
-  bookingTypeText,
-} from '@/domains/booking/services/booking-words'
+import { PaperButton, PaperField, PaperMessage } from '@/shared/ui/paper'
 import { computed, ref, watch, nextTick, onUnmounted } from 'vue'
 import { Dialog, DialogPanel } from '@headlessui/vue'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
-import { toCurrencyCode } from '@/shared/currency-options'
-import { costAmountText, costStep } from '@/shared/stop-cost'
+import { costStep } from '@/shared/stop-cost'
 import type {
   PersistedDay,
   PersistedDestination,
@@ -19,9 +15,9 @@ import type { ItemPayload } from '../composables/useItemForm'
 import { useItemCrud } from '../composables/use-item-crud'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
-import BookingCode from '@/domains/booking/components/BookingCode.vue'
 import { useBookingStore } from '@/domains/booking/stores/booking-store'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
+import StopLeaf from './StopLeaf.vue'
 
 const props = defineProps<{
   item: PersistedItem | null
@@ -80,19 +76,6 @@ const ITEM_TYPES: ItemType[] = [
   'shopping',
   'rest',
 ]
-
-const TYPE_BADGE_CLASSES: Record<ItemType, string> = {
-  activity: 'bg-bg text-accent-info',
-  meal: 'bg-bg text-accent-primary',
-  transport: 'bg-bg text-pencil',
-  stay: 'bg-bg text-accent-success',
-  shopping: 'bg-bg text-accent-decorative',
-  rest: 'bg-bg text-ink-dim',
-}
-
-function typeBadge(t: ItemType): string {
-  return TYPE_BADGE_CLASSES[t] ?? 'bg-bg text-ink-dim'
-}
 
 const destinationOptions = computed(() =>
   [...context.destinations].sort((a, b) => a.sort_order - b.sort_order),
@@ -234,6 +217,10 @@ async function confirmDelete() {
   }
 }
 
+const itemDay = computed(() =>
+  props.days.find((day) => day.id === props.item?.day_id),
+)
+
 const windowName = computed(() => {
   if (state.value !== 'editor') return props.item?.name
   return props.item ? 'Edit stop' : 'New stop'
@@ -272,7 +259,7 @@ watch(showDiscardConfirm, (asked) => {
        panels stays in the window, and each state decides what it does. -->
   <Dialog
     :open="state !== 'closed'"
-    class="fixed inset-0 z-50"
+    class="stop-window"
     :aria-label="windowName"
     @close="tryClose"
   >
@@ -281,210 +268,60 @@ watch(showDiscardConfirm, (asked) => {
         <!-- Card state -->
         <Transition name="modal-fade">
           <div
-            v-if="state === 'card'"
+            v-if="state === 'card' && item"
             data-state="card"
-            class="fixed inset-0 z-50 flex items-center justify-center"
+            class="stop-window__state"
           >
-            <!-- Backdrop -->
-            <div class="absolute inset-0 bg-scrim" @click="tryClose" />
+            <div class="stop-window__backdrop" @click="tryClose" />
+            <div class="paper-window stop-window__leaf" @click.stop>
+              <StopLeaf
+                :item="item"
+                :day="itemDay"
+                :linked="linkedBookings"
+                :available="availableBookings"
+                @close="tryClose"
+                @toggle="toggleBookingLink"
+              />
 
-            <!-- Card panel -->
-            <div
-              class="relative z-10 w-full max-w-md mx-4 max-h-[90dvh] overflow-y-auto overscroll-contain rounded-xl border border-border bg-card shadow-lg"
-              @click.stop
-            >
-              <!-- Header -->
-              <div class="px-5 pt-5 pb-3">
-                <div class="flex items-start justify-between gap-3">
-                  <div>
-                    <h2 class="text-lg font-semibold text-ink">
-                      {{ item?.name }}
-                    </h2>
-                    <span
-                      class="mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-medium capitalize"
-                      :class="typeBadge(item?.type ?? 'activity')"
-                    >
-                      {{ item?.type }}
-                    </span>
-                  </div>
-                  <button
-                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink-dim hover:bg-bg hover:text-ink transition-colors"
-                    aria-label="Close"
-                    @click="tryClose"
-                  >
-                    <FieldIcon name="close" />
-                  </button>
-                </div>
-              </div>
-
-              <!-- Details -->
-              <div class="px-5 pb-4 space-y-2 text-sm text-ink-dim">
-                <div
-                  v-if="item?.time_start || item?.time_end"
-                  class="flex gap-1"
-                >
-                  <span class="font-medium text-ink">Time:</span>
-                  <span
-                    >{{ item?.time_start ?? '—' }} –
-                    {{ item?.time_end ?? '—' }}</span
-                  >
-                  <span v-if="item?.duration" class="text-ink-dim"
-                    >({{ item.duration }} min)</span
-                  >
-                </div>
-                <div v-if="item?.location?.name" class="flex gap-1">
-                  <span class="font-medium text-ink">Place:</span>
-                  <span>{{ item.location.name }}</span>
-                </div>
-                <div v-if="item?.location?.address" class="flex gap-1">
-                  <span class="font-medium text-ink">Address:</span>
-                  <span>{{ item.location.address }}</span>
-                </div>
-                <div v-if="item?.cost" class="flex gap-1">
-                  <span class="font-medium text-ink">Price:</span>
-                  <span
-                    >{{ costAmountText(item.cost) }}
-                    {{ toCurrencyCode(item.cost.currency) }}</span
-                  >
-                </div>
-                <div class="flex gap-1">
-                  <span
-                    ><FieldIcon :name="item?.booked ? 'check' : 'close'" />
-                    {{ item?.booked ? 'Booked' : 'Not booked' }}</span
-                  >
-                </div>
-                <div v-if="item?.category" class="flex gap-1">
-                  <span class="font-medium text-ink">Theme:</span>
-                  <span>{{ item.category }}</span>
-                </div>
-                <div v-if="item?.notes">
-                  <span class="font-medium text-ink">Notes:</span>
-                  <p class="whitespace-pre-line text-ink">{{ item.notes }}</p>
-                </div>
-              </div>
-
-              <div class="border-t border-border px-5 py-4 space-y-3">
-                <div class="flex items-center justify-between gap-3">
-                  <div>
-                    <h3 class="text-sm font-semibold text-ink">
-                      <FieldIcon name="booking" /> Bookings
-                    </h3>
-                    <p v-if="!readOnly" class="text-xs text-ink-dim">
-                      Add the bookings that belong to this stop.
-                    </p>
-                  </div>
-                </div>
-
-                <div v-if="linkedBookings.length > 0" class="space-y-2">
-                  <div
-                    v-for="booking in linkedBookings"
-                    :key="booking.id"
-                    class="flex items-center justify-between rounded-lg border border-border px-3 py-2"
-                  >
-                    <div>
-                      <p class="text-sm font-medium text-ink">
-                        {{ booking.name }}
-                      </p>
-                      <p class="text-xs text-ink-dim">
-                        {{ bookingTypeText(booking.type) }} ·
-                        {{ bookingStatusText(booking.status) }}
-                      </p>
-                      <BookingCode v-if="readOnly" :booking="booking" />
-                    </div>
-                    <button
-                      v-if="!readOnly"
-                      class="rounded-lg px-3 py-1.5 text-xs font-medium text-accent-danger hover:bg-accent-danger/10"
-                      @click="toggleBookingLink(booking)"
-                    >
-                      Remove
-                    </button>
-                  </div>
-                </div>
-
-                <p v-else class="text-sm text-ink-dim">
-                  <FieldIcon name="empty" /> No bookings yet.
-                </p>
-
-                <div
-                  v-if="!readOnly && availableBookings.length > 0"
-                  class="space-y-2"
-                >
-                  <p
-                    class="text-xs font-semibold uppercase tracking-[0.18em] text-ink-dim"
-                  >
-                    Other bookings
-                  </p>
-                  <div
-                    v-for="booking in availableBookings"
-                    :key="booking.id"
-                    class="flex items-center justify-between rounded-lg border border-dashed border-border px-3 py-2"
-                  >
-                    <div>
-                      <p class="text-sm font-medium text-ink">
-                        {{ booking.name }}
-                      </p>
-                      <p class="text-xs text-ink-dim">
-                        {{ bookingTypeText(booking.type) }} ·
-                        {{ bookingStatusText(booking.status) }}
-                      </p>
-                    </div>
-                    <button
-                      class="rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-card"
-                      @click="toggleBookingLink(booking)"
-                    >
-                      Add
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Error banner (delete failure) -->
-              <div
-                v-if="crudError"
-                class="border-t border-rule bg-accent-danger/10 px-5 py-2 text-sm text-accent-danger"
-              >
+              <PaperMessage v-if="crudError" kind="alert">
                 {{ crudError }}
-              </div>
+              </PaperMessage>
 
-              <!-- Actions -->
-              <div
-                v-if="!readOnly"
-                class="flex flex-wrap items-center justify-between gap-2 border-t border-border px-5 py-3"
-              >
+              <footer v-if="!readOnly">
                 <template v-if="!showDeleteConfirm">
-                  <button
-                    class="rounded-lg border border-accent-danger bg-accent-danger/10 px-3 py-1.5 text-sm font-medium text-accent-danger hover:bg-bg transition-colors"
+                  <PaperButton
+                    kind="quiet"
+                    class="stop-window__delete"
                     data-focus="delete"
                     @click="showDeleteConfirm = true"
                   >
                     <FieldIcon name="delete" /> Delete
-                  </button>
-                  <button
-                    class="rounded-lg bg-accent-primary px-4 py-1.5 text-sm font-medium text-on-accent hover:brightness-95 transition-colors"
+                  </PaperButton>
+                  <PaperButton
+                    kind="primary"
+                    class="stop-window__main"
                     @click="openEditor"
                   >
                     <FieldIcon name="builder" /> Edit
-                  </button>
+                  </PaperButton>
                 </template>
                 <template v-else>
-                  <span class="text-sm text-ink-dim">Delete this stop?</span>
-                  <div class="flex gap-2">
-                    <button
-                      class="whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium text-ink hover:bg-bg transition-colors"
-                      data-focus="delete-cancel"
-                      @click="showDeleteConfirm = false"
-                    >
-                      <FieldIcon name="close" /> Cancel
-                    </button>
-                    <button
-                      class="whitespace-nowrap rounded-lg bg-accent-danger px-3 py-1.5 text-sm font-medium text-on-accent hover:brightness-95 transition-colors"
-                      @click="confirmDelete"
-                    >
-                      <FieldIcon name="check" /> Delete stop
-                    </button>
-                  </div>
+                  <span class="stop-window__question">Delete this stop?</span>
+                  <PaperButton
+                    data-focus="delete-cancel"
+                    @click="showDeleteConfirm = false"
+                  >
+                    <FieldIcon name="close" /> Cancel
+                  </PaperButton>
+                  <PaperButton
+                    class="stop-window__delete"
+                    data-focus="delete-stop"
+                    @click="confirmDelete"
+                  >
+                    <FieldIcon name="check" /> Delete stop
+                  </PaperButton>
                 </template>
-              </div>
+              </footer>
             </div>
           </div>
         </Transition>
@@ -494,237 +331,139 @@ watch(showDiscardConfirm, (asked) => {
           <div
             v-if="state === 'editor'"
             data-state="editor"
-            class="fixed inset-0 z-50 flex items-center justify-center"
+            class="stop-window__state"
           >
-            <!-- Backdrop -->
-            <div class="absolute inset-0 bg-scrim" />
-
-            <!-- Editor panel -->
-            <div
-              class="relative z-10 w-full max-w-lg mx-4 max-h-[90vh] flex flex-col rounded-xl border border-border bg-card shadow-lg"
-              @click.stop
-            >
-              <!-- Editor header -->
-              <div
-                class="flex items-center justify-between border-b border-border px-5 py-3 shrink-0"
-              >
-                <button
-                  class="flex items-center gap-1 rounded-lg px-2 py-1 text-sm text-ink-dim hover:bg-bg hover:text-ink transition-colors"
-                  @click="tryClose"
-                >
+            <div class="stop-window__backdrop" />
+            <div class="paper-window stop-window__leaf" @click.stop>
+              <header>
+                <PaperButton kind="quiet" @click="tryClose">
                   <FieldIcon name="back" /> Back
-                </button>
-                <span class="text-sm font-medium text-ink">
-                  {{ item ? 'Edit stop' : 'New stop' }}
-                </span>
-                <button
-                  class="rounded-lg bg-accent-primary px-4 py-1.5 text-sm font-medium text-on-accent hover:brightness-95 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                </PaperButton>
+                <strong>{{ item ? 'Edit stop' : 'New stop' }}</strong>
+                <PaperButton
+                  kind="primary"
                   :disabled="!canSave"
                   @click="handleSave"
                 >
                   <FieldIcon name="check" /> Save
-                </button>
-              </div>
+                </PaperButton>
+              </header>
 
-              <!-- Discard confirmation bar -->
-              <div
-                v-if="showDiscardConfirm"
-                class="flex flex-wrap items-center justify-between gap-2 border-b border-rule bg-accent-primary/10 px-5 py-2.5 shrink-0"
-              >
-                <span class="text-sm text-accent-primary"
-                  >Leave without saving?</span
+              <div v-if="showDiscardConfirm" class="stop-window__ask">
+                <span class="stop-window__question">Leave without saving?</span>
+                <PaperButton data-focus="discard-cancel" @click="cancelDiscard">
+                  <FieldIcon name="close" /> Cancel
+                </PaperButton>
+                <PaperButton
+                  class="stop-window__delete"
+                  @click="confirmDiscard"
                 >
-                <div class="flex gap-2">
-                  <button
-                    class="whitespace-nowrap rounded-lg px-3 py-1 text-sm font-medium text-ink hover:bg-bg transition-colors"
-                    data-focus="discard-cancel"
-                    @click="cancelDiscard"
-                  >
-                    <FieldIcon name="close" /> Cancel
-                  </button>
-                  <button
-                    class="whitespace-nowrap rounded-lg bg-accent-danger px-3 py-1 text-sm font-medium text-on-accent hover:brightness-95 transition-colors"
-                    @click="confirmDiscard"
-                  >
-                    Leave
-                  </button>
-                </div>
+                  Leave
+                </PaperButton>
               </div>
 
-              <!-- Error banner (save failure) -->
-              <div
-                v-if="crudError"
-                class="flex items-center justify-between border-b border-rule bg-accent-danger/10 px-5 py-2.5 shrink-0"
-              >
-                <span class="text-sm text-accent-danger">{{ crudError }}</span>
-                <button
-                  class="text-sm font-medium text-accent-danger hover:underline transition-colors"
-                  @click="crudError = null"
-                >
-                  <FieldIcon name="close" /> Close
-                </button>
-              </div>
+              <PaperMessage v-if="crudError" kind="alert">
+                {{ crudError }}
+                <template #action>
+                  <PaperButton kind="quiet" @click="crudError = null">
+                    <FieldIcon name="close" /> Close
+                  </PaperButton>
+                </template>
+              </PaperMessage>
 
-              <!-- Form body -->
-              <div class="flex-1 overflow-y-auto px-5 py-4 space-y-3">
-                <!-- Day -->
-                <div>
-                  <label
-                    for="stop-day"
-                    class="block text-sm font-medium text-ink mb-1"
-                    >Day</label
-                  >
-                  <select
-                    id="stop-day"
-                    v-model="formDayId"
-                    class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
-                  >
+              <div class="paper-body">
+                <div class="paper-field">
+                  <label for="stop-day">Day</label>
+                  <select id="stop-day" v-model="formDayId">
                     <option value="">Choose a day</option>
                     <option v-for="d in days" :key="d.id" :value="d.id">
                       Day {{ d.day_number }}{{ d.title ? ` · ${d.title}` : '' }}
                     </option>
                   </select>
-                  <p
-                    v-if="formErrors['dayId']"
-                    class="mt-1 text-xs text-accent-danger"
-                  >
+                  <p v-if="formErrors['dayId']" role="alert">
                     {{ formErrors['dayId'] }}
                   </p>
                 </div>
 
-                <!-- Name -->
-                <div>
-                  <label
-                    for="stop-name"
-                    class="block text-sm font-medium text-ink mb-1"
-                    >Name</label
-                  >
-                  <input
-                    id="stop-name"
-                    v-model="formName"
-                    type="text"
-                    placeholder="Name of the stop"
-                    class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
-                  />
-                  <p
-                    v-if="formErrors['name']"
-                    class="mt-1 text-xs text-accent-danger"
-                  >
-                    {{ formErrors['name'] }}
-                  </p>
-                </div>
+                <PaperField
+                  id="stop-name"
+                  v-model="formName"
+                  label="Name"
+                  type="text"
+                  placeholder="Name of the stop"
+                  :error="formErrors['name']"
+                />
 
-                <!-- Type -->
-                <div>
-                  <label class="block text-sm font-medium text-ink mb-1"
-                    >Kind of stop</label
-                  >
-                  <div class="flex flex-wrap gap-1.5">
+                <div class="paper-field" role="group" aria-label="Kind of stop">
+                  <small>Kind of stop</small>
+                  <div class="paper-choice stop-window__kinds">
                     <button
                       v-for="t in ITEM_TYPES"
                       :key="t"
                       type="button"
-                      class="rounded-full border px-3 py-1 text-xs font-medium capitalize transition-colors"
-                      :class="
-                        formType === t
-                          ? 'border-accent-primary bg-accent-primary text-on-accent'
-                          : 'border-edge bg-bg text-ink-dim hover:bg-card'
-                      "
+                      :aria-pressed="formType === t"
                       @click="formType = t"
                     >
-                      {{ t }}
+                      <FieldIcon :name="t" /> {{ t }}
                     </button>
                   </div>
                 </div>
 
-                <!-- Category -->
-                <div>
-                  <label
-                    for="stop-theme"
-                    class="block text-sm font-medium text-ink mb-1"
-                    >Theme</label
-                  >
-                  <input
-                    id="stop-theme"
-                    v-model="formCategory"
-                    type="text"
-                    placeholder="for example sightseeing"
-                    class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
-                  />
-                </div>
+                <PaperField
+                  id="stop-theme"
+                  v-model="formCategory"
+                  label="Theme"
+                  type="text"
+                  placeholder="for example sightseeing"
+                />
 
-                <!-- Time range -->
-                <div class="grid grid-cols-2 gap-3">
-                  <div>
-                    <label
-                      for="stop-start"
-                      class="block text-sm font-medium text-ink mb-1"
-                      >Start</label
-                    >
-                    <input
-                      id="stop-start"
-                      v-model="formTimeStart"
-                      type="time"
-                      class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      for="stop-end"
-                      class="block text-sm font-medium text-ink mb-1"
-                      >End</label
-                    >
+                <div class="stop-window__pair">
+                  <PaperField
+                    id="stop-start"
+                    v-model="formTimeStart"
+                    label="Start"
+                    type="time"
+                  />
+                  <div class="paper-field">
+                    <label for="stop-end">End</label>
                     <input
                       id="stop-end"
                       v-model="formTimeEnd"
-                      :aria-invalid="Boolean(formErrors['timeEnd'])"
+                      :aria-invalid="formErrors['timeEnd'] ? true : undefined"
                       :aria-describedby="
                         formErrors['timeEnd']
                           ? 'item-time-end-error'
                           : undefined
                       "
                       type="time"
-                      class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
                     />
                     <p
                       id="item-time-end-error"
+                      class="stop-window__error"
                       aria-live="polite"
-                      class="mt-1 min-h-[2lh] text-xs text-accent-danger"
                     >
                       {{ formErrors['timeEnd'] }}
                     </p>
                   </div>
                 </div>
 
-                <!-- Duration -->
-                <div>
-                  <label
-                    for="stop-minutes"
-                    class="block text-sm font-medium text-ink mb-1"
-                    >How long, in minutes</label
-                  >
+                <div class="paper-field">
+                  <label for="stop-minutes">How long, in minutes</label>
                   <input
                     id="stop-minutes"
                     v-model.number="formDuration"
                     type="number"
                     min="0"
                     placeholder="Tabiki works it out"
-                    class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
                   />
                 </div>
 
-                <!-- Location -->
-                <div>
-                  <label
-                    for="stop-destination"
-                    class="block text-sm font-medium text-ink mb-1"
-                    >Take the place from</label
-                  >
+                <div class="paper-field">
+                  <label for="stop-destination">Take the place from</label>
                   <select
                     id="stop-destination"
                     v-model="selectedDestinationId"
                     data-testid="destination-picker"
-                    class="mb-3 w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
                     @change="handleDestinationSelection"
                   >
                     <option value="">No destination</option>
@@ -736,89 +475,65 @@ watch(showDiscardConfirm, (asked) => {
                       {{ destination.name }}
                     </option>
                   </select>
-                  <label
-                    for="stop-place"
-                    class="block text-sm font-medium text-ink mb-1"
-                    >Place</label
-                  >
+                </div>
+
+                <div class="paper-field">
+                  <label for="stop-place">Place</label>
                   <input
                     id="stop-place"
                     v-model="formLocationName"
                     data-testid="location-input"
                     type="text"
                     placeholder="Name of the place"
-                    class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
                   />
-                  <p
-                    v-if="losesPlace"
-                    class="mt-1 text-xs text-ink-dim"
-                    role="status"
-                  >
+                  <small v-if="losesPlace" role="status">
                     Tabiki removes the old address, and the stop leaves the map.
-                  </p>
+                  </small>
                 </div>
 
-                <!-- Cost -->
-                <div class="grid grid-cols-2 gap-3">
-                  <div>
-                    <label class="block text-sm font-medium text-ink mb-1"
-                      >Price</label
-                    >
+                <div class="stop-window__pair">
+                  <div class="paper-field">
+                    <label for="stop-price">Price</label>
                     <input
+                      id="stop-price"
                       v-model="formCostAmount"
                       type="number"
                       inputmode="decimal"
                       min="0"
                       :step="costStep(formCostCurrency)"
                       placeholder="0"
-                      class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
                     />
-                    <p
-                      v-if="formErrors['costAmount']"
-                      class="mt-1 text-xs text-accent-danger"
-                    >
+                    <p v-if="formErrors['costAmount']" role="alert">
                       {{ formErrors['costAmount'] }}
                     </p>
                   </div>
-                  <div>
-                    <label class="block text-sm font-medium text-ink mb-1"
-                      >Currency</label
-                    >
-                    <input
-                      v-model="formCostCurrency"
-                      type="text"
-                      maxlength="3"
-                      placeholder="USD"
-                      class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none"
-                    />
-                  </div>
+                  <PaperField
+                    id="stop-currency"
+                    v-model="formCostCurrency"
+                    label="Currency"
+                    type="text"
+                    maxlength="3"
+                    placeholder="USD"
+                  />
                 </div>
 
-                <!-- Booked -->
-                <div class="flex items-center gap-3">
+                <label for="booked-toggle" class="stop-window__check">
                   <input
                     id="booked-toggle"
                     v-model="formBooked"
                     type="checkbox"
-                    class="h-4 w-4 rounded border-edge accent-accent-primary focus:ring-accent-primary"
                   />
-                  <label
-                    for="booked-toggle"
-                    class="text-sm font-medium text-ink"
-                    >Booked</label
-                  >
-                </div>
+                  Booked
+                </label>
 
-                <!-- Notes -->
-                <div>
-                  <label class="block text-sm font-medium text-ink mb-1"
-                    >Notes</label
-                  >
+                <div class="paper-field">
+                  <label for="stop-notes">Notes</label>
                   <textarea
+                    id="stop-notes"
                     v-model="formNotes"
+                    class="tabiki-hand"
                     rows="3"
                     placeholder="Notes"
-                    class="w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:border-accent-primary focus:outline-none resize-none"
                   />
                 </div>
               </div>
@@ -830,23 +545,112 @@ watch(showDiscardConfirm, (asked) => {
   </Dialog>
 </template>
 
-<style scoped>
-.modal-fade-enter-active,
-.modal-fade-leave-active {
-  transition:
-    opacity var(--motion-panel) var(--ease-enter),
-    transform var(--motion-panel) var(--ease-enter);
+<style>
+/* The dialog renders in the body of the page, so a scoped rule does not reach it. */
+.stop-window,
+.stop-window__state,
+.stop-window__backdrop {
+  position: fixed;
+  inset: 0;
 }
 
-.modal-fade-enter-from,
-.modal-fade-leave-to {
+.stop-window {
+  z-index: 50;
+}
+
+.stop-window__state {
+  display: flex;
+  padding-block: calc(var(--paper-margin) + env(safe-area-inset-top))
+    calc(var(--paper-margin) + var(--safe-bottom));
+}
+
+.stop-window__backdrop {
+  background: var(--color-scrim);
+}
+
+/* The state already clears the edges of the phone. */
+.stop-window .stop-window__leaf {
+  --leaf-bottom: 0%;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--paper-gap);
+  margin: auto;
+  max-height: 100%;
+}
+
+.stop-window__main {
+  flex: 1;
+  max-width: 50%;
+  font-weight: 700;
+}
+
+.stop-window__delete:enabled {
+  color: var(--paper-pen);
+}
+
+.stop-window__question {
+  flex: 1;
+}
+
+.stop-window__ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--paper-gap);
+}
+
+.stop-window__pair {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--paper-margin);
+}
+
+/* The arrows of the browser have a colour of their own. */
+.stop-window input[type='number'] {
+  appearance: textfield;
+}
+
+.stop-window input[type='number']::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+.stop-window .stop-window__kinds {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.stop-window__kinds > button {
+  text-transform: capitalize;
+}
+
+.stop-window__error {
+  min-height: calc(10 * var(--paper-unit));
+  color: var(--paper-pen);
+  font: var(--paper-small);
+}
+
+.stop-window__check {
+  display: flex;
+  align-items: center;
+  gap: var(--paper-gap);
+  min-height: var(--paper-hit);
+  accent-color: var(--paper-pen);
+  cursor: pointer;
+}
+
+.stop-window__check > input {
+  width: var(--space-5);
+  height: var(--space-5);
+}
+
+.stop-window .modal-fade-enter-active,
+.stop-window .modal-fade-leave-active {
+  transition: opacity var(--paper-turn) var(--paper-ease);
+}
+
+.stop-window .modal-fade-enter-from,
+.stop-window .modal-fade-leave-to {
   opacity: 0;
-  transform: scale(0.95);
-}
-
-.modal-fade-enter-to,
-.modal-fade-leave-from {
-  opacity: 1;
-  transform: scale(1);
 }
 </style>

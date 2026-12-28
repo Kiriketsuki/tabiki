@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PaperField } from '@/shared/ui/paper'
 import type { RestaurantDetails } from '@/domains/booking/models/booking-types'
 
 const props = defineProps<{
@@ -21,51 +22,31 @@ function update<K extends keyof RestaurantDetails>(
 </script>
 
 <template>
-  <div class="grid gap-3 md:grid-cols-2">
-    <label class="space-y-1 md:col-span-2">
-      <span class="text-sm font-medium text-ink">Name of the restaurant</span>
-      <input
-        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
-        :value="modelValue.restaurant_name"
-        @input="
-          update('restaurant_name', ($event.target as HTMLInputElement).value)
-        "
-      />
-    </label>
-
-    <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Time</span>
-      <input
-        type="datetime-local"
-        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
-        :value="modelValue.reservation_time"
-        @input="
-          update('reservation_time', ($event.target as HTMLInputElement).value)
-        "
-      />
-    </label>
-
-    <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Number of people</span>
-      <input
-        type="number"
-        min="1"
-        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
-        :value="modelValue.party_size"
-        @input="
-          update(
-            'party_size',
-            Number(($event.target as HTMLInputElement).value) || 1,
-          )
-        "
-      />
-    </label>
-
-    <label class="space-y-1 md:col-span-2">
-      <span class="text-sm font-medium text-ink">Food wishes</span>
+  <div class="booking-stack">
+    <PaperField
+      label="Name of the restaurant"
+      :model-value="modelValue.restaurant_name"
+      @update:model-value="update('restaurant_name', String($event))"
+    />
+    <PaperField
+      label="Time"
+      type="datetime-local"
+      :model-value="modelValue.reservation_time"
+      @update:model-value="update('reservation_time', String($event))"
+    />
+    <PaperField
+      label="Number of people"
+      type="number"
+      min="1"
+      inputmode="numeric"
+      :model-value="String(modelValue.party_size ?? '')"
+      @update:model-value="update('party_size', Number($event) || 1)"
+    />
+    <div class="paper-field">
+      <label for="booking-dietary-notes">Food wishes</label>
       <textarea
+        id="booking-dietary-notes"
         rows="2"
-        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
         :value="modelValue.dietary_notes ?? ''"
         @input="
           update(
@@ -74,6 +55,6 @@ function update<K extends keyof RestaurantDetails>(
           )
         "
       />
-    </label>
+    </div>
   </div>
 </template>

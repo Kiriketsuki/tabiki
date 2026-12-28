@@ -1,3 +1,4 @@
+import { forgetWalks } from '@/domains/route/services/saved-walks'
 import { cacheKey } from '@/shared/cache-key'
 import { areTripsKept, askToKeepTrips } from '@/shared/db/persistent-storage'
 import {
@@ -205,6 +206,7 @@ export async function forgetTripMap(trip: string) {
     }
   }
   localStorage.removeItem(storageKey(trip))
+  forgetWalks(trip)
 }
 
 export function saveMap(

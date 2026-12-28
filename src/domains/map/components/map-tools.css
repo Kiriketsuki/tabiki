@@ -1,0 +1,104 @@
+/* The search and the three cards lie on the map, each as one plain leaf. */
+.map-leaf {
+  display: grid;
+  align-content: start;
+  gap: var(--paper-margin);
+  padding: var(--paper-gap) var(--paper-margin) var(--paper-margin);
+  border: var(--paper-line);
+  border-color: var(--paper-quiet);
+  background: var(--paper-bg);
+  color: var(--paper-ink);
+  font: var(--paper-text);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+}
+
+.map-leaf > header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--paper-gap);
+}
+
+.map-leaf > header > div {
+  min-width: 0;
+  padding-block-start: var(--paper-gap);
+}
+
+.map-leaf > header > button {
+  flex: none;
+}
+
+.map-leaf small {
+  display: block;
+}
+
+.map-leaf :is(h2, h3, strong) {
+  font: var(--paper-text);
+  font-weight: 700;
+  color: inherit;
+}
+
+.map-leaf img {
+  inline-size: 100%;
+  block-size: calc(3 * var(--paper-hit));
+  object-fit: cover;
+}
+
+.map-leaf [role='alert'] {
+  color: var(--paper-pen);
+}
+
+.map-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--paper-margin);
+  padding-block: var(--paper-gap);
+  border-block-start: var(--paper-line);
+}
+
+.map-facts dt {
+  color: var(--paper-quiet);
+}
+
+.map-part {
+  display: grid;
+  gap: var(--paper-gap);
+}
+
+.map-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--paper-gap);
+}
+
+/* The name of the day and its short date stand in one button. */
+.map-days {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(calc(2 * var(--paper-hit) - var(--paper-gap)), 1fr)
+  );
+  gap: var(--paper-gap);
+}
+
+.map-days > button {
+  padding-block: var(--paper-unit);
+}
+
+.map-days > [data-kind='primary'] small {
+  color: inherit;
+}
+
+.map-leaf-enter-active,
+.map-leaf-leave-active {
+  transition: opacity var(--paper-turn) var(--paper-ease);
+}
+
+.map-leaf-enter-from,
+.map-leaf-leave-to {
+  opacity: 0;
+}

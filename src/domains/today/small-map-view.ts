@@ -2,8 +2,10 @@ import type { SavedMap } from '@/domains/map/services/saved-map'
 import { formatDistanceM, haversineKm } from '@/domains/map/utils/geo'
 import { pointOf, type Point } from '@/shared/point'
 
-/** The box has this height from the start, so that nothing below it jumps. */
-export const SMALL_MAP_HEIGHT = 130
+export interface BoxSize {
+  readonly width: number
+  readonly height: number
+}
 
 /** Pixels from the middle of the box, to the right and down. */
 export interface Pixel {
@@ -45,25 +47,24 @@ const SMALLEST_ZOOM = 11
 const HIGHEST_TILE_ZOOM = 14
 
 // The free space that a pin and its label need inside the box.
-const HALF_HEIGHT = SMALL_MAP_HEIGHT / 2
 const SIDE_SPACE = 65
-const LOWEST_Y = HALF_HEIGHT - 26
-const NEXT_HIGHEST_Y = 42 - HALF_HEIGHT
-const NOW_HIGHEST_Y = 30 - HALF_HEIGHT
+const SPACE_BELOW = 26
+const SPACE_ABOVE_NEXT = 42
+const SPACE_ABOVE_NOW = 30
 /** The head of the pin is above its point, so the point stands a little low. */
 const ALONE: Pixel = { x: 0, y: 12 }
 
-/** Chooses the part of the world for a box of this width. */
+/** Chooses the part of the world for a box of this size. */
 export function smallMapView(
   nextPlace: MaybePlace | undefined,
   currentPlace: MaybePlace | undefined,
-  width: number,
+  size: BoxSize,
 ): SmallMapView | undefined {
   const next = pointOf(nextPlace)
   if (!next) return undefined
   const now = pointOf(currentPlace)
-  const zoom = streetZoom(next.lat, width)
-  const both = now && viewOfTwo(next, now, width, zoom)
+  const zoom = streetZoom(next.lat, size.width)
+  const both = now && viewOfTwo(next, now, size, zoom)
   return both ?? { center: moved(next, ALONE, zoom), zoom, next: ALONE }
 }
 
@@ -71,19 +72,19 @@ export function smallMapView(
 export function planSmallMap(
   nextPlace: MaybePlace | undefined,
   currentPlace: MaybePlace | undefined,
-  width: number,
+  size: BoxSize,
   saved: SavedMap | null,
   online: boolean,
 ): SmallMapPlan | undefined {
-  const view = smallMapView(nextPlace, currentPlace, width)
+  const view = smallMapView(nextPlace, currentPlace, size)
   if (!view) return undefined
-  if (saved && covers(saved, view, width)) {
+  if (saved && covers(saved, view, size)) {
     return { view, source: { kind: 'saved', map: saved } }
   }
   if (online) return { view, source: { kind: 'online' } }
 
-  const alone = smallMapView(nextPlace, undefined, width)
-  return saved && alone && covers(saved, alone, width)
+  const alone = smallMapView(nextPlace, undefined, size)
+  return saved && alone && covers(saved, alone, size)
     ? { view: alone, source: { kind: 'saved', map: saved } }
     : { view, source: { kind: 'paper' } }
 }
@@ -91,7 +92,7 @@ export function planSmallMap(
 /** The names of the map tiles that a view needs, such as `14/7775/6279`. */
 export function tilesOfView(
   { center, zoom }: SmallMapView,
-  width: number,
+  { width, height }: BoxSize,
   maxZoom: number,
 ): readonly string[] {
   const z = Math.min(Math.floor(zoom), maxZoom, HIGHEST_TILE_ZOOM)
@@ -103,15 +104,15 @@ export function tilesOfView(
     return Array.from({ length: last - first + 1 }, (_, i) => first + i)
   }
   return range(middle.x, width / 2).flatMap((x) =>
-    range(middle.y, HALF_HEIGHT).map(
+    range(middle.y, height / 2).map(
       (y) => `${z}/${((x % count) + count) % count}/${y}`,
     ),
   )
 }
 
-function covers(saved: SavedMap, view: SmallMapView, width: number): boolean {
+function covers(saved: SavedMap, view: SmallMapView, size: BoxSize): boolean {
   const available = new Set(saved.tiles)
-  return tilesOfView(view, width, saved.maxZoom).every((key) =>
+  return tilesOfView(view, size, saved.maxZoom).every((key) =>
     available.has(key),
   )
 }
@@ -119,7 +120,7 @@ function covers(saved: SavedMap, view: SmallMapView, width: number): boolean {
 function viewOfTwo(
   next: Point,
   now: Point,
-  width: number,
+  { width, height }: BoxSize,
   largestZoom: number,
 ): SmallMapView | undefined {
   const km = haversineKm(next, now)
@@ -130,16 +131,18 @@ function viewOfTwo(
   const right = b.x - a.x - Math.round(b.x - a.x)
   const down = b.y - a.y
 
-  const highest = down < 0 ? NOW_HIGHEST_Y : NEXT_HIGHEST_Y
+  const above = down < 0 ? SPACE_ABOVE_NOW : SPACE_ABOVE_NEXT
+  const highest = above - height / 2
+  const lowest = height / 2 - SPACE_BELOW
   const zoom = Math.min(
     largestZoom,
     Math.log2((width - 2 * SIDE_SPACE) / Math.abs(right) / TILE_PX),
-    Math.log2((LOWEST_Y - highest) / Math.abs(down) / TILE_PX),
+    Math.log2((lowest - highest) / Math.abs(down) / TILE_PX),
   )
   if (zoom < SMALLEST_ZOOM) return undefined
 
   const scale = TILE_PX * 2 ** zoom
-  const middleY = (LOWEST_Y + highest) / 2
+  const middleY = (lowest + highest) / 2
   const nextPixel = {
     x: (-right * scale) / 2,
     y: middleY - (down * scale) / 2,
@@ -150,6 +153,25 @@ function viewOfTwo(
     next: nextPixel,
     now: { x: -nextPixel.x, y: middleY + (down * scale) / 2 },
     distance: `${formatDistanceM(km)} apart`,
+  }
+}
+
+const ROUND_LENGTHS_M = [50, 100, 200, 500, 1000, 2000, 5000, 10_000]
+const LONGEST_SCALE_PX = 96
+
+/** The scale in the margin: a round length, and its width on the screen. */
+export function scaleOf({ center, zoom }: SmallMapView): {
+  readonly text: string
+  readonly width: number
+} {
+  const around = EARTH_AROUND_M * Math.cos((center.lat * Math.PI) / 180)
+  const pixels = (TILE_PX * 2 ** zoom) / around
+  const metres =
+    ROUND_LENGTHS_M.findLast((length) => length * pixels <= LONGEST_SCALE_PX) ??
+    ROUND_LENGTHS_M[0]
+  return {
+    text: metres < 1000 ? `${metres} m` : `${metres / 1000} km`,
+    width: Math.round(metres * pixels),
   }
 }
 

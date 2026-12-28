@@ -1,516 +1,321 @@
 <script setup lang="ts">
+import { computed, inject, ref } from 'vue'
+import { format, parseISO } from 'date-fns'
 import { isFollowedTripId } from '@/domains/sharing/models/followed-trip'
+import { TRIP_ACTIONS_KEY } from '@/domains/trip-data/injection-keys'
+import { prefersReducedMotion } from '@/shared/motion'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import type { PersistedTrip } from '@/domains/trip/models/persisted'
-import { usePreferencesStore } from '@/shared/stores/preferences-store'
+import { PaperButton, PaperMessage, PaperRow } from '@/shared/ui/paper'
+import type { PersistedTrip } from '../models/persisted'
+import TravelYearWaveform from './TravelYearWaveform.vue'
 
 interface TripRow {
   readonly trip: PersistedTrip
   readonly continent: string
   readonly tags: readonly string[]
+  readonly number: number
+  readonly when?: string
 }
 
-interface FieldJournalCardProps {
-  trips: readonly TripRow[]
-  continents: readonly string[]
-  tags: readonly string[]
-  highlightedTripId?: string | null
-}
-
-const props = withDefaults(defineProps<FieldJournalCardProps>(), {
-  highlightedTripId: null,
-})
+const props = defineProps<{
+  rows: readonly TripRow[]
+  filtered: readonly TripRow[]
+  highlightedTripId: string | null
+  year: number
+}>()
 
 const emit = defineEmits<{
   'select-trip': [trip: PersistedTrip]
-  'filter-change': [{ continents: string[]; tags: string[] }]
+  reveal: [tripId: string]
 }>()
 
-const preferences = usePreferencesStore()
-
-const selectedContinents = ref<Set<string>>(new Set())
-const selectedTags = ref<Set<string>>(new Set())
-
-const position = ref({ ...preferences.fieldJournalPosition })
-const collapsed = ref(preferences.fieldJournalCollapsed)
-
-watch(
-  () => preferences.fieldJournalPosition,
-  (next) => {
-    position.value = { ...next }
-  },
+const actions = inject(TRIP_ACTIONS_KEY)
+const continents = defineModel<string[]>('continents', { required: true })
+const tags = defineModel<string[]>('tags', { required: true })
+const places = computed(() =>
+  [...new Set(props.rows.map((row) => row.continent))].sort(),
+)
+const allTags = computed(() =>
+  [...new Set(props.rows.flatMap((row) => row.tags))].sort(),
+)
+const results = computed(() => props.filtered.map((row) => row.trip))
+// The wide sheet has the index beside the map. On a phone, leave the first
+// row in reach until the traveller asks for the filters.
+const toolsOpen = ref(
+  getComputedStyle(document.documentElement)
+    .getPropertyValue('--paper-columns')
+    .trim() === '12',
+)
+const hasFilters = computed(
+  () =>
+    places.value.length > 1 ||
+    continents.value.length > 0 ||
+    allTags.value.length > 0,
 )
 
-watch(
-  () => preferences.fieldJournalCollapsed,
-  (next) => {
-    collapsed.value = next
-  },
-)
-
-const filteredTrips = computed<readonly TripRow[]>(() => {
-  const cont = selectedContinents.value
-  const tg = selectedTags.value
-  return props.trips.filter((row) => {
-    if (cont.size > 0 && !cont.has(row.continent)) return false
-    if (tg.size > 0) {
-      for (const t of tg) {
-        if (!row.tags.includes(t)) return false
-      }
-    }
-    return true
-  })
-})
-
-function toggleContinent(continent: string): void {
-  const next = new Set(selectedContinents.value)
-  if (next.has(continent)) next.delete(continent)
-  else next.add(continent)
-  selectedContinents.value = next
-  emit('filter-change', {
-    continents: [...next],
-    tags: [...selectedTags.value],
-  })
-}
-
-function toggleTag(tag: string): void {
-  const next = new Set(selectedTags.value)
-  if (next.has(tag)) next.delete(tag)
-  else next.add(tag)
-  selectedTags.value = next
-  emit('filter-change', {
-    continents: [...selectedContinents.value],
-    tags: [...next],
-  })
-}
-
-function toggleCollapsed(): void {
-  const next = !collapsed.value
-  collapsed.value = next
-  preferences.setFieldJournalCollapsed(next)
-}
-
-/* ---------- Drag handling (pointer events) ---------- */
-
-const cardEl = ref<HTMLElement | null>(null)
-let dragging = false
-let dragOffset = { x: 0, y: 0 }
-let activePointerId: number | null = null
-
-function onPointerDown(event: PointerEvent): void {
-  if (event.button !== 0) return
-  const origin = event.target as HTMLElement | null
-  if (origin && origin.closest('button')) return
-  const target = event.currentTarget as HTMLElement
-  dragging = true
-  activePointerId = event.pointerId
-  target.setPointerCapture(event.pointerId)
-  const rect = cardEl.value?.getBoundingClientRect()
-  dragOffset = {
-    x: event.clientX - (rect?.left ?? 0),
-    y: event.clientY - (rect?.top ?? 0),
-  }
-  window.addEventListener('pointermove', onPointerMove)
-  window.addEventListener('pointerup', onPointerUp)
-}
-
-function onPointerMove(event: PointerEvent): void {
-  if (!dragging) return
-  const parent = cardEl.value?.parentElement
-  const parentRect = parent?.getBoundingClientRect()
-  if (!parentRect) return
-  const nextX = event.clientX - parentRect.left - dragOffset.x
-  const nextY = event.clientY - parentRect.top - dragOffset.y
-  const maxX = Math.max(0, parentRect.width - (cardEl.value?.offsetWidth ?? 0))
-  const maxY = Math.max(
-    0,
-    parentRect.height - (cardEl.value?.offsetHeight ?? 0),
+const showYears = computed(() => {
+  const trips = results.value
+  if (trips.length < 2) return false
+  const year = trips[0].start_date.slice(0, 4)
+  return trips.some(
+    (trip) =>
+      trip.start_date.slice(0, 4) !== year ||
+      trip.end_date.slice(0, 4) !== year,
   )
-  position.value = {
-    x: Math.max(0, Math.min(nextX, maxX)),
-    y: Math.max(0, Math.min(nextY, maxY)),
-  }
-}
-
-function onPointerUp(event: PointerEvent): void {
-  if (!dragging) return
-  dragging = false
-  const handle = event.target as HTMLElement | null
-  if (handle && activePointerId !== null) {
-    try {
-      handle.releasePointerCapture(activePointerId)
-    } catch {
-      // ignore
-    }
-  }
-  activePointerId = null
-  window.removeEventListener('pointermove', onPointerMove)
-  window.removeEventListener('pointerup', onPointerUp)
-  preferences.setFieldJournalPosition({ ...position.value })
-}
-
-onBeforeUnmount(() => {
-  window.removeEventListener('pointermove', onPointerMove)
-  window.removeEventListener('pointerup', onPointerUp)
 })
 
-function statusDot(trip: PersistedTrip): string {
-  if (trip.status === 'planning') return 'field-journal__dot--planning'
-  if (trip.status === 'active') return 'field-journal__dot--active'
-  if (trip.status === 'completed') return 'field-journal__dot--past'
-  return 'field-journal__dot--planning'
+function toggle(selected: string[], item: string) {
+  return selected.includes(item)
+    ? selected.filter((value) => value !== item)
+    : [...selected, item]
 }
+
+function dates({ start_date: start, end_date: end }: PersistedTrip) {
+  const last = format(parseISO(end), 'd MMM yyyy')
+  if (start === end) return last
+  const pattern =
+    start.slice(0, 7) === end.slice(0, 7)
+      ? 'd'
+      : start.slice(0, 4) === end.slice(0, 4)
+        ? 'd MMM'
+        : 'd MMM yyyy'
+  return format(parseISO(start), pattern) + ' to ' + last
+}
+
+function location(row: TripRow) {
+  return isFollowedTripId(row.trip.id)
+    ? 'Shared with you · ' + row.continent
+    : row.continent
+}
+
+const items = ref<HTMLElement[]>([])
+function reveal(tripId: string) {
+  const item = items.value.find((row) => row.dataset.tripId === tripId)
+  item?.querySelector('button')?.focus({ preventScroll: true })
+  item?.scrollIntoView({
+    behavior: prefersReducedMotion() ? 'instant' : 'smooth',
+    block: 'nearest',
+  })
+}
+defineExpose({ reveal })
 </script>
 
 <template>
-  <section
-    ref="cardEl"
-    class="field-journal"
-    :class="{ 'field-journal--collapsed': collapsed }"
-    :style="{
-      transform: `translate(${position.x}px, ${position.y}px)`,
-    }"
-    aria-label="Your trips"
-  >
-    <header class="field-journal__handle" @pointerdown="onPointerDown">
-      <span class="field-journal__handle-grip" aria-hidden="true" />
-      <h1 class="field-journal__title">Your trips</h1>
-      <span class="field-journal__count">{{ filteredTrips.length }}</span>
-      <button
-        type="button"
-        class="field-journal__collapse"
-        :aria-expanded="!collapsed"
-        :aria-label="collapsed ? 'Show your trips' : 'Hide your trips'"
-        @click.stop="toggleCollapsed"
-      >
-        <FieldIcon :name="collapsed ? 'down' : 'up'" />
-      </button>
-    </header>
-
-    <div class="field-journal__body">
-      <slot name="reminder" />
+  <section class="field-journal" aria-label="Your trips">
+    <slot v-if="rows.length" name="reminder" />
+    <PaperButton
+      v-if="hasFilters || showYears"
+      class="field-journal__toggle"
+      kind="quiet"
+      :aria-expanded="toolsOpen"
+      aria-controls="trip-tools"
+      @click="toolsOpen = !toolsOpen"
+    >
+      {{ hasFilters ? (showYears ? 'Filters and years' : 'Filters') : 'Years' }}
+      <FieldIcon :name="toolsOpen ? 'up' : 'down'" />
+    </PaperButton>
+    <div
+      v-if="hasFilters || showYears"
+      v-show="toolsOpen"
+      id="trip-tools"
+      class="field-journal__tools"
+    >
       <div
-        v-if="props.continents.length > 0"
+        v-if="places.length > 1 || continents.length"
         class="field-journal__chips"
         role="group"
         aria-label="Show by continent"
       >
-        <button
-          v-for="continent in props.continents"
-          :key="continent"
-          type="button"
-          class="field-journal__chip"
-          :class="{
-            'field-journal__chip--active': selectedContinents.has(continent),
-          }"
-          :aria-pressed="selectedContinents.has(continent)"
-          @click="toggleContinent(continent)"
+        <PaperButton
+          v-for="place in places"
+          :key="place"
+          :aria-pressed="continents.includes(place)"
+          @click="continents = toggle(continents, place)"
+          >{{ place }}</PaperButton
         >
-          {{ continent }}
-        </button>
       </div>
-
       <div
-        v-if="props.tags.length > 0"
-        class="field-journal__chips field-journal__chips--tags"
+        v-if="allTags.length"
+        class="field-journal__chips"
         role="group"
         aria-label="Show by tag"
       >
-        <button
-          v-for="tag in props.tags"
+        <PaperButton
+          v-for="tag in allTags"
           :key="tag"
-          type="button"
-          class="field-journal__chip field-journal__chip--tag"
-          :class="{
-            'field-journal__chip--active': selectedTags.has(tag),
-          }"
-          :aria-pressed="selectedTags.has(tag)"
-          @click="toggleTag(tag)"
+          :aria-pressed="tags.includes(tag)"
+          @click="tags = toggle(tags, tag)"
+          >#{{ tag }}</PaperButton
         >
-          #{{ tag }}
-        </button>
       </div>
-
-      <ul class="field-journal__list">
-        <li
-          v-for="row in filteredTrips"
-          :key="row.trip.id"
-          :data-trip-id="row.trip.id"
-          class="field-journal__row"
-          :class="{
-            'field-journal__row--active':
-              props.highlightedTripId === row.trip.id,
-          }"
-        >
-          <button
-            type="button"
-            class="field-journal__row-button"
-            @click="emit('select-trip', row.trip)"
-          >
-            <span
-              class="field-journal__dot"
-              :class="statusDot(row.trip)"
-              aria-hidden="true"
-            />
-            <span class="field-journal__row-meta">
-              <span class="field-journal__row-name">{{ row.trip.name }}</span>
-              <span class="field-journal__row-sub">
-                <template v-if="isFollowedTripId(row.trip.id)">
-                  Shared with you ·
-                </template>
-                {{ row.continent }} · {{ row.trip.start_date }}
-              </span>
-            </span>
-          </button>
-        </li>
-        <li v-if="filteredTrips.length === 0" class="field-journal__empty">
-          {{
-            props.trips.length === 0
-              ? 'No trips yet. Tap the + button to start or import one.'
-              : 'No trips match these filters.'
-          }}
-        </li>
-      </ul>
+      <TravelYearWaveform
+        v-if="showYears"
+        :trips="results"
+        :year="year"
+        @reveal="emit('reveal', $event)"
+      />
     </div>
+    <div v-if="!rows.length" class="field-journal__start">
+      <PaperMessage kind="empty">No trips yet.</PaperMessage>
+      <div v-if="actions" class="field-journal__actions">
+        <PaperButton
+          kind="primary"
+          aria-haspopup="dialog"
+          @click="actions.newTrip($event.currentTarget)"
+        >
+          New trip
+        </PaperButton>
+        <RouterLink class="paper-button" :to="actions.importPage"
+          >Import</RouterLink
+        >
+      </div>
+      <slot name="reminder" />
+    </div>
+    <ul v-else class="field-journal__list paper-index">
+      <li
+        v-for="row in filtered"
+        :key="row.trip.id"
+        ref="items"
+        :data-trip-id="row.trip.id"
+        class="field-journal__row"
+        :class="{
+          'field-journal__row--active': highlightedTripId === row.trip.id,
+        }"
+      >
+        <PaperRow
+          hand
+          :label="String(row.number)"
+          :detail="row.when"
+          :name="row.trip.name"
+          :time="dates(row.trip)"
+          :meta="location(row)"
+          :aria-current="row.when ? 'true' : undefined"
+          :aria-label="
+            [row.trip.name, location(row), dates(row.trip), row.when]
+              .filter(Boolean)
+              .join(' · ')
+          "
+          @click="emit('select-trip', row.trip)"
+        />
+      </li>
+      <li v-if="!filtered.length">
+        <PaperMessage kind="empty">No trips match these filters.</PaperMessage>
+      </li>
+    </ul>
   </section>
 </template>
 
 <style scoped>
-.field-journal {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: min(320px, calc(100% - 24px));
-  max-height: calc(100% - 16px);
-  background: var(--color-card);
-  color: var(--color-ink);
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
-  box-shadow: var(--shadow-md);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  font-family: var(--font-body);
-  z-index: 5;
-}
-
-.field-journal__handle {
+.field-journal,
+.field-journal__tools {
   display: grid;
-  grid-template-columns: auto 1fr auto auto;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  cursor: grab;
-  touch-action: none;
-  border-bottom: 1px dashed var(--color-rule);
-  user-select: none;
+  align-content: start;
+  gap: var(--paper-gap);
 }
 
-.field-journal__handle:active {
-  cursor: grabbing;
+.field-journal__toggle {
+  justify-self: start;
+  max-width: 100%;
 }
 
-.field-journal__handle-grip {
-  width: 14px;
-  height: 4px;
-  border-top: 1px solid var(--color-ink-dim);
-  border-bottom: 1px solid var(--color-ink-dim);
+.field-journal__start {
+  display: grid;
+  gap: var(--paper-gap);
 }
 
-.field-journal__title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  letter-spacing: 0.02em;
+.field-journal__actions > * {
+  flex: 1 0 calc(50% - var(--paper-gap));
 }
 
-.field-journal__count {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--color-ink-dim);
-  padding: 2px 6px;
-  border: 1px solid var(--color-rule);
-  border-radius: 2px;
-}
-
-.field-journal__collapse {
-  width: 44px;
-  height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: none;
-  color: var(--color-ink-dim);
-  cursor: pointer;
-  border-radius: 2px;
-}
-
-.field-journal__collapse:hover {
-  color: var(--color-ink);
-  background: var(--color-border);
-}
-
-.field-journal__collapse svg {
-  width: 16px;
-  height: 16px;
-}
-
-.field-journal__body {
-  padding: var(--space-3);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  overflow: hidden;
-  min-height: 0;
-  max-height: 70vh;
-  opacity: 1;
-  transition:
-    max-height var(--motion-panel) var(--ease-standard),
-    padding-top var(--motion-panel) var(--ease-standard),
-    padding-bottom var(--motion-panel) var(--ease-standard),
-    opacity var(--motion-feedback) var(--ease-standard);
-}
-
-.field-journal--collapsed .field-journal__body {
-  max-height: 0;
-  padding-top: 0;
-  padding-bottom: 0;
-  opacity: 0;
-}
-
+.field-journal__actions,
 .field-journal__chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--paper-gap);
 }
 
-.field-journal__chip {
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  padding: 4px 8px;
-  background: transparent;
-  color: var(--color-ink-dim);
-  border: 1px solid var(--color-edge);
-  border-radius: 2px;
-  cursor: pointer;
-  transition:
-    background var(--motion-feedback) var(--ease-standard),
-    color var(--motion-feedback) var(--ease-standard),
-    border-color var(--motion-feedback) var(--ease-standard);
-  min-width: var(--tap-target);
-  min-height: var(--tap-target);
+.field-journal__actions a {
+  text-decoration: none;
 }
 
-.field-journal__chip:focus-visible,
-.field-journal__collapse:focus-visible,
-.field-journal__row-button:focus-visible {
-  outline: 2px solid var(--color-accent-primary);
-  outline-offset: 2px;
+.field-journal__chips button {
+  max-width: 100%;
 }
 
-.field-journal__chip:hover {
-  color: var(--color-ink);
-  border-color: var(--color-ink-dim);
-}
-
-.field-journal__chip--active {
-  background: var(--color-accent-primary);
-  color: var(--color-on-accent);
-  border-color: var(--color-accent-primary);
-}
-
-.field-journal__chip--tag {
-  font-family: var(--font-mono);
+.field-journal__chips [aria-pressed='true'] {
+  background: var(--paper-ink);
+  color: var(--paper-bg);
+  font-weight: 700;
 }
 
 .field-journal__list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  overflow-y: auto;
-  min-height: 0;
+  position: relative;
+}
+
+.field-journal__list::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 0;
+  border-block-start: var(--paper-line);
 }
 
 .field-journal__row {
-  border-radius: 2px;
+  scroll-margin-block: var(--paper-gap);
 }
 
 .field-journal__row--active {
-  background: color-mix(in oklch, var(--color-accent-primary) 15%, transparent);
+  background: var(--paper-panel);
+  box-shadow: inset var(--paper-unit) 0 var(--paper-pen);
 }
 
-.field-journal__row-button {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  background: transparent;
-  border: none;
-  text-align: left;
-  cursor: pointer;
-  color: inherit;
-  font: inherit;
-  border-radius: 2px;
-  min-height: 44px;
+.field-journal__row .paper-row {
+  grid-template-columns: var(--paper-hit) minmax(0, 1fr) var(--paper-margin);
+  row-gap: var(--paper-unit);
+  padding-block: var(--paper-gap);
 }
 
-.field-journal__row-button:hover {
-  background: var(--color-border);
-}
-
-.field-journal__dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  border: 1px solid var(--color-ink);
-}
-
-.field-journal__dot--planning {
-  background: var(--color-accent-primary);
-}
-
-.field-journal__dot--active {
-  background: var(--color-accent-info);
-}
-
-.field-journal__dot--past {
-  background: var(--color-ink-dim);
-}
-
-.field-journal__row-meta {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.field-journal__row-name {
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--color-ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.field-journal__row-sub {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--color-ink-dim);
-}
-
-.field-journal__empty {
-  padding: var(--space-4) var(--space-2);
+.field-journal__row :deep(.paper-row > span) {
+  grid-row: 1 / span 2;
   text-align: center;
-  font-size: var(--text-sm);
-  color: var(--color-ink-dim);
+}
+
+.field-journal__row :deep(strong) {
+  display: grid;
+  place-items: center;
+  width: var(--paper-section);
+  min-height: var(--paper-section);
+  margin-inline: auto;
+  border-radius: 50%;
+  color: var(--paper-bg);
+  background: var(--paper-ink);
+  font: var(--paper-small);
+  font-weight: 700;
+}
+
+.field-journal__row :deep([aria-current] strong) {
+  background: var(--paper-pen);
+}
+
+.field-journal__row :deep(.tabiki-hand) {
+  font: var(--paper-title);
+  font-weight: 400;
+  font-family: var(--paper-hand);
+}
+
+.field-journal__row :deep(.paper-meta) {
+  grid-column: 2;
+  justify-content: start;
+  row-gap: 0;
+}
+
+.field-journal__row :deep(.paper-meta > span)::before {
+  content: '·';
+  margin-inline-end: var(--paper-gap);
+}
+
+.field-journal__row :deep(.paper-row > svg) {
+  grid-row: 1 / span 2;
+  grid-column: 3;
 }
 </style>

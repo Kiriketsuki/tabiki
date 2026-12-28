@@ -67,7 +67,7 @@ describe('RadialFab (F10.2) — FAB never creates a trip on its own', () => {
     expect(button.attributes('aria-label')).toBe('Close menu')
 
     // Two labelled slices
-    const slices = wrapper.findAll('path.radial-fab__slice')
+    const slices = wrapper.findAll('button.radial-fab__slice')
     expect(slices).toHaveLength(2)
     expect(slices[0].attributes('aria-label')).toBe('Start a new trip')
     expect(slices[1].attributes('aria-label')).toBe('Import a trip')
@@ -81,7 +81,7 @@ describe('RadialFab (F10.2) — FAB never creates a trip on its own', () => {
     expect(wrapper.emitted('import')).toBeUndefined()
   })
 
-  it('Scenario: Tapping the "×" FAB collapses the fan and rotates back', async () => {
+  it('Scenario: Tapping Close menu hides the two actions', async () => {
     const { wrapper } = await mountFab()
     const button = wrapper.get('button.radial-fab__button')
     await button.trigger('click')
@@ -147,7 +147,7 @@ describe('RadialFab (F10.2) — FAB never creates a trip on its own', () => {
     const { wrapper } = await mountFab()
     await wrapper.get('button.radial-fab__button').trigger('click')
 
-    const leftSlice = wrapper.findAll('path.radial-fab__slice')[0]
+    const leftSlice = wrapper.findAll('button.radial-fab__slice')[0]
     await leftSlice.trigger('click')
 
     expect(wrapper.emitted('new')).toHaveLength(1)
@@ -159,7 +159,7 @@ describe('RadialFab (F10.2) — FAB never creates a trip on its own', () => {
     const { wrapper } = await mountFab()
     await wrapper.get('button.radial-fab__button').trigger('click')
 
-    const rightSlice = wrapper.findAll('path.radial-fab__slice')[1]
+    const rightSlice = wrapper.findAll('button.radial-fab__slice')[1]
     await rightSlice.trigger('click')
 
     expect(wrapper.emitted('import')).toHaveLength(1)
@@ -167,11 +167,26 @@ describe('RadialFab (F10.2) — FAB never creates a trip on its own', () => {
     expect(wrapper.classes()).not.toContain('radial-fab--open')
   })
 
+  it('moves between actions with arrows and returns to the trigger on Escape', async () => {
+    const { wrapper } = await mountFab()
+    const trigger = wrapper.get('button.radial-fab__button')
+    const choices = wrapper.findAll('button.radial-fab__slice')
+    await trigger.trigger('click')
+    await trigger.trigger('keydown', { key: 'ArrowLeft' })
+    expect(document.activeElement).toBe(choices[0].element)
+    await choices[0].trigger('keydown', { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(choices[1].element)
+    await choices[1].trigger('keydown', { key: 'Escape' })
+    expect(document.activeElement).toBe(trigger.element)
+    expect(trigger.attributes('aria-expanded')).toBe('false')
+    wrapper.unmount()
+  })
+
   it('Keyboard: Enter on a focused slice triggers the corresponding selection', async () => {
     const { wrapper } = await mountFab()
     await wrapper.get('button.radial-fab__button').trigger('click')
 
-    const slices = wrapper.findAll('path.radial-fab__slice')
+    const slices = wrapper.findAll('button.radial-fab__slice')
     await slices[0].trigger('keydown', { key: 'Enter' })
     expect(wrapper.emitted('new')).toHaveLength(1)
   })
