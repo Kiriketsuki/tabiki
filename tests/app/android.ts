@@ -29,6 +29,8 @@ const SCREEN_MS = 5000
 const MAP_MS = 15_000
 /** A slow virtual phone needed two seconds until its keyboard was gone. */
 const KEYBOARD_MS = 4000
+/** The web view waits at least 5 seconds before it writes a note to the disk. */
+const NOTE_MS = 10_000
 
 mkdirSync(OUT, { recursive: true })
 // A slow virtual phone shows a warning about its own start screen on each picture.
@@ -332,12 +334,15 @@ try {
   })
 
   await step('Say it when the app closes while a file waits', async () => {
+    // The step before ended with a save. The note about that ticket can still be there.
+    stopApp()
+    page = await openApp(phone)
+    await expect(page.getByText('Tabiki closed while')).toHaveCount(0)
     stopApp()
     share()
     page = await openApp(phone)
     await expect(whichBooking()).toBeVisible({ timeout: START_LIMIT })
-    // The phone writes the note to its disk after some seconds.
-    await page.waitForTimeout(SCREEN_MS)
+    await page.waitForTimeout(NOTE_MS)
     stopApp()
     page = await openApp(phone)
     const closed = page.getByText(

@@ -24,6 +24,7 @@ import { keepTripsAtStart } from '@/shared/db/persistent-storage'
 import { logger } from '@/shared/logger'
 import { isPhoneApp } from '@/shared/phone-app'
 import { lookForLostFiles } from '@/shared/incoming-file'
+import { checkLostFiles } from './app/lost-files'
 import { lookForLostWords } from '@/shared/unsaved-words'
 import { DATABASE_FAILED_KEY } from '@/shared/db/database-status'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
@@ -165,6 +166,7 @@ async function bootstrap(): Promise<void> {
   try {
     const db = await provideDatabase(app)
     opened?.() // @measure
+    await checkLostFiles(db)
     afterFirstScreen(() => sendWaitingPublishes(db))
     prepareTicketsBeforeTrips(db)
     await firstPage

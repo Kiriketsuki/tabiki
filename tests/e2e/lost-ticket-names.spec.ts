@@ -13,6 +13,12 @@ const NAMES = [
   ),
 ]
 
+const NOTES = NAMES.map((name) => ({
+  name,
+  size: 3,
+  arrivedAt: '2026-12-28T10:00:00.000Z',
+}))
+
 test.use({
   hasTouch: true,
   isMobile,
@@ -30,11 +36,11 @@ for (const { name, width, height, room: least } of PHONES)
   }) => {
     await page.setViewportSize({ width, height })
     await page.route(/^https:/, (route) => route.abort())
-    await page.addInitScript((names) => {
+    await page.addInitScript((notes) => {
       // Only the phone app has files of other apps.
       Object.assign(window, { Capacitor: { isNativePlatform: () => true } })
-      localStorage.setItem('tabiki:waiting-files', JSON.stringify(names))
-    }, NAMES)
+      localStorage.setItem('tabiki:waiting-files', JSON.stringify(notes))
+    }, NOTES)
     await installSeededDb(page, seedOf(sampleTrip()))
     await page.goto('/')
 

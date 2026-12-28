@@ -4,9 +4,17 @@ import { isPhoneApp } from './phone-app'
 /** "Delete all trips" removes this note, as each note that nobody names. */
 const NOTE = 'tabiki:waiting-files'
 
+/** What the note says about a file. The file itself ends with the app. */
+export interface LostFile {
+  readonly name: string
+  readonly size: number
+  readonly arrivedAt: string
+}
+
 const files = shallowRef<readonly File[]>([])
+const arrivals = new WeakMap<File, string>()
 const saving = shallowRef<File>()
-const lost = shallowRef<readonly string[]>([])
+const lost = shallowRef<readonly LostFile[]>([])
 const failed = shallowRef(false)
 
 /**
@@ -25,9 +33,16 @@ const saved = new WeakSet<File>()
  */
 function writeNote(): void {
   const waiting = files.value.filter((file) => !saved.has(file))
-  const names = [...lost.value, ...waiting.map(({ name }) => name)]
+  const note: readonly LostFile[] = [
+    ...lost.value,
+    ...waiting.map((file) => ({
+      name: file.name,
+      size: file.size,
+      arrivedAt: arrivals.get(file) ?? '',
+    })),
+  ]
   try {
-    if (names.length) localStorage.setItem(NOTE, JSON.stringify(names))
+    if (note.length) localStorage.setItem(NOTE, JSON.stringify(note))
     else localStorage.removeItem(NOTE)
   } catch {
     // A full phone keeps no note. The file is then gone without a message.
@@ -35,6 +50,7 @@ function writeNote(): void {
 }
 
 export function addWaitingFile(file: File): void {
+  arrivals.set(file, new Date().toISOString())
   files.value = [...files.value, file]
   writeNote()
 }
@@ -60,19 +76,40 @@ export function setSavingFile(file: File | undefined): void {
   saving.value = file
 }
 
-/** The names of the files that waited when the app closed. */
+/** The files that waited when the app closed. */
 export const lostFiles = readonly(lost)
+
+const isLostFile = (value: unknown): value is LostFile =>
+  typeof value === 'object' &&
+  value !== null &&
+  'name' in value &&
+  typeof value.name === 'string' &&
+  'size' in value &&
+  typeof value.size === 'number' &&
+  'arrivedAt' in value &&
+  typeof value.arrivedAt === 'string'
 
 /** Call this at the start, before a new file can arrive. */
 export function lookForLostFiles(): void {
   if (!isPhoneApp()) return
   try {
-    const names: unknown = JSON.parse(localStorage.getItem(NOTE) ?? '[]')
-    if (Array.isArray(names))
-      lost.value = names.filter((name) => typeof name === 'string')
+    const note: unknown = JSON.parse(localStorage.getItem(NOTE) ?? '[]')
+    if (Array.isArray(note)) lost.value = note.filter(isLostFile)
   } catch {
     // Without a readable note, nobody knows about a lost file.
   }
+}
+
+/**
+ * The phone writes the note to its disk some seconds late, and a saved ticket at once. If
+ * the app closes just after a save, the old note still names the ticket.
+ */
+export async function forgetSavedFiles(
+  isSaved: (file: LostFile) => Promise<boolean>,
+): Promise<void> {
+  const answers = await Promise.all(lost.value.map(isSaved))
+  lost.value = lost.value.filter((_file, at) => !answers[at])
+  writeNote()
 }
 
 export function forgetLostFiles(): void {
