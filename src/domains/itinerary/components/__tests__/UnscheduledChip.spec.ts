@@ -22,6 +22,9 @@ describe('UnscheduledChip', () => {
       props: { count: 5 },
     })
     expect(wrapper.text()).toContain('5 without a day')
+    expect(wrapper.get('button').attributes('aria-label')).toContain(
+      wrapper.text(),
+    )
   })
 
   it('emits click when the button is clicked', async () => {
