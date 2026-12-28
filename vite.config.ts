@@ -70,6 +70,9 @@ function moveTags(address: string | undefined): HtmlTagDescriptor[] {
 
 let newAddress: string | undefined
 
+const PDF_VIEWER = /^assets\/pdf\.(?:worker\.)?min-[\w-]+\.mjs$/
+const PDF_WORKER_PART = 'pdf-viewer-worker.js'
+
 export default defineConfig({
   plugins: [
     vue(),
@@ -107,6 +110,30 @@ export default defineConfig({
             })
           }
         }
+      },
+    },
+    {
+      // The offline worker loads this part with importScripts. It keeps the PDF viewer.
+      name: 'pdf-viewer-worker',
+      apply: 'build',
+      generateBundle(_options, bundle) {
+        const files = Object.keys(bundle).filter((name) =>
+          PDF_VIEWER.test(name),
+        )
+        if (files.length !== 2)
+          throw new Error(`The PDF viewer has two files, not ${files.length}.`)
+        const source = readFileSync(
+          new URL('./src/shared/pdf-viewer-worker.js', import.meta.url),
+          'utf8',
+        )
+        this.emitFile({
+          type: 'asset',
+          fileName: PDF_WORKER_PART,
+          source: source.replace(
+            '__VIEWER_FILES__',
+            JSON.stringify(files.map((name) => `/${name}`)),
+          ),
+        })
       },
     },
     {
@@ -161,7 +188,13 @@ export default defineConfig({
         // The offline copy also controls the first visit. Without this, a page that
         // the person did not open yet is missing until the next start.
         clientsClaim: true,
-        globIgnores: ['assets/pdfjs/**'],
+        // The PDF viewer comes with the first PDF. See pdf-viewer-worker.js.
+        importScripts: [PDF_WORKER_PART],
+        globIgnores: [
+          'assets/pdfjs/**',
+          'assets/pdf.*min-*.mjs',
+          PDF_WORKER_PART,
+        ],
         // Each browser that can run Tabiki reads woff2, so nobody needs the woff files.
         globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,woff2,wasm}'],
       },

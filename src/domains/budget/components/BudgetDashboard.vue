@@ -31,9 +31,9 @@ const readOnly = useTripReadOnly()
 const currency = computed(() => budgetStore.summary?.homeCurrency ?? '')
 const plain = (amount: number) => plainAmount(amount, currency.value)
 
-/** The sum with its currency. A sum below zero says so in a word. */
+/** A sum below zero says so in a word. */
 const large = (amount: number) =>
-  `${currency.value} ${plain(Math.abs(amount))}${amount < 0 ? ' over' : ''}`
+  `${plain(Math.abs(amount))}${amount < 0 ? ' over' : ''}`
 
 /** One row for each category, with the part of its scale bar that is full. */
 const rows = computed(() => {
@@ -99,6 +99,7 @@ const overWords = computed(() => {
         <div>
           <dt>Spent</dt>
           <dd data-testid="budget-booked">
+            <small>{{ currency }}</small>
             {{
               large(budgetStore.summary.total - budgetStore.summary.remaining)
             }}
@@ -107,6 +108,7 @@ const overWords = computed(() => {
         <div>
           <dt>Left</dt>
           <dd :class="{ 'budget-over': budgetStore.summary.remaining < 0 }">
+            <small>{{ currency }}</small>
             {{ large(budgetStore.summary.remaining) }}
           </dd>
         </div>
@@ -164,7 +166,8 @@ const overWords = computed(() => {
   padding-block: var(--paper-gap) var(--paper-section);
 }
 
-/* Each word stands above its sum. A long sum takes its own line. */
+/* Each word stands above its sum. A sum that needs its own line starts at the
+   margin, below the first one. */
 .budget-first {
   display: flex;
   flex-wrap: wrap;
@@ -172,13 +175,13 @@ const overWords = computed(() => {
   gap: var(--paper-gap);
 }
 
-.budget-first > div:last-child {
-  margin-inline-start: auto;
-  text-align: end;
-}
-
 .budget-first dd {
   font: var(--paper-title);
+}
+
+/* A small currency leaves the line to the two sums. */
+.budget-first small {
+  font: var(--paper-text);
 }
 
 dt,

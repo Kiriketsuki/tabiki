@@ -39,6 +39,10 @@ export interface MarkerLayerOptions {
   readonly days: MaybeRefOrGetter<readonly PersistedDay[]>
   readonly activeDayId?: MaybeRefOrGetter<string | null>
   readonly nextItemId?: MaybeRefOrGetter<string | undefined>
+  /** Only these stops of the active day get a number. */
+  readonly nearItemIds?: MaybeRefOrGetter<readonly string[] | undefined>
+  /** A small map shows only its day, and numbers without signs. */
+  readonly isPlain?: MaybeRefOrGetter<boolean>
   readonly coveredCorner?: MaybeRefOrGetter<MapCorner | null>
   readonly sourceId?: string
   readonly clusterLayerId?: string
@@ -61,6 +65,7 @@ interface MarkerFeatureProperties {
   readonly locationAddress: string
   readonly order: number
   readonly active: boolean
+  readonly numbered: boolean
   readonly next: boolean
   readonly sign: string
   readonly shiftX?: number
@@ -108,10 +113,15 @@ export function buildMarkerCollection(params: {
   readonly days: readonly PersistedDay[]
   readonly activeDayId: string | null
   readonly nextItemId?: string
+  readonly nearItemIds?: readonly string[]
+  readonly isPlain?: boolean
 }): FeatureCollection<Point, MarkerFeatureProperties> {
   const dayMap = getDayMap(params.days)
 
   const next = params.items.find((item) => item.id === params.nextItemId)
+  const near = params.activeDayId
+    ? params.nearItemIds?.length && new Set(params.nearItemIds)
+    : undefined
   const counts = new Map<string, number>()
   const features = params.items
     .slice()
@@ -127,10 +137,15 @@ export function buildMarkerCollection(params: {
       counts.set(item.day_id, order)
       if (!hasCoordinates(item)) return []
       const active = !params.activeDayId || params.activeDayId === item.day_id
+      // On the small map the points of the other days would cover this one.
+      if (params.isPlain && !active) return []
       const ring = active && item.id === params.nextItemId
       const past =
         next && item.day_id === next.day_id && compareStops(item, next) < 0
+      const numbered = active && (ring || !near || near.has(item.id))
       const sign = ring ? 'next' : past ? 'past' : 'stop'
+      const kind = params.isPlain ? 'plain' : stopSign(item)
+      const point = active ? 'tabiki-point' : 'tabiki-dot'
 
       return {
         type: 'Feature',
@@ -151,8 +166,9 @@ export function buildMarkerCollection(params: {
           locationAddress: item.location.address ?? '',
           order,
           active,
+          numbered,
           next: ring,
-          sign: active ? `tabiki-${sign}-${stopSign(item)}` : 'tabiki-dot',
+          sign: numbered ? `tabiki-${sign}-${kind}` : point,
           iconOffset: [ring ? 12 : 10, 0],
           numberOffset: [0, 0],
         },
@@ -216,6 +232,8 @@ export function useMarkerLayer(options: MarkerLayerOptions) {
       items: toValue(options.items),
       days: toValue(options.days),
       nextItemId: toValue(options.nextItemId),
+      nearItemIds: toValue(options.nearItemIds),
+      isPlain: toValue(options.isPlain),
       activeDayId: toValue(options.activeDayId ?? null) ?? null,
     }),
   )
@@ -355,7 +373,7 @@ export function useMarkerLayer(options: MarkerLayerOptions) {
         ? new Map()
         : placeNumbers(
             data.features
-              .filter((f) => f.properties.active)
+              .filter((f) => f.properties.numbered)
               .map(({ geometry, properties }) => {
                 const { x, y } = map.project(
                   geometry.coordinates as [number, number],
@@ -367,6 +385,7 @@ export function useMarkerLayer(options: MarkerLayerOptions) {
               height: canvas.clientHeight - bottom,
               creditHeight: credit?.offsetHeight,
               corner: toValue(options.coveredCorner),
+              isPlain: toValue(options.isPlain),
             },
             groupPage,
           )
@@ -514,7 +533,7 @@ export function useMarkerLayer(options: MarkerLayerOptions) {
         filter: [
           'all',
           individual,
-          ['get', 'active'],
+          ['get', 'numbered'],
           ['any', ['get', 'next'], ['>=', ['zoom'], 14]],
         ],
         layout: {
@@ -621,6 +640,8 @@ export function useMarkerLayer(options: MarkerLayerOptions) {
         'symbol-sort-key': [
           'case',
           ['get', 'next'],
+          3,
+          ['get', 'numbered'],
           2,
           ['get', 'active'],
           1,
@@ -630,13 +651,13 @@ export function useMarkerLayer(options: MarkerLayerOptions) {
         'icon-allow-overlap': true,
         'icon-offset': [
           'case',
-          ['get', 'active'],
+          ['get', 'numbered'],
           offset('iconOffset'),
           ['literal', [0, 0]],
         ],
         'text-field': [
           'case',
-          ['get', 'active'],
+          ['get', 'numbered'],
           ['to-string', ['get', 'order']],
           '',
         ],

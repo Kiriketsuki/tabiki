@@ -66,7 +66,6 @@ export interface RouteThreadFeatureProperties {
   readonly to_item_id: string
   readonly stale: boolean
   readonly cross_day: boolean
-  readonly is_active_day: boolean
   readonly has_geometry: boolean
   readonly day_label: string
 }
@@ -196,6 +195,7 @@ interface Plan {
   readonly gaps: readonly RouteGap[]
   readonly items: readonly PersistedItem[]
   readonly days: readonly PersistedDay[]
+  /** With a day, the lines of the other days stay away from its way. */
   readonly activeDayId: string | null
 }
 
@@ -204,6 +204,7 @@ interface Plan {
 function pencilLinks(plan: Plan) {
   const byDay = new Map<string, PersistedItem[]>()
   for (const item of plan.items) {
+    if (plan.activeDayId && item.day_id !== plan.activeDayId) continue
     const day = byDay.get(item.day_id) ?? []
     day.push(item)
     byDay.set(item.day_id, day)
@@ -215,7 +216,7 @@ function pencilLinks(plan: Plan) {
     ]),
   )
   const links: Feature<LineString>[] = []
-  for (const [id, day] of byDay) {
+  for (const day of byDay.values()) {
     day.sort(compareStops)
     const index = new Map(day.map((item, i) => [item.id, i]))
     for (let i = 0; i < day.length - 1; i++) {
@@ -231,10 +232,7 @@ function pencilLinks(plan: Plan) {
       links.push({
         type: 'Feature',
         geometry: { type: 'LineString', coordinates: [a, b] },
-        properties: {
-          layer_kind: 'pencil',
-          is_active_day: !plan.activeDayId || plan.activeDayId === id,
-        },
+        properties: { layer_kind: 'pencil' },
       })
     }
   }
@@ -247,6 +245,8 @@ export function buildRouteThreadDataset(params: Plan): RouteThreadDataset {
   const tooltipByRouteId = new Map<string, RouteThreadTooltipData>()
 
   for (const route of params.routes) {
+    const dayIds = [route.from_day_id, route.to_day_id]
+    if (params.activeDayId && !dayIds.includes(params.activeDayId)) continue
     const fromLookup = lookup.get(route.from_item_id) ?? null
     const toLookup = lookup.get(route.to_item_id) ?? null
     const fromPoint = getPoint(fromLookup?.item.location)
@@ -255,9 +255,6 @@ export function buildRouteThreadDataset(params: Plan): RouteThreadDataset {
 
     if (!geometry) continue
 
-    const dayIds = [route.from_day_id, route.to_day_id]
-    const isActiveDay =
-      params.activeDayId == null || dayIds.includes(params.activeDayId)
     const layerKind: RouteThreadLayerKind = geometry.hasGeometry
       ? route.stale
         ? 'stale'
@@ -283,7 +280,6 @@ export function buildRouteThreadDataset(params: Plan): RouteThreadDataset {
         to_item_id: route.to_item_id,
         stale: route.stale,
         cross_day: route.cross_day,
-        is_active_day: isActiveDay,
         has_geometry: geometry.hasGeometry,
         day_label: getDayLabel(
           fromLookup?.day ?? toLookup?.day ?? null,
@@ -309,20 +305,14 @@ export function buildRouteThreadDataset(params: Plan): RouteThreadDataset {
 
 function routeLayerId(feature: RouteThreadFeature): string {
   if (feature.properties.layer_kind === 'fallback') {
-    return feature.properties.is_active_day
-      ? ROUTE_LAYER_IDS.activeFallback
-      : ROUTE_LAYER_IDS.inactiveFallback
+    return ROUTE_LAYER_IDS.activeFallback
   }
 
   if (feature.properties.layer_kind === 'stale') {
-    return feature.properties.is_active_day
-      ? ROUTE_LAYER_IDS.activeStale
-      : ROUTE_LAYER_IDS.inactiveStale
+    return ROUTE_LAYER_IDS.activeStale
   }
 
-  return feature.properties.is_active_day
-    ? ROUTE_LAYER_IDS.activeSolid
-    : ROUTE_LAYER_IDS.inactiveSolid
+  return ROUTE_LAYER_IDS.activeSolid
 }
 
 function buildSourceData(dataset: RouteThreadDataset): {
@@ -335,12 +325,8 @@ function buildSourceData(dataset: RouteThreadDataset): {
   }
 }
 
-function layerStyle(
-  filter: unknown[],
-  kind: 'solid' | 'stale' | 'fallback',
-  active: boolean,
-): Record<string, unknown> {
-  const width = active ? 1.8 : 1.2
+function layerStyle(kind: RouteThreadLayerKind): Record<string, unknown> {
+  const width = 1.8
   const fallbackDash = kind === 'fallback' ? [4.5, 1.5] : undefined
   const staleDash = kind === 'stale' ? [1, 2] : undefined
 
@@ -348,13 +334,13 @@ function layerStyle(
     id: '',
     type: 'line',
     source: SOURCE_ID,
-    filter,
+    filter: ['==', ['get', 'layer_kind'], kind],
     layout: {
       'line-cap': 'round',
       'line-join': 'round',
     },
     paint: {
-      'line-color': active ? DAY_MAP.pen : DAY_MAP.quiet,
+      'line-color': DAY_MAP.pen,
       'line-width': [
         'interpolate',
         ['linear'],
@@ -366,22 +352,11 @@ function layerStyle(
         14,
         width + 1,
       ],
-      'line-opacity': active ? 0.97 : 0.44,
+      'line-opacity': 0.97,
       ...(fallbackDash ? { 'line-dasharray': fallbackDash } : {}),
       ...(staleDash ? { 'line-dasharray': staleDash } : {}),
     },
   }
-}
-
-function layerFilter(
-  layerKind: RouteThreadLayerKind,
-  active: boolean,
-): unknown[] {
-  return [
-    'all',
-    ['==', ['get', 'layer_kind'], layerKind],
-    ['==', ['get', 'is_active_day'], active],
-  ]
 }
 
 function ensureLayer(
@@ -437,7 +412,7 @@ function ensureSource(map: RouteLayerMap, dataset: RouteThreadDataset): void {
     paint: {
       'line-color': DAY_MAP.bg,
       'line-width': ['interpolate', ['linear'], ['zoom'], 7, 3.6, 11, 4, 14, 5],
-      'line-opacity': ['case', ['get', 'is_active_day'], 0.95, 0.35],
+      'line-opacity': 0.95,
     },
     metadata: { night: { 'line-color': DARK_MAP.bg } },
   })
@@ -450,40 +425,13 @@ function ensureSource(map: RouteLayerMap, dataset: RouteThreadDataset): void {
     paint: {
       'line-color': DAY_MAP.pen,
       'line-width': 1.65,
-      'line-opacity': ['case', ['get', 'is_active_day'], 0.97, 0.35],
+      'line-opacity': 0.97,
     },
     metadata: { night: { 'line-color': DARK_MAP.pen } },
   })
-  ensureLayer(
-    map,
-    ROUTE_LAYER_IDS.activeSolid,
-    layerStyle(layerFilter('solid', true), 'solid', true),
-  )
-  ensureLayer(
-    map,
-    ROUTE_LAYER_IDS.activeStale,
-    layerStyle(layerFilter('stale', true), 'stale', true),
-  )
-  ensureLayer(
-    map,
-    ROUTE_LAYER_IDS.activeFallback,
-    layerStyle(layerFilter('fallback', true), 'fallback', true),
-  )
-  ensureLayer(
-    map,
-    ROUTE_LAYER_IDS.inactiveSolid,
-    layerStyle(layerFilter('solid', false), 'solid', false),
-  )
-  ensureLayer(
-    map,
-    ROUTE_LAYER_IDS.inactiveStale,
-    layerStyle(layerFilter('stale', false), 'stale', false),
-  )
-  ensureLayer(
-    map,
-    ROUTE_LAYER_IDS.inactiveFallback,
-    layerStyle(layerFilter('fallback', false), 'fallback', false),
-  )
+  ensureLayer(map, ROUTE_LAYER_IDS.activeSolid, layerStyle('solid'))
+  ensureLayer(map, ROUTE_LAYER_IDS.activeStale, layerStyle('stale'))
+  ensureLayer(map, ROUTE_LAYER_IDS.activeFallback, layerStyle('fallback'))
 }
 
 function featureToTooltipData(

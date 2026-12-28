@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import LeaveQuestion from '@/shared/ui/LeaveQuestion.vue'
 import TimeField from '@/shared/ui/TimeField.vue'
 import { FORM_CHECKS } from '@/shared/ui/form-checks'
 import { PaperButton, PaperField, PaperMessage } from '@/shared/ui/paper'
@@ -255,9 +256,6 @@ watch(state, () => focusInState('button:not(:disabled), input, select'))
 watch(showDeleteConfirm, (asked) =>
   focusInState(`[data-focus="${asked ? 'delete-cancel' : 'delete'}"]`),
 )
-watch(showDiscardConfirm, (asked) => {
-  if (asked) void focusInState('[data-focus="discard-cancel"]')
-})
 </script>
 
 <template>
@@ -355,18 +353,11 @@ watch(showDiscardConfirm, (asked) => {
                 </PaperButton>
               </header>
 
-              <div v-if="showDiscardConfirm" class="stop-window__ask">
-                <span class="stop-window__question">Leave without saving?</span>
-                <PaperButton data-focus="discard-cancel" @click="cancelDiscard">
-                  <FieldIcon name="close" /> Cancel
-                </PaperButton>
-                <PaperButton
-                  class="stop-window__delete"
-                  @click="confirmDiscard"
-                >
-                  Leave
-                </PaperButton>
-              </div>
+              <LeaveQuestion
+                v-if="showDiscardConfirm"
+                @stay="cancelDiscard"
+                @leave="confirmDiscard"
+              />
 
               <PaperMessage v-if="crudError" kind="alert">
                 {{ crudError }}
@@ -601,13 +592,6 @@ watch(showDiscardConfirm, (asked) => {
 
 .stop-window__question {
   flex: 1;
-}
-
-.stop-window__ask {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--paper-gap);
 }
 
 .stop-window__pair {
