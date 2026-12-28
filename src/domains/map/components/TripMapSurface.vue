@@ -24,7 +24,7 @@ import type {
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { phoneTimeZone } from '@/shared/clock'
 import { useNow } from '@/domains/today/composables/use-now'
-import { findNextStop } from '@/domains/today/next-stop'
+import { markStops } from '@/domains/today/next-stop'
 import { useRouteLayerStore } from '@/domains/route/stores/route-layer-store'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
 import {
@@ -1010,7 +1010,7 @@ useRouteLayer({
 const now = useNow()
 const nextItemId = computed(() =>
   context.fullTrip
-    ? findNextStop(context.fullTrip, now.value, phoneTimeZone()).next?.item?.id
+    ? markStops(context.fullTrip, now.value, phoneTimeZone()).nextId
     : undefined,
 )
 useMarkerLayer({

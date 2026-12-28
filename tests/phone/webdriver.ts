@@ -17,7 +17,20 @@ const COMMAND_LIMIT = 120_000
 const SCRIPT_LIMIT = 90_000
 const TAP_LIMIT = 15_000
 
-export class WebDriver {
+/** What the walk needs from a page, no matter who drives the browser. */
+export interface Browser {
+  open(url: string): Promise<void>
+  reload(): Promise<void>
+  /** Runs a function in the page. It sees its arguments and the page only. */
+  run<Input extends readonly unknown[], Output>(
+    work: (...input: Input) => Output,
+    ...input: Input
+  ): Promise<Awaited<Output>>
+  tap(find: string): Promise<void>
+  type(find: string, text: string): Promise<void>
+}
+
+export class WebDriver implements Browser {
   readonly #session: string
 
   private constructor(session: string) {
@@ -36,6 +49,15 @@ export class WebDriver {
     return new WebDriver(url)
   }
 
+  async windows(): Promise<readonly string[]> {
+    const handles = await send('GET', `${this.#session}/window/handles`)
+    return handles as readonly string[]
+  }
+
+  async show(handle: string): Promise<void> {
+    await send('POST', `${this.#session}/window`, { handle })
+  }
+
   async open(url: string): Promise<void> {
     await send('POST', `${this.#session}/url`, { url })
   }
@@ -44,7 +66,6 @@ export class WebDriver {
     await send('POST', `${this.#session}/refresh`, {})
   }
 
-  /** Runs a function in the page. It sees its arguments and the page only. */
   async run<Input extends readonly unknown[], Output>(
     work: (...input: Input) => Output,
     ...input: Input

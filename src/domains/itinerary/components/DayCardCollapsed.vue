@@ -28,17 +28,19 @@ const count = computed(
 </script>
 
 <template>
-  <PaperRow
-    hand
-    :label="label"
-    :detail="dayWords(day.date)"
-    :name="name"
-    :time="firstTime"
-    :meta="count"
-    :data-day-id="day.id"
-    :aria-current="isToday ? 'date' : undefined"
-    aria-expanded="false"
-    data-day-toggle
-    @click="emit('toggle')"
-  />
+  <div class="paper-row-line">
+    <PaperRow
+      hand
+      :label="label"
+      :detail="dayWords(day.date)"
+      :name="name"
+      :time="firstTime"
+      :meta="count"
+      :data-day-id="day.id"
+      :aria-current="isToday ? 'date' : undefined"
+      aria-expanded="false"
+      data-day-toggle
+      @click="emit('toggle')"
+    />
+  </div>
 </template>

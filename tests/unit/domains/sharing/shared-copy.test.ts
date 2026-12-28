@@ -182,7 +182,7 @@ describe('shared copy of a trip with a marker in each column', () => {
   // Some values cannot be a marker, such as `true` or a booking status.
   it('has only the listed keys with all switches', async () => {
     const { trip } = await markedTrip('flight')
-    const copy = buildSharedCopy(trip, ALL)
+    const copy = buildSharedCopy(trip, { ...ALL, plannerName: 'Ana' })
     expect([...new Set(pathsOf(copy, 'copy'))].sort()).toMatchInlineSnapshot(`
       [
         "copy.days[].body",
@@ -257,6 +257,7 @@ describe('shared copy of a trip with a marker in each column', () => {
         "copy.trip.map.pins[].trip_id",
         "copy.trip.map.pins[].updated_at",
         "copy.trip.name",
+        "copy.trip.planner_name",
         "copy.trip.slug",
         "copy.trip.start_date",
         "copy.trip.type",
@@ -376,6 +377,24 @@ describe('shared copy of the Portugal sample trip', () => {
         expect(text).not.toContain(part)
       }
     }
+  })
+
+  it('holds the name for the group on one short line', () => {
+    const plannerName = `  Ana\n of ${'x'.repeat(60)}`
+    const copy = buildSharedCopy(trip, { ...NOTHING, plannerName })
+    const name = copy.trip['planner_name'] as string
+    expect(name).toMatch(/^Ana of x+$/)
+    expect(name).toHaveLength(40)
+  })
+
+  it.each([undefined, '', '  '])('has no name with %o', (plannerName) => {
+    const copy = buildSharedCopy(trip, { ...ALL, plannerName })
+    expect(copy.trip).not.toHaveProperty('planner_name')
+  })
+
+  it('hides a booking code that stands in the name', () => {
+    const plannerName = 'Ana EXAMPLE1'
+    expect(textOf(trip, { ...NOTHING, plannerName })).not.toContain('EXAMPLE1')
   })
 
   it('has no sign when the planner has no file', () => {

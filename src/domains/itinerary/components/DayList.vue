@@ -16,6 +16,8 @@ const props = withDefaults(
     todayId?: string | null
     /** The next stop of the trip. The map draws a ring around it. */
     nextItemId?: string
+    /** The stops that run now. Today calls each of them "Now". */
+    nowItemIds?: readonly string[]
     isExpanded?: (dayId: string) => boolean
     toggle?: (dayId: string) => void
     expandAll?: (dayIds: string[]) => void
@@ -25,6 +27,7 @@ const props = withDefaults(
     highlightedDayNumbers: () => [],
     todayId: null,
     nextItemId: undefined,
+    nowItemIds: () => [],
     isExpanded: () => () => false,
     toggle: () => () => {},
     expandAll: () => () => {},
@@ -88,6 +91,7 @@ function isHighlightedDay(dayNumber: number): boolean {
           :items="itemsByDayId.get(day.id) ?? []"
           :is-today="day.id === todayId"
           :next-item-id="nextItemId"
+          :now-item-ids="nowItemIds"
           @toggle="handleToggle(day.id)"
           @create-item="emit('create-item', $event)"
           @select-item="emit('select-item', $event)"

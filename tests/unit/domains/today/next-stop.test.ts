@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findNextStop } from '@/domains/today/next-stop'
+import { findNextStop, markStops } from '@/domains/today/next-stop'
 import type { TodayTrip } from '@/domains/today/timeline'
 import { instantAt, localTime } from '@/shared/clock'
 import {
@@ -377,5 +377,35 @@ describe('unusual trips', () => {
       next: undefined,
     })
     expect(show('2027-05-20', '10:00', trip).phase).toBe('over')
+  })
+})
+
+describe('the marks of the plan', () => {
+  const marks = (date: string, time: string) =>
+    markStops(sample, instantAt(date, time, LISBON), PHONE)
+
+  it('says "Now" in the first minutes of a stop, as Today does', () => {
+    expect(show('2027-05-11', '09:35')).toMatchObject({
+      next: 'monastery',
+      nextIsNow: true,
+    })
+    expect(marks('2027-05-11', '09:35')).toEqual({
+      nextId: 'monastery',
+      nowIds: ['monastery'],
+    })
+  })
+
+  it('has one stop now and another one next, as Today does', () => {
+    expect(marks('2027-05-10', '11:25')).toEqual({
+      nextId: 'lunch-market',
+      nowIds: ['drop-bags'],
+    })
+  })
+
+  it('has no stop now before the first one', () => {
+    expect(marks('2027-05-11', '07:00')).toEqual({
+      nextId: 'monastery',
+      nowIds: [],
+    })
   })
 })

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { whenWords } from '@/domains/booking/services/ticket-words'
 import { plainReason } from '@/domains/trip-data/services/plain-error'
+import { afterPaint } from '@/shared/after-paint'
 import { storageAdvice } from '@/shared/db/storage-full'
 import { prefersReducedMotion } from '@/shared/motion'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
@@ -12,6 +13,7 @@ import {
   onMounted,
   onUnmounted,
   ref,
+  shallowRef,
   watch,
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -31,11 +33,14 @@ import {
 import { clock, phoneTimeZone } from '@/shared/clock'
 import { logger } from '@/shared/logger'
 import { findToday } from '@/domains/today/time-zones'
-import { findNextStop } from '@/domains/today/next-stop'
+import { markStops } from '@/domains/today/next-stop'
 import { useNow } from '@/domains/today/composables/use-now'
 import { PaperMessage } from '@/shared/ui/paper'
 import { isPoint } from '@/shared/point'
-import { provideDayMap } from '@/domains/itinerary/composables/use-day-map'
+import {
+  provideDayMap,
+  type DayMapSpace,
+} from '@/domains/itinerary/composables/use-day-map'
 import { useDayExpansion } from '@/domains/itinerary/composables/use-day-expansion'
 import { tripDatesWords } from '@/shared/date-words'
 import {
@@ -300,17 +305,25 @@ const sheetRestingPx = ref<number>(
   sheetHeightForBucket(sheetBucket.value, viewportHeight()),
 )
 
+const remPx = () =>
+  Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+/** With very large text on a small phone, the page holds few lines. */
+const LOW_PAGE_REM = 20
+const isPageLow = ref(false)
+const measurePage = () => {
+  isPageLow.value = window.innerHeight < LOW_PAGE_REM * remPx()
+}
+
 const heightOf = (bucket: SheetDetent): number => {
   if (bucket === 'full') return fullHeight()
   if (bucket === 'peek') return sheetHeightForBucket('peek', viewportHeight())
   const { value: sheet } = sheetEl
   const { value: page } = sheetBodyRef
-  const root = getComputedStyle(document.documentElement)
   return startSheetHeight({
     viewportPx: viewportHeight(),
     fullPx: fullHeight(),
     tabsPx: sheet && page ? sheet.offsetHeight - page.clientHeight : 0,
-    remPx: Number.parseFloat(root.fontSize) || 16,
+    remPx: remPx(),
   })
 }
 /** From the first move on, the sheet keeps the share that the person chose. */
@@ -351,6 +364,7 @@ let stageResizeObserver: ResizeObserver | null = null
 // Keeps the share of the screen that the user chose when the phone rotates.
 const refitSheet = () => {
   fitAtOnce()
+  measurePage()
   stageHeightPx.value = stageEl.value?.clientHeight ?? 0
   const nextHeight = viewportHeight()
   if (nextHeight === measuredViewHeight) return
@@ -375,6 +389,7 @@ const refitSheet = () => {
 
 onMounted(() => {
   fitAtOnce()
+  measurePage()
   measuredViewHeight = viewportHeight()
   stageHeightPx.value = stageEl.value?.clientHeight ?? 0
   sheetRestingPx.value = heightOf(sheetBucket.value)
@@ -444,9 +459,9 @@ const todayId = computed<string | null>(() => {
 })
 
 const now = useNow()
-const nextItemId = computed(() =>
+const stopMarks = computed(() =>
   context.fullTrip
-    ? findNextStop(context.fullTrip, now.value, phoneTimeZone()).next?.item?.id
+    ? markStops(context.fullTrip, now.value, phoneTimeZone())
     : undefined,
 )
 
@@ -650,6 +665,8 @@ const budgetCategories = computed<BudgetCategory[]>(() => {
 // The strip stays a strip while a person looks at another tab. So the map keeps
 // its place and its zoom, and nothing moves when the person comes back.
 const isStripKept = ref(false)
+/** Another tab opens at once. Only a person or a card moves the sheet slowly. */
+const isTabChanging = ref(false)
 watch(
   stripSpace,
   (space, before) => {
@@ -658,16 +675,41 @@ watch(
   },
   { flush: 'sync' },
 )
+
+/** Where the map is, and the day that it shows. */
+const mapSpace = shallowRef<DayMapSpace | null>(null)
+const mapDayId = ref<string | null>(null)
+let stopMapEntry = (): void => {}
+// The map draws its first picture slowly, and the browser shows the stops only
+// together with it. So the open day gets on the screen first, and the map enters
+// its frame after that.
+watch(
+  [stripSpace, shownDayId],
+  () => {
+    const enter = () => {
+      mapSpace.value = stripSpace.value
+      mapDayId.value = shownDayId.value
+    }
+    stopMapEntry()
+    // The day is known a moment before its frame is on the page.
+    const isEntering = stripDayId.value !== null && mapSpace.value === null
+    if (!isEntering || !mapSurfaceRef.value || isTabChanging.value) {
+      return enter()
+    }
+    stopMapEntry = afterPaint(enter)
+  },
+  { flush: 'sync' },
+)
+onUnmounted(() => stopMapEntry())
+
 const isStrip = computed(
   () =>
-    stripSpace.value !== null ||
+    mapSpace.value !== null ||
     (isStripKept.value && wantedStripId.value !== null),
 )
 
 const dayExpansion = useDayExpansion()
 let planTopPx = 0
-/** Another tab opens at once. Only a person or a card moves the sheet slowly. */
-const isTabChanging = ref(false)
 watch(activeTab, async (tab, before) => {
   const { value: page } = sheetBodyRef
   if (before === 'plan') planTopPx = page?.scrollTop ?? 0
@@ -1095,7 +1137,14 @@ const handleEditSubmit = async ({
 </script>
 
 <template>
-  <div class="trip-detail" :style="{ '--stage-height': `${stageHeightPx}px` }">
+  <div
+    class="trip-detail"
+    :class="{ 'trip-detail--low': isPageLow }"
+    :style="{
+      '--stage-height': `${stageHeightPx}px`,
+      '--map-margin': `${marginPx}px`,
+    }"
+  >
     <div v-if="context.trip" class="trip-detail__banner">
       <header
         :class="{ 'trip-detail__banner--tappable': !context.readOnly }"
@@ -1124,17 +1173,17 @@ const handleEditSubmit = async ({
         :paper="paper"
         :space="mapSurfaceRef?.saveSpace ?? null"
       />
-      <UnscheduledChip
-        v-if="unscheduledPins.length > 0 && !isMapCardOpen"
-        :count="unscheduledPins.length"
-        @click="handleOpenUnscheduled"
-      />
       <!-- The search looks on the map, so it waits with the map. It keeps its
            space, because a lower title would change the size of the map. -->
       <div
         ref="toolsEl"
         class="trip-detail__tools"
         :class="{ 'trip-detail__tools--away': isMapAway }"
+      />
+      <UnscheduledChip
+        v-if="unscheduledPins.length > 0 && !isMapCardOpen"
+        :count="unscheduledPins.length"
+        @click="handleOpenUnscheduled"
       />
     </div>
     <div ref="messagesEl" class="trip-detail__map-messages" />
@@ -1176,8 +1225,8 @@ const handleEditSubmit = async ({
           context.trip &&
           (!context.fullTrip || offline?.map !== undefined)
         "
-        :to="stripSpace?.map"
-        :disabled="!stripSpace"
+        :to="mapSpace?.map"
+        :disabled="!mapSpace"
       >
         <TripMapSurface
           ref="mapSurfaceRef"
@@ -1187,17 +1236,17 @@ const handleEditSubmit = async ({
           :save-label="offline?.label"
           :destinations="context.destinations"
           :class="{
-            'trip-detail__map--strip': stripSpace,
+            'trip-detail__map--strip': mapSpace,
             'trip-detail__map--away':
               isMapAway || (!stripSpace && isMapCovered),
           }"
           :sheet-height-px="isStrip ? 0 : sheetHeightPx + marginPx"
-          :shown-day-id="shownDayId"
+          :shown-day-id="mapDayId"
           :is-strip="isStrip"
           :is-covered="!stripSpace && isMapCovered"
           :tools-target="toolsEl"
-          :messages-target="stripSpace && messagesEl"
-          :margin-target="stripSpace?.margin"
+          :messages-target="mapSpace && messagesEl"
+          :margin-target="mapSpace?.margin"
           :guided-drop-enabled="guidedDropEnabled"
           :show-first-run-overlay="showFirstRunOverlay"
           :focus-item-id="focusItemId"
@@ -1290,7 +1339,7 @@ const handleEditSubmit = async ({
         aria-label="Plan and bookings"
       >
         <nav
-          class="trip-detail__tabs paper-choice"
+          class="trip-detail__tabs paper-choice paper-signs"
           role="tablist"
           aria-label="Parts of the trip"
         >
@@ -1341,7 +1390,8 @@ const handleEditSubmit = async ({
             :unscheduled-pins="unscheduledPins"
             :assigning-pin-id="assigningPinId"
             :highlighted-day-numbers="scaffoldedDayNumbers"
-            :next-item-id="nextItemId"
+            :next-item-id="stopMarks?.nextId"
+            :now-item-ids="stopMarks?.nowIds"
             :removable-day-count="removableDayCount"
             :expansion="dayExpansion"
             @create-item="handleCreateItem"
@@ -1442,9 +1492,9 @@ const handleEditSubmit = async ({
 }
 
 .trip-detail__banner > header {
-  flex: 1 1 auto;
-  min-width: 0;
-  max-width: 100%;
+  /* A long name takes its two lines beside the search, not a row of its own. */
+  flex: 1 1 0;
+  min-width: calc(3 * var(--paper-hit));
 }
 
 .trip-detail__banner--tappable {
@@ -1460,6 +1510,22 @@ const handleEditSubmit = async ({
   font-family: var(--paper-hand);
   font-weight: 400;
   text-wrap: balance;
+}
+
+/* "Edit trip" shows the whole name, and a screen reader still says it here. */
+.trip-detail__banner-title > bdi {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* The second line would take the room of the first day. */
+.trip-detail--low .trip-detail__banner-title > bdi {
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
 }
 
 .trip-detail__banner-eyebrow,
@@ -1587,19 +1653,19 @@ const handleEditSubmit = async ({
   margin-block-start: calc(-1 * var(--paper-gap));
 }
 
+/* With larger text the tabs take a second line, so no word is cut. */
 .trip-detail__tabs {
   flex: none;
-  /* A narrow phone gives a long word more room before it breaks. */
-  grid-template-columns: none;
-  grid-auto-columns: minmax(min-content, 1fr);
-  grid-auto-flow: column;
-  overflow-x: auto;
+  display: flex;
+  flex-wrap: wrap;
   margin-inline: var(--paper-margin);
   border-block-end: var(--paper-line);
 }
 
+/* All tabs have one width while each word fits. */
 .trip-detail__tab {
-  overflow-wrap: normal;
+  flex: 1 0 0;
+  min-width: max-content;
   text-transform: capitalize;
 }
 

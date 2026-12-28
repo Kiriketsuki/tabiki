@@ -261,6 +261,7 @@ defineExpose({ reveal })
 }
 
 .field-journal__row {
+  container-type: inline-size;
   scroll-margin-block: var(--paper-gap);
 }
 
@@ -270,7 +271,10 @@ defineExpose({ reveal })
 }
 
 .field-journal__row .paper-row {
-  grid-template-columns: var(--paper-hit) minmax(0, 1fr) var(--paper-margin);
+  /* The first column holds the word "Today", also with larger text. */
+  grid-template-columns:
+    minmax(var(--paper-hit), max-content) minmax(0, 1fr)
+    var(--paper-margin);
   row-gap: var(--paper-unit);
   padding-block: var(--paper-gap);
 }
@@ -283,8 +287,8 @@ defineExpose({ reveal })
 .field-journal__row :deep(strong) {
   display: grid;
   place-items: center;
-  width: var(--paper-section);
-  min-height: var(--paper-section);
+  width: var(--paper-number);
+  min-height: var(--paper-number);
   margin-inline: auto;
   border-radius: 50%;
   color: var(--paper-bg);
@@ -297,8 +301,10 @@ defineExpose({ reveal })
   background: var(--paper-pen);
 }
 
+/* A word of a trip name must fit the line, so the phone limits its size. */
 .field-journal__row :deep(.tabiki-hand) {
   font: var(--paper-title);
+  font-size: var(--paper-fit-title);
   font-weight: 400;
   font-family: var(--paper-hand);
 }

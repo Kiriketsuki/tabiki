@@ -4,7 +4,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import type { Page } from './page.ts'
 import type { Site } from './site.ts'
 import type { Facts } from './walk.ts'
-import { WebDriver } from './webdriver.ts'
+import { WebDriver, type Browser } from './webdriver.ts'
 
 const DRIVER_PORT = 4444
 const DRIVER_START_LIMIT = 20_000
@@ -17,12 +17,14 @@ const BIG_ANSWER = 64 * 1024 * 1024
 
 /** The folder for the pictures and the results. */
 export const OUT = process.env['PHONE_CHECK_OUT'] ?? 'phone-check'
-const pictureFile = (name: string) => `${OUT}/${name}.png`
+export const pictureFile = (name: string) => `${OUT}/${name}.png`
 
 export interface Phone {
   readonly name: string
   readonly site: Site
-  start(): Promise<WebDriver>
+  start(): Promise<Browser>
+  /** Stops the browser completely and starts it as a person does. */
+  restart(): Promise<Browser>
   stop(): void
   /** Takes a picture of the whole screen. */
   picture(name: string): void
@@ -104,11 +106,52 @@ export class AndroidPhone implements Phone {
     for (let quiet = 0; quiet < 3; ) {
       if (Date.now() > end) throw new Error('The welcome of Firefox stays.')
       await wait(1500)
-      const isCard = await this.#tapOnScreen(
-        /^(Continue|Cancel|Not now|Skip)$/i,
-      )
+      const isCard = await this.tapOnScreen(/^(Continue|Cancel|Not now|Skip)$/i)
       quiet = isCard ? 0 : quiet + 1
     }
+  }
+
+  async restart(): Promise<WebDriver> {
+    this.kill()
+    shell('adb', 'shell', 'am', 'force-stop', FIREFOX)
+    await wait(2000)
+    const view = '-a android.intent.action.VIEW'
+    const page = `-d ${this.site.address}/`
+    const app = `-n ${FIREFOX}/org.mozilla.fenix.IntentReceiverActivity`
+    shell('adb', 'shell', `am start ${view} ${page} ${app}`)
+    await wait(12_000)
+    // Firefox started without the driver, so the driver only connects to it.
+    shell('adb', 'forward', 'tcp:2828', 'tcp:2829')
+    const port = ['--port', String(DRIVER_PORT + 1)]
+    const args = [...port, '--connect-existing', '--marionette-port', '2828']
+    this.#driver = spawn('geckodriver', args, { stdio: 'inherit' })
+    await wait(3000)
+    const driver = await WebDriver.start(
+      `http://127.0.0.1:${DRIVER_PORT + 1}`,
+      {},
+    )
+    await this.#showTabiki(driver)
+    return driver
+  }
+
+  async #showTabiki(driver: WebDriver): Promise<void> {
+    for (const handle of await driver.windows()) {
+      await driver.show(handle)
+      const { address, isVisible } = await driver.run(() => ({
+        address: location.href,
+        isVisible: document.visibilityState === 'visible',
+      }))
+      if (isVisible && address.startsWith(this.site.address)) return
+    }
+    throw new Error('No window shows Tabiki.')
+  }
+
+  /**
+   * Leaves the profile of Firefox on the phone. A normal end of the driver
+   * deletes it, and the trip with it.
+   */
+  kill(): void {
+    this.#driver?.kill('SIGKILL')
   }
 
   stop(): void {
@@ -146,11 +189,11 @@ export class AndroidPhone implements Phone {
   }
 
   async allowData(): Promise<Facts> {
-    const question = this.#textsOnScreen()
+    const question = this.textsOnScreen()
     const isAsked = /store data/.test(question)
     if (isAsked) {
       this.picture('data-question')
-      await this.#tapOnScreen(/^Allow$/)
+      await this.tapOnScreen(/^Allow$/)
     }
     return { 'the browser asks': isAsked }
   }
@@ -175,7 +218,7 @@ export class AndroidPhone implements Phone {
   /** Firefox asks before each download and then needs a moment for the file. */
   async #downloads(): Promise<string> {
     this.picture('backup-question')
-    await this.#tapOnScreen(/^Download$/)
+    await this.tapOnScreen(/^Download$/)
     for (let turn = 0; turn < 10; turn++) {
       const files = shell('adb', 'shell', 'ls', '-s', '/sdcard/Download')
       if (files.includes('.zip')) return files.toString().trim()
@@ -186,14 +229,14 @@ export class AndroidPhone implements Phone {
 
   async showMenu(): Promise<Facts> {
     // After the first download, Android asks if Firefox can send notices.
-    await this.#tapOnScreen(/^Don.t allow$/i)
-    const isOpen = await this.#tapOnScreen(/^(Menu|More options)/)
-    if (!isOpen) throw new Error(`No menu button: ${this.#textsOnScreen()}`)
+    await this.tapOnScreen(/^Don.t allow$/i)
+    const isOpen = await this.tapOnScreen(/^(Menu|More options)/)
+    if (!isOpen) throw new Error(`No menu button: ${this.textsOnScreen()}`)
     this.picture('menu-1')
-    const first = this.#textsOnScreen()
-    const hasMore = await this.#tapOnScreen(/^More\b/)
+    const first = this.textsOnScreen()
+    const hasMore = await this.tapOnScreen(/^More\b/)
     this.picture('menu-2')
-    const second = hasMore ? this.#textsOnScreen() : ''
+    const second = hasMore ? this.textsOnScreen() : ''
     shell('adb', 'shell', 'input', 'keyevent', 'KEYCODE_BACK')
     return { menu: first, 'menu after "More"': second }
   }
@@ -217,12 +260,12 @@ export class AndroidPhone implements Phone {
     }))
   }
 
-  #textsOnScreen(): string {
+  textsOnScreen(): string {
     return [...new Set(this.#nodes().flatMap(({ names }) => names))].join(' / ')
   }
 
   /** Taps on a control of the browser or of Android, which no page can reach. */
-  async #tapOnScreen(name: RegExp): Promise<boolean> {
+  async tapOnScreen(name: RegExp): Promise<boolean> {
     for (const { node, names } of this.#nodes()) {
       const box = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node)
       if (!box || !names.some((text) => name.test(text))) continue

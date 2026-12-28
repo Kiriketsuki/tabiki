@@ -18,8 +18,8 @@ const emit = defineEmits<{
     <small>
       These buttons set one day at a time. "Keep yours" leaves your day as it
       is. "Take from the file" replaces it with the day from the file. "Keep
-      both" adds the stops from the file to yours. "Start again" goes back to
-      your day.
+      both" adds the different stops from the file to yours. "Start again" goes
+      back to your day.
     </small>
   </div>
 </template>

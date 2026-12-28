@@ -13,6 +13,7 @@ import { checkFollowedTrip } from '@/domains/sharing/keep-following'
 import type { OpenProblem } from '@/domains/sharing/services/open-service'
 import { SHARING_KEY, sharingFor } from '@/domains/sharing/sharing'
 import { linkFor } from '@/domains/sharing/link-address'
+import AppWindowHint from '@/domains/sharing/components/AppWindowHint.vue'
 import { isOnHomeScreen, isSafariOnPhone } from '@/app/home-screen'
 
 const props = defineProps<{ db: ISqliteAdapter; tripId: string }>()
@@ -135,6 +136,7 @@ useFollowedChanges((tripId) => {
       </span>
     </div>
     <p role="status" class="followed-row__answer">{{ answer }}</p>
+    <AppWindowHint :trip-id="tripId" :link="linkFor(followed.linkSecret)" />
     <details v-if="showsSteps" class="followed-row__steps">
       <summary>Keep this trip for flight mode</summary>
       <ol>

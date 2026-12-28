@@ -170,6 +170,36 @@ describe('DayCardExpanded', () => {
     expect(rows[1].text()).toContain('Next')
   })
 
+  it('says "Now" while a stop runs, and does not make it grey', async () => {
+    const items = [
+      makeItem({ id: 'over', time_start: '08:00' }),
+      makeItem({ id: 'running', time_start: '09:00' }),
+      makeItem({ id: 'next', time_start: '14:00' }),
+    ]
+    const wrapper = mount(DayCardExpanded, {
+      props: { day: makeDay(), items, nextItemId: 'next' },
+    })
+    const states = () =>
+      wrapper
+        .findAll('.stop')
+        .map((stop) => [
+          stop.attributes('data-mark'),
+          stop.find('.stop__state').exists()
+            ? stop.get('.stop__state').text()
+            : undefined,
+        ])
+    expect(states()[1]).toEqual(['past', undefined])
+
+    await wrapper.setProps({ nowItemIds: ['running'] })
+    expect(states()).toEqual([
+      ['past', undefined],
+      [undefined, 'Now'],
+      ['next', 'Next'],
+    ])
+    await wrapper.setProps({ nowItemIds: ['next'] })
+    expect(states()[2]).toEqual(['next', 'Now'])
+  })
+
   it('keeps the place, the length and a skipped stop in words', () => {
     const wrapper = mount(DayCardExpanded, {
       props: {

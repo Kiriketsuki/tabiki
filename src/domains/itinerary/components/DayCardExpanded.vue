@@ -25,6 +25,7 @@ const props = defineProps<{
   items: readonly PersistedItem[]
   isToday?: boolean
   nextItemId?: string
+  nowItemIds?: readonly string[]
 }>()
 
 const emit = defineEmits<{
@@ -76,6 +77,12 @@ const stops = computed(() => stopsInOrder(props.items))
 const nextIndex = computed(() =>
   stops.value.findIndex((item) => item.id === props.nextItemId),
 )
+const isNow = (id: string): boolean => props.nowItemIds?.includes(id) ?? false
+
+function markOf(id: string, index: number): 'next' | 'past' | undefined {
+  if (index === nextIndex.value) return 'next'
+  return index < nextIndex.value && !isNow(id) ? 'past' : undefined
+}
 </script>
 
 <template>
@@ -84,11 +91,23 @@ const nextIndex = computed(() =>
     :data-day-id="day.id"
     :aria-current="isToday ? 'date' : undefined"
   >
-    <p ref="line" class="open-day__when" data-day-heading>
-      <strong v-if="isToday" class="open-day__today">Today</strong>
-      <strong>{{ label }}</strong>
-      <span>{{ dayWords(day.date) }}</span>
-    </p>
+    <div ref="line" class="open-day__line" data-day-heading>
+      <p class="open-day__when">
+        <strong v-if="isToday" class="open-day__today">Today</strong>
+        <strong>{{ label }}</strong>
+        <span>{{ dayWords(day.date) }}</span>
+      </p>
+      <PaperButton
+        kind="quiet"
+        class="paper-edge"
+        aria-label="Close this day"
+        aria-expanded="true"
+        data-day-toggle
+        @click="emit('toggle')"
+      >
+        <FieldIcon name="up" />
+      </PaperButton>
+    </div>
     <header
       ref="title"
       class="open-day__head"
@@ -121,20 +140,11 @@ const nextIndex = computed(() =>
       <PaperButton
         v-if="!readOnly"
         kind="quiet"
+        class="paper-edge"
         aria-label="Add stop"
         @click="emit('create-item', day.id)"
       >
         <FieldIcon name="add" />
-      </PaperButton>
-      <PaperButton
-        kind="quiet"
-        class="paper-edge"
-        aria-label="Close this day"
-        aria-expanded="true"
-        data-day-toggle
-        @click="emit('toggle')"
-      >
-        <FieldIcon name="up" />
       </PaperButton>
     </header>
 
@@ -161,13 +171,8 @@ const nextIndex = computed(() =>
           <ItemRow
             :item="item"
             :number="index + 1"
-            :mark="
-              index === nextIndex
-                ? 'next'
-                : index < nextIndex
-                  ? 'past'
-                  : undefined
-            "
+            :mark="markOf(item.id, index)"
+            :is-now="isNow(item.id)"
             @select="emit('select-item', $event)"
           />
         </li>
@@ -176,7 +181,7 @@ const nextIndex = computed(() =>
         <FieldIcon name="empty" /> No stops on this day yet
       </PaperMessage>
     </div>
-    <div v-if="isStrip" ref="marginSpace" />
+    <div v-if="isStrip" ref="marginSpace" class="open-day__margin" />
     <PaperButton
       v-if="!hasNotes && !readOnly"
       ref="addNote"
@@ -205,7 +210,7 @@ const nextIndex = computed(() =>
 }
 
 /* The heading stays while the stops of a long day pass below it. */
-.open-day__when,
+.open-day__line,
 .open-day__head {
   position: sticky;
   inset-block-start: 0;
@@ -214,13 +219,13 @@ const nextIndex = computed(() =>
 }
 
 .open-day__head {
-  padding-block: var(--paper-unit) var(--paper-gap);
+  padding-block-end: var(--paper-gap);
   display: flex;
   align-items: center;
   gap: var(--paper-gap);
 }
 
-/* A long title would hide the stops, so only the line of the day stays. */
+/* A long title would hide the stops, so only the line with the way out stays. */
 .open-day__head--long {
   position: static;
 }
@@ -230,8 +235,15 @@ const nextIndex = computed(() =>
   min-width: 0;
 }
 
+.open-day__line {
+  display: flex;
+  align-items: center;
+  gap: var(--paper-gap);
+}
+
 .open-day__when {
-  padding-block-start: var(--paper-gap);
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--paper-gap);
@@ -257,8 +269,22 @@ const nextIndex = computed(() =>
 
 .open-day__way--strip {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  /* With larger text the words need more of the line than the map. */
+  grid-template-columns: minmax(0, 2fr) minmax(
+      min(var(--paper-words), 75%),
+      3fr
+    );
   gap: var(--paper-margin);
+}
+
+/* The map comes a moment later, so its frame and its margin wait here. */
+.open-day__map:empty {
+  border: var(--paper-frame);
+  background: var(--paper-panel);
+}
+
+.open-day__margin {
+  min-height: var(--map-margin);
 }
 
 /* The whole way stays in sight while the list scrolls beside it. */

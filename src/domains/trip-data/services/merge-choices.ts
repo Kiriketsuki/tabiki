@@ -10,7 +10,9 @@ import type {
   DayResolution,
   MergePlan,
 } from '@/domains/trip-data/types/import-types'
+import { equalIds } from './compare-stops'
 import { daysWithItems } from './merge-service'
+import { settleMovedStops, type MoveDecisions } from './moved-stops'
 
 /**
  * Turns the choices of the merge page into a plan that applyMergePlan can run.
@@ -22,23 +24,42 @@ import { daysWithItems } from './merge-service'
  * An own stop keeps its ID, because its bookings and routes point to it. A stop
  * of the file gets a new ID when a kept own stop has the same one, and the
  * bookings of the file follow it.
+ *
+ * An equal stop is one stop. It keeps the ID of the own stop in each choice, and
+ * the stop of the file never goes beside it.
+ *
+ * A stop that moved to another day has one decision, so it ends on one day.
  */
 export function applyChoices(
-  plan: MergePlan,
-  choices: ReadonlyMap<string, DayChoice>,
+  source: MergePlan,
+  dayChoices: ReadonlyMap<string, DayChoice>,
+  decisions: MoveDecisions = new Map(),
 ): { plan: MergePlan; resolutions: Map<string, DayResolution> } {
-  const fileStops = placeFileStops(plan, choices)
-  const keptDates = datesToKeep(plan, choices)
-  const takeDay = (day: Day): Day =>
-    keptDates.has(day.date)
-      ? day
-      : {
-          ...day,
-          items: day.items.flatMap((item): Item[] => {
-            const id = fileStops.get(item.id)
-            return id ? [{ ...item, id }] : []
-          }),
-        }
+  const { plan, choices, emptied } = settleMovedStops(
+    source,
+    dayChoices,
+    decisions,
+  )
+  const equal = findEqualStops(plan)
+  const fileStops = placeFileStops(plan, choices, equal)
+  const isKeptDate = (date: string): boolean =>
+    plan.conflictingDays.some((conflict) => conflict.date === date) &&
+    choiceOf(choices, date) === 'keep-existing'
+  const takeDay = (day: Day): Day => {
+    if (isKeptDate(day.date)) return day
+    // A list of stops already holds the own stop of each equal pair.
+    const own =
+      typeof choiceOf(choices, day.date) === 'object'
+        ? equal.get(day.date)
+        : undefined
+    return {
+      ...day,
+      items: day.items.flatMap((item): Item[] => {
+        const id = fileStops.get(item.id)
+        return id && !own?.has(item.id) ? [{ ...item, id }] : []
+      }),
+    }
+  }
 
   const days = new Map(
     plan.incoming.days.map((day) => [day.date, takeDay(day)]),
@@ -49,7 +70,11 @@ export function applyChoices(
       ...conflict,
       incomingDay,
       incomingItems: incomingDay.items,
-      existingItems: keptItems(conflict, choiceOf(choices, conflict.date)),
+      existingItems: keptItems(
+        conflict,
+        choiceOf(choices, conflict.date),
+        equal.get(conflict.date),
+      ),
     }
   })
 
@@ -70,7 +95,11 @@ export function applyChoices(
     resolutions: new Map(
       conflictingDays.map((conflict) => [
         conflict.date,
-        toResolution(conflict, choiceOf(choices, conflict.date)),
+        toResolution(
+          conflict,
+          choiceOf(choices, conflict.date),
+          emptied.has(conflict.date),
+        ),
       ]),
     ),
   }
@@ -82,17 +111,26 @@ const choiceOf = (
   date: string,
 ): DayChoice => choices.get(date) ?? 'keep-existing'
 
-/** The days of the file that change nothing in the trip. */
-const datesToKeep = (
-  plan: MergePlan,
-  choices: ReadonlyMap<string, DayChoice>,
-): Set<string> =>
-  new Set([
-    ...plan.unchangedDays,
-    ...plan.conflictingDays
-      .map((conflict) => conflict.date)
-      .filter((date) => choiceOf(choices, date) === 'keep-existing'),
-  ])
+/** For each date, the own ID of each stop of the file that is equal. */
+type EqualStops = ReadonlyMap<string, ReadonlyMap<string, string>>
+
+function findEqualStops(plan: MergePlan): EqualStops {
+  const own = new Map(
+    daysWithItems(plan.existing).map(({ day, items }) => [day.date, items]),
+  )
+  const conflicts = new Map(
+    plan.conflictingDays.map((conflict) => [
+      conflict.date,
+      conflict.existingItems,
+    ]),
+  )
+  return new Map(
+    plan.incoming.days.map((day) => [
+      day.date,
+      equalIds(conflicts.get(day.date) ?? own.get(day.date) ?? [], day.items),
+    ]),
+  )
+}
 
 /**
  * Gives the ID that each stop of the file has after the merge. A stop that the
@@ -101,17 +139,20 @@ const datesToKeep = (
 function placeFileStops(
   plan: MergePlan,
   choices: ReadonlyMap<string, DayChoice>,
+  equal: EqualStops,
 ): Map<string, string | null> {
-  const ownIds = keptOwnIds(plan, choices)
+  const ownIds = keptOwnIds(plan, choices, equal)
   const unchanged = new Set(plan.unchangedDays)
   const newDates = new Set(plan.newDays.map((day) => day.date))
 
   const place = (day: Day, item: Item): string | null => {
-    if (unchanged.has(day.date)) return item.id
+    const ownId = equal.get(day.date)?.get(item.id)
+    if (unchanged.has(day.date)) return ownId ?? item.id
     const choice = newDates.has(day.date)
       ? 'take-incoming'
       : choiceOf(choices, day.date)
     if (choice === 'keep-existing') return null
+    if (ownId) return ownIds.has(ownId) ? ownId : null
     if (typeof choice === 'object' && !choice.incoming.includes(item.id)) {
       return null
     }
@@ -160,15 +201,18 @@ function moveLinks(
 function keptOwnIds(
   plan: MergePlan,
   choices: ReadonlyMap<string, DayChoice>,
+  equal: EqualStops,
 ): Set<string> {
   const conflicts = new Map(plan.conflictingDays.map((c) => [c.date, c]))
   return new Set(
     daysWithItems(plan.existing).flatMap(({ day, items }) => {
       const conflict = conflicts.get(day.date)
-      const kept = conflict
-        ? keptItems(conflict, choiceOf(choices, day.date))
-        : items
-      return kept.map((item) => item.id)
+      if (!conflict) return items.map((item) => item.id)
+      const choice = choiceOf(choices, day.date)
+      const pairs = equal.get(day.date)
+      return choice === 'take-incoming'
+        ? [...(pairs?.values() ?? [])]
+        : keptItems(conflict, choice, pairs).map((item) => item.id)
     }),
   )
 }
@@ -176,18 +220,26 @@ function keptOwnIds(
 function keptItems(
   { existingItems }: DayConflict,
   choice: DayChoice,
+  equal: ReadonlyMap<string, string> = new Map(),
 ): DayConflict['existingItems'] {
   if (choice === 'take-incoming') return []
   if (typeof choice !== 'object') return existingItems
-  return existingItems.filter((item) => choice.yours.includes(item.id))
+  // A choice of the equal stop of the file means the own stop too.
+  const kept = new Set([
+    ...choice.yours,
+    ...choice.incoming.flatMap((id) => equal.get(id) ?? []),
+  ])
+  return existingItems.filter((item) => kept.has(item.id))
 }
 
 function toResolution(
   { existingItems, incomingItems }: DayConflict,
   choice: DayChoice,
+  mayBeEmpty: boolean,
 ): DayResolution {
   if (typeof choice !== 'object') return choice
   return {
     cherryPick: [...existingItems, ...incomingItems].map((item) => item.id),
+    mayBeEmpty,
   }
 }

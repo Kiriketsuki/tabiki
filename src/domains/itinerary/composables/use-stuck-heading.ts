@@ -4,7 +4,7 @@ import { onBeforeUnmount, shallowRef, watch, type Ref } from 'vue'
 const LARGEST_SHARE = 0.25
 
 export interface StuckHeading {
-  /** The height of the line with the number and the date of the day. */
+  /** The height of the line with the day and the button that closes it. */
   readonly linePx: number
   /** The title takes too much room, so it scrolls away with the list. */
   readonly isLong: boolean

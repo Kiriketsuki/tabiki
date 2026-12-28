@@ -142,6 +142,12 @@
   justify-content: center;
   cursor: pointer;
 }
+/* A button gets the width of its longest word. Only a word that fits no line breaks. */
+.paper-button,
+.paper-choice button,
+.paper-bar > :is(a, button) {
+  overflow-wrap: break-word;
+}
 .paper-button {
   border: var(--paper-line);
   border-color: var(--paper-quiet);
@@ -155,9 +161,10 @@
 .paper-button[data-kind='quiet'] {
   border-color: transparent;
 }
+/* A sign grows with its word. */
 .paper-button svg {
-  width: var(--paper-section);
-  height: var(--paper-section);
+  width: max(var(--paper-section), 1.2em);
+  height: max(var(--paper-section), 1.2em);
 }
 /* A sign at the end of a line ends on the margin. The room for a finger stays. */
 .paper-button.paper-edge {
@@ -279,13 +286,21 @@ select:disabled {
   gap: var(--paper-gap);
 }
 .paper-choice button {
-  overflow-wrap: normal;
   font-weight: 700;
   color: var(--paper-quiet);
 }
 .paper-choice :is([aria-selected='true'], [aria-pressed='true']) {
   color: var(--paper-ink);
   box-shadow: inset 0 -2px currentColor;
+}
+/* Three words with larger text need the whole line, so their signs go first. */
+.paper-signs {
+  container-type: inline-size;
+}
+@container (width < 15.5rem) {
+  .paper-signs svg {
+    display: none;
+  }
 }
 .paper-bar {
   --tail: 0px;
@@ -350,6 +365,33 @@ select:disabled {
 }
 .paper-row::after {
   inset-block-start: calc(100% + var(--paper-unit) - 1px);
+}
+/* With larger text the time and the count stand below the name. */
+.paper-row-line {
+  container-type: inline-size;
+}
+/* A long name must not push the other rows away. The open part shows all of it. */
+.paper-row-line > .paper-row > bdi {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+@container (width < 15.5rem) {
+  .paper-row-line > .paper-row {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) var(--paper-margin);
+  }
+  .paper-row-line > .paper-row > :is(span:first-child, svg) {
+    grid-row: 1 / span 2;
+  }
+  .paper-row-line > .paper-row > svg {
+    grid-column: 3;
+  }
+  .paper-row-line > .paper-row > .paper-meta {
+    grid-column: 2;
+    justify-content: start;
+  }
 }
 .paper-row > svg {
   grid-column: 4;
@@ -424,6 +466,8 @@ select:disabled {
 .paper-ticket code {
   user-select: all;
   min-width: 0;
+  /* A code of eight signs fits one line, also with larger text. */
+  font-size: var(--paper-fit-title);
 }
 .paper-ticket small {
   color: inherit;

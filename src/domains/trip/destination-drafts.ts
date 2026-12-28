@@ -52,6 +52,11 @@ export function readPlace(text: string): Point | null | undefined {
   return isPoint(point) ? point : null
 }
 
+/** Four places after the point are about ten metres. */
+const PLACES = 4
+export const placeText = ({ lat, lng }: Point): string =>
+  [lat, lng].map((value) => Number(value.toFixed(PLACES))).join(', ')
+
 export function toDraft(destination: PersistedDestination): DestinationDraft {
   const { id, name, country = '' } = destination
   const place = isPoint(destination)

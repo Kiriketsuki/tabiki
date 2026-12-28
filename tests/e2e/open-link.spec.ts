@@ -12,6 +12,7 @@ import {
   SITE,
   TYPES,
 } from '@test/helpers/built-site'
+import { serveTiles } from '@test/helpers/map-tiles'
 
 // One browser publishes, and a second one opens the link. Both run the built app with
 // the real database. Only Firestore is made up.
@@ -53,6 +54,8 @@ class Firestore {
   /** Each address that a page asked for outside the app. */
   readonly asked: string[] = []
   writes = 0
+  /** An earlier route of the test answers the map tiles. */
+  hasTiles = false
 
   async connect(page: Page): Promise<void> {
     await page.route(/^https:/, (route) => {
@@ -82,7 +85,7 @@ class Firestore {
           expires_in: '3600',
         })
       }
-      return route.abort()
+      return this.hasTiles ? route.fallback() : route.abort()
     })
   }
 
@@ -177,6 +180,7 @@ test('the group opens the link, reads the trip and cannot change it', async ({
 
   await test.step('the address loses the secret', async () => {
     await expect(viewer.getByText('Shared with you')).toBeVisible()
+    await expect(viewer.getByText('open it in')).toHaveCount(0)
     expect(viewer.url()).toMatch(/\/trips\/shared-[0-9a-f]{32}$/)
     const secret = link.split('#')[1]
     expect(firestore.asked.join()).not.toContain(secret)
@@ -267,6 +271,90 @@ test('the group opens the link, reads the trip and cannot change it', async ({
     await open.tap()
     await expect(viewer.getByText('Shared with you')).toBeVisible()
   })
+})
+
+test('a friend inside Telegram reads the trip and finds the way to the browser', async ({
+  browser,
+}) => {
+  const firestore = new Firestore()
+  const planner = await browser.newPage()
+  await firestore.connect(planner)
+  const link = await publish(planner)
+  const secret = link.split('#')[1]
+
+  const context = await browser.newContext({
+    userAgent:
+      'Mozilla/5.0 (Linux; Android 16; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36',
+  })
+  await context.addInitScript(() => {
+    Object.assign(window, { TelegramWebviewProxy: {} })
+  })
+  const friend = await context.newPage()
+  await firestore.connect(friend)
+  await friend.goto(link)
+  await friend.getByRole('button', { name: 'Open trip' }).tap()
+  await expect(friend.getByText('Shared with you')).toBeVisible()
+  await expect(friend.getByText('Arrive in Lisbon').first()).toBeAttached()
+
+  const line = friend.getByText(
+    'To keep this trip for flight mode, open it in your browser first.',
+  )
+  await expect(line).toBeVisible()
+  const way = friend.getByRole('link', { name: 'Open in browser' })
+  // The browser gives the address to Telegram in this form.
+  const address = await way.evaluate((a) => (a as HTMLAnchorElement).href)
+  expect(address).toBe(
+    `${link.replace(/^https/, 'intent')}#Intent;scheme=https;end`,
+  )
+  await expectNoFault(friend, 'shared trip inside Telegram')
+
+  await friend.getByRole('button', { name: 'Hide this' }).tap()
+  await expect(line).toHaveCount(0)
+  await friend.reload()
+  await expect(friend.getByText(/Published .* Checked/)).toBeVisible()
+  await expect(line).toHaveCount(0)
+  expect(firestore.asked.join()).not.toContain(secret)
+})
+
+test('a friend reads the trip in an app window that has no local storage', async ({
+  browser,
+}) => {
+  const firestore = new Firestore()
+  const planner = await browser.newPage()
+  await firestore.connect(planner)
+  const link = await publish(planner)
+
+  const context = await browser.newContext({
+    userAgent:
+      'Mozilla/5.0 (Linux; Android 15; K; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/143.0.0.0 Mobile Safari/537.36',
+  })
+  // A WebView gives null until its app turns the storage on.
+  await context.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', { value: null })
+  })
+  const friend = await context.newPage()
+  const faults: string[] = []
+  friend.on('pageerror', (error) => {
+    // WebKit reports a delayed resize as an error, and nothing breaks.
+    if (!error.message.includes('ResizeObserver loop')) {
+      faults.push(String(error))
+    }
+  })
+  await firestore.connect(friend)
+  await friend.goto(link)
+  await friend.getByRole('button', { name: 'Open trip' }).tap()
+  await expect(friend.getByText('Shared with you')).toBeVisible()
+  const line = friend.getByText('open it in your browser first.')
+  await expect(line).toBeVisible()
+  await expect(friend.getByRole('link', { name: 'Open in' })).toHaveCount(0)
+  await friend.getByRole('button', { name: 'Hide this' }).tap()
+  await expect(line).toHaveCount(0)
+
+  await friend.goto(`${friend.url().replace(/\?.*$/, '')}/today`)
+  await expect(friend.getByRole('heading', { level: 2 }).first()).toBeVisible()
+  await friend.goto(SITE)
+  await expect(friend.getByText('Shared with you')).toBeVisible()
+  expect(faults).toEqual([])
 })
 
 test('the group taps through Today and the booking page and changes nothing', async ({
@@ -365,6 +453,52 @@ test('the planner opens the own link, with costs and codes', async ({
     page.getByRole('button', { name: 'Edit Portugal Sample' }),
   ).toBeVisible()
   await expect(page.getByRole('button', { name: 'Add day' })).toBeVisible()
+})
+
+test('the group reads the name of the person who has the code', async ({
+  browser,
+}) => {
+  const firestore = new Firestore()
+  // Day 1 at 08:00. The next stop is the flight, and it has a code.
+  const time = new Date('2027-05-10T07:00:00Z')
+  const open = async () => {
+    const context = await browser.newContext({ timezoneId: 'Europe/Lisbon' })
+    const page = await context.newPage()
+    await page.clock.setFixedTime(time)
+    await firestore.connect(page)
+    return page
+  }
+  const planner = await open()
+  const link = await publish(planner)
+  const viewer = await open()
+  await viewer.goto(link)
+  await viewer.getByRole('button', { name: 'Open trip' }).tap()
+  await expect(viewer.getByText('Shared with you')).toBeVisible()
+  const plan = viewer.url().replace(/\?.*$/, '')
+  const next = viewer.locator('.today-next')
+  await viewer.goto(`${plan}/today`)
+  await expect(next).toContainText('Booked. Your planner has the code.')
+
+  const field = planner.getByLabel('Your name for the group')
+  for (const width of [320, 390]) {
+    await planner.setViewportSize({ width, height: 844 })
+    const box = (await field.boundingBox())!
+    expect(box.height).toBeGreaterThanOrEqual(48)
+    expect(box.x + box.width).toBeLessThanOrEqual(width)
+  }
+  // The tap on the button also leaves the field.
+  await field.fill('Ana')
+  await planner.getByRole('button', { name: 'Publish changes' }).tap()
+  await expect(planner.getByText('no changes since then')).toBeVisible()
+  expect(firestore.writes).toBe(2)
+
+  await viewer.goto(plan)
+  await viewer.getByRole('button', { name: 'Check now' }).tap()
+  await expect(
+    viewer.getByText(/^You (see the new|have the latest) version\.$/),
+  ).toBeVisible({ timeout: 20_000 })
+  await viewer.goto(`${plan}/today`)
+  await expect(next).toContainText('Booked. Ana has the code.')
 })
 
 test('one tap on Today sends a change to the group, also after a time with no signal', async ({
@@ -581,6 +715,28 @@ test('the group gets a change, keeps the trip with no signal and loses it after 
   })
 })
 
+/** A real server, so that the browser keeps the app through its service worker. */
+function realServer() {
+  const server = createServer((request, response) => {
+    const { pathname } = new URL(request.url!, SITE)
+    const file = join(site, extname(pathname) ? pathname : 'index.html')
+    if (!existsSync(file)) return response.writeHead(404).end()
+    const type = TYPES[extname(file)] ?? 'application/octet-stream'
+    response.writeHead(200, { 'Content-Type': type }).end(readFileSync(file))
+  })
+  return {
+    async listen(port = 0): Promise<number> {
+      server.listen(port, '127.0.0.1')
+      await once(server, 'listening')
+      return (server.address() as AddressInfo).port
+    },
+    close(): Promise<unknown> {
+      server.closeAllConnections()
+      return new Promise((resolve) => server.close(resolve))
+    },
+  }
+}
+
 test('a saved trip opens with no network, and goes away at the next visit after a stop', async ({
   browser,
   browserName,
@@ -593,20 +749,8 @@ test('a saved trip opens with no network, and goes away at the next visit after 
   await firestore.connect(planner)
   const link = await publish(planner)
 
-  // A real server, so that the browser keeps the app through its service worker.
-  const server = createServer((request, response) => {
-    const { pathname } = new URL(request.url!, SITE)
-    const file = join(site, extname(pathname) ? pathname : 'index.html')
-    if (!existsSync(file)) return response.writeHead(404).end()
-    const type = TYPES[extname(file)] ?? 'application/octet-stream'
-    response.writeHead(200, { 'Content-Type': type }).end(readFileSync(file))
-  })
-  const listen = async (port = 0) => {
-    server.listen(port, '127.0.0.1')
-    await once(server, 'listening')
-    return (server.address() as AddressInfo).port
-  }
-  const port = await listen()
+  const server = realServer()
+  const port = await server.listen()
   const origin = `http://127.0.0.1:${port}`
   // Nobody listens at the proxy, so no request can leave this computer.
   const proxy = { server: 'http://127.0.0.1:9', bypass: '127.0.0.1' }
@@ -624,8 +768,7 @@ test('a saved trip opens with no network, and goes away at the next visit after 
 
     // No server answers now, not even for the files of the app.
     firestore.fault = 'no signal'
-    server.closeAllConnections()
-    await new Promise((resolve) => server.close(resolve))
+    await server.close()
     await viewer.reload()
     await expect(title).toHaveText('Portugal Sample', { timeout: 30_000 })
     await expect(viewer.getByText(/Published .* Checked/)).toBeVisible()
@@ -635,7 +778,7 @@ test('a saved trip opens with no network, and goes away at the next visit after 
     await planner.getByRole('button', { name: 'Stop sharing…' }).tap()
     await planner.getByRole('button', { name: 'Stop the link now' }).tap()
     await expect(planner.getByText('You stopped this link.')).toBeVisible()
-    await listen(port)
+    await server.listen(port)
     await viewer.evaluate(async () => {
       const trip = location.pathname.split('/').at(-1)!
       const cache = `tabiki-map-${trip}:${crypto.randomUUID()}`
@@ -659,7 +802,113 @@ test('a saved trip opens with no network, and goes away at the next visit after 
     await expect.poll(traces).toBe('')
   } finally {
     await context.close()
-    server.closeAllConnections()
-    server.close()
+    await server.close()
+  }
+})
+
+test('a friend saves the map of a shared trip and uses it with no signal', async ({
+  browser,
+  browserName,
+}) => {
+  // With a service worker, WebKit does not show its requests to Playwright.
+  test.skip(browserName === 'webkit', 'The made-up Firestore gets no request.')
+  test.setTimeout(180_000)
+  const firestore = new Firestore()
+  const planner = await browser.newPage()
+  await firestore.connect(planner)
+  const link = await publish(planner)
+
+  const server = realServer()
+  const origin = `http://127.0.0.1:${await server.listen()}`
+  // Nobody listens at the proxy, so no request can leave this computer.
+  const proxy = { server: 'http://127.0.0.1:9', bypass: '127.0.0.1' }
+  const context = await browser.newContext({
+    serviceWorkers: 'allow',
+    timezoneId: 'Europe/Lisbon',
+    proxy,
+  })
+  const friend = await context.newPage()
+  await serveTiles(friend)
+  firestore.hasTiles = true
+  await firestore.connect(friend)
+  await friend.clock.setFixedTime(new Date('2027-05-12T08:05:00Z'))
+  try {
+    await friend.goto(link.replace(SITE, origin))
+    await friend.getByRole('button', { name: 'Open trip' }).tap()
+    await expect(friend.getByText('Shared with you')).toBeVisible()
+    const plan = friend.url().replace(/\?.*$/, '')
+    const panel = friend.getByRole('dialog', { name: 'Map without a signal' })
+
+    await test.step('the friend sees the size first and saves with one tap', async () => {
+      await friend.goto(`${plan}/today`)
+      const offer = friend.getByRole('button', { name: SAVE_MAP })
+      await offer.tap()
+      await expect(panel).toContainText(/About \d+ MB/)
+      await panel.getByRole('button', { name: 'Save map', exact: true }).tap()
+      await expect(panel).toContainText('Map saved', { timeout: 90_000 })
+      await expect(panel).toContainText('Ready for flight mode', {
+        timeout: 30_000,
+      })
+      await panel.getByRole('button', { name: 'Close' }).tap()
+      await expect(offer).toHaveCount(0)
+    })
+
+    // No server answers now, not even for the files of the app.
+    firestore.fault = 'no signal'
+    await server.close()
+    // Firefox refuses a reload while Playwright holds it offline, so only the
+    // browser's own answer changes. The server and the proxy are really gone.
+    await context.addInitScript(() => {
+      Object.defineProperty(navigator, 'onLine', { get: () => false })
+      // The map draws its frame also without streets, so count the tiles that it
+      // reads. The check of a saved map looks only at the headers.
+      const page = Object.assign(window, { savedTiles: 0 })
+      const match = Cache.prototype.match
+      Cache.prototype.match = async function (key, options) {
+        const found = await match.call(this, key, options)
+        if (!found || typeof key !== 'string') return found
+        if (!key.includes('/__map/')) return found
+        const read = found.arrayBuffer.bind(found)
+        found.arrayBuffer = () => {
+          page.savedTiles += 1
+          return read()
+        }
+        return found
+      }
+    })
+    const savedTiles = () =>
+      friend.evaluate(
+        () => (window as unknown as { savedTiles: number }).savedTiles,
+      )
+    const before = firestore.asked.length
+
+    await test.step('Today draws the saved map with no signal', async () => {
+      await friend.reload()
+      await expect(
+        friend.locator('.today-next').getByText('Pena Palace'),
+      ).toBeVisible({ timeout: 30_000 })
+      await expect(friend.locator('.today-map__canvas--drawn')).toBeVisible({
+        timeout: 30_000,
+      })
+      await expect.poll(savedTiles).toBeGreaterThan(0)
+    })
+
+    await test.step('the plan shows the saved map with no signal', async () => {
+      await friend.goto(plan)
+      await expect(
+        friend.getByText('No signal. You see your saved map.'),
+      ).toBeVisible({ timeout: 30_000 })
+      await expect(
+        friend.getByTestId('destination-marker').first(),
+      ).toBeVisible()
+      await expect(friend.getByText('Arrive in Lisbon').first()).toBeVisible()
+      await expect.poll(savedTiles).toBeGreaterThan(0)
+      const asked = firestore.asked.slice(before)
+      const root = 'https://tiles.openfreemap.org/planet'
+      expect(asked.filter((url) => url.startsWith(root))).toEqual([])
+    })
+  } finally {
+    await context.close()
+    await server.close()
   }
 })

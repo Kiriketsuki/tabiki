@@ -2,6 +2,7 @@ import { stopSign } from '@/shared/stop-sign'
 import type { FlightDetails } from '@/domains/booking/models/booking-types'
 import { localTime } from '@/shared/clock'
 import { isFixedStop } from './fixed-stops'
+import { flightText } from './flight-of-stop'
 import type { Walk } from '@/domains/route/services/saved-walks'
 import { leaveTime } from './leave-time'
 import type { LeaveTime } from './leave-time'
@@ -38,6 +39,8 @@ export interface StopCard {
   readonly place: StopPlace
   readonly location?: NonNullable<TodayStop['item']>['location']
   readonly booking?: StopBooking
+  /** The terminal and the seat of a flight, such as "Terminal 2, seat 14A". */
+  readonly flight?: string
   /** False for a flight that only a booking holds. Its ID is then the booking. */
   readonly hasItem: boolean
   readonly isRunning: boolean
@@ -94,10 +97,10 @@ export function describeToday(
     headline: headlineText(view.phase, view.date, tripStart),
     current: view.current.map((stop) => ({
       label: currentLabel(stop),
-      stop: toCard(stop, true),
+      stop: toCard(stop, now, true),
     })),
     label: nextLabel(view, now),
-    next: view.next && toCard(view.next, view.nextIsNow),
+    next: view.next && toCard(view.next, now, view.nextIsNow),
     leave: leaveTime(trip, view.next, walks, now, phoneZone),
     lists: view.next ? listsOf(trip, view, now, phoneZone) : [],
     notes: notesOf(trip, view),
@@ -112,7 +115,7 @@ function dayTitle({ trip, days }: ScreenTrip, date: string): string {
     : `${trip.name}, ${dayText(date)}`
 }
 
-function toCard(stop: TodayStop, isRunning = false): StopCard {
+function toCard(stop: TodayStop, now: Date, isRunning = false): StopCard {
   return {
     id: stop.id,
     name: stop.name,
@@ -122,6 +125,7 @@ function toCard(stop: TodayStop, isRunning = false): StopCard {
     place: stop.item ? placeOf(stop) : flightPlace(stop),
     location: stop.item?.location,
     booking: bookingOf(stop),
+    flight: stop.flight && flightText(stop.flight, now),
     hasItem: stop.item !== undefined,
     isRunning,
     isSkipped: stop.item?.skipped === true,
@@ -183,7 +187,7 @@ function listsOf(
       : []
 
   const toRows = (stops: readonly TodayStop[], untimed?: string) =>
-    [...stops].sort(byTime).map((stop) => toRow(stop, skippedIds, untimed))
+    [...stops].sort(byTime).map((stop) => toRow(stop, now, skippedIds, untimed))
   return [
     {
       title: 'Skipped today',
@@ -203,10 +207,11 @@ function listsOf(
 
 function toRow(
   stop: TodayStop,
+  now: Date,
   skippedIds: ReadonlySet<string>,
   untimed: string | undefined,
 ): StopRow {
-  const card = toCard(stop)
+  const card = toCard(stop, now)
   return {
     stop: card,
     time: startText(stop) ?? untimed,

@@ -130,6 +130,8 @@ test.describe('Trips world canvas', () => {
   test('loads tag metadata and composes continent and tag filters', async ({
     seededPage,
   }) => {
+    // The filters are open on a wide screen only, and WebKit has the size of a phone.
+    await seededPage.setViewportSize({ width: 1280, height: 720 })
     await seededPage.goto('/')
 
     const journal = seededPage.getByRole('region', { name: 'Your trips' })
