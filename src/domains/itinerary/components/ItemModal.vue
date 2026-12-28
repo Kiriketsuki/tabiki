@@ -39,6 +39,8 @@ const state = ref<ModalState>(
 const showDeleteConfirm = ref(false)
 const showDiscardConfirm = ref(false)
 
+const context = useTripContextStore()
+
 // Destructure form refs to top-level so Vue template auto-unwraps them correctly
 const {
   dayId: formDayId,
@@ -60,11 +62,14 @@ const {
   toPayload,
   toChanges,
   reset,
-} = useItemForm(props.item ?? undefined, props.dayId ?? undefined)
+} = useItemForm(
+  props.item ?? undefined,
+  props.dayId ?? undefined,
+  context.trip?.home_currency,
+)
 
 const crud = useItemCrud()
 const { error: crudError } = crud
-const context = useTripContextStore()
 const readOnly = useTripReadOnly()
 const bookingStore = useBookingStore()
 

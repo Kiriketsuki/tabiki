@@ -17,6 +17,16 @@ export interface ChangedTrip {
 /** The part of a trip that the form shows. */
 export type TripHead = Pick<PersistedTrip, 'name' | 'start_date' | 'end_date'>
 
+export interface TripEdits {
+  readonly destinations?: DestinationChanges
+  /**
+   * Tabiki offers it for a new price or a new budget. A saved price or budget has a
+   * currency of its own. Only an old booking can lack one, and it gets the one from
+   * before, so 100 dollars never turn into 100 yen.
+   */
+  readonly currency?: string
+}
+
 function requireCompleteHead({ name, start_date, end_date }: TripHead): void {
   const isComplete =
     name.trim() !== '' &&
@@ -36,14 +46,14 @@ function requireCompleteHead({ name, start_date, end_date }: TripHead): void {
  *                 the trip while the form is open. This save then writes nothing.
  * @param moveBy Moves each day by this number of days. 0 leaves each stop on its
  *               date. The app cannot know this, so the person chooses.
- * @param destinations What the person changed in the list of destinations.
+ * @param edits What the person changed in the other fields of the form.
  */
 export async function changeTrip(
   db: ISqliteAdapter,
   trip: PersistedTrip,
   readFrom: TripHead,
   moveBy = 0,
-  destinations?: DestinationChanges,
+  { destinations, currency }: TripEdits = {},
 ): Promise<ChangedTrip> {
   requireCompleteHead(trip)
   const { name, start_date, end_date } = readFrom
@@ -80,6 +90,21 @@ export async function changeTrip(
         trip.id,
       ],
     },
+    ...(currency
+      ? [
+          {
+            sql: `UPDATE bookings SET cost_currency =
+                    (SELECT home_currency FROM trips WHERE id = bookings.trip_id)
+                  WHERE trip_id = ? AND cost_amount IS NOT NULL
+                    AND COALESCE(cost_currency, '') = ''`,
+            params: [trip.id],
+          },
+          {
+            sql: 'UPDATE trips SET home_currency = ? WHERE id = ?',
+            params: [currency, trip.id],
+          },
+        ]
+      : []),
     ...(destinations ? destinationStatements(trip.id, days, destinations) : []),
   ])
 
