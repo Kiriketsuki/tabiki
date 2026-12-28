@@ -97,9 +97,41 @@ jobs:
           path: phone-check
           retention-days: 14
 
+  # A Mac needs more than 15 minutes for this build, and Linux needs one.
+  build:
+    name: Build for the iPhone
+    if: inputs.walk == 'iphone-week' && inputs.branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/${{ env.BRANCH }}
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 'lts/*'
+
+      - name: Build the branch
+        run: npm ci && npx vite build
+
+      - name: Keep the built branch
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: built-app
+          path: |
+            dist
+            firebase.json
+          if-no-files-found: error
+          retention-days: 1
+
   iphone:
     name: Safari on iPhone
-    if: inputs.walk == 'iphone-week'
+    needs: build
+    # Without a branch, there is no build, and the live site opens.
+    if: ${{ !cancelled() && inputs.walk == 'iphone-week' && needs.build.result != 'failure' }}
     # The Macs with a processor of Apple are scarce. A job there can wait in vain.
     runs-on: macos-26-intel
     timeout-minutes: 80
@@ -113,18 +145,12 @@ jobs:
         with:
           node-version: 'lts/*'
 
-      - name: Get the branch
+      - name: Get the built branch
         if: env.BRANCH
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          ref: refs/heads/${{ env.BRANCH }}
+          name: built-app
           path: app
-          persist-credentials: false
-
-      - name: Build the branch
-        if: env.BRANCH
-        working-directory: app
-        run: npm ci && npx vite build
 
       - name: Start the iPhone
         run: |

@@ -31,7 +31,7 @@ gh workflow run phone-check.yml -R Kiriketsuki/tabiki -f walk=iphone-week
 
 Both also take a branch. The Android phone needs about 10 minutes, and the iPhone about 40. The iPhone runs on a Mac with an Intel processor, because GitHub has too few of the others. Start one iPhone at a time.
 
-The table has one row for each day. A wrong or missing value stands in bold, and the run then fails. Below the table stand the errors that the page of the iPhone wrote.
+Above the table stands the version of Tabiki that ran. The table has one row for each day. A wrong or missing value stands in bold, and the run then fails. Below the table stand the errors that the page of the iPhone wrote.
 
 ## Read the results
 

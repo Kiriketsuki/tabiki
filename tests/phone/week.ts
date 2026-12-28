@@ -60,6 +60,12 @@ async function attempt<Result>(
 
 /** Puts the trip, its seven tickets and its map on the phone. */
 async function prepare(page: Page): Promise<true> {
+  await page.driver.open(`${site.address}/settings`)
+  await page.see({ css: 'main', text: 'Version' })
+  const version = await page.driver.run(
+    () => /Version.*/.exec(document.body.innerText)?.[0],
+  )
+  note(`- ${version}`)
   await importTrip(page, site.address)
   await wait(PAINT_TIME)
   await phone.allowData()
