@@ -48,6 +48,21 @@ One tap saves a copy of everything. A trip is a set of text files that you can r
 The map comes from OpenFreeMap with data from OpenStreetMap.
 ```
 
+### Only for Google, when the app saves its trips in the backup of the phone (#437)
+
+Put this paragraph after "YOUR TRIPS STAY ON YOUR PHONE". Apple gets no text about Android.
+
+```text
+A NEW PHONE GETS YOUR TRIPS BACK
+If the backup of your phone is on, Android saves your trips in your Google account. Your screen lock protects this copy, and Tabiki cannot read it. Tickets stay on the phone, so save a backup of everything in the settings too.
+```
+
+The same text for Google also needs a new sentence in place of "The link for your group is the one exception.":
+
+```text
+The link for your group and the backup of your phone are the two exceptions.
+```
+
 ## Words for each picture
 
 Google asks for a text of at most 140 characters for people who cannot see a picture.
