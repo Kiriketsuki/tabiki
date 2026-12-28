@@ -61,18 +61,22 @@ After a restore, the list of trips says that the trips are back. It also names e
 
 The back button closes the top window in the same way as its own button, so a form asks before it drops words. With no window open, it goes one page back. From the list of trips, it leaves the app. `src/app/phone-back.ts` holds these steps.
 
+## The bars of the phone
+
+The clock and the signs follow the colours of the page, also when Settings has another choice than the phone. `src/app/phone-bars.ts` tells the phone. An older web view does not reach to the edges, so `PageColorPlugin.java` paints the colour of the page there.
+
 ## Where things are
 
-| What                      | Where                                                                      |
-| ------------------------- | -------------------------------------------------------------------------- |
-| Name of the app           | `capacitor.config.ts`, and only there                                      |
-| Version                   | `package.json`. The number of the run makes each build newer               |
-| Android versions          | `android/variables.gradle`                                                 |
-| Source of the packages    | `android/settings.gradle`. The mirror of Google comes before Maven Central |
-| Icon and start picture    | `android/app/src/main/res`                                                 |
-| Walk on the virtual phone | `tests/app/android.ts`                                                     |
-| Test of the database      | `tests/app/android-database.ts`                                            |
-| Start of a virtual phone  | `.github/actions/android-phone` and `tests/app/on-phone.sh`                |
+| What                      | Where                                                                                           |
+| ------------------------- | ----------------------------------------------------------------------------------------------- |
+| Name of the app           | `capacitor.config.ts`, and only there                                                           |
+| Version                   | The latest Git tag, from `scripts/app-version.sh`. The number of the run makes each build newer |
+| Android versions          | `android/variables.gradle`                                                                      |
+| Source of the packages    | `android/settings.gradle`. The mirror of Google comes before Maven Central                      |
+| Icon and start picture    | `android/app/src/main/res`                                                                      |
+| Walk on the virtual phone | `tests/app/android.ts`                                                                          |
+| Test of the database      | `tests/app/android-database.ts`                                                                 |
+| Start of a virtual phone  | `.github/actions/android-phone` and `tests/app/on-phone.sh`                                     |
 
 `npx cap sync android` copies the built pages and the name into the shell. Git does not keep these copies.
 
