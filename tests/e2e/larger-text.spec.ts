@@ -519,6 +519,27 @@ async function expectBar(page: Page, count: number): Promise<void> {
   }
 }
 
+test('Reload leaves both warnings in sight at the usual size', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await stubNetwork(page)
+  await page.addInitScript(() => {
+    // The app lost a page and cannot open the database on its next start.
+    Object.assign(window, {
+      Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android' },
+    })
+    localStorage.setItem('tabiki:unsaved-words', '1')
+  })
+  await page.goto('/')
+  const reload = page.getByRole('button', { name: 'Reload' })
+  await expect(reload).toBeVisible()
+  await expect(page.locator('.lost-words')).toBeInViewport({ ratio: 1 })
+  const words = page.locator('.database-failed p')
+  await expect(words).toBeInViewport({ ratio: 1 })
+  const bottom = await words.evaluate((el) => el.getBoundingClientRect().bottom)
+  expect((await reload.boundingBox())!.y).toBeGreaterThanOrEqual(bottom)
+  await expectBar(page, 3)
+})
+
 test.describe('notices at 320 pixels with twice the text size', () => {
   test.use({ viewport: { width: 320, height: 568 }, reducedMotion: 'reduce' })
 

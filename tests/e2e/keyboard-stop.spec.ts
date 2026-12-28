@@ -39,6 +39,20 @@ async function tabTo(
 const holdsFocus = (dialog: Locator) =>
   dialog.evaluate((el) => el.contains(document.activeElement))
 
+test('Choose stops puts the keyboard on the first stop in the list', async ({ page }) => {
+  await fillPhone(page)
+  await page.goto(booking(flight))
+  await page.getByRole('button', { name: 'Edit', exact: true }).press('Enter')
+  const choose = page.getByRole('button', { name: 'Choose stops' })
+  await choose.press('Enter')
+  const stops = page.getByRole('checkbox', { name: /^Add/ })
+  await expect(stops).toHaveCount(40)
+  await expect(stops.first()).toBeFocused()
+  await expect(stops.first()).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press('Tab')
+  await expect(stops.nth(1)).toBeFocused()
+})
+
 test('the answers below a booking leave the field with focus in sight', async ({
   page,
 }) => {
@@ -131,6 +145,8 @@ test('By hour and Whole trip give both times of a stop', async ({ page }) => {
     /Belém by the river Tue 11 May 6 stops/,
   )
   await expect(day).toHaveAccessibleDescription(/09:30 to 11:00/)
+  // The focus line must go around the chart as well as the day.
+  await expect(day.locator('.day-hours')).toBeVisible()
 })
 
 test('the selected tab keeps its line in forced colours', async ({
