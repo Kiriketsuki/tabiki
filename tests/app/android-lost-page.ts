@@ -26,10 +26,13 @@ const LOST = 'Words that you did not save are gone.'
 const TRIP = '/trips/portugal-sample'
 /** The app counts the lost pages of the last minute. */
 const OVER_A_MINUTE = 65_000
-/** The page draws in a process of its own. */
+/**
+ * The page draws in a process of its own, and each new one has another number at the end
+ * of its name. The command `ps` shows only the name of `grep`, so it never finds itself.
+ */
 const PAGE_PROCESS =
-  'com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0'
-const END_PAGE = `kill -9 $(pidof ${PAGE_PROCESS})`
+  "ps -A -o PID,NAME | grep webview:sandboxed_process | sed 's/^ *//;s/ .*//'"
+const END_PAGE = `kill -9 $(${PAGE_PROCESS})`
 
 mkdirSync(OUT, { recursive: true })
 ignoreClosedConnections()
