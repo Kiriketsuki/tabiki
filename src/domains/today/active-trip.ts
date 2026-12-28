@@ -2,6 +2,7 @@ import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
 import type { FullTrip } from '@/domains/trip/models/persisted'
 import { isExampleTripId } from '@/domains/trip/example-trip'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
+import { isValidDate } from '@/lib/trkip-format/validator/utils'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { localDate } from '@/shared/clock'
 import { todayDate } from './next-stop'
@@ -24,6 +25,12 @@ export function pickActiveTrip<Trip extends TodayTrip>(
   phoneZone: string,
 ): Trip | undefined {
   const near = trips
+    .filter(
+      ({ trip, days }) =>
+        isValidDate(trip.start_date) &&
+        isValidDate(trip.end_date) &&
+        days.every(({ date }) => isValidDate(date)),
+    )
     .map((trip) => ({
       trip,
       date: todayDate(trip, now, phoneZone),

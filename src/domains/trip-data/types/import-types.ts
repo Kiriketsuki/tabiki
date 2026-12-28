@@ -152,6 +152,8 @@ export interface MergePlan {
 
 /** A reason why a file cannot be read, as the input step shows it. */
 export interface ImportFileError {
+  /** A limit has its own advice and applies to the whole trip. */
+  readonly limit?: boolean
   readonly file?: string
   readonly line?: number
   readonly error: string

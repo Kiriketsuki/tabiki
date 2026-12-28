@@ -3,6 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { FollowedTripRepository } from '@/domains/sharing/repositories/FollowedTripRepository'
 import { OpenService } from '@/domains/sharing/services/open-service'
+import { changeTrip } from '@/domains/itinerary/services/change-trip'
+import { addTripDay } from '@/domains/itinerary/services/day-actions'
+import { ExportService } from '@/domains/trip-data/services/export-service'
+import { exportToZip } from '@/domains/trip-data/adapters/zip-adapter'
+import { readTripZip } from '@/domains/trip-data/adapters/read-trip-files'
+import { importService, TRIP } from '@test/helpers/full-sample-trip'
 import { serializeFolder } from '@/lib/trkip-format'
 import { buildSharedCopy } from '@/domains/sharing/services/shared-copy'
 import {
@@ -63,6 +69,41 @@ describe('OpenService', () => {
     ))!
     secret = createLinkSecret()
     viewer = viewerOn(await device(), server)
+  })
+
+  it('opens all 900 days after an export, an import and a share', async () => {
+    const end_date = '2029-10-25'
+    await changeTrip(planner.db, { ...trip.trip, end_date }, trip.trip)
+    await expect(addTripDay(planner.db, TRIP)).rejects.toThrow(
+      'This trip is too long for Tabiki. It has more than 900 days.',
+    )
+    const source = new TripRepository(planner.db)
+    const service = new ExportService((slug) => source.findWithEverything(slug))
+    const zip = exportToZip(await service.exportTrip(TRIP))
+    const files = readTripZip(new Uint8Array(await zip.arrayBuffer()))
+    expect(files.size).toBe(901)
+
+    const next = await device()
+    try {
+      const result = await importService(next.db).importTrip(files)
+      expect(result.status).toBe('success')
+      const saved = await new TripRepository(next.db).findWithEverything(TRIP)
+      expect(saved?.days).toHaveLength(900)
+      await publish(1, saved!)
+      const copy = await viewer.read(await openedId())
+      expect(copy?.days).toHaveLength(900)
+      expect(copy?.trip.end_date).toBe(end_date)
+    } finally {
+      next.sql.close()
+    }
+  }, 30_000)
+
+  it('opens an older link with seven days across 1,001 dates', async () => {
+    const end_date = '2030-02-03'
+    await publish(1, { trip: { ...trip.trip, end_date } })
+    const copy = await viewer.read(await openedId())
+    expect(copy?.trip.end_date).toBe(end_date)
+    expect(copy?.days).toHaveLength(7)
   })
 
   it('opens the trip with all its parts and their links', async () => {

@@ -112,6 +112,11 @@ async function wipe(): Promise<void> {
 </script>
 
 <template>
+  <p>
+    Deletes all trips, bookings and files on this device. Tabiki stops your
+    links for a group first, and asks you again if one stays open. Save a backup
+    first.
+  </p>
   <SafeQuestion
     v-if="open"
     :key="open.words.question"

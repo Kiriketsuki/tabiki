@@ -23,6 +23,23 @@ function tripOf(slug: string, start: string, end: string): MappedEntities {
 }
 
 describe('when the app opens on Today', () => {
+  it.each(['', 'soon', '2027-02-29'])(
+    'keeps the other trip when one day has the date "%s"',
+    (date) => {
+      const trip = { ...sample, days: [{ ...sample.days[0], date }] }
+      const other = tripOf('other', '2027-05-01', '2027-05-30')
+      const noon = instantAt('2027-05-12', '12:00', LISBON)
+      expect(active(noon, [trip, other])).toBe('other')
+      expect(active(noon, [trip])).toBeUndefined()
+    },
+  )
+
+  it('also leaves out a trip whose own dates do not fit the calendar', () => {
+    const bad = tripOf('bad', '2027-05-11', 'soon')
+    const noon = instantAt('2027-05-12', '12:00', LISBON)
+    expect(active(noon, [bad, sample])).toBe('portugal-sample')
+  })
+
   it.each([
     ['two days before', '2027-05-08', '23:59', HOME, undefined],
     ['the start of the day before', '2027-05-09', '00:00', HOME, sample],

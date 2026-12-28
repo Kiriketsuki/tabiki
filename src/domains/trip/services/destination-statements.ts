@@ -1,5 +1,6 @@
 import { generateNanoid } from '@/lib/trkip-format/ids/generate-id'
 import { toStoredPoint } from '@/shared/point'
+import { cityNames } from '../city-names'
 import type { DestinationChanges } from '../destination-drafts'
 import type { PersistedDay } from '../models/persisted'
 
@@ -16,13 +17,18 @@ export function destinationStatements(
 ): { sql: string; params: unknown[] }[] {
   const newNames = new Map(renames.map(({ from, to }) => [plain(from), to]))
   const renamed = days.filter(({ cities }) =>
-    cities?.some((city) => newNames.has(plain(city))),
+    cityNames(cities).some((city) => newNames.has(plain(city))),
   )
+  // Keep the form of the field and any other values in the list.
+  const rename = (city: unknown) =>
+    typeof city === 'string' ? (newNames.get(plain(city)) ?? city) : city
   return [
-    ...renamed.map(({ id, cities = [] }) => ({
+    ...renamed.map(({ id, cities }) => ({
       sql: 'UPDATE days SET cities = ? WHERE id = ? AND trip_id = ?',
       params: [
-        JSON.stringify(cities.map((city) => newNames.get(plain(city)) ?? city)),
+        JSON.stringify(
+          Array.isArray(cities) ? cities.map(rename) : rename(cities),
+        ),
         id,
         tripId,
       ],

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs one part of the tests on the virtual Android phone that runs now:
-#   bash tests/app/on-phone.sh walk|database|backup|both|flight app-debug.apk
+#   bash tests/app/on-phone.sh walk|database|backup|both|flight|pages app-debug.apk
 #
 # Check the log in memory and keep it out of the pictures folder with
 #   bash tests/app/on-phone.sh links app-debug.apk
@@ -43,7 +43,14 @@ run_test() {
 }
 
 run_part() {
-  timeout 300 adb install -r "$apk" || return 1
+  if ! timeout 300 bash tests/app/install-android.sh "$apk" -r; then
+    # The 16 KB image can lose Android itself before the app ever runs.
+    # The shell still answers then. A crash after install stays a test failure.
+    if [ "$part" = pages ] && grep -Eq 'Fatal signal .*[(]system_server[)]' "$out/phone-log.txt"; then
+      touch "$out/phone-ended"
+    fi
+    return 1
+  fi
   case "$part" in
     walk)
       run_test tests/app/android.ts &&
@@ -52,8 +59,14 @@ run_part() {
       ;;
     database) run_test tests/app/android-database.ts ;;
     backup) run_test tests/app/android-backup.ts "$apk" ;;
+    pages)
+      local size
+      size=$(adb shell getconf PAGE_SIZE) || return 1
+      echo "This phone uses $size bytes per memory page."
+      [ "$size" = 16384 ] && run_test tests/app/android-start.ts "$apk"
+      ;;
     both)
-      timeout 300 adb install -r "$STORE_APK" &&
+      timeout 300 bash tests/app/install-android.sh "$STORE_APK" -r &&
         run_test tests/app/android-both.ts
       ;;
     flight) run_test tests/app/android-flight.ts ;;
