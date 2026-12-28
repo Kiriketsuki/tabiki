@@ -51,6 +51,7 @@ The virtual phone draws without a graphics chip, and other jobs share its comput
 - The files go into the page without the file picker, because no driver can use the picker of a phone.
 - Flight mode cuts the signal. In the emulator, Firefox then still says that it is online, so the app shows no notice.
 - The app on the home screen, a restart of the phone and the camera need a real phone.
+- The back gesture from the edge of the screen needs a real phone. This Android has its gesture navigation on, but its system bar never allows the gesture (`mIsBackGestureAllowed=false`). A swipe from the edge then reaches the page as a normal touch. So a walk uses the back button of Android.
 - The Chrome of this Android is version 124. A phone with updates has a newer one, and the image gives no other.
 - The virtual iPhone has no flight mode. The test computer refuses each connection to Tabiki and to the map, and the page then hears that it has no signal.
 - On the iPhone, a script in the page makes the taps, because the driver of Safari starts with an empty storage. So these taps prove no gesture of a finger.
