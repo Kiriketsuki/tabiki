@@ -71,11 +71,7 @@ function safeName(name: string) {
 
 function checkTrip(data: TripBackup, id: string) {
   safeName(id)
-  check(
-    data.trip.id === id &&
-      data.trip.slug === id &&
-      typeof data.trip.name === 'string',
-  )
+  check(data.trip.id === id && data.trip.slug === id)
   if (
     !isValidDate(data.trip.start_date) ||
     !isValidDate(data.trip.end_date) ||
@@ -112,7 +108,6 @@ function checkTrip(data: TripBackup, id: string) {
     ),
   )
   check(data.overrides.every((row) => bookings.has(row.booking_id)))
-  check(data.tags.every((tag) => typeof tag === 'string'))
   if (data.budget_plan)
     check(
       data.budget_plan.trip_id === id && Array.isArray(data.budget_categories),

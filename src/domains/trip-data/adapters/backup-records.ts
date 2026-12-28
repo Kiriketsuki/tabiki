@@ -1,18 +1,6 @@
-import {
-  isBookingStatus,
-  isBookingType,
-} from '@/domains/booking/models/booking-types'
-import { isBudgetCategory } from '@/domains/budget/models/budget-types'
 import type { PersistedExchangeRateCache } from '@/domains/budget/models/persisted'
-import {
-  isValidDate,
-  isValidItemType,
-  isValidTime,
-  isValidTripStatus,
-} from '@/lib/trkip-format/validator/utils'
 import { FILE_FIELDS } from '@/shared/db/extraFields'
 import { fromStoredPoint, toStoredPoint, withoutNoPlace } from '@/shared/point'
-import { SAVED_TIME } from '@/shared/ui/saved-time'
 import type { TripBackup } from '../repositories/BackupRepository'
 
 export class BackupError extends Error {}
@@ -22,43 +10,61 @@ export function check(valid: unknown): asserts valid {
 }
 
 type Reader = (value: unknown) => unknown
+type Fields = Record<string, Reader>
+type Row = Record<string, unknown>
 
-function object(value: unknown): asserts value is Record<string, unknown> {
+function object(value: unknown): asserts value is Row {
   check(value && typeof value === 'object' && !Array.isArray(value))
 }
 
-/** Only the field names in this list can become properties of the record. */
-function record<T extends object>(
-  fields: { [K in keyof T]-?: Reader },
-  fromFile = false,
-) {
-  const schema = Object.entries<Reader>(fields)
+// A trip file can give a number for a seat or words for a time. Keep the
+// value as the device saved it. A list or a record cannot fill one field.
+const simple = (value: unknown) =>
+  typeof value === 'object' && value !== null ? undefined : value
+
+function fields(names: string, fallback?: string | number | null): Fields {
+  const read = (value: unknown) => {
+    const field = simple(value)
+    return field === undefined ? fallback : field
+  }
+  return Object.fromEntries(names.split(' ').map((name) => [name, read]))
+}
+
+function record<T extends object = Row>(schema: Fields, fromFile = false) {
+  const names = Object.keys(schema)
   return (value: unknown): T => {
     object(value)
-    const result: Record<string, unknown> = {}
-    for (const [name, read] of schema) {
-      const field = read(value[name])
-      if (field !== undefined) result[name] = field
+    const row: Row = {}
+    const extra: Row | undefined = fromFile ? Object.create(null) : undefined
+    // Reserve the place of a known field among the trip file extensions.
+    // This keeps the original order when we write the JSON column again.
+    for (const name of new Set([...Object.keys(value), ...names])) {
+      if (Object.hasOwn(schema, name)) {
+        const field = schema[name](value[name])
+        if (field === undefined) continue
+        row[name] = field
+        if (extra) extra[name] = undefined
+      } else if (extra) extra[name] = value[name]
     }
-    if (fromFile) {
-      const extra = Object.entries(value).filter(
-        ([name]) => !Object.hasOwn(fields, name),
-      )
-      Object.assign(result, { [FILE_FIELDS]: Object.fromEntries(extra) })
-    }
-    return result as T
+    if (extra) Object.assign(row, { [FILE_FIELDS]: extra })
+    return row as T
   }
 }
 
-// Trips, days, stops, destinations and bookings can carry data from a trip file.
-const fileRecord = <T extends object>(fields: { [K in keyof T]-?: Reader }) =>
-  record<T>(fields, true)
+// Only these rows can carry extensions from a trip file.
+const fileRecord = <T extends object = Row>(schema: Fields) =>
+  record<T>(schema, true)
+
+const optional = (read: Reader) => (value: unknown) =>
+  value == null ? value : read(value)
+const nullable = (read: Reader) => (value: unknown) =>
+  value == null ? null : read(value)
 
 const list =
   <T>(read: (value: unknown) => T) =>
   (value: unknown): T[] => {
     check(Array.isArray(value))
-    return value.map(read)
+    return value.map(read).filter((entry) => entry !== undefined)
   }
 
 const dictionary = (read: Reader) => (value: unknown) => {
@@ -68,170 +74,99 @@ const dictionary = (read: Reader) => (value: unknown) => {
   )
 }
 
-const optional = (read: Reader) => (value: unknown) =>
-  value == null ? value : read(value)
-const nullable = (read: Reader) => (value: unknown) =>
-  value == null ? null : read(value)
-const accept = (valid: (value: unknown) => boolean) => (value: unknown) => {
-  check(valid(value))
+function id(value: unknown) {
+  check(typeof value === 'string' && value.length > 0)
   return value
 }
-const oneOf = (...choices: unknown[]) =>
-  accept((value) => choices.includes(value))
-const text = accept((value) => typeof value === 'string')
-const id = accept((value) => typeof value === 'string' && value.length > 0)
-const number = accept(Number.isFinite)
-const integer = accept(Number.isSafeInteger)
-const flag = oneOf(true, false)
-const words = optional(text)
-const dates = { created_at: text, updated_at: text }
-const latitude = (n: unknown) => typeof n === 'number' && Math.abs(n) <= 90
-const longitude = (n: unknown) => typeof n === 'number' && Math.abs(n) <= 180
-const lat = accept(latitude)
-const lng = accept(longitude)
-const place = { name: words, address: words, place_id: words }
-const time = optional(
-  accept((v) => typeof v === 'string' && (!v || isValidTime(v))),
-)
 
-// Older bookings can hold a date, a time, or both, with seconds and a zone.
-const moment = optional(
-  accept((value) => {
-    if (typeof value !== 'string') return false
-    if (!value || isValidDate(value)) return true
-    const separator = value.search(/[T ]/)
-    if (separator >= 0 && !isValidDate(value.slice(0, separator))) return false
-    const saved = SAVED_TIME.exec(value.slice(separator + 1))
-    return !!saved && isValidTime(saved[1].padStart(5, '0'))
-  }),
-)
+const values = list(simple)
+const cities = (value: unknown) =>
+  Array.isArray(value) ? values(value) : simple(value)
+const dates = fields('created_at updated_at', '')
+const place = fields('name address place_id')
+const coordinate = (bound: number) => (value: unknown) =>
+  typeof value === 'number' && Math.abs(value) <= bound ? value : undefined
+const point = { lat: coordinate(90), lng: coordinate(180) }
+const location = record<NonNullable<TripBackup['items'][number]['location']>>({
+  ...place,
+  ...point,
+})
+const destination = fileRecord<TripBackup['destinations'][number]>({
+  id,
+  trip_id: id,
+  ...fields('name', ''),
+  ...point,
+  ...fields('country time_zone'),
+  ...fields('sort_order', 0),
+})
 
-// A trip file can give 23:50 as 2350. Some hotels write "from 3 pm".
-const bookingTime = (read: Reader) => (value: unknown) => {
-  if (typeof value !== 'number') return read(value)
-  const digits = String(value).padStart(4, '0')
-  check(isValidTime(digits.slice(0, -2) + ':' + digits.slice(-2)))
-  return value
-}
 const details = fileRecord({
-  airline: words,
-  flight_number: words,
-  departure_terminal: words,
-  arrival_terminal: words,
-  departure_time: bookingTime(moment),
-  arrival_time: bookingTime(moment),
-  seat: words,
-  cabin_class: words,
-  property_name: words,
-  check_in_time: bookingTime(words),
-  check_out_time: bookingTime(words),
-  room_type: words,
-  address: words,
-  phone: words,
-  venue: words,
-  time_slot: words,
-  ticket_count: optional(integer),
-  special_instructions: words,
-  restaurant_name: words,
-  reservation_time: bookingTime(moment),
-  party_size: optional(integer),
-  dietary_notes: words,
-  custom_fields: optional(dictionary(text)),
+  ...fields('airline flight_number departure_terminal arrival_terminal'),
+  ...fields('departure_time arrival_time seat cabin_class'),
+  ...fields('property_name check_in_time check_out_time room_type'),
+  ...fields('address phone venue time_slot ticket_count special_instructions'),
+  ...fields('restaurant_name reservation_time party_size dietary_notes'),
+  custom_fields: optional(dictionary(simple)),
 })
 
 const poi = record({
-  fsq_id: text,
-  name: text,
-  categories: list(record({ id: number, name: text, icon_url: text })),
-  rating: optional(number),
-  price: optional(number),
-  hours: optional(record({ open_now: flag, display: text })),
-  photo_url: words,
-  tips_count: optional(number),
-  tips: optional(list(record({ id, text, created_at: text }))),
-  fetched_at: text,
+  ...fields('fsq_id name rating price photo_url tips_count fetched_at'),
+  categories: optional(list(record(fields('id name icon_url')))),
+  hours: optional(record(fields('open_now display'))),
+  tips: optional(list(record(fields('id text created_at')))),
 })
 const pin = record({
   id,
   trip_id: id,
-  source: oneOf('user', 'poi', 'itinerary'),
   day_id: nullable(id),
-  sort_order: nullable(integer),
-  location: record({ lat, lng, ...place }),
+  ...fields('source', 'user'),
+  ...fields('sort_order', null),
+  location(value) {
+    const named = location(value)
+    // A pin needs both numbers in the database. Zero, zero means no place.
+    return { ...named, ...toStoredPoint(named) }
+  },
   poi_data: nullable(poi),
   ...dates,
 })
+const tile = record({
+  ...fields('id trip_id name zoom_min zoom_max pmtiles_url bytes_estimate'),
+  ...fields('status downloaded_at expires_at'),
+  bbox: optional(values),
+})
 const map = record({
-  pins: list(pin),
-  tile_regions: list(
-    record({
-      id,
-      trip_id: words,
-      name: words,
-      bbox: accept(
-        (v) => Array.isArray(v) && v.length === 4 && v.every(Number.isFinite),
-      ),
-      zoom_min: optional(number),
-      zoom_max: optional(number),
-      pmtiles_url: words,
-      bytes_estimate: optional(number),
-      status: words,
-      downloaded_at: words,
-      expires_at: words,
-    }),
-  ),
-  poi_cache: dictionary(poi),
+  pins: optional(list(pin)),
+  tile_regions: optional(list(tile)),
+  poi_cache: optional(dictionary(poi)),
 })
 
-const position = (v: unknown) =>
-  Array.isArray(v) && v.length === 2 && longitude(v[0]) && latitude(v[1])
+const positions = list((value) => {
+  check(Array.isArray(value))
+  const [lng, lat] = value
+  if (point.lng(lng) !== undefined && point.lat(lat) !== undefined)
+    return [lng, lat]
+})
 const geometry = record({
-  type: oneOf('LineString'),
-  coordinates: list(accept(position)),
-  ends: optional(
-    accept((v) => Array.isArray(v) && v.length === 2 && v.every(position)),
-  ),
+  type: simple,
+  coordinates: positions,
+  ends: optional(positions),
 })
 
 export const readRates = list(
   record<PersistedExchangeRateCache>({
-    base_currency: text,
-    target_currency: text,
-    rate: number,
-    fetched_at: text,
+    ...fields('base_currency target_currency fetched_at', ''),
+    ...fields('rate', 0),
   }),
 )
 
-const destination = fileRecord<TripBackup['destinations'][number]>({
-  id,
-  trip_id: id,
-  name: text,
-  lat: optional(lat),
-  lng: optional(lng),
-  country: words,
-  sort_order: integer,
-  time_zone: words,
-})
-const location = record<NonNullable<TripBackup['items'][number]['location']>>({
-  ...place,
-  name: text,
-  lat: optional(lat),
-  lng: optional(lng),
-})
-
 export const readRecords = record<TripBackup>({
-  trip: fileRecord<TripBackup['trip']>({
+  trip: fileRecord({
     id,
     slug: id,
-    format_version: text,
-    name: text,
-    start_date: text,
-    end_date: text,
-    home_currency: text,
-    status: accept((v) => typeof v === 'string' && isValidTripStatus(v)),
-    body: text,
+    ...fields('format_version name start_date end_date home_currency body', ''),
+    ...fields('status', 'planning'),
+    time_zone: simple,
     ...dates,
-    time_zone: words,
     map: optional(map),
   }),
   destinations: list((value) => {
@@ -239,52 +174,37 @@ export const readRecords = record<TripBackup>({
     return { ...rest, ...fromStoredPoint(toStoredPoint({ lat, lng })) }
   }),
   days: list(
-    fileRecord<TripBackup['days'][number]>({
+    fileRecord({
       id,
       trip_id: id,
-      format_version: text,
-      date: text,
-      day_number: integer,
-      title: words,
-      cities: optional(list(text)),
-      body: text,
-      time_zone: words,
+      ...fields('format_version body', ''),
+      date: simple,
+      ...fields('day_number', 0),
+      ...fields('title time_zone'),
+      cities,
     }),
   ),
   items: list(
-    fileRecord<TripBackup['items'][number]>({
+    fileRecord({
       id,
       day_id: id,
-      type: accept((v) => typeof v === 'string' && isValidItemType(v)),
-      name: text,
-      time_start: time,
-      time_end: time,
-      duration: optional(number),
+      ...fields('type name', ''),
+      ...fields('sort_order', 0),
+      ...fields('time_start time_end duration category booked'),
+      ...fields('notes time_zone skipped fixed'),
       location: optional((value) => withoutNoPlace(location(value))),
-      cost: optional(record({ amount: number, currency: text })),
-      category: words,
-      booked: optional(flag),
-      sort_order: integer,
-      notes: words,
-      time_zone: words,
-      skipped: optional(flag),
-      fixed: optional(flag),
+      cost: optional(record(fields('amount currency'))),
     }),
   ),
   bookings: list(
-    fileRecord<TripBackup['bookings'][number]>({
+    fileRecord({
       id,
       trip_id: id,
-      type: accept(isBookingType),
-      status: accept(isBookingStatus),
-      name: text,
-      confirmation_code: words,
-      provider: words,
-      date_start: moment,
-      date_end: moment,
-      cost_amount: optional(number),
-      cost_currency: words,
-      notes: words,
+      ...fields('name', ''),
+      ...fields('type', 'generic'),
+      ...fields('status', 'pending'),
+      ...fields('confirmation_code provider date_start date_end'),
+      ...fields('cost_amount cost_currency notes'),
       details,
       ...dates,
     }),
@@ -294,24 +214,21 @@ export const readRecords = record<TripBackup>({
     record({
       id,
       booking_id: id,
-      kind: oneOf('document', 'photo'),
-      filename: text,
-      mime_type: text,
+      ...fields('kind filename mime_type created_at', ''),
       file_path: id,
-      thumbnail_path: words,
-      size_bytes: integer,
-      created_at: text,
+      thumbnail_path: simple,
+      size_bytes: simple,
     }),
   ),
   pins: list(pin),
-  tags: list(text),
+  tags: values,
   map: optional(map),
   budget_plan: optional(
     record({
       id,
       trip_id: id,
-      home_currency: text,
-      total_amount: number,
+      ...fields('home_currency', ''),
+      ...fields('total_amount', 0),
       ...dates,
     }),
   ),
@@ -320,18 +237,17 @@ export const readRecords = record<TripBackup>({
       record({
         id,
         plan_id: id,
-        category: accept(isBudgetCategory),
-        allocated_amount: number,
-        currency: text,
+        ...fields('category currency', ''),
+        ...fields('allocated_amount', 0),
       }),
     ),
   ),
   overrides: list(
     record({
       booking_id: id,
-      excluded: oneOf(0, 1),
-      override_category: nullable(accept(isBudgetCategory)),
-      updated_at: text,
+      ...fields('excluded', 0),
+      ...fields('override_category', null),
+      ...fields('updated_at', ''),
     }),
   ),
   routes: list(
@@ -342,15 +258,10 @@ export const readRecords = record<TripBackup>({
       to_item_id: id,
       from_day_id: id,
       to_day_id: id,
-      mode: oneOf('walk', 'drive', 'transit', 'flight', 'cycle'),
-      mode_override: flag,
-      distance_m: number,
-      duration_s: number,
+      ...fields('mode source', ''),
+      ...fields('mode_override distance_m duration_s cross_day stale', 0),
       geometry: nullable(geometry),
-      source: oneOf('ors', 'haversine'),
-      cross_day: flag,
-      stale: flag,
       ...dates,
     }),
   ),
-})
+} satisfies Record<keyof TripBackup, Reader>)
