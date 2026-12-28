@@ -291,6 +291,14 @@ This list holds the words that change in the app. A person who only wants to tra
 | `Apply Merge`                           | Save this trip                             |
 | `Merge failed` and the technical reason | Tabiki could not save the trip. Try again. |
 
+## Limits for a trip
+
+The import counts only the trip files. It leaves pictures and other files out of both counts. The first and last dates both count as days.
+
+- This trip is too large for Tabiki. It has more than 1,000 trip files.
+- This trip is too large for Tabiki. Its trip files have more than 20 MB.
+- This trip is too long for Tabiki. It has more than 1,000 days. Look at the year of its dates.
+
 ## Messages about a trip file
 
 **In use.** The log of the browser keeps the code and the technical message.

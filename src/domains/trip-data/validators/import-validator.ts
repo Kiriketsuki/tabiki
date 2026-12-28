@@ -7,6 +7,11 @@ import {
 } from '@/domains/trip-data/mappers/readable-blocks'
 import { hasUnreadableBudget } from '@/domains/budget/mappers/booking-budget'
 import { describeDuplicate, findDuplicateIds } from './duplicate-ids'
+import {
+  MAX_TRIP_DAYS,
+  TRIP_TOO_LONG,
+  tripDays,
+} from '@/domains/itinerary/utils/trip-length'
 
 interface ImportTarget {
   /**
@@ -24,6 +29,19 @@ export function validateForImport(
 ): ImportValidation {
   const errors: ValidationIssue[] = []
   const warnings: ValidationIssue[] = []
+  const { start_date, end_date } = folder.trip
+  if (
+    folder.days.length > MAX_TRIP_DAYS ||
+    tripDays(start_date, end_date) > MAX_TRIP_DAYS
+  ) {
+    errors.push({
+      code: 'TRIP_TOO_LONG',
+      severity: 'error',
+      field: 'end_date',
+      message: TRIP_TOO_LONG,
+    })
+    return { errors, warnings }
+  }
 
   // Check 1: Duplicate dates
   const seenDates = new Set<string>()
@@ -103,8 +121,6 @@ export function validateForImport(
   }
 
   // Check 4: Dates outside trip range (warning only)
-  const { start_date, end_date } = folder.trip
-
   for (const day of folder.days) {
     if (day.date < start_date || day.date > end_date) {
       warnings.push({

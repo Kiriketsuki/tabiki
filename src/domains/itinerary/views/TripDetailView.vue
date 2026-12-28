@@ -2,7 +2,10 @@
 import NoMapNote from '@/domains/map/components/NoMapNote.vue'
 import { cannotDrawMaps, checkDrawing } from '@/domains/map/utils/can-draw'
 import { whenWords } from '@/domains/booking/services/ticket-words'
-import { plainReason } from '@/domains/trip-data/services/plain-error'
+import {
+  PlainError,
+  plainReason,
+} from '@/domains/trip-data/services/plain-error'
 import {
   isSamePlace,
   NOTHING_READ,
@@ -238,6 +241,10 @@ async function runScaffoldRepair(message: string): Promise<void> {
       await refreshTripContext()
     }
   } catch (error) {
+    if (error instanceof PlainError) {
+      scaffoldError.value = error.message
+      return
+    }
     const advice = storageAdvice(error)
     if (error instanceof MissingDaysError) {
       const dates = new Intl.ListFormat('en-GB').format(error.dates)

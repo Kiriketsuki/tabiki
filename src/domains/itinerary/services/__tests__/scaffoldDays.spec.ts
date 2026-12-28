@@ -88,7 +88,7 @@ describe('scaffoldDays', () => {
   // ── Guard conditions ──────────────────────────────────────────────────────
 
   describe('guard conditions', () => {
-    it('keeps both ends of a trip of 1,000 days across a leap day', async () => {
+    it('keeps 1,000 days including a leap day', async () => {
       const repo = makeRepo()
       await scaffoldDays(params('2026-04-01', '2028-12-25'), repo, generateId)
       expect(repo.rows).toHaveLength(1000)

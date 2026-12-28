@@ -33,7 +33,7 @@ async function choose(name: string, bytes: Uint8Array) {
 }
 
 describe('zip upload', () => {
-  it('counts only trip files in the ZIP, including the Markdown form', async () => {
+  it('counts only trip files in a ZIP, including Markdown', async () => {
     const entries: Record<string, Uint8Array> = {
       'photo.jpg': new Uint8Array(),
       '__MACOSX/day.trkip': APPLE_DOUBLE,
@@ -54,7 +54,9 @@ describe('zip upload', () => {
 
   it('checks a trip file before it starts a reader', async () => {
     const reader = vi.spyOn(FileReader.prototype, 'readAsText')
-    const size = vi.spyOn(Blob.prototype, 'size', 'get').mockReturnValue(20_000_001)
+    const size = vi
+      .spyOn(Blob.prototype, 'size', 'get')
+      .mockReturnValue(20_000_001)
     try {
       const { data, wrapper } = await choose('trip.trkip', strToU8('trip'))
       expect(reader).not.toHaveBeenCalled()

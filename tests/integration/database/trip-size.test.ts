@@ -7,7 +7,11 @@ import { readTripZip } from '@/domains/trip-data/adapters/read-trip-files'
 import { ExportService } from '@/domains/trip-data/services/export-service'
 import { serializeFolder } from '@/lib/trkip-format'
 import { device } from '@test/helpers/backup-device'
-import { importService, readSampleFolder, TRIP } from '@test/helpers/full-sample-trip'
+import {
+  importService,
+  readSampleFolder,
+  TRIP,
+} from '@test/helpers/full-sample-trip'
 
 it('imports an export of 90 days with 15 stops each', async () => {
   const { trip, days: sample } = readSampleFolder()

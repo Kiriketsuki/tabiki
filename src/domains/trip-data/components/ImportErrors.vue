@@ -27,7 +27,14 @@ function place({ file, line }: ImportFileError): string | undefined {
 </script>
 
 <template>
-  <div role="alert" class="import-errors">
+  <p
+    v-if="errors.length === 1 && errors[0].limit"
+    role="alert"
+    class="import-errors"
+  >
+    {{ errors[0].error }}
+  </p>
+  <div v-else role="alert" class="import-errors">
     <p class="import-errors__title">{{ title }}</p>
     <ul>
       <li v-for="(item, index) in errors" :key="index">

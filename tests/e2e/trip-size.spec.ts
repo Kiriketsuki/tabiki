@@ -29,7 +29,10 @@ test('a smaller trip opens after a size warning on a phone', async ({
   const save = page.getByRole('button', { name: 'Import', exact: true })
   await expect(warning.or(save).first()).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
-  await page.screenshot({ path: `pictures/trip-size-${browserName}.png` })
+  await page.screenshot({
+    path: `pictures/trip-size-${browserName}.png`,
+    animations: 'disabled',
+  })
   await expect(warning).toContainText(
     'This trip is too large for Tabiki. Its trip files have more than 20 MB.',
   )
@@ -46,6 +49,10 @@ test('a smaller trip opens after a size warning on a phone', async ({
     'This trip is too long for Tabiki. It has more than 1,000 days. Look at the year of its dates.',
   )
   await expect(save).toHaveCount(0)
+  await page.screenshot({
+    path: `pictures/trip-dates-${browserName}.png`,
+    animations: 'disabled',
+  })
 
   await picker.setInputFiles({
     name: 'portugal.zip',
