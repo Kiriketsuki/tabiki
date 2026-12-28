@@ -47,8 +47,8 @@ no server that stores your trips, and it has no advertisement and no tracking.
 ## Where the project stands
 
 The alpha is in use, and the beta for a travel group is near. After it come apps for
-iPhone and Android from the same code. A [test app for Android](docs/android-app.md)
-exists already. The [roadmap](docs/roadmap.md) holds the plan, without dates.
+iPhone and Android from the same code. The [roadmap](docs/roadmap.md) holds the plan,
+without dates.
 
 The name joins _tabi_ (journey) and _ki_ (record).
 
