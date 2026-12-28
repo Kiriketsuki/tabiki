@@ -555,6 +555,34 @@ describe('A merge of a changed copy of the sample trip', () => {
       )
     })
 
+    it.each([
+      ['takes day 2', TAKE],
+      ['keeps both sides of day 2', BOTH],
+    ])(
+      'keeps two stops with one ID and one name when the person %s',
+      async (_name, choose) => {
+        const LUNCH = 'lunch-market'
+        const own = ownStops.find(({ id }) => id === LUNCH)!
+        const files = paste(
+          readSample(),
+          'day-2.trkip',
+          `  - id: ${LUNCH}\n    type: meal\n    name: ${own.name}\n    time_start: '23:00'\n    location:\n      name: Another market\n`,
+        )
+        files.delete('day-1.trkip')
+
+        await mergeFiles(files, (merge) => {
+          expect(merge.moves.value).toEqual([])
+          choose(merge)
+        })
+
+        expect(await stopsOf(DAY_1)).toEqual(ownStops)
+        expect(
+          (await stopsOf(DAY_2)).filter(({ name }) => name === own.name),
+        ).toHaveLength(1)
+        expect(await countStops()).toBe(41)
+      },
+    )
+
     it('stands between the other stops of the day by its time', async () => {
       const before = await stopsOf(DAY_2)
 

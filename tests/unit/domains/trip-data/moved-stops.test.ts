@@ -56,6 +56,14 @@ describe('A moved stop', () => {
     ).toEqual([])
   })
 
+  it('needs the same content when the file does not hold the old day', () => {
+    const own = { [MON]: [stop('lunch', 'Lunch')], [TUE]: [] }
+    const later = { ...stop('lunch', 'Lunch'), time_start: '23:00' }
+    expect(moves(own, { [TUE]: [later] })).toEqual([])
+    expect(moves(own, { [MON]: [], [TUE]: [later] })).toHaveLength(1)
+    expect(moves(own, { [TUE]: [stop('lunch', 'Lunch')] })).toHaveLength(1)
+  })
+
   it('counts more than a new stop with its name on the old day', () => {
     expect(
       moves(

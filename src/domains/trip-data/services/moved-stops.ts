@@ -39,6 +39,10 @@ const isSameStop = (yours: PersistedItem, incoming: Item): boolean =>
  * Finds the stops that moved. The ID and the name decide first. The file can also
  * give each stop a new ID. Then a stop moved when its content is gone from a day
  * of the file and stands on another one.
+ *
+ * A part of a trip can leave out the old day. Nothing then shows that the stop left
+ * it, so only a stop with the same content counts. A second copy of a stop is easy
+ * to delete, and a lost stop is not.
  */
 export function findMovedStops({
   incoming,
@@ -62,10 +66,11 @@ export function findMovedStops({
   const first = openOn(idsOf([]), false)
   const sameId = first.flatMap(({ date: from, yours }) =>
     yours.flatMap((stop): MovedStop[] => {
-      const day = first.find(({ incoming: items }) =>
-        items.some((item) => isSameStop(stop, item)),
-      )
-      const item = day?.incoming.find((other) => isSameStop(stop, other))
+      const isMoved = (item: Item): boolean =>
+        isSameStop(stop, item) &&
+        (fileByDate.has(from) || contentKey(stop) === contentKey(item))
+      const day = first.find(({ incoming: items }) => items.some(isMoved))
+      const item = day?.incoming.find(isMoved)
       return day && item
         ? [{ yours: stop, incoming: item, from, to: day.date }]
         : []
