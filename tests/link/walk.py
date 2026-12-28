@@ -140,7 +140,10 @@ print(re.findall(r"version(?:Code|Name)=\S+", adb("shell", "dumpsys", "package",
 print("### The newer app keeps the trip")
 tap("^Open$"); need("Portugal Sample", 90); need_dark("newer-app")
 flight_mode("enable"); start()
-if has_back: need("No signal. Tabiki saves everything on this device", 60); show("list-in-flight-mode")
+if has_back:
+    need("No signal. Tabiki saves everything on this device", 60)
+    came = gone("Loading the map", 90); time.sleep(3); show("list-in-flight-mode")
+    print("OK   The map of the list comes without a signal" if came else "THE MAP OF THE LIST NEVER CAME")
 tap("Portugal Sample .*Europe", 90); need("^Day 1 ")
 if has_back: need("Your stops stay on the map without a signal", 60)
 show("trip-in-flight-mode")
