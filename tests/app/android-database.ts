@@ -26,6 +26,8 @@ const DATABASE = `/data/data/${APP}/databases/tabiki.db`
 const HALF_SAVE = `${DATABASE}-journal`
 const BOOT_ID = '/proc/sys/kernel/random/boot_id'
 const RESTART_LIMIT = 180_000
+/** Short beside a save, so that the kill comes before its end. */
+const LONGEST_AIM_S = 0.02
 const STOPS = 40
 const FIRST_STARTS = 8
 /** The app makes its tables within this time after it made the file. */
@@ -50,15 +52,27 @@ becomeRoot()
 const page = await bundlePage()
 let phone = await connect()
 
-function killApp(): Promise<void> {
+/**
+ * The phone itself waits for the save, because each question from here takes longer
+ * than a whole save. SQLite has its journal only while a save runs.
+ */
+function atOnce(isAimed: boolean, command: string): string {
+  if (!isAimed) return command
+  const seconds = (Math.random() * LONGEST_AIM_S).toFixed(3)
+  return `while [ ! -s ${HALF_SAVE} ]; do :; done; sleep ${seconds}; ${command}`
+}
+
+function killApp(isAimed: boolean): Promise<void> {
+  adb(atOnce(isAimed, `kill -9 $(pidof ${APP})`))
+  // Android starts an app again that died in front of the person.
   stopApp()
   return Promise.resolve()
 }
 
 /** The phone starts again at once. It writes nothing that waits in its memory. */
-async function cutThePower(): Promise<void> {
+async function cutThePower(isAimed: boolean): Promise<void> {
   const old = adb('cat', BOOT_ID).trim()
-  answerOf('echo b > /proc/sysrq-trigger')
+  answerOf(atOnce(isAimed, 'echo b > /proc/sysrq-trigger'))
   await phone.close().catch(() => undefined)
   const end = Date.now() + RESTART_LIMIT
   const isReady = () =>

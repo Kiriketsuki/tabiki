@@ -5,6 +5,7 @@
 import { cpSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
+import { setImmediate as nextMoment } from 'node:timers/promises'
 import { bundlePage, testDatabase } from './database/kill-test'
 import { APP, launch, PHONE, simctl, untilAppRuns } from './iphone-phone'
 
@@ -14,6 +15,7 @@ const PAGE = `<!doctype html>
 <script src="/page.js"></script>
 `
 const HALF_SAVE = 'Library/Application Support/database/tabiki.db-journal'
+const AIM_LIMIT = 30_000
 const [built] = process.argv.slice(2)
 if (!built) throw new Error('Name the folder of the built App.app.')
 
@@ -42,9 +44,14 @@ function hasHalfSave(): boolean {
 }
 
 /** A virtual iPhone is a program of the Mac, so this ends it without a warning. */
-function killApp(): Promise<void> {
+async function killApp(isAimed: boolean): Promise<void> {
+  // SQLite has its journal only while a save runs.
+  const end = Date.now() + AIM_LIMIT
+  while (isAimed && !hasHalfSave()) {
+    if (Date.now() > end) throw new Error('The app saves nothing.')
+    await nextMoment()
+  }
   process.kill(app, 'SIGKILL')
-  return Promise.resolve()
 }
 
 function switchOff(): Promise<void> {
@@ -58,4 +65,4 @@ await testDatabase({ start, hasHalfSave }, [
   { name: 'Switch the phone off', times: 2, isSudden: false, run: switchOff },
 ])
 // The script ends only when the reader of the log ends.
-await killApp()
+await killApp(false)

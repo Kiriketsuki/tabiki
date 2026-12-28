@@ -25,7 +25,8 @@ export interface Kill {
   readonly times: number
   /** A kill without a warning must come inside a save at least once. */
   readonly isSudden: boolean
-  readonly run: () => Promise<void>
+  /** An aimed kill waits until SQLite has its journal, and then a very short time. */
+  readonly run: (isAimed: boolean) => Promise<void>
 }
 
 /** Puts the page of the test and all its parts into one text. */
@@ -55,8 +56,6 @@ interface Seen {
   saved: number
   fault: string
 }
-
-const isInSave = ({ begun, saved }: Seen): boolean => begun > saved
 
 /** Waits until the log says so. A fault or a silent page ends the test. */
 async function until(seen: Seen, isTrue: () => boolean): Promise<void> {
@@ -100,16 +99,16 @@ export async function testDatabase(
     const first = seen.whole
     for (let index = 0; index < times; index++) {
       await wait(Math.random() * LONGEST_WAIT)
-      // Each second kill waits for a save, so that enough of them come inside one.
-      if (index % 2) await until(seen, () => isInSave(seen))
-      await run()
+      // The others come at any moment, also in the pause right after a save.
+      await run(index % 2 === 1)
       // The last lines of the log can still be on their way.
       await wait(LOG_DELAY)
-      if (isInSave(seen)) inside++
       if (seen.fault) throw new Error(seen.fault)
       if (phone.hasHalfSave()) half++
-      const ready = seen.saved
+      const { begun, saved: ready } = seen
       seen = await startAndLook(phone)
+      // This save began and is not there, so the kill came before its end.
+      if (seen.whole < begun) inside++
       if (seen.whole < ready) {
         throw new Error(
           `Save ${ready} was ready, but only ${seen.whole} is left.`,
