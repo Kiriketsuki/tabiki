@@ -88,14 +88,15 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Walk through the app and test its database
+      - name: Walk through the app
         if: github.event_name != 'push'
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
-          cores: 4
+          # One of the four cores stays free, because the computer draws the screen.
+          cores: 3
           ram-size: 4096M
           # With swiftshader_indirect, the emulator itself ended when a form got its
           # keyboard. Issue 470 holds the tests.
@@ -109,6 +110,21 @@ jobs:
             (while true; do adb wait-for-device logcat -v time '*:I'; sleep 1; done) > app-check/phone-log.txt 2>&1 &
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
             npx tsx tests/app/android.ts
+
+      # The same phone with its trips starts again. It draws the screen in the fast way
+      # now, and no step here needs the keyboard.
+      - name: Test the database
+        if: github.event_name != 'push'
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          cores: 4
+          ram-size: 4096M
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
             npx tsx tests/app/android-database.ts
             npx tsx tests/app/android-start.ts android/app/build/outputs/apk/debug/app-debug.apk
 
