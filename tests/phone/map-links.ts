@@ -3,11 +3,12 @@
  * node tests/phone/map-links.ts <iphone | android with | android without>
  * On Android, "with" and "without" say if the phone has a map app.
  */
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
+import { promisify } from 'node:util'
 import { Page } from './page.ts'
 import { AndroidPhone, OUT } from './phones.ts'
 import { importTrip } from './prepare.ts'
@@ -241,10 +242,21 @@ async function android(): Promise<void> {
   }
 }
 
+/** The small server must answer while a command runs, so nothing here blocks. */
+const start = promisify(execFile)
+
 async function iPhone(): Promise<void> {
   const udid = process.env['UDID'] ?? ''
   await serveLink(APPLE)
-  const taps = (...steps: readonly string[]) => {
+  const simctl = async (command: string, ...args: readonly string[]) => {
+    try {
+      const all = ['simctl', command, udid, ...args]
+      await start('xcrun', all, { timeout: 120_000 })
+    } catch (error) {
+      note(`- ${command}: ${String(error).split('\n')[0]}`)
+    }
+  }
+  const taps = async (...steps: readonly string[]) => {
     const project = ['-project', 'tests/phone/taps/PhoneTaps.xcodeproj']
     const build = ['-derivedDataPath', `${process.env['RUNNER_TEMP']}/build`]
     const phone = ['-scheme', 'PhoneTaps', '-destination', `id=${udid}`]
@@ -254,7 +266,7 @@ async function iPhone(): Promise<void> {
       TEST_RUNNER_OUT: resolve(OUT),
     }
     try {
-      execFileSync(
+      await start(
         'xcodebuild',
         ['test-without-building', ...project, ...phone, ...build],
         { env, timeout: 900_000, maxBuffer: 64 * 1024 * 1024 },
@@ -264,22 +276,31 @@ async function iPhone(): Promise<void> {
     }
     note(readFileSync(`${OUT}/taps.txt`, 'utf8').replaceAll(/^/gm, '    '))
   }
-  await part('Safari, the Apple link', async () => {
-    for (let turn = 1; turn <= 2; turn++) {
-      try {
-        execFileSync('xcrun', ['simctl', 'openurl', udid, LINKS])
-        break
-      } catch (error) {
-        note(`- open the page, try ${turn}: ${String(error).split('\n')[0]}`)
-      }
-    }
-    await wait(15_000)
+  const safari = 'com.apple.mobilesafari'
+  const tips = ['com.apple.TipKit.HideAllTips', '-bool', 'YES']
+  await simctl('spawn', 'defaults', 'write', safari, ...tips)
+  await simctl('spawn', 'defaults', 'write', '-g', ...tips)
+  // The phone stands in Porto, a short walk from the place of the link.
+  await simctl('privacy', 'grant', 'location', 'com.apple.Maps')
+  await simctl('location', 'set', '41.1500,-8.6119')
+  await part('The welcome of Maps', () =>
     taps(
-      ...['app:com.apple.mobilesafari', 'look:1-link', 'tap:Way on foot'],
-      ...['wait:10', 'state:com.apple.Maps', 'app:com.apple.springboard'],
-      ...['look:2-after-the-tap', 'tap:Allow While Using App', 'wait:3'],
-      ...['app:com.apple.Maps', 'tap:Continue', 'wait:8', 'look:3-maps'],
-      ...['tap:Not Now', 'wait:8', 'look:4-maps-later'],
+      ...['app:com.apple.Maps', 'wait:5', 'tap:Not Now', 'tap:Continue'],
+      ...['app:com.apple.springboard', 'tap:Allow While Using App'],
+      ...['app:com.apple.Maps', 'wait:3', 'look:0-maps-welcome'],
+    ),
+  )
+  await part('Safari, the Apple link', async () => {
+    await simctl('terminate', 'com.apple.Maps')
+    await simctl('openurl', LINKS)
+    await wait(20_000)
+    await taps(
+      ...[`app:${safari}`, 'look:1-link', 'tap:Way on foot', 'wait:6'],
+      ...['state:com.apple.Maps', 'app:com.apple.springboard'],
+      ...['look:2-after-the-tap', 'tap:Open', 'wait:10'],
+      ...['state:com.apple.Maps', 'app:com.apple.Maps'],
+      ...['look:3-maps', 'tap:Not Now', 'tap:Continue', 'wait:12'],
+      'look:4-maps-later',
     )
   })
 }
