@@ -322,6 +322,20 @@ test.describe('the largest text on a narrow phone', () => {
     expect.soft(wide).toEqual([])
   }
 
+  test('the next time and the search fit inside their buttons', async ({
+    page,
+  }) => {
+    await page.goto(sample)
+    const stop = page.locator('.stop[data-mark="next"]')
+    await expect(stop).toBeVisible()
+    await page.evaluate(() => document.fonts.ready.then(() => undefined))
+    await fits(stop)
+    await page.getByRole('button', { name: 'Find a place' }).press('Enter')
+    const search = page.getByRole('button', { name: 'Search', exact: true })
+    await expect(search).toBeEnabled()
+    await fits(search)
+  })
+
   test('the menu, the booking and the warning fit across the page', async ({
     page,
   }) => {

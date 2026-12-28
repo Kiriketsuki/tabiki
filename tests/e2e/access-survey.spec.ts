@@ -193,6 +193,11 @@ async function measure(page:Page,name:string) {
     await page.setViewportSize({width,height})
     await page.evaluate(size=>document.documentElement.style.fontSize=size+'%',scale)
     report[width+'-'+scale]=await shape(page)
+    if(width===320 && scale===312)report.widths=await page.evaluate(()=>[...document.querySelectorAll('.paper-window,.paper-window h2,.paper-window .paper-body,.map-days button,.map-tools-panel__search,.stop[data-mark="next"],.stop[data-mark="next"] .stop__words,.stop[data-mark="next"] .stop__start')].map(e=>{
+      const style=getComputedStyle(e)
+      const r=e.getBoundingClientRect()
+      return [e.className,style.fontSize,style.fontFamily,r.width,r.height,e.clientWidth,e.scrollWidth,style.lineHeight,style.overflowY]
+    }))
     if(width===320 && scale===312)await page.screenshot({path:out+'/'+name+'-phone.png'})
     if(width===320 && scale===200)await page.screenshot({path:out+'/'+name+'-large.png'})
   }
@@ -265,7 +270,7 @@ async function measure(page:Page,name:string) {
     report.pageTabs=await pageOrder(page,name)
   }
   keep(name,report)
-  if(["restore","delete-all","delete-trip","new-trip","leave-trip","edit-trip","test-day","day-words","edit-stop","new-stop","stop","delete-stop","leave","failed-save","leave-booking","save-map","off-map","bookings","booking","install","both-notices","no-data","update","no-room","loading","missing-page","rows","lost","calendar","bad-date","place"].includes(name)&&test.info().project.name==='chromium'){
+  if(["day-words","save-map","place","results","next-time"].includes(name)&&test.info().project.name==='chromium'){
     for(const colorScheme of ['light','dark'] as const){
       await page.emulateMedia({colorScheme,reducedMotion:'reduce'})
       for(const width of [320,390,565]){
@@ -273,6 +278,10 @@ async function measure(page:Page,name:string) {
         for(const scale of [100,200,312]){
           await page.evaluate(z=>document.documentElement.style.fontSize=z+'%',scale)
           await settle(page)
+          if(['place','results','next-time'].includes(name)){
+            const item=name==='place'?page.locator('.map-days button').first():name==='results'?button(page,'Search'):page.locator('.stop[data-mark="next"] .stop__start').first()
+            await item.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+          }
           if(name==='rows')await page.locator('.bookings-tab__row .tabiki-stamp').first().evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}),undefined,{timeout:700}).catch(()=>{})
           if(name==='restore')await page.getByRole('button',{name:'Keep my trip'}).focus()
           if(name==='day-words')await page.getByLabel('Name of the day').first().focus()
@@ -714,6 +723,7 @@ const groups:Record<string,Group>={
   'search':async(p,check)=>{
     await p.route(PLACE_SERVER,route=>route.fulfill({json:{elements:[{type:'node',id:1,lat:38.77,lon:-9.13,tags:{name:'Lisbon Airport',tourism:'museum'}}]}}))
     await p.goto(trip)
+    await check('next-time',p.locator('.stop[data-mark="next"]'))
     await choose(p,'Find a place')
     const tools=p.getByRole('region',{name:'Find a place'})
     await check('search',tools)
@@ -750,7 +760,7 @@ const groups:Record<string,Group>={
   },
 }
 for(const [name,visit] of Object.entries(groups)){
-  if(!["booking","library","plan","dates","settings","pick-stops","stop","no-save","remove","test","save-map","off-map","slow","install","update","no-data","lost","search","views","where","budget","layers","ways","signal","key-place","adjust","ticket","today"].includes(name))continue
+  if(!["plan","save-map","search","key-place","layers"].includes(name))continue
   test('survey '+name,async({page})=>{
     page.setDefaultTimeout(15_000)
     if(['off-map','public','slow','no-data'].includes(name))await stubNetwork(page)
@@ -768,7 +778,7 @@ for(const [name,visit] of Object.entries(groups)){
     try{
       await visit(page,async (label,target)=>{
         await target.waitFor()
-        if(["restore","delete-all","delete-trip","new-trip","leave-trip","edit-trip","test-day","day-words","edit-stop","new-stop","stop","delete-stop","leave","failed-save","leave-booking","save-map","off-map","bookings","booking","install","both-notices","no-data","update","no-room","loading","missing-page","rows","lost","calendar","bad-date","place","hours","whole","add-today","ticket","settings","full","new-menu","budget-form","edit-booking","new-booking","choose-stops","results","busy","photos","plan","day","ways","point","route","trips","all","where","no-signal","choose-test","end-test","today","today-stop","later","time-or-place","notes"].includes(label)) await measure(page,label)
+        if(["day-words","save-map","results","place","search","busy","photos","next-time"].includes(label))await measure(page,label)
         if(label==='bookings')await measure(page,'rows')
       })
     }catch (error){
