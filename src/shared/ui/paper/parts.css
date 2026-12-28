@@ -161,9 +161,10 @@
 .paper-button[data-kind='quiet'] {
   border-color: transparent;
 }
+/* A sign grows with its word. */
 .paper-button svg {
-  width: var(--paper-section);
-  height: var(--paper-section);
+  width: max(var(--paper-section), 1.2em);
+  height: max(var(--paper-section), 1.2em);
 }
 /* A sign at the end of a line ends on the margin. The room for a finger stays. */
 .paper-button.paper-edge {
@@ -442,6 +443,8 @@ select:disabled {
 .paper-ticket code {
   user-select: all;
   min-width: 0;
+  /* A code of eight signs fits one line, also with larger text. */
+  font-size: var(--paper-fit-title);
 }
 .paper-ticket small {
   color: inherit;
