@@ -9,13 +9,19 @@ interface Driver {
 }
 
 /** The page reports only these fixed steps. Do not print command or browser errors. */
-export async function walk(links: Awaited<ReturnType<typeof sampleLinks>>, driver: Driver) {
+export async function walk(
+  links: Awaited<ReturnType<typeof sampleLinks>>,
+  driver: Driver,
+) {
   const step = async (name: string, picture = false) => {
     const end = Date.now() + 160_000
     for (;;) {
       const steps = await driver.steps()
       if (steps.includes(name)) break
-      if (steps.some((s) => s.startsWith('failed-') || s === 'bad-request') || Date.now() > end) {
+      if (
+        steps.some((s) => s.startsWith('failed-') || s === 'bad-request') ||
+        Date.now() > end
+      ) {
         throw new Error()
       }
       await wait(200)

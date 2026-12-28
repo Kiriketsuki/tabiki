@@ -142,17 +142,25 @@ describe('A trip that the phone receives from a chat', () => {
   })
 
   it('uses the same trip as the web and keeps one copy after two quick taps', async () => {
-    const { app, router, server, sharing, tap, until, visited, secret } = await start()
-    const web = createSharing((await device()).db, new FakeShareStore(server), sessions)
+    const { app, router, server, sharing, tap, until, visited, secret } =
+      await start()
+    const web = createSharing(
+      (await device()).db,
+      new FakeShareStore(server),
+      sessions,
+    )
     const opened = await web.opener.open(secret)
-    if (opened.kind !== 'opened') throw new Error('The web page could not open the trip.')
+    if (opened.kind !== 'opened')
+      throw new Error('The web page could not open the trip.')
     expect(await sharing.opener.findAll()).toEqual([])
     send(old + secret)
     send(current + secret)
     await until(cover)
     expect(visited).toEqual(['/s'])
     await tap('Open trip')
-    await vi.waitFor(() => expect(router.currentRoute.value.params.slug).toBe(opened.tripId))
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.params.slug).toBe(opened.tripId),
+    )
     const copy = await sharing.opener.findAll()
     expect(copy.map((trip) => trip.tripId)).toEqual([opened.tripId])
     expect(copy[0].linkSecret === secret).toBe(true)

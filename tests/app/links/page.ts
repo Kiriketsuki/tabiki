@@ -15,8 +15,10 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const text = (words: string) => document.body?.innerText.includes(words)
 const control = (name: string) =>
   [...document.querySelectorAll<HTMLElement>('button, a')].find(
-    (element) => element.getClientRects().length &&
-      (element.getAttribute('aria-label') === name || element.innerText.trim() === name),
+    (element) =>
+      element.getClientRects().length &&
+      (element.getAttribute('aria-label') === name ||
+        element.innerText.trim() === name),
   )
 
 // Report only fixed names to the driver. Do not turn on console logging for this walk.
@@ -28,19 +30,29 @@ async function mark(name: string): Promise<void> {
 const original = window.fetch.bind(window)
 let reads = 0
 let badRequest = false
-const documentUrl = /^https:\/\/firestore\.googleapis\.com\/v1\/projects\/[\w-]+\/databases\/\(default\)\/documents\/shares\/([a-f0-9]{32})(?:\?mask\.fieldPaths=v&mask\.fieldPaths=state)?$/
+const documentUrl =
+  /^https:\/\/firestore\.googleapis\.com\/v1\/projects\/[\w-]+\/databases\/\(default\)\/documents\/shares\/([a-f0-9]{32})(?:\?mask\.fieldPaths=v&mask\.fieldPaths=state)?$/
 window.fetch = (input, init) => {
   const raw = input instanceof Request ? input.url : String(input)
   const url = new URL(raw, location.href)
-  if (url.protocol === location.protocol && url.host === location.host) return original(input, init)
+  if (url.protocol === location.protocol && url.host === location.host)
+    return original(input, init)
   const match = documentUrl.exec(raw)
-  if (match && phone.linkReplies[match[1]] && typeof input === 'string' &&
-      !init?.body && !init?.headers && !init?.referrer && (!init?.method || init.method === 'GET')) {
+  if (
+    match &&
+    phone.linkReplies[match[1]] &&
+    typeof input === 'string' &&
+    !init?.body &&
+    !init?.headers &&
+    !init?.referrer &&
+    (!init?.method || init.method === 'GET')
+  ) {
     reads++
     return Promise.resolve(Response.json(phone.linkReplies[match[1]]))
   }
   // No outside request, even when the walk takes a wrong turn.
-  badRequest ||= url.hostname === 'firestore.googleapis.com' || /[A-Za-z0-9_-]{43}/.test(raw)
+  badRequest ||=
+    url.hostname === 'firestore.googleapis.com' || /[A-Za-z0-9_-]{43}/.test(raw)
   return Promise.reject(new Error('No network in the link test.'))
 }
 
@@ -57,9 +69,19 @@ async function tap(name: string) {
   control(name)!.click()
 }
 async function cover() {
-  await until(() => text('Someone in your group shared a trip with you.') && control('Open trip'))
-  if (location.pathname !== '/s' || location.hash || location.search ||
-      JSON.stringify(history.state)?.includes('#') || text('A file did not arrive')) throw new Error()
+  await until(
+    () =>
+      text('Someone in your group shared a trip with you.') &&
+      control('Open trip'),
+  )
+  if (
+    location.pathname !== '/s' ||
+    location.hash ||
+    location.search ||
+    JSON.stringify(history.state)?.includes('#') ||
+    text('A file did not arrive')
+  )
+    throw new Error()
   await mark(stage)
   await sleep(2500)
   await tap('Open trip')
@@ -67,7 +89,10 @@ async function cover() {
 
 async function walk() {
   // The first cover waits for the tap. No request can precede that choice.
-  const first = () => performance.getEntriesByType('resource').some((item) => item.name.includes('firestore.googleapis.com'))
+  const first = () =>
+    performance
+      .getEntriesByType('resource')
+      .some((item) => item.name.includes('firestore.googleapis.com'))
   await until(() => text('Someone in your group shared a trip with you.'))
   if (reads || first()) throw new Error()
   await cover()
@@ -87,13 +112,18 @@ async function walk() {
   await tap('Trips')
   await tap('New trip or import')
   await tap('Start a new trip')
-  const draft = () => document.querySelector<HTMLInputElement>('input[placeholder="for example Kyoto in winter"]')
+  const draft = () =>
+    document.querySelector<HTMLInputElement>(
+      'input[placeholder="for example Kyoto in winter"]',
+    )
   await until(draft)
   const field = draft()!
   field.value = 'Half a thought'
   field.dispatchEvent(new Event('input', { bubbles: true }))
   let alerts = 0
-  window.alert = () => { alerts++ }
+  window.alert = () => {
+    alerts++
+  }
   await mark('form')
   stage = 'draft'
   await until(() => alerts === 1)

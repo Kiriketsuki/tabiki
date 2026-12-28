@@ -9,14 +9,16 @@ export class Audit {
   constructor(...secrets: string[]) {
     this.#needles = secrets.flatMap((secret) =>
       [secret.slice(0, 16), secret.slice(-16)].flatMap((part) => [
-        Buffer.from(part), Buffer.from(part, 'utf16le'),
+        Buffer.from(part),
+        Buffer.from(part, 'utf16le'),
       ]),
     )
   }
 
   inspect(label: string, data: Buffer | string): void {
     const bytes = Buffer.isBuffer(data) ? data : Buffer.from(data)
-    if (this.#needles.some((part) => bytes.includes(part))) this.#hits.add(label)
+    if (this.#needles.some((part) => bytes.includes(part)))
+      this.#hits.add(label)
   }
 
   /** Read all processes at all levels, also while a short log buffer turns over. */
@@ -36,14 +38,16 @@ export class Audit {
     return async (stop = false) => {
       const running = child.exitCode === null && child.signalCode === null
       if (stop && running) child.kill()
-      const [code] = await done
-      if (!length || (stop ? !running : code !== 0)) throw new Error('Incomplete ' + label)
+      await done
+      if (!length || (stop ? !running : child.exitCode !== 0))
+        throw new Error('Incomplete ' + label)
       console.log('Checked ' + length + ' bytes of ' + label + '.')
     }
   }
 
   finish(): void {
-    if (this.#hits.size) throw new Error('Private text in ' + [...this.#hits].join(', '))
-    console.log('No part of either test secret matched.')
+    if (this.#hits.size)
+      throw new Error('Private text in ' + [...this.#hits].join(', '))
+    console.log('No match for the start or end of either test secret.')
   }
 }

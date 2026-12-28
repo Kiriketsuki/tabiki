@@ -9,7 +9,13 @@ import { sampleLinks } from './links/sample'
 import { walk } from './links/walk'
 
 const hosts = ['tabiki.app', 'tabiki.tetsuhiro.dev']
-const view = ['-a', 'android.intent.action.VIEW', '-c', 'android.intent.category.BROWSABLE', '-d']
+const view = [
+  '-a',
+  'android.intent.action.VIEW',
+  '-c',
+  'android.intent.category.BROWSABLE',
+  '-d',
+]
 const links = await sampleLinks()
 const audit = new Audit(links.live, links.stopped)
 const phone = await connect()
@@ -22,7 +28,14 @@ function approve() {
   adb('pm', 'set-app-links', '--package', APP, '2', ...hosts)
   for (const host of hosts) {
     for (const path of ['/s', '/s/', '/settings', '/s/bad']) {
-      const answer = adb('cmd', 'package', 'resolve-activity', '--brief', ...view, 'https://' + host + path)
+      const answer = adb(
+        'cmd',
+        'package',
+        'resolve-activity',
+        '--brief',
+        ...view,
+        'https://' + host + path,
+      )
       const opens = answer.includes(APP + '/app.tabiki.shell.LinkActivity')
       if (opens !== (path === '/s' || path === '/s/')) throw new Error()
     }
@@ -30,10 +43,14 @@ function approve() {
 }
 
 function checkDatabase() {
-  const query = (sql: string) => adb('su', '0', 'sqlite3', DATABASE, '"' + sql + '"').trim()
-  if (query('SELECT link_secret FROM followed_trips') !== links.live ||
-      query('SELECT count(*) FROM trips WHERE id LIKE \'shared-%\'') !== '1' ||
-      query('SELECT count(*) FROM days WHERE trip_id LIKE \'shared-%\'') !== '7') throw new Error()
+  const query = (sql: string) =>
+    adb('su', '0', 'sqlite3', DATABASE, '"' + sql + '"').trim()
+  if (
+    query('SELECT link_secret FROM followed_trips') !== links.live ||
+    query("SELECT count(*) FROM trips WHERE id LIKE 'shared-%'") !== '1' ||
+    query("SELECT count(*) FROM days WHERE trip_id LIKE 'shared-%'") !== '7'
+  )
+    throw new Error()
   console.log('One trip with seven days. The complete fragment arrived.')
 }
 
@@ -72,7 +89,8 @@ try {
       // The command line of adb never holds the fragment.
       execFileSync('adb', ['shell', '-T', 'sh'], {
         input: 'am start -W ' + view.join(' ') + " '" + url + "'\n",
-        timeout: 120_000, stdio: 'pipe',
+        timeout: 120_000,
+        stdio: 'pipe',
       })
       if (!page) {
         phase = 'cold start'
@@ -82,13 +100,22 @@ try {
       }
     },
     async steps() {
-      return page!.evaluate(() => (window as Window & { linkSteps?: string[] }).linkSteps ?? [])
+      return page!.evaluate(
+        () => (window as Window & { linkSteps?: string[] }).linkSteps ?? [],
+      )
     },
     async picture(name) {
       phase = name
-      audit.inspect('page and history', await page!.evaluate(() => JSON.stringify([
-        location.href, history.state, document.body.innerText,
-      ])))
+      audit.inspect(
+        'page and history',
+        await page!.evaluate(() =>
+          JSON.stringify([
+            location.href,
+            history.state,
+            document.body.innerText,
+          ]),
+        ),
+      )
       await phone.screenshot({ path: 'app-check/' + name + '.png' })
     },
     recents,
@@ -102,7 +129,11 @@ try {
 } finally {
   try {
     await stop(true)
-    await audit.watch('saved Android buffers', 'adb', [...buffers.slice(0, -1), '-d', '*:V'])()
+    await audit.watch('saved Android buffers', 'adb', [
+      ...buffers.slice(0, -1),
+      '-d',
+      '*:V',
+    ])()
   } finally {
     audit.finish()
     await phone.close()

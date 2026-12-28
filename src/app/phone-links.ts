@@ -36,10 +36,13 @@ export async function receiveLinks(router: Router): Promise<void> {
     }
     // The guard of a form on a page can say no. WaitingLink keeps the choice.
     navigating = true
-    void router.push({ name: 'open-link' })
+    void router
+      .push({ name: 'open-link' })
       .catch(() => {
         console.error('Tabiki could not show the cover of a shared trip.')
       })
-      .finally(() => { navigating = false })
+      .finally(() => {
+        navigating = false
+      })
   })
 }

@@ -1,6 +1,15 @@
 /** The unsigned simulator copy receives the system URL event without an Apple account. */
 import { execFileSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -17,9 +26,15 @@ const links = await sampleLinks()
 const audit = new Audit(links.live, links.stopped)
 const copy = join(mkdtempSync(join(tmpdir(), 'tabiki-links-')), 'Links.app')
 cpSync(built, copy, { recursive: true })
-execFileSync('plutil', ['-insert', 'CFBundleURLTypes', '-json',
-  JSON.stringify([{ CFBundleURLSchemes: ['tabiki-check'], CFBundleURLName: APP }]),
-  join(copy, 'Info.plist')])
+execFileSync('plutil', [
+  '-insert',
+  'CFBundleURLTypes',
+  '-json',
+  JSON.stringify([
+    { CFBundleURLSchemes: ['tabiki-check'], CFBundleURLName: APP },
+  ]),
+  join(copy, 'Info.plist'),
+])
 const page = join(copy, 'public', 'index.html')
 const html = readFileSync(page, 'utf8')
 const boot = /<script\s+src="\/boot\.js">/
@@ -34,21 +49,46 @@ const support = join(home, 'Library/Application Support')
 const marks = join(support, 'tickets-waiting')
 const start = Date.now()
 const log = ['simctl', 'spawn', PHONE, 'log']
-const stop = audit.watch('the full iPhone log', 'xcrun', [...log, 'stream', '--style', 'compact', '--level', 'debug'])
+const stop = audit.watch('the full iPhone log', 'xcrun', [
+  ...log,
+  'stream',
+  '--style',
+  'compact',
+  '--level',
+  'debug',
+])
 let phase = 'cold start'
 
 // A command error may quote its arguments. Do not print them or save a diagnostic log.
 const run = (...args: string[]) =>
-  execFileSync('xcrun', ['simctl', ...args], { timeout: 180_000, stdio: 'pipe' })
+  execFileSync('xcrun', ['simctl', ...args], {
+    timeout: 180_000,
+    stdio: 'pipe',
+  })
 
 function checkDatabase() {
-  const db = new DatabaseSync(join(support, 'database/tabiki.db'), { readOnly: true })
+  const db = new DatabaseSync(join(support, 'database/tabiki.db'), {
+    readOnly: true,
+  })
   try {
     const followed = db.prepare('SELECT link_secret FROM followed_trips').all()
     const count = (table: string, id: string) =>
-      db.prepare('SELECT count(*) AS n FROM ' + table + ' WHERE ' + id + " LIKE 'shared-%'").get()?.['n']
-    if (followed.length !== 1 || followed[0]['link_secret'] !== links.live ||
-        count('trips', 'id') !== 1 || count('days', 'trip_id') !== 7) throw new Error()
+      db
+        .prepare(
+          'SELECT count(*) AS n FROM ' +
+            table +
+            ' WHERE ' +
+            id +
+            " LIKE 'shared-%'",
+        )
+        .get()?.['n']
+    if (
+      followed.length !== 1 ||
+      followed[0]['link_secret'] !== links.live ||
+      count('trips', 'id') !== 1 ||
+      count('days', 'trip_id') !== 7
+    )
+      throw new Error()
   } finally {
     db.close()
   }
@@ -63,9 +103,15 @@ async function recents() {
   for (const name of ['SplashBoard', 'Saved Application State']) {
     const root = join(home, 'Library', name)
     if (!existsSync(root)) continue
-    for (const file of readdirSync(root, { recursive: true, withFileTypes: true })) {
+    for (const file of readdirSync(root, {
+      recursive: true,
+      withFileTypes: true,
+    })) {
       if (!file.isFile()) continue
-      audit.inspect('app switcher', readFileSync(join(file.parentPath, file.name)))
+      audit.inspect(
+        'app switcher',
+        readFileSync(join(file.parentPath, file.name)),
+      )
       count++
     }
   }
@@ -107,7 +153,11 @@ try {
     },
     steps() {
       const files = existsSync(marks) ? readdirSync(marks) : []
-      return Promise.resolve(files.filter((file) => file.startsWith('link-')).map((file) => file.slice(5)))
+      return Promise.resolve(
+        files
+          .filter((file) => file.startsWith('link-'))
+          .map((file) => file.slice(5)),
+      )
     },
     picture(name) {
       phase = name
@@ -125,7 +175,16 @@ try {
   try {
     await stop(true)
     const seconds = Math.ceil((Date.now() - start) / 1000) + 5
-    await audit.watch('saved iPhone logs', 'xcrun', [...log, 'show', '--last', seconds + 's', '--style', 'compact', '--debug', '--info'])()
+    await audit.watch('saved iPhone logs', 'xcrun', [
+      ...log,
+      'show',
+      '--last',
+      seconds + 's',
+      '--style',
+      'compact',
+      '--debug',
+      '--info',
+    ])()
   } finally {
     run('uninstall', PHONE, APP)
     audit.finish()

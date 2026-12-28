@@ -137,11 +137,11 @@ After the owner says yes, set the repository variable `PUBLISH_APP_LINKS` to `tr
 
 On **both** `tabiki.app` and `tabiki.tetsuhiro.dev`, check the following paths over HTTPS. Each file must give status 200 and `application/json` directly. A redirect or the HTML page breaks the check.
 
-| Path | What to check |
-| --- | --- |
-| `/.well-known/assetlinks.json` | The Android names and their public fingerprints |
+| Path                                      | What to check                                                      |
+| ----------------------------------------- | ------------------------------------------------------------------ |
+| `/.well-known/assetlinks.json`            | The Android names and their public fingerprints                    |
 | `/.well-known/apple-app-site-association` | The two Apple app IDs and the two paths, only after the Apple step |
-| `/s` | The cover still opens without the app |
+| `/s`                                      | The cover still opens without the app                              |
 
 To check Android, install the signed app. Run `adb shell pm verify-app-links --re-verify app.tabiki.test`. After a few minutes, `adb shell pm get-app-links app.tabiki.test` must say `verified` for both names.
 

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-const get = (path: string) => fetch('http://127.0.0.1:5000' + path, { redirect: 'error' })
+const get = (path: string) =>
+  fetch('http://127.0.0.1:5000' + path, { redirect: 'error' })
 
 for (const file of ['assetlinks.json', 'apple-app-site-association']) {
   const path = '/.well-known/' + file
