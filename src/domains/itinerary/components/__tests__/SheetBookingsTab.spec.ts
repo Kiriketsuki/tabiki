@@ -134,10 +134,8 @@ describe('SheetBookingsTab totals', () => {
   it('shows the total in the currency of the bookings, not of the trip', () => {
     const { total, groups, text } = show(rows)
     expect(total.text()).toBe(money(2000, 'EUR'))
-    expect(groups).toEqual([
-      `Flights${money(1200, 'EUR')}`,
-      `Hotels${money(800, 'EUR')}`,
-    ])
+    // One booking has its price on its row, so its group says no sum.
+    expect(groups).toEqual(['Flights', 'Hotels'])
     expect(text).not.toContain(money(2000, 'SGD'))
   })
 
@@ -155,10 +153,7 @@ describe('SheetBookingsTab totals', () => {
     ])
     const yen = money(50000, 'JPY')
     expect(total.text()).toBe(`${money(2000, 'EUR')} + ${yen}`)
-    expect(groups).toEqual([
-      `Flights${money(1200, 'EUR')}`,
-      `Hotels${money(800, 'EUR')} + ${yen}`,
-    ])
+    expect(groups).toEqual(['Flights', `Hotels${money(800, 'EUR')} + ${yen}`])
   })
 
   it('counts a currency in small letters or with spaces as the same currency', () => {
@@ -179,10 +174,26 @@ describe('SheetBookingsTab totals', () => {
 
   it('shows zero in the currency of the trip without a cost', () => {
     const zero = money(0, 'SGD')
-    expect(show([]).total.text()).toBe(zero)
+    // A trip without a booking says no sum, in no currency.
+    expect(show([]).total.exists()).toBe(false)
+    expect(show([]).text).not.toContain('0 bookings')
 
     const free = show([{ ...rows[0], amount: 0 }])
     expect(free.total.text()).toBe(zero)
-    expect(free.groups).toEqual([`Flights${zero}`])
+    expect(free.groups).toEqual(['Flights'])
+  })
+})
+
+describe('SheetBookingsTab rows', () => {
+  it('keeps the price beside the name and the stamp on the second line', () => {
+    const wrapper = mount(SheetBookingsTab, {
+      props: { bookings: [rows[0]], currency: 'EUR' },
+    })
+    const [first, second] = wrapper.findAll('.bookings-tab__line')
+
+    expect(first.text()).toContain('SIN → CDG')
+    expect(first.text()).toContain('1,200')
+    expect(first.find('.bookings-tab__chip').exists()).toBe(false)
+    expect(second.find('.bookings-tab__chip').text()).toBe('Confirmed')
   })
 })
