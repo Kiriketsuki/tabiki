@@ -7,7 +7,14 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { setImmediate as nextMoment } from 'node:timers/promises'
 import { bundlePage, testDatabase } from './database/kill-test'
-import { APP, launch, PHONE, simctl, untilAppRuns } from './iphone-phone'
+import {
+  APP,
+  launch,
+  PHONE,
+  simctl,
+  switchOn,
+  untilAppRuns,
+} from './iphone-phone'
 
 const PAGE = `<!doctype html>
 <meta charset="UTF-8" />
@@ -56,7 +63,7 @@ async function killApp(isAimed: boolean): Promise<void> {
 
 function switchOff(): Promise<void> {
   simctl('shutdown', PHONE)
-  simctl('bootstatus', PHONE, '-b')
+  switchOn()
   return Promise.resolve()
 }
 

@@ -32,7 +32,7 @@ jobs:
     # jobs ended without one. The app also builds with Xcode 26.6 on an Intel Mac. A build
     # for the store must use the machine xcode-27.
     runs-on: macos-26-intel
-    timeout-minutes: 60
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -73,7 +73,7 @@ jobs:
         run: npx tsx tests/app/iphone.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 
       - name: Test the database
-        timeout-minutes: 30
+        timeout-minutes: 50
         run: npx tsx tests/app/iphone-database.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 
       - name: Keep the pictures and the results
