@@ -143,4 +143,37 @@ describe('page files', () => {
     await vi.advanceTimersByTimeAsync(2_000)
     expect(page).toHaveBeenCalledTimes(1)
   })
+
+  it.each([
+    ['the trip page is there', 0],
+    ['the trip page did not come in ten seconds', 10_000],
+  ])('loads the other pages after the cover when %s', async (_name, pause) => {
+    vi.useFakeTimers()
+    let finish = () => {}
+    const trip = vi.fn(
+      () =>
+        new Promise<typeof HOME>((resolve) => {
+          finish = () => resolve(HOME)
+        }),
+    )
+    const settings = vi.fn(() => Promise.resolve(HOME))
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/s', name: 'open-link', component: HOME },
+        { path: '/settings', component: settings },
+        { path: '/trips/:slug', name: 'trip-detail', component: trip },
+      ],
+    })
+    await router.push('/s')
+    loadPagesEarly(router)
+    expect(trip).toHaveBeenCalledTimes(1)
+    // The other pages would share the line with the trip page.
+    await vi.advanceTimersByTimeAsync(9_999)
+    expect(settings).not.toHaveBeenCalled()
+    if (pause) await vi.advanceTimersByTimeAsync(1)
+    else finish()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(settings).toHaveBeenCalledTimes(1)
+  })
 })

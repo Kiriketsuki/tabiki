@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { computed, inject, ref, watch } from 'vue'
+import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import {
   OPEN_MESSAGES,
   secretFromPaste,
 } from '@/domains/sharing/services/open-messages'
+import { openContact } from '@/domains/sharing/early-contact'
+import { FIRESTORE_URL } from '@/domains/sharing/services/firebase-share-store'
 import { SHARING_KEY, sharingFor } from '@/domains/sharing/sharing'
+import { isPhoneApp } from '@/shared/phone-app'
 import {
   PaperButton,
   PaperField,
@@ -15,7 +18,7 @@ import {
 } from '@/shared/ui/paper'
 
 // The page loads nothing by itself. A chat app that makes a preview runs this page
-// too, and it must not get the trip.
+// too, and it must not get the trip. An open way to the server asks for nothing.
 
 const route = useRoute()
 const router = useRouter()
@@ -40,6 +43,10 @@ const title = computed(() => {
 const asksForLink = computed(() =>
   message.value ? message.value.action === 'paste' : secret.value === '',
 )
+
+onMounted(() => {
+  if (sharing && secret.value && !isPhoneApp()) openContact(FIRESTORE_URL)
+})
 
 // A second link in the same tab changes only the part after the #.
 watch(secret, () => {

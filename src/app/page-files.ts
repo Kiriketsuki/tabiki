@@ -1,5 +1,5 @@
 import { readonly, ref } from 'vue'
-import type { Router } from 'vue-router'
+import type { RouteRecordNormalized, Router } from 'vue-router'
 import { logger } from '@/shared/logger'
 import { untilPageStays } from './leaving'
 
@@ -14,6 +14,8 @@ const TRIED_KEY = 'tabiki:page-load'
 const TRIED_FOR_MS = 20_000
 const SLOW_AFTER_MS = 400
 const EARLY_AFTER_MS = 1_500
+/** A trip page that never comes must not hold back the other pages. */
+const TRIP_FIRST_MS = 10_000
 const SERVER_ANSWER_MS = 8_000
 
 const state = ref<PageState>('ready')
@@ -100,12 +102,21 @@ export function watchPageFiles(router: Router, load = loadWantedPage): void {
  * version comes out or when the signal goes away.
  */
 export function loadPagesEarly(router: Router): void {
-  setTimeout(() => {
-    for (const { components } of router.getRoutes()) {
-      const page: unknown = components?.default
-      if (typeof page !== 'function') continue
-      // A file that fails here gets its message when a person opens the page.
-      void (page as () => Promise<unknown>)().catch(() => undefined)
-    }
-  }, EARLY_AFTER_MS)
+  const load = ({ components }: RouteRecordNormalized): Promise<unknown> => {
+    const page: unknown = components?.default
+    if (typeof page !== 'function') return Promise.resolve()
+    // A file that fails here gets its message when a person opens the page.
+    return (page as () => Promise<unknown>)().catch(() => undefined)
+  }
+  const pages = router.getRoutes()
+  const loadAll = () => void Promise.all(pages.map(load))
+  // A friend reads the cover of a shared trip, and the trip is the next page. The other
+  // pages would only share a slow line with it.
+  const next =
+    router.currentRoute.value.name === 'open-link' &&
+    pages.find(({ name }) => name === 'trip-detail')
+  if (next) {
+    const limit = new Promise((resolve) => setTimeout(resolve, TRIP_FIRST_MS))
+    void Promise.race([load(next), limit]).then(loadAll)
+  } else setTimeout(loadAll, EARLY_AFTER_MS)
 }
