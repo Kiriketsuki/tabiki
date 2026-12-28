@@ -1,89 +1,49 @@
 /**
- * Tests the database of the trips on a virtual Android phone. Walk through the app
- * first, because the trip of the walk must also stay whole:
- * npx tsx tests/app/android.ts && npx tsx tests/app/android-database.ts
+ * Tests the database of the trips on a virtual Android phone. It brings its own trip,
+ * which must stay whole. Install the app first, then run:
+ * npx tsx tests/app/android-database.ts
  */
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync } from 'node:fs'
+import { mkdirSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { setTimeout as wait } from 'node:timers/promises'
-import { expect } from '@playwright/test'
 import { migrations } from '@/shared/db/migrations'
 import { sampleDevice } from '../helpers/backup-device'
 import {
   adb,
   APP,
   connect,
+  expect,
   ignoreClosedConnections,
   openApp,
-  START_LIMIT,
   startApp,
   stopApp,
 } from './android-phone'
+import {
+  answerOf,
+  atOnce,
+  becomeRoot,
+  DATABASE,
+  hasHalfSave,
+  killApp,
+} from './android-root'
 import { bundlePage } from './database/bundle'
 import { testDatabase } from './database/kill-test'
 
-const DATABASE = `/data/data/${APP}/databases/tabiki.db`
-const HALF_SAVE = `${DATABASE}-journal`
 const BOOT_ID = '/proc/sys/kernel/random/boot_id'
-const RESTART_LIMIT = 180_000
-const ROOT_LIMIT = 120_000
-/** Short beside a save, so that the kill comes before its end. */
-const LONGEST_AIM_S = 0.02
+const RESTART_LIMIT = 420_000
 const STOPS = 40
 const FIRST_STARTS = 8
 /** The app makes its tables within this time after it made the file. */
 const LONGEST_FIRST_SAVE_S = 1.5
 
-function answerOf(...args: readonly string[]): string {
-  try {
-    return adb(...args).trim()
-  } catch {
-    return ''
-  }
-}
-
-/**
- * Only the root user of a virtual phone can look into the app and cut the power. The
- * change to root closes the connection, and that can also hit the command itself.
- */
-async function becomeRoot(): Promise<void> {
-  const end = Date.now() + ROOT_LIMIT
-  while (answerOf('id', '-u') !== '0') {
-    if (Date.now() > end) throw new Error('The phone gives no root user.')
-    try {
-      execFileSync('adb', ['root'], { timeout: 30_000, stdio: 'pipe' })
-      execFileSync('adb', ['wait-for-device'], { timeout: 60_000 })
-    } catch {
-      // The next question shows if it worked.
-    }
-    await wait(500)
-  }
-}
-
+mkdirSync('app-check', { recursive: true })
 ignoreClosedConnections()
 await becomeRoot()
 const page = await bundlePage()
 let phone = await connect()
-
-/**
- * The phone itself waits for the save, because each question from here takes longer
- * than a whole save. SQLite has its journal only while a save runs.
- */
-function atOnce(isAimed: boolean, command: string): string {
-  if (!isAimed) return command
-  const seconds = (Math.random() * LONGEST_AIM_S).toFixed(3)
-  return `while [ ! -s ${HALF_SAVE} ]; do :; done; sleep ${seconds}; ${command}`
-}
-
-function killApp(isAimed: boolean): Promise<void> {
-  adb(atOnce(isAimed, `kill -9 $(pidof ${APP})`))
-  // Android starts an app again that died in front of the person.
-  stopApp()
-  return Promise.resolve()
-}
 
 /** The phone starts again at once. It writes nothing that waits in its memory. */
 async function cutThePower(isAimed: boolean): Promise<void> {
@@ -163,15 +123,13 @@ async function moveTripsIn(): Promise<void> {
     mimeType: 'application/zip',
     buffer: Buffer.from(await backup.create()),
   })
-  await expect(tabiki.getByText('All numbers are equal.')).toBeVisible({
-    timeout: START_LIMIT,
-  })
+  await expect(tabiki.getByText('All numbers are equal.')).toBeVisible()
   await phone.screenshot({ path: 'app-check/6-way-over.png' })
   console.log('OK  Bring the trips from the browser, with equal numbers')
 }
 
 try {
-  // The walk leaves its ticket open, and the page lies behind that window.
+  await moveTripsIn()
   stopApp()
   await testDatabase(
     {
@@ -181,7 +139,7 @@ try {
         // The page saves without an end, so nobody waits for it.
         void tabiki.evaluate(page).catch(() => undefined)
       },
-      hasHalfSave: () => Number(answerOf('stat', '-c', '%s', HALF_SAVE)) > 0,
+      hasHalfSave,
     },
     [
       { name: 'Kill the app', times: 20, isSudden: true, run: killApp },
@@ -198,12 +156,13 @@ try {
   await tabiki
     .locator('.field-journal')
     .getByRole('button', { name: 'Portugal Sample' })
+    // The backup file holds a second copy of the trip.
+    .first()
     .click()
   await tabiki.getByRole('button', { name: 'Open all days' }).click()
   await expect(tabiki.locator('[data-item-id]')).toHaveCount(STOPS)
-  console.log(`OK  The trip of the walk still has its ${STOPS} stops`)
+  console.log(`OK  The trip from the browser still has its ${STOPS} stops`)
   await killFirstStarts()
-  await moveTripsIn()
 } catch (error) {
   await phone
     .screenshot({ path: 'app-check/database-fault.png' })

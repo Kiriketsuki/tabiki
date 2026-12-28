@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Android 8 ignores the rule that demands encryption, so it would copy the trips and the
+    tickets without a lock. It makes no copy at all. Android 9 and later: values-v28.
+-->
+<resources>
+    <bool name="phone_may_copy">false</bool>
+</resources>
