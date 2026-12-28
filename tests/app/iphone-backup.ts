@@ -12,6 +12,7 @@ import { sampleDevice } from '../helpers/backup-device'
 import { APP, launch, PHONE, simctl, untilAppRuns } from './iphone-phone'
 
 const PAGE_MS = 20_000
+const END_MS = 2_000
 /** The system puts this on each file that stays out of a copy at Apple. */
 const STAYS = 'com.apple.metadata:com_apple_backup_excludeItem'
 const [built] = process.argv.slice(2)
@@ -38,8 +39,9 @@ async function openApp(picture: string): Promise<void> {
   await untilAppRuns()
   await wait(PAGE_MS)
   simctl('io', PHONE, 'screenshot', join('app-check', `${picture}.png`))
+  // The app stops together with the reader of its log.
   app.kill()
-  simctl('terminate', PHONE, APP)
+  await wait(END_MS)
 }
 
 // The kill test before this one saved tickets, so both folders are there.
