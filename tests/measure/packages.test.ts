@@ -14,6 +14,8 @@ const packages = builtPaths(
   'self["workbox:core:7.4.0"]',
   "new File('../node_modules/@capacitor/android/capacitor')",
   'path: "symlinks/capacitor-ios"\npath: "../../../node_modules/@capacitor/app"',
+  (name: string) =>
+    '/app/node_modules/workbox-build/node_modules/' + name + '/index.js',
 )
 
 const clean = { auditReportVersion: 2, vulnerabilities: {} }
@@ -26,6 +28,7 @@ const tools = {
       severity: 'high',
       nodes: ['node_modules/workbox-build'],
     },
+    'workbox-core': { severity: 'high', nodes: ['node_modules/workbox-core'] },
     'wa-sqlite': { severity: 'low', nodes: ['node_modules/wa-sqlite'] },
   },
 }
@@ -60,15 +63,18 @@ void test('match the full path and count each package once across the two shells
     '@capacitor/ios',
     '@capacitor/app',
     '@fontsource/source-sans-3',
-    'workbox-core',
+    'workbox-build/node_modules/workbox-core',
     'wa-sqlite',
   ]
-  const vulnerabilities = Object.fromEntries(
-    paths.map((name) => [
-      name,
-      { severity: 'high', nodes: ['node_modules/' + name] },
-    ]),
-  )
+  const vulnerabilities: Record<string, { severity: string; nodes: string[] }> =
+    {}
+  for (const path of paths) {
+    const name = path.split('node_modules/').at(-1)!
+    vulnerabilities[name] = {
+      severity: 'high',
+      nodes: ['node_modules/' + path],
+    }
+  }
   vulnerabilities.viewer = {
     severity: 'critical',
     nodes: [

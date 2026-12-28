@@ -27,7 +27,7 @@ On a phone, slide a table to the side to see earlier runs.
 ## Add one measure
 
 Put one TypeScript file in `tests/measure/extra/`. Node runs each file from the root of the repository.
-The file must print just one line. For example, a check of the packages could give this result.
+The file must print just one line. For example, a clean package report gives this result.
 
 ```json
 { "name": "packages.known", "value": 0, "unit": "faults", "limit": 0 }
@@ -37,3 +37,14 @@ Use a unique name that starts with a small letter. Use small letters, digits, do
 The value must be a finite number of zero or more. Use letters or a percent sign for the unit.
 Set a number for an absolute limit. Set `null` to compare with earlier runs after the test learns the normal variation.
 The page adds a column for each measure. A blank in an older run means that it has no value for that measure.
+
+## Packages in the app
+
+`packages.known` counts each package once if npm reports a moderate, high or critical fault in a copy that reaches the app.
+Some packages in the development list ship with Tabiki, including the fonts and SQLite.
+The check compares the full paths in the npm report with the modules in `build/licences/modules.json`.
+It also reads the Workbox parts in `dist/sw.js` and the packages that Gradle and Swift use for the phone apps.
+If only a tool uses the affected copy, it does not count.
+
+Only `packages.ts` may finish without a line. If npm cannot give a report, the log shows a warning and the page leaves the cell blank.
+The other measures still run. A zero means that npm gave a report and no package in the app met the rule.
