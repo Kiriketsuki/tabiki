@@ -67,7 +67,13 @@ describe('The records of a backup', () => {
     )
     files.set(
       'day-2.trkip',
-      files.get('day-2.trkip')!.replace(/cities:\s+- Lisbon/, 'cities: Lisbon'),
+      files
+        .get('day-2.trkip')!
+        .replace(/cities:\s+- Lisbon/, 'cities: Lisbon\nnotes: [By the river]')
+        .replace(
+          'booked: true',
+          'booked: true\n    notes: [East door, Upstairs]',
+        ),
     )
     files.set(
       'day-3.trkip',
@@ -95,6 +101,7 @@ describe('The records of a backup', () => {
     files.set(
       'trip.trkip',
       trip
+        .replace('status: planning', 'status: planning\nnotes: [Travel light]')
         .replace('EXAMPLE1', '123456')
         .replace("'EX101'", flight)
         .replace("'2027-05-09T23:50'", '2350')
@@ -105,7 +112,17 @@ describe('The records of a backup', () => {
     const result = await importService(source.db).importTrip(files)
     expect(result.status).toBe('success')
     const before = await source.snapshot()
-    const { bookings, days, items }: Rows = before.records
+    const { bookings, days, items, trips }: Rows = before.records
+    const notes = (row: Record<string, unknown>) =>
+      JSON.parse(String(row.extra_fields)).notes
+    expect(notes(trips[0])).toEqual(['Travel light'])
+    expect(notes(days.find((day) => day.day_number === 2)!)).toEqual([
+      'By the river',
+    ])
+    expect(notes(items.find((row) => row.id === 'monastery')!)).toEqual([
+      'East door',
+      'Upstairs',
+    ])
     expect(days.map((day) => day.cities)).toEqual(
       expect.arrayContaining(['[7]', '"Lisbon"', '7']),
     )
@@ -250,7 +267,10 @@ describe('The records of a backup', () => {
       location_name: 'Lisbon Airport',
       location_lat: null,
     })
-    expect(JSON.parse(String(stop?.extra_fields))).toEqual({ sample: true })
+    expect(JSON.parse(String(stop?.extra_fields))).toEqual({
+      sample: true,
+      notes: ['a list'],
+    })
     const flight = rows.bookings.find((row) => row.id === 'sample-flight-out')
     expect(flight?.notes).toBeNull()
     expect(rows.destinations.some((row) => row.lng === 0)).toBe(true)
