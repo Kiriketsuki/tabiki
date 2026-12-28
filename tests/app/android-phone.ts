@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process'
 import {
   _android as android,
-  expect,
+  expect as baseExpect,
   type AndroidDevice,
   type Page,
 } from '@playwright/test'
@@ -11,13 +11,15 @@ import config from '../../capacitor.config'
 export const APP = config.appId ?? ''
 /** The first start makes all tables, and a phone at GitHub can need a minute for it. */
 export const START_LIMIT = 150_000
+/** Each look at a page gets this time too, because the phone draws slowly. */
+export const expect = baseExpect.configure({ timeout: START_LIMIT })
 const ACTIVITY = `${APP}/app.tabiki.shell.MainActivity`
 
 /** Runs one command on the phone and gives its answer. */
 export const adb = (...args: readonly string[]): string =>
   execFileSync('adb', ['shell', ...args], {
     encoding: 'utf8',
-    timeout: 30_000,
+    timeout: 90_000,
     stdio: 'pipe',
   })
 

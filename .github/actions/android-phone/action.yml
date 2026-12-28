@@ -1,0 +1,38 @@
+name: Android phone
+description: Starts a new virtual Android phone and runs one part of the app tests on it.
+
+inputs:
+  part:
+    description: The part of the tests, as tests/app/on-phone.sh names it
+    required: true
+  app:
+    description: The file of the app
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Let the emulator use KVM
+      shell: bash
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+
+    - name: Run the part
+      uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+      with:
+        api-level: 35
+        target: google_apis
+        arch: x86_64
+        # One of the four cores stays free, because the computer draws the screen.
+        cores: 3
+        ram-size: 4096M
+        # The faster swiftshader_indirect ended the emulator itself, or never let it end.
+        # Issue 470 holds the tests.
+        emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim
+        # A phone of 411 x 903 dp. The default screen is very small.
+        pre-emulator-launch-script: |
+          sed -i -E '/^hw\.lcd\.|^skin\./d' ~/.android/avd/test.avd/config.ini
+          printf 'hw.lcd.width=1080\nhw.lcd.height=2370\nhw.lcd.density=420\n' >> ~/.android/avd/test.avd/config.ini
+        script: bash tests/app/on-phone.sh "${{ inputs.part }}" "${{ inputs.app }}"
