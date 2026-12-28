@@ -8,7 +8,6 @@ if (!shellConfig.exists()) {
     throw new GradleException('Run "npm run build" and "npx cap sync android" first.')
 }
 def shell = new JsonSlurper().parse(shellConfig)
-def webApp = new JsonSlurper().parse(file('../../package.json'))
 
 android {
     // The place of the Java code. No person sees it, so it never changes.
@@ -19,7 +18,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         // Android replaces an app only with a higher number.
         versionCode((System.getenv('APP_BUILD') ?: '1').toInteger())
-        versionName webApp.version
+        versionName System.getenv('APP_VERSION') ?: '0.0.0'
         resValue 'string', 'app_name', shell.appName
         aaptOptions {
             // Android leaves out files that begin with an underscore. Vite makes some.
