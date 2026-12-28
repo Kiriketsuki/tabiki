@@ -3,6 +3,9 @@ import { isPhoneApp } from '@/shared/phone-app'
 // A new name. The old store, trkip-vfs, can hold damaged keys.
 export const TRIP_DATABASE = 'tabiki-vfs'
 
+/** Each store that Tabiki ever made. Firefox before version 126 cannot list them. */
+const KNOWN_DATABASES = [TRIP_DATABASE, 'trkip-vfs', 'tabiki-attachments']
+
 const BLOCKED_MS = 3_000
 
 let isMine = false
@@ -36,15 +39,20 @@ export async function deleteDatabases(): Promise<void> {
   }
 }
 
+async function databaseNames(): Promise<readonly string[]> {
+  if (!('databases' in indexedDB)) return KNOWN_DATABASES
+  const databases = await indexedDB.databases()
+  return databases.flatMap(({ name }) => name ?? [])
+}
+
 /**
  * Resolves when the trips are gone, or when a window with an older app still holds
  * them after three seconds.
  */
 async function deleteBrowserDatabases(): Promise<void> {
-  const databases = await indexedDB.databases()
-  const requests = databases.map(({ name }) => ({
+  const requests = (await databaseNames()).map((name) => ({
     name,
-    request: name ? indexedDB.deleteDatabase(name) : null,
+    request: indexedDB.deleteDatabase(name),
   }))
   const trips = requests.find(({ name }) => name === TRIP_DATABASE)?.request
   if (!trips) return

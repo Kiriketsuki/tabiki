@@ -368,35 +368,37 @@ export class PublishService {
    * Deletes all trips. First it withdraws all that waits and stops each link. Until the
    * end, no window can start a new act. `ask` gets the trips whose link stays open, or
    * null when nobody can read them. Returns false when the person keeps the trips.
+   * `erase` hears if there were links and all of them ended, because nothing opens them
+   * again.
    */
   async deleteAll(
     ask: (open: readonly string[] | null) => boolean | Promise<boolean>,
-    erase: () => Promise<void>,
+    erase: (haveLinksEnded: boolean) => Promise<void>,
   ): Promise<boolean> {
     return this.#gate.close(async () => {
-      const open = await this.#stopAll().catch((error: unknown) => {
+      const links = await this.#stopAll().catch((error: unknown) => {
         // The delete must also work for a damaged database.
         console.error('Tabiki could not stop the links before a delete', error)
         return null
       })
-      const isClosed = open?.length === 0
-      if (!isClosed && !(await ask(open))) return false
-      await erase()
+      const isClosed = links?.open.length === 0
+      if (!isClosed && !(await ask(links?.open ?? null))) return false
+      await erase(isClosed && links.hadLinks)
       return true
     })
   }
 
-  async #stopAll(): Promise<readonly string[]> {
+  async #stopAll(): Promise<{ open: readonly string[]; hadLinks: boolean }> {
     // Bytes that did not leave yet stay here from now on. All others are in the rows.
     await this.#withdrawAll()
     const open: string[] = []
-    for (const share of await this.#deps.shares.findAll()) {
-      if (!isMaybeOpen(share)) continue
+    const shares = (await this.#deps.shares.findAll()).filter(isMaybeOpen)
+    for (const share of shares) {
       const act = await this.#startStop(share.tripId)
       const { kind } = 'kind' in act ? act : await this.#work(act)
       if (kind !== 'stopped') open.push(share.tripId)
     }
-    return open
+    return { open, hadLinks: shares.length > 0 }
   }
 
   async #withdrawAll(): Promise<void> {
