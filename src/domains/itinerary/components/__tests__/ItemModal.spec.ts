@@ -480,6 +480,18 @@ describe('ItemModal', () => {
     expect(wrapper.text()).toContain('Leave without saving?')
   })
 
+  it('closes only the question when the person goes back again', async () => {
+    const wrapper = mountModal({ item: makeItem(), mode: 'view' })
+    await button(wrapper, 'Edit').trigger('click')
+    const name = () =>
+      wrapper.find<HTMLInputElement>('input[placeholder="Name of the stop"]')
+    await name().setValue('Changed name')
+    await button(wrapper, 'Back').trigger('click')
+    await button(wrapper, 'Back').trigger('click')
+    expect(wrapper.text()).not.toContain('Leave without saving?')
+    expect(name().element.value).toBe('Changed name')
+  })
+
   // 12. Confirm discard closes without saving
   it('closes editor without calling save when Discard is confirmed', async () => {
     const item = makeItem()
