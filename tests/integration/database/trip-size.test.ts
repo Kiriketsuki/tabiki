@@ -1,12 +1,13 @@
 // @vitest-environment node
 import { expect, it } from 'vitest'
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
+import { changeTrip } from '@/domains/itinerary/services/change-trip'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { exportToZip } from '@/domains/trip-data/adapters/zip-adapter'
 import { readTripZip } from '@/domains/trip-data/adapters/read-trip-files'
 import { ExportService } from '@/domains/trip-data/services/export-service'
 import { serializeFolder } from '@/lib/trkip-format'
-import { device } from '@test/helpers/backup-device'
+import { device, sampleDevice } from '@test/helpers/backup-device'
 import {
   importService,
   readSampleFolder,
@@ -50,6 +51,37 @@ it('imports an export of 90 days with 15 stops each', async () => {
     target.sql.close()
   }
 }, 30_000)
+
+it('can rename, restore and shorten an old trip of more than 900 days', async () => {
+  const source = await sampleDevice()
+  const target = await device()
+  try {
+    // This trip was on the phone before the calendar limit.
+    source.sql
+      .prepare('UPDATE trips SET end_date = ? WHERE id = ?')
+      .run('2030-02-03', TRIP)
+    const original = (await new TripRepository(source.db).findWithEverything(TRIP))!
+    const old = original.trip
+    const name = 'Portugal again'
+    await changeTrip(source.db, { ...old, name }, old)
+    await target.backup.restore(await source.backup.create(), () => false)
+
+    const trips = new TripRepository(target.db)
+    const saved = (await trips.findById(TRIP))!
+    expect(saved).toMatchObject({ name, end_date: '2030-02-03' })
+    const end_date = '2027-05-16'
+    await changeTrip(target.db, { ...saved, end_date }, saved)
+    const trip = await trips.findWithEverything(TRIP)
+    expect(trip?.trip.end_date).toBe(end_date)
+    expect(trip?.days).toHaveLength(7)
+    expect(trip?.items.map((item) => item.id).sort()).toEqual(
+      original.items.map((item) => item.id).sort(),
+    )
+  } finally {
+    source.sql.close()
+    target.sql.close()
+  }
+})
 
 it('leaves no part of a trip behind after a mistake in the year', async () => {
   const { trip } = readSampleFolder()

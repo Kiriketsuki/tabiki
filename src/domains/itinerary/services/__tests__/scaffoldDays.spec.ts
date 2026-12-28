@@ -88,19 +88,19 @@ describe('scaffoldDays', () => {
   // ── Guard conditions ──────────────────────────────────────────────────────
 
   describe('guard conditions', () => {
-    it('keeps 1,000 days including a leap day', async () => {
+    it('keeps 900 days including a leap day', async () => {
       const repo = makeRepo()
-      await scaffoldDays(params('2026-04-01', '2028-12-25'), repo, generateId)
-      expect(repo.rows).toHaveLength(1000)
-      expect(repo.rows.at(-1)?.date).toBe('2028-12-25')
+      await scaffoldDays(params('2026-04-01', '2028-09-16'), repo, generateId)
+      expect(repo.rows).toHaveLength(900)
+      expect(repo.rows.at(-1)?.date).toBe('2028-09-16')
     })
 
-    it('leaves a saved trip alone when its dates span 1,001 days', async () => {
+    it('leaves a saved trip alone when its dates span 901 days', async () => {
       const repo = makeRepo()
       await expect(
-        scaffoldDays(params('2026-04-01', '2028-12-26'), repo, generateId),
+        scaffoldDays(params('2026-04-01', '2028-09-17'), repo, generateId),
       ).rejects.toThrow(
-        'This trip is too long for Tabiki. It has more than 1,000 days. Look at the year of its dates.',
+        'This trip is too long for Tabiki. It has more than 900 days. Look at the year of its dates.',
       )
       expect(repo.rows).toHaveLength(0)
     })

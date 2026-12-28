@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { validateForImport } from '@/domains/trip-data/validators/import-validator'
+import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
 import type { TripFolder } from '@/lib/trkip-format'
 
 // ---------------------------------------------------------------------------
@@ -45,16 +46,29 @@ function makeItem(id: string) {
 // ---------------------------------------------------------------------------
 
 describe('validateForImport', () => {
+  it('keeps a saved day outside a shorter calendar', () => {
+    const { trip } = makeFolder()
+    const days = Array.from({ length: 901 }, (_, i) =>
+      makeDay(addDaysISO('2026-03-31', i), i + 1),
+    )
+    const result = validateForImport({
+      trip: { ...trip, end_date: '2028-09-16' },
+      days,
+    })
+    expect(result.errors).toEqual([])
+    expect(result.warnings).toMatchObject([{ code: 'DATE_OUT_OF_RANGE' }])
+  })
+
   it('counts both end dates and checks the year even without day files', () => {
     const { trip } = makeFolder()
     const check = (end_date: string) =>
       validateForImport(makeFolder({ trip: { ...trip, end_date } })).errors
-    expect(check('2028-12-25')).toEqual([])
-    expect(check('2028-12-26')).toMatchObject([
+    expect(check('2028-09-16')).toEqual([])
+    expect(check('2028-09-17')).toMatchObject([
       {
         code: 'TRIP_TOO_LONG',
         message:
-          'This trip is too long for Tabiki. It has more than 1,000 days. Look at the year of its dates.',
+          'This trip is too long for Tabiki. It has more than 900 days. Look at the year of its dates.',
       },
     ])
   })

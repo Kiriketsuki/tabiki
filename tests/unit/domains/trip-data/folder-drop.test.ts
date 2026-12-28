@@ -44,6 +44,20 @@ async function drop(wrapper: ReturnType<typeof mount>, entry: FileSystemEntry) {
 const TWO_COPIES = folder('trip', file('day-1.trkip'), file('day-1.trkip.md'))
 
 describe('folder drop', () => {
+  it('keeps both root names until it can warn about duplicate paths', async () => {
+    const wrapper = mount(DropTab)
+    const items = ['first', 'second'].map((name) => ({
+      webkitGetAsEntry: () => folder(name, file('trip.trkip', name)),
+    }))
+    await wrapper.trigger('drop', { dataTransfer: { items } })
+    await vi.waitFor(() => {
+      expect(wrapper.get('[role="alert"]').text()).toContain(
+        'Two files have the name "trip.trkip". Keep one of them.',
+      )
+    })
+    expect(wrapper.emitted('data')).toEqual([[null]])
+  })
+
   it('checks a whole folder first and allows a smaller retry', async () => {
     const wrapper = mount(DropTab)
     const trip = file('trip.trkip', 'plan', 20_000_000)

@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { useRoute } from 'vue-router'
 import { createPinia, setActivePinia } from 'pinia'
 import TripDetailView from '../TripDetailView.vue'
+import { PlainError } from '@/domains/trip-data/services/plain-error'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import type {
   PersistedDay,
@@ -787,6 +788,29 @@ describe('TripDetailView', () => {
       expect(
         wrapper.find('[data-testid="new-trip-modal"]').attributes('data-open'),
       ).toBe('false')
+      expect(refreshSpy).not.toHaveBeenCalled()
+    })
+
+    it('shows the reason when the next day is over the limit', async () => {
+      mockContext.isLoaded = true
+      mockContext.trip = {
+        id: 'portugal-sample',
+        slug: 'portugal-sample',
+        name: 'Portugal Sample',
+        start_date: '2027-05-10',
+        end_date: '2029-10-25',
+      }
+      mockContext.days = [makeDay()]
+      const message =
+        'This trip is too long for Tabiki. It has more than 900 days. Look at the year of its dates.'
+      addTripDaySpy.mockRejectedValueOnce(new PlainError(message))
+      const wrapper = mountView('portugal-sample')
+      await flushPromises()
+      await wrapper
+        .get('[data-testid="sheet-plan-tab-add-day"]')
+        .trigger('click')
+      await flushPromises()
+      expect(wrapper.get('.trip-detail__add-day-error').text()).toBe(message)
       expect(refreshSpy).not.toHaveBeenCalled()
     })
 

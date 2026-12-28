@@ -46,7 +46,7 @@ test('a smaller trip opens after a size warning on a phone', async ({
     ),
   })
   await expect(warning).toHaveText(
-    'This trip is too long for Tabiki. It has more than 1,000 days. Look at the year of its dates.',
+    'This trip is too long for Tabiki. It has more than 900 days. Look at the year of its dates.',
   )
   await expect(save).toHaveCount(0)
   await page.screenshot({
