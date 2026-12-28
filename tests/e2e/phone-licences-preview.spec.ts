@@ -171,7 +171,9 @@ test('an Android package name fits before its arrow at 320 pixels', async ({
   })
   console.log('Package name before the new rule', await over())
   await page.screenshot({ path: 'pictures/long-before.png' })
-  await old.evaluate((style) => style.remove())
+  await old.evaluate((style) => {
+    style.parentNode?.removeChild(style)
+  })
   console.log('Package name with the new rule', await over())
   expect(await over()).toBe(0)
   await list.click()
