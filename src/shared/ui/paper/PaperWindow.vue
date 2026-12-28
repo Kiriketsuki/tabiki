@@ -1,0 +1,81 @@
+<script setup lang="ts">
+import { onBeforeUnmount, ref, useId, watch } from 'vue'
+import PaperButton from './PaperButton.vue'
+import FieldIcon from '../FieldIcon.vue'
+
+const props = defineProps<{ open: boolean; title: string }>()
+const emit = defineEmits<{ close: [] }>()
+const leaf = ref<HTMLDialogElement>()
+const body = ref<HTMLElement>()
+const heading = useId()
+let opener: HTMLElement | null = null
+let resize: ResizeObserver | undefined
+
+function revealField() {
+  const active = document.activeElement
+  if (active && body.value?.contains(active))
+    active.scrollIntoView({ block: 'nearest' })
+}
+
+function fit() {
+  const view = window.visualViewport
+  const dialog = leaf.value
+  if (!view || !dialog?.open) return
+  dialog.style.setProperty('--leaf-height', view.height + 'px')
+  dialog.style.setProperty('--leaf-top', view.offsetTop + 'px')
+}
+
+function close() {
+  resize?.disconnect()
+  resize = undefined
+  window.visualViewport?.removeEventListener('resize', fit)
+  window.visualViewport?.removeEventListener('scroll', fit)
+  if (leaf.value?.open) leaf.value.close()
+  opener?.focus({ preventScroll: true })
+  opener = null
+}
+
+watch(
+  [leaf, () => props.open],
+  ([dialog, open]) => {
+    if (!dialog) return
+    if (!open) return close()
+    if (dialog.open) return
+    if (document.querySelector('dialog[open]')) return emit('close')
+    opener =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null
+    dialog.showModal()
+    // A keyboard can shrink the form after the viewport event fires.
+    if (body.value && typeof ResizeObserver !== 'undefined') {
+      resize = new ResizeObserver(revealField)
+      resize.observe(body.value)
+    }
+    window.visualViewport?.addEventListener('resize', fit)
+    window.visualViewport?.addEventListener('scroll', fit)
+    fit()
+  },
+  { flush: 'post' },
+)
+onBeforeUnmount(close)
+</script>
+
+<template>
+  <dialog
+    ref="leaf"
+    class="paper-window"
+    :aria-labelledby="heading"
+    @cancel.prevent="emit('close')"
+    @close="open && emit('close')"
+  >
+    <header>
+      <h2 :id="heading">{{ title }}</h2>
+      <PaperButton kind="quiet" aria-label="Close" @click="emit('close')">
+        <FieldIcon name="close" />
+      </PaperButton>
+    </header>
+    <div ref="body" class="paper-body"><slot /></div>
+    <footer v-if="$slots.actions"><slot name="actions" /></footer>
+  </dialog>
+</template>

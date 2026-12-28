@@ -1,24 +1,11 @@
 import type { Map as MapLibreMap, LayerSpecification } from 'maplibre-gl'
+import { drawable } from '@/domains/map/utils/drawing-memory'
 import { ROUTE_LAYER_IDS } from '@/domains/map/utils/layer-ids'
 
-// The dark tokens of src/styles/tokens.css as hex, because MapLibre cannot
-// read oklch or a CSS variable.
-export const DARK_MAP = {
-  paper: '#241e1a',
-  park: '#232f21',
-  water: '#1b3442',
-  building: '#362f28',
-  road: '#645748',
-  roadSmall: '#453b31',
-  boundary: '#797065',
-  label: '#e6dcd0',
-  labelDim: '#aea394',
-  labelWater: '#8bbfde',
-  route: '#60aaf3',
-  routeOff: '#aea394',
-} as const
+import { DARK_MAP } from '@/styles/map-inks'
+export { DARK_MAP }
 
-type Paint = Record<string, string>
+type Paint = Record<string, unknown>
 
 const routeLayers = new Set<string>(Object.values(ROUTE_LAYER_IDS))
 
@@ -41,6 +28,8 @@ function line(id: string, source: string): string {
 }
 
 function darkPaint(layer: LayerSpecification): Paint {
+  const ink = (layer.metadata as { night?: Paint } | undefined)?.night
+  if (ink) return ink
   const id = layer.id
   const source = 'source-layer' in layer ? (layer['source-layer'] ?? '') : ''
   if (layer.type === 'background') return { 'background-color': DARK_MAP.paper }
@@ -74,7 +63,10 @@ function darkPaint(layer: LayerSpecification): Paint {
  * Keeps the colours of an open map in step with the theme. It repaints the
  * layers in place, so the place, the zoom, the pins and the routes stay.
  */
-export function followTheme(map: MapLibreMap): () => void {
+export function followTheme(
+  map: MapLibreMap,
+  repaintSigns?: (dark: boolean) => void,
+): () => void {
   const lightPaint = new Map<string, unknown>()
 
   function set(layer: string, name: string, value: unknown) {
@@ -82,19 +74,23 @@ export function followTheme(map: MapLibreMap): () => void {
   }
 
   function apply() {
+    // Without its drawing memory a map has no signs. Its return calls this again.
+    if (!drawable(map)) return
     const dark = document.documentElement.dataset.theme === 'dark'
+    repaintSigns?.(dark)
+    if (!dark && lightPaint.size === 0) return
     for (const layer of map.getStyle()?.layers ?? []) {
       for (const [name, value] of Object.entries(darkPaint(layer))) {
         const key = `${layer.id}\n${name}`
-        const current: unknown = map.getPaintProperty(layer.id, name)
-        if (dark && current !== value) {
-          const first = !lightPaint.has(key)
-          lightPaint.set(key, current)
+        if (dark && !lightPaint.has(key)) {
+          lightPaint.set(key, map.getPaintProperty(layer.id, name))
           // A repaint takes 300 ms by default, and a dark map would start light.
-          if (first) set(layer.id, `${name}-transition`, { duration: 0 })
+          set(layer.id, `${name}-transition`, { duration: 0 })
           set(layer.id, name, value)
-        } else if (!dark && current === value && lightPaint.has(key)) {
-          set(layer.id, name, lightPaint.get(key))
+        } else if (!dark && lightPaint.has(key)) {
+          const original = lightPaint.get(key)
+          lightPaint.delete(key)
+          set(layer.id, name, original)
         }
       }
     }

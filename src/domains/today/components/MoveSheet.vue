@@ -7,6 +7,7 @@ import type { PreparedChange } from '../quick-change-plan'
 import type { TodayTrip } from '../timeline'
 import type { StopCard } from '../today-screen'
 import NewTimes from './NewTimes.vue'
+import SheetProblem from './SheetProblem.vue'
 import TodaySheet from './TodaySheet.vue'
 
 const props = defineProps<{
@@ -72,12 +73,11 @@ function save(): void {
     <p id="today-move-label" class="today-sheet__label">
       {{ kind === 'later' ? 'Start later by' : 'Stay longer by' }}
     </p>
-    <div class="today-chips" role="group" aria-labelledby="today-move-label">
+    <div class="paper-choice" role="group" aria-labelledby="today-move-label">
       <button
         v-for="{ value, text } in CHOICES"
         :key="value"
         type="button"
-        class="today-chip"
         :aria-pressed="!validAfterId && minutes === value"
         @click="chooseDelay(value)"
       >
@@ -111,9 +111,10 @@ function save(): void {
       </ul>
     </template>
 
-    <NewTimes :rows="preview.rows" :problem="preview.problem" :error="error" />
+    <NewTimes :rows="preview.rows" />
 
     <div class="today-actions">
+      <SheetProblem :texts="[preview.problem?.text, error]" />
       <button
         v-if="preview.solution"
         type="button"

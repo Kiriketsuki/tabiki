@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { PaperMessage } from '@/shared/ui/paper'
 import { ref, onMounted, onUnmounted } from 'vue'
 
 const isOffline = ref(!navigator.onLine)
@@ -36,30 +37,23 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div
+  <PaperMessage
     v-if="isOffline || showBackOnline"
-    role="status"
+    class="offline-banner"
     aria-live="polite"
-    style="
-      flex: none;
-      position: relative;
-      z-index: 10;
-      padding: var(--space-2) var(--space-6);
-      background: var(--color-surface);
-      border-bottom: 1px solid var(--color-border);
-      box-shadow: var(--shadow-md);
-      font-family: var(--font-body);
-      font-size: var(--text-sm);
-      color: var(--color-ink);
-      text-align: center;
-    "
   >
-    <span v-if="isOffline"
-      ><FieldIcon name="offline" /> No signal. Tabiki saves everything on this
-      device.</span
-    >
-    <span v-else-if="showBackOnline"
-      ><FieldIcon name="check" /> The signal is back.</span
-    >
-  </div>
+    <template v-if="isOffline">
+      <FieldIcon name="offline" /> No signal. Tabiki saves everything on this
+      device.
+    </template>
+    <template v-else> <FieldIcon name="check" /> The signal is back. </template>
+  </PaperMessage>
 </template>
+
+<style scoped>
+.offline-banner {
+  flex: none;
+  padding: var(--paper-gap) var(--paper-margin);
+  border-block-end: var(--paper-line);
+}
+</style>

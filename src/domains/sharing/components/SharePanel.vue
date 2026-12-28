@@ -3,9 +3,11 @@ import { computed, onMounted, ref } from 'vue'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { useShareScreen } from '@/domains/sharing/composables/use-share-screen'
+import { useMomentWords } from '@/domains/sharing/composables/use-moment-words'
 import type { ShareStatus } from '@/domains/sharing/services/share-status'
 import type { Sharing } from '@/domains/sharing/sharing'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { PaperButton } from '@/shared/ui/paper'
 import CodeLineCheck from './CodeLineCheck.vue'
 import PlannerSignIn from './PlannerSignIn.vue'
 import ShareLinkBox from './ShareLinkBox.vue'
@@ -59,15 +61,7 @@ const ICONS: Readonly<Record<ShareStatus, string>> = {
   stopped: 'close',
 }
 
-function timeOf(iso: string): string {
-  const time = new Date(iso)
-  const isToday = time.toDateString() === new Date().toDateString()
-  return time.toLocaleString(undefined, {
-    ...(isToday ? {} : { day: 'numeric', month: 'short' }),
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-}
+const timeOf = useMomentWords()
 
 const statusText = computed(() => {
   const at = publishedAt.value
@@ -129,9 +123,11 @@ onMounted(load)
   <p v-if="!loaded" role="status">Loading…</p>
   <p v-else-if="!trip" role="alert">Tabiki cannot find this trip.</p>
   <div v-else class="share-panel">
-    <h1>
-      Share <bdi>{{ trip.trip.name }}</bdi>
-    </h1>
+    <header class="paper-title">
+      <h1>
+        Share <bdi class="tabiki-hand">{{ trip.trip.name }}</bdi>
+      </h1>
+    </header>
     <p class="share-panel__status" role="status">
       <FieldIcon :name="ICONS[status]" />
       <span>{{ statusText }}</span>
@@ -139,7 +135,7 @@ onMounted(load)
 
     <section v-if="link" aria-labelledby="share-link-title">
       <h2 id="share-link-title">Link</h2>
-      <ShareLinkBox :link="link" />
+      <ShareLinkBox :link="link" :is-next="status === 'published'" />
     </section>
 
     <section v-if="!isOver" aria-labelledby="share-content-title">
@@ -149,7 +145,6 @@ onMounted(load)
         bookings. Tabiki does not share files yet.
       </p>
       <ShareSwitchList
-        class="share-panel__switches"
         :switches="switches"
         :disabled="busy"
         @change="setSwitches"
@@ -181,31 +176,26 @@ onMounted(load)
       </p>
       <PlannerSignIn :busy="busy" @submit="signIn" />
       <div v-if="canDrop" class="share-panel__actions">
-        <button type="button" :disabled="busy" @click="dropWaiting">
+        <PaperButton :disabled="busy" @click="dropWaiting">
           Drop the publish that waits
-        </button>
+        </PaperButton>
       </div>
     </section>
 
-    <section
-      v-if="canChange && askToReplace && !isOver"
-      class="share-panel__question"
-      role="alert"
-    >
+    <section v-if="canChange && askToReplace && !isOver" role="alert">
       <h2>Another phone published a newer version</h2>
       <p>The group sees that version now. You can replace it with this trip.</p>
       <div class="share-panel__actions">
-        <button type="button" :disabled="busy" @click="dropWaiting">
+        <PaperButton :disabled="busy" @click="dropWaiting">
           Keep the newer version
-        </button>
-        <button
-          type="button"
+        </PaperButton>
+        <PaperButton
           class="share-panel__replace"
           :disabled="busy || !linesAreFine"
           @click="replaceOther"
         >
           {{ busy ? 'Please wait…' : 'Replace it with this trip' }}
-        </button>
+        </PaperButton>
       </div>
     </section>
 
@@ -213,9 +203,9 @@ onMounted(load)
       <FieldIcon name="warning" /> <span>{{ problem }}</span>
     </p>
 
-    <button
+    <PaperButton
       v-if="canChange && !askToReplace && !isOver"
-      type="button"
+      kind="primary"
       class="share-panel__publish"
       :disabled="!canPublish"
       @click="publish"
@@ -223,7 +213,7 @@ onMounted(load)
       {{
         busy ? 'Please wait…' : link ? 'Publish changes' : 'Publish the trip'
       }}
-    </button>
+    </PaperButton>
 
     <section v-if="canStop && !otherPlanner" aria-labelledby="share-stop-title">
       <h2 id="share-stop-title">Stop sharing</h2>
@@ -233,23 +223,22 @@ onMounted(load)
           each person deletes the trip at its next check.
         </p>
         <div class="share-panel__actions">
-          <button type="button" :disabled="busy" @click="asksToStop = false">
+          <PaperButton :disabled="busy" @click="asksToStop = false">
             Keep the link
-          </button>
-          <button
-            type="button"
+          </PaperButton>
+          <PaperButton
             class="share-panel__replace"
             :disabled="busy"
             @click="confirmStop"
           >
             Stop the link now
-          </button>
+          </PaperButton>
         </div>
       </template>
       <div v-else class="share-panel__actions">
-        <button type="button" :disabled="busy" @click="asksToStop = true">
+        <PaperButton :disabled="busy" @click="asksToStop = true">
           Stop sharing…
-        </button>
+        </PaperButton>
       </div>
     </section>
 
@@ -257,116 +246,91 @@ onMounted(load)
       <h2 id="share-again-title">Share again</h2>
       <p>The old link stays closed. Send the new link only to your group.</p>
       <div class="share-panel__actions">
-        <button type="button" :disabled="busy" @click="newLink">
+        <PaperButton kind="primary" :disabled="busy" @click="newLink">
           Make a new link
-        </button>
+        </PaperButton>
       </div>
     </section>
 
     <section v-if="planner" aria-labelledby="share-planner-title">
       <h2 id="share-planner-title">Your sign-in</h2>
-      <p class="share-panel__planner">
+      <p>
         You signed in as <bdi>{{ planner }}</bdi
         >. After a sign-out, this phone does not send a publish that waits.
       </p>
       <div class="share-panel__actions">
-        <button type="button" :disabled="busy" @click="signOut">
-          Sign out
-        </button>
+        <PaperButton :disabled="busy" @click="signOut"> Sign out </PaperButton>
       </div>
     </section>
   </div>
 </template>
 
 <style scoped>
-.share-panel h1 {
-  margin: var(--space-3) 0;
-  font-size: var(--text-3xl);
-  overflow-wrap: anywhere;
-}
-
-.share-panel h2 {
-  margin-bottom: var(--space-2);
-  font-size: var(--text-xl);
+.share-panel,
+.share-panel section {
+  display: grid;
+  gap: var(--paper-gap);
+  min-inline-size: 0;
 }
 
 .share-panel section {
-  margin-top: var(--space-8);
+  margin-block-start: var(--paper-margin);
+}
+
+/* A fold starts each new question of the planner. */
+.share-panel section + section,
+.share-panel__publish + section {
+  padding-block-start: var(--paper-margin);
+  border-block-start: var(--paper-fold);
+}
+
+.share-panel h2 {
+  color: inherit;
+  font: var(--paper-text);
+  font-weight: 700;
 }
 
 .share-panel__status,
 .share-panel__problem {
   display: flex;
-  gap: var(--space-2);
+  gap: var(--paper-gap);
 }
 
 .share-panel__status svg,
 .share-panel__problem svg {
-  margin-top: 0.3em;
-}
-
-.share-panel__switches {
-  margin-top: var(--space-4);
-}
-
-.share-panel__planner {
-  overflow-wrap: anywhere;
+  flex: none;
+  inline-size: var(--paper-section);
+  block-size: var(--paper-section);
 }
 
 .share-panel__owner {
-  margin-bottom: var(--space-3);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.share-panel__question {
-  padding: var(--space-4);
-  border: 1px solid var(--color-ink);
-  border-radius: var(--radius-card);
-  background: var(--color-card);
+  font-weight: 700;
 }
 
 .share-panel__problem {
-  margin-top: var(--space-6);
-  color: var(--color-accent-danger);
-  font-weight: 600;
+  margin-block-start: var(--paper-margin);
+  color: var(--paper-pen);
+  font-weight: 700;
 }
 
 .share-panel__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-4);
+  gap: var(--paper-gap);
 }
 
-.share-panel__actions button,
-.share-panel__publish {
-  min-height: var(--tap-target);
-  padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--color-ink);
-  border-radius: var(--radius-stamp);
-  background: var(--color-surface);
-  color: var(--color-ink);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
+.share-panel__actions button {
+  padding-inline: var(--paper-margin);
 }
 
 .share-panel__publish {
-  width: 100%;
-  margin-top: var(--space-6);
-  background: var(--color-ink);
-  color: var(--color-surface);
+  margin-block-start: var(--paper-margin);
 }
 
-.share-panel__actions .share-panel__replace {
-  border-color: var(--color-accent-danger);
-  background: var(--color-accent-danger);
-  color: var(--color-on-accent);
-}
-
-.share-panel button:disabled {
-  opacity: 0.55;
-  cursor: default;
+/* This act takes something away from the group. */
+.share-panel__replace:enabled {
+  border-color: currentColor;
+  color: var(--paper-pen);
+  font-weight: 700;
 }
 </style>

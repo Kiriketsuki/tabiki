@@ -1,6 +1,6 @@
 import { MAX_TILES } from './saved-area'
 
-const PLANET = 'https://tiles.openfreemap.org/planet'
+export const PLANET = 'https://tiles.openfreemap.org/planet'
 export const MAX_BYTES = 50_000_000
 const METADATA_LIMIT = 65_536
 export interface DownloadOptions {

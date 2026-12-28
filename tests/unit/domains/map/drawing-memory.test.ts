@@ -7,7 +7,7 @@ import { useMarkerLayer } from '@/domains/map/composables/use-marker-layer'
 import { usePoiLayer } from '@/domains/map/composables/use-poi-layer'
 import { useRouteLayer } from '@/domains/map/composables/use-route-layer'
 import { useStreetlevelLayer } from '@/domains/map/composables/use-streetlevel-layer'
-import { drawable, onMemoryGone } from '@/domains/map/utils/drawing-memory'
+import { drawable, watchMemory } from '@/domains/map/utils/drawing-memory'
 
 describe('drawable', () => {
   it('gives a map with a style', () => {
@@ -24,7 +24,7 @@ describe('drawable', () => {
   })
 })
 
-describe('onMemoryGone', () => {
+describe('watchMemory', () => {
   let visibility: DocumentVisibilityState
   const show = (next: DocumentVisibilityState) => {
     visibility = next
@@ -32,13 +32,19 @@ describe('onMemoryGone', () => {
   }
 
   function start() {
-    const listeners = new Map<string, () => void>()
-    const map = {
-      on: (name: string, listener: () => void) => listeners.set(name, listener),
-    } as unknown as MapLibreMap
     const drawAgain = vi.fn()
-    onMemoryGone(map, drawAgain)
-    return { say: (name: string) => listeners.get(name)?.(), drawAgain }
+    const giveUp = vi.fn()
+    const watchMap = watchMemory(drawAgain, giveUp)
+    /** Each new map has its own listeners. */
+    const newMap = () => {
+      const listeners = new Map<string, () => void>()
+      watchMap({
+        on: (name: string, listener: () => void) =>
+          listeners.set(name, listener),
+      } as unknown as MapLibreMap)
+      return (name: string) => listeners.get(name)?.()
+    }
+    return { say: newMap(), newMap, drawAgain, giveUp }
   }
 
   beforeEach(() => {
@@ -63,17 +69,42 @@ describe('onMemoryGone', () => {
     expect(drawAgain).toHaveBeenCalledTimes(1)
   })
 
-  it.each(['webglcontextrestored', 'remove'])(
-    'does nothing after %s',
-    (end) => {
-      const { say, drawAgain } = start()
-      say('webglcontextlost')
-      say(end)
-      show('visible')
-      vi.advanceTimersByTime(10_000)
-      expect(drawAgain).not.toHaveBeenCalled()
-    },
-  )
+  it('asks at once when the phone gives the memory back', () => {
+    const { say, drawAgain } = start()
+    say('webglcontextlost')
+    say('webglcontextrestored')
+    vi.advanceTimersByTime(1)
+    expect(drawAgain).toHaveBeenCalledTimes(1)
+  })
+
+  it('does nothing after the map is gone', () => {
+    const { say, drawAgain } = start()
+    say('webglcontextlost')
+    say('remove')
+    show('visible')
+    vi.advanceTimersByTime(10_000)
+    expect(drawAgain).not.toHaveBeenCalled()
+  })
+
+  it('gives up when the phone takes the next map at once', () => {
+    const { say, newMap, drawAgain, giveUp } = start()
+    say('webglcontextlost')
+    vi.advanceTimersByTime(2000)
+    newMap()('webglcontextlost')
+    vi.advanceTimersByTime(2000)
+    expect(drawAgain).toHaveBeenCalledTimes(1)
+    expect(giveUp).toHaveBeenCalledTimes(1)
+  })
+
+  it('draws again when the phone takes the next map much later', () => {
+    const { say, newMap, drawAgain, giveUp } = start()
+    say('webglcontextlost')
+    vi.advanceTimersByTime(60_000)
+    newMap()('webglcontextlost')
+    vi.advanceTimersByTime(2000)
+    expect(drawAgain).toHaveBeenCalledTimes(2)
+    expect(giveUp).not.toHaveBeenCalled()
+  })
 
   it('waits until a person looks at the page again', () => {
     const { say, drawAgain } = start()

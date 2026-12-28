@@ -1,0 +1,5 @@
+fonttools==4.69.1
+brotli==1.2.1
+numpy==2.4.2
+shapely==2.1.2
+uharfbuzz==0.57.0

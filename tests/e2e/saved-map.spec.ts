@@ -68,13 +68,17 @@ test('draws saved tiles offline and loads only missing detail online', async ({
   const water = () =>
     page.evaluate("fixture.paint('detail-water', 'fill-color')")
   const lightWater = await water()
+  const routeIsBelowNames = () => page.evaluate('fixture.routeIsBelowNames()')
+  expect(await routeIsBelowNames()).toBe(true)
   await page.evaluate("fixture.theme('dark')")
   await expect.poll(water).toBe(DARK_MAP.water)
   expect(
     await page.evaluate("fixture.paint('overview-place', 'text-color')"),
   ).toBe(DARK_MAP.label)
+  expect(await routeIsBelowNames()).toBe(true)
   await page.evaluate("fixture.theme('light')")
   await expect.poll(water).toBe(lightWater)
+  expect(await routeIsBelowNames()).toBe(true)
   const street = await view(-9.151611, 38.71123, 14)
   expect(street.fonts).toContain('Tabiki Sans')
   expect(street.names).toContain('Calçada do Duque')

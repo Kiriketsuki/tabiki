@@ -8,10 +8,14 @@ import {
   watch,
 } from 'vue'
 import type { SavedMap } from '@/domains/map/services/saved-map'
+import { watchMemory } from '@/domains/map/utils/drawing-memory'
 import { logger } from '@/shared/logger'
 import { useThemeStore } from '@/shared/theme/useThemeStore'
-import { planSmallMap, SMALL_MAP_HEIGHT } from '../small-map-view'
-import type { Pixel } from '../small-map-view'
+import ring from '@/assets/pen/ring.svg?raw'
+import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { PaperMap } from '@/shared/ui/paper'
+import { planSmallMap, scaleOf } from '../small-map-view'
+import type { BoxSize, Pixel } from '../small-map-view'
 import { pointOf } from '@/shared/point'
 import type { StopCard } from '../today-screen'
 
@@ -21,18 +25,31 @@ const props = defineProps<{
   slug: string
   /** The map on this phone. The page reads it again after each save. */
   savedMap: SavedMap | null
+  /** The page shows a way on foot, so its source needs a credit. */
+  hasWalk?: boolean
 }>()
 
-const MAX_WIDTH = 544
+// The frame has one of two heights, as the shared part sets them. The first
+// guess is right for a phone, so the picture draws once.
+const SIDES_PX = 32
+const FRAME_PX = 8
+const WIDE_PX = 416
+function firstSize(): BoxSize {
+  const width = Math.min(window.innerWidth, 960) - SIDES_PX
+  return {
+    width: width - FRAME_PX,
+    height: (width < WIDE_PX ? 176 : 240) - FRAME_PX,
+  }
+}
 const theme = useThemeStore()
-const width = ref(Math.min(window.innerWidth, MAX_WIDTH))
+const size = ref(firstSize())
 const online = ref(navigator.onLine)
 
 const plan = computed(() =>
   planSmallMap(
     props.next.location,
     props.current?.location,
-    width.value,
+    size.value,
     props.savedMap,
     online.value,
   ),
@@ -65,6 +82,14 @@ function freeMoment(): Promise<void> {
   })
 }
 
+const keepMemory = watchMemory(
+  () => void draw(),
+  () => {
+    drawing?.abort()
+    state.value = 'failed'
+  },
+)
+
 async function draw(): Promise<void> {
   drawing?.abort()
   state.value = 'waiting'
@@ -81,8 +106,9 @@ async function draw(): Promise<void> {
       canvas.value,
       { view, source },
       next,
+      theme.resolvedTheme === 'dark',
       current.signal,
-      () => void draw(),
+      keepMemory,
     )
     if (!current.signal.aborted) state.value = 'drawn'
   } catch (error) {
@@ -105,7 +131,8 @@ function onReturn(): void {
 let observer: ResizeObserver | undefined
 onMounted(() => {
   observer = new ResizeObserver(([entry]) => {
-    if (entry.contentRect.width > 0) width.value = entry.contentRect.width
+    const { width, height } = entry.contentRect
+    if (width > 0 && height > 0) size.value = { width, height }
   })
   window.addEventListener('online', onSignal)
   document.addEventListener('visibilitychange', onReturn)
@@ -126,6 +153,9 @@ onUnmounted(() => {
   document.removeEventListener('visibilitychange', onReturn)
 })
 
+const scale = computed(() => plan.value && scaleOf(plan.value.view))
+const loop = ring.match(/<path d="([^"]+)"/)?.[1]
+
 const at = ({ x, y }: Pixel): string => `translate(${x} ${y})`
 /** The two labels stand on the outer sides, so that they never meet. */
 const nowSide = computed(() => {
@@ -136,70 +166,99 @@ const anchor = (side: number): 'start' | 'end' => (side < 0 ? 'end' : 'start')
 </script>
 
 <template>
-  <RouterLink
-    v-if="plan"
-    class="today-map"
-    :to="{ name: 'trip-detail', params: { slug }, query: { stop: next.id } }"
-    :aria-label="
-      [`Show ${next.name} on the map of the trip`, paperNote]
-        .filter(Boolean)
-        .join('. ')
-    "
-    draggable="false"
-  >
-    <span
-      ref="box"
-      class="today-map__box"
-      :class="{ 'today-map__box--paper': paperNote }"
-      aria-hidden="true"
+  <PaperMap v-if="plan" class="today-map">
+    <RouterLink
+      class="today-map__link"
+      :to="{ name: 'trip-detail', params: { slug }, query: { stop: next.id } }"
+      :aria-label="
+        [`Show ${next.name} on the map of the trip`, paperNote]
+          .filter(Boolean)
+          .join('. ')
+      "
+      draggable="false"
     >
-      <span
-        ref="canvas"
-        class="today-map__canvas"
-        :class="{ 'today-map__canvas--drawn': state === 'drawn' }"
-      />
-      <svg
-        class="today-map__pins"
-        :viewBox="`${-width / 2} ${-SMALL_MAP_HEIGHT / 2} ${width} ${SMALL_MAP_HEIGHT}`"
-      >
-        <template v-if="plan.view.now">
-          <path
-            class="today-map__line"
-            :d="`M${plan.view.now.x} ${plan.view.now.y}L${plan.view.next.x} ${plan.view.next.y}`"
-          />
-          <g :transform="at(plan.view.now)">
-            <circle class="today-map__dot" r="9" />
-            <text :x="20 * nowSide" y="6" :text-anchor="anchor(nowSide)">
-              Now
+      <span ref="box" class="today-map__box" aria-hidden="true">
+        <span
+          ref="canvas"
+          class="today-map__canvas"
+          :class="{ 'today-map__canvas--drawn': state === 'drawn' }"
+        />
+        <svg
+          class="today-map__pins"
+          :viewBox="`${-size.width / 2} ${-size.height / 2} ${size.width} ${size.height}`"
+        >
+          <template v-if="plan.view.now">
+            <path
+              class="today-map__line"
+              :d="`M${plan.view.now.x} ${plan.view.now.y}L${plan.view.next.x} ${plan.view.next.y}`"
+            />
+            <g :transform="at(plan.view.now)">
+              <circle class="today-map__dot" r="8" />
+              <text :x="20 * nowSide" y="6" :text-anchor="anchor(nowSide)">
+                Now
+              </text>
+            </g>
+          </template>
+          <g :transform="at(plan.view.next)">
+            <circle class="today-map__pin" r="12" />
+            <FieldIcon
+              :name="next.kind"
+              x="-8"
+              y="-8"
+              width="16"
+              height="16"
+              class="today-map__kind"
+            />
+            <path
+              class="today-map__ring"
+              transform="translate(-20 -20)"
+              :d="loop"
+            />
+            <text
+              v-if="plan.view.now"
+              :x="-26 * nowSide"
+              y="6"
+              :text-anchor="anchor(-nowSide)"
+            >
+              Next
             </text>
           </g>
-        </template>
-        <g :transform="at(plan.view.next)">
-          <path
-            class="today-map__pin"
-            d="M0 0C-4 -8 -13 -14 -13 -24A13 13 0 1 1 13 -24C13 -14 4 -8 0 0Z"
-          />
-          <circle class="today-map__hole" cy="-24" r="4.5" />
-          <text
-            v-if="plan.view.now"
-            :x="-20 * nowSide"
-            y="-18"
-            :text-anchor="anchor(-nowSide)"
+        </svg>
+      </span>
+    </RouterLink>
+    <template #margin>
+      <span v-if="paperNote">{{ paperNote }}</span>
+      <span v-else-if="state === 'failed'">The map did not load.</span>
+      <template v-else>
+        <span v-if="scale" class="today-scale">
+          <svg
+            class="today-scale__bar"
+            :width="scale.width"
+            height="8"
+            aria-hidden="true"
           >
-            Next
-          </text>
-        </g>
-      </svg>
-      <span v-if="plan.view.distance" class="today-map__distance">
-        {{ plan.view.distance }}
+            <rect width="100%" height="100%" />
+            <rect class="today-scale__half" width="50%" height="100%" />
+          </svg>
+          {{ scale.text }}
+        </span>
+        <span v-if="plan.view.distance">{{ plan.view.distance }}</span>
+        <span class="today-map__credit">
+          OpenFreeMap © OpenMapTiles © OpenStreetMap
+        </span>
+      </template>
+      <span v-if="hasWalk" class="today-map__walks">
+        Ways on foot: Valhalla, FOSSGIS.
+        <a
+          href="https://www.openstreetmap.org/fixthemap"
+          target="_blank"
+          rel="noopener"
+          >Fix the map</a
+        >
       </span>
-      <span v-if="paperNote" class="today-map__note">{{ paperNote }}</span>
-      <span v-else-if="state === 'failed'" class="today-map__credit">
-        The map did not load.
-      </span>
-      <span v-else class="today-map__credit">
-        OpenFreeMap © OpenMapTiles © OpenStreetMap
-      </span>
-    </span>
-  </RouterLink>
+      <slot />
+    </template>
+  </PaperMap>
+  <!-- Without a place on the map, the offer to save the map still counts. -->
+  <slot v-else />
 </template>

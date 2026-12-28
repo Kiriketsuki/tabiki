@@ -1,32 +1,14 @@
 import type { FlightDetails } from '@/domains/booking/models/booking-types'
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
 import { localTime } from '@/shared/clock'
+import { dayText } from '@/shared/date-words'
 import type { TodayPhase, TodayView } from './next-stop'
 import type { TimedStop, TodayStop } from './timeline'
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const MONTHS = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-]
+export { dayText }
+
 const MS_PER_MINUTE = 60_000
 const EVENING = '18:00'
-
-/** `2027-05-14` as "Fri 14 May". */
-export function dayText(date: string): string {
-  const day = new Date(`${date}T00:00:00Z`)
-  return `${WEEKDAYS[day.getUTCDay()]} ${day.getUTCDate()} ${MONTHS[day.getUTCMonth()]}`
-}
 
 /** "Tomorrow, Fri 14 May", or only the date when it is further away. */
 export function dayAhead(date: string, today: string): string {

@@ -134,6 +134,17 @@ export class PublishService {
     return (await this.#sealing.digest(files)) !== last.digest
   }
 
+  /** Says if the publish that waits holds the trip exactly as it is now. */
+  async isWaitingFor(trip: FullTrip, share: PlannedShare): Promise<boolean> {
+    if (!share.queued) return false
+    const { files } = makeCopy(trip, share.switches)
+    const [now, waiting] = await Promise.all([
+      this.#sealing.digest(files),
+      this.#sealing.digest(new Map(share.queued.files)),
+    ])
+    return now === waiting
+  }
+
   // ---- Acts of the planner --------------------------------------------------
 
   /** Publishes the trip as it is at this moment, with the switches on the screen. */

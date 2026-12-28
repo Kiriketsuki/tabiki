@@ -145,4 +145,28 @@ describe('usePoiLayer', () => {
 
     scope.stop()
   })
+
+  it('marks only the chosen place, by day and by night', async () => {
+    const map = new MockMap()
+    const scope = effectScope()
+    const activePinId = ref<string | null>(null)
+    scope.run(() => {
+      usePoiLayer({ map: ref(map as never), pins: ref(pins), activePinId })
+    })
+    await nextTick()
+    const chosen = () =>
+      map.setFeatureState.mock.calls
+        .slice(-pins.length)
+        .filter(([, state]) => (state as { chosen: boolean }).chosen)
+        .map(([feature]) => (feature as { id: string }).id)
+    expect(chosen()).toEqual([])
+
+    activePinId.value = pins[0].id
+    await nextTick()
+    expect(chosen()).toEqual([pins[0].id])
+    for (const layer of map.layers.values()) {
+      expect(layer).toHaveProperty('metadata.night')
+    }
+    scope.stop()
+  })
 })

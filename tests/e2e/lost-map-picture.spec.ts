@@ -3,6 +3,7 @@
  * example for the camera. Each page still opens, and the map comes back by itself.
  */
 import { expect, test, type Page } from '@playwright/test'
+import { STOP_LAYER_ID } from '@/domains/map/utils/layer-ids'
 import { isMobile } from '@test/helpers/is-mobile'
 import { restingCamera } from '@test/helpers/map-camera'
 import { importSample, stubNetwork } from '@test/helpers/real-database'
@@ -37,9 +38,9 @@ async function takeMemory(page: Page, givesBack: boolean): Promise<void> {
   }, givesBack)
 }
 
-/** The route line of the trip is on the map, so its layers are complete. */
-const hasRoute = (page: Page) =>
-  page.evaluate(() => {
+/** The routes are on the map, and each stop knows whether its day is active. */
+const isComplete = (page: Page) =>
+  page.evaluate((stopLayer) => {
     const root = document.querySelector('#app') as unknown as {
       __vue_app__: {
         config: {
@@ -53,17 +54,30 @@ const hasRoute = (page: Page) =>
     }
     const { _s } = root.__vue_app__.config.globalProperties.$pinia
     const map = _s.get('map-core')?.map
-    return Boolean(
-      map?.style &&
-      map.getStyle().layers.some(({ id }) => id.includes('route')),
+    const source = map?.style && map.getLayer(stopLayer)?.source
+    if (!source) return false
+    const { data } = map.getSource(source)?.serialize() as {
+      data: GeoJSON.FeatureCollection
+    }
+    const hasRoute = map
+      .getStyle()
+      .layers.some(({ id }) => id.includes('route'))
+    return (
+      hasRoute &&
+      data.features.length > 0 &&
+      data.features.every(
+        ({ properties }) =>
+          map.getFeatureState({ source, id: properties?.itemId })['active'] !==
+          undefined,
+      )
     )
-  })
+  }, STOP_LAYER_ID)
 
 test.beforeEach(async ({ page }) => {
   await stubNetwork(page)
   await importSample(page)
   await restingCamera(page)
-  await expect.poll(() => hasRoute(page), SLOW).toBe(true)
+  await expect.poll(() => isComplete(page), SLOW).toBe(true)
 })
 
 test('a trip whose map lost its memory still opens another page', async ({
@@ -107,21 +121,20 @@ test('a person can load the map again when the phone has no memory for it', asyn
   await page.evaluate(() => dispatchEvent(new Event('memory-is-back')))
   await button.tap()
   await expect(button).toHaveCount(0, SLOW)
-  await expect.poll(() => hasRoute(page), SLOW).toBe(true)
+  await expect.poll(() => isComplete(page), SLOW).toBe(true)
 })
 
 for (const givesBack of [true, false]) {
   const name = givesBack
-    ? 'the map draws again when the phone gives the memory back'
+    ? 'the map comes back when the phone gives the memory back'
     : 'a new map comes when the phone keeps the memory'
   test(name, async ({ page }) => {
     const before = await restingCamera(page)
     await takeMemory(page, givesBack)
-    await expect.poll(() => hasRoute(page), SLOW).toBe(true)
-
+    // MapLibre can draw the first map again, but its stops then stay grey.
     const first = page.locator('[data-map-canvas] canvas[data-first]')
-    await expect(first).toHaveCount(givesBack ? 1 : 0, SLOW)
-    await expect.poll(() => hasRoute(page), SLOW).toBe(true)
+    await expect(first).toHaveCount(0, SLOW)
+    await expect.poll(() => isComplete(page), SLOW).toBe(true)
     const after = await restingCamera(page)
     expect(after.lng).toBeCloseTo(before.lng, 1)
     expect(after.lat).toBeCloseTo(before.lat, 1)

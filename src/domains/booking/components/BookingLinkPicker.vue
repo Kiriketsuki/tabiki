@@ -37,25 +37,20 @@ function toggle(itemId: string): void {
 </script>
 
 <template>
-  <div class="space-y-3">
-    <div
-      v-for="item in orderedItems"
-      :key="item.id"
-      class="flex items-center justify-between rounded-xl border border-border px-3 py-2"
-    >
+  <div class="booking-stack">
+    <div v-for="item in orderedItems" :key="item.id" class="link-row">
       <div>
-        <p class="text-sm font-medium text-ink">{{ item.name }}</p>
-        <p class="text-xs text-ink-dim">
+        <p>{{ item.name }}</p>
+        <small>
           Day {{ dayById.get(item.day_id)?.day_number ?? '–' }} ·
           <FieldIcon :name="item.type" /> {{ item.type }}
           <template v-if="item.time_start"> · {{ item.time_start }} </template>
-        </p>
+        </small>
       </div>
 
-      <label class="inline-flex items-center gap-2 text-sm text-ink">
+      <label class="link-row__choice">
         <input
           type="checkbox"
-          class="h-4 w-4 rounded border-edge"
           :checked="modelValue.includes(item.id)"
           @change="toggle(item.id)"
         />
@@ -64,3 +59,29 @@ function toggle(itemId: string): void {
     </div>
   </div>
 </template>
+
+<style scoped>
+.link-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--paper-gap);
+  padding-block-end: var(--paper-gap);
+  border-block-end: var(--paper-line);
+}
+
+.link-row__choice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--paper-gap);
+  min-block-size: var(--paper-hit);
+  min-inline-size: var(--paper-hit);
+}
+
+.link-row__choice input {
+  inline-size: var(--paper-section);
+  block-size: var(--paper-section);
+  accent-color: var(--paper-ink);
+}
+</style>

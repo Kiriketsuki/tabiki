@@ -5,9 +5,11 @@ import type {
   ValidationResult,
   ValidationIssue,
 } from '@/lib/trkip-format'
+import { tripDatesWords } from '@/shared/date-words'
 import ValidationBanner from './ValidationBanner.vue'
 import DayTimelineCard from './DayTimelineCard.vue'
 import DayTimelineExpanded from './DayTimelineExpanded.vue'
+import { PaperTag } from '@/shared/ui/paper'
 
 interface Props {
   folder: TripFolder | null
@@ -52,7 +54,7 @@ const warningItemIds = computed<Set<string>>(() => {
 const dateRange = computed(() => {
   const trip = props.folder?.trip
   if (!trip) return null
-  return `${trip.start_date} – ${trip.end_date}`
+  return tripDatesWords(trip.start_date, trip.end_date)
 })
 
 const destinations = computed(
@@ -61,69 +63,66 @@ const destinations = computed(
 </script>
 
 <template>
-  <div class="flex flex-col gap-[var(--space-4)]">
-    <!-- Validation Banner -->
+  <div class="import-check">
     <ValidationBanner :errors="bannerErrors" :warnings="bannerWarnings" />
 
-    <!-- Empty state -->
-    <div
-      v-if="!folder"
-      class="rounded-[var(--radius-paper)] border border-dashed border-[var(--color-border)] p-[var(--space-8)] text-center text-[length:var(--text-sm)] text-[var(--color-ink-dim)]"
-      :style="{ fontFamily: 'var(--font-body)' }"
-    >
-      Nothing to show yet
-    </div>
+    <p v-if="!folder">Nothing to show yet</p>
 
-    <!-- Trip content -->
     <template v-else>
-      <!-- Trip header -->
-      <div class="flex flex-col gap-[var(--space-2)]">
-        <h2
-          class="text-[length:var(--text-2xl)] text-[var(--color-ink)]"
-          :style="{ fontFamily: 'var(--font-display)' }"
-        >
-          {{ folder.trip.name }}
+      <header>
+        <h2 class="tabiki-hand">
+          <bdi dir="auto">{{ folder.trip.name }}</bdi>
         </h2>
-        <div
-          class="text-[length:var(--text-sm)] text-[var(--color-ink-dim)]"
-          :style="{ fontFamily: 'var(--font-body)' }"
-        >
-          {{ dateRange }}
-        </div>
-        <div
-          v-if="destinations.length > 0"
-          class="flex flex-wrap gap-[var(--space-2)]"
-        >
-          <span
-            v-for="dest in destinations"
-            :key="dest"
-            class="rounded-[var(--radius-full)] bg-[color-mix(in_oklch,var(--color-accent-decorative)_12%,transparent)] px-[var(--space-2)] py-px text-[length:var(--text-xs)] text-[var(--color-accent-decorative)]"
-            :style="{ fontFamily: 'var(--font-body)' }"
-          >
-            {{ dest }}
-          </span>
-        </div>
-      </div>
+        <p>{{ dateRange }}</p>
+        <p v-if="destinations.length > 0" class="import-check__places">
+          <PaperTag v-for="dest in destinations" :key="dest">{{
+            dest
+          }}</PaperTag>
+        </p>
+      </header>
 
-      <!-- Day list (accordion) -->
-      <div class="flex flex-col gap-[var(--space-2)]">
+      <div class="paper-index">
         <template v-for="(day, index) in folder.days" :key="day.date ?? index">
+          <DayTimelineCard
+            :day="day"
+            :is-open="expandedIndex === index"
+            :has-warnings="
+              day.items.some((item) => warningItemIds.has(item.id))
+            "
+            @toggle="toggleDay(index)"
+          />
           <DayTimelineExpanded
             v-if="expandedIndex === index"
             :day="day"
             :warning-item-ids="[...warningItemIds]"
-            @collapse="toggleDay(index)"
-          />
-          <DayTimelineCard
-            v-else
-            :day="day"
-            :has-warnings="
-              day.items.some((item) => warningItemIds.has(item.id))
-            "
-            @expand="toggleDay(index)"
           />
         </template>
       </div>
     </template>
   </div>
 </template>
+
+<style scoped>
+.import-check {
+  display: grid;
+  gap: var(--paper-margin);
+  min-inline-size: 0;
+}
+
+.import-check header {
+  padding-block-start: var(--paper-margin);
+  border-block-start: var(--paper-fold);
+}
+
+.import-check h2 {
+  color: inherit;
+  font-size: var(--text-3xl);
+  overflow-wrap: anywhere;
+}
+
+.import-check__places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--paper-margin);
+}
+</style>

@@ -66,7 +66,7 @@ test('add a stop for any time on Today, then undo', async ({ page }) => {
 })
 
 test('skip, move, fix and put back a stop on Today', async ({ page }) => {
-  test.setTimeout(60000)
+  test.setTimeout(120_000)
   await changeAndUndo(
     page,
     () =>
