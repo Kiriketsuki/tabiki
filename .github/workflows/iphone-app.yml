@@ -98,6 +98,7 @@ jobs:
         run: |
           app=build/ios/Build/Products/Debug-iphonesimulator/App.app
           python3 tests/app/native-licences.py "$app" "$RUNNER_TEMP/xcode.txt"
+          cmp "$app/public/web-licences.json" build/licences/web.json
           test "$(plutil -extract UIDeviceFamily json -o - "$app/Info.plist")" = '[1]'
           if [ -n "$PROJECT" ]; then grep -rqF "$PROJECT" "$app/public/assets"; fi
 

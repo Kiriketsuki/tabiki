@@ -93,7 +93,11 @@ jobs:
           ./gradlew assembleDebug :app:dependencies --configuration debugRuntimeClasspath --console=plain --no-daemon | tee "$RUNNER_TEMP/runtime.txt"
 
       - name: Check the licences in the app
-        run: python3 tests/app/native-licences.py android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/runtime.txt"
+        run: |
+          set -o pipefail
+          app=android/app/build/outputs/apk/debug/app-debug.apk
+          python3 tests/app/native-licences.py "$app" "$RUNNER_TEMP/runtime.txt"
+          unzip -p "$app" assets/public/web-licences.json | cmp - build/licences/web.json
 
       - name: Keep the app
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
