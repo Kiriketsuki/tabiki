@@ -132,6 +132,7 @@ onBeforeUnmount(() =>
   window.removeEventListener('tabiki:map-removed', onRemoved),
 )
 
+let visit = 0
 let check = 0
 let canRetry = false
 async function checkFiles() {
@@ -196,6 +197,7 @@ watch(
 )
 
 async function open() {
+  const opened = ++visit
   confirming.value = false
   isOpen.value = true
   canRetry = true
@@ -208,7 +210,9 @@ async function open() {
   checked.value = 0
   files.value = null
   const verified = await restoreMap(tripId, 'bodies')
-  if (!isOpen.value || state.value !== current) return
+  // A previous visit must not change this map. A file edit can start its
+  // own check while the current visit still waits for the map.
+  if (!isOpen.value || opened !== visit || state.value !== current) return
   showMap(verified)
   if (verified && run === check) await checkFiles()
 }
