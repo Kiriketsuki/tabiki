@@ -149,6 +149,8 @@ See [Android App Links](https://developer.android.com/training/app-links/verify-
 
 After a first visit on the web, tap the same chat link again. Or tap **Copy link** on the trip, then **Open a shared trip** in the app and paste it. Both ways find the same trip. The web copy stays in the browser.
 
+After you open a shared trip, the phone can include its link secret in a normal backup at Apple or Google.
+
 ## Move to a new address
 
 A browser ties all trips to the web address, so each person moves their own trips with a backup. The repository variable `VITE_NEW_ADDRESS` starts the move. While it is empty, nothing changes. `publish.yml` gives it to the build.

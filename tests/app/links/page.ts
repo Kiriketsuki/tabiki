@@ -1,18 +1,17 @@
 // This page runs in the real WebView of both phones. Only the test adds it.
 import { registerPlugin } from '@capacitor/core'
 
-const phone = window as Window & {
-  linkReplies: Record<string, unknown>
-  linkSteps?: string[]
-}
+// The driver puts only encrypted answers in this global before it loads the page.
+declare const linkReplies: Record<string, unknown>
 const steps: string[] = []
-phone.linkSteps = steps
+Object.assign(window, { linkSteps: steps })
 const files = registerPlugin<{
   append(options: { id: string; piece: string }): Promise<void>
 }>('TripFiles')
 const iphone = location.protocol === 'capacitor:'
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const text = (words: string) => document.body?.innerText.includes(words)
+const privateText = /[A-Za-z0-9_-]{43}/
 const control = (name: string) =>
   [...document.querySelectorAll<HTMLElement>('button, a')].find(
     (element) =>
@@ -23,6 +22,21 @@ const control = (name: string) =>
 
 // Report only fixed names to the driver. Do not turn on console logging for this walk.
 async function mark(name: string): Promise<void> {
+  // Include the text the phone can photograph and the state it can restore.
+  if (
+    !name.startsWith('failed-') &&
+    name !== 'bad-request' &&
+    privateText.test(
+      JSON.stringify([
+        document.title,
+        document.body?.innerText,
+        location.href,
+        document.referrer,
+        history.state,
+      ]),
+    )
+  )
+    throw new Error()
   steps.push(name)
   if (iphone) await files.append({ id: 'link-' + name, piece: btoa('ok') })
 }
@@ -40,7 +54,7 @@ window.fetch = (input, init) => {
   const match = documentUrl.exec(raw)
   if (
     match &&
-    phone.linkReplies[match[1]] &&
+    linkReplies[match[1]] &&
     typeof input === 'string' &&
     !init?.body &&
     !init?.headers &&
@@ -48,11 +62,11 @@ window.fetch = (input, init) => {
     (!init?.method || init.method === 'GET')
   ) {
     reads++
-    return Promise.resolve(Response.json(phone.linkReplies[match[1]]))
+    return Promise.resolve(Response.json(linkReplies[match[1]]))
   }
   // No outside request, even when the walk takes a wrong turn.
   badRequest ||=
-    url.hostname === 'firestore.googleapis.com' || /[A-Za-z0-9_-]{43}/.test(raw)
+    url.hostname === 'firestore.googleapis.com' || privateText.test(raw)
   return Promise.reject(new Error('No network in the link test.'))
 }
 

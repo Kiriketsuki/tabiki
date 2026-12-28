@@ -95,6 +95,7 @@ function checkDatabase() {
   console.log('One trip with seven days. The complete fragment arrived.')
 }
 
+let switcherFiles = 0
 async function recents() {
   phase = 'app switcher'
   run('launch', PHONE, 'com.apple.Preferences')
@@ -115,6 +116,7 @@ async function recents() {
       count++
     }
   }
+  switcherFiles += count
   console.log('Checked ' + count + ' app switcher files.')
 }
 
@@ -169,6 +171,8 @@ try {
   phase = 'one saved copy'
   checkDatabase()
   await crashReport()
+  phase = 'app switcher'
+  if (!switcherFiles) throw new Error()
 } catch {
   throw new Error('The iPhone link test failed at ' + phase)
 } finally {

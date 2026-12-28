@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import {
   OPEN_MESSAGES,
@@ -50,20 +50,39 @@ onMounted(() => {
   if (sharing && secret.value && !onPhone) openContact(FIRESTORE_URL)
 })
 
-let left = false
+// A slow answer must never take over a second cover, even if the first
+// link comes again. Only the latest choice may change this page.
+let choice = 0
 onUnmounted(() => {
-  left = true
+  choice++
   forgetLink()
 })
 
+function restorePaste(): boolean {
+  if (!incomingLink.value || !pasted.value || asksForLink.value) return false
+  forgetLink()
+  return true
+}
+
+// The Android back button also returns to the unfinished paste.
+if (onPhone) {
+  onBeforeRouteLeave(() => {
+    if (!isOpening.value && restorePaste()) return false
+  })
+}
+
 function leave(): void {
+  if (restorePaste()) return
   if (router.options.history.state['back']) router.back()
   else void router.replace({ name: 'trips' })
 }
 
 // A second link in the same tab changes only the part after the #.
 watch(secret, () => {
-  pasted.value = ''
+  choice++
+  isOpening.value = false
+  // On the phone a new link can arrive while someone types a different one.
+  if (!onPhone) pasted.value = ''
   if (sharing) problem.value = null
 })
 
@@ -71,11 +90,11 @@ async function open(linkSecret: string): Promise<void> {
   if (!sharing || isOpening.value) return
   isOpening.value = true
   problem.value = null
-  const original = secret.value
+  const selected = ++choice
   try {
     const result = await sharing.opener.open(linkSecret)
     // A second link or the back button can arrive before the server answers.
-    if (left || secret.value !== original) return
+    if (choice !== selected) return
     if (result.kind === 'problem') {
       problem.value = result.problem
       return
@@ -86,11 +105,11 @@ async function open(linkSecret: string): Promise<void> {
       params: { slug: result.tripId },
     })
   } catch {
-    if (left || secret.value !== original) return
+    if (choice !== selected) return
     console.error('The link did not open')
     problem.value = 'failed'
   } finally {
-    isOpening.value = false
+    if (choice === selected) isOpening.value = false
   }
 }
 

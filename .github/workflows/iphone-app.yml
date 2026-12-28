@@ -17,6 +17,7 @@ on:
       - tests/app/on-iphone.sh
       - tests/app/database/**
       - tests/app/links/**
+      - scripts/app-links.mjs
       - src/app/phone-links.ts
       - src/domains/sharing/views/OpenLinkView.vue
       - tests/app/stores/**
@@ -106,11 +107,31 @@ jobs:
           test "$(level App.app)" = debug
           test "$(level Quiet.app)" = none
 
+      - name: Test the stores and open Tabiki
+        run: bash tests/app/on-iphone.sh tests/app/iphone.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
+
       - name: Open links with the log of a normal app
         run: bash tests/app/on-iphone.sh tests/app/iphone-links.ts build/ios/Build/Products/Debug-iphonesimulator/Quiet.app
 
-      - name: Test the stores and open Tabiki
-        run: bash tests/app/on-iphone.sh tests/app/iphone.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
+      # Apple can check the paths of a local file without a team or a live site.
+      - name: Check the share paths with the Apple tool
+        if: ${{ !cancelled() }}
+        env:
+          PUBLISH_APP_LINKS: 'true'
+          APPLE_APP_ID_PREFIX: AB12CD34EF
+        run: |
+          root=$PWD
+          cd "$(mktemp -d)"
+          cp "$root/firebase.json" .
+          mkdir dist
+          node "$root/scripts/app-links.mjs"
+          file="$PWD/dist/.well-known/apple-app-site-association"
+          for host in tabiki.app tabiki.tetsuhiro.dev; do
+            for path in /s /s/; do
+              url="https://$host$path"
+              sudo -n swcutil verify -d "$host" -j "$file" -u "$url" 2>&1 | grep -F "Pattern \"$url\" matched."
+            done
+          done
 
       - name: Test the database
         timeout-minutes: 80

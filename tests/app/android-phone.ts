@@ -61,7 +61,10 @@ export async function openApp(phone: AndroidDevice, id = APP): Promise<Page> {
 }
 
 /** Also works when a tap on a link started the app on the cover. */
-export async function currentPage(phone: AndroidDevice, id = APP): Promise<Page> {
+export async function currentPage(
+  phone: AndroidDevice,
+  id = APP,
+): Promise<Page> {
   const app = Number(adb('pidof', id))
   const find = () => phone.webViews().find((view) => view.pid() === app)
   await expect.poll(() => find()?.pid(), { timeout: START_LIMIT }).toBe(app)

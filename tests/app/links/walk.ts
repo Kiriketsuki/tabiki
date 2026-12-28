@@ -22,6 +22,9 @@ export async function walk(
         steps.some((s) => s.startsWith('failed-') || s === 'bad-request') ||
         Date.now() > end
       ) {
+        if (steps.includes('bad-request'))
+          console.error('A request did not match a read of the test share.')
+        else console.error('The page did not reach ' + name + '.')
         throw new Error()
       }
       await wait(200)

@@ -181,6 +181,28 @@ describe('A trip that the phone receives from a chat', () => {
     app.unmount()
   })
 
+  it('returns to the unfinished paste when the person declines a chat link', async () => {
+    const { app, router, store, tap, until, secret } = await start()
+    await router.push('/s')
+    await until('Paste the link')
+    const input = app.get('input')
+    expect(input.attributes('type')).toBe('password')
+    await input.setValue('Half a link')
+    send(current + secret)
+    await until(cover)
+    expect(app.find('input').exists()).toBe(false)
+    await tap('Not now')
+    await until('Paste the link')
+    expect(app.get('input').element.value).toBe('Half a link')
+    send(old + secret)
+    await until(cover)
+    router.back()
+    await until('Paste the link')
+    expect(app.get('input').element.value).toBe('Half a link')
+    expect(store.requests).toBe(0)
+    app.unmount()
+  })
+
   it('keeps a window and its words until the person finishes writing', async () => {
     const { app, router, store, tap, until, secret } = await start()
     const form = document.createElement('div')
@@ -227,7 +249,7 @@ describe('A trip that the phone receives from a chat', () => {
   })
 
   it('does not open the first trip over a second link that just came in', async () => {
-    const { app, router, store, tap, until, secret } = await start()
+    const { app, router, store, sharing, tap, until, secret } = await start()
     let release = () => {}
     store.delay = new Promise<void>((resolve) => (release = resolve))
     send(current + secret)
@@ -235,10 +257,14 @@ describe('A trip that the phone receives from a chat', () => {
     await tap('Open trip')
     await vi.waitFor(() => expect(store.requests).toBe(1))
     send(current + 'short')
-    release()
     await vi.waitFor(() => expect(app.text()).not.toContain('Opening…'))
     await tap('Open trip')
     await until('This link is not complete')
+    release()
+    await vi.waitFor(async () =>
+      expect(await sharing.opener.findAll()).toHaveLength(1),
+    )
+    expect(app.text()).toContain('This link is not complete')
     expect(router.currentRoute.value.path).toBe('/s')
     app.unmount()
   })
