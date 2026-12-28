@@ -66,16 +66,10 @@ function makeRoom(): void {
   root.value
     ?.querySelector('input')
     ?.closest('.paper-field')
-    ?.scrollIntoView({ block: 'start' })
+    ?.scrollIntoView?.({ block: 'start' })
 }
 // The form gets long enough to move only when it has the results.
 watch(hits, ({ length }) => length && makeRoom(), { flush: 'post' })
-
-function takeFirst(event: KeyboardEvent): void {
-  if (hits.value.length === 0) return
-  event.preventDefault()
-  choose(hits.value[0])
-}
 
 /**
  * Takes the words that nobody chose from the list. The list decides when it has the
@@ -91,6 +85,15 @@ function finish(): void {
     { key: crypto.randomUUID(), name, country: '', place: '' },
   ]
   text.value = ''
+  isAdding.value = false
+}
+
+/** "Done" on the keyboard must never turn the words of a person into another place. */
+function onEnter(event: KeyboardEvent): void {
+  // This key can end a Japanese, Chinese or Korean word. Safari says it only with 229.
+  if (event.isComposing || event.keyCode === 229 || !text.value.trim()) return
+  event.preventDefault()
+  finish()
 }
 defineExpose({ finish, hasText: () => text.value.trim() !== '' })
 </script>
@@ -128,7 +131,7 @@ defineExpose({ finish, hasText: () => text.value.trim() !== '' })
       spellcheck="false"
       placeholder="City, island or region"
       @focus="makeRoom"
-      @keydown.enter="takeFirst"
+      @keydown.enter="onEnter"
     />
     <button v-else type="button" class="goal-field__more" @click="addAnother">
       Add another place
