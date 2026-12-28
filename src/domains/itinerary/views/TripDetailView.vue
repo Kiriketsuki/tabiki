@@ -1672,6 +1672,8 @@ const handleEditSubmit = async ({
 
 .trip-detail--low .trip-detail__stage {
   min-height: var(--paper-list-room);
+  /* A hidden map margin can reach below the list. Stop the page at its edge. */
+  overflow: clip;
 }
 
 .trip-detail__banner-eyebrow,

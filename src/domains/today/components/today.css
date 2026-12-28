@@ -474,6 +474,7 @@
 .today-map .today-map__link {
   position: absolute;
   inset: 0;
+  touch-action: pan-y pinch-zoom;
   color: inherit;
   text-decoration: none;
   -webkit-touch-callout: none;

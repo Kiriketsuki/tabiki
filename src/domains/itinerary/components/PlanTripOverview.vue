@@ -31,6 +31,7 @@ const uid = useId()
     <div
       v-for="(day, index) in days"
       :key="day.id"
+      data-overview-row
       class="plan-trip-overview__row"
     >
       <button
