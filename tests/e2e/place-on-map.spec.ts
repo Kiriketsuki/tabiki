@@ -178,13 +178,14 @@ for (const [name, width, height, text] of [
     expect(Math.min(map.width, map.height)).toBeGreaterThanOrEqual(140)
     for (const control of ['Zoom in', 'Zoom out', 'Back']) {
       const one = button(page, control)
-      await one.scrollIntoViewIfNeeded()
       const box = (await one.boundingBox())!
       expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(48)
       expect(box.x + box.width).toBeLessThanOrEqual(width)
       expect(box.y + box.height).toBeLessThanOrEqual(height)
     }
-    await take.scrollIntoViewIfNeeded()
+    // The cross and the button stand on the screen together, without a scroll.
+    await expect(take).toBeInViewport({ ratio: 1 })
+    await expect(cross(page)).toBeInViewport({ ratio: 1 })
     await take.tap()
     await expect(list(page).getByLabel(PLACE)).toHaveValue(/^38\.72/)
   })

@@ -273,14 +273,25 @@ onUnmounted(() => {
 /* On a phone held sideways, the words and the buttons stand beside the map. */
 @container (min-aspect-ratio: 5 / 4) {
   .place-map__body {
-    grid-template: auto auto 1fr / minmax(0, 2fr) minmax(0, 3fr);
+    grid-template: auto 1fr auto / minmax(0, 2fr) minmax(0, 3fr);
+    height: 100%;
+  }
+
+  .place-map__title {
+    font: var(--paper-text);
+    font-weight: 700;
   }
 
   .place-map__frame {
-    grid-area: 1 / 2 / -1 / 3;
+    grid-area: 1 / 2 / 3 / 3;
+  }
+
+  .place-map__note {
+    grid-area: 3 / 2;
   }
 
   .place-map__actions {
+    grid-area: 2 / 1 / 4 / 2;
     align-content: end;
   }
 }
