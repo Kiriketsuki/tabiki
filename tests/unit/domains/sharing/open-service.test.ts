@@ -98,7 +98,7 @@ describe('OpenService', () => {
     }
   }, 30_000)
 
-  it('opens an older link with seven saved days across 1,001 dates', async () => {
+  it('opens an older link with seven days across 1,001 dates', async () => {
     const end_date = '2030-02-03'
     await publish(1, { trip: { ...trip.trip, end_date } })
     const copy = await viewer.read(await openedId())

@@ -52,7 +52,7 @@ it('imports an export of 90 days with 15 stops each', async () => {
   }
 }, 30_000)
 
-it('can rename, restore and shorten an old trip of more than 900 days', async () => {
+it('can rename, restore and shorten an old 1,001-day trip', async () => {
   const source = await sampleDevice()
   const target = await device()
   try {
@@ -60,7 +60,8 @@ it('can rename, restore and shorten an old trip of more than 900 days', async ()
     source.sql
       .prepare('UPDATE trips SET end_date = ? WHERE id = ?')
       .run('2030-02-03', TRIP)
-    const original = (await new TripRepository(source.db).findWithEverything(TRIP))!
+    const savedTrips = new TripRepository(source.db)
+    const original = (await savedTrips.findWithEverything(TRIP))!
     const old = original.trip
     const name = 'Portugal again'
     await changeTrip(source.db, { ...old, name }, old)

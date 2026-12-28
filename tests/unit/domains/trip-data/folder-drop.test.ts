@@ -44,7 +44,7 @@ async function drop(wrapper: ReturnType<typeof mount>, entry: FileSystemEntry) {
 const TWO_COPIES = folder('trip', file('day-1.trkip'), file('day-1.trkip.md'))
 
 describe('folder drop', () => {
-  it('keeps both root names until it can warn about duplicate paths', async () => {
+  it('warns about the same path in two dropped folders', async () => {
     const wrapper = mount(DropTab)
     const items = ['first', 'second'].map((name) => ({
       webkitGetAsEntry: () => folder(name, file('trip.trkip', name)),

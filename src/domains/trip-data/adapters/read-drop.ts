@@ -12,7 +12,7 @@ export async function readDrop(
     return entry?.isDirectory ? entry : (item.getAsFile?.() ?? entry)
   })
   const total = new TripSize()
-  const files = new Map<string, File>()
+  const files: [string, File][] = []
 
   async function collect(entry: File | FileSystemEntry, path: string) {
     if (!(entry instanceof File) && entry.isDirectory) {
@@ -36,7 +36,7 @@ export async function readDrop(
             (entry as FileSystemFileEntry).file(resolve, reject),
           )
     total.add(file.size)
-    files.set(path, file)
+    files.push([path, file])
   }
 
   for (const root of roots) {
@@ -45,8 +45,10 @@ export async function readDrop(
     await collect(root, folder ? '' : root.name)
   }
 
-  // Check the whole selection before reading the first file.
+  // Check for duplicate paths before reading the first file.
   const contents = new Map<string, string>()
-  for (const [name, file] of files) contents.set(name, await readAsText(file))
-  return adaptFolder(contents)
+  for (const [name, file] of adaptFolder(files)) {
+    contents.set(name, await readAsText(file))
+  }
+  return contents
 }

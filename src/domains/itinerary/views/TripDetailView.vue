@@ -931,13 +931,8 @@ const buildNextDay = (
   body: '',
 })
 
-const reportAddDayError = (
-  message: string,
-  logLabel: string,
-  err?: unknown,
-): AddDayResult => {
-  addDayError.value = storageAdvice(err) ?? message
-  logger.error(logLabel, err ?? new Error(message))
+const reportAddDayError = (message: string, error: unknown): AddDayResult => {
+  addDayError.value = plainReason(error, message)
   return 'error'
 }
 
@@ -951,13 +946,13 @@ const addOneDay = async (tripId?: string): Promise<AddDayResult> => {
   if (!db) {
     return reportAddDayError(
       'Tabiki could not add the day. Reload the page.',
-      '[add-day] database unavailable',
+      new Error('[add-day] database unavailable'),
     )
   }
   if (!tripId) {
     return reportAddDayError(
       'Tabiki could not add the day. Reload the page.',
-      '[add-day] trip unavailable',
+      new Error('[add-day] trip unavailable'),
     )
   }
 
@@ -996,11 +991,7 @@ const addOneDay = async (tripId?: string): Promise<AddDayResult> => {
     await refreshTripContext()
     return 'added'
   } catch (err) {
-    return reportAddDayError(
-      'Tabiki could not add the day. Try again.',
-      '[add-day] create or refresh failed',
-      err,
-    )
+    return reportAddDayError('Tabiki could not add the day. Try again.', err)
   }
 }
 

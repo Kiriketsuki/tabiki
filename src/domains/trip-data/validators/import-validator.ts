@@ -19,21 +19,20 @@ interface ImportTarget {
    * trips. A merge matches days by date, so it cannot take them.
    */
   readonly isNewTrip?: boolean
+  /** A viewer only reads saved days. No calendar gaps need new rows. */
+  readonly readOnly?: boolean
 }
 
 const sameDate = (date: string): string => `Two days have the date ${date}.`
 
 export function validateForImport(
   folder: TripFolder,
-  { isNewTrip = false }: ImportTarget = {},
+  { isNewTrip = false, readOnly = false }: ImportTarget = {},
 ): ImportValidation {
   const errors: ValidationIssue[] = []
   const warnings: ValidationIssue[] = []
   const { start_date, end_date } = folder.trip
-  if (
-    folder.days.length > MAX_TRIP_DAYS ||
-    tripDays(start_date, end_date) > MAX_TRIP_DAYS
-  ) {
+  if (!readOnly && tripDays(start_date, end_date) > MAX_TRIP_DAYS) {
     errors.push({
       code: 'TRIP_TOO_LONG',
       severity: 'error',

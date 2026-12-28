@@ -294,10 +294,11 @@ This list holds the words that change in the app. A person who only wants to tra
 ## Limits for a trip
 
 The import counts only the trip files. It leaves pictures and other files out of both counts. The first and last dates both count as days.
+The limit on dates applies when Tabiki fills the days of a trip. A viewer of a group link only reads the days in the copy.
 
 - This trip is too large for Tabiki. It has more than 1,000 trip files.
 - This trip is too large for Tabiki. Its trip files have more than 20 MB.
-- This trip is too long for Tabiki. It has more than 1,000 days. Look at the year of its dates.
+- This trip is too long for Tabiki. It has more than 900 days. Look at the year of its dates.
 
 ## Messages about a trip file
 
