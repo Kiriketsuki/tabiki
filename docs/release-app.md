@@ -25,7 +25,7 @@ Check the last number in each store before you sign. Never send the same number 
 
 1. Sign in to the [Play Console](https://play.google.com/console/). Set up two-step sign-in, finish the checks on the developer account and keep a way back in.
 2. Create the app **Tabiki**. Choose **Internal testing**. Keep the default [Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en). Google makes and keeps the app signing keys.
-   Android 17 and later use different keys from earlier phones.
+   The default gives Google three keys. Android 17 and later use two together. Earlier phones use the third.
 3. Make a separate upload key on your computer once. In [Android Studio](https://developer.android.com/studio/publish/app-signing), open **Build**, then **Generate Signed Bundle or APK**.
    Choose **Android App Bundle**, **Next** and **Create new**. Save the keystore outside the project. Name the key `upload` and choose at least 25 years.
    Use RSA with at least 2048 bits. Finish the key, then cancel the build. The run already made the bundle.
@@ -40,7 +40,7 @@ Check the last number in each store before you sign. Never send the same number 
 
 6. In **Internal testing**, make a release. Upload only `tabiki-upload.aab`. Check the name, version, build number, rights and warnings. Fill in the store forms.
 7. Check the certificates on the **Play app signing** page. Google checks your upload signature, then signs the packages it sends to phones.
-   Use the SHA-256 fingerprints of all Google app signing certificates for the links that open Tabiki. The upload certificate serves a different purpose.
+   Use the SHA-256 fingerprints of all three app signing certificates for the links that open Tabiki. Keep the upload certificate separate.
 8. [Choose the testers](https://support.google.com/googleplay/android-developer/answer/9845334?hl=en), review the release and start only the internal test. Give the group its invitation link.
 9. On an Android phone, open that link with the invited Google account. Join the test and install **Tabiki** from Google Play. Do the checks below.
 
@@ -61,6 +61,7 @@ Check the last number in each store before you sign. Never send the same number 
    Check the actual place server before you fill in the privacy form.
    For [the export answer at Apple](https://developer.apple.com/help/app-store-connect/manage-app-information/determine-and-upload-app-encryption-documentation/), **the user decides**.
    Tabiki locks a shared trip with AES-GCM from the system through Web Crypto. It uses HTTPS and has no encryption algorithm of its own.
+   The checksums on backup files do not lock a backup ZIP. Keep the ZIP private.
    Answer the questions for this build. Give Apple any documents it asks for.
 3. On a trusted Mac, use an Apple Account with two-factor sign-in. Join the Apple Developer Program. Check the recovery details and agreements.
 4. [Register an explicit App ID](https://developer.apple.com/help/account/identifiers/register-an-app-id/) for `app.tabiki`. Include **Associated Domains** for the links that open the app.

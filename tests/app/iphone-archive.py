@@ -53,6 +53,8 @@ def archive(path):
     config = json.loads((app / "capacitor.config.json").read_text())
     check(config["appId"], info["CFBundleIdentifier"], "Capacitor identifier")
     check(config["appName"], info["CFBundleDisplayName"], "Capacitor name")
+    logging = config.get("ios", {}).get("loggingBehavior", config.get("loggingBehavior"))
+    check(logging, "none", "the bridge log")
     print("Tabiki for iPhone", info["CFBundleShortVersionString"], info["CFBundleVersion"])
 
 

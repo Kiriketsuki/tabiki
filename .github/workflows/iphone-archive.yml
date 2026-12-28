@@ -56,6 +56,7 @@ jobs:
 
       - name: Make an archive for a real iPhone without a signature
         run: |
+          set -o pipefail
           name() { jq -er "$1" ios/App/App/capacitor.config.json; }
           xcodebuild archive \
             -project ios/App/App.xcodeproj -scheme App \
@@ -63,13 +64,15 @@ jobs:
             -archivePath "$RUNNER_TEMP/Tabiki.xcarchive" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             APP_ID="$(name .appId)" APP_NAME="$(name .appName)" \
-            MARKETING_VERSION="$APP_VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
+            MARKETING_VERSION="$APP_VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" | tee "$RUNNER_TEMP/xcode.txt"
 
       - name: Check the archive and keep its folder structure
         run: |
           archive="$RUNNER_TEMP/Tabiki.xcarchive"
           app="$archive/Products/Applications/App.app"
           python3 tests/app/iphone-archive.py "$archive"
+          python3 tests/app/native-licences.py "$app" "$RUNNER_TEMP/xcode.txt"
+          cmp "$app/public/web-licences.json" build/licences/web.json
           plutil -lint "$app/PrivacyInfo.xcprivacy"
           xcrun lipo "$app/App" -verify_arch arm64
           if codesign -d "$app" 2>/dev/null; then

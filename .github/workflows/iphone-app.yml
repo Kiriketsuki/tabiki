@@ -1,6 +1,6 @@
 name: iPhone App
 
-# Builds the test app for a virtual iPhone and tests what works inside it.
+# Builds Tabiki Test for a virtual iPhone. Release app calls it for Tabiki.
 # docs/iphone-app.md explains the results.
 #
 # It runs by hand, and for a pull request that changes the iPhone shell. It uses
@@ -9,6 +9,9 @@ name: iPhone App
 on:
   workflow_call:
     inputs:
+      part:
+        type: string
+        default: all
       store:
         type: boolean
         default: false
@@ -44,7 +47,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: iphone-app-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

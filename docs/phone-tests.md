@@ -27,6 +27,20 @@ The Play bundle uses the Android parts without `links`, and adds `pages` for a p
 
 The complete iPhone run needs between 30 minutes and an hour, because some of its Macs are slow. The two sides share the rules in `tests/app/database`.
 
+## Checks for the stores
+
+| Workflow             | What it checks                                                                         |
+| -------------------- | -------------------------------------------------------------------------------------- |
+| `play-bundle.yml`    | The unsigned bundle, then `walk`, `database`, `backup`, `both` and `flight` on Android |
+| `play-bundle.yml`    | `pages` checks the start and an update on Android 16 with 16 KB memory pages           |
+| `iphone-archive.yml` | The archive for a real iPhone, its privacy file, its name and its version              |
+| `release-app.yml`    | Both store builds and all parts of the iPhone tests with the name of the store app     |
+
+Both store builds compare the licences in the app with the pages and the native packages.
+The iPhone tests need a separate build for the simulator. They use the same commit and version as the archive.
+The job for `both` installs a local test app beside the packages from the bundle. Each one must show only its own trip.
+Only the Android packages for the tests get a temporary signature. [The owner handles the store signatures](release-app.md).
+
 ## Run one part alone
 
 Even on a draft, you can run one part by hand. Replace `<branch>` with your branch and choose one of the first three commands.
