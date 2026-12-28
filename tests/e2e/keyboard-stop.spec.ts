@@ -60,13 +60,17 @@ test('Enter and Space open the trip, a day and a booking', async ({ page }) => {
   await expect(page).toHaveURL(/\/bookings\//)
 })
 
-test('By hour gives the name and both times of a stop', async ({ page }) => {
+test('By hour and Whole trip give both times of a stop', async ({ page }) => {
   await stubNetwork(page)
   await page.clock.setFixedTime(new Date('2027-05-11T08:00:00Z'))
   await importSample(page)
   await page.getByRole('button', { name: 'By hour' }).press('Enter')
   const visit = page.getByRole('button', { name: /Jerónimos Monastery/ })
   await expect(visit).toHaveAccessibleName(/Jerónimos Monastery 09:30 to 11:00/)
+  await page.getByRole('button', { name: 'Whole trip' }).press('Enter')
+  const day = page.locator('[data-overview-day]').nth(1)
+  await expect(day).toHaveAccessibleName(/Belém by the river Tue 11 May 6 stops/)
+  await expect(day).toHaveAccessibleDescription(/09:30 to 11:00/)
 })
 
 test('the selected tab keeps its line in forced colours', async ({

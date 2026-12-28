@@ -116,7 +116,6 @@ describe('PlanTripOverview', () => {
 
     const strips = wrapper.findAll('.plan-trip-overview__strip')
     expect(strips).toHaveLength(2)
-    // Each strip should contain the DayInkStrip SVG
     for (const strip of strips) {
       expect(strip.find('[role="img"]').exists()).toBe(true)
     }
@@ -136,7 +135,12 @@ describe('PlanTripOverview', () => {
     ]
     const wrapper = mount(PlanTripOverview, { props: { days } })
     const [first, second] = wrapper.findAll('[role="img"]')
-    expect(first.attributes('aria-label')).toBe('Times of Day 1')
+    expect(first.attributes('aria-label')).toBe(
+      '12:00 to 15:00, 21:00 to 01:00 the next day',
+    )
+    expect(wrapper.get('[data-overview-day]').attributes('aria-describedby')).toBe(
+      first.attributes('id'),
+    )
 
     const marks = first
       .findAll('.day-hours__stop')
@@ -153,5 +157,22 @@ describe('PlanTripOverview', () => {
       strip.findAll('.day-hours__hour').map((hour) => hour.text())
     expect(hours(first)).toEqual(['06', '09', '12', '15', '18', '21'])
     expect(hours(second)).toEqual(hours(first))
+  })
+
+  it('gives a duration and never invents an end for an open stop', () => {
+    const days = [
+      {
+        ...makeDays()[0],
+        items: [
+          makeItem({ id: 'train', time_start: '08:30', duration: 50 }),
+          makeItem({ id: 'walk', time_start: '10:00' }),
+        ],
+      },
+      { ...makeDays()[1], items: [] },
+    ]
+    const wrapper = mount(PlanTripOverview, { props: { days } })
+    const [first, second] = wrapper.findAll('[role="img"]')
+    expect(first.attributes('aria-label')).toBe('08:30 for 50 min, 10:00')
+    expect(second.attributes('aria-label')).toBe('No start times')
   })
 })
