@@ -45,12 +45,18 @@ async function openRow() {
     expect(page.text()).toContain('Published')
   })
   const comeBack = () => document.dispatchEvent(new Event('visibilitychange'))
-  return { page, heard, comeBack, opener: sharing.opener, tripId }
+  const reopen = () => mount(FollowedTripRow, { props: { db, tripId } })
+  const { opener } = sharing
+  return { page, heard, comeBack, opener, tripId, linkSecret, reopen }
 }
 
 describe('the bar of a shared trip', () => {
   beforeEach(() => setActivePinia(createPinia()))
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
 
   it('tells the page when another window removed the trip', async () => {
     const { heard, comeBack, opener, tripId } = await openRow()
@@ -79,4 +85,35 @@ describe('the bar of a shared trip', () => {
       expect(page.text().includes('Keep this trip for flight mode')).toBe(is)
     },
   )
+  it('shows the way to the browser in Telegram until the person hides it', async () => {
+    vi.stubGlobal('TelegramWebviewProxy', {})
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) Version/18.6 Mobile/22G86 Safari/604.1',
+    )
+    const { page, linkSecret, reopen } = await openRow()
+    const line = 'To keep this trip for flight mode, open it in Safari first.'
+    expect(page.text()).toContain(line)
+    expect(page.text()).not.toContain('Add to Home Screen')
+    const way = page.findAll('a').find((a) => a.text() === 'Open in Safari')
+    expect(way?.attributes('href')).toMatch(
+      new RegExp(`^x-safari-https?://[^#]+/s#${linkSecret}$`),
+    )
+
+    const hide = page.findAll('button').find((b) => b.text() === 'Hide this')
+    await hide!.trigger('click')
+    expect(page.text()).not.toContain(line)
+    const again = reopen()
+    await vi.waitFor(() => expect(again.text()).toContain('Published'))
+    expect(again.text()).not.toContain(line)
+  })
+
+  it('shows only the steps in a window of another app on Android', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (Linux; Android 16; K; wv) Version/4.0 Chrome/143.0.0.0 Mobile Safari/537.36',
+    )
+    const { page } = await openRow()
+    expect(page.text()).toContain('open it in your browser first.')
+    expect(page.text()).toContain('Then open your browser and paste the link.')
+    expect(page.find('a').exists()).toBe(false)
+  })
 })

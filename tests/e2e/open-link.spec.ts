@@ -177,6 +177,7 @@ test('the group opens the link, reads the trip and cannot change it', async ({
 
   await test.step('the address loses the secret', async () => {
     await expect(viewer.getByText('Shared with you')).toBeVisible()
+    await expect(viewer.getByText('open it in')).toHaveCount(0)
     expect(viewer.url()).toMatch(/\/trips\/shared-[0-9a-f]{32}$/)
     const secret = link.split('#')[1]
     expect(firestore.asked.join()).not.toContain(secret)
@@ -267,6 +268,49 @@ test('the group opens the link, reads the trip and cannot change it', async ({
     await open.tap()
     await expect(viewer.getByText('Shared with you')).toBeVisible()
   })
+})
+
+test('a friend inside Telegram reads the trip and finds the way to the browser', async ({
+  browser,
+}) => {
+  const firestore = new Firestore()
+  const planner = await browser.newPage()
+  await firestore.connect(planner)
+  const link = await publish(planner)
+  const secret = link.split('#')[1]
+
+  const context = await browser.newContext({
+    userAgent:
+      'Mozilla/5.0 (Linux; Android 16; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36',
+  })
+  await context.addInitScript(() => {
+    Object.assign(window, { TelegramWebviewProxy: {} })
+  })
+  const friend = await context.newPage()
+  await firestore.connect(friend)
+  await friend.goto(link)
+  await friend.getByRole('button', { name: 'Open trip' }).tap()
+  await expect(friend.getByText('Shared with you')).toBeVisible()
+  await expect(friend.getByText('Arrive in Lisbon').first()).toBeAttached()
+
+  const line = friend.getByText(
+    'To keep this trip for flight mode, open it in your browser first.',
+  )
+  await expect(line).toBeVisible()
+  const way = friend.getByRole('link', { name: 'Open in browser' })
+  // The browser gives the address to Telegram in this form.
+  const address = await way.evaluate((a) => (a as HTMLAnchorElement).href)
+  expect(address).toBe(
+    `${link.replace(/^https/, 'intent')}#Intent;scheme=https;end`,
+  )
+  await expectNoFault(friend, 'shared trip inside Telegram')
+
+  await friend.getByRole('button', { name: 'Hide this' }).tap()
+  await expect(line).toHaveCount(0)
+  await friend.reload()
+  await expect(friend.getByText(/Published .* Checked/)).toBeVisible()
+  await expect(line).toHaveCount(0)
+  expect(firestore.asked.join()).not.toContain(secret)
 })
 
 test('the group taps through Today and the booking page and changes nothing', async ({
