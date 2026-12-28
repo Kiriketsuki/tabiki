@@ -200,6 +200,7 @@ const layers = vi.hoisted(() => ({
 vi.mock('@/domains/map/composables/use-marker-layer', () => ({
   useMarkerLayer: (options: { onSelect: (_: unknown) => void }) => {
     layers.selectItem = options.onSelect
+    return { markerCollection: ref({ features: [] }) }
   },
 }))
 
@@ -219,6 +220,7 @@ vi.mock('@/domains/map/composables/use-streetlevel-layer', () => ({
 vi.mock('@/domains/map/composables/use-route-layer', () => ({
   useRouteLayer: (options: { onRouteClick: (_: unknown) => void }) => {
     layers.clickRoute = options.onRouteClick
+    return { dataset: ref({ links: [], tooltipByRouteId: new Map() }) }
   },
 }))
 

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedRoute } from '@/domains/route/models/persisted'
+import { waysForStops } from '@/domains/map/utils/way-words'
 import {
   buildRouteThreadDataset,
   useRouteLayer,
@@ -135,6 +136,9 @@ describe('buildRouteThreadDataset', () => {
       ],
     ])
     expect(data.tooltipByRouteId.size).toBe(0)
+    expect(waysForStops(data, plan.items, new Set(['first', 'last'])).get('first')).toEqual([
+      'Straight line to last',
+    ])
     const route = makeRoute({ from_item_id: 'first', to_item_id: 'last' })
     expect(buildRouteThreadDataset({ ...plan, routes: [route] }).links).toEqual(
       [],
@@ -146,6 +150,23 @@ describe('buildRouteThreadDataset', () => {
       to_item_name: last.name,
     }
     expect(buildRouteThreadDataset({ ...plan, gaps: [gap] }).links).toEqual([])
+  })
+
+  it('names both ends of a way across days, including an older route and a straight line', () => {
+    const items = [
+      makeItem('item-1', 'day-1', 1, 2),
+      makeItem('item-2', 'day-2', 3, 4),
+    ]
+    const plan = { items, days: [], gaps: [], activeDayId: 'day-2' }
+    const data = buildRouteThreadDataset({ ...plan, routes: [makeRoute()] })
+    const last = waysForStops(data, items, new Set(['item-2']))
+    expect(last.get('item-2')).toEqual([
+      'From item-1 · By car · 1.2 km · 6 min · Straight line, not the real way',
+    ])
+    const older = buildRouteThreadDataset({ ...plan, routes: [makeRoute({ stale: true })] })
+    expect(waysForStops(older, items, new Set(['item-1', 'item-2'])).get('item-1')).toEqual([
+      'To item-2 · By car · 1.2 km · 6 min · Not up to date',
+    ])
   })
   it('shows only the lines of the shown day, or of all days', () => {
     const items = ['day-1', 'day-2', 'day-3'].flatMap((day, index) => [
