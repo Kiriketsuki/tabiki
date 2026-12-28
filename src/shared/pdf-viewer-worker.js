@@ -7,7 +7,14 @@
 
 const VIEWER_FILES = __VIEWER_FILES__
 const VIEWER_CACHE = 'tabiki-pdf-viewer'
+/** A phone that does not answer in this time counts as a phone with a ticket. */
+const ANSWER_MS = 5000
+/** The start of the app waits for the new version, so the cleaning may not hold it. */
+const CLEAN_MS = 1000
 const PICTURE = /\.(?:avif|gif|heic|heif|jpe?g|png|webp)$/i
+
+const after = (ms, answer) =>
+  new Promise((resolve) => setTimeout(() => resolve(answer), ms))
 
 /** The names of the attached files. It never makes the store. */
 function attachedFiles() {
@@ -46,8 +53,7 @@ async function hasOlderStore() {
   )
 }
 
-/** When the phone does not answer, it counts as a phone with a ticket. */
-async function canHoldPdf() {
+async function looksForPdf() {
   try {
     const names = await attachedFiles()
     if (names.some((name) => !PICTURE.test(String(name)))) return true
@@ -56,6 +62,8 @@ async function canHoldPdf() {
     return true
   }
 }
+
+const canHoldPdf = () => Promise.race([looksForPdf(), after(ANSWER_MS, true)])
 
 async function load(cache, file) {
   const response = await fetch(file)
@@ -98,7 +106,9 @@ async function cleanViewer() {
 }
 
 self.addEventListener('install', (event) => event.waitUntil(installViewer()))
-self.addEventListener('activate', (event) => event.waitUntil(cleanViewer()))
+self.addEventListener('activate', (event) =>
+  event.waitUntil(Promise.race([cleanViewer(), after(CLEAN_MS)])),
+)
 
 // A page of the version before got its first ticket while this version waits.
 self.addEventListener('message', (event) => {

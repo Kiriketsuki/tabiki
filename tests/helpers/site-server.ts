@@ -36,10 +36,19 @@ export class SiteServer {
   site: SiteFiles
   /** The server answers 404 for these files. */
   isMissing: (path: string) => boolean = () => false
+  /**
+   * The server drops each connection. Playwright cuts the signal of a page, but in
+   * Firefox the offline worker still reaches the network.
+   */
+  isCut = false
   /** Each path that a browser asked for. */
   readonly asked: string[] = []
   origin = ''
   readonly #server = createServer((request, response) => {
+    if (this.isCut) {
+      request.socket.destroy()
+      return
+    }
     const { pathname } = new URL(request.url!, 'http://127.0.0.1')
     this.asked.push(pathname)
     const file = this.isMissing(pathname)
