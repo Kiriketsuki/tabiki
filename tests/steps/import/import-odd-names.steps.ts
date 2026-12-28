@@ -3,6 +3,7 @@ import { expect } from '@playwright/test'
 import { strToU8, zipSync } from 'fflate'
 import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { twoCodes } from '@test/helpers/import-values'
 import type { TrKipWorld } from '../support/world'
 
 const SAMPLE_DIR = resolve('tests/fixtures/portugal-sample')
@@ -25,6 +26,18 @@ function sampleZip(
   })
   return zipSync({ ...Object.fromEntries(entries), ...extra })
 }
+
+Given(
+  'a zip of the sample trip with two booking codes and two prices for one flight',
+  function (this: ImportWorld) {
+    this.zip = sampleZip(twoCodes)
+  },
+)
+
+Then('the flight shows both booking codes', async function (this: ImportWorld) {
+  await this.goto('/trips/portugal-sample/bookings/sample-flight-out')
+  await expect(this.page.getByText('ABC, DEF', { exact: true })).toBeVisible()
+})
 
 Given(
   'a zip of the sample trip where one stop has the line {string}',
