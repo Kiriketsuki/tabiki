@@ -116,15 +116,15 @@ jobs:
 
       # One check of issue 562 against the parent of the change.
       - name: Get the same app without the repairs for access
-        if: inputs.branch == 'task/562-access-for-each-person' && matrix.browser != 'webkit' && inputs.files == 'access-last.spec.ts larger-text.spec.ts keyboard-stop.spec.ts one-shape.spec.ts windows.spec.ts'
+        if: inputs.branch == 'task/562-access-for-each-person' && matrix.browser == 'chromium' && inputs.files == 'access-last.spec.ts map-access.spec.ts'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: screen-before
-          ref: 4de3b19e54213460b17ff84962deb9da64d345be
+          ref: 228f5063ae50d008c0e1d3da8d24946aa40e3d71
           persist-credentials: false
 
       - name: Build the same app without the repairs
-        if: inputs.branch == 'task/562-access-for-each-person' && matrix.browser != 'webkit' && inputs.files == 'access-last.spec.ts larger-text.spec.ts keyboard-stop.spec.ts one-shape.spec.ts windows.spec.ts'
+        if: inputs.branch == 'task/562-access-for-each-person' && matrix.browser == 'chromium' && inputs.files == 'access-last.spec.ts map-access.spec.ts'
         working-directory: screen-before
         run: |
           npm ci
