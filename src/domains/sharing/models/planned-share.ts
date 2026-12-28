@@ -81,6 +81,18 @@ export const afterRestore = <T extends SavedLink>(
           : link.sent,
       }
 
+/**
+ * A trip has one link here, and a backup can hold another one that is still open. That
+ * link gets a row of its own, until the planner stops it or lets it stay. The id names
+ * its trip, for the text on the screen.
+ */
+const OTHER = 'other:'
+export const otherLinkId = (tripId: string, mark: string): string =>
+  `${OTHER}${tripId}:${mark}`
+export const isOtherLink = (id: string): boolean => id.startsWith(OTHER)
+export const tripOfLink = (id: string): string =>
+  isOtherLink(id) ? id.slice(OTHER.length, id.lastIndexOf(':')) : id
+
 /** The link came back from a backup, and the server did not say yet if it is open. */
 export const isUnchecked = ({
   version,

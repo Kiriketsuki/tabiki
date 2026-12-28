@@ -4,7 +4,6 @@ import {
 } from '@/domains/booking/services/attachment-cleanup'
 import { BookingAttachmentRepository } from '@/domains/booking/repositories/BookingAttachmentRepository'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
-import { isMaybeOpen } from '@/domains/sharing/models/planned-share'
 import { ShareRepository } from '@/domains/sharing/repositories/ShareRepository'
 import { AttachmentService } from '@/domains/booking/services/AttachmentService'
 import {
@@ -21,11 +20,7 @@ import {
   keepContents,
   type SavedTrip,
 } from '../adapters/backup-file'
-import {
-  linksForBackup,
-  linkStateOf,
-  type BackupLink,
-} from '../adapters/backup-links'
+import { linksForBackup, linkStateOf } from '../adapters/backup-links'
 import { BackupFiles } from './backup-files'
 import { readRealTrips } from './test-day-check'
 import { replacementQuestion, type RestoreQuestion } from './backup-comparison'
@@ -48,11 +43,6 @@ type AttachmentFiles = Pick<
 
 interface OpenBackup extends Awaited<ReturnType<typeof unpackBackup>> {
   readonly files: BackupFiles
-}
-/** A link of the backup that did not come back, because the trip has another one. */
-export interface OtherLink {
-  readonly tripName: string
-  readonly link: BackupLink
 }
 type Confirm = (question: RestoreQuestion) => boolean | Promise<boolean>
 
@@ -123,34 +113,16 @@ export class BackupService {
     archive: Uint8Array,
     confirm: Confirm,
     skipped?: (name: string) => void,
-    otherLink?: (other: OtherLink) => void,
   ): Promise<number | 'identical'> {
     try {
       return await withAttachmentAccess(async () => {
         const backup = await this.open(archive)
-        const result = await this.restoreTrips(backup, confirm, skipped)
-        await this.findOtherLinks(backup, otherLink)
-        return result
+        return await this.restoreTrips(backup, confirm, skipped)
       })
     } finally {
       // Staged files can be discarded only after the transaction has settled.
       await cleanAttachments(this.db, { files: this.files })
       backupTurns.value += 1
-    }
-  }
-
-  /** Two links of one trip cannot share a row, so the link of the backup stays out. */
-  private async findOtherLinks(
-    { trips, links }: OpenBackup,
-    otherLink?: (other: OtherLink) => void,
-  ): Promise<void> {
-    const table = new ShareRepository(this.db)
-    for (const link of links) {
-      const onDevice = await table.find(link.tripId)
-      const isOther = onDevice && onDevice.linkSecret !== link.linkSecret
-      if (!isOther || !isMaybeOpen(link)) continue
-      const saved = trips.find(({ trip }) => trip.id === link.tripId)
-      otherLink?.({ tripName: saved?.trip.name ?? 'A deleted trip', link })
     }
   }
 

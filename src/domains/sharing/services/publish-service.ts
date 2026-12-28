@@ -6,14 +6,13 @@ import type {
 import {
   isFromOther,
   isMaybeOpen,
+  isOtherLink,
   isUnsure,
   isWaiting,
   lastPublished,
   type PlannedShare,
-  type SavedLink,
 } from '@/domains/sharing/models/planned-share'
 import { serializeFolder } from '@/lib/trkip-format'
-import { generateNanoid } from '@/lib/trkip-format/ids/generate-id'
 import { findCodesToCheck } from './code-check'
 import { newActGate, type ActGate } from './act-gate'
 import type { PublishResult } from './publish-results'
@@ -207,11 +206,12 @@ export class PublishService {
   #startStop(
     tripId: string,
     planner?: string,
+    gone: PublishResult = { kind: 'stopped' },
   ): Promise<Ticket | PublishResult> {
     return this.#deps.shares.transact<Ticket | PublishResult>(tripId, (row) => {
       const other = this.#refuseSignIn(planner)
       if (other) return { result: other }
-      if (!row) return { result: { kind: 'stopped' } }
+      if (!row) return { result: gone }
       const refusal = this.#refusePlanner(row)
       if (refusal?.kind === 'other-planner') return { result: refusal }
       const save = {
@@ -286,23 +286,23 @@ export class PublishService {
   }
 
   /**
-   * Stops a link of a backup whose trip already has another link here. The link gets a
-   * row without a trip, which stays until the server confirms the stop.
+   * Stops a link of a backup that has no trip here. Another window can restore the same
+   * file, and a trip then uses the link. Its row is gone in that case, and it stays.
    */
-  async endOtherLink(link: SavedLink): Promise<PublishResult> {
-    const tripId = await this.#gate.enter(async () => {
-      const rows = await this.#deps.shares.findAll()
-      const saved = rows.find(
-        ({ linkSecret }) => linkSecret === link.linkSecret,
-      )
-      if (saved) return saved.tripId
-      const id = `link-${generateNanoid()}`
-      const stop = 'waiting' as const
-      const save = { ...newShare(id), ...link, tripId: id, stop }
-      await this.#deps.shares.transact(id, () => ({ save, result: null }))
-      return id
-    })
-    return this.stop(tripId)
+  async endOtherLink(id: string): Promise<PublishResult> {
+    const gone = { kind: 'replaced' } as const
+    const act = await this.#gate.enter(() =>
+      this.#startStop(id, undefined, gone),
+    )
+    return 'kind' in act ? act : this.#work(act)
+  }
+
+  /** The planner lets the link stay open. This phone forgets it. */
+  async leaveOtherLink(id: string): Promise<void> {
+    await this.#act(id, (row) => ({
+      remove: row !== null && isOtherLink(id) && row.stop === null,
+      result: null,
+    }))
   }
 
   async signOut(planner?: string): Promise<PublishResult | null> {

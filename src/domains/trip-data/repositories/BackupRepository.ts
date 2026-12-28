@@ -1,5 +1,5 @@
 import { isFollowedTripId } from '@/domains/sharing/models/followed-trip'
-import { restoreLink } from '@/domains/sharing/repositories/ShareRepository'
+import { restoreLinks } from '@/domains/sharing/repositories/ShareRepository'
 import type { BackupLink } from '../adapters/backup-links'
 import { afterRestore } from '@/domains/sharing/models/planned-share'
 import type { ISqliteAdapter, SqliteReader } from '@/shared/db/SqliteAdapter'
@@ -157,8 +157,8 @@ export class BackupRepository {
     }
     // A link needs its trip, so the links come last.
     changes.push(
-      ...links.map((link) =>
-        restoreLink(afterRestore(link, kept.has(link.tripId))),
+      ...restoreLinks(
+        links.map((link) => afterRestore(link, kept.has(link.tripId))),
       ),
     )
     await this.db.executeBatch(changes, check)

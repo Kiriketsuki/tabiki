@@ -12,10 +12,7 @@ import { inject, ref, shallowRef, onBeforeUnmount } from 'vue'
 import RestoreDialog from '@/domains/trip-data/components/RestoreDialog.vue'
 import type { RestoreQuestion } from '@/domains/trip-data/services/backup-comparison'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
-import {
-  BackupService,
-  type OtherLink,
-} from '@/domains/trip-data/services/backup-service'
+import { BackupService } from '@/domains/trip-data/services/backup-service'
 import OtherLinks from '@/domains/sharing/components/OtherLinks.vue'
 import { BackupError } from '@/domains/trip-data/adapters/backup-archive'
 import {
@@ -23,6 +20,7 @@ import {
   lastBackup,
   saveBackup,
 } from '@/domains/trip-data/adapters/backup-file'
+import { isOtherLink, tripOfLink } from '@/domains/sharing/models/planned-share'
 import { ActsClosedError } from '@/domains/sharing/services/act-gate'
 import { SHARING_KEY, sharingFor } from '@/domains/sharing/sharing'
 import { useThemeStore } from '@/shared/theme/useThemeStore'
@@ -65,7 +63,8 @@ async function keepTrips() {
 const message = ref('')
 const error = ref('')
 const skipped = ref<string[]>([])
-const otherLinks = shallowRef<readonly OtherLink[]>([])
+/** The list of the other links reads again after each restore. */
+const restores = ref(0)
 const testDay = useTestDayStore()
 /** The last backup or restore stopped because of a test day. */
 const isTestDayOpen = ref(false)
@@ -82,7 +81,6 @@ async function backUp() {
   busy.value = 'save'
   skippedTrips.value = []
   skipped.value = []
-  otherLinks.value = []
   error.value = message.value = ''
   isTestDayOpen.value = false
   try {
@@ -142,7 +140,6 @@ async function restore() {
   busy.value = 'restore'
   skippedTrips.value = []
   skipped.value = []
-  otherLinks.value = []
   error.value = message.value = ''
   isTestDayOpen.value = false
   try {
@@ -150,7 +147,6 @@ async function restore() {
       new Uint8Array(await file.arrayBuffer()),
       ask,
       (name) => skipped.value.push(name),
-      (other) => (otherLinks.value = [...otherLinks.value, other]),
     )
     if (count === 'identical') {
       message.value = 'Your trips already match this backup.'
@@ -172,6 +168,7 @@ async function restore() {
         : 'Tabiki could not restore the backup. Check the ZIP file and free space, then try again.')
   } finally {
     if (picker.value) picker.value.value = ''
+    restores.value += 1
     busy.value = null
   }
 }
@@ -185,7 +182,12 @@ async function askForOpenLinks(open: readonly string[] | null) {
   }
   const rows = await db.execute('SELECT id, name FROM trips')
   const names = new Map(rows.map(({ id, name }) => [id, String(name)]))
-  const list = open.map((id) => names.get(id) ?? 'a deleted trip').join(', ')
+  const list = open
+    .map((id) => {
+      const name = names.get(tripOfLink(id)) ?? 'a deleted trip'
+      return isOtherLink(id) ? `${name} (a link of a backup)` : name
+    })
+    .join(', ')
   return confirm(
     `Tabiki could not stop the link of: ${list}. Your group can still open it, and nobody can stop it after you delete the trips. To stop it first, tap Cancel, check the signal and your sign-in, and try again. Delete all trips now?`,
   )
@@ -311,10 +313,10 @@ const guidedPlanningOptions = [
         </ul>
       </div>
       <OtherLinks
-        v-if="otherLinks.length"
-        class="settings__skipped"
-        :others="otherLinks"
+        v-if="db && sharing"
+        :db="db"
         :sharing="sharing"
+        :restores="restores"
       />
       <p aria-live="polite" :role="message ? 'status' : undefined">
         {{ message }}

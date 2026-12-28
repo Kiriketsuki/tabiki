@@ -31,15 +31,9 @@ describe('The links of the planner in a backup', () => {
   async function move(from = old) {
     const archive = await from.backup.create()
     const next = await newDevice(server, null)
-    const others: string[] = []
-    await next.backup.restore(
-      archive,
-      () => true,
-      undefined,
-      ({ tripName }) => others.push(tripName),
-    )
+    await next.backup.restore(archive, () => true)
     next.sessions.save(SESSION)
-    return { ...next, others, archive }
+    return { ...next, archive }
   }
   const textOf = (archive: Uint8Array) =>
     Object.values(unzipSync(archive))
@@ -150,14 +144,8 @@ describe('The links of the planner in a backup', () => {
     await publish(next)
     const before = await next.shares.find(TRIP)
 
-    const others: string[] = []
-    await next.backup.restore(
-      archive,
-      () => true,
-      undefined,
-      ({ tripName }) => others.push(tripName),
-    )
-    expect(others).toHaveLength(1)
+    await next.backup.restore(archive, () => true)
+    expect(await next.shares.findOtherLinks()).toHaveLength(1)
     expect((await next.shares.find(TRIP))?.linkSecret).toBe(before?.linkSecret)
   })
 

@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { shareStatusOf } from '@/domains/sharing/services/share-status'
-import type { OtherLink } from '@/domains/trip-data/services/backup-service'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { saveFullSampleTrip, TRIP } from '@test/helpers/full-sample-trip'
 import { newDevice, SESSION, type Device } from '@test/helpers/planner-device'
@@ -35,19 +34,10 @@ describe('A link of a backup, when the device already has the trip', () => {
       share !== null && (await publisher.hasChanges(trip!, share))
     return shareStatusOf(share, isChanged)
   }
-  async function restore(
-    device: Device,
-    archive: Uint8Array,
-    isReplaced = false,
-  ): Promise<OtherLink[]> {
-    const others: OtherLink[] = []
-    await device.backup.restore(
-      archive,
-      () => isReplaced,
-      undefined,
-      (other) => others.push(other),
-    )
-    return others
+  /** Restores, and gives the links of the backup that found no place. */
+  async function restore(device: Device, archive: Uint8Array) {
+    await device.backup.restore(archive, () => false)
+    return device.shares.findOtherLinks()
   }
 
   describe('and the person keeps that trip', () => {
@@ -150,48 +140,107 @@ describe('A link of a backup, when the device already has the trip', () => {
   })
 
   describe('and the device uses another link', () => {
-    let other: OtherLink
+    let archive: Uint8Array
+    let id: string
 
     beforeEach(async () => {
       await publish(old)
       await publish(next)
-      const others = await restore(next, await old.backup.create())
-      expect(others).toMatchObject([{ tripName: 'Portugal Sample' }])
-      other = others[0]
+      archive = await old.backup.create()
+      const others = await restore(next, archive)
+      expect(others).toMatchObject([
+        { tripName: 'Portugal Sample', isStopping: false },
+      ])
+      id = others[0].id
     })
 
     it('the planner can stop the link of the backup, and the own link stays', async () => {
-      expect(await next.publisher.endOtherLink(other.link)).toEqual({
-        kind: 'stopped',
-      })
+      expect(await next.publisher.endOtherLink(id)).toEqual({ kind: 'stopped' })
       expect(states()).toEqual(['stopped', 'live'])
-      expect(await next.shares.findAll()).toHaveLength(1)
+      expect(await next.shares.findOtherLinks()).toEqual([])
       expect(await statusOn(next)).toBe('published')
     })
 
-    it('the stop waits for the signal, and a second tap adds nothing', async () => {
-      next.store.online = false
-      expect(await next.publisher.endOtherLink(other.link)).toMatchObject({
-        kind: 'waiting',
-      })
-      await next.publisher.endOtherLink(other.link)
-      expect(await next.shares.findAll()).toHaveLength(2)
-      next.store.online = true
+    it('the app keeps the list, and never stops a link by itself', async () => {
       await next.publisher.resumeAll()
+      expect(await next.shares.findOtherLinks()).toHaveLength(1)
+      expect(states()).toEqual(['live', 'live'])
+      // The same file again adds nothing.
+      expect(await restore(next, archive)).toHaveLength(1)
+    })
+
+    it('a link that somebody stopped leaves the list by itself', async () => {
+      await old.publisher.stop(TRIP)
+      await next.publisher.resumeAll()
+      expect(await next.shares.findOtherLinks()).toEqual([])
+    })
+
+    it('"Delete all trips" stops the link too, or names it', async () => {
+      next.store.online = false
+      const asked: (readonly string[] | null)[] = []
+      const ask = (open: readonly string[] | null) => {
+        asked.push(open)
+        return false
+      }
+      const erase = () => Promise.resolve()
+      expect(await next.publisher.deleteAll(ask, erase)).toBe(false)
+      expect(asked).toEqual([expect.arrayContaining([TRIP, id])])
+      next.store.online = true
+      expect(await next.publisher.deleteAll(ask, erase)).toBe(true)
+      expect(asked).toHaveLength(1)
+      expect(states()).toEqual(['stopped', 'stopped'])
+    })
+
+    it('goes with the next backup to a new device', async () => {
+      const third = await newDevice(server, SESSION)
+      const [other] = await restore(third, await next.backup.create())
+      expect(other).toMatchObject({ tripName: 'Portugal Sample' })
+      await third.publisher.endOtherLink(other.id)
       expect(states()).toEqual(['stopped', 'live'])
-      expect(await next.shares.findAll()).toHaveLength(1)
+    })
+
+    it('the planner can let the link stay open', async () => {
+      await next.publisher.leaveOtherLink(id)
+      expect(await next.shares.findOtherLinks()).toEqual([])
+      expect(states()).toEqual(['live', 'live'])
+      await next.publisher.leaveOtherLink(TRIP)
+      expect(await secretOn(next)).toBeDefined()
+    })
+
+    it('a tap in an old window leaves a link that the trip uses now', async () => {
+      // Another window stops the own link and restores the same file.
+      await next.publisher.stop(TRIP)
+      expect(await restore(next, archive)).toEqual([])
+      expect(await secretOn(next)).toBe(await secretOn(old))
+
+      expect(await next.publisher.endOtherLink(id)).toEqual({
+        kind: 'replaced',
+      })
+      expect(states()).toEqual(['live', 'stopped'])
+    })
+
+    it('a restore does not open a link again that waits for its stop', async () => {
+      next.store.online = false
+      await next.publisher.endOtherLink(id)
+      await next.publisher.stop(TRIP)
+      next.store.online = true
+      await next.publisher.resume(TRIP)
+      expect(await restore(next, archive)).toMatchObject([{ isStopping: true }])
+      expect(await statusOn(next)).toBe('stopped')
+      await next.publisher.resumeAll()
+      expect(states()).toEqual(['stopped', 'stopped'])
+      expect(await next.shares.findOtherLinks()).toEqual([])
     })
 
     it('the stop waits for the sign-in of the right planner', async () => {
       next.sessions.save({ ...SESSION, plannerId: 'other', email: 'o@b.test' })
-      expect(await next.publisher.endOtherLink(other.link)).toEqual({
+      expect(await next.publisher.endOtherLink(id)).toEqual({
         kind: 'other-planner',
         email: SESSION.email,
       })
       expect(states()).toEqual(['live', 'live'])
       next.sessions.save(SESSION)
-      await next.publisher.resumeAll()
-      expect(states()).toEqual(['stopped', 'live'])
+      expect(await next.publisher.endOtherLink(id)).toEqual({ kind: 'stopped' })
     })
   })
 
