@@ -69,6 +69,8 @@ for (const viewport of SIZES) {
         await expect(alert).toContainText(
           'The first date that works is 2027-05-10.',
         )
+        await expect(end).toHaveAttribute('aria-invalid', 'true')
+        await expect(end).toHaveAccessibleDescription(await alert.innerText())
         await expect(end).toHaveValue(text)
         await expect(end).toBeFocused()
 

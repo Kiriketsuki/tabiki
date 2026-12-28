@@ -63,6 +63,12 @@ test('each screen has names and enough contrast by day and by night', async ({
   await check('bookings', page.locator('.bookings-tab__row').first())
   await page.goto(booking(flight))
   await check('booking', button('Edit'))
+  await expect(page.locator('.booking-times')).toMatchAriaSnapshot(`
+    - term: Departure
+    - definition: Sun 9 May, 23:50
+    - term: Arrival
+    - definition: Mon 10 May, 09:10
+  `)
   await page.goto(booking('new'))
   await check('new booking', button(/^Save/))
   await page.goto(trip + '?sheet=budget')

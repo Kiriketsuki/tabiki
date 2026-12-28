@@ -756,8 +756,12 @@ describe('ItemModal', () => {
 
     // Should still be in editor
     expect(wrapper.text()).toContain('Edit stop')
-    // Error should be visible
-    expect(wrapper.text()).toContain('Failed to update item')
+    // One alert stays in place while the person corrects the stop.
+    const alert = wrapper.get('[role="alert"]')
+    expect(wrapper.findAll('[role="alert"]')).toHaveLength(1)
+    expect(alert.text()).toContain('Failed to update item')
+    await wrapper.get('#stop-name').setValue('Updated name again')
+    expect(wrapper.get('[role="alert"]').element).toBe(alert.element)
     // Should NOT have emitted close
     expect(wrapper.emitted('close')).toBeUndefined()
   })
