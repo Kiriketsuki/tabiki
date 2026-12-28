@@ -93,6 +93,31 @@ async function restoreBackup(): Promise<void> {
   await text('restored')
 }
 
+async function readLicences(): Promise<void> {
+  if (navigator.onLine) throw new Error('The page has a signal.')
+  await tap('Settings')
+  await tap('Open source licences')
+  await text('@vue/runtime-dom')
+  const search = document.querySelector<HTMLInputElement>('input[type=search]')
+  if (!search) throw new Error('No field for the licence search.')
+  search.value = '@capacitor/ios'
+  search.dispatchEvent(new Event('input', { bubbles: true }))
+  const part = await until('the iPhone licence', () => {
+    const rows = document.querySelectorAll('summary')
+    if (rows.length === 1 && nameOf(rows[0]).includes('@capacitor/ios'))
+      return rows[0]
+  })
+  part.click()
+  await text('MIT License')
+  say(SAID.licences)
+  await untilSeen('licences')
+  await tap('Back to Settings')
+  await until('the return to Settings', () => {
+    const title = document.querySelector('h1')
+    return title && nameOf(title) === 'Settings'
+  })
+}
+
 async function openTrip(): Promise<void> {
   await tap('Trips')
   const row = await until(TRIP, () =>
@@ -160,6 +185,7 @@ async function walk(): Promise<void> {
     localStorage.setItem(STAGE, 'ready')
     return say(SAID.saved)
   }
+  if (phase === 'offline') await readLicences()
   await openTrip()
   await until('the map', () => document.querySelector('.maplibregl-canvas'))
   if (phase === 'offline') {
