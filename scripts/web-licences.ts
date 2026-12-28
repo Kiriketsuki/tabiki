@@ -55,10 +55,40 @@ interface Part {
   text: number
 }
 
-export function noticesFor(files: string[]) {
+/** Some map packages name one licence but include several notices. */
+function label(name: string, licence: string, text: string) {
+  if (name === 'pdfjs-dist') return licence + ' and other notices'
+  if (
+    name !== '@maplibre/maplibre-gl-style-spec' &&
+    name !== '@maplibre/vt-pbf' &&
+    name !== 'maplibre-gl'
+  )
+    return licence
+  if (
+    !text.includes('Neither the name') ||
+    !text.includes('Permission is hereby granted')
+  )
+    throw new Error(`Check the map notices in ${name}.`)
+  const terms = 'BSD-3-Clause and MIT'
+  return name === '@maplibre/maplibre-gl-style-spec'
+    ? `${licence} in package.json · ${terms} in LICENSE.txt`
+    : terms
+}
+
+export function noticesFor(files: string[], wasm?: Uint8Array) {
   const parts: Part[] = []
   const texts: string[] = []
   const seen = new Set<string>()
+  function notice(
+    name: string,
+    version: string,
+    licence: string,
+    text: string,
+  ) {
+    if (!texts.includes(text)) texts.push(text)
+    parts.push({ name, version, licence, text: texts.indexOf(text) })
+  }
+
   function add(pkg: Package, dir: string) {
     const { name, version } = pkg
     const id = `${name}@${version}`
@@ -69,8 +99,21 @@ export function noticesFor(files: string[]) {
     const licence =
       pkg.license ?? (text?.startsWith('MIT License') ? 'MIT' : undefined)
     if (!licence || !text?.trim()) throw new Error(`Missing licence for ${id}.`)
-    if (!texts.includes(text)) texts.push(text)
-    parts.push({ name, version, licence, text: texts.indexOf(text) })
+    notice(name, version, label(name, licence, text), text)
+    if (name === '@photostructure/tz-lookup') {
+      // https://github.com/photostructure/tz-lookup/releases/tag/11.8.0
+      // The lookup code uses CC0. The data has its own terms.
+      if (version !== '11.8.0') throw new Error('Check the time zone data.')
+      notice(
+        'Time zone boundaries',
+        '2026f',
+        'ODbL-1.0',
+        '© OpenStreetMap contributors. https://www.openstreetmap.org/copyright\n' +
+          'https://github.com/evansiroky/timezone-boundary-builder/releases/tag/2026f\n' +
+          'The app uses the copy in https://github.com/photostructure/tz-lookup/tree/11.8.0\n\n' +
+          read('scripts/licences/odbl.txt'),
+      )
+    }
     if (name === 'maplibre-gl') {
       for (const part of mapParts(version)) {
         const folder = `node_modules/${part.name}`
@@ -89,6 +132,28 @@ export function noticesFor(files: string[]) {
   for (const dir of new Set(files.map(packageDir))) {
     if (dir) add(metadata(dir), dir)
   }
+  if (files.some((file) => file.endsWith('places.txt?raw'))) {
+    // make-places.mjs puts the same version in the list and each translation.
+    // https://www.wikidata.org/wiki/Wikidata:Licensing
+    const version = read('src/domains/trip/places/places.txt').split('\f')[0]
+    if (!/^[0-9a-f]{8}$/.test(version)) throw new Error('Check the places.')
+    const cc0 = read('node_modules/@photostructure/tz-lookup/LICENSE')
+    if (!cc0.startsWith('CC0 1.0 Universal')) throw new Error('Check CC0.')
+    notice('Wikidata places', version, 'CC0-1.0', cc0)
+  }
+  if (wasm) {
+    // SQLITE_SOURCE_ID in sqlite3.h from sqlite.org/2023/sqlite-amalgamation-3440000.zip
+    const source =
+      '17129ba1ff7f0daf37100ee82d507aef7827cf38de1866e2633096ae6ad81301'
+    if (!Buffer.from(wasm).includes(source))
+      throw new Error('Check the version of SQLite in wa-sqlite.')
+    notice(
+      'SQLite (WebAssembly)',
+      '3.44.0',
+      'Public domain',
+      'The authors of SQLite dedicate its code and documentation to the public domain. No licence is necessary.\n\nhttps://sqlite.org/copyright.html',
+    )
+  }
   parts.sort((a, b) => a.name.localeCompare(b.name))
   return { parts, texts }
 }
@@ -102,6 +167,7 @@ export function webLicences(): Plugin {
     enforce: 'post',
     writeBundle(_options, bundle) {
       const files = new Set<string>()
+      let wasm: Uint8Array | undefined
       for (const output of Object.values(bundle)) {
         if (output.type === 'chunk') {
           for (const [id, mod] of Object.entries(output.modules)) {
@@ -112,6 +178,11 @@ export function webLicences(): Plugin {
         } else {
           for (const path of output.originalFileNames) files.add(path)
           const name = output.fileName
+          if (/\/wa-sqlite-.*\.wasm$/.test(name)) {
+            if (typeof output.source === 'string' || wasm)
+              throw new Error('Check the SQLite files.')
+            wasm = output.source
+          }
           if (name.endsWith('.css')) {
             const css = String(output.source)
             if (css.includes('tailwindcss'))
@@ -126,7 +197,7 @@ export function webLicences(): Plugin {
       const dir = 'build/licences'
       mkdirSync(dir, { recursive: true })
       writeFileSync(join(dir, 'modules.json'), JSON.stringify([...files]))
-      const notices = noticesFor([...files])
+      const notices = noticesFor([...files], wasm)
       writeFileSync(join(dir, 'web.json'), JSON.stringify(notices))
     },
   }

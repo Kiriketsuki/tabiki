@@ -69,3 +69,36 @@ it('reads the licence from wa-sqlite even though the manifest omits it', () => {
   expect(parts[0].licence).toBe('MIT')
   expect(texts[0]).toBe(readFileSync('node_modules/wa-sqlite/LICENSE', 'utf8'))
 })
+
+it('checks the data versions and the SQLite inside the web copy', () => {
+  const files = [
+    'node_modules/@photostructure/tz-lookup/tz.js',
+    'src/domains/trip/places/places.txt?raw',
+  ]
+  const wasm = readFileSync('node_modules/wa-sqlite/dist/wa-sqlite-async.wasm')
+  const { parts } = noticesFor(files, wasm)
+  const names = parts.map(({ name }) => name)
+  expect(names).toEqual(
+    expect.arrayContaining([
+      'Time zone boundaries',
+      'Wikidata places',
+      'SQLite (WebAssembly)',
+    ]),
+  )
+  expect(() => noticesFor([], wasm.subarray(0, 10))).toThrow('SQLite')
+})
+
+it('distinguishes the name in the map package from its other notices', () => {
+  const { parts, texts } = noticesFor([
+    'node_modules/@maplibre/maplibre-gl-style-spec/dist/index.mjs',
+    'node_modules/@maplibre/vt-pbf/dist/index.js',
+  ])
+  const style = parts.find((part) => part.name.endsWith('style-spec'))!
+  expect(style.licence).toContain('ISC in package.json')
+  for (const part of parts) {
+    expect(part.licence).toContain('BSD-3-Clause')
+    expect(part.licence).toContain('MIT')
+    expect(texts[part.text]).toContain('Neither the name')
+    expect(texts[part.text]).toContain('Permission is hereby granted')
+  }
+})
