@@ -24,6 +24,7 @@ const BOOKING = '/trips/portugal-sample/bookings/sample-flight-out'
 const TICKET = 'UniJIS-UTF16-H.pdf'
 /** An empty page has no dark point, and the letters have some thousand. */
 const DARK_POINTS = 1000
+const SCREEN_MS = 5000
 
 mkdirSync(OUT, { recursive: true })
 // A slow virtual phone shows a warning about its own start screen on each picture.
@@ -265,6 +266,8 @@ try {
     await expect(
       page.getByRole('heading', { name: 'Which booking gets this file?' }),
     ).toBeVisible({ timeout: START_LIMIT })
+    // The virtual phone shows the page some seconds after the page itself is ready.
+    await page.waitForTimeout(SCREEN_MS)
     await picture('6-which-booking')
     await page.getByRole('button', { name: /Flight to Lisbon/ }).click()
     await expect(
