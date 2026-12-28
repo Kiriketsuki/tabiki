@@ -77,6 +77,16 @@ export async function signalAtStart(phone: AndroidDevice): Promise<Page> {
   await startFlightMode()
   await check(page, 'After the first page', false)
 
+  // Repeat the end of the connected start on the same Play phone.
+  for (let trial = 1; trial <= 12; trial++) {
+    stopApp()
+    await restoreSignal()
+    page = await openApp(phone)
+    await check(page, `Online ${trial}`, true)
+    await startFlightMode()
+    await check(page, `Offline ${trial}`, false)
+  }
+
   for (const online of [true, false]) {
     adb('input', 'keyevent', 'KEYCODE_HOME')
     await expect

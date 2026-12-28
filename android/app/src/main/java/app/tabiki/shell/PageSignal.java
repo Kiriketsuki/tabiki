@@ -22,12 +22,12 @@ final class PageSignal extends WebViewListener {
     private final NetworkCallback changes = new NetworkCallback() {
         @Override
         public void onAvailable(Network network) {
-            main.post(PageSignal.this::refresh);
+            main.post(() -> trace("available " + network));
         }
 
         @Override
         public void onLost(Network network) {
-            main.post(PageSignal.this::refresh);
+            main.post(() -> trace("lost " + network));
         }
     };
 
@@ -42,7 +42,20 @@ final class PageSignal extends WebViewListener {
     }
 
     void refresh() {
-        if (page != null) page.setNetworkAvailable(networks.getActiveNetwork() != null);
+        trace("page or resume");
+    }
+
+    // Temporary phone test only. Report what the unchanged decision sent to the page.
+    private void trace(String source) {
+        if (page == null) return;
+        Network current = networks.getActiveNetwork();
+        page.setNetworkAvailable(current != null);
+        android.util.Log.i("TabikiSignal", source + ", current " + current);
+        if (source.startsWith("lost")) {
+            main.postDelayed(() -> {
+                if (page != null) android.util.Log.i("TabikiSignal", "later " + networks.getActiveNetwork());
+            }, 1500);
+        }
     }
 
     void close() {
