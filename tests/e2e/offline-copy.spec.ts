@@ -7,8 +7,10 @@ import { blockFunctions } from '@test/helpers/block-functions'
 /**
  * The first visit loads all these files, often on mobile data in another country.
  * A larger limit is a decision, so say in the pull request what the person gets for it.
+ * Issue 533 added 245 KB for the list of 20,000 places. With it, "New trip" finds its goal
+ * without a signal, also on the phone of a friend.
  */
-const LIMIT_KB = 1600
+const LIMIT_KB = 1845
 
 function offlineFiles() {
   const worker = readFileSync('dist/sw.js', 'utf8')

@@ -177,6 +177,9 @@ async function save() {
   try {
     const saved = await saveMap(tripId, area.value, {
       signal: pending.signal,
+      sized: (checked) => {
+        state.value = { kind: 'progress', completed: 0, checked }
+      },
       progress: (completed, _total, bytes) => {
         state.value = { kind: 'progress', completed, bytes }
       },

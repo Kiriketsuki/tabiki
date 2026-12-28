@@ -129,7 +129,8 @@ test.describe('F10.2/F10.3 new-trip guided flow', () => {
       await tapMap()
       await page.waitForTimeout(1500)
     }
-    expect(taps).toBe(3)
+    // This trip has no goal, so its map starts with the world.
+    expect(taps).toBe(4)
     const farTables = await readSeededTables(page)
     expect(farTables.pins.filter((row) => row['trip_id'] === tripId)).toEqual(
       [],

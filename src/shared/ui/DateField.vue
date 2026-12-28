@@ -23,7 +23,7 @@ const props = withDefaults(
     tripStart?: string
   }>(),
   {
-    placeholder: 'YYYY-MM-DD',
+    placeholder: 'for example 2 Apr 2027',
     disabled: false,
     required: false,
     optional: false,

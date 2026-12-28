@@ -32,7 +32,9 @@ function draw(id: string, night: boolean): ImageData {
   const canvas = document.createElement('canvas')
   canvas.width = width * 2
   canvas.height = height * 2
-  const ctx = canvas.getContext('2d')!
+  // The map reads each sign at once. Without this, a Chrome with a weak graphics driver
+  // gave a new canvas that still held the sign before (#548).
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
   ctx.scale(2, 2)
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'

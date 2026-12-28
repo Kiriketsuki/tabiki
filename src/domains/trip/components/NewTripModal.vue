@@ -20,6 +20,7 @@ import {
 } from 'vue'
 import DeleteTripPanel from './DeleteTripPanel.vue'
 import DestinationList from './DestinationList.vue'
+import GoalField from './GoalField.vue'
 import { isPoint, pointOf, type Point } from '@/shared/point'
 import {
   changesOf,
@@ -180,6 +181,7 @@ function leaveMap(place?: Point): void {
 }
 
 const destinationList = ref<InstanceType<typeof DestinationList>>()
+const goalField = ref<InstanceType<typeof GoalField>>()
 const planChoice = ref<'move' | 'stay' | null>(null)
 const needsChoice = ref(false)
 const startField = ref<InstanceType<typeof DateField>>()
@@ -322,6 +324,7 @@ const { asksToLeave, tryClose, stay, leave } = useLeaveQuestion({
   isChanged: () =>
     props.open &&
     (wordsOf() !== opened.value ||
+      goalField.value?.hasText() ||
       [startField, endField].some((field) => field.value?.hasTypedDate())),
   isSaving: () => submitting.value,
   close: () => emit('close'),
@@ -346,6 +349,7 @@ async function readDates(): Promise<boolean> {
 async function confirm(): Promise<void> {
   if (submitting.value || !name.value.trim()) return
   if (!(await readDates())) return
+  goalField.value?.finish()
   if (destinationList.value?.check() === false) return
   if (movedBy.value !== 0 && planChoice.value === null) {
     needsChoice.value = true
@@ -361,7 +365,7 @@ async function confirm(): Promise<void> {
     ...(movedBy.value !== 0 && planChoice.value === 'move'
       ? { move_by: movedBy.value }
       : {}),
-    ...(destinationList.value
+    ...(destinationList.value || destinations.value.length > 0
       ? { destinations: changesOf(oldDestinations.value, destinations.value) }
       : {}),
     ...(currency.value !== (props.trip?.trip.home_currency ?? '')
@@ -468,6 +472,12 @@ async function confirm(): Promise<void> {
                     required
                     autofocus
                     @focus="revealName"
+                  />
+
+                  <GoalField
+                    v-if="!isEditMode"
+                    ref="goalField"
+                    v-model="destinations"
                   />
 
                   <!-- Keep each label separate from the buttons in its calendar. -->

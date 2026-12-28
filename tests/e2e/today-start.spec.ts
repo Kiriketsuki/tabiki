@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { instantAt } from '@/shared/clock'
+import { sampleDevice } from '@test/helpers/backup-device'
 import { sampleTrip, seedOf } from '@test/helpers/sample-trip'
 import { installSeededDb } from '@test/helpers/seeded-db'
 import { isMobile } from '@test/helpers/is-mobile'
@@ -168,4 +169,26 @@ test('Plan opens the trip sheet when it was almost closed', async ({
       .getByText('Check in at Sample House Porto')
       .first(),
   ).toBeInViewport()
+})
+
+test('Issue 546: Today is in the bar at the next load after a slow restore', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date('2027-05-13T12:00:00Z'))
+  const { backup } = await sampleDevice()
+  await page.goto('/settings')
+  // The app writes its list of coming trips a moment after the start.
+  await expect
+    .poll(() =>
+      page.evaluate(() => localStorage.getItem('tabiki:coming-trips')),
+    )
+    .toBe('[]')
+  await page.getByLabel('Choose a backup').setInputFiles({
+    name: 'sample.zip',
+    mimeType: 'application/zip',
+    buffer: Buffer.from(await backup.create()),
+  })
+  await expect(page.getByRole('status')).toContainText('restored 2 trips')
+  await page.goto('/trips/portugal-sample')
+  await expect(page.getByRole('link', { name: 'Today' })).toBeVisible()
 })

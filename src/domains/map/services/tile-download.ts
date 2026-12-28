@@ -3,9 +3,14 @@ import { MAX_TILES } from './saved-area'
 export const PLANET = 'https://tiles.openfreemap.org/planet'
 export const MAX_BYTES = 50_000_000
 const METADATA_LIMIT = 65_536
+/** A question for a size has no body, so many of them fit into a slow signal. */
+const SIZES_AT_ONCE = 12
+const TILES_AT_ONCE = 4
 export interface DownloadOptions {
   signal?: AbortSignal
   progress?: (completed: number, total: number, bytes: number) => void
+  /** The sizes come before the first part of the map. */
+  sized?: (checked: number) => void
   request?: (url: string, init: RequestInit) => Promise<Response>
 }
 
@@ -105,7 +110,7 @@ function empty(response: Response) {
 export async function downloadTiles(
   keys: readonly string[],
   write: (key: string, data: ArrayBuffer) => Promise<void>,
-  { signal, progress, request = fetch }: DownloadOptions = {},
+  { signal, progress, sized, request = fetch }: DownloadOptions = {},
 ) {
   const tiles = [...keys]
   if (tiles.length > MAX_TILES)
@@ -140,7 +145,7 @@ export async function downloadTiles(
     return response
   }
 
-  async function pool(task: (key: string) => Promise<void>) {
+  async function pool(atOnce: number, task: (key: string) => Promise<void>) {
     let index = 0
     async function worker() {
       try {
@@ -150,7 +155,7 @@ export async function downloadTiles(
         controller.abort(error)
       }
     }
-    await Promise.all(Array.from({ length: 4 }, worker))
+    await Promise.all(Array.from({ length: atOnce }, worker))
     controller.signal.throwIfAborted()
   }
 
@@ -169,7 +174,7 @@ export async function downloadTiles(
     reserve(reserved)
     const url = (key: string) => `${PLANET}/${version}/${key}.pbf`
     const sizes = new Map<string, number>()
-    await pool(async (key) => {
+    await pool(SIZES_AT_ONCE, async (key) => {
       const response = await retry(
         controller.signal,
         () => reserve(0),
@@ -178,13 +183,14 @@ export async function downloadTiles(
       const size = empty(response) ? 0 : lengthOf(response)
       reserve(size)
       sizes.set(key, size)
+      sized?.(sizes.size)
     })
 
     // The first pass reserves each initial body. Charge each repeat before it starts.
     let transferred = 0,
       storageBytes = 0,
       completed = 0
-    await pool(async (key) => {
+    await pool(TILES_AT_ONCE, async (key) => {
       const size = sizes.get(key)!
       const data =
         size === 0
