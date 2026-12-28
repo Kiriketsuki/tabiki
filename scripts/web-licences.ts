@@ -77,18 +77,13 @@ export function noticesFor(files: string[]) {
         const installed = metadata(folder)
         // These two releases of tiny-sdf have identical terms.
         const sameTerms =
-          part.name === '@mapbox/tiny-sdf' && installed.version === '2.1.0'
+          part.name === '@mapbox/tiny-sdf' &&
+          part.version === '2.0.7' &&
+          installed.version === '2.1.0'
         if (installed.version !== part.version && !sameTerms)
           throw new Error(`Check the licence for ${part.name} ${part.version}.`)
         add({ ...installed, ...part }, folder)
       }
-    }
-    if (name === 'vue-draggable-plus') {
-      const code = read(join(dir, 'dist/vue-draggable-plus.js'))
-      const sortable = /Sortable ([\d.]+)/.exec(code)?.[1]
-      if (!sortable || !separateTerms[`sortablejs@${sortable}`])
-        throw new Error('Check the Sortable licence.')
-      add({ name: 'sortablejs', version: sortable, license: 'MIT' }, dir)
     }
   }
   for (const dir of new Set(files.map(packageDir))) {

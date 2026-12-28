@@ -2,17 +2,16 @@ import { readFileSync } from 'node:fs'
 
 /**
  * A package can ship code that it built before npm installed our copy.
- * These versions come from the two lock files at the npm releases:
+ * The lock files for MapLibre 5.22.0, 5.24.2 and their shared style spec:
  * https://github.com/maplibre/maplibre-gl-js/blob/48caed8321a8e90b4579f37a08219df2c4e590ae/package-lock.json
+ * https://github.com/maplibre/maplibre-gl-js/blob/0d9cab71d7212212fc4ac72dc4419293b9f0fc72/package-lock.json
  * https://github.com/maplibre/maplibre-style-spec/blob/6068119203c6f111739574f84ee6788ff541a9a3/package-lock.json
  */
-const insideMap: Record<string, string> = {
+const shared = {
   '@mapbox/point-geometry': '1.1.0',
-  '@mapbox/tiny-sdf': '2.0.7',
   '@mapbox/unitbezier': '0.0.1',
   '@mapbox/vector-tile': '2.0.4',
   '@mapbox/whoots-js': '3.1.0',
-  '@maplibre/geojson-vt': '6.0.4',
   '@maplibre/maplibre-gl-style-spec': '24.8.1',
   '@maplibre/mlt': '1.1.8',
   '@maplibre/vt-pbf': '4.3.0',
@@ -28,9 +27,23 @@ const insideMap: Record<string, string> = {
   tslib: '2.8.1',
 }
 
+const releases: Record<string, Record<string, string>> = {
+  '5.22.0': {
+    ...shared,
+    '@mapbox/tiny-sdf': '2.0.7',
+    '@maplibre/geojson-vt': '6.0.4',
+  },
+  '5.24.2': {
+    ...shared,
+    '@mapbox/tiny-sdf': '2.1.0',
+    '@maplibre/geojson-vt': '6.1.0',
+  },
+}
+
 /** The source maps list the files that went into the two published bundles. */
 export function mapParts(version: string) {
-  if (version !== '5.22.0')
+  const insideMap = releases[version]
+  if (!insideMap)
     throw new Error('Check the lock files of the new MapLibre release.')
   const names = new Set<string>()
   for (const file of [
@@ -61,6 +74,4 @@ export const separateTerms: Record<string, string> = {
   'pmtiles@4.4.1': 'pmtiles',
   // https://github.com/vuejs/devtools-v6/blob/df6ab6bb7791a7a525a97990de73b3ea5e9a1941/LICENSE
   '@vue/devtools-api@6.6.4': 'devtools',
-  // https://github.com/SortableJS/Sortable/blob/424eed6fa33dfbf0152cb6e882fa5cff8c65c0d8/LICENSE
-  'sortablejs@1.15.2': 'sortable',
 }
