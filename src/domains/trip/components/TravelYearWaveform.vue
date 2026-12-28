@@ -135,6 +135,7 @@ function applyZoom(zoom: Zoom) {
 
 /* The words start at the margin of the page. */
 .trip-years__links button {
+  justify-content: start;
   border-inline: 0;
   padding-inline: 0;
   text-decoration: underline;

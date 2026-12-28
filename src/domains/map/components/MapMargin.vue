@@ -10,11 +10,13 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 import { mapScale, type MapScale } from '../utils/map-scale'
 import CompassRosette from './CompassRosette.vue'
 import MapCredits from './MapCredits.vue'
-import MapScaleBar from './MapScaleBar.vue'
+import { PaperScale } from '@/shared/ui/paper'
 
 const props = defineProps<{
   /** Missing while the map is on its way, and `null` without a map. */
   map?: MapLibreMap | null
+  /** The page has no room for one line more. */
+  isTight?: boolean
 }>()
 const emit = defineEmits<{ height: [px: number] }>()
 
@@ -68,7 +70,7 @@ onBeforeUnmount(() => {
 <template>
   <div ref="margin" class="map-margin">
     <CompassRosette :map="shown" />
-    <MapScaleBar :scale="scale" />
+    <PaperScale :scale="scale" :yields="isTight" />
     <MapCredits :map="map" />
     <div ref="note" class="map-margin__note" />
   </div>

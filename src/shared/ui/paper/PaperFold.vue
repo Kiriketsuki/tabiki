@@ -13,7 +13,7 @@ const open = defineModel<boolean>('open', { default: false })
     @toggle="open = ($event.target as HTMLDetailsElement).open"
   >
     <summary>
-      <span>{{ label }}</span>
+      {{ label }}
       <FieldIcon :name="open ? 'up' : 'down'" />
     </summary>
     <slot />
@@ -43,11 +43,8 @@ summary::-webkit-details-marker {
   display: none;
 }
 
-summary > span {
-  min-inline-size: 0;
-}
-
 svg {
+  flex: none;
   inline-size: var(--paper-section);
   block-size: var(--paper-section);
 }

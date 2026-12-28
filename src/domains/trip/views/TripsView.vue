@@ -348,6 +348,7 @@ function onMapReady(instance: MapLibreMap) {
           <MapMargin
             class="trips-view__margin"
             :map="map ?? (mapCore.isOnline ? undefined : null)"
+            :is-tight="isEmpty"
           />
           <PaperMessage v-if="mapError">{{ mapError }}</PaperMessage>
         </template>
@@ -461,6 +462,11 @@ function onMapReady(instance: MapLibreMap) {
 
 .trips-view__margin {
   width: 100%;
+}
+
+/* The empty page keeps its first actions in sight, so it has no room for a line more. */
+.trips-view--empty :deep(.map-credits) {
+  flex-basis: 0;
 }
 
 .backup-reminder {

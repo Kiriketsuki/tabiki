@@ -19,6 +19,22 @@ test.use({
 
 async function open(page: Page, path: string): Promise<void> {
   await serveTiles(page)
+  // A map without a source of streets has nobody to credit.
+  await page.route('https://tiles.openfreemap.org/styles/**', (route) =>
+    route.fulfill({
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      json: {
+        version: 8,
+        sources: {
+          openmaptiles: {
+            type: 'vector',
+            url: 'https://tiles.openfreemap.org/planet',
+          },
+        },
+        layers: [],
+      },
+    }),
+  )
   await installSeededDb(page, seedOf(sampleTrip()))
   // On a day of the trip, the start page is Today and not the list.
   await page.clock.install({

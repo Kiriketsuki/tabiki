@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import type { MapScale } from '../utils/map-scale'
-
 /** Without a scale, its room stays, so nothing moves when the scale comes. */
-defineProps<{ scale: MapScale | null }>()
+defineProps<{
+  scale: { readonly label: string; readonly widthPx: number } | null
+  /** With much larger text on a small phone, the credits get the whole line. */
+  yields?: boolean
+}>()
 </script>
 
 <template>
-  <p class="map-scale">
+  <p class="map-scale" :class="{ 'map-scale--yields': yields }">
     <template v-if="scale">
       <span
         class="map-scale__bar"
@@ -24,7 +26,8 @@ defineProps<{ scale: MapScale | null }>()
   flex: none;
   align-items: center;
   gap: var(--paper-gap);
-  min-inline-size: calc(2.5 * var(--paper-hit));
+  /* The longest bar with the longest words. */
+  min-inline-size: calc(2.5 * var(--paper-hit) + var(--paper-gap));
   color: var(--paper-quiet);
   font: var(--paper-small);
   white-space: nowrap;
@@ -36,5 +39,11 @@ defineProps<{ scale: MapScale | null }>()
   border: var(--paper-line);
   border-color: currentColor;
   background: linear-gradient(currentColor 0 0) no-repeat 0 / 50% 100%;
+}
+
+@container (width < 15.5rem) {
+  .map-scale--yields {
+    display: none;
+  }
 }
 </style>

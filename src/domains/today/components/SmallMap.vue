@@ -15,10 +15,9 @@ import { logger } from '@/shared/logger'
 import { useThemeStore } from '@/shared/theme/useThemeStore'
 import ring from '@/assets/pen/ring.svg?raw'
 import MapCredits from '@/domains/map/components/MapCredits.vue'
-import MapScaleBar from '@/domains/map/components/MapScaleBar.vue'
 import { mapScale } from '@/domains/map/utils/map-scale'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { PaperMap } from '@/shared/ui/paper'
+import { PaperMap, PaperScale } from '@/shared/ui/paper'
 import { planSmallMap } from '../small-map-view'
 import type { BoxSize, Pixel } from '../small-map-view'
 import { pointOf } from '@/shared/point'
@@ -246,7 +245,7 @@ const anchor = (side: number): 'start' | 'end' => (side < 0 ? 'end' : 'start')
       <span v-if="paperNote">{{ paperNote }}</span>
       <span v-else-if="state === 'failed'">The map did not load.</span>
       <template v-else>
-        <MapScaleBar :scale="scale" />
+        <PaperScale :scale="scale" />
         <MapCredits />
         <span v-if="plan.view.distance" class="today-map__distance">
           {{ plan.view.distance }}

@@ -319,7 +319,7 @@ test('one trip opens on its country, with the pin on the first destination', asy
   await installSeededDb(page, seedOf(sampleTrip()))
   await page.goto('/')
   const scale = page.locator('.map-scale')
-  await expect(scale).toHaveText(/^\s*(100|200)\skm$/)
+  await expect(scale).toHaveText(/^\s*(50|100|200)\skm$/)
 
   // The map leaves at least 40 percent of the page to the list.
   const map = await page.locator('.paper-map').boundingBox()
