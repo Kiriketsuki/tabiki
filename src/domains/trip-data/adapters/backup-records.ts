@@ -3,10 +3,17 @@ import { FILE_FIELDS } from '@/shared/db/extraFields'
 import { fromStoredPoint, toStoredPoint, withoutNoPlace } from '@/shared/point'
 import type { TripBackup } from '../repositories/BackupRepository'
 
-export class BackupError extends Error {}
+const UNREADABLE =
+  'Tabiki cannot read this file as a backup. Nothing changed on this device.'
+
+export class BackupError extends Error {
+  constructor(message = UNREADABLE) {
+    super(message)
+  }
+}
 
 export function check(valid: unknown): asserts valid {
-  if (!valid) throw new BackupError('Check the backup file and try again.')
+  if (!valid) throw new BackupError()
 }
 
 type Reader = (value: unknown) => unknown

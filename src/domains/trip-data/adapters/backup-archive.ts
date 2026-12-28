@@ -77,7 +77,9 @@ function checkTrip(data: TripBackup, id: string) {
     !isValidDate(data.trip.end_date) ||
     data.days.some(({ date }) => date !== '' && !isValidDate(date))
   ) {
-    throw new BackupError('Check the trip dates in this backup and try again.')
+    throw new BackupError(
+      'A trip in this backup has a wrong date. Nothing changed on this device.',
+    )
   }
   const days = new Set(data.days.map((day) => day.id))
   const bookings = new Set(data.bookings.map((booking) => booking.id))
@@ -241,7 +243,7 @@ export async function unpackBackup(archive: Uint8Array) {
     return await readArchive(archive)
   } catch (error) {
     if (error instanceof BackupError) throw error
-    throw new BackupError('Check the backup file and try again.')
+    throw new BackupError()
   }
 }
 
@@ -271,8 +273,11 @@ async function readArchive(archive: Uint8Array) {
   check(manifests.length === 1)
   const root = manifests[0].slice(0, -'manifest.json'.length)
   const manifest: Manifest = JSON.parse(strFromU8(files[manifests[0]]))
+  check(Number.isInteger(manifest.version))
   if (manifest.version !== 1)
-    throw new BackupError('This backup needs a different version of Tabiki.')
+    throw new BackupError(
+      'This backup needs a different version of Tabiki. Nothing changed on this device.',
+    )
   check(
     isNames(manifest.trips) &&
       new Set(manifest.trips).size === manifest.trips.length,
