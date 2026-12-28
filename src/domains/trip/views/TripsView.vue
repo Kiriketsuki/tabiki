@@ -502,6 +502,12 @@ async function onMapReady(instance: MapLibreMap) {
   text-align: end;
 }
 
+/* The empty page keeps its first actions in sight, so it has no room for a line more. */
+.trips-view--empty .trips-view__credits,
+.trips-view--empty :deep(.maplibregl-ctrl-attrib) {
+  flex-basis: 0;
+}
+
 /* A tall link would push the two lines of the credits apart. */
 .trips-view__margin :deep(a) {
   display: inline;
