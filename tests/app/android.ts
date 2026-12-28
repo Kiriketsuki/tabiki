@@ -210,6 +210,19 @@ try {
     adb('input', 'keyevent', 'KEYCODE_BACK')
     await expect.poll(isInFront).toBe(false)
   })
+
+  await step('Keep the clock readable on both papers', async () => {
+    page = await openApp(phone)
+    await page.getByRole('link', { name: 'Settings' }).click()
+    // The phone itself is on day now, so one of the two differs from it.
+    for (const theme of ['Dark', 'Light']) {
+      await page.getByText(theme, { exact: true }).click()
+      const hasDarkClock = () =>
+        /apr=[A-Z_ ]*LIGHT_STATUS_BARS/.test(adb('dumpsys', 'window', APP))
+      await expect.poll(hasDarkClock).toBe(theme === 'Light')
+      await picture(`7-settings-${theme.toLowerCase()}`)
+    }
+  })
 } catch (error) {
   await picture('fault').catch(() => undefined)
   throw error
