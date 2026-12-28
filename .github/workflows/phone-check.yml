@@ -9,6 +9,11 @@ on:
       branch:
         description: A branch of this repository. Leave it empty for the live site.
         type: string
+      walk:
+        description: The walk. The week replays seven days in flight mode.
+        type: choice
+        options: [android, android-week, iphone-week]
+        default: android
 
 permissions:
   contents: read
@@ -16,10 +21,12 @@ permissions:
 env:
   LIVE_SITE: https://tabiki.tetsuhiro.dev
   BRANCH: ${{ inputs.branch }}
+  WALK: ${{ inputs.walk }}
 
 jobs:
   android:
     name: Firefox on Android
+    if: inputs.walk != 'iphone-week'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -80,12 +87,79 @@ jobs:
             timeout 180 adb shell am wait-for-broadcast-idle
             adb install -r "$RUNNER_TEMP/firefox.apk"
             adb reverse tcp:4173 tcp:4173
-            node tests/phone/run.ts "${BRANCH:+app}"
+            if [ "$WALK" = android-week ]; then node tests/phone/week.ts android ${BRANCH:+app}; else node tests/phone/run.ts ${BRANCH:+app}; fi
 
       - name: Keep the pictures
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android
+          path: phone-check
+          retention-days: 14
+
+  iphone:
+    name: Safari on iPhone
+    if: inputs.walk == 'iphone-week'
+    # The Macs with a processor of Apple are scarce. A job there can wait in vain.
+    runs-on: macos-26-intel
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 'lts/*'
+
+      - name: Get the branch
+        if: env.BRANCH
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/${{ env.BRANCH }}
+          path: app
+          persist-credentials: false
+
+      - name: Build the branch
+        if: env.BRANCH
+        working-directory: app
+        run: npm ci && npx vite build
+
+      - name: Start the iPhone
+        run: |
+          udid=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries | sort_by(.key) | reverse[] | select(.key | contains("iOS")) | .value[] | select(.name == "iPhone 17")][0].udid')
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$udid" -b > /dev/null
+          xcrun simctl ui "$udid" appearance dark
+
+      - name: Lead the live address to this computer
+        if: ${{ !env.BRANCH }}
+        working-directory: ${{ runner.temp }}
+        run: |
+          # The iPhone uses the hosts file of the Mac. It trusts this certificate, which
+          # exists only for this run. So the walk can cut the signal of the live site.
+          host=${LIVE_SITE#https://}
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.pem -days 2 -subj "/CN=Tabiki test"
+          openssl req -newkey rsa:2048 -nodes -keyout site.key -out site.csr -subj "/CN=$host"
+          printf 'subjectAltName=DNS:%s\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n' "$host" > site.ext
+          openssl x509 -req -in site.csr -CA ca.pem -CAkey ca.key -CAcreateserial -out site.pem -days 2 -extfile site.ext
+          xcrun simctl keychain "$UDID" add-root-cert ca.pem
+          echo "127.0.0.1 $host" | sudo tee -a /etc/hosts
+          sudo dscacheutil -flushcache
+          sudo killall -HUP mDNSResponder || true
+          echo "RELAY_KEY=$PWD/site.key" >> "$GITHUB_ENV"
+          echo "RELAY_CERT=$PWD/site.pem" >> "$GITHUB_ENV"
+
+      - name: Replay the seven days
+        env:
+          PHONE_WAIT_LIMIT: 170000
+        run: node tests/phone/week.ts iphone ${BRANCH:+app}
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: iphone
           path: phone-check
           retention-days: 14

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { createServer, type Server, type ServerResponse } from 'node:http'
 import { extname, join, normalize } from 'node:path'
 import { gzipSync } from 'node:zlib'
+import type { SafariTab } from './safari-tab.ts'
 
 /** The place where the phone finds Tabiki. */
 export interface Site {
@@ -57,24 +58,39 @@ export function liveSite(address: string): Site {
   return { address, open: () => Promise.resolve(), close: () => undefined }
 }
 
+interface SiteOptions {
+  readonly port?: number
+  readonly tab?: SafariTab
+}
+
 /** A built app on this computer, with the headers and the habits of Firebase. */
-export function builtSite(folder: string): Site {
+export function builtSite(
+  folder: string,
+  { port = PORT, tab }: SiteOptions = {},
+): Site {
   let server: Server | undefined
+  let isCut = false
   return {
-    address: `http://localhost:${PORT}`,
+    address: `http://localhost:${port}`,
     async open() {
+      isCut = false
       if (server) return
       const next = createServer((request, response) => {
+        if (tab?.take(request, response)) return
         const { pathname } = new URL(request.url ?? '/', 'http://localhost')
-        answer(folder, pathname, response)
+        if (isCut) response.destroy()
+        else answer(folder, pathname, response, tab?.tag)
       })
       await new Promise<void>((resolve, reject) => {
         next.once('error', reject)
-        next.listen(PORT, '127.0.0.1', resolve)
+        next.listen(port, '127.0.0.1', resolve)
       })
       server = next
     },
     close() {
+      isCut = true
+      // The tab still gets its work. It is a person in this test, not a signal.
+      if (tab) return
       server?.close()
       server?.closeAllConnections()
       server = undefined
@@ -82,10 +98,20 @@ export function builtSite(folder: string): Site {
   }
 }
 
-function answer(folder: string, path: string, response: ServerResponse): void {
+function answer(
+  folder: string,
+  path: string,
+  response: ServerResponse,
+  tag?: string,
+): void {
   const file = path === '/' ? undefined : read(folder, path)
   const page = path.startsWith('/assets/') ? undefined : '/index.html'
-  const body = file ?? (page && read(folder, page))
+  const found = file ?? (page && read(folder, page))
+  const isPage = !file || path === '/index.html'
+  const body =
+    tag && found && isPage
+      ? found.toString().replace('</head>', `${tag}</head>`)
+      : found
   if (!body) {
     response.writeHead(404).end()
     return
