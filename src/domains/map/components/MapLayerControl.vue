@@ -2,7 +2,7 @@
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton, PaperField } from '@/shared/ui/paper'
 import './map-tools.css'
-import { computed, nextTick, ref, useId } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { useDismissibleOverlay } from '@/domains/map/composables/use-dismissible-overlay'
 
 const SESSION_KEY = 'trkip:map-layer-control:expanded'
@@ -187,6 +187,26 @@ const showResults = computed(() =>
 
 const isPanelOpen = computed(() => expanded.value && !props.suspended)
 
+// The place card takes the space of the search, including its buttons.
+let chosenPlace: string | undefined
+function selectPlace(id: string): void {
+  chosenPlace = id
+  emit('select-result', id)
+}
+
+watch(() => props.suspended, async (suspended) => {
+  if (suspended || !chosenPlace) return
+  const id = chosenPlace
+  chosenPlace = undefined
+  await nextTick()
+  const panel = panelRef.value
+  if (!panel) return
+  const buttons = panel.querySelectorAll<HTMLButtonElement>('[data-place-id]')
+  const previous = [...buttons].find((button) => button.dataset.placeId === id)
+  const target = previous ?? panel
+  target.focus()
+})
+
 function expandPanel(): void {
   emit('expand')
   expanded.value = true
@@ -322,7 +342,8 @@ useDismissibleOverlay({
           <button
             type="button"
             data-testid="map-layer-control-result-row"
-            @click="emit('select-result', result.id)"
+            :data-place-id="result.id"
+            @click="selectPlace(result.id)"
           >
             <strong>{{ result.name }}</strong>
             <small>

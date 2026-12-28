@@ -76,9 +76,13 @@ function close(): void {
 }
 
 async function showList(): Promise<void> {
+  const previous = placing.value?.item.id
   placing.value = undefined
   await nextTick()
-  panel.value?.querySelector<HTMLElement>('button')?.focus()
+  const buttons = panel.value?.querySelectorAll<HTMLButtonElement>('[data-stop]')
+  const stop = buttons && [...buttons].find((button) => button.dataset.stop === previous)
+  const target = stop ?? panel.value?.querySelector<HTMLElement>('button')
+  target?.focus()
 }
 
 /** One step back: from the map to the list, and from the list to the plan. */
@@ -153,6 +157,7 @@ async function save({ lat, lng }: Point): Promise<void> {
             <PaperRow
               v-for="stop in stops"
               :key="stop.item.id"
+              :data-stop="stop.item.id"
               :label="`Day ${stop.day.day_number}`"
               :name="stop.item.name"
               :time="stop.item.time_start"

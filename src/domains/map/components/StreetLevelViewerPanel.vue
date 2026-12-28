@@ -2,13 +2,13 @@
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton } from '@/shared/ui/paper'
 import './map-tools.css'
-import { computed, nextTick, onScopeDispose, ref, useId, watch } from 'vue'
+import { computed, ref, useId } from 'vue'
 import {
   buildMapillaryWebUrl,
   type StreetLevelSelection,
   type StreetLevelStatus,
 } from '@/domains/map/composables/use-streetlevel-layer'
-import { useDismissibleOverlay } from '@/domains/map/composables/use-dismissible-overlay'
+import { useMapCard } from '@/domains/map/composables/use-dismissible-overlay'
 
 const props = withDefaults(
   defineProps<{
@@ -38,40 +38,7 @@ const emit = defineEmits<{
 
 const titleId = useId()
 const panelRef = ref<HTMLElement | null>(null)
-const previouslyFocused = ref<HTMLElement | null>(null)
-
-useDismissibleOverlay({
-  isOpen: computed(() => props.visible),
-  onClose: () => emit('close'),
-  rootRef: panelRef,
-  dismissOn: ['esc'],
-})
-
-watch(
-  () => props.visible,
-  async (isVisible) => {
-    if (typeof document === 'undefined') return
-    if (isVisible) {
-      previouslyFocused.value =
-        document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : null
-      await nextTick()
-      panelRef.value?.focus()
-    } else {
-      previouslyFocused.value?.focus?.()
-      previouslyFocused.value = null
-    }
-  },
-)
-
-onScopeDispose(() => {
-  const target = previouslyFocused.value
-  if (target && target.isConnected) {
-    target.focus()
-  }
-  previouslyFocused.value = null
-})
+useMapCard(panelRef, computed(() => props.visible), () => emit('close'))
 
 const point = computed(() => props.selection?.point ?? null)
 const viewerUrl = computed(() =>

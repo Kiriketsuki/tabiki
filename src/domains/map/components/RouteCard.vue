@@ -3,7 +3,7 @@ import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton } from '@/shared/ui/paper'
 import './map-tools.css'
 import { computed, ref } from 'vue'
-import { useDismissibleOverlay } from '@/domains/map/composables/use-dismissible-overlay'
+import { useMapCard } from '@/domains/map/composables/use-dismissible-overlay'
 import type { RouteThreadTooltipData } from '@/domains/map/composables/use-route-layer'
 
 const props = defineProps<{
@@ -14,12 +14,7 @@ const emit = defineEmits<{ close: [] }>()
 
 const cardRef = ref<HTMLElement | null>(null)
 
-useDismissibleOverlay({
-  isOpen: computed(() => props.route !== null),
-  onClose: () => emit('close'),
-  rootRef: cardRef,
-  dismissOn: ['esc'],
-})
+useMapCard(cardRef, computed(() => props.route !== null), () => emit('close'))
 
 const MODE_WORDS: Readonly<Record<string, string>> = {
   drive: 'By car',
@@ -51,7 +46,8 @@ function formatDuration(durationS: number): string {
     v-if="route"
     ref="cardRef"
     data-map-card="route"
-    data-closes-on-back
+    role="dialog"
+    tabindex="-1"
     class="map-leaf"
     aria-label="Way to the next stop"
     data-testid="route-card"

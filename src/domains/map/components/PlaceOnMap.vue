@@ -118,8 +118,10 @@ function take(): void {
   if (place) emit('take', place)
 }
 
+const windowStart = ref<HTMLElement>()
 let observer: ResizeObserver | undefined
 onMounted(() => {
+  windowStart.value?.focus({ preventScroll: true })
   observer = new ResizeObserver(() => map.value?.resize())
   observer.observe(canvas.value!)
   void draw()
@@ -131,7 +133,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="place-map">
+  <section ref="windowStart" class="place-map" tabindex="-1">
     <div class="place-map__body">
       <div class="place-map__intro">
         <DialogTitle as="h2" class="place-map__title">

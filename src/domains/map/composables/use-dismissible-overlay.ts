@@ -1,4 +1,4 @@
-import { watch, toValue, onScopeDispose, type Ref, type ComputedRef } from 'vue'
+import { watch, toValue, onScopeDispose, nextTick, type Ref, type ComputedRef } from 'vue'
 
 export interface UseDismissibleOverlayOptions {
   readonly isOpen: Ref<boolean> | ComputedRef<boolean>
@@ -9,6 +9,42 @@ export interface UseDismissibleOverlayOptions {
 
 export interface UseDismissibleOverlayReturn {
   readonly close: () => void
+}
+
+/** A map card has no backdrop. A person can still tap another pin. */
+export function useMapCard(
+  rootRef: Ref<HTMLElement | null>,
+  isOpen: ComputedRef<boolean>,
+  onClose: () => void,
+): void {
+  useDismissibleOverlay({ rootRef, isOpen, onClose, dismissOn: ['esc'] })
+  watch(isOpen, async (open, _previous, onCloseCard) => {
+    if (!open || typeof document === 'undefined') return
+    const opener = document.activeElement
+    onCloseCard(() => {
+      rootRef.value?.removeEventListener('keydown', stayInCard)
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+    })
+    await nextTick()
+    if (!isOpen.value) return
+    rootRef.value?.addEventListener('keydown', stayInCard)
+    rootRef.value?.focus({ preventScroll: true })
+  }, { immediate: true })
+}
+
+function stayInCard(event: KeyboardEvent): void {
+  if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return
+  const card = event.currentTarget as HTMLElement
+  const buttons = [...card.querySelectorAll<HTMLElement>('button:enabled, a[href]')]
+    .filter((button) => button.tabIndex >= 0 && button.getClientRects().length)
+  const first = buttons[0]
+  const last = buttons.at(-1)
+  const active = document.activeElement
+  if (!first || active === card || active === (event.shiftKey ? first : last)) {
+    event.preventDefault()
+    const next = (event.shiftKey ? last : first) ?? card
+    next.focus()
+  }
 }
 
 const DEFAULT_DISMISS_ON: readonly ('esc' | 'clickOutside')[] = [
