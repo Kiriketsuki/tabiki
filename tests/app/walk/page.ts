@@ -5,6 +5,7 @@
  * the start in a file. Each line in the log starts with WALK.
  */
 import { DAY, type Phase, PHASES, SAID, STOPS } from './lines'
+import { checkReportCleanup } from '../database/report-cleanup'
 
 const STAGE = 'walk:stage'
 const TRIP = 'Portugal Sample'
@@ -149,6 +150,10 @@ async function walk(): Promise<void> {
     document.querySelector('.field-journal'),
   )
   say(`OPEN after ${seconds()}`)
+  if (phase === 'cleanup') {
+    await checkReportCleanup()
+    return say(SAID.cleanup)
+  }
   if (phase === 'report') {
     if (navigator.onLine) throw new Error('The page has a signal.')
     await tap('Settings')

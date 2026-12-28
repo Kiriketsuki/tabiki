@@ -8,6 +8,7 @@
  */
 import { execFileSync } from 'node:child_process'
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -186,4 +187,14 @@ simctl('shutdown', PHONE)
 switchOn()
 await walk('16-without-the-web-after-a-restart', 'offline')
 await walk('17-report-menu', 'report')
+const data = simctl('get_app_container', PHONE, APP, 'data').trim()
+const reports = join(data, 'tmp/tabiki-reports')
+mkdirSync(reports, { recursive: true })
+writeFileSync(join(reports, 'tabiki-report.txt'), 'Sample report')
+chmodSync(reports, 0o500)
+try {
+  await walk('18-delete-with-a-read-only-report', 'cleanup')
+} finally {
+  if (existsSync(reports)) chmodSync(reports, 0o700)
+}
 simctl('uninstall', PHONE, APP)

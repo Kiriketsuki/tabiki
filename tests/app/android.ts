@@ -19,6 +19,7 @@ import {
   stopApp,
 } from './android-phone'
 import { DARK_POINTS, darkPoints } from './android-picture'
+import { checkReportCleanup } from './database/report-cleanup'
 
 const OUT = 'app-check'
 const STOPS = 40
@@ -366,6 +367,14 @@ try {
       await page.waitForTimeout(SCREEN_MS)
       await picture('8-report-menu')
       adb('input', 'keyevent', 'KEYCODE_BACK')
+
+      const folder = file.slice(0, file.lastIndexOf('/'))
+      adb('run-as', APP, 'chmod', '500', folder)
+      try {
+        await page.evaluate(checkReportCleanup)
+      } finally {
+        adb('run-as', APP, 'chmod', '700', folder)
+      }
     },
   )
 } catch (error) {

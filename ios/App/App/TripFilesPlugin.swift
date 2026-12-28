@@ -225,13 +225,15 @@ public class TripFilesPlugin: CAPPlugin, CAPBridgedPlugin {
     /// One new name takes all files away at once. The next start deletes what stays.
     @objc func deleteAll(_ call: CAPPluginCall) {
         inLine(call) { [self] in
-            try deleteFolder(reports)
+            // A failure in the cache must not keep the tickets behind.
+            let report = Result { try deleteFolder(reports) }
             try make(waiting())
             if files.fileExists(atPath: try root().path) {
                 try files.moveItem(at: root(), to: waiting().appendingPathComponent(UUID().uuidString))
                 try sync(home())
             }
             try? deleteFolder(waiting())
+            try report.get()
             return [:]
         }
     }

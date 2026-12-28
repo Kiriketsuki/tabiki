@@ -226,13 +226,17 @@ public class TripFilesPlugin extends Plugin {
     @PluginMethod
     public void deleteAll(PluginCall call) {
         inLine(call, () -> {
-            deleteFolder(reports());
-            make(waiting());
-            if (root().exists()) {
-                Os.rename(root().getPath(), new File(waiting(), UUID.randomUUID().toString()).getPath());
-                syncFolder(root().getParentFile());
+            try {
+                make(waiting());
+                if (root().exists()) {
+                    Os.rename(root().getPath(), new File(waiting(), UUID.randomUUID().toString()).getPath());
+                    syncFolder(root().getParentFile());
+                }
+                deleteFolder(waiting());
+            } finally {
+                deleteFolder(reports());
             }
-            deleteFolder(waiting());
+            if (reports().exists()) throw new IOException("The report is still on the phone.");
             return new JSObject();
         });
     }
