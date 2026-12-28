@@ -1,6 +1,6 @@
 # Check Tabiki on a virtual phone
 
-The workflow `Phone Check` opens Tabiki on a virtual Android phone at GitHub. It uses the newest release of Firefox for Android on Android 15, and not an engine on a computer. It can also replay seven days in flight mode, on the Android phone or on a virtual iPhone with Safari.
+The workflow `Phone Check` opens Tabiki on a virtual Android phone at GitHub. It uses the newest release of Firefox for Android on Android 15, and not an engine on a computer. It can also use Chrome, in the version that this Android has. It can also replay seven days in flight mode, on the Android phone or on a virtual iPhone with Safari.
 
 The workflow only reads the repository. It has no secret, and it uses the made-up trip of `tests/fixtures/portugal-sample/`.
 
@@ -26,10 +26,11 @@ This walk imports the made-up trip, adds seven tickets and saves the map. Then i
 
 ```bash
 gh workflow run phone-check.yml -R Kiriketsuki/tabiki -f walk=android-week
+gh workflow run phone-check.yml -R Kiriketsuki/tabiki -f walk=chrome-week
 gh workflow run phone-check.yml -R Kiriketsuki/tabiki -f walk=iphone-week
 ```
 
-Both also take a branch. The Android phone needs about 10 minutes, and the iPhone about 40. The iPhone runs on a Mac with an Intel processor, because GitHub has too few of the others. Start one iPhone at a time.
+Each also takes a branch. For the short walk in Chrome, choose `chrome`. The Android phone needs about 10 minutes, and the iPhone about 40. The iPhone runs on a Mac with an Intel processor, because GitHub has too few of the others. Start one iPhone at a time.
 
 Above the table stands the version of Tabiki that ran. The table has one row for each day. A wrong or missing value stands in bold, and the run then fails. Below the table stand the errors that the page of the iPhone wrote.
 
@@ -50,7 +51,7 @@ The virtual phone draws without a graphics chip, and other jobs share its comput
 - The files go into the page without the file picker, because no driver can use the picker of a phone.
 - Flight mode cuts the signal. In the emulator, Firefox then still says that it is online, so the app shows no notice.
 - The app on the home screen, a restart of the phone and the camera need a real phone.
-
+- The Chrome of this Android is version 124. A phone with updates has a newer one, and the image gives no other.
 - The virtual iPhone has no flight mode. The test computer refuses each connection to Tabiki and to the map, and the page then hears that it has no signal.
 - On the iPhone, a script in the page makes the taps, because the driver of Safari starts with an empty storage. So these taps prove no gesture of a finger.
 - To cut the signal of the live site, the test computer stands between the iPhone and the site. It passes on each real file and adds only its script.
@@ -65,6 +66,7 @@ The virtual phone draws without a graphics chip, and other jobs share its comput
 | `tests/phone/seven-days.ts` | The seven days, and what a person taps on each of them     |
 | `tests/phone/prepare.ts`    | The import, the tickets and the map before the replay      |
 | `tests/phone/phones.ts`     | What Android does outside the page: pictures, signal, menu |
+| `tests/phone/chrome.ts`     | Chrome on Android, over its developer tools                |
 | `tests/phone/iphone.ts`     | The same for the iPhone                                    |
 | `tests/phone/page.ts`       | Taps, waits, times and files in the page                   |
 | `tests/phone/webdriver.ts`  | The protocol of `geckodriver`                              |

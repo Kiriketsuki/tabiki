@@ -1,10 +1,11 @@
 /**
  * Replays all seven days of a past trip in flight mode. The signal goes away and
  * the browser stops completely before the replay starts.
- * node tests/phone/week.ts <android|iphone> [folder of a repository with a built app]
+ * node tests/phone/week.ts <android|chrome|iphone> [folder of a repository with a built app]
  */
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
+import { ChromePhone } from './chrome.ts'
 import { SafariPhone } from './iphone.ts'
 import { control, inWindow, Page } from './page.ts'
 import { AndroidPhone, OUT } from './phones.ts'
@@ -25,7 +26,8 @@ const log = [`## Seven days in flight mode, ${phone.name}, ${site.address}`, '']
 let hasFault = false
 
 function android(): AndroidPhone {
-  return new AndroidPhone(folder ? builtSite(folder) : liveSite(live))
+  const site = folder ? builtSite(folder) : liveSite(live)
+  return kind === 'chrome' ? new ChromePhone(site) : new AndroidPhone(site)
 }
 
 /** Without a folder, the iPhone opens the live site through the relay. */
@@ -107,7 +109,10 @@ async function replayWeek(page: Page): Promise<void> {
       () => (window as Window & { phoneFaults?: string[] }).phoneFaults ?? [],
     ),
   )
-  for (const fault of faults ?? []) note(`- The page said: ${fault}`)
+  const messages = phone instanceof ChromePhone ? phone.tab?.messages : []
+  for (const fault of [...(faults ?? []), ...(messages ?? [])]) {
+    note(`- The page said: ${fault}`)
+  }
 }
 
 mkdirSync(OUT, { recursive: true })
