@@ -1,13 +1,20 @@
 import { addDaysISO, daysBetweenISO } from '@/domains/itinerary/utils/date-iso'
 
-/**
- * The made-up trip for a person who has none. The id says what it is, so no own trip
- * can become the example, and the example never goes into a backup.
- */
+/** The made-up trip for a person who has none. The id says what it is. */
 export const EXAMPLE_TRIP_ID = 'example-portugal'
 
 export const isExampleTripId = (tripId: string): boolean =>
   tripId === EXAMPLE_TRIP_ID
+
+/**
+ * True until a person changes something. Then it can hold a real ticket, so a backup
+ * saves it as each other trip. The date of a trip follows each edit (migration 11).
+ */
+export const isUntouchedExample = (trip: {
+  readonly id: string
+  readonly created_at: string
+  readonly updated_at: string
+}): boolean => isExampleTripId(trip.id) && trip.created_at === trip.updated_at
 
 /** The first day in the files, a Monday. */
 const FIRST_DAY = '2027-05-10'

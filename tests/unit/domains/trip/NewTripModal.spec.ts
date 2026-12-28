@@ -143,6 +143,10 @@ describe('NewTripModal (F10.2) — New Trip requires explicit name and dates', (
       await choose(1, '2027-02-14')
       await choose(0, '2027-03-01')
       expect(shown()).toEqual(['2027-03-01', '2027-03-05'])
+
+      // It was a wrong tap, and the corrected start brings the chosen end back.
+      await choose(0, '2027-02-12')
+      expect(shown()).toEqual(['2027-02-12', '2027-02-14'])
     })
   })
 

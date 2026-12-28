@@ -1,5 +1,5 @@
 import { isFollowedTripId } from '@/domains/sharing/models/followed-trip'
-import { isExampleTripId } from '@/domains/trip/example-trip'
+import { isUntouchedExample } from '@/domains/trip/example-trip'
 import { ShareRepository } from '@/domains/sharing/repositories/ShareRepository'
 import type { SavedTrip } from '@/domains/trip-data/adapters/backup-file'
 import { linkStateOf } from '@/domains/trip-data/adapters/backup-links'
@@ -42,14 +42,18 @@ export async function compareWithBackup(
   backup: readonly SavedTrip[],
 ): Promise<OwnTrips> {
   const shares = await new ShareRepository(db).findAll()
-  const rows = await db.execute('SELECT id, name, updated_at FROM trips')
+  const rows = await db.execute(
+    'SELECT id, name, created_at, updated_at FROM trips',
+  )
   const own = rows
     .map((row) => ({
       id: String(row.id),
       name: String(row.name),
       date: String(row.updated_at),
+      created_at: String(row.created_at),
+      updated_at: String(row.updated_at),
     }))
-    .filter(({ id }) => !isFollowedTripId(id) && !isExampleTripId(id))
+    .filter((trip) => !isFollowedTripId(trip.id) && !isUntouchedExample(trip))
   const saved = new Map(backup.map((trip) => [trip.id, trip]))
   const here = new Set(own.map(({ id }) => id))
   return {

@@ -40,6 +40,31 @@ test('a new person opens the example, changes it and removes it with one tap', a
   ).toBeVisible()
 })
 
+test('a changed example asks before it goes away', async ({
+  emptyPage: page,
+}) => {
+  await stubNetwork(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Look at a made-up trip' }).click()
+  await page.getByRole('button', { name: /^Day 1 / }).click()
+  await page.getByRole('button', { name: 'Add stop' }).first().click()
+  await page.getByPlaceholder('Name of the stop').fill('My own stop')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('My own stop')).toBeVisible()
+
+  const remove = page.getByRole('button', { name: 'Remove the example' })
+  await remove.click()
+  const question = page.getByRole('group', {
+    name: 'Remove the example with your changes?',
+  })
+  await question.getByRole('button', { name: 'Keep trip' }).click()
+  await expect(page.getByText('My own stop')).toBeVisible()
+
+  await remove.click()
+  await question.getByRole('button', { name: 'Remove trip' }).click()
+  await expect(page.getByText('No trips yet.')).toBeVisible()
+})
+
 test('a backup holds the own trip and not the example', async ({
   emptyPage: page,
 }) => {

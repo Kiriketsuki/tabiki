@@ -36,9 +36,12 @@ export async function addExample(
   if (result.status !== 'success') {
     throw new Error(`The example did not open: ${JSON.stringify(result)}`)
   }
+  // The import itself counts as an edit. From here on, only the person edits.
+  await db.execute('UPDATE trips SET created_at = updated_at WHERE id = ?', [
+    EXAMPLE_TRIP_ID,
+  ])
 }
 
-/** Nobody has to answer a question, because one tap brings the example back. */
 export async function removeExample(db: ISqliteAdapter): Promise<void> {
   await withMapAccess(EXAMPLE_TRIP_ID, async () => {
     await new TripRepository(db).delete(EXAMPLE_TRIP_ID)

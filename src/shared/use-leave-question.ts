@@ -15,6 +15,7 @@ import {
   type RouteLocationNormalized,
 } from 'vue-router'
 import { useStepInHistory } from './step-in-history'
+import { openParts } from './top-part'
 
 /** One way out of the form. The key tells if the person takes it again. */
 interface WayOut {
@@ -74,6 +75,8 @@ export function useLeaveQuestion(form: FormOnPage): LeaveQuestion {
     const guard = (to: RouteLocationNormalized): boolean => {
       // "Leave" takes the same step again later.
       const steps = stepOf()
+      // A step back closes the window first. The window asks by itself.
+      if (steps !== 0 && openParts().length > 0) return true
       return mayGo({
         key: to.fullPath,
         isStep: steps !== 0,

@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { closeBeforeStepBack } from './step-back'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -69,6 +70,8 @@ export const router = createRouter({
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })
+
+closeBeforeStepBack(router)
 
 // A screen reader announces the title, so it names the screen.
 const TITLES: Record<string, string> = {

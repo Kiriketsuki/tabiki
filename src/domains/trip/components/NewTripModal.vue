@@ -91,6 +91,8 @@ const startDate = ref(todayISO())
 const endDate = ref(tomorrowISO())
 /** A person chose the end. Before that, it is only a guess of the app. */
 const isEndChosen = ref(false)
+/** The last dates that fitted together, with an end that a person chose. */
+const fitting = ref({ start: startDate.value, end: endDate.value })
 const submitting = ref(false)
 const question = shallowRef<FullTrip>()
 const deleting = ref(false)
@@ -211,6 +213,7 @@ watch(
         endDate.value = tomorrowISO()
       }
       isEndChosen.value = props.mode === 'edit'
+      fitting.value = { start: startDate.value, end: endDate.value }
       submitting.value = false
       currency.value = props.trip?.trip.home_currency ?? ''
       oldDestinations.value = (props.trip?.destinations ?? []).map(toDraft)
@@ -226,10 +229,13 @@ watch(
 
 /** The end goes along, so nobody gets a fault for a date that they did not choose. */
 function chooseStart(next: string): void {
-  const isTooLate = next > endDate.value
-  if (startDate.value && (isTooLate || !isEndChosen.value)) {
-    const days = daysBetweenISO(startDate.value, next)
-    endDate.value = addDaysISO(endDate.value, days)
+  const { start, end } = fitting.value
+  // A corrected start brings the chosen end back, so a wrong tap moves nothing.
+  if (isEndChosen.value && next <= end) {
+    endDate.value = end
+    fitting.value = { start: next, end }
+  } else {
+    endDate.value = addDaysISO(end, daysBetweenISO(start, next))
   }
   startDate.value = next
 }
@@ -239,6 +245,7 @@ function chooseEnd(next: string): void {
   if (next === endDate.value) return
   isEndChosen.value = true
   endDate.value = next
+  fitting.value = { start: startDate.value, end: next }
 }
 
 /**
