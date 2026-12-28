@@ -164,7 +164,10 @@ describe('SettingsView', () => {
     const view = mount(SettingsView, {
       global: { provide: { [DB_KEY]: makeMockAdapter() } },
     })
-    const hint = view.get('[aria-labelledby="backup-title"]').text()
+    const backup = view.get('[aria-labelledby="backup-title"]')
+    const inSight = backup.findAll(':scope > p').map((p) => p.text())
+    expect(inSight.join(' ')).toMatch(/codes and links\. Keep it\s+private\./)
+    const hint = backup.get('details').text()
     expect(hint).toContain('booking codes')
     expect(hint).toContain('email address')
     expect(hint).toContain('until you stop the link')
