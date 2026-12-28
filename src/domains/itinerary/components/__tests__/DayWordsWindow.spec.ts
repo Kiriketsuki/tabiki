@@ -136,6 +136,17 @@ describe('the window for the words of a day', () => {
     expect(save).not.toHaveBeenCalled()
   })
 
+  it('closes only the question when the person closes again', async () => {
+    const { wrapper, field } = await open()
+    await field().setValue('Half a thought')
+    await wrapper.get('[aria-label="Close"]').trigger('click')
+    await wrapper.get('[aria-label="Close"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('Leave without saving?')
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(field().element.value).toBe('Half a thought')
+  })
+
   it('lets a viewer read all lines and change nothing', async () => {
     readOnly.value = true
     const { wrapper } = await open()

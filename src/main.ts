@@ -65,6 +65,14 @@ function prepareTicketsBeforeTrips(db: ISqliteAdapter): void {
     })
 }
 
+function listenToBackButton(): void {
+  import('./app/phone-back')
+    .then(({ watchBackButton }) => watchBackButton(router))
+    .catch((error: unknown) => {
+      logger.error('[back] the app cannot hear the back button', error)
+    })
+}
+
 /** The phone app keeps the trips in the database of the phone (#262). */
 async function openDatabase(): Promise<ISqliteAdapter> {
   const db = isPhoneApp()
@@ -143,6 +151,7 @@ async function bootstrap(): Promise<void> {
   stopAnnouncing()
   app.mount('#app')
   void watchAppCopy()
+  if (isPhoneApp()) listenToBackButton()
   loadPagesEarly(router)
 }
 

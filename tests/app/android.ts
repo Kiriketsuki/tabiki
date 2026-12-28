@@ -5,7 +5,15 @@
 import { mkdirSync } from 'node:fs'
 import { expect, type Page } from '@playwright/test'
 import { zipSample } from '../helpers/real-database'
-import { adb, connect, openApp, START_LIMIT, stopApp } from './android-phone'
+import {
+  adb,
+  APP,
+  connect,
+  ignoreClosedConnections,
+  openApp,
+  START_LIMIT,
+  stopApp,
+} from './android-phone'
 
 const OUT = 'app-check'
 const STOPS = 40
@@ -19,6 +27,7 @@ mkdirSync(OUT, { recursive: true })
 // A slow virtual phone shows a warning about its own start screen on each picture.
 adb('settings', 'put', 'global', 'hide_error_dialogs', '1')
 adb('am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS')
+ignoreClosedConnections()
 const phone = await connect()
 
 const picture = (name: string) =>
@@ -141,6 +150,65 @@ try {
       .poll(() => darkPoints(page), { timeout: START_LIMIT })
       .toBeGreaterThan(DARK_POINTS)
     await picture('5-ticket-in-flight-mode')
+  })
+
+  /** The app counts each press, so that none comes twice or late in the next step. */
+  let presses = 0
+  const back = async () => {
+    adb('input', 'keyevent', 'KEYCODE_BACK')
+    presses++
+    await expect.poll(() => page.evaluate('window.presses')).toBe(presses)
+  }
+
+  await step('Close the ticket with the back button', async () => {
+    await page.evaluate(`
+      window.presses = 0
+      Capacitor.addListener('App', 'backButton', () => window.presses++)`)
+    await back()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    expect(new URL(page.url()).pathname).toBe(BOOKING)
+    // The app opened on this booking, so no page comes before it.
+    await back()
+    await expect(page.locator('.field-journal')).toBeVisible()
+  })
+
+  await step('Keep the words of a form with the back button', async () => {
+    await page
+      .locator('.field-journal')
+      .getByRole('button', { name: 'Portugal Sample' })
+      .click()
+    await page.getByRole('button', { name: 'Open all days' }).click()
+    await page.locator('[data-item-id]').first().click()
+    await page.getByRole('button', { name: 'Edit', exact: true }).click()
+    const name = page.getByPlaceholder('Name of the stop')
+    await name.fill('Half a thought')
+    // The first press can close only the keyboard, as in each app.
+    await page.evaluate('document.activeElement.blur()')
+    const question = page.getByText('Leave without saving?')
+    await back()
+    await expect(question).toBeVisible()
+    await back()
+    await expect(question).toHaveCount(0)
+    await expect(name).toHaveValue('Half a thought')
+    await picture('6-form-after-back')
+    await back()
+    await page.getByRole('button', { name: 'Leave', exact: true }).click()
+    await back()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.locator('[data-item-id]')).toHaveCount(STOPS)
+  })
+
+  await step('Go back to the list and leave the app', async () => {
+    await back()
+    await expect(page.locator('.field-journal')).toBeVisible()
+    const isInFront = () =>
+      new RegExp(`ResumedActivity.*${APP}/`).test(
+        adb('dumpsys', 'activity', 'activities'),
+      )
+    expect(isInFront()).toBe(true)
+    // The page sleeps after this press, so it cannot count any more.
+    adb('input', 'keyevent', 'KEYCODE_BACK')
+    await expect.poll(isInFront).toBe(false)
   })
 } catch (error) {
   await picture('fault').catch(() => undefined)

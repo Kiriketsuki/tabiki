@@ -72,6 +72,8 @@ const isChanged = computed(() => isNameChanged.value || isNoteChanged.value)
 
 async function tryClose(): Promise<void> {
   if (saving.value) return
+  // The back button of a phone closes the question first, and the words stay.
+  if (asksToLeave.value) return keepWriting()
   if (readOnly.value || !isChanged.value) return emit('close')
   asksToLeave.value = true
   await nextTick()

@@ -160,6 +160,8 @@ function openEditor() {
 }
 
 function tryClose() {
+  // The back button of a phone closes the question first, and the words stay.
+  if (showDiscardConfirm.value) return cancelDiscard()
   if (state.value === 'editor') {
     if (isDirty.value) {
       showDiscardConfirm.value = true
