@@ -14,11 +14,14 @@ import { PaperButton, PaperMessage } from '@/shared/ui/paper'
 
 const route = useRoute()
 const router = useRouter()
-/** The page of the question shows the first file itself. */
+/**
+ * The page of the question shows the first file itself. During a save, that page still
+ * shows the file of the save, so this line must not offer another one.
+ */
 const file = computed(() =>
-  route.name === 'open-file'
+  route.name === 'open-file' || savingFile.value
     ? undefined
-    : waitingFiles.value.find((one) => one !== savingFile.value),
+    : waitingFiles.value[0],
 )
 </script>
 
@@ -31,8 +34,9 @@ const file = computed(() =>
     </template>
   </PaperMessage>
   <PaperMessage v-if="lostFiles.length" class="waiting-file" kind="alert">
-    Tabiki closed before <bdi>{{ lostFiles.join(', ') }}</bdi> got a booking.
-    Open {{ lostFiles.length === 1 ? 'it' : 'them' }} with Tabiki again.
+    Tabiki closed while <bdi>{{ lostFiles.join(', ') }}</bdi> waited for a
+    booking. Look at your bookings first. If a file is not there, open it with
+    Tabiki again.
     <template #action>
       <PaperButton @click="forgetLostFiles">OK</PaperButton>
     </template>

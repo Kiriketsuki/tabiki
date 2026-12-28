@@ -283,18 +283,18 @@ try {
 
   const TICKET_FROM_AN_APP = 'from-an-email.pdf'
   /** Gives the file to Tabiki as another app does. */
-  const share = () => {
+  const share = (name = TICKET_FROM_AN_APP) => {
     const files = 'content://media/external/file'
     execFileSync('adb', [
       'push',
       'tests/fixtures/ticket.pdf',
-      `/sdcard/Download/${TICKET_FROM_AN_APP}`,
+      `/sdcard/Download/${name}`,
     ])
     adb(
       'content call --method scan_volume --uri content://media --arg external_primary',
     )
     const found = adb(
-      `content query --uri ${files} --projection _id --where "_display_name='${TICKET_FROM_AN_APP}'"`,
+      `content query --uri ${files} --projection _id --where "_display_name='${name}'"`,
     )
     const id = /_id=(\d+)/.exec(found)?.[1]
     expect(id, found).toBeDefined()
@@ -305,6 +305,13 @@ try {
         `-d ${files}/${id} --eu android.intent.extra.STREAM ${files}/${id} ` +
         `--grant-read-uri-permission -n ${ACTIVITY}`,
     )
+  }
+  /** Android ends an app in the background and brings it back with its first intent. */
+  const endInTheBackground = async () => {
+    adb('input', 'keyevent', 'KEYCODE_HOME')
+    await page.waitForTimeout(SCREEN_MS)
+    adb('am', 'kill', APP)
+    await expect.poll(() => adb(`pidof ${APP} || true`).trim()).toBe('')
   }
   const whichBooking = () =>
     page.getByRole('heading', { name: 'Which booking gets this file?' })
@@ -349,7 +356,7 @@ try {
     stopApp()
     page = await openApp(phone)
     const closed = page.getByText(
-      `Tabiki closed before ${TICKET_FROM_AN_APP} got a booking.`,
+      `Tabiki closed while ${TICKET_FROM_AN_APP} waited for a booking.`,
     )
     await expect(closed).toBeVisible({ timeout: START_LIMIT })
     await page.waitForTimeout(SCREEN_MS)
@@ -366,16 +373,20 @@ try {
     await expect(
       page.getByRole('button', { name: `Open ${TICKET_FROM_AN_APP}` }),
     ).toBeVisible({ timeout: START_LIMIT })
-    adb('input', 'keyevent', 'KEYCODE_HOME')
-    await page.waitForTimeout(SCREEN_MS)
-    // Android ends an app in the background and brings it back with its first intent.
-    adb('am', 'kill', APP)
-    await expect.poll(() => adb(`pidof ${APP} || true`).trim()).toBe('')
+    await endInTheBackground()
     page = await openApp(phone)
     await page.waitForTimeout(SCREEN_MS)
     await expect(whichBooking()).toHaveCount(0)
     await expect(page.getByText('Tabiki did not save it yet.')).toHaveCount(0)
-    await expect(page.getByText('Tabiki closed before')).toHaveCount(0)
+    await expect(page.getByText('Tabiki closed while')).toHaveCount(0)
+    // Another file comes after such an end, together with the first intent.
+    await endInTheBackground()
+    share('second-email.pdf')
+    page = await openApp(phone)
+    await expect(whichBooking()).toBeVisible({ timeout: START_LIMIT })
+    await expect(page.getByText('second-email.pdf')).toBeVisible()
+    await page.getByRole('button', { name: 'Do not keep this file' }).click()
+    await expect(whichBooking()).toHaveCount(0)
   })
 
   await step('Keep the clock readable on both papers', async () => {

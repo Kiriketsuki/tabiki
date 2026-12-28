@@ -16,11 +16,17 @@ const failed = shallowRef(false)
  */
 export const waitingFiles = readonly(files)
 
-/** The next start finds the names, because the files themselves end with the app. */
-function setFiles(next: readonly File[]): void {
-  files.value = next
+/** These files have their booking. They stay in the list until the page moved on. */
+const saved = new WeakSet<File>()
+
+/**
+ * The next start finds the names, because the files themselves end with the app. An older
+ * lost name stays in the note too, until the person read it.
+ */
+function writeNote(): void {
+  const waiting = files.value.filter((file) => !saved.has(file))
+  const names = [...lost.value, ...waiting.map(({ name }) => name)]
   try {
-    const names = next.map(({ name }) => name)
     if (names.length) localStorage.setItem(NOTE, JSON.stringify(names))
     else localStorage.removeItem(NOTE)
   } catch {
@@ -29,11 +35,21 @@ function setFiles(next: readonly File[]): void {
 }
 
 export function addWaitingFile(file: File): void {
-  setFiles([...files.value, file])
+  files.value = [...files.value, file]
+  // The person followed the line about the lost file, so the line can go.
+  lost.value = lost.value.filter((name) => name !== file.name)
+  writeNote()
 }
 
 export function removeWaitingFile(file: File): void {
-  setFiles(files.value.filter((other) => other !== file))
+  files.value = files.value.filter((other) => other !== file)
+  writeNote()
+}
+
+/** Call this at once after the save, so that no later start names this file as lost. */
+export function noteSavedFile(file: File): void {
+  saved.add(file)
+  writeNote()
 }
 
 /**
@@ -54,9 +70,10 @@ export function lookForLostFiles(): void {
   if (!isPhoneApp()) return
   try {
     const names: unknown = JSON.parse(localStorage.getItem(NOTE) ?? '[]')
-    localStorage.removeItem(NOTE)
     if (Array.isArray(names))
-      lost.value = names.filter((name) => typeof name === 'string')
+      lost.value = [
+        ...new Set(names.filter((name) => typeof name === 'string')),
+      ]
   } catch {
     // Without a readable note, nobody knows about a lost file.
   }
@@ -64,6 +81,7 @@ export function lookForLostFiles(): void {
 
 export function forgetLostFiles(): void {
   lost.value = []
+  writeNote()
 }
 
 /** True until the person read that a file did not arrive. */

@@ -15,6 +15,7 @@ import {
 import { BookingService } from '@/domains/booking/services/BookingService'
 import { saveError } from '@/shared/db/storage-full'
 import {
+  noteSavedFile,
   removeWaitingFile,
   savingFile,
   setSavingFile,
@@ -47,30 +48,49 @@ onMounted(async () => {
   }
 })
 
-async function give(trip: TripChoice, booking: BookingChoice): Promise<void> {
-  const given = file.value
-  if (!db || !given || saving.value) return
-  setSavingFile(given)
-  error.value = ''
+async function save(given: File, bookingId: string): Promise<boolean> {
+  if (!db) return false
   try {
     await new BookingService(db).addAttachment({
-      bookingId: booking.id,
+      bookingId,
       kind: given.type.startsWith('image/') ? 'photo' : 'document',
       file: given,
     })
-    // A person who left this page during the save stays where they are.
-    if (router.currentRoute.value.name === 'open-file')
-      await router.replace({
-        name: 'booking-detail',
-        params: { slug: trip.id, bookingId: booking.id },
-      })
-    removeWaitingFile(given)
+    noteSavedFile(given)
+    return true
   } catch (reason) {
     logger.error('[incoming] the booking did not get the file', reason)
     error.value = saveError(
       reason,
       'Tabiki could not save the file. Try again.',
     )
+    return false
+  }
+}
+
+async function openBooking(slug: string, bookingId: string): Promise<void> {
+  // A person who left this page during the save stays where they are.
+  if (router.currentRoute.value.name !== 'open-file') return
+  try {
+    await router.replace({
+      name: 'booking-detail',
+      params: { slug, bookingId },
+    })
+  } catch (reason) {
+    logger.error('[incoming] the booking did not open', reason)
+    await router.replace('/')
+  }
+}
+
+async function give(trip: TripChoice, booking: BookingChoice): Promise<void> {
+  const given = file.value
+  if (!given || saving.value) return
+  setSavingFile(given)
+  error.value = ''
+  try {
+    if (!(await save(given, booking.id))) return
+    await openBooking(trip.id, booking.id)
+    removeWaitingFile(given)
   } finally {
     setSavingFile(undefined)
   }

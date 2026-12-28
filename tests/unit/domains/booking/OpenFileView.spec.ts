@@ -7,6 +7,7 @@ import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import {
   addWaitingFile,
   removeWaitingFile,
+  setSavingFile,
   waitingFiles,
 } from '@/shared/incoming-file'
 
@@ -21,8 +22,8 @@ const row = {
   trip_end: '2999-01-01',
 }
 
-async function open() {
-  const router = createRouter({
+const newRouter = () =>
+  createRouter({
     history: createMemoryHistory(),
     routes: [
       { path: '/', component },
@@ -30,6 +31,8 @@ async function open() {
       { path: '/trips/:slug/:bookingId', name: 'booking-detail', component },
     ],
   })
+
+async function open(router = newRouter()) {
   await router.push('/open-file')
   const page = mount(OpenFileView, {
     global: {
@@ -71,6 +74,65 @@ describe('A file from another app', () => {
     expect(router.currentRoute.value.path).toBe('/trips/portugal/train')
     expect(waitingFiles.value).toEqual([])
   })
+
+  it('does not call a saved file unsaved when its booking does not open', async () => {
+    vi.spyOn(BookingService.prototype, 'addAttachment').mockResolvedValue(
+      {} as never,
+    )
+    const { page, router } = await open()
+    const replace = router.replace
+    vi.spyOn(router, 'replace').mockImplementation((to) =>
+      typeof to === 'string' ? replace(to) : Promise.reject(new Error('gone')),
+    )
+    await page.get('button').trigger('click')
+    await flushPromises()
+    expect(page.find('[role=alert]').exists()).toBe(false)
+    expect(router.currentRoute.value.path).toBe('/')
+    expect(waitingFiles.value).toEqual([])
+  })
+
+  it('has no note about a saved file while its booking opens', async () => {
+    vi.spyOn(BookingService.prototype, 'addAttachment').mockResolvedValue(
+      {} as never,
+    )
+    const { page, router } = await open()
+    vi.spyOn(router, 'replace').mockReturnValue(new Promise(() => undefined))
+    expect(localStorage).toHaveLength(1)
+    await page.get('button').trigger('click')
+    await flushPromises()
+    expect(router.replace).toHaveBeenCalledOnce()
+    expect(localStorage).toHaveLength(0)
+    setSavingFile(undefined)
+  })
+
+  it.each([
+    ['the save ends', true, '/trips/portugal/train', ['hotel.pdf']],
+    ['the save fails', false, '/open-file', ['ticket.pdf', 'hotel.pdf']],
+  ])(
+    'names the first of two files to a person who comes back when %s',
+    async (_when, isGood, path, left) => {
+      let end = () => undefined as void
+      vi.spyOn(BookingService.prototype, 'addAttachment').mockImplementation(
+        () =>
+          new Promise((resolve, reject) => {
+            end = () =>
+              isGood ? resolve({} as never) : reject(new Error('fault'))
+          }),
+      )
+      addWaitingFile(new File(['pdf'], 'hotel.pdf'))
+      const { page, router } = await open()
+      await page.get('button').trigger('click')
+      await router.push('/')
+      page.unmount()
+      const again = await open(router)
+      expect(again.page.text()).toContain('ticket.pdf')
+      expect(again.page.get('button').attributes('disabled')).toBeDefined()
+      end()
+      await flushPromises()
+      expect(router.currentRoute.value.path).toBe(path)
+      expect(waitingFiles.value.map(({ name }) => name)).toEqual(left)
+    },
+  )
 
   it('stays on the page with the file when the phone is full', async () => {
     vi.spyOn(BookingService.prototype, 'addAttachment').mockRejectedValue(
