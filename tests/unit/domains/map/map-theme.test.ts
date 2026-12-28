@@ -5,8 +5,10 @@ import {
   onlineStyle,
 } from '@/domains/map/services/atlas'
 import { afterEach, describe, expect, it } from 'vitest'
+import type { MultiLineString } from 'geojson'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { DARK_MAP, followTheme } from '@/domains/map/services/map-theme'
+import { DAY_MAP } from '@/styles/map-inks'
 import { ROUTE_LAYER_IDS } from '@/domains/map/utils/layer-ids'
 
 type Layer = {
@@ -181,7 +183,9 @@ describe('the printed map', () => {
       attribution: MAP_CREDIT,
     })
     expect(MAP_CREDIT).toContain('https://www.openstreetmap.org/copyright')
-    const live = style.layers.slice(1)
+    const live = style.layers
+      .slice(1)
+      .filter(({ id }) => id !== 'openmaptiles-date-line')
     expect(live.length).toBeGreaterThan(0)
     expect(validateStyleMin(style)).toEqual([])
     for (const source of ['overview', 'detail']) {
@@ -193,5 +197,31 @@ describe('the printed map', () => {
       }))
       expect(copy).toEqual(live)
     }
+  })
+
+  it('covers the edge of the water at 180 degrees, and no land there', () => {
+    const { layers, sources } = onlineStyle({
+      version: 8,
+      sources: { openmaptiles: { type: 'vector', url: 'https://a.example' } },
+      layers: [],
+    })
+    const ids = layers.map(({ id }) => id)
+    expect(ids.indexOf('openmaptiles-date-line')).toBe(
+      ids.indexOf('openmaptiles-shore') + 1,
+    )
+    const strip = layers.find(({ id }) => id === 'openmaptiles-date-line')
+    expect(strip).toMatchObject({
+      paint: { 'line-color': DAY_MAP.water },
+      metadata: { night: { 'line-color': DARK_MAP.water } },
+    })
+    const { data } = sources['date-line'] as { data: MultiLineString }
+    const isCovered = (lat: number) =>
+      data.coordinates.some(
+        ([[, north], [, south]]) => lat < north && lat > south,
+      )
+    // The sea of the north, of the south and beside New Zealand.
+    for (const lat of [50, 0, -40, -70]) expect(isCovered(lat)).toBe(true)
+    // Chukotka, Taveuni in Fiji and the ice of the Antarctic.
+    for (const lat of [68, -16.8, -80]) expect(isCovered(lat)).toBe(false)
   })
 })

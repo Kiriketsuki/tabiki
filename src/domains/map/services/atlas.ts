@@ -1,5 +1,6 @@
 import type {
   ExpressionSpecification as Expr,
+  GeoJSONSourceSpecification,
   LayerSpecification,
   LineLayerSpecification,
   StyleSpecification,
@@ -543,11 +544,59 @@ export const land: LayerSpecification = {
   paint: { 'background-color': DAY_MAP.paper },
 }
 
+/**
+ * The tiles end at 180 degrees, so the water has an edge there and gets the line of a
+ * coast. This strip covers it. It leaves out the land at 180 degrees, which is Fiji
+ * and the far north and south.
+ */
+const DATE_LINE = 'date-line'
+const SEA_AT_THE_DATE_LINE: readonly [number, number][] = [
+  [65, -15.5],
+  [-17.5, -77],
+]
+const dateLineSource: GeoJSONSourceSpecification = {
+  type: 'geojson',
+  data: {
+    type: 'MultiLineString',
+    coordinates: SEA_AT_THE_DATE_LINE.flatMap(([north, south]) =>
+      [-180, 180].map((lng) => [
+        [lng, north],
+        [lng, south],
+      ]),
+    ),
+  },
+}
+/** Puts the strip on each water, below the roads and the names. */
+function coverDateLine(
+  layers: readonly LayerSpecification[],
+): LayerSpecification[] {
+  return layers.flatMap((layer) => {
+    if (!layer.id.endsWith('-shore')) return [layer]
+    const strip: LineLayerSpecification = {
+      id: layer.id.replace('shore', DATE_LINE),
+      type: 'line',
+      source: DATE_LINE,
+      paint: { 'line-color': DAY_MAP.water, 'line-width': 4 },
+      metadata: { night: { 'line-color': DARK_MAP.water } },
+    }
+    return [layer, strip]
+  })
+}
+
+/** Adds the strip to a style that shows the whole world. */
+export function withoutDateLine(style: StyleSpecification): StyleSpecification {
+  return {
+    ...style,
+    sources: { ...style.sources, [DATE_LINE]: dateLineSource },
+    layers: coverDateLine(style.layers),
+  }
+}
+
 /** Both editions reserve the same space for credit, including when the line wraps. */
 export function onlineStyle(style: StyleSpecification): StyleSpecification {
   const source = style.sources.openmaptiles
   if (source?.type !== 'vector') return style
-  return {
+  return withoutDateLine({
     version: 8,
     sources: {
       openmaptiles:
@@ -556,5 +605,5 @@ export function onlineStyle(style: StyleSpecification): StyleSpecification {
           : source,
     },
     layers: [land, ...atlasLayers('openmaptiles')],
-  }
+  })
 }
