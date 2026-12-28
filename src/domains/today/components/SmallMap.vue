@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import NoMapNote from '@/domains/map/components/NoMapNote.vue'
+import { cannotDrawMaps, checkDrawing } from '@/domains/map/utils/can-draw'
 import {
   computed,
   onMounted,
@@ -98,8 +100,9 @@ async function draw(): Promise<void> {
   state.value = 'waiting'
   const current = (drawing = new AbortController())
   await freeMoment()
+  if (current.signal.aborted || !checkDrawing()) return
   const next = pointOf(props.next.location)
-  if (current.signal.aborted || !canvas.value || !plan.value || !next) return
+  if (!canvas.value || !plan.value || !next) return
   const { view, source } = plan.value
   if (source.kind === 'paper') return
   try {
@@ -173,7 +176,13 @@ const anchor = (side: number): 'start' | 'end' => (side < 0 ? 'end' : 'start')
 </script>
 
 <template>
-  <PaperMap v-if="plan" class="today-map">
+  <template v-if="cannotDrawMaps">
+    <NoMapNote v-if="plan" />
+    <small v-if="hasWalk" class="today-map__walks">
+      Ways on foot: Valhalla, FOSSGIS, © OpenStreetMap contributors.
+    </small>
+  </template>
+  <PaperMap v-else-if="plan" class="today-map">
     <RouterLink
       class="today-map__link"
       :to="{ name: 'trip-detail', params: { slug }, query: { stop: next.id } }"

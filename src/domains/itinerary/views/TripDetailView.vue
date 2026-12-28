@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import NoMapNote from '@/domains/map/components/NoMapNote.vue'
+import { cannotDrawMaps, checkDrawing } from '@/domains/map/utils/can-draw'
 import { whenWords } from '@/domains/booking/services/ticket-words'
 import { plainReason } from '@/domains/trip-data/services/plain-error'
 import {
@@ -111,6 +113,7 @@ type SheetTab = 'plan' | 'bookings' | 'budget'
 type AddDayResult = 'added' | 'missing-dates' | 'error'
 
 const route = useRoute()
+checkDrawing()
 const router = useRouter()
 const context = useTripContextStore()
 provideTripReadOnly(computed(() => context.readOnly))
@@ -527,7 +530,9 @@ const handleRead = (place: ReadingPlace) => {
   if (!isSamePlace(place, readingPlace.value)) readingPlace.value = place
 }
 /** The list of bookings and the budget need the height, so the map waits below. */
-const isMapAway = computed(() => activeTab.value !== 'plan')
+const isMapAway = computed(
+  () => cannotDrawMaps.value || activeTab.value !== 'plan',
+)
 /** A day without a place has no way, and a card or a first place needs a wide map. */
 const wantedStripId = computed(() => {
   const needsWideMap =
@@ -1231,6 +1236,10 @@ const handleEditSubmit = async ({
       />
     </div>
     <div ref="messagesEl" class="trip-detail__map-messages" />
+    <NoMapNote
+      v-if="cannotDrawMaps && context.trip && activeTab === 'plan'"
+      class="trip-detail__no-map"
+    />
 
     <PaperMessage
       v-if="pinDropError"
@@ -1273,6 +1282,7 @@ const handleEditSubmit = async ({
         :disabled="!mapSpace"
       >
         <TripMapSurface
+          v-if="!cannotDrawMaps"
           ref="mapSurfaceRef"
           class="trip-detail__map"
           :trip-id="context.trip.id"
@@ -1593,6 +1603,11 @@ const handleEditSubmit = async ({
   flex: none;
   padding: var(--paper-gap) var(--paper-margin);
   border-block-start: var(--paper-line);
+}
+
+.trip-detail__no-map {
+  flex: none;
+  margin: 0 var(--paper-margin) var(--paper-gap);
 }
 
 .trip-detail__stage {

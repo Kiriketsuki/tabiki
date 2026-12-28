@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import NoMapNote from '@/domains/map/components/NoMapNote.vue'
+import { cannotDrawMaps, checkDrawing } from '@/domains/map/utils/can-draw'
 import {
   computed,
   defineAsyncComponent,
@@ -167,6 +169,7 @@ function openTrip(trip: PersistedTrip) {
 }
 
 const mapCore = useMapCoreStore()
+checkDrawing()
 const map = shallowRef<MapLibreMap>()
 const pinList = ref<HTMLElement>()
 const mapError = ref('')
@@ -250,10 +253,10 @@ function onMapReady(instance: MapLibreMap) {
   <PaperSheet
     class="trips-view"
     :class="{
-      'trips-view--short': pins.length && trips.length <= 2,
-      'trips-view--empty': isEmpty,
+      'trips-view--short': !cannotDrawMaps && pins.length && trips.length <= 2,
+      'trips-view--empty': !cannotDrawMaps && isEmpty,
     }"
-    :split="isEmpty || pins.length > 0"
+    :split="!cannotDrawMaps && (isEmpty || pins.length > 0)"
   >
     <PaperTitle
       title="Your trips"
@@ -295,7 +298,8 @@ function onMapReady(instance: MapLibreMap) {
       error
     }}</PaperMessage>
     <template v-else>
-      <PaperMap v-if="isEmpty || pins.length">
+      <NoMapNote v-if="cannotDrawMaps" />
+      <PaperMap v-else-if="isEmpty || pins.length">
         <div
           class="trips-view__canvas"
           :class="{ 'trips-view__canvas--waiting': !map }"
