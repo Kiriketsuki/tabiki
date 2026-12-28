@@ -110,3 +110,39 @@ it('leaves out an unreadable stop price and a booking choice', () => {
   expect(data?.days[0].items[0].cost).toBeUndefined()
   expect(data?.days[0].items[0].booked).toBeUndefined()
 })
+
+it('keeps the name of a file but does not make a path from a list', () => {
+  const files = readSampleFiles()
+  const attachments = `    attachments:
+      - id: 5
+        kind: document
+        filename: [Ticket, Lisbon.pdf]
+        mime_type: application/pdf
+        size_bytes: '50'
+        file_path: ticket.pdf
+      - id: other
+        kind: document
+        filename: Other.pdf
+        mime_type: application/pdf
+        size_bytes: 20
+        file_path: [one.pdf, two.pdf]`
+  const text = files
+    .get('trip.trkip')!
+    .replace('    details:', attachments + '\n    details:')
+  const { data, validation } = parseFolder(files.set('trip.trkip', text))
+  expect(validation.errors).toEqual([])
+  expect(validation.warnings).toHaveLength(1)
+  expect(text.split('\n')[validation.warnings[0].line! - 1]).toContain(
+    'two.pdf',
+  )
+  expect(data?.trip.bookings?.[0].attachments).toEqual([
+    {
+      id: '5',
+      kind: 'document',
+      filename: 'Ticket, Lisbon.pdf',
+      mime_type: 'application/pdf',
+      size_bytes: 50,
+      file_path: 'ticket.pdf',
+    },
+  ])
+})

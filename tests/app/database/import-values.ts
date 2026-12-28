@@ -33,5 +33,6 @@ export async function checkImportedValues(db: ISqliteAdapter) {
   const [flight] = await db.execute(
     "SELECT confirmation_code, cost_amount FROM bookings WHERE id = 'sample-flight-out'",
   )
-  same(flight, { confirmation_code: 'ABC, DEF', cost_amount: null })
+  same(flight.confirmation_code, 'ABC, DEF')
+  same(flight.cost_amount, null)
 }

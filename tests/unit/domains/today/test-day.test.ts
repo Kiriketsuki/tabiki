@@ -46,6 +46,7 @@ describe('the days that a test can show', () => {
       '9999-12-30',
       '9999-12-31',
     ])
+    expect(testDates('2027-05-10', '2027-05-01')).toEqual(['2027-05-09'])
   })
 })
 
