@@ -6,6 +6,8 @@ const WINDOW = 'tabiki:window'
 const RELOADED = 'tabiki:update-reload'
 const CHECK_INTERVAL = 15 * 60_000
 const WAIT = 3_000
+/** The first page of the app comes first. */
+const CLEAN_AFTER = 5_000
 
 const ready = ref(false)
 const busy = ref(false)
@@ -65,6 +67,21 @@ function hasBrokenCopy(): boolean {
 /** Starts a broken first installation again. Without one, it does nothing. */
 export function finishAppCopy(): void {
   if (navigator.onLine && hasBrokenCopy()) register()
+}
+
+/**
+ * The files of the version before stay through an update. The worker deletes them only
+ * if this page runs its own version and no other window is open. So each start asks.
+ */
+function askToClean() {
+  const start = document.querySelector<HTMLScriptElement>(
+    'script[type="module"][src]',
+  )
+  if (!start) return
+  navigator.serviceWorker.controller?.postMessage({
+    type: 'CLEAN_OLD_FILES',
+    entry: new URL(start.src).pathname,
+  })
 }
 
 function onReturn() {
@@ -147,6 +164,7 @@ async function start(canActivate: () => boolean): Promise<boolean> {
     document.addEventListener('visibilitychange', onReturn)
     window.addEventListener('online', onReturn)
     window.addEventListener('offline', refreshNotice)
+    setTimeout(askToClean, CLEAN_AFTER)
     if (!current && navigator.onLine) register()
     else finishAppCopy()
   }
