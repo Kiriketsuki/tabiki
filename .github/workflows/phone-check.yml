@@ -56,7 +56,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           curl -fsSL -o "$RUNNER_TEMP/now.apk" https://github.com/Kiriketsuki/tabiki/releases/download/test-app/tabiki-test.apk
-          if [ -n "$BRANCH" ]; then gh run download "$BRANCH" -n older-app -D "$RUNNER_TEMP/older"; else mkdir "$RUNNER_TEMP/older"; cp "$RUNNER_TEMP/now.apk" "$RUNNER_TEMP/older/tabiki-test.apk"; fi
+          keep_now() { mkdir "$RUNNER_TEMP/older"; cp "$RUNNER_TEMP/now.apk" "$RUNNER_TEMP/older/tabiki-test.apk"; }
+          case "$BRANCH" in
+            '') keep_now ;;
+            # A build of test-app.yml that is not behind the link yet.
+            new:*)
+              keep_now
+              gh run download "${BRANCH#new:}" -n tabiki-test -D "$RUNNER_TEMP/new"
+              echo "NEW_APP=$RUNNER_TEMP/new/tabiki-test.apk" >> "$GITHUB_ENV" ;;
+            *) gh run download "$BRANCH" -n older-app -D "$RUNNER_TEMP/older" ;;
+          esac
 
       - name: Keep the build for the next test
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

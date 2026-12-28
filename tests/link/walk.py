@@ -1,5 +1,5 @@
 """Installs the test app from its link with Firefox, as a person does. Taps by words."""
-import re, subprocess, sys, time
+import os, re, subprocess, sys, time
 from pathlib import Path
 
 LINK = "https://github.com/Kiriketsuki/tabiki/releases/download/test-app/tabiki-test.apk"
@@ -112,33 +112,40 @@ b = hit[-1]; adb("shell", "input", "tap", str((b[0] + b[2]) // 2), str((b[1] + b
 need("All numbers are equal", 60); show("older-app-with-a-trip")
 tap("^Settings$"); tap("^Dark$"); time.sleep(3); need_dark("older-app-in-dark")
 
-print("### Firefox")
-adb("shell", "pm", "grant", FIREFOX, "android.permission.POST_NOTIFICATIONS")
-adb("shell", "am", "start", "-n", f"{FIREFOX}/.App")
-# The welcome pages of a new Firefox. The phone at GitHub shows each of them slowly.
-quiet = 0
-while quiet < 3:
-    page = words(); names = [t.lower() for t, _ in page]
-    word = next((w for w in ("not now", "cancel", "skip", "continue") if w in names), None)
-    quiet = 0 if word else quiet + 1
-    if word: tap(f"^{word}$", 5, must=False)
-    time.sleep(2)
-show("firefox-is-ready")
-adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", LINK, FIREFOX)
-need("Download file", 90); show("firefox-asks")
-tap("^Download$")
-for turn in range(4): show(f"after-the-download-{turn}")
-if not tap("^Open$|^OPEN$", 2, must=False):
-    tap("More options|^Menu"); tap("^Downloads"); show("downloads"); tap("tabiki-test.*apk")
-time.sleep(3); show("android-asks")
-if tap("^Settings$", 5, must=False):
-    show("allow"); tap("^Allow from this source"); time.sleep(3); show("back-from-the-switch")
-if not find("^(Update|Install)$", 8): tap("tabiki-test.*apk"); time.sleep(3)
-show("install-question"); tap("^(Update|Install)$"); need("App installed|App updated", 90); show("installed")
+new = os.environ.get("NEW_APP", "")
+if new:
+    # This app is not behind the link yet, so no browser can get it.
+    print("### The new app over the older one"); answer = adb("install", "-r", new, limit=120); print(answer)
+    if "Success" not in answer: raise SystemExit("Android refused the new app.")
+else:
+    print("### Firefox")
+    adb("shell", "pm", "grant", FIREFOX, "android.permission.POST_NOTIFICATIONS")
+    adb("shell", "am", "start", "-n", f"{FIREFOX}/.App")
+    # The welcome pages of a new Firefox. The phone at GitHub shows each of them slowly.
+    quiet = 0
+    while quiet < 3:
+        page = words(); names = [t.lower() for t, _ in page]
+        word = next((w for w in ("not now", "cancel", "skip", "continue") if w in names), None)
+        quiet = 0 if word else quiet + 1
+        if word: tap(f"^{word}$", 5, must=False)
+        time.sleep(2)
+    show("firefox-is-ready")
+    adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", LINK, FIREFOX)
+    need("Download file", 90); show("firefox-asks")
+    tap("^Download$")
+    for turn in range(4): show(f"after-the-download-{turn}")
+    if not tap("^Open$|^OPEN$", 2, must=False):
+        tap("More options|^Menu"); tap("^Downloads"); show("downloads"); tap("tabiki-test.*apk")
+    time.sleep(3); show("android-asks")
+    if tap("^Settings$", 5, must=False):
+        show("allow"); tap("^Allow from this source"); time.sleep(3); show("back-from-the-switch")
+    if not find("^(Update|Install)$", 8): tap("tabiki-test.*apk"); time.sleep(3)
+    show("install-question"); tap("^(Update|Install)$"); need("App installed|App updated", 90); show("installed")
 print(re.findall(r"version(?:Code|Name)=\S+", adb("shell", "dumpsys", "package", APP))[:2])
 
 print("### The newer app keeps the trip")
-tap("^Open$"); need("Portugal Sample", 90); need_dark("newer-app")
+start() if new else tap("^Open$")
+need("Portugal Sample", 90); need_dark("newer-app")
 flight_mode("enable"); start()
 if has_back:
     need("No signal. Tabiki saves everything on this device", 60)
