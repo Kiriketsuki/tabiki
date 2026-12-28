@@ -270,7 +270,7 @@ async function measure(page:Page,name:string) {
     report.pageTabs=await pageOrder(page,name)
   }
   keep(name,report)
-  if(["day-words","save-map","place","results","next-time"].includes(name)&&test.info().project.name==='chromium'){
+  if(["day-words","save-map","place","results","next-time","new-stop","empty","preview","filters"].includes(name)&&test.info().project.name==='chromium'){
     for(const colorScheme of ['light','dark'] as const){
       await page.emulateMedia({colorScheme,reducedMotion:'reduce'})
       for(const width of [320,390,565]){
@@ -281,6 +281,11 @@ async function measure(page:Page,name:string) {
           if(['place','results','next-time'].includes(name)){
             const item=name==='place'?page.locator('.map-days button').first():name==='results'?button(page,'Search'):page.locator('.stop[data-mark="next"] .stop__start').first()
             await item.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+          }
+          if(['new-stop','empty','preview','filters'].includes(name)){
+             const target={'new-stop':'.stop-window__kinds button','empty':'.field-journal__actions .paper-button','preview':'.import-flow__actions button','filters':'.waveform__zoom'}[name]!
+             const item=name==='new-stop'?page.locator(target).filter({hasText:'transport'}).first():page.locator(target).first()
+             if(await item.count())await item.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
           }
           if(name==='rows')await page.locator('.bookings-tab__row .tabiki-stamp').first().evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}),undefined,{timeout:700}).catch(()=>{})
           if(name==='restore')await page.getByRole('button',{name:'Keep my trip'}).focus()
@@ -760,7 +765,7 @@ const groups:Record<string,Group>={
   },
 }
 for(const [name,visit] of Object.entries(groups)){
-  if(!["plan","save-map","search","key-place","layers"].includes(name))continue
+  if(!["plan","save-map","search","key-place","layers","public","import","filters"].includes(name))continue
   test('survey '+name,async({page})=>{
     page.setDefaultTimeout(15_000)
     if(['off-map','public','slow','no-data'].includes(name))await stubNetwork(page)
@@ -778,7 +783,7 @@ for(const [name,visit] of Object.entries(groups)){
     try{
       await visit(page,async (label,target)=>{
         await target.waitFor()
-        if(["day-words","save-map","results","place","search","busy","photos","next-time"].includes(label))await measure(page,label)
+        if(["day-words","save-map","results","place","search","busy","photos","next-time","new-stop","empty","preview","filters"].includes(label))await measure(page,label)
         if(label==='bookings')await measure(page,'rows')
       })
     }catch (error){
