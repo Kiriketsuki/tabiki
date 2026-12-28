@@ -1,6 +1,6 @@
 import { deepStrictEqual, equal, notEqual } from 'node:assert/strict'
 import { test } from 'node:test'
-import { choose, detect, repeat, type Observation } from './walk.ts'
+import { choose, delivered, detect, repeat, type Observation } from './walk.ts'
 
 const clear: Observation = {
   pageError: false,
@@ -29,6 +29,17 @@ void test('each of five faults has a separate signal', () => {
   equal(detect({ ...clear, wordsGone: true, consent: true }), undefined)
   equal(detect({ ...clear, duration: 12_000 }), 'slow-step')
   equal(detect({ ...clear, unnamed: true }), 'missing-name')
+})
+
+void test('the last page must deliver every finished span, even a second save', () => {
+  const first = { name: 'save', spanId: '1' }
+  const last = { name: 'save', spanId: '2' }
+  const finished = [first, last]
+  equal(delivered(finished, [first, first]), false)
+  equal(delivered(finished, [first, { ...last, name: 'start' }]), false)
+  equal(delivered(finished, [last, first]), true)
+  equal(delivered([last], [first, last]), true)
+  equal(delivered([], []), false)
 })
 
 void test('a different path or a second Bloodwright run cannot confirm a fault', () => {

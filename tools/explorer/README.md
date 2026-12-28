@@ -54,6 +54,7 @@ A step must take more than five seconds in both visits for a report of a slow st
 Read `summary.json` in the `walk` download.
 Each engine gets a new container with the same local site, sample and seed.
 The visit time includes browser start, import, up to 16 steps, the picture and exit.
+Before exit the test checks the name and ID of every span that the last page finished before the picture.
 The memory peak includes Node and the browser in that container.
 Compare only complete visits that took the same path.
 A stage such as `launch` or `file` tells where an engine stopped. A missing result gives no time or memory claim.

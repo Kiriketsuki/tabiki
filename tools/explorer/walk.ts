@@ -42,6 +42,19 @@ export function detect(o: Observation): Fault | undefined {
   if (o.duration > 5000) return 'slow-step'
 }
 
+type Span = { spanId: string; name: string }
+
+// A walk can change pages. The file also contains spans from earlier pages.
+export function delivered(
+  finished: readonly Span[],
+  received: readonly Span[],
+) {
+  const names = new Map(received.map((s) => [s.spanId, s.name]))
+  return (
+    finished.length > 0 && finished.every((s) => names.get(s.spanId) === s.name)
+  )
+}
+
 export function samePath(first: Trip, second: Trip) {
   return (
     second.engine === 'playwright' &&

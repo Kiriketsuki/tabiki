@@ -1,10 +1,12 @@
 import { ok } from 'node:assert/strict'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { networkInterfaces } from 'node:os'
+import { setTimeout as wait } from 'node:timers/promises'
 import { chromium, type Browser } from 'playwright'
+import type { TracePage } from '../../tests/measure/browser.ts'
 import { startTrace } from '../../tests/measure/session.ts'
 import { explore } from './explore.ts'
-import type { Engine, Trip } from './walk.ts'
+import { delivered, type Engine, type Trip } from './walk.ts'
 
 ok(process.env.GITHUB_ACTIONS === 'true' && process.cwd() === '/work')
 ok(
@@ -65,8 +67,17 @@ try {
     ok(trial.path.length === 1 && trial.fault === 'missing-name')
   stage = 'picture'
   await page.screenshot({ path: '/proof/page.png', timeout: 10_000 })
-  await context.close()
   stage = 'trace'
+  // Keep the page alive until the receiver has all spans up to the picture.
+  const finished = await page.evaluate(
+    () => (window as TracePage).finishedSpans,
+  )
+  const deadline = performance.now() + 5_000
+  while (!delivered(finished, trace.read())) {
+    ok(performance.now() < deadline, 'The trace missed a finished span.')
+    await wait(50)
+  }
+  await context.close()
   const spans = trace.read()
   ok(
     spans.some((s) => s.name === 'import' && !s.error) ||
