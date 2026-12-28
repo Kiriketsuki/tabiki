@@ -39,12 +39,12 @@ describe('the camera of a day strip', () => {
 
 describe('the scale of the map', () => {
   it.each([
-    [12, 38.7, '1 km'],
+    [12, 38.7, '500 m'],
     [15, 38.7, '100 m'],
     [5, 0, '100 km'],
   ])('writes a round distance at zoom %s', (zoom, lat, label) => {
     const scale = mapScale(zoom, lat)
     expect(scale?.label).toBe(label)
-    expect(scale?.widthPx).toBeLessThanOrEqual(72)
+    expect(scale?.widthPx).toBeLessThanOrEqual(56)
   })
 })

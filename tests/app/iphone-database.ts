@@ -13,6 +13,7 @@ import {
   launch,
   PHONE,
   simctl,
+  startPhone,
   switchOn,
   untilAppRuns,
 } from './iphone-phone'
@@ -34,6 +35,7 @@ rmSync(join(probe, 'public'), { recursive: true })
 mkdirSync(join(probe, 'public'))
 writeFileSync(join(probe, 'public', 'index.html'), PAGE)
 writeFileSync(join(probe, 'public', 'page.js'), await bundlePage())
+await startPhone()
 simctl('uninstall', PHONE, APP)
 simctl('install', PHONE, probe)
 const home = simctl('get_app_container', PHONE, APP, 'data').trim()

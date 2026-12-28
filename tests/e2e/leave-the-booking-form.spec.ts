@@ -97,7 +97,7 @@ test('"Cancel" in the form of a new booking leads back to the list', async ({
   await button(page, 'Cancel').tap()
   await question(page).getByRole('button', { name: 'Leave' }).tap()
   await expect(page).toHaveURL(/sheet=bookings$/)
-  await expect(page.getByText('Booking not found.')).toHaveCount(0)
+  await expect(page.getByText('Booking not found')).toHaveCount(0)
 })
 
 test('"Save" answers the question and takes it away', async ({ page }) => {
