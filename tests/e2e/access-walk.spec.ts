@@ -18,6 +18,7 @@ async function tabTo(page:Page, target:Locator, log:string[]) {
   await target.waitFor()
   for(let n=0;n<100;n++){
     const reached=await target.evaluate(e=>e===document.activeElement)
+    await page.evaluate(()=>new Promise<void>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
     const state=await page.evaluate(()=>{
       const e=document.activeElement
       if(!e||e===document.body)return ''
@@ -106,7 +107,17 @@ for(const by of ['keys','names']){
           await tabTo(page,tab,log)
           await page.keyboard.press('ArrowRight')
           await expect(page.getByRole('tab',{name:'bookings',selected:true})).toBeVisible({timeout:2000})
-        }else await press(page.getByRole('tab',{name:'bookings',exact:true}))
+          await page.keyboard.press('End')
+          await expect(page.getByRole('tab',{name:'budget',selected:true})).toBeFocused()
+          await page.getByRole('tabpanel',{name:'budget'}).getByRole('button',{name:/^(Change|Set up budget)$/}).waitFor()
+          await page.keyboard.press('ArrowLeft')
+          await expect(page.getByRole('tab',{name:'bookings',selected:true})).toBeFocused()
+        }else {
+          await press(page.getByRole('tab',{name:'budget',exact:true}))
+          await page.getByRole('tabpanel',{name:'budget'}).getByRole('button',{name:/^(Change|Set up budget)$/}).waitFor()
+          await press(page.getByRole('tab',{name:'bookings',exact:true}))
+        }
+        answers.push('Reached Budget')
         const bookings=page.getByRole('tabpanel',{name:'bookings',exact:true})
         await press(bookings.getByRole('button',{name:new RegExp(day.booking)}).first())
         await page.getByRole('heading',{name:day.booking,exact:true}).waitFor()

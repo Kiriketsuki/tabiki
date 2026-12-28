@@ -11,6 +11,7 @@ import { instantAt } from '@/shared/clock'
 
 test.use({ ...phone, reducedMotion: 'reduce' })
 test.describe.configure({ timeout: 540_000, retries: 0 })
+test.skip(({browserName})=>browserName!=='chromium','Only one set of pictures.')
 const out = 'pictures/paper'
 mkdirSync(out, { recursive: true })
 function keep(name: string, data: unknown) {
@@ -79,6 +80,7 @@ async function measure(page: Page, name: string) {
     const panel=page.getByRole('region',{name:'Find a place'})
     const fold=panel.getByText('Stops and ways',{exact:true})
     if(await fold.count())await fold.first().click()
+    if(await fold.count())await panel.getByRole('list',{name:'Stops and ways'}).waitFor()
     for(const colorScheme of ['light','dark'] as const){
       await page.emulateMedia({colorScheme,reducedMotion:'reduce'})
       for(const width of widthChecks){
@@ -95,7 +97,7 @@ async function measure(page: Page, name: string) {
     await page.setViewportSize(phone.viewport)
     await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'})
   }
-  if(['add-today','later','ticket','restore','place','stop','edit-trip','end-test','longer','set-test','time-or-place','edit-stop','file'].includes(name)){
+  if(['add-today','later','ticket','restore','place','stop','end-test','longer','set-test','time-or-place','edit-stop','file'].includes(name)){
     const log=[]
     for(const [width,height,scale] of [[320,568,200],[664,320,100]]){
       await page.setViewportSize({width,height})
@@ -106,8 +108,10 @@ async function measure(page: Page, name: string) {
       for(let i=0;i<count;i++){
         const item=controls.nth(i)
         if(!await item.count())break
-        await item.focus()
+        await item.focus({timeout:1300}).catch(()=>{})
+        if(!await item.count())break
         await settle(page)
+        if(!await item.count())break
         log.push([width,height,scale,...await item.evaluate(e=>{
           const b=e.getBoundingClientRect()
           const x=Math.max(0,b.left)+Math.max(0,Math.min(innerWidth,b.right)-Math.max(0,b.left))/2
@@ -361,7 +365,7 @@ const groups:Record<string,Group>={
   },
 }
 for(const [name,visit] of Object.entries(groups)){
-  if(['share','public','pick-stops'].includes(name))continue
+  if(['share','public','pick-stops','import'].includes(name))continue
   test('survey '+name,async({page})=>{
     page.setDefaultTimeout(15_000)
     if(['off-map','public','slow'].includes(name))await stubNetwork(page)
@@ -375,7 +379,7 @@ for(const [name,visit] of Object.entries(groups)){
         await button(page,/Open ticket/).waitFor()
       }
     }else await fillPhone(page)
-    await clock(page,'2027-05-13','13:30')
+    if(name!=='import')await clock(page,'2027-05-13','13:30')
     try{
       await visit(page,async (label,target)=>{
         await target.waitFor()

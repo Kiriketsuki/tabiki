@@ -1,4 +1,4 @@
-/** A one-time survey of the Portugal trip before the repairs. */
+/** A one-time survey of the Portugal trip after the repairs. */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { test, expect, type Page, type Locator } from '@playwright/test'
@@ -71,25 +71,59 @@ async function measure(page:Page,name:string) {
     await page.emulateMedia({colorScheme, reducedMotion:'reduce'})
     if(name!=='privacy') await expect(page.locator('html')).toHaveAttribute('data-theme',colorScheme)
     await settle(page)
+    await settle(page)
+    const palette=()=>page.evaluate(()=>{
+      const base=document.querySelector('dialog[open], [role=dialog]')??document.body
+      const describe=(e:Element)=>{
+        const st=getComputedStyle(e)
+        return [e.tagName,e.classList[0],st.color,st.backgroundColor,st.getPropertyValue('-webkit-text-fill-color'),st.getPropertyValue('--paper-ink'),st.getPropertyValue('--paper-bg')]
+      }
+      return [document.documentElement, document.body,...base.querySelectorAll('.paper-page, .paper-window, h1, h2, label, button, a, p, small, .date-field__words')].slice(0,42).map(describe)
+    })
+    const before=await palette()
     const {violations,incomplete} = await new AxeBuilder({ page }).analyze()
     report[colorScheme] = {
+      before,after:await palette(),
       violations:violations.map(v=>({id:v.id,impact:v.impact,tags:v.tags,places:v.nodes.slice(0,10).map(n=>[n.target,n.failureSummary])})),
       incomplete:incomplete.map(v=>[v.id,v.nodes.length]),
       shape:await shape(page)
     }
+    if(violations.some(v=>v.id==='color-contrast')){
+      await page.screenshot({path:out+'/'+name+'-'+colorScheme+'-contrast.png'})
+      const find=violations.find(v=>v.id==='color-contrast')!.nodes[0].target.join(' ')
+      const offending=page.locator(find).first()
+      if(await offending.count()) {
+        report[colorScheme+'-contrast']=await offending.evaluate(e=>{
+          const st=getComputedStyle(e)
+          return [e.tagName,st.color,st.backgroundColor,st.getPropertyValue('-webkit-text-fill-color'),st.getPropertyValue('--paper-ink'),st.getPropertyValue('--paper-bg')]
+        })
+      }
+      await settle(page)
+      const again=await new AxeBuilder({page}).withRules('color-contrast').analyze()
+      report[colorScheme+'-again']=again.violations.map(v=>v.nodes.slice(0,4).map(n=>[n.target,n.failureSummary]))
+    }
     keep(name,report)
     console.log(name,colorScheme,violations.map(v=>v.id).join(','))
   }
-  for (const [width,height,scale] of [[320,568,100],[320,568,200],[664,320,100],[717,800,100],[1024,768,100]]) {
+  for (const [width,height,scale] of [[320,568,100],[320,568,200],[320,568,312],[664,320,100],[717,800,100],[1024,768,100]]) {
     await page.setViewportSize({width,height})
     await page.evaluate(size=>document.documentElement.style.fontSize=size+'%',scale)
     report[width+'-'+scale]=await shape(page)
+    if(width===320 && scale===312)await page.screenshot({path:out+'/'+name+'-phone.png'})
     if(width===320 && scale===200)await page.screenshot({path:out+'/'+name+'-large.png'})
   }
   await page.evaluate(()=>document.documentElement.style.removeProperty('font-size'))
   await page.setViewportSize(phone.viewport)
   await page.emulateMedia({contrast:'more',colorScheme:'light',reducedMotion:'reduce'})
   report.more = await shape(page)
+  for (const colorScheme of ['light','dark'] as const) {
+    await page.emulateMedia({colorScheme,contrast:'more',forcedColors:'none',reducedMotion:'reduce'})
+    if(name!=='privacy')await expect(page.locator('html')).toHaveAttribute('data-theme',colorScheme)
+    await settle(page)
+    await settle(page)
+    const scan=await new AxeBuilder({page}).withRules('color-contrast').analyze()
+    report[colorScheme+'-more']=scan.violations.map(v=>v.nodes.slice(0,5).map(n=>[n.target,n.failureSummary]))
+  }
   if(test.info().project.name==='chromium'){
     await page.emulateMedia({forcedColors:'active',reducedMotion:'reduce'})
     report.forced = await shape(page)
@@ -97,6 +131,28 @@ async function measure(page:Page,name:string) {
   }
   await page.emulateMedia({colorScheme:'light',contrast:'no-preference',forcedColors:'none',reducedMotion:'reduce'})
   report.focus=await page.evaluate(()=>[document.activeElement?.tagName,document.activeElement?.className,document.activeElement?.closest('dialog,[role=dialog]')!==null])
+  const top=page.getByRole('dialog').last()
+  if(await top.count() && name!=='calendar'){
+    const log=[]
+    const original=await page.evaluateHandle(()=>document.activeElement as HTMLElement)
+    const count=await top.locator('button:enabled:visible, a[href]:visible, input:enabled:visible, textarea:enabled:visible, select:enabled:visible, summary:visible').count()
+    for(const key of ['','Shift+Tab',...Array(Math.min(25,count+2)).fill('Tab')]){
+      if(key)await page.keyboard.press(key)
+      await settle(page)
+      if(!await top.count()){log.push([key,'closed']);break}
+      log.push(await top.evaluate((el,key)=>{
+        const e=document.activeElement as HTMLElement
+        if(!e||e===document.body)return [key,'browser']
+        const b=e.getBoundingClientRect()
+        const x=Math.max(0,b.left)+Math.max(0,Math.min(innerWidth,b.right)-Math.max(0,b.left))/2
+        const y=Math.max(0,b.top)+Math.max(0,Math.min(innerHeight,b.bottom)-Math.max(0,b.top))/2
+        const style=getComputedStyle(e)
+        return [key,el.contains(e)?'in':'outside',e.getAttribute('aria-label')||e.id||e.textContent?.trim().slice(0,40),e.contains(document.elementFromPoint(x,y)),style.outlineStyle,style.outlineWidth,style.boxShadow]
+      },key))
+    }
+    await original.evaluate(e=>e?.isConnected&&e.focus())
+    report.tab=log
+  }
   keep(name,report)
 }
 async function recordFocus(p:Page,window:Locator,name:string) {
@@ -134,6 +190,31 @@ type Check=(name:string,target:Locator)=>Promise<void>
 type Group=(page:Page,check:Check)=>Promise<void>
 const today=trip+'/today'
 const groups:Record<string,Group>={
+  'filters':async(p,check)=>{
+    await p.goto('/')
+    await choose(p,/Filters and years/)
+    await check('filters',button(p,/Filters and years/))
+  },
+  'layers':async (p,check)=>{
+    await p.goto(trip)
+    await choose(p,'Find a place')
+    const tools=p.getByRole('region',{name:'Find a place'})
+    const busy=tools.getByRole('button',{name:'Busy areas',exact:true})
+    await busy.press('Enter')
+    await check('busy',tools.getByRole('button',{name:'Places to find'}))
+    await busy.press('Enter')
+    await tools.getByRole('button',{name:'Street photos',exact:true}).press('Enter')
+    await check('photos',p.getByText('Street photos are not available yet.',{exact:false}).first())
+  },
+  'ways':async (p,check)=>{
+    await clock(p,'2027-05-01','09:00')
+    await p.goto(trip)
+    await choose(p,'Find a place')
+    const tools=p.getByRole('region',{name:'Find a place'})
+    const show=tools.getByText('Stops and ways',{exact:true})
+    await show.press('Enter')
+    await check('ways',tools.getByRole('list',{name:'Stops and ways'}))
+  },
   'views':async (p,check)=>{
     await p.goto(trip)
     await choose(p,'By hour')
@@ -284,7 +365,7 @@ const groups:Record<string,Group>={
   'library':async (p,check)=>{
     await p.goto('/')
     await check('trips',p.locator('.field-journal__row').first())
-    await choose(p,'New trip or import')
+    await choose(p,/New trip or import/)
     await check('new-menu',button(p,'Start a new trip'))
     await choose(p,'Start a new trip')
     await check('new-trip',p.getByRole('dialog'))
@@ -362,7 +443,7 @@ const groups:Record<string,Group>={
   'settings':async(p,check)=>{
     await p.goto('/settings')
     await check('settings',button(p,'Restore'))
-    await choose(p,'Delete all trips')
+    await choose(p,/Delete all trips|Delete everything/)
     await check('delete-all',button(p,'Keep my trips'))
     await choose(p,'Keep my trips')
     const {backup,sql}=await sampleDevice()
@@ -438,7 +519,6 @@ const groups:Record<string,Group>={
   },
 }
 for(const [name,visit] of Object.entries(groups)){
-  if(['library','dates','stop','budget','settings','today','ticket','search','save-map'].includes(name))continue
   test('survey '+name,async({page})=>{
     page.setDefaultTimeout(15_000)
     if(['off-map','public','slow'].includes(name))await stubNetwork(page)
@@ -452,7 +532,7 @@ for(const [name,visit] of Object.entries(groups)){
         await button(page,/Open ticket/).waitFor()
       }
     }else await fillPhone(page)
-    await clock(page,'2027-05-13','13:30')
+    if(name!=='import')await clock(page,'2027-05-13','13:30')
     try{
       await visit(page,async (label,target)=>{
         await target.waitFor()

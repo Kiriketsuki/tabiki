@@ -13,6 +13,7 @@ import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 
 test.use({ ...phone, hasTouch: false, reducedMotion: 'reduce' })
 test.describe.configure({ timeout: 540_000, retries: 0 })
+test.skip(({browserName})=>browserName!=='chromium','Only one set of pictures.')
 const out = 'pictures/extra'
 mkdirSync(out, { recursive: true })
 function keep(name: string, data: unknown) {
@@ -161,7 +162,8 @@ test('names in Settings and a booking',async({page:p})=>{
   await p.goto('/settings')
   await take(p,'letters',p.getByRole('group',{name:'Colours'}))
   const pick=p.getByRole('switch',{name:'Plain letters for names'})
-  if(await pick.count())await pick.click()
+  await pick.press('Space')
+  await expect(pick).toBeChecked()
   await clock(p,'2027-05-13','13:30')
   await p.goto(trip)
   await button(p,'Find a place').waitFor()
@@ -208,6 +210,7 @@ test('the selected tab and the quiet words',async({page:p})=>{
   await fillPhone(p)
   for (const [name,url] of [['plan',trip],['settings','/settings']]) {
     await p.goto(url)
+    await p.keyboard.press('Tab')
     if(name==='plan')await p.getByRole('tab',{name:'Plan'}).focus()
     else await p.getByRole('group',{name:'Colours'}).getByRole('button').first().focus()
     for(const colorScheme of ['light','dark'] as const){
