@@ -76,18 +76,22 @@ function applyZoom(zoom: Zoom) {
 <template>
   <section class="trip-years" role="group" aria-label="Your trips by year">
     <div class="trip-years__controls">
+      <div class="paper-choice">
+        <button
+          v-for="mode in ['all-time', 'year'] as const"
+          :key="mode"
+          type="button"
+          class="waveform__zoom"
+          :aria-pressed="mode === 'all-time' ? all : !all"
+          :disabled="minimized"
+          @click="applyZoom(mode)"
+        >
+          {{ mode === 'all-time' ? 'All years' : 'This year' }}
+        </button>
+      </div>
       <PaperButton
-        v-for="mode in ['all-time', 'year'] as const"
-        :key="mode"
-        class="waveform__zoom"
         kind="quiet"
-        :aria-pressed="mode === 'all-time' ? all : !all"
-        :disabled="minimized"
-        @click="applyZoom(mode)"
-        >{{ mode === 'all-time' ? 'All years' : 'This year' }}</PaperButton
-      >
-      <PaperButton
-        kind="quiet"
+        class="paper-edge"
         :aria-expanded="!minimized"
         :aria-label="minimized ? 'Show the years' : 'Hide the years'"
         @click="
@@ -121,16 +125,18 @@ function applyZoom(zoom: Zoom) {
   gap: var(--paper-gap);
 }
 
-.trip-years__controls > :last-child {
-  margin-inline-start: auto;
+.trip-years__controls > .paper-choice {
+  flex: 1;
 }
 
-.trip-years__controls [aria-pressed='true'] {
-  color: var(--paper-pen);
-  box-shadow: inset 0 calc(-1 * var(--paper-unit)) currentColor;
+.trip-years__links {
+  gap: 0 var(--paper-margin);
 }
 
+/* The words start at the margin of the page. */
 .trip-years__links button {
+  border-inline: 0;
+  padding-inline: 0;
   text-decoration: underline;
 }
 </style>
