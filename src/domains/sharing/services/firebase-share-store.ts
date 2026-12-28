@@ -9,6 +9,8 @@ import {
   type ShareStore,
 } from './share-store'
 
+export const FIRESTORE_URL = 'https://firestore.googleapis.com'
+
 export interface FirebaseShareStoreOptions {
   readonly projectId: string
   /** Names the project. It is not a secret. */
@@ -144,8 +146,7 @@ export class FirebaseShareStore implements ShareStore {
   #idToken: IdToken | null = null
 
   constructor(options: FirebaseShareStoreOptions) {
-    const firestoreUrl =
-      options.firestoreUrl ?? 'https://firestore.googleapis.com'
+    const firestoreUrl = options.firestoreUrl ?? FIRESTORE_URL
     this.#apiKey = options.apiKey
     this.#signInUrl =
       options.signInUrl ?? 'https://identitytoolkit.googleapis.com'
