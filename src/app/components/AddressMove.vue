@@ -170,7 +170,7 @@ function hide(): void {
   border-bottom: 1px solid var(--color-border);
   font-family: var(--font-body);
   font-size: var(--text-sm);
-  color: var(--color-ink);
+  color: var(--paper-ink);
 }
 
 .address-move p {
@@ -197,7 +197,7 @@ function hide(): void {
   border: 1px solid var(--color-edge);
   border-radius: var(--radius-stamp);
   font: inherit;
-  color: var(--color-ink);
+  color: var(--paper-ink);
   text-decoration: none;
   cursor: pointer;
 }

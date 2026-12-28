@@ -179,7 +179,7 @@ const headProgressColor = computed(() =>
   flex-direction: column;
   gap: 16px;
   padding: 16px;
-  color: var(--color-ink);
+  color: var(--paper-ink);
   font-family: var(--font-body);
 }
 
@@ -207,12 +207,12 @@ const headProgressColor = computed(() =>
 .budget-tab__spent {
   font-family: var(--font-mono);
   font-size: var(--text-lg);
-  color: var(--color-ink);
+  color: var(--paper-ink);
 }
 
 .budget-tab__limit {
   font-family: var(--font-mono);
-  color: var(--color-ink-dim);
+  color: var(--paper-quiet);
   font-size: var(--text-sm);
 }
 
@@ -245,7 +245,7 @@ const headProgressColor = computed(() =>
   font-family: var(--font-display);
   font-size: var(--text-base);
   margin: 0 0 8px;
-  color: var(--color-ink);
+  color: var(--paper-ink);
 }
 
 .budget-tab__cats {
@@ -274,17 +274,17 @@ const headProgressColor = computed(() =>
 
 .budget-tab__cat-label {
   font-size: var(--text-sm);
-  color: var(--color-ink);
+  color: var(--paper-ink);
 }
 
 .budget-tab__cat-amount {
   font-family: var(--font-mono);
   font-size: var(--text-sm);
-  color: var(--color-ink);
+  color: var(--paper-ink);
 }
 
 .budget-tab__cat-limit {
-  color: var(--color-ink-dim);
+  color: var(--paper-quiet);
   font-size: var(--text-xs);
 }
 
@@ -302,7 +302,7 @@ const headProgressColor = computed(() =>
 }
 
 .budget-tab__empty {
-  color: var(--color-ink-dim);
+  color: var(--paper-quiet);
   font-size: var(--text-sm);
   padding: 12px;
   border: 1px dashed var(--color-rule);

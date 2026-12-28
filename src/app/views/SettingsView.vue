@@ -482,6 +482,7 @@ const currency = computed({
 }
 
 .settings__section-title {
+  font: var(--paper-text);
   font-weight: 700;
 }
 
