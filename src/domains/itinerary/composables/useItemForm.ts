@@ -73,6 +73,7 @@ function readAmount(input: AmountInput): number | null {
 function buildInitials(
   item?: PersistedItem,
   prefillDayId?: string,
+  tripCurrency = '',
 ): InitialValues {
   return {
     dayId: item?.day_id ?? prefillDayId ?? '',
@@ -84,14 +85,18 @@ function buildInitials(
     duration: item?.duration ?? null,
     locationName: item?.location?.name ?? '',
     costAmount: item?.cost ? costAmountText(item.cost) : null,
-    costCurrency: item?.cost?.currency ?? '',
+    costCurrency: item?.cost?.currency ?? tripCurrency,
     booked: item?.booked ?? false,
     notes: item?.notes ?? '',
   }
 }
 
-export function useItemForm(item?: PersistedItem, prefillDayId?: string) {
-  const initial = buildInitials(item, prefillDayId)
+export function useItemForm(
+  item?: PersistedItem,
+  prefillDayId?: string,
+  tripCurrency = '',
+) {
+  const initial = buildInitials(item, prefillDayId, tripCurrency)
 
   const dayId = ref(initial.dayId)
   const name = ref(initial.name)
@@ -132,6 +137,11 @@ export function useItemForm(item?: PersistedItem, prefillDayId?: string) {
     { flush: 'sync' },
   )
 
+  /** A price with an empty currency counts in the currency of the trip. */
+  const priceCurrency = computed(
+    () => toCurrencyCode(costCurrency.value) || toCurrencyCode(tripCurrency),
+  )
+
   const errors = computed<Record<string, string>>(() => {
     const errs: Record<string, string> = {}
     if (!dayId.value) errs['dayId'] = 'Choose a day.'
@@ -146,12 +156,10 @@ export function useItemForm(item?: PersistedItem, prefillDayId?: string) {
     const amount = readAmount(costAmount.value)
     if (amount !== null && amount < 0) {
       errs['costAmount'] = 'The price cannot be below 0.'
-    } else if (
-      amount !== null &&
-      costCurrency.value &&
-      toMinorUnits(amount, costCurrency.value) === null
-    ) {
-      errs['costAmount'] = decimalsAdvice(costCurrency.value)
+    } else if (amount && !priceCurrency.value) {
+      errs['costAmount'] = 'Write the currency of the price, for example EUR.'
+    } else if (amount && toMinorUnits(amount, priceCurrency.value) === null) {
+      errs['costAmount'] = decimalsAdvice(priceCurrency.value)
     }
     return errs
   })
@@ -208,7 +216,7 @@ export function useItemForm(item?: PersistedItem, prefillDayId?: string) {
    */
   function buildCost(): Cost | undefined {
     const amount = readAmount(costAmount.value)
-    const currency = toCurrencyCode(costCurrency.value)
+    const currency = priceCurrency.value
     if (amount === null || !currency) return undefined
     const minorUnits = toMinorUnits(amount, currency)
     return minorUnits === null ? undefined : { amount: minorUnits, currency }
