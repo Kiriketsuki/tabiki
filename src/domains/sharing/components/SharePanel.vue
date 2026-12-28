@@ -339,6 +339,5 @@ onMounted(load)
 .share-panel__replace:enabled {
   border-color: currentColor;
   color: var(--paper-pen);
-  font-weight: 700;
 }
 </style>

@@ -161,6 +161,10 @@
 .paper-button[data-kind='quiet'] {
   border-color: transparent;
 }
+/* Only the filled button has bold words, so one look finds the main action. */
+.paper-button[data-kind='primary'] {
+  font-weight: 700;
+}
 /* A sign grows with its word. */
 .paper-button svg {
   width: max(var(--paper-section), 1.2em);

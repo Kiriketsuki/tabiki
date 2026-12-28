@@ -564,7 +564,6 @@ watch(showDeleteConfirm, (asked) =>
 .stop-window__main {
   flex: 1;
   max-width: 50%;
-  font-weight: 700;
 }
 
 .stop-window__delete:enabled {
