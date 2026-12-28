@@ -12,6 +12,7 @@ import {
   SITE,
   TYPES,
 } from '@test/helpers/built-site'
+import { serveTiles } from '@test/helpers/map-tiles'
 
 // One browser publishes, and a second one opens the link. Both run the built app with
 // the real database. Only Firestore is made up.
@@ -53,6 +54,8 @@ class Firestore {
   /** Each address that a page asked for outside the app. */
   readonly asked: string[] = []
   writes = 0
+  /** An earlier route of the test answers the map tiles. */
+  hasTiles = false
 
   async connect(page: Page): Promise<void> {
     await page.route(/^https:/, (route) => {
@@ -82,7 +85,7 @@ class Firestore {
           expires_in: '3600',
         })
       }
-      return route.abort()
+      return this.hasTiles ? route.fallback() : route.abort()
     })
   }
 
@@ -627,6 +630,28 @@ test('the group gets a change, keeps the trip with no signal and loses it after 
   })
 })
 
+/** A real server, so that the browser keeps the app through its service worker. */
+function realServer() {
+  const server = createServer((request, response) => {
+    const { pathname } = new URL(request.url!, SITE)
+    const file = join(site, extname(pathname) ? pathname : 'index.html')
+    if (!existsSync(file)) return response.writeHead(404).end()
+    const type = TYPES[extname(file)] ?? 'application/octet-stream'
+    response.writeHead(200, { 'Content-Type': type }).end(readFileSync(file))
+  })
+  return {
+    async listen(port = 0): Promise<number> {
+      server.listen(port, '127.0.0.1')
+      await once(server, 'listening')
+      return (server.address() as AddressInfo).port
+    },
+    close(): Promise<unknown> {
+      server.closeAllConnections()
+      return new Promise((resolve) => server.close(resolve))
+    },
+  }
+}
+
 test('a saved trip opens with no network, and goes away at the next visit after a stop', async ({
   browser,
   browserName,
@@ -639,20 +664,8 @@ test('a saved trip opens with no network, and goes away at the next visit after 
   await firestore.connect(planner)
   const link = await publish(planner)
 
-  // A real server, so that the browser keeps the app through its service worker.
-  const server = createServer((request, response) => {
-    const { pathname } = new URL(request.url!, SITE)
-    const file = join(site, extname(pathname) ? pathname : 'index.html')
-    if (!existsSync(file)) return response.writeHead(404).end()
-    const type = TYPES[extname(file)] ?? 'application/octet-stream'
-    response.writeHead(200, { 'Content-Type': type }).end(readFileSync(file))
-  })
-  const listen = async (port = 0) => {
-    server.listen(port, '127.0.0.1')
-    await once(server, 'listening')
-    return (server.address() as AddressInfo).port
-  }
-  const port = await listen()
+  const server = realServer()
+  const port = await server.listen()
   const origin = `http://127.0.0.1:${port}`
   // Nobody listens at the proxy, so no request can leave this computer.
   const proxy = { server: 'http://127.0.0.1:9', bypass: '127.0.0.1' }
@@ -670,8 +683,7 @@ test('a saved trip opens with no network, and goes away at the next visit after 
 
     // No server answers now, not even for the files of the app.
     firestore.fault = 'no signal'
-    server.closeAllConnections()
-    await new Promise((resolve) => server.close(resolve))
+    await server.close()
     await viewer.reload()
     await expect(title).toHaveText('Portugal Sample', { timeout: 30_000 })
     await expect(viewer.getByText(/Published .* Checked/)).toBeVisible()
@@ -681,7 +693,7 @@ test('a saved trip opens with no network, and goes away at the next visit after 
     await planner.getByRole('button', { name: 'Stop sharing…' }).tap()
     await planner.getByRole('button', { name: 'Stop the link now' }).tap()
     await expect(planner.getByText('You stopped this link.')).toBeVisible()
-    await listen(port)
+    await server.listen(port)
     await viewer.evaluate(async () => {
       const trip = location.pathname.split('/').at(-1)!
       const cache = `tabiki-map-${trip}:${crypto.randomUUID()}`
@@ -705,7 +717,86 @@ test('a saved trip opens with no network, and goes away at the next visit after 
     await expect.poll(traces).toBe('')
   } finally {
     await context.close()
-    server.closeAllConnections()
-    server.close()
+    await server.close()
+  }
+})
+
+test('a friend saves the map of a shared trip and uses it with no signal', async ({
+  browser,
+  browserName,
+}) => {
+  // With a service worker, WebKit does not show its requests to Playwright.
+  test.skip(browserName === 'webkit', 'The made-up Firestore gets no request.')
+  test.setTimeout(180_000)
+  const firestore = new Firestore()
+  const planner = await browser.newPage()
+  await firestore.connect(planner)
+  const link = await publish(planner)
+
+  const server = realServer()
+  const origin = `http://127.0.0.1:${await server.listen()}`
+  // Nobody listens at the proxy, so no request can leave this computer.
+  const proxy = { server: 'http://127.0.0.1:9', bypass: '127.0.0.1' }
+  const context = await browser.newContext({
+    serviceWorkers: 'allow',
+    timezoneId: 'Europe/Lisbon',
+    proxy,
+  })
+  const friend = await context.newPage()
+  const tiles = await serveTiles(friend)
+  firestore.hasTiles = true
+  await firestore.connect(friend)
+  await friend.clock.setFixedTime(new Date('2027-05-12T08:05:00Z'))
+  try {
+    await friend.goto(link.replace(SITE, origin))
+    await friend.getByRole('button', { name: 'Open trip' }).tap()
+    await expect(friend.getByText('Shared with you')).toBeVisible()
+    const plan = friend.url().replace(/\?.*$/, '')
+    const panel = friend.getByRole('dialog', { name: 'Map without a signal' })
+
+    await test.step('the friend sees the size first and saves with one tap', async () => {
+      await friend.goto(`${plan}/today`)
+      const offer = friend.getByRole('button', { name: SAVE_MAP })
+      await offer.tap()
+      await expect(panel).toContainText(/About \d+ MB/)
+      await panel.getByRole('button', { name: 'Save map', exact: true }).tap()
+      await expect(panel).toContainText('Map saved', { timeout: 90_000 })
+      await expect(panel).toContainText('Ready for flight mode', {
+        timeout: 30_000,
+      })
+      await panel.getByRole('button', { name: 'Close' }).tap()
+      await expect(offer).toHaveCount(0)
+    })
+
+    // No server answers now, not even for the files of the app.
+    firestore.fault = 'no signal'
+    await server.close()
+    await context.setOffline(true)
+    const downloaded = tiles.length
+
+    await test.step('Today draws the saved map with no signal', async () => {
+      await friend.reload()
+      await expect(
+        friend.locator('.today-next').getByText('Pena Palace'),
+      ).toBeVisible({ timeout: 30_000 })
+      await expect(friend.locator('.today-map__canvas--drawn')).toBeVisible({
+        timeout: 30_000,
+      })
+    })
+
+    await test.step('the plan shows the saved map with no signal', async () => {
+      await friend.goto(plan)
+      await expect(
+        friend.getByText('No signal. You see your saved map.'),
+      ).toBeVisible({ timeout: 30_000 })
+      await expect(
+        friend.getByTestId('destination-marker').first(),
+      ).toBeVisible()
+      await expect(friend.getByText('Arrive in Lisbon').first()).toBeVisible()
+      expect(tiles.length).toBe(downloaded)
+    })
+  } finally {
+    await context.close()
+    await server.close()
   }
 })
