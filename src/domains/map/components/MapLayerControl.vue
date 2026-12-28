@@ -61,8 +61,8 @@ const props = withDefaults(
     readonly selectedCategory: string
     readonly categories?: readonly MapLayerCategory[]
     readonly disabled?: boolean
-    /** Shows only the button while a map card needs the space. */
     readonly saveLabel?: string
+    /** Shows only the button while a map card needs the space. */
     readonly suspended?: boolean
     readonly results?: readonly {
       readonly id: string
@@ -206,6 +206,10 @@ watch(
     await nextTick()
     const panel = panelRef.value
     if (!panel) return
+    // The card can still have the focus while it fades out.
+    const active = document.activeElement
+    if (active && active !== document.body && !active.closest('[data-map-card]'))
+      return
     const buttons = panel.querySelectorAll<HTMLButtonElement>('[data-place-id]')
     const previous = [...buttons].find(
       (button) => button.dataset.placeId === id,

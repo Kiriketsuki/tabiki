@@ -32,6 +32,10 @@ export function useMapCard(
       const opener = document.activeElement
       onCloseCard(() => {
         rootRef.value?.removeEventListener('keydown', stayInCard)
+        // A tap on another tab can also close a card.
+        const active = document.activeElement
+        if (active && active !== document.body && !rootRef.value?.contains(active))
+          return
         if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
       })
       await nextTick()
