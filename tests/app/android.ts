@@ -356,16 +356,21 @@ try {
     await picture('6-a-file-is-lost')
     await page.getByRole('button', { name: 'OK', exact: true }).click()
     await expect(closed).toHaveCount(0)
+    // If the app ends before the phone wrote this tap to its disk, the line comes again.
+    await page.waitForTimeout(NOTE_MS)
   })
 
   await step('Take a file only one time', async () => {
+    const name = 'saved-one-time.pdf'
     stopApp()
-    share()
+    share(name)
     page = await openApp(phone)
     await page.getByRole('button', { name: /Sample House Lisbon/ }).click()
     await expect(
-      page.getByRole('button', { name: `Open ${TICKET_FROM_AN_APP}` }),
-    ).toBeVisible({ timeout: START_LIMIT })
+      page.getByRole('button', { name: `Open ${name}` }),
+    ).toBeVisible({
+      timeout: START_LIMIT,
+    })
     await endInTheBackground()
     page = await openApp(phone)
     await page.waitForTimeout(SCREEN_MS)
