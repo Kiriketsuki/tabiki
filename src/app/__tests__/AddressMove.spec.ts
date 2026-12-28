@@ -64,7 +64,10 @@ beforeEach(() => {
   page.name = 'trips'
   trips = [trip('Portugal')]
 })
-afterEach(() => document.head.replaceChildren())
+afterEach(() => {
+  document.head.replaceChildren()
+  Reflect.deleteProperty(globalThis, 'TelegramWebviewProxy')
+})
 
 it('shows nothing without a new address', async () => {
   expect((await show()).text()).toBe('')
@@ -127,6 +130,17 @@ it('only links to the new address when there is nothing to move', async () => {
 it('stays away from the other pages', async () => {
   setAddress(NEW)
   page.name = 'today'
+  expect((await show()).text()).toBe('')
+})
+
+it('offers no restore in a window of Telegram, which keeps its own trips', async () => {
+  setAddress(window.location.origin)
+  trips = []
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+    'Mozilla/5.0 (Linux; Android 16; K) Chrome/143.0.0.0 Mobile Safari/537.36',
+  )
+  expect((await show()).text()).toContain('Restore a backup')
+  Object.assign(globalThis, { TelegramWebviewProxy: {} })
   expect((await show()).text()).toBe('')
 })
 
