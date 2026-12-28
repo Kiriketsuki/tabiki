@@ -57,6 +57,15 @@ def need(pattern, seconds=30):
     if not hit: show("fault"); raise SystemExit(f"NOT THERE: {pattern}")
     print("OK  ", hit[0][:150])
 
+def gone(pattern, seconds):
+    end = time.time() + seconds
+    while time.time() < end:
+        if not any(re.search(pattern, t, re.I) for t, _ in words()): return True
+        time.sleep(1)
+    return False
+
+def flight_mode(state): adb("shell", "cmd", "connectivity", "airplane-mode", state)
+
 def start():
     adb("shell", "am", "force-stop", APP)
     adb("shell", "am", "start", "-W", "-n", f"{APP}/app.tabiki.shell.MainActivity")
@@ -130,8 +139,11 @@ print(re.findall(r"version(?:Code|Name)=\S+", adb("shell", "dumpsys", "package",
 
 print("### The newer app keeps the trip")
 tap("^Open$"); need("Portugal Sample", 90); need_dark("newer-app")
-adb("shell", "cmd", "connectivity", "airplane-mode", "enable"); start()
-tap("Portugal Sample .*Europe", 90); need("^Day 1 "); show("trip-in-flight-mode")
+flight_mode("enable"); start()
+if has_back: need("No signal. Tabiki saves everything on this device", 60); show("list-in-flight-mode")
+tap("Portugal Sample .*Europe", 90); need("^Day 1 ")
+if has_back: need("Your stops stay on the map without a signal", 60)
+show("trip-in-flight-mode")
 tap("^Bookings"); tap("^Flight to Lisbon"); time.sleep(2)
 adb("shell", "input", "swipe", "540", "1800", "540", "700", "300"); tap("Open UniJIS"); need("^1 of 1$", 60); show("ticket-in-flight-mode")
 if has_back:
@@ -147,7 +159,20 @@ if has_back:
     need("In short"); show("what-tabiki-knows")
     print("OK  ", scroll_to("^The backup of an Android phone")[0]); show("the-backup-of-the-phone")
     back(); need("^Settings$"); print("OK   The back gesture goes back to Settings")
-adb("shell", "cmd", "connectivity", "airplane-mode", "disable")
+flight_mode("disable")
+if has_back:
+    print("### The saved map")
+    time.sleep(15); start(); tap("Portugal Sample .*Europe", 90); need("^Day 1 ")
+    if not gone("without a signal\\.$", 60): raise SystemExit("The line about the signal stays.")
+    print("OK   The line goes away with the signal")
+    tap("^Find a place$"); tap("^Save map$"); time.sleep(3); tap("^Save map$"); need("^Map saved", 240)
+    need("Ready for flight mode", 60); show("map-is-saved"); tap("^Close$")
+    flight_mode("enable"); need("No signal. You see your saved map", 60)
+    start(); tap("Portugal Sample .*Europe", 90); need("No signal. You see your saved map", 60)
+    time.sleep(15); show("saved-map-in-flight-mode")
+    flight_mode("disable")
+    if not gone("You see your saved map", 90): raise SystemExit("The line about the saved map stays.")
+    print("OK   The line about the saved map goes away with the signal"); show("signal-is-back")
 
 print("### The first start of a new person")
 adb("shell", "pm", "clear", APP); start(); need("No trips yet", 90); time.sleep(4); show("first-start")
