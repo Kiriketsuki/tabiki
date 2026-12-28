@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Runs one part of the tests on the virtual Android phone that runs now:
-#   bash tests/app/on-phone.sh walk|database|backup|both|flight|links app-debug.apk
+#   bash tests/app/on-phone.sh walk|database|backup|both|flight app-debug.apk
+#
+# Check the log in memory and keep it out of the pictures folder with
+#   bash tests/app/on-phone.sh links app-debug.apk
 #
 # The virtual phone itself can end or hang. Issue 470 holds the tests of that. So this
 # script leaves a file that says how the part ended, and phone-result.sh reads it.
@@ -49,12 +52,12 @@ run_part() {
       ;;
     database) run_test tests/app/android-database.ts ;;
     backup) run_test tests/app/android-backup.ts "$apk" ;;
-    links) run_test tests/app/android-links.ts ;;
     both)
       timeout 300 adb install -r "$STORE_APK" &&
         run_test tests/app/android-both.ts
       ;;
     flight) run_test tests/app/android-flight.ts ;;
+    links) run_test tests/app/android-links.ts ;;
     *)
       echo "No part has the name $part."
       return 1
