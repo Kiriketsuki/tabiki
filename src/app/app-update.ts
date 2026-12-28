@@ -6,11 +6,16 @@ const WINDOW = 'tabiki:window'
 const RELOADED = 'tabiki:update-reload'
 const CHECK_INTERVAL = 15 * 60_000
 const WAIT = 3_000
+/** The first page of the app comes first. */
+const CLEAN_AFTER = 5_000
 
 const ready = ref(false)
 const busy = ref(false)
+const isTooLarge = ref(false)
 export const updateReady = readonly(ready)
 export const updating = readonly(busy)
+/** The phone has no space for the new version, so the old one stays in use. */
+export const updateDoesNotFit = readonly(isTooLarge)
 
 let registration: ServiceWorkerRegistration | undefined
 let changed = false
@@ -30,6 +35,17 @@ function markWindow(): Promise<boolean> {
 
 function refreshNotice() {
   ready.value = navigator.onLine && (changed || !!registration?.waiting)
+  if (changed || registration?.waiting) isTooLarge.value = false
+}
+
+/** The offline worker says this when its installation finds no space. */
+function onMessage({ data }: MessageEvent<{ type?: string } | null>) {
+  // A first visit has no older version that stays.
+  if (
+    data?.type === 'VERSION_DOES_NOT_FIT' &&
+    navigator.serviceWorker.controller
+  )
+    isTooLarge.value = true
 }
 
 function watchWorker() {
@@ -65,6 +81,21 @@ function hasBrokenCopy(): boolean {
 /** Starts a broken first installation again. Without one, it does nothing. */
 export function finishAppCopy(): void {
   if (navigator.onLine && hasBrokenCopy()) register()
+}
+
+/**
+ * The files of the version before stay through an update. The worker deletes them only
+ * if this page runs its own version and no other window is open. So each start asks.
+ */
+function askToClean() {
+  const start = document.querySelector<HTMLScriptElement>(
+    'script[type="module"][src]',
+  )
+  if (!start) return
+  navigator.serviceWorker.controller?.postMessage({
+    type: 'CLEAN_OLD_FILES',
+    entry: new URL(start.src).pathname,
+  })
 }
 
 function onReturn() {
@@ -137,6 +168,7 @@ async function start(canActivate: () => boolean): Promise<boolean> {
     controller = sw.controller
     refreshNotice()
   })
+  sw.addEventListener('message', onMessage)
   const [marked, current] = await Promise.all([
     markWindow(),
     sw.getRegistration(),
@@ -147,6 +179,7 @@ async function start(canActivate: () => boolean): Promise<boolean> {
     document.addEventListener('visibilitychange', onReturn)
     window.addEventListener('online', onReturn)
     window.addEventListener('offline', refreshNotice)
+    setTimeout(askToClean, CLEAN_AFTER)
     if (!current && navigator.onLine) register()
     else finishAppCopy()
   }

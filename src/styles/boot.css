@@ -4,6 +4,9 @@ html[data-browser-issue] .boot-status,
 html[data-browser-issue='load'] .browser-help__browser,
 html:not([data-browser-issue='load']) .browser-help__load,
 html[data-browser-issue='storage'] .browser-help__features,
+html[data-browser-issue='ios'] .browser-help__features,
+html[data-browser-issue='ios'] .browser-help__others,
+html:not([data-browser-issue='ios']) .browser-help__ios,
 html:not([data-browser-issue]) .browser-help,
 html:not([data-browser-issue='storage']) .browser-help__storage {
   display: none;

@@ -28,7 +28,8 @@ async function openSettings() {
   const { db, sql } = await sampleDevice()
   const server = new ShareServer()
   const store = new FakeShareStore(server)
-  const sharing = createSharing(db, store, { load: () => SESSION, save() {} })
+  const save = vi.fn()
+  const sharing = createSharing(db, store, { load: () => SESSION, save })
   await sharing.publisher.publish('portugal-sample')
   const wrapper = mount(SettingsView, {
     global: { provide: { [DB_KEY]: db, [SHARING_KEY]: sharing } },
@@ -43,7 +44,7 @@ async function openSettings() {
     await press('Delete all trips')
     await press('Delete all trips')
   }
-  return { server, store, sql, wipe, press, question }
+  return { wrapper, server, store, sql, save, wipe, press, question }
 }
 
 describe('a wipe of the database', () => {
@@ -77,6 +78,45 @@ describe('a wipe of the database', () => {
     await wipe()
     await vi.waitFor(() => expect(deleteDatabase).toHaveBeenCalledTimes(1))
   })
+
+  it('Issue 512: deletes the known stores when the browser cannot list them', async () => {
+    vi.stubGlobal('indexedDB', { deleteDatabase })
+    const { wipe } = await openSettings()
+    await wipe()
+    await vi.waitFor(() =>
+      expect(deleteDatabase.mock.calls.flat().sort()).toEqual([
+        'tabiki-attachments',
+        'tabiki-vfs',
+        'trkip-vfs',
+      ]),
+    )
+  })
+
+  it.each([false, true])(
+    'Issue 519: signs out of sharing after the delete only on request: %s',
+    async (signsOut) => {
+      const { wrapper, server, save, press, question } = await openSettings()
+      // The stop of a link renews the sign-in and saves it.
+      save.mockImplementation((session: PlannerSession | null) => {
+        if (session) return
+        expect(server.writes.at(-1)?.state).toBe('stopped')
+        expect(deleteDatabase).toHaveBeenCalled()
+      })
+      await press('Delete all trips')
+      expect(question()).toContain(
+        'Your settings and your sign-in for sharing stay.',
+      )
+      await wrapper.find('.safe-question input').setValue(signsOut)
+      await press('Delete all trips')
+      await vi.waitFor(() =>
+        expect(JSON.stringify(vi.mocked(console.error).mock.calls)).toMatch(
+          /navigation/i,
+        ),
+      )
+      const signOuts = save.mock.calls.filter(([session]) => session === null)
+      expect(signOuts).toHaveLength(signsOut ? 1 : 0)
+    },
+  )
 
   it('deletes nothing after the safe answer', async () => {
     const { server, press, question } = await openSettings()
@@ -113,6 +153,41 @@ describe('a wipe of the database', () => {
     await vi.waitFor(() => expect(question()).toContain('could not read'))
     await press('Delete all trips')
     await vi.waitFor(() => expect(deleteDatabase).toHaveBeenCalledTimes(1))
+  })
+
+  it('Issue 512: says that the links ended when the delete fails after that', async () => {
+    const { wrapper, wipe } = await openSettings()
+    deleteDatabase.mockImplementation(() => {
+      throw new Error('The browser refuses the delete.')
+    })
+    const problem = () => wrapper.find('.delete-all ~ [role=alert]').text()
+    await wipe()
+    await vi.waitFor(() =>
+      expect(problem()).toBe(
+        'Tabiki could not delete the trips. Your group can no longer open the links that you shared. Try again.',
+      ),
+    )
+    // No link is open any more, so the second try has nothing to say about it.
+    await wipe()
+    await vi.waitFor(() =>
+      expect(problem()).toBe('Tabiki could not delete the trips. Try again.'),
+    )
+  })
+
+  it('says nothing about the links when one of them stays open', async () => {
+    const { wrapper, store, wipe, press, question } = await openSettings()
+    store.online = false
+    deleteDatabase.mockImplementation(() => {
+      throw new Error('The browser refuses the delete.')
+    })
+    await wipe()
+    await vi.waitFor(() => expect(question()).toContain('the link of:'))
+    await press('Delete all trips')
+    await vi.waitFor(() =>
+      expect(wrapper.find('.delete-all ~ [role=alert]').text()).toBe(
+        'Tabiki could not delete the trips. Try again.',
+      ),
+    )
   })
 
   it('starts the app again when the phone keeps some files', async () => {

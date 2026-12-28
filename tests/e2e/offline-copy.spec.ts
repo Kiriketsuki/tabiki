@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { expect, test } from '@playwright/test'
+import { blockFunctions } from '@test/helpers/block-functions'
 
 /**
  * The first visit loads all these files, often on mobile data in another country.
@@ -23,6 +24,27 @@ function offlineFiles() {
     }
   })
 }
+
+// No browser of Playwright shows this fault, so this test reads the built files. With it,
+// the worker never installs in Safari 16.4, and Tabiki does not start in flight mode.
+test('Issue 521: no classic script has a function in a block', () => {
+  expect(blockFunctions('{ const A = 1; function f() { return A } }')).toEqual([
+    'f',
+  ])
+  expect(blockFunctions('if (x) { async function g() {} }')).toEqual(['g'])
+  expect(
+    blockFunctions('(() => { { function h() {} } })(); function i() {}'),
+  ).toEqual([])
+
+  const page = readFileSync('dist/index.html', 'utf8')
+  const scripts = [...page.matchAll(/<script(?![^>]*type="module")[^>]*>/g)]
+  const names = scripts.map(([tag]) => /src="\/([^"]+)"/.exec(tag)?.[1])
+  expect(names).toEqual(['boot.js'])
+  for (const name of ['sw.js', 'boot.js']) {
+    const code = readFileSync(`dist/${name}`, 'utf8')
+    expect(blockFunctions(code), name).toEqual([])
+  }
+})
 
 test('the offline copy stays small and holds each file once', () => {
   const files = offlineFiles()

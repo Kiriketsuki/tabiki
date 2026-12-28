@@ -98,6 +98,15 @@ try {
     }
   })
 
+  await step('Show the version', async () => {
+    const { APP_VERSION, VITE_APP_VERSION } = process.env
+    const phoneSays = adb('dumpsys', 'package', APP).toString()
+    expect(phoneSays).toContain(`versionName=${APP_VERSION}\n`)
+    await page.getByRole('link', { name: 'Settings' }).click()
+    await expect(page.getByText(`Version ${VITE_APP_VERSION}`)).toBeVisible()
+    await page.getByRole('link', { name: 'Trips' }).click()
+  })
+
   await step('Import the made-up trip', async () => {
     await page.getByRole('button', { name: 'New trip or import' }).click()
     await page.getByRole('button', { name: 'Import a trip' }).click()

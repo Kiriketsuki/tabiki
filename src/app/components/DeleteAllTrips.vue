@@ -5,6 +5,11 @@ import { ActsClosedError } from '@/domains/sharing/services/act-gate'
 import { SHARING_KEY, sharingFor } from '@/domains/sharing/sharing'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { deleteDatabases, FilesLeftError } from '@/shared/db/delete-databases'
+import {
+  deleteTraces,
+  noteDelete,
+  restartClean,
+} from '@/shared/db/delete-traces'
 import { PaperButton } from '@/shared/ui/paper'
 import SafeQuestion from '@/shared/ui/SafeQuestion.vue'
 import { useAsk } from '@/shared/ui/use-ask'
@@ -16,11 +21,14 @@ const sharing = inject(SHARING_KEY, null) ?? (db ? sharingFor(db) : null)
 /** The page stops its other work while the delete runs. */
 const isWiping = defineModel<boolean>('wiping', { default: false })
 const problem = ref('')
+const isSignedIn = ref(false)
+const signsOut = ref(false)
 const start = useTemplateRef<InstanceType<typeof PaperButton>>('start')
 const { open, ask, keep, lose } = useAsk(
   () => start.value?.$el as HTMLElement | undefined,
 )
 
+const FIRST_QUESTION = 'Delete all trips?'
 const ANSWERS = {
   isFinal: true,
   keepLabel: 'Keep my trips',
@@ -52,6 +60,7 @@ async function askForOpenLinks(links: readonly string[] | null) {
 }
 
 async function eraseAll(): Promise<void> {
+  noteDelete()
   try {
     await deleteDatabases()
   } catch (reason) {
@@ -60,20 +69,35 @@ async function eraseAll(): Promise<void> {
     // The trips are gone, so this page must also go. A line on it would go with it.
     alert(reason.message)
   }
-  window.location.reload()
+  await deleteTraces()
+  // Not before this, because only a planner with a sign-in can stop the links.
+  if (signsOut.value) sharing?.sessions.save(null)
+  restartClean()
 }
 
 async function wipe(): Promise<void> {
+  isSignedIn.value = sharing?.sessions.load() != null
+  signsOut.value = false
   // The text above the button says what goes away.
-  const isSure = await ask({ ...ANSWERS, question: 'Delete all trips?' })
+  const isSure = await ask({
+    ...ANSWERS,
+    question: FIRST_QUESTION,
+    note: isSignedIn.value
+      ? 'Your settings and your sign-in for sharing stay.'
+      : 'Your settings stay.',
+  })
   if (!isSure) return
   isWiping.value = true
   problem.value = ''
+  let haveLinksEnded = false
   try {
     if (!sharing) return await eraseAll()
     const isDeleted = await sharing.publisher.deleteAll(
       askForOpenLinks,
-      eraseAll,
+      (haveEnded) => {
+        haveLinksEnded = haveEnded
+        return eraseAll()
+      },
     )
     if (!isDeleted) isWiping.value = false
   } catch (reason) {
@@ -81,7 +105,7 @@ async function wipe(): Promise<void> {
     problem.value =
       reason instanceof ActsClosedError
         ? reason.message
-        : 'Tabiki could not delete the trips. Try again.'
+        : `Tabiki could not delete the trips. ${haveLinksEnded ? 'Your group can no longer open the links that you shared. ' : ''}Try again.`
     isWiping.value = false
   }
 }
@@ -95,7 +119,15 @@ async function wipe(): Promise<void> {
     @keep="keep"
     @lose="lose"
     @keydown.esc="keep"
-  />
+  >
+    <label
+      v-if="isSignedIn && open.words.question === FIRST_QUESTION"
+      class="paper-check"
+    >
+      <input v-model="signsOut" type="checkbox" />
+      Sign out of sharing too
+    </label>
+  </SafeQuestion>
   <PaperButton
     v-else
     ref="start"

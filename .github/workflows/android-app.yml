@@ -40,6 +40,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The version comes from the tags.
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Setup Node.js
@@ -47,6 +49,9 @@ jobs:
         with:
           node-version: 'lts/*'
           cache: npm
+
+      - name: Name the version
+        run: bash scripts/app-version.sh >> "$GITHUB_ENV"
 
       - name: Build the pages and copy them into the shell
         run: |

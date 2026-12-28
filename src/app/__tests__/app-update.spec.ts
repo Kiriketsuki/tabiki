@@ -45,6 +45,7 @@ async function browser({ waiting = false, windows = 1, online = true } = {}) {
     Object.assign(new EventTarget(), {
       visibilityState: 'visible',
       readyState: 'complete',
+      querySelector: () => ({ src: 'https://tabiki.test/assets/index-1.js' }),
     }),
   )
   vi.stubGlobal('location', { reload })
@@ -153,6 +154,50 @@ it('checks on return once in 15 minutes and never while offline', async () => {
   nav.onLine = true
   resume()
   expect(registration.update).toHaveBeenCalledTimes(2)
+})
+
+it('asks the worker once after each start to delete the old files', async () => {
+  const { app, nav } = await browser()
+  const { postMessage } = nav.serviceWorker.controller
+  await app.updateBeforeStartup()
+  await vi.advanceTimersByTimeAsync(4_999)
+  expect(postMessage).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(60_000)
+  expect(postMessage.mock.calls).toEqual([
+    [{ type: 'CLEAN_OLD_FILES', entry: '/assets/index-1.js' }],
+  ])
+})
+
+it('says that a new version does not fit until it is there', async () => {
+  const { app, nav, registration, worker } = await browser()
+  const tell = () =>
+    nav.serviceWorker.dispatchEvent(
+      new MessageEvent('message', { data: { type: 'VERSION_DOES_NOT_FIT' } }),
+    )
+  await app.updateBeforeStartup()
+  nav.serviceWorker.dispatchEvent(new MessageEvent('message', { data: null }))
+  expect(app.updateDoesNotFit.value).toBe(false)
+  tell()
+  expect(app.updateDoesNotFit.value).toBe(true)
+
+  // The person made space, and the next try works.
+  const installing = new EventTarget()
+  registration.installing = installing
+  registration.dispatchEvent(new Event('updatefound'))
+  expect(app.updateDoesNotFit.value).toBe(true)
+  Object.assign(registration, { installing: null, waiting: worker })
+  installing.dispatchEvent(new Event('statechange'))
+  expect(app.updateDoesNotFit.value).toBe(false)
+  expect(app.updateReady.value).toBe(true)
+})
+
+it('says nothing about space on a first visit', async () => {
+  const { app, nav } = await firstVisit()
+  await app.updateBeforeStartup()
+  nav.serviceWorker.dispatchEvent(
+    new MessageEvent('message', { data: { type: 'VERSION_DOES_NOT_FIT' } }),
+  )
+  expect(app.updateDoesNotFit.value).toBe(false)
 })
 
 it('starts offline without activating a waiting version', async () => {

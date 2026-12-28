@@ -70,7 +70,7 @@ function moveTags(address: string | undefined): HtmlTagDescriptor[] {
 
 let newAddress: string | undefined
 
-/** The line between the part for the PDF viewer and the worker of Workbox. */
+/** The line between the parts of Tabiki and the worker of Workbox. */
 const WORKER_STARTS = '// workbox'
 const PDF_VIEWER = /^assets\/pdf\.(?:worker\.)?min-[\w-]+\.mjs$/
 
@@ -102,16 +102,25 @@ function pdfViewerFiles(): Plugin {
   }
 }
 
+/** The text of a part of the offline worker, with its open values. */
+function workerPart(name: string, values: Record<string, unknown>): string {
+  const path = new URL(`./src/shared/${name}.js`, import.meta.url)
+  return Object.entries(values).reduce(
+    (text, [key, value]) => text.replace(key, JSON.stringify(value)),
+    readFileSync(path, 'utf8'),
+  )
+}
+
 /**
- * Puts the part that keeps the PDF viewer at the top of the offline worker. It must be in
- * the same file. A browser can keep an old copy of a second file, and a new version then
- * starts with the viewer of the version before.
+ * Puts the parts of Tabiki at the top of the offline worker. They must be in the same
+ * file. A browser can keep an old copy of a second file, and a new version then starts
+ * with the viewer of the version before.
  */
-function pdfViewerWorker(): Plugin {
+function workerParts(): Plugin {
   let folder = ''
   let files: string[] = []
   return {
-    name: 'pdf-viewer-worker',
+    name: 'worker-parts',
     apply: 'build',
     enforce: 'post',
     configResolved({ root, build }) {
@@ -128,18 +137,26 @@ function pdfViewerWorker(): Plugin {
         if (error) return
         if (files.length !== 2)
           throw new Error(`The PDF viewer has two files, not ${files.length}.`)
-        const part = readFileSync(
-          new URL('./src/shared/pdf-viewer-worker.js', import.meta.url),
-          'utf8',
-        ).replace(
-          '__VIEWER_FILES__',
-          JSON.stringify(files.map((name) => `/${name}`)),
-        )
-        const worker = resolve(folder, 'sw.js')
-        // The names inside this part must not meet the names of the worker.
+        const page = readFileSync(resolve(folder, 'index.html'), 'utf8')
+        const [, entry] =
+          /<script type="module"[^>]* src="([^"]+)"/.exec(page) ?? []
+        if (!entry) throw new Error('The page has no start file.')
+        const parts = [
+          workerPart('offline-files-worker', { __ENTRY__: entry }),
+          workerPart('pdf-viewer-worker', {
+            __VIEWER_FILES__: files.map((name) => `/${name}`),
+          }),
+        ].join('\n')
+        const path = resolve(folder, 'sw.js')
+        const worker = readFileSync(path, 'utf8')
+        // See inlineWorkboxRuntime below. A worker of two files can lose its code.
+        if (worker.includes('importScripts'))
+          throw new Error('The offline worker must be one file.')
+        // The names inside these parts must not meet the names of the worker. A plain
+        // block is not enough: in Safari 16.4, its functions do not see its constants.
         writeFileSync(
-          worker,
-          `{\n${part}}\n${WORKER_STARTS}\n${readFileSync(worker, 'utf8')}`,
+          path,
+          `;(() => {\n${parts}})();\n${WORKER_STARTS}\n${worker}`,
         )
       },
     },
@@ -234,9 +251,6 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // The offline copy also controls the first visit. Without this, a page that
-        // the person did not open yet is missing until the next start.
-        clientsClaim: true,
         // The worker is one file. With a second file, a signal that goes away between
         // the two installs a worker without any code. It never starts, and the browser
         // does not load it again, because the first file stays the same.
@@ -245,10 +259,20 @@ export default defineConfig({
         globIgnores: ['assets/pdfjs/**', 'assets/pdf.*min-*.mjs'],
         // Each browser that can run Tabiki reads woff2, so nobody needs the woff files.
         globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,woff2,wasm}'],
+        runtimeCaching: [
+          {
+            // A window of the version before can still open a page of that version. The
+            // server does not have its file any more, but the phone has it.
+            urlPattern: ({ sameOrigin, url }) =>
+              sameOrigin && /^\/assets\/[^/]+$/.test(url.pathname),
+            handler: async ({ request }) =>
+              (await caches.match(request.url)) ?? fetch(request),
+          },
+        ],
       },
     }),
     pdfViewerFiles(),
-    pdfViewerWorker(),
+    workerParts(),
   ],
   resolve: {
     alias: {

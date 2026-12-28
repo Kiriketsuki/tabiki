@@ -18,7 +18,7 @@ export interface WaveformWindow {
   endYear: number | null
 }
 
-interface Preferences {
+export interface Preferences {
   listViewportMode: ListViewportMode
   mapStripHeight: number
   defaultHomeCurrency: string
