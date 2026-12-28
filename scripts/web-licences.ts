@@ -6,7 +6,7 @@ import { mapParts, separateTerms } from './licences/bundled'
 interface Package {
   name: string
   version: string
-  license: string
+  license?: string
 }
 
 const read = (file: string) => readFileSync(file, 'utf8')
@@ -60,14 +60,17 @@ export function noticesFor(files: string[]) {
   const texts: string[] = []
   const seen = new Set<string>()
   function add(pkg: Package, dir: string) {
-    const { name, version, license } = pkg
+    const { name, version } = pkg
     const id = `${name}@${version}`
     if (seen.has(id)) return
     seen.add(id)
     const text = terms(dir, pkg)
-    if (!license || !text?.trim()) throw new Error(`Missing licence for ${id}.`)
+    // wa-sqlite has a LICENSE file, but no licence field in package.json.
+    const licence =
+      pkg.license ?? (text?.startsWith('MIT License') ? 'MIT' : undefined)
+    if (!licence || !text?.trim()) throw new Error(`Missing licence for ${id}.`)
     if (!texts.includes(text)) texts.push(text)
-    parts.push({ name, version, licence: license, text: texts.indexOf(text) })
+    parts.push({ name, version, licence, text: texts.indexOf(text) })
     if (name === 'maplibre-gl') {
       for (const part of mapParts(version)) {
         const folder = `node_modules/${part.name}`

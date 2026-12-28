@@ -39,3 +39,9 @@ it('keeps the licences that come inside the map, ticket and list tools', () => {
     )
   }
 })
+
+it('reads the licence from wa-sqlite even though the manifest omits it', () => {
+  const { parts, texts } = noticesFor(['node_modules/wa-sqlite/src/VFS.js'])
+  expect(parts[0].licence).toBe('MIT')
+  expect(texts[0]).toBe(readFileSync('node_modules/wa-sqlite/LICENSE', 'utf8'))
+})
