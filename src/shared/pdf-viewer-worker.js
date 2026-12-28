@@ -9,8 +9,6 @@ const VIEWER_FILES = __VIEWER_FILES__
 const VIEWER_CACHE = 'tabiki-pdf-viewer'
 /** A phone that does not answer in this time counts as a phone with a ticket. */
 const ANSWER_MS = 5000
-/** The start of the app waits for the new version, so the cleaning may not hold it. */
-const CLEAN_MS = 1000
 const ANY_VIEWER = /^\/assets\/pdf\.(?:worker\.)?min-[\w-]+\.mjs$/
 const PICTURE = /\.(?:avif|gif|heic|heif|jpe?g|png|webp)$/i
 
@@ -115,6 +113,8 @@ async function installViewer() {
 async function cleanViewer() {
   if (!(await canHoldPdf())) {
     await caches.delete(VIEWER_CACHE)
+    // The person can add the first ticket in the same moment.
+    if (await canHoldPdf()) await loadMissing()
     return
   }
   const cache = await caches.open(VIEWER_CACHE)
@@ -125,9 +125,8 @@ async function cleanViewer() {
 }
 
 self.addEventListener('install', (event) => event.waitUntil(installViewer()))
-self.addEventListener('activate', (event) =>
-  event.waitUntil(Promise.race([cleanViewer(), after(CLEAN_MS)])),
-)
+// This does not run while the version takes over. See offline-files-worker.js.
+self.addEventListener('activate', (event) => event.waitUntil(cleanViewer()))
 
 // A page of the version before got its first ticket while this version waits.
 self.addEventListener('message', (event) => {
@@ -138,6 +137,8 @@ self.addEventListener('message', (event) => {
 self.addEventListener('fetch', (event) => {
   const { pathname } = new URL(event.request.url)
   if (!VIEWER_FILES.includes(pathname)) return
+  // Workbox has a rule for these files too, for the viewer of an old window.
+  event.stopImmediatePropagation()
   event.respondWith(
     caches
       .open(VIEWER_CACHE)
