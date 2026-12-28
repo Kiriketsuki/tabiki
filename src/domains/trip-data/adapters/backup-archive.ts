@@ -1,10 +1,14 @@
-import { fromStoredPoint, toStoredPoint, withoutNoPlace } from '@/shared/point'
+import { toStoredPoint } from '@/shared/point'
+import { isValidDate } from '@/lib/trkip-format/validator/utils'
 import { isStorageFull } from '@/shared/db/storage-full'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import type { PersistedExchangeRateCache } from '@/domains/budget/models/persisted'
 import type { TripBackup } from '../repositories/BackupRepository'
 import { ExportService } from '../services/export-service'
-import { isBackupLink, type BackupLink } from './backup-links'
+import { isBackupLink, linksToRestore, type BackupLink } from './backup-links'
+import { BackupError, check, readRates, readRecords } from './backup-records'
+
+export { BackupError }
 
 const LINKS_FILE = 'links.json'
 
@@ -24,8 +28,6 @@ interface Manifest {
 
 const isNames = (value: unknown): value is readonly string[] =>
   Array.isArray(value) && value.every((name) => typeof name === 'string')
-
-export class BackupError extends Error {}
 
 // Keep file references only when the copy succeeds. A thumbnail is optional.
 export async function copyAttachments(
@@ -57,10 +59,6 @@ export async function copyAttachments(
   return { ...data, booking_attachments: files }
 }
 
-function check(valid: unknown): asserts valid {
-  if (!valid) throw new Error('The backup is incomplete or invalid.')
-}
-
 function safeName(name: string) {
   check(
     typeof name === 'string' &&
@@ -78,6 +76,13 @@ function checkTrip(data: TripBackup, id: string) {
       data.trip.slug === id &&
       typeof data.trip.name === 'string',
   )
+  if (
+    !isValidDate(data.trip.start_date) ||
+    !isValidDate(data.trip.end_date) ||
+    data.days.some(({ date }) => date !== '' && !isValidDate(date))
+  ) {
+    throw new BackupError('Check the trip dates in this backup and try again.')
+  }
   const days = new Set(data.days.map((day) => day.id))
   const bookings = new Set(data.bookings.map((booking) => booking.id))
   const items = new Set(data.items.map((item) => item.id))
@@ -237,6 +242,15 @@ export async function packBackup(
 }
 
 export async function unpackBackup(archive: Uint8Array) {
+  try {
+    return await readArchive(archive)
+  } catch (error) {
+    if (error instanceof BackupError) throw error
+    throw new BackupError('Check the backup file and try again.')
+  }
+}
+
+async function readArchive(archive: Uint8Array) {
   // Allow ZIP tools to compress the backup, with a bound on extra memory.
   let remaining = archive.length + 256 * 1024 * 1024
   const names = new Set<string>()
@@ -265,7 +279,7 @@ export async function unpackBackup(archive: Uint8Array) {
   if (manifest.version !== 1)
     throw new BackupError('This backup needs a different version of Tabiki.')
   check(
-    Array.isArray(manifest.trips) &&
+    isNames(manifest.trips) &&
       new Set(manifest.trips).size === manifest.trips.length,
   )
   const leftOut = manifest.left_out
@@ -275,10 +289,7 @@ export async function unpackBackup(archive: Uint8Array) {
     check(bytes && (await digest(bytes)) === manifest.checksums[name])
     return bytes
   }
-  const rates: PersistedExchangeRateCache[] = JSON.parse(
-    strFromU8(await verified('rates.json')),
-  )
-  check(Array.isArray(rates))
+  const rates = readRates(JSON.parse(strFromU8(await verified('rates.json'))))
   // A backup of an older version, or of trips without a link, has no such file.
   const links: unknown =
     LINKS_FILE in manifest.checksums
@@ -290,22 +301,10 @@ export async function unpackBackup(archive: Uint8Array) {
   const hashes = new Map<string, string>()
   for (const id of manifest.trips) {
     const folder = id + '.trkip/'
-    const records: TripBackup = JSON.parse(
-      strFromU8(await verified(folder + 'records.json')),
+    const data = readRecords(
+      JSON.parse(strFromU8(await verified(folder + 'records.json'))),
     )
-    checkTrip(records, id)
-    const data = {
-      ...records,
-      items: records.items.map((item) =>
-        item.location
-          ? { ...item, location: withoutNoPlace(item.location) }
-          : item,
-      ),
-      destinations: records.destinations.map(({ lat, lng, ...rest }) => ({
-        ...rest,
-        ...fromStoredPoint(toStoredPoint({ lat, lng })),
-      })),
-    }
+    checkTrip(data, id)
     for (const file of data.booking_attachments) {
       for (const path of [file.file_path, file.thumbnail_path]) {
         if (!path) continue
@@ -318,5 +317,12 @@ export async function unpackBackup(archive: Uint8Array) {
     }
     trips.push(data)
   }
-  return { trips, rates, links, attachments, hashes, leftOut }
+  return {
+    trips,
+    rates,
+    links: linksToRestore(links),
+    attachments,
+    hashes,
+    leftOut,
+  }
 }

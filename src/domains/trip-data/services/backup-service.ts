@@ -309,10 +309,14 @@ export class BackupService {
     const selected = trips.filter(
       ({ trip }) => replace.has(trip.id) || added.has(trip.id),
     )
+    // The trip of the link must match the backup, also when no row needs a write.
+    const matches = new Set(
+      trips.map(({ trip }) => trip.id).filter((id) => !keep.has(id)),
+    )
     if (!selected.length) {
       // Rates belong to the device. The database keeps the newer rate per pair.
       if (rates.length || links.length)
-        await this.repository.restore([], new Set(), rates, links, keep)
+        await this.repository.restore([], new Set(), rates, links, matches)
       return trips.length > 0 && keep.size === 0 ? 'identical' : 0
     }
 
@@ -345,7 +349,7 @@ export class BackupService {
       new Set(replace.keys()),
       rates,
       links,
-      keep,
+      matches,
       requireSameTrips(replace, added),
     )
     for (const name of names) skipped?.(name)
