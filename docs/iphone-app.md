@@ -34,6 +34,7 @@ The check runs on `macos-26-intel` with Xcode 26.6 and a virtual iPhone with iOS
 | What            | Where                                                                 |
 | --------------- | --------------------------------------------------------------------- |
 | Name of the app | `capacitor.config.ts`, and only there. The workflow gives it to Xcode |
+| Version         | The latest Git tag, from `scripts/app-version.sh`                     |
 | Icon            | `ios/App/App/Assets.xcassets`                                         |
 | Check           | `tests/app/iphone.ts` and `tests/app/iphone-database.ts`              |
 

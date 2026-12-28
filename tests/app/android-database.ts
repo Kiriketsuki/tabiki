@@ -156,6 +156,8 @@ try {
   await tabiki
     .locator('.field-journal')
     .getByRole('button', { name: 'Portugal Sample' })
+    // The backup file holds a second copy of the trip.
+    .first()
     .click()
   await tabiki.getByRole('button', { name: 'Open all days' }).click()
   await expect(tabiki.locator('[data-item-id]')).toHaveCount(STOPS)

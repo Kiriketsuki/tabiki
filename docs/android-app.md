@@ -71,16 +71,16 @@ The clock and the signs follow the colours of the page, also when Settings has a
 
 ## Where things are
 
-| What                      | Where                                                                      |
-| ------------------------- | -------------------------------------------------------------------------- |
-| Name of the app           | `capacitor.config.ts`, and only there                                      |
-| Version                   | `package.json`. The number of the run makes each build newer               |
-| Android versions          | `android/variables.gradle`                                                 |
-| Source of the packages    | `android/settings.gradle`. The mirror of Google comes before Maven Central |
-| Icon and start picture    | `android/app/src/main/res`                                                 |
-| Walk on the virtual phone | `tests/app/android.ts`                                                     |
-| Test of the database      | `tests/app/android-database.ts`                                            |
-| Start of a virtual phone  | `.github/actions/android-phone` and `tests/app/on-phone.sh`                |
+| What                      | Where                                                                                           |
+| ------------------------- | ----------------------------------------------------------------------------------------------- |
+| Name of the app           | `capacitor.config.ts`, and only there                                                           |
+| Version                   | The latest Git tag, from `scripts/app-version.sh`. The number of the run makes each build newer |
+| Android versions          | `android/variables.gradle`                                                                      |
+| Source of the packages    | `android/settings.gradle`. The mirror of Google comes before Maven Central                      |
+| Icon and start picture    | `android/app/src/main/res`                                                                      |
+| Walk on the virtual phone | `tests/app/android.ts`                                                                          |
+| Test of the database      | `tests/app/android-database.ts`                                                                 |
+| Start of a virtual phone  | `.github/actions/android-phone` and `tests/app/on-phone.sh`                                     |
 
 `npx cap sync android` copies the built pages and the name into the shell. Git does not keep these copies.
 
