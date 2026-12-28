@@ -6,11 +6,11 @@ import { logger } from '@/shared/logger'
 import { PaperButton } from '@/shared/ui/paper'
 import SafeQuestion from '@/shared/ui/SafeQuestion.vue'
 import { useSafeQuestion } from '@/shared/ui/use-safe-question'
-import { isUntouchedExample } from '../example-trip'
-import type { PersistedTrip } from '../models/persisted'
+import { EXAMPLE_TRIP_ID, isUntouchedExample } from '../example-trip'
+import { TripRepository } from '../repositories/TripRepository'
 
 /** Says at the end of the plan that this trip is made up, and takes it away. */
-const props = defineProps<{ db: ISqliteAdapter; trip: PersistedTrip }>()
+const props = defineProps<{ db: ISqliteAdapter }>()
 const router = useRouter()
 const busy = ref(false)
 const error = ref('')
@@ -20,8 +20,10 @@ const { asked, ask, keep, close } = useSafeQuestion<true>(
 )
 
 /** One tap is enough while nobody changed it, because a tap also brings it back. */
-function tapRemove(): void {
-  if (isUntouchedExample(props.trip)) void remove()
+async function tapRemove(): Promise<void> {
+  // The page can still hold the date from before the last change.
+  const trip = await new TripRepository(props.db).findById(EXAMPLE_TRIP_ID)
+  if (!trip || isUntouchedExample(trip)) await remove()
   else ask(true)
 }
 
