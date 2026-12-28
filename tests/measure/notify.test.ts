@@ -1,7 +1,7 @@
 import { deepStrictEqual, equal, ok } from 'node:assert/strict'
 import { test } from 'node:test'
 import { notify } from './notify.ts'
-import type { Issue } from './issues.ts'
+import { ticket, type Issue } from './issues.ts'
 
 void test('the complete drill creates one issue, links it and closes it across two runs', async () => {
   const replay = {
@@ -67,8 +67,8 @@ void test('the complete drill creates one issue, links it and closes it across t
     list[0].state = 'closed'
     return result(list[0])
   }
-  await notify('Explore Tabiki', 28, summary, github)
-  await notify('Explore Tabiki', 29, summary, github)
+  await notify('Explore Tabiki', 28, summary, github, '2026-12-27T00:00:00Z')
+  await notify('Explore Tabiki', 29, summary, github, '2026-12-28T00:00:00Z')
   deepStrictEqual(actions, [
     'POST labels',
     'POST issues',
@@ -77,4 +77,53 @@ void test('the complete drill creates one issue, links it and closes it across t
   ])
   equal(list.length, 1)
   equal(list[0].state, 'closed')
+})
+
+void test('a late run cannot undo a repair, but a new alarm opens the same issue once', async () => {
+  const point = { name: 'webkit.save.p95', value: 90, unit: 'ms', limit: 75 }
+  const issue: Issue = {
+    number: 17,
+    state: 'closed',
+    closed_at: '2026-12-28T12:00:00Z',
+    user: { login: 'github-actions[bot]', type: 'Bot' },
+    labels: [{ name: 'auto-found' }],
+    body: ticket({
+      ...point,
+      kind: 'metric',
+      run: 23,
+      seed: 0,
+      trace: 9,
+      picture: 10,
+    }).body,
+  }
+  const changes: string[] = []
+  function github<T>(path: string, method = 'GET', data?: unknown): Promise<T> {
+    const result = (value: unknown) => Promise.resolve(value as T)
+    if (path.startsWith('issues?')) return result([issue])
+    if (path.startsWith('actions/runs/'))
+      return result({
+        artifacts: [
+          { id: 20, name: 'spans' },
+          { id: 21, name: 'page' },
+        ],
+      })
+    changes.push(method + ' ' + path)
+    return result({ ...issue, ...(data as object) })
+  }
+  function report(run: number, started: string) {
+    const body = JSON.stringify({
+      run,
+      at: '2026-12-29T00:00:00Z',
+      alarms: [point],
+      points: [point],
+    })
+    return notify('Measure Tabiki', run, body, github, started)
+  }
+  await report(24, '2026-12-28T11:59:59Z')
+  equal(issue.state, 'closed')
+  await report(25, '2026-12-28T12:00:01Z')
+  await report(26, '2026-12-28T13:00:00Z')
+  deepStrictEqual(changes, ['PATCH issues/17'])
+  equal(issue.state, 'open')
+  ok(issue.body?.includes('/runs/25/artifacts/20'))
 })

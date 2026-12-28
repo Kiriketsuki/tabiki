@@ -31,7 +31,10 @@ export async function notify(
   run: number,
   raw: string,
   api: typeof github,
+  createdAt: string,
 ) {
+  const created = Date.parse(createdAt)
+  ok(Number.isFinite(created))
   ok(name === 'Measure Tabiki' || name === 'Explore Tabiki')
   ok(Number.isSafeInteger(run) && run > 0)
   ok(raw.length < 256_000)
@@ -65,6 +68,14 @@ export async function notify(
   async function apply(finding: Finding, repaired = false) {
     const { action, number } = decide(issues, finding, repaired)
     const { title, body, fingerprint } = ticket(finding)
+    if (action === 'reopen') {
+      const closed = issues.find((i) => i.number === number)?.closed_at
+      // A delayed job or a retry of an old commit cannot check a later repair.
+      if (!closed || !(Date.parse(closed) < created)) {
+        console.log('skip old run', fingerprint)
+        return 'skip'
+      }
+    }
     console.log(action, fingerprint)
     if (action === 'skip' || action === 'full') return action
     if (action === 'create') {
@@ -135,7 +146,11 @@ if (import.meta.main) {
     process.env.GITHUB_REF === 'refs/heads/main' &&
       process.env.GITHUB_EVENT_NAME === 'workflow_run',
   )
-  ok(process.env.GH_TOKEN && process.env.PROOF_WORKFLOW)
+  ok(
+    process.env.GH_TOKEN &&
+      process.env.PROOF_WORKFLOW &&
+      process.env.PROOF_CREATED,
+  )
   const name = process.env.PROOF_WORKFLOW
   const file = name === 'Measure Tabiki' ? 'judge.json' : 'summary.json'
   await notify(
@@ -143,5 +158,6 @@ if (import.meta.main) {
     Number(process.env.PROOF_RUN),
     readFileSync('out/inbox/' + file, 'utf8'),
     github,
+    process.env.PROOF_CREATED,
   )
 }
