@@ -174,8 +174,26 @@ test('names in Settings and a booking',async({page:p})=>{
   await p.goto(booking(flight))
   await button(p,'Edit').waitFor()
   await take(p,'letters-booking')
-  const notes=p.locator('.tabiki-hand').first()
-  if(await notes.count())await take(p,'letters-note',notes)
+  for(const font of ['plain','hand']){
+    if(font==='hand'){
+      await p.goto('/settings')
+      await pick.press('Space')
+      await expect(pick).not.toBeChecked()
+      await p.goto(booking(flight))
+    }
+    await p.getByText('Other stops',{exact:true}).press('Enter')
+    const day=p.locator('.booking-stops .tabiki-hand').first()
+    await expect(day).toBeVisible()
+    await take(p,'letters-stop-'+font,day)
+    await button(p,'Edit').press('Enter')
+    const notes=p.locator('#booking-notes')
+    await p.getByText('More',{exact:true}).waitFor()
+    if(!await notes.isVisible())await p.getByText('More',{exact:true}).press('Enter')
+    await notes.fill('Leave bags at Sample House Lisbon')
+    await take(p,'letters-notes-'+font,notes)
+    await button(p,'Cancel').press('Enter')
+    await button(p,'Leave').press('Enter')
+  }
 })
 test('the largest phone text',async({page:p})=>{
   await fillPhone(p)

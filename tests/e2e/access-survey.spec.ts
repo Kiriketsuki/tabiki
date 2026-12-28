@@ -225,7 +225,45 @@ async function observe(p:Page) {
 type Check=(name:string,target:Locator)=>Promise<void>
 type Group=(page:Page,check:Check)=>Promise<void>
 const today=trip+'/today'
+const mapWindow=(kind:'route'|'point'):Group=>async(p,check)=>{
+  await clock(p,'2027-05-01','09:00')
+  await p.goto(trip)
+  const slider=p.getByRole('slider',{name:'Drag to change the height'})
+  await slider.press('ArrowDown')
+  await slider.press('ArrowDown')
+  await p.waitForFunction(()=> {
+    const app=document.querySelector('#app') as unknown as {__vue_app__:{config:{globalProperties:{$pinia:{_s:Map<string,{map?:import('maplibre-gl').Map}>}}}}}
+    const map=app.__vue_app__.config.globalProperties.$pinia._s.get('map-core')?.map
+    return !!map?.getLayer('itinerary-markers-pin')&&!!map.getLayer('trkip-route-threads-active-solid')
+  },undefined,{timeout:20_000})
+  const map=await p.evaluateHandle(()=>{
+    const app=document.querySelector('#app') as unknown as {__vue_app__:{config:{globalProperties:{$pinia:{_s:Map<string,{map:import('maplibre-gl').Map}>}}}}}
+    return app.__vue_app__.config.globalProperties.$pinia._s.get('map-core')!.map
+  })
+  const target:[number,number]=kind==='point'?[-9.1371,38.7131]:[-9.1415,38.71005]
+  if(kind==='point'){
+    await map.evaluate(m=>{m.jumpTo({center:[-9.1371,38.7131],zoom:8.7})})
+    await p.waitForTimeout(550)
+    const groups=await map.evaluate(m=>m.queryRenderedFeatures({layers:['itinerary-markers-clusters']}).map(f=>({text:f.properties.point_count,overflow:f.properties.overflowCount})))
+    keep('displayed-groups-events',groups)
+  }
+  await map.evaluate((m,center)=>{m.jumpTo({center,zoom:14.7})},target)
+  await p.waitForTimeout(700)
+  const hit=await map.evaluate((m,point)=>{
+    const pt=m.project(point)
+    const box=m.getCanvas().getBoundingClientRect()
+    return {x:box.left+pt.x,y:box.top+pt.y,layers:m.queryRenderedFeatures(pt).map(f=>[f.layer.id,f.properties.itemId,f.properties.from_item_id,f.properties.to_item_id])}
+  },target)
+  keep(kind+'-events',hit)
+  await p.mouse.click(hit.x,hit.y)
+  const card=kind==='route'?p.getByTestId('route-card'):p.getByTestId('pin-bottom-sheet')
+  await check(kind,card)
+  await p.keyboard.press('Escape')
+  await expect(card).toHaveCount(0)
+}
 const groups:Record<string,Group>={
+  'route':mapWindow('route'),
+  'point':mapWindow('point'),
   'filters':async(p,check)=>{
     await p.goto('/')
     await choose(p,/Filters and years/)
