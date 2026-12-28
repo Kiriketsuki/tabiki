@@ -9,6 +9,7 @@ import { PLACE_SERVER } from '@test/helpers/place-server'
 import { sampleTrip, seedOf } from '@test/helpers/sample-trip'
 import { installSeededDb } from '@test/helpers/seeded-db'
 import { instantAt } from '@/shared/clock'
+import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 
 test.use({ ...phone, reducedMotion: 'reduce' })
 test.describe.configure({ timeout: 540_000, retries: 0 })
@@ -59,6 +60,7 @@ async function measure(page:Page,name:string) {
   await settle(page)
   keep(name+'-tree',await tree(page))
   const report: Record<string,unknown>={}
+  report.initial=await page.evaluate(()=>[document.activeElement?.tagName,document.activeElement?.className,document.activeElement?.closest('dialog,[role=dialog]')!==null])
   if (test.info().project.name === 'chromium') {
     const dev = await page.context().newCDPSession(page)
     const {nodes}=await dev.send('Accessibility.getFullAXTree')
@@ -97,10 +99,174 @@ async function measure(page:Page,name:string) {
   report.focus=await page.evaluate(()=>[document.activeElement?.tagName,document.activeElement?.className,document.activeElement?.closest('dialog,[role=dialog]')!==null])
   keep(name,report)
 }
+async function recordFocus(p:Page,window:Locator,name:string) {
+  const notes:unknown[]=[]
+  await settle(p)
+  for(const key of ['','Shift+Tab','Tab',...Array(10).fill('Tab'),'Escape']){
+    if(key)await p.keyboard.press(key)
+    await settle(p)
+    const focus=await p.evaluate(()=>{
+      const e=document.activeElement
+      return [e?.tagName,e?.className,e?.getAttribute('aria-label')??e?.textContent?.trim().slice(0,45)]
+    })
+    notes.push([key,...focus,await window.count()?await window.evaluate(e=>e.contains(document.activeElement)):null])
+    keep(name+'-focus',notes)
+  }
+}
+async function observe(p:Page) {
+  return p.evaluateHandle(()=>{
+    const selector='[role=status],[role=alert],[aria-live=polite],[aria-live=assertive]'
+    const log:string[][]=[]
+    const known=new Set<Element>(document.querySelectorAll(selector))
+    const messages=new Map<Element,string>()
+    new MutationObserver(()=>{
+      for(const item of document.querySelectorAll(selector)){
+        const text=(item.textContent??'').trim().replace(/\s+/g,' ').slice(0,140)
+        if(text&&messages.get(item)!==text)log.push([known.has(item)?'updated':'new',item.getAttribute('role')??item.getAttribute('aria-live')??'',text])
+        known.add(item)
+        messages.set(item,text)
+      }
+    }).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['role','aria-live']})
+    return log
+  })
+}
 type Check=(name:string,target:Locator)=>Promise<void>
 type Group=(page:Page,check:Check)=>Promise<void>
 const today=trip+'/today'
 const groups:Record<string,Group>={
+  'views':async (p,check)=>{
+    await p.goto(trip)
+    await choose(p,'By hour')
+    await check('hours',p.locator('.plan-hour-column').first())
+    await choose(p,'Whole trip')
+    await check('whole',p.locator('.plan-trip-overview'))
+    await choose(p,'By day')
+    await choose(p,'Open all days')
+    await check('all',p.locator('.open-day__stops button').last())
+  },
+  'remove':async (p,check)=>{
+    await p.goto(trip)
+    await choose(p,/^Edit Portugal/)
+    await choose(p,'Delete trip')
+    await check('delete-trip',button(p,'Keep trip'))
+    await choose(p,'Keep trip')
+    await p.getByRole('dialog').getByLabel('Name',{exact:true}).first().fill('Portugal')
+    await p.keyboard.press('Escape')
+    await check('leave-trip',button(p,'Leave'))
+  },
+  'where':async (p,check)=>{
+    await p.goto('/')
+    await choose(p,/New trip or import/)
+    await choose(p,'Start a new trip')
+    await p.getByLabel('Where to?').fill('Lisbon')
+    await check('where',p.getByRole('list',{name:'Places'}))
+  },
+  'adjust':async (p,check)=>{
+    await clock(p,'2027-05-10','12:40')
+    await p.goto(today)
+    await choose(p,/Metro to the hotel/)
+    await check('today-details',button(p,'Add time or place'))
+    await choose(p,'Add time or place')
+    await check('time-or-place',p.locator('#today-time'))
+    await p.reload()
+    await use(p.locator('.today-current').filter({hasText:'Lunch at the food market'}))
+    await choose(p,'Stay longer')
+    await check('longer',button(p,'Save new times'))
+  },
+  'notes':async (p,check)=>{
+    await p.goto(today)
+    await choose(p,'Notes for today')
+    await check('notes',p.getByRole('dialog',{name:'Notes for today'}))
+    await escape(p)
+    await use(p.locator('.today-row').first())
+    await check('today-row',p.getByRole('dialog'))
+  },
+  'settings-day':async (p,check)=>{
+    await p.goto('/settings')
+    await choose(p,'Choose a day')
+    await check('set-test',button(p,'Start the test'))
+  },
+  'pick-stops':async(p,check)=>{
+    await p.goto(booking(flight))
+    await choose(p,'Edit')
+    await choose(p,'Choose stops')
+    await check('choose-stops',p.getByRole('checkbox',{name:/^Add/}).first())
+    await p.getByLabel('Name',{exact:true}).first().fill('Flight to Portugal')
+    await choose(p,'Cancel')
+    await check('leave-booking',p.getByRole('group',{name:'Leave without saving?'}))
+  },
+  'no-save':async(p,check)=>{
+    await p.goto(trip)
+    await use(p.locator('.open-day__stops button').first())
+    await choose(p,'Edit')
+    await p.locator('#stop-name').fill('Portugal')
+    await p.evaluate(async()=>{
+      const app=document.querySelector('#app') as HTMLElement & {__vue_app__:{_context:{provides: Record<symbol,ISqliteAdapter>}}}
+      const services=app.__vue_app__._context.provides
+      const db=Object.getOwnPropertySymbols(services).find(s=>s.description==='db')!
+      await services[db].execute("CREATE TEMP TRIGGER failed BEFORE UPDATE ON items BEGIN SELECT RAISE(ABORT, 'Test'); END")
+    })
+    const log=await observe(p)
+    await choose(p,'Save')
+    await check('failed-save',p.getByRole('alert').first())
+    keep('failed-save-events',await log.jsonValue())
+  },
+  'signal':async(p,check)=>{
+    await p.goto('/settings')
+    await button(p,'Restore').waitFor()
+    const log=await observe(p)
+    let first=true
+    for(const event of ['offline','offline','online','online']){
+      await p.evaluate(e=>window.dispatchEvent(new Event(e)),event)
+      await settle(p)
+      if(first)await check('no-signal',p.locator('.offline-banner'))
+      first=false
+    }
+    keep('signal-events',await log.jsonValue())
+  },
+  'slow':async(p,check)=>{
+    let unblock=()=>{}
+    const blocked=new Promise<void>(resolve=>{unblock=resolve})
+    await p.route(/\/assets\/ImportView.*\.js/,async r=>{await blocked; await r.abort()})
+    await p.goto('/')
+    await choose(p,/New trip or import/)
+    const log=await observe(p)
+    await choose(p,'Import a trip')
+    try{await check('loading',p.getByText('Loading…',{exact:true}))}finally{unblock()}
+    await check('missing-page',button(p,'Try again'))
+    keep('loading-events',await log.jsonValue())
+  },
+  'key-tabs':async(p)=>{
+    await p.goto(trip)
+    const tab=p.getByRole('tab',{name:'plan',exact:true})
+    await tab.focus()
+    const events:unknown[]=[]
+    for(const key of ['ArrowRight','End','Home','ArrowLeft','Tab']){
+      await p.keyboard.press(key)
+      await settle(p)
+      events.push([key,await p.getByRole('tab',{selected:true}).innerText(),await p.evaluate(()=>document.activeElement?.textContent?.trim().slice(0,33))])
+    }
+    keep('tabs-focus',events)
+  },
+  'key-place':async(p,check)=>{
+    let done=()=>{}
+    const ready=new Promise<void>(resolve=>{done=resolve})
+    await p.route(PLACE_SERVER,async r=>{await ready; await r.fulfill({json:{elements:[{type:'node',id:1,lat:38.77,lon:-9.13,tags:{name:'Lisbon Airport',tourism:'museum'}}]}})})
+    await p.goto(trip)
+    await choose(p,'Find a place')
+    const tools=p.getByRole('region',{name:'Find a place'})
+    await tools.getByTestId('map-layer-control-category').selectOption('sights')
+    const log=await observe(p)
+    await choose(p,'Search')
+    try{await check('waiting',tools.getByText('Searching…'))}finally{done()}
+    const result=tools.getByRole('button',{name:/Lisbon Airport/})
+    await result.waitFor()
+    keep('search-events',await log.jsonValue())
+    await use(result)
+    const card=p.getByTestId('pin-bottom-sheet')
+    await card.waitFor()
+    await recordFocus(p,card,'place')
+  },
   'public':async (p,check)=>{
     await p.goto('/')
     await check('empty',p.getByText('No trips yet',{exact:false}).first())
@@ -269,10 +435,11 @@ const groups:Record<string,Group>={
   },
 }
 for(const [name,visit] of Object.entries(groups)){
-  if(!['public','plan','import','off-map','share','test','booking'].includes(name))continue
+  if(['library','dates','stop','budget','settings','today','ticket','search','save-map'].includes(name))continue
   test('survey '+name,async({page})=>{
     page.setDefaultTimeout(15_000)
-    if(['off-map','public'].includes(name))await stubNetwork(page)
+    if(['off-map','public','slow'].includes(name))await stubNetwork(page)
+    else if(name==='adjust')await fillPhone(page,{missingTime:true})
     else if(['import','ticket','test'].includes(name)){
       await stubNetwork(page)
       await importSample(page)
@@ -295,3 +462,15 @@ for(const [name,visit] of Object.entries(groups)){
     }
   })
 }
+test.describe('with a mouse',()=>{
+  test.use({hasTouch:false})
+  test('folder',async({page})=>{
+    await stubNetwork(page)
+    await page.goto('/import')
+    const folder=button(page,'Folder')
+    if(!await folder.isVisible({timeout:5000}))await folder.waitFor({timeout:6000})
+    await use(folder)
+    await page.getByText('Drop a folder here').waitFor({timeout:6000})
+    await measure(page,'folder')
+  })
+})
