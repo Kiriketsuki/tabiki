@@ -51,7 +51,9 @@ test('a changed example asks before it goes away', async ({ page }) => {
   await page.getByRole('button', { name: 'Add stop' }).first().click()
   await page.getByPlaceholder('Name of the stop').fill('My own stop')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('My own stop')).toBeVisible()
+  // The line about stops that are not on the map names it, too.
+  const own = page.locator('[data-item-id]', { hasText: 'My own stop' })
+  await expect(own).toBeVisible()
 
   const remove = page.getByRole('button', { name: 'Remove the example' })
   await remove.click()
@@ -59,7 +61,7 @@ test('a changed example asks before it goes away', async ({ page }) => {
     name: 'Remove the example with your changes?',
   })
   await question.getByRole('button', { name: 'Keep trip' }).click()
-  await expect(page.getByText('My own stop')).toBeVisible()
+  await expect(own).toBeVisible()
 
   await remove.click()
   await question.getByRole('button', { name: 'Remove trip' }).click()

@@ -47,7 +47,9 @@ const placeOfLunch = async (page: Page): Promise<number[] | undefined> =>
   (await stopsOnMap(page))['lunch-market']
 
 async function openEditor(page: Page, name: string): Promise<void> {
-  await page.getByText(name, { exact: true }).first().tap(SLOW)
+  // Without a place, the line above the days names the stop too, and it leads to a map.
+  const row = page.locator('[data-item-id]', { hasText: name })
+  await row.tap(SLOW)
   await expect(page.getByRole('heading', { name })).toBeVisible()
   await page.getByRole('button', { name: 'Edit', exact: true }).tap()
 }

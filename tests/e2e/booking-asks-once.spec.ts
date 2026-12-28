@@ -43,9 +43,9 @@ test('a new flight has its departure in both places', async ({ page }) => {
     date_start: '2027-05-16T19:40',
     provider: 'Example Air',
   })
-  expect(JSON.parse(String(saved['details']))).toMatchObject({
-    departure_time: '2027-05-16T19:40',
-    airline: 'Example Air',
+  // The details of the kind stand in this column.
+  expect(JSON.parse(String(saved['extra_fields']))).toMatchObject({
+    details: { departure_time: '2027-05-16T19:40', airline: 'Example Air' },
   })
 })
 
