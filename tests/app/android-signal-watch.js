@@ -1,6 +1,6 @@
-// The virtual phone adds this to boot.js. Only the signal test sets the flag.
+// Only the build for the virtual phone adds this to boot.js.
 ;(() => {
-  if (!localStorage.getItem('test:signal')) return
+  if (location.pathname !== '/') return
   const record = () => performance.mark(`signal:${navigator.onLine}`)
   record()
   window.addEventListener('online', record)

@@ -47,8 +47,7 @@ async function check(page: Page, when: string, online: boolean) {
 }
 
 /** The last start leaves the phone without a signal for the check of the saved map. */
-async function signalAtStart(phone: AndroidDevice, page: Page): Promise<Page> {
-  await page.evaluate(() => localStorage.setItem('test:signal', 'yes'))
+async function signalAtStart(phone: AndroidDevice): Promise<Page> {
   stopApp()
   await signal(false)
   const before = await check(await openApp(phone), 'Before the start', false)
@@ -56,7 +55,7 @@ async function signalAtStart(phone: AndroidDevice, page: Page): Promise<Page> {
 
   stopApp()
   await signal(true)
-  page = await openApp(phone)
+  let page = await openApp(phone)
   const start = await check(page, 'Connected start', true)
   expect(start).toContain('signal:true')
   expect(start).not.toContain('signal:warning')
@@ -74,7 +73,8 @@ async function signalAtStart(phone: AndroidDevice, page: Page): Promise<Page> {
   }
 
   // A slow phone can start its web view later than a fast one.
-  for (const delay of [1000, 0, 250, 500, 750, 100, 200, 300, 400, 600, 800]) {
+  const times = [1000, 0, 250, 500, 750, 1250, 1500, 1750, 2000, 100, 300, 600]
+  for (const delay of times) {
     stopApp()
     await signal(true)
     const start = Date.now()
@@ -93,14 +93,13 @@ async function signalAtStart(phone: AndroidDevice, page: Page): Promise<Page> {
   page = await openApp(phone)
   await expect.poll(network).toContain('none')
   await check(page, 'Start as Android switches to flight mode', false)
-  await page.evaluate(() => localStorage.removeItem('test:signal'))
   return page
 }
 
 ignoreClosedConnections()
 const phone = await connect()
 try {
-  await signalAtStart(phone, await openApp(phone))
+  await signalAtStart(phone)
   await phone.screenshot({ path: 'app-check/signal.png' })
 } catch (error) {
   await phone
