@@ -75,6 +75,56 @@ for (const feature of ['locks', 'indexedDB', 'WebAssembly', 'replaceAll']) {
   })
 }
 
+const IPHONE =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 16_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.3 Mobile/15E148 Safari/604.1'
+const NEEDS_IOS =
+  'Tabiki needs iOS 16.4 or later. Update iOS in Settings, under General and Software Update.'
+
+/** Safari before version 16.4 refuses this pattern, also in a file that it loads. */
+function refuseLookbehind(): void {
+  const Real = RegExp
+  window.RegExp = new Proxy(Real, {
+    construct(target, [pattern, ...rest]: [string | RegExp, ...string[]]) {
+      if (String(pattern).includes('(?<!')) throw new SyntaxError('old Safari')
+      return new target(pattern, ...rest)
+    },
+  })
+}
+
+for (const [device, userAgent, sentence] of [
+  ['an iPhone', IPHONE, NEEDS_IOS],
+  ['a computer', undefined, 'Your browser lacks a feature that Tabiki needs.'],
+] as const) {
+  base(
+    `Safari before 16.4 on ${device} gets one reason`,
+    async ({ browser }) => {
+      const context = await browser.newContext({
+        userAgent,
+        serviceWorkers: 'block',
+        viewport: { width: 390, height: 664 },
+      })
+      const page = await context.newPage()
+      await page.addInitScript(refuseLookbehind)
+      const databases = watchDatabaseRequests(page)
+      await page.goto('/')
+      const advice = page.getByRole('main')
+      await expect(advice.getByRole('heading')).toHaveText(
+        'This browser cannot open Tabiki',
+      )
+      await expect(advice.getByText(sentence)).toBeVisible()
+      // One sentence is enough on an iPhone. The rest names other phones.
+      await expect(advice.getByRole('list')).toHaveCount(
+        userAgent === IPHONE ? 0 : 1,
+      )
+      await expect(advice.locator('p:visible')).toHaveCount(
+        userAgent === IPHONE ? 1 : 2,
+      )
+      expect(databases).toEqual([])
+      await context.close()
+    },
+  )
+}
+
 /** Holds the database file, so the real database stays closed. */
 async function holdDatabase(page: Page): Promise<() => Promise<void>> {
   let release = () => {}
