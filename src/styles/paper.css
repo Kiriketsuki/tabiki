@@ -10,6 +10,8 @@
   --paper-row: calc(var(--paper-hit) + var(--paper-gap));
 
   --paper-title: 700 2rem/2.5rem var(--font-body);
+  /* A long word fits its container, so the container limits the size. */
+  --paper-fit-title: min(2rem, 14cqi);
   --paper-text: 400 1.0625rem/1.5rem var(--font-body);
   --paper-small: 400 0.8125rem/1.25rem var(--font-body);
   --paper-hand: 'Tabiki Hand', var(--font-body);
