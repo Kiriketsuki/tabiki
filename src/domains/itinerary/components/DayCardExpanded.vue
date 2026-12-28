@@ -257,7 +257,11 @@ const nextIndex = computed(() =>
 
 .open-day__way--strip {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  /* With larger text the words need more of the line than the map. */
+  grid-template-columns: minmax(0, 2fr) minmax(
+      min(var(--paper-words), 75%),
+      3fr
+    );
   gap: var(--paper-margin);
 }
 

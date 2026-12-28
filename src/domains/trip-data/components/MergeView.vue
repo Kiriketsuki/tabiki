@@ -8,9 +8,8 @@ import type {
 } from '@/domains/trip-data/types/import-types'
 import { useMerge } from '@/domains/trip-data/composables/use-merge'
 import QuickActions from './QuickActions.vue'
-import MergeDesktop from './MergeDesktop.vue'
-import MergeSpine from './MergeSpine.vue'
-import MergeOffset from './MergeOffset.vue'
+import { countText } from '@/domains/trip-data/services/merge-words'
+import MergeDay from './MergeDay.vue'
 
 interface Props {
   mergePlan: MergePlan
@@ -23,6 +22,8 @@ const {
   selectionMap,
   activeDayIndex,
   activeConflict,
+  activeRows,
+  stopCounts,
   conflictCount,
   emptyDayIndex,
   initFromPlan,
@@ -37,18 +38,12 @@ const {
   buildChoices,
 } = useMerge()
 
-type Breakpoint = 'desktop' | 'spine' | 'offset'
-
-function getBreakpoint(width: number): Breakpoint {
-  if (width >= 768) return 'desktop'
-  if (width >= 500) return 'spine'
-  return 'offset'
-}
-
-const breakpoint = ref<Breakpoint>(getBreakpoint(window.innerWidth))
+/** From this width on, the two sides stand beside each other. */
+const TWO_SIDES_WIDTH = 500
+const isWide = ref(window.innerWidth >= TWO_SIDES_WIDTH)
 
 function handleResize(): void {
-  breakpoint.value = getBreakpoint(window.innerWidth)
+  isWide.value = window.innerWidth >= TWO_SIDES_WIDTH
 }
 
 onMounted(() => {
@@ -71,6 +66,9 @@ function handleApply(): void {
 
 <template>
   <div class="merge-view">
+    <p v-if="conflictCount > 0" class="merge-view__count">
+      {{ countText(stopCounts.same, stopCounts.different) }}
+    </p>
     <div v-if="conflictCount > 0" class="merge-view__pager">
       <PaperButton
         :disabled="activeDayIndex === 0"
@@ -91,29 +89,15 @@ function handleApply(): void {
       </PaperButton>
     </div>
 
-    <template v-if="activeConflict">
-      <MergeDesktop
-        v-if="breakpoint === 'desktop'"
-        :conflict="activeConflict"
-        :selection-map="selectionMap"
-        :overlaps="getOverlaps()"
-        @toggle-item="toggleItem"
-      />
-      <MergeSpine
-        v-else-if="breakpoint === 'spine'"
-        :conflict="activeConflict"
-        :selection-map="selectionMap"
-        :overlaps="getOverlaps()"
-        @toggle-item="toggleItem"
-      />
-      <MergeOffset
-        v-else
-        :conflict="activeConflict"
-        :selection-map="selectionMap"
-        :overlaps="getOverlaps()"
-        @toggle-item="toggleItem"
-      />
-    </template>
+    <MergeDay
+      v-if="activeConflict"
+      :conflict="activeConflict"
+      :rows="activeRows"
+      :selection-map="selectionMap"
+      :overlaps="getOverlaps()"
+      :is-wide="isWide"
+      @toggle-item="toggleItem"
+    />
     <p v-else>Both trips are the same</p>
 
     <QuickActions
@@ -142,6 +126,10 @@ function handleApply(): void {
   display: grid;
   gap: var(--paper-margin);
   min-inline-size: 0;
+}
+
+.merge-view__count {
+  font-weight: 700;
 }
 
 .merge-view__pager {

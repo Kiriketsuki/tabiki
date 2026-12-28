@@ -50,6 +50,9 @@ const emit = defineEmits<{
       <bdi>{{ stop.place.text }}</bdi>
     </p>
     <p v-else-if="!stop.place.saved" class="today-place">No place saved.</p>
+    <p v-if="stop.flight" class="today-flight">
+      <bdi>{{ stop.flight }}</bdi>
+    </p>
     <BookingLine
       v-if="stop.booking"
       :booking="stop.booking"
