@@ -35,7 +35,7 @@ const SAVE_LIMIT = 300_000
 const RESTART_LIMIT = 420_000
 /** The map loads its pieces first, and the numbers of the day come last. */
 const MAP_MS = 20_000
-/** A saved map had more than 500 colours, and pins on an empty paper had 189. */
+/** A saved map had more than 500 colours, and pins on an empty paper had fewer than 200. */
 const COLOURS = 250
 
 const flightMode = (state: 'enable' | 'disable') =>
