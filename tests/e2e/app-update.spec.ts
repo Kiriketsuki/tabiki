@@ -1,8 +1,9 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type BrowserContext, type Page } from '@playwright/test'
 import { build } from 'vite'
 import { sampleDevice } from '@test/helpers/backup-device'
+import { test } from '@test/helpers/disk-profile'
 import { openStoredDatabase } from '@test/helpers/real-database'
 import {
   keptViewer,
@@ -107,7 +108,13 @@ test.afterAll(() => server.close())
 
 test.beforeEach(async ({ page }, { title }) => {
   server.isMissing = () => false
+  server.isCut = false
   server.site = title.includes('from the live version') ? live : first
+  await startFirst(page)
+})
+
+/** Opens the first version and waits until the offline worker holds it. */
+async function startFirst(page: Page): Promise<void> {
   await page.goto(origin + '/settings')
   await expect(page.getByText('Version local build')).toBeVisible({
     timeout: 45_000,
@@ -130,7 +137,7 @@ test.beforeEach(async ({ page }, { title }) => {
     )
     .toBe('controlled')
   await expect(page.getByText(notice)).toHaveCount(0)
-})
+}
 
 async function publish(page: Page) {
   server.site = second
@@ -250,6 +257,87 @@ test('a version that waits without its code goes away with the next version', as
   await expect.poll(() => lookForVersion(page)).toBe('waits')
   server.site = second
   await startNewVersion(page)
+})
+
+test.describe('after all windows close', () => {
+  /** A file that a browser shows as text. So its page is a window without the app. */
+  const TEXT = '/boot.js'
+  /** A window that opens too often keeps the old worker in use in Firefox. */
+  const patient = { intervals: [1_500], timeout: 60_000 }
+
+  /** Closes each window. The browser then starts a version that waits. */
+  async function closeWindows(phone: BrowserContext): Promise<void> {
+    const blank = await phone.newPage()
+    for (const page of phone.pages()) if (page !== blank) await page.close()
+    await expect
+      .poll(async () => {
+        const page = await phone.newPage()
+        await page.goto(origin + TEXT)
+        const isWaiting = await page.evaluate(async () => {
+          const worker = await navigator.serviceWorker.getRegistration()
+          return !!worker?.installing || !!worker?.waiting
+        })
+        await page.close()
+        return isWaiting
+      }, patient)
+      .toBe(false)
+  }
+
+  async function opensWithoutSignal(phone: BrowserContext, name: string) {
+    server.isCut = true
+    const page = await phone.newPage()
+    await page.goto(origin + '/settings')
+    await expect(page.getByText('Version ' + name)).toBeVisible({
+      timeout: 15_000,
+    })
+  }
+
+  test('the update from the live version opens without a signal', async ({
+    phone,
+  }) => {
+    // Most files are the same in both versions, and the update does not load them again.
+    const page = await phone.newPage()
+    await startFirst(page)
+    await publish(page)
+    await closeWindows(phone)
+    await opensWithoutSignal(phone, version)
+  })
+
+  test('the old version stays when only the first file of an update came', async ({
+    phone,
+  }) => {
+    const page = await phone.newPage()
+    await startFirst(page)
+    server.site = second
+    server.isMissing = (path) => path !== '/sw.js' && path !== TEXT
+    await lookForVersion(page)
+    await closeWindows(phone)
+    await opensWithoutSignal(phone, 'local build')
+  })
+
+  test('one start with a signal repairs a phone with a worker without code', async ({
+    phone,
+  }, info) => {
+    const page = await phone.newPage()
+    await startFirst(page)
+    const empty = info.outputPath('empty-sw.js')
+    writeFileSync(empty, '// The second file did not come.\n')
+    server.site = new Map([...first, ['/sw.js', empty]])
+    await expect.poll(() => lookForVersion(page)).toBe('waits')
+    await closeWindows(phone)
+    server.isCut = true
+    const broken = await phone.newPage()
+    await expect(broken.goto(origin + '/settings')).rejects.toThrow()
+
+    server.isCut = false
+    server.site = second
+    const online = await phone.newPage()
+    await online.goto(origin + '/settings')
+    await expect(online.getByText('Version ' + version)).toBeVisible()
+    await expect(online.getByText(notice)).toBeVisible({ timeout: 30_000 })
+    await closeWindows(phone)
+    await opensWithoutSignal(phone, version)
+  })
 })
 
 const TICKET = '/trips/portugal-sample/bookings/sample-flight-out'

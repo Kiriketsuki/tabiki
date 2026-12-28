@@ -107,12 +107,13 @@ function pdfViewerWorker(): Plugin {
           '__VIEWER_FILES__',
           JSON.stringify(files.map((name) => `/${name}`)),
         )
-        const worker = resolve(folder, 'sw.js')
+        const path = resolve(folder, 'sw.js')
+        const worker = readFileSync(path, 'utf8')
+        // See inlineWorkboxRuntime below. A worker of two files can lose its code.
+        if (worker.includes('importScripts'))
+          throw new Error('The offline worker must be one file.')
         // The names inside this part must not meet the names of the worker.
-        writeFileSync(
-          worker,
-          `{\n${part}}\n${WORKER_STARTS}\n${readFileSync(worker, 'utf8')}`,
-        )
+        writeFileSync(path, `{\n${part}}\n${WORKER_STARTS}\n${worker}`)
       },
     },
   }
