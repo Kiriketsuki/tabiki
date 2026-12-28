@@ -45,8 +45,14 @@ I tested 60 usual goals. Small ones are among them, such as Hakone, Sintra, Hall
 
 - The best known place comes first, and each line shows the country: "Porto, Portugal" stands before "Porto, France".
 - Some names exist more than once in one country, for example Springfield in the USA. The script adds the region to these 1,683 places, so that a person sees "Springfield, Illinois". For 20 of them, Wikidata has no region.
-- 259 places lie in several countries, for example the Alps, Jerusalem and Crimea. They show their name alone, so the list takes no side.
 - "New York" finds the city before the state, because a person who writes it means the city.
+
+## Places in several countries
+
+**The rule: a place that Wikidata puts in several countries shows its name alone.** This is a decision of the Owner and not a gap in the data. Do not add a country to such a place.
+
+- 259 places follow this rule today. Some are large, such as the Alps and the Nile. For others, such as Jerusalem, Crimea and Kashmir, one country would take a side.
+- The script writes the code `ZZ` for them, and a unit test guards the rule.
 
 ## How it works
 
