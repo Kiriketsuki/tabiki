@@ -6,6 +6,7 @@ import {
   type Ref,
   type ComputedRef,
 } from 'vue'
+import { hasWindowAbove } from '@/shared/top-part'
 
 export interface UseDismissibleOverlayOptions {
   readonly isOpen: Ref<boolean> | ComputedRef<boolean>
@@ -101,9 +102,10 @@ export function useDismissibleOverlay(
 
     if (dismissOn.includes('esc')) {
       const onKeydown = (e: KeyboardEvent): void => {
-        if (e.key !== 'Escape') return
+        if (e.key !== 'Escape' || e.defaultPrevented) return
         // Only the topmost overlay responds to Escape.
         if (openOverlayRoots[openOverlayRoots.length - 1] !== rootRef) return
+        if (hasWindowAbove(rootRef.value)) return
         onClose()
       }
       document.addEventListener('keydown', onKeydown)
@@ -118,6 +120,7 @@ export function useDismissibleOverlay(
         // Ignore clicks that land inside any other open overlay — those
         // belong to that overlay's own scope, not "outside" ours.
         if (clickIsInsideAnyOpenOverlay(e.target)) return
+        if (hasWindowAbove(root)) return
         onClose()
       }
       document.addEventListener('pointerdown', onPointerdown)
