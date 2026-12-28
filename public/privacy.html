@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Privacy - Tabiki</title>
+    <meta
+      name="description"
+      content="What Tabiki saves on your phone, what it sends, and who gets it."
+    />
+    <link rel="icon" href="/favicon.ico" />
+    <!-- This page works without the app and without a script. -->
+    <style>
+      @font-face {
+        font-family: 'Tabiki Hand';
+        src: url('/fonts/tabiki-hand.woff2') format('woff2');
+        font-display: swap;
+      }
+      /* The same values as in src/styles/paper.css. */
+      :root {
+        --bg: #f8f3e4;
+        --ink: #172f36;
+        --quiet: #476167;
+        --rule: #b6beb1;
+        --pen: #a3321b;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #142329;
+          --ink: #f6eedb;
+          --quiet: #b3c5c6;
+          --rule: #455b60;
+          --pen: #ff986f;
+        }
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          1.0625rem/1.5 'Source Sans 3',
+          system-ui,
+          sans-serif;
+        overflow-wrap: anywhere;
+      }
+      main {
+        max-width: 38rem;
+        margin: 0 auto;
+        padding: 1rem 1rem 4rem;
+      }
+      h1,
+      h2 {
+        font-weight: 400;
+        font-family: 'Tabiki Hand', 'Source Sans 3', system-ui, sans-serif;
+        line-height: 1.25;
+        text-wrap: balance;
+      }
+      h1 {
+        margin: 1rem 0 0.25rem;
+        font-size: 2.25rem;
+      }
+      h2 {
+        margin: 2.5rem 0 0.5rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--rule);
+        font-size: 1.625rem;
+      }
+      h3 {
+        margin: 1.5rem 0 0.25rem;
+        font-size: 1.0625rem;
+      }
+      p,
+      ul {
+        margin: 0.5rem 0;
+      }
+      ul {
+        padding-inline-start: 1.25rem;
+      }
+      li {
+        margin: 0.375rem 0;
+      }
+      a {
+        color: inherit;
+        text-underline-offset: 0.2em;
+      }
+      :focus-visible {
+        outline: 2px solid var(--pen);
+        outline-offset: 2px;
+      }
+      .back {
+        display: inline-flex;
+        align-items: center;
+        min-height: 3rem;
+      }
+      .quiet {
+        color: var(--quiet);
+        font-size: 0.875rem;
+      }
+      .short {
+        padding: 0.25rem 1rem;
+        border: 2px solid var(--quiet);
+      }
+      .open-point {
+        color: var(--pen);
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <a class="back" href="/">Back to Tabiki</a>
+      <h1>What Tabiki knows about you</h1>
+      <p class="quiet">Draft of 28 December 2026</p>
+
+      <div class="short">
+        <p>
+          <strong>In short:</strong> your trips, bookings, tickets and prices
+          are in the browser of your phone. Tabiki has no server that stores
+          your trips, and it has no advertisement and no tracking. It sets no
+          cookies and never asks where you are. The link for your group is the
+          one exception: the server holds a locked copy that it cannot read.
+        </p>
+      </div>
+
+      <h2>What stays on your phone</h2>
+      <ul>
+        <li>Your trips with their days, stops, places and notes.</li>
+        <li>Your bookings with their codes, prices and tickets.</li>
+        <li>Your budget and the last exchange rates.</li>
+        <li>
+          The maps that you save, and the place on the map that you saw last.
+        </li>
+        <li>Your settings, such as the light or the dark look.</li>
+      </ul>
+      <p>
+        A browser can delete its data when the phone is full, and nobody can
+        bring it back for you. Go to <strong>Settings</strong> and tap
+        <strong>Back up everything</strong> now and then. The file is not
+        locked, so keep it private.
+      </p>
+      <p>
+        <strong>Delete all trips</strong> in the settings deletes the trips, the
+        bookings and the tickets on this phone.
+      </p>
+
+      <h2>When you send a trip to your group</h2>
+      <p>
+        This happens only when a planner taps the button for it, also for each
+        later version. The phone locks a copy of the trip before it sends it.
+        The key is only in the link, so the server cannot read the copy. It is
+        the part after the sign #, and a browser never sends that part to a
+        server.
+      </p>
+      <h3>What the copy holds</h3>
+      <ul>
+        <li>The name of the trip, its dates, days, stops, places and times.</li>
+        <li>
+          The name, the company and the times of each booking, such as the
+          flight number or the address of the hotel.
+        </li>
+        <li>
+          Only if the planner turns them on: the booking codes with the seats
+          and the notes of a booking, the prices, the notes of the trip, and the
+          name of the planner.
+        </li>
+        <li>
+          Never a ticket or another file. The copy says only that one exists.
+        </li>
+      </ul>
+      <h3>What the server sees</h3>
+      <ul>
+        <li>The locked copy, its size, its version and when it changed.</li>
+        <li>
+          A random number for the trip and one for the account of the planner.
+        </li>
+        <li>The network address of each phone that asks for the copy.</li>
+      </ul>
+      <h3>Who can read it</h3>
+      <p>
+        Each person who has the complete link. They need no account, and they
+        can send the link to others. Their phone keeps its own copy of the trip.
+      </p>
+      <h3>How long it stays</h3>
+      <p>
+        The copy stays until the planner stops the link. It has no other end.
+        After the stop, the server keeps only the two random numbers, the
+        version and the word "stopped". The phones of the group delete their
+        copy when they next open Tabiki with a signal. Google can need
+        <a href="https://docs.cloud.google.com/docs/security/deletion"
+          >up to six months</a
+        >
+        to remove deleted data from its own safety copies.
+      </p>
+
+      <h2>The account of a planner</h2>
+      <p>
+        Only a person who sends trips to a group needs an account. Google
+        Firebase keeps the email address, the password in a scrambled form, and
+        the times of the sign-in. It does this in the United States. The phone
+        keeps the email address and a key for the sign-in, but not the password.
+        To delete the account, write to the address at the end of this page.
+      </p>
+
+      <h2>The servers that Tabiki asks</h2>
+      <p>
+        Each server sees the network address of your phone and the time of the
+        question. Most of them also see that the question comes from Tabiki.
+        Tabiki gives them no name and no number for your phone. It asks only
+        these servers:
+      </p>
+      <h3>Google Firebase: the app itself</h3>
+      <p>
+        It sends the pages of Tabiki to your phone, and it holds the locked
+        copies in Singapore. For the pages, it keeps network addresses for a few
+        months, to find misuse.
+        <a href="https://firebase.google.com/support/privacy"
+          >Privacy at Firebase</a
+        >
+      </p>
+      <h3>OpenFreeMap: the map</h3>
+      <p>
+        It sees which area you look at, but not your trip. On the screen for
+        today, this is the area around your next stop.
+        <a href="https://openfreemap.org/privacy/">Privacy at OpenFreeMap</a>
+      </p>
+      <h3>Overpass, a server of FOSSGIS in Germany: the search for places</h3>
+      <p>
+        It sees what you search for and the area of the map, but not your trip.
+        It gets a question only when you search.
+        <a href="https://www.fossgis.de/datenschutzerkl%C3%A4rung/"
+          >Privacy at FOSSGIS, in German</a
+        >
+      </p>
+      <h3>Frankfurter: the exchange rates</h3>
+      <p>
+        It gets the same question from each phone: all rates for the euro. So it
+        sees neither your trip nor your currency.
+        <a href="https://frankfurter.dev/">About Frankfurter</a>
+      </p>
+
+      <h2>When you leave Tabiki</h2>
+      <p>
+        <strong>Open in Maps</strong> gives the place of the stop to the map app
+        of your phone, or to Google Maps on a computer. From then on, the rules
+        of that app count.
+      </p>
+
+      <h2>Changes and questions</h2>
+      <p>
+        If Tabiki asks a new server or sends something new, this page changes
+        first. All earlier versions are
+        <a
+          href="https://github.com/Kiriketsuki/tabiki/commits/main/public/privacy.html"
+          >open to read</a
+        >, and so is the code of Tabiki.
+      </p>
+      <p>
+        Tabiki is a project of
+        <span class="open-point">[name of the owner]</span>. Write to
+        <span class="open-point">[address for questions]</span>.
+      </p>
+    </main>
+  </body>
+</html>
