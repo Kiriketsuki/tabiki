@@ -117,6 +117,26 @@ test.describe('The goal of a trip', () => {
     await expect(markersOf(page)).toHaveCount(0)
   })
 
+  test('"Done" on the keyboard keeps the words of the person', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await openForm(page)
+    const goals = dialogOf(page).locator('.goal-field__goals li')
+    const field = dialogOf(page).getByLabel('Where to?')
+    // The list offers a town in Spain for this quarter of Lisbon.
+    await field.fill('Alfama')
+    await expect(hitsOf(page).first()).toBeVisible()
+    await field.press('Enter')
+    await expect(goals).toHaveText([/Alfama\s*Not on the map/])
+    await goals.getByRole('button', { name: 'Remove Alfama' }).tap()
+    await field.fill('zurich')
+    await expect(hitsOf(page).first()).toBeVisible()
+    await field.press('Enter')
+    await expect(goals).toHaveText([/Zurich\s*Switzerland/])
+    await expect(dialogOf(page)).toBeVisible()
+  })
+
   test('a trip without an answer shows the world', async ({ page }) => {
     await page.goto('/')
     await openForm(page)

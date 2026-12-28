@@ -98,6 +98,22 @@ describe('OpenLinkView', () => {
     expect(wrapper.find('[role=alert]').text()).toContain(nextStep)
   })
 
+  it.each([
+    ['a browser', false, 1],
+    ['a phone app', true, 0],
+  ])('opens the way to the server early in %s', async (_name, isApp, count) => {
+    document.head.innerHTML = ''
+    vi.stubGlobal('Capacitor', { isNativePlatform: () => isApp })
+    const server = new ShareServer()
+    const secret = await publish(server)
+    const { requests } = await openPage(`#${secret}`, server)
+    const ways = document.head.querySelectorAll('link[rel="preconnect"]')
+    expect(ways).toHaveLength(count)
+    // The server learns nothing about the link before the tap.
+    expect(document.head.innerHTML).not.toContain(secret)
+    expect(requests).not.toHaveBeenCalled()
+  })
+
   it('lets the person paste the whole link after a cut one', async () => {
     const server = new ShareServer()
     const secret = await publish(server)

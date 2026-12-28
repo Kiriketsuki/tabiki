@@ -205,6 +205,27 @@ describe('NewTripModal (F10.2) — New Trip requires explicit name and dates', (
     })
   })
 
+  it.each([
+    ['Kyoto', {}, 'Kyoto', 'Japan'],
+    ['zurich', {}, 'Zurich', 'Switzerland'],
+    ['Alfama', {}, 'Alfama', 'Not on the map'],
+    ['Kyot', {}, 'Kyot', 'Not on the map'],
+    ['Kyoto', { isComposing: true }, undefined, undefined],
+  ])('reads "Done" after "%s" with %o', async (text, key, name, words) => {
+    await mountModal(true)
+    const goal = panel()!.querySelector<HTMLInputElement>('input[type=search]')!
+    goal.value = text
+    goal.dispatchEvent(new Event('input'))
+    await vi.waitFor(() =>
+      expect(panel()!.querySelector('.paper-results')).not.toBeNull(),
+    )
+    goal.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ...key }))
+    await nextTick()
+    const chosen = panel()!.querySelector('.goal-field__goals')
+    expect(chosen?.querySelector('strong')?.textContent).toBe(name)
+    expect(chosen?.querySelector('small')?.textContent).toBe(words)
+  })
+
   it('Submit button is disabled when name is blank (cannot submit invalid)', async () => {
     await mountModal(true)
     const p = panel()!
