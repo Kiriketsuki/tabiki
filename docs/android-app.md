@@ -44,12 +44,15 @@ The workflow gives the bundle to [bundletool](https://developer.android.com/tool
 Only the packages for the virtual phone get a temporary signature. Each job removes its key before the phone starts.
 
 The phone installs all parts for its screen, language and processor. The walk, the update, the database and the copy use these parts.
-The [virtual phone lets the tests see the page](https://chromium.googlesource.com/chromium/src/+/main/android_webview/docs/net-debugging.md). The store app itself keeps that switch off.
+The flight test saves a map and opens it again after a restart without a signal.
+The run also reports the size of the download for an ARM phone and the virtual phone.
+The [walk on the virtual phone](https://github.com/Kiriketsuki/tabiki/actions/runs/52341424751) could read the page. The store app itself keeps debugging off.
 No step changes the download of Tabiki Test.
 
 ### Rules for new phone apps on 28 December 2026
 
-- [Android version](https://support.google.com/googleplay/android-developer/answer/11926878?hl=en). Google asks for Android 16 (API 36) or later. Tabiki targets Android 17 (API 37) and can run from Android 8.
+- [Android version](https://support.google.com/googleplay/android-developer/answer/11926878?hl=en). Google asks for Android 16 (API 36) or later. Tabiki targets Android 17 (API 37).
+  [Gradle](../android/variables.gradle) sets Android 8 (API 26) as the minimum. These tests use Android 15 and 16.
 - [Memory pages of 16 KB](https://developer.android.com/guide/practices/page-sizes). Google requires support on 64-bit devices for apps that target Android 15 or later. SQLite brings its own native code.
   The check reads each 64-bit library with `readelf`. Each LOAD segment needs an alignment of at least 16 KB.
   The bundle must ask for `PAGE_ALIGNMENT_16K`. The tool `zipalign` checks the packages for both ARM and Intel.
@@ -127,7 +130,9 @@ The clock and the signs follow the colours of the page, also when Settings has a
 
 ## The virtual phones
 
-GitHub runs the walk, the test of the database and the test of the copy at the same time. Each part has its own new phone.
+[The tests on the virtual phones](phone-tests.md) says how to run one part alone, and which traps wait there.
+
+GitHub runs five parts at the same time, and each part has its own new phone. The parts are the walk, the database, the copy of the phone, the two apps and the trip in flight mode.
 
 The virtual phone itself can end. The run then says "The virtual phone ended", and that part starts one time again on a new phone. A test that fails while the phone still runs never starts again. `tests/app/phone-result.sh` decides this.
 

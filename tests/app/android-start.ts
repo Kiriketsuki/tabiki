@@ -12,16 +12,19 @@ const OUT = 'app-check'
 const LIMIT = 240_000
 /** The page says this only after it read an empty database without a fault. */
 const READY = 'No trips yet'
-const SCREEN = '/sdcard/screen.xml'
+/** Android can still draw the launch picture after the page reports its words. */
+const SCREEN_MS = 5000
 /** An exchange rate of no real money. The app keeps it and shows it nowhere. */
 const ADD_RATE = `INSERT INTO exchange_rate_cache VALUES ('AAA', 'BBB', 1, '2027-01-01')`
 const COUNT_RATE = `SELECT count(*) FROM exchange_rate_cache WHERE base_currency = 'AAA'`
 
 /** Android reads the words on the screen for people who cannot see it. */
-function isReady(): boolean {
+function isReady(picture: string): boolean {
   try {
-    adb('uiautomator', 'dump', SCREEN)
-    return adb('cat', SCREEN).includes(READY)
+    // A failed dump can leave the words from the start before the update.
+    const screen = `/sdcard/tabiki-${picture}-${Date.now()}.xml`
+    adb('uiautomator', 'dump', screen)
+    return adb('cat', screen).includes(READY)
   } catch {
     // Android refuses this as long as something moves on the screen.
     return false
@@ -31,11 +34,12 @@ function isReady(): boolean {
 async function start(picture: string): Promise<void> {
   startApp()
   const end = Date.now() + LIMIT
-  let ready = isReady()
+  let ready = isReady(picture)
   while (!ready && Date.now() < end) {
     await wait(1000)
-    ready = isReady()
+    ready = isReady(picture)
   }
+  if (ready) await wait(SCREEN_MS)
   writeFileSync(
     `${OUT}/${picture}.png`,
     execFileSync('adb', ['exec-out', 'screencap', '-p'], {

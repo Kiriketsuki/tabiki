@@ -1,0 +1,58 @@
+"""Check the app's answers in the source and in the archive for a real phone."""
+import json
+import os
+import plistlib
+import sys
+from pathlib import Path
+
+
+def read_plist(path):
+    with path.open("rb") as stream:
+        return plistlib.load(stream)
+
+
+def check(actual, expected, name):
+    if actual != expected:
+        raise ValueError(f"Check {name}. Expected {expected}, got {actual}.")
+
+
+def privacy(folder):
+    answers = read_plist(folder / "PrivacyInfo.xcprivacy")
+    check(answers["NSPrivacyTracking"], False, "tracking")
+    check(answers["NSPrivacyTrackingDomains"], [], "tracking domains")
+    check(answers["NSPrivacyAccessedAPITypes"], [], "APIs that need a reason")
+    fields = answers["NSPrivacyCollectedDataTypes"]
+    names = ["EmailAddress", "OtherDataTypes", "ProductInteraction", "UserID"]
+    check(sorted(f["NSPrivacyCollectedDataType"] for f in fields),
+          ["NSPrivacyCollectedDataType" + name for name in names], "planner data")
+    for field in fields:
+        check(field["NSPrivacyCollectedDataTypeTracking"], False, "tracking")
+        check(field["NSPrivacyCollectedDataTypeLinked"], True, "planner account")
+        check(field["NSPrivacyCollectedDataTypePurposes"],
+              ["NSPrivacyCollectedDataTypePurposeAppFunctionality"], "purpose")
+    info = read_plist(folder / "Info.plist")
+    check("ITSAppUsesNonExemptEncryption" in info, False, "the owner's export decision")
+    return info
+
+
+def archive(path):
+    app = path / "Products/Applications/App.app"
+    info = privacy(app)
+    check(info["UIDeviceFamily"], [1], "iPhone only")
+    check(info["MinimumOSVersion"], "16.4", "oldest iOS version")
+    check(info["CFBundleSupportedPlatforms"], ["iPhoneOS"], "real phone")
+    check(info["CFBundleIdentifier"], "app.tabiki", "store identifier")
+    check(info["CFBundleDisplayName"], "Tabiki", "store name")
+    check(info["CFBundleShortVersionString"], os.environ["APP_VERSION"], "version")
+    check(info["CFBundleVersion"], os.environ["GITHUB_RUN_NUMBER"], "build number")
+    check((app / "_CodeSignature").exists(), False, "signature")
+    check((app / "embedded.mobileprovision").exists(), False, "provisioning profile")
+    config = json.loads((app / "capacitor.config.json").read_text())
+    check(config["appId"], info["CFBundleIdentifier"], "Capacitor identifier")
+    check(config["appName"], info["CFBundleDisplayName"], "Capacitor name")
+    print("Tabiki for iPhone", info["CFBundleShortVersionString"], info["CFBundleVersion"])
+
+
+privacy(Path("ios/App/App"))
+if len(sys.argv) > 1:
+    archive(Path(sys.argv[1]))

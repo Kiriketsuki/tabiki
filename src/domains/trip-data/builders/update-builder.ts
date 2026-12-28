@@ -19,7 +19,11 @@ import type {
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedPin } from '@/domains/map/models/persisted'
 import type { TripMapBlock } from '@/lib/trkip-format/types/common'
-import type { SqlStatement } from './statement-builder'
+import {
+  buildInsert as insert,
+  buildUpdate as update,
+  type SqlStatement,
+} from './statement-builder'
 import { mapTrip } from '@/domains/trip-data/mappers/trip-mapper'
 import { mapDestination } from '@/domains/trip-data/mappers/dest-mapper'
 import { mapItem } from '@/domains/trip-data/mappers/item-mapper'
@@ -59,7 +63,10 @@ import {
 } from '@/domains/booking/mappers/row-fns'
 import { pinToRow } from '@/domains/map/mappers/pin-row-fns'
 import type { PersistedBookingBudgetOverride } from '@/domains/budget/models/persisted'
-import { mapBookingBudget } from '@/domains/budget/mappers/booking-budget'
+import {
+  bookingBudgetOverrideToRow,
+  mapBookingBudget,
+} from '@/domains/budget/mappers/booking-budget'
 import {
   budgetCategoryToRow,
   budgetPlanToRow,
@@ -98,22 +105,6 @@ export interface TripUpdateResult {
 const mapExportService = new MapExportService()
 
 // ---- row statements ----------------------------------------------------
-
-function insert(table: string, row: Row, verb = 'INSERT'): SqlStatement {
-  const columns = Object.keys(row)
-  return {
-    sql: `${verb} INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`,
-    params: Object.values(row),
-  }
-}
-
-function update(table: string, row: Row): SqlStatement {
-  const columns = Object.keys(row).filter((column) => column !== 'id')
-  return {
-    sql: `UPDATE ${table} SET ${columns.map((column) => `${column} = ?`).join(', ')} WHERE id = ?`,
-    params: [...columns.map((column) => row[column]), row['id']],
-  }
-}
 
 /**
  * Updates a row that this trip already has and inserts any other row. An ID that
@@ -298,7 +289,13 @@ function budgetChoiceStatements(
   }
   const choice = mapBookingBudget(source, now, saved)
   return choice
-    ? [insert('booking_budget_overrides', { ...choice }, 'INSERT OR REPLACE')]
+    ? [
+        insert(
+          'booking_budget_overrides',
+          bookingBudgetOverrideToRow(choice),
+          'INSERT OR REPLACE',
+        ),
+      ]
     : []
 }
 

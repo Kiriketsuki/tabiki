@@ -32,6 +32,8 @@ case "$1" in
     # Check the packages for a real ARM phone too.
     for abi in arm64-v8a x86_64; do
       echo "{\"supportedAbis\":[\"$abi\"],\"supportedLocales\":[\"en-US\"],\"screenDensity\":420,\"sdkVersion\":${PHONE_API:-35}}" > "$work/phone.json"
+      echo "Estimated download in bytes for $abi:"
+      bundletool get-size total --apks="$work/phone.apks" --device-spec="$work/phone.json"
       bundletool extract-apks --apks="$work/phone.apks" --device-spec="$work/phone.json" --output-dir="$work/$abi"
       for apk in "$work/$abi"/*.apk; do
         "$tools/zipalign" -c -P 16 4 "$apk"
