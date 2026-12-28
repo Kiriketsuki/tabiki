@@ -18,6 +18,8 @@ on:
   pull_request:
     paths:
       - ios/**
+      - scripts/native-licences.mjs
+      - tests/app/native-licences.py
       - src/shared/db/PhoneSqliteAdapter.ts
       - src/shared/db/SerialSqlite.ts
       - tests/app/iphone*.ts
@@ -75,6 +77,7 @@ jobs:
       # The project file has no name. It comes from capacitor.config.ts.
       - name: Build the app
         run: |
+          set -o pipefail
           name() { jq -r "$1" ios/App/App/capacitor.config.json; }
           xcodebuild build \
             -project ios/App/App.xcodeproj \
@@ -86,7 +89,7 @@ jobs:
             APP_ID="$(name .appId)" \
             APP_NAME="$(name .appName)" \
             MARKETING_VERSION="$APP_VERSION" \
-            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" | tee "$RUNNER_TEMP/xcode.txt"
 
       # A pull request of a stranger gets no settings, so it has no server to look for.
       - name: Look at the built app
@@ -94,6 +97,7 @@ jobs:
           PROJECT: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
         run: |
           app=build/ios/Build/Products/Debug-iphonesimulator/App.app
+          python3 tests/app/native-licences.py "$app" "$RUNNER_TEMP/xcode.txt"
           test "$(plutil -extract UIDeviceFamily json -o - "$app/Info.plist")" = '[1]'
           if [ -n "$PROJECT" ]; then grep -rqF "$PROJECT" "$app/public/assets"; fi
 
