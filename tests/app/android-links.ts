@@ -12,6 +12,7 @@ import {
   stopApp,
 } from './android-phone'
 import { DATABASE } from './android-root'
+import { takePicture } from './android-windows'
 import { Audit, isAndroidCrash } from './links/audit'
 import { sampleLinks } from './links/sample'
 import { walk } from './links/walk'
@@ -171,7 +172,7 @@ try {
           ]),
         ),
       )
-      await phone.screenshot({ path: 'app-check/' + name + '.png' })
+      await takePicture(phone, 'app-check/' + name + '.png')
       await page!.evaluate((seen) => {
         const page = window as Window & { linkPictures?: string[] }
         page.linkPictures!.push(seen)
