@@ -9,8 +9,12 @@ interface Package {
   integrity: string
 }
 
-it('takes each npm package from a fixed archive with a checksum', () => {
-  const { packages } = JSON.parse(readFileSync('package-lock.json', 'utf8')) as {
+it.each(['package-lock.json', '.github/tools/firebase/package-lock.json'])(
+  '%s gives each npm package a fixed archive and a checksum',
+  (lock) => {
+  const { packages } = JSON.parse(
+    readFileSync(lock, 'utf8'),
+  ) as {
     packages: Record<string, Package>
   }
   const entries = Object.entries(packages).filter(([path]) => path !== '')
@@ -22,11 +26,14 @@ it('takes each npm package from a fixed archive with a checksum', () => {
     )
     expect(entry.integrity, path).toMatch(/^sha512-[A-Za-z0-9+/]{86}==$/)
   }
-})
+  },
+)
 
 interface Step {
   uses?: string
   with?: Record<string, unknown>
+  run?: string
+  'working-directory'?: string
 }
 
 interface Job {
@@ -89,12 +96,38 @@ it('gives only the sign job access to the test app environment', () => {
   expect(jobs).toEqual(['test-app.yml/sign'])
 })
 
+it('installs the publishing tool from its own lock before sign-in', () => {
+  const publish = read('publish.yml')
+  const { build, publish: job } = publish.jobs
+  expect(build.if).toBe("github.ref == 'refs/heads/main'")
+  expect(job.needs).toBe('build')
+  for (const step of [...(build.steps ?? []), ...(job.steps ?? [])]) {
+    if (step.uses) expect(step.uses).toMatch(/@[a-f0-9]{40}$/)
+  }
+  const steps = job.steps ?? []
+  const install = steps.findIndex((step) => step.run?.startsWith('npm ci '))
+  const signIn = steps.findIndex((step) =>
+    step.uses?.startsWith('google-github-actions/auth@'),
+  )
+  expect(install).toBeGreaterThanOrEqual(0)
+  expect(steps[install]['working-directory']).toBe('.github/tools/firebase')
+  expect(steps[install].run).toContain('--ignore-scripts')
+  expect(signIn).toBeGreaterThan(install)
+  const commands = steps.slice(signIn + 1).map((step) => step.run)
+  expect(commands).toEqual([
+    expect.stringMatching(/^\.github\/tools\/firebase\/node_modules\/\.bin\/firebase hosting:channel:deploy /),
+    expect.stringMatching(/^\.github\/tools\/firebase\/node_modules\/\.bin\/firebase deploy --only hosting/),
+  ])
+})
+
 it('signs the test app in a separate job after a manual build on main', () => {
   const workflow = read('test-app.yml')
   const { build, sign } = workflow.jobs
   expect(events(workflow)).toEqual(['workflow_dispatch'])
   expect(build.if).toBe("github.ref == 'refs/heads/main'")
-  expect(build.permissions ?? workflow.permissions).toEqual({ contents: 'read' })
+  expect(build.permissions ?? workflow.permissions).toEqual({
+    contents: 'read',
+  })
   expect(build.environment).toBeUndefined()
   expect(sign.needs).toBe('build')
   expect(sign.if).toBeUndefined()
