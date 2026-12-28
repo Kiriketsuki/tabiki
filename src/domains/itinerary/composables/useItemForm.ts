@@ -202,6 +202,16 @@ export function useItemForm(
 
   const canSave = computed(() => isDirty.value && isValid.value)
 
+  /** The stop has a value that the short form does not show. */
+  const hasRareValue =
+    initial.category !== '' ||
+    initial.costAmount !== null ||
+    initial.booked ||
+    initial.notes !== '' ||
+    (initial.duration !== null &&
+      initial.duration !==
+        calcDurationMinutes(initial.timeStart, initial.timeEnd))
+
   function buildLocation(): Location | undefined {
     const place = locationName.value.trim()
     if (!place) return undefined
@@ -289,6 +299,7 @@ export function useItemForm(
     isValid,
     isDirty,
     canSave,
+    hasRareValue,
     losesPlace,
     toPayload,
     toChanges,
