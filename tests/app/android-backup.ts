@@ -28,6 +28,7 @@ import {
   DATABASE,
   hasHalfSave,
 } from './android-root'
+import { takePicture } from './android-windows'
 import { bundlePage } from './database/bundle'
 import { testDatabase } from './database/kill-test'
 
@@ -188,7 +189,7 @@ try {
   await expect(page.getByText('3 tickets are missing.')).toBeVisible()
   for (const name of LARGE)
     await expect(page.getByText(name, { exact: true })).toBeVisible()
-  await phone.screenshot({ path: `${OUT}/8-trips-are-back.png` })
+  await takePicture(phone, `${OUT}/8-trips-are-back.png`)
   await page
     .getByLabel('Choose the backup file with the tickets')
     .setInputFiles(OWN_FILE)

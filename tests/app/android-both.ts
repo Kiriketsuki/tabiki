@@ -8,6 +8,7 @@ import {
   openApp,
   stopApp,
 } from './android-phone'
+import { takePicture } from './android-windows'
 
 ignoreClosedConnections()
 const phone = await connect()
@@ -38,7 +39,7 @@ async function checkTrip(appId: string, own: string, other: string) {
   await expect(list.getByRole('button', { name: other })).toHaveCount(0)
   // Android can still show "Loading trips" after the page has both answers.
   await page.waitForTimeout(SCREEN_MS)
-  await phone.screenshot({ path: `app-check/${appId}.png` })
+  await takePicture(phone, `app-check/${appId}.png`)
   stopApp(appId)
   console.log(`OK  Only ${own} came back in ${appId}`)
 }
