@@ -331,7 +331,7 @@ useDismissibleOverlay({
       >
         No places found.
       </p>
-      <ul v-else class="map-tools-panel__results" role="list">
+      <ul v-else class="paper-results" role="list">
         <li v-for="result in results" :key="result.id" role="listitem">
           <button
             type="button"
@@ -468,20 +468,6 @@ useDismissibleOverlay({
 
 .map-tools-panel__search {
   flex: 1;
-}
-
-.map-tools-panel__results {
-  max-block-size: calc(5 * var(--paper-hit));
-  overflow-y: auto;
-}
-
-.map-tools-panel__results button {
-  inline-size: 100%;
-  min-block-size: var(--paper-hit);
-  padding-block: var(--paper-unit);
-  border-block-start: var(--paper-line);
-  text-align: start;
-  cursor: pointer;
 }
 
 .map-tools-panel__choice {

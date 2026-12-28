@@ -27,8 +27,12 @@ export interface MapCorner {
 
 const VIEWPORT_STORAGE_PREFIX = 'trkip:map:viewport:'
 const DEFAULT_STYLE_URL = 'https://tiles.openfreemap.org/styles/positron'
-const DEFAULT_CENTER: [number, number] = [103.8198, 1.3521]
-const DEFAULT_ZOOM = 2.2
+/** Without a goal, a new trip shows the world. */
+const DEFAULT_CENTER: [number, number] = [15, 22]
+const DEFAULT_ZOOM = 0.3
+/** Before version 0.9, each new trip started here. */
+const OLD_CENTER: [number, number] = [103.8198, 1.3521]
+const OLD_ZOOM = 2.2
 const START_TOLERANCE = 0.01
 const EDGE_PADDING_PX = 56
 /** A pin stands on its point, so it needs its whole height above the point. */
@@ -64,10 +68,14 @@ function isViewportState(value: unknown): value is MapViewportState {
  * it for trips that nobody moved.
  */
 function isStartPosition({ center, zoom }: MapViewportState): boolean {
-  return (
-    Math.abs(center[0] - DEFAULT_CENTER[0]) < START_TOLERANCE &&
-    Math.abs(center[1] - DEFAULT_CENTER[1]) < START_TOLERANCE &&
-    Math.abs(zoom - DEFAULT_ZOOM) < START_TOLERANCE
+  const starts = [
+    [...DEFAULT_CENTER, DEFAULT_ZOOM],
+    [...OLD_CENTER, OLD_ZOOM],
+  ]
+  return starts.some((start) =>
+    [...center, zoom].every(
+      (value, index) => Math.abs(value - start[index]) < START_TOLERANCE,
+    ),
   )
 }
 

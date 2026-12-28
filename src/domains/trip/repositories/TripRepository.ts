@@ -15,6 +15,8 @@ import type {
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import { pinFromRow } from '@/domains/map/mappers/pin-row-fns'
 import { deserializeExtraFields } from '@/shared/db/extraFields'
+import type { DestinationValues } from '../destination-drafts'
+import { destinationStatements } from '../services/destination-statements'
 import { planDays } from '@/domains/itinerary/services/plan-days'
 import { isISODate } from '@/domains/itinerary/utils/date-iso'
 import { generateNanoid } from '@/lib/trkip-format/ids/generate-id'
@@ -85,7 +87,11 @@ export class TripRepository extends BaseRepository<PersistedTrip> {
     return super.create({ ...entity, created_at: now, updated_at: now })
   }
 
-  async createWithDays(entity: PersistedTrip) {
+  /** Writes a new trip with its days and the places where it goes. */
+  async createWithDays(
+    entity: PersistedTrip,
+    goals: readonly DestinationValues[] = [],
+  ) {
     const { id, slug, start_date: startDate, end_date: endDate } = entity
     if (
       id !== slug ||
@@ -110,6 +116,12 @@ export class TripRepository extends BaseRepository<PersistedTrip> {
       [
         buildInsert(this.tableName, this.toRow(trip)),
         ...create.map((day) => buildInsert('days', dayToRow(day))),
+        ...destinationStatements(id, [], {
+          add: goals,
+          change: [],
+          removeIds: [],
+          renames: [],
+        }),
       ],
       async (reader) => {
         const [saved] = await reader.execute(

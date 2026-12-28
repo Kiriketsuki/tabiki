@@ -42,6 +42,16 @@ describe('DateField', () => {
     expect(wrapper.find('[data-testid="date-field-panel"]').exists()).toBe(true)
   })
 
+  it('reads the example that an empty field shows', async () => {
+    const wrapper = mountField({ modelValue: '' })
+    const input = wrapper.get('[data-testid="date-field-input"]')
+    const example = input.attributes('placeholder')!.replace('for example ', '')
+    expect(example).toBe('2 Apr 2027')
+    await input.setValue(example)
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['2027-04-02'])
+  })
+
   it('keeps the keyboard of a phone away, because it covers the calendar', () => {
     const input = mountField().find('[data-testid="date-field-input"]')
 

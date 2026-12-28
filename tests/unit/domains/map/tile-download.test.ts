@@ -27,11 +27,32 @@ function server(length: string | null = '3', getLength = length) {
   return { calls, fetch, peak: () => peak }
 }
 
+it('asks for 12 sizes at once, and loads 4 parts of the map at once', async () => {
+  const many = Array.from({ length: 30 }, (_, i) => '5/' + i + '/0')
+  const active = { HEAD: 0, GET: 0 }
+  const peak = { HEAD: 0, GET: 0 }
+  const mock = server()
+  await downloadTiles(many, vi.fn(), {
+    request: async (url, init) => {
+      const method = init.method as 'HEAD' | 'GET'
+      peak[method] = Math.max(peak[method], ++active[method])
+      await new Promise((done) => setTimeout(done, 1))
+      active[method]--
+      return mock.fetch(url, init)
+    },
+  })
+  expect(peak).toEqual({ HEAD: 12, GET: 4 })
+})
+
 it('resolves one version and reserves every tile before the first body', async () => {
   const mock = server()
   const write = vi.fn()
-  const result = await downloadTiles(tiles, write, { request: mock.fetch })
-  expect(mock.peak()).toBe(4)
+  const sized = vi.fn()
+  const result = await downloadTiles(tiles, write, {
+    request: mock.fetch,
+    sized,
+  })
+  expect(sized.mock.calls.flat()).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
   expect(mock.calls).toEqual([
     'GET ' + root,
     ...['HEAD', 'GET'].flatMap((method) =>

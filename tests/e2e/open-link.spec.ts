@@ -275,6 +275,60 @@ test('the group opens the link, reads the trip and cannot change it', async ({
   })
 })
 
+test('the days keep their place while the line of the shared trip loads', async ({
+  browser,
+}) => {
+  const firestore = new Firestore()
+  const planner = await browser.newPage()
+  await firestore.connect(planner)
+  const link = await publish(planner)
+  const iPhone =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1'
+
+  // Safari on an iPhone has one more line there, with the steps for the home screen.
+  for (const [width, userAgent] of [
+    [390, undefined],
+    [320, iPhone],
+  ] as const)
+    await test.step(`at ${width}`, async () => {
+      const context = await browser.newContext({
+        userAgent,
+        viewport: { width, height: 664 },
+        hasTouch: true,
+        serviceWorkers: 'block',
+      })
+      const viewer = await context.newPage()
+      await firestore.connect(viewer)
+      await viewer.goto(link)
+      await viewer.getByRole('button', { name: 'Open trip' }).tap()
+      const checkNow = viewer.getByRole('button', { name: 'Check now' })
+      await expect(checkNow).toBeVisible({ timeout: 20_000 })
+
+      // On a slow signal, the code of the line comes seconds after the days.
+      let send = () => {}
+      const isSent = new Promise<void>((done) => (send = done))
+      await viewer.route(/FollowedTripRow-[^/]+\.js/, async (route) => {
+        await isSent
+        await route.fallback()
+      })
+      await viewer.reload()
+      const day = viewer.getByRole('button', { name: /^Day 1/ })
+      const top = async () => (await day.boundingBox())?.y
+      await expect(day).toBeVisible({ timeout: 20_000 })
+      await viewer.waitForTimeout(1500)
+      const before = await top()
+      expect(before).toBeGreaterThan(0)
+      await expect(checkNow).toHaveCount(0)
+
+      send()
+      await expect(checkNow).toBeVisible()
+      await expect(viewer.getByText(/Published .* Checked/)).toBeVisible()
+      await viewer.waitForTimeout(500)
+      expect(await top()).toBe(before)
+      await context.close()
+    })
+})
+
 test('a friend inside Telegram reads the trip and finds the way to the browser', async ({
   browser,
 }) => {

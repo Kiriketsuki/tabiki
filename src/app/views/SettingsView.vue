@@ -40,10 +40,17 @@ import {
 } from '@/shared/ui/paper'
 import { appCopy } from '@/app/app-copy'
 import { updateDoesNotFit } from '@/app/app-update'
-import { homeScreenSteps, isOnHomeScreen } from '@/app/home-screen'
+import {
+  homeScreenSteps,
+  isOnHomeScreen,
+  isSafariOnPhone,
+} from '@/app/home-screen'
+import HomeScreenSteps from '@/app/components/HomeScreenSteps.vue'
+import { browserThatForgets } from '@/app/lost-trips'
 import TestDaySetting from '@/domains/today/components/TestDaySetting.vue'
 import { dayWords } from '@/shared/date-words'
 import { localDate, phoneTimeZone } from '@/shared/clock'
+import { useActiveTripStore } from '@/domains/today/stores/active-trip-store'
 import { useTestDayStore } from '@/domains/today/stores/test-day-store'
 import { TestDayOpenError } from '@/domains/trip-data/services/test-day-open-error'
 import { COMMON_CURRENCY_OPTIONS } from '@/shared/currency-options'
@@ -58,6 +65,7 @@ const version = import.meta.env.VITE_APP_VERSION || 'local build'
 const contact = import.meta.env.VITE_CONTACT
 const theme = useThemeStore()
 const prefs = usePreferencesStore()
+const activeTrip = useActiveTripStore()
 const wiping = ref(false)
 const db = inject(DB_KEY, null)
 const sharing = inject(SHARING_KEY, null) ?? (db ? sharingFor(db) : null)
@@ -69,11 +77,15 @@ function dateWords(moment: number): string {
   return `${dayWords(date)} ${date.slice(0, 4)}`
 }
 const homeScreen = isOnHomeScreen() ? [] : homeScreenSteps(navigator)
+/** Only the home screen protects the trips on an iPhone, so it comes first there. */
+const isHomeScreenFirst = homeScreen.length > 0 && isSafariOnPhone(navigator)
+const forgets = ref(false)
 const kept = ref(true)
 const keeping = ref<'waiting' | 'refused' | null>(null)
 
 async function readKept() {
-  kept.value = !canKeepTrips() || (await areTripsKept())
+  forgets.value = (await browserThatForgets()) !== null
+  kept.value = !forgets.value && (!canKeepTrips() || (await areTripsKept()))
 }
 void readKept()
 
@@ -175,7 +187,11 @@ async function restore() {
       message.value = 'Your trips already match this backup.'
       return
     }
-    if (count) void askToKeepTrips().then(readKept)
+    if (count) {
+      void askToKeepTrips().then(readKept)
+      // The next load of a page takes "Today" from a list that this renews.
+      await activeTrip.refresh(db)
+    }
     message.value =
       count === 1
         ? 'Tabiki restored one trip.'
@@ -236,7 +252,13 @@ const currency = computed({
     />
     <PaperTitle title="Settings" />
 
-    <section class="settings__section" aria-labelledby="backup-title">
+    <HomeScreenSteps v-if="isHomeScreenFirst" :steps="homeScreen" is-safer />
+
+    <section
+      class="settings__section"
+      :class="{ 'paper-fold': isHomeScreenFirst }"
+      aria-labelledby="backup-title"
+    >
       <h2 id="backup-title" class="settings__section-title">Backup</h2>
       <p v-if="!db" role="alert">Storage is unavailable. Reload Tabiki.</p>
       <p v-else>
@@ -316,9 +338,15 @@ const currency = computed({
       </p>
       <template v-if="!kept">
         <p>
-          This browser can delete your trips when the device has no more space.
+          This browser can delete your trips
+          {{ forgets ? 'after some weeks without a visit, or' : '' }}
+          when the device has no more space.
         </p>
-        <PaperButton :disabled="keeping === 'waiting'" @click="keepTrips">
+        <PaperButton
+          v-if="!forgets"
+          :disabled="keeping === 'waiting'"
+          @click="keepTrips"
+        >
           Keep my trips on this device
         </PaperButton>
       </template>
@@ -340,13 +368,12 @@ const currency = computed({
       </p>
     </section>
 
-    <section v-if="homeScreen.length > 0" class="settings__section paper-fold">
-      <h2 class="settings__section-title">Home screen</h2>
-      <p>Put Tabiki on your home screen. Then it opens like an app.</p>
-      <ol class="settings__steps">
-        <li v-for="step in homeScreen" :key="step">{{ step }}</li>
-      </ol>
-    </section>
+    <HomeScreenSteps
+      v-if="homeScreen.length > 0 && !isHomeScreenFirst"
+      class="paper-fold"
+      :steps="homeScreen"
+      :is-safer="false"
+    />
 
     <section class="settings__section paper-fold">
       <h2 class="settings__section-title">Colours</h2>
@@ -484,7 +511,6 @@ const currency = computed({
   flex: 1 1 auto;
 }
 
-.settings__steps,
 .settings ul {
   padding-inline-start: var(--paper-section);
   list-style: revert;

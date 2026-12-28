@@ -295,6 +295,7 @@ describe('AppShell — new trip defaults', () => {
         start_date: '2026-07-01',
         end_date: '2026-07-05',
       }),
+      undefined,
     )
   })
 })

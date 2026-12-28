@@ -46,6 +46,9 @@ if (typeof globalThis.IntersectionObserver === 'undefined') {
 const todayISO = (): string => localDate(new Date(), phoneTimeZone())
 const tomorrowISO = (): string => addDaysISO(todayISO(), 1)
 
+/** The question "Where to?" is a search field between the name and the dates. */
+const NAME_AND_DATES = 'input:not([type=search])'
+
 async function mountModal(open: boolean) {
   const wrapper = mount(NewTripModal, {
     props: { open },
@@ -71,11 +74,13 @@ describe('NewTripModal (F10.2) — New Trip requires explicit name and dates', (
     expect(p).not.toBeNull()
     if (!p) return
 
-    const inputs = p.querySelectorAll<HTMLInputElement>('input')
+    const inputs = p.querySelectorAll<HTMLInputElement>(NAME_AND_DATES)
     expect(inputs).toHaveLength(3)
     expect(inputs[0].getAttribute('type')).toBe('text')
     expect(inputs[1].getAttribute('type')).toBe('text')
     expect(inputs[2].getAttribute('type')).toBe('text')
+
+    expect(p.querySelectorAll('input[type=search]')).toHaveLength(1)
 
     // Defaults: today → tomorrow
     expect(inputs[1].value).toBe(todayISO())
@@ -91,7 +96,8 @@ describe('NewTripModal (F10.2) — New Trip requires explicit name and dates', (
       setPhone(phone)
       try {
         await mountModal(true)
-        const inputs = panel()!.querySelectorAll<HTMLInputElement>('input')
+        const inputs =
+          panel()!.querySelectorAll<HTMLInputElement>(NAME_AND_DATES)
         expect(inputs[1].value).toBe(today)
         expect(inputs[2].value).toBe(tomorrow)
       } finally {
@@ -104,7 +110,7 @@ describe('NewTripModal (F10.2) — New Trip requires explicit name and dates', (
     setClockOffset(30 * 24 * 60 * 60 * 1000)
     try {
       await mountModal(true)
-      const inputs = panel()!.querySelectorAll<HTMLInputElement>('input')
+      const inputs = panel()!.querySelectorAll<HTMLInputElement>(NAME_AND_DATES)
       expect(inputs[1].value).toBe(todayISO())
       expect(inputs[2].value).toBe(tomorrowISO())
     } finally {
@@ -114,7 +120,10 @@ describe('NewTripModal (F10.2) — New Trip requires explicit name and dates', (
 
   describe('the end of the trip follows the start', () => {
     const dates = () =>
-      [...panel()!.querySelectorAll<HTMLInputElement>('input')].slice(1, 3)
+      [...panel()!.querySelectorAll<HTMLInputElement>(NAME_AND_DATES)].slice(
+        1,
+        3,
+      )
     const choose = async (index: 0 | 1, date: string) => {
       dates()[index].value = date
       dates()[index].dispatchEvent(new Event('input'))
@@ -153,7 +162,7 @@ describe('NewTripModal (F10.2) — New Trip requires explicit name and dates', (
   it('Scenario: Submitting the new trip modal emits (name, start_date, end_date) trimmed', async () => {
     const wrapper = await mountModal(true)
     const p = panel()!
-    const inputs = p.querySelectorAll<HTMLInputElement>('input')
+    const inputs = p.querySelectorAll<HTMLInputElement>(NAME_AND_DATES)
 
     inputs[0].value = '  Kyoto Winter  '
     inputs[0].dispatchEvent(new Event('input'))
@@ -177,6 +186,25 @@ describe('NewTripModal (F10.2) — New Trip requires explicit name and dates', (
     })
   })
 
+  it('gives words that are not in the list as a goal without a place', async () => {
+    const wrapper = await mountModal(true)
+    const p = panel()!
+    const [name] = p.querySelectorAll<HTMLInputElement>(NAME_AND_DATES)
+    const goal = p.querySelector<HTMLInputElement>('input[type=search]')!
+    name.value = 'Harvest'
+    name.dispatchEvent(new Event('input'))
+    goal.value = ' The old farm of Ana '
+    goal.dispatchEvent(new Event('input'))
+    await nextTick()
+    p.querySelector<HTMLButtonElement>('button[type="submit"]')!.click()
+    await nextTick()
+
+    expect(wrapper.emitted('submit')?.[0]?.[0]).toMatchObject({
+      name: 'Harvest',
+      destinations: { add: [{ name: 'The old farm of Ana' }] },
+    })
+  })
+
   it('Submit button is disabled when name is blank (cannot submit invalid)', async () => {
     await mountModal(true)
     const p = panel()!
@@ -187,7 +215,7 @@ describe('NewTripModal (F10.2) — New Trip requires explicit name and dates', (
   it('does not submit when end_date is before start_date', async () => {
     const wrapper = await mountModal(true)
     const p = panel()!
-    const inputs = p.querySelectorAll<HTMLInputElement>('input')
+    const inputs = p.querySelectorAll<HTMLInputElement>(NAME_AND_DATES)
 
     inputs[0].value = 'Trip'
     inputs[0].dispatchEvent(new Event('input'))
@@ -264,7 +292,7 @@ describe('NewTripModal — edit mode', () => {
       end_date: '2026-06-10',
     })
     const p = panel()!
-    const inputs = p.querySelectorAll<HTMLInputElement>('input')
+    const inputs = p.querySelectorAll<HTMLInputElement>(NAME_AND_DATES)
 
     expect(inputs[0].value).toBe('Japan')
     expect(inputs[1].value).toBe('2026-06-01')
@@ -282,7 +310,7 @@ describe('NewTripModal — edit mode', () => {
       start_date: '2026-06-01',
       end_date: '2026-06-10',
     })
-    const inputs = panel()!.querySelectorAll<HTMLInputElement>('input')
+    const inputs = panel()!.querySelectorAll<HTMLInputElement>(NAME_AND_DATES)
     inputs[1].value = start
     inputs[1].dispatchEvent(new Event('input'))
     await nextTick()
@@ -296,7 +324,7 @@ describe('NewTripModal — edit mode', () => {
       end_date: '2026-06-10',
     })
     const p = panel()!
-    const inputs = p.querySelectorAll<HTMLInputElement>('input')
+    const inputs = p.querySelectorAll<HTMLInputElement>(NAME_AND_DATES)
 
     inputs[0].value = 'Japan 2026 Updated'
     inputs[0].dispatchEvent(new Event('input'))
@@ -441,7 +469,7 @@ describe('NewTripModal — edit mode', () => {
   it('falls back to today/tomorrow when initialValues are empty', async () => {
     await mountEditModal({})
     const p = panel()!
-    const inputs = p.querySelectorAll<HTMLInputElement>('input')
+    const inputs = p.querySelectorAll<HTMLInputElement>(NAME_AND_DATES)
 
     expect(inputs[1].value).toBe(todayISO())
     expect(inputs[2].value).toBe(tomorrowISO())
