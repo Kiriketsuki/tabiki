@@ -5,11 +5,28 @@ import { expect, type Page } from '@playwright/test'
 const levels = /^wcag2(?:1|2)?aa?$/
 
 async function faultsInTheme(page: Page, screen: string): Promise<string[]> {
-  // Axe still runs every rule. It only needs the full list of nodes for faults.
-  const { violations } = await new AxeBuilder({ page })
-    .options({ resultTypes: ['violations'] })
-    .analyze()
-  return violations
+  // On a single page axe can finish in place. With frames it needs a new page
+  // to collect the results, including those from another origin.
+  const scan = () =>
+    new AxeBuilder({ page })
+      .setLegacyMode(page.frames().length === 1)
+      .options({ resultTypes: ['violations'] })
+  const { violations } = await scan().analyze()
+  let faults = violations
+  if (
+    page.context().browser()?.browserType().name() === 'webkit' &&
+    violations.some(({ id }) => id === 'color-contrast')
+  ) {
+    // On a change of theme, WebKit can give axe the old ink on the new paper.
+    // Ask it to paint, then check every colour again. Keep all other findings.
+    await page.screenshot()
+    const contrast = await scan().withRules('color-contrast').analyze()
+    faults = [
+      ...violations.filter(({ id }) => id !== 'color-contrast'),
+      ...contrast.violations,
+    ]
+  }
+  return faults
     .filter(
       ({ impact, tags }) =>
         impact === 'serious' ||
@@ -35,11 +52,6 @@ async function endFades(page: Page): Promise<void> {
     }
     await frame()
   })
-  // WebKit can report the old text colour on the new paper until it paints.
-  // Ask for that paint before measuring contrast. No file goes to disk.
-  if (page.context().browser()?.browserType().name() === 'webkit') {
-    await page.screenshot()
-  }
 }
 
 /** Checks the open screen by day and by night. The theme follows the phone. */

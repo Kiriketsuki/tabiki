@@ -1,5 +1,6 @@
 /** Pictures of the letters below a map, before and after the credit gets more room. */
 import { expect, test, type Page } from '@playwright/test'
+import { faultsInBothThemes } from '@test/helpers/accessibility'
 import { instantAt } from '@/shared/clock'
 import { isMobile } from '@test/helpers/is-mobile'
 import { serveTiles } from '@test/helpers/map-tiles'
@@ -78,3 +79,20 @@ for(const [name, path] of [['trips','/'],['plan','/trips/portugal-sample'],['tod
     }
   })
 }
+
+test('the two scans keep a bad colour and a nameless button on each paper',async({page})=>{
+  await page.goto('/privacy.html')
+  await page.evaluate(()=>{
+    const button=document.createElement('button')
+    button.style.cssText='width:50px;height:50px'
+    const note=document.createElement('p')
+    note.style.cssText='font:normal 16px sans-serif;color:#555;background-color:#575757'
+    note.textContent='Poor contrast on purpose.'
+    document.body.replaceChildren(button,note)
+  })
+  const bad=await faultsInBothThemes(page,'test')
+  for(const paper of ['light','dark']){
+    expect(bad.some(f=>f.startsWith('test, '+paper+': color-contrast ')),bad.join('\n')).toBe(true)
+    expect(bad.some(f=>f.startsWith('test, '+paper+': button-name ')),bad.join('\n')).toBe(true)
+  }
+})
