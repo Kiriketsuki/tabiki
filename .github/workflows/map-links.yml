@@ -29,7 +29,7 @@ jobs:
       - name: Get the branch of issue 440
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 8fb9bcc99530b06681c914e3543fb8393ebabc72
+          ref: 77b89636e614bd221b331ed345b76918f3897690
           path: app
           persist-credentials: false
 

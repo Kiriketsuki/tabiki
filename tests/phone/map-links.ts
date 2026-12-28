@@ -79,16 +79,16 @@ function watchPage(): void {
   )
   let isShown = false
   new MutationObserver(() => {
-    const isNow = document.body.innerText.includes('No map app opened.')
+    const isNow = document.body.innerText.includes('If no map app opens')
     if (isNow !== isShown) say(isNow ? 'THE LINE COMES' : 'the line goes')
     isShown = isNow
   }).observe(document.body, { childList: true, subtree: true })
 }
 
 const readPage = () => {
-  const line = [...document.querySelectorAll<HTMLElement>('[role=alert]')].find(
-    (element) => element.innerText.includes('No map app opened.'),
-  )
+  const line = [
+    ...document.querySelectorAll<HTMLElement>('[role=alert], [role=status]'),
+  ].find((element) => element.innerText.includes('If no map app opens'))
   return {
     seen: (window as Window & { seen?: string[] }).seen ?? [],
     line: line?.parentElement?.innerText.replaceAll('\n', ' / ') ?? 'no line',
