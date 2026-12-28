@@ -3,6 +3,7 @@
   if (location.pathname !== '/') return
   const record = () => performance.mark(`signal:${navigator.onLine}`)
   record()
+  console.log(`Signal at boot: navigator.onLine=${navigator.onLine}`)
   window.addEventListener('online', record)
   window.addEventListener('offline', record)
 

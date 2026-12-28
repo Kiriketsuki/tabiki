@@ -20,6 +20,12 @@ const network = () =>
 const flightMode = (state: 'enable' | 'disable') =>
   adb('cmd', 'connectivity', 'airplane-mode', state)
 
+// The Play phone lost Wi-Fi first and mobile data half a second later.
+const networks = () =>
+  adb(
+    'logcat -d -s GnssNetworkConnectivityHandler:I | grep availableNetworkCount: | tail -1',
+  )
+
 async function signal(on: boolean): Promise<void> {
   flightMode(on ? 'disable' : 'enable')
   await expect.poll(network).toMatch(on ? /:\s*\d+$/ : /:\s*none$/)
@@ -72,11 +78,12 @@ async function signalAtStart(phone: AndroidDevice): Promise<Page> {
     await check(page, 'Back in the app', online)
   }
 
-  // A slow phone can start its web view later than a fast one.
-  const times = [1000, 0, 250, 500, 750, 1250, 1500, 1750, 2000, 100, 300, 600]
+  // Wait for both networks. Mobile data alone comes back much sooner.
+  const times = [1000, 0, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1200]
   for (const delay of times) {
     stopApp()
     await signal(true)
+    await expect.poll(networks).toContain('availableNetworkCount: 2')
     const start = Date.now()
     startApp()
     await wait(delay)
@@ -89,6 +96,7 @@ async function signalAtStart(phone: AndroidDevice): Promise<Page> {
   // Android can need a second to drop its last network, as in run 52336095798.
   stopApp()
   await signal(true)
+  await expect.poll(networks).toContain('availableNetworkCount: 2')
   flightMode('enable')
   page = await openApp(phone)
   await expect.poll(network).toContain('none')
