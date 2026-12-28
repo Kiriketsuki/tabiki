@@ -1,8 +1,10 @@
 """Compare the notices in the app with the build tools and files that went into it."""
 
 import json
+import os
 import re
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -38,6 +40,18 @@ def check(text, packages, apache=None):
 def npm(folder):
     package = json.loads((folder / "package.json").read_text())
     return package["name"], package["version"]
+
+
+def check_maven(name, version):
+    # Some modules use only Gradle metadata. Read the terms in a Maven POM
+    # whenever Gradle has downloaded one for this exact package.
+    home = Path(os.getenv("GRADLE_USER_HOME", Path.home() / ".gradle"))
+    folder = home / "caches/modules-2/files-2.1" / Path(*name.split(":")) / version
+    for pom in folder.glob("*/*.pom"):
+        for entry in ET.parse(pom).findall("./{*}licenses/{*}license"):
+            terms = " ".join(entry.itertext()).lower()
+            if "apache" not in terms or "2.0" not in terms:
+                raise ValueError(f"Review the licence of {name} {version}.")
 
 
 def iphone(app, log):
@@ -77,6 +91,9 @@ def android(app, log):
 
     packages = {part for part in packages if not variants(*part) & packages}
     packages = {part for part in packages if not part[0].endswith("-bom")}
+    for name, version in packages:
+        if not name.startswith("@"):
+            check_maven(name, version)
     with ZipFile(app) as zip_file:
         bundle = app.suffix == ".aab"
         assets = "base/assets/" if bundle else "assets/"
