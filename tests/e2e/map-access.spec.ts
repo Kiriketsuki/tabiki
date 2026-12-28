@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { isPoint } from '@/shared/point'
 import { fillPhone, phone, trip } from '@test/helpers/filled-trip'
 import { PLACE_SERVER } from '@test/helpers/place-server'
@@ -10,6 +10,58 @@ test.describe.configure({ timeout: 60_000 })
 const search = (page: Page) =>
   page.getByRole('region', { name: 'Find a place' })
 const find = (page: Page) => page.getByRole('button', { name: 'Find a place' })
+
+async function expectFocusInView(choice: Locator) {
+  await expect(choice).toBeFocused()
+  await expect
+    .poll(() =>
+      choice.evaluate((button) => {
+        const box = button.getBoundingClientRect()
+        return button.contains(
+          document.elementFromPoint(
+            box.x + box.width / 2,
+            box.y + box.height / 2,
+          ),
+        )
+      }),
+    )
+    .toBe(true)
+}
+
+test('the map keeps the focus in sight when the text grows', async ({
+  page,
+}) => {
+  await fillPhone(page)
+  await page.clock.setFixedTime(new Date('2027-05-13T12:30:00Z'))
+  await page.goto(trip)
+  await find(page).press('Enter')
+  const busy = search(page).getByRole('button', {
+    name: 'Busy areas',
+    exact: true,
+  })
+  await expect(busy).toBeEnabled()
+  await busy.press('Enter')
+  const places = search(page).getByRole('button', { name: 'Places to find' })
+  await expect(places).toBeVisible()
+  await page.setViewportSize({ width: 320, height: 568 })
+  for (const size of [200, 312]) {
+    await page.evaluate((n) => {
+      document.documentElement.style.fontSize = n + '%'
+    }, size)
+    await expectFocusInView(busy)
+  }
+  await places.focus()
+  await expectFocusInView(places)
+  await page.keyboard.press('Escape')
+  await expectFocusInView(find(page))
+  const first = page.locator('.open-day__stops button').first()
+  await first.focus()
+  await expectFocusInView(first)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(first).toBeFocused()
+})
 
 test('the list includes the stops in groups and the ways on the map', async ({
   page,
@@ -109,20 +161,7 @@ test('a late search says the count and its window gives the focus back', async (
     await expect(choices).toHaveCount(8)
     for (const choice of await choices.all()) {
       await page.keyboard.press('Tab')
-      await expect(choice).toBeFocused()
-      await expect
-        .poll(() =>
-          choice.evaluate((button) => {
-            const box = button.getBoundingClientRect()
-            return button.contains(
-              document.elementFromPoint(
-                box.x + box.width / 2,
-                box.y + box.height / 2,
-              ),
-            )
-          }),
-        )
-        .toBe(true)
+      await expectFocusInView(choice)
     }
     if (close === 'Escape') await page.keyboard.press('Escape')
     else await page.evaluate(() => history.back())
