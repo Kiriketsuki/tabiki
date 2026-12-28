@@ -41,6 +41,53 @@ async function drop(wrapper: ReturnType<typeof mount>, entry: FileSystemEntry) {
 
 const TWO_COPIES = folder('trip', file('day-1.trkip'), file('day-1.trkip.md'))
 
+function chosen(webkitRelativePath: string, text = vi.fn(async () => 'trip')) {
+  return { webkitRelativePath, text }
+}
+
+describe('a folder from the file picker', () => {
+  it('keeps folders inside the chosen folder and reads only trip files', async () => {
+    const wrapper = mount(DropTab)
+    const input = wrapper.get('input[type="file"][webkitdirectory]')
+    const skip = vi.fn(async () => 'other')
+    Object.defineProperty(input.element, 'files', {
+      value: [
+        chosen('sample/trip.trkip'),
+        chosen('sample/days/day-1.trkip.md'),
+        chosen('sample/photo.jpg', skip),
+        chosen('sample/__MACOSX/trip.trkip', skip),
+      ],
+    })
+    await input.trigger('change')
+    await flushPromises()
+    expect(skip).not.toHaveBeenCalled()
+    expect(wrapper.emitted('data')?.at(-1)?.[0]).toEqual(
+      new Map([
+        ['trip.trkip', 'trip'],
+        ['days/day-1.trkip', 'trip'],
+      ]),
+    )
+  })
+
+  it('keeps the last choice when the first folder takes longer', async () => {
+    const wrapper = mount(DropTab)
+    const input = wrapper.get('input[type="file"][webkitdirectory]')
+    let finish!: (text: string) => void
+    const pending = new Promise<string>((resolve) => { finish = resolve })
+    const files = [chosen('first/trip.trkip', vi.fn(() => pending))]
+    Object.defineProperty(input.element, 'files', { value: files })
+    await input.trigger('change')
+    files[0] = chosen('last/trip.trkip')
+    await input.trigger('change')
+    await flushPromises()
+    finish('first')
+    await flushPromises()
+    expect(wrapper.emitted('data')?.at(-1)?.[0]).toEqual(
+      new Map([['trip.trkip', 'trip']]),
+    )
+  })
+})
+
 describe('folder drop', () => {
   it('reads folders inside folders and skips the macOS files', async () => {
     const data = await drop(
