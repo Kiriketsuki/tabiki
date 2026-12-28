@@ -15,12 +15,12 @@ async function record(name:string) {
     label:e.ariaLabel||e.innerText.slice(0,65),font:getComputedStyle(e).fontSize,box:e.getBoundingClientRect().toJSON(),scroll:e.scrollWidth,width:e.clientWidth
   })))
   const state=await page.evaluate(()=>{
-    const buttons=[...document.querySelectorAll<HTMLElement>('.paper-bar a,.paper-bar button')]
+    const buttons=[...document.querySelectorAll<HTMLElement>('.paper-bar > a,.paper-bar > button,.paper-bar .radial-fab > button')]
     const covered=buttons.filter(e=>{
       const b=e.getBoundingClientRect()
       return !e.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))||b.bottom>innerHeight+1||b.right>innerWidth+1||b.left<0
     }).map(e=>e.innerText)
-    return {width:innerWidth,height:innerHeight,count:buttons.length,covered}
+    return {width:innerWidth,height:innerHeight,count:buttons.length,covered,dialog:!!document.querySelector('dialog[open],[role=dialog]')}
   })
   writeFileSync(out+'/'+name+'.json',JSON.stringify({scale:adb('settings','get','system','font_scale').trim(),facts,state},null,2))
   const file='/sdcard/tabiki-'+name+'.xml'

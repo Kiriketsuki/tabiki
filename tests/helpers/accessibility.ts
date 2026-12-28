@@ -24,7 +24,7 @@ async function faultsInTheme(page: Page, screen: string): Promise<string[]> {
 
 /** A colour in the middle of its fade has no contrast of its own. */
 async function endFades(page: Page): Promise<void> {
-  await page.evaluate(async (webkit) => {
+  await page.evaluate(async () => {
     const frame = () =>
       new Promise<void>((done) => requestAnimationFrame(() => done()))
     await document.fonts.ready
@@ -34,13 +34,12 @@ async function endFades(page: Page): Promise<void> {
       if (fade instanceof CSSTransition) fade.finish()
     }
     await frame()
-    if (!webkit) return
-    // After a change of paper, WebKit can still give axe the old ink on a
-    // child that inherits its colour. Read it before axe starts its scan.
-    for (const node of document.querySelectorAll('body *')) {
-      if (node.firstChild) void getComputedStyle(node).color
-    }
-  }, page.context().browser()?.browserType().name() === 'webkit')
+  })
+  // WebKit can report the old text colour on the new paper until it paints.
+  // Ask for that paint before measuring contrast. No file goes to disk.
+  if (page.context().browser()?.browserType().name() === 'webkit') {
+    await page.screenshot()
+  }
 }
 
 /** Checks the open screen by day and by night. The theme follows the phone. */
