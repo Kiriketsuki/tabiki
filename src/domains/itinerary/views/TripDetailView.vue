@@ -338,13 +338,15 @@ const persistSheetBucket = (next: SheetDetent) => {
 let measuredViewHeight = 0
 /** The open tools of the map take at most the space below the title. */
 const stageHeightPx = ref(0)
+/** Under this height a strip of map shows nothing. */
+const SMALLEST_MAP_PX = 32
 /** The next stop of today needs this height until a person moves the sheet. */
 let smallestSheetPx = 0
 const fitNextStop = () => {
-  sheetRestingPx.value = Math.min(
-    fullHeight(),
-    Math.max(sheetRestingPx.value, smallestSheetPx),
-  )
+  if (smallestSheetPx <= sheetRestingPx.value) return
+  // A sheet that covers the map takes its whole space, so no empty band stays.
+  const coversMap = viewportHeight() - smallestSheetPx < SMALLEST_MAP_PX
+  sheetRestingPx.value = coversMap ? fullHeight() : smallestSheetPx
 }
 
 /** Only an act of a person moves the sheet slowly. A new fit must not slide. */
@@ -581,8 +583,6 @@ const onHandlePointerUp = (event?: PointerEvent) => {
 
 const isDragging = computed(() => dragStartY.value != null)
 
-/** Under this height a strip of map shows nothing. */
-const SMALLEST_MAP_PX = 32
 const isMapCovered = computed(
   () => viewportHeight() - sheetHeightPx.value < SMALLEST_MAP_PX,
 )
