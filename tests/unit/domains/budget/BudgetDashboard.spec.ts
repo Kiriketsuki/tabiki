@@ -56,8 +56,13 @@ describe('the budget on the paper map', () => {
   })
 
   it('writes the cents only when there are some', () => {
-    expect(wrapper.text()).toContain('107.14')
     expect(wrapper.text()).not.toContain('.00')
+    expect(show({ food: 10 }, { food: 2.5 }).text()).toContain('7.50 left')
+  })
+
+  it('plans a day in whole units', () => {
+    expect(wrapper.text()).toContain('107')
+    expect(wrapper.text()).not.toContain('107.14')
   })
 
   it('says in words how much each row has left or is over', () => {

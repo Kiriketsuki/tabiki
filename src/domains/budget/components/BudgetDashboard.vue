@@ -120,7 +120,7 @@ const overWords = computed(() => {
           </div>
           <div>
             <dt>Planned for each day, without flights and hotels</dt>
-            <dd>{{ plain(budgetStore.summary.dailyBurnRate) }}</dd>
+            <dd>{{ plain(Math.round(budgetStore.summary.dailyBurnRate)) }}</dd>
           </div>
         </dl>
         <PaperButton v-if="!readOnly" @click="emit('setup-clicked')">
