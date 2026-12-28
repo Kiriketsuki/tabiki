@@ -10,8 +10,10 @@ import {
   isWaiting,
   lastPublished,
   type PlannedShare,
+  type SavedLink,
 } from '@/domains/sharing/models/planned-share'
 import { serializeFolder } from '@/lib/trkip-format'
+import { generateNanoid } from '@/lib/trkip-format/ids/generate-id'
 import { findCodesToCheck } from './code-check'
 import { newActGate, type ActGate } from './act-gate'
 import type { PublishResult } from './publish-results'
@@ -283,6 +285,26 @@ export class PublishService {
     await this.resume(tripId)
   }
 
+  /**
+   * Stops a link of a backup whose trip already has another link here. The link gets a
+   * row without a trip, which stays until the server confirms the stop.
+   */
+  async endOtherLink(link: SavedLink): Promise<PublishResult> {
+    const tripId = await this.#gate.enter(async () => {
+      const rows = await this.#deps.shares.findAll()
+      const saved = rows.find(
+        ({ linkSecret }) => linkSecret === link.linkSecret,
+      )
+      if (saved) return saved.tripId
+      const id = `link-${generateNanoid()}`
+      const stop = 'waiting' as const
+      const save = { ...newShare(id), ...link, tripId: id, stop }
+      await this.#deps.shares.transact(id, () => ({ save, result: null }))
+      return id
+    })
+    return this.stop(tripId)
+  }
+
   async signOut(planner?: string): Promise<PublishResult | null> {
     return this.#gate.enter(async () => {
       const refusal = this.#refuseSignIn(planner)
@@ -351,10 +373,10 @@ export class PublishService {
   /** Sends what waits for each trip, for example when the signal comes back. */
   async resumeAll(): Promise<void> {
     await this.#stopOrphans()
-    if (!this.#deps.sessions.load()) return
+    const isSignedIn = this.#deps.sessions.load() !== null
     for (const share of await this.#deps.shares.findAll()) {
       const { tripId } = share
-      const result = await this.resume(tripId)
+      const result = isSignedIn ? await this.resume(tripId) : null
       if (result === null && isUnsure(share)) await this.look(tripId)
       if (result && result.kind !== 'replaced') {
         this.#listeners.forEach((listener) => listener(tripId, result))

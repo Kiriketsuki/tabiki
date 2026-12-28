@@ -6,7 +6,10 @@ import type {
 import type { FullTrip } from '@/domains/trip/models/persisted'
 import { PlanSnapshotRepository } from '@/domains/today/repositories/PlanSnapshotRepository'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
-import type { PlannedShare } from '@/domains/sharing/models/planned-share'
+import type {
+  PlannedShare,
+  SavedLink,
+} from '@/domains/sharing/models/planned-share'
 import { fromBase64, toBase64 } from '@/domains/sharing/services/base64'
 
 /** What one step does to the row. Without `save` and `remove`, it only reads. */
@@ -107,12 +110,10 @@ function fromRow(row: SqliteAdapterRow): PlannedShare {
 
 /**
  * Brings a link of a backup back. The link of the device stays, because the group can
- * have it. Only a row that nobody used gives way. A link without a trip comes back only
- * to end.
+ * have it. Only a row that nobody used gives way, or one whose link is stopped. A link
+ * without a trip comes back only to end.
  */
-export function restoreLink(
-  link: Omit<PlannedShare, 'ticket' | 'queued' | 'pending'>,
-): {
+export function restoreLink(link: SavedLink): {
   sql: string
   params: unknown[]
 } {
@@ -125,8 +126,10 @@ export function restoreLink(
       SELECT ${COLUMNS.map(() => '?').join(', ')}
       WHERE ? = 'waiting' OR EXISTS (SELECT 1 FROM trips WHERE id = ?)
       ON CONFLICT (id) DO UPDATE SET ticket = shares.ticket + 1, ${changes}
-      WHERE shares.version = 0 AND shares.sent = '[]'
-        AND shares.queued IS NULL AND shares.stop_state IS NULL`,
+      WHERE (shares.version = 0 AND shares.sent = '[]'
+          AND shares.queued IS NULL AND shares.stop_state IS NULL)
+        OR (shares.stop_state = 'done' AND excluded.stop_state IS NOT 'done'
+          AND shares.link_secret <> excluded.link_secret)`,
     params: [...toValues(share), share.stop, share.tripId],
   }
 }

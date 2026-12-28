@@ -3,6 +3,7 @@ import { storageAdvice } from '@/shared/db/storage-full'
 import type { FullTrip } from '@/domains/trip/models/persisted'
 import {
   isFromOther,
+  isUnchecked,
   isMaybeOpen,
   isWaiting,
   lastPublished,
@@ -135,7 +136,10 @@ export function useShareScreen(
     )
   })
   const link = computed(() =>
-    share.value && share.value.version > 0 && !share.value.stop
+    share.value &&
+    share.value.version > 0 &&
+    !share.value.stop &&
+    !isUnchecked(share.value)
       ? linkFor(share.value.linkSecret)
       : null,
   )

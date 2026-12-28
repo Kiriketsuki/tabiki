@@ -12,7 +12,11 @@ import { inject, ref, shallowRef, onBeforeUnmount } from 'vue'
 import RestoreDialog from '@/domains/trip-data/components/RestoreDialog.vue'
 import type { RestoreQuestion } from '@/domains/trip-data/services/backup-comparison'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
-import { BackupService } from '@/domains/trip-data/services/backup-service'
+import {
+  BackupService,
+  type OtherLink,
+} from '@/domains/trip-data/services/backup-service'
+import OtherLinks from '@/domains/sharing/components/OtherLinks.vue'
 import { BackupError } from '@/domains/trip-data/adapters/backup-archive'
 import {
   backupDue,
@@ -39,7 +43,7 @@ const prefs = usePreferencesStore()
 const wiping = ref(false)
 const wipeError = ref('')
 const db = inject(DB_KEY, null)
-const givenSharing = inject(SHARING_KEY, null)
+const sharing = inject(SHARING_KEY, null) ?? (db ? sharingFor(db) : null)
 const picker = ref<HTMLInputElement>()
 const busy = ref<'save' | 'restore' | null>(null)
 const last = ref(lastBackup())
@@ -61,7 +65,7 @@ async function keepTrips() {
 const message = ref('')
 const error = ref('')
 const skipped = ref<string[]>([])
-const otherLinks = ref<string[]>([])
+const otherLinks = shallowRef<readonly OtherLink[]>([])
 const testDay = useTestDayStore()
 /** The last backup or restore stopped because of a test day. */
 const isTestDayOpen = ref(false)
@@ -146,7 +150,7 @@ async function restore() {
       new Uint8Array(await file.arrayBuffer()),
       ask,
       (name) => skipped.value.push(name),
-      (name) => otherLinks.value.push(name),
+      (other) => (otherLinks.value = [...otherLinks.value, other]),
     )
     if (count === 'identical') {
       message.value = 'Your trips already match this backup.'
@@ -201,7 +205,6 @@ async function wipeDatabase(): Promise<void> {
     return
   wiping.value = true
   wipeError.value = ''
-  const sharing = givenSharing ?? (db ? sharingFor(db) : null)
   try {
     if (!sharing) return await eraseAll()
     const isDeleted = await sharing.publisher.deleteAll(
@@ -307,13 +310,12 @@ const guidedPlanningOptions = [
           <li v-for="(name, index) in skipped" :key="index">{{ name }}</li>
         </ul>
       </div>
-      <div v-if="otherLinks.length" role="alert" class="settings__skipped">
-        These trips already have a link on this device. Tabiki kept it, and the
-        link in the backup did not come back.
-        <ul>
-          <li v-for="(name, index) in otherLinks" :key="index">{{ name }}</li>
-        </ul>
-      </div>
+      <OtherLinks
+        v-if="otherLinks.length"
+        class="settings__skipped"
+        :others="otherLinks"
+        :sharing="sharing"
+      />
       <p aria-live="polite" :role="message ? 'status' : undefined">
         {{ message }}
       </p>

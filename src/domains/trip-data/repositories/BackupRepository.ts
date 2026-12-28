@@ -1,6 +1,7 @@
 import { isFollowedTripId } from '@/domains/sharing/models/followed-trip'
 import { restoreLink } from '@/domains/sharing/repositories/ShareRepository'
 import type { BackupLink } from '../adapters/backup-links'
+import { afterRestore } from '@/domains/sharing/models/planned-share'
 import type { ISqliteAdapter, SqliteReader } from '@/shared/db/SqliteAdapter'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { RouteRepository } from '@/domains/route/repositories/RouteRepository'
@@ -96,11 +97,13 @@ export class BackupRepository {
     }
   }
 
+  /** @param kept The trips that stay as they are on the device. */
   async restore(
     trips: TripBackup[],
     replacements: Set<string>,
     rates: PersistedExchangeRateCache[],
     links: readonly BackupLink[] = [],
+    kept: ReadonlySet<string> = new Set(),
     check?: (reader: SqliteReader) => Promise<void>,
   ) {
     const changes: SqlStatement[] = []
@@ -153,7 +156,11 @@ export class BackupRepository {
       })
     }
     // A link needs its trip, so the links come last.
-    changes.push(...links.map(restoreLink))
+    changes.push(
+      ...links.map((link) =>
+        restoreLink(afterRestore(link, kept.has(link.tripId))),
+      ),
+    )
     await this.db.executeBatch(changes, check)
   }
 }

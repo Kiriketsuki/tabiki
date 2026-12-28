@@ -21,7 +21,11 @@ import {
   keepContents,
   type SavedTrip,
 } from '../adapters/backup-file'
-import { linksForBackup, linkStateOf } from '../adapters/backup-links'
+import {
+  linksForBackup,
+  linkStateOf,
+  type BackupLink,
+} from '../adapters/backup-links'
 import { BackupFiles } from './backup-files'
 import { readRealTrips } from './test-day-check'
 import { replacementQuestion, type RestoreQuestion } from './backup-comparison'
@@ -44,6 +48,11 @@ type AttachmentFiles = Pick<
 
 interface OpenBackup extends Awaited<ReturnType<typeof unpackBackup>> {
   readonly files: BackupFiles
+}
+/** A link of the backup that did not come back, because the trip has another one. */
+export interface OtherLink {
+  readonly tripName: string
+  readonly link: BackupLink
 }
 type Confirm = (question: RestoreQuestion) => boolean | Promise<boolean>
 
@@ -114,7 +123,7 @@ export class BackupService {
     archive: Uint8Array,
     confirm: Confirm,
     skipped?: (name: string) => void,
-    otherLink?: (tripName: string) => void,
+    otherLink?: (other: OtherLink) => void,
   ): Promise<number | 'identical'> {
     try {
       return await withAttachmentAccess(async () => {
@@ -133,7 +142,7 @@ export class BackupService {
   /** Two links of one trip cannot share a row, so the link of the backup stays out. */
   private async findOtherLinks(
     { trips, links }: OpenBackup,
-    otherLink?: (tripName: string) => void,
+    otherLink?: (other: OtherLink) => void,
   ): Promise<void> {
     const table = new ShareRepository(this.db)
     for (const link of links) {
@@ -141,7 +150,7 @@ export class BackupService {
       const isOther = onDevice && onDevice.linkSecret !== link.linkSecret
       if (!isOther || !isMaybeOpen(link)) continue
       const saved = trips.find(({ trip }) => trip.id === link.tripId)
-      otherLink?.(saved?.trip.name ?? 'A deleted trip')
+      otherLink?.({ tripName: saved?.trip.name ?? 'A deleted trip', link })
     }
   }
 
@@ -236,7 +245,7 @@ export class BackupService {
     if (!selected.length) {
       // Rates belong to the device. The database keeps the newer rate per pair.
       if (rates.length || links.length)
-        await this.repository.restore([], new Set(), rates, links)
+        await this.repository.restore([], new Set(), rates, links, keep)
       return trips.length > 0 && keep.size === 0 ? 'identical' : 0
     }
 
@@ -269,6 +278,7 @@ export class BackupService {
       new Set(replace.keys()),
       rates,
       links,
+      keep,
       requireSameTrips(replace, added),
     )
     for (const name of names) skipped?.(name)

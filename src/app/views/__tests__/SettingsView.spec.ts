@@ -149,7 +149,7 @@ describe('SettingsView', () => {
     const restore = vi
       .spyOn(BackupService.prototype, 'restore')
       .mockImplementation((_archive, _confirm, _skipped, otherLink) => {
-        otherLink?.('Portugal Sample')
+        otherLink?.({ tripName: 'Portugal Sample', link: {} as never })
         return Promise.resolve('identical')
       })
     try {
