@@ -66,6 +66,43 @@ test('open the first ticket offline, zoom, turn the page and return to the booki
   await expect(page).toHaveURL(new RegExp(booking + '$'))
 })
 
+/** Takes away what Chrome 111 lacks, in the page and in the worker of the viewer. */
+function forgetYoungFunctions(): void {
+  const forget =
+    'delete Promise.withResolvers; delete ArrayBuffer.prototype.transferToFixedLength;'
+  Reflect.deleteProperty(Promise, 'withResolvers')
+  Reflect.deleteProperty(ArrayBuffer.prototype, 'transferToFixedLength')
+  const NewWorker = window.Worker
+  window.Worker = class extends NewWorker {
+    constructor(address: string | URL, options?: WorkerOptions) {
+      const { href, pathname } = new URL(address, location.href)
+      const code = `${forget} await import(${JSON.stringify(href)})`
+      const blob = new Blob([code], { type: 'text/javascript' })
+      super(
+        /pdf\.worker/.test(pathname) ? URL.createObjectURL(blob) : address,
+        options,
+      )
+    }
+  }
+}
+
+test('a ticket opens in the oldest browser that can start Tabiki', async ({
+  page,
+}) => {
+  const messages: string[] = []
+  page.on('console', (message) => messages.push(message.text()))
+  await page.addInitScript(forgetYoungFunctions)
+  await restoreTicket(page, 'helvetica.pdf')
+  await page.goto(booking)
+  await page.getByRole('button', { name: 'Open ticket.pdf' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText('1 of 1')).toBeVisible()
+  await expect(dialog.getByRole('status')).toHaveCount(0)
+  await expect(dialog.getByRole('alert')).toHaveCount(0)
+  // Without its worker, the viewer works in the page. The test then proves only half.
+  expect(messages.filter((text) => text.includes('fake worker'))).toEqual([])
+})
+
 test('a locked ticket explains the problem and keeps the original download', async ({
   page,
 }) => {
