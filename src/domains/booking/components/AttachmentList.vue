@@ -144,10 +144,11 @@ async function open(attachment: PersistedBookingAttachment) {
         v-if="fileToDelete === attachment.id"
         class="file-row__question"
         :question="`Delete ${attachment.filename}?`"
-        stay-label="Keep file"
-        go-label="Delete file"
-        @stay="keepFile"
-        @go="deleteFile(attachment.id)"
+        is-final
+        keep-label="Keep file"
+        lose-label="Delete file"
+        @keep="keepFile"
+        @lose="deleteFile(attachment.id)"
         @keydown.esc="keepFile"
       />
       <div v-else class="file-row__actions">

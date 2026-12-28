@@ -27,6 +27,7 @@ test('"Delete booking" asks first and names the files', async ({ page }) => {
   const keep = question.getByRole('button', { name: 'Keep booking' })
   await start.tap()
   await expect(question).toContainText('This also deletes ticket.pdf.')
+  await expect(question).toContainText('You cannot undo this.')
   await expect(question).toBeInViewport({ ratio: 1 })
   await expect(keep).toBeFocused()
 

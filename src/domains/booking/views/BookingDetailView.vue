@@ -395,13 +395,13 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
 
               <SafeQuestion
                 v-if="bookingToDelete && !readOnly"
-                class="booking-page__delete"
                 question="Delete this booking?"
                 :note="filesToDelete"
-                stay-label="Keep booking"
-                go-label="Delete booking"
-                @stay="keepBooking"
-                @go="write(deleteCurrentBooking())"
+                is-final
+                keep-label="Keep booking"
+                lose-label="Delete booking"
+                @keep="keepBooking"
+                @lose="write(deleteCurrentBooking())"
                 @keydown.esc="keepBooking"
               />
               <PaperButton
@@ -454,11 +454,6 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
   background: var(--paper-bg);
   padding-block: var(--paper-gap);
   border-block-end: var(--paper-line);
-}
-
-/* The words have their own line, so no answer lies where "Delete booking" was. */
-.booking-page__delete :deep(.safe-question__words) {
-  flex-basis: 100%;
 }
 
 .booking-page > fieldset {

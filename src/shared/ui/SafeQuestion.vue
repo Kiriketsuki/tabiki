@@ -1,19 +1,20 @@
 <script setup lang="ts">
 import { onMounted, useTemplateRef } from 'vue'
 import { PaperButton } from './paper'
-import FieldIcon from './FieldIcon.vue'
 
-/** Asks before something goes away for good. */
+/** The one form of a question before something goes away. */
 defineProps<{
   question: string
   /** What else goes away. */
   note?: string
+  /** True shows that there is no way back. */
+  isFinal?: boolean
   /** The answer that keeps everything. */
-  stayLabel: string
+  keepLabel: string
   /** The answer that lets it go. */
-  goLabel: string
+  loseLabel: string
 }>()
-const emit = defineEmits<{ stay: []; go: [] }>()
+const emit = defineEmits<{ keep: []; lose: [] }>()
 
 // The safe answer gets the focus, so Enter never loses anything.
 const safe = useTemplateRef<InstanceType<typeof PaperButton>>('safe')
@@ -22,37 +23,36 @@ onMounted(() => (safe.value?.$el as HTMLElement | undefined)?.focus())
 
 <template>
   <div class="safe-question" role="group" :aria-label="question">
-    <span class="safe-question__words">
-      {{ question }}
-      <small v-if="note">{{ note }}</small>
-    </span>
-    <PaperButton ref="safe" @click="emit('stay')">
-      <FieldIcon name="close" /> {{ stayLabel }}
-    </PaperButton>
-    <PaperButton class="safe-question__go" @click="emit('go')">
-      {{ goLabel }}
-    </PaperButton>
+    <strong>{{ question }}</strong>
+    <p v-if="note">{{ note }}</p>
+    <p v-if="isFinal">You cannot undo this.</p>
+    <div class="safe-question__answers">
+      <PaperButton ref="safe" kind="primary" @click="emit('keep')">
+        {{ keepLabel }}
+      </PaperButton>
+      <PaperButton class="safe-question__lose" @click="emit('lose')">
+        {{ loseLabel }}
+      </PaperButton>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .safe-question {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--paper-gap);
-}
-
-.safe-question__words {
-  flex: 1;
-}
-
-.safe-question__words small {
-  display: block;
+  display: grid;
+  gap: var(--paper-unit);
   overflow-wrap: anywhere;
 }
 
-.safe-question__go {
+.safe-question__answers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--paper-gap);
+  margin-block-start: var(--paper-gap);
+}
+
+.safe-question__lose:enabled {
+  border-color: var(--paper-pen);
   color: var(--paper-pen);
 }
 </style>
