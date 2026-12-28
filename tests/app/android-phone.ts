@@ -13,7 +13,7 @@ export const APP = config.appId ?? ''
 export const START_LIMIT = 150_000
 /** Each look at a page gets this time too, because the phone draws slowly. */
 export const expect = baseExpect.configure({ timeout: START_LIMIT })
-const ACTIVITY = `${APP}/app.tabiki.shell.MainActivity`
+export const ACTIVITY = `${APP}/app.tabiki.shell.MainActivity`
 
 /** Runs one command on the phone and gives its answer. */
 export const adb = (...args: readonly string[]): string =>

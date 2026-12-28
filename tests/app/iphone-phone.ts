@@ -18,6 +18,7 @@ const COMMAND_LIMIT = 240_000
 const BOOT_LIMIT = 900_000
 const LIST_LIMIT = 120_000
 const LOG_LIMIT = 120_000
+const PAGE_LIMIT = 120_000
 const MAX_OUTPUT = 200_000_000
 const OPEN_LIMIT = 360_000
 
@@ -137,19 +138,25 @@ export async function startPhone(): Promise<void> {
 }
 
 /**
- * A slow phone can end its browser before the first page is there. Capacitor then loads
- * nothing, and the page stays white.
+ * A slow phone can end its browser before the first page is there. The app then loads the
+ * page again. If no page comes after that, the phone itself has a fault.
  */
 function watchBrowser({ stdout, stderr }: ChildProcessWithoutNullStreams) {
   let isLoaded = false
+  let hasEnded = false
   for (const input of [stdout, stderr]) {
     createInterface({ input }).on('line', (line) => {
       lastLines = [...lastLines, line.slice(0, 500)].slice(-LAST_LINES)
       isLoaded ||= line.includes('WebView loaded')
-      if (!isLoaded && line.includes('WebView process terminated'))
-        endWithPhoneFault(
-          'The virtual iPhone ended its browser before the first page.',
-        )
+      if (isLoaded || hasEnded || !line.includes('The iPhone ended the page'))
+        return
+      hasEnded = true
+      setTimeout(() => {
+        if (!isLoaded)
+          endWithPhoneFault(
+            'The virtual iPhone ended its browser before the first page.',
+          )
+      }, PAGE_LIMIT).unref()
     })
   }
 }

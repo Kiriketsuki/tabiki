@@ -27,6 +27,14 @@ The app keeps the trips in an SQLite file of the phone, as the [Android app](and
 
 The check cannot cut the power, because a virtual iPhone writes into the files of the Mac.
 
+## Without a signal
+
+The test `tests/app/iphone-walk.ts` saves the map of a trip. Then it opens the trip, the map and a Japanese ticket without the web, also after a restart of the phone. No tool can tap inside the app, so a script in a copy of the app does it. A virtual iPhone has no flight mode. So the page loses the right to use any web address, and it hears that there is no signal.
+
+## When the phone ends the page
+
+An iPhone can end the page too, and `PageKeeper.swift` follows the same rule as on [Android](android-app.md#when-the-phone-ends-the-page). It also helps when no page was open yet. Capacitor alone then leaves the app white. After the third time within a minute, one sentence asks the person to open the app again.
+
 ## Which Mac
 
 The check runs on `macos-26-intel` with Xcode 26.6 and a virtual iPhone with iOS 26. On 28 December 2026, GitHub had too few Macs with an Apple processor, and several jobs ended without one. [Capacitor 9 names Xcode 27](https://capacitorjs.com/docs/main/reference/support-policy), so a build for the store must use the machine `xcode-27`.

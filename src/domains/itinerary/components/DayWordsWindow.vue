@@ -3,6 +3,7 @@ import { computed, nextTick, ref, shallowRef, useId, watch } from 'vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { dayWords } from '@/shared/date-words'
+import { markUnsavedWords } from '@/shared/unsaved-words'
 import {
   PaperButton,
   PaperField,
@@ -60,6 +61,7 @@ watch(
 const isNameChanged = computed(() => name.value !== dayName(opened.value))
 const isNoteChanged = computed(() => note.value !== opened.value.body)
 const isChanged = computed(() => isNameChanged.value || isNoteChanged.value)
+markUnsavedWords(() => props.open && !readOnly.value && isChanged.value)
 
 function tryClose(): void {
   if (saving.value) return

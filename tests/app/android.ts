@@ -2,10 +2,12 @@
  * Walks through the test app on a virtual Android phone.
  * Install the app first, then run: npx tsx tests/app/android.ts
  */
+import { execFileSync } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { expect, type Page } from '@playwright/test'
 import { zipSample } from '../helpers/real-database'
 import {
+  ACTIVITY,
   adb,
   APP,
   connect,
@@ -22,6 +24,8 @@ const BOOKING = '/trips/portugal-sample/bookings/sample-flight-out'
 const TICKET = 'UniJIS-UTF16-H.pdf'
 /** An empty page has no dark point, and the letters have some thousand. */
 const DARK_POINTS = 1000
+const SCREEN_MS = 5000
+const MAP_MS = 15_000
 /** A slow virtual phone needed two seconds until its keyboard was gone. */
 const KEYBOARD_MS = 4000
 
@@ -139,6 +143,8 @@ try {
     await page.getByRole('button', { name: 'Import', exact: true }).click()
     await page.waitForURL(/\/trips\/portugal-sample/)
     await countStops(page)
+    // The map loads its pieces first, and the numbers of the day come last.
+    await page.waitForTimeout(MAP_MS)
     await picture('2-trip')
   })
 
@@ -273,6 +279,59 @@ try {
     // The page sleeps after this press, so it cannot count any more.
     adb('input', 'keyevent', 'KEYCODE_BACK')
     await expect.poll(isInFront).toBe(false)
+  })
+
+  await step('Take a ticket from another app into a booking', async () => {
+    const name = 'from-an-email.pdf'
+    const files = 'content://media/external/file'
+    execFileSync('adb', [
+      'push',
+      'tests/fixtures/ticket.pdf',
+      `/sdcard/Download/${name}`,
+    ])
+    adb(
+      'content call --method scan_volume --uri content://media --arg external_primary',
+    )
+    const found = adb(
+      `content query --uri ${files} --projection _id --where "_display_name='${name}'"`,
+    )
+    const id = /_id=(\d+)/.exec(found)?.[1]
+    expect(id, found).toBeDefined()
+    // The app went away in the step before.
+    page = await openApp(phone)
+    await openBooking(page)
+    await page.getByRole('button', { name: 'Edit', exact: true }).click()
+    await page.getByLabel('Booking code').fill('HALFACODE')
+    adb(
+      // A real app gives the right to read with the shared file. This command gives it
+      // only for the address after -d.
+      `am start -a android.intent.action.SEND -t application/pdf ` +
+        `-d ${files}/${id} --eu android.intent.extra.STREAM ${files}/${id} ` +
+        `--grant-read-uri-permission -n ${ACTIVITY}`,
+    )
+    page = await openApp(phone)
+    // The changed form asks first, and the file waits as long as the person writes.
+    await page.getByRole('button', { name: 'Keep writing' }).click()
+    await expect(page.getByLabel('Booking code')).toHaveValue('HALFACODE')
+    await expect(page.getByText('Tabiki did not save it yet.')).toBeVisible()
+    await page.waitForTimeout(SCREEN_MS)
+    await picture('6-a-file-waits')
+    await page.getByRole('button', { name: 'Choose the booking' }).click()
+    await page.getByRole('button', { name: 'Leave', exact: true }).click()
+    await expect(
+      page.getByRole('heading', { name: 'Which booking gets this file?' }),
+    ).toBeVisible({ timeout: START_LIMIT })
+    // The virtual phone shows the page some seconds after the page itself is ready.
+    await page.waitForTimeout(SCREEN_MS)
+    await picture('6-which-booking')
+    // The flight leaves on the evening before the first day of the trip.
+    await page
+      .getByRole('button', { name: /Flight to Lisbon.*Sun 9 May, 23:50/ })
+      .click()
+    await expect(
+      page.getByRole('button', { name: `Open ${name}` }),
+    ).toBeVisible({ timeout: START_LIMIT })
+    await expect(page.getByText('Tabiki did not save it yet.')).toHaveCount(0)
   })
 
   await step('Keep the clock readable on both papers', async () => {

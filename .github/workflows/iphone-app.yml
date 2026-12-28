@@ -103,6 +103,9 @@ jobs:
       - name: Open the trip without a signal
         run: bash tests/app/on-iphone.sh tests/app/iphone-walk.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 
+      - name: End the page as the phone does
+        run: bash tests/app/on-iphone.sh tests/app/iphone-lost-page.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
+
       - name: Keep the pictures and the results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

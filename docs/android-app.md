@@ -42,6 +42,10 @@ The run prints how many kills came inside a save. It fails when there were none,
 
 Each attached file is a normal file in the folder of the app. The part `TripFilesPlugin.java` gives a file its name only when all of it is on the disk. The kill test saves a ticket with each trip, and it looks for the whole file after each start.
 
+## A file from another app
+
+A person can open or share a ticket in another app and choose Tabiki. PDF files, pictures and emails work. `IncomingFilesPlugin.java` copies the file at once, and Tabiki asks which booking gets it. Another app chooses the address of the file. So the part takes only the safe way between two apps, and it never opens a file of Tabiki itself.
+
 ## The copy of the phone
 
 Android can copy the trips to the Google account of the person, about once in a night. `backup_rules.xml` says what goes where.
@@ -60,6 +64,12 @@ After a restore, the list of trips says that the trips are back. It also names e
 ## The back button
 
 The back button closes the top window in the same way as its own button, so a form asks before it drops words. With no window open, it goes one page back. From the list of trips, it leaves the app. `src/shared/top-part.ts` finds the top part, and `src/app/step-back.ts` uses the same rule in the browser.
+
+## When the phone ends the page
+
+Android can end the part of the app that draws the page. This happens when another app needs the memory. `PageKeeper.java` then opens the same page again. If the page goes two times within a minute, the first page of the app comes. After the third time, Android ends the app.
+
+A form leaves a note while it holds words that nobody saved. After a lost page, the app finds the note and says that these words are gone. `src/shared/unsaved-words.ts` holds this rule, and it works on both phones.
 
 ## The bars of the phone
 
@@ -82,7 +92,7 @@ The clock and the signs follow the colours of the page, also when Settings has a
 
 ## The virtual phones
 
-GitHub runs the walk, the test of the database and the test of the copy at the same time. Each part has its own new phone.
+GitHub runs four parts at the same time: the walk, the database, the copy of the phone and the trip in flight mode. Each part has its own new phone.
 
 The virtual phone itself can end. The run then says "The virtual phone ended", and that part starts one time again on a new phone. A test that fails while the phone still runs never starts again. `tests/app/phone-result.sh` decides this.
 

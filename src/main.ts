@@ -22,6 +22,7 @@ import { SqliteAdapter, type ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { keepTripsAtStart } from '@/shared/db/persistent-storage'
 import { logger } from '@/shared/logger'
 import { isPhoneApp } from '@/shared/phone-app'
+import { lookForLostWords } from '@/shared/unsaved-words'
 import { DATABASE_FAILED_KEY } from '@/shared/db/database-status'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { cleanAttachments } from '@/domains/booking/services/attachment-cleanup'
@@ -66,12 +67,16 @@ function prepareTicketsBeforeTrips(db: ISqliteAdapter): void {
     })
 }
 
-/** The bars and the back button of the phone. The web app never loads this. */
+/** The bars, the back button and the files of other apps. The web app never loads this. */
 function startPhoneParts(): void {
-  Promise.all([import('./app/phone-back'), import('./app/phone-bars')])
-    .then(([{ watchBackButton }, { keepBarsReadable }]) => {
+  Promise.all([
+    import('./app/phone-back'),
+    import('./app/phone-bars'),
+    import('./app/phone-incoming'),
+  ])
+    .then(([{ watchBackButton }, { keepBarsReadable }, { receiveFiles }]) => {
       keepBarsReadable()
-      return watchBackButton(router)
+      return Promise.all([watchBackButton(router), receiveFiles(router)])
     })
     .catch((error: unknown) => {
       logger.error('[phone] a part of the phone app did not start', error)
@@ -136,6 +141,7 @@ async function provideDatabase(
 async function bootstrap(): Promise<void> {
   if (await updateBeforeStartup()) return
   await deleteLateTraces()
+  lookForLostWords()
   const app = createApp(App)
 
   const pinia = createPinia()
