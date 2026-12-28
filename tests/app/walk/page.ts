@@ -1,13 +1,13 @@
 /**
  * Walks through Tabiki on a virtual iPhone, where no tool can tap for us. The iPhone
  * check puts this script into a copy of the app. The first start brings a trip with a
- * ticket and saves its map. Each later start opens them again. Each line in the log
- * starts with WALK.
+ * ticket and saves its map. Each later start opens them again. The Mac names the kind of
+ * the start in a file. Each line in the log starts with WALK.
  */
+import { DAY, type Phase, PHASES, SAID, STOPS } from './lines'
+
 const STAGE = 'walk:stage'
 const TRIP = 'Portugal Sample'
-const STOPS = 40
-const DAY = 'Day 4'
 const BOOKING = '/trips/portugal-sample/bookings/sample-flight-out'
 const STEP_LIMIT = 120_000
 const PICTURE_LIMIT = 240_000
@@ -16,7 +16,7 @@ const MAP_LIMIT = 300_000
 /** An empty page has no dark point, and the letters have some thousand. */
 const DARK_POINTS = 1000
 
-const say = (kind: string, text: string) => console.log(`WALK ${kind} ${text}`)
+const say = (words: string) => console.log(`WALK ${words}`)
 const seconds = () => `${(performance.now() / 1000).toFixed(1)} s`
 
 async function until<T>(
@@ -44,6 +44,15 @@ async function untilSeen(part: string): Promise<void> {
     if (performance.now() > end) throw new Error(`No picture of: ${part}`)
     await new Promise((resolve) => setTimeout(resolve, 500))
   }
+}
+
+/** Without this file, a start could not know that it lost its trip. */
+async function phaseOfTheStart(): Promise<Phase> {
+  const answer = await fetch(`/walk-phase.txt?${performance.now()}`)
+  const words = await answer.text()
+  const phase = PHASES.find((name) => name === words)
+  if (!phase) throw new Error('The Mac did not name the kind of this start.')
+  return phase
 }
 
 const nameOf = (element: Element) =>
@@ -94,11 +103,11 @@ async function openTrip(): Promise<void> {
   row.click()
 }
 
-async function countStops(): Promise<number> {
+async function countStops(): Promise<void> {
   await tap('Open all days')
-  return until(
-    'the stops of the trip',
-    () => document.querySelectorAll('[data-item-id]').length === STOPS && STOPS,
+  await until(
+    `${STOPS} stops`,
+    () => document.querySelectorAll('[data-item-id]').length === STOPS,
   )
 }
 
@@ -132,25 +141,33 @@ async function openTicket(): Promise<void> {
 }
 
 async function walk(): Promise<void> {
+  const phase = await phaseOfTheStart()
   const stage = localStorage.getItem(STAGE)
+  if (stage !== (phase === 'setup' ? null : 'ready'))
+    throw new Error(`The start "${phase}" found the stage "${stage}".`)
   await until('the list of trips', () =>
     document.querySelector('.field-journal'),
   )
-  say('OPEN', `after ${seconds()}`)
-  if (stage === null) {
+  say(`OPEN after ${seconds()}`)
+  if (phase === 'setup') {
     await restoreBackup()
-    say('STEP', 'The trip and its ticket are in the app')
+    say('STEP The trip and its ticket are in the app')
     await openTrip()
     await saveMap()
     await tap('Close', WINDOW)
-    say('STEP', `The trip opens with ${await countStops()} stops`)
+    await countStops()
+    say(SAID.stops)
     localStorage.setItem(STAGE, 'ready')
-    return say('END', 'The map is saved')
+    return say(SAID.saved)
   }
   await openTrip()
   await until('the map', () => document.querySelector('.maplibregl-canvas'))
-  if (!navigator.onLine) await text('No signal. You see your saved map.')
-  say('MAP', `The map is open after ${seconds()}`)
+  if (phase === 'offline') {
+    if (navigator.onLine) throw new Error('The page has a signal.')
+    await text('No signal. You see your saved map.')
+    say(SAID.offline)
+  }
+  say(`${SAID.map} after ${seconds()}`)
   await untilSeen('map')
   const day = await until(DAY, () =>
     [...document.querySelectorAll<HTMLElement>('button')].find((button) =>
@@ -158,7 +175,7 @@ async function walk(): Promise<void> {
     ),
   )
   day.click()
-  say('DAY', `${DAY} is open`)
+  say(SAID.day)
   await untilSeen('day')
   localStorage.setItem(STAGE, 'stops')
   location.reload()
@@ -166,7 +183,8 @@ async function walk(): Promise<void> {
 
 async function walkOnTrip(): Promise<void> {
   // The page starts again here, so that all days are closed.
-  say('STEP', `The trip opens with ${await countStops()} stops`)
+  await countStops()
+  say(SAID.stops)
   localStorage.setItem(STAGE, 'ticket')
   location.assign(BOOKING)
 }
@@ -174,7 +192,7 @@ async function walkOnTrip(): Promise<void> {
 async function walkOnBooking(): Promise<void> {
   await openTicket()
   localStorage.setItem(STAGE, 'ready')
-  say('END', 'The ticket shows its letters')
+  say(SAID.ticket)
 }
 
 const PARTS: Readonly<Record<string, () => Promise<void>>> = {
@@ -184,5 +202,5 @@ const PARTS: Readonly<Record<string, () => Promise<void>>> = {
 const part = PARTS[localStorage.getItem(STAGE) ?? ''] ?? walk
 part().catch((error: unknown) => {
   const alerts = [...document.querySelectorAll('[role="alert"]')]
-  say('FAULT', [String(error), ...alerts.map(nameOf)].join(' | '))
+  say(`FAULT ${[String(error), ...alerts.map(nameOf)].join(' | ')}`)
 })

@@ -14,9 +14,17 @@ import {
   expect,
   ignoreClosedConnections,
   openApp,
+  START_LIMIT,
   stopApp,
 } from './android-phone'
+import {
+  coloursOfTheMap,
+  DARK_POINTS,
+  darkPoints,
+  type MapColours,
+} from './android-picture'
 import { answerOf, becomeRoot } from './android-root'
+import { LARGEST } from './map-streets'
 
 const OUT = 'app-check'
 const STOPS = 40
@@ -27,8 +35,8 @@ const SAVE_LIMIT = 300_000
 const RESTART_LIMIT = 420_000
 /** The map loads its pieces first, and the numbers of the day come last. */
 const MAP_MS = 20_000
-/** An empty map has its paper and no road. A map of Lisbon has some hundred colours. */
-const COLOURS = 60
+/** A saved map had more than 500 colours, and pins on an empty paper had 189. */
+const COLOURS = 250
 
 const flightMode = (state: 'enable' | 'disable') =>
   adb('cmd', 'connectivity', 'airplane-mode', state)
@@ -37,27 +45,19 @@ mkdirSync(OUT, { recursive: true })
 ignoreClosedConnections()
 let phone = await connect()
 
-/** Counts the colours of the map in the picture of the phone. */
-async function coloursOfTheMap(page: Page, name: string): Promise<number> {
+async function lookAtTheMap(page: Page, name: string): Promise<MapColours> {
   await page.waitForTimeout(MAP_MS)
-  const path = `${OUT}/${name}.png`
-  const png = (await phone.screenshot({ path })).toString('base64')
-  return page.evaluate(`(async () => {
-    const box = document.querySelector('[data-map-canvas] canvas').getBoundingClientRect()
-    const bytes = Uint8Array.from(atob('${png}'), (sign) => sign.charCodeAt(0))
-    const image = await createImageBitmap(new Blob([bytes]))
-    const scale = image.width / innerWidth
-    const top = image.height - innerHeight * scale
-    const pen = new OffscreenCanvas(image.width, image.height).getContext('2d')
-    pen.drawImage(image, 0, 0)
-    const { data } = pen.getImageData(
-      box.x * scale, box.y * scale, box.width * scale, box.height * scale)
-    const colours = new Set()
-    for (let at = 0; at < data.length; at += 4)
-      colours.add((data[at] >> 3) << 10 | (data[at + 1] >> 3) << 5 | data[at + 2] >> 3)
-    console.log('MAP', JSON.stringify(box), scale, top, colours.size)
-    return colours.size
-  })()`)
+  const picture = await phone.screenshot({ path: `${OUT}/${name}.png` })
+  const map = await coloursOfTheMap(page, picture)
+  console.log(
+    `${name}: ${map.colours} colours, the largest has ${(map.largest * 100).toFixed(1)} %`,
+  )
+  return map
+}
+
+function expectStreets(map: MapColours): void {
+  expect(map.colours).toBeGreaterThan(COLOURS)
+  expect(map.largest).toBeLessThan(LARGEST)
 }
 
 const openTrip = async (page: Page) => {
@@ -70,10 +70,9 @@ const openTrip = async (page: Page) => {
 
 async function lookAtTheTrip(page: Page, when: string): Promise<void> {
   await openTrip(page)
-  const whole = await coloursOfTheMap(page, `${when}-whole-trip`)
+  const whole = await lookAtTheMap(page, `${when}-whole-trip`)
   await page.getByRole('button', { name: /Day 4/ }).first().click()
-  const day = await coloursOfTheMap(page, `${when}-day-4`)
-  console.log(`Colours of the map ${when}: ${whole} and ${day}`)
+  const day = await lookAtTheMap(page, `${when}-day-4`)
   console.log(
     `The page believes that it has a signal ${when}: ${String(await page.evaluate('navigator.onLine'))}`,
   )
@@ -84,18 +83,20 @@ async function lookAtTheTrip(page: Page, when: string): Promise<void> {
   await expect(
     page.getByText('No signal. You see your saved map.'),
   ).toBeVisible()
-  expect(whole).toBeGreaterThan(COLOURS)
-  expect(day).toBeGreaterThan(COLOURS)
+  expectStreets(whole)
+  expectStreets(day)
   await page.goto(new URL(BOOKING, page.url()).href)
   await page.getByRole('button', { name: `Open ${TICKET}` }).click()
-  await expect(page.getByRole('dialog').locator('canvas')).toBeVisible()
-  await page.waitForTimeout(5000)
+  await expect
+    .poll(() => darkPoints(page), { timeout: START_LIMIT })
+    .toBeGreaterThan(DARK_POINTS)
   await phone.screenshot({ path: `${OUT}/${when}-ticket.png` })
   console.log(`OK  The trip, its saved map and its ticket open ${when}`)
 }
 
 try {
-  flightMode('disable')
+  // Without a signal, the new app has no piece of a map.
+  flightMode('enable')
   adb('pm', 'clear', APP)
   let page = await openApp(phone)
   await page.getByRole('button', { name: 'New trip or import' }).click()
@@ -108,6 +109,14 @@ try {
   })
   await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.waitForURL(/\/trips\/portugal-sample/)
+  await expect(
+    page.getByText('Your stops stay on the map without a signal.'),
+  ).toBeVisible()
+  const empty = await lookAtTheMap(page, 'before-the-map-is-saved')
+  expect(empty.largest).toBeGreaterThan(LARGEST)
+  console.log('OK  The check of the map refuses pins on an empty paper')
+  flightMode('disable')
+  await expect.poll(() => page.evaluate('navigator.onLine')).toBe(true)
   await page.goto(new URL(BOOKING, page.url()).href)
   await page
     .locator('input[accept*=".pdf"]')

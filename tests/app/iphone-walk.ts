@@ -28,7 +28,9 @@ import {
   switchOn,
   untilAppRuns,
 } from './iphone-phone'
+import { LARGEST } from './map-streets'
 import { backupBeforeATrip } from './walk/backup'
+import { missingLine, type Phase } from './walk/lines'
 
 const OUT = 'app-check'
 const LIMIT = 900_000
@@ -46,8 +48,11 @@ const NO_SIGNAL = `Object.defineProperty(Navigator.prototype, 'onLine', { get: (
 const [built] = process.argv.slice(2)
 if (!built) throw new Error('Name the folder of the built App.app.')
 
-/** Counts the colours in the small map of a day. */
-function coloursOfTheDay(picture: string): number {
+/** Counts the colours in the small map of a day, and measures the largest one. */
+function coloursOfTheDay(picture: string): {
+  readonly colours: number
+  readonly largest: number
+} {
   const file = join(mkdtempSync(join(tmpdir(), 'tabiki-')), 'screen.bmp')
   execFileSync('sips', ['-s', 'format', 'bmp', picture, '--out', file], {
     stdio: 'pipe',
@@ -56,7 +61,7 @@ function coloursOfTheDay(picture: string): number {
   const [start, wide, high] = [10, 18, 22].map((at) => bytes.readInt32LE(at))
   const step = bytes.readUInt16LE(28) / 8
   const row = Math.ceil((wide * step) / 4) * 4
-  const colours = new Set<number>()
+  const points = new Map<number, number>()
   const { left, right, top, bottom } = DAY_MAP
   const lines = Math.abs(high)
   for (let y = Math.round(lines * top); y < lines * bottom; y++) {
@@ -64,25 +69,29 @@ function coloursOfTheDay(picture: string): number {
     const line = high > 0 ? high - 1 - y : y
     for (let x = Math.round(wide * left); x < wide * right; x++) {
       const at = start + line * row + x * step
-      colours.add(
+      const colour =
         ((bytes[at] >> 3) << 10) |
-          ((bytes[at + 1] >> 3) << 5) |
-          (bytes[at + 2] >> 3),
-      )
+        ((bytes[at + 1] >> 3) << 5) |
+        (bytes[at + 2] >> 3)
+      points.set(colour, (points.get(colour) ?? 0) + 1)
     }
   }
-  return colours.size
+  const counts = [...points.values()]
+  const all = counts.reduce((sum, count) => sum + count, 0)
+  return { colours: counts.length, largest: Math.max(...counts) / all }
 }
 
-/** The page looks for this file, and it goes on only after the picture. */
-const seenFile = (part: string): string => {
+/** The page reads these files, for example to go on only after a picture. */
+const fileForThePage = (name: string): string => {
   const app = simctl('get_app_container', PHONE, APP, 'app').trim()
-  return join(app, 'public', `seen-${part}.txt`)
+  return join(app, 'public', `${name}.txt`)
 }
 
 /** Starts the app and waits for the end of the walk. */
-async function walk(name: string): Promise<void> {
-  for (const part of ['map', 'day']) rmSync(seenFile(part), { force: true })
+async function walk(name: string, phase: Phase): Promise<void> {
+  for (const part of ['map', 'day'])
+    rmSync(fileForThePage(`seen-${part}`), { force: true })
+  writeFileSync(fileForThePage('walk-phase'), phase)
   const app = launch()
   let log = ''
   app.stdout.on('data', (part: Buffer) => (log += part.toString()))
@@ -100,14 +109,17 @@ async function walk(name: string): Promise<void> {
   if (/WALK MAP/.test(log)) {
     await wait(MAP_MS)
     picture('map')
-    writeFileSync(seenFile('map'), 'map')
+    writeFileSync(fileForThePage('seen-map'), 'map')
     await until(/WALK (DAY|FAULT)/)
     await wait(MAP_MS)
     const day = picture('day')
-    writeFileSync(seenFile('day'), 'day')
-    const colours = coloursOfTheDay(day)
-    console.log(`${name}: the map of the day has ${colours} colours`)
-    if (colours < COLOURS) throw new Error(`The map is empty: ${name}`)
+    writeFileSync(fileForThePage('seen-day'), 'day')
+    const { colours, largest } = coloursOfTheDay(day)
+    console.log(
+      `${name}: the map of the day has ${colours} colours, the largest has ${(largest * 100).toFixed(1)} %`,
+    )
+    if (colours < COLOURS || largest > LARGEST)
+      throw new Error(`The map is empty: ${name}`)
   }
   await until(/WALK (END|FAULT)/)
   picture('end')
@@ -116,7 +128,8 @@ async function walk(name: string): Promise<void> {
   await wait(END_MS)
   const lines = [...log.matchAll(LINE)]
   for (const [, kind, text] of lines) console.log(`${name}: ${kind} ${text}`)
-  if (lines.at(-1)?.[1] !== 'END') throw new Error(`"${name}" did not end.`)
+  const missing = missingLine(phase, log)
+  if (missing) throw new Error(`"${name}" did not say: ${missing}`)
   console.log(`OK  ${name}`)
 }
 
@@ -140,8 +153,8 @@ writeFileSync(
 await startPhone()
 simctl('uninstall', PHONE, APP)
 simctl('install', PHONE, copy)
-await walk('13-trip-ticket-and-map')
-await walk('14-after-a-complete-stop')
+await walk('13-trip-ticket-and-map', 'setup')
+await walk('14-after-a-complete-stop', 'open')
 
 const home = simctl('get_app_container', PHONE, APP, 'app').trim()
 const installed = join(home, 'public', 'index.html')
@@ -152,8 +165,8 @@ const offline = online
 if (online.replace(WEB, '') === online || !offline.includes('no-signal.js'))
   throw new Error('The page has a new content rule.')
 writeFileSync(installed, offline)
-await walk('15-without-the-web')
+await walk('15-without-the-web', 'offline')
 simctl('shutdown', PHONE)
 switchOn()
-await walk('16-without-the-web-after-a-restart')
+await walk('16-without-the-web-after-a-restart', 'offline')
 simctl('uninstall', PHONE, APP)

@@ -34,9 +34,9 @@ The last line gets the pictures and the log of the phone. Look at the pictures a
 
 ## The traps
 
-**The virtual phone itself can fail.** It ends, it freezes, or it never starts. Then the run says "The virtual phone ended", and the part starts one time again on a new phone. A test that fails on a good phone never starts again. `phone-result.sh` and `on-iphone.sh` decide this.
+**The virtual phone itself can fail.** It ends, it freezes, or it never starts. If the scripts recognise such a fault, the part starts one time again on a new phone. A warning in the run names the reason. If the scripts do not recognise the fault, the test counts as failed and does not start again. `phone-result.sh` and `on-iphone.sh` decide this.
 
-**Android has more than one way to draw.** With `swiftshader_indirect`, the phone is fast, but it ended when a form got its keyboard. So all parts use `lavapipe`. It is up to four times slower when an app starts. [Issue 470](https://github.com/Kiriketsuki/tabiki/issues/470) holds the tests.
+**Android has more than one way to draw.** With `swiftshader_indirect`, the phone is fast, but it ended when a form got its keyboard. So all parts use `lavapipe`. [Issue 470](https://github.com/Kiriketsuki/tabiki/issues/470) holds the tests of both ways.
 
 **The keyboard takes the back button.** An open keyboard takes the first press, also while it closes. Use `closeKeyboard` in `android.ts` before a press.
 
@@ -46,7 +46,7 @@ The last line gets the pictures and the log of the phone. Look at the pictures a
 
 **An iPhone can end its browser before the first page.** The app then loads the page again. If no page comes within two minutes, the test takes a new phone.
 
-**WebKit changes the backup after 24 hours.** In the first day, it keeps its own folders out of the copy at Apple. After that, it puts them back. A test on a new phone does not show this. So `iphone-backup.ts` makes the files look two days old.
+**WebKit changes the backup after 24 hours.** In the first day, it keeps its own folders out of the copy at Apple. After that, it puts them back. A test on a new phone does not show this. So `iphone-backup.ts` makes the files look two days old. WebKit does not always react to this during the test. Then the test takes the notes of WebKit away itself, and looks if our own note still holds.
 
 **A web view does not see everything.** Without the right `ACCESS_NETWORK_STATE`, the page on Android always believes that it has a signal. When an app behaves in a strange way, look at the rights in the manifest first.
 
@@ -54,7 +54,7 @@ The last line gets the pictures and the log of the phone. Look at the pictures a
 
 ## Rules
 
-- A test uses only the made-up trip and made-up links. The logs of the phones are public, and they hold each value that the page sends to the shell.
+- A test uses only the made-up trip and made-up links. The logs and the pictures of the phones are public, and they can hold trip data.
 - Give each limit a lot of time. A limit only stops a test that hangs.
 - If a test is green on its first run, break the thing that it tests. The test must then fail.
 - Say in the pull request what no phone showed. A virtual phone makes no real copy at Google or Apple, and a virtual iPhone has no flight mode.
