@@ -131,7 +131,7 @@ async function save({ lat, lng }: Point): Promise<void> {
         <PlaceOnMap
           v-if="placing && context.trip"
           :key="placing.item.id"
-          :name="placing.item.name"
+          :name="placing.item.location?.name || placing.item.name"
           :slug="context.trip.slug"
           :around="around"
           @take="save"
@@ -224,5 +224,10 @@ async function save({ lat, lng }: Point): Promise<void> {
 
 .off-map-window .off-map-window__rows {
   gap: 0;
+}
+
+/* A long name takes two lines, and they need space to the line of the row. */
+.off-map-window__rows > .paper-row {
+  padding-block: var(--paper-gap);
 }
 </style>

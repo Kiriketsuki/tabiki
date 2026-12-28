@@ -64,7 +64,7 @@ import { haversineKm, formatDistanceM } from '@/domains/map/utils/geo'
 import type { HeatmapMode } from '@/domains/map/workers/heatmap.worker'
 import type { OverpassBbox } from '@/domains/map/services/OverpassClient'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
-import { comeCloser, isNear } from '@/domains/map/utils/come-closer'
+import { CITY_ZOOM, comeCloser, isNear } from '@/domains/map/utils/come-closer'
 import { isPersonMove, PERSON_MOVE } from '@/domains/map/utils/person-move'
 import MapCanvas from '@/domains/map/components/MapCanvas.vue'
 import MapLayerControl from '@/domains/map/components/MapLayerControl.vue'
@@ -277,7 +277,8 @@ const dropModeActive = computed(
 /** A tap on half of the world means no place, so the map comes closer first. */
 const isTooFar = computed(() => {
   void mapViewportVersion.value
-  return mapInstance.value !== null && !isNear(mapInstance.value)
+  const map = mapInstance.value
+  return dropModeActive.value && map !== null && !isNear(map, CITY_ZOOM)
 })
 
 const poiStatusCopy = computed(() => {
@@ -500,7 +501,7 @@ watch(
 
 function handlePinDropClick(e: { lngLat: LngLat }) {
   const map = mapInstance.value
-  if (map && !isNear(map)) {
+  if (map && !isNear(map, CITY_ZOOM)) {
     void map.once('moveend', onMapDragEnd)
     comeCloser(map, e.lngLat)
     return

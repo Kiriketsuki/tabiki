@@ -3,17 +3,19 @@ import { cameraDuration } from '@/shared/motion'
 import type { Point } from '@/shared/point'
 import { PERSON_MOVE } from './person-move'
 
-/** From here on, a finger covers a few streets. Further away, it covers a region. */
-const NEAR_ZOOM = 10
+/** The map of a phone then shows one city and the land around it. */
+export const CITY_ZOOM = 8
+/** The map then shows single streets. */
+export const STREET_ZOOM = 14
 /**
- * Three levels make the map eight times larger. The place under a finger then still
- * lies inside the map of a phone, also when the finger missed it by its own width.
+ * Two levels make the map four times larger. The map of a trip can be only 200 pixels
+ * high, and a place that the finger missed by 20 pixels is then still in sight.
  */
-const STEP = 3
+const STEP = 2
 
-/** Tells if a tap can mean one place. A saved map can end before the streets. */
-export const isNear = (map: MapLibreMap): boolean =>
-  map.getZoom() >= Math.min(NEAR_ZOOM, map.getMaxZoom())
+/** A saved map can end before the wanted zoom, and it then never gets closer. */
+export const isNear = (map: MapLibreMap, zoom: number): boolean =>
+  map.getZoom() >= Math.min(zoom, map.getMaxZoom())
 
 export function comeCloser(map: MapLibreMap, { lng, lat }: Point): void {
   map.easeTo(
