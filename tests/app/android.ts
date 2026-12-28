@@ -66,6 +66,8 @@ try {
       stopApp()
       adb('cmd', 'uimode', 'night', night)
       page = await openApp(phone)
+      // Playwright tells each page that it is day, if nobody stops it.
+      await page.emulateMedia({ colorScheme: null })
       await expect(page.locator('html')).toHaveAttribute(
         'data-theme',
         night === 'yes' ? 'dark' : 'light',
