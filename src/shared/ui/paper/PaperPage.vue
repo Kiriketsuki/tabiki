@@ -1,12 +1,18 @@
 <script setup lang="ts">
 defineProps<{ mainClass?: string }>()
 
-/** A browser can stop scrolling as soon as the field is under a sticky row. */
+/** A browser can stop with half a button under a row or below a window. */
 function showFocus(event: FocusEvent): void {
   const field = event.target
   if (!(field instanceof HTMLElement) || !field.matches(':focus-visible'))
     return
-  if (!field.closest('form, [role="tabpanel"]')) return
+  // The window itself can take focus first. Keep its chosen position.
+  if (
+    !field.parentElement?.closest(
+      'form, [role="tabpanel"], dialog[open], [role="dialog"]',
+    )
+  )
+    return
   requestAnimationFrame(() => {
     if (document.activeElement !== field) return
     const box = field.getBoundingClientRect()
