@@ -37,9 +37,9 @@ async function leaveWelcome(): Promise<void> {
     await wait(2500)
     const screen = run('adb', 'exec-out', 'uiautomator', 'dump', '/dev/tty')
     for (const [node] of screen.toString().matchAll(/<node [^>]*>/g)) {
-      const name = / (?:text|content-desc)="([^"]+)"/.exec(node)?.[1] ?? ''
+      const names = [...node.matchAll(/ (?:text|content-desc)="([^"]+)"/g)]
       const box = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node)
-      if (!box || !card.test(name)) continue
+      if (!box || !names.some(([, name]) => card.test(name))) continue
       const [left, top, right, bottom] = box.slice(1).map(Number)
       const point = [(left + right) / 2, (top + bottom) / 2].map(String)
       run('adb', 'shell', 'input', 'tap', ...point)
@@ -90,7 +90,7 @@ mkdirSync(OUT, { recursive: true })
 const asker = new Asker()
 await asker.open()
 if (!isPhone) {
-  firefox('about:blank')
+  tryTo('adb', 'shell', `monkey -p ${FIREFOX} 1`)
   await leaveWelcome()
 }
 const all: Facts[] = []
