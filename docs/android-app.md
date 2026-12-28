@@ -37,6 +37,34 @@ The Java classes stay in `app.tabiki.shell`. Android gives each app its own file
 The check `tests/app/android-both.ts` opens both apps on one virtual phone. It gives the same sample trip a different name in each app.
 It stops both apps and checks which trip each one shows after a new start.
 
+## The bundle for Google Play
+
+The workflow **Google Play bundle** makes `tabiki.aab` without a signature. The build number comes from the run.
+The workflow gives the bundle to [bundletool](https://developer.android.com/tools/bundletool).
+Only the packages for the virtual phone get a temporary signature. Each job removes its key before the phone starts.
+
+The phone installs all parts for its screen, language and processor. The walk, the update, the database and the copy use these parts.
+The flight test saves a map and opens it again after a restart without a signal.
+Another phone installs a local build of Tabiki Test beside the packages from the bundle. Each app must show only its own trip.
+The run also reports the size of the download for an ARM phone and the virtual phone.
+The [walk on the virtual phone](https://github.com/Kiriketsuki/tabiki/actions/runs/52341424751) could read the page. The store app itself keeps debugging off.
+No step changes the download of Tabiki Test.
+
+### Rules for new phone apps on 28 December 2026
+
+- [Android version](https://support.google.com/googleplay/android-developer/answer/11926878?hl=en). Google asks for Android 16 (API 36) or later. Tabiki targets Android 17 (API 37).
+  [Gradle](../android/variables.gradle) sets Android 8 (API 26) as the minimum. These tests use Android 15 and 16.
+- [Memory pages of 16 KB](https://developer.android.com/guide/practices/page-sizes). Google requires support on 64-bit devices for apps that target Android 15 or later. SQLite brings its own native code.
+  The check reads each 64-bit library with `readelf`. Each LOAD segment needs an alignment of at least 16 KB.
+  The bundle must ask for `PAGE_ALIGNMENT_16K`. The tool `zipalign` checks the packages for both ARM and Intel.
+- [64-bit code](https://developer.android.com/google/play/requirements/64-bit). Each 32-bit library needs a 64-bit copy for the same kind of processor. The check also looks for SQLite in `arm64-v8a` and `x86_64`.
+- [Rights](https://support.google.com/googleplay/android-developer/answer/16558241?hl=en). Ask only for rights the app needs. Tabiki uses [two normal rights](https://developer.android.com/develop/connectivity/network-ops/connecting).
+  It needs the internet for maps and shared trips. It reads the network state to tell you when the signal goes.
+  AndroidX adds one private right for messages inside the app. The check reads the final list after all packages have added their rights.
+
+An extra virtual phone checks that each memory page holds 16 KB. It opens the database and installs the same packages again over the app.
+The virtual phones use Intel. A real ARM phone still needs a test.
+
 ## The database
 
 The app keeps the trips in an SQLite file of the phone. Android never clears that file by itself. The app brings its own SQLite, so each phone has the same version. `TripDatabasePlugin.java` knows only three commands: open, run one statement, delete. All rules of a save are in `src/shared/db`, and the web app uses the same ones.
