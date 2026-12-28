@@ -83,6 +83,9 @@ jobs:
     needs: bundle
     runs-on: ubuntu-24.04
     timeout-minutes: 100
+    env:
+      # On the 16 KB image of API 35, system_server died before the install.
+      PHONE_API: ${{ matrix.part == 'pages' && '36' || '35' }}
     strategy:
       fail-fast: false
       matrix:
@@ -117,6 +120,7 @@ jobs:
         with:
           part: ${{ matrix.part }}
           app: phone-packages
+          api: ${{ env.PHONE_API }}
 
       - name: Look how the part ended
         id: first
@@ -130,6 +134,7 @@ jobs:
         with:
           part: ${{ matrix.part }}
           app: phone-packages
+          api: ${{ env.PHONE_API }}
 
       - name: Look how the second try ended
         if: steps.first.outputs.again == 'true'

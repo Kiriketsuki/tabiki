@@ -37,7 +37,14 @@ run_test() {
 }
 
 run_part() {
-  timeout 300 bash tests/app/install-android.sh "$apk" -r || return 1
+  if ! timeout 300 bash tests/app/install-android.sh "$apk" -r; then
+    # The 16 KB image can lose Android itself before the app ever runs.
+    # The shell still answers then. A crash after install stays a test failure.
+    if [ "$part" = pages ] && grep -Eq 'Fatal signal .*[(]system_server[)]' "$out/phone-log.txt"; then
+      touch "$out/phone-ended"
+    fi
+    return 1
+  fi
   case "$part" in
     walk)
       run_test tests/app/android.ts &&

@@ -31,7 +31,7 @@ case "$1" in
     tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
     # Check the packages for a real ARM phone too.
     for abi in arm64-v8a x86_64; do
-      echo "{\"supportedAbis\":[\"$abi\"],\"supportedLocales\":[\"en-US\"],\"screenDensity\":420,\"sdkVersion\":35}" > "$work/phone.json"
+      echo "{\"supportedAbis\":[\"$abi\"],\"supportedLocales\":[\"en-US\"],\"screenDensity\":420,\"sdkVersion\":${PHONE_API:-35}}" > "$work/phone.json"
       bundletool extract-apks --apks="$work/phone.apks" --device-spec="$work/phone.json" --output-dir="$work/$abi"
       for apk in "$work/$abi"/*.apk; do
         "$tools/zipalign" -c -P 16 4 "$apk"

@@ -11,9 +11,11 @@ import {
   adb,
   APP,
   connect,
+  flightMode,
   ignoreClosedConnections,
   openApp,
   START_LIMIT,
+  startFlightMode,
   stopApp,
 } from './android-phone'
 
@@ -181,16 +183,16 @@ try {
 
   await step('Start again in flight mode', async () => {
     stopApp()
-    adb('cmd', 'connectivity', 'airplane-mode', 'enable')
+    await startFlightMode()
     page = await openApp(phone)
     const noSignal = page.getByText(
       'No signal. Tabiki saves everything on this device.',
     )
     await expect(noSignal).toBeVisible({ timeout: START_LIMIT })
     await picture('3-flight-mode')
-    adb('cmd', 'connectivity', 'airplane-mode', 'disable')
+    flightMode('disable')
     await expect(noSignal).toHaveCount(0, { timeout: START_LIMIT })
-    adb('cmd', 'connectivity', 'airplane-mode', 'enable')
+    flightMode('enable')
     await expect(noSignal).toBeVisible({ timeout: START_LIMIT })
     // The map has a pin with the same name.
     await page
