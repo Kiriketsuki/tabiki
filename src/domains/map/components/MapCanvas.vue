@@ -14,6 +14,8 @@ import { mapSigns } from '@/domains/map/services/map-signs'
 import { followTheme } from '@/domains/map/services/map-theme'
 import { restoreMap, type SavedMap } from '@/domains/map/services/saved-map'
 import { loadMapFont, savedStyle } from '@/domains/map/services/saved-style'
+import { watchMemory } from '@/domains/map/utils/drawing-memory'
+import { PaperButton } from '@/shared/ui/paper'
 
 const props = withDefaults(
   defineProps<{
@@ -52,6 +54,9 @@ let resizeObserver: ResizeObserver | null = null
 let local: ReturnType<typeof savedStyle> | undefined
 let generation = 0
 const showingPaper = ref(false)
+/** The phone took the map away, and no new map is there yet. */
+const isTaken = ref(false)
+let lastPlace: MapViewportState | null = null
 let stopTheme: (() => void) | undefined
 
 function releaseMap() {
@@ -139,6 +144,8 @@ async function mountMap(
     emit('paper', paper)
 
     const start = viewport ?? mapCore.getSavedViewport(props.tripKey ?? null)
+    // A map that did not start leaves its empty parts here.
+    containerRef.value.replaceChildren()
     mapInstance = new maplibre.Map({
       container: containerRef.value,
       style:
@@ -165,6 +172,8 @@ async function mountMap(
 
     showTripAtOnce(mapInstance, start !== null)
 
+    keepMemory(mapInstance)
+
     if (!paper && !saved) {
       mapInstance.setStyle(mapCore.styleUrl, {
         transformStyle: (_, style) => onlineStyle(style),
@@ -176,6 +185,7 @@ async function mountMap(
 
     mapInstance.on('load', () => {
       if (mount !== generation || !mapInstance) return
+      isTaken.value = false
       local?.bind(mapInstance)
       mapCore.attachMap(mapInstance)
       mapCore.setBottomInset(props.bottomInsetPx)
@@ -224,6 +234,29 @@ async function mountMap(
   }
 }
 
+function rememberPlace(): void {
+  isTaken.value = true
+  lastPlace = mapCore.captureViewport() ?? lastPlace
+}
+
+const keepMemory = watchMemory(
+  () => {
+    rememberPlace()
+    loadAgain()
+  },
+  () => {
+    rememberPlace()
+    releaseMap()
+    mapCore.setError(MAP_FAILED)
+  },
+)
+
+function loadAgain(): void {
+  const isPaper = showingPaper.value
+  releaseMap()
+  void mountMap(isPaper, lastPlace)
+}
+
 onMounted(() => {
   mapCore.startConnectivity()
   void mountMap()
@@ -238,6 +271,8 @@ onMounted(() => {
 })
 
 watch([() => props.tripKey, () => props.savedMap?.cache], () => {
+  isTaken.value = false
+  lastPlace = null
   releaseMap()
   void mountMap()
 })
@@ -290,6 +325,15 @@ onUnmounted(() => {
     <p v-if="mapCore.booting" class="map-message map-message--whole">
       Loading the map…
     </p>
+    <div
+      v-else-if="mapCore.error && isTaken"
+      class="map-message map-message--whole map-message--taken"
+      :style="{ bottom: `${bottomInsetPx}px` }"
+      role="alert"
+    >
+      <p>The phone closed the map to free memory.</p>
+      <PaperButton @click="loadAgain">Load the map again</PaperButton>
+    </div>
     <p
       v-else-if="mapCore.error && !tripKey"
       class="map-message map-message--problem"
@@ -314,6 +358,17 @@ onUnmounted(() => {
   inset: 0;
   display: grid;
   place-items: center;
+}
+
+.map-message--taken {
+  align-content: center;
+  gap: var(--paper-gap);
+  padding: var(--paper-margin);
+  text-align: center;
+}
+
+.map-message--taken > button {
+  pointer-events: auto;
 }
 
 .map-message--problem {

@@ -1,4 +1,5 @@
 import type { Map as MapLibreMap, LayerSpecification } from 'maplibre-gl'
+import { drawable } from '@/domains/map/utils/drawing-memory'
 import { ROUTE_LAYER_IDS } from '@/domains/map/utils/layer-ids'
 
 import { DARK_MAP } from '@/styles/map-inks'
@@ -73,6 +74,8 @@ export function followTheme(
   }
 
   function apply() {
+    // Without its drawing memory a map has no signs. Its return calls this again.
+    if (!drawable(map)) return
     const dark = document.documentElement.dataset.theme === 'dark'
     repaintSigns?.(dark)
     if (!dark && lightPaint.size === 0) return

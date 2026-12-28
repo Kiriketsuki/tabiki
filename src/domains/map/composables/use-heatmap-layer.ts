@@ -22,6 +22,7 @@ import {
   type HeatmapSummary,
   type HeatmapWorkerMessage,
 } from '@/domains/map/workers/heatmap.worker'
+import { drawable } from '@/domains/map/utils/drawing-memory'
 
 export interface HeatmapLayerOptions {
   readonly map: MaybeRefOrGetter<MapLibreMap | null | undefined>
@@ -175,7 +176,7 @@ function syncMap(
   enabled: boolean,
   collection: FeatureCollection<Point, HeatmapFeatureProperties>,
 ): void {
-  if (!map) return
+  if (!map || !drawable(map)) return
 
   const existing = map.getSource(sourceId)
   if (isHeatmapSource(existing)) {
@@ -204,7 +205,7 @@ function removeMapArtifacts(
   sourceId: string,
   layerId: string,
 ): void {
-  if (!map) return
+  if (!map || !drawable(map)) return
   if (map.getLayer(layerId)) {
     map.removeLayer(layerId)
   }

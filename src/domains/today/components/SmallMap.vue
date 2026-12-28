@@ -8,6 +8,7 @@ import {
   watch,
 } from 'vue'
 import type { SavedMap } from '@/domains/map/services/saved-map'
+import { watchMemory } from '@/domains/map/utils/drawing-memory'
 import { logger } from '@/shared/logger'
 import { useThemeStore } from '@/shared/theme/useThemeStore'
 import ring from '@/assets/pen/ring.svg?raw'
@@ -81,6 +82,14 @@ function freeMoment(): Promise<void> {
   })
 }
 
+const keepMemory = watchMemory(
+  () => void draw(),
+  () => {
+    drawing?.abort()
+    state.value = 'failed'
+  },
+)
+
 async function draw(): Promise<void> {
   drawing?.abort()
   state.value = 'waiting'
@@ -99,6 +108,7 @@ async function draw(): Promise<void> {
       next,
       theme.resolvedTheme === 'dark',
       current.signal,
+      keepMemory,
     )
     if (!current.signal.aborted) state.value = 'drawn'
   } catch (error) {

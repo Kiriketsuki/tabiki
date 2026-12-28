@@ -22,6 +22,7 @@ import type {
   PoiTip,
 } from '@/domains/map/models/persisted'
 import { POI_LAYER_ID } from '@/domains/map/utils/layer-ids'
+import { drawable } from '@/domains/map/utils/drawing-memory'
 import { DARK_MAP, DAY_MAP } from '@/styles/map-inks'
 
 export interface PoiLayerSelection {
@@ -168,7 +169,7 @@ export function usePoiLayer(options: PoiLayerOptions) {
   let labelHandler: ((event: unknown) => void) | null = null
 
   function getMap(): MapLibreMap | null {
-    return toValue(options.map)
+    return drawable(toValue(options.map))
   }
 
   function clearFeatureStates(
