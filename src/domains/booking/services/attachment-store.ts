@@ -6,7 +6,6 @@ import {
 } from 'idb'
 import { isPageAway, never, onPageAway } from '@/shared/page-away'
 import { isPhoneApp } from '@/shared/phone-app'
-import { phoneFiles } from './phone-files'
 
 /** Keeps the attached files. A path has two parts: the booking and the file. */
 export interface AttachmentStore {
@@ -109,9 +108,12 @@ export const browserFiles: AttachmentStore = {
   },
 }
 
-/** The phone app keeps the files outside the browser, which the system can clear. */
-export const attachmentStore = (): AttachmentStore =>
-  isPhoneApp() ? phoneFiles() : browserFiles
+/**
+ * The phone app keeps the files outside the browser, which the system can clear. The web
+ * app never loads the code for it.
+ */
+export const attachmentStore = async (): Promise<AttachmentStore> =>
+  isPhoneApp() ? (await import('./phone-files')).phoneFiles() : browserFiles
 
-export const canSaveAttachments = (): Promise<boolean> =>
-  attachmentStore().isWritable()
+export const canSaveAttachments = async (): Promise<boolean> =>
+  (await attachmentStore()).isWritable()
