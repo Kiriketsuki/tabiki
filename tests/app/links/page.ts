@@ -92,6 +92,14 @@ async function tap(name: string) {
   await until(() => control(name))
   control(name)!.click()
 }
+
+// The phone can still show the old page when its web view has the new one.
+async function picture() {
+  await sleep(1800)
+  await mark(stage)
+  await sleep(4000)
+}
+
 async function cover() {
   await until(
     () =>
@@ -106,8 +114,7 @@ async function cover() {
     text('A file did not arrive')
   )
     throw new Error()
-  await mark(stage)
-  await sleep(2500)
+  await picture()
   // Include requests from before the test attached to the Android page.
   if (
     stage === 'cover' &&
@@ -129,8 +136,7 @@ async function walk() {
   await until(() => text('Shared with you') && text('Portugal Sample'))
   const route = location.pathname
   if (!/^\/trips\/shared-[a-f0-9]{32}$/.test(route) || !reads) throw new Error()
-  await mark(stage)
-  await sleep(2500)
+  await picture()
   stage = 'settings'
   await tap('Settings')
   await until(() => location.pathname === '/settings')
@@ -163,8 +169,7 @@ async function walk() {
   stage = 'draft'
   await until(() => alerts === 1)
   if (draft()?.value !== 'Half a thought') throw new Error()
-  await mark(stage)
-  await sleep(2500)
+  await picture()
   await tap('Cancel')
   await tap('Leave')
   await until(() => !draft())
@@ -174,6 +179,6 @@ async function walk() {
   stage = 'stopped'
   await until(() => text('The planner stopped this link'))
   if (badRequest || reads < 3 || location.hash) throw new Error()
-  await mark(stage)
+  await picture()
 }
 void walk().catch(() => mark(badRequest ? 'bad-request' : 'failed-' + stage))

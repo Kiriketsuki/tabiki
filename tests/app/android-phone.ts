@@ -65,9 +65,13 @@ export async function currentPage(
   phone: AndroidDevice,
   id = APP,
 ): Promise<Page> {
-  const app = Number(adb('pidof', id))
-  const find = () => phone.webViews().find((view) => view.pid() === app)
-  await expect.poll(() => find()?.pid(), { timeout: START_LIMIT }).toBe(app)
+  // After a handoff, am start -W can return before pidof finds the app.
+  const find = () => {
+    const app = Number(adb('pidof', id, '|| true'))
+    if (!app) return
+    return phone.webViews().find((view) => view.pid() === app)
+  }
+  await expect.poll(find, { timeout: START_LIMIT }).toBeDefined()
   const page = await find()!.page()
   page.setDefaultTimeout(START_LIMIT)
   return page
