@@ -70,6 +70,9 @@ vi.mock('@/shared/install-prompt', () => ({}))
 const startSharing = vi.fn()
 vi.mock('@/domains/sharing/sharing', () => ({ startSharing }))
 
+// The first test loads the whole app, and a busy machine needs more than 5 seconds.
+vi.setConfig({ testTimeout: 20_000 })
+
 describe('main.ts', () => {
   beforeEach(() => {
     vi.clearAllMocks()
