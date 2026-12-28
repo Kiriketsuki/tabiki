@@ -21,6 +21,7 @@ import { APP, launch, PHONE, simctl, untilAppRuns } from './iphone-phone'
 
 const PAGE_MS = 20_000
 const END_MS = 2_000
+const BACKGROUND_MS = 10_000
 const TWO_DAYS_MS = 172_800_000
 /** The system puts this on each file that stays out of a copy at Apple. */
 const STAYS = 'com.apple.metadata:com_apple_backup_excludeItem'
@@ -99,6 +100,18 @@ check(staysOnThePhone('tickets'), 'The tickets stay on the phone')
 
 simctl('uninstall', PHONE, APP)
 simctl('install', PHONE, built)
+// WebKit makes its folder in the first session, after the app looked for it.
+const firstSession = launch()
+firstSession.stdout.resume()
+await untilAppRuns()
+await wait(PAGE_MS)
+const webFolder = join(folderOfTheApp(), 'Library/WebKit')
+console.log(`Our note at the first start: ${hasNote(webFolder)}`)
+simctl('launch', PHONE, 'com.apple.Preferences')
+await wait(BACKGROUND_MS)
+check(hasNote(webFolder), 'The note is there when another app is in front')
+firstSession.kill()
+await wait(END_MS)
 await openApp('6-a-new-phone')
 check(existsSync(placeOf('this-phone')), 'A new app leaves its mark')
 check(staysOnThePhone('this-phone'), 'The mark stays on the phone')

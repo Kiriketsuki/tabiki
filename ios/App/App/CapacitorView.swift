@@ -7,6 +7,7 @@ class TabikiViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(PhoneBackupPlugin())
         bridge?.registerPluginInstance(TripDatabasePlugin())
         bridge?.registerPluginInstance(TripFilesPlugin())
+        bridge?.registerPluginInstance(IncomingFilesPlugin())
     }
 }
 
