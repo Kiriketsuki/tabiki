@@ -8,6 +8,8 @@ import { isPdf } from '@/domains/booking/services/AttachmentService'
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
 import type { FullTrip, PersistedDay } from '@/domains/trip/models/persisted'
 import { instantAt } from '@/shared/clock'
+import { flightBooking, flightOf, localDateTime } from './flight-of-stop'
+import type { StopFlight } from './flight-of-stop'
 import { compareStops, resolveZones } from './time-zones'
 import type { TripZones } from './time-zones'
 
@@ -35,6 +37,8 @@ export interface TodayStop {
   readonly hasFile?: boolean
   /** The files of the first booking that Tabiki can show. */
   readonly tickets?: readonly PersistedBookingAttachment[]
+  /** The flight that a linked booking holds. */
+  readonly flight?: StopFlight
   /** Both are missing for a stop without a start time. */
   readonly start?: Date
   readonly end?: Date
@@ -51,7 +55,6 @@ export function isTimed(stop: TodayStop): stop is TimedStop {
   return stop.start !== undefined && stop.end !== undefined
 }
 
-const LOCAL_DATE_TIME = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/
 const MS_PER_MINUTE = 60_000
 
 /** All stops of the trip in order, without the skipped ones. */
@@ -98,11 +101,15 @@ function buildStops(
     planned: [
       ...flightsBeforeTrip(trip, phoneZone, firstZone?.start ?? phoneZone),
       ...plan.flatMap(({ day, items }) =>
-        items.map((item) => toStop(trip, zones, day, items, item, route)),
+        items.map((item) =>
+          toStop(trip, zones, day, items, item, route, phoneZone),
+        ),
       ),
     ],
     skipped: plan.flatMap(({ day, items, skipped }) =>
-      skipped.map((item) => toStop(trip, zones, day, items, item, route)),
+      skipped.map((item) =>
+        toStop(trip, zones, day, items, item, route, phoneZone),
+      ),
     ),
   }
 }
@@ -122,10 +129,17 @@ function toStop(
   dayItems: readonly PersistedItem[],
   item: PersistedItem,
   route: readonly PersistedItem[],
+  phoneZone: string,
 ): TodayStop {
   const zoneOf = (id: string): string => zones.stops.get(id) ?? 'UTC'
   const zone = zoneOf(item.id)
   const bookings = bookingsOf(trip, item.id)
+  const place = route.indexOf(item)
+  const start = item.time_start
+    ? instantAt(day.date, item.time_start, zone)
+    : undefined
+  const flight = flightBooking(bookings)
+  const before = place > 0 ? route[place - 1] : undefined
   const stop = {
     id: item.id,
     name: item.name,
@@ -135,11 +149,21 @@ function toStop(
     bookings,
     hasFile: hasFile(trip, bookings.at(0)),
     tickets: ticketsOf(trip, bookings.at(0)),
+    flight: flightOf(bookings, {
+      startsAt: item.time_start && `${day.date}T${item.time_start}`,
+      start,
+      zone,
+      zoneBefore: before ? zoneOf(before.id) : phoneZone,
+      hasStopAfter:
+        flight !== undefined &&
+        place >= 0 &&
+        route
+          .slice(place + 1)
+          .some((other) => isLinked(trip, flight.id, other.id)),
+    }),
   }
-  if (!item.time_start) return stop
+  if (!start) return stop
 
-  const start = instantAt(day.date, item.time_start, zone)
-  const place = route.indexOf(item)
   const after = place < 0 ? undefined : route.at(place + 1)
   const flies = isFlight(item, bookings) && after !== undefined
   const endZone = flies ? zoneOf(after.id) : zone
@@ -218,6 +242,11 @@ function ticketsOf(
 const canShow = (file: PersistedBookingAttachment): boolean =>
   isPdf(file) || file.mime_type.startsWith('image/')
 
+const isLinked = (trip: TodayTrip, bookingId: string, itemId: string) =>
+  (trip.booking_links ?? []).some(
+    (link) => link.booking_id === bookingId && link.item_id === itemId,
+  )
+
 /** The linked bookings that nobody cancelled. */
 export function bookingsOf(
   trip: TodayTrip,
@@ -266,6 +295,7 @@ function flightsBeforeTrip(
         bookings: [booking],
         hasFile: hasFile(trip, booking),
         tickets: ticketsOf(trip, booking),
+        flight: { details, leaves: start },
         start,
         end:
           landing && landing > start
@@ -274,13 +304,6 @@ function flightsBeforeTrip(
       }
     })
     .sort((a, b) => a.start.getTime() - b.start.getTime())
-}
-
-function localDateTime(
-  value: string | undefined,
-): { readonly date: string; readonly time: string } | undefined {
-  const [, date, time] = LOCAL_DATE_TIME.exec(value ?? '') ?? []
-  return date && time ? { date, time } : undefined
 }
 
 export function firstDate({ trip, days }: TodayTrip): string {

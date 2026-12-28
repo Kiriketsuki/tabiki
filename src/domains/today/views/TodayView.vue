@@ -237,6 +237,19 @@ watch(trip, (current) => {
 
 /** A failure keeps the sheet open, so that its text explains the reason. A sheet
     that opens during the save stays open too. */
+/**
+ * The next stop can have the same flight. Then the page shows its terminal once,
+ * and a short phone also shows its code once.
+ */
+function currentFacts({ flight, booking }: StopCard): readonly string[] {
+  const next = screen.value?.next
+  const isCodeBelow = isShortPhone && booking?.code === next?.booking?.code
+  return [
+    flight !== next?.flight && flight,
+    !isCodeBelow && booking?.code,
+  ].filter((text): text is string => Boolean(text))
+}
+
 async function save(prepared: PreparedChange, stop?: StopCard): Promise<void> {
   const shown = sheet.value
   const isSaved = await changes.save(prepared)
@@ -315,8 +328,12 @@ function setFixed(stop: StopCard, isFixed: boolean): void {
           <span>
             <span class="today-current__label">{{ label }}</span>
             <bdi class="today-current__name">{{ stop.name }}</bdi>
-            <span v-if="stop.booking?.code" class="today-current__code">
-              {{ stop.booking.code }}
+            <span
+              v-for="text in currentFacts(stop)"
+              :key="text"
+              class="today-current__code"
+            >
+              {{ text }}
             </span>
           </span>
           <FieldIcon name="next" />
