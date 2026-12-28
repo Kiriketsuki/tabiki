@@ -366,10 +366,15 @@ const focusedDay = computed(() => {
     <div
       ref="choice"
       class="plan-tab__scrubber"
-      :class="{ 'plan-tab__scrubber--away': zoom !== 'day' }"
+      :class="{ 'paper-list__tools': zoom !== 'day' }"
     >
       <p :id="viewLabel" class="plan-tab__view-label">Show the plan</p>
-      <PaperChoice v-model="zoom" :items="VIEWS" :aria-labelledby="viewLabel" />
+      <PaperChoice
+        v-model="zoom"
+        class="paper-choice--wrap"
+        :items="VIEWS"
+        :aria-labelledby="viewLabel"
+      />
     </div>
   </section>
 </template>
@@ -397,28 +402,8 @@ const focusedDay = computed(() => {
   background: var(--paper-bg);
 }
 
-/* The way back to the index stays in reach under a long view. */
-.plan-tab__scrubber--away {
-  position: sticky;
-  inset-block-end: 0;
-  z-index: 1;
-}
-
-/* With only a few lines, these buttons would cover the whole list. */
-@container trip-body (height < 9rem) {
-  .plan-tab__scrubber--away {
-    position: static;
-  }
-}
-
-@container trip-body (width < 9rem) {
-  .plan-tab__scrubber :deep(.paper-choice) {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.25rem), 1fr));
-  }
-}
-
 /* The words leave their line to the long view. They still name the group. */
-.plan-tab__scrubber--away > .plan-tab__view-label {
+.paper-list__tools > .plan-tab__view-label {
   display: none;
 }
 

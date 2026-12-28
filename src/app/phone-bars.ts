@@ -44,8 +44,7 @@ function followTextSize(): void {
   if (!globalThis.CSS?.supports?.('font', '-apple-system-body')) return
   const measure = document.createElement('span')
   measure.setAttribute('aria-hidden', 'true')
-  measure.style.cssText =
-    'position: fixed; visibility: hidden; width: 1em; font: -apple-system-body'
+  measure.className = 'paper-system-size'
   document.body.append(measure)
 
   // The usual body of the iPhone and the body on paper both measure 17.

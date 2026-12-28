@@ -286,9 +286,6 @@ async function onModalSubmit(payload: {
 /* All parts have one width while each word fits. The open action row spans all
    columns, and every tab keeps its place below it. */
 .tab-bar {
-  /* The four names fit in one line up to double size, and grow with a wider phone. */
-  --paper-small: 400 min(0.8125rem, max(26px, 8.125vw)) /
-    min(1.25rem, max(40px, 12.5vw)) var(--font-body);
   grid-template-columns: repeat(3, minmax(max-content, 1fr));
   z-index: 10;
 }

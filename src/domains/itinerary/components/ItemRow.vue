@@ -211,9 +211,7 @@ li:not(:last-child) > .stop::before {
 }
 
 .stop[data-mark='next'] .stop__start {
-  font: var(--paper-title);
-  font-size: min(2rem, 42cqi);
-  line-height: 1.25;
+  font: var(--paper-fit-time);
 }
 
 .stop[data-mark='next'] .stop__name {

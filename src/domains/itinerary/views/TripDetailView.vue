@@ -1344,7 +1344,7 @@ const handleEditSubmit = async ({
 
     <div
       ref="stageEl"
-      class="trip-detail__stage"
+      class="trip-detail__stage paper-stage"
       :data-closes-on-back="closesOnBack || undefined"
     >
       <!-- Full-viewport map -->
@@ -1367,7 +1367,7 @@ const handleEditSubmit = async ({
           :destinations="context.destinations"
           :class="{
             'trip-detail__map--strip': mapSpace,
-            'trip-detail__map--card': isMapCardOpen,
+            'paper-stage__card': isMapCardOpen,
             'trip-detail__map--away':
               isMapAway || (!isMapCardOpen && !stripSpace && isMapCovered),
           }"
@@ -1480,7 +1480,7 @@ const handleEditSubmit = async ({
         <div
           id="sheet-panel"
           ref="sheetBodyRef"
-          class="trip-detail__body"
+          class="trip-detail__body paper-list"
           role="tabpanel"
           :aria-labelledby="`sheet-tab-${activeTab}`"
         >
@@ -1668,7 +1668,7 @@ const handleEditSubmit = async ({
 }
 
 .trip-detail--low .trip-detail__stage {
-  min-height: 9rem;
+  min-height: var(--paper-list-room);
 }
 
 .trip-detail__banner-eyebrow,
@@ -1697,27 +1697,17 @@ const handleEditSubmit = async ({
   position: relative;
   flex: 1;
   min-height: 0;
-  container: trip-stage / size;
 }
 
 .trip-detail__map {
   position: absolute;
   inset-block: 0;
   inset-inline: var(--paper-margin);
-  z-index: 0;
+  z-index: var(--paper-card-layer, 0);
 }
 
 .trip-detail__map--strip {
   inset: 0;
-}
-
-/* A place can need more room than the strip above the plan. */
-@container trip-stage (height < 15rem) {
-  .trip-detail__map--card {
-    z-index: 4;
-    --map-card-start: 0px;
-    --map-card-end: 0px;
-  }
 }
 
 /* The map keeps its size and its view, and the keyboard passes it. */
@@ -1814,7 +1804,6 @@ const handleEditSubmit = async ({
 
 .trip-detail__body {
   flex: 1 1 auto;
-  container: trip-body / size;
   overflow: hidden auto;
   touch-action: pan-y;
   scroll-behavior: smooth;
@@ -1822,7 +1811,7 @@ const handleEditSubmit = async ({
   scroll-padding-block-start: calc(2 * var(--paper-hit));
 }
 
-.trip-detail__body:has(.plan-tab__scrubber--away) {
+.trip-detail__body:has(.paper-list__tools) {
   scroll-padding-block-start: 0;
 }
 </style>

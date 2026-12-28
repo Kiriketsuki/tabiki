@@ -67,6 +67,16 @@
   flex: 1;
   min-width: 0;
 }
+/* Leave whole words in the title when the action needs its own line. */
+.paper-title--wrap {
+  container-type: inline-size;
+  flex-wrap: wrap;
+}
+@container (width < 9rem) {
+  .paper-title--wrap > div {
+    flex-basis: 100%;
+  }
+}
 .paper-title h1,
 .paper-window h2,
 .paper-ticket code {
@@ -330,6 +340,36 @@ select:disabled {
   font-weight: 700;
   color: var(--paper-quiet);
 }
+/* When a card cannot fit above the list, give it the whole space. */
+.paper-stage {
+  container: paper-stage / size;
+}
+@container paper-stage (height < 15rem) {
+  .paper-stage__card {
+    --paper-card-layer: 4;
+    --map-card-start: 0px;
+    --map-card-end: 0px;
+  }
+}
+.paper-list {
+  container: paper-list / size;
+}
+/* Keep the tools in reach unless they would cover the list. */
+.paper-list__tools {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+}
+@container paper-list (height < 9rem) {
+  .paper-list__tools {
+    position: static;
+  }
+}
+@container paper-list (width < 9rem) {
+  .paper-choice--wrap {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.25rem), 1fr));
+  }
+}
 .paper-choice :is([aria-selected='true'], [aria-pressed='true']) {
   color: var(--paper-ink);
   box-shadow: inset 0 -2px currentColor;
@@ -352,6 +392,9 @@ select:disabled {
   }
 }
 .paper-bar {
+  /* Four names fit in one line at double size and grow on a wider phone. */
+  --paper-small: 400 min(0.8125rem, max(26px, 8.125vw)) /
+    min(1.25rem, max(40px, 12.5vw)) var(--font-body);
   --tail: 0px;
   flex: none;
   position: relative;
@@ -655,6 +698,24 @@ select:disabled {
   display: flex;
   padding-block: calc(var(--paper-margin) + env(safe-area-inset-top, 0px))
     calc(var(--paper-margin) + var(--safe-bottom, 0px));
+}
+/* A long warning can fill a short window. Let the whole window scroll. */
+.paper-window__frame--scroll {
+  container: paper-window / size;
+}
+@container paper-window (width < 14rem) or (height < 20rem) {
+  .paper-window__frame--scroll .paper-window {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: var(--paper-gap);
+  }
+  .paper-window__frame--scroll .paper-window__body {
+    flex: none;
+    overflow: visible;
+  }
+  .paper-window__frame--scroll .paper-actions--sticky {
+    position: static;
+  }
 }
 /* A ticket needs all the width of the phone, so it has a heading and no frame. */
 .paper-viewer {

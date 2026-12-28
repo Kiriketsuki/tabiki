@@ -294,6 +294,7 @@ function onMapReady(instance: MapLibreMap) {
     :split="!cannotDrawMaps && (isEmpty || pins.length > 0)"
   >
     <PaperTitle
+      class="paper-title--wrap"
       title="Your trips"
       :detail="
         filtered.length < trips.length
@@ -484,18 +485,6 @@ function onMapReady(instance: MapLibreMap) {
 .trips-view > .paper-title,
 .trips-view > .trips-view__state {
   grid-column: 1 / -1;
-}
-
-/* With the largest phone text, Show and Hide need their own line. */
-.trips-view > .paper-title {
-  container-type: inline-size;
-  flex-wrap: wrap;
-}
-
-@container (width < 9rem) {
-  .trips-view > .paper-title > :deep(div) {
-    flex-basis: 100%;
-  }
 }
 
 /* The sheet shows its grid until the map is there. */

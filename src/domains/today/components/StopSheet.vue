@@ -61,7 +61,7 @@ const readOnly = useTripReadOnly()
       </span>
       <span class="today-switch__state">{{ stop.isFixed ? 'On' : 'Off' }}</span>
     </button>
-    <div class="today-actions">
+    <div class="today-actions paper-actions--sticky">
       <SheetProblem :texts="[error]" />
       <MapsButton :stop="stop" />
       <StopActions
