@@ -119,6 +119,20 @@ Check builds that still wait for review. Apple can reject one that used the old 
 
 ## On both phones
 
+### Check the signed iPhone links in private first
+
+**Before the Apple file goes online**, [use a private test site](https://developer.apple.com/documentation/xcode/configuring-an-associated-domain).
+Use a development profile with Associated Domains. Keep this test separate from the archive for the store.
+
+1. In Xcode, add `?mode=developer` to the domain entries for this test only. Keep it out of the links in Messages.
+2. On a real iPhone, turn on Developer Mode. In **Settings**, open **Developer** and turn on **Associated Domains Development**. Install the signed development build.
+3. Use a made-up trip and a test secret. Tap each HTTPS address from Messages. Check the cover, the whole link, the app switcher and the requests.
+4. Check the full live and saved phone logs, including debug messages, and any crash report. Look for the start, middle and end of the test secret.
+5. Keep the logs private. Stop if any part of the secret appears or if either link fails.
+6. Remove `?mode=developer` from the domain entries. Only then ask the owner to turn on [the Apple file](hosting.md#open-a-shared-trip-in-a-phone-app).
+
+### Check each store copy
+
 - Check the app name, the store link, a shared trip, the map and a ticket. Try flight mode. Close the app and open it again.
 - If you use Tabiki Test, first save a backup ZIP there. Keep that app and the ZIP. Open the ZIP in the new app and check the trips and tickets.
 - Use a sample trip for an update from the same store. Check that the update keeps it. Check the licences in Settings.
