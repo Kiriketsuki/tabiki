@@ -76,9 +76,12 @@ try {
   await page.waitForURL(/\/trips\/portugal-sample/)
 
   await page.goto(new URL(`${TRIP}/today`, page.url()).href)
-  await expect(page.getByRole('link', { name: 'Today' })).toBeVisible()
+  // The tab "Today" stands there only on a day of the trip.
+  const today = () => page.getByRole('heading', { name: /^Portugal Sample, / })
+  await expect(today()).toBeVisible()
   page = await losePage()
   expect(pathOf(page)).toBe(`${TRIP}/today`)
+  await expect(today()).toBeVisible()
   await expect(page.getByText(LOST)).toHaveCount(0)
   await phone.screenshot({ path: `${OUT}/9-today-is-back.png` })
   console.log('OK  Today comes back when Android ends the page')
