@@ -238,6 +238,22 @@ async function measure(page:Page,name:string) {
     report.pageTabs=await pageOrder(page,name)
   }
   keep(name,report)
+  if(['install','both-notices','no-data','update','no-room','loading','missing-page'].includes(name)&&test.info().project.name==='chromium'){
+    for(const colorScheme of ['light','dark'] as const){
+      await page.emulateMedia({colorScheme,reducedMotion:'reduce'})
+      for(const width of [320,390,565]){
+        await page.setViewportSize({width,height:width===320?568:width===390?844:800})
+        for(const scale of [100,200]){
+          await page.evaluate(z=>document.documentElement.style.fontSize=z+'%',scale)
+          await settle(page)
+          await page.screenshot({path:out+'/'+[name,scale,width,colorScheme].join('-')+'.png'})
+        }
+      }
+    }
+    await page.evaluate(()=>document.documentElement.style.removeProperty('font-size'))
+    await page.setViewportSize(phone.viewport)
+    await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'})
+  }
 }
 async function recordFocus(p:Page,window:Locator,name:string) {
   const notes:unknown[]=[]
@@ -310,6 +326,46 @@ const mapWindow=(kind:'route'|'point'):Group=>async(p,check)=>{
   await expect(card).toHaveCount(0)
 }
 const groups:Record<string,Group>={
+  'no-data':async(p,check)=>{
+    await p.route('**/*.wasm',r=>r.abort())
+    await p.goto('/')
+    await check('no-data',button(p,'Reload'))
+  },
+  'install':async(p,check)=>{
+    await p.goto('/settings')
+    await button(p,'Restore').waitFor()
+    await p.evaluate(()=>window.dispatchEvent(new Event('beforeinstallprompt',{cancelable:true})))
+    await check('install',button(p,'Not now'))
+    await p.context().setOffline(true)
+    await check('both-notices',p.locator('.offline-banner'))
+  },
+  'update':async(p,check)=>{
+    // Only the worker belongs to this test. The notice belongs to the built app.
+    await p.addInitScript(()=>{
+      const registration=Object.assign(new EventTarget(),{active:new EventTarget(),waiting:null as EventTarget|null,update:()=>Promise.resolve()})
+      const service=Object.assign(new EventTarget(),{
+        controller:{postMessage(){}},
+        getRegistration:()=>Promise.resolve(registration),
+        ready:new Promise(()=>{}),
+      })
+      Object.defineProperty(navigator,'serviceWorker',{value:service,configurable:true})
+      window.addEventListener('update-ready',()=>{
+        registration.waiting=new EventTarget()
+        registration.dispatchEvent(new Event('updatefound'))
+      })
+    })
+    await p.goto('/settings')
+    await button(p,'Restore').waitFor()
+    const log=await observe(p)
+    await p.evaluate(()=>navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{type:'VERSION_DOES_NOT_FIT'}})))
+    await check('no-room',p.getByText(/A new version of Tabiki does not fit/))
+    for(let i=0;i<2;i++){
+      await p.evaluate(()=>window.dispatchEvent(new Event('update-ready')))
+      await settle(p)
+    }
+    await check('update',button(p,'Update'))
+    keep('update-events',await log.jsonValue())
+  },
   'route':mapWindow('route'),
   'point':mapWindow('point'),
   'filters':async(p,check)=>{
@@ -643,7 +699,7 @@ const groups:Record<string,Group>={
 for(const [name,visit] of Object.entries(groups)){
   test('survey '+name,async({page})=>{
     page.setDefaultTimeout(15_000)
-    if(['off-map','public','slow'].includes(name))await stubNetwork(page)
+    if(['off-map','public','slow','no-data'].includes(name))await stubNetwork(page)
     else if(name==='adjust')await fillPhone(page,{missingTime:true})
     else if(['import','ticket','test'].includes(name)){
       await stubNetwork(page)
