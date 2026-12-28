@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   computed,
+  defineAsyncComponent,
   inject,
   nextTick,
   onMounted,
@@ -22,6 +23,7 @@ import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { backupDue, lastBackup } from '@/domains/trip-data/adapters/backup-file'
 import { localDate, phoneTimeZone } from '@/shared/clock'
 import { logger } from '@/shared/logger'
+import { isPhoneApp } from '@/shared/phone-app'
 import { isPoint, type Point } from '@/shared/point'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
@@ -90,7 +92,17 @@ async function readTrips(): Promise<void> {
   }
 }
 
-onMounted(readTrips)
+// Only the phone app needs it, so the web app does not load it.
+const MoveIn = defineAsyncComponent(
+  () => import('@/domains/trip-data/components/MoveIn.vue'),
+)
+/** A new phone app offers the way over until the person ends it. */
+const offersMove = ref(false)
+
+onMounted(async () => {
+  await readTrips()
+  offersMove.value = isPhoneApp() && !error.value && !trips.value.length
+})
 useFollowedChanges(() => void readTrips())
 
 // A planning or completed flag can be older than the dates. The latest start
@@ -350,6 +362,8 @@ async function onMapReady(instance: MapLibreMap) {
           <PaperMessage v-if="mapError">{{ mapError }}</PaperMessage>
         </template>
       </PaperMap>
+      <!-- Its own place, because the list builds itself anew when the trips come. -->
+      <MoveIn v-if="offersMove" @moved="readTrips" @done="offersMove = false" />
       <FieldJournalCard
         v-show="!preferences.fieldJournalCollapsed || !trips.length"
         id="trip-index"

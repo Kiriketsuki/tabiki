@@ -1,4 +1,5 @@
 import type { AttachmentStore } from '@/domains/booking/services/attachment-store'
+import { MAX_ATTACHMENT_BYTES } from '@/domains/booking/services/AttachmentService'
 import { refuses, same } from './compare'
 
 interface FileRule {
@@ -12,8 +13,12 @@ const PLACE = 'rule-booking'
 export const contentOf = (
   size: number,
   seed: number,
-): Uint8Array<ArrayBuffer> =>
-  Uint8Array.from({ length: size }, (_, index) => (index * 7 + seed) % 256)
+): Uint8Array<ArrayBuffer> => {
+  const bytes = new Uint8Array(size)
+  // `Uint8Array.from` needs seconds for the largest file.
+  for (let index = 0; index < size; index++) bytes[index] = index * 7 + seed
+  return bytes
+}
 
 export async function hasContent(
   file: Blob | undefined,
@@ -78,8 +83,18 @@ export const FILE_RULES: readonly FileRule[] = [
   },
 ]
 
-/** The store of the browser has no folders, so no path can lead out of it. */
+/** Only for the phone: it gets a file in pieces, and its paths are real folders. */
 export const PHONE_FILE_RULES: readonly FileRule[] = [
+  {
+    name: 'keeps a file of the largest size that Tabiki allows',
+    async check(files) {
+      const path = `${PLACE}/largest.pdf`
+      await files.add(path, blobOf(MAX_ATTACHMENT_BYTES))
+      const wanted = contentOf(MAX_ATTACHMENT_BYTES, 1)
+      same(await hasContent(await files.get(path), wanted), true)
+      same(await files.remove(path), true)
+    },
+  },
   {
     name: 'opens only its own folder',
     async check(files) {

@@ -2,16 +2,29 @@
 
 The Android app shows the same pages as the web app. [Capacitor](https://capacitorjs.com) puts them into a small shell in the folder `android`. The [plan](https://github.com/Kiriketsuki/tabiki/issues/12#issuecomment-8125547591) holds the reasons and the next steps.
 
-**Today it is a test app. Do not put a real trip into it.** A new version can lose its data.
+**Today it is a test app with the name "Tabiki Test".** Keep a backup of each trip. The web app and the test app do not share their trips.
 
-## Get the test app
+## Install the test app on a phone
 
-1. Open **Actions**, then **Android App**, and tap **Run workflow**. Choose the branch.
-2. The run takes some minutes. It builds the app and opens it on a virtual phone.
-3. Download **tabiki-test-app** at the end of the run. It holds the file `app-debug.apk`.
-4. Download **pictures** to see each step of the walk.
+1. Open this link on the phone: https://github.com/Kiriketsuki/tabiki/releases/download/test-app/tabiki-test.apk
+2. Open the file. Android asks if your browser may install apps. Allow it.
+3. Tap **Install**. Google can show a warning, because the app does not come from its store.
+4. After that, take the right to install apps away from the browser again.
 
-GitHub makes a new signing key for each run. So Android refuses a newer test app until you remove the old one. A fixed test key comes later.
+The link always gives the newest test app. Install it over the old one, and the trips stay.
+
+The test app starts empty, and the trips in the web app stay where they are. To see your trips in the test app, make a backup in the settings of the web app. Then open its ZIP file in the test app.
+
+**Google does not block this link now.** Its new check of the maker of an app covers only some stores until 2027. After that it covers each app on each phone. [Issue 14](https://github.com/Kiriketsuki/tabiki/issues/14#issuecomment-8136036171) holds the words of Google and the steps for the owner.
+
+## Make a new test app
+
+1. Open **Actions**, then **Test App**, and tap **Run workflow** on `main`.
+2. The run builds the app, starts it on a virtual phone, signs it and puts it behind the link.
+
+Only this workflow can use the key, and only on `main`. The key is a secret of the environment `test-app`. The owner has a copy outside of this repository. Without this key, a new test app cannot replace the old one.
+
+The workflow **Android App** makes another build for the checks of a pull request. It has a new key for each run, so never install it on a real phone.
 
 ## The database
 
@@ -48,3 +61,4 @@ Each attached file is a normal file in the folder of the app. The part `TripFile
 - The app asks only for the right to use the internet.
 - Google saves no copy of the app data, because `allowBackup` is off. The owner decides about it in #12.
 - A key never goes into this repository.
+- The real app gets the name `app.tabiki` and its own key.
