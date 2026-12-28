@@ -11,6 +11,8 @@ const trip = '/trips/portugal-sample'
 const version = '20261220_080001_pt'
 const root = 'https://tiles.openfreemap.org/'
 const point: [number, number] = [-9.1394, 38.7139]
+const planning = new Date('2027-04-27T12:00:00Z')
+const travelling = new Date('2027-05-10T10:45:00Z')
 test.use({
   viewport: { width: 390, height: 844 },
   deviceScaleFactor: 1,
@@ -60,6 +62,7 @@ async function getMap(page: Page, source: string) {
 
 test('compare the map and Today with a signal and from a saved area', async ({ page, context }) => {
   mkdirSync('pictures', { recursive: true })
+  page.setDefaultTimeout(20_000)
   measure()
   const shots: unknown[] = []
   const errors: string[] = []
@@ -93,7 +96,7 @@ test('compare the map and Today with a signal and from a saved area', async ({ p
     }
     return route.continue()
   })
-  await page.clock.setFixedTime(new Date('2027-05-10T10:45:00Z'))
+  await page.clock.setFixedTime(planning)
   await importSample(page)
   const shot = async (name: string) => {
     await page.evaluate(() => document.fonts.ready.then(() => true))
@@ -111,6 +114,8 @@ test('compare the map and Today with a signal and from a saved area', async ({ p
   try {
     for (const mode of ['online', 'saved']) {
       if (mode === 'saved') {
+        await page.clock.setFixedTime(planning)
+        await page.emulateMedia({ colorScheme: 'light' })
         await page.goto(trip)
         await getMap(page, 'openmaptiles')
         await page.getByRole('button', { name: 'Save the map for use without a signal' }).click()
@@ -135,7 +140,11 @@ test('compare the map and Today with a signal and from a saved area', async ({ p
       const map = await getMap(page, offline ? 'detail' : 'openmaptiles')
       expect(await page.evaluate(() => navigator.onLine)).toBe(!offline)
       await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('OpenFreeMap')
-      await page.getByRole('slider').press('ArrowDown')
+      await page.screenshot({ path: 'pictures/' + mode + '-open.png' })
+      const slider = page.getByRole('slider')
+      await expect(slider).toBeVisible()
+      await slider.press('ArrowDown')
+      await slider.blur()
       await restingCamera(page)
       for (const colorScheme of ['light', 'dark'] as const) {
         await page.emulateMedia({ colorScheme })
@@ -145,7 +154,10 @@ test('compare the map and Today with a signal and from a saved area', async ({ p
           const data = await map.evaluate(async (value, view) => {
             const ready = value.once('idle')
             value.jumpTo(view)
-            await ready
+            await Promise.race([
+              ready,
+              new Promise((_, reject) => setTimeout(() => reject(new Error('The camera did not settle')), 35_000)),
+            ])
             const rendered = value.queryRenderedFeatures()
             const atlas = rendered.filter((f) => ['openmaptiles', 'detail', 'overview'].includes(f.source))
             return {
@@ -163,6 +175,8 @@ test('compare the map and Today with a signal and from a saved area', async ({ p
           expect.soft(data.loaded).toBe(true)
         }
       }
+      await page.clock.setFixedTime(travelling)
+      await page.emulateMedia({ colorScheme: 'light' })
       await page.goto(trip + '/today')
       for (const colorScheme of ['light', 'dark'] as const) {
         await page.emulateMedia({ colorScheme })
