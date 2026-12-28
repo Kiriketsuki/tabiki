@@ -49,6 +49,35 @@ describe('time zones', () => {
     ).toBe('2027-10-31T00:30:00.000Z')
   })
 
+  it('stays right around both clock changes when it remembers', () => {
+    const moments = [
+      ['2027-03-28', '00:30', '2027-03-28T00:30:00.000Z'],
+      ['2027-03-28', '01:30', '2027-03-28T01:30:00.000Z'],
+      ['2027-03-28', '02:30', '2027-03-28T01:30:00.000Z'],
+      ['2027-03-29', '00:30', '2027-03-28T23:30:00.000Z'],
+      ['2027-10-31', '00:30', '2027-10-30T23:30:00.000Z'],
+      ['2027-10-31', '01:30', '2027-10-31T00:30:00.000Z'],
+      ['2027-10-31', '02:30', '2027-10-31T02:30:00.000Z'],
+    ]
+    for (const round of ['first', 'remembered']) {
+      expect(
+        moments.map(([date, time]) =>
+          instantAt(date, time, 'Europe/Lisbon').toISOString(),
+        ),
+        round,
+      ).toEqual(moments.map(([, , expected]) => expected))
+    }
+    expect(
+      instantAt('2027-03-28', '01:30', 'Asia/Singapore').toISOString(),
+    ).toBe('2027-03-27T17:30:00.000Z')
+  })
+
+  it('gives each caller its own date', () => {
+    const ask = () => instantAt('2027-05-14', '13:05', 'Europe/Lisbon')
+    ask().setFullYear(1999)
+    expect(ask().toISOString()).toBe('2027-05-14T12:05:00.000Z')
+  })
+
   it.each([
     ['Europe/Lisbon', true],
     ['Lisbon', false],
