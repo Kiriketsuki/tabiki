@@ -21,6 +21,7 @@ function submit(): void {
       Only you sign in, and only once on this phone. Your group opens the link
       with no account.
     </p>
+    <p>During the beta, the maker of Tabiki gives out the accounts.</p>
     <PaperField
       v-model="email"
       label="Email"

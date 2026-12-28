@@ -50,6 +50,7 @@ import { findToday } from '@/domains/today/time-zones'
 import { findNextBooking } from '@/domains/today/next-booking'
 import { markStops } from '@/domains/today/next-stop'
 import { useNow } from '@/domains/today/composables/use-now'
+import { useAddStopStore } from '@/domains/today/stores/add-stop-store'
 import { PaperMessage } from '@/shared/ui/paper'
 import { isPoint } from '@/shared/point'
 import {
@@ -819,6 +820,20 @@ const closeModal = () => {
   modalMode.value = 'view'
   showModal.value = false
 }
+
+// "Stop" in the menu of the tab bar can come from another page of this trip.
+const addStop = useAddStopStore()
+watch(
+  () => addStop.planOpensForm && context.trip?.slug === slug,
+  (isAsked) => {
+    if (!isAsked) return
+    addStop.planOpensForm = false
+    const day = shownDayId.value ?? todayId.value ?? context.days[0]?.id
+    if (day) handleCreateItem(day)
+  },
+  { immediate: true },
+)
+onUnmounted(() => (addStop.planOpensForm = false))
 
 // ------- planning helpers -------
 
