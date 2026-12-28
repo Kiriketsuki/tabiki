@@ -79,17 +79,18 @@ describe('the ticket on the booking line', () => {
   const ticket = { id: 'file', filename: 'ticket.pdf' } as never
   const other = { id: 'other', filename: 'second.pdf' } as never
 
-  it('is the first button beside a code, and Copy is the second', async () => {
+  it('stands below the code and its Copy button', async () => {
     const line = lineOf(false, {}, 'EXAMPLE1', {
       hasFile: true,
       tickets: [ticket],
     })
     expect(line.findAll('button').map((button) => button.text())).toEqual([
-      'Open the ticket',
       'Copy',
+      'Open the ticket',
     ])
+    expect(line.get('.today-booking__code + button').text()).toBe('Copy')
     // The page opens the ticket, because this line goes away with its stop.
-    await line.get('button').trigger('click')
+    await line.get('.today-booking__ticket').trigger('click')
     const [request] = line.getComponent(BookingLine).emitted('openTicket')![0]
     expect(request).toMatchObject({ ticket: { id: 'file' } })
   })

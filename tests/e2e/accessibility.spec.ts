@@ -2,9 +2,13 @@
  * Issue 188: each screen and window has names and roles for a screen reader.
  * All screens of one theme share a test, so that the run stays short.
  */
-import AxeBuilder from '@axe-core/playwright'
 import { test, expect, type Page } from '@playwright/test'
-import { importSample, stubNetwork } from '@test/helpers/real-database'
+import { seriousFaults } from '@test/helpers/accessibility'
+import {
+  importSample,
+  previewSample,
+  stubNetwork,
+} from '@test/helpers/real-database'
 
 test.use({
   viewport: { width: 390, height: 664 },
@@ -25,9 +29,46 @@ const SCREENS: [string, (page: Page) => Promise<unknown>][] = [
   ['trips', (page) => page.goto('/')],
   ['settings', (page) => page.goto('/settings')],
   ['import', (page) => page.goto('/import')],
+  [
+    'import of a text',
+    async (page) => {
+      await page.goto('/import')
+      await page.getByRole('button', { name: 'Text', exact: true }).click()
+    },
+  ],
+  ['import preview', previewSample],
+  [
+    'comparison',
+    async (page) => {
+      await previewSample(page, (_name, text) =>
+        text.replaceAll('Arrive in Lisbon', 'Land in Lisbon'),
+      )
+      await page.getByRole('button', { name: 'Import', exact: true }).click()
+      await page.waitForTimeout(1500)
+    },
+  ],
   ['plan', (page) => page.goto(TRIP)],
   ['bookings', (page) => page.goto(TRIP + '?sheet=bookings')],
   ['budget', (page) => page.goto(TRIP + '?sheet=budget')],
+  [
+    'budget form',
+    async (page) => {
+      await page.goto(TRIP + '?sheet=budget')
+      await page
+        .getByRole('tabpanel')
+        .getByRole('button', { name: /budget/i })
+        .first()
+        .click()
+      await page.getByRole('button', { name: 'Cancel' }).waitFor()
+    },
+  ],
+  [
+    'booking form',
+    async (page) => {
+      await page.goto(TRIP + '/bookings/new')
+      await page.getByRole('button', { name: 'Save' }).first().waitFor()
+    },
+  ],
   ['stop window', openStop],
   [
     'stop editor',
@@ -50,17 +91,19 @@ const SCREENS: [string, (page: Page) => Promise<unknown>][] = [
     },
   ],
   ['today', (page) => page.goto(TRIP + '/today')],
+  // The search of the map stays open for the session, so it comes last.
+  [
+    'map tools',
+    async (page) => {
+      await page.goto(TRIP)
+      await page.getByRole('button', { name: 'Find a place' }).click()
+    },
+  ],
 ]
-
-/**
- * Left out on purpose. The new look (#198) sets the colours, and the other
- * rule reads the hidden letters of the compass and the map as shown text.
- */
-const LATER = ['color-contrast', 'label-content-name-mismatch']
 
 for (const theme of ['light', 'dark'] as const) {
   test(`no screen has a serious fault, ${theme}`, async ({ page }) => {
-    test.setTimeout(60_000)
+    test.setTimeout(120_000)
     await page.emulateMedia({ colorScheme: theme })
     await stubNetwork(page)
     await page.clock.setFixedTime(new Date('2027-05-12T10:00:00Z'))
@@ -70,15 +113,7 @@ for (const theme of ['light', 'dark'] as const) {
     for (const [name, open] of SCREENS) {
       await open(page)
       await page.waitForTimeout(300)
-      const { violations } = await new AxeBuilder({ page })
-        .exclude('.maplibregl-canvas')
-        .disableRules(LATER)
-        .analyze()
-      for (const found of violations) {
-        if (found.impact !== 'serious' && found.impact !== 'critical') continue
-        const where = found.nodes.slice(0, 3).map((n) => n.target.join(' '))
-        faults.push(`${name}: ${found.id} at ${where.join(', ')}`)
-      }
+      faults.push(...(await seriousFaults(page, name)))
     }
 
     expect(faults).toEqual([])

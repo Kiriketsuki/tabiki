@@ -11,6 +11,7 @@ import {
 } from 'vue'
 import { useDayMapSpace } from '../composables/use-day-map'
 import { useStripSize } from '../composables/use-strip-size'
+import { useStuckHeading } from '../composables/use-stuck-heading'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import { stopsInOrder } from '../utils/stop-order'
@@ -35,7 +36,11 @@ const emit = defineEmits<{
 const readOnly = useTripReadOnly()
 
 const mapSpace = useTemplateRef<HTMLElement>('mapSpace')
-const stripSize = useStripSize(mapSpace, useTemplateRef<HTMLElement>('heading'))
+const heading = useStuckHeading(
+  useTemplateRef<HTMLElement>('line'),
+  useTemplateRef<HTMLElement>('title'),
+)
+const stripSize = useStripSize(mapSpace, () => heading.value.stuckPx)
 const stripDayId = useDayMapSpace(
   mapSpace,
   useTemplateRef<HTMLElement>('marginSpace'),
@@ -79,13 +84,19 @@ const nextIndex = computed(() =>
     :data-day-id="day.id"
     :aria-current="isToday ? 'date' : undefined"
   >
-    <header ref="heading" class="open-day__head" data-day-heading>
+    <p ref="line" class="open-day__when" data-day-heading>
+      <strong v-if="isToday" class="open-day__today">Today</strong>
+      <strong>{{ label }}</strong>
+      <span>{{ dayWords(day.date) }}</span>
+    </p>
+    <header
+      ref="title"
+      class="open-day__head"
+      :class="{ 'open-day__head--long': heading.isLong }"
+      :style="{ insetBlockStart: `${heading.linePx}px` }"
+      :data-day-heading="heading.isLong ? undefined : ''"
+    >
       <div class="open-day__name">
-        <p class="open-day__when">
-          <strong v-if="isToday" class="open-day__today">Today</strong>
-          <strong>{{ label }}</strong>
-          <span>{{ dayWords(day.date) }}</span>
-        </p>
         <h2
           v-if="name || !readOnly"
           class="open-day__title"
@@ -194,15 +205,24 @@ const nextIndex = computed(() =>
 }
 
 /* The heading stays while the stops of a long day pass below it. */
+.open-day__when,
 .open-day__head {
   position: sticky;
   inset-block-start: 0;
   z-index: 2;
-  padding-block: var(--paper-gap);
   background: var(--paper-bg);
+}
+
+.open-day__head {
+  padding-block: var(--paper-unit) var(--paper-gap);
   display: flex;
   align-items: center;
   gap: var(--paper-gap);
+}
+
+/* A long title would hide the stops, so only the line of the day stays. */
+.open-day__head--long {
+  position: static;
 }
 
 .open-day__name {
@@ -211,6 +231,7 @@ const nextIndex = computed(() =>
 }
 
 .open-day__when {
+  padding-block-start: var(--paper-gap);
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--paper-gap);
@@ -227,7 +248,6 @@ const nextIndex = computed(() =>
 }
 
 .open-day__title {
-  margin-block-start: var(--paper-unit);
   font: var(--paper-title);
   font-family: var(--paper-hand);
   font-weight: 400;

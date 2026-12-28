@@ -230,7 +230,8 @@ async function remove() {
   </Teleport>
   <Teleport to="body">
     <PaperWindow
-      :open="isOpen"
+      v-if="isOpen"
+      open
       title="Map without a signal"
       @close="isOpen = false"
     >

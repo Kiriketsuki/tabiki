@@ -16,6 +16,8 @@ const props = withDefaults(
     placeholder?: string
     disabled?: boolean
     required?: boolean
+    /** A person can take the date away. An empty field is then no fault. */
+    optional?: boolean
     min?: string
     /** The calendar marks this day and the days up to the chosen one. */
     tripStart?: string
@@ -24,6 +26,7 @@ const props = withDefaults(
     placeholder: 'YYYY-MM-DD',
     disabled: false,
     required: false,
+    optional: false,
     min: undefined,
     tripStart: undefined,
   },
@@ -113,6 +116,13 @@ function saveDate(date: Date): string {
  */
 function commit(min = props.min): string | null {
   isOpen.value = false
+  if (props.optional && inputValue.value.trim() === '') {
+    inputValue.value = ''
+    lastValidIso.value = ''
+    fault.value = null
+    emit('update:modelValue', '')
+    return ''
+  }
   const current = parse(lastValidIso.value, ISO, new Date())
   const result = parseDate(
     inputValue.value,

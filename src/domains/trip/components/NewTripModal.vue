@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { rememberOpener } from '@/shared/ui/use-focus-return'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import {
   Dialog,
@@ -84,6 +85,8 @@ const deleteButton = ref<HTMLButtonElement>()
 const container = ref<HTMLElement>()
 const body = ref<HTMLElement>()
 
+let giveFocusBack = () => {}
+
 function revealName() {
   const input = body.value?.querySelector('input[autofocus]:focus')
   input?.closest('.paper-field')?.scrollIntoView?.({ block: 'nearest' })
@@ -148,6 +151,7 @@ watch(
   () => props.open,
   (isOpen) => {
     if (isOpen) {
+      giveFocusBack = rememberOpener()
       if (props.mode === 'edit') {
         name.value = props.initialValues?.name ?? ''
         startDate.value = props.initialValues?.start_date ?? todayISO()
@@ -262,7 +266,7 @@ async function confirm(): Promise<void> {
 </script>
 
 <template>
-  <TransitionRoot :show="open" as="template">
+  <TransitionRoot :show="open" as="template" @after-leave="giveFocusBack()">
     <Dialog class="new-trip-modal" @close="close">
       <TransitionChild
         as="template"

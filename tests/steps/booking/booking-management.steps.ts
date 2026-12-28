@@ -10,15 +10,11 @@ const FIELD_LABELS: Record<string, string> = {
   name: 'Name',
   provider: 'Company',
   confirmation_code: 'Booking code',
-  date_start: 'Start',
-  date_end: 'End',
   cost_amount: 'Price',
   cost_currency: 'Currency',
   notes: 'Notes',
   airline: 'Airline',
   flight_number: 'Flight number',
-  departure_time: 'Departure time',
-  arrival_time: 'Arrival time',
   departure_terminal: 'Departure terminal',
   arrival_terminal: 'Arrival terminal',
   seat: 'Seat',
@@ -34,9 +30,37 @@ const FIELD_LABELS: Record<string, string> = {
   ticket_count: 'Number of tickets',
   special_instructions: 'Good to know',
   restaurant_name: 'Name of the restaurant',
-  reservation_time: 'Time',
   party_size: 'Number of people',
   dietary_notes: 'Food wishes',
+}
+
+/** A date with a time is two fields: the date field and the time field. */
+const DATE_AND_TIME_LABELS: Record<string, readonly [string, string]> = {
+  date_start: ['Start', 'Start time'],
+  date_end: ['End', 'End time'],
+  departure_time: ['Departure date', 'Departure time'],
+  arrival_time: ['Arrival date', 'Arrival time'],
+  reservation_time: ['Date', 'Time'],
+}
+
+async function fillDateAndTime(
+  world: TrKipWorld,
+  [dateLabel, timeLabel]: readonly [string, string],
+  value: string,
+): Promise<void> {
+  const [date, time] = value.split('T')
+  const dateField = bookingFormControl(world, dateLabel)
+  await dateField.fill(date)
+  await dateField.press('Enter')
+  if (!time) return
+  const timeField = bookingFormControl(world, timeLabel)
+  if ((await timeField.count()) === 0) {
+    await world.page
+      .getByRole('button', { name: `Add a time to ${dateLabel}` })
+      .click()
+  }
+  await timeField.fill(time)
+  await timeField.press('Tab')
 }
 
 function buildTripSeed(name: string, slug: string): SeedData {
@@ -231,6 +255,12 @@ async function fillBookingField(
 
   if (key === 'status') {
     await bookingFormControl(world, 'Status').selectOption(value.toLowerCase())
+    return
+  }
+
+  const both = DATE_AND_TIME_LABELS[key]
+  if (both) {
+    await fillDateAndTime(world, both, value)
     return
   }
 

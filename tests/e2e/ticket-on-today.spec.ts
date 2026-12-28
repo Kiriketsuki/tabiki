@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { instantAt } from '@/shared/clock'
 import { restoreTicket } from '@test/helpers/restore-ticket'
 
@@ -11,14 +11,46 @@ test.use({
   timezoneId: 'Europe/Lisbon',
 })
 
-async function openToday(page: Page): Promise<void> {
-  await restoreTicket(page, 'ticket.pdf')
+async function openToday(page: Page, code = 'EXAMPLE1'): Promise<void> {
+  await restoreTicket(page, 'ticket.pdf', code)
   await page.clock.install({
     time: instantAt('2027-05-10', '09:00', 'Europe/Lisbon'),
   })
   await page.goto(TODAY)
-  await expect(page.locator('.today-next')).toContainText('EXAMPLE1')
+  await expect(page.locator('.today-next')).toContainText(code)
 }
+
+const LONG_CODE = 'EXAMPLE-1234567890-EXAMPLE-1234567890'
+for (const [size, code] of [
+  ['short', 'EXAMPLE1'],
+  ['long', LONG_CODE],
+])
+  test(`Copy stays with a ${size} code, above the ticket`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await openToday(page, code)
+    const next = page.locator('.today-next')
+    const boxOf = async (part: Locator) => (await part.boundingBox())!
+    const text = await boxOf(next.locator('.today-booking__code'))
+    const copy = await boxOf(
+      next.getByRole('button', { name: `Copy the code ${code}` }),
+    )
+    const ticket = await boxOf(
+      next.getByRole('button', { name: 'Open the ticket' }),
+    )
+    if (size === 'short') {
+      const middle = copy.y + copy.height / 2
+      expect(Math.abs(middle - text.y - text.height / 2)).toBeLessThan(2)
+      expect(copy.x).toBeGreaterThanOrEqual(text.x + text.width)
+      expect(copy.x - text.x - text.width).toBeLessThan(16)
+      const maps = await boxOf(next.getByRole('link', { name: 'Open in Maps' }))
+      const bar = await boxOf(page.getByRole('navigation').last())
+      expect(maps.y + maps.height).toBeLessThanOrEqual(bar.y)
+    } else {
+      expect(copy.y).toBeGreaterThanOrEqual(text.y + text.height)
+      expect(copy.x).toBeCloseTo(text.x, 0)
+    }
+    expect(ticket.y).toBeGreaterThanOrEqual(copy.y + copy.height + 4)
+  })
 
 test('one tap opens the ticket beside its code, without a signal', async ({
   page,

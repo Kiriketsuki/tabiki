@@ -70,3 +70,168 @@ describe('A date without a time in the booking form', () => {
     })
   })
 })
+
+describe('A date without a time in the fields of the booking form', () => {
+  const mountDated = (date_start: string) =>
+    mount(BookingForm, {
+      props: {
+        tripId: 'trip',
+        items: [],
+        days: [],
+        booking: {
+          id: 'booking',
+          trip_id: 'trip',
+          type: 'hotel',
+          created_at: '2027-04-27T12:00:00Z',
+          updated_at: '2027-04-27T12:00:00Z',
+          status: 'confirmed',
+          name: 'Made-up hotel',
+          date_start,
+          details: { property_name: 'Made-up hotel' },
+        },
+      },
+      global: { plugins: [createPinia()] },
+    })
+  const value = (wrapper: ReturnType<typeof mountDated>, label: string) =>
+    (
+      field(wrapper as unknown as ReturnType<typeof mountForm>, label)
+        .element as HTMLInputElement | undefined
+    )?.value
+  const hasTimeField = (wrapper: ReturnType<typeof mountDated>) =>
+    wrapper.findAll('label').some((label) => label.text() === 'Start time')
+  const type = async (
+    wrapper: ReturnType<typeof mountDated>,
+    label: string,
+    text: string,
+  ) => {
+    const input = field(
+      wrapper as unknown as ReturnType<typeof mountForm>,
+      label,
+    )
+    await input.setValue(text)
+    await input.trigger('keydown', { key: 'Enter' })
+  }
+  const saved = async (wrapper: ReturnType<typeof mountDated>) => {
+    await wrapper.find('form').trigger('submit')
+    return wrapper.emitted('save')?.[0][0] as { date_start?: string }
+  }
+
+  it('shows the date, and no time that nobody gave', () => {
+    const wrapper = mountDated('2027-05-10')
+
+    expect(value(wrapper, 'Start')).toBe('2027-05-10')
+    expect(wrapper.text()).toContain('Mon 10 May 2027')
+    expect(hasTimeField(wrapper)).toBe(false)
+  })
+
+  it('shows a date with a time in two fields, on a clock of 24 hours', () => {
+    const wrapper = mountDated('2027-05-10T23:50')
+
+    expect(value(wrapper, 'Start')).toBe('2027-05-10')
+    expect(value(wrapper, 'Start time')).toBe('23:50')
+  })
+
+  it('keeps a saved value as it is when nobody changes it', async () => {
+    for (const kept of [
+      '2027-05-10',
+      '2027-05-10T23:50',
+      '2027-05-10T23:50:00',
+    ]) {
+      expect((await saved(mountDated(kept))).date_start).toBe(kept)
+    }
+  })
+
+  it('shows an empty time field after Add a time, and saves no time yet', async () => {
+    const wrapper = mountDated('2027-05-10')
+
+    await wrapper
+      .get('button[aria-label="Add a time to Start"]')
+      .trigger('click')
+
+    expect(value(wrapper, 'Start time')).toBe('')
+    expect((await saved(wrapper)).date_start).toBe('2027-05-10')
+  })
+
+  it.each([
+    ['7:05', '07:05'],
+    ['2350', '23:50'],
+    ['23.50', '23:50'],
+  ])('reads the time %s as %s', async (typed, time) => {
+    const wrapper = mountDated('2027-05-10T09:00')
+
+    await type(wrapper, 'Start time', typed)
+    await field(
+      wrapper as unknown as ReturnType<typeof mountForm>,
+      'Start time',
+    ).trigger('change')
+
+    expect((await saved(wrapper)).date_start).toBe(`2027-05-10T${time}`)
+  })
+
+  it('does not save while a time is unreadable', async () => {
+    const wrapper = mountDated('2027-05-10T09:00')
+    const time = field(
+      wrapper as unknown as ReturnType<typeof mountForm>,
+      'Start time',
+    )
+
+    await time.setValue('25:00')
+    await time.trigger('change')
+    await wrapper.find('form').trigger('submit')
+
+    expect(wrapper.emitted('save')).toBeUndefined()
+    expect(wrapper.text()).toContain('Write it like 23:50.')
+  })
+
+  it('keeps the time when the date changes, and takes an empty date', async () => {
+    const wrapper = mountDated('2027-05-10T23:50')
+
+    await type(wrapper, 'Start', '2027-05-12')
+    expect((await saved(wrapper)).date_start).toBe('2027-05-12T23:50')
+
+    const emptied = mountDated('2027-05-10')
+    await type(emptied, 'Start', '')
+    expect((await saved(emptied)).date_start).toBeUndefined()
+  })
+})
+
+describe('A saved time that is no full date, in the booking form', () => {
+  const mountTable = (reservation_time: string) =>
+    mount(BookingForm, {
+      props: {
+        tripId: 'trip',
+        items: [],
+        days: [],
+        booking: {
+          id: 'booking',
+          trip_id: 'trip',
+          type: 'restaurant',
+          created_at: '2027-04-27T12:00:00Z',
+          updated_at: '2027-04-27T12:00:00Z',
+          status: 'confirmed',
+          name: 'Made-up table',
+          details: {
+            restaurant_name: 'Made-up table',
+            reservation_time,
+            party_size: 2,
+          },
+        },
+      },
+      global: { plugins: [createPinia()] },
+    })
+
+  it.each(['19:00', 'in the evening', '2027-02-30'])(
+    'shows "%s", and a save keeps it',
+    async (kept) => {
+      const wrapper = mountTable(kept)
+
+      const shown = wrapper.findAll('input').map((input) => input.element.value)
+      expect(shown).toContain(kept)
+
+      await wrapper.find('form').trigger('submit')
+      expect(wrapper.emitted('save')?.[0][0]).toMatchObject({
+        details: { reservation_time: kept },
+      })
+    },
+  )
+})

@@ -5,6 +5,11 @@ export type RouteSource = 'ors' | 'haversine'
 export interface RouteGeometryLineString {
   readonly type: 'LineString'
   readonly coordinates: readonly [number, number][]
+  /** The places of both stops. The server moves the ends of the line to a road. */
+  readonly ends?: readonly [
+    readonly [number, number],
+    readonly [number, number],
+  ]
 }
 
 export interface PersistedRoute {

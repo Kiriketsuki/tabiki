@@ -257,6 +257,8 @@ select:disabled {
   font: var(--paper-text);
   color: var(--paper-quiet);
 }
+/* The clock button inside a time field takes the focus, but it is not the field. */
+.paper-field input:focus-within,
 .paper-field input:focus,
 .paper-field .date-field__surface input:focus {
   outline: var(--paper-focus);
