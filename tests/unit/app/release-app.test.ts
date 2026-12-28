@@ -120,6 +120,7 @@ it.skipIf(process.platform !== 'linux')(
       expect(success.text).toMatch(/[a-f0-9]{64} [ *]tabiki\.aab/)
       expect(success.text).toMatch(/[a-f0-9]{64} [ *]Tabiki\.xcarchive\.zip/)
       expect(success.text).toContain('owner must approve')
+      expect(success.text).toContain('log and crash report on a signed iPhone')
     } finally {
       rmSync(folder, { recursive: true, force: true })
     }

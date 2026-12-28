@@ -100,6 +100,7 @@ jobs:
               echo "Both apps passed the virtual phone checks at commit $GITHUB_SHA."
               echo 'Android ran packages from this bundle with a temporary signature.'
               echo 'The virtual iPhone ran a separate build for the simulator.'
+              echo 'The simulator can miss messages. Check the log and crash report on a signed iPhone before you turn on links.'
               echo 'Test both store downloads on real phones before you invite anyone.'
               echo
               echo 'Download **tabiki-unsigned-android** and **tabiki-unsigned-iphone** within 14 days.'
