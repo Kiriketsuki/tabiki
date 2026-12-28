@@ -84,7 +84,7 @@ jobs:
       # Android installs only a signed app. This key lives only for this test.
       - name: Sign a copy for the virtual phone
         run: |
-          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
           keytool -genkeypair -keystore "$RUNNER_TEMP/once.p12" -storetype PKCS12 \
             -storepass only-once -alias once -keyalg RSA -dname 'CN=Only once'
           "$tools/apksigner" sign --ks "$RUNNER_TEMP/once.p12" --ks-pass pass:only-once \
@@ -144,14 +144,14 @@ jobs:
           key="$RUNNER_TEMP/key.p12"
           trap 'rm -f "$key"' EXIT
           printf '%s' "$KEY_FILE" | base64 -d > "$key"
-          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
           "$tools/apksigner" sign --ks "$key" --ks-key-alias tabiki-test \
             --ks-pass env:KEY_PASSWORD --out "$FILE" unsigned.apk
 
       # Android refuses a new version with another certificate.
       - name: Compare the certificate
         run: |
-          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
           "$tools/apksigner" verify --print-certs "$FILE" | tee certificate.txt
           grep -q "certificate SHA-256 digest: $CERTIFICATE\$" certificate.txt
 
