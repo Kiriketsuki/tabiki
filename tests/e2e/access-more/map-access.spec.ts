@@ -204,3 +204,52 @@ test('the signal',async({page:p})=>{
   await p.getByText(/No signal. Tabiki saves/).waitFor({timeout:5000})
   await take(p,'offline')
 })
+test('the selected tab and the quiet words',async({page:p})=>{
+  await fillPhone(p)
+  for (const [name,url] of [['plan',trip],['settings','/settings']]) {
+    await p.goto(url)
+    if(name==='plan')await p.getByRole('tab',{name:'Plan'}).focus()
+    else await p.getByRole('group',{name:'Colours'}).getByRole('button').first().focus()
+    for(const colorScheme of ['light','dark'] as const){
+      for(const mode of ['forced','more']){
+        await p.emulateMedia({colorScheme, contrast:'more', forcedColors:mode==='forced'?'active':'none',reducedMotion:'reduce'})
+        await expect(p.locator('html')).toHaveAttribute('data-theme',colorScheme)
+        for(const width of [320,390,565]){
+          await p.setViewportSize({width,height:width===320?568:width===390?844:800})
+          if(name==='settings')await p.getByRole('group',{name:'Colours'}).evaluate(e=>e.scrollIntoView({block:'center'}))
+          await settle(p)
+          await settle(p)
+          await p.screenshot({path:out+'/'+[name,mode,width,colorScheme].join('-')+'.png'})
+        }
+      }
+    }
+    await p.emulateMedia({colorScheme:'light',contrast:'no-preference',forcedColors:'none',reducedMotion:'reduce'})
+  }
+})
+test('the largest text before the page opens',async({page:p})=>{
+  await fillPhone(p)
+  await p.addInitScript(()=>{
+    const resize=()=>document.documentElement?.style.setProperty('font-size','312%')
+    resize()
+    new MutationObserver(resize).observe(document,{childList:true})
+  })
+  for(const width of [320,390,414,565]){
+    await p.setViewportSize({width,height:width===320?568:width===390?844:width===414?896:800})
+    for(const [name,url] of [['trips','/'],['plan',trip],['today',trip+'/today'],['booking',booking(flight)],['settings','/settings']]){
+      await p.goto(url)
+      await p.getByRole('heading',{level:1}).first().waitFor()
+      if(name==='plan')await p.locator('.open-day__stops button').first().waitFor()
+      if(name==='trips')await p.locator('.field-journal__row').first().waitFor()
+      await settle(p)
+      await settle(p)
+      const extra=await p.evaluate(()=>['.trip-detail','.trip-detail__stage','.trip-detail__body','.trip-detail__banner','.open-day__when','.trips-view','.paper-bar','.paper-bar button','.paper-bar a'].map(q=>{
+        const e=document.querySelector(q); if(!e)return [];const b=e.getBoundingClientRect();return[q,b.x,b.y,b.width,b.height,e.scrollHeight,e.scrollWidth]}))
+      keep(name+'-312-'+width,{...await shape(p),extra})
+      for(const colorScheme of ['light','dark'] as const){
+        await p.emulateMedia({colorScheme,reducedMotion:'reduce'})
+        await settle(p)
+        await p.screenshot({path:out+'/'+[name,312,width,colorScheme].join('-')+'.png'})
+      }
+    }
+  }
+})

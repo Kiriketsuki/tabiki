@@ -28,6 +28,12 @@ test('each screen has names and enough contrast by day and by night', async ({
   await stubNetwork(page)
   await page.goto('/')
   await check('no trips', page.getByText('No trips yet.'))
+  // The import buttons use capture and click. Let time run between the two.
+  await page.goto('/import')
+  await check('import', button('Choose a file'))
+  await button('Text').click()
+  await check('text', page.getByRole('textbox'))
+
   await fillPhone(page)
   await check('settings', button('Restore'))
   await page.goto('/')
@@ -37,10 +43,6 @@ test('each screen has names and enough contrast by day and by night', async ({
   await button('Start a new trip').click()
   await check('new trip', button('Create trip'))
 
-  await page.goto('/import')
-  await check('import', button('Choose a file'))
-  await button('Text').click()
-  await check('text', page.getByRole('textbox'))
   await previewSample(page, (_name, text) =>
     text.replaceAll('Arrive in Lisbon', 'Land in Lisbon'),
   )
@@ -84,7 +86,9 @@ test('each screen has names and enough contrast by day and by night', async ({
   await check('whole trip', page.locator('.plan-trip-overview'))
   await button('By day').click()
   await button('Find a place').click()
-  await check('map tools', page.getByRole('region', { name: 'Find a place' }))
+  const tools = page.getByRole('region', { name: 'Find a place' })
+  await tools.getByText('Stops and ways', { exact: true }).press('Enter')
+  await check('map tools', tools.getByRole('list', { name: 'Stops and ways' }))
 
   expect(faults).toEqual([])
 })
