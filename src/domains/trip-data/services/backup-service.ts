@@ -4,7 +4,6 @@ import {
 } from '@/domains/booking/services/attachment-cleanup'
 import { BookingAttachmentRepository } from '@/domains/booking/repositories/BookingAttachmentRepository'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
-import { isMaybeOpen } from '@/domains/sharing/models/planned-share'
 import { ShareRepository } from '@/domains/sharing/repositories/ShareRepository'
 import { AttachmentService } from '@/domains/booking/services/AttachmentService'
 import {
@@ -114,34 +113,16 @@ export class BackupService {
     archive: Uint8Array,
     confirm: Confirm,
     skipped?: (name: string) => void,
-    otherLink?: (tripName: string) => void,
   ): Promise<number | 'identical'> {
     try {
       return await withAttachmentAccess(async () => {
         const backup = await this.open(archive)
-        const result = await this.restoreTrips(backup, confirm, skipped)
-        await this.findOtherLinks(backup, otherLink)
-        return result
+        return await this.restoreTrips(backup, confirm, skipped)
       })
     } finally {
       // Staged files can be discarded only after the transaction has settled.
       await cleanAttachments(this.db, { files: this.files })
       backupTurns.value += 1
-    }
-  }
-
-  /** Two links of one trip cannot share a row, so the link of the backup stays out. */
-  private async findOtherLinks(
-    { trips, links }: OpenBackup,
-    otherLink?: (tripName: string) => void,
-  ): Promise<void> {
-    const table = new ShareRepository(this.db)
-    for (const link of links) {
-      const onDevice = await table.find(link.tripId)
-      const isOther = onDevice && onDevice.linkSecret !== link.linkSecret
-      if (!isOther || !isMaybeOpen(link)) continue
-      const saved = trips.find(({ trip }) => trip.id === link.tripId)
-      otherLink?.(saved?.trip.name ?? 'A deleted trip')
     }
   }
 
@@ -236,7 +217,7 @@ export class BackupService {
     if (!selected.length) {
       // Rates belong to the device. The database keeps the newer rate per pair.
       if (rates.length || links.length)
-        await this.repository.restore([], new Set(), rates, links)
+        await this.repository.restore([], new Set(), rates, links, keep)
       return trips.length > 0 && keep.size === 0 ? 'identical' : 0
     }
 
@@ -269,6 +250,7 @@ export class BackupService {
       new Set(replace.keys()),
       rates,
       links,
+      keep,
       requireSameTrips(replace, added),
     )
     for (const name of names) skipped?.(name)

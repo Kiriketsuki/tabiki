@@ -53,6 +53,7 @@ const ICONS: Readonly<Record<ShareStatus, string>> = {
   changed: 'pending',
   'from-other': 'pending',
   unsure: 'warning',
+  unchecked: 'warning',
   waiting: 'offline',
   stopping: 'warning',
   stopped: 'close',
@@ -85,6 +86,8 @@ const statusText = computed(() => {
         return `The server did not confirm the last publish of ${otherPlanner.value}.`
       }
       return 'The server did not confirm your last publish. The group can already see it. Publish again to be sure.'
+    case 'unchecked':
+      return 'This link came back from a backup. Tabiki asks the server if it is still open. That needs a signal.'
     case 'waiting':
       return `${published} The server did not confirm your last publish yet.`.trim()
     case 'stopping':

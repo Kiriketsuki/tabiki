@@ -6,6 +6,7 @@ import type {
 import {
   isFromOther,
   isMaybeOpen,
+  isOtherLink,
   isUnsure,
   isWaiting,
   lastPublished,
@@ -205,11 +206,12 @@ export class PublishService {
   #startStop(
     tripId: string,
     planner?: string,
+    gone: PublishResult = { kind: 'stopped' },
   ): Promise<Ticket | PublishResult> {
     return this.#deps.shares.transact<Ticket | PublishResult>(tripId, (row) => {
       const other = this.#refuseSignIn(planner)
       if (other) return { result: other }
-      if (!row) return { result: { kind: 'stopped' } }
+      if (!row) return { result: gone }
       const refusal = this.#refusePlanner(row)
       if (refusal?.kind === 'other-planner') return { result: refusal }
       const save = {
@@ -283,6 +285,26 @@ export class PublishService {
     await this.resume(tripId)
   }
 
+  /**
+   * Stops a link of a backup that has no trip here. Another window can restore the same
+   * file, and a trip then uses the link. Its row is gone in that case, and it stays.
+   */
+  async endOtherLink(id: string): Promise<PublishResult> {
+    const gone = { kind: 'replaced' } as const
+    const act = await this.#gate.enter(() =>
+      this.#startStop(id, undefined, gone),
+    )
+    return 'kind' in act ? act : this.#work(act)
+  }
+
+  /** The planner lets the link stay open. This phone forgets it. */
+  async leaveOtherLink(id: string): Promise<void> {
+    await this.#act(id, (row) => ({
+      remove: row !== null && isOtherLink(id) && row.stop === null,
+      result: null,
+    }))
+  }
+
   async signOut(planner?: string): Promise<PublishResult | null> {
     return this.#gate.enter(async () => {
       const refusal = this.#refuseSignIn(planner)
@@ -351,10 +373,10 @@ export class PublishService {
   /** Sends what waits for each trip, for example when the signal comes back. */
   async resumeAll(): Promise<void> {
     await this.#stopOrphans()
-    if (!this.#deps.sessions.load()) return
+    const isSignedIn = this.#deps.sessions.load() !== null
     for (const share of await this.#deps.shares.findAll()) {
       const { tripId } = share
-      const result = await this.resume(tripId)
+      const result = isSignedIn ? await this.resume(tripId) : null
       if (result === null && isUnsure(share)) await this.look(tripId)
       if (result && result.kind !== 'replaced') {
         this.#listeners.forEach((listener) => listener(tripId, result))

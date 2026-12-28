@@ -145,34 +145,14 @@ describe('SettingsView', () => {
     }
   })
 
-  it('says what the file holds, and names a link that did not come back', async () => {
-    const restore = vi
-      .spyOn(BackupService.prototype, 'restore')
-      .mockImplementation((_archive, _confirm, _skipped, otherLink) => {
-        otherLink?.('Portugal Sample')
-        return Promise.resolve('identical')
-      })
-    try {
-      const view = mount(SettingsView, {
-        global: { provide: { [DB_KEY]: makeMockAdapter() } },
-      })
-      const hint = view.get('[aria-labelledby="backup-title"]').text()
-      expect(hint).toContain('booking codes')
-      expect(hint).toContain('email address')
-      expect(hint).toContain('until you stop the link')
-
-      const input = view.get('input[type="file"]')
-      Object.defineProperty(input.element, 'files', {
-        value: [{ arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)) }],
-      })
-      await input.trigger('change')
-      await flushPromises()
-      const alert = view.get('[role="alert"]').text()
-      expect(alert).toContain('already have a link on this device')
-      expect(alert).toContain('Portugal Sample')
-    } finally {
-      restore.mockRestore()
-    }
+  it('says what the file holds', () => {
+    const view = mount(SettingsView, {
+      global: { provide: { [DB_KEY]: makeMockAdapter() } },
+    })
+    const hint = view.get('[aria-labelledby="backup-title"]').text()
+    expect(hint).toContain('booking codes')
+    expect(hint).toContain('email address')
+    expect(hint).toContain('until you stop the link')
   })
 
   it('reports missing files and skipped trips next to the backup controls', async () => {

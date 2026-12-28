@@ -21,6 +21,7 @@ const TEXTS: Readonly<Record<ShareStatus, string>> = {
   changed: 'Not published yet',
   'from-other': 'Another phone published',
   unsure: 'Not confirmed yet',
+  unchecked: 'Not checked yet',
   waiting: 'Not confirmed yet',
   stopping: 'Not stopped yet',
   stopped: 'Link stopped',
