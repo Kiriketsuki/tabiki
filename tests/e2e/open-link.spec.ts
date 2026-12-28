@@ -205,6 +205,7 @@ test('the group opens the link, reads the trip and cannot change it', async ({
     const stop = viewer.getByRole('heading', { level: 2 }).first()
     await expect(stop).toBeVisible()
     await expectNoEdit(viewer)
+    await expect(viewer.getByText(/Published .* Checked/)).toBeVisible()
     await viewer.locator('.today-current, .today-list button').first().tap()
     await expect(viewer.getByRole('dialog')).toBeVisible()
     await expect(viewer.getByRole('switch')).toHaveCount(0)
@@ -378,6 +379,19 @@ test('one tap on Today sends a change to the group, also after a time with no si
         viewer.getByText(/^You (see the new|have the latest) version\.$/),
       ).toBeVisible({ timeout: 20_000 })
       await viewer.goto(`${plan}/today`)
+      // The first look at Today has nothing to compare with.
+      const changes = viewer.getByRole('region', {
+        name: 'Changes in the plan',
+      })
+      if (count > 1) {
+        await expect(changes.getByText('Skipped:')).toBeVisible()
+        await expect(
+          viewer.getByRole('link', { name: 'Open in Maps' }),
+        ).toBeInViewport({ ratio: 1 })
+        await changes.getByRole('button', { name: 'Seen' }).tap()
+      }
+      await expect(viewer.locator('.today-next')).toBeVisible()
+      await expect(changes).toHaveCount(0)
       await expect(viewer.getByText('Skipped')).toHaveCount(count)
     })
 
@@ -440,6 +454,16 @@ test('an iPhone gets the steps for the home screen after the trip is open', asyn
   await phone.goto(link)
   await expect(phone.getByText('flight mode')).toHaveCount(0)
   await phone.getByRole('button', { name: 'Open trip' }).tap()
+  await expect(phone.getByText('Shared with you')).toBeVisible()
+  // On the day before the trip, Today gives the same steps below its headline.
+  const plan = phone.url().replace(/\?.*$/, '')
+  await phone.clock.setFixedTime(new Date('2027-05-09T12:00:00Z'))
+  await phone.goto(`${plan}/today`)
+  await expect(phone.getByText('The trip starts tomorrow.')).toBeVisible()
+  await expect(
+    phone.getByText('Keep this trip for flight mode'),
+  ).toBeInViewport({ ratio: 1 })
+  await phone.goto(plan)
   await phone.getByText('Keep this trip for flight mode').tap()
   await expect(phone.getByText('Add to Home Screen')).toBeVisible()
   await phone.getByRole('button', { name: 'Hide these steps' }).tap()

@@ -15,6 +15,9 @@ const emit = defineEmits<{ height: [px: number] }>()
 
 const margin = useTemplateRef<HTMLElement>('margin')
 const credits = useTemplateRef<HTMLElement>('credits')
+/** The line on the saved map stands here, below the scale and the credits. */
+const note = useTemplateRef<HTMLElement>('note')
+defineExpose({ note })
 const scale = shallowRef<MapScale | null>(null)
 
 const shown = shallowRef<MapLibreMap | null>(null)
@@ -77,14 +80,16 @@ onBeforeUnmount(() => {
       {{ scale.label }}
     </p>
     <div ref="credits" class="map-margin__credits" />
+    <div ref="note" class="map-margin__note" />
   </div>
 </template>
 
 <style scoped>
 .map-margin {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--paper-gap);
+  gap: 0 var(--paper-gap);
   min-height: var(--paper-hit);
   background: var(--paper-bg);
   color: var(--paper-quiet);
@@ -106,10 +111,20 @@ onBeforeUnmount(() => {
   background: linear-gradient(currentColor 0 0) no-repeat 0 / 50% 100%;
 }
 
+/* Beside the compass, a narrow column would break the credits into four lines. */
 .map-margin__credits {
-  flex: 1;
+  display: grid;
+  flex: 1 1 calc(2.5 * var(--paper-hit));
+  align-items: center;
+  min-height: var(--paper-hit);
   min-width: 0;
   text-align: end;
+}
+
+/* The line takes no space while it says nothing. */
+.map-margin__note {
+  flex: 0 0 100%;
+  color: var(--paper-ink);
 }
 
 .map-margin__credits :deep(.maplibregl-ctrl-attrib) {

@@ -188,6 +188,7 @@ describe('MapLayerControl – results list', () => {
   it.each([
     ['error', 'The search did not work.'],
     ['offline', 'The search needs a signal.'],
+    ['limited', 'Many searches in one minute. Wait a moment.'],
   ])(
     'explains the state "%s" and tries again on a tap',
     async (state, text) => {

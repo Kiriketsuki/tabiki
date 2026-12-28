@@ -42,6 +42,8 @@ import { COMMON_CURRENCY_OPTIONS } from '@/shared/currency-options'
 import type { ThemeChoice } from '@/shared/theme/useThemeStore'
 
 const version = import.meta.env.VITE_APP_VERSION || 'local build'
+/** The address for questions. Without it, the line stays away. */
+const contact = import.meta.env.VITE_CONTACT
 const theme = useThemeStore()
 const prefs = usePreferencesStore()
 const wiping = ref(false)
@@ -312,11 +314,18 @@ const currency = computed({
       </div>
       <p v-if="error" role="alert">{{ error }}</p>
       <p>
-        Save all trips, bookings, budgets and files in one ZIP file. It also
-        holds your booking codes, the links that you shared and the email
-        address of your sign-in. A person with the file can open your shared
-        trips, also later versions, until you stop the link. Keep it private.
+        One ZIP file holds everything, also your codes and links. Keep it
+        private.
       </p>
+      <details class="settings__file">
+        <summary>What is in the file?</summary>
+        <p>
+          All trips, bookings, budgets and files. It also holds your booking
+          codes, the links that you shared and the email address of your
+          sign-in. A person with the file can open your shared trips, also later
+          versions, until you stop the link.
+        </p>
+      </details>
       <PaperButton v-if="isTestDayOpen" @click="endTestDay">
         End the test day
       </PaperButton>
@@ -436,7 +445,14 @@ const currency = computed({
       </PaperButton>
       <p v-if="wipeError" role="alert">{{ wipeError }}</p>
     </section>
-    <small class="paper-fold settings__version">Version {{ version }}</small>
+    <small class="paper-fold settings__version">
+      Version {{ version }}
+      <template v-if="contact">
+        <br />
+        Questions about Tabiki:
+        <a :href="`mailto:${contact}`">{{ contact }}</a>
+      </template>
+    </small>
   </PaperSheet>
 </template>
 
@@ -470,7 +486,32 @@ const currency = computed({
   display: none;
 }
 
-.settings__backup,
+/* Each button takes half a line or a full line. A phone has no room for halves. */
+.settings__section :deep(.paper-button) {
+  inline-size: 100%;
+}
+
+.settings__backup {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, calc(5 * var(--paper-hit))), 1fr)
+  );
+  gap: var(--paper-gap);
+  inline-size: 100%;
+}
+
+.settings__file {
+  inline-size: 100%;
+}
+
+.settings__file summary {
+  align-content: center;
+  min-block-size: var(--paper-hit);
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .settings__colours,
 .settings__tips {
   display: flex;
@@ -479,7 +520,6 @@ const currency = computed({
   inline-size: 100%;
 }
 
-.settings__backup > *,
 .settings__colours > :deep(*),
 .settings__tips > :deep(*) {
   flex: 1 1 auto;
@@ -500,7 +540,6 @@ const currency = computed({
   min-block-size: var(--paper-hit);
   border-block-end: var(--paper-line);
   border-color: currentColor;
-  background: var(--paper-bg);
   color: inherit;
 }
 

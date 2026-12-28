@@ -39,6 +39,8 @@ const state = ref<ModalState>(
 const showDeleteConfirm = ref(false)
 const showDiscardConfirm = ref(false)
 
+const context = useTripContextStore()
+
 // Destructure form refs to top-level so Vue template auto-unwraps them correctly
 const {
   dayId: formDayId,
@@ -60,11 +62,14 @@ const {
   toPayload,
   toChanges,
   reset,
-} = useItemForm(props.item ?? undefined, props.dayId ?? undefined)
+} = useItemForm(
+  props.item ?? undefined,
+  props.dayId ?? undefined,
+  context.trip?.home_currency,
+)
 
 const crud = useItemCrud()
 const { error: crudError } = crud
-const context = useTripContextStore()
 const readOnly = useTripReadOnly()
 const bookingStore = useBookingStore()
 
@@ -617,15 +622,23 @@ watch(showDiscardConfirm, (asked) => {
 }
 
 .stop-window .stop-window__kinds {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Three columns, or two when a word would not fit. */
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(max(2 * var(--paper-hit), (100% - 2 * var(--paper-gap)) / 3), 1fr)
+  );
 }
 
 .stop-window__kinds > button {
   text-transform: capitalize;
 }
 
+/* A screen reader waits for the message here, so it stays without taking room. */
+.stop-window__error:empty {
+  position: absolute;
+}
+
 .stop-window__error {
-  min-height: calc(10 * var(--paper-unit));
   color: var(--paper-pen);
   font: var(--paper-small);
 }

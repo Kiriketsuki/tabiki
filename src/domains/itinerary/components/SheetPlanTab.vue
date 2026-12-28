@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { PaperButton } from '@/shared/ui/paper'
+import { PaperButton, PaperChoice } from '@/shared/ui/paper'
 import {
   computed,
   nextTick,
   onBeforeUnmount,
   ref,
+  useId,
   useTemplateRef,
   watch,
 } from 'vue'
@@ -79,13 +80,13 @@ const emit = defineEmits<{
 }>()
 
 const expandedItemId = ref<string | null>(null)
-const scrubberExpanded = ref(false)
-const zoom = ref<'hour' | 'day' | 'trip'>('day')
-const ZOOM_LABELS = {
-  hour: 'By hour',
-  day: 'By day',
-  trip: 'Whole trip',
-} as const
+const zoom = ref('day')
+const VIEWS = [
+  { value: 'hour', label: 'By hour' },
+  { value: 'day', label: 'By day' },
+  { value: 'trip', label: 'Whole trip' },
+]
+const viewLabel = useId()
 
 const { isExpanded, openedByPlan, toggle, expand, expandAll, collapseAll } =
   props.expansion ?? useDayExpansion()
@@ -306,32 +307,8 @@ const focusedDay = computed(() => {
       class="plan-tab__scrubber"
       :class="{ 'plan-tab__scrubber--away': zoom !== 'day' }"
     >
-      <PaperButton
-        kind="quiet"
-        class="plan-tab__scrubber-toggle"
-        :aria-expanded="scrubberExpanded"
-        @click="scrubberExpanded = !scrubberExpanded"
-      >
-        {{ ZOOM_LABELS[zoom] }}
-        <FieldIcon :name="scrubberExpanded ? 'down' : 'up'" />
-      </PaperButton>
-      <div
-        v-if="scrubberExpanded"
-        class="paper-choice plan-tab__zoom"
-        role="group"
-        aria-label="Show"
-      >
-        <button
-          v-for="currentZoom in ['hour', 'day', 'trip'] as const"
-          :key="currentZoom"
-          type="button"
-          class="plan-tab__zoom-btn"
-          :aria-pressed="zoom === currentZoom"
-          @click="zoom = currentZoom"
-        >
-          {{ ZOOM_LABELS[currentZoom] }}
-        </button>
-      </div>
+      <p :id="viewLabel" class="plan-tab__view-label">Show the plan</p>
+      <PaperChoice v-model="zoom" :items="VIEWS" :aria-labelledby="viewLabel" />
     </div>
   </section>
 </template>
@@ -366,8 +343,8 @@ const focusedDay = computed(() => {
   z-index: 1;
 }
 
-.plan-tab__scrubber-toggle {
-  padding-inline: 0;
+.plan-tab__view-label {
   color: var(--paper-quiet);
+  font: var(--paper-small);
 }
 </style>

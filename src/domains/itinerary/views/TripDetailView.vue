@@ -40,6 +40,7 @@ import { useDayExpansion } from '@/domains/itinerary/composables/use-day-expansi
 import { tripDatesWords } from '@/shared/date-words'
 import {
   changeTrip,
+  type TripEdits,
   type TripHead,
 } from '@/domains/itinerary/services/change-trip'
 import {
@@ -68,7 +69,6 @@ import SheetBudgetTab, {
 } from '../components/SheetBudgetTab.vue'
 import ItemModal from '../components/ItemModal.vue'
 import NewTripModal from '@/domains/trip/components/NewTripModal.vue'
-import type { DestinationChanges } from '@/domains/trip/destination-drafts'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedPin } from '@/domains/map/models/persisted'
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
@@ -281,7 +281,8 @@ function openBooking(bookingId: string): void {
 // The map and the sheet share the space between the title and the tab bar.
 const stageEl = ref<HTMLElement | null>(null)
 /** The margin of the map holds its scale, its credits and the handle. */
-const marginPx = ref(48)
+const MARGIN_ROW_PX = 48
+const marginPx = ref(MARGIN_ROW_PX)
 const viewportHeight = () =>
   stageEl.value?.clientHeight
     ? Math.max(1, stageEl.value.clientHeight - marginPx.value)
@@ -309,10 +310,24 @@ const fitNextStop = () => {
   )
 }
 
+/** Only an act of a person moves the sheet slowly. A new fit must not slide. */
+const isFitting = ref(true)
+let fitFrame = 0
+function fitAtOnce(): void {
+  isFitting.value = true
+  cancelAnimationFrame(fitFrame)
+  // Two frames, because the first one still has to draw the new height.
+  fitFrame = requestAnimationFrame(() => {
+    fitFrame = requestAnimationFrame(() => (isFitting.value = false))
+  })
+}
+onUnmounted(() => cancelAnimationFrame(fitFrame))
+
 let stageResizeObserver: ResizeObserver | null = null
 
 // Keeps the share of the screen that the user chose when the phone rotates.
 const refitSheet = () => {
+  fitAtOnce()
   stageHeightPx.value = stageEl.value?.clientHeight ?? 0
   const nextHeight = viewportHeight()
   if (nextHeight === measuredViewHeight) return
@@ -334,6 +349,7 @@ const refitSheet = () => {
 }
 
 onMounted(() => {
+  fitAtOnce()
   measuredViewHeight = viewportHeight()
   stageHeightPx.value = stageEl.value?.clientHeight ?? 0
   sheetRestingPx.value = sheetHeightForBucket(
@@ -352,8 +368,18 @@ watch(marginPx, refitSheet)
 // ------- map cards -------
 
 const offline = ref<InstanceType<typeof TripMapSave> | null>(null)
+// The map waits for its saved copy, and the list must not move when it comes.
+watch(
+  () => offline.value?.lineIsComing,
+  (isComing) => {
+    if (isComing) marginPx.value = 2 * MARGIN_ROW_PX
+  },
+)
 const paper = ref(false)
-const mapSurfaceRef = ref<{ closeCards?: () => void } | null>(null)
+const mapSurfaceRef = ref<{
+  closeCards?: () => void
+  saveSpace?: HTMLElement | null
+} | null>(null)
 const isMapCardOpen = ref(false)
 let sheetBeforeCard: { bucket: SheetDetent; heightPx: number } | null = null
 
@@ -551,6 +577,11 @@ const displayCurrency = computed(
   () => context.trip?.home_currency ?? preferences.defaultHomeCurrency,
 )
 
+/** The budget counts a booking without a currency in its own, so the list does too. */
+const unnamedCurrency = computed(
+  () => context.fullTrip?.budget_plan?.home_currency ?? displayCurrency.value,
+)
+
 const bookingRows = computed<SheetBookingRow[]>(() =>
   context.bookings.map((b) => ({
     id: b.id,
@@ -559,7 +590,7 @@ const bookingRows = computed<SheetBookingRow[]>(() =>
     meta: b.provider,
     code: b.confirmation_code,
     amount: b.cost_amount ?? 0,
-    currency: b.cost_currency ?? displayCurrency.value,
+    currency: b.cost_currency || unnamedCurrency.value,
     status: b.status,
     dateLabel: whenWords(b),
   })),
@@ -999,14 +1030,14 @@ const closeEditModal = () => {
 const handleEditSubmit = async ({
   move_by: moveBy,
   destinations,
+  currency,
   ...payload
 }: {
   name: string
   start_date: string
   end_date: string
   move_by?: number
-  destinations?: DestinationChanges
-}) => {
+} & TripEdits) => {
   if (!db) {
     editError.value = 'Storage is unavailable. Reload Tabiki.'
     return
@@ -1020,13 +1051,10 @@ const handleEditSubmit = async ({
   scaffoldError.value = null
   try {
     await context.patchTrip(payload, async (entity) => {
-      const changed = await changeTrip(
-        db,
-        entity,
-        readFrom,
-        moveBy,
+      const changed = await changeTrip(db, entity, readFrom, moveBy, {
         destinations,
-      )
+        currency,
+      })
       mergeScaffoldedDayNumbers(changed.createdDayNumbers)
       return changed.trip
     })
@@ -1068,6 +1096,7 @@ const handleEditSubmit = async ({
         ref="offline"
         :trip="context.fullTrip"
         :paper="paper"
+        :space="mapSurfaceRef?.saveSpace ?? null"
       />
       <UnscheduledChip
         v-if="unscheduledPins.length > 0 && !isMapCardOpen"
@@ -1193,7 +1222,11 @@ const handleEditSubmit = async ({
       <div
         v-if="context.trip && !stripSpace && !isMapAway"
         class="trip-detail__handle"
-        :style="{ bottom: `${sheetHeightPx}px`, height: `${marginPx}px` }"
+        :style="{
+          bottom: `${sheetHeightPx}px`,
+          height: `${marginPx}px`,
+          transition: isFitting ? 'none' : undefined,
+        }"
         role="slider"
         aria-orientation="vertical"
         tabindex="0"
@@ -1223,7 +1256,7 @@ const handleEditSubmit = async ({
         :style="{
           height: stripSpace || isMapAway ? '100%' : `${sheetHeightPx}px`,
           transition:
-            isDragging || stripSpace || isMapAway || isTabChanging
+            isFitting || isDragging || stripSpace || isMapAway || isTabChanging
               ? 'none'
               : undefined,
         }"
@@ -1270,11 +1303,6 @@ const handleEditSubmit = async ({
             :db="db"
             :trip-id="context.trip.id"
           />
-          <TryToday
-            v-if="activeTab === 'plan'"
-            :trip-id="context.trip.id"
-            :end-date="context.trip.end_date"
-          />
           <SheetPlanTab
             v-if="activeTab === 'plan'"
             :days="context.days"
@@ -1311,6 +1339,11 @@ const handleEditSubmit = async ({
             :spent="budgetSpent"
             :currency="displayCurrency"
             :categories="budgetCategories"
+          />
+          <TryToday
+            v-if="activeTab === 'plan'"
+            :trip-id="context.trip.id"
+            :end-date="context.trip.end_date"
           />
           <component
             :is="TripShareRow"
@@ -1386,16 +1419,6 @@ const handleEditSubmit = async ({
   flex: 1 1 auto;
   min-width: 0;
   max-width: 100%;
-}
-
-.trip-detail__banner > :deep(:is(.reminder, .paper)) {
-  flex: 1 1 calc(3 * var(--paper-hit));
-  margin: 0;
-  padding: 0;
-  border: 0;
-  color: var(--paper-ink);
-  font: var(--paper-small);
-  font-weight: 600;
 }
 
 .trip-detail__banner--tappable {
@@ -1517,7 +1540,8 @@ const handleEditSubmit = async ({
   display: flex;
   flex-direction: column;
   align-items: start;
-  justify-content: center;
+  /* The signs stay beside the scale when the margin has more lines. */
+  padding-block-start: var(--paper-gap);
   width: var(--paper-hit);
   transition: bottom var(--motion-panel) var(--ease-standard);
   cursor: grab;

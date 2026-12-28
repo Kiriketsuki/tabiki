@@ -36,7 +36,7 @@ onUnmounted(() => {
           </DialogTitle>
           <PaperButton
             kind="quiet"
-            class="today-sheet__close"
+            class="today-sheet__close paper-edge"
             aria-label="Close"
             @click="emit('close')"
           >

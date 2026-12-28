@@ -55,6 +55,12 @@ const TEXTS: Readonly<Record<ShareStatus, string>> = {
   text-decoration: none;
 }
 
+/* The same sign as "Add day", so both words start in one column. */
+.share-row > svg {
+  width: var(--paper-section);
+  height: var(--paper-section);
+}
+
 .share-row__label {
   flex: 1 1 auto;
 }

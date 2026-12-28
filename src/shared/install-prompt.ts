@@ -18,21 +18,3 @@ window.addEventListener('beforeinstallprompt', (event) => {
   event.preventDefault()
   installEvent.value = event as InstallEvent
 })
-
-/** True when the person opened the app from the home screen. */
-export function isOnHomeScreen(): boolean {
-  const { standalone } = navigator as Navigator & { standalone?: boolean }
-  return (
-    standalone === true ||
-    window.matchMedia?.('(display-mode: standalone)').matches === true
-  )
-}
-
-/** An iPad calls itself a Mac, but a Mac has no touch screen. */
-export function isIosBrowser(): boolean {
-  const { userAgent, maxTouchPoints } = navigator
-  return (
-    /iPhone|iPad|iPod/.test(userAgent) ||
-    (userAgent.includes('Macintosh') && maxTouchPoints > 1)
-  )
-}

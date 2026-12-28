@@ -3,12 +3,18 @@ import type { ShallowRef } from 'vue'
 import type { FullTrip } from '@/domains/trip/models/persisted'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { useFollowedChanges } from '@/domains/sharing/followed-changes'
+import type { FollowedChange } from '@/domains/sharing/followed-changes'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { logger } from '@/shared/logger'
 
 export type SavedTrip =
   | { readonly status: 'loading' | 'missing' | 'failed' }
+  /** A shared trip that went away while the page showed it. */
+  | { readonly status: Exclude<FollowedChange, 'updated'> }
   | { readonly status: 'ready'; readonly trip: FullTrip }
+
+const isGone = ({ status }: SavedTrip): boolean =>
+  status === 'stopped' || status === 'removed'
 
 /** Reads the trip from the database of this device. */
 export function useSavedTrip(slug: string): {
@@ -34,8 +40,11 @@ export function useSavedTrip(slug: string): {
     }
   }
   onMounted(read)
-  useFollowedChanges((tripId) => {
-    if (tripId === slug) void read()
+  useFollowedChanges((tripId, change) => {
+    if (tripId !== slug) return
+    if (change === 'updated') void read()
+    // The first reason stays, because a later check only finds that the trip is gone.
+    else if (!isGone(saved.value)) saved.value = { status: change }
   })
   return { saved, reload }
 }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import ring from '@/assets/pen/ring.svg?raw'
+import { durationText } from '@/domains/today/today-text'
 import { stopSign } from '@/shared/stop-sign'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
@@ -40,18 +41,10 @@ const facts = computed(() => {
   return [
     place.value,
     // The end time already says how long a stop takes.
-    !until.value && props.item.duration && formatDuration(props.item.duration),
+    !until.value && props.item.duration && durationText(props.item.duration),
     count > 0 && `${count} ${count === 1 ? 'booking' : 'bookings'}`,
   ].filter((fact): fact is string => Boolean(fact))
 })
-
-function formatDuration(minutes: number): string {
-  const h = Math.floor(minutes / 60)
-  const m = minutes % 60
-  if (h > 0 && m > 0) return `${h}h ${m}m`
-  if (h > 0) return `${h}h`
-  return `${m}m`
-}
 </script>
 
 <template>
@@ -193,13 +186,9 @@ li:not(:last-child) > .stop::before {
   margin-inline: var(--paper-unit);
 }
 
+/* Grey says that the time went by. A line through a stop only means skipped. */
 .stop[data-mark='past'] {
   color: var(--paper-quiet);
-}
-
-/* A light stroke says that the time went by. It does not prove a visit. */
-.stop[data-mark='past'] .stop__start {
-  text-decoration: line-through;
 }
 
 .stop[data-mark='next'] .stop__when {

@@ -58,6 +58,27 @@ describe('a quick change on the screen', () => {
     expect(changes.lastChange.value).toBeUndefined()
   })
 
+  it('keeps Undo after a skip until the next tap on the page', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await changes.save(skipTiles)
+    window.dispatchEvent(new Event('click'))
+    vi.advanceTimersByTime(60_000)
+    expect(changes.bar.value?.text).toBe('Skipped.')
+    window.dispatchEvent(new Event('click'))
+    expect(changes.bar.value).toBeUndefined()
+    vi.useRealTimers()
+  })
+
+  it('takes the bar of another change away after ten seconds', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await changes.save({ ...skipTiles, keepsUndo: undefined })
+    vi.advanceTimersByTime(9_999)
+    expect(changes.bar.value).toBeDefined()
+    vi.advanceTimersByTime(1)
+    expect(changes.bar.value).toBeUndefined()
+    vi.useRealTimers()
+  })
+
   it('says that the phone is full, as every other form does', async () => {
     refuseWrites('database or disk is full')
     expect(await changes.save(skipTiles)).toBe(false)
