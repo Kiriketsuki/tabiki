@@ -248,10 +248,7 @@ try {
           : await draw(size, CLOSE, real),
     })
   write('public/favicon.ico', ico(small))
-  write(
-    `${PHONES}/test.xml`,
-    androidVector(test, 'The icon of the test app.'),
-  )
+  write(`${PHONES}/test.xml`, androidVector(test, 'The icon of the test app.'))
   write(`${PHONES}/store.xml`, androidVector(real, 'The icon of Tabiki.'))
   write(
     `${ANDROID}/ic_app_shape.xml`,
