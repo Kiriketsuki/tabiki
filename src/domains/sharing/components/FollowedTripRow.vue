@@ -24,7 +24,7 @@ const HIDDEN_KEY = 'tabiki:home-screen-hint-hidden'
 const followed = shallowRef<FollowedTrip | null>(null)
 const copied = ref('')
 // Safari and an app on the home screen do not share their data, and Safari deletes
-// the data of a page after seven days without a visit.
+// the data of a page after some weeks without a visit (#538).
 const showsSteps = ref(
   isSafariOnPhone(navigator) && !isOnHomeScreen() && !isHidden(),
 )

@@ -17,6 +17,7 @@ export const KEPT_NOTES: ReadonlySet<string> = new Set([
   'tabiki:told-works-without-signal',
   'tabiki:keep-trips-refused',
   'tabiki:home-screen-hint-hidden',
+  'tabiki:lost-trips-hint-hidden',
   'tabiki:planner-session',
   'tabiki.lastBackup',
   'tabiki.nothingToMove',

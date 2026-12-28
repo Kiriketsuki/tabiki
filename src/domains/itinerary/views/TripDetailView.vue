@@ -32,6 +32,7 @@ import {
 import { readShareConfig } from '@/domains/sharing/share-config'
 import { useFollowedChanges } from '@/domains/sharing/followed-changes'
 import TryToday from '@/domains/today/components/TryToday.vue'
+import LostTripLine from '@/domains/trip-data/components/LostTripLine.vue'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
 import TripMissing from '@/domains/trip/components/TripMissing.vue'
 import { isExampleTripId } from '@/domains/trip/example-trip'
@@ -1491,6 +1492,16 @@ const handleEditSubmit = async ({
             :spent="budgetSpent"
             :currency="displayCurrency"
             :categories="budgetCategories"
+          />
+          <LostTripLine
+            v-if="
+              db &&
+              context.fullTrip &&
+              !context.readOnly &&
+              !isExample &&
+              activeTab === 'plan'
+            "
+            :trip="context.fullTrip"
           />
           <TryToday
             v-if="activeTab === 'plan'"
