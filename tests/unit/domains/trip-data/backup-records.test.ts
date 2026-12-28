@@ -23,12 +23,18 @@ describe('The records of a backup', () => {
               Object.assign(row, { new_field: true })
           }
         }
+        Object.assign(data.bookings[0].details, { new_field: true })
+        Object.assign(data.pins[0].location, { new_field: true })
         Object.assign(data, { new_group: [] })
       },
     )
     const { trips } = await unpackBackup(archive)
     for (const data of trips) {
       expect(data).not.toHaveProperty('new_group')
+      for (const booking of data.bookings)
+        expect(booking.details).not.toHaveProperty('new_field')
+      for (const pin of data.pins)
+        expect(pin.location).not.toHaveProperty('new_field')
       for (const group of Object.values(data)) {
         for (const row of Array.isArray(group) ? group : [group]) {
           if (row && typeof row === 'object')
@@ -36,6 +42,26 @@ describe('The records of a backup', () => {
         }
       }
     }
+  })
+
+  it('keeps a number for a time and the data of an older trip file', async () => {
+    const source = await sampleDevice()
+    source.sql.exec(`
+      UPDATE bookings SET extra_fields=json_set(extra_fields,
+        '$.details.departure_time',2350,'$.details.future','keep','$.future',42)
+        WHERE id='sample-flight-out';
+    `)
+    const target = await device()
+    const archive = await source.backup.create()
+    expect(await target.backup.restore(archive, () => true)).toBe(2)
+    const row = target
+      .records()
+      .bookings.find((b) => b.id === 'sample-flight-out')
+    expect(JSON.parse(String(row?.extra_fields))).toMatchObject({
+      future: 42,
+      details: { departure_time: 2350, future: 'keep' },
+    })
+    expect(await target.backup.restore(archive, () => false)).toBe('identical')
   })
 
   it('adds one trip and leaves the other trip and its files alone', async () => {
