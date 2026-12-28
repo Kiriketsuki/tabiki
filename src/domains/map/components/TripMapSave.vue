@@ -272,19 +272,22 @@ async function remove() {
 
 <template>
   <Teleport v-if="!panelOnly && space !== null" :to="space" :disabled="!space">
-    <template v-if="map === null">
-      <p v-if="!core.isOnline || paper" class="paper" role="status">
+    <!-- Keep the line in the tree before the signal goes. The button has its own words. -->
+    <p class="paper" role="status" aria-atomic="true">
+      <template v-if="map === null && (!core.isOnline || paper)">
         Your stops stay on the map without a signal.
-      </p>
-      <SaveMapLine
-        v-else-if="soon && area.tiles.length"
-        :text="state.kind === 'progress' ? 'Saving map' : undefined"
-        @click="open"
-      />
-    </template>
-    <p v-else-if="map && !core.isOnline" class="paper" role="status">
-      No signal. You see your saved map.
+      </template>
+      <template v-else-if="map && !core.isOnline">
+        No signal. You see your saved map.
+      </template>
     </p>
+    <SaveMapLine
+      v-if="
+        map === null && core.isOnline && !paper && soon && area.tiles.length
+      "
+      :text="state.kind === 'progress' ? 'Saving map' : undefined"
+      @click="open"
+    />
   </Teleport>
   <Teleport to="body">
     <PaperWindow
