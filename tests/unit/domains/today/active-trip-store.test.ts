@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useActiveTripStore } from '@/domains/today/stores/active-trip-store'
+import { useTestDayStore } from '@/domains/today/stores/test-day-store'
 import { clock } from '@/shared/clock'
 import { sampleDevice } from '@test/helpers/backup-device'
 
@@ -74,6 +75,24 @@ describe('the active trip at each page change', () => {
     vi.mocked(clock.now).mockReturnValue(new Date('2027-05-17T00:30:00Z'))
     await refresh()
     expect(useActiveTripStore().slug).toBeUndefined()
+  })
+
+  it('shows the made-up trip only during its own test day', async () => {
+    phone.sql.exec('PRAGMA foreign_keys = OFF')
+    phone.sql.exec("UPDATE trips SET id = 'example-portugal'")
+    for (const table of ['days', 'destinations', 'bookings'])
+      phone.sql.exec(`UPDATE ${table} SET trip_id = 'example-portugal'`)
+    await refresh()
+    expect(useActiveTripStore().slug).toBeUndefined()
+
+    vi.spyOn(useTestDayStore(), 'test', 'get').mockReturnValue({
+      tripId: 'example-portugal',
+      zone: 'Europe/Lisbon',
+      offset: 0,
+      startedAt: Date.now(),
+    })
+    await refresh()
+    expect(useActiveTripStore().slug).toBe('example-portugal')
   })
 
   it('looks again after a quarter of an hour', async () => {

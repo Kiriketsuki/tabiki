@@ -1,0 +1,74 @@
+---
+type: trip
+format_version: '1.0'
+name: 'Portugal by train'
+slug: example-portugal
+start_date: '2027-05-10'
+end_date: '2027-05-16'
+home_currency: EUR
+status: planning
+destinations:
+  - name: Lisbon
+    lat: 38.7223
+    lng: -9.1393
+    country: PT
+  - name: Porto
+    lat: 41.1579
+    lng: -8.6291
+    country: PT
+bookings:
+  - id: sample-flight-out
+    type: flight
+    status: confirmed
+    name: 'Flight to Lisbon'
+    confirmation_code: EXAMPLE1
+    provider: 'Example Air'
+    date_start: '2027-05-10'
+    date_end: '2027-05-10'
+    cost_amount: 240
+    cost_currency: EUR
+    details:
+      airline: 'Example Air'
+      flight_number: 'EX101'
+      departure_time: '2027-05-09T23:50'
+      arrival_time: '2027-05-10T09:10'
+    item_ids:
+      - arrive-lisbon
+  - id: sample-hotel-lisbon
+    type: hotel
+    status: confirmed
+    name: 'Sample House Lisbon'
+    confirmation_code: EXAMPLE2
+    provider: 'Example Stays'
+    date_start: '2027-05-10'
+    date_end: '2027-05-14'
+    cost_amount: 480
+    cost_currency: EUR
+    details:
+      property_name: 'Sample House Lisbon'
+      check_in_time: '15:00'
+      check_out_time: '11:00'
+      address: 'Rua do Exemplo 5, Lisbon'
+    item_ids:
+      - drop-bags
+      - checkout-lisbon
+  - id: sample-hotel-porto
+    type: hotel
+    status: confirmed
+    name: 'Sample House Porto'
+    confirmation_code: EXAMPLE3
+    provider: 'Example Stays'
+    date_start: '2027-05-14'
+    date_end: '2027-05-16'
+    cost_amount: 220
+    cost_currency: EUR
+    details:
+      property_name: 'Sample House Porto'
+      check_in_time: '14:00'
+      check_out_time: '11:00'
+      address: 'Rua do Exemplo 12, Porto'
+    item_ids:
+      - checkin-porto
+      - checkout-porto
+---
+This trip is made up. The places are real, but every hotel, flight and booking code is invented.

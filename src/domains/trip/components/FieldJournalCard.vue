@@ -2,6 +2,7 @@
 import { computed, inject, ref } from 'vue'
 import { format, parseISO } from 'date-fns'
 import { isFollowedTripId } from '@/domains/sharing/models/followed-trip'
+import { isExampleTripId } from '../example-trip'
 import { TRIP_ACTIONS_KEY } from '@/domains/trip-data/injection-keys'
 import { prefersReducedMotion } from '@/shared/motion'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
@@ -82,7 +83,12 @@ function dates({ start_date: start, end_date: end }: PersistedTrip) {
   return format(parseISO(start), pattern) + ' to ' + last
 }
 
+const hasOwnTrip = computed(() =>
+  props.rows.some(({ trip }) => !isExampleTripId(trip.id)),
+)
+
 function location(row: TripRow) {
+  if (isExampleTripId(row.trip.id)) return 'Made-up trip'
   return isFollowedTripId(row.trip.id)
     ? 'Shared with you · ' + row.continent
     : row.continent
@@ -102,7 +108,7 @@ defineExpose({ reveal })
 
 <template>
   <section class="field-journal" aria-label="Your trips">
-    <slot v-if="rows.length" name="reminder" />
+    <slot v-if="hasOwnTrip" name="reminder" />
     <PaperButton
       v-if="hasFilters || showYears"
       class="field-journal__toggle"
@@ -159,8 +165,10 @@ defineExpose({ reveal })
         @reveal="emit('reveal', $event)"
       />
     </div>
-    <div v-if="!rows.length" class="field-journal__start">
-      <PaperMessage kind="empty">No trips yet.</PaperMessage>
+    <div v-if="!hasOwnTrip" class="field-journal__start">
+      <PaperMessage v-if="!rows.length" kind="empty"
+        >No trips yet.</PaperMessage
+      >
       <div v-if="actions" class="field-journal__actions">
         <PaperButton
           kind="primary"
@@ -173,8 +181,9 @@ defineExpose({ reveal })
           >Import</RouterLink
         >
       </div>
+      <p>Plan a trip and see each day on your phone, also without a signal.</p>
     </div>
-    <ul v-else class="field-journal__list paper-index">
+    <ul v-if="rows.length" class="field-journal__list paper-index">
       <li
         v-for="row in filtered"
         :key="row.trip.id"

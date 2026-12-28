@@ -1,0 +1,101 @@
+---
+type: day
+format_version: '1.0'
+trip: example-portugal
+date: '2027-05-13'
+day_number: 4
+title: 'Castle and aquarium'
+cities:
+  - Lisbon
+items:
+  - id: castle
+    type: activity
+    name: 'Castelo de São Jorge'
+    time_start: '09:00'
+    time_end: '10:45'
+    duration: 105
+    location:
+      name: 'Castelo de São Jorge'
+      lat: 38.7139
+      lng: -9.1335
+    cost:
+      amount: 1500
+      currency: EUR
+    category: sightseeing
+
+  - id: tram-ride
+    type: transport
+    name: 'Tram ride through Alfama'
+    time_start: '11:00'
+    time_end: '11:40'
+    duration: 40
+    location:
+      name: 'Castelo de São Jorge'
+      lat: 38.7139
+      lng: -9.1335
+    cost:
+      amount: 300
+      currency: EUR
+    category: bus
+
+  - id: lunch-alfama
+    type: meal
+    name: 'Lunch in Alfama'
+    time_start: '12:00'
+    time_end: '13:00'
+    duration: 60
+    location:
+      name: 'Santa Apolónia Station'
+      lat: 38.7139
+      lng: -9.1225
+    cost:
+      amount: 1500
+      currency: EUR
+    category: lunch
+
+  - id: aquarium
+    type: activity
+    name: 'Oceanário de Lisboa'
+    time_start: '14:00'
+    time_end: '16:30'
+    duration: 150
+    location:
+      name: 'Oceanário de Lisboa'
+      lat: 38.7633
+      lng: -9.0937
+    cost:
+      amount: 2500
+      currency: EUR
+    category: sightseeing
+    booked: true
+
+  - id: tile-shop
+    type: shopping
+    name: 'Buy hand-painted tiles'
+    time_start: '17:15'
+    time_end: '18:00'
+    duration: 45
+    location:
+      name: 'Rossio Square'
+      lat: 38.7139
+      lng: -9.1394
+    cost:
+      amount: 3000
+      currency: EUR
+    category: shopping
+
+  - id: last-dinner-lisbon
+    type: meal
+    name: 'Last dinner in Lisbon'
+    time_start: '19:30'
+    time_end: '21:00'
+    duration: 90
+    location:
+      name: 'Praça do Comércio'
+      lat: 38.7076
+      lng: -9.1365
+    cost:
+      amount: 2800
+      currency: EUR
+    category: dinner
+---

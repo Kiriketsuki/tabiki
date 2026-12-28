@@ -18,6 +18,7 @@ import {
 import { useMapCoreStore } from '@/domains/map/stores/use-map-core'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
 import { linkOfTrip, type LinkOfTrip } from '@/domains/sharing/link-of-trip'
+import { isExampleTripId } from '../example-trip'
 import { TripRepository } from '../repositories/TripRepository'
 import type { FullTrip } from '../models/persisted'
 
@@ -165,7 +166,7 @@ defineExpose({ removed })
     </p>
     <p v-else-if="link">The link for your group ends too.</p>
     <template #help>
-      <div v-if="!removed" class="delete-trip__backup">
+      <div v-if="!removed && !isExampleTripId(id)" class="delete-trip__backup">
         <PaperButton :disabled="!!action" @click="backup">
           {{ action === 'backup' ? 'Making a backup…' : 'Back up first' }}
         </PaperButton>
