@@ -133,7 +133,11 @@ describe('DayCardExpanded', () => {
     const rows = wrapper.findAllComponents(ItemRow)
     expect(
       rows.map((row) => {
-        const { item, number, mark } = row.props()
+        const { item, number, mark } = row.props() as {
+          item: PersistedItem
+          number?: number
+          mark?: string
+        }
         return [item.id, number, mark]
       }),
     ).toEqual([
