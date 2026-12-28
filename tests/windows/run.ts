@@ -95,10 +95,19 @@ if (!isPhone) {
 }
 const all: Facts[] = []
 for (const [name, start] of windows) {
-  const options = all.length === 0 ? '&save=1' : ''
-  const facts = await asker
-    .facts(name, start, options)
-    .catch((error: unknown): Facts => ({ window: name, fault: String(error) }))
+  const isFirst = all.length === 0
+  const ask = () =>
+    asker
+      .facts(name, start, isFirst ? '&save=1' : '')
+      .catch(
+        (error: unknown): Facts => ({ window: name, fault: String(error) }),
+      )
+  let facts = await ask()
+  for (let turn = 2; turn <= 3 && facts['fault']; turn++) facts = await ask()
+  // The other windows can only look for the value after the browser saved it.
+  if (isFirst && facts['IndexedDB'] !== 'by the browser') {
+    throw new Error(`The browser saved nothing: ${JSON.stringify(facts)}`)
+  }
   all.push(facts)
   console.log(JSON.stringify(facts))
   await wait(4000)
