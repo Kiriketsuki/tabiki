@@ -10,8 +10,8 @@ A pull request that changes the shell starts these runs. They also run by hand. 
 | --------------------------- | ---------------------------------------------------------------------------------- | ------ |
 | `walk`                      | Uses the app as a person does, updates it, and ends its page                       | 10 min |
 | `database`                  | Kills the app 20 times, cuts the power 6 times, and looks for each trip and ticket | 13 min |
-| `backup`                    | Copies the phone and restores it, also while the app saves                         | 7 min  |
-| `flight`                    | Opens a trip, its saved map and a ticket without a signal, also after a restart    | 6 min  |
+| `backup`                    | Copies the phone and restores it, also while the app saves                         | 10 min |
+| `flight`                    | Opens a trip, its saved map and a ticket without a signal, also after a restart    | 7 min  |
 
 | iPhone (`iphone-app.yml`) | What it does                                                          |
 | ------------------------- | --------------------------------------------------------------------- |
@@ -20,7 +20,7 @@ A pull request that changes the shell starts these runs. They also run by hand. 
 | `walk`                    | Opens a trip, its saved map and a ticket without the web              |
 | `lost-page`               | Ends the page and looks if it comes back                              |
 
-The complete iPhone run needs about an hour, because its Mac is slow. The two sides share the rules in `tests/app/database`.
+The complete iPhone run needs between 30 minutes and an hour, because some of its Macs are slow. The two sides share the rules in `tests/app/database`.
 
 ## Run one part alone
 
