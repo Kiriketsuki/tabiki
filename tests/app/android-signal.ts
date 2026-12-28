@@ -51,6 +51,24 @@ async function check(page: Page, when: string, online: boolean) {
   )
 }
 
+// A switch between two networks must not leave a warning on a connected phone.
+async function switchNetworks(phone: AndroidDevice): Promise<void> {
+  stopApp()
+  await restoreSignal()
+  await expect.poll(networkCount).toContain('availableNetworkCount: 2')
+  const page = await openApp(phone)
+  await check(page, 'Wi-Fi and mobile data', true)
+  adb('cmd', 'wifi', 'set-wifi-enabled', 'disabled')
+  await expect.poll(networkCount).toContain('availableNetworkCount: 1')
+  await check(page, 'Mobile data alone', true)
+  adb('cmd', 'wifi', 'set-wifi-enabled', 'enabled')
+  await expect.poll(networkCount).toContain('availableNetworkCount: 2')
+  const marks = await check(page, 'Wi-Fi again', true)
+  if (checkMarks) expect(marks).not.toContain('signal:warning')
+  await startFlightMode()
+  await check(page, 'Loss of both networks after the switch', false)
+}
+
 /** Leave the last page open for the check of the saved streets, without a reload. */
 export async function signalAtStart(phone: AndroidDevice): Promise<Page> {
   stopApp()
@@ -87,6 +105,8 @@ export async function signalAtStart(phone: AndroidDevice): Promise<Page> {
     adb('am', 'start', '-W', '-n', ACTIVITY)
     await check(page, 'Back in the app', online)
   }
+
+  await switchNetworks(phone)
 
   // The phone in run 52363227916 lost its last network 1.172 s after launch
   // when we asked for flight mode after 470 ms. Mobile data alone goes sooner.

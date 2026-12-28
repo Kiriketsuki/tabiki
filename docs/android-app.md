@@ -113,7 +113,8 @@ A form leaves a note while it holds words that nobody saved. After a lost page, 
 ## The signal
 
 The web view can miss the loss of the last network while it starts.
-The shell asks Android for the default network when a page starts, when the network changes and when the app returns.
+The shell asks Android for the default network when a page starts and when the app returns.
+For later changes it uses the notice from Android. A second check can still name the network that just went away.
 The code in `PageSignal.java` tells the web view the answer with `setNetworkAvailable`. The app contacts no server for this check.
 
 The trip uses its saved map when it has one. Without a signal, the map skips requests for missing streets.
