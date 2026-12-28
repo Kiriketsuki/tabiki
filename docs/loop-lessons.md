@@ -9,3 +9,10 @@ In [#568](https://github.com/Kiriketsuki/tabiki/pull/568), a constant left three
 Vue also used the source of the component to name its styles.
 The comparison of both builds caught the change.
 Remove test lines before Vue reads the source, then compare every byte, including the offline worker.
+
+## Check every span before the page closes
+
+In [#592](https://github.com/Kiriketsuki/tabiki/pull/592), WebKit reached flight mode while the app still saved routes.
+[One run](https://github.com/Kiriketsuki/tabiki/actions/runs/52375479806) had all six step names but only 73 of 96 saves.
+Wait for all 32 saves and both map loads in each sample. Match the name and ID of each span with the local file.
+[The next check](https://github.com/Kiriketsuki/tabiki/actions/runs/52379214982) found 96 saves in each browser.
