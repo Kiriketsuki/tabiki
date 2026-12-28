@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
     release:
-        uses: Kiriketsuki/kTemplate/.github/workflows/reusable-release.yml@v0.1.1
+        uses: Kiriketsuki/kTemplate/.github/workflows/reusable-release.yml@5d30c84ae1000714a3206ec997d4413ef8ff7699 # v0.1.1
         permissions:
             contents: write
             issues: write

@@ -1,15 +1,32 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import WaitingFile from '@/app/components/WaitingFile.vue'
 import {
   addWaitingFile,
+  forgetLostFiles,
+  lookForLostFiles,
+  noteSavedFile,
   removeWaitingFile,
   reportFailedFile,
+  setSavingFile,
   waitingFiles,
 } from '@/shared/incoming-file'
 
+vi.mock('@/shared/phone-app', () => ({ isPhoneApp: () => true }))
+
 const component = { template: '<p />' }
+
+/** The next start has the note and not the files. */
+function startAgain() {
+  const note = { ...localStorage }
+  waitingFiles.value.forEach(removeWaitingFile)
+  forgetLostFiles()
+  Object.entries(note).forEach(([key, text]) =>
+    localStorage.setItem(key, String(text)),
+  )
+  lookForLostFiles()
+}
 
 async function openLine() {
   const router = createRouter({
@@ -33,6 +50,9 @@ describe('The line about a file from another app', () => {
   afterEach(() => {
     waitingFiles.value.forEach(removeWaitingFile)
     reportFailedFile(false)
+    setSavingFile(undefined)
+    forgetLostFiles()
+    localStorage.clear()
   })
 
   it('stands on each page until the file has its booking', async () => {
@@ -46,6 +66,66 @@ describe('The line about a file from another app', () => {
     expect(line.text()).toContain('ticket.pdf')
     await tap('Do not keep it')
     expect(line.text()).toBe('')
+  })
+
+  it('offers no file while a booking takes one', async () => {
+    const file = new File(['pdf'], 'ticket.pdf')
+    addWaitingFile(file)
+    addWaitingFile(new File(['pdf'], 'hotel.pdf'))
+    setSavingFile(file)
+    const { line } = await openLine()
+    expect(line.text()).toBe('')
+    removeWaitingFile(file)
+    setSavingFile(undefined)
+    await flushPromises()
+    expect(line.text()).toContain('hotel.pdf waits for its booking.')
+  })
+
+  it('names each file that waited when the app closed', async () => {
+    addWaitingFile(new File(['pdf'], 'ticket.pdf'))
+    addWaitingFile(new File(['pdf'], 'hotel.pdf'))
+    startAgain()
+    const { line, tap } = await openLine()
+    expect(line.get('[role=alert]').text()).toContain(
+      'Tabiki closed while ticket.pdf, hotel.pdf waited for a booking.',
+    )
+    await tap('OK')
+    expect(line.text()).toBe('')
+    lookForLostFiles()
+    expect(line.text()).toBe('')
+  })
+
+  it('keeps a lost name until the person read it', async () => {
+    addWaitingFile(new File(['pdf'], 'ticket.pdf'))
+    startAgain()
+    startAgain()
+    addWaitingFile(new File(['pdf'], 'hotel.pdf'))
+    startAgain()
+    const { line } = await openLine()
+    expect(line.text()).toContain('while ticket.pdf, hotel.pdf waited')
+  })
+
+  it('names each of two lost files with the same name', async () => {
+    addWaitingFile(new File(['pdf'], 'ticket.pdf'))
+    startAgain()
+    // Many shops use this name, so it can be another ticket.
+    const other = new File(['pdf'], 'ticket.pdf')
+    addWaitingFile(other)
+    noteSavedFile(other)
+    const { line } = await openLine()
+    expect(line.get('[role=alert]').text()).toContain('while ticket.pdf waited')
+    addWaitingFile(new File(['pdf'], 'ticket.pdf'))
+    startAgain()
+    await flushPromises()
+    expect(line.text()).toContain('while ticket.pdf, ticket.pdf waited')
+  })
+
+  it('leaves no note for a saved file, also before the page moves on', () => {
+    const file = new File(['pdf'], 'ticket.pdf')
+    addWaitingFile(file)
+    noteSavedFile(file)
+    expect(localStorage).toHaveLength(0)
+    expect(waitingFiles.value).toEqual([file])
   })
 
   it('says that a file did not arrive', async () => {

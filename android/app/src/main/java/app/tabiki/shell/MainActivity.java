@@ -21,6 +21,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(TripDatabasePlugin.class);
         registerPlugin(TripFilesPlugin.class);
         registerPlugin(PhoneBackupPlugin.class);
+        if (savedInstanceState != null) getIntent().putExtra(IncomingFilesPlugin.TAKEN, true);
         bridgeBuilder.addWebViewListener(signal);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);

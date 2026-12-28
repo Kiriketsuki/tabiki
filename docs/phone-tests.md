@@ -61,6 +61,8 @@ In Chromium without a screen, a picture of the whole page can lose a part of the
 
 Only the first test app writes `TabikiSignal` in the phone log. Compare the times of `Network lost` and `Network available` to see how long the app waited. The line `Report loss` means that the three seconds ran out.
 
+**A note in `localStorage` comes late to the disk.** The web view of Android writes several notes together, as [the source of Chromium](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/components/services/storage/dom_storage/local_storage_impl.cc) shows. The default delay is five seconds. A batch can reach the disk earlier or later. If the app closes before that, the older note comes back. The database has a save on the disk at once, so ask it when the answer must be right.
+
 **The page can end while the shell lives on.** After that, Playwright still shows the old page. Close the connection and make a new one, as `android-lost-page.ts` does.
 
 **An open command can return too early.** If another app has just started Tabiki, `am start -W` returns before the process exists. Ask for the process more than one time.
@@ -76,11 +78,11 @@ Only the first test app writes `TabikiSignal` in the phone log. Compare the time
 ## When a run fails
 
 1. Read the last line of the part. It says if the phone or the test failed.
-2. If it was the test, look at `fault.png` and at `phone-log.txt`. Compare the times of both before you name a cause.
-3. If a machine of GitHub failed, start only that job again with `gh run rerun <run id> --failed`. Examples are a Mac that never came, or a package that did not load.
+2. If it was the test, compare the time of the fault with the log before you name a cause. Android leaves the file `phone-log.txt` and sometimes a picture with `fault` in its name. Some parts of the iPhone leave a `.log` file, and `phone-system.log` comes when the phone itself failed.
+3. If a machine of GitHub failed, run the job again. Examples are a Mac that never came, or a package that did not load. The command `gh run rerun --job <databaseId>` repeats one job and the jobs that need it. The number comes from `gh run view <run id> --json jobs`. The choice `--failed` repeats all failed jobs, so it can start more Macs than you want.
 4. Never add a wait before you know the cause. A wait can hide a fault of the app.
 
-A new push stops all runs of the branch. So wait for a result that you need, or collect your changes.
+A new push to a pull request stops the older run of the same workflow for that pull request. A run by hand goes on. So wait for a result that you need, or collect your changes.
 
 ## The test app behind the link
 
