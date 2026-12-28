@@ -133,7 +133,7 @@ const total = computed(() => totalWords(props.bookings, props.currency))
             >
               <span class="bookings-tab__line">
                 <strong>{{ row.title }}</strong>
-                <span v-if="showCosts">
+                <span v-if="showCosts && row.amount">
                   {{
                     priceWords(
                       row.amount,
@@ -243,7 +243,7 @@ li:last-child > .bookings-tab__row {
 }
 
 /* The price and the stamp never give way, so the words wrap. */
-.bookings-tab__line > :last-child {
+.bookings-tab__line > :last-child:not(:first-child) {
   flex: none;
   margin-inline-start: auto;
 }
