@@ -85,7 +85,7 @@ function openWeb(): void {
       <header>
         <div>
           <small>Photos by Mapillary</small>
-          <h3 :id="titleId">{{ title }}</h3>
+          <h2 :id="titleId">{{ title }}</h2>
           <small v-if="statusLabel">{{ statusLabel }}</small>
         </div>
         <PaperButton

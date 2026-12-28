@@ -36,7 +36,7 @@ const FORMS: Readonly<Record<string, Form>> = {
     date: '2027-04-01',
     open: async (page) => {
       await page.goto('/')
-      await press(page, 'New trip or import')
+      await press(page, 'Add. New trip or import')
       await press(page, 'Start a new trip')
     },
     field: (page) => page.getByLabel('Name'),

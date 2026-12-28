@@ -113,8 +113,8 @@ const showPromotionActions = computed(
 )
 
 function dayActionLabel(day: PersistedDay): string {
-  const name = [`Add to day ${day.day_number}`, day.title]
-  return [name.filter(Boolean).join(' · '), dayWords(day.date)]
+  const name = [`Add to day ${day.day_number}`, dayWords(day.date)]
+  return [name.filter(Boolean).join(' '), day.title]
     .filter(Boolean)
     .join(', ')
 }
@@ -135,7 +135,7 @@ function dayActionLabel(day: PersistedDay): string {
       <header>
         <div>
           <small>{{ sheetEyebrow }}</small>
-          <h3 :id="titleId">{{ sheetTitle }}</h3>
+          <h2 :id="titleId">{{ sheetTitle }}</h2>
           <small>{{ isPoi ? 'Result of your search' : dayLabel }}</small>
         </div>
         <PaperButton

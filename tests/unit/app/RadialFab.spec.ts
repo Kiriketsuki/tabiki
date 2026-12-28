@@ -57,7 +57,7 @@ describe('RadialFab (F10.2) — FAB never creates a trip on its own', () => {
 
     const button = wrapper.get('button.radial-fab__button')
     expect(button.attributes('aria-expanded')).toBe('false')
-    expect(button.attributes('aria-label')).toBe('New trip or import')
+    expect(button.attributes('aria-label')).toBe('Add. New trip or import')
 
     await button.trigger('click')
     await nextTick()

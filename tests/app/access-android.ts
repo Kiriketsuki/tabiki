@@ -36,7 +36,7 @@ async function go(path:string) {
 }
 const trip='/trips/portugal-sample'
 try {
-  await hit('New trip or import')
+  await hit('Add. New trip or import')
   await hit('Import a trip')
   await page.waitForURL(/\/import/)
   await page.locator('input[type=file]').setInputFiles({name:'portugal-sample.zip',mimeType:'application/zip',buffer:zipSample((_name,text)=>text)})

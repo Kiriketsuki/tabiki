@@ -202,11 +202,6 @@ defineExpose({ reveal })
           :time="dates(row.trip)"
           :meta="location(row)"
           :aria-current="row.when ? 'true' : undefined"
-          :aria-label="
-            [row.trip.name, location(row), dates(row.trip), row.when]
-              .filter(Boolean)
-              .join(' · ')
-          "
           @click="emit('select-trip', row.trip)"
         />
       </li>

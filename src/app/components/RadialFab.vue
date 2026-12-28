@@ -129,7 +129,7 @@ defineExpose({ close, focus })
       class="paper-button radial-fab__button tab-action"
       :data-kind="open ? 'primary' : 'quiet'"
       :aria-label="
-        open ? 'Close menu' : inTrip ? 'Add to this trip' : 'New trip or import'
+        open ? 'Close menu' : inTrip ? 'Add to this trip' : 'Add. New trip or import'
       "
       :aria-expanded="open"
       @click="toggle"

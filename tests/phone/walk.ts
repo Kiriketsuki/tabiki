@@ -120,7 +120,7 @@ export const STEPS: readonly Step[] = [
     name: 'Import the made-up trip',
     isBase: true,
     async run(page) {
-      await page.tap('New trip or import')
+      await page.tap('Add. New trip or import')
       await page.tap('Import a trip')
       await page.see({ css: 'button', text: 'Choose a file' })
       await page.chooseFile(

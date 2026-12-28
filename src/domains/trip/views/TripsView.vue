@@ -370,7 +370,7 @@ function onMapReady(instance: MapLibreMap) {
                     'trips-pin--lead': pin.when,
                   },
                 ]"
-                :aria-label="`${pin.trip.name} on the map`"
+                :aria-label="`${pin.number}. ${pin.trip.name} on the map`"
                 @click="reveal(pin.trip.id)"
               >
                 <span>{{ pin.number }}</span>

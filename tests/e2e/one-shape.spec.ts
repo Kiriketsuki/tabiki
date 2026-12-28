@@ -39,7 +39,7 @@ const WINDOWS: readonly {
     main: 'Create trip',
     open: async (page) => {
       await page.goto('/')
-      await tap(page, 'New trip or import')
+      await tap(page, 'Add. New trip or import')
       await tap(page, 'Start a new trip')
     },
   },

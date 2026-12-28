@@ -38,7 +38,7 @@ const message = computed(() => {
       class="page-notice__bar"
       role="alert"
     >
-      <span>This page did not open. Check your signal, then try again.</span>
+      <h1>This page did not open. Check your signal, then try again.</h1>
       <button
         type="button"
         class="paper-button"
@@ -80,5 +80,9 @@ const message = computed(() => {
 
 .page-notice__bar button {
   flex: none;
+}
+
+.page-notice__bar h1 {
+  font: inherit;
 }
 </style>
