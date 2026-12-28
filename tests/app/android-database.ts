@@ -29,6 +29,7 @@ import {
   hasHalfSave,
   killApp,
 } from './android-root'
+import { takePicture } from './android-windows'
 import { bundlePage } from './database/bundle'
 import { testDatabase } from './database/kill-test'
 
@@ -124,7 +125,7 @@ async function moveTripsIn(): Promise<void> {
     buffer: Buffer.from(await backup.create()),
   })
   await expect(tabiki.getByText('All numbers are equal.')).toBeVisible()
-  await phone.screenshot({ path: 'app-check/6-way-over.png' })
+  await takePicture(phone, 'app-check/6-way-over.png')
   console.log('OK  Bring the trips from the browser, with equal numbers')
 }
 

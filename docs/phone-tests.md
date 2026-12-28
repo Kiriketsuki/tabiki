@@ -64,6 +64,8 @@ In Chromium without a screen, a picture of the whole page can lose a part of the
 
 **A note in `localStorage` comes late to the disk.** The web view of Android writes several notes together, as [the source of Chromium](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/components/services/storage/dom_storage/local_storage_impl.cc) shows. The default delay is five seconds. A batch can reach the disk earlier or later. If the app closes before that, the older note comes back. The database has a save on the disk at once, so ask it when the answer must be right.
 
+**Android can put its own window over the app.** One example is "Pixel Launcher isn't responding". It darkens the page below it, and it takes the taps. So take each picture with `takePicture` in `android-windows.ts`. It taps "Wait" for another app, and it fails at once when Android names our own app. A picture of a fault comes without it, so that the window stays visible.
+
 **The page can end while the shell lives on.** After that, Playwright still shows the old page. Close the connection and make a new one, as `android-lost-page.ts` does.
 
 **An open command can return too early.** If another app has just started Tabiki, `am start -W` returns before the process exists. Ask for the process more than one time.

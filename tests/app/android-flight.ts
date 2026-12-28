@@ -26,6 +26,7 @@ import {
   type MapColours,
 } from './android-picture'
 import { answerOf, becomeRoot } from './android-root'
+import { takePicture } from './android-windows'
 import { LARGEST } from './map-streets'
 
 const OUT = 'app-check'
@@ -46,7 +47,7 @@ let phone = await connect()
 
 async function lookAtTheMap(page: Page, name: string): Promise<MapColours> {
   await page.waitForTimeout(MAP_MS)
-  const picture = await phone.screenshot({ path: `${OUT}/${name}.png` })
+  const picture = await takePicture(phone, `${OUT}/${name}.png`)
   const map = await coloursOfTheMap(page, picture)
   console.log(
     `${name}: ${map.colours} colours, the largest has ${(map.largest * 100).toFixed(1)} %`,
@@ -89,7 +90,7 @@ async function lookAtTheTrip(page: Page, when: string): Promise<void> {
   await expect
     .poll(() => darkPoints(page), { timeout: START_LIMIT })
     .toBeGreaterThan(DARK_POINTS)
-  await phone.screenshot({ path: `${OUT}/${when}-ticket.png` })
+  await takePicture(phone, `${OUT}/${when}-ticket.png`)
   console.log(`OK  The trip, its saved map and its ticket open ${when}`)
 }
 
@@ -132,7 +133,7 @@ try {
   await panel.getByRole('button', { name: 'Save map', exact: true }).click()
   await expect(panel).toContainText('Map saved', { timeout: SAVE_LIMIT })
   await page.waitForTimeout(5000)
-  await phone.screenshot({ path: `${OUT}/map-is-saved.png` })
+  await takePicture(phone, `${OUT}/map-is-saved.png`)
   console.log(
     `The window says: ${(await panel.innerText()).replace(/\n+/g, ' | ')}`,
   )

@@ -19,6 +19,7 @@ import {
   stopApp,
 } from './android-phone'
 import { DARK_POINTS, darkPoints } from './android-picture'
+import { takePicture } from './android-windows'
 
 const OUT = 'app-check'
 const STOPS = 40
@@ -42,8 +43,7 @@ adb('am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS')
 ignoreClosedConnections()
 const phone = await connect()
 
-const picture = (name: string) =>
-  phone.screenshot({ path: `${OUT}/${name}.png` })
+const picture = (name: string) => takePicture(phone, `${OUT}/${name}.png`)
 
 /** Opens every day and counts the stops, so that no part can be missing. */
 async function countStops(page: Page): Promise<void> {
@@ -57,7 +57,7 @@ const openBooking = (page: Page) => page.goto(new URL(BOOKING, page.url()).href)
 
 /** True when the strip behind the clock has the colour of the page under it. */
 async function hasOnePaper(page: Page): Promise<boolean> {
-  const png = (await phone.screenshot()).toString('base64')
+  const png = (await takePicture(phone)).toString('base64')
   return page.evaluate(`(async () => {
     const bytes = Uint8Array.from(atob('${png}'), (sign) => sign.charCodeAt(0))
     const image = await createImageBitmap(new Blob([bytes]))
@@ -428,7 +428,8 @@ try {
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
   })
 } catch (error) {
-  await picture('fault').catch(() => undefined)
+  // This picture must show a window of Android too.
+  await phone.screenshot({ path: `${OUT}/fault.png` }).catch(() => undefined)
   throw error
 } finally {
   await phone.close()
