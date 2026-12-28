@@ -7,16 +7,20 @@ import { join } from 'node:path'
 const TEST_CERTIFICATE =
   'DC:7E:C7:36:68:4B:3D:8E:7B:D5:D4:49:D1:C2:79:5C:DB:8F:2E:7F:B5:D5:BB:88:C8:9E:09:C7:78:87:29:27'
 
-function android(name, certificate) {
-  if (!/^([A-F0-9]{2}:){31}[A-F0-9]{2}$/.test(certificate)) {
-    throw new Error('Check the SHA-256 fingerprint of the app in Google Play.')
+function android(name, certificates) {
+  const fingerprint = /^([A-F0-9]{2}:){31}[A-F0-9]{2}$/
+  if (
+    certificates.some((value) => !fingerprint.test(value)) ||
+    new Set(certificates).size !== certificates.length
+  ) {
+    throw new Error('Check the SHA-256 fingerprints of the app in Google Play.')
   }
   return {
     relation: ['delegate_permission/common.handle_all_urls'],
     target: {
       namespace: 'android_app',
       package_name: name,
-      sha256_cert_fingerprints: [certificate],
+      sha256_cert_fingerprints: certificates,
     },
   }
 }
@@ -40,8 +44,14 @@ function apple(prefix) {
 function prepare() {
   const play = process.env.PLAY_APP_SHA256?.trim().toUpperCase()
   const prefix = process.env.APPLE_APP_ID_PREFIX?.trim()
-  const apps = [android('app.tabiki.test', TEST_CERTIFICATE)]
-  if (play) apps.push(android('app.tabiki', play))
+  const apps = [android('app.tabiki.test', [TEST_CERTIFICATE])]
+  if (play)
+    apps.push(
+      android(
+        'app.tabiki',
+        play.split(',').map((part) => part.trim()),
+      ),
+    )
   const files = new Map([['assetlinks.json', apps]])
   if (prefix) files.set('apple-app-site-association', apple(prefix))
 
