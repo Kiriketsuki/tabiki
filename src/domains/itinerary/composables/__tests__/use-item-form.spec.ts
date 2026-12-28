@@ -440,6 +440,33 @@ describe('the currency of the trip in the stop form', () => {
     expect(toPayload().cost).toEqual({ amount: 1200, currency: 'JPY' })
   })
 
+  it('keeps a price when the person empties the currency', () => {
+    const added = useItemForm(undefined, 'day-1', 'JPY')
+    added.costAmount.value = '1200'
+    added.costCurrency.value = ' '
+    expect(added.toPayload().cost).toEqual({ amount: 1200, currency: 'JPY' })
+
+    const item = { ...baseItem, cost: { amount: 2000, currency: 'EUR' } }
+    const edited = useItemForm(item, undefined, 'JPY')
+    edited.costCurrency.value = ''
+    expect(edited.toChanges().cost).toEqual({ amount: 20, currency: 'JPY' })
+  })
+
+  it('checks the decimals of the currency that the price gets', () => {
+    const form = useItemForm(baseItem, undefined, 'JPY')
+    form.costAmount.value = '20.50'
+    form.costCurrency.value = ''
+    expect(form.errors.value['costAmount']).toContain('JPY has no decimals')
+    expect(form.canSave.value).toBe(false)
+  })
+
+  it('asks for a currency when nobody knows one', () => {
+    const form = useItemForm(baseItem)
+    form.costCurrency.value = ''
+    expect(form.errors.value['costAmount']).toContain('Write the currency')
+    expect(form.canSave.value).toBe(false)
+  })
+
   it('never replaces the currency of a saved price', () => {
     const item = { ...baseItem, cost: { amount: 2000, currency: 'EUR' } }
     expect(useItemForm(item, undefined, 'JPY').costCurrency.value).toBe('EUR')
