@@ -53,7 +53,7 @@ function toggle(line: ComparisonLine) {
     @close="answer(false)"
   >
     <div class="restore-dialog__backdrop" aria-hidden="true" />
-    <div class="paper-window__frame paper-window__frame--scroll">
+    <div class="paper-window__frame">
       <DialogPanel class="paper-window paper-window--placed">
         <header>
           <DialogTitle>Replace this trip?</DialogTitle>

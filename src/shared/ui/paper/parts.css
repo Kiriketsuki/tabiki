@@ -408,6 +408,10 @@ select:disabled {
   .paper-list__pair > :first-child {
     flex-basis: 100%;
   }
+  /* The tilted edge of the stamp extends past the end of its line. */
+  .paper-list__pair:has(> .tabiki-stamp) {
+    padding-inline-end: 0.25em;
+  }
 }
 @container paper-list (width < 9rem) {
   .paper-button.paper-edge {
@@ -664,7 +668,11 @@ select:disabled {
   );
   border: var(--paper-line);
   padding: calc(var(--paper-gap) - 1px) calc(var(--paper-margin) - 1px);
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: var(--paper-gap);
+  container: paper-leaf / inline-size;
 }
 .paper-window[open] {
   display: flex;
@@ -817,6 +825,22 @@ select:disabled {
   scroll-padding-block: var(--paper-unit);
   padding: var(--paper-unit);
   margin: calc(-1 * var(--paper-unit));
+}
+/* At the largest phone size, the heading and answers can fill a window.
+   Scroll them with the fields instead of leaving a sliver for each field. */
+@container paper-leaf (width < 7rem) {
+  .paper-window > form,
+  .paper-window :is(.paper-body, .paper-window__body) {
+    flex: none;
+    overflow: visible;
+  }
+  .paper-window header > h2 {
+    font: var(--paper-text);
+    font-weight: 700;
+  }
+  .paper-window header > span {
+    flex: none;
+  }
 }
 /* From one field to the next: 20 for the label, 4, 48 for the value and 16. */
 .paper-fields {
