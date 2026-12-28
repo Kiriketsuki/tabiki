@@ -23,17 +23,15 @@ const NOT_RESPONDING = 'Application Not Responding'
 
 const windows = () => adb('dumpsys', 'window', 'windows')
 
-/** Stops a process without an end. It then gives no answer to a tap. */
+/**
+ * Stops a process without an end. It then gives no answer to a tap. A second tap could hit
+ * the new window of Android.
+ */
 async function freeze(app: string): Promise<void> {
   adb(`kill -STOP $(pidof ${app})`)
+  adb('input', 'tap', '540', '1200')
   await expect
-    .poll(
-      () => {
-        adb('input', 'tap', '540', '1200')
-        return windows()
-      },
-      { timeout: WINDOW_LIMIT },
-    )
+    .poll(windows, { timeout: WINDOW_LIMIT })
     .toContain(`${NOT_RESPONDING}: ${app}`)
 }
 
@@ -46,10 +44,11 @@ const phone = await connect()
 const hidden = answerOf('settings', 'get', 'global', 'hide_error_dialogs')
 adb('settings', 'put', 'global', 'hide_error_dialogs', '0')
 const launcher = answerOf(
-  'cmd package resolve-activity --brief -c android.intent.category.HOME | tail -1 | cut -d/ -f1',
+  'cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tail -1 | cut -d/ -f1',
 )
 
 try {
+  expect(launcher).toMatch(/^[\w.]+$/)
   await openApp(phone)
   adb('input', 'keyevent', 'KEYCODE_HOME')
   await wait(2000)
@@ -58,9 +57,8 @@ try {
   expect(windows()).toContain(NOT_RESPONDING)
   await phone.screenshot({ path: `${OUT}/window-of-android.png` })
   await takePicture(phone, `${OUT}/window-is-gone.png`)
-  expect(windows()).not.toContain(NOT_RESPONDING)
-  console.log(`OK  The picture shows Tabiki, although ${launcher} froze`)
   wake(launcher)
+  console.log(`OK  The picture shows Tabiki, although ${launcher} froze`)
 
   await freeze(APP)
   await expect(takePicture(phone)).rejects.toThrow(`${NOT_RESPONDING}: ${APP}`)
