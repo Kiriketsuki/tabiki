@@ -6,14 +6,18 @@ import { booking, fillPhone, flight, trip } from '@test/helpers/filled-trip'
 
 const html = 'html'
 
-test('plain letters change names on the trip, Today and a booking', async ({ page }) => {
+test('plain letters change names on the trip, Today and a booking', async ({
+  page,
+}) => {
   await fillPhone(page)
   const choice = page.getByRole('switch', { name: 'Plain letters for names' })
   await expect(choice).not.toBeChecked()
   await page.goto(trip)
   const title = page.getByRole('heading', { level: 1, name: 'Portugal Sample' })
   await expect(title).toHaveCSS('font-family', /Tabiki Hand/)
-  const size = await title.evaluate((element) => getComputedStyle(element).fontSize)
+  const size = await title.evaluate(
+    (element) => getComputedStyle(element).fontSize,
+  )
   const day = page.locator('.booking-stops .tabiki-hand').first()
   const openDay = async () => {
     await page.getByText('Other stops', { exact: true }).press('Enter')

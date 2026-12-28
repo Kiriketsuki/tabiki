@@ -48,7 +48,9 @@ onUnmounted(() => {
         <FieldIcon name="offline" /> No signal. Tabiki saves everything on this
         device.
       </template>
-      <template v-else> <FieldIcon name="check" /> The signal is back. </template>
+      <template v-else>
+        <FieldIcon name="check" /> The signal is back.
+      </template>
     </PaperMessage>
   </div>
 </template>

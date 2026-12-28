@@ -113,7 +113,10 @@ export const useThemeStore = defineStore('theme', () => {
 
   watchEffect(() => {
     if (typeof document !== 'undefined') {
-      document.documentElement.toggleAttribute('data-plain-letters', plainLetters.value)
+      document.documentElement.toggleAttribute(
+        'data-plain-letters',
+        plainLetters.value,
+      )
     }
   })
 

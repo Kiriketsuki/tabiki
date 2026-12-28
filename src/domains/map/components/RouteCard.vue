@@ -15,7 +15,11 @@ const emit = defineEmits<{ close: [] }>()
 
 const cardRef = ref<HTMLElement | null>(null)
 
-useMapCard(cardRef, computed(() => props.route !== null), () => emit('close'))
+useMapCard(
+  cardRef,
+  computed(() => props.route !== null),
+  () => emit('close'),
+)
 </script>
 
 <template>

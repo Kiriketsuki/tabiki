@@ -136,9 +136,9 @@ describe('buildRouteThreadDataset', () => {
       ],
     ])
     expect(data.tooltipByRouteId.size).toBe(0)
-    expect(waysForStops(data, plan.items, new Set(['first', 'last'])).get('first')).toEqual([
-      'Straight line to last',
-    ])
+    expect(
+      waysForStops(data, plan.items, new Set(['first', 'last'])).get('first'),
+    ).toEqual(['Straight line to last'])
     const route = makeRoute({ from_item_id: 'first', to_item_id: 'last' })
     expect(buildRouteThreadDataset({ ...plan, routes: [route] }).links).toEqual(
       [],
@@ -163,10 +163,13 @@ describe('buildRouteThreadDataset', () => {
     expect(last.get('item-2')).toEqual([
       'From item-1 · By car · 1.2 km · 6 min · Straight line, not the real way',
     ])
-    const older = buildRouteThreadDataset({ ...plan, routes: [makeRoute({ stale: true })] })
-    expect(waysForStops(older, items, new Set(['item-1', 'item-2'])).get('item-1')).toEqual([
-      'To item-2 · By car · 1.2 km · 6 min · Not up to date',
-    ])
+    const older = buildRouteThreadDataset({
+      ...plan,
+      routes: [makeRoute({ stale: true })],
+    })
+    expect(
+      waysForStops(older, items, new Set(['item-1', 'item-2'])).get('item-1'),
+    ).toEqual(['To item-2 · By car · 1.2 km · 6 min · Not up to date'])
   })
   it('shows only the lines of the shown day, or of all days', () => {
     const items = ['day-1', 'day-2', 'day-3'].flatMap((day, index) => [

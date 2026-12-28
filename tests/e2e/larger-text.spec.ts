@@ -3,7 +3,13 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { MappedEntities } from '@/domains/trip-data/types/import-types'
 import { instantAt } from '@/shared/clock'
 import { sampleDevice } from '@test/helpers/backup-device'
-import { booking, fillPhone, flight, restore, trip as sample } from '@test/helpers/filled-trip'
+import {
+  booking,
+  fillPhone,
+  flight,
+  restore,
+  trip as sample,
+} from '@test/helpers/filled-trip'
 import { isMobile } from '@test/helpers/is-mobile'
 import { longTrip } from '@test/helpers/long-trip'
 import { sampleTrip, seedOf } from '@test/helpers/sample-trip'
@@ -94,7 +100,9 @@ test.describe('windows at 320 pixels with twice the text size', () => {
     } finally {
       sql.close()
     }
-    const replace = page.getByRole('button', { name: 'Replace with the backup' })
+    const replace = page.getByRole('button', {
+      name: 'Replace with the backup',
+    })
     await expect(replace).toBeInViewport({ ratio: 1 })
     expect(await badWords(page.getByRole('dialog'))).toEqual([])
   })
@@ -107,7 +115,9 @@ test.describe('windows at 320 pixels with twice the text size', () => {
     expect(await badWords(dialog.locator('footer'))).toEqual([])
   })
 
-  test('the buttons below the plan leave room for the stops and days', async ({ page }) => {
+  test('the buttons below the plan leave room for the stops and days', async ({
+    page,
+  }) => {
     await page.goto(sample)
     for (const [view, selector] of [
       ['By hour', '.plan-hour-column__item'],
@@ -116,53 +126,95 @@ test.describe('windows at 320 pixels with twice the text size', () => {
       await page.getByRole('button', { name: view, exact: true }).press('Enter')
       const first = page.locator(selector).first()
       await first.focus()
-      await first.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
-      await expect.poll(() => first.evaluate((el) => {
-        const box = el.getBoundingClientRect()
-        return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
-      })).toBe(true)
+      await first.evaluate((el) =>
+        el.scrollIntoView({ block: 'center', behavior: 'instant' }),
+      )
+      await expect
+        .poll(() =>
+          first.evaluate((el) => {
+            const box = el.getBoundingClientRect()
+            return el.contains(
+              document.elementFromPoint(
+                box.x + box.width / 2,
+                box.y + box.height / 2,
+              ),
+            )
+          }),
+        )
+        .toBe(true)
     }
   })
 
   test('a warning leaves room to type the name of a stop', async ({ page }) => {
     await page.goto(sample + '/today')
-    await page.getByRole('button', { name: 'Add a stop', exact: true }).press('Enter')
+    await page
+      .getByRole('button', { name: 'Add a stop', exact: true })
+      .press('Enter')
     const name = page.getByRole('dialog').getByLabel('Name', { exact: true })
     await expect(name).toBeVisible()
     await page.keyboard.press('Tab')
     await expect(name).toBeFocused()
-    await expect.poll(() => name.evaluate((field) => {
-      const box = field.getBoundingClientRect()
-      return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === field
-    })).toBe(true)
+    await expect
+      .poll(() =>
+        name.evaluate((field) => {
+          const box = field.getBoundingClientRect()
+          return (
+            document.elementFromPoint(
+              box.x + box.width / 2,
+              box.y + box.height / 2,
+            ) === field
+          )
+        }),
+      )
+      .toBe(true)
   })
 
-  test('the name of a ticket fits beside or above its buttons', async ({ page }) => {
+  test('the name of a ticket fits beside or above its buttons', async ({
+    page,
+  }) => {
     await page.goto(booking(flight))
-    await page.getByRole('button', { name: /^Open ticket/ }).first().press('Enter')
-    const title = page.getByRole('dialog').getByRole('heading', { name: 'ticket.pdf' })
+    await page
+      .getByRole('button', { name: /^Open ticket/ })
+      .first()
+      .press('Enter')
+    const title = page
+      .getByRole('dialog')
+      .getByRole('heading', { name: 'ticket.pdf' })
     await expect(title).toBeVisible()
-    expect(await title.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+    expect(
+      await title.evaluate((el) => el.scrollWidth - el.clientWidth),
+    ).toBeLessThanOrEqual(1)
   })
 })
 
-test('the largest phone text leaves the stops and the bottom bar in reach', async ({ page }) => {
+test('the largest phone text leaves the stops and the bottom bar in reach', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 414, height: 896 })
   await fillPhone(page)
   await setTextSize(page, 312)
   await page.goto('/')
   const heading = page.getByRole('heading', { name: 'Your trips' })
   await expect(heading).toBeVisible()
-  expect(await heading.evaluate((el) => {
-    const style = getComputedStyle(el)
-    return el.clientHeight / parseFloat(style.lineHeight)
-  })).toBeLessThanOrEqual(2.1)
+  expect(
+    await heading.evaluate((el) => {
+      const style = getComputedStyle(el)
+      return el.clientHeight / parseFloat(style.lineHeight)
+    }),
+  ).toBeLessThanOrEqual(2.1)
   await page.goto(sample)
   await expect(page.locator('.open-day__stops button').first()).toBeVisible()
   const panel = page.getByRole('tabpanel')
-  await expect.poll(() => panel.evaluate((el) => el.clientHeight)).toBeGreaterThan(135)
-  expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
-  for (const link of await page.getByRole('navigation', { name: 'Main navigation' }).locator('a,button').all()) {
+  await expect
+    .poll(() => panel.evaluate((el) => el.clientHeight))
+    .toBeGreaterThan(135)
+  expect(
+    await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1)
+  for (const link of await page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .locator('a,button')
+    .all()) {
     await expect(link).toBeInViewport({ ratio: 1 })
   }
 })

@@ -48,7 +48,12 @@
 
 /* Apply only to the traveller's own words. The surrounding type sets the size. */
 .tabiki-hand {
-  font-family: var(--paper-hand, 'Tabiki Hand', var(--font-body, system-ui), sans-serif);
+  font-family: var(
+    --paper-hand,
+    'Tabiki Hand',
+    var(--font-body, system-ui),
+    sans-serif
+  );
   font-weight: 400;
   font-style: normal;
   font-synthesis: none;

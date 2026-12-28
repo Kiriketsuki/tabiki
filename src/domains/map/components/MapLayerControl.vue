@@ -180,9 +180,12 @@ const searchProblem = computed(() => {
   return null
 })
 
-const showResults = computed(() =>
-  !searchProblem.value && (props.resultsLoading || props.results.length > 0 ||
-    (props.hasSearched && props.lastSearchState === 'empty')),
+const showResults = computed(
+  () =>
+    !searchProblem.value &&
+    (props.resultsLoading ||
+      props.results.length > 0 ||
+      (props.hasSearched && props.lastSearchState === 'empty')),
 )
 
 const isPanelOpen = computed(() => expanded.value && !props.suspended)
@@ -194,18 +197,23 @@ function selectPlace(id: string): void {
   emit('select-result', id)
 }
 
-watch(() => props.suspended, async (suspended) => {
-  if (suspended || !chosenPlace) return
-  const id = chosenPlace
-  chosenPlace = undefined
-  await nextTick()
-  const panel = panelRef.value
-  if (!panel) return
-  const buttons = panel.querySelectorAll<HTMLButtonElement>('[data-place-id]')
-  const previous = [...buttons].find((button) => button.dataset.placeId === id)
-  const target = previous ?? panel
-  target.focus()
-})
+watch(
+  () => props.suspended,
+  async (suspended) => {
+    if (suspended || !chosenPlace) return
+    const id = chosenPlace
+    chosenPlace = undefined
+    await nextTick()
+    const panel = panelRef.value
+    if (!panel) return
+    const buttons = panel.querySelectorAll<HTMLButtonElement>('[data-place-id]')
+    const previous = [...buttons].find(
+      (button) => button.dataset.placeId === id,
+    )
+    const target = previous ?? panel
+    target.focus()
+  },
+)
 
 function expandPanel(): void {
   emit('expand')
@@ -337,7 +345,11 @@ useDismissibleOverlay({
 
     <div class="map-part" :class="{ 'map-tools-panel__idle': !showResults }">
       <strong v-if="showResults">Results</strong>
-      <ul v-if="showResults && !resultsLoading && results.length" class="paper-results" role="list">
+      <ul
+        v-if="showResults && !resultsLoading && results.length"
+        class="paper-results"
+        role="list"
+      >
         <li v-for="result in results" :key="result.id" role="listitem">
           <button
             type="button"
@@ -358,7 +370,10 @@ useDismissibleOverlay({
         <small v-else-if="showResults && results.length">
           {{ results.length }} {{ results.length === 1 ? 'place' : 'places' }}
         </small>
-        <span v-else-if="showResults" data-testid="map-layer-control-empty-state">
+        <span
+          v-else-if="showResults"
+          data-testid="map-layer-control-empty-state"
+        >
           No places found.
         </span>
       </p>

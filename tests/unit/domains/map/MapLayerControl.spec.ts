@@ -21,7 +21,9 @@ describe('MapLayerControl', () => {
     const line = view.get('[role=status]')
     expect(line.text()).toBe('')
     await view.setProps({
-      results: [{ id: 'place', name: 'Lisbon', category: 'City', lat: 38.7, lng: -9.1 }],
+      results: [
+        { id: 'place', name: 'Lisbon', category: 'City', lat: 38.7, lng: -9.1 },
+      ],
       lastSearchState: 'results',
       hasSearched: true,
     })

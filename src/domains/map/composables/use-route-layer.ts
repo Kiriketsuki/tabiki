@@ -79,11 +79,14 @@ export interface RouteThreadFeature {
   readonly properties: RouteThreadFeatureProperties
 }
 
-type PencilLink = Feature<LineString, {
-  layer_kind: 'pencil'
-  from_item_id: string
-  to_item_id: string
-}>
+type PencilLink = Feature<
+  LineString,
+  {
+    layer_kind: 'pencil'
+    from_item_id: string
+    to_item_id: string
+  }
+>
 
 export interface RouteThreadDataset {
   readonly features: readonly RouteThreadFeature[]

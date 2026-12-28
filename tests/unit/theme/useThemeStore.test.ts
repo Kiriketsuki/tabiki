@@ -77,7 +77,9 @@ describe('useThemeStore', () => {
 
   it('can change the letters for this visit if the device cannot save the choice', () => {
     const store = useThemeStore()
-    mockLocalStorage.setItem.mockImplementationOnce(() => { throw new Error('No space') })
+    mockLocalStorage.setItem.mockImplementationOnce(() => {
+      throw new Error('No space')
+    })
     store.setPlainLetters(true)
     expect(store.plainLetters).toBe(true)
     setActivePinia(createPinia())

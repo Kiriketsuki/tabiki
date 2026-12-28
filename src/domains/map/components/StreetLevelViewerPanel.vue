@@ -38,7 +38,11 @@ const emit = defineEmits<{
 
 const titleId = useId()
 const panelRef = ref<HTMLElement | null>(null)
-useMapCard(panelRef, computed(() => props.visible), () => emit('close'))
+useMapCard(
+  panelRef,
+  computed(() => props.visible),
+  () => emit('close'),
+)
 
 const point = computed(() => props.selection?.point ?? null)
 const viewerUrl = computed(() =>

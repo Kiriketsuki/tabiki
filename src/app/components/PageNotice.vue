@@ -4,7 +4,9 @@ import { appCopyIsNew } from '@/app/app-copy'
 import { updateApp, updateReady, updating } from '@/app/app-update'
 import { loadWantedPage, pageState } from '@/app/page-files'
 
-const showUpdate = computed(() => pageState.value === 'ready' && updateReady.value)
+const showUpdate = computed(
+  () => pageState.value === 'ready' && updateReady.value,
+)
 const message = computed(() => {
   if (pageState.value === 'slow') return 'Loading…'
   if (pageState.value === 'missing') return ''
@@ -18,7 +20,8 @@ const message = computed(() => {
     <div
       :class="{
         'page-notice__bar': message,
-        'page-notice__bar--quiet': pageState === 'ready' && !showUpdate && appCopyIsNew,
+        'page-notice__bar--quiet':
+          pageState === 'ready' && !showUpdate && appCopyIsNew,
       }"
     >
       <span aria-live="polite" aria-atomic="true">{{ message }}</span>
@@ -33,11 +36,7 @@ const message = computed(() => {
         Update
       </button>
     </div>
-    <div
-      v-if="pageState === 'missing'"
-      class="page-notice__bar"
-      role="alert"
-    >
+    <div v-if="pageState === 'missing'" class="page-notice__bar" role="alert">
       <h1>This page did not open. Check your signal, then try again.</h1>
       <button
         type="button"

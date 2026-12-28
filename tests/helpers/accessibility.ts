@@ -22,7 +22,8 @@ async function faultsInTheme(page: Page, screen: string): Promise<string[]> {
 /** A colour in the middle of its fade has no contrast of its own. */
 async function endFades(page: Page): Promise<void> {
   await page.evaluate(async () => {
-    const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done()))
+    const frame = () =>
+      new Promise<void>((done) => requestAnimationFrame(() => done()))
     await document.fonts.ready
     // The media change and the new style can reach WebKit in separate frames.
     await frame()

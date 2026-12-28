@@ -1,5 +1,8 @@
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
-import type { RouteThreadDataset, RouteThreadTooltipData } from '../composables/use-route-layer'
+import type {
+  RouteThreadDataset,
+  RouteThreadTooltipData,
+} from '../composables/use-route-layer'
 
 const MODE_WORDS: Readonly<Record<string, string>> = {
   drive: 'By car',
@@ -61,7 +64,10 @@ export function waysForStops(
     else record('', `From ${start} to ${end} · ${facts}`)
   }
   for (const { properties: link } of dataset.links) {
-    record(link.from_item_id, `Straight line to ${names.get(link.to_item_id) ?? 'another stop'}`)
+    record(
+      link.from_item_id,
+      `Straight line to ${names.get(link.to_item_id) ?? 'another stop'}`,
+    )
   }
   return result
 }

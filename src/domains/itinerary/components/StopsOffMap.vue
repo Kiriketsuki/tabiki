@@ -79,8 +79,10 @@ async function showList(): Promise<void> {
   const previous = placing.value?.item.id
   placing.value = undefined
   await nextTick()
-  const buttons = panel.value?.querySelectorAll<HTMLButtonElement>('[data-stop]')
-  const stop = buttons && [...buttons].find((button) => button.dataset.stop === previous)
+  const buttons =
+    panel.value?.querySelectorAll<HTMLButtonElement>('[data-stop]')
+  const stop =
+    buttons && [...buttons].find((button) => button.dataset.stop === previous)
   const target = stop ?? panel.value?.querySelector<HTMLElement>('button')
   target?.focus()
 }

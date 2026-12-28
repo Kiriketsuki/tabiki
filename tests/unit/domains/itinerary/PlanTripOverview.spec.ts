@@ -95,9 +95,7 @@ describe('PlanTripOverview', () => {
     })
 
     const buttons = wrapper.findAll('button.plan-trip-overview__day')
-    expect(buttons[0].classes()).not.toContain(
-      'plan-trip-overview__day--today',
-    )
+    expect(buttons[0].classes()).not.toContain('plan-trip-overview__day--today')
     expect(buttons[1].classes()).toContain('plan-trip-overview__day--today')
   })
 

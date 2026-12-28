@@ -320,7 +320,10 @@ async function moveTab(event: KeyboardEvent): Promise<void> {
   await setTab(parts[index])
   await nextTick()
   // A question about unsaved words takes the focus before the tab can change.
-  if (activeTab.value === parts[index] && group.contains(document.activeElement))
+  if (
+    activeTab.value === parts[index] &&
+    group.contains(document.activeElement)
+  )
     group.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus()
 }
 

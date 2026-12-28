@@ -9,8 +9,7 @@ test.describe.configure({ timeout: 60_000 })
 
 const search = (page: Page) =>
   page.getByRole('region', { name: 'Find a place' })
-const find = (page: Page) =>
-  page.getByRole('button', { name: 'Find a place' })
+const find = (page: Page) => page.getByRole('button', { name: 'Find a place' })
 
 test('the list includes the stops in groups and the ways on the map', async ({
   page,
@@ -18,7 +17,9 @@ test('the list includes the stops in groups and the ways on the map', async ({
   await fillPhone(page)
   await page.clock.setFixedTime(new Date('2027-05-01T09:00:00Z'))
   await page.goto(trip)
-  await expect(page.getByRole('group', { name: 'Map of the trip' })).toHaveAccessibleDescription(/Find a place/)
+  await expect(
+    page.getByRole('group', { name: 'Map of the trip' }),
+  ).toHaveAccessibleDescription(/Find a place/)
   await find(page).press('Enter')
   const show = search(page).getByText('Stops and ways', { exact: true })
   await show.press('Enter')
@@ -30,7 +31,12 @@ test('the list includes the stops in groups and the ways on the map', async ({
   // The backup joins every two stops except for transport, also across days.
   const ways = stops.filter((item) => item.type !== 'transport').length - 1
   await expect(list.getByText(/On foot.*125 m.*2 min/)).toHaveCount(ways)
-  await expect(list.getByRole('listitem').filter({ hasText: 'Leave bags at Sample House Lisbon' }).last()).toContainText('Lunch at the food market')
+  await expect(
+    list
+      .getByRole('listitem')
+      .filter({ hasText: 'Leave bags at Sample House Lisbon' })
+      .last(),
+  ).toContainText('Lunch at the food market')
   await show.press('Enter')
   await page.keyboard.press('Escape')
   await expect(find(page)).toBeFocused()
@@ -46,13 +52,15 @@ test('a late search says the count and its window gives the focus back', async (
     await pending
     await route.fulfill({
       json: {
-        elements: [{
-          type: 'node',
-          id: 1,
-          lat: 38.77,
-          lon: -9.13,
-          tags: { name: 'Lisbon Airport', tourism: 'museum' },
-        }],
+        elements: [
+          {
+            type: 'node',
+            id: 1,
+            lat: 38.77,
+            lon: -9.13,
+            tags: { name: 'Lisbon Airport', tourism: 'museum' },
+          },
+        ],
       },
     })
   })
@@ -63,7 +71,9 @@ test('a late search says the count and its window gives the focus back', async (
   const result = tools.getByRole('button', { name: /Lisbon Airport/ })
   await tools.getByLabel('Kind of place').selectOption('sights')
   const request = page.waitForRequest(PLACE_SERVER)
-  await tools.getByRole('button', { name: 'Search', exact: true }).press('Enter')
+  await tools
+    .getByRole('button', { name: 'Search', exact: true })
+    .press('Enter')
   await request
   const notice = tools.getByRole('status')
   try {
@@ -77,13 +87,18 @@ test('a late search says the count and its window gives the focus back', async (
   for (const close of ['Escape', 'Back']) {
     if (close === 'Back') {
       await page.setViewportSize({ width: 320, height: 568 })
-      await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = '200%'
+      })
     }
     await result.press('Enter')
     const card = page.getByRole('dialog', { name: 'Lisbon Airport' })
     await expect(card).toBeVisible()
-    await expect(card.getByRole('button', { name: 'Close', exact: true })).toBeInViewport()
-    const inside = () => card.evaluate((el) => el.contains(document.activeElement))
+    await expect(
+      card.getByRole('button', { name: 'Close', exact: true }),
+    ).toBeInViewport()
+    const inside = () =>
+      card.evaluate((el) => el.contains(document.activeElement))
     await expect.poll(inside).toBe(true)
     for (const key of ['Shift+Tab', 'Tab', 'Shift+Tab']) {
       await page.keyboard.press(key)

@@ -41,7 +41,11 @@ const emit = defineEmits<{
 const readOnly = useTripReadOnly()
 const titleId = useId()
 const sheetRef = ref<HTMLElement | null>(null)
-useMapCard(sheetRef, computed(() => props.visible), () => emit('close'))
+useMapCard(
+  sheetRef,
+  computed(() => props.visible),
+  () => emit('close'),
+)
 
 const dayLabel = computed(() => {
   if (!props.day) return 'Without a day'
@@ -114,9 +118,7 @@ const showPromotionActions = computed(
 
 function dayActionLabel(day: PersistedDay): string {
   const name = [`Add to day ${day.day_number}`, dayWords(day.date)]
-  return [name.filter(Boolean).join(' '), day.title]
-    .filter(Boolean)
-    .join(', ')
+  return [name.filter(Boolean).join(' '), day.title].filter(Boolean).join(', ')
 }
 </script>
 

@@ -37,7 +37,10 @@ test('Enter and Space open the trip, a day and a booking', async ({ page }) => {
   await stubNetwork(page)
   await page.clock.setFixedTime(new Date('2027-05-01T08:00:00Z'))
   await importSample(page)
-  const heading = page.getByRole('heading', { name: 'Portugal Sample', level: 1 })
+  const heading = page.getByRole('heading', {
+    name: 'Portugal Sample',
+    level: 1,
+  })
   await expect(heading).toBeVisible()
   const edit = page.getByRole('button', { name: 'Edit Portugal Sample' })
   for (const key of ['Enter', 'Space']) {
@@ -47,7 +50,10 @@ test('Enter and Space open the trip, a day and a booking', async ({ page }) => {
     await expect(edit).toBeFocused()
     await page.getByRole('button', { name: 'Whole trip' }).press('Enter')
     await page.locator('[data-overview-day]').first().press(key)
-    await expect(page.getByRole('button', { name: 'By day' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: 'By day' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
   }
   await page.getByRole('tab', { name: 'Bookings' }).press('Enter')
   await page.locator('.bookings-tab__row').first().press('Space')
@@ -63,28 +69,45 @@ test('By hour gives the name and both times of a stop', async ({ page }) => {
   await expect(visit).toHaveAccessibleName(/Jerónimos Monastery 09:30 to 11:00/)
 })
 
-test('the selected tab keeps its line in forced colours', async ({ page, browserName }) => {
+test('the selected tab keeps its line in forced colours', async ({
+  page,
+  browserName,
+}) => {
   test.skip(browserName !== 'chromium')
   await page.emulateMedia({ forcedColors: 'active' })
   await stubNetwork(page)
   await importSample(page)
   const selected = page.getByRole('tab', { selected: true })
   await expect(selected).toHaveCSS('text-decoration-line', 'underline')
-  await expect(page.getByRole('tab', { selected: false }).first()).toHaveCSS('text-decoration-line', 'none')
+  await expect(page.getByRole('tab', { selected: false }).first()).toHaveCSS(
+    'text-decoration-line',
+    'none',
+  )
 })
 
-test('more contrast gives the quiet words full ink and a thicker focus line', async ({ page }) => {
+test('more contrast gives the quiet words full ink and a thicker focus line', async ({
+  page,
+}) => {
   await stubNetwork(page)
   await page.goto('/settings')
   const choices = page.getByRole('group', { name: 'Colours' })
   const other = choices.getByRole('button', { pressed: false }).first()
   for (const colorScheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme, contrast: 'more', reducedMotion: 'reduce' })
-    await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+    await page.emulateMedia({
+      colorScheme,
+      contrast: 'more',
+      reducedMotion: 'reduce',
+    })
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-theme',
+      colorScheme,
+    )
     await page.keyboard.press('Tab')
     await other.focus()
     await expect(other).toHaveCSS('outline-width', '3px')
-    const ink = await choices.getByRole('button', { pressed: true }).evaluate((el) => getComputedStyle(el).color)
+    const ink = await choices
+      .getByRole('button', { pressed: true })
+      .evaluate((el) => getComputedStyle(el).color)
     await expect(other).toHaveCSS('color', ink)
   }
 })
@@ -106,7 +129,10 @@ test('the arrow keys move between the parts of a trip', async ({ page }) => {
     await expect(tab(name)).toHaveAttribute('aria-selected', 'true')
     const panel = page.getByRole('tabpanel', { name, exact: true })
     await expect(panel).toBeVisible()
-    await expect(tab(name)).toHaveAttribute('aria-controls', (await panel.getAttribute('id'))!)
+    await expect(tab(name)).toHaveAttribute(
+      'aria-controls',
+      (await panel.getAttribute('id'))!,
+    )
     expect(await showsFocus(page)).toBe(true)
   }
   await page.keyboard.press('End')
@@ -118,7 +144,9 @@ test('the arrow keys move between the parts of a trip', async ({ page }) => {
   await page.keyboard.type('500')
   await tabTo(page, tab('budget'))
   await page.keyboard.press('Home')
-  await expect(page.getByRole('group', { name: 'Leave without saving?' })).toBeVisible()
+  await expect(
+    page.getByRole('group', { name: 'Leave without saving?' }),
+  ).toBeVisible()
   await expect(tab('budget')).toHaveAttribute('aria-selected', 'true')
   await page.getByRole('button', { name: 'Keep writing' }).press('Enter')
   await expect(tab('budget')).toBeFocused()

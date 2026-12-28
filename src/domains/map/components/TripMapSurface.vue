@@ -1075,8 +1075,10 @@ const { markerCollection } = useMarkerLayer({
   },
 })
 
-const hasStops = computed(() =>
-  markerCollection.value.features.length > 0 || dataset.value.tooltipByRouteId.size > 0,
+const hasStops = computed(
+  () =>
+    markerCollection.value.features.length > 0 ||
+    dataset.value.tooltipByRouteId.size > 0,
 )
 
 usePoiLayer({
@@ -1099,7 +1101,11 @@ usePoiLayer({
       :bottom-inset-px="bottomInsetPx"
       :style="heldStyle"
       aria-label="Map of the trip"
-      :description="hasStops ? 'Find a place lists the stops and ways, including each stop in a group.' : undefined"
+      :description="
+        hasStops
+          ? 'Find a place lists the stops and ways, including each stop in a group.'
+          : undefined
+      "
       @paper="emit('paper', $event)"
       @ready="handleMapReady"
     />

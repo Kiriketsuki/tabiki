@@ -73,17 +73,21 @@ describe('The bars of the phone', () => {
     let resize = () => {}
     let ruler: Element | undefined
     vi.stubGlobal('CSS', { supports: () => true })
-    vi.stubGlobal('ResizeObserver', class {
-      constructor(callback: () => void) {
-        resize = callback
-      }
-      observe(element: Element) {
-        ruler = element
-      }
-    })
-    vi.spyOn(HTMLSpanElement.prototype, 'getBoundingClientRect').mockImplementation(
-      () => new DOMRect(0, 0, size, 0),
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resize = callback
+        }
+        observe(element: Element) {
+          ruler = element
+        }
+      },
     )
+    vi.spyOn(
+      HTMLSpanElement.prototype,
+      'getBoundingClientRect',
+    ).mockImplementation(() => new DOMRect(0, 0, size, 0))
     const style = document.documentElement.style
     await start('android')
     expect(style.fontSize).toBe('')

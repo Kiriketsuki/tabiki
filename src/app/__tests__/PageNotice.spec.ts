@@ -63,7 +63,9 @@ it('says once when the signal changes, even with a second event', async () => {
     expect(line.text()).toBe('')
     await signal('offline')
     await signal('offline')
-    expect(line.text()).toBe('No signal. Tabiki saves everything on this device.')
+    expect(line.text()).toBe(
+      'No signal. Tabiki saves everything on this device.',
+    )
     expect(line.find('[role="status"]').exists()).toBe(false)
     await signal('online')
     expect(line.text()).toBe('The signal is back.')

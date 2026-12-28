@@ -1,4 +1,11 @@
-import { watch, toValue, onScopeDispose, nextTick, type Ref, type ComputedRef } from 'vue'
+import {
+  watch,
+  toValue,
+  onScopeDispose,
+  nextTick,
+  type Ref,
+  type ComputedRef,
+} from 'vue'
 
 export interface UseDismissibleOverlayOptions {
   readonly isOpen: Ref<boolean> | ComputedRef<boolean>
@@ -18,25 +25,31 @@ export function useMapCard(
   onClose: () => void,
 ): void {
   useDismissibleOverlay({ rootRef, isOpen, onClose, dismissOn: ['esc'] })
-  watch(isOpen, async (open, _previous, onCloseCard) => {
-    if (!open || typeof document === 'undefined') return
-    const opener = document.activeElement
-    onCloseCard(() => {
-      rootRef.value?.removeEventListener('keydown', stayInCard)
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
-    })
-    await nextTick()
-    if (!isOpen.value) return
-    rootRef.value?.addEventListener('keydown', stayInCard)
-    rootRef.value?.focus({ preventScroll: true })
-  }, { immediate: true })
+  watch(
+    isOpen,
+    async (open, _previous, onCloseCard) => {
+      if (!open || typeof document === 'undefined') return
+      const opener = document.activeElement
+      onCloseCard(() => {
+        rootRef.value?.removeEventListener('keydown', stayInCard)
+        if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+      })
+      await nextTick()
+      if (!isOpen.value) return
+      rootRef.value?.addEventListener('keydown', stayInCard)
+      rootRef.value?.focus({ preventScroll: true })
+    },
+    { immediate: true },
+  )
 }
 
 function stayInCard(event: KeyboardEvent): void {
-  if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return
+  if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey)
+    return
   const card = event.currentTarget as HTMLElement
-  const buttons = [...card.querySelectorAll<HTMLElement>('button:enabled, a[href]')]
-    .filter((button) => button.tabIndex >= 0 && button.getClientRects().length)
+  const buttons = [
+    ...card.querySelectorAll<HTMLElement>('button:enabled, a[href]'),
+  ].filter((button) => button.tabIndex >= 0 && button.getClientRects().length)
   const first = buttons[0]
   const last = buttons.at(-1)
   const active = document.activeElement

@@ -73,8 +73,15 @@ describe('a folder from the file picker', () => {
     const wrapper = mount(DropTab)
     const input = wrapper.get('input[type="file"][webkitdirectory]')
     let finish!: (text: string) => void
-    const pending = new Promise<string>((resolve) => { finish = resolve })
-    const files = [chosen('first/trip.trkip', vi.fn(() => pending))]
+    const pending = new Promise<string>((resolve) => {
+      finish = resolve
+    })
+    const files = [
+      chosen(
+        'first/trip.trkip',
+        vi.fn(() => pending),
+      ),
+    ]
     Object.defineProperty(input.element, 'files', { value: files })
     await input.trigger('change')
     files[0] = chosen('last/trip.trkip')
