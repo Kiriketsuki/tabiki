@@ -5,7 +5,8 @@ export interface MapScale {
 
 const EARTH_M = 40_075_016.686
 const TILE_PX = 512
-const LONGEST_BAR_PX = 72
+/** With a longer bar, the credits beside it need a third line on a small phone. */
+const LONGEST_BAR_PX = 56
 const STEPS = [5, 2, 1]
 
 /** The longest round distance that fits the bar at this place of the map. */
