@@ -2,9 +2,12 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
+  forgetLostFiles,
   hasFailedFile,
+  lostFiles,
   removeWaitingFile,
   reportFailedFile,
+  savingFile,
   waitingFiles,
 } from '@/shared/incoming-file'
 import { PaperButton, PaperMessage } from '@/shared/ui/paper'
@@ -13,7 +16,9 @@ const route = useRoute()
 const router = useRouter()
 /** The page of the question shows the first file itself. */
 const file = computed(() =>
-  route.name === 'open-file' ? undefined : waitingFiles.value[0],
+  route.name === 'open-file'
+    ? undefined
+    : waitingFiles.value.find((one) => one !== savingFile.value),
 )
 </script>
 
@@ -23,6 +28,13 @@ const file = computed(() =>
     again.
     <template #action>
       <PaperButton @click="reportFailedFile(false)">OK</PaperButton>
+    </template>
+  </PaperMessage>
+  <PaperMessage v-if="lostFiles.length" class="waiting-file" kind="alert">
+    Tabiki closed before <bdi>{{ lostFiles.join(', ') }}</bdi> got a booking.
+    Open {{ lostFiles.length === 1 ? 'it' : 'them' }} with Tabiki again.
+    <template #action>
+      <PaperButton @click="forgetLostFiles">OK</PaperButton>
     </template>
   </PaperMessage>
   <PaperMessage v-if="file" class="waiting-file">

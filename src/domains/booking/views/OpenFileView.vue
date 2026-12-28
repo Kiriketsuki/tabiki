@@ -14,7 +14,12 @@ import {
 } from '@/domains/booking/services/booking-words'
 import { BookingService } from '@/domains/booking/services/BookingService'
 import { saveError } from '@/shared/db/storage-full'
-import { removeWaitingFile, waitingFiles } from '@/shared/incoming-file'
+import {
+  removeWaitingFile,
+  savingFile,
+  setSavingFile,
+  waitingFiles,
+} from '@/shared/incoming-file'
 import { logger } from '@/shared/logger'
 import {
   PaperButton,
@@ -28,7 +33,7 @@ const router = useRouter()
 const db = inject(DB_KEY, null)
 const file = computed(() => waitingFiles.value[0])
 const trips = ref<readonly TripChoice[]>()
-const saving = ref(false)
+const saving = computed(() => savingFile.value !== undefined)
 const error = ref('')
 
 onMounted(async () => {
@@ -45,7 +50,7 @@ onMounted(async () => {
 async function give(trip: TripChoice, booking: BookingChoice): Promise<void> {
   const given = file.value
   if (!db || !given || saving.value) return
-  saving.value = true
+  setSavingFile(given)
   error.value = ''
   try {
     await new BookingService(db).addAttachment({
@@ -53,10 +58,12 @@ async function give(trip: TripChoice, booking: BookingChoice): Promise<void> {
       kind: given.type.startsWith('image/') ? 'photo' : 'document',
       file: given,
     })
-    await router.replace({
-      name: 'booking-detail',
-      params: { slug: trip.id, bookingId: booking.id },
-    })
+    // A person who left this page during the save stays where they are.
+    if (router.currentRoute.value.name === 'open-file')
+      await router.replace({
+        name: 'booking-detail',
+        params: { slug: trip.id, bookingId: booking.id },
+      })
     removeWaitingFile(given)
   } catch (reason) {
     logger.error('[incoming] the booking did not get the file', reason)
@@ -65,7 +72,7 @@ async function give(trip: TripChoice, booking: BookingChoice): Promise<void> {
       'Tabiki could not save the file. Try again.',
     )
   } finally {
-    saving.value = false
+    setSavingFile(undefined)
   }
 }
 

@@ -26,7 +26,7 @@ async function open() {
     history: createMemoryHistory(),
     routes: [
       { path: '/', component },
-      { path: '/open-file', component },
+      { path: '/open-file', name: 'open-file', component },
       { path: '/trips/:slug/:bookingId', name: 'booking-detail', component },
     ],
   })
@@ -82,6 +82,27 @@ describe('A file from another app', () => {
     expect(page.get('[role=alert]').text()).toContain('This phone is full')
     expect(router.currentRoute.value.path).toBe('/open-file')
     expect(waitingFiles.value).toHaveLength(1)
+  })
+
+  it('leaves a person alone who went away during the save', async () => {
+    let finish = () => undefined as void
+    const add = vi
+      .spyOn(BookingService.prototype, 'addAttachment')
+      .mockImplementation(
+        () => new Promise((resolve) => (finish = () => resolve({} as never))),
+      )
+    const { page, router } = await open()
+    await page.get('button').trigger('click')
+    await router.push('/')
+    page.unmount()
+    // The person comes back to the question before the save ends.
+    const again = await open()
+    await again.page.get('button').trigger('click')
+    expect(add).toHaveBeenCalledOnce()
+    finish()
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/')
+    expect(waitingFiles.value).toEqual([])
   })
 
   it('keeps the file when the person goes to another page', async () => {

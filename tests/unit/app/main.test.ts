@@ -67,6 +67,7 @@ vi.mock('@/domains/trip/repositories/TripRepository', () => ({
 
 vi.mock('@/shared/install-prompt', () => ({}))
 vi.mock('@/shared/unsaved-words', () => ({ lookForLostWords: vi.fn() }))
+vi.mock('@/shared/incoming-file', () => ({ lookForLostFiles: vi.fn() }))
 
 const startSharing = vi.fn()
 vi.mock('@/domains/sharing/sharing', () => ({ startSharing }))
