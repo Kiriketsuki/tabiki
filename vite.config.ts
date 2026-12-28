@@ -70,6 +70,44 @@ function moveTags(address: string | undefined): HtmlTagDescriptor[] {
 
 let newAddress: string | undefined
 
+function testTraces(): Plugin {
+  let measured = false
+  return {
+    name: 'test-traces',
+    apply: 'build',
+    config(_, { mode }) {
+      measured = mode === 'measure'
+      if (measured) {
+        return {
+          build: { outDir: 'out/measure' },
+          resolve: {
+            alias: [
+              {
+                find: /^@\/shared\/measure$/,
+                replacement: resolve('tests/measure/browser.ts'),
+              },
+            ],
+          },
+        }
+      }
+    },
+    generateBundle(_, bundle) {
+      const modules = Object.values(bundle).flatMap((file) =>
+        file.type === 'chunk' ? Object.keys(file.modules) : [],
+      )
+      if (!measured && modules.some((id) => id.includes('/@opentelemetry/')))
+        this.error('The normal build must exclude OpenTelemetry.')
+      if (
+        measured &&
+        !modules.some((id) =>
+          id.includes('/@opentelemetry/exporter-trace-otlp-http/'),
+        )
+      )
+        this.error('The test build needs the trace exporter.')
+    },
+  }
+}
+
 /** The line between the parts of Tabiki and the worker of Workbox. */
 const WORKER_STARTS = '// workbox'
 const PDF_VIEWER = /^assets\/pdf\.(?:worker\.)?min-[\w-]+\.mjs$/
@@ -165,6 +203,7 @@ function workerParts(): Plugin {
 
 export default defineConfig({
   plugins: [
+    testTraces(),
     vue(),
     tailwindcss(),
     {

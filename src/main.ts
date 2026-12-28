@@ -1,4 +1,5 @@
 import { createApp } from 'vue'
+import { measure } from '@/shared/measure'
 import { createPinia } from 'pinia'
 import App from './app/App.vue'
 import { router } from './app/router'
@@ -140,6 +141,7 @@ async function provideDatabase(
 
 async function bootstrap(): Promise<void> {
   if (await updateBeforeStartup()) return
+  const started = measure?.('start')
   await deleteLateTraces()
   lookForLostWords()
   const app = createApp(App)
@@ -155,9 +157,11 @@ async function bootstrap(): Promise<void> {
   const firstPage = router.isReady()
   void firstPage.catch(() => undefined)
   const stopAnnouncing = announceBoot()
+  const opened = measure?.('database.open')
 
   try {
     const db = await provideDatabase(app)
+    opened?.()
     afterFirstScreen(() => sendWaitingPublishes(db))
     prepareTicketsBeforeTrips(db)
     await firstPage
@@ -169,6 +173,7 @@ async function bootstrap(): Promise<void> {
         logger.error('[today] the app did not open on Today', error)
       })
   } catch (error) {
+    opened?.(true)
     await untilPageStays()
     console.error('Failed to initialize SQLite adapter at startup', error)
     app.provide(DATABASE_FAILED_KEY, true)
@@ -176,6 +181,7 @@ async function bootstrap(): Promise<void> {
 
   stopAnnouncing()
   app.mount('#app')
+  started?.()
   void watchAppCopy()
   if (isPhoneApp()) startPhoneParts()
   loadPagesEarly(router)

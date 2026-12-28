@@ -1,4 +1,5 @@
 import { logger } from '@/shared/logger'
+import { measure } from '@/shared/measure'
 import type { SqliteAdapterRow, SqliteReader } from './SqliteAdapter'
 
 export interface Statement {
@@ -39,7 +40,15 @@ export abstract class SerialSqlite {
     params: unknown[] = [],
   ): Promise<SqliteAdapterRow[]> {
     this.assertReady()
-    return this.#enqueue(() => this.run(sql, params))
+    const task = this.#enqueue(() => this.run(sql, params))
+    if (measure && /^\s*(INSERT|REPLACE|UPDATE|DELETE)\b/i.test(sql)) {
+      const saved = measure('save')
+      void task.then(
+        () => saved(),
+        () => saved(true),
+      )
+    }
+    return task
   }
 
   /**
@@ -52,11 +61,19 @@ export abstract class SerialSqlite {
     statements: Array<{ sql: string; params?: unknown[] }>,
     check?: (db: SqliteReader) => Promise<void>,
   ): Promise<void> {
-    return this.transaction(async (db) => {
+    const task = this.transaction(async (db) => {
       await check?.(db)
       // The check can fill the parameters of a statement, so read them only now.
       for (const { sql, params = [] } of statements) await this.run(sql, params)
     })
+    if (measure) {
+      const saved = measure('save')
+      void task.then(
+        () => saved(),
+        () => saved(true),
+      )
+    }
+    return task
   }
 
   /** Use the supplied reader for all queries so they hold one SQLite lock. */
