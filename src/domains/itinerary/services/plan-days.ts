@@ -11,6 +11,12 @@
 
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import { addDaysISO, isISODate } from '@/domains/itinerary/utils/date-iso'
+import {
+  MAX_TRIP_DAYS,
+  TRIP_TOO_LONG,
+  tripDays,
+} from '@/domains/itinerary/utils/trip-length'
+import { PlainError } from '@/domains/trip-data/services/plain-error'
 
 const FORMAT_VERSION = '1.0'
 
@@ -91,11 +97,11 @@ export const numberByDate = (days: readonly PersistedDay[]): PersistedDay[] =>
     .map((day, index) => ({ ...day, day_number: index + 1 }))
 
 function datesBetween(startDate: string, endDate: string): string[] {
-  const dates: string[] = []
-  for (let date = startDate; date <= endDate; date = addDaysISO(date, 1)) {
-    dates.push(date)
-  }
-  return dates
+  const count = tripDays(startDate, endDate)
+  if (count > MAX_TRIP_DAYS) throw new PlainError(TRIP_TOO_LONG)
+  return Array.from({ length: count }, (_, offset) =>
+    addDaysISO(startDate, offset),
+  )
 }
 
 /** Dates that more than one day of the trip has. */

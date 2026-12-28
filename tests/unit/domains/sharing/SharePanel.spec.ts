@@ -297,6 +297,9 @@ describe('SharePanel', () => {
     await screen.turnOn('Costs')
     await screen.tap('Publish changes')
     expect(screen.wrapper.text()).toContain('Another phone published')
+    expect(screen.wrapper.text()).toContain(
+      'If you replace it, everyone with this link will see this trip.',
+    )
     expect(screen.button('Publish changes')).toBeUndefined()
     expect(server.writes).toHaveLength(2)
 
@@ -560,7 +563,7 @@ describe('SharePanel', () => {
       server.accept(id, { version: 2, state: 'live', body })
       await screen.turnOn('Costs')
       await screen.tap('Publish changes')
-      expect(screen.wrapper.text()).toContain('You can replace it')
+      expect(screen.button('Replace it with this trip')).toBeDefined()
 
       await other.tap('Stop sharing…')
       await other.tap('Stop the link now')
@@ -568,7 +571,7 @@ describe('SharePanel', () => {
       await vi.waitFor(() =>
         expect(screen.wrapper.text()).toContain('You stopped this link.'),
       )
-      expect(screen.wrapper.text()).not.toContain('replace')
+      expect(screen.button('Replace it with this trip')).toBeUndefined()
       expect(screen.wrapper.find('[role=alert]').exists()).toBe(false)
     })
 

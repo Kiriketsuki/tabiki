@@ -179,6 +179,33 @@ test('the planner publishes, gets a link, publishes a change and stops', async (
   expect(states).toEqual(['stopped', 'live'])
 })
 
+test('the question names the people who will see the trip', async ({
+  page,
+  browserName,
+}) => {
+  const server = await openApp(page)
+  await signIn(page)
+  await page.getByRole('button', { name: 'Publish the trip' }).tap()
+  await expect(page.getByLabel('Link to the trip')).toBeVisible()
+  const [[id, fields]] = server.documents
+  server.documents.set(id, {
+    ...fields,
+    v: { integerValue: '2' },
+    body: { bytesValue: 'AQ==' },
+  })
+  await page.getByRole('switch', { name: 'Costs' }).tap()
+  await page.getByRole('button', { name: 'Publish changes' }).tap()
+  const question = page
+    .getByRole('alert')
+    .filter({ hasText: 'Another phone published' })
+  await question.screenshot({ path: `pictures/replace-${browserName}.png` })
+  await expect(question).toContainText(
+    'If you replace it, everyone with this link will see this trip.',
+  )
+  await question.getByRole('button', { name: 'Keep the newer version' }).tap()
+  expect(server.writes).toBe(1)
+})
+
 test('two windows send only what the last act allows', async ({ page }) => {
   const server = await openApp(page)
   await signIn(page)

@@ -11,6 +11,8 @@ capacitor-cordova-ios-plugins
 # Generated Config files
 App/App/capacitor.config.json
 App/App/config.xml
+# The tickets of the chosen app, from scripts/phone-icons.
+App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
 
 # `cap sync` makes this link into node_modules.
 App/CapApp-SPM/symlinks

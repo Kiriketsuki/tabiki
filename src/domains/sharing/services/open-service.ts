@@ -65,7 +65,7 @@ function readPublishedAt(files: ShareFiles): string | null {
 
 function readTrip(files: ShareFiles): TripFolder {
   const { data } = parseFolder(new Map(files))
-  if (!data || validateForImport(data).errors.length > 0) {
+  if (!data || validateForImport(data, { readOnly: true }).errors.length > 0) {
     throw new ShareLockError('damaged')
   }
   return data
