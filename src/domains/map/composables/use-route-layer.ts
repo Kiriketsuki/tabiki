@@ -19,6 +19,7 @@ import type { Feature, LineString } from 'geojson'
 import { compareStops } from '@/domains/today/time-zones'
 import { DAY_MAP, DARK_MAP } from '@/styles/map-inks'
 import { ROUTE_LAYER_IDS } from '@/domains/map/utils/layer-ids'
+import { drawable } from '@/domains/map/utils/drawing-memory'
 
 type RouteLayerMap = MapLibreMap & {
   getSource(sourceId: string): GeoJSONSource | undefined
@@ -520,7 +521,7 @@ export function useRouteLayer(options: RouteLayerPayload) {
   let detachMapListeners: (() => void) | null = null
 
   function syncMap(): void {
-    const map = toValue(options.map) as RouteLayerMap | null | undefined
+    const map = drawable(toValue(options.map) as RouteLayerMap | null)
     if (!map || typeof map.addSource !== 'function') return
     ensureSource(map, dataset.value)
   }
@@ -583,7 +584,7 @@ export function useRouteLayer(options: RouteLayerPayload) {
   )
 
   function removeRouteArtifacts(): void {
-    const map = toValue(options.map) as RouteLayerMap | null | undefined
+    const map = drawable(toValue(options.map) as RouteLayerMap | null)
     if (!map || typeof map.getLayer !== 'function') return
 
     for (const layerId of [

@@ -453,6 +453,8 @@ function handleMapReady(map: MapLibreMap): void {
     mapInstance.value.off('idle', liftDestinationMarkers)
   }
   mapInstance.value = markRaw(map)
+  // The pin that a person places moves to a new map, too.
+  previewMarker.value?.addTo(map)
   map.on('moveend', onMoveEnd)
   map.on('click', handleMapTap)
   map.on('idle', liftDestinationMarkers)

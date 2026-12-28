@@ -26,6 +26,7 @@ import { TITLE_FONT } from '@/domains/map/services/atlas'
 import { DARK_MAP, DAY_MAP } from '@/styles/map-inks'
 import { ONLINE_MAP_FONT } from '@/domains/map/services/saved-style'
 import { CLUSTER_LAYER_ID, STOP_LAYER_ID } from '@/domains/map/utils/layer-ids'
+import { drawable } from '@/domains/map/utils/drawing-memory'
 
 export interface MarkerLayerSelection {
   readonly item: PersistedItem
@@ -225,7 +226,7 @@ export function useMarkerLayer(options: MarkerLayerOptions) {
   const stopLayers = [pinLayerId, anchorId]
 
   function getMap(): MapLibreMap | null {
-    return toValue(options.map)
+    return drawable(toValue(options.map))
   }
 
   function clearFeatureStates(
