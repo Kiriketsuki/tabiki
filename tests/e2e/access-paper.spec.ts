@@ -12,7 +12,7 @@ import { instantAt } from '@/shared/clock'
 test.use({ ...phone, reducedMotion: 'reduce' })
 test.describe.configure({ timeout: 540_000, retries: 0 })
 test.skip(({browserName})=>browserName!=='chromium','Only one set of pictures.')
-const out = 'pictures/paper'
+const out = 'pictures/large'
 mkdirSync(out, { recursive: true })
 function keep(name: string, data: unknown) {
   writeFileSync(out + '/' + name + '.json', JSON.stringify(data, null, 2))
@@ -36,9 +36,17 @@ async function settle(page: Page) {
 }
 const widthChecks=[320,390,565] as const
 async function measure(page: Page, name: string) {
-  const selected=['trips','new-menu','new-trip','new-stop','edit-trip','calendar','bad-date','plan','day','hours','whole','budget','stop','delete-stop','edit-stop','bookings','file','booking','today','add-today','later','restore','ticket','search','results','place','save-map','test-day','set-test','end-test','notes','longer','today-details','delete-trip','time-or-place','where','text','off-map','locate','compare','filters','settings']
-  if(!selected.includes(name))return
-  if(['file','ticket'].includes(name))await page.locator('.paper-viewer canvas').first().waitFor({timeout:8000}).catch(()=>{})
+  const selectors:Record<string,string>={
+    'plan-start':'', 'plan':'', 'day':'.open-day__stops button', 'all':'.open-day__line', 'hours':'.plan-hour-column__item',
+    'whole':'.plan-trip-overview__day', 'bookings':'.bookings-tab__next','rows':'.bookings-tab__row',
+    'edit-booking':'.paper-actions','new-booking':'.paper-actions','new-menu':'',
+    'edit-trip':'.destination-list__add', 'new-trip':'.destination-list__add', 'new-stop':'.paper-actions',
+    'restore':'', 'comparison':'.restore-dialog__line', 'ticket':'',
+    'later':'.paper-actions', 'add-today':'[role=dialog] .paper-choice button', 'add-actions':'[role=dialog] .paper-actions',
+    'stop':'.paper-window footer', 'test-day':'.test-band','booking':'', 'edit-stop':'.paper-actions'
+  }
+  if(!(name in selectors)) return
+  if(name==='ticket')await page.locator('.paper-viewer canvas').first().waitFor({timeout:8000}).catch(()=>{})
   const metrics:Record<string,unknown>={}
   for (const colorScheme of ['light','dark'] as const){
     await page.emulateMedia({colorScheme, reducedMotion:'reduce'})
@@ -46,23 +54,29 @@ async function measure(page: Page, name: string) {
     for(const width of widthChecks){
       const height=width===320?568:width===390?844:800
       await page.setViewportSize({width,height})
-      for(const scale of [100,200]){
+      for(const scale of name==='plan-start'?[312]:[100,200,312]){
         const file=[name,scale,width,colorScheme].join('-')
         await page.evaluate(s=>document.documentElement.style.fontSize=s+'%',scale)
         await settle(page)
         await settle(page)
-        if(name==='place') await page.waitForTimeout(220)
+        const q=selectors[name]
+        if (q) await page.locator(q).first().evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}),undefined,{timeout:550}).catch(()=>{})
+        if (name==='restore')await page.getByRole('button',{name:'Replace with the backup'}).focus()
+        await settle(page)
         await page.screenshot({path:out+'/'+file+'.png'})
         metrics[file]=await page.evaluate(()=>{
           const info=(e:HTMLElement)=>{
             const b=e.getBoundingClientRect()
             const style=getComputedStyle(e)
-            return [e.tagName,e.id||e.className,e.getAttribute('aria-label')||e.textContent?.trim().replace(/\s+/g,' ').slice(0,24), ...[b.left,b.top,b.right,b.bottom,e.scrollWidth,e.clientWidth,e.scrollHeight,e.clientHeight].map(Math.round),style.overflowY,style.visibility,e.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2))]
+            return [e.tagName,e.id||e.className,e.getAttribute('aria-label')||e.textContent?.trim().replace(/\s+/g,' ').slice(0,26), ...[b.left,b.top,b.right,b.bottom,e.scrollWidth,e.clientWidth,e.scrollHeight,e.clientHeight].map(Math.round),style.overflowY,style.visibility,e.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2))]
           }
           const area=document.querySelector('dialog[open],[role=dialog]')??document
-          const selector='.paper-window,.today-sheet__body,.paper-body,.paper-actions,.paper-viewer header,.paper-viewer h2,.restore-dialog__body,.map-leaf,[data-map-card],.trip-map-surface__cards,.trip-detail__body,.trip-detail__tabs,.trip-detail__banner,.paper-bar a,.paper-bar button,.paper-window footer button,footer.paper-actions,header h2'
+          const selector='.paper-window,.today-sheet__body,.paper-body,.paper-actions,.paper-viewer header,.paper-viewer h2,.restore-dialog__body,.map-leaf,[data-map-card],.trip-map-surface__cards,.trip-detail,.trip-detail__stage,.trip-detail__body,.trip-detail__sheet,.trip-detail__tabs,.trip-detail__banner,.paper-bar,.paper-bar a,.paper-bar button,.paper-window footer button,footer.paper-actions,header h2,.open-day__head,.plan-hour-column__item,.plan-hour-column__item-name,.bookings-tab__next-name'
           const items=[...area.querySelectorAll<HTMLElement>(selector)]
-          return {focus:document.activeElement?.className,items:items.map(info)}
+          const stage=document.querySelector<HTMLElement>('.trip-detail__stage')
+          const overflow=stage?[...stage.querySelectorAll<HTMLElement>('*')].filter(e=>e.offsetParent===stage&&e.getBoundingClientRect().bottom>stage.getBoundingClientRect().bottom+2):[]
+          const wide=[...area.querySelectorAll<HTMLElement>('button,a,section,form,nav,header,footer,main,.paper-actions,.paper-bar,li,.restore-dialog__body,.trip-detail__body')].filter(e=>e.clientWidth>0&&(e.scrollWidth>e.clientWidth+2||e.getBoundingClientRect().right>innerWidth+2))
+          return {focus:document.activeElement?.className,items:items.slice(0,50).map(info),overflow:overflow.slice(0,16).map(info),wide:wide.slice(0,20).map(info)}
         })
         keep(name+'-sizes',metrics)
       }
@@ -70,66 +84,22 @@ async function measure(page: Page, name: string) {
   }
   await page.evaluate(()=>document.documentElement.style.removeProperty('font-size'))
   await page.setViewportSize(phone.viewport)
-  if(['plan','budget','day','trips','calendar','search','results','hours','whole','bookings'].includes(name)){
-    await page.emulateMedia({colorScheme:'light',contrast:'more',forcedColors:'active',reducedMotion:'reduce'})
-    await settle(page)
-    await page.screenshot({path:out+'/'+name+'-forced.png'})
-  }
-  await page.emulateMedia({colorScheme:'light',contrast:'no-preference',forcedColors:'none',reducedMotion:'reduce'})
-  if(name==='search'||name==='results'){
-    const panel=page.getByRole('region',{name:'Find a place'})
-    const fold=panel.getByText('Stops and ways',{exact:true})
-    if(await fold.count())await fold.first().click()
-    if(await fold.count())await panel.getByRole('list',{name:'Stops and ways'}).waitFor()
-    for(const colorScheme of ['light','dark'] as const){
-      await page.emulateMedia({colorScheme,reducedMotion:'reduce'})
-      for(const width of widthChecks){
-        await page.setViewportSize({width,height:width===320?568:width===390?844:800})
-        await settle(page)
-        if(await fold.count())await fold.evaluate(e=>e.scrollIntoView({block:'start'}))
-        else await panel.evaluate(e=>e.scrollTop=e.scrollHeight)
-        await settle(page)
-        await page.screenshot({path:out+'/'+name+'-ways-'+width+'-'+colorScheme+'.png'})
-      }
-    }
-    if(await fold.count())await fold.first().click()
-    await panel.evaluate(e=>e.scrollTop=0)
-    await page.setViewportSize(phone.viewport)
-    await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'})
-  }
-  if(['add-today','later','ticket','restore','place','stop','end-test','longer','set-test','time-or-place','edit-stop','file'].includes(name)){
-    const log=[]
-    for(const [width,height,scale] of [[320,568,200],[664,320,100]]){
-      await page.setViewportSize({width,height})
-      await page.evaluate(s=>document.documentElement.style.fontSize=s+'%',scale)
-      await settle(page)
-      const controls=page.locator('[role=dialog] :is(input,select,textarea,button):enabled:visible,dialog[open] :is(input,select,textarea,button):enabled:visible')
-      const count=await controls.count()
-      for(let i=0;i<count;i++){
-        const item=controls.nth(i)
-        if(!await item.count())break
-        await item.focus({timeout:1300}).catch(()=>{})
-        if(!await item.count())break
-        await settle(page)
-        if(!await item.count())break
-        log.push([width,height,scale,...await item.evaluate(e=>{
-          const b=e.getBoundingClientRect()
-          const x=Math.max(0,b.left)+Math.max(0,Math.min(innerWidth,b.right)-Math.max(0,b.left))/2
-          const y=Math.max(0,b.top)+Math.max(0,Math.min(innerHeight,b.bottom)-Math.max(0,b.top))/2
-          return [e.getAttribute('aria-label')||e.id||e.textContent?.trim().slice(0,28),e.contains(document.elementFromPoint(x,y)),...[b.x,b.y,b.width,b.height].map(Math.round),e.scrollWidth,e.clientWidth]
-        })])
-        if(name==='add-today'&&i===1)await page.screenshot({path:out+'/'+name+'-focus-'+width+'-'+scale+'.png'})
-      }
-      keep(name+'-focus',log)
-    }
-    await page.evaluate(()=>document.documentElement.style.removeProperty('font-size'))
-    await page.setViewportSize(phone.viewport)
-  }
+  await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'})
 }
 type Check=(name:string,target:Locator)=>Promise<void>
 type Group=(page:Page,check:Check)=>Promise<void>
 const today=trip+'/today'
 const groups:Record<string,Group>={
+  'plan-start':async(p,check)=>{
+    await p.setViewportSize({width:320,height:568})
+    await p.addInitScript(()=>{
+      const grow=()=>document.documentElement?.style.setProperty('font-size','312%')
+      grow()
+      new MutationObserver(grow).observe(document,{childList:true})
+    })
+    await p.goto(trip)
+    await check('plan-start',p.locator('.open-day__stops button').first())
+  },
   'filters':async(p,check)=>{
     await p.goto('/')
     await choose(p,/Filters and years/)
@@ -365,7 +335,7 @@ const groups:Record<string,Group>={
   },
 }
 for(const [name,visit] of Object.entries(groups)){
-  if(!['views','plan','settings','today','test'].includes(name))continue
+  if(!['views','plan','plan-start','booking','library','dates','settings','today','ticket','test','stop'].includes(name))continue
   test('survey '+name,async({page})=>{
     page.setDefaultTimeout(15_000)
     if(['off-map','public','slow'].includes(name))await stubNetwork(page)
@@ -384,6 +354,9 @@ for(const [name,visit] of Object.entries(groups)){
       await visit(page,async (label,target)=>{
         await target.waitFor()
         await measure(page,label)
+        if(label==='restore')await measure(page,'comparison')
+        if(label==='bookings')await measure(page,'rows')
+        if(label==='add-today')await measure(page,'add-actions')
       })
     }catch (error){
       keep(name+'-error',String(error).slice(0,700))
