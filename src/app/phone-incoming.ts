@@ -7,6 +7,7 @@ import type { Router } from 'vue-router'
 import {
   addWaitingFile,
   reportFailedFile,
+  savingFile,
   waitingFiles,
 } from '@/shared/incoming-file'
 import { logger } from '@/shared/logger'
@@ -58,7 +59,9 @@ async function take(router: Router, incoming: IncomingFile): Promise<void> {
       logger.error('[incoming] a copy of the file stays', error)
     })
   }
-  if (!waitingFiles.value.length) return
+  // During a save, the question still belongs to another file. The line at the top offers
+  // this one after the save.
+  if (!waitingFiles.value.length || savingFile.value) return
   // The question opens a new page, and an open window would lose its words.
   if (openParts().length) {
     alert(

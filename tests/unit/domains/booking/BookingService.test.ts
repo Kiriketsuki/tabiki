@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
+import { sampleDevice } from '@test/helpers/backup-device'
 import { makeMockAdapter } from '@test/helpers/makeMockAdapter'
 import { BookingService } from '@/domains/booking/services/BookingService'
+import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 
 describe('BookingService', () => {
   it('blocks invalid status transitions', async () => {
@@ -134,5 +136,45 @@ describe('BookingService', () => {
 
     expect(attachmentFiles.saveAttachment).toHaveBeenCalledOnce()
     expect(attachment.filename).toBe('confirmation.pdf')
+  })
+
+  it.each([
+    ['takes a file as saved when only its reading failed', 1, true],
+    ['gives the error when the database stays silent', 9, false],
+  ])('%s', async (_name, faults, isSaved) => {
+    const { db } = await sampleDevice()
+    let left = faults
+    const shaky: ISqliteAdapter = {
+      ...db,
+      execute: (sql, params) =>
+        sql.startsWith('SELECT * FROM booking_attachments WHERE id') &&
+        left-- > 0
+          ? Promise.reject(new Error('The database gave no answer.'))
+          : db.execute(sql, params),
+    }
+    const store = {
+      saveAttachment: () =>
+        Promise.resolve({
+          id: 'attachment-of-the-store',
+          kind: 'document',
+          filename: 'hotel.pdf',
+          mime_type: 'application/pdf',
+          file_path: 'sample-flight-out/hotel.pdf',
+          size_bytes: 3,
+          created_at: '2027-01-01',
+        }),
+      listAttachmentPaths: () => Promise.resolve([]),
+    }
+    const save = new BookingService(shaky, store as never).addAttachment({
+      id: 'attachment-from-an-app',
+      bookingId: 'sample-flight-out',
+      kind: 'document',
+      file: new File(['pdf'], 'hotel.pdf'),
+    })
+    if (isSaved)
+      await expect(save).resolves.toMatchObject({
+        id: 'attachment-from-an-app',
+      })
+    else await expect(save).rejects.toThrow('gave no answer')
   })
 })
