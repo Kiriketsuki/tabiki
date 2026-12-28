@@ -48,13 +48,16 @@ function toggle(itemId: string): void {
         </small>
       </div>
 
-      <label class="link-row__choice">
+      <label class="paper-check">
         <input
           type="checkbox"
           :checked="modelValue.includes(item.id)"
           @change="toggle(item.id)"
         />
-        Added
+        <span>
+          {{ modelValue.includes(item.id) ? 'Added' : 'Add' }}
+          <span class="sr-only">{{ item.name }}</span>
+        </span>
       </label>
     </div>
   </div>
@@ -68,21 +71,5 @@ function toggle(itemId: string): void {
   gap: var(--paper-gap);
   padding-block-end: var(--paper-gap);
   border-block-end: var(--paper-line);
-}
-
-.link-row__choice {
-  display: inline-flex;
-  overflow-wrap: break-word;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--paper-gap);
-  min-block-size: var(--paper-hit);
-  min-inline-size: var(--paper-hit);
-}
-
-.link-row__choice input {
-  inline-size: var(--paper-section);
-  block-size: var(--paper-section);
-  accent-color: var(--paper-ink);
 }
 </style>

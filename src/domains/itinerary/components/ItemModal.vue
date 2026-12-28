@@ -514,7 +514,7 @@ watch(showDeleteConfirm, (asked) =>
                   />
                 </div>
 
-                <label for="booked-toggle" class="stop-window__check">
+                <label for="booked-toggle" class="paper-check">
                   <input
                     id="booked-toggle"
                     v-model="formBooked"
@@ -638,20 +638,6 @@ watch(showDeleteConfirm, (asked) =>
 .stop-window__error {
   color: var(--paper-pen);
   font: var(--paper-small);
-}
-
-.stop-window__check {
-  display: flex;
-  align-items: center;
-  gap: var(--paper-gap);
-  min-height: var(--paper-hit);
-  accent-color: var(--paper-pen);
-  cursor: pointer;
-}
-
-.stop-window__check > input {
-  width: var(--space-5);
-  height: var(--space-5);
 }
 
 .stop-window .modal-fade-enter-active,

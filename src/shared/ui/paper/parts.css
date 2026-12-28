@@ -274,6 +274,43 @@ select:disabled {
 .paper-field input[aria-invalid='true'] {
   border-color: var(--paper-pen);
 }
+/* The browser draws its own box in another colour, so the box is ours. */
+.paper-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--paper-gap);
+  min-block-size: var(--paper-hit);
+  min-inline-size: var(--paper-hit);
+  cursor: pointer;
+}
+.paper-check input,
+.paper-check__box {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--paper-section);
+  block-size: var(--paper-section);
+  border: var(--paper-line);
+  border-color: var(--paper-quiet);
+  color: var(--paper-bg);
+}
+.paper-check input:checked,
+[aria-checked='true'] > .paper-check__box {
+  background: var(--paper-ink);
+}
+.paper-check input:checked::after {
+  content: '';
+  inline-size: 100%;
+  block-size: 100%;
+  background: currentColor;
+  mask: url('../../../assets/icons/check.svg') center / contain no-repeat;
+}
+@media (forced-colors: active) {
+  .paper-check input {
+    appearance: auto;
+  }
+}
 .paper-field [role='alert'],
 .paper-message[data-kind='alert'] {
   color: var(--paper-pen);
