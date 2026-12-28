@@ -66,15 +66,15 @@ Move details that answer a later question behind one tap. Omit missing facts. Ke
 
 Use colour to reinforce a word or shape. Keep the time, ring and label when the screen loses colour.
 
-| Role          | Day       | Night     | Use                                                  |
-| ------------- | --------- | --------- | ---------------------------------------------------- |
-| Paper         | `#F8F3E4` | `#142329` | One continuous sheet                                 |
-| Ink           | `#172F36` | `#F6EEDB` | Facts, titles, symbols, selected tab and main action |
-| Secondary ink | `#476167` | `#B3C5C6` | Dates, counts, credits and control outlines          |
-| Rule          | `#B6BEB1` | `#455B60` | Dividers only                                        |
-| Route         | `#A3321B` | `#FF986F` | The way and the next stop                            |
-| Stamp         | `#17634E` | `#9BD8B8` | A booking that the traveller marked as booked        |
-| Margin        | `#EAE7D6` | `#20353B` | The navigation strip                                 |
+| Role          | Day       | Night     | Use                                                                       |
+| ------------- | --------- | --------- | ------------------------------------------------------------------------- |
+| Paper         | `#F8F3E4` | `#142329` | One continuous sheet                                                      |
+| Ink           | `#172F36` | `#F6EEDB` | Facts, titles, symbols, selected tab and main action                      |
+| Secondary ink | `#476167` | `#B3C5C6` | Dates, counts, credits and control outlines                               |
+| Rule          | `#B6BEB1` | `#455B60` | Dividers only                                                             |
+| Red           | `#A3321B` | `#FF986F` | The way, the next stop, the open page in the bar, an error and a deletion |
+| Stamp         | `#17634E` | `#9BD8B8` | A booking that the traveller marked as booked                             |
+| Margin        | `#EAE7D6` | `#20353B` | The navigation strip                                                      |
 
 Ink on paper measures 12.65 to 1 by day and 13.95 to 1 at night.
 Secondary ink measures 5.97 and 9.00. Route text measures 6.25 and 7.66.
@@ -106,7 +106,8 @@ Use Source Sans 3 for print. Use regular for detail and bold for priority.
 Align digits in a column with tabular numbers. Let people copy the booking code.
 
 Use Tabiki Hand for trip names, day names and notes, both while typing and after entry.
-Set a handwritten name at 32 on 40. Print labels, placeholders and dates.
+Set a handwritten name at 32 on 40 in a title or a field. In a list of days, set it at 17 on 24, so that more days fit.
+Print labels, placeholders and dates.
 Use the same letter size and baseline when a script needs a local fallback.
 Keep at least 4 pixels clear above the title for marks in Thai and Arabic. Never clip the title.
 Keep a number in a name with the name. Print times, prices, dates, codes, warnings and button text.
@@ -137,26 +138,30 @@ In the strip version, centre the route and stops across eight columns.
 
 ## Parts
 
-| Part           | Source                   | Size and states                                                                                                | Keep out                                  |
-| -------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| Page           | Atlas page               | Keep one safe edge per side. Hold the title in place while loading, offline or after a failure.                | A second layout inside the shell          |
-| Title          | Map title block          | One 40 pixel line or more, then a 20 pixel date line. Keep the edit target at least 48.                        | Map interior                              |
-| Map frame      | Neatline                 | A 2 pixel outer line, 1 pixel gap and 1 pixel inner line. Keep the frame while the map loads.                  | Forms and lists                           |
-| Map margin     | Map collar               | Scale and credits use 20 pixel lines and 48 pixel targets. Show north only after rotation.                     | Roads, pins and labels                    |
-| Day row        | Atlas index              | At least 56 high. Give 48 to the tap and 8 to separation. Show date, title, count and open state.              | Blank days without a date or number       |
-| Stop row       | Route key                | A 48 pixel target, a 24 pixel symbol and a time column. Mark the next stop with one 40 pixel pen ring.         | Unrelated lists                           |
-| Group of stops | Stacked map marks        | Show a count on two discs. Keep a 48 pixel target. Open the group to reveal each place.                        | Road numbers                              |
-| Fold           | Change of panel          | One dotted line. A solid 1 pixel rule separates rows.                                                          | Repeated decoration behind text           |
-| Choice         | Index tab                | Keep a 48 pixel target and an 8 pixel gap. Mark selection with a check or a 2 pixel underline.                 | A command or a static label               |
-| Tag            | Legend entry             | Set status in words at 13 on 20. Show a change of state with a word or symbol.                                 | An interactive filter                     |
-| Action         | Key to the sheet         | At least 48 by 48. Use reverse ink for the first action, an outline for alternatives and a visible focus ring. | A floating box over the map               |
-| Field          | Line on a form           | At least 48 high. Draw one ink line below the value. Leave 4 pixels before help or an error.                   | Placeholder as the only label             |
-| Stop window    | Scrapbook leaf           | Keep 16 pixel sides, a scrollable body and reachable actions. Restore focus on close.                          | A second open window                      |
-| Ticket         | Perforated booking stub  | Keep 16 pixel insets and a 40 pixel code line. Omit the code if the group cannot see it.                       | Stops without a ticket                    |
-| Stamp          | Booking mark             | Print the state on a double outline. Keep it clear of the code.                                                | A cancelled booking or a promise of entry |
-| Note           | Strip of tape            | Use 17 on 24 with room for every line. Omit the tape when the note is empty.                                   | System text and controls                  |
-| Notice         | Correction in the margin | Use 20 or 24 pixel lines. Reserve 48 for each action. Keep a test day visible in reverse ink.                  | Map overlays and covered buttons          |
-| Empty state    | Blank index line         | Pair a 17 pixel explanation with one 48 pixel action after an 8 pixel gap. Hide it when content arrives.       | Decorative placeholders                   |
+| Part            | Source                   | Size and states                                                                                                                                      | Keep out                                                 |
+| --------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Page            | Atlas page               | Keep one safe edge per side. Hold the title in place while loading, offline or after a failure.                                                      | A second layout inside the shell                         |
+| Bar             | Margin of the sheet      | Show all entries with the first paint. Mark the open page with a red line.                                                                           | An entry that comes later and moves the others           |
+| Title           | Map title block          | One 40 pixel line or more, then a 20 pixel date line. Keep the edit target at least 48.                                                              | Map interior                                             |
+| Map frame       | Neatline                 | A 2 pixel outer line, 1 pixel gap and 1 pixel inner line. Keep the frame while the map loads.                                                        | Forms and lists                                          |
+| Map margin      | Map collar               | Scale and credits use 20 pixel lines and 48 pixel targets. Show north only after rotation.                                                           | Roads, pins and labels                                   |
+| Day row         | Atlas index              | At least 56 high. Give 48 to the tap and 8 to separation. Show date, title, count and open state.                                                    | Blank days without a date or number                      |
+| Stop row        | Route key                | A 48 pixel target. Show the number, a small sign and the time above the name. Mark the next stop with one 40 pixel pen ring.                         | Unrelated lists                                          |
+| Group of stops  | Stacked map marks        | Show a count on two discs. Keep a 48 pixel target. Open the group to reveal each place.                                                              | Road numbers                                             |
+| Fold            | Change of panel          | One dotted line. A solid 1 pixel rule separates rows.                                                                                                | Repeated decoration behind text                          |
+| Choice          | Index tab                | Keep a 48 pixel target and an 8 pixel gap. Mark selection with a check or a 2 pixel underline.                                                       | A command or a static label                              |
+| Tag             | Legend entry             | Set status in words at 13 on 20. Show a change of state with a word or symbol.                                                                       | An interactive filter                                    |
+| Action          | Key to the sheet         | At least 48 by 48. Use reverse ink and bold words for the main action. Use an outline and normal words for all others.                               | A floating box over the map                              |
+| Line of actions | Lower edge of a form     | Put Cancel left and the main action right, with the same width. Keep the line in sight while the fields scroll.                                      | Save at the top or above Cancel                          |
+| Field           | Line on a form           | Draw one ink line below the value. Keep 88 pixels from one label to the next: 20, 4, 48 and 16. Leave 4 pixels before help or an error.              | Placeholder as the only label                            |
+| Check box       | Box on a form            | A 24 pixel square with our own check. Show the state in words too.                                                                                   | The box of the browser                                   |
+| Window          | Scrapbook leaf           | Stand 16 pixels inside each edge, at the lower end of the screen. Use one light line, one large title and a scrollable body. Restore focus on close. | A second open window                                     |
+| Ticket window   | Sheet of the traveller   | Take all the width of the phone, because a PDF needs it. Draw one line below the heading.                                                            | A frame around the ticket                                |
+| Ticket          | Perforated booking stub  | Keep 16 pixel insets and a 40 pixel code line. Omit the code if the group cannot see it.                                                             | Stops without a ticket                                   |
+| Stamp           | Booking mark             | Print one word on a double outline. Only a confirmed booking gets a stamp. Keep it clear of the code.                                                | A sign inside, a cancelled booking or a promise of entry |
+| Note            | Strip of tape            | Use 17 on 24 with room for every line. Omit the tape when the note is empty.                                                                         | System text and controls                                 |
+| Notice          | Correction in the margin | Use 20 or 24 pixel lines. Reserve 48 for each action. Keep a test day visible in reverse ink.                                                        | Map overlays and covered buttons                         |
+| Empty state     | Blank index line         | Pair a 17 pixel explanation with one 48 pixel action after an 8 pixel gap. Hide it when content arrives.                                             | Decorative placeholders                                  |
 
 Keep the same action size at rest, on focus, on press and while saving.
 Preserve the existing roles and names for links, tabs, switches, checkboxes and buttons.
@@ -201,7 +206,6 @@ With reduced motion, change panels in place. Never require a swipe to reach anot
 - Never round a corner except on a road sign or stamp. Only paper on paper casts a shadow.
 - Never use handwriting for a warning, price, clock, booking code or action.
 - Never shrink a label to fit. Wrap it or move a secondary fact one tap deeper.
-- Never expose part of the new look on the live site.
 
 ## Proof
 
@@ -212,7 +216,6 @@ Repeat nine stops to test 49. Choose a sample state to see a longer title or ano
 
 Explore the tabs, day links and stops. Search uses sample places. The flight code copies on request.
 The samples leave changes and directions off. They never read or write trip storage.
-The samples use local handwriting while the group tests the original Tabiki face.
 Check real map labels, distances, paper marks and the lettering again on the chosen screen.
 
 Install the project dependencies and the Playwright Chromium and Firefox browsers. Run the check from the repository root.
@@ -234,24 +237,7 @@ Compare day, night and grey on the same phone. Then show the picture alone to a 
 Ask for the trip, the day and the next stop. Record the answer before showing a second version.
 
 Keep the new runtime files under 120 KB in total. Use local files that still work in flight mode.
-Ship all screens together after the traveller accepts the final set.
 
-## Order of work
+For each new screen check both editions, long names, text enlargement, keyboard focus and the smallest phone.
 
-Bring the values, shared parts, handwriting and map style into the epic in separate pull requests.
-Start the screen groups only when the shared parts have landed.
-Use one pull request per screen. Keep the existing words, roles and links.
-
-| Group                 | Screens                                                    | Check before moving on                                                   |
-| --------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Shell and library     | Navigation, empty library, trips, filters and trip forms   | The active tab, saved trips and map pins stay reachable.                 |
-| Plan                  | Trip index, dates, day strip, stop window and stop forms   | Opening today, a chosen day and a shared stop preserves the right place. |
-| Map                   | Search, layers, directions, position and saved maps        | All messages and credits stay clear of the plan. Check flight mode.      |
-| Today                 | Next stop, test day and changes to the plan                | Show the effect of a change before saving. Keep bookings intact.         |
-| Tickets and budget    | Booking forms, codes, files, prices, charts and totals     | Test a long code, a seven digit price and a ticket without a signal.     |
-| Transfer              | Import, comparison, sharing and export                     | Read and resolve each change with the keyboard.                          |
-| Settings and recovery | Preferences, storage, backups, restore and update messages | Keep focus, recovery actions and the current screen after an error.      |
-
-For each group check both editions, long names, text enlargement, keyboard focus and the smallest phone.
-Keep 565 × 1030 in Firefox at night in every group. Compare with 390 × 664 by day and 412 × 915 at night.
-Use the shared grid check to reject new raw values. Remove each converted screen from the list of exceptions.
+The test `tests/e2e/one-shape.spec.ts` measures the windows, the line of actions, the fields and the buttons.
