@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { inject, ref, useTemplateRef } from 'vue'
+import { inject, onBeforeUnmount, ref, useTemplateRef } from 'vue'
 import { isOtherLink, tripOfLink } from '@/domains/sharing/models/planned-share'
 import { ActsClosedError } from '@/domains/sharing/services/act-gate'
 import { SHARING_KEY, sharingFor } from '@/domains/sharing/sharing'
@@ -24,9 +24,13 @@ const problem = ref('')
 const isSignedIn = ref(false)
 const signsOut = ref(false)
 const start = useTemplateRef<InstanceType<typeof PaperButton>>('start')
-const { open, ask, keep, lose } = useAsk(
+const { open, ask, keep, lose, signal } = useAsk(
   () => start.value?.$el as HTMLElement | undefined,
 )
+// A page can stay while the part with the delete button goes away.
+onBeforeUnmount(() => {
+  if (isWiping.value) isWiping.value = false
+})
 
 const FIRST_QUESTION = 'Delete all trips?'
 const ANSWERS = {
@@ -37,6 +41,7 @@ const ANSWERS = {
 
 /** Asks again when a link stays open, because nobody can stop it after the delete. */
 async function askForOpenLinks(links: readonly string[] | null) {
+  if (signal.aborted) return false
   if (!links || !db) {
     return ask({
       ...ANSWERS,
@@ -60,6 +65,7 @@ async function askForOpenLinks(links: readonly string[] | null) {
 }
 
 async function eraseAll(): Promise<void> {
+  if (signal.aborted) return
   noteDelete()
   try {
     await deleteDatabases()
@@ -86,7 +92,7 @@ async function wipe(): Promise<void> {
       ? 'Your settings and your sign-in for sharing stay.'
       : 'Your settings stay.',
   })
-  if (!isSure) return
+  if (!isSure || signal.aborted) return
   isWiping.value = true
   problem.value = ''
   let haveLinksEnded = false
@@ -98,6 +104,7 @@ async function wipe(): Promise<void> {
         haveLinksEnded = haveEnded
         return eraseAll()
       },
+      signal,
     )
     if (!isDeleted) isWiping.value = false
   } catch (reason) {
