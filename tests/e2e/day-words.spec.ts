@@ -139,6 +139,12 @@ test('a full phone gives a message and keeps the typed text', async ({
   await openDay(page)
   await page.getByRole('button', { name: 'Add a note' }).tap()
   await field(page).fill('Do not lose this')
+  // The page stores its route lines after it opens. They must not fill the phone first.
+  await sql(
+    page,
+    `CREATE TRIGGER no_routes BEFORE INSERT ON routes
+     BEGIN SELECT RAISE(IGNORE); END`,
+  )
   await sql(page, 'CREATE TABLE padding (bytes BLOB)')
   await sql(
     page,
