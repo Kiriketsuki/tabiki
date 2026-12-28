@@ -8,6 +8,15 @@ interface Browser {
 
 const OTHER_BROWSERS_ON_IPHONE = /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/
 
+/** Safari on an iPhone or an iPad. A page inside another app does not name Safari. */
+export const isSafariOnPhone = ({
+  userAgent,
+  maxTouchPoints,
+}: Browser): boolean =>
+  phoneKind(userAgent, maxTouchPoints) === 'iphone' &&
+  /Safari\//.test(userAgent) &&
+  !OTHER_BROWSERS_ON_IPHONE.test(userAgent)
+
 /**
  * The way to the home screen in a browser that gives an app no install button.
  * The words are those of the real menus. Chrome shows its own button instead.
@@ -25,7 +34,7 @@ export function homeScreenSteps({
       'Your phone can ask about notifications from Firefox. Tabiki sends none.',
     ]
   }
-  if (phone === 'iphone' && !OTHER_BROWSERS_ON_IPHONE.test(userAgent)) {
+  if (isSafariOnPhone({ userAgent, maxTouchPoints })) {
     return ['Tap "Share" in Safari.', 'Tap "Add to Home Screen".']
   }
   return []

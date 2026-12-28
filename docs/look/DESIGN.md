@@ -22,7 +22,8 @@ Use one number and one kind of symbol per stop in both places. Give two stops at
 Use short pointers when marks would overlap. A group label includes the word “stops”.
 Connect places in order with a fine pencil stroke. Only a calculated route follows the roads.
 Move a map label clear of the line. Draw a pen loop around the next stop.
-Put a light stroke across an earlier time. Keep the name legible. A past time does not prove a visit.
+Print an earlier stop in grey. Keep the name legible. A past time does not prove a visit.
+Put a line through a stop only when a person skipped it.
 
 Paste the next booked stop into the index. Print its actual time and price when available. Never invent a code.
 Stamp the booking state directly on the paper. Show a copy symbol beside a code and confirm the copy.

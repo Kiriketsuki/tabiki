@@ -1,6 +1,10 @@
 import type { FlightDetails } from '@/domains/booking/models/booking-types'
-import type { PersistedBooking } from '@/domains/booking/models/persisted'
+import type {
+  PersistedBooking,
+  PersistedBookingAttachment,
+} from '@/domains/booking/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
+import { isPdf } from '@/domains/booking/services/AttachmentService'
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
 import type { FullTrip, PersistedDay } from '@/domains/trip/models/persisted'
 import { instantAt } from '@/shared/clock'
@@ -29,6 +33,8 @@ export interface TodayStop {
   readonly bookings: readonly PersistedBooking[]
   /** The first booking holds a ticket or another file. */
   readonly hasFile?: boolean
+  /** The files of the first booking that Tabiki can show. */
+  readonly tickets?: readonly PersistedBookingAttachment[]
   /** Both are missing for a stop without a start time. */
   readonly start?: Date
   readonly end?: Date
@@ -128,6 +134,7 @@ function toStop(
     item,
     bookings,
     hasFile: hasFile(trip, bookings.at(0)),
+    tickets: ticketsOf(trip, bookings.at(0)),
   }
   if (!item.time_start) return stop
 
@@ -192,6 +199,25 @@ function hasFile(trip: TodayTrip, booking?: PersistedBooking): boolean {
   )
 }
 
+/** A document comes before a photo, because a ticket is seldom a photo. */
+function ticketsOf(
+  trip: TodayTrip,
+  booking?: PersistedBooking,
+): readonly PersistedBookingAttachment[] {
+  const files = (trip.booking_attachments ?? []).filter(
+    (file) => file.booking_id === booking?.id && canShow(file),
+  )
+  const isDocument = ({ kind }: PersistedBookingAttachment) =>
+    kind === 'document'
+  return [
+    ...files.filter(isDocument),
+    ...files.filter((file) => !isDocument(file)),
+  ]
+}
+
+const canShow = (file: PersistedBookingAttachment): boolean =>
+  isPdf(file) || file.mime_type.startsWith('image/')
+
 /** The linked bookings that nobody cancelled. */
 export function bookingsOf(
   trip: TodayTrip,
@@ -239,6 +265,7 @@ function flightsBeforeTrip(
         zone: phoneZone,
         bookings: [booking],
         hasFile: hasFile(trip, booking),
+        tickets: ticketsOf(trip, booking),
         start,
         end:
           landing && landing > start

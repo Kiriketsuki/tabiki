@@ -159,6 +159,10 @@
   width: var(--paper-section);
   height: var(--paper-section);
 }
+/* A sign at the end of a line ends on the margin. The room for a finger stays. */
+.paper-button.paper-edge {
+  margin-inline-end: calc((var(--paper-section) - var(--paper-hit)) / 2);
+}
 :is(.paper-page, .paper-window) :disabled {
   cursor: default;
   color: var(--paper-quiet);
@@ -196,15 +200,46 @@
   font-family: var(--paper-hand);
   font-weight: 400;
 }
+/* WebKit draws its own grey box around a choice field. A field can hold no icon, so
+   two gradients draw the arrow in the ink of the page. */
+select {
+  --stroke: transparent 42%, var(--paper-ink) 42% 58%, transparent 58%;
+  appearance: none;
+  padding-inline-end: var(--paper-section);
+  border-radius: 0;
+  background-color: var(--paper-bg);
+  background-image:
+    linear-gradient(45deg, var(--stroke)),
+    linear-gradient(-45deg, var(--stroke));
+  background-position:
+    right var(--paper-gap) center,
+    right center;
+  background-repeat: no-repeat;
+  background-size: var(--paper-gap) var(--paper-gap);
+  text-overflow: ellipsis;
+}
+select:disabled {
+  --stroke: transparent, transparent;
+}
+@media (forced-colors: active) {
+  select {
+    appearance: auto;
+    background-image: none;
+  }
+}
+.paper-field textarea {
+  padding: 0;
+}
 .paper-field :is(select, textarea) {
   width: 100%;
   min-block-size: var(--paper-hit);
-  padding: 0;
+  padding-block: 0;
+  padding-inline-start: 0;
   border: 0;
   border-block-end: var(--paper-line);
   border-color: var(--paper-ink);
   border-radius: 0;
-  background: var(--paper-bg);
+  background-color: var(--paper-bg);
   color: var(--paper-ink);
   font: var(--paper-text);
 }
@@ -242,6 +277,7 @@
   gap: var(--paper-gap);
 }
 .paper-choice button {
+  overflow-wrap: normal;
   font-weight: 700;
   color: var(--paper-quiet);
 }

@@ -28,6 +28,8 @@ const props = defineProps<{
   paper?: boolean
   /** Another page has its own button and needs only the panel. */
   panelOnly?: boolean
+  /** The place below the map for the line. Without the map there is none yet. */
+  space?: HTMLElement | null
 }>()
 const core = useMapCoreStore()
 const isOpen = ref(false)
@@ -153,7 +155,11 @@ async function open() {
   showMap(verified)
   if (verified) await checkFiles()
 }
-defineExpose({ open, map, label })
+/** The line comes with the map, so the page can keep its room before that. */
+const lineIsComing = computed(
+  () => map.value === undefined && soon.value && area.value.tiles.length > 0,
+)
+defineExpose({ open, map, label, lineIsComing })
 
 function estimate(zoom: 13 | 14) {
   detail.value = zoom
@@ -200,27 +206,28 @@ async function remove() {
 </script>
 
 <template>
-  <template v-if="panelOnly" />
-  <template v-else-if="map === null">
-    <p v-if="!core.isOnline || paper" class="paper" role="status">
-      Your stops stay on the map without a signal.
+  <Teleport v-if="!panelOnly && space !== null" :to="space" :disabled="!space">
+    <template v-if="map === null">
+      <p v-if="!core.isOnline || paper" class="paper" role="status">
+        Your stops stay on the map without a signal.
+      </p>
+      <button
+        v-else-if="soon && area.tiles.length"
+        type="button"
+        class="reminder"
+        @click="open"
+      >
+        <FieldIcon name="download" />{{
+          state.kind === 'progress'
+            ? 'Saving map'
+            : 'Save the map for use without a signal'
+        }}
+      </button>
+    </template>
+    <p v-else-if="map && !core.isOnline" class="paper" role="status">
+      No signal. You see your saved map.
     </p>
-    <button
-      v-else-if="soon && area.tiles.length"
-      type="button"
-      class="reminder"
-      @click="open"
-    >
-      <FieldIcon name="download" />{{
-        state.kind === 'progress'
-          ? 'Saving map'
-          : 'Save the map for use without a signal'
-      }}
-    </button>
-  </template>
-  <p v-else-if="map && !core.isOnline" class="paper" role="status">
-    No signal. You see your saved map.
-  </p>
+  </Teleport>
   <Teleport to="body">
     <PaperWindow
       :open="isOpen"

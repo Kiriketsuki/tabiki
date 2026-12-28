@@ -137,16 +137,23 @@ describe('SheetPlanTab', () => {
       },
     })
 
-    const toggle = wrapper.get('.plan-tab__scrubber-toggle')
-    expect(toggle.text()).toBe('By day')
+    const views = wrapper.get('[role="group"]')
+    expect(views.findAll('button').map((view) => view.text())).toEqual([
+      'By hour',
+      'By day',
+      'Whole trip',
+    ])
+    const label = views.attributes('aria-labelledby')
+    expect(wrapper.get(`[id="${label}"]`).text()).toBe('Show the plan')
+    const shown = () => views.get('[aria-pressed="true"]').text()
+    expect(shown()).toBe('By day')
 
-    await toggle.trigger('click')
-    await wrapper.findAll('.plan-tab__zoom-btn')[2].trigger('click')
-    expect(toggle.text()).toBe('Whole trip')
+    await views.findAll('button')[2].trigger('click')
+    expect(shown()).toBe('Whole trip')
     await wrapper.get('[data-testid="select-trip-day"]').trigger('click')
     await wrapper.vm.$nextTick()
 
-    expect(toggle.text()).toBe('By day')
+    expect(shown()).toBe('By day')
     expect(wrapper.find('[data-testid="day-list"]').exists()).toBe(true)
   })
 

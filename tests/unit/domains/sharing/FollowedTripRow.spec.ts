@@ -65,4 +65,18 @@ describe('the bar of a shared trip', () => {
     await flushPromises()
     expect(heard).toEqual(['removed'])
   })
+
+  it.each([
+    ['Safari', 'Version/26.0 Mobile/15E148 Safari/604.1', true],
+    ['Chrome', 'CriOS/143.0.0.0 Mobile/15E148 Safari/604.1', false],
+  ])(
+    'shows the steps for the home screen in %s: %s',
+    async (_name, rest, is) => {
+      vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+        `Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) ${rest}`,
+      )
+      const { page } = await openRow()
+      expect(page.text().includes('Keep this trip for flight mode')).toBe(is)
+    },
+  )
 })

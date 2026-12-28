@@ -185,6 +185,9 @@ function pinStyle({ lat, lng }: Point) {
   }
 }
 
+/** The first view shows a country with its coasts and large cities, and no streets. */
+const COUNTRY_ZOOM = 5.5
+
 // On a narrow map the camera can hit its zoom limit before all the pins fit.
 // The index puts the current or next trip with a place first.
 function fitPins() {
@@ -193,7 +196,7 @@ function fitPins() {
   if (!instance || !first) return
   mapCore.fitToCoordinates(
     pins.value.map(({ place }) => [place.lng, place.lat]),
-    { maxZoom: 11 },
+    { maxZoom: COUNTRY_ZOOM, atOnce: true },
   )
   function checkFirst() {
     if (!instance || instance !== map.value) return
@@ -302,8 +305,9 @@ async function onMapReady(instance: MapLibreMap) {
             @error="mapError = $event"
             @paper="mapError = ''"
           />
+          <!-- Without the map, nobody knows where a pin stands. -->
           <ul
-            v-if="pins.length"
+            v-if="pins.length && (map || mapError)"
             ref="pinList"
             class="trips-view__pins"
             aria-label="Trips on the map"
@@ -368,6 +372,8 @@ async function onMapReady(instance: MapLibreMap) {
             A week has passed since your last backup. Save a new one in
             Settings.
           </RouterLink>
+        </template>
+        <template #after>
           <RouterLink v-if="canShare" class="backup-reminder" to="/s">
             Open a shared trip
           </RouterLink>
@@ -382,18 +388,22 @@ async function onMapReady(instance: MapLibreMap) {
   padding-block-end: var(--paper-section);
 }
 
+/* The list takes its height first. The map gets the rest, but at most 60 percent. */
 .trips-view--short {
-  min-height: 100%;
-  grid-template-rows: auto 1fr;
+  height: 100%;
+  grid-template-rows: auto minmax(calc(4 * var(--paper-hit)), 60%);
 }
 
-.trips-view--short .paper-map {
+.trips-view--short .paper-map,
+.trips-view--empty .paper-map {
   display: flex;
   flex-direction: column;
+  min-height: 0;
 }
 
 .trips-view--short :deep(.paper-map > div) {
-  flex: 1 0 auto;
+  flex: 1;
+  min-block-size: var(--paper-row);
 }
 
 /* The frame is a square, with and without a signal. On a small phone it gives way,
@@ -403,12 +413,6 @@ async function onMapReady(instance: MapLibreMap) {
   grid-template-rows: auto minmax(calc(5 * var(--paper-hit)), max-content);
 }
 
-.trips-view--empty .paper-map {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
 .trips-view--empty :deep(.paper-map > div) {
   flex: 0 1 auto;
   aspect-ratio: 1;
@@ -416,7 +420,7 @@ async function onMapReady(instance: MapLibreMap) {
   min-block-size: var(--paper-row);
 }
 
-.trips-view--empty :deep(figcaption) {
+.trips-view :deep(figcaption) {
   flex: none;
 }
 
@@ -490,6 +494,12 @@ async function onMapReady(instance: MapLibreMap) {
 .trips-view__margin :deep(.maplibregl-ctrl-attrib) {
   grid-area: 1 / 2;
   text-align: end;
+}
+
+/* A tall link would push the two lines of the credits apart. */
+.trips-view__margin :deep(a) {
+  display: inline;
+  min-block-size: 0;
 }
 
 .trips-view__margin :deep(a),

@@ -282,6 +282,8 @@ const poiStatusCopy = computed(() => {
       return 'No places found.'
     case 'offline':
       return 'The search needs a signal.'
+    case 'limited':
+      return 'Many searches in one minute. Wait a moment.'
     case 'error':
       return 'The search did not work. Try again.'
     default:
@@ -309,7 +311,9 @@ function closeCards(): void {
   selectedStreetLevel.value = null
 }
 
-defineExpose({ closeCards })
+const marginRef = ref<InstanceType<typeof MapMargin> | null>(null)
+const saveSpace = computed(() => marginRef.value?.note ?? null)
+defineExpose({ closeCards, saveSpace })
 
 function showItemCard(item: PersistedItem, day: PersistedDay | null): void {
   closeCards()
@@ -1090,6 +1094,7 @@ usePoiLayer({
       >
         <Teleport :to="marginTarget" :disabled="!marginTarget">
           <MapMargin
+            ref="marginRef"
             class="trip-map-surface__margin"
             :class="{ 'trip-map-surface__margin--below': !marginTarget }"
             :map="mapInstance"

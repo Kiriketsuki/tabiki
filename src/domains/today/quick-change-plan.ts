@@ -16,6 +16,8 @@ export interface PreparedChange {
   readonly change: ChangeToSave
   /** What the bar says after the save. */
   readonly savedText: string
+  /** One tap saves a skip, also by accident. So Undo waits for the person. */
+  readonly keepsUndo?: boolean
 }
 
 /** One line of the list "New times". Without `to`, the stop keeps its time. */
@@ -86,6 +88,7 @@ export function skipChange(trip: TodayTrip, id: string): PreparedChange {
     savedText: hasBooking(item, bookingsOf(trip, id))
       ? 'Skipped. The booking still stands.'
       : 'Skipped.',
+    keepsUndo: true,
   }
 }
 

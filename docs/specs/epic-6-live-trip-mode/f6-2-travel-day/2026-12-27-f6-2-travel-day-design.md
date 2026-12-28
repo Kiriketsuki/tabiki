@@ -298,13 +298,24 @@ A viewer sees the same next stop, current stop, list and **Open in Maps**. Skipp
 | Quick changes | No Later, Skip, plus button, Undo or Publish. The screen does not show disabled buttons |
 | Test day      | Yes, on this phone only                                                                 |
 
+### What changed
+
+When the planner sends a new plan, the group reads what is different: "Check in: 13:30, was 13:00." The lines stay until a tap on **Seen**.
+
+- Only stops of today and tomorrow count. A line about tomorrow names the day.
+- A removed or skipped stop comes first, because a person could go there for nothing. Then come the moved stops, the largest move first, and then new stops and new places.
+- Three lines show at first, and one line on a small phone. A tap on "and 2 more changes" opens all of them. On a phone of at most 600 pixels, the lines stand below the buttons, so that **Open in Maps** stays in sight.
+- **Seen** counts only for the lines on the page. A change of a later day waits until that day comes near.
+- A note, a price, a new name, a new end time and the order inside a day show nothing.
+- The phone keeps the plan that the person last saw and compares it with the new one. So the lines also show after a change while Tabiki was closed. This copy never leaves the phone, and it goes away with the trip.
+
 The code that stores a quick change also refuses a shared trip. Hidden buttons alone are not enough.
 
 The share design sends a fixed list of fields. That list needs `skipped` and `time_zone`. Without `skipped`, a viewer sees a skipped stop as the next stop.
 
 ## 6. The test day
 
-**Settings, Test a travel day** asks for a trip, a day and a time. The time then runs on from there, also after a restart. The page of a past trip has **Try the Today screen**. One tap there starts a test on day 1 at 09:00.
+**Settings, Test a travel day** asks for a trip, a day and a time. The time then runs on from there, also after a restart. The page of a past trip has a quiet line below the days: "This trip is over. Try the Today screen on one of its days." One tap there starts a test on day 1 at 09:00.
 
 - **One clock.** The Today screen, the automatic opening and the mark for today in the plan ask one shared clock. The app stores the distance between the real time and the pretended time.
 - **Real time stays elsewhere.** Saved records, the share checks and the map storage keep the real time. A pretended year must not expire a file.

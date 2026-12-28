@@ -188,7 +188,7 @@
 }
 
 .today-next__label {
-  font: var(--paper-small);
+  font: var(--paper-text);
   font-weight: 700;
   text-transform: uppercase;
   color: var(--paper-pen);
@@ -227,6 +227,13 @@
   display: inline-block;
 }
 
+/* The page gives the margins, and no list stands below this part. */
+.today .today__body .today-shared {
+  margin-inline: 0;
+  padding-block-start: var(--paper-gap);
+  border-block-end: 0;
+}
+
 .today-booking {
   display: flex;
   flex-wrap: wrap;
@@ -243,6 +250,65 @@
 
 .today-booking__add {
   flex: 1;
+}
+
+/* At a door, the ticket comes first. */
+.today-booking__ticket {
+  flex: 0 1 auto;
+  padding-inline: var(--paper-margin);
+}
+
+/* The code has its own line when a ticket stands below it. */
+.today-booking__code:has(+ .today-booking__ticket) {
+  flex-basis: 100%;
+}
+
+/* The ticket covers the whole screen, so a scanner sees nothing else. */
+.today-ticket {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+}
+
+.today-ticket__panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding-block: env(safe-area-inset-top) var(--safe-bottom);
+  background: var(--paper-bg);
+  color: var(--paper-ink);
+  font: var(--paper-text);
+}
+
+.today-ticket__panel > p {
+  padding-inline: var(--paper-margin);
+}
+
+.today-ticket__header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--paper-gap);
+  padding: var(--paper-gap) var(--paper-margin);
+}
+
+.today-ticket__title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.today-ticket__picture {
+  flex: 1;
+  min-height: 0;
+  object-fit: contain;
+}
+
+.today-booking__planner {
+  flex-basis: 100%;
+  font: var(--paper-small);
 }
 
 .today-booking__status {
@@ -605,37 +671,15 @@
 .today-field {
   width: 100%;
   min-height: var(--paper-hit);
-  padding: 0;
+  padding-block: 0;
+  padding-inline-start: 0;
   border: 0;
   border-block-end: var(--paper-line);
   border-color: var(--paper-ink);
   border-radius: 0;
-  background: var(--paper-bg);
+  background-color: var(--paper-bg);
   color: inherit;
   font: inherit;
-}
-
-/* Chromium moves the text of its own list 4 pixels away from the label. */
-.today-pick {
-  display: grid;
-  align-items: center;
-}
-
-.today-pick > * {
-  grid-area: 1 / 1;
-}
-
-.today-pick select {
-  appearance: none;
-  padding-inline-end: var(--paper-section);
-  text-overflow: ellipsis;
-}
-
-.today-pick svg {
-  justify-self: end;
-  width: var(--paper-section);
-  height: var(--paper-section);
-  pointer-events: none;
 }
 
 /* The bar covers the end of the list for ten seconds. It never moves a button. */

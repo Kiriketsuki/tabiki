@@ -121,7 +121,12 @@ function openWeb(): void {
           <h3 :id="titleId">{{ title }}</h3>
           <small v-if="statusLabel">{{ statusLabel }}</small>
         </div>
-        <PaperButton kind="quiet" aria-label="Close" @click="emit('close')">
+        <PaperButton
+          kind="quiet"
+          class="paper-edge"
+          aria-label="Close"
+          @click="emit('close')"
+        >
           <FieldIcon name="close" />
         </PaperButton>
       </header>
