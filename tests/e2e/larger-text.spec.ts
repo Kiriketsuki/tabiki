@@ -244,10 +244,109 @@ test('the largest phone text leaves the stops and the bottom bar in reach', asyn
   await expect
     .poll(() => panel.evaluate((el) => el.clientHeight))
     .toBeGreaterThan(135)
+  await expect(panel).toBeInViewport({ ratio: 0.95 })
+  const trip = page.locator('.trip-detail')
+  await expect
+    .poll(() =>
+      trip.evaluate((el) => {
+        const last = el.querySelector('.trip-detail__stage')!
+        return (
+          el.scrollHeight -
+          el.scrollTop -
+          (last.getBoundingClientRect().bottom - el.getBoundingClientRect().top)
+        )
+      }),
+    )
+    .toBeLessThanOrEqual(2)
   expect(
     await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
   ).toBeLessThanOrEqual(1)
   await expectBar(page, 4)
+})
+
+test.describe('the largest text on a narrow phone', () => {
+  test.use({ viewport: { width: 320, height: 568 }, reducedMotion: 'reduce' })
+  test.beforeEach(async ({ page }) => {
+    await fillPhone(page)
+    await setTextSize(page, 312)
+    await page.clock.setFixedTime(instantAt('2027-05-13', '13:30', LISBON))
+  })
+
+  const fits = async (part: Locator) => {
+    await expect(part.first()).toBeVisible()
+    const wide = await part.evaluateAll((controls) =>
+      controls
+        .filter((el) => el.scrollWidth > el.clientWidth + 2)
+        .map(
+          (el) => el.getAttribute('aria-label') || el.textContent?.slice(0, 32),
+        ),
+    )
+    expect.soft(wide).toEqual([])
+  }
+
+  test('the menu, the booking and the warning fit across the page', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await page
+      .getByRole('button', { name: /New trip or import/ })
+      .press('Enter')
+    const bar = page.getByRole('navigation', { name: 'Main navigation' })
+    await fits(bar)
+    await fits(bar.getByRole('button'))
+    await page.goto(booking('new'))
+    await fits(page.getByRole('button', { name: 'Save booking' }))
+    await page.goto(sample + '/today')
+    await page
+      .getByRole('button', { name: 'Add a stop', exact: true })
+      .press('Enter')
+    await fits(page.getByRole('dialog').locator('.paper-actions'))
+    await fits(page.getByRole('dialog').getByRole('button'))
+  })
+
+  test('the next booking and the hours show their names and times', async ({
+    page,
+  }) => {
+    await page.goto(sample + '?sheet=bookings')
+    await fits(page.locator('.bookings-tab__next-name'))
+    await fits(page.locator('.bookings-tab__row'))
+    await page.getByRole('tab', { name: 'plan' }).press('Enter')
+    await page
+      .getByRole('button', { name: 'By hour', exact: true })
+      .press('Enter')
+    await fits(page.locator('.plan-hour-column__item-name'))
+    await expect
+      .poll(() =>
+        page
+          .locator('.plan-hour-column__item')
+          .evaluateAll(
+            (stops) =>
+              stops.filter((el) => el.scrollHeight > el.clientHeight + 2)
+                .length,
+          ),
+      )
+      .toBe(0)
+  })
+
+  test('the two lists and both answers fit in the restore window', async ({
+    page,
+  }) => {
+    const { backup, sql } = await sampleDevice()
+    try {
+      await restore(page, Buffer.from(await backup.create()))
+    } finally {
+      sql.close()
+    }
+    const dialog = page.getByRole('dialog')
+    await fits(dialog.getByRole('region', { name: 'Backup comparison' }))
+    await fits(dialog.locator('footer'))
+    const replace = dialog.getByRole('button', {
+      name: 'Replace with the backup',
+    })
+    await expect(replace).toBeEnabled()
+    await replace.focus()
+    await expect(replace).toBeInViewport({ ratio: 1 })
+  })
 })
 
 async function expectBar(page: Page, count: number): Promise<void> {
