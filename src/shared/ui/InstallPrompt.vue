@@ -56,7 +56,7 @@ function dismiss() {
 <style scoped>
 .install-prompt {
   display: flex;
-  flex: none;
+  flex-wrap: wrap;
   gap: var(--paper-gap);
   align-items: center;
   padding: var(--paper-gap) var(--paper-margin);
@@ -64,7 +64,7 @@ function dismiss() {
 }
 
 .install-prompt > span {
-  flex: 1;
+  flex: 1 1 var(--paper-words);
   min-inline-size: 0;
 }
 </style>

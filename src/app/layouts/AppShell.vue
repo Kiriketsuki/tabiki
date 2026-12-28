@@ -149,8 +149,10 @@ async function onModalSubmit(payload: {
 <template>
   <PaperPage class="app-shell" main-class="app-shell__content">
     <template #notice>
-      <TestDay />
-      <slot name="notice" />
+      <div class="paper-notices">
+        <TestDay />
+        <slot name="notice" />
+      </div>
     </template>
 
     <!-- The new page comes at once, and only CSS moves it in. A transition that
@@ -165,8 +167,10 @@ async function onModalSubmit(payload: {
     </RouterView>
 
     <template #navigation>
-      <slot name="prompt" />
-      <PageNotice />
+      <div class="paper-notices">
+        <slot name="prompt" />
+        <PageNotice />
+      </div>
 
       <PaperBar class="tab-bar" :class="{ 'tab-bar--today': todayTab }">
         <RouterLink

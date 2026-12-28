@@ -17,13 +17,7 @@ const message = computed(() => {
 
 <template>
   <div class="page-notice">
-    <div
-      :class="{
-        'page-notice__bar': message,
-        'page-notice__bar--quiet':
-          pageState === 'ready' && !showUpdate && appCopyIsNew,
-      }"
-    >
+    <div :class="{ 'page-notice__bar': message }">
       <span aria-live="polite" aria-atomic="true">{{ message }}</span>
       <button
         v-if="showUpdate"
@@ -51,19 +45,10 @@ const message = computed(() => {
 </template>
 
 <style scoped>
-/* The bar lies on the page above the tabs, so that the page does not jump. The
-   plus menu comes later in the page and lies on the bar. */
-.page-notice {
-  flex: none;
-  position: relative;
-  z-index: 10;
-  height: 0;
-}
-
+/* Leave room above the tabs so that the notice cannot cover the focus. */
 .page-notice__bar {
-  position: absolute;
-  inset: auto 0 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: var(--paper-margin);
@@ -72,9 +57,8 @@ const message = computed(() => {
   background: var(--paper-panel);
 }
 
-/* This line asks for nothing, so a tap goes to the page below it. */
-.page-notice__bar--quiet {
-  pointer-events: none;
+.page-notice__bar:has(button) > :first-child {
+  flex: 1 1 var(--paper-words);
 }
 
 .page-notice__bar button {

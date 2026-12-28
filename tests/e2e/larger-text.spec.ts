@@ -201,14 +201,16 @@ test('a fixed stop and the backup button have room for large words', async ({
   await expect(stop).toBeVisible()
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
   const name = stop.locator('.today-row__name')
-  expect.soft(
-    await name.evaluate(
-      (el) => el.clientWidth / parseFloat(getComputedStyle(el).fontSize),
-    ),
-  ).toBeGreaterThan(3)
-  expect.soft(
-    await stop.evaluate((el) => el.scrollWidth - el.clientWidth),
-  ).toBeLessThanOrEqual(1)
+  expect
+    .soft(
+      await name.evaluate(
+        (el) => el.clientWidth / parseFloat(getComputedStyle(el).fontSize),
+      ),
+    )
+    .toBeGreaterThan(3)
+  expect
+    .soft(await stop.evaluate((el) => el.scrollWidth - el.clientWidth))
+    .toBeLessThanOrEqual(1)
   await page.goto('/settings')
   const save = page.getByRole('button', {
     name: 'Back up everything',
@@ -260,7 +262,9 @@ async function expectBar(page: Page, count: number): Promise<void> {
 test.describe('notices at 320 pixels with twice the text size', () => {
   test.use({ viewport: { width: 320, height: 568 }, reducedMotion: 'reduce' })
 
-  test('the message about the database leaves room for the bar', async ({ page }) => {
+  test('the message about the database leaves room for the bar', async ({
+    page,
+  }) => {
     await stubNetwork(page)
     await setTextSize(page, 200)
     await page.route('**/*.wasm', (route) => route.abort())
@@ -272,20 +276,26 @@ test.describe('notices at 320 pixels with twice the text size', () => {
     await expect(reload).toBeInViewport({ ratio: 1 })
   })
 
-  test('the two notices leave the page and its bar in reach', async ({ page }) => {
+  test('the two notices leave the page and its bar in reach', async ({
+    page,
+  }) => {
     await fillPhone(page)
     await setTextSize(page, 200)
     await page.goto('/settings')
     await expect(page.getByRole('button', { name: 'Restore' })).toBeVisible()
     await page.evaluate(() => {
-      window.dispatchEvent(new Event('beforeinstallprompt', { cancelable: true }))
+      window.dispatchEvent(
+        new Event('beforeinstallprompt', { cancelable: true }),
+      )
       window.dispatchEvent(new Event('offline'))
     })
     const dismiss = page.getByRole('button', { name: 'Not now' })
     await expect(dismiss).toBeVisible()
     await expect(page.locator('.offline-banner')).toBeVisible()
     await expectBar(page, 4)
-    expect(await page.getByRole('main').evaluate((el) => el.clientHeight)).toBeGreaterThan(90)
+    expect(
+      await page.getByRole('main').evaluate((el) => el.clientHeight),
+    ).toBeGreaterThan(90)
     await dismiss.focus()
     await expect(dismiss).toBeInViewport({ ratio: 1 })
     await page.keyboard.press('Enter')

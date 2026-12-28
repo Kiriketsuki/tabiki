@@ -21,6 +21,13 @@
   overflow: auto;
   scroll-padding-block: var(--paper-gap);
 }
+/* Notices can come together above and below the page. Keep the bar in reach. */
+.paper-notices {
+  flex: none;
+  max-block-size: 30dvh;
+  overflow: auto;
+  scroll-padding-block: var(--paper-gap);
+}
 .paper-sheet {
   display: grid;
   grid-template-columns: repeat(var(--paper-columns), minmax(0, 1fr));
