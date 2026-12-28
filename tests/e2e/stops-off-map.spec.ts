@@ -60,12 +60,10 @@ test('the list gets shorter with each place, and the line goes away', async ({
 
   const { items } = await readSeededTables(page)
   for (const id of OFF_MAP) {
-    const { location } = items.find((item) => item['id'] === id)!
-    const place = JSON.parse(String(location)) as Record<string, unknown>
-    expect([typeof place['lat'], typeof place['lng']]).toEqual([
-      'number',
-      'number',
-    ])
+    expect(items.find((item) => item['id'] === id)).toMatchObject({
+      location_lat: expect.any(Number) as unknown,
+      location_lng: expect.any(Number) as unknown,
+    })
   }
 })
 

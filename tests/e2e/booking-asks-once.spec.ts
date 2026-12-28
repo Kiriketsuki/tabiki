@@ -34,7 +34,7 @@ test('a new flight has its departure in both places', async ({ page }) => {
   await page.getByLabel('Airline').fill('Example Air')
   await save.tap()
   await expect(page.locator('.paper-ticket')).toContainText(
-    'Departure Sun 16 May, 19:40',
+    /Departure\s*Sun 16 May, 19:40/,
   )
 
   const { bookings } = await readSeededTables(page)

@@ -130,7 +130,11 @@ test('the search closes first, and then the large map gets small', async ({
 test('the form of a stop keeps typed words, also after two quick steps', async ({
   page,
 }) => {
+  // Two steps at once can pass the first page of Tabiki, so more pages stand before.
   await openPlan(page)
+  await page.getByRole('link', { name: 'Trips', exact: true }).tap()
+  await page.locator('[data-trip-id="portugal-sample"]').tap()
+  await expect(page).toHaveURL(/portugal-sample$/)
   await page.locator('[data-item-id="arrive-lisbon"]').tap()
   await press(page, 'Edit')
   const form = dialog(page, 'Edit stop')
@@ -159,7 +163,7 @@ test('the form of a stop keeps typed words, also after two quick steps', async (
     await page.waitForTimeout(1000)
     await expect.poll(place).toBe(before)
     await expect(field).toHaveValue('Half a name')
-    await expect(page).toHaveURL(PLAN)
+    await expect(page).toHaveURL(/portugal-sample$/)
   }
 
   if ((await question.count()) === 0) await goBack(page)
@@ -171,7 +175,7 @@ test('the form of a stop keeps typed words, also after two quick steps', async (
   await expect(stop).toHaveCount(0)
   await page.clock.runFor(1000)
   await goBack(page)
-  await expect(page).toHaveURL(TODAY)
+  await expect(page).toHaveURL(/4173\/$/)
 })
 
 test('the calendar closes before the form of a booking asks', async ({

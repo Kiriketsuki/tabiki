@@ -246,6 +246,7 @@ test.describe('F10.2/F10.3 new-trip guided flow', () => {
     await page.getByRole('tab', { name: /^bookings$/i }).click()
     await page.getByRole('button', { name: 'Add booking' }).click()
     await expect(page).toHaveURL(/\/bookings\/new$/)
+    await page.getByText('More', { exact: true }).click()
     await expect(page.getByRole('textbox', { name: 'Currency' })).toHaveValue(
       'SGD',
     )

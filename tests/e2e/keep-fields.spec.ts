@@ -282,7 +282,10 @@ test('add and delete a stop', async ({ page }) => {
   await page.getByRole('button', { name: 'Add stop' }).last().tap()
   await page.getByPlaceholder('Name of the stop').fill('New stop for lunch')
   await tap(page, 'meal')
-  const stop = page.getByText('New stop for lunch', { exact: true })
+  // The line about stops that are not on the map names it, too.
+  const stop = page.locator('[data-item-id]', {
+    hasText: 'New stop for lunch',
+  })
   let id = ''
   await checkChange(
     page,
