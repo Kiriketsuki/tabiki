@@ -137,6 +137,8 @@ self.addEventListener('message', (event) => {
 self.addEventListener('fetch', (event) => {
   const { pathname } = new URL(event.request.url)
   if (!VIEWER_FILES.includes(pathname)) return
+  // Workbox has a rule for these files too, for the viewer of an old window.
+  event.stopImmediatePropagation()
   event.respondWith(
     caches
       .open(VIEWER_CACHE)
