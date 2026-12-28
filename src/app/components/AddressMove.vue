@@ -7,6 +7,7 @@ import {
   saveNothingToMove,
   type OwnTrips,
 } from '@/app/address-move'
+import { phoneOfAppWindow } from '@/app/app-window'
 import { homeScreenSteps, isOnHomeScreen } from '@/app/home-screen'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import {
@@ -35,13 +36,17 @@ const homeScreen =
     ? []
     : homeScreenSteps(navigator)
 
+/** Such a window keeps its own trips, so a restore there helps nobody. */
+const isInAppWindow = phoneOfAppWindow(navigator) !== null
+
 const isInSettings = computed(() => route.name === 'settings')
 const changed = computed(() => trips.value?.changed.join(', ') ?? '')
 const deleted = computed(() => trips.value?.deleted.join(', ') ?? '')
 const state = computed(() => {
   if (!side || !trips.value || isHidden.value) return null
   if (side === 'new') {
-    const isOffer = trips.value.count === 0 && route.name === 'trips'
+    const isOffer =
+      trips.value.count === 0 && route.name === 'trips' && !isInAppWindow
     return isOffer ? 'restore' : null
   }
   if (!isInSettings.value && route.name !== 'trips') return null
