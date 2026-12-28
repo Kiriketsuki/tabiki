@@ -44,9 +44,9 @@ public class TripFilesPlugin extends Plugin {
     }
 
     /**
-     * The shell gives a page only the files of this folder and of the cache. If the owner
-     * ever allows a copy at Google (#12), a rule must leave this folder out. Such a copy
-     * has only 25 MB for each app.
+     * The shell gives a page only the files of this folder and of the cache. The rules in
+     * backup_rules.xml keep this folder out of a copy at Google, which has only 25 MB for
+     * each app.
      */
     private File root() {
         return new File(getContext().getFilesDir(), "tickets");

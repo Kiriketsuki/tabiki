@@ -42,6 +42,21 @@ The run prints how many kills came inside a save. It fails when there were none,
 
 Each attached file is a normal file in the folder of the app. The part `TripFilesPlugin.java` gives a file its name only when all of it is on the disk. The kill test saves a ticket with each trip, and it looks for the whole file after each start.
 
+## The copy of the phone
+
+Android can copy the trips to the Google account of the person, about once in a night. `backup_rules.xml` says what goes where.
+
+| Way                         | Trips               | Tickets |
+| --------------------------- | ------------------- | ------- |
+| Copy at Google              | Yes, only encrypted | No      |
+| New phone by cable or Wi-Fi | Yes                 | Yes     |
+
+- Google saves nothing of an app above 25 MB. 50 trips with 2000 stops need about 1 MB, and one ticket can have 25 MB. So no ticket goes there.
+- The database holds booking codes and the secrets of shared links. So the phone needs a screen lock, which encrypts the copy. Android 8 cannot do that and makes no copy.
+- The map, the sign-in and the settings stay out.
+
+After a restore, the list of trips says that the trips are back. It also names each missing ticket. A person can open a backup file there, and the app takes only the missing tickets from it. A normal restore would also bring back the older trips. The file `TripBackupAgent.java` leaves a mark for that. The test `tests/app/android-backup.ts` makes a copy, removes the app and installs it again.
+
 ## The back button
 
 The back button closes the top window in the same way as its own button, so a form asks before it drops words. With no window open, it goes one page back. From the list of trips, it leaves the app. `src/shared/top-part.ts` finds the top part, and `src/app/step-back.ts` uses the same rule in the browser.
@@ -61,12 +76,18 @@ The clock and the signs follow the colours of the page, also when Settings has a
 | Icon and start picture    | `android/app/src/main/res`                                                                      |
 | Walk on the virtual phone | `tests/app/android.ts`                                                                          |
 | Test of the database      | `tests/app/android-database.ts`                                                                 |
+| Start of a virtual phone  | `.github/actions/android-phone` and `tests/app/on-phone.sh`                                     |
 
 `npx cap sync android` copies the built pages and the name into the shell. Git does not keep these copies.
+
+## The virtual phones
+
+GitHub runs the walk, the test of the database and the test of the copy at the same time. Each part has its own new phone.
+
+The virtual phone itself can end. The run then says "The virtual phone ended", and that part starts one time again on a new phone. A test that fails while the phone still runs never starts again. `tests/app/phone-result.sh` decides this.
 
 ## Rules
 
 - The app asks only for the right to use the internet.
-- Google saves no copy of the app data, because `allowBackup` is off. The owner decides about it in #12.
 - A key never goes into this repository.
 - The real app gets the name `app.tabiki` and its own key.

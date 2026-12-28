@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    For Android 12 and later. The database and its journal go together, because Android can
+    stop the app inside a save. Google saves nothing at all when a copy has more than 25 MB,
+    so no ticket goes there. Everything without a line here stays on the phone.
+-->
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="database" path="tabiki.db" />
+        <include domain="database" path="tabiki.db-journal" />
+    </cloud-backup>
+    <!-- From one phone to the next, without Google. -->
+    <device-transfer>
+        <include domain="database" path="tabiki.db" />
+        <include domain="database" path="tabiki.db-journal" />
+        <include domain="file" path="tickets" />
+    </device-transfer>
+</data-extraction-rules>

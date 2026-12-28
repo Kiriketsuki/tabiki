@@ -125,6 +125,9 @@ async function readTrips(): Promise<void> {
 const MoveIn = defineAsyncComponent(
   () => import('@/domains/trip-data/components/MoveIn.vue'),
 )
+const RestoredTrips = defineAsyncComponent(
+  () => import('@/domains/trip-data/components/RestoredTrips.vue'),
+)
 /** A new phone app offers the way over until the person ends it. */
 const offersMove = ref(false)
 
@@ -387,6 +390,10 @@ function onMapReady(instance: MapLibreMap) {
       </PaperMap>
       <!-- Its own place, because the list builds itself anew when the trips come. -->
       <MoveIn v-if="offersMove" @moved="readTrips" @done="offersMove = false" />
+      <RestoredTrips
+        v-else-if="isPhoneApp() && trips.length"
+        :trip-ids="trips.map(({ trip }) => trip.id)"
+      />
       <FieldJournalCard
         v-show="!preferences.fieldJournalCollapsed || !trips.length"
         id="trip-index"
