@@ -287,6 +287,15 @@ select:disabled {
   color: var(--paper-ink);
   box-shadow: inset 0 -2px currentColor;
 }
+/* Three words with larger text need the whole line, so their signs go first. */
+.paper-signs {
+  container-type: inline-size;
+}
+@container (width < 15.5rem) {
+  .paper-signs svg {
+    display: none;
+  }
+}
 .paper-bar {
   --tail: 0px;
   flex: none;
