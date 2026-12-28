@@ -653,12 +653,17 @@ const unscheduledPins = computed(() =>
   context.pins.filter((pin) => pin.source === 'user' && pin.day_id === null),
 )
 
+/** A new trip can have a destination already, and still needs its first place. */
+const hasNoPlace = computed(
+  () => context.items.length === 0 && context.pins.length === 0,
+)
+
 const guidedDropEnabled = computed(
   () =>
     isGuidedMode.value &&
     !context.readOnly &&
     context.trip !== null &&
-    context.destinations.length === 0,
+    (context.destinations.length === 0 || hasNoPlace.value),
 )
 
 const showFirstRunOverlay = computed(

@@ -111,8 +111,8 @@ test('"Save" answers the question and takes it away', async ({ page }) => {
 })
 
 for (const [label, typed] of [
-  ['Start', '2027-05-1'],
-  ['Start time', '7:'],
+  ['Check-in', '2027-05-1'],
+  ['Check-in time', '7:'],
 ])
   test(`a step back asks when the field "${label}" is half typed`, async ({
     page,
@@ -120,7 +120,6 @@ for (const [label, typed] of [
     await page.goto(`${TRIP}?sheet=bookings`)
     await page.getByRole('button', { name: /Sample House Lisbon/ }).tap()
     await button(page, 'Edit').tap()
-    if (label === 'Start time') await button(page, 'Add a time to Start').tap()
     const field = page.getByLabel(label, { exact: true })
     await field.click()
     await field.press('ControlOrMeta+a')
@@ -128,7 +127,7 @@ for (const [label, typed] of [
 
     // The calendar lies over the form, so the first step closes only the calendar.
     const calendar = page.locator('.date-field__icon-button').first()
-    if (label === 'Start') {
+    if (label === 'Check-in') {
       await expect(calendar).toHaveAttribute('aria-expanded', 'true')
       await goBack(page)
       await expect(calendar).toHaveAttribute('aria-expanded', 'false')

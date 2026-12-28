@@ -30,7 +30,8 @@ import {
   momentsOf,
   isOddTime,
   timeLabelOf,
-  withMoments,
+  withEmptyMomentsFilled,
+  withMoment,
 } from '@/domains/booking/services/booking-moments'
 import FlightFields from './FlightFields.vue'
 import HotelFields from './HotelFields.vue'
@@ -134,8 +135,7 @@ const momentField = (edge: 'start' | 'end') =>
     get: () => momentsOf(state as Parameters<typeof momentsOf>[0])[edge],
     set: (value: string) => {
       const booking = state as Parameters<typeof momentsOf>[0]
-      const moments = { ...momentsOf(booking), [edge]: value }
-      Object.assign(state, withMoments(booking, moments))
+      Object.assign(state, withMoment(booking, edge, value))
     },
   })
 const start = momentField('start')
@@ -156,13 +156,10 @@ const airline = computed({
   },
 })
 
-/** Both places of a moment and of an airline get the value that the person sees. */
+/** A place that is empty gets the value that the person sees. */
 function filled(): FormState {
   const booking = state as Parameters<typeof momentsOf>[0]
-  const form = {
-    ...state,
-    ...withMoments(booking, momentsOf(booking)),
-  } as FormState
+  const form = { ...state, ...withEmptyMomentsFilled(booking) } as FormState
   return form.type === 'flight'
     ? {
         ...form,

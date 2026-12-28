@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { BookingDetails } from '@/domains/booking/models/booking-types'
 import {
   momentsOf,
-  withMoments,
+  withEmptyMomentsFilled,
+  withMoment,
 } from '@/domains/booking/services/booking-moments'
 
 type Booking = Parameters<typeof momentsOf>[0]
@@ -11,7 +12,7 @@ const booking = (
   dates: Partial<Booking>,
   details: object,
 ): Booking => ({ type, ...dates, details: details as BookingDetails })
-const saved = (one: Booking) => withMoments(one, momentsOf(one))
+const saved = withEmptyMomentsFilled
 
 describe('The two moments of a booking', () => {
   it.each<[string, Booking, string, string]>([
@@ -81,47 +82,44 @@ describe('The two moments of a booking', () => {
     expect(saved(saved(one))).toEqual(saved(one))
   })
 
-  it('go to both places of a flight and of a hotel', () => {
-    const moments = { start: '2027-05-09T23:50', end: '2027-05-12' }
-    expect(
-      withMoments(booking('flight', {}, { seat: '14A' }), moments),
-    ).toEqual({
+  it('go to both places after a change', () => {
+    const moment = '2027-05-09T23:50'
+    const flight = booking('flight', {}, { seat: '14A' })
+    expect(withMoment(flight, 'start', moment)).toEqual({
       type: 'flight',
-      date_start: '2027-05-09T23:50',
-      date_end: '2027-05-12',
-      details: {
-        seat: '14A',
-        departure_time: '2027-05-09T23:50',
-        arrival_time: '2027-05-12',
-      },
+      date_start: moment,
+      details: { seat: '14A', departure_time: moment },
     })
-    expect(
-      withMoments(booking('hotel', {}, { check_out_time: '11:00' }), moments),
-    ).toMatchObject({
-      date_start: '2027-05-09T23:50',
+    const hotel = booking('hotel', {}, { check_out_time: '11:00' })
+    expect(withMoment(hotel, 'start', moment)).toMatchObject({
+      date_start: moment,
+      details: { check_in_time: '23:50', check_out_time: '11:00' },
+    })
+    expect(withMoment(hotel, 'end', '2027-05-12')).toMatchObject({
       date_end: '2027-05-12',
-      details: { check_in_time: '23:50', check_out_time: undefined },
+      details: { check_out_time: undefined },
+    })
+  })
+
+  it('stay apart when nobody changes them, and fill an empty place', () => {
+    const times = { departure_time: '2027-05-09T23:50', arrival_time: '' }
+    const two = booking('flight', { date_start: '2027-05-10' }, times)
+    expect(saved(two)).toEqual(two)
+    const one = booking('flight', { date_end: '2027-05-10T09:10' }, times)
+    expect(saved(one)).toMatchObject({
+      date_start: '2027-05-09T23:50',
+      details: { arrival_time: '2027-05-10T09:10' },
     })
   })
 
   it('keep a text that is no time', () => {
-    const hotel = booking(
-      'hotel',
-      { date_start: '2027-05-10' },
-      { check_in_time: 'from 3 pm' },
-    )
-    expect(saved(hotel)).toMatchObject({
-      date_start: '2027-05-10',
+    const hotel = booking('hotel', {}, { check_in_time: 'from 3 pm' })
+    expect(withMoment(hotel, 'start', '2027-05-10T15:00')).toMatchObject({
+      date_start: '2027-05-10T15:00',
       details: { check_in_time: 'from 3 pm' },
     })
-    const flight = booking(
-      'flight',
-      { date_start: '2027-05-10' },
-      { departure_time: 'late', arrival_time: '' },
-    )
-    expect(saved(flight)).toMatchObject({
-      date_start: '2027-05-10',
-      details: { departure_time: 'late' },
-    })
+    const flight = booking('flight', {}, { departure_time: 'late' })
+    expect(saved(flight).date_start).toBeUndefined()
+    expect(momentsOf(flight).start).toBe('late')
   })
 })

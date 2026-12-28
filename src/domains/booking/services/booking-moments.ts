@@ -7,7 +7,7 @@ import { SAVED_TIME } from '@/shared/ui/saved-time'
 /**
  * A booking holds its start and its end in two places: in its own dates and in the details
  * of its kind. A form shows one field for both, with the value that the ticket shows. A
- * save fills both places, so an older version and a trip file read the same moment.
+ * change goes to both places, so an older version and a trip file read the same moment.
  */
 interface Dated {
   readonly type: BookingType
@@ -90,36 +90,57 @@ const isMoment = (value: string): boolean => value === '' || MOMENT.test(value)
 export const isOddTime = (time: unknown): boolean =>
   textOf(time).trim() !== '' && !SAVED_TIME.test(textOf(time))
 
-/** Writes both moments to both places. A text that is no date stays in the details. */
-export function withMoments<T extends Dated>(
+type Edge = keyof Moments
+
+/** The two places of each moment. A hotel keeps only its time in the second one. */
+const PLACES = {
+  start: { date: 'date_start', clock: 'check_in_time' },
+  end: { date: 'date_end', clock: 'check_out_time' },
+} as const
+const MOMENT_IN_DETAILS: Readonly<
+  Partial<Record<BookingType, Partial<Record<Edge, string>>>>
+> = {
+  flight: { start: 'departure_time', end: 'arrival_time' },
+  restaurant: { start: 'reservation_time' },
+}
+
+/** Writes one moment to both places. A text that is no date stays in the details. */
+export function withMoment<T extends Dated>(
   booking: T,
-  { start, end }: Moments,
+  edge: Edge,
+  moment: string,
 ): T {
   const { type, details } = booking
-  const dates = {
-    ...(isMoment(start) && { date_start: start }),
-    ...(isMoment(end) && { date_end: end }),
-  }
-  /** What the person sees did not change, so the data stays as the file had it. */
-  const fill = (key: string, text: string): unknown =>
-    textIn(details, key) === text ? valueIn(details, key) : text
-  const fillClock = (key: string, moment: string): unknown => {
-    const old = valueIn(details, key)
-    const clock = MOMENT.exec(moment)?.[2] ?? SAVED_TIME.exec(moment)?.[1]
-    // A saved time can have a zone, and only a new time replaces it.
-    if (clock) return clockOf(textOf(old)) === clock ? old : clock
-    return isOddTime(old) || textOf(old) === '' ? old : undefined
-  }
-  const inDetails: Readonly<Partial<Record<BookingType, object>>> = {
-    flight: {
-      departure_time: fill('departure_time', start),
-      arrival_time: fill('arrival_time', end),
-    },
-    restaurant: { reservation_time: fill('reservation_time', start) },
-    hotel: {
-      check_in_time: fillClock('check_in_time', start),
-      check_out_time: fillClock('check_out_time', end),
+  const { date, clock } = PLACES[edge]
+  const key = MOMENT_IN_DETAILS[type]?.[edge]
+  const time = MOMENT.exec(moment)?.[2] ?? clockOf(moment)
+  const isOdd = isOddTime(valueIn(details, clock))
+  return {
+    ...booking,
+    ...(isMoment(moment) && { [date]: moment }),
+    details: {
+      ...details,
+      ...(key && { [key]: moment }),
+      // No field shows an odd text beside the date, so it goes only by its own field.
+      ...(type === 'hotel' && !isOdd && { [clock]: time }),
     },
   }
-  return { ...booking, ...dates, details: { ...details, ...inDetails[type] } }
+}
+
+/**
+ * Fills a place that is empty. Two places that differ stay as they are, because a person
+ * who only changes the name must not change a date. The ticket decides what a person sees.
+ */
+export function withEmptyMomentsFilled<T extends Dated>(booking: T): T {
+  return (['start', 'end'] as const).reduce((one, edge) => {
+    const key = MOMENT_IN_DETAILS[one.type]?.[edge]
+    if (!key) return one
+    const { date } = PLACES[edge]
+    const inDetails = valueIn(one.details, key)
+    const isEmpty = inDetails == null || inDetails === ''
+    if (isEmpty && one[date])
+      return { ...one, details: { ...one.details, [key]: one[date] } }
+    const text = textOf(inDetails)
+    return !one[date] && MOMENT.test(text) ? { ...one, [date]: text } : one
+  }, booking)
 }

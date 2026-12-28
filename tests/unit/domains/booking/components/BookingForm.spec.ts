@@ -35,8 +35,8 @@ describe('The currency in the booking form', () => {
 })
 
 describe('A date without a time in the booking form', () => {
-  // The ticket shows the times of the flight, so both places get them with a save.
-  it('gives both places of a flight the moment of the ticket', async () => {
+  // The date and time field shows nothing for such a date. Save must keep it.
+  it('keeps the start and the end when nobody changes them', async () => {
     const wrapper = mount(BookingForm, {
       props: {
         tripId: 'trip',
@@ -65,12 +65,8 @@ describe('A date without a time in the booking form', () => {
     await wrapper.find('form').trigger('submit')
 
     expect(wrapper.emitted('save')?.[0][0]).toMatchObject({
-      date_start: '2027-05-09T23:50',
-      date_end: '2027-05-10T09:10',
-      details: {
-        departure_time: '2027-05-09T23:50',
-        arrival_time: '2027-05-10T09:10',
-      },
+      date_start: '2027-05-10',
+      date_end: '2027-05-11',
     })
   })
 })
@@ -264,10 +260,10 @@ describe('A change in the booking form', () => {
 
   it.each([
     ['Name', 'Other name'],
-    ['Check-in time', '7:'],
-    ['Check-in time', '09:20'],
-    ['Check-in', '2027-05-1'],
-    ['Check-in', '2027-05-12'],
+    ['Start time', '7:'],
+    ['Start time', '09:20'],
+    ['Start', '2027-05-1'],
+    ['Start', '2027-05-12'],
   ])('counts in the field %s with "%s"', async (label, typed) => {
     const wrapper = open()
     expect(wrapper.vm.isChanged).toBe(false)
