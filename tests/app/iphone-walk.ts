@@ -34,17 +34,19 @@ const LIMIT = 600_000
 const END_MS = 2000
 /** The map loads its pieces first, and the names come last. */
 const MAP_MS = 20_000
-/** The map without its roads has some ten colours. The map of a trip has hundreds. */
-const COLOURS = 200
-const LINE = /WALK (OPEN|MAP|STEP|END|FAULT) (.*)/g
+/** A paper without a map has few colours. The streets of one day have hundreds. */
+const COLOURS = 250
+/** Where the small map of a day stands, as parts of the screen. */
+const DAY_MAP = { left: 0.06, right: 0.36, top: 0.4, bottom: 0.7 }
+const LINE = /WALK (OPEN|MAP|DAY|STEP|END|FAULT) (.*)/g
 const WEB = / https:\/\/[^\s;"]+/g
 const BOOT = /<script\s+src="\/boot\.js">/
 const NO_SIGNAL = `Object.defineProperty(Navigator.prototype, 'onLine', { get: () => false })`
 const [built] = process.argv.slice(2)
 if (!built) throw new Error('Name the folder of the built App.app.')
 
-/** Counts the colours in the part of the screen where the map is. */
-function coloursOfTheMap(picture: string): number {
+/** Counts the colours in the small map of a day. */
+function coloursOfTheDay(picture: string): number {
   const file = join(mkdtempSync(join(tmpdir(), 'tabiki-')), 'screen.bmp')
   execFileSync('sips', ['-s', 'format', 'bmp', picture, '--out', file], {
     stdio: 'pipe',
@@ -54,11 +56,12 @@ function coloursOfTheMap(picture: string): number {
   const step = bytes.readUInt16LE(28) / 8
   const row = Math.ceil((wide * step) / 4) * 4
   const colours = new Set<number>()
-  for (let y = 0; y < Math.abs(high); y++) {
+  const { left, right, top, bottom } = DAY_MAP
+  const lines = Math.abs(high)
+  for (let y = Math.round(lines * top); y < lines * bottom; y++) {
     // A picture of this kind can begin with its last line.
     const line = high > 0 ? high - 1 - y : y
-    if (y < Math.abs(high) * 0.15 || y > Math.abs(high) * 0.35) continue
-    for (let x = Math.round(wide * 0.1); x < wide * 0.9; x++) {
+    for (let x = Math.round(wide * left); x < wide * right; x++) {
       const at = start + line * row + x * step
       colours.add(
         ((bytes[at] >> 3) << 10) |
@@ -88,8 +91,11 @@ async function walk(name: string): Promise<void> {
   await until(/WALK (MAP|END|FAULT)/)
   if (/WALK MAP/.test(log)) {
     await wait(MAP_MS)
-    const colours = coloursOfTheMap(picture('map'))
-    console.log(`${name}: the map has ${colours} colours`)
+    picture('map')
+    await until(/WALK (DAY|FAULT)/)
+    await wait(MAP_MS)
+    const colours = coloursOfTheDay(picture('day'))
+    console.log(`${name}: the map of the day has ${colours} colours`)
     if (colours < COLOURS) throw new Error(`The map is empty: ${name}`)
   }
   await until(/WALK (END|FAULT)/)

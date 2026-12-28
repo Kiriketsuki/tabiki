@@ -17,6 +17,7 @@ export async function backupBeforeATrip(): Promise<Uint8Array> {
   device.sql.exec(`
     DELETE FROM trips WHERE id = 'second';
     UPDATE booking_attachments SET size_bytes = ${bytes.length};
+    UPDATE days SET date = date('now', '+3 days', '+' || (day_number - 1) || ' days');
     UPDATE trips SET start_date = date('now', '+3 days'),
       end_date = date('now', '+9 days');`)
   return device.backup.create()

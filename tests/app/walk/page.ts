@@ -6,6 +6,8 @@
  */
 const STAGE = 'walk:stage'
 const TRIP = 'Portugal Sample'
+const STOPS = 40
+const DAY = 'Day 4'
 const BOOKING = '/trips/portugal-sample/bookings/sample-flight-out'
 const STEP_LIMIT = 120_000
 /** The Mac takes its picture in this time. The map loads its pieces first. */
@@ -84,7 +86,7 @@ async function countStops(): Promise<number> {
   await tap('Open all days')
   return until(
     'the stops of the trip',
-    () => document.querySelectorAll('[data-item-id]').length,
+    () => document.querySelectorAll('[data-item-id]').length === STOPS && STOPS,
   )
 }
 
@@ -138,6 +140,20 @@ async function walk(): Promise<void> {
   if (!navigator.onLine) await text('No signal. You see your saved map.')
   say('MAP', `The map is open after ${seconds()}`)
   await new Promise((resolve) => setTimeout(resolve, PICTURE_MS))
+  const day = await until(DAY, () =>
+    [...document.querySelectorAll<HTMLElement>('button')].find((button) =>
+      nameOf(button).startsWith(DAY),
+    ),
+  )
+  day.click()
+  say('DAY', `${DAY} is open`)
+  await new Promise((resolve) => setTimeout(resolve, PICTURE_MS))
+  localStorage.setItem(STAGE, 'stops')
+  location.reload()
+}
+
+async function walkOnTrip(): Promise<void> {
+  // The page starts again here, so that all days are closed.
   say('STEP', `The trip opens with ${await countStops()} stops`)
   localStorage.setItem(STAGE, 'ticket')
   location.assign(BOOKING)
@@ -149,10 +165,12 @@ async function walkOnBooking(): Promise<void> {
   say('END', 'The ticket shows its letters')
 }
 
-const isTicket = localStorage.getItem(STAGE) === 'ticket'
-;(isTicket && location.pathname === BOOKING ? walkOnBooking() : walk()).catch(
-  (error: unknown) => {
-    const alerts = [...document.querySelectorAll('[role="alert"]')]
-    say('FAULT', [String(error), ...alerts.map(nameOf)].join(' | '))
-  },
-)
+const PARTS: Readonly<Record<string, () => Promise<void>>> = {
+  stops: walkOnTrip,
+  ticket: walkOnBooking,
+}
+const part = PARTS[localStorage.getItem(STAGE) ?? ''] ?? walk
+part().catch((error: unknown) => {
+  const alerts = [...document.querySelectorAll('[role="alert"]')]
+  say('FAULT', [String(error), ...alerts.map(nameOf)].join(' | '))
+})
