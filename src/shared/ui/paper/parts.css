@@ -301,8 +301,10 @@ select:disabled {
     display: none;
   }
 }
+/* All parts of the bar have one width while each word fits. */
 .paper-bar {
   --tail: 0px;
+  display: flex;
   flex: none;
   position: relative;
   background: var(--paper-panel);
@@ -334,6 +336,8 @@ select:disabled {
 }
 .paper-bar > :is(a, button) {
   position: relative;
+  flex: 1 0 0;
+  min-width: max-content;
   flex-direction: column;
   font: var(--paper-small);
   font-weight: 700;
