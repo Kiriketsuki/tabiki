@@ -605,37 +605,15 @@
 .today-field {
   width: 100%;
   min-height: var(--paper-hit);
-  padding: 0;
+  padding-block: 0;
+  padding-inline-start: 0;
   border: 0;
   border-block-end: var(--paper-line);
   border-color: var(--paper-ink);
   border-radius: 0;
-  background: var(--paper-bg);
+  background-color: var(--paper-bg);
   color: inherit;
   font: inherit;
-}
-
-/* Chromium moves the text of its own list 4 pixels away from the label. */
-.today-pick {
-  display: grid;
-  align-items: center;
-}
-
-.today-pick > * {
-  grid-area: 1 / 1;
-}
-
-.today-pick select {
-  appearance: none;
-  padding-inline-end: var(--paper-section);
-  text-overflow: ellipsis;
-}
-
-.today-pick svg {
-  justify-self: end;
-  width: var(--paper-section);
-  height: var(--paper-section);
-  pointer-events: none;
 }
 
 /* The bar covers the end of the list for ten seconds. It never moves a button. */
