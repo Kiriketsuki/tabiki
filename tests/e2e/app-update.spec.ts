@@ -248,6 +248,43 @@ test('a new version of which only the first file came does not wait', async ({
   await startNewVersion(page)
 })
 
+const NO_SPACE = 'A new version of Tabiki does not fit on this device.'
+
+test('a full phone says that the new version does not fit', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'Only Chromium can limit the space.')
+  const devTools = await context.newCDPSession(page)
+  const used = await page.evaluate(
+    async () => (await navigator.storage.estimate()).usage ?? 0,
+  )
+  await devTools.send('Storage.overrideQuotaForOrigin', {
+    origin,
+    quotaSize: used + 200_000,
+  })
+  server.site = second
+  expect(await lookForVersion(page)).toBe('nothing new')
+  await expect(page.getByText(NO_SPACE)).toBeVisible()
+  await expect(page.getByText('Version local build')).toBeVisible()
+
+  // The person makes space.
+  await devTools.send('Storage.overrideQuotaForOrigin', { origin })
+  await expect.poll(() => lookForVersion(page)).toBe('waits')
+  await expect(page.getByText(NO_SPACE)).toHaveCount(0)
+  await startNewVersion(page)
+})
+
+test('a lost signal says nothing about space', async ({ page }) => {
+  server.site = second
+  server.isMissing = (path) => path !== '/sw.js'
+  expect(await lookForVersion(page)).toBe('nothing new')
+  // The worker sends its message before the installation ends.
+  await page.waitForTimeout(500)
+  await expect(page.getByText(NO_SPACE)).toHaveCount(0)
+})
+
 test('a version that waits without its code goes away with the next version', async ({
   page,
 }, info) => {
