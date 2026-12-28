@@ -129,21 +129,6 @@
   }
 }
 
-.today__error {
-  align-items: flex-start;
-  justify-content: center;
-  gap: var(--paper-margin);
-  padding: var(--paper-margin);
-}
-
-.today__error h1 {
-  font: var(--paper-title);
-}
-
-.today__error .today-button {
-  flex: none;
-}
-
 /* ---- the stop that runs now ---- */
 
 .today-current {

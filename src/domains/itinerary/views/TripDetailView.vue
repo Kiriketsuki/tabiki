@@ -26,6 +26,8 @@ import { readShareConfig } from '@/domains/sharing/share-config'
 import { useFollowedChanges } from '@/domains/sharing/followed-changes'
 import TryToday from '@/domains/today/components/TryToday.vue'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
+import TripMissing from '@/domains/trip/components/TripMissing.vue'
+import { TRIP_NOT_FOUND, type MissingReason } from '@/domains/trip/missing-trip'
 import { provideTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { DayRepository } from '@/domains/trip/repositories/DayRepository'
@@ -187,6 +189,12 @@ useFollowedChanges((tripId, change) => {
   goneBecause.value ??= change
   routeLayer.stop()
   context.clear()
+})
+
+const missingBecause = computed<MissingReason | undefined>(() => {
+  if (goneBecause.value) return goneBecause.value
+  if (!context.error) return undefined
+  return context.error === TRIP_NOT_FOUND ? 'missing' : 'unreadable'
 })
 
 async function runScaffoldRepair(message: string): Promise<void> {
@@ -1314,33 +1322,11 @@ const handleEditSubmit = async ({
       >
         Loading trip…
       </div>
-      <div v-else-if="goneBecause" class="trip-detail__error" role="alert">
-        <template v-if="goneBecause === 'stopped'">
-          <h1 class="trip-detail__error-title">
-            The planner stopped this link
-          </h1>
-          <p>Ask the person who planned the trip for a new link.</p>
-        </template>
-        <template v-else>
-          <h1 class="trip-detail__error-title">
-            This trip is not on this phone any more
-          </h1>
-          <p>Open the link again to get the trip back.</p>
-        </template>
-        <RouterLink to="/" class="trip-detail__error-link">
-          See all trips
-        </RouterLink>
-      </div>
-      <div v-else-if="context.error" class="trip-detail__error" role="alert">
-        <h1 class="trip-detail__error-title">This trip did not open</h1>
-        <p>
-          {{ context.error }}. A link opens only a trip that is saved on this
-          device.
-        </p>
-        <RouterLink to="/" class="trip-detail__error-link">
-          See all trips
-        </RouterLink>
-      </div>
+      <TripMissing
+        v-else-if="missingBecause"
+        class="trip-detail__missing"
+        :because="missingBecause"
+      />
       <div
         v-if="context.trip && !stripSpace && !isMapAway"
         class="trip-detail__handle"
@@ -1624,36 +1610,16 @@ const handleEditSubmit = async ({
 }
 
 .trip-detail__loading,
-.trip-detail__error {
+.trip-detail__missing {
   position: absolute;
   inset: 0;
+}
+
+.trip-detail__loading {
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--paper-quiet);
-}
-
-.trip-detail__error {
-  flex-direction: column;
-  gap: var(--paper-margin);
-  padding: var(--paper-section);
-  text-align: center;
-}
-
-.trip-detail__error-title {
-  color: var(--paper-ink);
-  font: var(--paper-title);
-}
-
-.trip-detail__error-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--paper-hit);
-  padding-inline: var(--paper-margin);
-  background: var(--paper-ink);
-  color: var(--paper-bg);
-  font-weight: 700;
-  text-decoration: none;
 }
 
 .trip-detail__sheet {
