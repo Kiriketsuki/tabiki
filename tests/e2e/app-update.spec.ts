@@ -423,7 +423,9 @@ test.describe('the files of the version before', () => {
       server.isCut = true
       const later = await phone.newPage()
       await later.goto(origin + '/settings')
-      await expect(later.getByText(/Version (local build|27 December)/)).toBeVisible()
+      await expect(
+        later.getByText(/Version (local build|27 December)/),
+      ).toBeVisible()
     }
     // A browser can start the last version one start later.
     server.isCut = false
