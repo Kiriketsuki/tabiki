@@ -110,6 +110,11 @@ hit = [b for t, b in words() if t.startswith("tabiki-backup")]
 if not hit: show("fault"); raise SystemExit("The backup is not in the list.")
 b = hit[-1]; adb("shell", "input", "tap", str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
 need("All numbers are equal", 60); show("older-app-with-a-trip")
+if has_back:
+    print("### The older app saves the map")
+    tap("^Trips$"); tap("Portugal Sample .*Europe", 90); need("^Day 1 ")
+    tap("^Find a place$"); tap("^Save map$"); time.sleep(3); tap("^Save map$"); need("^Map saved", 240)
+    need("Ready for flight mode", 60); show("older-app-saved-the-map"); tap("^Close$")
 tap("^Settings$"); tap("^Dark$"); time.sleep(3); need_dark("older-app-in-dark")
 
 new = os.environ.get("NEW_APP", "")
@@ -152,7 +157,9 @@ if has_back:
     came = gone("Loading the map", 90); time.sleep(3); show("list-in-flight-mode")
     print("OK   The map of the list comes without a signal" if came else "THE MAP OF THE LIST NEVER CAME")
 tap("Portugal Sample .*Europe", 90); need("^Day 1 ")
-if has_back: need("Your stops stay on the map without a signal", 60)
+if has_back:
+    need("No signal. You see your saved map", 60); time.sleep(15)
+    print("OK   The map from the older app is still saved")
 show("trip-in-flight-mode")
 tap("^Bookings"); tap("^Flight to Lisbon"); time.sleep(2)
 adb("shell", "input", "swipe", "540", "1800", "540", "700", "300"); tap("Open UniJIS"); need("^1 of 1$", 60); show("ticket-in-flight-mode")
@@ -175,8 +182,6 @@ if has_back:
     time.sleep(15); start(); tap("Portugal Sample .*Europe", 90); need("^Day 1 ")
     if not gone("without a signal\\.$", 60): raise SystemExit("The line about the signal stays.")
     print("OK   The line goes away with the signal")
-    tap("^Find a place$"); tap("^Save map$"); time.sleep(3); tap("^Save map$"); need("^Map saved", 240)
-    need("Ready for flight mode", 60); show("map-is-saved"); tap("^Close$")
     flight_mode("enable"); need("No signal. You see your saved map", 60)
     start(); tap("Portugal Sample .*Europe", 90); need("No signal. You see your saved map", 60)
     time.sleep(15); show("saved-map-in-flight-mode")
