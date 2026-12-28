@@ -17,7 +17,7 @@ const label = computed(() => `${props.count} without a day`)
     v-if="count > 0"
     type="button"
     class="unscheduled-chip"
-    :aria-label="`Show ${label}`"
+    :aria-label="`${label}. Show ${count === 1 ? 'this place' : 'these places'}`"
     @click="emit('click')"
   >
     <span class="unscheduled-chip__dot" aria-hidden="true" />
