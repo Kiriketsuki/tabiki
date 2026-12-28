@@ -44,20 +44,39 @@ const movedHere = computed(() =>
     const { date } = props.conflict
     if (date !== from && date !== to) return []
     const isMoved = props.isTaken(move)
-    const target = dayName(isMoved ? to : from, props.plan)
-    const isHere = (isMoved ? to : from) === date
+    const words = isMoved
+      ? { [from]: `Moves to ${nameOf(to)}`, [to]: `Comes from ${nameOf(from)}` }
+      : { [from]: 'Stays on this day', [to]: `Stays on ${nameOf(from)}` }
     return {
-      item: isMoved ? incoming : yours,
-      isHere,
-      text: isHere
-        ? isMoved
-          ? `Comes from ${dayName(from, props.plan)}`
-          : 'Stays on this day'
-        : isMoved
-          ? `Moves to ${target}`
-          : `Stays on ${target}`,
+      // Each day shows its own version, because the time can be another one.
+      item: date === from ? yours : incoming,
+      isHere: (isMoved ? to : from) === date,
+      text: words[date],
     }
   }),
+)
+const nameOf = (date: string): string => dayName(date, props.plan)
+
+type MovedLine = (typeof movedHere.value)[number]
+type Line = { readonly row: StopRow } | { readonly moved: MovedLine }
+
+const timeOf = (line: Line): string => {
+  const stop =
+    'moved' in line ? line.moved.item : (line.row.yours ?? line.row.incoming)
+  return stop?.time_start ?? '~'
+}
+
+/** A moved stop stands between the others by its time, as after the save. */
+const lines = computed(() =>
+  movedHere.value.reduce<readonly Line[]>(
+    (all, moved) => {
+      const line = { moved }
+      const next = all.findIndex((other) => timeOf(other) > timeOf(line))
+      const place = next < 0 ? all.length : next
+      return [...all.slice(0, place), line, ...all.slice(place)]
+    },
+    props.rows.map((row) => ({ row })),
+  ),
 )
 
 /** One box for each side of a stop that is different. */
@@ -95,13 +114,25 @@ const boxesOf = ({ yours, incoming }: StopRow) => [
     </p>
 
     <div class="merge__stops">
-      <template v-for="row in rows">
-        <div v-if="row.isSame" :key="row.yours.id" class="merge__same">
-          <MergeStop :item="row.yours" note="The same in both" />
+      <template v-for="line in lines">
+        <div
+          v-if="'moved' in line"
+          :key="`moved-${line.moved.item.id}`"
+          class="merge__same merge__moved"
+          :data-here="line.moved.isHere"
+        >
+          <MergeStop :item="line.moved.item" :note="line.moved.text" />
+        </div>
+        <div
+          v-else-if="line.row.isSame"
+          :key="line.row.yours.id"
+          class="merge__same"
+        >
+          <MergeStop :item="line.row.yours" note="The same in both" />
         </div>
         <template v-else>
           <div
-            v-for="{ side, item, differences } in boxesOf(row)"
+            v-for="{ side, item, differences } in boxesOf(line.row)"
             :key="stopKey(side, item.id)"
             class="merge__stop"
             :data-side="side"
@@ -116,14 +147,6 @@ const boxesOf = ({ yours, incoming }: StopRow) => [
           </div>
         </template>
       </template>
-      <div
-        v-for="{ item, isHere, text } in movedHere"
-        :key="item.id"
-        class="merge__same merge__moved"
-        :data-here="isHere"
-      >
-        <MergeStop :item="item" :note="text" />
-      </div>
     </div>
 
     <OverlapWarning :overlaps="overlaps" />

@@ -36,7 +36,8 @@ export function countText(same: number, different: number, moved = 0): string {
 /** The name of a day. Only the date is sure for a day that the trip does not have. */
 export function dayName(date: string, { existing }: MergePlan): string {
   const day = existing.days.find((candidate) => candidate.date === date)
-  return day ? `day ${day.day_number}` : dayWords(date)
+  // The number stays on the line of its word.
+  return day ? `day\u00a0${day.day_number}` : dayWords(date)
 }
 
 /** What a side says about a moved stop, only when the two versions differ. */

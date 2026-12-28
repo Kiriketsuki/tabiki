@@ -176,19 +176,25 @@ describe('MergeView with a stop on another day', () => {
       'No stop is the same. 1 moved to another day.',
     )
     const moves = wrapper.get('.moves')
-    expect(moves.get('p').text()).toBe('Dinner moved from day 2 to day 4.')
+    expect(moves.get('p').text()).toBe(
+      'Dinner moved from day\u00a02 to day\u00a04.',
+    )
     expect(moves.text()).toContain('Yours: 19:30')
     expect(moves.text()).toContain('From the file: 20:00')
-    expect(chosen()).toBe('Stay on day 2')
+    expect(chosen()).toBe('Stay on day\u00a02')
     expect(wrapper.find('[role="checkbox"]').exists()).toBe(false)
     expect(wrapper.get('.merge__moved').text()).toContain('Stays on this day')
 
-    await press('Move to day 4')
-    expect(chosen()).toBe('Move to day 4')
-    expect(wrapper.get('.merge__moved').text()).toContain('Moves to day 4')
+    await press('Move to day\u00a04')
+    expect(chosen()).toBe('Move to day\u00a04')
+    expect(wrapper.get('.merge__moved').text()).toContain('Moves to day\u00a04')
+    expect(wrapper.get('.merge__moved').text()).toContain('19:30')
     expect(wrapper.text()).not.toContain(MESSAGE)
     await wrapper.get('[aria-label="Next day"]').trigger('click')
-    expect(wrapper.get('.merge__moved').text()).toContain('Comes from day 2')
+    expect(wrapper.get('.merge__moved').text()).toContain(
+      'Comes from day\u00a02',
+    )
+    expect(wrapper.get('.merge__moved').text()).toContain('20:00')
 
     await press('Save this trip')
     const [choices, decisions] = wrapper.emitted('apply')![0]
@@ -207,9 +213,42 @@ describe('MergeView with a stop on another day', () => {
     const chosen = () => wrapper.get('.moves [aria-pressed="true"]').text()
 
     await press('Take from the file')
-    expect(chosen()).toBe('Move to day 4')
-    await press('Stay on day 2')
+    expect(chosen()).toBe('Move to day\u00a04')
+    await press('Stay on day\u00a02')
     await press('Take from the file')
-    expect(chosen()).toBe('Stay on day 2')
+    expect(chosen()).toBe('Stay on day\u00a02')
+  })
+
+  it('puts the stop between the others by its time', async () => {
+    const early = {
+      id: 'walk',
+      name: 'Walk',
+      type: 'activity',
+      time_start: '09:00',
+    }
+    const late = {
+      id: 'show',
+      name: 'Show',
+      type: 'activity',
+      time_start: '22:00',
+    }
+    const [first, second] = plan.conflictingDays
+    const busy = {
+      ...plan,
+      conflictingDays: [
+        {
+          ...first,
+          existingItems: [early, ...first.existingItems, late],
+          incomingItems: [early, late],
+        },
+        second,
+      ],
+    } as unknown as MergePlan
+    const wrapper = mount(MergeView, { props: { mergePlan: busy } })
+    await wrapper.vm.$nextTick()
+
+    expect(
+      wrapper.findAll('.merge-stop__name').map((name) => name.text()),
+    ).toEqual(['Walk', 'Dinner', 'Show'])
   })
 })

@@ -100,7 +100,7 @@ describe('The words for a moved stop', () => {
 
   it('name a day by its number, or by its date when the trip has no such day', () => {
     const plan = planOf({ [MON]: [], [TUE]: [] }, {})
-    expect(dayName(TUE, plan)).toBe('day 2')
+    expect(dayName(TUE, plan)).toBe('day\u00a02')
     expect(dayName(WED, plan)).toBe('Wed 12 May')
   })
 })
