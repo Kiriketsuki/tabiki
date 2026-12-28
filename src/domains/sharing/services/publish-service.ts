@@ -11,8 +11,10 @@ import {
   isWaiting,
   lastPublished,
   type PlannedShare,
+  type QueuedPublish,
 } from '@/domains/sharing/models/planned-share'
-import { serializeFolder } from '@/lib/trkip-format'
+import { parseFolder, serializeFolder, type Trip } from '@/lib/trkip-format'
+import { NAME_FIELD } from '@/domains/sharing/planner-name'
 import { findCodesToCheck } from './code-check'
 import { newActGate, type ActGate } from './act-gate'
 import type { PublishResult } from './publish-results'
@@ -213,17 +215,34 @@ export class PublishService {
   }
 
   /**
-   * Saves only the name, onto the switches of the row. It hides and shows nothing, so
-   * it takes no ticket, and a publish that waits still goes out.
+   * Saves only the name, onto the switches of the row. A publish that waits goes on
+   * with the new name, or with none. The rest of its copy stays as it was at the tap,
+   * because the planner did not look at later changes of the trip for the group.
    */
   async savePlannerName(tripId: string, name: string): Promise<void> {
-    await this.#act(tripId, (row) => {
-      const share = row ?? newShare(tripId)
-      const switches = { ...share.switches, plannerName: name || undefined }
-      return share.stop
-        ? { result: null }
-        : { save: { ...share, switches }, result: null }
-    })
+    const ticket = await this.#act<Ticket | null>(
+      tripId,
+      async (row, trips) => {
+        const share = row ?? newShare(tripId)
+        if (share.stop) return { result: null }
+        const switches = { ...share.switches, plannerName: name || undefined }
+        const { queued } = share
+        const trip = queued && (await trips.read())
+        if (!queued || !trip) {
+          return { save: { ...share, switches }, result: null }
+        }
+        // The filter for booking codes needs the trip.
+        const shown = buildSharedCopy(trip, switches).trip[NAME_FIELD]
+        const files = withPlannerName(queued.files, shown)
+        const save = {
+          ...nextTicket(share),
+          switches,
+          queued: files && { ...queued, files },
+        }
+        return { save, result: ticketOf(save) }
+      },
+    )
+    if (ticket) this.#cancelOlder(tripId, ticket)
   }
 
   /** Ends the link for good. The stop waits until the server confirms it. */
@@ -492,6 +511,21 @@ export class PublishService {
     const { shares, store, sessions } = this.#deps
     return { shares, store, sessions, sealing: this.#sealing }
   }
+}
+
+/** Null when nobody can read the copy. Then it must not go out with an old name. */
+function withPlannerName(
+  files: QueuedPublish['files'],
+  name: unknown,
+): QueuedPublish['files'] | null {
+  const { data } = parseFolder(new Map(files))
+  if (!data) return null
+  const others = Object.entries(data.trip).filter(([key]) => key !== NAME_FIELD)
+  const trip = Object.fromEntries([
+    ...others,
+    ...(name ? [[NAME_FIELD, name]] : []),
+  ]) as unknown as Trip
+  return [...serializeFolder({ ...data, trip })]
 }
 
 /** The row can go only when no bytes of the link are out. */

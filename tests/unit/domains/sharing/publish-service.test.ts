@@ -274,6 +274,40 @@ describe('PublishService', () => {
       expect(await nameOnServer()).toBe('Tapped meanwhile')
     })
 
+    it.each([
+      ['a new name', 'Ben', 'planner_name: Ben'],
+      ['no name', '', null],
+    ])(
+      'sends %s that the planner chose after the tap',
+      async (_, name, line) => {
+        release()
+        await phone.service.resumeAll()
+        phone.store.online = false
+        phone.rename('Changed before the tap')
+        const switches = { ...NOTHING_EXTRA, plannerName: 'Ana' }
+        await phone.service.publish(TRIP, { switches })
+        const { files } = (await phone.shares.find(TRIP))!.queued!
+        expect(files.join()).toContain('planner_name: Ana')
+        const before = server.writes.length
+
+        phone.rename('Changed after the tap')
+        await phone.service.savePlannerName(TRIP, name)
+        phone.store.online = true
+        await phone.service.resumeAll()
+        expect(server.writes).toHaveLength(before + 1)
+        const sent = await read()
+        const text = [...sent.values()].join('\n')
+        expect(text).not.toContain('Ana')
+        if (line) expect(text).toContain(line)
+        else expect(text).not.toContain('planner_name')
+        // All other lines are those of the tap.
+        const others = (all: string) =>
+          all.split('\n').filter((each) => !each.startsWith('planner_name'))
+        for (const [file, old] of files)
+          expect(others(sent.get(file)!)).toEqual(others(old))
+      },
+    )
+
     it('sends nothing after a changed switch', async () => {
       const background = phone.service.resumeAll()
       await new Promise((resolve) => setTimeout(resolve, 20))
