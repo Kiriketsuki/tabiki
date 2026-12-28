@@ -20,3 +20,16 @@ test('an address without a booking says so once and leads to the bookings', asyn
   await expect(page).toHaveURL(/portugal-sample\?sheet=bookings$/)
   await expect(page.getByText('Flight to Lisbon')).toBeVisible()
 })
+
+test('a booking of an unknown trip opens the page of the missing trip', async ({
+  emptyPage: page,
+}) => {
+  await page.goto('/trips/unknown/bookings/new')
+  const main = page.getByRole('main')
+  await expect(
+    main.getByRole('heading', { name: 'This trip did not open' }),
+  ).toBeVisible()
+  await expect(main.getByRole('heading')).toHaveCount(1)
+  await main.getByRole('link', { name: 'See all trips' }).click()
+  await expect(page).toHaveURL(/\/$/)
+})

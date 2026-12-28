@@ -15,6 +15,8 @@ import { computed, inject, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { provideTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
+import TripMissing from '@/domains/trip/components/TripMissing.vue'
+import { TRIP_NOT_FOUND } from '@/domains/trip/missing-trip'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { useFollowedChanges } from '@/domains/sharing/followed-changes'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
@@ -304,7 +306,11 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
       <PaperSheet v-if="asksToLeave" class="booking-page__question">
         <LeaveQuestion @stay="stay" @leave="leave" />
       </PaperSheet>
-      <PaperSheet v-if="isMissing">
+      <TripMissing
+        v-if="context.error && !context.loading"
+        :because="context.error === TRIP_NOT_FOUND ? 'missing' : 'unreadable'"
+      />
+      <PaperSheet v-else-if="isMissing">
         <PaperMissing
           title="Booking not found"
           next-step="The trip has no booking at this address."
@@ -373,9 +379,6 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
 
         <PaperMessage v-if="context.loading" kind="status">
           Opening the booking…
-        </PaperMessage>
-        <PaperMessage v-else-if="context.error" kind="alert">
-          {{ context.error }}
         </PaperMessage>
 
         <template v-else>
