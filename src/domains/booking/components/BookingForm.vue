@@ -92,12 +92,32 @@ function buildState(): FormState {
   }
 }
 
+const DATE_FIELDS = [
+  { key: 'date_start', label: 'Start' },
+  { key: 'date_end', label: 'End' },
+] as const
+
 const state = reactive<FormState>(buildState())
+
+/**
+ * A field for a date and a time shows nothing for a date alone, so such a date
+ * gets a date field. The answer is kept from the saved value, so that the field
+ * does not change while the person types.
+ */
+const DATE_ALONE = /^\d{4}-\d{2}-\d{2}$/
+const dateAlone = reactive({ date_start: false, date_end: false })
+
+function addTime(key: 'date_start' | 'date_end'): void {
+  state[key] = state[key] && `${state[key]}T00:00`
+  dateAlone[key] = false
+}
 
 watch(
   () => [props.booking, props.linkedItemIds, props.defaultCurrency],
   () => {
     Object.assign(state, buildState())
+    dateAlone.date_start = DATE_ALONE.test(state.date_start)
+    dateAlone.date_end = DATE_ALONE.test(state.date_end)
   },
   { immediate: true },
 )
@@ -177,16 +197,24 @@ function handleSubmit(): void {
       <PaperField v-model="state.provider" label="Company" />
       <PaperField v-model="state.confirmation_code" label="Booking code" />
       <div class="booking-pair booking-pair--wide">
-        <PaperField
-          v-model="state.date_start"
-          label="Start"
-          type="datetime-local"
-        />
-        <PaperField
-          v-model="state.date_end"
-          label="End"
-          type="datetime-local"
-        />
+        <div v-for="{ key, label } in DATE_FIELDS" :key="key">
+          <!-- A new type needs a new field, or the browser drops the value. -->
+          <PaperField
+            :key="dateAlone[key] ? 'date' : 'time'"
+            v-model="state[key]"
+            :label="label"
+            :type="dateAlone[key] ? 'date' : 'datetime-local'"
+          />
+          <PaperButton
+            v-if="dateAlone[key]"
+            kind="quiet"
+            class="booking-form__add-time"
+            :aria-label="`Add a time to ${label}`"
+            @click="addTime(key)"
+          >
+            Add a time
+          </PaperButton>
+        </div>
       </div>
 
       <div class="booking-pair">
@@ -287,6 +315,10 @@ function handleSubmit(): void {
 :deep(.booking-stack) {
   display: grid;
   gap: var(--paper-gap);
+}
+
+.booking-form__add-time {
+  padding-inline: 0;
 }
 
 .booking-form__part {

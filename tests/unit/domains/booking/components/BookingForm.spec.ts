@@ -70,3 +70,54 @@ describe('A date without a time in the booking form', () => {
     })
   })
 })
+
+describe('A date without a time in the fields of the booking form', () => {
+  const mountDated = (date_start: string) =>
+    mount(BookingForm, {
+      props: {
+        tripId: 'trip',
+        items: [],
+        days: [],
+        booking: {
+          id: 'booking',
+          trip_id: 'trip',
+          type: 'hotel',
+          created_at: '2027-04-27T12:00:00Z',
+          updated_at: '2027-04-27T12:00:00Z',
+          status: 'confirmed',
+          name: 'Made-up hotel',
+          date_start,
+          details: { property_name: 'Made-up hotel' },
+        },
+      },
+      global: { plugins: [createPinia()] },
+    })
+  const input = (wrapper: ReturnType<typeof mountDated>) =>
+    field(wrapper as unknown as ReturnType<typeof mountForm>, 'Start')
+      .element as HTMLInputElement
+
+  it('shows the date', () => {
+    const start = input(mountDated('2027-05-10'))
+
+    expect(start.type).toBe('date')
+    expect(start.value).toBe('2027-05-10')
+  })
+
+  it('keeps the field with a time for a date with a time', () => {
+    const start = input(mountDated('2027-05-10T15:00'))
+
+    expect(start.type).toBe('datetime-local')
+    expect(start.value).toBe('2027-05-10T15:00')
+  })
+
+  it('lets the person add a time to the date', async () => {
+    const wrapper = mountDated('2027-05-10')
+
+    await wrapper
+      .get('button[aria-label="Add a time to Start"]')
+      .trigger('click')
+
+    expect(input(wrapper).type).toBe('datetime-local')
+    expect(input(wrapper).value).toBe('2027-05-10T00:00')
+  })
+})
