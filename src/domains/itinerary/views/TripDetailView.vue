@@ -1662,6 +1662,15 @@ const handleEditSubmit = async ({
   line-clamp: 1;
 }
 
+/* The name, dates and tabs can fill a short phone. Keep room for the list. */
+.trip-detail--low {
+  overflow-y: auto;
+}
+
+.trip-detail--low .trip-detail__stage {
+  min-height: 9rem;
+}
+
 .trip-detail__banner-eyebrow,
 .trip-detail__banner-range {
   color: var(--paper-quiet);

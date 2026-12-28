@@ -486,6 +486,18 @@ function onMapReady(instance: MapLibreMap) {
   grid-column: 1 / -1;
 }
 
+/* With the largest phone text, Show and Hide need their own line. */
+.trips-view > .paper-title {
+  container-type: inline-size;
+  flex-wrap: wrap;
+}
+
+@container (width < 9rem) {
+  .trips-view > .paper-title > :deep(div) {
+    flex-basis: 100%;
+  }
+}
+
 /* The sheet shows its grid until the map is there. */
 .trips-view__canvas {
   position: relative;
@@ -549,8 +561,8 @@ function onMapReady(instance: MapLibreMap) {
   position: relative;
   display: grid;
   place-items: center;
-  width: var(--paper-hit);
-  height: var(--paper-hit);
+  width: max(var(--paper-hit), var(--paper-number));
+  height: max(var(--paper-hit), var(--paper-number));
   cursor: pointer;
 }
 
@@ -588,7 +600,7 @@ function onMapReady(instance: MapLibreMap) {
 .trips-pin--active::before {
   content: '';
   position: absolute;
-  inset: calc((var(--paper-hit) - 5 / 3 * var(--paper-number)) / 2);
+  inset: calc((100% - 5 / 3 * var(--paper-number)) / 2);
   background: var(--paper-pen);
   /* Chrome before version 120 knows only this name. */
   -webkit-mask: url('@/assets/pen/ring.svg') center / contain no-repeat;

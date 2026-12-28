@@ -411,6 +411,12 @@ const focusedDay = computed(() => {
   }
 }
 
+@container trip-body (width < 9rem) {
+  .plan-tab__scrubber :deep(.paper-choice) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.25rem), 1fr));
+  }
+}
+
 /* The words leave their line to the long view. They still name the group. */
 .plan-tab__scrubber--away > .plan-tab__view-label {
   display: none;
