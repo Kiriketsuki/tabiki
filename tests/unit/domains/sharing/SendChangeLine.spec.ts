@@ -1,3 +1,4 @@
+import type { FullTrip } from '@/domains/trip/models/persisted'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -183,7 +184,7 @@ describe('the line on Today for a planner who shares the trip', () => {
     it('for a viewer', async () => {
       const { line, change } = await openLine()
       await change()
-      const { trip } = line.props()
+      const { trip } = line.props() as { trip: FullTrip }
       const id = `shared-${'a'.repeat(32)}`
       await line.setProps({ trip: { ...trip, trip: { ...trip.trip, id } } })
       await flushPromises()

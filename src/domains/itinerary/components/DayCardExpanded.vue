@@ -173,9 +173,10 @@ const nextIndex = computed(() =>
     >
       Add a note
     </PaperButton>
+    <!-- A closed window would leave a hidden Save in the page for each open day. -->
     <DayWordsWindow
-      v-if="hasNotes || !readOnly"
-      :open="isWindowOpen"
+      v-if="isWindowOpen"
+      open
       :day="day"
       :start="start"
       @close="closeWords"

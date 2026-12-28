@@ -15,7 +15,7 @@ function openList(start: readonly DestinationDraft[] = [LISBON]) {
     attachTo: document.body,
     props: {
       modelValue: drafts.value,
-      'onUpdate:modelValue': async (next) => {
+      'onUpdate:modelValue': async (next: readonly DestinationDraft[]) => {
         drafts.value = next
         await list.setProps({ modelValue: next })
       },
