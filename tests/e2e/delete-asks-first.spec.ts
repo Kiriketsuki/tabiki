@@ -50,17 +50,24 @@ test('"Delete booking" asks first and names the files', async ({ page }) => {
   expect(await count(page, 'bookings')).toBe(0)
 })
 
-test('two quick taps on "Delete booking" delete nothing', async ({ page }) => {
-  const start = page.getByRole('button', { name: 'Delete booking' })
-  await start.scrollIntoViewIfNeeded()
-  const box = (await start.boundingBox())!
-  const x = box.x + box.width / 2
-  const y = box.y + box.height / 2
-  await page.touchscreen.tap(x, y)
-  await page.touchscreen.tap(x, y)
-  await expect(group(page, 'Delete this booking?')).toBeVisible()
-  expect(await count(page, 'bookings')).toBe(1)
-})
+// The page can scroll under the finger, so each place of the button counts.
+for (const part of [0.2, 0.5, 0.8])
+  test(`two quick taps at ${part} of "Delete booking" delete nothing`, async ({
+    page,
+  }) => {
+    const start = page.getByRole('button', { name: 'Delete booking' })
+    await page
+      .locator('.booking-page')
+      .evaluate((part) => part.scrollIntoView({ block: 'end' }))
+    const box = (await start.boundingBox())!
+    const x = box.x + box.width * part
+    const y = box.y + box.height / 2
+    await page.touchscreen.tap(x, y)
+    await page.touchscreen.tap(x, y)
+    await page.waitForTimeout(700)
+    await expect(page).toHaveURL(new RegExp(`${FLIGHT}$`))
+    expect(await count(page, 'bookings')).toBe(1)
+  })
 
 test('"Delete" at a file asks first', async ({ page }) => {
   const row = page.locator('[data-file-row]')

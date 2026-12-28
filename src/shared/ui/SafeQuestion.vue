@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, useTemplateRef } from 'vue'
+import { onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
 import { PaperButton } from './paper'
 
 /** The one form of a question before something goes away. */
@@ -19,6 +19,16 @@ const emit = defineEmits<{ keep: []; lose: [] }>()
 // The safe answer gets the focus, so Enter never loses anything.
 const safe = useTemplateRef<InstanceType<typeof PaperButton>>('safe')
 onMounted(() => (safe.value?.$el as HTMLElement | undefined)?.focus())
+
+// The page can scroll when the question comes, so an answer can stand where the
+// first button was. The second tap of a double tap must not lose anything.
+const DOUBLE_TAP_MS = 500
+const canLose = ref(false)
+let timer: ReturnType<typeof setTimeout> | undefined
+onMounted(() => {
+  timer = setTimeout(() => (canLose.value = true), DOUBLE_TAP_MS)
+})
+onUnmounted(() => clearTimeout(timer))
 </script>
 
 <template>
@@ -30,7 +40,11 @@ onMounted(() => (safe.value?.$el as HTMLElement | undefined)?.focus())
       <PaperButton ref="safe" kind="primary" @click="emit('keep')">
         {{ keepLabel }}
       </PaperButton>
-      <PaperButton class="safe-question__lose" @click="emit('lose')">
+      <PaperButton
+        class="safe-question__lose"
+        :disabled="!canLose"
+        @click="emit('lose')"
+      >
         {{ loseLabel }}
       </PaperButton>
     </div>
