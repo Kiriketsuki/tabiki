@@ -1,10 +1,10 @@
+import { MAP_CREDIT } from './map-credit'
 import type { Map as MapLibreMap, StyleSpecification } from 'maplibre-gl'
 import font from '@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff2?url'
 import titleFont from '@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff2?url'
 import {
   atlasLayers,
   land,
-  MAP_CREDIT,
   MAP_FONT,
   TITLE_FONT,
   withoutDateLine,

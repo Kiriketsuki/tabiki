@@ -12,9 +12,12 @@ import { watchMemory } from '@/domains/map/utils/drawing-memory'
 import { logger } from '@/shared/logger'
 import { useThemeStore } from '@/shared/theme/useThemeStore'
 import ring from '@/assets/pen/ring.svg?raw'
+import MapCredits from '@/domains/map/components/MapCredits.vue'
+import MapScaleBar from '@/domains/map/components/MapScaleBar.vue'
+import { mapScale } from '@/domains/map/utils/map-scale'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperMap } from '@/shared/ui/paper'
-import { planSmallMap, scaleOf } from '../small-map-view'
+import { planSmallMap } from '../small-map-view'
 import type { BoxSize, Pixel } from '../small-map-view'
 import { pointOf } from '@/shared/point'
 import type { StopCard } from '../today-screen'
@@ -153,7 +156,11 @@ onUnmounted(() => {
   document.removeEventListener('visibilitychange', onReturn)
 })
 
-const scale = computed(() => plan.value && scaleOf(plan.value.view))
+const scale = computed(() => {
+  if (!plan.value) return null
+  const { center, zoom } = plan.value.view
+  return mapScale(zoom, center.lat)
+})
 const loop = ring.match(/<path d="([^"]+)"/)?.[1]
 
 const at = ({ x, y }: Pixel): string => `translate(${x} ${y})`
@@ -230,21 +237,10 @@ const anchor = (side: number): 'start' | 'end' => (side < 0 ? 'end' : 'start')
       <span v-if="paperNote">{{ paperNote }}</span>
       <span v-else-if="state === 'failed'">The map did not load.</span>
       <template v-else>
-        <span v-if="scale" class="today-scale">
-          <svg
-            class="today-scale__bar"
-            :width="scale.width"
-            height="8"
-            aria-hidden="true"
-          >
-            <rect width="100%" height="100%" />
-            <rect class="today-scale__half" width="50%" height="100%" />
-          </svg>
-          {{ scale.text }}
-        </span>
-        <span v-if="plan.view.distance">{{ plan.view.distance }}</span>
-        <span class="today-map__credit">
-          OpenFreeMap © OpenMapTiles © OpenStreetMap
+        <MapScaleBar :scale="scale" />
+        <MapCredits />
+        <span v-if="plan.view.distance" class="today-map__distance">
+          {{ plan.view.distance }}
         </span>
       </template>
       <span v-if="hasWalk" class="today-map__walks">

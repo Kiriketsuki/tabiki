@@ -312,7 +312,7 @@ Then(
     const north = this.page.getByRole('button', {
       name: 'Turn the map to north',
     })
-    await expect(this.page.locator('.map-margin__scale')).toBeVisible()
+    await expect(this.page.locator('.map-scale')).toBeVisible()
     await expect(north).toHaveCount(0)
     const canvas = this.page.locator('.maplibregl-canvas')
     await canvas.focus()

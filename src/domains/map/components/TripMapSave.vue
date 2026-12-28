@@ -2,7 +2,6 @@
 import { appCopy } from '@/app/app-copy'
 import { isStorageFull } from '@/shared/db/storage-full'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
-import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton, PaperWindow } from '@/shared/ui/paper'
 import { clock, localDate, phoneTimeZone } from '@/shared/clock'
 import type { FullTrip } from '@/domains/trip/models/persisted'
@@ -21,6 +20,7 @@ import {
   type SavedMap,
 } from '../services/saved-map'
 import { AreaTooLarge, TemporaryFailure } from '../services/tile-download'
+import SaveMapLine from './SaveMapLine.vue'
 import SaveMapPanel, { type SaveMapState } from './SaveMapPanel.vue'
 
 const props = defineProps<{
@@ -211,18 +211,11 @@ async function remove() {
       <p v-if="!core.isOnline || paper" class="paper" role="status">
         Your stops stay on the map without a signal.
       </p>
-      <button
+      <SaveMapLine
         v-else-if="soon && area.tiles.length"
-        type="button"
-        class="reminder"
+        :text="state.kind === 'progress' ? 'Saving map' : undefined"
         @click="open"
-      >
-        <FieldIcon name="download" />{{
-          state.kind === 'progress'
-            ? 'Saving map'
-            : 'Save the map for use without a signal'
-        }}
-      </button>
+      />
     </template>
     <p v-else-if="map && !core.isOnline" class="paper" role="status">
       No signal. You see your saved map.
@@ -298,14 +291,6 @@ async function remove() {
 </template>
 
 <style scoped>
-.reminder {
-  display: flex;
-  align-items: center;
-  gap: var(--paper-gap);
-  min-block-size: var(--paper-hit);
-  text-align: start;
-  cursor: pointer;
-}
 .paper {
   color: var(--paper-quiet);
 }

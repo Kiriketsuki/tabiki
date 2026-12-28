@@ -616,19 +616,8 @@
   font-weight: 700;
 }
 
-.today-scale {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--paper-gap);
-}
-
-.today .today-scale__bar {
-  fill: var(--paper-bg);
-  stroke: var(--paper-quiet);
-}
-
-.today-scale__bar .today-scale__half {
-  fill: var(--paper-quiet);
+.today-map__distance {
+  flex: 0 0 100%;
 }
 
 /* ---- quick changes ---- */

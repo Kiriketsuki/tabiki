@@ -13,7 +13,7 @@ import {
 import { useRouter } from 'vue-router'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import MapCanvas from '@/domains/map/components/MapCanvas.vue'
-import { MAP_CREDIT } from '@/domains/map/services/atlas'
+import MapMargin from '@/domains/map/components/MapMargin.vue'
 import { useMapCoreStore } from '@/domains/map/stores/use-map-core'
 import { useFollowedChanges } from '@/domains/sharing/followed-changes'
 import { readShareConfig } from '@/domains/sharing/share-config'
@@ -168,7 +168,6 @@ function openTrip(trip: PersistedTrip) {
 
 const mapCore = useMapCoreStore()
 const map = shallowRef<MapLibreMap>()
-const margin = ref<HTMLElement>()
 const pinList = ref<HTMLElement>()
 const mapError = ref('')
 const pins = computed(() =>
@@ -235,7 +234,7 @@ function showWorld() {
   map.value?.fitBounds(CONTINENTS, { animate: false })
 }
 
-async function onMapReady(instance: MapLibreMap) {
+function onMapReady(instance: MapLibreMap) {
   map.value = instance
   instance.on('move', () => triggerRef(map))
   instance.on('resize', fitPins)
@@ -244,16 +243,6 @@ async function onMapReady(instance: MapLibreMap) {
   })
   if (isEmpty.value) showWorld()
   else fitPins()
-
-  // Keep MapLibre's live links and scale, including changes of source or zoom.
-  const frame = instance.getContainer()
-  const credit = frame.querySelector('.maplibregl-ctrl-attrib')
-  if (credit) margin.value?.append(credit)
-  const { ScaleControl } = await import('maplibre-gl')
-  if (map.value !== instance || !margin.value) return
-  instance.addControl(new ScaleControl({ maxWidth: 80 }))
-  const scale = frame.querySelector('.maplibregl-ctrl-scale')
-  if (scale) margin.value.prepend(scale)
 }
 </script>
 
@@ -351,14 +340,11 @@ async function onMapReady(instance: MapLibreMap) {
           </ul>
         </div>
         <template #margin>
-          <div ref="margin" class="trips-view__margin">
-            <!-- The map brings the same credits when it is ready. -->
-            <span
-              v-if="!map && mapCore.isOnline"
-              class="trips-view__credits"
-              v-html="MAP_CREDIT"
-            />
-          </div>
+          <!-- Without a signal and without a map, nobody drew anything to credit. -->
+          <MapMargin
+            class="trips-view__margin"
+            :map="map ?? (mapCore.isOnline ? undefined : null)"
+          />
           <PaperMessage v-if="mapError">{{ mapError }}</PaperMessage>
         </template>
       </PaperMap>
@@ -469,66 +455,10 @@ async function onMapReady(instance: MapLibreMap) {
   display: none;
 }
 
-/* The credits stand beside the scale, or below it when the text is larger. */
 .trips-view__margin {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--paper-gap);
   width: 100%;
-  min-width: 0;
 }
 
-/* It keeps the room of the scale, so nothing jumps when the scale comes. */
-.trips-view__margin:not(:has(.maplibregl-ctrl-scale))::before {
-  content: '\00a0';
-  width: calc(10 * var(--paper-gap));
-  padding-block-end: var(--paper-gap);
-}
-
-.trips-view__margin :deep(.maplibregl-ctrl) {
-  margin: 0;
-  padding: 0;
-  color: inherit;
-  font: inherit;
-  background: transparent;
-}
-
-.trips-view__margin :deep(.maplibregl-ctrl-scale) {
-  flex: none;
-  border: none;
-  white-space: nowrap;
-}
-
-.trips-view__margin :deep(.maplibregl-ctrl-scale)::after {
-  content: '';
-  display: block;
-  height: var(--paper-gap);
-  border: var(--paper-line);
-  border-color: currentColor;
-  background: linear-gradient(to right, currentColor 50%, transparent 50%);
-}
-
-.trips-view__credits,
-.trips-view__margin :deep(.maplibregl-ctrl-attrib) {
-  flex: 1 1 var(--paper-words);
-  min-width: 0;
-  text-align: end;
-}
-
-/* The empty page keeps its first actions in sight, so it has no room for a line more. */
-.trips-view--empty .trips-view__credits,
-.trips-view--empty :deep(.maplibregl-ctrl-attrib) {
-  flex-basis: 0;
-}
-
-/* A tall link would push the two lines of the credits apart. */
-.trips-view__margin :deep(a) {
-  display: inline;
-  min-block-size: 0;
-}
-
-.trips-view__margin :deep(a),
 .backup-reminder {
   max-width: 100%;
   color: inherit;
