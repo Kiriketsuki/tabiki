@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { PaperField } from '@/shared/ui/paper'
+import { markUnsavedWords } from '@/shared/unsaved-words'
 import TimeField from '@/shared/ui/TimeField.vue'
 import { detailsChange } from '../quick-change-plan'
 import type { PreparedChange } from '../quick-change-plan'
@@ -19,6 +20,9 @@ const emit = defineEmits<{ save: [change: PreparedChange]; close: [] }>()
 
 const time = ref(props.stop.start ?? '')
 const place = ref('')
+markUnsavedWords(
+  () => time.value !== (props.stop.start ?? '') || place.value !== '',
+)
 const change = computed(() =>
   detailsChange(props.trip, props.stop.id, {
     time: time.value === props.stop.start ? '' : time.value,

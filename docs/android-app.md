@@ -65,6 +65,12 @@ After a restore, the list of trips says that the trips are back. It also names e
 
 The back button closes the top window in the same way as its own button, so a form asks before it drops words. With no window open, it goes one page back. From the list of trips, it leaves the app. `src/shared/top-part.ts` finds the top part, and `src/app/step-back.ts` uses the same rule in the browser.
 
+## When the phone ends the page
+
+Android can end the part of the app that draws the page. This happens when another app needs the memory. `PageKeeper.java` then opens the same page again. If the page goes two times within a minute, the first page of the app comes. After the third time, Android ends the app.
+
+A form leaves a note while it holds words that nobody saved. After a lost page, the app finds the note and says that these words are gone. `src/shared/unsaved-words.ts` holds this rule, and it works on both phones.
+
 ## The bars of the phone
 
 The clock and the signs follow the colours of the page, also when Settings has another choice than the phone. `src/app/phone-bars.ts` tells the phone. An older web view does not reach to the edges, so `PageColorPlugin.java` paints the colour of the page there.

@@ -16,6 +16,7 @@ import {
 } from 'vue-router'
 import { useStepInHistory } from './step-in-history'
 import { openParts } from './top-part'
+import { markUnsavedWords } from './unsaved-words'
 
 /** One way out of the form. The key tells if the person takes it again. */
 interface WayOut {
@@ -49,6 +50,7 @@ interface FormOnPage {
 export function useLeaveQuestion(form: FormOnPage): LeaveQuestion {
   const wayOut = shallowRef<WayOut>()
   let isLeaving = false
+  markUnsavedWords(form.isChanged)
   let opener: Element | null = null
 
   function mayGo(way: WayOut): boolean {
