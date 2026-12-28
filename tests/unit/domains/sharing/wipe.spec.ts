@@ -5,6 +5,7 @@ import SettingsView from '@/app/views/SettingsView.vue'
 import type { PlannerSession } from '@/domains/sharing/services/share-store'
 import { createSharing, SHARING_KEY } from '@/domains/sharing/sharing'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
+import { FilesLeftError } from '@/shared/db/delete-databases'
 import { sampleDevice } from '@test/helpers/backup-device'
 import { FakeShareStore, ShareServer } from '@test/helpers/share-server'
 
@@ -90,5 +91,26 @@ describe('a wipe of the database', () => {
     await wipe()
     await vi.waitFor(() => expect(deleteDatabase).toHaveBeenCalledTimes(1))
     expect(confirm.mock.calls[1][0]).toContain('could not read')
+  })
+
+  it('starts the app again when the phone keeps some files', async () => {
+    const { wipe } = await openSettings()
+    const alert = vi.fn()
+    vi.stubGlobal('alert', alert)
+    deleteDatabase.mockImplementation(() => {
+      throw new FilesLeftError(new Error('The file is still there.'))
+    })
+    await wipe()
+    await vi.waitFor(() =>
+      expect(alert).toHaveBeenCalledWith(
+        expect.stringContaining('some files are still on this phone'),
+      ),
+    )
+    // The page of the test cannot reload, and jsdom reports each try.
+    await vi.waitFor(() =>
+      expect(JSON.stringify(vi.mocked(console.error).mock.calls)).toMatch(
+        /navigation/i,
+      ),
+    )
   })
 })

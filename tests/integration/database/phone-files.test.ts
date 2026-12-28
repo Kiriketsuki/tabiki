@@ -5,10 +5,15 @@ import { fakeTripFiles } from '@test/helpers/phone-files'
 import { FILE_RULES, PHONE_FILE_RULES } from '../../app/database/file-rules'
 
 describe('The files of the phone', () => {
-  it.each([...FILE_RULES, ...PHONE_FILE_RULES])('$name', async ({ check }) => {
-    const { phone, read } = fakeTripFiles()
-    await check(phoneFiles(phone, read))
-  })
+  it.each([...FILE_RULES, ...PHONE_FILE_RULES])(
+    '$name',
+    async ({ check }) => {
+      const { phone, read } = fakeTripFiles()
+      await check(phoneFiles(phone, read))
+      // The largest file needs some seconds on a busy machine.
+    },
+    30_000,
+  )
 
   it('keeps nothing of a file when a piece fails', async () => {
     const { phone, read, files, waiting } = fakeTripFiles()

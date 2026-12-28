@@ -21,10 +21,12 @@ import {
   type SavedTrip,
 } from '../adapters/backup-file'
 import { linksForBackup, linkStateOf } from '../adapters/backup-links'
+import { amountsOf, type Moved } from './moved-amounts'
 import { BackupFiles } from './backup-files'
 import { readRealTrips } from './test-day-check'
 import { replacementQuestion, type RestoreQuestion } from './backup-comparison'
 import {
+  hashOf,
   isSameState,
   readState,
   requireNoTestDay,
@@ -121,6 +123,33 @@ export class BackupService {
       })
     } finally {
       // Staged files can be discarded only after the transaction has settled.
+      await cleanAttachments(this.db, { files: this.files })
+      backupTurns.value += 1
+    }
+  }
+
+  /**
+   * Restores a backup from the browser, and counts both sides after it. The numbers
+   * of the app come from its own store, so that they prove what it really holds.
+   */
+  async moveIn(archive: Uint8Array, confirm: Confirm): Promise<Moved> {
+    try {
+      return await withAttachmentAccess(async () => {
+        const backup = await this.open(archive)
+        await this.restoreTrips(backup, confirm)
+        const ids = new Set(backup.trips.map(({ trip }) => trip.id))
+        const contents = new Set(backup.hashes.values())
+        return {
+          inBackup: await amountsOf(backup.trips, (path) =>
+            Promise.resolve(backup.attachments.has(path)),
+          ),
+          inApp: await amountsOf(
+            await this.repository.readTrips(ids),
+            async (path) => contents.has(await hashOf(this.files, path)),
+          ),
+        }
+      })
+    } finally {
       await cleanAttachments(this.db, { files: this.files })
       backupTurns.value += 1
     }
