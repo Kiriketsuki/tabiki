@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { control, type Page } from './page.ts'
+import type { Page } from './page.ts'
 import { DAYS, replay, sevenDaysZip } from './seven-days.ts'
 
 export const TRIP = '/trips/portugal-sample'
@@ -10,7 +10,8 @@ export async function importTrip(page: Page, address: string): Promise<void> {
   await page.see({ css: 'button', text: 'Choose a file' })
   const type = 'application/zip'
   await page.chooseFile('input[type=file]', 'trip.zip', type, sevenDaysZip())
-  await page.timeTap(control('Import'), FIRST_DAY)
+  await page.tap('Import')
+  await page.see(FIRST_DAY)
 }
 
 /** One PDF ticket for each of the seven days. */

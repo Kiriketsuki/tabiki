@@ -22,12 +22,18 @@ const shell = (command: string, ...args: readonly string[]): string =>
 const simctl = (command: string, ...args: readonly string[]): string =>
   shell('xcrun', 'simctl', command, id, ...args)
 
-/** A slow Mac sometimes needs a second try to open a page. */
+/**
+ * On a slow Mac this command can stop too early, while Safari still opens the
+ * page. So a fault here ends nothing. The walk waits for the page anyway.
+ */
 function openUrl(address: string): void {
-  try {
-    simctl('openurl', address)
-  } catch {
-    simctl('openurl', address)
+  for (let turn = 1; turn <= 2; turn++) {
+    try {
+      simctl('openurl', address)
+      return
+    } catch (error) {
+      console.log(`Open the page, try ${turn}: ${String(error).split('\n')[0]}`)
+    }
   }
 }
 
