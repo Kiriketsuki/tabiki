@@ -49,7 +49,7 @@ interface OpenBackup extends Awaited<ReturnType<typeof unpackBackup>> {
   readonly files: BackupFiles
 }
 const OLD_BACKUP =
-  'This backup is from an older version of Tabiki. Reload Tabiki in the browser, save a new backup there and open it here.'
+  'This backup is from an older version of Tabiki. Nothing changed on this device. Reload Tabiki in the browser, save a new backup there and open it here.'
 
 type Confirm = (question: RestoreQuestion) => boolean | Promise<boolean>
 
@@ -127,11 +127,12 @@ export class BackupService {
     confirm: Confirm,
     skipped?: (name: string) => void,
   ): Promise<number | 'identical'> {
+    // A file that we cannot read must not start the cleanup of device files.
+    const backup = await this.open(archive)
     try {
-      return await withAttachmentAccess(async () => {
-        const backup = await this.open(archive)
-        return await this.restoreTrips(backup, confirm, skipped)
-      })
+      return await withAttachmentAccess(() =>
+        this.restoreTrips(backup, confirm, skipped),
+      )
     } finally {
       // Staged files can be discarded only after the transaction has settled.
       await cleanAttachments(this.db, { files: this.files })
@@ -144,12 +145,12 @@ export class BackupService {
    * of the app come from its own store, so that they prove what it really holds.
    */
   async moveIn(archive: Uint8Array, confirm: Confirm): Promise<Moved> {
+    const backup = await this.open(archive)
+    const { leftOut } = backup
+    // Nobody can say then that all came over, so nothing may change.
+    if (!leftOut) throw new BackupError(OLD_BACKUP)
     try {
       return await withAttachmentAccess(async () => {
-        const backup = await this.open(archive)
-        const { leftOut } = backup
-        // Nobody can say then that all came over, so nothing may change.
-        if (!leftOut) throw new BackupError(OLD_BACKUP)
         await this.restoreTrips(backup, confirm)
         const ids = new Set(backup.trips.map(({ trip }) => trip.id))
         const contents = new Set(backup.hashes.values())
@@ -177,9 +178,9 @@ export class BackupService {
    * @returns The number of files that came back, without the small pictures.
    */
   async bringMissingFiles(archive: Uint8Array): Promise<number> {
+    const { trips, attachments } = await unpackBackup(archive)
     try {
       return await withAttachmentAccess(async () => {
-        const { trips, attachments } = await unpackBackup(archive)
         const saved = new Map(
           trips.flatMap(({ booking_attachments: files }) =>
             files.map((file) => [file.id, file]),
@@ -309,10 +310,14 @@ export class BackupService {
     const selected = trips.filter(
       ({ trip }) => replace.has(trip.id) || added.has(trip.id),
     )
+    // The trip of the link must match the backup, also when no row needs a write.
+    const matches = new Set(
+      trips.map(({ trip }) => trip.id).filter((id) => !keep.has(id)),
+    )
     if (!selected.length) {
       // Rates belong to the device. The database keeps the newer rate per pair.
       if (rates.length || links.length)
-        await this.repository.restore([], new Set(), rates, links, keep)
+        await this.repository.restore([], new Set(), rates, links, matches)
       return trips.length > 0 && keep.size === 0 ? 'identical' : 0
     }
 
@@ -345,7 +350,7 @@ export class BackupService {
       new Set(replace.keys()),
       rates,
       links,
-      keep,
+      matches,
       requireSameTrips(replace, added),
     )
     for (const name of names) skipped?.(name)

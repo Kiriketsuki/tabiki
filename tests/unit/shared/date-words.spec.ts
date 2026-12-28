@@ -10,6 +10,7 @@ describe('dates in words', () => {
     ['2027-05-10', '', '10 May 2027'],
     ['', '2027-05-10', ''],
     ['soon', 'later', 'soon to later'],
+    ['2027-02-29', '2027-03-02', '2027-02-29 to 2027-03-02'],
   ])('writes %s and %s as "%s"', (start, end, words) => {
     expect(tripDatesWords(start, end)).toBe(words)
   })

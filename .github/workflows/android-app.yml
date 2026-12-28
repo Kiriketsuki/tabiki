@@ -13,7 +13,7 @@ on:
       part:
         description: One part of the phone tests, or all of them
         type: choice
-        options: [all, walk, database, backup, both, signal]
+        options: [all, walk, database, backup, both, flight, signal]
         default: all
   # Only a run on main fills a store of downloads that each branch can read.
   push:
@@ -128,7 +128,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(contains(fromJSON('["", "all"]'), inputs.part || '') && '["walk", "database", "backup", "both"]' || format('["{0}"]', inputs.part)) }}
+        part: ${{ fromJSON(contains(fromJSON('["", "all"]'), inputs.part || '') && '["walk", "database", "backup", "both", "flight"]' || format('["{0}"]', inputs.part)) }}
     env:
       STORE_APK: store-app/app-debug.apk
     steps:

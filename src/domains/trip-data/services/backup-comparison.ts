@@ -1,5 +1,6 @@
 import { BUDGET_CATEGORY_WORDS } from '@/domains/budget/budget-words'
 import { priceWords } from '@/shared/price-words'
+import { fieldsForJson } from '@/shared/db/extraFields'
 import type { TripBackup } from '../repositories/BackupRepository'
 import { canonicalize } from './export-service'
 import { daysWithItems } from './merge-service'
@@ -22,7 +23,8 @@ function group<T>(
   const rows = new Map<string, Entry>()
   for (const row of records) {
     const [id, name] = identify(row)
-    rows.set(id, { name, value: JSON.stringify(canonicalize(row)) })
+    const value = JSON.stringify(canonicalize(fieldsForJson(row)))
+    rows.set(id, { name, value })
   }
   return { label, rows }
 }

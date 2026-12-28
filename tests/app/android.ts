@@ -11,19 +11,20 @@ import {
   adb,
   APP,
   connect,
+  flightMode,
   ignoreClosedConnections,
   openApp,
   START_LIMIT,
+  startFlightMode,
   stopApp,
 } from './android-phone'
+import { DARK_POINTS, darkPoints } from './android-picture'
 
 const OUT = 'app-check'
 const STOPS = 40
 const BOOKING = '/trips/portugal-sample/bookings/sample-flight-out'
 /** A ticket with Japanese letters needs an extra file of the app. */
 const TICKET = 'UniJIS-UTF16-H.pdf'
-/** An empty page has no dark point, and the letters have some thousand. */
-const DARK_POINTS = 1000
 const SCREEN_MS = 5000
 const MAP_MS = 15_000
 /** A slow virtual phone needed two seconds until its keyboard was gone. */
@@ -48,22 +49,6 @@ async function countStops(page: Page): Promise<void> {
 }
 
 const openBooking = (page: Page) => page.goto(new URL(BOOKING, page.url()).href)
-
-/** Counts the dark points of the ticket, so that an empty page does not pass. */
-const darkPoints = (page: Page): Promise<number> =>
-  page
-    .getByRole('dialog')
-    .locator('canvas')
-    .evaluate((canvas: HTMLCanvasElement) => {
-      const { width, height } = canvas
-      const image = canvas.getContext('2d')?.getImageData(0, 0, width, height)
-      const { data = [] } = image ?? {}
-      let dark = 0
-      for (let at = 0; at < data.length; at += 4) {
-        if (data[at] < 100 && data[at + 3] > 200) dark++
-      }
-      return dark
-    })
 
 /** True when the strip behind the clock has the colour of the page under it. */
 async function hasOnePaper(page: Page): Promise<boolean> {
@@ -181,16 +166,16 @@ try {
 
   await step('Start again in flight mode', async () => {
     stopApp()
-    adb('cmd', 'connectivity', 'airplane-mode', 'enable')
+    await startFlightMode()
     page = await openApp(phone)
     const noSignal = page.getByText(
       'No signal. Tabiki saves everything on this device.',
     )
     await expect(noSignal).toBeVisible({ timeout: START_LIMIT })
     await picture('3-flight-mode')
-    adb('cmd', 'connectivity', 'airplane-mode', 'disable')
+    flightMode('disable')
     await expect(noSignal).toHaveCount(0, { timeout: START_LIMIT })
-    adb('cmd', 'connectivity', 'airplane-mode', 'enable')
+    flightMode('enable')
     await expect(noSignal).toBeVisible({ timeout: START_LIMIT })
     // The map has a pin with the same name.
     await page

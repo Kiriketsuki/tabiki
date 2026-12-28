@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { sampleDevice } from '@test/helpers/backup-device'
+import { sampleDevice, wrongDate } from '@test/helpers/backup-device'
 import { stubNetwork } from '@test/helpers/real-database'
 
 async function backups() {
@@ -49,6 +49,29 @@ async function restore(page: Page, bytes: Uint8Array) {
     buffer: Buffer.from(bytes),
   })
 }
+
+test('a wrong date leaves Settings open for another backup', async ({
+  page,
+  browserName,
+}) => {
+  const { backup, sql } = await sampleDevice()
+  const archive = await backup.create()
+  sql.close()
+  await page.setViewportSize({ width: 390, height: 664 })
+  await stubNetwork(page)
+  await page.goto('/settings')
+  await restore(page, await wrongDate(archive))
+  const section = page.getByRole('region', { name: 'Backup', exact: true })
+  await expect(
+    section.locator('[role="alert"], [role="status"]').first(),
+  ).toBeVisible()
+  await page.screenshot({ path: `pictures/backup-date-${browserName}.png` })
+  await expect(section.getByRole('alert')).toHaveText(
+    'A trip in this backup has a wrong date. Nothing changed on this device.',
+  )
+  await restore(page, archive)
+  await expect(page.getByRole('status')).toContainText('restored 2 trips')
+})
 
 test('restore names the edits and skips the date and the exchange rates', async ({
   page,

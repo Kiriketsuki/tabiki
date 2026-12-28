@@ -69,3 +69,17 @@ export async function firstPage(phone: AndroidDevice, id = APP): Promise<Page> {
 }
 
 export const stopApp = (id = APP) => adb('am', 'force-stop', id)
+
+export const flightMode = (state: 'enable' | 'disable') =>
+  adb('cmd', 'connectivity', 'airplane-mode', state)
+
+/**
+ * Waits until Android has no network any more. If the signal goes in the second in which
+ * the web view starts, the web view can miss it and tell the page that all is well.
+ */
+export async function startFlightMode(): Promise<void> {
+  flightMode('enable')
+  const network = () =>
+    adb('dumpsys connectivity | grep "Active default network"')
+  await expect.poll(network).toContain('none')
+}
