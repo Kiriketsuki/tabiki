@@ -7,11 +7,21 @@ import {
   TransitionChild,
   TransitionRoot,
 } from '@headlessui/vue'
-import { computed, ref, shallowRef, watch, nextTick } from 'vue'
+import {
+  computed,
+  ref,
+  shallowRef,
+  watch,
+  nextTick,
+  defineAsyncComponent,
+} from 'vue'
 import DeleteTripPanel from './DeleteTripPanel.vue'
 import DestinationList from './DestinationList.vue'
+import { isPoint, pointOf, type Point } from '@/shared/point'
 import {
   changesOf,
+  placeText,
+  readPlace,
   toDraft,
   type DestinationChanges,
   type DestinationDraft,
@@ -125,6 +135,29 @@ const currencies = computed(() => [
 ])
 const oldDestinations = shallowRef<readonly DestinationDraft[]>([])
 const destinations = shallowRef<readonly DestinationDraft[]>([])
+/** The destination whose place the person looks for on the map. */
+const placing = shallowRef<{ draft: DestinationDraft; opener: HTMLElement }>()
+const PlaceOnMap = defineAsyncComponent(
+  () => import('@/domains/map/components/PlaceOnMap.vue'),
+)
+const placesAround = computed<Point[]>(() =>
+  [
+    ...destinations.value.map(({ place }) => readPlace(place)),
+    ...(props.trip?.items ?? []).map(({ location }) => pointOf(location)),
+  ].filter(isPoint),
+)
+
+function leaveMap(place?: Point): void {
+  const { draft, opener } = placing.value ?? {}
+  placing.value = undefined
+  if (place && draft) {
+    destinations.value = destinations.value.map((one) =>
+      one.key === draft.key ? { ...one, place: placeText(place) } : one,
+    )
+  }
+  void nextTick(() => opener?.focus())
+}
+
 const destinationList = ref<InstanceType<typeof DestinationList>>()
 const planChoice = ref<'move' | 'stay' | null>(null)
 const needsChoice = ref(false)
@@ -162,6 +195,7 @@ watch(
       oldDestinations.value = (props.trip?.destinations ?? []).map(toDraft)
       destinations.value = oldDestinations.value
       question.value = undefined
+      placing.value = undefined
       planChoice.value = null
       needsChoice.value = false
     }
@@ -213,6 +247,7 @@ watch(
 function close(): void {
   if (submitting.value || deleting.value) return
   if (panel.value?.removed) return emit('deleted')
+  if (placing.value) return leaveMap()
   if (question.value) {
     question.value = undefined
     void nextTick(() => deleteButton.value?.focus())
@@ -298,17 +333,36 @@ async function confirm(): Promise<void> {
               @deleted="emit('deleted')"
             />
           </DialogPanel>
-          <DialogPanel v-else class="paper-window new-trip-modal__panel">
+          <DialogPanel
+            v-else
+            class="paper-window new-trip-modal__panel"
+            :class="{ 'new-trip-modal__panel--map': placing }"
+          >
+            <PlaceOnMap
+              v-if="placing && trip"
+              :name="placing.draft.name"
+              :slug="trip.trip.slug"
+              :start="readPlace(placing.draft.place) ?? undefined"
+              :around="placesAround"
+              @take="leaveMap"
+              @back="leaveMap()"
+            />
+            <!-- The form stays, so that each field keeps what the person typed. -->
             <form
+              v-show="!placing"
               class="new-trip-modal__form"
               novalidate
               @submit.prevent="confirm"
             >
               <div ref="body" class="paper-body">
                 <div class="new-trip-modal__intro">
-                  <DialogTitle as="h2" class="new-trip-modal__title">
+                  <component
+                    :is="placing ? 'h2' : DialogTitle"
+                    :as="placing ? undefined : 'h2'"
+                    class="new-trip-modal__title"
+                  >
                     {{ modalTitle }}
-                  </DialogTitle>
+                  </component>
                   <p>{{ modalSubtitle }}</p>
                 </div>
 
@@ -404,6 +458,7 @@ async function confirm(): Promise<void> {
                   v-if="isEditMode && trip"
                   ref="destinationList"
                   v-model="destinations"
+                  @choose="(draft, opener) => (placing = { draft, opener })"
                 />
 
                 <!-- Below the fields, so that it takes no room from them. -->
@@ -473,6 +528,11 @@ async function confirm(): Promise<void> {
   flex-direction: column;
   margin: auto;
   max-height: 100%;
+}
+
+/* The map takes all the height that the window can have. */
+.new-trip-modal .new-trip-modal__panel--map {
+  height: 100%;
 }
 
 .new-trip-modal__form {

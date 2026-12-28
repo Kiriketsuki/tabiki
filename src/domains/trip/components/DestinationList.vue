@@ -5,6 +5,10 @@ import { PaperButton, PaperField, PaperRow } from '@/shared/ui/paper'
 import { readPlace, type DestinationDraft } from '../destination-drafts'
 
 const drafts = defineModel<readonly DestinationDraft[]>({ required: true })
+const emit = defineEmits<{
+  /** The focus goes back to the opener after the step with the map. */
+  choose: [draft: DestinationDraft, opener: HTMLElement]
+}>()
 
 const openKey = ref<string>()
 const checked = ref(false)
@@ -88,10 +92,19 @@ defineExpose({ check })
             type="text"
             autocomplete="off"
             placeholder="for example 38.71, -9.14"
-            help="You can leave this empty. Or copy the two numbers from a map app."
+            :help="
+              draft.place
+                ? undefined
+                : 'You can leave this empty. Or copy the two numbers from a map app.'
+            "
             :error="checked ? placeError(draft) : undefined"
             @update:model-value="edit(draft.key, { place: $event })"
           />
+          <PaperButton
+            @click="emit('choose', draft, $event.currentTarget as HTMLElement)"
+          >
+            <FieldIcon name="map" /> Choose on the map
+          </PaperButton>
           <PaperButton
             kind="quiet"
             :aria-label="`Remove ${draft.name || 'this destination'}`"

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   changesOf,
+  placeText,
   readPlace,
   toDraft,
 } from '@/domains/trip/destination-drafts'
@@ -66,5 +67,13 @@ describe('the changes in the list of destinations', () => {
       removeIds: ['porto'],
       renames: [],
     })
+  })
+})
+
+describe('a place that a person took from the map', () => {
+  it('has at most four places after the point, and reads as the same place', () => {
+    const text = placeText({ lat: 37.015612345, lng: -7.9 })
+    expect(text).toBe('37.0156, -7.9')
+    expect(readPlace(text)).toEqual({ lat: 37.0156, lng: -7.9 })
   })
 })
