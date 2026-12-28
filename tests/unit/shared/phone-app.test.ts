@@ -20,6 +20,11 @@ describe('the phone app', () => {
     expect(isPhoneApp()).toBe(true)
   })
 
+  it('recognizes a browser tab without matchMedia', () => {
+    vi.stubGlobal('matchMedia', undefined)
+    expect(isOnHomeScreen()).toBe(false)
+  })
+
   it('gives no steps for the home screen, where it is already', () => {
     expect(isOnHomeScreen()).toBe(false)
     inPhoneApp()

@@ -30,6 +30,11 @@ const SCREEN_MS = 5000
 const MAP_MS = 15_000
 /** A slow virtual phone needed two seconds until its keyboard was gone. */
 const KEYBOARD_MS = 4000
+/**
+ * The default delay until a note is on the disk is five seconds. A batch of notes can
+ * reach the disk earlier or later.
+ */
+const NOTE_MS = 10_000
 
 mkdirSync(OUT, { recursive: true })
 // A slow virtual phone shows a warning about its own start screen on each picture.
@@ -267,8 +272,9 @@ try {
     await expect.poll(isInFront).toBe(false)
   })
 
-  await step('Take a ticket from another app into a booking', async () => {
-    const name = 'from-an-email.pdf'
+  const TICKET_FROM_AN_APP = 'from-an-email.pdf'
+  /** Gives the file to Tabiki as another app does. */
+  const share = (name = TICKET_FROM_AN_APP) => {
     const files = 'content://media/external/file'
     execFileSync('adb', [
       'push',
@@ -283,11 +289,6 @@ try {
     )
     const id = /_id=(\d+)/.exec(found)?.[1]
     expect(id, found).toBeDefined()
-    // The app went away in the step before.
-    page = await openApp(phone)
-    await openBooking(page)
-    await page.getByRole('button', { name: 'Edit', exact: true }).click()
-    await page.getByLabel('Booking code').fill('HALFACODE')
     adb(
       // A real app gives the right to read with the shared file. This command gives it
       // only for the address after -d.
@@ -295,6 +296,24 @@ try {
         `-d ${files}/${id} --eu android.intent.extra.STREAM ${files}/${id} ` +
         `--grant-read-uri-permission -n ${ACTIVITY}`,
     )
+  }
+  /** Android ends an app in the background and brings it back with its first intent. */
+  const endInTheBackground = async () => {
+    adb('input', 'keyevent', 'KEYCODE_HOME')
+    await page.waitForTimeout(SCREEN_MS)
+    adb('am', 'kill', APP)
+    await expect.poll(() => adb(`pidof ${APP} || true`).trim()).toBe('')
+  }
+  const whichBooking = () =>
+    page.getByRole('heading', { name: 'Which booking gets this file?' })
+
+  await step('Take a ticket from another app into a booking', async () => {
+    // The app went away in the step before.
+    page = await openApp(phone)
+    await openBooking(page)
+    await page.getByRole('button', { name: 'Edit', exact: true }).click()
+    await page.getByLabel('Booking code').fill('HALFACODE')
+    share()
     page = await openApp(phone)
     // The changed form asks first, and the file waits as long as the person writes.
     await page.getByRole('button', { name: 'Keep writing' }).click()
@@ -304,9 +323,7 @@ try {
     await picture('6-a-file-waits')
     await page.getByRole('button', { name: 'Choose the booking' }).click()
     await page.getByRole('button', { name: 'Leave', exact: true }).click()
-    await expect(
-      page.getByRole('heading', { name: 'Which booking gets this file?' }),
-    ).toBeVisible({ timeout: START_LIMIT })
+    await expect(whichBooking()).toBeVisible({ timeout: START_LIMIT })
     // The virtual phone shows the page some seconds after the page itself is ready.
     await page.waitForTimeout(SCREEN_MS)
     await picture('6-which-booking')
@@ -315,9 +332,60 @@ try {
       .getByRole('button', { name: /Flight to Lisbon.*Sun 9 May, 23:50/ })
       .click()
     await expect(
-      page.getByRole('button', { name: `Open ${name}` }),
+      page.getByRole('button', { name: `Open ${TICKET_FROM_AN_APP}` }),
     ).toBeVisible({ timeout: START_LIMIT })
     await expect(page.getByText('Tabiki did not save it yet.')).toHaveCount(0)
+  })
+
+  await step('Say it when the app closes while a file waits', async () => {
+    // The step before ended with a save. The note about that ticket can still be there.
+    stopApp()
+    page = await openApp(phone)
+    await expect(page.getByText('Tabiki closed while')).toHaveCount(0)
+    stopApp()
+    share()
+    page = await openApp(phone)
+    await expect(whichBooking()).toBeVisible({ timeout: START_LIMIT })
+    await page.waitForTimeout(NOTE_MS)
+    stopApp()
+    page = await openApp(phone)
+    const closed = page.getByText(
+      `Tabiki closed while ${TICKET_FROM_AN_APP} waited for a booking.`,
+    )
+    await expect(closed).toBeVisible({ timeout: START_LIMIT })
+    await page.waitForTimeout(SCREEN_MS)
+    await picture('6-a-file-is-lost')
+    await page.getByRole('button', { name: 'OK', exact: true }).click()
+    await expect(closed).toHaveCount(0)
+    // If the app ends before the phone wrote this tap to its disk, the line comes again.
+    await page.waitForTimeout(NOTE_MS)
+  })
+
+  await step('Take a file only one time', async () => {
+    const name = 'saved-one-time.pdf'
+    stopApp()
+    share(name)
+    page = await openApp(phone)
+    await page.getByRole('button', { name: /Sample House Lisbon/ }).click()
+    await expect(
+      page.getByRole('button', { name: `Open ${name}` }),
+    ).toBeVisible({
+      timeout: START_LIMIT,
+    })
+    await endInTheBackground()
+    page = await openApp(phone)
+    await page.waitForTimeout(SCREEN_MS)
+    await expect(whichBooking()).toHaveCount(0)
+    await expect(page.getByText('Tabiki did not save it yet.')).toHaveCount(0)
+    await expect(page.getByText('Tabiki closed while')).toHaveCount(0)
+    // Another file comes after such an end, together with the first intent.
+    await endInTheBackground()
+    share('second-email.pdf')
+    page = await openApp(phone)
+    await expect(whichBooking()).toBeVisible({ timeout: START_LIMIT })
+    await expect(page.getByText('second-email.pdf')).toBeVisible()
+    await page.getByRole('button', { name: 'Do not keep this file' }).click()
+    await expect(whichBooking()).toHaveCount(0)
   })
 
   await step('Keep the clock readable on both papers', async () => {

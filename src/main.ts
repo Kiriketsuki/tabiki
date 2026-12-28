@@ -24,6 +24,8 @@ import { keepTripsAtStart } from '@/shared/db/persistent-storage'
 import { logger } from '@/shared/logger'
 import { recordFault, recordTime } from '@/shared/report-log'
 import { isPhoneApp } from '@/shared/phone-app'
+import { lookForLostFiles } from '@/shared/incoming-file'
+import { checkLostFiles } from './app/lost-files'
 import { lookForLostWords } from '@/shared/unsaved-words'
 import { DATABASE_FAILED_KEY } from '@/shared/db/database-status'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
@@ -146,6 +148,7 @@ async function bootstrap(): Promise<void> {
   const started = measure?.('start') // @measure
   await deleteLateTraces()
   lookForLostWords()
+  lookForLostFiles()
   const app = createApp(App)
 
   const pinia = createPinia()
@@ -164,6 +167,7 @@ async function bootstrap(): Promise<void> {
   try {
     const db = await provideDatabase(app)
     opened?.() // @measure
+    await checkLostFiles(db)
     afterFirstScreen(() => sendWaitingPublishes(db))
     prepareTicketsBeforeTrips(db)
     await firstPage

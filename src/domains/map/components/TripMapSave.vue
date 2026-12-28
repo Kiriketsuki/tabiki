@@ -133,55 +133,89 @@ onBeforeUnmount(() =>
   window.removeEventListener('tabiki:map-removed', onRemoved),
 )
 
+let visit = 0
 let check = 0
+let canRetry = false
 async function checkFiles() {
+  if (!isOpen.value) return
   const run = ++check
+  const isStopped = () => !isOpen.value || run !== check
   checked.value = 0
   files.value = null
   const attachments = new AttachmentService()
   const answer = await checkFlightFiles(props.trip.booking_attachments ?? [], {
     read: (path) => attachments.readTicket(path),
-    prepare: async (ticket) =>
-      (await import('@/domains/booking/services/pdf-ticket')).prepareTicket(
-        ticket,
-      ),
+    prepare: async (ticket) => {
+      if (isStopped()) return false
+      const { prepareTicket } =
+        await import('@/domains/booking/services/pdf-ticket')
+      return !isStopped() && prepareTicket(ticket)
+    },
     progress: (count) => (checked.value = count),
-    isStopped: () => run !== check,
+    isStopped,
   })
   if (answer) files.value = answer
 }
-onBeforeUnmount(() => ++check)
+onBeforeUnmount(() => {
+  isOpen.value = false
+  ++check
+})
 
-// With the signal back, the app can get the font maps that a PDF still needs.
+// Each open window gets one more try when the signal comes back.
 watch(
   () => core.isOnline,
   (isOnline) => {
-    if (isOnline && files.value?.notReady.length) void checkFiles()
+    if (!isOpen.value || !isOnline || !canRetry) return
+    if (!files.value?.notReady.length) return
+    canRetry = false
+    void checkFiles()
   },
 )
 
+// A trip edit can bring back new copies of the same files in a different order.
+function fileList(list: FullTrip['booking_attachments']) {
+  return (list ?? [])
+    .map((file) =>
+      JSON.stringify([
+        file.id,
+        file.file_path,
+        file.filename,
+        file.mime_type,
+        file.size_bytes,
+        file.created_at,
+      ]),
+    )
+    .sort()
+    .join('\n')
+}
+
 watch(
-  () => props.trip,
-  () => {
-    if (isOpen.value && map.value) void checkFiles()
+  () => props.trip.booking_attachments,
+  (list, previous) => {
+    if (isOpen.value && map.value && fileList(list) !== fileList(previous))
+      void checkFiles()
   },
 )
 
 async function open() {
+  const opened = ++visit
   confirming.value = false
   isOpen.value = true
+  canRetry = true
   // This window promises flight mode, and that needs the copy of the app itself.
   finishAppCopy()
   if (!map.value || controller) return
   flight = measure?.('flight.ready') // @measure
   const current = state.value
-  ++check
+  const run = ++check
   checked.value = 0
   files.value = null
   const verified = await restoreMap(tripId, 'bodies')
-  if (state.value !== current) return
+  // A previous visit must not change this map. A file edit can start its
+  // own check while the current visit still waits for the map.
+  if (!isOpen.value || opened !== visit || state.value !== current) return
   showMap(verified)
-  if (verified) await checkFiles()
+  if (verified && run === check) await checkFiles()
 }
 /** The line comes with the map, so the page can keep its room before that. */
 const lineIsComing = computed(

@@ -1,0 +1,52 @@
+name: Keep the Tabiki history
+
+on:
+  workflow_run:
+    workflows: ['Measure Tabiki']
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  history:
+    if: >-
+      github.repository == 'Kiriketsuki/tabiki' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.conclusion == 'success' &&
+      (github.event.workflow_run.event == 'workflow_dispatch' || github.event.workflow_run.event == 'workflow_run')
+    env:
+      MEASURE_RUN: ${{ github.event.workflow_run.id }}
+      MEASURE_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      MEASURE_SHA: ${{ github.event.workflow_run.head_sha }}
+    concurrency: tabiki-measures
+    permissions:
+      actions: read
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 'lts/*'
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: numbers
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+          path: out/numbers
+      - name: Add only the new numbers and the offline page to measures
+        run: |
+          history=$(git ls-remote --heads origin refs/heads/measures)
+          if [[ -n $history ]]; then
+            git fetch --no-tags --depth=1 origin refs/heads/measures
+            git worktree add --detach out/history FETCH_HEAD
+          else
+            git worktree add --orphan -b measures out/history
+          fi
+          node tests/measure/history.ts
+          git -C out/history add -- index.html "runs/$MEASURE_RUN-$MEASURE_ATTEMPT.json"
+          git -C out/history -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "test(loop): Record the times of run $MEASURE_RUN"
+          git push origin "$(git -C out/history rev-parse HEAD):refs/heads/measures"

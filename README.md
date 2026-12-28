@@ -119,7 +119,8 @@ current schema version is **12**. The list in `index.ts` there is the source.
 
 #### Prerequisites
 
-- Node.js 22 or 24
+- The unit tests support Node.js 22.x from 22.22.2, 24.x from 24.15.0, and 26 or later.
+- The phone tools need Node.js 24 or later.
 - npm 10+
 
 #### Install and Run
