@@ -54,13 +54,13 @@ const makeDays = () => [
 /* ── tests ── */
 
 describe('PlanTripOverview', () => {
-  it('renders one article per day', () => {
+  it('gives each day its own button', () => {
     const wrapper = mount(PlanTripOverview, {
       props: { days: makeDays() },
     })
 
-    const articles = wrapper.findAll('article.plan-trip-overview__day')
-    expect(articles).toHaveLength(2)
+    const buttons = wrapper.findAll('button.plan-trip-overview__day')
+    expect(buttons).toHaveLength(2)
   })
 
   it('displays each day label and date', () => {
@@ -68,13 +68,13 @@ describe('PlanTripOverview', () => {
       props: { days: makeDays() },
     })
 
-    const articles = wrapper.findAll('article.plan-trip-overview__day')
-    expect(articles[0].find('.plan-trip-overview__label').text()).toBe('Day 1')
-    expect(articles[0].find('.plan-trip-overview__date').text()).toBe(
+    const buttons = wrapper.findAll('button.plan-trip-overview__day')
+    expect(buttons[0].find('.plan-trip-overview__label').text()).toBe('Day 1')
+    expect(buttons[0].find('.plan-trip-overview__date').text()).toBe(
       'Wed 1 Jul',
     )
-    expect(articles[1].find('.plan-trip-overview__label').text()).toBe('Day 2')
-    expect(articles[1].find('.plan-trip-overview__date').text()).toBe(
+    expect(buttons[1].find('.plan-trip-overview__label').text()).toBe('Day 2')
+    expect(buttons[1].find('.plan-trip-overview__date').text()).toBe(
       'Thu 2 Jul',
     )
   })
@@ -94,11 +94,11 @@ describe('PlanTripOverview', () => {
       props: { days: makeDays(), todayId: 'day-2' },
     })
 
-    const articles = wrapper.findAll('article.plan-trip-overview__day')
-    expect(articles[0].classes()).not.toContain(
+    const buttons = wrapper.findAll('button.plan-trip-overview__day')
+    expect(buttons[0].classes()).not.toContain(
       'plan-trip-overview__day--today',
     )
-    expect(articles[1].classes()).toContain('plan-trip-overview__day--today')
+    expect(buttons[1].classes()).toContain('plan-trip-overview__day--today')
   })
 
   it('emits selectDay with day ID when a day card is clicked', async () => {
@@ -106,29 +106,9 @@ describe('PlanTripOverview', () => {
       props: { days: makeDays() },
     })
 
-    const articles = wrapper.findAll('article.plan-trip-overview__day')
-    await articles[1].trigger('click')
+    const buttons = wrapper.findAll('button.plan-trip-overview__day')
+    await buttons[1].trigger('click')
     expect(wrapper.emitted('selectDay')).toEqual([['day-2']])
-  })
-
-  it('emits selectDay when Enter is pressed on a day card (keyboard a11y)', async () => {
-    const wrapper = mount(PlanTripOverview, {
-      props: { days: makeDays() },
-    })
-
-    const articles = wrapper.findAll('article.plan-trip-overview__day')
-    await articles[0].trigger('keydown.enter')
-    expect(wrapper.emitted('selectDay')).toEqual([['day-1']])
-  })
-
-  it('emits selectDay when Space is pressed on a day card (WCAG 2.1.1)', async () => {
-    const wrapper = mount(PlanTripOverview, {
-      props: { days: makeDays() },
-    })
-
-    const articles = wrapper.findAll('article.plan-trip-overview__day')
-    await articles[0].trigger('keydown.space')
-    expect(wrapper.emitted('selectDay')).toEqual([['day-1']])
   })
 
   it('renders DayInkStrip for each day (strip container exists)', () => {

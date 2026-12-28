@@ -33,6 +33,27 @@ async function tabTo(page: Page, control: Locator): Promise<void> {
 const holdsFocus = (dialog: Locator) =>
   dialog.evaluate((el) => el.contains(document.activeElement))
 
+test('Enter and Space open the trip, a day and a booking', async ({ page }) => {
+  await stubNetwork(page)
+  await page.clock.setFixedTime(new Date('2027-05-01T08:00:00Z'))
+  await importSample(page)
+  const heading = page.getByRole('heading', { name: 'Portugal Sample', level: 1 })
+  await expect(heading).toBeVisible()
+  const edit = page.getByRole('button', { name: 'Edit Portugal Sample' })
+  for (const key of ['Enter', 'Space']) {
+    await edit.press(key)
+    await expect(page.getByRole('dialog', { name: 'Edit trip' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(edit).toBeFocused()
+    await page.getByRole('button', { name: 'Whole trip' }).press('Enter')
+    await page.locator('[data-overview-day]').first().press(key)
+    await expect(page.getByRole('button', { name: 'By day' })).toHaveAttribute('aria-pressed', 'true')
+  }
+  await page.getByRole('tab', { name: 'Bookings' }).press('Enter')
+  await page.locator('.bookings-tab__row').first().press('Space')
+  await expect(page).toHaveURL(/\/bookings\//)
+})
+
 test('By hour gives the name and both times of a stop', async ({ page }) => {
   await stubNetwork(page)
   await page.clock.setFixedTime(new Date('2027-05-11T08:00:00Z'))
