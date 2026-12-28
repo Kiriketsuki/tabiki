@@ -11,8 +11,11 @@ const CLEAN_AFTER = 5_000
 
 const ready = ref(false)
 const busy = ref(false)
+const isTooLarge = ref(false)
 export const updateReady = readonly(ready)
 export const updating = readonly(busy)
+/** The phone has no space for the new version, so the old one stays in use. */
+export const updateDoesNotFit = readonly(isTooLarge)
 
 let registration: ServiceWorkerRegistration | undefined
 let changed = false
@@ -32,6 +35,17 @@ function markWindow(): Promise<boolean> {
 
 function refreshNotice() {
   ready.value = navigator.onLine && (changed || !!registration?.waiting)
+  if (changed || registration?.waiting) isTooLarge.value = false
+}
+
+/** The offline worker says this when its installation finds no space. */
+function onMessage({ data }: MessageEvent<{ type?: string } | null>) {
+  // A first visit has no older version that stays.
+  if (
+    data?.type === 'VERSION_DOES_NOT_FIT' &&
+    navigator.serviceWorker.controller
+  )
+    isTooLarge.value = true
 }
 
 function watchWorker() {
@@ -154,6 +168,7 @@ async function start(canActivate: () => boolean): Promise<boolean> {
     controller = sw.controller
     refreshNotice()
   })
+  sw.addEventListener('message', onMessage)
   const [marked, current] = await Promise.all([
     markWindow(),
     sw.getRegistration(),

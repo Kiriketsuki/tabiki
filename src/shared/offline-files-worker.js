@@ -32,11 +32,27 @@ async function runAll(listeners, event) {
   await Promise.all(work)
 }
 
-listen('install', (event) =>
-  event.waitUntil(
-    navigator.locks.request(FILES_LOCK, () => runAll(installs, event)),
-  ),
-)
+/** Settings then says that free space helps. A lost signal has another error. */
+async function tellAboutSpace(error) {
+  if (error?.name !== 'QuotaExceededError') return
+  const windows = await self.clients.matchAll({
+    type: 'window',
+    includeUncontrolled: true,
+  })
+  for (const each of windows) each.postMessage({ type: 'VERSION_DOES_NOT_FIT' })
+}
+
+async function install(event) {
+  try {
+    await navigator.locks.request(FILES_LOCK, () => runAll(installs, event))
+  } catch (error) {
+    // The first error ends the installation, also when the message fails.
+    await tellAboutSpace(error).catch(() => undefined)
+    throw error
+  }
+}
+
+listen('install', (event) => event.waitUntil(install(event)))
 
 // Without this, a page that the person did not open yet is missing after the first visit.
 // Nothing waits for it. See above.
