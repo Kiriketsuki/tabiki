@@ -52,12 +52,15 @@ export function useMapCard(
   )
 }
 
-function stayInCard(event: KeyboardEvent): void {
+/** Tab reaches the search fields as well as the buttons of a map card. */
+export function stayInCard(event: KeyboardEvent): void {
   if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey)
     return
   const card = event.currentTarget as HTMLElement
   const buttons = [
-    ...card.querySelectorAll<HTMLElement>('button:enabled, a[href]'),
+    ...card.querySelectorAll<HTMLElement>(
+      'button:enabled, a[href], input:enabled, select:enabled, textarea:enabled, summary, [tabindex="0"]',
+    ),
   ].filter((button) => button.tabIndex >= 0 && button.getClientRects().length)
   const first = buttons[0]
   const last = buttons.at(-1)

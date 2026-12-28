@@ -3,7 +3,10 @@ import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton, PaperField } from '@/shared/ui/paper'
 import './map-tools.css'
 import { computed, nextTick, ref, useId, watch } from 'vue'
-import { useDismissibleOverlay } from '@/domains/map/composables/use-dismissible-overlay'
+import {
+  stayInCard,
+  useDismissibleOverlay,
+} from '@/domains/map/composables/use-dismissible-overlay'
 
 const SESSION_KEY = 'trkip:map-layer-control:expanded'
 
@@ -274,6 +277,7 @@ useDismissibleOverlay({
     aria-label="Find a place"
     tabindex="-1"
     data-testid="map-layer-control"
+    @keydown="stayInCard"
   >
     <header>
       <div>

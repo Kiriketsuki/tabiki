@@ -20,7 +20,11 @@ const showsFocus = (page: Page) =>
   })
 
 /** Tabs until the control has the focus, as a person without a mouse does. */
-async function tabTo(page: Page, control: Locator, key: 'Tab' | 'Shift+Tab' = 'Tab'): Promise<void> {
+async function tabTo(
+  page: Page,
+  control: Locator,
+  key: 'Tab' | 'Shift+Tab' = 'Tab',
+): Promise<void> {
   await control.waitFor()
   for (let presses = 0; presses < 60; presses++) {
     if (await control.evaluate((el) => el === document.activeElement)) return
