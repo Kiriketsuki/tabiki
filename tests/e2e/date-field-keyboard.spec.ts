@@ -148,7 +148,14 @@ for (const viewport of SIZES) {
       await expect(end).toBeFocused()
       await expect(name).toHaveValue('New name')
 
+      // Nobody saved the new name yet, so the next Escape asks first.
       await dialog.page().keyboard.press('Escape')
+      const question = dialog.getByRole('group', {
+        name: 'Leave without saving?',
+      })
+      await expect(question).toBeVisible()
+      await expect(name).toHaveValue('New name')
+      await question.getByRole('button', { name: 'Leave', exact: true }).click()
       await expect(dialog).toHaveCount(0)
     })
 

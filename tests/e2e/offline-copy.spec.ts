@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test'
  * The first visit loads all these files, often on mobile data in another country.
  * A larger limit is a decision, so say in the pull request what the person gets for it.
  */
-const LIMIT_KB = 2200
+const LIMIT_KB = 1600
 
 function offlineFiles() {
   const worker = readFileSync('dist/sw.js', 'utf8')
@@ -50,11 +50,13 @@ test('the offline copy holds what a start without a signal needs', () => {
     /source-sans-3-latin-400-normal.*\.woff2$/,
     /source-sans-3-latin-600-normal.*\.woff2$/,
     /tabiki-hand\.woff2$/,
-    /pdf\.worker.*\.mjs$/,
   ]) {
     expect(names).toContainEqual(expect.stringMatching(needed))
   }
-  expect(names.filter((name) => name.endsWith('.woff'))).toEqual([])
+  // The viewer comes with the first PDF. A friend with a shared trip never has one.
+  expect(names.filter((name) => /\.woff$|pdf.*min.*\.mjs$/.test(name))).toEqual(
+    [],
+  )
 })
 
 test('a start without a signal has its database and its fonts', async ({

@@ -30,15 +30,15 @@ onUnmounted(() => {
 <template>
   <Dialog :open="true" class="today-sheet" @close="emit('close')">
     <div class="today-sheet__scrim" aria-hidden="true" />
-    <div class="today-sheet__free" :style="free">
-      <DialogPanel class="today-sheet__panel">
-        <header class="today-sheet__header">
-          <DialogTitle class="today-sheet__title">
+    <div class="paper-window__frame" :style="free">
+      <DialogPanel class="paper-window paper-window--placed">
+        <header>
+          <DialogTitle>
             <bdi>{{ title }}</bdi>
           </DialogTitle>
           <PaperButton
             kind="quiet"
-            class="today-sheet__close paper-edge"
+            class="paper-edge"
             aria-label="Close"
             @click="emit('close')"
           >

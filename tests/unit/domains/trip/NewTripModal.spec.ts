@@ -15,6 +15,7 @@ vi.mock('@/shared/ui/DateField.vue', () => ({
         return this.modelValue >= min ? this.modelValue : null
       },
       focus() {},
+      hasTypedDate: () => false,
     },
     template:
       '<input type="text" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',

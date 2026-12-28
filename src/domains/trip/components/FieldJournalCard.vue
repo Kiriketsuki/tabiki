@@ -122,31 +122,35 @@ defineExpose({ reveal })
     >
       <div
         v-if="places.length > 1 || continents.length"
-        class="field-journal__chips"
+        class="field-journal__chips paper-choice"
         role="group"
         aria-label="Show by continent"
       >
-        <PaperButton
+        <button
           v-for="place in places"
           :key="place"
+          type="button"
           :aria-pressed="continents.includes(place)"
           @click="continents = toggle(continents, place)"
-          >{{ place }}</PaperButton
         >
+          {{ place }}
+        </button>
       </div>
       <div
         v-if="allTags.length"
-        class="field-journal__chips"
+        class="field-journal__chips paper-choice"
         role="group"
         aria-label="Show by tag"
       >
-        <PaperButton
+        <button
           v-for="tag in allTags"
           :key="tag"
+          type="button"
           :aria-pressed="tags.includes(tag)"
           @click="tags = toggle(tags, tag)"
-          >#{{ tag }}</PaperButton
         >
+          #{{ tag }}
+        </button>
       </div>
       <TravelYearWaveform
         v-if="showYears"
@@ -213,9 +217,17 @@ defineExpose({ reveal })
   gap: var(--paper-gap);
 }
 
+/* A row as wide as the page. Its words start at the margin. */
 .field-journal__toggle {
-  justify-self: start;
-  max-width: 100%;
+  justify-content: space-between;
+  border-inline: 0;
+  border-block-end-color: var(--paper-quiet);
+  padding-inline: 0;
+}
+
+/* The list below has its own line, so a closed row needs none. */
+.field-journal__toggle[aria-expanded='false'] {
+  border-block-end-color: transparent;
 }
 
 .field-journal__start {
@@ -238,14 +250,19 @@ defineExpose({ reveal })
   text-decoration: none;
 }
 
-.field-journal__chips button {
-  max-width: 100%;
+/* At double text size, the bold words need this room to stay on one line. */
+.field-journal__actions .paper-button {
+  padding-inline: var(--paper-unit);
 }
 
-.field-journal__chips [aria-pressed='true'] {
-  background: var(--paper-ink);
-  color: var(--paper-bg);
-  font-weight: 700;
+.field-journal__chips {
+  gap: 0 var(--paper-section);
+}
+
+/* A short word starts at the margin too, and not in the middle of its place. */
+.field-journal__chips button {
+  justify-content: start;
+  max-width: 100%;
 }
 
 .field-journal__list {

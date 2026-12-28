@@ -26,7 +26,7 @@ const emit = defineEmits<{ toggle: [] }>()
     @keydown.space.prevent="emit('toggle')"
   >
     <!-- The box shows the state. The whole row is the checkbox. -->
-    <span class="merge-item__box" aria-hidden="true">
+    <span class="paper-check__box" aria-hidden="true">
       <FieldIcon v-if="kept" name="check" />
     </span>
     <MergeStop :item="item" :side="side" :differences="differences" />
@@ -44,20 +44,6 @@ const emit = defineEmits<{ toggle: [] }>()
   border-block-end: var(--paper-line);
   cursor: pointer;
   user-select: none;
-}
-
-.merge-item__box {
-  display: grid;
-  place-items: center;
-  inline-size: var(--paper-section);
-  block-size: var(--paper-section);
-  border: var(--paper-line);
-  border-color: var(--paper-quiet);
-}
-
-.merge-item[aria-checked='true'] .merge-item__box {
-  background: var(--paper-ink);
-  color: var(--paper-bg);
 }
 
 .merge-item[aria-checked='false'] :deep(.merge-stop__name) {

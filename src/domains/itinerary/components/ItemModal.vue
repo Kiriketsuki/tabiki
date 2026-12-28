@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import LeaveQuestion from '@/shared/ui/LeaveQuestion.vue'
+import SafeQuestion from '@/shared/ui/SafeQuestion.vue'
 import TimeField from '@/shared/ui/TimeField.vue'
 import { provideFormChecks } from '@/shared/ui/form-checks'
 import { PaperButton, PaperField, PaperMessage } from '@/shared/ui/paper'
@@ -133,6 +134,16 @@ const linkedBookings = computed(() => {
     .filter((booking): booking is PersistedBooking => booking !== undefined)
 })
 
+/** A person can fear for the ticket, so the question says that it stays. */
+const bookingsThatStay = computed(() => {
+  const names = linkedBookings.value.map((booking) => booking.name)
+  if (names.length === 0) return undefined
+  const list = new Intl.ListFormat('en-GB').format(names)
+  return names.length === 1
+    ? `The booking stays: ${list}.`
+    : `The bookings stay: ${list}.`
+})
+
 const availableBookings = computed(() => {
   if (!props.item) return []
   const linkedIds = new Set(linkedBookings.value.map((booking) => booking.id))
@@ -173,6 +184,9 @@ function tryClose() {
       state.value = props.item ? 'card' : 'closed'
       if (!props.item) emit('close')
     }
+  } else if (showDeleteConfirm.value) {
+    // Each way out answers the question with the safe answer first.
+    showDeleteConfirm.value = false
   } else {
     state.value = 'closed'
     emit('close')
@@ -255,9 +269,9 @@ async function focusInState(selector: string): Promise<void> {
   panel.value?.querySelector<HTMLElement>(inState.join(', '))?.focus()
 }
 watch(state, () => focusInState('button:not(:disabled), input, select'))
-watch(showDeleteConfirm, (asked) =>
-  focusInState(`[data-focus="${asked ? 'delete-cancel' : 'delete'}"]`),
-)
+watch(showDeleteConfirm, (asked) => {
+  if (!asked) void focusInState('[data-focus="delete"]')
+})
 </script>
 
 <template>
@@ -276,10 +290,10 @@ watch(showDeleteConfirm, (asked) =>
           <div
             v-if="state === 'card' && item"
             data-state="card"
-            class="stop-window__state"
+            class="stop-window__state paper-window__frame"
           >
             <div class="stop-window__backdrop" @click="tryClose" />
-            <div class="paper-window stop-window__leaf" @click.stop>
+            <div class="paper-window paper-window--placed" @click.stop>
               <StopLeaf
                 :item="item"
                 :day="itemDay"
@@ -311,22 +325,17 @@ watch(showDeleteConfirm, (asked) =>
                     <FieldIcon name="builder" /> Edit
                   </PaperButton>
                 </template>
-                <template v-else>
-                  <span class="stop-window__question">Delete this stop?</span>
-                  <PaperButton
-                    data-focus="delete-cancel"
-                    @click="showDeleteConfirm = false"
-                  >
-                    <FieldIcon name="close" /> Cancel
-                  </PaperButton>
-                  <PaperButton
-                    class="stop-window__delete"
-                    data-focus="delete-stop"
-                    @click="confirmDelete"
-                  >
-                    <FieldIcon name="check" /> Delete stop
-                  </PaperButton>
-                </template>
+                <SafeQuestion
+                  v-else
+                  class="stop-window__question"
+                  question="Delete this stop?"
+                  :note="bookingsThatStay"
+                  is-final
+                  keep-label="Keep stop"
+                  lose-label="Delete stop"
+                  @keep="showDeleteConfirm = false"
+                  @lose="confirmDelete"
+                />
               </footer>
             </div>
           </div>
@@ -337,22 +346,12 @@ watch(showDeleteConfirm, (asked) =>
           <div
             v-if="state === 'editor'"
             data-state="editor"
-            class="stop-window__state"
+            class="stop-window__state paper-window__frame"
           >
             <div class="stop-window__backdrop" />
-            <div class="paper-window stop-window__leaf" @click.stop>
-              <header class="paper-signs">
-                <PaperButton kind="quiet" @click="tryClose">
-                  <FieldIcon name="back" /> Back
-                </PaperButton>
-                <strong>{{ item ? 'Edit stop' : 'New stop' }}</strong>
-                <PaperButton
-                  kind="primary"
-                  :disabled="!canSave"
-                  @click="handleSave"
-                >
-                  <FieldIcon name="check" /> Save
-                </PaperButton>
+            <div class="paper-window paper-window--placed" @click.stop>
+              <header>
+                <h2>{{ item ? 'Edit stop' : 'New stop' }}</h2>
               </header>
 
               <LeaveQuestion
@@ -370,7 +369,7 @@ watch(showDeleteConfirm, (asked) =>
                 </template>
               </PaperMessage>
 
-              <div class="paper-body">
+              <div class="paper-body paper-fields">
                 <div class="paper-field">
                   <label for="stop-day">Day</label>
                   <select id="stop-day" v-model="formDayId">
@@ -514,7 +513,7 @@ watch(showDeleteConfirm, (asked) =>
                   />
                 </div>
 
-                <label for="booked-toggle" class="stop-window__check">
+                <label for="booked-toggle" class="paper-check">
                   <input
                     id="booked-toggle"
                     v-model="formBooked"
@@ -534,6 +533,19 @@ watch(showDeleteConfirm, (asked) =>
                   />
                 </div>
               </div>
+
+              <footer>
+                <div class="paper-actions">
+                  <PaperButton @click="tryClose">Cancel</PaperButton>
+                  <PaperButton
+                    kind="primary"
+                    :disabled="!canSave"
+                    @click="handleSave"
+                  >
+                    Save
+                  </PaperButton>
+                </div>
+              </footer>
             </div>
           </div>
         </Transition>
@@ -545,7 +557,6 @@ watch(showDeleteConfirm, (asked) =>
 <style>
 /* The dialog renders in the body of the page, so a scoped rule does not reach it. */
 .stop-window,
-.stop-window__state,
 .stop-window__backdrop {
   position: fixed;
   inset: 0;
@@ -555,37 +566,13 @@ watch(showDeleteConfirm, (asked) =>
   z-index: 50;
 }
 
-.stop-window__state {
-  display: flex;
-  padding-block: calc(var(--paper-margin) + env(safe-area-inset-top))
-    calc(var(--paper-margin) + var(--safe-bottom));
-}
-
 .stop-window__backdrop {
   background: var(--color-scrim);
-}
-
-/* The state already clears the edges of the phone. */
-.stop-window .stop-window__leaf {
-  --leaf-bottom: 0%;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--paper-gap);
-  margin: auto;
-  max-height: 100%;
-}
-
-/* The buttons keep their words, and the title takes two lines first. */
-.stop-window__leaf > .paper-signs > strong {
-  overflow-wrap: break-word;
-  text-align: center;
 }
 
 .stop-window__main {
   flex: 1;
   max-width: 50%;
-  font-weight: 700;
 }
 
 .stop-window__delete:enabled {
@@ -638,20 +625,6 @@ watch(showDeleteConfirm, (asked) =>
 .stop-window__error {
   color: var(--paper-pen);
   font: var(--paper-small);
-}
-
-.stop-window__check {
-  display: flex;
-  align-items: center;
-  gap: var(--paper-gap);
-  min-height: var(--paper-hit);
-  accent-color: var(--paper-pen);
-  cursor: pointer;
-}
-
-.stop-window__check > input {
-  width: var(--space-5);
-  height: var(--space-5);
 }
 
 .stop-window .modal-fade-enter-active,

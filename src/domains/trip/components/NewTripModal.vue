@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { rememberOpener } from '@/shared/ui/use-focus-return'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import LeaveQuestion from '@/shared/ui/LeaveQuestion.vue'
+import { useLeaveQuestion } from '@/shared/use-leave-question'
 import {
   Dialog,
   DialogPanel,
@@ -269,8 +271,34 @@ function close(): void {
     void nextTick(() => deleteButton.value?.focus())
     return
   }
-  emit('close')
+  tryClose()
 }
+
+/** The words of the form. The key of a destination is no word of a person. */
+const wordsOf = (): string =>
+  JSON.stringify([
+    name.value,
+    startDate.value,
+    endDate.value,
+    currency.value,
+    destinations.value.map((one) => [one.id, one.name, one.country, one.place]),
+  ])
+const opened = ref('')
+watch(
+  () => props.open,
+  (isOpen) => {
+    if (isOpen) opened.value = wordsOf()
+  },
+  { immediate: true },
+)
+const { asksToLeave, tryClose, stay, leave } = useLeaveQuestion({
+  isChanged: () =>
+    props.open &&
+    (wordsOf() !== opened.value ||
+      [startField, endField].some((field) => field.value?.hasTypedDate())),
+  isSaving: () => submitting.value,
+  close: () => emit('close'),
+})
 
 /**
  * Reads both dates at the moment of the save, so the trip gets what the person
@@ -327,7 +355,10 @@ async function confirm(): Promise<void> {
         <div class="new-trip-modal__backdrop" aria-hidden="true" />
       </TransitionChild>
 
-      <div ref="container" class="new-trip-modal__container">
+      <div
+        ref="container"
+        class="new-trip-modal__container paper-window__frame"
+      >
         <TransitionChild
           as="template"
           enter="nt-panel-enter"
@@ -339,7 +370,7 @@ async function confirm(): Promise<void> {
         >
           <DialogPanel
             v-if="question"
-            class="paper-window new-trip-modal__panel new-trip-modal__confirmation"
+            class="paper-window paper-window--placed new-trip-modal__panel new-trip-modal__confirmation"
           >
             <DeleteTripPanel
               ref="panel"
@@ -351,7 +382,7 @@ async function confirm(): Promise<void> {
           </DialogPanel>
           <DialogPanel
             v-else
-            class="paper-window new-trip-modal__panel"
+            class="paper-window paper-window--placed new-trip-modal__panel"
             :class="{ 'new-trip-modal__panel--map': placing }"
           >
             <PlaceOnMap
@@ -370,7 +401,13 @@ async function confirm(): Promise<void> {
               novalidate
               @submit.prevent="confirm"
             >
-              <div ref="body" class="paper-body">
+              <LeaveQuestion
+                v-if="asksToLeave"
+                class="new-trip-modal__ask"
+                @stay="stay"
+                @leave="leave"
+              />
+              <div ref="body" class="paper-body paper-fields">
                 <div class="new-trip-modal__intro">
                   <component
                     :is="formHasTitle ? DialogTitle : 'h2'"
@@ -390,7 +427,7 @@ async function confirm(): Promise<void> {
                   {{ errorMessage }}
                 </PaperMessage>
 
-                <PaperSheet>
+                <PaperSheet class="paper-fields">
                   <PaperField
                     v-model="name"
                     label="Name"
@@ -491,7 +528,7 @@ async function confirm(): Promise<void> {
                 </button>
               </div>
 
-              <PaperSheet class="new-trip-modal__actions">
+              <div class="paper-actions">
                 <PaperButton :disabled="submitting" @click="close">
                   Cancel
                 </PaperButton>
@@ -503,7 +540,7 @@ async function confirm(): Promise<void> {
                 >
                   {{ submitting ? submittingLabel : submitLabel }}
                 </PaperButton>
-              </PaperSheet>
+              </div>
             </form>
           </DialogPanel>
         </TransitionChild>
@@ -525,25 +562,9 @@ async function confirm(): Promise<void> {
   background: var(--color-scrim);
 }
 
-.new-trip-modal__container {
-  position: fixed;
-  inset: 0;
-  display: flex;
+/* The keyboard of the phone leaves this height. */
+.new-trip-modal .new-trip-modal__container {
   height: var(--trip-height, 100%);
-  /* Centre on a pair of grid units so both margins land on the grid. */
-  height: round(down, var(--trip-height, 100%), var(--paper-gap));
-  padding-block: calc(var(--paper-margin) + env(safe-area-inset-top))
-    calc(var(--paper-margin) + var(--safe-bottom));
-}
-
-/* Keep the dialog centred. The container already clears the bottom inset. */
-.new-trip-modal .new-trip-modal__panel {
-  --leaf-bottom: 0%;
-  position: static;
-  display: flex;
-  flex-direction: column;
-  margin: auto;
-  max-height: 100%;
 }
 
 /* The map takes all the height that the window can have. */
@@ -556,7 +577,10 @@ async function confirm(): Promise<void> {
   flex-direction: column;
   min-height: 0;
   gap: var(--paper-section);
-  padding-block: var(--paper-gap);
+}
+
+.new-trip-modal__ask {
+  flex: none;
 }
 
 .new-trip-modal__intro {
@@ -577,14 +601,6 @@ async function confirm(): Promise<void> {
 .new-trip-modal .paper-sheet {
   margin-inline: 0;
   padding-inline: 0;
-}
-
-.new-trip-modal__actions.paper-sheet {
-  flex: none;
-}
-
-.new-trip-modal__actions .paper-button {
-  grid-column: span calc(var(--paper-columns) / 2);
 }
 
 .new-trip-modal .new-trip-modal__delete:enabled {

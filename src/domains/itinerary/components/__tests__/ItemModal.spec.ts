@@ -14,6 +14,7 @@ import type {
   PersistedDestination,
 } from '@/domains/trip/models/persisted'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
+import { pressWhenReady } from '@test/helpers/ready-button'
 
 // ── Mocks ────────────────────────────────────────────────────────────────────
 
@@ -404,15 +405,16 @@ describe('ItemModal', () => {
   })
 
   // 9. Delete confirmation flow
-  it('shows Cancel and Delete stop buttons after clicking Delete', async () => {
+  it('asks before it deletes, with the safe answer first', async () => {
     const item = makeItem()
     const wrapper = mountModal({ item, mode: 'view' })
 
     const deleteBtn = button(wrapper, 'Delete')
     await deleteBtn.trigger('click')
 
-    expect(wrapper.text()).toContain('Cancel')
-    expect(wrapper.text()).toContain('Delete stop')
+    expect(wrapper.text()).toMatch(
+      /Delete this stop\?.*You cannot undo this\..*Keep stop.*Delete stop/,
+    )
   })
 
   it('calls deleteItem and emits close when Delete stop is clicked', async () => {
@@ -421,8 +423,7 @@ describe('ItemModal', () => {
     const wrapper = mountModal({ item, mode: 'view' })
 
     await button(wrapper, 'Delete').trigger('click')
-    const confirmBtn = button(wrapper, 'Delete stop')
-    await confirmBtn.trigger('click')
+    await pressWhenReady(() => button(wrapper, 'Delete stop'))
 
     expect(mockDeleteItem).toHaveBeenCalledWith('item-1')
     await wrapper.vm.$nextTick()
@@ -454,6 +455,15 @@ describe('ItemModal', () => {
     )
   })
 
+  it('closes only the question when the person goes back', async () => {
+    const wrapper = mountModal({ item: makeItem(), mode: 'view' })
+    await button(wrapper, 'Delete').trigger('click')
+    wrapper.getComponent({ name: 'StopLeaf' }).vm.$emit('close')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.text()).not.toContain('Delete this stop?')
+    expect(wrapper.emitted('close')).toBeUndefined()
+  })
+
   // 10. Cancel delete returns to normal buttons
   it('returns to normal card buttons when Cancel delete is clicked', async () => {
     const item = makeItem()
@@ -462,7 +472,7 @@ describe('ItemModal', () => {
     await button(wrapper, 'Delete').trigger('click')
     expect(wrapper.text()).toContain('Delete stop')
 
-    const cancelBtn = button(wrapper, 'Cancel')
+    const cancelBtn = button(wrapper, 'Keep stop')
     await cancelBtn.trigger('click')
 
     expect(wrapper.text()).not.toContain('Delete stop')
@@ -479,7 +489,7 @@ describe('ItemModal', () => {
     const nameInput = wrapper.find('input[placeholder="Name of the stop"]')
     await nameInput.setValue('Changed name')
 
-    const backBtn = button(wrapper, 'Back')
+    const backBtn = button(wrapper, 'Cancel')
     await backBtn.trigger('click')
 
     expect(wrapper.text()).toContain('Leave without saving?')
@@ -491,8 +501,8 @@ describe('ItemModal', () => {
     const name = () =>
       wrapper.find<HTMLInputElement>('input[placeholder="Name of the stop"]')
     await name().setValue('Changed name')
-    await button(wrapper, 'Back').trigger('click')
-    await button(wrapper, 'Back').trigger('click')
+    await button(wrapper, 'Cancel').trigger('click')
+    await button(wrapper, 'Cancel').trigger('click')
     expect(wrapper.text()).not.toContain('Leave without saving?')
     expect(name().element.value).toBe('Changed name')
   })
@@ -504,7 +514,7 @@ describe('ItemModal', () => {
     await wrapper
       .find('input[placeholder="Name of the stop"]')
       .setValue('Changed name')
-    await button(wrapper, 'Back').trigger('click')
+    await button(wrapper, 'Cancel').trigger('click')
     expect(wrapper.text()).toContain('Leave without saving?')
 
     await button(wrapper, 'Save').trigger('click')
@@ -517,7 +527,7 @@ describe('ItemModal', () => {
     const wrapper = mountModal({ item: makeItem(), mode: 'view' })
     await button(wrapper, 'Edit').trigger('click')
     await wrapper.find('[data-time-field]').setValue('7:')
-    await button(wrapper, 'Back').trigger('click')
+    await button(wrapper, 'Cancel').trigger('click')
     expect(wrapper.text()).toContain('Leave without saving?')
   })
 
@@ -530,11 +540,9 @@ describe('ItemModal', () => {
     await wrapper
       .find('input[placeholder="Name of the stop"]')
       .setValue('Changed')
-    await button(wrapper, 'Back').trigger('click')
+    await button(wrapper, 'Cancel').trigger('click')
 
-    // Click Discard button (amber)
-    const discardBtn = button(wrapper, 'Leave')
-    await discardBtn.trigger('click')
+    await pressWhenReady(() => button(wrapper, 'Leave'))
 
     expect(mockUpdateItem).not.toHaveBeenCalled()
     // Should return to card state
@@ -551,11 +559,11 @@ describe('ItemModal', () => {
     await wrapper
       .find('input[placeholder="Name of the stop"]')
       .setValue('Changed')
-    await button(wrapper, 'Back').trigger('click')
+    await button(wrapper, 'Cancel').trigger('click')
 
     expect(wrapper.text()).toContain('Leave without saving?')
 
-    const cancelBtn = button(wrapper, 'Cancel')
+    const cancelBtn = button(wrapper, 'Keep writing')
     await cancelBtn.trigger('click')
 
     expect(wrapper.text()).not.toContain('Leave without saving?')
@@ -638,8 +646,7 @@ describe('ItemModal', () => {
     mockError.value = 'Failed to delete item'
 
     // Click Delete stop
-    const confirmBtn = button(wrapper, 'Delete stop')
-    await confirmBtn.trigger('click')
+    await pressWhenReady(() => button(wrapper, 'Delete stop'))
     await wrapper.vm.$nextTick()
 
     // Confirmation UI should be reset

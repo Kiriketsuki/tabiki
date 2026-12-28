@@ -45,21 +45,17 @@ const change = computed(() =>
         autocomplete="off"
         maxlength="200"
       />
-      <div class="today-actions">
+      <div class="paper-actions paper-actions--sticky">
         <SheetProblem :texts="[error]" />
+        <button type="button" class="today-button" @click="emit('close')">
+          Cancel
+        </button>
         <button
           type="submit"
           class="today-button today-button--main"
           :disabled="busy || !change"
         >
           Save
-        </button>
-        <button
-          type="button"
-          class="today-button today-button--wide"
-          @click="emit('close')"
-        >
-          Cancel
         </button>
       </div>
     </form>

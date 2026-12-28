@@ -57,7 +57,7 @@ test('a stop opens, keeps the focus and closes with the keyboard', async ({
   await page.keyboard.press('Enter')
   const editor = page.getByRole('dialog', { name: 'Edit stop' })
   await expect(editor).toBeVisible()
-  await expect(editor.getByRole('button', { name: 'Back' })).toBeFocused()
+  await expect(editor.getByLabel('Day', { exact: true })).toBeFocused()
   await expect(
     editor.getByRole('button', { name: 'Edit', exact: true }),
   ).toHaveCount(0)
@@ -65,10 +65,19 @@ test('a stop opens, keeps the focus and closes with the keyboard', async ({
   // Escape leaves the editor, and then the window.
   await page.keyboard.press('Escape')
   await expect(dialog).toBeVisible()
+  // The editor fades out, and it has a "Cancel" too.
+  await expect(dialog.getByLabel('Day', { exact: true })).toHaveCount(0)
   await tabTo(page, dialog.getByRole('button', { name: 'Delete' }))
   await page.keyboard.press('Enter')
-  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+  const keep = dialog.getByRole('button', { name: 'Keep stop' })
+  await expect(keep).toBeFocused()
   await page.keyboard.press('Enter')
+  await expect(dialog.getByRole('button', { name: 'Delete' })).toBeFocused()
+  // Escape gives the safe answer too, and the window stays.
+  await page.keyboard.press('Enter')
+  await expect(keep).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(keep).toHaveCount(0)
   await expect(dialog.getByRole('button', { name: 'Delete' })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)

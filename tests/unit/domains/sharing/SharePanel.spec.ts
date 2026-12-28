@@ -7,6 +7,7 @@ import { plannerSessions } from '@/domains/sharing/services/planner-session'
 import { createSharing, keepSending } from '@/domains/sharing/sharing'
 import { sampleDevice } from '@test/helpers/backup-device'
 import { FakeShareStore, ShareServer } from '@test/helpers/share-server'
+import { pressWhenReady } from '@test/helpers/ready-button'
 
 const TRIP = 'portugal-sample'
 const SESSION = {
@@ -34,9 +35,10 @@ async function openScreen(
   const button = (name: string) =>
     wrapper.findAll('button').find((each) => each.text() === name)
   const tap = async (name: string) => {
-    const target = button(name)
-    if (!target) throw new Error(`No button "${name}" in: ${wrapper.text()}`)
-    await target.trigger('click')
+    if (!button(name))
+      throw new Error(`No button "${name}" in: ${wrapper.text()}`)
+    if (name === 'Stop the link now') await pressWhenReady(() => button(name))
+    else await button(name)!.trigger('click')
     await settled(wrapper)
   }
   const turnOn = async (name: string) => {

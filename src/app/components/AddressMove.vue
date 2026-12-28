@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PaperFold } from '@/shared/ui/paper'
 import { computed, inject, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -135,8 +136,7 @@ function hide(): void {
         </button>
         <a v-if="state !== 'back-up'" :href="address">Open {{ name }}</a>
       </div>
-      <details v-if="state !== 'empty'">
-        <summary>What does not move</summary>
+      <PaperFold v-if="state !== 'empty'" label="What does not move">
         <ul>
           <li>Saved maps. Save them again.</li>
           <li>
@@ -150,7 +150,7 @@ function hide(): void {
             phone can delete them with it.
           </li>
         </ul>
-      </details>
+      </PaperFold>
     </template>
   </section>
 </template>
@@ -170,7 +170,7 @@ function hide(): void {
   border-bottom: 1px solid var(--color-border);
   font-family: var(--font-body);
   font-size: var(--text-sm);
-  color: var(--color-ink);
+  color: var(--paper-ink);
 }
 
 .address-move p {
@@ -197,17 +197,8 @@ function hide(): void {
   border: 1px solid var(--color-edge);
   border-radius: var(--radius-stamp);
   font: inherit;
-  color: var(--color-ink);
+  color: var(--paper-ink);
   text-decoration: none;
-  cursor: pointer;
-}
-
-.address-move summary {
-  display: flex;
-  align-items: center;
-  min-height: var(--tap-target);
-  text-decoration: underline;
-  text-underline-offset: 2px;
   cursor: pointer;
 }
 

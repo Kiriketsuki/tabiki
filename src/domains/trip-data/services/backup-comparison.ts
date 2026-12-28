@@ -1,4 +1,5 @@
 import { BUDGET_CATEGORY_WORDS } from '@/domains/budget/budget-words'
+import { priceWords } from '@/shared/price-words'
 import type { TripBackup } from '../repositories/BackupRepository'
 import { canonicalize } from './export-service'
 import { daysWithItems } from './merge-service'
@@ -77,10 +78,7 @@ function groups(data: TripBackup) {
     budget_plan: group(
       'budget',
       data.budget_plan ? [data.budget_plan] : [],
-      (row) => [
-        row.trip_id,
-        `${row.home_currency} ${row.total_amount.toLocaleString('en-US', { maximumFractionDigits: 20 })}`,
-      ],
+      (row) => [row.trip_id, priceWords(row.total_amount, row.home_currency)],
     ),
     budget_categories: group(
       'budget category',

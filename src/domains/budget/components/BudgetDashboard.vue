@@ -4,7 +4,7 @@ import { computed, onMounted, watch } from 'vue'
 import { useBudgetStore } from '@/domains/budget/stores/budget-store'
 import { BUDGET_CATEGORIES } from '@/domains/budget/models/budget-types'
 import { BUDGET_CATEGORY_WORDS } from '@/domains/budget/budget-words'
-import { plainAmount } from '@/domains/budget/format-money'
+import { amountWords, currencyMark } from '@/shared/price-words'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { PaperButton, PaperMessage, PaperSheet } from '@/shared/ui/paper'
 import EmptyBudgetState from './EmptyBudgetState.vue'
@@ -29,11 +29,12 @@ watch(() => props.tripId, openBudget)
 
 const readOnly = useTripReadOnly()
 const currency = computed(() => budgetStore.summary?.homeCurrency ?? '')
-const plain = (amount: number) => plainAmount(amount, currency.value)
+const mark = computed(() => currencyMark(currency.value))
+const plain = (amount: number) => amountWords(amount, currency.value)
 
 /** A sum below zero says so in a word. */
 const large = (amount: number) =>
-  `${plain(Math.abs(amount))}${amount < 0 ? ' over' : ''}`
+  `${mark.value.isSign ? mark.value.text : ''}${plain(Math.abs(amount))}${amount < 0 ? ' over' : ''}`
 
 /** One row for each category, with the part of its scale bar that is full. */
 const rows = computed(() => {
@@ -99,7 +100,7 @@ const overWords = computed(() => {
         <div>
           <dt>Spent</dt>
           <dd data-testid="budget-booked">
-            <small>{{ currency }}</small>
+            <small v-if="!mark.isSign">{{ mark.text }}</small>
             {{
               large(budgetStore.summary.total - budgetStore.summary.remaining)
             }}
@@ -108,7 +109,7 @@ const overWords = computed(() => {
         <div>
           <dt>Left</dt>
           <dd :class="{ 'budget-over': budgetStore.summary.remaining < 0 }">
-            <small>{{ currency }}</small>
+            <small v-if="!mark.isSign">{{ mark.text }}</small>
             {{ large(budgetStore.summary.remaining) }}
           </dd>
         </div>

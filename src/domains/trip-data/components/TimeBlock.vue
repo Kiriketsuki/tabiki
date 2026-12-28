@@ -17,7 +17,7 @@ const icon = computed(() => {
     <span class="stop-row__time">
       <template v-if="item.time_start">{{ item.time_start }}</template>
       <small v-if="item.time_start && item.time_end">
-        –{{ item.time_end }}
+        to {{ item.time_end }}
       </small>
     </span>
     <FieldIcon :name="icon" />

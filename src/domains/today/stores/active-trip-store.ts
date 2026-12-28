@@ -5,13 +5,18 @@ import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { clock, phoneTimeZone } from '@/shared/clock'
 import { logger } from '@/shared/logger'
 import { findActiveTrip, findNearTrips } from '../active-trip'
+import { rememberTrips, type ComingTrip } from '../today-tab'
 import { useTestDayStore } from './test-day-store'
 
 /** Knows whether a trip runs now. The tab bar and the start of the app use it. */
 export const useActiveTripStore = defineStore('active-trip', () => {
   const slug = ref<string>()
+  /** True after the database gave an answer for the first time. */
+  const isKnown = ref(false)
   const testDay = useTestDayStore()
-  const findShown = rememberTrip()
+  // Only the shown date fills the list for the first paint. During a test day, the
+  // real date would take the tested trip out of it.
+  const findShown = rememberTrip(rememberTrips)
   const findReal = rememberTrip()
   let lastTurn = 0
 
@@ -41,14 +46,18 @@ export const useActiveTripStore = defineStore('active-trip', () => {
       logger.error('[today] the active trip was not found', error)
     }
     // A test day can start or end during a slow read. The newest read counts.
-    if (turn === lastTurn) slug.value = found
+    if (turn !== lastTurn) return
+    slug.value = found
+    isKnown.value = true
   }
 
-  return { slug, refresh, findRealTrip }
+  return { slug, isKnown, refresh, findRealTrip }
 })
 
 /** Reads whole trips only when the answer can change. */
-function rememberTrip(): (
+function rememberTrip(
+  onRead?: (coming: readonly ComingTrip[]) => void,
+): (
   db: ISqliteAdapter,
   now: Date,
   onlySlug?: string,
@@ -58,6 +67,7 @@ function rememberTrip(): (
   return async (db, now, onlySlug) => {
     const zone = phoneTimeZone()
     const near = await findNearTrips(db, now, zone)
+    onRead?.(near.coming)
     const key = JSON.stringify([near.key, onlySlug])
     // Each page change asks. A whole trip takes 0.7 seconds in WebKit.
     if (key === known?.key) return known.slug

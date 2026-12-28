@@ -17,7 +17,7 @@ const accepted = defineModel<boolean>({ required: true })
         <bdi>{{ line.text }}</bdi>
       </li>
     </ul>
-    <label>
+    <label class="paper-check">
       <input v-model="accepted" type="checkbox" />
       Share these lines with the group
     </label>
@@ -46,18 +46,6 @@ const accepted = defineModel<boolean>({ required: true })
 }
 
 .code-check label {
-  display: flex;
-  align-items: center;
-  gap: var(--paper-gap);
-  min-block-size: var(--paper-hit);
   font-weight: 700;
-  cursor: pointer;
-}
-
-.code-check input {
-  flex: none;
-  inline-size: var(--paper-section);
-  block-size: var(--paper-section);
-  accent-color: var(--paper-ink);
 }
 </style>

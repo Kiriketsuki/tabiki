@@ -5,6 +5,7 @@ import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { localDate } from '@/shared/clock'
 import { todayDate } from './next-stop'
 import { firstDate, lastDate } from './timeline'
+import type { ComingTrip } from './today-tab'
 import type { TodayTrip } from './timeline'
 
 /** No two places on Earth differ by more than two dates. */
@@ -42,6 +43,8 @@ export interface NearTrips {
   readonly slugs: readonly string[]
   /** The same text means the same answer, so nobody must read the trips again. */
   readonly key: string
+  /** The trips that are not over, for the first paint of the next start. */
+  readonly coming: readonly ComingTrip[]
 }
 
 /** Finds the trips whose dates are near today. It reads only the list of trips. */
@@ -51,10 +54,11 @@ export async function findNearTrips(
   phoneZone: string,
 ): Promise<NearTrips> {
   const phoneDate = localDate(now, phoneZone)
-  const near = (await new TripRepository(db).findAll()).filter(
-    (trip) =>
-      trip.start_date <= addDaysISO(phoneDate, DATES_OF_DOUBT) &&
-      trip.end_date >= addDaysISO(phoneDate, -DATES_OF_DOUBT),
+  const coming = (await new TripRepository(db).findAll()).filter(
+    (trip) => trip.end_date >= addDaysISO(phoneDate, -DATES_OF_DOUBT),
+  )
+  const near = coming.filter(
+    (trip) => trip.start_date <= addDaysISO(phoneDate, DATES_OF_DOUBT),
   )
   // Each time zone changes its date at a full, half or quarter hour.
   const quarter = Math.floor(now.getTime() / QUARTER_HOUR_MS)
@@ -67,6 +71,7 @@ export async function findNearTrips(
   return {
     slugs: near.map(({ slug }) => slug),
     key: JSON.stringify([quarter, phoneZone, heads]),
+    coming,
   }
 }
 

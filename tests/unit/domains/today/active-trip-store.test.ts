@@ -34,6 +34,20 @@ afterEach(() => {
 })
 
 describe('the active trip at each page change', () => {
+  // A test day also asks for the trip of the real date. In 2099 no trip runs.
+  it('keeps the list of the first paint when it asks for the real date', async () => {
+    await refresh()
+    const list = localStorage.getItem('tabiki:coming-trips')
+    expect(list).toContain('portugal-sample')
+    vi.useFakeTimers({
+      now: new Date('2099-01-01T12:00:00Z'),
+      toFake: ['Date'],
+    })
+    await useActiveTripStore().findRealTrip(phone.db)
+    vi.useRealTimers()
+    expect(localStorage.getItem('tabiki:coming-trips')).toBe(list)
+  })
+
   it('reads the whole trip once, and then only the list of trips', async () => {
     expect(await refresh()).toBeGreaterThan(1)
     expect(useActiveTripStore().slug).toBe('portugal-sample')

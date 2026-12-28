@@ -156,25 +156,6 @@ function viewOfTwo(
   }
 }
 
-const ROUND_LENGTHS_M = [50, 100, 200, 500, 1000, 2000, 5000, 10_000]
-const LONGEST_SCALE_PX = 96
-
-/** The scale in the margin: a round length, and its width on the screen. */
-export function scaleOf({ center, zoom }: SmallMapView): {
-  readonly text: string
-  readonly width: number
-} {
-  const around = EARTH_AROUND_M * Math.cos((center.lat * Math.PI) / 180)
-  const pixels = (TILE_PX * 2 ** zoom) / around
-  const metres =
-    ROUND_LENGTHS_M.findLast((length) => length * pixels <= LONGEST_SCALE_PX) ??
-    ROUND_LENGTHS_M[0]
-  return {
-    text: metres < 1000 ? `${metres} m` : `${metres / 1000} km`,
-    width: Math.round(metres * pixels),
-  }
-}
-
 function streetZoom(lat: number, width: number): number {
   const around = EARTH_AROUND_M * Math.cos((lat * Math.PI) / 180)
   return Math.log2((around * width) / (TILE_PX * WIDTH_ON_GROUND_M))

@@ -5,7 +5,7 @@ import type { PersistedBooking } from '@/domains/booking/models/persisted'
 import type { BudgetSummary } from '@/domains/budget/models/persisted'
 import { inferCategoryFromBookingType } from '@/domains/budget/models/budget-types'
 import { BUDGET_CATEGORY_WORDS } from '@/domains/budget/budget-words'
-import { formatMoney } from '@/domains/budget/format-money'
+import { priceWords } from '@/shared/price-words'
 
 const props = defineProps<{
   booking: PersistedBooking
@@ -44,7 +44,7 @@ function getProgressPercent(): number {
 }
 
 function formatAmount(val: number, currency: string): string {
-  return formatMoney(Math.abs(val), currency)
+  return priceWords(Math.abs(val), currency)
 }
 </script>
 
@@ -152,7 +152,7 @@ function formatAmount(val: number, currency: string): string {
         <button
           type="button"
           class="ml-3 flex h-11 w-11 shrink-0 items-center justify-center"
-          style="color: var(--color-ink-dim)"
+          style="color: var(--paper-quiet)"
           aria-label="Close budget details"
           @click="expanded = false"
         >
