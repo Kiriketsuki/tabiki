@@ -2,7 +2,7 @@
 
 GitHub starts a virtual Android phone and a virtual iPhone, puts the app on them and uses it. This page is for a person who changes the shell of an app or one of these tests.
 
-A pull request that changes the shell starts these runs. They also run by hand. No phone runs on your own computer.
+When a draft changes the shell or its tests, GitHub builds and checks the package. GitHub starts the phones when the pull request is ready for review and on each later push. No phone runs on your own computer.
 
 ## The parts
 
@@ -13,6 +13,8 @@ A pull request that changes the shell starts these runs. They also run by hand. 
 | `backup`                    | Copies the phone and restores it, also while the app saves                         | 10 min |
 | `both`                      | Puts Tabiki and Tabiki Test on one phone, and looks if each keeps its own trip     | 4 min  |
 | `flight`                    | Opens a trip, its saved map and a ticket without a signal, also after a restart    | 7 min  |
+
+The Play bundle uses the Android parts and adds `pages` for a phone with 16 KB memory pages.
 
 | iPhone (`iphone-app.yml`) | What it does                                                          |
 | ------------------------- | --------------------------------------------------------------------- |
@@ -25,9 +27,12 @@ The complete iPhone run needs between 30 minutes and an hour, because some of it
 
 ## Run one part alone
 
+Even on a draft, you can run one part by hand. Replace `<branch>` with your branch and choose one of the first three commands.
+
 ```
 gh workflow run android-app.yml --ref <branch> -f part=walk
 gh workflow run iphone-app.yml --ref <branch> -f part=lost-page
+gh workflow run play-bundle.yml --ref <branch> -f part=pages
 gh run download <run id>
 ```
 

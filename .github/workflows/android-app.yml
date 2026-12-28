@@ -22,6 +22,7 @@ on:
       - android/**/*.gradle
       - android/gradle/**
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - android/**
       - scripts/native-licences.mjs
@@ -107,7 +108,10 @@ jobs:
           retention-days: 14
 
       - name: Build a second copy with the store name
-        if: github.event_name != 'push'
+        id: store
+        if: >-
+          (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+          (github.event_name == 'workflow_dispatch' && contains(fromJSON('["", "all", "both"]'), inputs.part || ''))
         env:
           APP_BUILD: ${{ github.run_number }}
           TABIKI_APP: store
@@ -118,7 +122,7 @@ jobs:
           ./gradlew assembleDebug --no-daemon
 
       - name: Keep the second copy for the phone with both apps
-        if: github.event_name != 'push'
+        if: steps.store.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: store-debug
@@ -130,7 +134,9 @@ jobs:
   phone:
     name: Phone (${{ matrix.part }})
     needs: android
-    if: github.event_name != 'push'
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && !github.event.pull_request.draft)
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     strategy:
