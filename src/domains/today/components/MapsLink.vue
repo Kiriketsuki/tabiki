@@ -23,7 +23,7 @@ const target = computed(() =>
   link.value?.startsWith('https:') ? '_blank' : undefined,
 )
 
-const { nothingOpened, watchTap, forget } = useAppOpens()
+const { staysHere, watchTap, forget } = useAppOpens()
 /** A computer opens the map in its browser and needs no app. */
 const onTap = () => {
   if (phone !== 'other') watchTap()
@@ -40,7 +40,7 @@ const copyText = computed(
 const copyWord = computed(() => (address.value ? 'address' : 'place'))
 const copied = ref<'yes' | 'no' | null>(null)
 watch(link, forget)
-watch(nothingOpened, () => (copied.value = null))
+watch(staysHere, () => (copied.value = null))
 
 async function copy(): Promise<void> {
   try {
@@ -65,8 +65,8 @@ async function copy(): Promise<void> {
     <FieldIcon name="route" />
     Open in Maps
   </a>
-  <div v-if="link && nothingOpened" class="maps-help">
-    <p role="alert">No map app opened.</p>
+  <div v-if="link && staysHere" class="maps-help">
+    <p role="status">If no map app opens, use one of these.</p>
     <button type="button" @click="copy">Copy the {{ copyWord }}</button>
     <a :href="web" target="_blank" rel="noopener noreferrer">
       Open the map in the browser
