@@ -2,6 +2,9 @@ import { stopSign } from '@/shared/stop-sign'
 import type { FlightDetails } from '@/domains/booking/models/booking-types'
 import { localTime } from '@/shared/clock'
 import { isFixedStop } from './fixed-stops'
+import type { Walk } from '@/domains/route/services/saved-walks'
+import { leaveTime } from './leave-time'
+import type { LeaveTime } from './leave-time'
 import { findNextStop } from './next-stop'
 import type { TodayView } from './next-stop'
 import { bookingOf, placeOf } from './stop-details'
@@ -67,6 +70,8 @@ export interface TodayScreen {
   }>
   readonly label?: string
   readonly next?: StopCard
+  /** The way on foot to the next stop. Missing when the app is not sure. */
+  readonly leave?: LeaveTime
   readonly lists: readonly StopList[]
   readonly notes?: { readonly title: string; readonly text: string }
   /** Both times, when the phone does not show the time of the place. */
@@ -78,6 +83,7 @@ export function describeToday(
   trip: ScreenTrip,
   now: Date,
   phoneZone: string,
+  walks: readonly Walk[] = [],
 ): TodayScreen {
   const view = findNextStop(trip, now, phoneZone)
   const tripStart = firstDate(trip)
@@ -92,6 +98,7 @@ export function describeToday(
     })),
     label: nextLabel(view, now),
     next: view.next && toCard(view.next, view.nextIsNow),
+    leave: leaveTime(trip, view.next, walks, now, phoneZone),
     lists: view.next ? listsOf(trip, view, now, phoneZone) : [],
     notes: notesOf(trip, view),
     zoneNote: zoneNoteOf(trip, view, now, phoneZone),

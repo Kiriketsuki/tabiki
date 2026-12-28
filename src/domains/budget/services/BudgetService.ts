@@ -230,6 +230,33 @@ export class BudgetService {
     return this.planRepo.createWithCategories(plan, categories)
   }
 
+  /** Saves nothing when an amount has no exchange rate. */
+  async updatePlan(
+    planId: string,
+    input: BudgetPlanInput,
+  ): Promise<PersistedBudgetPlan> {
+    const allocated = await this.#convertAllocations(input)
+    const existing = await this.planRepo.findById(planId)
+    if (!existing) {
+      throw new PlainError('This budget is gone. Reload the page.')
+    }
+    const plan = {
+      ...existing,
+      home_currency: input.homeCurrency,
+      total_amount: input.totalAmount,
+      updated_at: new Date().toISOString(),
+    }
+    const categories = BUDGET_CATEGORIES.map((category) => ({
+      id: generateBudgetCategoryId(planId, category),
+      plan_id: planId,
+      category,
+      allocated_amount: allocated[category],
+      currency: input.homeCurrency,
+    }))
+    await this.planRepo.updateWithCategories(plan, categories)
+    return plan
+  }
+
   async updateAllocation(
     planId: string,
     category: BudgetCategory,

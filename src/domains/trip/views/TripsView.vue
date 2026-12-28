@@ -12,6 +12,7 @@ import {
 import { useRouter } from 'vue-router'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import MapCanvas from '@/domains/map/components/MapCanvas.vue'
+import { MAP_CREDIT } from '@/domains/map/services/atlas'
 import { useMapCoreStore } from '@/domains/map/stores/use-map-core'
 import { useFollowedChanges } from '@/domains/sharing/followed-changes'
 import { readShareConfig } from '@/domains/sharing/share-config'
@@ -291,7 +292,10 @@ async function onMapReady(instance: MapLibreMap) {
     }}</PaperMessage>
     <template v-else>
       <PaperMap v-if="isEmpty || pins.length">
-        <div class="trips-view__canvas">
+        <div
+          class="trips-view__canvas"
+          :class="{ 'trips-view__canvas--waiting': !map }"
+        >
           <MapCanvas
             :aria-label="isEmpty ? 'World map' : 'World map of your trips'"
             @ready="onMapReady"
@@ -331,7 +335,14 @@ async function onMapReady(instance: MapLibreMap) {
           </ul>
         </div>
         <template #margin>
-          <div ref="margin" class="trips-view__margin" />
+          <div ref="margin" class="trips-view__margin">
+            <!-- The map brings the same credits when it is ready. -->
+            <span
+              v-if="!map && mapCore.isOnline"
+              class="trips-view__credits"
+              v-html="MAP_CREDIT"
+            />
+          </div>
           <PaperMessage v-if="mapError">{{ mapError }}</PaperMessage>
         </template>
       </PaperMap>
@@ -409,7 +420,7 @@ async function onMapReady(instance: MapLibreMap) {
   flex: none;
 }
 
-.trips-view--empty :deep([data-paper]) {
+.trips-view__canvas :deep([data-paper]) {
   background-image: url('@/assets/pen/grid.svg');
 }
 
@@ -418,10 +429,20 @@ async function onMapReady(instance: MapLibreMap) {
   grid-column: 1 / -1;
 }
 
+/* The sheet shows its grid until the map is there. */
 .trips-view__canvas {
   position: relative;
   height: 100%;
   overflow: clip;
+  background: var(--paper-bg) url('@/assets/pen/grid.svg');
+}
+
+.trips-view__canvas--waiting :deep([data-map-canvas]) {
+  visibility: hidden;
+}
+
+.trips-view__canvas :deep([data-map-canvas] + div) {
+  background: none;
 }
 
 .trips-view__canvas :deep([role='status']) {
@@ -429,8 +450,12 @@ async function onMapReady(instance: MapLibreMap) {
   display: none;
 }
 
+/* The first column keeps the room of the scale, so nothing jumps when it comes. */
 .trips-view__margin {
-  display: flex;
+  display: grid;
+  grid-template-columns:
+    minmax(calc(10 * var(--paper-gap)), max-content)
+    minmax(0, 1fr);
   align-items: center;
   gap: var(--paper-gap);
   width: 100%;
@@ -446,7 +471,8 @@ async function onMapReady(instance: MapLibreMap) {
 }
 
 .trips-view__margin :deep(.maplibregl-ctrl-scale) {
-  flex: none;
+  grid-area: 1 / 1;
+  justify-self: start;
   border: none;
   white-space: nowrap;
 }
@@ -460,8 +486,9 @@ async function onMapReady(instance: MapLibreMap) {
   background: linear-gradient(to right, currentColor 50%, transparent 50%);
 }
 
+.trips-view__credits,
 .trips-view__margin :deep(.maplibregl-ctrl-attrib) {
-  margin-inline-start: auto;
+  grid-area: 1 / 2;
   text-align: end;
 }
 

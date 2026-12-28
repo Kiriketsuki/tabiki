@@ -62,8 +62,15 @@ function getSystemTheme(): ResolvedTheme {
  * This is the single point of DOM mutation for theming.
  */
 function applyThemeToDocument(resolved: ResolvedTheme): void {
-  if (typeof document !== 'undefined') {
-    document.documentElement.setAttribute(DATA_ATTR, resolved)
+  if (typeof document === 'undefined') return
+  const root = document.documentElement
+  root.setAttribute(DATA_ATTR, resolved)
+  // The bar of the browser takes the paper of the page.
+  const paper = getComputedStyle(root).getPropertyValue('--paper-bg').trim()
+  if (paper) {
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', paper)
   }
 }
 

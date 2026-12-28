@@ -214,6 +214,19 @@
   overflow-wrap: anywhere;
 }
 
+.today-map__walks a {
+  text-decoration: underline;
+}
+
+.today-leave {
+  padding-block-start: var(--paper-gap);
+  overflow-wrap: anywhere;
+}
+
+.today-leave strong {
+  display: inline-block;
+}
+
 .today-booking {
   display: flex;
   flex-wrap: wrap;
@@ -630,12 +643,23 @@
   position: sticky;
   bottom: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: var(--paper-gap);
   padding: var(--paper-gap) var(--paper-margin);
   border-block-start: var(--paper-line);
   background: var(--paper-panel);
+}
+
+/* With large letters, both buttons go below the words together. */
+.today-bar p {
+  flex: 1 1 calc(var(--paper-hit) * 3);
+}
+
+.today-bar__buttons {
+  display: flex;
+  gap: var(--paper-gap);
 }
 
 .today-bar .today-button {

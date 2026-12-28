@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { PaperButton, PaperChoice } from '@/shared/ui/paper'
-import { ref } from 'vue'
+import { inject, ref, shallowRef } from 'vue'
 import PasteTab from './PasteTab.vue'
 import UploadTab from './UploadTab.vue'
 import DropTab from './DropTab.vue'
-import FormBuilderTab from './FormBuilderTab.vue'
 
+import { TRIP_ACTIONS_KEY } from '../injection-keys'
 import type { InputWay } from '../types/import-types'
 
 const emit = defineEmits<{
@@ -14,20 +14,25 @@ const emit = defineEmits<{
 }>()
 
 const activeTab = defineModel<InputWay>('way', { default: 'upload' })
+const newTrip = inject(TRIP_ACTIONS_KEY, null)?.newTrip
+/** The focus goes back to this button when the form closes. */
+const clicked = shallowRef<EventTarget | null>(null)
 const tabData = ref<Map<string, string> | null>(null)
 
 // A finger cannot drop a folder on a page.
 const hasMouse = globalThis.matchMedia?.('(any-pointer: fine)')?.matches ?? true
 
-const ways: Array<{ value: InputWay; label: string }> = [
+const ways: Array<{ value: InputWay | 'new'; label: string }> = [
   { value: 'upload', label: 'File' },
   { value: 'paste', label: 'Text' },
   ...(hasMouse ? [{ value: 'drop' as const, label: 'Folder' }] : []),
-  { value: 'builder', label: 'New' },
+  ...(newTrip ? [{ value: 'new' as const, label: 'New' }] : []),
 ]
 
-function selectTab(id: InputWay) {
-  activeTab.value = id
+/** "New" needs no file, so it opens the form of a new trip over this page. */
+function choose(way: InputWay | 'new') {
+  if (way === 'new') return newTrip?.(clicked.value)
+  activeTab.value = way
   tabData.value = null
   emit('change')
 }
@@ -43,10 +48,6 @@ function onFile(data: Map<string, string> | null) {
   if (data) emit('submit', data)
 }
 
-function onBuilderData(data: Map<string, string>) {
-  emit('submit', data)
-}
-
 function onNext() {
   if (tabData.value !== null) {
     emit('submit', tabData.value)
@@ -60,15 +61,15 @@ function onNext() {
       :model-value="activeTab"
       :items="ways"
       aria-label="Where the trip comes from"
-      @update:model-value="selectTab($event as InputWay)"
+      @click.capture="clicked = $event.target"
+      @update:model-value="choose($event as InputWay | 'new')"
     />
 
     <PasteTab v-if="activeTab === 'paste'" @data="onTabData" />
     <UploadTab v-else-if="activeTab === 'upload'" @data="onFile" />
     <DropTab v-else-if="activeTab === 'drop'" @data="onTabData" />
-    <FormBuilderTab v-else-if="activeTab === 'builder'" @data="onBuilderData" />
 
-    <!-- A file goes on by itself, and the builder has its own Next and Import. -->
+    <!-- A file goes on by itself. -->
     <PaperButton
       v-if="activeTab === 'paste' || activeTab === 'drop'"
       kind="primary"

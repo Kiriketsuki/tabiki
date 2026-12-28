@@ -4,7 +4,11 @@ import { computed } from 'vue'
 import type { BudgetSummary } from '@/domains/budget/models/persisted'
 import { formatMoney } from '@/domains/budget/format-money'
 
-const props = defineProps<{ summary: BudgetSummary }>()
+/** The missing bookings are a warning. The age of the rates ends the page. */
+const props = defineProps<{
+  summary: BudgetSummary
+  part?: 'skipped' | 'age'
+}>()
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const startOfDay = (moment: Date): number =>
@@ -24,57 +28,64 @@ const age = computed(() => {
 
 <template>
   <div
-    v-if="summary.skippedBookings.length > 0"
-    class="flex gap-2 px-4 py-3 text-sm"
-    style="
-      border-radius: var(--radius-paper);
-      border: 1px solid var(--color-accent-info);
-      background: var(--color-surface);
-      color: var(--color-ink);
-    "
+    v-if="part !== 'age' && summary.skippedBookings.length > 0"
+    class="rate-note"
     data-testid="skipped-bookings"
   >
-    <span aria-hidden="true"><FieldIcon name="warning" /></span>
-    <div>
-      <p>
-        {{
-          summary.skippedBookings.length === 1
-            ? '1 booking does not count, because Tabiki has no exchange rate for it:'
-            : `${summary.skippedBookings.length} bookings do not count, because Tabiki has no exchange rate for them:`
-        }}
-      </p>
-      <ul class="my-1 list-disc pl-5">
-        <li v-for="booking in summary.skippedBookings" :key="booking.id">
-          {{ booking.name }},
-          {{ formatMoney(booking.amount, booking.currency) }}
-        </li>
-      </ul>
-      <p>
-        Tabiki looks for new rates when you open the budget with a signal. If
-        this message stays, check the currency of the booking.
-      </p>
-    </div>
+    <p>
+      <FieldIcon name="warning" />
+      {{
+        summary.skippedBookings.length === 1
+          ? '1 booking does not count, because Tabiki has no exchange rate for it:'
+          : `${summary.skippedBookings.length} bookings do not count, because Tabiki has no exchange rate for them:`
+      }}
+    </p>
+    <ul>
+      <li v-for="booking in summary.skippedBookings" :key="booking.id">
+        {{ booking.name }},
+        {{ formatMoney(booking.amount, booking.currency) }}
+      </li>
+    </ul>
+    <p>
+      Tabiki looks for new rates when you open the budget with a signal. If this
+      message stays, check the currency of the booking.
+    </p>
   </div>
 
   <p
-    v-if="age"
-    class="flex gap-2 px-1 text-sm"
-    :style="{
-      color: summary.hasStaleRates
-        ? 'var(--color-accent-danger)'
-        : 'var(--color-ink-dim)',
-    }"
+    v-if="part !== 'skipped' && age"
+    class="rate-age"
+    :class="{ 'rate-age--old': summary.hasStaleRates }"
     data-testid="rate-age"
   >
-    <span v-if="summary.hasStaleRates" aria-hidden="true"
-      ><FieldIcon name="warning"
-    /></span>
-    <span>
-      Bookings in other currencies use exchange rates that Tabiki got
-      {{ age }}.
-      <template v-if="summary.hasStaleRates">
-        These rates are old, so the sums can be wrong.
-      </template>
-    </span>
+    <FieldIcon v-if="summary.hasStaleRates" name="warning" />
+    Bookings in other currencies use exchange rates that Tabiki got
+    {{ age }}.
+    <template v-if="summary.hasStaleRates">
+      These rates are old, so the sums can be wrong.
+    </template>
   </p>
 </template>
+
+<style scoped>
+.rate-note {
+  display: grid;
+  gap: var(--paper-unit);
+  border-block: var(--paper-fold);
+  padding-block: var(--paper-gap);
+}
+
+ul {
+  list-style: disc;
+  padding-inline-start: var(--paper-section);
+}
+
+.rate-age {
+  font: var(--paper-small);
+  color: var(--paper-quiet);
+}
+
+.rate-age--old {
+  color: var(--paper-pen);
+}
+</style>

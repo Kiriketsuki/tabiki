@@ -13,14 +13,6 @@ function onChange(event: Event) {
   <select
     :value="props.modelValue"
     :disabled="props.disabled"
-    class="px-2 py-1 text-sm focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-    style="
-      border-radius: var(--radius-paper);
-      border: 1px solid var(--color-edge);
-      background: var(--color-surface);
-      color: var(--color-ink);
-      font-family: var(--font-mono);
-    "
     @change="onChange"
   >
     <option
@@ -32,3 +24,11 @@ function onChange(event: Event) {
     </option>
   </select>
 </template>
+
+<style scoped>
+select {
+  min-block-size: var(--paper-hit);
+  border-block-end: var(--paper-line);
+  font: var(--paper-text);
+}
+</style>

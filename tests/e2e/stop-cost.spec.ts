@@ -102,24 +102,4 @@ test.describe('Cost of a stop at 390 by 664', () => {
       page.getByRole('button', { name: /Arrive in Lisbon/ }),
     ).toContainText('EUR 18.00 + BHD 1.234 + JPY 1200')
   })
-
-  test('takes plain amounts in the trip builder', async ({ page }) => {
-    await page.goto('/import')
-    await page.getByRole('button', { name: 'New', exact: true }).tap()
-    await page.getByLabel('Name of the trip').fill('Portugal Sample')
-    await page.getByRole('tab', { name: 'Days' }).tap()
-    await page.getByRole('button', { name: 'Add day' }).tap()
-    await page.getByRole('tab', { name: 'Stops' }).tap()
-    await page.locator('.add-item-btn').tap()
-    const name = page.locator('.add-item-form input').first()
-    await expect(name).toBeFocused()
-    await name.fill('Made-up lunch')
-    await amountField(page).fill('20')
-    await page.locator('[list="currencies-list"]').fill('EUR')
-    await page.locator('.add-item-form .btn-primary').tap()
-    await expect(page.locator('.item-cost')).toHaveText('EUR 20.00')
-
-    await page.getByRole('tab', { name: 'Check' }).tap()
-    await expect(page.locator('.review-item-cost')).toHaveText('EUR 20.00')
-  })
 })

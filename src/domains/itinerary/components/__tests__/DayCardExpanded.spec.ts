@@ -133,8 +133,9 @@ describe('DayCardExpanded', () => {
     const rows = wrapper.findAllComponents(ItemRow)
     expect(
       rows.map((row) => {
+        // Plain tsc does not know the props of a component, so the test names them.
         const { item, number, mark } = row.props()
-        return [item.id, number, mark]
+        return [(item as { id: string }).id, number, mark]
       }),
     ).toEqual([
       ['first', 1, 'past'],
