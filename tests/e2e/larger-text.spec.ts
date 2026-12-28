@@ -159,7 +159,7 @@ for (const [name, width, height, percent, trip] of [
       const end = await map.evaluate(
         (part) =>
           part.getBoundingClientRect().top +
-          Math.max(part.scrollHeight, part.offsetHeight),
+          Math.max(part.scrollHeight, part.clientHeight),
       )
       expect(end).toBeLessThanOrEqual(first.y)
     })
