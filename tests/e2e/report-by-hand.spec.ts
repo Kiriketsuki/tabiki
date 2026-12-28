@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
+import { failFrame } from '@test/helpers/fail-frame'
 import { importSample, stubNetwork } from '@test/helpers/real-database'
 
 async function settings(page: Page) {
@@ -68,6 +69,65 @@ test('a phone with no space left for the list still gives a report', async ({
   expect(await readFile(await (await download).path(), 'utf8')).toBe(
     await preview.textContent(),
   )
+})
+
+test.describe('without the frame of the app', () => {
+  test.use({ serviceWorkers: 'block' })
+
+  test('read and save a report when the page cannot open', async ({
+    page,
+    browserName,
+    context,
+  }) => {
+    await stubNetwork(page)
+    await importSample(page)
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, 'canShare', { value: () => false }),
+    )
+    await failFrame(page)
+    await page.goto('/settings')
+    await expect(
+      page.getByRole('heading', {
+        name: 'Tabiki could not open this page.',
+      }),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: 'Back up everything' }),
+    ).toBeVisible()
+    const open = page.getByRole('button', { name: 'Make a report' })
+    await expect(open).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    await context.setOffline(true)
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: width === 320 ? 568 : 664 })
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme })
+        await expect(page.locator('html')).toHaveAttribute(
+          'data-theme',
+          colorScheme,
+        )
+        await expect(open).toBeInViewport({ ratio: 1 })
+        await page.screenshot({
+          path: `pictures/broken-${browserName}-${width}-${colorScheme}.png`,
+        })
+      }
+    }
+    await open.click()
+    const preview = page.getByRole('region', { name: 'Report file' })
+    await expect(preview).toContainText('Stops: 40')
+    await expect(preview).toContainText(
+      /UTC · Page failed to open\s+[\w.-]+\.js line \d+/,
+    )
+    await expect(preview).not.toContainText(
+      /Sample frame error|2098-01|Portugal|Lisbon|EXAMPLE1/,
+    )
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Save the file' }).click()
+    const file = await download
+    expect(await readFile(await file.path(), 'utf8')).toBe(
+      await preview.textContent(),
+    )
+  })
 })
 
 test('only a tap shares the file in the preview and a cancelled share saves nothing', async ({

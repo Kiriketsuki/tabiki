@@ -2,6 +2,7 @@
 // The writer never takes an exception, a message, a stack or a file name.
 export const faultNames = Object.freeze({
   database: 'Storage failed to open',
+  frame: 'Page failed to open',
   page: 'Page file failed to load',
   import: 'Import failed to read a trip',
   merge: 'Import failed to save the changes',
