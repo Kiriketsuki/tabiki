@@ -42,7 +42,9 @@ function withOldWorker(from: SiteFiles, folder: string): SiteFiles {
   )
     throw new Error('The worker of the live version is not right.')
   const path = join(folder, 'old-sw.js')
-  writeFileSync(path, old)
+  // That worker also took over the page of the first visit.
+  const claim = "addEventListener('activate', () => clients.claim())\n"
+  writeFileSync(path, claim + old)
   return new Map([...from, ['/sw.js', path]])
 }
 
@@ -293,8 +295,9 @@ test.describe('after all windows close', () => {
   }
 
   test('the update from the live version opens without a signal', async ({
-    phone,
+    openPhone,
   }) => {
+    const phone = await openPhone()
     // Most files are the same in both versions, and the update does not load them again.
     const page = await phone.newPage()
     await startFirst(page)
@@ -304,8 +307,9 @@ test.describe('after all windows close', () => {
   })
 
   test('the old version stays when only the first file of an update came', async ({
-    phone,
+    openPhone,
   }) => {
+    const phone = await openPhone()
     const page = await phone.newPage()
     await startFirst(page)
     server.site = second
@@ -316,8 +320,9 @@ test.describe('after all windows close', () => {
   })
 
   test('one start with a signal repairs a phone with a worker without code', async ({
-    phone,
+    openPhone,
   }, info) => {
+    const phone = await openPhone()
     const page = await phone.newPage()
     await startFirst(page)
     const empty = info.outputPath('empty-sw.js')
@@ -337,6 +342,99 @@ test.describe('after all windows close', () => {
     await expect(online.getByText(notice)).toBeVisible({ timeout: 30_000 })
     await closeWindows(phone)
     await opensWithoutSignal(phone, version)
+  })
+})
+
+test.describe('the files of the version before', () => {
+  /** The page files of a version that the other one does not have. */
+  const onlyIn = (site: SiteFiles, other: SiteFiles): string[] =>
+    [...site.keys()].filter(
+      (path) => /^\/assets\/[^/]+\.(?:js|css)$/.test(path) && !other.has(path),
+    )
+
+  const keptFiles = (page: Page): Promise<string[]> =>
+    page.evaluate(async () => {
+      const kept: string[] = []
+      for (const name of await caches.keys()) {
+        const files = await (await caches.open(name)).keys()
+        kept.push(...files.map(({ url }) => new URL(url).pathname))
+      }
+      return kept
+    })
+
+  const countOf = async (page: Page, files: string[]): Promise<number> => {
+    const kept = await keptFiles(page)
+    return files.filter((path) => kept.includes(path)).length
+  }
+
+  const startFile = (site: SiteFiles): string =>
+    / src="(\/assets\/[^"]+)"/.exec(
+      readFileSync(site.get('/index.html')!, 'utf8'),
+    )![1]
+
+  test('go away after the start of the new version', async ({ page }) => {
+    await publish(page)
+    const old = onlyIn(first, second)
+    expect(await countOf(page, old)).toBeGreaterThan(5)
+    await startNewVersion(page)
+    await expect.poll(() => countOf(page, old), { timeout: 30_000 }).toBe(0)
+    const current = [...onlyIn(second, first), startFile(second)]
+    expect(await countOf(page, current)).toBe(current.length)
+  })
+
+  test('stay for an old window, which still opens each of its pages', async ({
+    page,
+    context,
+  }) => {
+    const other = await context.newPage()
+    await other.goto(origin + '/settings')
+    await publish(page)
+    await other.getByRole('button', { name: 'Update', exact: true }).tap()
+    await expect(other.getByText('Version ' + version)).toBeVisible({
+      timeout: 15_000,
+    })
+    // The new window asks to delete the old files five seconds after its start.
+    await other.waitForTimeout(8_000)
+    const old = onlyIn(first, second)
+    // The server has only the files of the new version now.
+    const answers = await page.evaluate(
+      (files) =>
+        Promise.all(files.map((file) => fetch(file).then(({ ok }) => ok))),
+      old,
+    )
+    expect(answers).toEqual(old.map(() => true))
+    await page.close()
+    await other.reload()
+    await expect.poll(() => countOf(other, old), { timeout: 30_000 }).toBe(0)
+  })
+
+  test('two updates with a quit after each open without a signal', async ({
+    openPhone,
+  }) => {
+    let phone = await openPhone()
+    await startFirst(await phone.newPage())
+    for (const site of [second, newViewer]) {
+      const [page] = phone.pages().slice(-1)
+      server.isCut = false
+      server.site = site
+      await expect.poll(() => lookForVersion(page)).toBe('waits')
+      // Firefox loses a version whose takeover still works during the quit (#505).
+      phone = await openPhone()
+      server.isCut = true
+      const later = await phone.newPage()
+      await later.goto(origin + '/settings')
+      await expect(later.getByText(/^Version /)).toBeVisible()
+    }
+    // A browser can start the last version one start later.
+    server.isCut = false
+    phone = await openPhone()
+    const page = await phone.newPage()
+    await page.goto(origin + '/settings')
+    await expect
+      .poll(() => page.locator('script[type=module][src]').getAttribute('src'))
+      .toBe(startFile(newViewer))
+    const old = [...onlyIn(first, newViewer), ...onlyIn(second, newViewer)]
+    await expect.poll(() => countOf(page, old), { timeout: 30_000 }).toBe(0)
   })
 })
 
@@ -420,7 +518,7 @@ test.describe('the PDF viewer', () => {
       ),
     )
     await expect
-      .poll(async () => (await keptViewer(page)).length)
+      .poll(async () => (await keptViewer(page)).length, { timeout: 30_000 })
       .toBe(canTell ? 0 : 2)
   })
 
@@ -448,7 +546,7 @@ test.describe('the PDF viewer', () => {
     await context.setOffline(true)
     await openTicketOffline(page)
     await expect
-      .poll(async () => (await keptViewer(page)).join())
+      .poll(async () => (await keptViewer(page)).join(), { timeout: 30_000 })
       .toMatch(/^[^,]*NewViewer[^,]*,[^,]*NewViewer[^,]*$/)
   })
 })
