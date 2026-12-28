@@ -57,7 +57,7 @@ jobs:
       - name: Run Playwright tests
         env:
           CI: true
-          FILES: map-position small-map zz-saved-tile
+          FILES: map-position small-map keep-today-fields
           PART: ${{ matrix.part }}
         run: |
           # Only names of files can stand here, and no option of Playwright.
