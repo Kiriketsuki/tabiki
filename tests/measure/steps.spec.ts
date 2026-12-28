@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test'
+import { serveTiles } from '../helpers/map-tiles'
 import { importSample, stubNetwork } from '../helpers/real-database'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { test } from './fixture'
@@ -7,19 +8,7 @@ test(
   'one trace follows the sample to flight mode',
   { tag: '@sample' },
   async ({ page, browserName, recording }) => {
-    await stubNetwork(page)
-    const planet = 'https://tiles.openfreemap.org/planet'
-    await page.route(`${planet}**`, (route) => {
-      const headers = { 'Access-Control-Allow-Origin': '*' }
-      if (route.request().url() === planet)
-        return route.fulfill({
-          headers,
-          json: { tiles: [planet + '/20261220_080001_pt/{z}/{x}/{y}.pbf'] },
-        })
-      if (route.request().method() === 'HEAD')
-        return route.fulfill({ headers: { ...headers, 'Content-Length': '2' } })
-      return route.fulfill({ headers, body: Buffer.from([26, 0]) })
-    })
+    await serveTiles(page)
     await importSample(page)
     await page.getByTestId('map-layer-control-pill').click()
     await page
