@@ -49,7 +49,7 @@ public class TripFilesPlugin: CAPPlugin, CAPBridgedPlugin {
         try home().appendingPathComponent("tickets-waiting", isDirectory: true)
     }
 
-    /// The folder stays out of a copy at Apple until the owner decides (#12).
+    /// The tickets stay out of the copy at Apple, as the user decided (#438).
     private func make(_ folder: URL) throws {
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
         var folder = folder

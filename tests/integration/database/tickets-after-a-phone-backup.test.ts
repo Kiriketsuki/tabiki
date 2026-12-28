@@ -43,6 +43,16 @@ describe('A new phone with the trips and without the tickets', () => {
     expect(phone.files.size).toBe(0)
   })
 
+  it('puts no ticket at another booking with the same id of the file', async () => {
+    const { archive, phone } = await newPhone()
+    phone.sql.exec(
+      `UPDATE booking_attachments SET booking_id =
+         (SELECT id FROM bookings WHERE id <> 'sample-flight-out' LIMIT 1)`,
+    )
+    expect(await phone.backup.bringMissingFiles(archive)).toBe(0)
+    expect(phone.files.size).toBe(0)
+  })
+
   it('refuses a damaged file and changes nothing', async () => {
     const { archive, phone } = await newPhone()
     const damaged = archive.slice(0, archive.length / 2)

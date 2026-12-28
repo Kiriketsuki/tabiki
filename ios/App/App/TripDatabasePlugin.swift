@@ -36,14 +36,15 @@ public class TripDatabasePlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// iPhone and Android make no copy of the trips until the owner decides (#12).
+    /// The copy of the phone at Apple holds the trips, but no ticket (#438). An older app kept
+    /// this folder out, so the value must be set again.
     private func folder() throws -> URL {
         var folder = try FileManager.default.url(
             for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
         ).appendingPathComponent("database", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var values = URLResourceValues()
-        values.isExcludedFromBackup = true
+        values.isExcludedFromBackup = false
         try folder.setResourceValues(values)
         return folder
     }

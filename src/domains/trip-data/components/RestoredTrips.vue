@@ -28,7 +28,7 @@ async function readMissing(): Promise<void> {
 
 onMounted(async () => {
   try {
-    if (!db || !(await phoneBackupState())?.wasRestored) return
+    if (!db || !(await phoneBackupState()).wasRestored) return
     await readMissing()
     isOpen.value = true
   } catch (reason) {
@@ -45,7 +45,6 @@ async function bringTickets(): Promise<void> {
   try {
     const archive = new Uint8Array(await file.arrayBuffer())
     const count = await new BackupService(db).bringMissingFiles(archive)
-    await readMissing()
     if (!count) error.value = 'This backup file holds none of these tickets.'
   } catch (reason) {
     logger.error('[backup] the tickets did not come back', reason)
@@ -56,6 +55,12 @@ async function bringTickets(): Promise<void> {
         : 'Tabiki could not open this backup file. Check the ZIP file, then try again.')
   } finally {
     if (picker.value) picker.value.value = ''
+    try {
+      // A full phone can stop after the first tickets, and the list must show it.
+      await readMissing()
+    } catch (reason) {
+      logger.error('[backup] the list of missing tickets is old', reason)
+    }
     busy.value = false
   }
 }

@@ -17,6 +17,8 @@ const LAST_LINES = 30
 const COMMAND_LIMIT = 240_000
 const BOOT_LIMIT = 900_000
 const LIST_LIMIT = 120_000
+const LOG_LIMIT = 120_000
+const MAX_OUTPUT = 200_000_000
 const OPEN_LIMIT = 360_000
 
 interface Simulators {
@@ -45,11 +47,35 @@ function endWithPhoneFault(words: string): never {
   mkdirSync(OUT, { recursive: true })
   writeFileSync(join(OUT, 'phone-ended'), words)
   console.error(words)
+  keepSystemLog()
   process.exit(1)
 }
 
 const run = (args: readonly string[], timeout: number): string =>
-  execFileSync('xcrun', ['simctl', ...args], { encoding: 'utf8', timeout })
+  execFileSync('xcrun', ['simctl', ...args], {
+    encoding: 'utf8',
+    timeout,
+    maxBuffer: MAX_OUTPUT,
+  })
+
+/** The app does not know why the system ended its browser, but the phone does. */
+function keepSystemLog(): void {
+  const isAboutUs = [
+    'process == "App"',
+    'process BEGINSWITH "com.apple.WebKit"',
+    'eventMessage CONTAINS "com.apple.WebKit.WebContent"',
+    `eventMessage CONTAINS "${APP}"`,
+  ].join(' OR ')
+  const show = ['log', 'show', '--last', '5m', '--style', 'compact']
+  try {
+    writeFileSync(
+      join(OUT, 'phone-system.log'),
+      run(['spawn', PHONE, ...show, '--predicate', isAboutUs], LOG_LIMIT),
+    )
+  } catch (error) {
+    console.error('The virtual iPhone gave no system log.', error)
+  }
+}
 
 /** A command that never ends is a fault of the phone, and each other error is not. */
 function runInTime(args: readonly string[], timeout: number): string {

@@ -39,3 +39,15 @@ The check runs on `macos-26-intel` with Xcode 26.6 and a virtual iPhone with iOS
 | Version         | The latest Git tag, from `scripts/app-version.sh`                     |
 | Icon            | `ios/App/App/Assets.xcassets`                                         |
 | Check           | `tests/app/iphone.ts` and `tests/app/iphone-database.ts`              |
+
+## The copy of the phone
+
+An iPhone can copy its apps to the account of the person at Apple. The trips go into that copy. The tickets, the map, the sign-in and the settings stay out, as in the [Android app](android-app.md#the-copy-of-the-phone).
+
+WebKit keeps the map, the sign-in and the settings in its own folders. It puts them back into the copy after 24 hours. So `PhoneBackupPlugin.swift` keeps the folders above them out at each start, and also when the app goes to the background. It names only the database as allowed, so a new folder stays out too. [Apple calls this value guidance for the system](https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup), and no guarantee.
+
+[Apple holds the key of a normal iCloud backup](https://support.apple.com/en-us/102651), so Apple can open it. With Advanced Data Protection, only the devices of the person can. Settings says this on an iPhone.
+
+An iPhone does not tell an app that its copy came back. So `PhoneBackupPlugin.swift` leaves a mark on each phone, and the copy leaves the mark out. Trips without a mark came from a copy, and then the list of trips names each missing ticket.
+
+A virtual iPhone makes no copy at Apple. The test `tests/app/iphone-backup.ts` looks which files may go there. It also opens the app with trips and without the mark. Then it takes the notes off the folders of WebKit, as WebKit does it after a day, and starts the app again.

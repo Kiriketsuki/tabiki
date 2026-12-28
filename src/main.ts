@@ -92,7 +92,7 @@ async function cameBackFromACopy(): Promise<boolean> {
   if (!isPhoneApp()) return false
   try {
     const { phoneBackupState } = await import('@/shared/phone-backup')
-    return (await phoneBackupState())?.wasRestored === true
+    return (await phoneBackupState()).wasRestored === true
   } catch (error) {
     logger.error('[backup] the phone does not tell about its copy', error)
     return false

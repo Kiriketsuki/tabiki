@@ -4,6 +4,7 @@ import SwiftUI
 /// Capacitor finds only the parts of its packages, so our own part comes in here.
 class TabikiViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
+        bridge?.registerPluginInstance(PhoneBackupPlugin())
         bridge?.registerPluginInstance(TripDatabasePlugin())
         bridge?.registerPluginInstance(TripFilesPlugin())
     }

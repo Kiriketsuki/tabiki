@@ -96,6 +96,9 @@ jobs:
         timeout-minutes: 80
         run: bash tests/app/on-iphone.sh tests/app/iphone-database.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 
+      - name: Look at the copy of the phone
+        run: npx tsx tests/app/iphone-backup.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
+
       - name: Keep the pictures and the results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
