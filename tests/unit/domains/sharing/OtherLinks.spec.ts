@@ -65,13 +65,13 @@ describe('the links of a backup that found no place', () => {
     expect(view.text()).toBe('Nobody can open these links now.')
   })
 
-  it('say when a trip uses one of them now', async () => {
+  it('say when another window changed the list', async () => {
     const { view, tap, save } = await open(() =>
       Promise.resolve({ kind: 'replaced' }),
     )
     save([])
     await tap()
-    expect(view.text()).toContain('left out each link that a trip')
+    expect(view.text()).toContain('Another window changed this list')
   })
 
   it('can stay open, and then go from the list', async () => {

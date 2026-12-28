@@ -56,7 +56,7 @@ function describe(results: readonly PublishResult[]): string {
   switch (problem?.kind) {
     case undefined:
       return results.some(({ kind }) => kind === 'replaced')
-        ? 'Tabiki left out each link that a trip on this device uses now.'
+        ? 'Another window changed this list, so Tabiki stopped only the links that were still in it.'
         : 'Nobody can open these links now.'
     case 'sign-in-needed':
     case 'not-a-planner':
@@ -111,9 +111,8 @@ async function leaveAll(): Promise<void> {
 <template>
   <div v-if="links.length || answer" class="other-links" role="alert">
     <template v-if="open.length">
-      These trips already have a link on this device, and Tabiki kept it. The
-      backup holds another link for each one. Your group can possibly still open
-      that link.
+      The backup holds one more link for these trips, and it is not the link
+      that this device uses. Your group can possibly still open it.
       <ul>
         <li v-for="{ id, tripName } in open" :key="id">
           <bdi>{{ tripName }}</bdi>
