@@ -108,8 +108,8 @@ test.describe('from a made-up phone', () => {
     const stop = await openStop(page)
     await stop.getByRole('link', { name: 'Open the tickets (2)' }).tap()
     await expect(page.locator('[data-file-row]')).toHaveText([
-      /ticket\.pdf/,
       /seat\.pdf/,
+      /ticket\.pdf/,
     ])
     await page.getByRole('link', { name: 'Back to the plan' }).tap()
     await expect(page).toHaveURL(/portugal-sample\?stop=arrive-lisbon$/)

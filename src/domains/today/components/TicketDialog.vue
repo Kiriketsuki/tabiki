@@ -22,6 +22,7 @@ useCloseOnStepBack(
 
 const PdfTicket = defineAsyncComponent({
   loader: () => import('@/domains/booking/components/PdfTicket.vue'),
+  loadingComponent: () => h('p', { role: 'status' }, 'Opening the ticket…'),
   errorComponent: () =>
     h(
       'p',
