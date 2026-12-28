@@ -16,6 +16,8 @@ const control = (name: string) =>
   [...document.querySelectorAll<HTMLElement>('button, a')].find(
     (element) =>
       element.getClientRects().length &&
+      !element.matches(':disabled, [aria-disabled="true"]') &&
+      !element.closest('[inert]') &&
       (element.getAttribute('aria-label') === name ||
         element.innerText.trim() === name),
   )
@@ -170,9 +172,13 @@ async function walk() {
   await until(() => alerts === 1)
   if (draft()?.value !== 'Half a thought') throw new Error()
   await picture()
+  stage = 'waiting'
   await tap('Cancel')
+  // The form disables Leave for the second tap of a double tap.
+  await until(() => text('Leave without saving?'))
   await tap('Leave')
-  await until(() => !draft())
+  await until(() => !draft() && text('A shared trip waits for you.'))
+  await picture()
   await tap('Open shared trip')
   stage = 'old'
   await cover()

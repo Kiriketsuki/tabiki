@@ -48,14 +48,18 @@ if (
   html.includes('firestore.googleapis.com')
 )
   throw new Error('The page needs a local connection rule.')
-const boot = /<script\s+src="\/boot\.js">/
-if (!boot.test(html)) throw new Error('The page does not load boot.js.')
-writeFileSync(page, html.replace(boot, '<script src="/links.js"></script>$&'))
+// The first mark calls the native file plugin. Wait for the document as
+// the other walks do. The local connection rule applies from the start.
+if (!html.includes('</body>')) throw new Error('The page has no body.')
+writeFileSync(
+  page,
+  html.replace('</body>', '<script src="/links.js" defer></script></body>'),
+)
 writeFileSync(join(copy, 'public', 'links.js'), links.page)
 
 await startPhone()
-const chat = installChat(root)
 simctl('install', PHONE, copy)
+const chat = installChat(root)
 const home = simctl('get_app_container', PHONE, APP, 'data').trim()
 const support = join(home, 'Library/Application Support')
 const marks = join(support, 'tickets-waiting')
@@ -187,6 +191,17 @@ try {
   phase = 'app switcher'
   if (!switcherFiles) throw new Error()
 } catch {
+  console.error(
+    'The chat got an answer from iOS:',
+    chat.opened() || chat.failed(),
+  )
+  console.error('iOS accepted the link:', chat.opened())
+  console.error('Tabiki runs:', processOfApp() > 0)
+  console.error('The bridge started:', existsSync(join(support, 'this-phone')))
+  console.error(
+    'The page opened its database:',
+    existsSync(join(support, 'database/tabiki.db')),
+  )
   throw new Error('The iPhone link test failed at ' + phase)
 } finally {
   try {
@@ -203,8 +218,11 @@ try {
       '--info',
     ])()
   } finally {
-    audit.finish()
-    run('uninstall', PHONE, APP)
-    chat.remove()
+    try {
+      chat.remove()
+      run('uninstall', PHONE, APP)
+    } finally {
+      audit.finish()
+    }
   }
 }

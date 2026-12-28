@@ -44,6 +44,7 @@ export async function walk(
   await step('form')
   await driver.tap('https://tabiki.app/s#' + links.stopped)
   await step('draft', true)
+  await step('waiting', true)
   await step('old')
   await step('stopped', true)
   await driver.recents()

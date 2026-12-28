@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
-import { PHONE, simctl } from '../iphone-phone'
+import { APP, PHONE, simctl } from '../iphone-phone'
 
 const chat = 'test.tabiki.chat'
 
@@ -49,14 +49,23 @@ export function installChat(root: string) {
     join(app, 'Chat'),
   ])
   simctl('install', PHONE, app)
+  // Answer the first Open question for this pair of test apps on the
+  // disposable phone. This gives no permission for a real web address.
+  const approval = [
+    'com.apple.launchservices.schemeapproval',
+    chat + '-->tabiki-check',
+  ]
+  simctl('spawn', PHONE, 'defaults', 'write', ...approval, '-string', APP)
   const inbox = join(
     simctl('get_app_container', PHONE, chat, 'data').trim(),
     'tmp',
   )
   mkdirSync(inbox, { recursive: true })
   const message = join(inbox, 'trip')
+  const opened = join(inbox, 'opened')
   return {
     async tap(url: string) {
+      rmSync(opened, { force: true })
       writeFileSync(message, url.replace(/^https:/, 'tabiki-check:'), {
         mode: 0o600,
       })
@@ -71,11 +80,21 @@ export function installChat(root: string) {
         await wait(200)
       }
     },
+    opened: () => existsSync(opened),
     failed: () => existsSync(join(inbox, 'failed')),
-    remove: () =>
+    remove() {
+      execFileSync(
+        'xcrun',
+        ['simctl', 'spawn', PHONE, 'defaults', 'delete', ...approval],
+        {
+          stdio: 'pipe',
+          timeout: 180_000,
+        },
+      )
       execFileSync('xcrun', ['simctl', 'uninstall', PHONE, chat], {
         stdio: 'pipe',
         timeout: 180_000,
-      }),
+      })
+    },
   }
 }

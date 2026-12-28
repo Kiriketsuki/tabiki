@@ -18,9 +18,8 @@ struct Chat: App {
                   let link = URL(string: text), link.scheme == "tabiki-check" else { return }
             try? files.removeItem(at: message)
             UIApplication.shared.open(link) { opened in
-                if !opened {
-                    try? Data().write(to: files.temporaryDirectory.appendingPathComponent("failed"))
-                }
+                let result = opened ? "opened" : "failed"
+                try? Data().write(to: files.temporaryDirectory.appendingPathComponent(result))
             }
         }
     }

@@ -25,7 +25,7 @@ The virtual iPhone itself can fail, for example when it ends its browser before 
 
 SwiftUI gives a Universal Link to the app. It waits in memory until the page can show the cover. The page opens at `/s` without the secret. When the app leaves the screen, a plain sheet covers its window.
 
-The virtual iPhone has no Apple account. Only a temporary copy of the app registers `tabiki-check`. A small chat app asks the system to open the whole link. The simulator changes only the scheme back to HTTPS. The check uses the same server in memory as Android. It checks the database, the phone log, the files of the app switcher and a crash report.
+The virtual iPhone has no Apple account. Only a temporary copy of the app registers `tabiki-check`. The test lets one small chat app open this scheme on the virtual phone. The chat asks the system to open the whole link. The simulator changes only the scheme back to HTTPS. The check uses the same server in memory as Android. It checks the database, the phone log, the files of the app switcher and a crash report.
 
 The Mac checks both addresses against the local site file with [the Apple tool `swcutil`](https://developer.apple.com/documentation/technotes/tn3155-debugging-universal-links). The simulator cannot prove that Apple sends HTTPS links from the two sites to a signed app. Finish the [Apple step](hosting.md#open-a-shared-trip-in-a-phone-app) when the owner has an account.
 
