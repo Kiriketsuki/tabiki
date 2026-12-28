@@ -93,16 +93,7 @@ jobs:
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
           set -o pipefail
-          # Only the first test app records when the notices reach the page thread.
-          signal=app/src/main/java/app/tabiki/shell/PageSignal.java
-          sed -i '
-            /void onLost(Network network)/a\            android.util.Log.i("TabikiSignal", "Network lost");
-            /void onAvailable(Network network)/a\            android.util.Log.i("TabikiSignal", "Network available");
-            /Runnable noSignal =/a\        android.util.Log.i("TabikiSignal", "Report loss");
-          ' "$signal"
-          test "$(grep -c 'TabikiSignal' "$signal")" -eq 3
           ./gradlew assembleDebug :app:dependencies --configuration debugRuntimeClasspath --console=plain --no-daemon | tee "$RUNNER_TEMP/runtime.txt"
-          git restore -- "$signal"
 
       - name: Check the licences in the app
         run: |

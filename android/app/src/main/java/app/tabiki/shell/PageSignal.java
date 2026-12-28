@@ -13,27 +13,20 @@ import com.getcapacitor.WebViewListener;
  * setNetworkAvailable, Chromium leaves later changes to us too.
  */
 final class PageSignal extends WebViewListener {
-    // Android can report the loss of Wi-Fi just before it names mobile data.
-    private static final int HANDOVER_MS = 3_000;
-    private final Handler main = new Handler(Looper.getMainLooper());
     private ConnectivityManager networks;
     private WebView page;
-    private final Runnable noSignal = () -> {
-        if (page != null) page.setNetworkAvailable(false);
-    };
 
     // Android can still return the lost network from getActiveNetwork after
     // onLost. Use the change itself and let onAvailable report a replacement.
     private final NetworkCallback changes = new NetworkCallback() {
         @Override
         public void onAvailable(Network network) {
-            main.removeCallbacks(noSignal);
             if (page != null) page.setNetworkAvailable(true);
         }
 
         @Override
         public void onLost(Network network) {
-            if (page != null) main.postDelayed(noSignal, HANDOVER_MS);
+            if (page != null) page.setNetworkAvailable(false);
         }
     };
 
@@ -41,7 +34,7 @@ final class PageSignal extends WebViewListener {
     public void onPageStarted(WebView view) {
         if (page == null) {
             networks = view.getContext().getSystemService(ConnectivityManager.class);
-            networks.registerDefaultNetworkCallback(changes, main);
+            networks.registerDefaultNetworkCallback(changes, new Handler(Looper.getMainLooper()));
         }
         page = view;
         refresh();
@@ -54,7 +47,6 @@ final class PageSignal extends WebViewListener {
     void close() {
         if (page == null) return;
         networks.unregisterNetworkCallback(changes);
-        main.removeCallbacks(noSignal);
         page = null;
     }
 }
