@@ -6,6 +6,7 @@ import { useBookingStore } from '@/domains/booking/stores/booking-store'
 import AttachmentList from '@/domains/booking/components/AttachmentList.vue'
 import AttachmentUpload from '@/domains/booking/components/AttachmentUpload.vue'
 import { canSaveAttachments } from '@/domains/booking/services/attachment-store'
+import { prepareSavedTicket } from '@/domains/booking/services/ticket-preparation'
 import {
   AttachmentService,
   MAX_ATTACHMENT_BYTES,
@@ -63,13 +64,17 @@ function prepareOffline(ticket: PersistedBookingAttachment, file?: File) {
       delete ticketStatus.value[id]
       return
     }
-    const ready = await import('../services/pdf-ticket')
-      .then(async ({ prepareTicket }) =>
-        prepareTicket(file ?? (await attachments.readAttachment(file_path))),
+    const prepare = async () => {
+      const { prepareTicket } = await import('../services/pdf-ticket')
+      return prepareTicket(
+        file ?? (await attachments.readAttachment(file_path)),
       )
-      .catch((error: unknown) =>
-        error instanceof ViewerMissingError ? 'no viewer' : false,
-      )
+    }
+    const ready = await (
+      file ? prepare() : prepareSavedTicket(ticket, prepare)
+    ).catch((error: unknown) =>
+      error instanceof ViewerMissingError ? 'no viewer' : false,
+    )
     ticketStatus.value[id] =
       ready === 'no viewer'
         ? VIEWER_NEEDS_SIGNAL
