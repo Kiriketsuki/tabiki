@@ -500,11 +500,23 @@ test.describe('the largest text on a narrow phone', () => {
     }
     const dialog = page.getByRole('dialog')
     await fits(dialog.getByRole('region', { name: 'Backup comparison' }))
+    await page.evaluate(() => document.fonts.ready.then(() => undefined))
+    expect
+      .soft(await badWords(dialog, 'header > h2, header > span'))
+      .toEqual([])
     await fits(dialog.locator('footer'))
     const replace = dialog.getByRole('button', {
       name: 'Replace with the backup',
     })
     await expect(replace).toBeEnabled()
+    const keep = dialog.getByRole('button', { name: 'Keep my trip' })
+    await keep.focus()
+    await expect(keep).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Tab')
+    await expect(replace).toBeFocused()
+    await expect(replace).toBeInViewport({ ratio: 1 })
+    // Firefox can leave part of a button out of sight on direct focus too.
+    await keep.focus()
     await replace.focus()
     await expect(replace).toBeInViewport({ ratio: 1 })
   })
