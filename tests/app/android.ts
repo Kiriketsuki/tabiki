@@ -87,6 +87,8 @@ try {
   await step('Import the made-up trip', async () => {
     await page.getByRole('button', { name: 'New trip or import' }).click()
     await page.getByRole('button', { name: 'Import a trip' }).click()
+    // The list of trips has a file field too, and a slow phone still shows it.
+    await page.waitForURL(/\/import/)
     await page.locator('input[type=file]').setInputFiles({
       name: 'portugal-sample.zip',
       mimeType: 'application/zip',
