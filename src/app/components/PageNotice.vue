@@ -62,6 +62,8 @@ const message = computed(() => {
 
 .page-notice__bar:has(button) > :first-child {
   flex: 1 1 var(--paper-words);
+  /* Keep short words and their action together in the middle of the bar. */
+  max-inline-size: max-content;
 }
 
 .page-notice__bar .paper-notice-actions {
