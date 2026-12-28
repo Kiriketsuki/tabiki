@@ -47,6 +47,17 @@ Given(
 )
 
 Given(
+  'a zip of the sample trip with {int} extra trip files',
+  function (this: ImportWorld, count: number) {
+    const extra = Array.from(
+      { length: count },
+      (_, i) => [`more/day-${i}.trkip`, new Uint8Array()] as const,
+    )
+    this.zip = sampleZip((_name, text) => text, '', Object.fromEntries(extra))
+  },
+)
+
+Given(
   'a zip of the sample trip as macOS makes it',
   function (this: ImportWorld) {
     this.zip = sampleZip((_name, content) => content, 'trips/portugal/', {

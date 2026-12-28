@@ -1,4 +1,5 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
+import { TripSize } from '@/lib/trkip-format/trip-size'
 
 /** The trip text by file name, as `serializeFolder` makes it. */
 export type ShareFiles = ReadonlyMap<string, string>
@@ -34,10 +35,6 @@ const FORMAT_BYTES = 1
 const NONCE_BYTES = 12
 const TAG_BYTES = 16
 const HEAD_BYTES = FORMAT_BYTES + NONCE_BYTES
-// A zip of the largest share can grow to about 900 MB. That would fill the memory of
-// a phone. The sample trip has 14 kB of text, so these limits leave much room.
-const MAX_TEXT_BYTES = 20_000_000
-const MAX_FILES = 1_000
 
 type Bytes = Uint8Array<ArrayBuffer>
 
@@ -158,18 +155,12 @@ export async function unlockShare(
 }
 
 function unzipShare(zip: Bytes): ShareFiles {
-  let files = 0
-  let bytes = 0
+  const total = new TripSize()
   try {
     const contents = unzipSync(zip, {
       // It runs before each file, and fflate never writes more than the larger size.
       filter({ size, originalSize }) {
-        files += 1
-        // A stored file has the size of its bytes in the zip, whatever it says.
-        bytes += Math.max(size, originalSize)
-        if (files > MAX_FILES || bytes > MAX_TEXT_BYTES) {
-          throw new ShareLockError('damaged')
-        }
+        total.add(size, originalSize)
         return true
       },
     })

@@ -8,6 +8,9 @@ inputs:
   app:
     description: The file of the app
     required: true
+  api:
+    description: The Android API of this phone
+    default: '35'
 
 runs:
   using: composite
@@ -22,8 +25,8 @@ runs:
     - name: Run the part
       uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
       with:
-        api-level: 35
-        target: google_apis
+        api-level: ${{ inputs.api }}
+        target: ${{ inputs.part == 'pages' && 'google_apis_ps16k' || 'google_apis' }}
         arch: x86_64
         # One of the four cores stays free, because the computer draws the screen.
         cores: 3

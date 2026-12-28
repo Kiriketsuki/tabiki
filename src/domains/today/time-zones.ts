@@ -2,6 +2,7 @@ import { isPoint, pointOf, type Point } from '@/shared/point'
 import tzLookup from '@photostructure/tz-lookup'
 import { isValidDate } from '@/lib/trkip-format/validator/utils'
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
+import { cityNames } from '@/domains/trip/city-names'
 import { instantAt, isTimeZone } from '@/shared/clock'
 
 export interface ZoneDay {
@@ -147,7 +148,7 @@ function cityOf(
   destinations: readonly ZonePlace[],
   point: Point | undefined,
 ): ZonePlace | undefined {
-  const cities = (day.cities ?? []).flatMap((name) =>
+  const cities = cityNames(day.cities).flatMap((name) =>
     destinations.filter((place) => sameName(place.name, name)),
   )
   if (!point) return cities.at(0)

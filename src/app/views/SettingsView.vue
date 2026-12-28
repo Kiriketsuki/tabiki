@@ -5,7 +5,6 @@ import {
   askToKeepTrips,
   canKeepTrips,
 } from '@/shared/db/persistent-storage'
-import { storageAdvice } from '@/shared/db/storage-full'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import {
   computed,
@@ -17,17 +16,13 @@ import {
 } from 'vue'
 import RestoreDialog from '@/domains/trip-data/components/RestoreDialog.vue'
 import type { RestoreQuestion } from '@/domains/trip-data/services/backup-comparison'
-import { DB_KEY } from '@/domains/trip-data/injection-keys'
+import { useBackup } from '@/app/composables/useBackup'
+import BackupWarnings from '@/app/components/BackupWarnings.vue'
 import { isPhoneApp } from '@/shared/phone-app'
 import { BackupService } from '@/domains/trip-data/services/backup-service'
 import DeleteAllTrips from '@/app/components/DeleteAllTrips.vue'
 import OtherLinks from '@/domains/sharing/components/OtherLinks.vue'
-import { BackupError } from '@/domains/trip-data/adapters/backup-archive'
-import {
-  backupDue,
-  lastBackup,
-  saveBackup,
-} from '@/domains/trip-data/adapters/backup-file'
+import { backupDue } from '@/domains/trip-data/adapters/backup-file'
 import { SHARING_KEY, sharingFor } from '@/domains/sharing/sharing'
 import { useThemeStore } from '@/shared/theme/useThemeStore'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
@@ -51,8 +46,6 @@ import TestDaySetting from '@/domains/today/components/TestDaySetting.vue'
 import { dayWords } from '@/shared/date-words'
 import { localDate, phoneTimeZone } from '@/shared/clock'
 import { useActiveTripStore } from '@/domains/today/stores/active-trip-store'
-import { useTestDayStore } from '@/domains/today/stores/test-day-store'
-import { TestDayOpenError } from '@/domains/trip-data/services/test-day-open-error'
 import { COMMON_CURRENCY_OPTIONS } from '@/shared/currency-options'
 import type { ThemeChoice } from '@/shared/theme/useThemeStore'
 
@@ -67,11 +60,22 @@ const theme = useThemeStore()
 const prefs = usePreferencesStore()
 const activeTrip = useActiveTripStore()
 const wiping = ref(false)
-const db = inject(DB_KEY, null)
+const {
+  db,
+  busy,
+  last,
+  message,
+  error,
+  skipped,
+  skippedTrips,
+  isTestDayOpen,
+  endTestDay,
+  start,
+  explain,
+  backUp,
+} = useBackup()
 const sharing = inject(SHARING_KEY, null) ?? (db ? sharingFor(db) : null)
 const picker = ref<HTMLInputElement>()
-const busy = ref<'save' | 'restore' | null>(null)
-const last = ref(lastBackup())
 function dateWords(moment: number): string {
   const date = localDate(new Date(moment), phoneTimeZone())
   return `${dayWords(date)} ${date.slice(0, 4)}`
@@ -95,53 +99,8 @@ async function keepTrips() {
   kept.value = allowed
   keeping.value = allowed ? null : 'refused'
 }
-const message = ref('')
-const error = ref('')
-const skipped = ref<string[]>([])
 /** The list of the other links reads again after each restore. */
 const restores = ref(0)
-const testDay = useTestDayStore()
-/** The last backup or restore stopped because of a test day. */
-const isTestDayOpen = ref(false)
-
-function endTestDay(): void {
-  isTestDayOpen.value = false
-  error.value = ''
-  testDay.endAndAsk()
-}
-const skippedTrips = ref<string[]>([])
-
-async function backUp() {
-  if (!db || busy.value) return
-  busy.value = 'save'
-  skippedTrips.value = []
-  skipped.value = []
-  error.value = message.value = ''
-  isTestDayOpen.value = false
-  try {
-    const archive = await new BackupService(db).create(
-      (name) => skipped.value.push(name),
-      (name) => skippedTrips.value.push(name),
-    )
-    const result = await saveBackup(archive)
-    last.value = lastBackup()
-    message.value =
-      result === 'download'
-        ? 'Check your downloads for the ZIP file.'
-        : result === 'shared'
-          ? 'You shared the backup.'
-          : 'You cancelled the backup.'
-  } catch (reason) {
-    isTestDayOpen.value = reason instanceof TestDayOpenError
-    error.value =
-      storageAdvice(reason) ??
-      (reason instanceof BackupError || reason instanceof TestDayOpenError
-        ? reason.message
-        : 'Tabiki could not save a complete backup. Check your files and free space, then try again.')
-  } finally {
-    busy.value = null
-  }
-}
 
 const pending = shallowRef<{
   question: RestoreQuestion
@@ -172,11 +131,7 @@ function answer(replace: boolean) {
 async function restore() {
   const file = picker.value?.files?.[0]
   if (!db || !file || busy.value) return
-  busy.value = 'restore'
-  skippedTrips.value = []
-  skipped.value = []
-  error.value = message.value = ''
-  isTestDayOpen.value = false
+  start('restore')
   try {
     const count = await new BackupService(db).restore(
       new Uint8Array(await file.arrayBuffer()),
@@ -199,12 +154,7 @@ async function restore() {
           ? `Tabiki restored ${count} trips.`
           : 'Tabiki restored no trips.'
   } catch (reason) {
-    isTestDayOpen.value = reason instanceof TestDayOpenError
-    error.value =
-      storageAdvice(reason) ??
-      (reason instanceof BackupError || reason instanceof TestDayOpenError
-        ? reason.message
-        : 'Tabiki could not restore the backup. Check the ZIP file and free space, then try again.')
+    explain(reason)
   } finally {
     if (picker.value) picker.value.value = ''
     restores.value += 1
@@ -311,22 +261,7 @@ const currency = computed({
       <PaperButton v-if="isTestDayOpen" @click="endTestDay">
         End the test day
       </PaperButton>
-      <div v-if="skippedTrips.length" role="alert">
-        Tabiki could not back up these trips.
-        <ul>
-          <li v-for="(name, index) in skippedTrips" :key="index">
-            <bdi>{{ name }}</bdi>
-          </li>
-        </ul>
-      </div>
-      <div v-if="skipped.length" role="alert">
-        Tabiki could not copy these files.
-        <ul>
-          <li v-for="(name, index) in skipped" :key="index">
-            <bdi>{{ name }}</bdi>
-          </li>
-        </ul>
-      </div>
+      <BackupWarnings :trips="skippedTrips" :files="skipped" />
       <OtherLinks
         v-if="db && sharing"
         :db="db"
@@ -423,11 +358,6 @@ const currency = computed({
 
     <section class="settings__section paper-fold">
       <h2 class="settings__section-title">Delete all trips</h2>
-      <p>
-        Deletes all trips, bookings and files on this device. Tabiki stops your
-        links for a group first, and asks you again if one stays open. Save a
-        backup first.
-      </p>
       <DeleteAllTrips v-model:wiping="wiping" :disabled="!!busy" />
     </section>
     <small class="paper-fold settings__version">

@@ -1,4 +1,5 @@
 import { stopPriceWords } from '@/shared/stop-cost'
+import { cityNames } from '@/domains/trip/city-names'
 import { durationText } from '@/domains/today/today-text'
 import type {
   DayConflict,
@@ -100,7 +101,7 @@ export function dayTexts(conflict: DayConflict): readonly string[] {
     title: title
       ? `The file has the title "${title}".`
       : 'The file has no title for this day.',
-    cities: cities
+    cities: cityNames(cities).length
       ? 'The file has other cities for this day.'
       : 'The file has no cities for this day.',
     body: body

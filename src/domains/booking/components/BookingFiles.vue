@@ -6,6 +6,7 @@ import { useBookingStore } from '@/domains/booking/stores/booking-store'
 import AttachmentList from '@/domains/booking/components/AttachmentList.vue'
 import AttachmentUpload from '@/domains/booking/components/AttachmentUpload.vue'
 import { canSaveAttachments } from '@/domains/booking/services/attachment-store'
+import { prepareSavedTicket } from '@/domains/booking/services/ticket-preparation'
 import {
   AttachmentService,
   MAX_ATTACHMENT_BYTES,
@@ -15,6 +16,7 @@ import {
   VIEWER_NEEDS_SIGNAL,
   ViewerMissingError,
   hasViewer,
+  keepViewer,
 } from '@/domains/booking/services/pdf-viewer'
 import type {
   BookingAttachmentKind,
@@ -54,22 +56,27 @@ onBeforeUnmount(() => {
 
 function prepareOffline(ticket: PersistedBookingAttachment, file?: File) {
   const { id, file_path } = ticket
+  const canPrepare = () =>
+    !closed && props.bookingId === ticket.booking_id && navigator.onLine
   ticketStatus.value[id] = 'Preparing PDF for offline use.'
   preparing = preparing.then(async () => {
-    if (
-      !file &&
-      (closed || props.bookingId !== ticket.booking_id || !navigator.onLine)
-    ) {
+    if (!file && !canPrepare()) {
       delete ticketStatus.value[id]
       return
     }
-    const ready = await import('../services/pdf-ticket')
-      .then(async ({ prepareTicket }) =>
-        prepareTicket(file ?? (await attachments.readAttachment(file_path))),
+    const prepare = async () => {
+      // A weak signal can stop the viewer before we even read the ticket.
+      if (!file && !(await keepViewer())) return false
+      const { prepareTicket } = await import('../services/pdf-ticket')
+      if (file) return prepareTicket(file)
+      if (!canPrepare()) return false
+      return prepareSavedTicket(ticket, async () =>
+        prepareTicket(await attachments.readAttachment(file_path)),
       )
-      .catch((error: unknown) =>
-        error instanceof ViewerMissingError ? 'no viewer' : false,
-      )
+    }
+    const ready = await prepare().catch((error: unknown) =>
+      error instanceof ViewerMissingError ? 'no viewer' : false,
+    )
     ticketStatus.value[id] =
       ready === 'no viewer'
         ? VIEWER_NEEDS_SIGNAL
