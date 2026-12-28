@@ -533,9 +533,11 @@ select:disabled {
 
 .paper-window {
   --leaf-height: 100dvh;
-  --leaf-bottom: var(--safe-bottom, 0px);
+  /* The same distance on each side, and the bar of the phone stays free. */
+  --leaf-end: calc(var(--paper-margin) + var(--safe-bottom, 0px));
   position: fixed;
-  inset: auto 0 calc(100dvh - var(--leaf-height) - var(--leaf-top, 0px)) 0;
+  inset: auto 0
+    calc(100dvh - var(--leaf-height) - var(--leaf-top, 0px) + var(--leaf-end)) 0;
   width: calc(
     100% - 2 * var(--paper-margin) - env(safe-area-inset-left, 0px) -
       env(safe-area-inset-right, 0px)
@@ -543,11 +545,11 @@ select:disabled {
   margin-inline: auto;
   max-width: calc(12 * var(--paper-hit));
   max-height: calc(
-    var(--leaf-height) - var(--paper-margin) - env(safe-area-inset-top, 0px)
+    var(--leaf-height) - var(--paper-margin) - var(--leaf-end) -
+      env(safe-area-inset-top, 0px)
   );
   border: var(--paper-line);
-  padding: calc(var(--paper-gap) - 1px) calc(var(--paper-margin) - 1px)
-    calc(var(--paper-gap) + var(--leaf-bottom) - 1px);
+  padding: calc(var(--paper-gap) - 1px) calc(var(--paper-margin) - 1px);
   overflow: hidden;
 }
 .paper-window[open] {
@@ -562,12 +564,58 @@ select:disabled {
 .paper-window footer {
   flex: none;
 }
-.paper-window h2 {
-  font: var(--paper-text);
-  font-weight: 700;
+/* The button stands beside the first line of a long title. */
+.paper-window header {
+  align-items: start;
+}
+.paper-window header > h2 {
+  padding-block: var(--paper-unit);
 }
 .paper-window footer {
   flex-wrap: wrap;
+}
+/* A frame of the page places this window, and not the browser. */
+.paper-window--placed {
+  position: relative;
+  inset: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--paper-gap);
+  margin-block: auto 0;
+  max-height: 100%;
+}
+.paper-window__frame {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100%;
+  display: flex;
+  padding-block: calc(var(--paper-margin) + env(safe-area-inset-top, 0px))
+    calc(var(--paper-margin) + var(--safe-bottom, 0px));
+}
+/* A ticket needs all the width of the phone, so it has a heading and no frame. */
+.paper-viewer {
+  display: flex;
+  flex-direction: column;
+  background: var(--paper-bg);
+  color: var(--paper-ink);
+  font: var(--paper-text);
+}
+.paper-viewer > header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--paper-gap);
+  padding: var(--paper-gap) var(--paper-margin);
+  border-block-end: var(--paper-line);
+}
+.paper-viewer > header > h2 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--paper-text);
+  font-weight: 700;
 }
 .paper-body {
   display: grid;

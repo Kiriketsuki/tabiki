@@ -276,10 +276,10 @@ watch(showDeleteConfirm, (asked) =>
           <div
             v-if="state === 'card' && item"
             data-state="card"
-            class="stop-window__state"
+            class="stop-window__state paper-window__frame"
           >
             <div class="stop-window__backdrop" @click="tryClose" />
-            <div class="paper-window stop-window__leaf" @click.stop>
+            <div class="paper-window paper-window--placed" @click.stop>
               <StopLeaf
                 :item="item"
                 :day="itemDay"
@@ -337,10 +337,10 @@ watch(showDeleteConfirm, (asked) =>
           <div
             v-if="state === 'editor'"
             data-state="editor"
-            class="stop-window__state"
+            class="stop-window__state paper-window__frame"
           >
             <div class="stop-window__backdrop" />
-            <div class="paper-window stop-window__leaf" @click.stop>
+            <div class="paper-window paper-window--placed" @click.stop>
               <header class="paper-signs">
                 <PaperButton kind="quiet" @click="tryClose">
                   <FieldIcon name="back" /> Back
@@ -545,7 +545,6 @@ watch(showDeleteConfirm, (asked) =>
 <style>
 /* The dialog renders in the body of the page, so a scoped rule does not reach it. */
 .stop-window,
-.stop-window__state,
 .stop-window__backdrop {
   position: fixed;
   inset: 0;
@@ -555,25 +554,8 @@ watch(showDeleteConfirm, (asked) =>
   z-index: 50;
 }
 
-.stop-window__state {
-  display: flex;
-  padding-block: calc(var(--paper-margin) + env(safe-area-inset-top))
-    calc(var(--paper-margin) + var(--safe-bottom));
-}
-
 .stop-window__backdrop {
   background: var(--color-scrim);
-}
-
-/* The state already clears the edges of the phone. */
-.stop-window .stop-window__leaf {
-  --leaf-bottom: 0%;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--paper-gap);
-  margin: auto;
-  max-height: 100%;
 }
 
 /* The buttons keep their words, and the title takes two lines first. */

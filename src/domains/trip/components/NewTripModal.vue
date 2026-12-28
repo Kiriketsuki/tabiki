@@ -327,7 +327,10 @@ async function confirm(): Promise<void> {
         <div class="new-trip-modal__backdrop" aria-hidden="true" />
       </TransitionChild>
 
-      <div ref="container" class="new-trip-modal__container">
+      <div
+        ref="container"
+        class="new-trip-modal__container paper-window__frame"
+      >
         <TransitionChild
           as="template"
           enter="nt-panel-enter"
@@ -339,7 +342,7 @@ async function confirm(): Promise<void> {
         >
           <DialogPanel
             v-if="question"
-            class="paper-window new-trip-modal__panel new-trip-modal__confirmation"
+            class="paper-window paper-window--placed new-trip-modal__panel new-trip-modal__confirmation"
           >
             <DeleteTripPanel
               ref="panel"
@@ -351,7 +354,7 @@ async function confirm(): Promise<void> {
           </DialogPanel>
           <DialogPanel
             v-else
-            class="paper-window new-trip-modal__panel"
+            class="paper-window paper-window--placed new-trip-modal__panel"
             :class="{ 'new-trip-modal__panel--map': placing }"
           >
             <PlaceOnMap
@@ -525,25 +528,9 @@ async function confirm(): Promise<void> {
   background: var(--color-scrim);
 }
 
-.new-trip-modal__container {
-  position: fixed;
-  inset: 0;
-  display: flex;
+/* The keyboard of the phone leaves this height. */
+.new-trip-modal .new-trip-modal__container {
   height: var(--trip-height, 100%);
-  /* Centre on a pair of grid units so both margins land on the grid. */
-  height: round(down, var(--trip-height, 100%), var(--paper-gap));
-  padding-block: calc(var(--paper-margin) + env(safe-area-inset-top))
-    calc(var(--paper-margin) + var(--safe-bottom));
-}
-
-/* Keep the dialog centred. The container already clears the bottom inset. */
-.new-trip-modal .new-trip-modal__panel {
-  --leaf-bottom: 0%;
-  position: static;
-  display: flex;
-  flex-direction: column;
-  margin: auto;
-  max-height: 100%;
 }
 
 /* The map takes all the height that the window can have. */
@@ -556,7 +543,6 @@ async function confirm(): Promise<void> {
   flex-direction: column;
   min-height: 0;
   gap: var(--paper-section);
-  padding-block: var(--paper-gap);
 }
 
 .new-trip-modal__intro {
