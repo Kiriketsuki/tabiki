@@ -65,6 +65,8 @@ test('a stop opens, keeps the focus and closes with the keyboard', async ({
   // Escape leaves the editor, and then the window.
   await page.keyboard.press('Escape')
   await expect(dialog).toBeVisible()
+  // The editor fades out, and it has a "Cancel" too.
+  await expect(dialog.getByLabel('Day', { exact: true })).toHaveCount(0)
   await tabTo(page, dialog.getByRole('button', { name: 'Delete' }))
   await page.keyboard.press('Enter')
   await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
