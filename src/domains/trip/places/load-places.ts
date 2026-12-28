@@ -6,23 +6,24 @@ const LANGUAGES = 'de fr es it pt nl pl ja zh ko ru'.split(' ')
 const KEEP = 'tabiki-places'
 
 let list: Promise<PlaceList> | undefined
+let hasOwnNames = false
 
 /** Reads the list once, when a form with a goal opens. It works without a signal. */
-export function loadPlaces(): Promise<PlaceList> {
+export async function loadPlaces(): Promise<PlaceList> {
   list ??= readList().catch((reason: unknown) => {
     // The next form tries again.
     list = undefined
     throw reason
   })
-  return list
+  const places = await list
+  // Nothing waits for these names. Without them, English and local names still work.
+  if (!hasOwnNames) void addOwnNames(places)
+  return places
 }
 
 async function readList(): Promise<PlaceList> {
   const { default: file } = await import('./places.txt?raw')
-  const places = readPlaces(file)
-  // Nothing waits for these names. Without them, English and local names still work.
-  void addOwnNames(places)
-  return places
+  return readPlaces(file)
 }
 
 function ownLanguage(): string | undefined {
@@ -53,7 +54,10 @@ async function addOwnNames(places: PlaceList): Promise<void> {
       names = await readNames(answer.clone(), places.version)
       if (names) await kept.put(address, answer)
     }
-    if (names) places.addNames(names)
+    if (names) {
+      places.addNames(names)
+      hasOwnNames = true
+    }
   } catch (reason) {
     // Without a signal, the next form with a signal gets them.
     logger.error('[places] the names in the own language are missing', reason)

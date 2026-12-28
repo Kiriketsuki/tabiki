@@ -10,6 +10,7 @@ import {
 } from '../destination-drafts'
 import { loadPlaces } from '../places/load-places'
 import type { PlaceHit, PlaceList } from '../places/place-search'
+import { countryName } from '../places/place-words'
 import PlaceHits from './PlaceHits.vue'
 
 const drafts = defineModel<readonly DestinationDraft[]>({ required: true })
@@ -102,7 +103,7 @@ defineExpose({ check })
         <PaperRow
           :label="String(index + 1)"
           :name="draft.name || 'New destination'"
-          :meta="draft.place ? draft.country : 'Not on the map'"
+          :meta="draft.place ? countryName(draft.country) : 'Not on the map'"
           :aria-expanded="openKey === draft.key"
           @click="toggle(draft.key)"
         />

@@ -119,7 +119,7 @@ defineExpose({ finish, hasText: () => text.value.trim() !== '' })
     <PaperField
       v-if="isAsking"
       v-model="text"
-      :label="goals.length ? 'And where else?' : 'Where do you go?'"
+      :label="goals.length ? 'Where else?' : 'Where to?'"
       type="search"
       inputmode="search"
       enterkeyhint="done"
