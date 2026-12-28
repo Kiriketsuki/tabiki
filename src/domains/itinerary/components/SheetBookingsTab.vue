@@ -243,7 +243,7 @@ li:last-child > .bookings-tab__row {
 }
 
 /* The price and the stamp never give way, so the words wrap. */
-.bookings-tab__line > :last-child {
+.bookings-tab__line > :last-child:not(:first-child) {
   flex: none;
   margin-inline-start: auto;
 }

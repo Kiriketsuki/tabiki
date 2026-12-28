@@ -367,6 +367,15 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
   margin-block-start: var(--paper-section);
 }
 
+/* On a narrow screen, Edit goes under a long name, so no word breaks. */
+.booking-page :deep(.paper-title) {
+  flex-wrap: wrap;
+}
+
+.booking-page :deep(.paper-title > div) {
+  flex-basis: calc(var(--paper-hit) * 5);
+}
+
 .booking-back a {
   justify-content: flex-start;
   padding-inline: 0;
