@@ -1,0 +1,33 @@
+# Numbers from a run
+
+The workflow **Measure Tabiki** runs after the nightly Firefox tests.
+A manual run on `main` also adds a page to the `measures` branch.
+A pull request only gives a preview. Download `index.html` and open the file in a browser.
+The page needs no server or script. Only the links to GitHub need a connection.
+
+The file `runs/<run>-<attempt>.json` holds one summary.
+The page shows the last 30 runs. It keeps the latest attempt of each run.
+Each browser gets its own table.
+
+- We use only traces from the successful attempts of the sample trip.
+  One trip can save several times. Each save counts once.
+- The middle time is the median. With two middle times, we take their mean.
+- The slow time is the 95th percentile. We round the rank up.
+- The retry rate counts the tests that needed a second try, once per test.
+  It covers all tests in this run of **Measure Tabiki**.
+- The offline size counts bytes in the normal app cache after installation.
+  Each browser shows its own size. The table for other measures shows the largest copy.
+
+## Add one measure
+
+Put one TypeScript file in `tests/measure/extra/`. Node runs each file from the root of the repository.
+The file must print just one line. For example, a check of the packages could give this result.
+
+```json
+{ "name": "packages.known", "value": 0, "unit": "faults", "limit": 0 }
+```
+
+Use a unique name that starts with a small letter. Use small letters, digits, dots and hyphens.
+The value must be a finite number of zero or more. Use letters or a percent sign for the unit.
+Set a number for an absolute limit. Set `null` to compare with earlier runs after the test learns the normal variation.
+The page adds a column for each measure. A blank in an older run means that it has no value for that measure.

@@ -2,7 +2,8 @@ import { defineConfig } from '@playwright/test'
 import base from '../../playwright.config'
 
 export default defineConfig({
-  testMatch: 'steps.spec.ts',
+  testMatch: ['steps.spec.ts', 'offline.spec.ts'],
+  repeatEach: 3,
   timeout: 150_000,
   expect: { timeout: 20_000 },
   retries: 1,
