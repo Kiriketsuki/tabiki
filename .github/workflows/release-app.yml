@@ -30,8 +30,7 @@ jobs:
 
       - id: check
         env:
-          PROJECT: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
-          WEB_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          SHARING: ${{ vars.VITE_FIREBASE_PROJECT_ID != '' && vars.VITE_FIREBASE_API_KEY != '' }}
         run: |
           set -o pipefail
           version=$(bash scripts/app-version.sh | sed -n 's/^APP_VERSION=//p')
@@ -43,7 +42,7 @@ jobs:
             echo "::error::The app version must match the tag."
             exit 1
           fi
-          if [[ -z "$PROJECT" || -z "$WEB_KEY" ]]; then
+          if [[ "$SHARING" != true ]]; then
             echo "::error::Sharing needs the public Firebase settings. See docs/hosting.md."
             exit 1
           fi
@@ -89,6 +88,9 @@ jobs:
           if [[ ! -s store/tabiki.aab || ! -s store/Tabiki.xcarchive.zip ]]; then
             PASSED=false
           fi
+          if [[ "$PASSED" == true ]]; then
+            sums=$(cd store && sha256sum tabiki.aab Tabiki.xcarchive.zip)
+          fi
           {
             if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
               echo '## Run by hand. Use a tag for the release.'
@@ -104,7 +106,7 @@ jobs:
               echo
               echo 'Compare these SHA-256 values with the files after you open each download.'
               echo
-              (cd store && sha256sum tabiki.aab Tabiki.xcarchive.zip) | sed 's/^/    /'
+              echo "$sums" | sed 's/^/    /'
             else
               echo '## Stop here. A build or a phone check did not pass.'
               echo 'Do not sign any file from this run.'
@@ -117,5 +119,5 @@ jobs:
             echo '- The owner must approve the privacy and export answers, the signatures and each upload.'
             echo
             echo "[Read the steps for the owner]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/release-app.md)"
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
           test "$PASSED" = true

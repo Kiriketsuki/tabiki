@@ -101,7 +101,9 @@ it.skipIf(process.platform !== 'linux')(
           PASSED: String(passed),
         },
       })
-      return { status: result.status, text: readFileSync(summary, 'utf8') }
+      const text = readFileSync(summary, 'utf8')
+      expect(result.stdout.toString()).toBe(text)
+      return { status: result.status, text }
     }
     try {
       mkdirSync(store)
