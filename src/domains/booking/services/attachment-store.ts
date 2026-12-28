@@ -5,6 +5,19 @@ import {
   type IDBPObjectStore,
 } from 'idb'
 import { isPageAway, never, onPageAway } from '@/shared/page-away'
+import { isPhoneApp } from '@/shared/phone-app'
+import { phoneFiles } from './phone-files'
+
+/** Keeps the attached files. A path has two parts: the booking and the file. */
+export interface AttachmentStore {
+  /** Ends when all of the file is saved. It never replaces another file. */
+  add(path: string, file: Blob): Promise<void>
+  get(path: string): Promise<Blob | undefined>
+  /** Tells if the file was there. */
+  remove(path: string): Promise<boolean>
+  paths(): Promise<string[]>
+  isWritable(): Promise<boolean>
+}
 
 // Keep binary data outside the trip database. Safari can store ArrayBuffers
 // even when it cannot write File objects to the private file system.
@@ -28,7 +41,7 @@ type Files<M extends Mode> = IDBPObjectStore<
  * that a page in the memory of Safari never blocks the store. `ask` must make all of
  * its requests before it waits.
  */
-export async function askAttachmentStore<T, M extends Mode>(
+async function askAttachmentStore<T, M extends Mode>(
   mode: M,
   ask: (files: Files<M>) => Promise<T>,
 ): Promise<T> {
@@ -61,11 +74,44 @@ async function withAttachmentStore<T>(
   }
 }
 
-export async function canSaveAttachments(): Promise<boolean> {
-  try {
-    await askAttachmentStore('readwrite', () => Promise.resolve())
-    return true
-  } catch {
-    return false
-  }
+export const browserFiles: AttachmentStore = {
+  async add(path, file) {
+    const bytes = await file.arrayBuffer()
+    if (bytes.byteLength !== file.size)
+      throw new Error('Tabiki could not read the whole file.')
+    // add rejects a duplicate key. Wait for the transaction before creating a row.
+    await askAttachmentStore('readwrite', (files) =>
+      files.add({ bytes, type: file.type }, path),
+    )
+  },
+  async get(path) {
+    const saved = await askAttachmentStore('readonly', (files) =>
+      files.get(path),
+    )
+    return saved && new Blob([saved.bytes], { type: saved.type })
+  },
+  remove: (path) =>
+    askAttachmentStore('readwrite', async (files) => {
+      const [found] = await Promise.all([
+        files.getKey(path),
+        files.delete(path),
+      ])
+      return !!found
+    }),
+  paths: () => askAttachmentStore('readonly', (files) => files.getAllKeys()),
+  async isWritable() {
+    try {
+      await askAttachmentStore('readwrite', () => Promise.resolve())
+      return true
+    } catch {
+      return false
+    }
+  },
 }
+
+/** The phone app keeps the files outside the browser, which the system can clear. */
+export const attachmentStore = (): AttachmentStore =>
+  isPhoneApp() ? phoneFiles() : browserFiles
+
+export const canSaveAttachments = (): Promise<boolean> =>
+  attachmentStore().isWritable()

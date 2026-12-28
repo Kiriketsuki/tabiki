@@ -5,6 +5,7 @@ import SwiftUI
 class TabikiViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(TripDatabasePlugin())
+        bridge?.registerPluginInstance(TripFilesPlugin())
     }
 }
 

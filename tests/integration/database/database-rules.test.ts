@@ -67,6 +67,20 @@ describe.each([
 })
 
 describe('the database of the phone', () => {
+  it('starts when the phone loses the first answer of a page', async () => {
+    const phone = newPhone()
+    let calls = 0
+    const losesFirst: TripDatabase = {
+      ...phone,
+      async open() {
+        await phone.open()
+        if (++calls === 1) await new Promise(() => undefined)
+      },
+    }
+    const { db } = await phoneDatabase(losesFirst)
+    expect(await db.execute('SELECT 1 AS one')).toEqual([{ one: 1 }])
+  })
+
   it('never gives an empty list while it is closed', async () => {
     const phone = newPhone()
     const db = new PhoneSqliteAdapter(phone)

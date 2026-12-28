@@ -9,6 +9,11 @@ import { adb, connect, openApp, START_LIMIT, stopApp } from './android-phone'
 
 const OUT = 'app-check'
 const STOPS = 40
+const BOOKING = '/trips/portugal-sample/bookings/sample-flight-out'
+/** A ticket with Japanese letters needs an extra file of the app. */
+const TICKET = 'UniJIS-UTF16-H.pdf'
+/** An empty page has no dark point, and the letters have some thousand. */
+const DARK_POINTS = 1000
 
 mkdirSync(OUT, { recursive: true })
 // A slow virtual phone shows a warning about its own start screen on each picture.
@@ -26,6 +31,24 @@ async function countStops(page: Page): Promise<void> {
     timeout: START_LIMIT,
   })
 }
+
+const openBooking = (page: Page) => page.goto(new URL(BOOKING, page.url()).href)
+
+/** Counts the dark points of the ticket, so that an empty page does not pass. */
+const darkPoints = (page: Page): Promise<number> =>
+  page
+    .getByRole('dialog')
+    .locator('canvas')
+    .evaluate((canvas: HTMLCanvasElement) => {
+      const { width, height } = canvas
+      const image = canvas.getContext('2d')?.getImageData(0, 0, width, height)
+      const { data = [] } = image ?? {}
+      let dark = 0
+      for (let at = 0; at < data.length; at += 4) {
+        if (data[at] < 100 && data[at + 3] > 200) dark++
+      }
+      return dark
+    })
 
 async function step(name: string, run: () => Promise<void>): Promise<void> {
   const start = Date.now()
@@ -69,6 +92,19 @@ try {
     expect(blocked).toContain('https://example.com')
   })
 
+  await step('Add a Japanese ticket', async () => {
+    await openBooking(page)
+    await page
+      .locator('input[accept*=".pdf"]')
+      .setInputFiles(`tests/fixtures/${TICKET}`)
+    await expect(
+      page.getByRole('button', { name: `Open ${TICKET}` }),
+    ).toBeVisible()
+    await expect(page.getByText('Ready for offline use.')).toBeVisible({
+      timeout: START_LIMIT,
+    })
+  })
+
   await step('Start again in flight mode', async () => {
     stopApp()
     adb('cmd', 'connectivity', 'airplane-mode', 'enable')
@@ -81,6 +117,15 @@ try {
       .click()
     await countStops(page)
     await picture('4-trip-in-flight-mode')
+  })
+
+  await step('Open the Japanese ticket in flight mode', async () => {
+    await openBooking(page)
+    await page.getByRole('button', { name: `Open ${TICKET}` }).click()
+    await expect
+      .poll(() => darkPoints(page), { timeout: START_LIMIT })
+      .toBeGreaterThan(DARK_POINTS)
+    await picture('5-ticket-in-flight-mode')
   })
 } catch (error) {
   await picture('fault').catch(() => undefined)
