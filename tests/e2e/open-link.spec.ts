@@ -743,7 +743,7 @@ test('a friend saves the map of a shared trip and uses it with no signal', async
     proxy,
   })
   const friend = await context.newPage()
-  const tiles = await serveTiles(friend)
+  await serveTiles(friend)
   firestore.hasTiles = true
   await firestore.connect(friend)
   await friend.clock.setFixedTime(new Date('2027-05-12T08:05:00Z'))
@@ -775,8 +775,27 @@ test('a friend saves the map of a shared trip and uses it with no signal', async
     // browser's own answer changes. The server and the proxy are really gone.
     await context.addInitScript(() => {
       Object.defineProperty(navigator, 'onLine', { get: () => false })
+      // The map draws its frame also without streets, so count the tiles that it
+      // reads. The check of a saved map looks only at the headers.
+      const page = Object.assign(window, { savedTiles: 0 })
+      const match = Cache.prototype.match
+      Cache.prototype.match = async function (key, options) {
+        const found = await match.call(this, key, options)
+        if (!found || typeof key !== 'string') return found
+        if (!key.startsWith('/__map/')) return found
+        const read = found.arrayBuffer.bind(found)
+        found.arrayBuffer = () => {
+          page.savedTiles += 1
+          return read()
+        }
+        return found
+      }
     })
-    const downloaded = tiles.length
+    const savedTiles = () =>
+      friend.evaluate(
+        () => (window as unknown as { savedTiles: number }).savedTiles,
+      )
+    const before = firestore.asked.length
 
     await test.step('Today draws the saved map with no signal', async () => {
       await friend.reload()
@@ -786,6 +805,7 @@ test('a friend saves the map of a shared trip and uses it with no signal', async
       await expect(friend.locator('.today-map__canvas--drawn')).toBeVisible({
         timeout: 30_000,
       })
+      await expect.poll(savedTiles).toBeGreaterThan(0)
     })
 
     await test.step('the plan shows the saved map with no signal', async () => {
@@ -797,7 +817,10 @@ test('a friend saves the map of a shared trip and uses it with no signal', async
         friend.getByTestId('destination-marker').first(),
       ).toBeVisible()
       await expect(friend.getByText('Arrive in Lisbon').first()).toBeVisible()
-      expect(tiles.length).toBe(downloaded)
+      await expect.poll(savedTiles).toBeGreaterThan(0)
+      const asked = firestore.asked.slice(before)
+      const root = 'https://tiles.openfreemap.org/planet'
+      expect(asked.filter((url) => url.startsWith(root))).toEqual([])
     })
   } finally {
     await context.close()
