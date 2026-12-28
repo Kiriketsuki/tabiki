@@ -10,7 +10,10 @@ const phone=await connect()
 const normal=adb('settings','get','system','font_scale').trim()
 let page=await openApp(phone)
 async function record(name:string) {
-  await page.evaluate(()=>document.fonts.ready.then(()=>undefined))
+  await page.evaluate(async()=>{
+    await document.fonts.ready
+    await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))
+  })
   const facts=await page.evaluate(()=>[...document.querySelectorAll<HTMLElement>('h1,h2,main,nav a,nav button,.paper-window,.paper-body,button[data-day-toggle],.stop,.paper-field input')].filter(e=>e.offsetWidth>0).map(e=>({
     label:e.ariaLabel||e.innerText.slice(0,65),font:getComputedStyle(e).fontSize,box:e.getBoundingClientRect().toJSON(),scroll:e.scrollWidth,width:e.clientWidth
   })))
@@ -29,7 +32,8 @@ async function record(name:string) {
     try{
       adb('uiautomator','dump',file)
       tree=adb('cat',file)
-      if(tree.includes('android.webkit.WebView'))break
+      if(tree.includes('android.webkit.WebView') && (tree.match(/<node /g)?.length??0)>15) break
+      await page.waitForTimeout(1000)
     }catch{
       await page.waitForTimeout(1000)
     }
@@ -107,6 +111,9 @@ try {
     await tools.getByText('Stops and ways',{exact:true}).press('Enter')
     await expect(tools.getByRole('list',{name:'Stops and ways'})).toBeVisible()
     await record('ways')
+    await tools.getByText('Stops and ways',{exact:true}).press('Enter')
+    await page.keyboard.press('Escape')
+    await expect(tools).toHaveCount(0)
     await page.evaluate(()=>localStorage.setItem('tabiki:unsaved-words','1'))
     await go('/settings')
     await expect(page.getByText(/Tabiki closed while you wrote/)).toBeVisible()

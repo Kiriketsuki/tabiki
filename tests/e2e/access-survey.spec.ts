@@ -205,6 +205,7 @@ async function measure(page:Page,name:string) {
     if(name!=='privacy')await expect(page.locator('html')).toHaveAttribute('data-theme',colorScheme)
     await settle(page)
     await settle(page)
+    if(test.info().project.name==='webkit') await page.screenshot()
     const scan=await new AxeBuilder({page}).withRules('color-contrast').analyze()
     if(scan.violations.length){
       report[colorScheme+'-more-early']=scan.violations.map(v=>v.nodes.slice(0,5).map(n=>[n.target,n.failureSummary]))
@@ -241,6 +242,22 @@ async function measure(page:Page,name:string) {
         const style=getComputedStyle(e)
         return [key,el.contains(e)?'in':'outside',e.getAttribute('aria-label')||e.id||e.textContent?.trim().slice(0,40),e.contains(document.elementFromPoint(x,y)),style.outlineStyle,style.outlineWidth,style.boxShadow]
       },key))
+      const last=log.at(-1)
+      if(last?.[1]==='in'&&!last[3]){
+        const details=()=>page.evaluate(()=>{
+          const e=document.activeElement
+          if (!e)return null
+          const r=e.getBoundingClientRect()
+          const point=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)
+          return [e.contains(point),e.tagName,e.id,point?.tagName,point?.classList[0],r.x,r.y,r.width,r.height]
+        })
+        const start=await details()
+        await page.waitForTimeout(420)
+        const end=await details()
+        if(end?.[0])last[3]=true
+        else await page.screenshot({path:out+'/'+name+'-'+log.length+'-focus.png'})
+        last.push(start,end)
+      }
     }
     await original.evaluate(e=>e?.isConnected&&e.focus())
     report.tab=log
@@ -706,6 +723,15 @@ const groups:Record<string,Group>={
     await check('results',place)
     await use(place)
     await check('place',p.getByTestId('pin-bottom-sheet'))
+    await p.keyboard.press('Escape')
+    await p.getByTestId('pin-bottom-sheet').waitFor({state:'hidden'})
+    await p.keyboard.press('Escape')
+    await tools.waitFor({state:'hidden'})
+    await p.setViewportSize({width:320,height:568})
+    await p.evaluate(()=>document.documentElement.style.fontSize='200%')
+    await settle(p)
+    await settle(p)
+    keep('place-return-events',await p.locator('#sheet-panel').evaluate(el=>[el.clientHeight,el.scrollHeight,document.activeElement?.getAttribute('aria-label')]))
   },
   'save-map':async(p,check)=>{
     await p.goto(trip)
@@ -724,7 +750,7 @@ const groups:Record<string,Group>={
   },
 }
 for(const [name,visit] of Object.entries(groups)){
-  if(!["booking","library","plan","dates","settings","pick-stops","stop","no-save","remove","test","save-map","off-map","slow","install","update","no-data","lost","search"].includes(name))continue
+  if(!["booking","library","plan","dates","settings","pick-stops","stop","no-save","remove","test","save-map","off-map","slow","install","update","no-data","lost","search","views","where","budget","layers","ways","signal","key-place","adjust","ticket","today"].includes(name))continue
   test('survey '+name,async({page})=>{
     page.setDefaultTimeout(15_000)
     if(['off-map','public','slow','no-data'].includes(name))await stubNetwork(page)
@@ -742,7 +768,7 @@ for(const [name,visit] of Object.entries(groups)){
     try{
       await visit(page,async (label,target)=>{
         await target.waitFor()
-        if(["restore","delete-all","delete-trip","new-trip","leave-trip","edit-trip","test-day","day-words","edit-stop","new-stop","stop","delete-stop","leave","failed-save","leave-booking","save-map","off-map","bookings","booking","install","both-notices","no-data","update","no-room","loading","missing-page","rows","lost","calendar","bad-date","place","full"].includes(label)) await measure(page,label)
+        if(["restore","delete-all","delete-trip","new-trip","leave-trip","edit-trip","test-day","day-words","edit-stop","new-stop","stop","delete-stop","leave","failed-save","leave-booking","save-map","off-map","bookings","booking","install","both-notices","no-data","update","no-room","loading","missing-page","rows","lost","calendar","bad-date","place","hours","whole","add-today","ticket","settings","full","new-menu","budget-form","edit-booking","new-booking","choose-stops","results","busy","photos","plan","day","ways","point","route","trips","all","where","no-signal","choose-test","end-test","today","today-stop","later","time-or-place","notes"].includes(label)) await measure(page,label)
         if(label==='bookings')await measure(page,'rows')
       })
     }catch (error){
