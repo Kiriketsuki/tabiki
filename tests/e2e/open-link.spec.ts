@@ -782,7 +782,7 @@ test('a friend saves the map of a shared trip and uses it with no signal', async
       Cache.prototype.match = async function (key, options) {
         const found = await match.call(this, key, options)
         if (!found || typeof key !== 'string') return found
-        if (!key.startsWith('/__map/')) return found
+        if (!key.includes('/__map/')) return found
         const read = found.arrayBuffer.bind(found)
         found.arrayBuffer = () => {
           page.savedTiles += 1
