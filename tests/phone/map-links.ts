@@ -222,7 +222,8 @@ async function android(): Promise<void> {
             y: (box.y + box.height / 2) * devicePixelRatio,
           }
         })
-        const screen = adb('uiautomator dump /dev/tty')
+        const dump = ['exec-out', 'uiautomator', 'dump', '/dev/tty']
+        const screen = execFileSync('adb', dump, { timeout: 60_000 }).toString()
         const top = /Web ?View"[^>]*bounds="\[\d+,(\d+)\]/.exec(screen)?.[1]
         if (!top) throw new Error(`No page on the screen: ${screen}`)
         note(`- a tap by position: ${JSON.stringify(spot)}, top ${top}`)
