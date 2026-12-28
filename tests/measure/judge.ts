@@ -10,7 +10,13 @@ import {
   type Run,
 } from './numbers.ts'
 
-type Range = { min: number; median: number; max: number; unit: string }
+type Range = {
+  min: number
+  median: number
+  max: number
+  unit: string
+  values: number[]
+}
 type Profile = { sha: string; runs: number[]; ranges: Record<string, Range> }
 type Finding = Extra & {
   limit: number
@@ -51,19 +57,35 @@ function measures(run: Run) {
   return points
 }
 
+function checkRuns(runs: number[]) {
+  ok(runs.length >= 10, 'Measure at least ten separate runs.')
+  ok(
+    runs.every((id, i) => Number.isSafeInteger(id) && id > (runs[i - 1] ?? 0)),
+    'Use distinct runs in order.',
+  )
+}
+
 export function calibrate(trials: Run[]): Profile {
-  ok(trials.length >= 10, 'Measure at least ten separate runs.')
-  const sha = trials[0].sha
+  const ordered = [...trials].sort((a, b) => a.run - b.run)
+  const runs = ordered.map((r) => r.run)
+  checkRuns(runs)
+  const sha = ordered[0].sha
   ok(
     /^[a-f0-9]{40}$/.test(sha) && trials.every((run) => run.sha === sha),
     'Repeat the same commit.',
   )
-  const runs = trials.map((r) => r.run).sort((a, b) => a - b)
-  ok(
-    runs.every(Number.isSafeInteger) && new Set(runs).size === runs.length,
-    'Use distinct runs.',
-  )
-  const samples = trials.map(measures)
+  for (const name of browsers) {
+    for (const step of steps) {
+      const count = ordered[0].browsers[name].steps[step].n
+      ok(
+        Number.isSafeInteger(count) &&
+          count > 0 &&
+          ordered.every((r) => r.browsers[name].steps[step].n === count),
+        `Use the same positive sample count for ${name} ${step}.`,
+      )
+    }
+  }
+  const samples = ordered.map(measures)
   ok(samples.every((set) => set.size === samples[0].size))
   const ranges: Profile['ranges'] = {}
   for (const [name, { unit }] of samples[0]) {
@@ -77,6 +99,7 @@ export function calibrate(trials: Run[]): Profile {
       median: distribution(values).p50,
       max: Math.max(...values),
       unit,
+      values,
     }
   }
   return { sha, runs, ranges }
@@ -98,7 +121,17 @@ function allowance(values: number[], baseline: number, range: Range) {
 }
 
 export function judge(current: Run, history: Run[], profile: Profile) {
-  ok(new Set(profile.runs).size >= 10)
+  checkRuns(profile.runs)
+  ok(/^[a-f0-9]{40}$/.test(profile.sha))
+  for (const { min, median, max, values } of Object.values(profile.ranges)) {
+    ok(
+      values.length === profile.runs.length &&
+        min === Math.min(...values) &&
+        median === distribution(values).p50 &&
+        max === Math.max(...values),
+      'The noise range must match its trials.',
+    )
+  }
   const earlier = latestRuns(history)
     .filter((r) => r.run < current.run)
     .slice(0, 11)

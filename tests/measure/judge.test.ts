@@ -34,13 +34,47 @@ void test('calibration needs ten distinct runs of one commit with the same metri
   throws(() => calibrate([...trials.slice(1), trials[1]]))
   throws(() => calibrate([...trials, { ...run(11), sha: 'b'.repeat(40) }]))
   throws(() => calibrate([...trials, { ...run(11), extra: [] }]))
-  const noise = calibrate(trials)
+  const noise = calibrate([...trials].reverse())
+  deepEqual(
+    noise.runs,
+    trials.map((r) => r.run),
+  )
   deepEqual(noise.ranges['chromium.start.p50'], {
     min: 96,
     median: 100.5,
     max: 105,
     unit: 'ms',
+    values: [96, 97, 98, 99, 100, 101, 102, 103, 104, 105],
   })
+})
+
+void test('a short sample cannot set the noise for all future runs', () => {
+  function withSaves(id: number, n: number) {
+    const data = run(id)
+    data.browsers.webkit = structuredClone(data.browsers.webkit)
+    data.browsers.webkit.steps.save.n = n
+    return data
+  }
+  const full = trials.map((r) => withSaves(r.run, 96))
+  throws(
+    () => calibrate([...full, withSaves(11, 73)]),
+    /sample count for webkit save/,
+  )
+  throws(
+    () => calibrate(trials.map((r) => withSaves(r.run, 0))),
+    /sample count/,
+  )
+})
+
+void test('a range must agree with its recorded runs before it can trigger an alarm', () => {
+  const compare = (noise: ReturnType<typeof calibrate>) =>
+    judge(run(27, 170), [run(26, 160), ...past], noise)
+  const missing = calibrate(trials)
+  missing.ranges['webkit.start.p50'].values.pop()
+  throws(() => compare(missing))
+  const smaller = calibrate(trials)
+  smaller.ranges['webkit.start.p50'].max = 101
+  throws(() => compare(smaller))
 })
 
 void test('normal variation, one slow host and one repeated workflow give no alarm', () => {

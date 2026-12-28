@@ -2,6 +2,8 @@
 
 Use separate GitHub runs of one commit. A second attempt in one run cannot add a sample.
 The file `noise.json` gives the commit, the run numbers and the minimum, median and maximum for each measure.
+Each list of values follows the same order as the list of runs.
+The judge checks all three figures against the values before it compares a new run.
 For proof, open each run at `https://github.com/Kiriketsuki/tabiki/actions/runs/<run>` and download `numbers`.
 
 ## Take the samples again
@@ -11,6 +13,7 @@ For proof, open each run at `https://github.com/Kiriketsuki/tabiki/actions/runs/
 2. Put each `run.json` in `out/trials/` with the name `<run>-<attempt>.json`.
    Run `node tests/measure/judge.ts calibrate`.
    The script checks the commit, the run numbers, the measures and their units.
+   Each browser must have the same number of samples for a step in each run.
 3. Review the new ranges. Run the checks for the judge before you change `noise.json`.
    Never change the noise file to silence one alarm.
 
