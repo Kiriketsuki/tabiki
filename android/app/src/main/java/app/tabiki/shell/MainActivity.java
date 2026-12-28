@@ -23,6 +23,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(TripDatabasePlugin.class);
         registerPlugin(TripFilesPlugin.class);
         registerPlugin(PhoneBackupPlugin.class);
+        if (savedInstanceState != null) getIntent().putExtra(IncomingFilesPlugin.TAKEN, true);
         super.onCreate(savedInstanceState);
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false);
         EdgeToEdge.enable(this);

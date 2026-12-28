@@ -65,13 +65,12 @@ export async function currentPage(
   phone: AndroidDevice,
   id = APP,
 ): Promise<Page> {
-  // After a handoff, am start -W can return before pidof finds the app.
-  const find = () => {
-    const app = Number(adb('pidof', id, '|| true'))
-    if (!app) return
-    return phone.webViews().find((view) => view.pid() === app)
-  }
-  await expect.poll(find, { timeout: START_LIMIT }).toBeDefined()
+  // If another app started Tabiki just before, the command does not wait for the process.
+  const processOfTheApp = () => Number(adb(`pidof ${id} || true`))
+  await expect.poll(processOfTheApp).toBeGreaterThan(0)
+  const app = processOfTheApp()
+  const find = () => phone.webViews().find((view) => view.pid() === app)
+  await expect.poll(() => find()?.pid(), { timeout: START_LIMIT }).toBe(app)
   const page = await find()!.page()
   page.setDefaultTimeout(START_LIMIT)
   return page
