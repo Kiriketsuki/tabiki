@@ -1,4 +1,6 @@
 import { test } from 'node:test'
+import { throws } from 'node:assert/strict'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { checkBuild } from './check-build.ts'
 
 void test('the whole normal build excludes traces, including lazy chunks and the worker', () => {
@@ -7,4 +9,14 @@ void test('the whole normal build excludes traces, including lazy chunks and the
 
 void test('the same check can find the exporter in the test build', () => {
   checkBuild('out/measure', true)
+})
+
+void test('the offline worker alone can break the privacy promise', () => {
+  const folder = 'out/check-worker'
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(folder + '/index.html', '')
+  for (const text of ['127.0.0.1', 'OpenTelemetry', 'traceparent']) {
+    writeFileSync(folder + '/sw.js', text)
+    throws(() => checkBuild(folder, false), /sw\.js/)
+  }
 })
