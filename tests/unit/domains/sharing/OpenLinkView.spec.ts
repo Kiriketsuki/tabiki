@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createMemoryHistory, createRouter } from 'vue-router'
+import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { createSharing, SHARING_KEY } from '@/domains/sharing/sharing'
 import { secretFromPaste } from '@/domains/sharing/services/open-messages'
@@ -38,7 +38,7 @@ async function openPage(hash: string, server = new ShareServer()) {
     ],
   })
   await router.push(`/s${hash}`)
-  const wrapper = mount(OpenLinkView, {
+  const wrapper = mount(RouterView, {
     global: {
       plugins: [router],
       provide: {
@@ -104,18 +104,21 @@ describe('OpenLinkView', () => {
   it.each([
     ['a browser', false, 1],
     ['a phone app', true, 0],
-  ])('opens the way to the server early in %s', async (_name, isApp, count) => {
-    document.head.innerHTML = ''
-    vi.stubGlobal('Capacitor', { isNativePlatform: () => isApp })
-    const server = new ShareServer()
-    const secret = await publish(server)
-    const { requests } = await openPage(`#${secret}`, server)
-    const ways = document.head.querySelectorAll('link[rel="preconnect"]')
-    expect(ways).toHaveLength(count)
-    // The server learns nothing about the link before the tap.
-    expect(document.head.innerHTML).not.toContain(secret)
-    expect(requests).not.toHaveBeenCalled()
-  })
+  ])(
+    'checks early contact with the server in %s',
+    async (_name, isApp, count) => {
+      document.head.innerHTML = ''
+      vi.stubGlobal('Capacitor', { isNativePlatform: () => isApp })
+      const server = new ShareServer()
+      const secret = await publish(server)
+      const { requests } = await openPage(`#${secret}`, server)
+      const ways = document.head.querySelectorAll('link[rel="preconnect"]')
+      expect(ways).toHaveLength(count)
+      // The server learns nothing about the link before the tap.
+      expect(document.head.innerHTML).not.toContain(secret)
+      expect(requests).not.toHaveBeenCalled()
+    },
+  )
 
   it('lets the person paste the whole link after a cut one', async () => {
     const server = new ShareServer()

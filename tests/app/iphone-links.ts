@@ -38,7 +38,16 @@ execFileSync('plutil', [
   join(copy, 'Info.plist'),
 ])
 const page = join(copy, 'public', 'index.html')
-const html = readFileSync(page, 'utf8')
+// Even if the test page fails to load, the WebView cannot contact a server.
+const html = readFileSync(page, 'utf8').replace(
+  /connect-src [^;"]+/g,
+  "connect-src 'self'",
+)
+if (
+  !html.includes("connect-src 'self'") ||
+  html.includes('firestore.googleapis.com')
+)
+  throw new Error('The page needs a local connection rule.')
 const boot = /<script\s+src="\/boot\.js">/
 if (!boot.test(html)) throw new Error('The page does not load boot.js.')
 writeFileSync(page, html.replace(boot, '<script src="/links.js"></script>$&'))

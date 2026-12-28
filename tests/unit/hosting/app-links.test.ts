@@ -41,6 +41,18 @@ describe('The phones claim only the page of a shared trip', () => {
     ).toBe(false)
   })
 
+  it('gives the domain settings their own file in Xcode', () => {
+    const project = read('ios/App/App.xcodeproj/project.pbxproj')
+    const files = project.matchAll(
+      /^\s*([0-9A-F]{24}) .+ = \{isa = PBXFileReference;.*$/gm,
+    )
+    const refs = [...files]
+    expect(
+      refs.some(([line]) => line.includes('path = App.entitlements;')),
+    ).toBe(true)
+    expect(new Set(refs.map(([, id]) => id)).size).toBe(refs.length)
+  })
+
   it('gives both iPhone builds the two domains and no custom scheme', () => {
     const project = read('ios/App/App.xcodeproj/project.pbxproj')
     expect(
