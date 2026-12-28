@@ -33,6 +33,41 @@ async function choose(name: string, bytes: Uint8Array) {
 }
 
 describe('zip upload', () => {
+  it('counts only trip files in the ZIP, including the Markdown form', async () => {
+    const entries: Record<string, Uint8Array> = {
+      'photo.jpg': new Uint8Array(),
+      '__MACOSX/day.trkip': APPLE_DOUBLE,
+      '._trip.trkip': APPLE_DOUBLE,
+    }
+    for (let i = 0; i < 1000; i++) {
+      entries[`day-${i}.trkip.md`] = new Uint8Array()
+    }
+    const read = () => choose('trip.zip', zipSync(entries, { level: 0 }))
+    expect((await read()).data?.size).toBe(1000)
+    entries['trip.trkip'] = new Uint8Array()
+    const { wrapper, data } = await read()
+    expect(data).toBeNull()
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      'This trip is too large for Tabiki. It has more than 1,000 trip files.',
+    )
+  })
+
+  it('checks a trip file before it starts a reader', async () => {
+    const reader = vi.spyOn(FileReader.prototype, 'readAsText')
+    const size = vi.spyOn(Blob.prototype, 'size', 'get').mockReturnValue(20_000_001)
+    try {
+      const { data, wrapper } = await choose('trip.trkip', strToU8('trip'))
+      expect(reader).not.toHaveBeenCalled()
+      expect(data).toBeNull()
+      expect(wrapper.get('[role="alert"]').text()).toBe(
+        'This trip is too large for Tabiki. Its trip files have more than 20 MB.',
+      )
+    } finally {
+      reader.mockRestore()
+      size.mockRestore()
+    }
+  })
+
   it('skips the macOS entries and reads folders inside folders', async () => {
     const zip = zipSync({
       ...sampleEntries('Trips/portugal/'),

@@ -36,6 +36,18 @@ test('a smaller trip opens after a size warning on a phone', async ({
   await expect(save).toHaveCount(0)
 
   await picker.setInputFiles({
+    name: 'dates.zip',
+    mimeType: 'application/zip',
+    buffer: zipSample((name, text) =>
+      name === 'trip.trkip' ? text.replace('2027-05-16', '2030-05-16') : text,
+    ),
+  })
+  await expect(warning).toHaveText(
+    'This trip is too long for Tabiki. It has more than 1,000 days. Look at the year of its dates.',
+  )
+  await expect(save).toHaveCount(0)
+
+  await picker.setInputFiles({
     name: 'portugal.zip',
     mimeType: 'application/zip',
     buffer: zipSample((_name, text) => text),

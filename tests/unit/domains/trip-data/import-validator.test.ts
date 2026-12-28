@@ -45,6 +45,20 @@ function makeItem(id: string) {
 // ---------------------------------------------------------------------------
 
 describe('validateForImport', () => {
+  it('counts both end dates and checks the year even without day files', () => {
+    const { trip } = makeFolder()
+    const check = (end_date: string) =>
+      validateForImport(makeFolder({ trip: { ...trip, end_date } })).errors
+    expect(check('2028-12-25')).toEqual([])
+    expect(check('2028-12-26')).toMatchObject([
+      {
+        code: 'TRIP_TOO_LONG',
+        message:
+          'This trip is too long for Tabiki. It has more than 1,000 days. Look at the year of its dates.',
+      },
+    ])
+  })
+
   it('valid folder — no errors, no warnings', () => {
     const folder = makeFolder({
       days: [
