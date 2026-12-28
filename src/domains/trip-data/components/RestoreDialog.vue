@@ -221,7 +221,9 @@ function toggle(line: ComparisonLine) {
 }
 
 .restore-dialog footer button {
-  flex: 1 0 auto;
+  flex: 1 1 auto;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
 }
 
 .restore-dialog footer .restore-dialog__replace {

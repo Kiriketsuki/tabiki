@@ -659,6 +659,8 @@ select:disabled {
 .paper-viewer > header {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
+  container-type: inline-size;
   align-items: center;
   gap: var(--paper-gap);
   padding: var(--paper-gap) var(--paper-margin);
@@ -672,6 +674,11 @@ select:disabled {
   white-space: nowrap;
   font: var(--paper-text);
   font-weight: 700;
+}
+@container (width < 14rem) {
+  .paper-viewer > header > h2 {
+    flex-basis: 100%;
+  }
 }
 .paper-body {
   display: grid;

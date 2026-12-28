@@ -448,6 +448,28 @@
   background: var(--paper-bg);
 }
 
+/* A long warning can fill a short window. Let the whole window scroll. */
+.today-sheet .paper-window__frame {
+  container-type: size;
+}
+
+@container (width < 14rem) or (height < 20rem) {
+  .today-sheet .paper-window {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: var(--paper-gap);
+  }
+
+  .today-sheet__body {
+    flex: none;
+    overflow: visible;
+  }
+
+  .today-sheet :is(.paper-actions--sticky, .today-actions) {
+    position: static;
+  }
+}
+
 .today-sheet .paper-field {
   padding-block-start: var(--paper-margin);
 }
