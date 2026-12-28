@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FollowedTripSpace from '@/domains/sharing/components/FollowedTripSpace.vue'
 import {
   computed,
   defineAsyncComponent,
@@ -68,9 +69,11 @@ const SendChangeLine = readShareConfig()
       () => import('@/domains/sharing/components/SendChangeLine.vue'),
     )
   : null
-const FollowedTripRow = defineAsyncComponent(
-  () => import('@/domains/sharing/components/FollowedTripRow.vue'),
-)
+const FollowedTripRow = defineAsyncComponent({
+  loader: () => import('@/domains/sharing/components/FollowedTripRow.vue'),
+  loadingComponent: FollowedTripSpace,
+  delay: 0,
+})
 const PlanChanges = defineAsyncComponent(
   () => import('../components/PlanChanges.vue'),
 )

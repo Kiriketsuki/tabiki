@@ -12,7 +12,7 @@ type MapSummary = Pick<
 >
 export type SaveMapState =
   | { kind: 'size' | 'too-large' }
-  | { kind: 'progress'; completed: number; bytes?: number }
+  | { kind: 'progress'; completed: number; bytes?: number; checked?: number }
   | { kind: 'saved'; map: MapSummary }
   | {
       kind: 'cancelled' | 'no-space' | 'lost' | 'failed'
@@ -81,17 +81,29 @@ function size(bytes: number, estimate = false) {
       <p v-else-if="!count">Add a stop with a place on the map first.</p>
       <template v-else-if="state.kind === 'progress'">
         <div class="row">
-          <strong>{{
-            !completed
-              ? 'Checking the size'
-              : completed === count
-                ? 'Checking the map'
-                : 'Saving map'
-          }}</strong>
-          <span>{{ Math.floor((100 * completed) / count) }}%</span>
+          <strong v-if="!completed">
+            Checking the size, {{ state.checked ?? 0 }} of {{ count }}
+          </strong>
+          <template v-else>
+            <strong>{{
+              completed === count ? 'Checking the map' : 'Saving map'
+            }}</strong>
+            <span>{{ Math.floor((100 * completed) / count) }}%</span>
+          </template>
         </div>
-        <progress aria-label="Map saved" :value="completed" :max="count" />
-        <p>{{ size(state.bytes ?? 0) }} downloaded</p>
+        <progress
+          :aria-label="completed ? 'Map saved' : 'Sizes checked'"
+          :value="completed || (state.checked ?? 0)"
+          :max="count"
+        />
+        <!-- Nothing comes during the check. The words keep their line. -->
+        <p>
+          {{
+            completed
+              ? `${size(state.bytes ?? 0)} downloaded`
+              : 'The download starts after that.'
+          }}
+        </p>
       </template>
       <template v-else-if="large">
         <h3 class="warning"><FieldIcon name="warning" /> Area too large</h3>

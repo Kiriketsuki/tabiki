@@ -43,7 +43,13 @@ it('offers cancellation while the phone checks sizes and saves tiles', async () 
   const panel = mount(SaveMapPanel, {
     props: { ...props, state: { kind: 'progress', completed: 0 } },
   })
-  expect(panel.text()).toContain('Checking the size')
+  expect(panel.text()).toContain('Checking the size, 0 of 224')
+  await panel.setProps({
+    state: { kind: 'progress', completed: 0, checked: 90 },
+  })
+  expect(panel.text()).toContain('Checking the size, 90 of 224')
+  expect(panel.text()).not.toMatch(/%|MB downloaded/)
+  expect(panel.get('progress').attributes('value')).toBe('90')
   await panel.setProps({
     state: { kind: 'progress', completed: 112, bytes: 10_000_000 },
   })
