@@ -1,3 +1,4 @@
+import { timeFields } from '@test/helpers/time-field'
 import { test } from '../e2e/fixtures'
 import { record } from './record'
 const phase = process.env.MOTION_PHASE || 'after'
@@ -29,7 +30,7 @@ for (const [device, width, height] of [
           .getByPlaceholder('Name of the stop')
           .fill('Kyoto noodle stop')
         await button('meal').click()
-        const times = page.locator('input[type="time"]')
+        const times = timeFields(page)
         await times.nth(0).fill('14:00')
         await times.nth(1).fill('12:00')
         await page.waitForTimeout(500)

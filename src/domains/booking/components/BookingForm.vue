@@ -27,7 +27,7 @@ import RestaurantFields from './RestaurantFields.vue'
 import GenericFields from './GenericFields.vue'
 import BookingLinkPicker from './BookingLinkPicker.vue'
 import BookingDateTime from './BookingDateTime.vue'
-import { FORM_CHECKS } from './form-checks'
+import { FORM_CHECKS } from '@/shared/ui/form-checks'
 import { toCurrencyCode } from '@/shared/currency-options'
 
 type Mutable<T> = {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useFormCheck } from './form-checks'
+import { SAVED_TIME } from './saved-time'
 
 // The time field of a browser shows "11:50 pm" on many phones, so this one is
 // a text field with a clock of 24 hours.
@@ -8,20 +9,26 @@ const props = defineProps<{
   modelValue: string
   label: string
   inputId: string
+  /** The form itself finds a fault, such as an end before the start. */
+  invalid?: boolean
+  /** The ID of the message of the form about this field. */
+  describedBy?: string
 }>()
 const emit = defineEmits<{ 'update:modelValue': [time: string] }>()
 
 const FAULT = 'Tabiki cannot read this time. Write it like 23:50.'
-// Seconds stay out of sight. Other old text shows as a whole.
-const shown = () =>
-  props.modelValue.match(/^(\d{2}:\d{2}):\d{2}$/)?.[1] ?? props.modelValue
+// Seconds and a zone stay out of sight. Other old text shows as a whole.
+const shown = () => props.modelValue.match(SAVED_TIME)?.[1] ?? props.modelValue
 const text = ref(shown())
 const fault = ref(false)
 const input = useTemplateRef<HTMLInputElement>('input')
 
+// A value from outside replaces the text. The value of the text itself does not,
+// so that nothing changes under the fingers of the person.
 watch(
   () => props.modelValue,
   () => {
+    if (readTime(text.value) === props.modelValue) return
     text.value = shown()
     fault.value = false
   },
@@ -32,6 +39,18 @@ function readTime(typed: string): string | null {
   const match = typed.trim().match(/^(\d{1,2})[:.h]?([0-5]\d)$/)
   if (!match || Number(match[1]) > 23) return null
   return `${match[1].padStart(2, '0')}:${match[2]}`
+}
+
+/** The value follows the text at once, so that a button knows of the change. */
+function follow(): void {
+  input.value?.setCustomValidity('')
+  fault.value = false
+  if (text.value.trim() === '') {
+    emit('update:modelValue', '')
+    return
+  }
+  const time = readTime(text.value)
+  if (time !== null && time !== shown()) emit('update:modelValue', time)
 }
 
 function commit(): void {
@@ -46,7 +65,7 @@ function commit(): void {
   input.value?.setCustomValidity(time === null ? FAULT : '')
   if (time === null) return
   text.value = time
-  emit('update:modelValue', time)
+  if (time !== shown()) emit('update:modelValue', time)
 }
 
 useFormCheck(() => {
@@ -67,9 +86,10 @@ const hintId = computed(() => `${props.inputId}-hint`)
       inputmode="numeric"
       autocomplete="off"
       placeholder="HH:MM"
-      :aria-invalid="fault"
-      :aria-describedby="fault ? hintId : undefined"
-      @input="input?.setCustomValidity('')"
+      data-time-field
+      :aria-invalid="fault || invalid ? true : undefined"
+      :aria-describedby="fault ? hintId : describedBy"
+      @input="follow"
       @change="commit"
     />
     <p v-if="fault" :id="hintId" class="time-field__fault" role="alert">

@@ -1,3 +1,4 @@
+import { timeFields } from '@test/helpers/time-field'
 import type { Locator, Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 
@@ -136,7 +137,7 @@ test.describe('Item CRUD', () => {
       seededPage,
     }) => {
       await openItemEditor(seededPage)
-      const timeInputs = seededPage.locator('input[type="time"]')
+      const timeInputs = timeFields(seededPage)
       await timeInputs.nth(0).fill('14:00')
       await timeInputs.nth(1).fill('12:00')
 
