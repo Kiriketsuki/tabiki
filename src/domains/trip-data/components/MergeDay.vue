@@ -2,12 +2,15 @@
 import { computed } from 'vue'
 import type {
   DayConflict,
+  MergePlan,
   MergeSide,
   OverlapEntry,
 } from '@/domains/trip-data/types/import-types'
 import { stopKey } from '@/domains/trip-data/composables/use-merge'
 import type { StopRow } from '@/domains/trip-data/services/compare-stops'
+import type { MovedStop } from '@/domains/trip-data/services/moved-stops'
 import {
+  dayName,
   dayTexts,
   differenceTexts,
 } from '@/domains/trip-data/services/merge-words'
@@ -21,6 +24,9 @@ interface Props {
   rows: readonly StopRow[]
   selectionMap: ReadonlyMap<string, 'keep' | 'discard'>
   overlaps: OverlapEntry[]
+  moves: readonly MovedStop[]
+  plan: MergePlan
+  isTaken: (move: MovedStop) => boolean
   /** The two sides stand beside each other. A phone has them in one column. */
   isWide: boolean
 }
@@ -30,6 +36,29 @@ const emit = defineEmits<{ toggleItem: [side: MergeSide, id: string] }>()
 
 const notes = computed(() => dayTexts(props.conflict))
 const hasBoxes = computed(() => props.rows.some((row) => !row.isSame))
+
+/** The moved stops of this day. The person decides about them above the days. */
+const movedHere = computed(() =>
+  props.moves.flatMap((move) => {
+    const { yours, incoming, from, to } = move
+    const { date } = props.conflict
+    if (date !== from && date !== to) return []
+    const isMoved = props.isTaken(move)
+    const target = dayName(isMoved ? to : from, props.plan)
+    const isHere = (isMoved ? to : from) === date
+    return {
+      item: isMoved ? incoming : yours,
+      isHere,
+      text: isHere
+        ? isMoved
+          ? `Comes from ${dayName(from, props.plan)}`
+          : 'Stays on this day'
+        : isMoved
+          ? `Moves to ${target}`
+          : `Stays on ${target}`,
+    }
+  }),
+)
 
 /** One box for each side of a stop that is different. */
 const boxesOf = ({ yours, incoming }: StopRow) => [
@@ -68,7 +97,7 @@ const boxesOf = ({ yours, incoming }: StopRow) => [
     <div class="merge__stops">
       <template v-for="row in rows">
         <div v-if="row.isSame" :key="row.yours.id" class="merge__same">
-          <MergeStop :item="row.yours" />
+          <MergeStop :item="row.yours" note="The same in both" />
         </div>
         <template v-else>
           <div
@@ -87,6 +116,14 @@ const boxesOf = ({ yours, incoming }: StopRow) => [
           </div>
         </template>
       </template>
+      <div
+        v-for="{ item, isHere, text } in movedHere"
+        :key="item.id"
+        class="merge__same merge__moved"
+        :data-here="isHere"
+      >
+        <MergeStop :item="item" :note="text" />
+      </div>
     </div>
 
     <OverlapWarning :overlaps="overlaps" />
@@ -110,6 +147,10 @@ const boxesOf = ({ yours, incoming }: StopRow) => [
   padding-block: var(--paper-gap);
   border-block-end: var(--paper-line);
   color: var(--paper-quiet);
+}
+
+.merge__moved[data-here='false'] :deep(.merge-stop__name) {
+  text-decoration: line-through;
 }
 
 .merge [data-side] {

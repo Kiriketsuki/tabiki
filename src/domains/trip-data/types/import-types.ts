@@ -112,7 +112,11 @@ export interface DayConflict {
 export type DayResolution =
   | 'keep-existing'
   | 'take-incoming'
-  | { readonly cherryPick: readonly string[] }
+  | {
+      readonly cherryPick: readonly string[]
+      /** The only stop of the day moved to another day. */
+      readonly mayBeEmpty?: boolean
+    }
 
 /** The four ways to give a trip to the import. */
 export type InputWay = 'paste' | 'upload' | 'drop'

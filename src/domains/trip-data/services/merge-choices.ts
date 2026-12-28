@@ -12,6 +12,7 @@ import type {
 } from '@/domains/trip-data/types/import-types'
 import { equalIds } from './compare-stops'
 import { daysWithItems } from './merge-service'
+import { settleMovedStops, type MoveDecisions } from './moved-stops'
 
 /**
  * Turns the choices of the merge page into a plan that applyMergePlan can run.
@@ -26,11 +27,19 @@ import { daysWithItems } from './merge-service'
  *
  * An equal stop is one stop. It keeps the ID of the own stop in each choice, and
  * the stop of the file never goes beside it.
+ *
+ * A stop that moved to another day has one decision, so it ends on one day.
  */
 export function applyChoices(
-  plan: MergePlan,
-  choices: ReadonlyMap<string, DayChoice>,
+  source: MergePlan,
+  dayChoices: ReadonlyMap<string, DayChoice>,
+  decisions: MoveDecisions = new Map(),
 ): { plan: MergePlan; resolutions: Map<string, DayResolution> } {
+  const { plan, choices, emptied } = settleMovedStops(
+    source,
+    dayChoices,
+    decisions,
+  )
   const equal = findEqualStops(plan)
   const fileStops = placeFileStops(plan, choices, equal)
   const isKeptDate = (date: string): boolean =>
@@ -86,7 +95,11 @@ export function applyChoices(
     resolutions: new Map(
       conflictingDays.map((conflict) => [
         conflict.date,
-        toResolution(conflict, choiceOf(choices, conflict.date)),
+        toResolution(
+          conflict,
+          choiceOf(choices, conflict.date),
+          emptied.has(conflict.date),
+        ),
       ]),
     ),
   }
@@ -222,9 +235,11 @@ function keptItems(
 function toResolution(
   { existingItems, incomingItems }: DayConflict,
   choice: DayChoice,
+  mayBeEmpty: boolean,
 ): DayResolution {
   if (typeof choice !== 'object') return choice
   return {
     cherryPick: [...existingItems, ...incomingItems].map((item) => item.id),
+    mayBeEmpty,
   }
 }

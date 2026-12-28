@@ -125,7 +125,11 @@ describe('A merge of a changed copy of the sample trip', () => {
     const merge = useMerge()
     merge.initFromPlan(store.mergePlan!)
     choose(merge)
-    await store.executeMerge(merge.buildChoices(), db)
+    await store.executeMerge(
+      merge.buildChoices(),
+      db,
+      merge.moveDecisions.value,
+    )
     expect(store.error).toBeNull()
   }
 
@@ -273,7 +277,11 @@ describe('A merge of a changed copy of the sample trip', () => {
     files.set('day-1.trkip', text.replace(last, change(last)))
 
     await mergeFiles(files, (merge) => {
-      expect(merge.stopCounts.value).toEqual({ same: 39, different: 1 })
+      expect(merge.stopCounts.value).toEqual({
+        same: 39,
+        different: 1,
+        moved: 0,
+      })
       merge.keepBoth()
     })
 
@@ -320,7 +328,7 @@ describe('A merge of a changed copy of the sample trip', () => {
     expect(await linksOf(ownStops)).toEqual(ownLinks)
   })
 
-  it('keeps an own stop that the file has on another day', async () => {
+  it('moves a stop when the person takes its new day from the file', async () => {
     const files = readSample()
     const day1 = files.get('day-1.trkip')!
     const moved = itemBlocks(day1).at(-1)!
@@ -336,9 +344,247 @@ describe('A merge of a changed copy of the sample trip', () => {
       merge.takeIncoming()
     })
 
-    expect(await stopsOf(DAY_1)).toEqual(ownStops)
-    expect((await stopsOf(DAY_2)).slice(1)).toEqual(day2Stops)
-    expect(await countStops()).toBe(41)
+    expect(await stopsOf(DAY_1)).toEqual(ownStops.slice(0, -1))
+    expect(await stopsOf(DAY_2)).toEqual([ownStops.at(-1), ...day2Stops])
+    expect(await countStops()).toBe(40)
+  })
+
+  // Issue 446: a stop on another day vanished, or it came two times.
+  describe('with a stop that moved to another day', () => {
+    const MOVED = 'drop-bags'
+    const OTHER = 'file-stop'
+    const DAY_8 = '2027-05-17'
+
+    /** Cuts the stop with the hotel out of day 1 and gives its text. */
+    function cut(files: Files): [Files, string] {
+      const day1 = files.get('day-1.trkip')!
+      const block = itemBlocks(day1).find((text) => text.includes(MOVED))!
+      return [new Map(files).set('day-1.trkip', day1.replace(block, '')), block]
+    }
+    const paste = (files: Files, name: string, block: string): Files =>
+      new Map(files).set(
+        name,
+        files.get(name)!.replace('items:\n', `items:\n${block}`),
+      )
+    const moveToDay2 = (change = (block: string) => block): Files => {
+      const [files, block] = cut(readSample())
+      return paste(files, 'day-2.trkip', change(block))
+    }
+
+    const datesOf = async (id: string): Promise<unknown[]> => {
+      const rows = await db.execute(
+        `SELECT days.date FROM items JOIN days ON days.id = items.day_id
+         WHERE items.id = ?`,
+        [id],
+      )
+      return rows.map((row) => row['date'])
+    }
+    const expectOnce = async (date: string): Promise<void> => {
+      expect(await datesOf(MOVED)).toEqual([date])
+      expect(await countStops()).toBe(40)
+      expect(await linksOf(ownStops)).toEqual(ownLinks)
+    }
+
+    const KEEP = (merge: Merge) => merge.keepYours()
+    const TAKE = (merge: Merge) => merge.takeIncoming()
+    const BOTH = (merge: Merge) => merge.keepBoth()
+
+    it.each([
+      ['keeps both days', KEEP, KEEP, DAY_1],
+      ['takes the old day only', TAKE, KEEP, DAY_2],
+      ['takes the new day only', KEEP, TAKE, DAY_2],
+      ['takes both days', TAKE, TAKE, DAY_2],
+      ['keeps both sides of each day', BOTH, BOTH, DAY_1],
+    ])(
+      'has it on one day when the person %s',
+      async (_name, first, second, date) => {
+        await mergeFiles(moveToDay2(), (merge) => {
+          expect(merge.stopCounts.value).toEqual({
+            same: 39,
+            different: 0,
+            moved: 1,
+          })
+          first(merge)
+          merge.nextDay()
+          second(merge)
+        })
+
+        await expectOnce(date)
+      },
+    )
+
+    it.each([
+      [true, KEEP, DAY_2],
+      [false, TAKE, DAY_1],
+    ])(
+      'follows the decision (move: %s) and not the days',
+      async (moves, choose, date) => {
+        await mergeFiles(moveToDay2(), (merge) => {
+          merge.decideMove(MOVED, moves)
+          choose(merge)
+          merge.nextDay()
+          choose(merge)
+        })
+
+        await expectOnce(date)
+      },
+    )
+
+    it.each([true, false])(
+      'takes the new time with the move only (move: %s)',
+      async (moves) => {
+        const later = (block: string) =>
+          block.replace(/time_start: '[\d:]+'/, "time_start: '11:25'")
+        await mergeFiles(moveToDay2(later), (merge) =>
+          merge.decideMove(MOVED, moves),
+        )
+
+        await expectOnce(moves ? DAY_2 : DAY_1)
+        const [row] = await db.execute(
+          'SELECT time_start FROM items WHERE id = ?',
+          [MOVED],
+        )
+        expect(row['time_start']).toBe(moves ? '11:25' : '11:10')
+      },
+    )
+
+    it.each([true, false])(
+      'knows it with a new ID, and the booking follows (move: %s)',
+      async (moves) => {
+        const files = moveToDay2((block) => block.replace(MOVED, OTHER))
+        files.set(
+          'trip.trkip',
+          files.get('trip.trkip')!.replace(`- ${MOVED}\n`, `- ${OTHER}\n`),
+        )
+
+        await mergeFiles(files, (merge) => merge.decideMove(MOVED, moves))
+
+        expect(await datesOf(OTHER)).toEqual([])
+        await expectOnce(moves ? DAY_2 : DAY_1)
+      },
+    )
+
+    it.each([true, false])(
+      'can go to a day that the trip does not have (move: %s)',
+      async (moves) => {
+        const [files, block] = cut(readSample())
+        const day7 = files.get('day-7.trkip')!
+        files.set(
+          'day-8.trkip',
+          day7
+            .replace(/^date: .*$/m, `date: '${DAY_8}'`)
+            .replace(/^day_number: .*$/m, 'day_number: 8')
+            .replace(/^items:\n[\s\S]*?(?=^\S)/m, `items:\n${block}`),
+        )
+
+        await mergeFiles(files, (merge) => merge.decideMove(MOVED, moves))
+
+        await expectOnce(moves ? DAY_8 : DAY_1)
+      },
+    )
+
+    it.each([true, false])(
+      'can leave a day that the file does not have (move: %s)',
+      async (moves) => {
+        const files = moveToDay2()
+        files.delete('day-1.trkip')
+
+        await mergeFiles(files, (merge) => merge.decideMove(MOVED, moves))
+
+        await expectOnce(moves ? DAY_2 : DAY_1)
+      },
+    )
+
+    it('can leave a day without a stop', async () => {
+      await db.execute(
+        `DELETE FROM items WHERE id <> ? AND day_id =
+           (SELECT id FROM days WHERE date = ?)`,
+        [MOVED, DAY_1],
+      )
+      const files = moveToDay2()
+      files.set(
+        'day-1.trkip',
+        files
+          .get('day-1.trkip')!
+          .replace(/^items:\n[\s\S]*?(?=^\S)/m, 'items: []\n'),
+      )
+
+      await mergeFiles(files, (merge) => {
+        merge.decideMove(MOVED, true)
+        expect(merge.emptyDayIndex.value).toBe(-1)
+      })
+
+      expect(await stopsOf(DAY_1)).toEqual([])
+      expect(await datesOf(MOVED)).toEqual([DAY_2])
+    })
+
+    it('stands between the other stops of the day by its time', async () => {
+      const before = await stopsOf(DAY_2)
+
+      await mergeFiles(moveToDay2(), (merge) => merge.decideMove(MOVED, true))
+
+      const rows = await db.execute(
+        `SELECT items.id, time_start, sort_order FROM items
+         JOIN days ON days.id = items.day_id
+         WHERE days.date = ? ORDER BY items.sort_order`,
+        [DAY_2],
+      )
+      const times = rows.map((row) => String(row['time_start']))
+      expect(times).toEqual([...times].sort())
+      expect(rows.map((row) => row['sort_order'])).toEqual([
+        0, 1, 2, 3, 4, 5, 6,
+      ])
+      expect(rows.map((row) => row['id']).filter((id) => id !== MOVED)).toEqual(
+        before.map(({ id }) => id),
+      )
+    })
+
+    it('keeps the order of two stops that moved to the same place', async () => {
+      const [first, ...others] = itemBlocks(readSample().get('day-1.trkip')!)
+      const early = (block: string, time: string) =>
+        block.replace(/time_start: '[\d:]+'/, `time_start: '${time}'`)
+      const [late, soon] = [
+        early(others[1], '08:20'),
+        early(others[0], '08:10'),
+      ]
+      const files = readSample()
+      const day1 = files.get('day-1.trkip')!
+      files.set(
+        'day-1.trkip',
+        day1.replace(others.join(''), others.slice(2).join('')),
+      )
+      const moved = paste(files, 'day-2.trkip', late + soon)
+      expect(first).toContain(FIRST_STOP)
+
+      await mergeFiles(moved, (merge) =>
+        merge.moves.value.forEach(({ yours }) =>
+          merge.decideMove(yours.id, true),
+        ),
+      )
+
+      const ids = (await stopsOf(DAY_2)).map(({ id }) => id)
+      expect(ids.slice(0, 2)).toEqual(['metro-to-hotel', MOVED])
+      expect(await countStops()).toBe(40)
+    })
+
+    it('keeps the way of the stop, and the page works it out again', async () => {
+      const [, , moved, after] = ownStops
+      expect(moved.id).toBe(MOVED)
+      const [day] = await db.execute('SELECT id FROM days WHERE date = ?', [
+        DAY_1,
+      ])
+      await db.execute(
+        `INSERT INTO routes (id, trip_id, from_item_id, to_item_id, from_day_id, to_day_id, mode, source, distance_m, duration_s, created_at, updated_at)
+         VALUES ('way', 'portugal-sample', ?, ?, ?, ?, 'walk', 'haversine', 1, 1, '', '')`,
+        [moved.id, after.id, day['id'], day['id']],
+      )
+
+      await mergeFiles(moveToDay2(), (merge) => merge.decideMove(MOVED, true))
+
+      expect(
+        await db.execute('SELECT from_item_id, stale FROM routes'),
+      ).toEqual([{ from_item_id: MOVED, stale: 1 }])
+    })
   })
 
   it('takes a stop that the file moves to an earlier day', async () => {
@@ -460,8 +706,15 @@ describe('A merge of a changed copy of the sample trip', () => {
         merge.takeIncoming()
       })
 
-      expect((await stopsOf(DAY_2))[0].name).toBe(NEW_NAME)
-      expect(await flights()).toEqual([[NEW_BOOKING, NEW_NAME], OWN_LINK])
+      // The stop moved, so both flights stand on the same stop.
+      expect(await stopsOf(DAY_2)).toContainEqual({
+        id: FIRST_STOP,
+        name: NEW_NAME,
+      })
+      expect(await flights()).toEqual([
+        [NEW_BOOKING, NEW_NAME],
+        ['sample-flight-out', NEW_NAME],
+      ])
     })
 
     it('hangs both flights on the stop that replaces the own stop', async () => {
