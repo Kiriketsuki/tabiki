@@ -272,7 +272,7 @@ try {
     page = await openApp(phone)
     await openBooking(page)
     await page.getByRole('button', { name: 'Edit', exact: true }).click()
-    await page.getByLabel('Company').fill('Half a name')
+    await page.getByLabel('Booking code').fill('HALFACODE')
     adb(
       // A real app gives the right to read with the shared file. This command gives it
       // only for the address after -d.
@@ -283,7 +283,7 @@ try {
     page = await openApp(phone)
     // The changed form asks first, and the file waits as long as the person writes.
     await page.getByRole('button', { name: 'Keep writing' }).click()
-    await expect(page.getByLabel('Company')).toHaveValue('Half a name')
+    await expect(page.getByLabel('Booking code')).toHaveValue('HALFACODE')
     await expect(page.getByText('Tabiki did not save it yet.')).toBeVisible()
     await page.waitForTimeout(SCREEN_MS)
     await picture('6-a-file-waits')
