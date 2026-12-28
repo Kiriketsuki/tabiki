@@ -270,7 +270,7 @@ async function measure(page:Page,name:string) {
     report.pageTabs=await pageOrder(page,name)
   }
   keep(name,report)
-  if(["day-words","save-map","place","results","next-time","new-stop","empty","preview","filters"].includes(name)&&test.info().project.name==='chromium'){
+  if(["day-words","save-map","place","results","next-time","new-stop","empty","preview","filters","leave","failed-save"].includes(name)&&test.info().project.name==='chromium'){
     for(const colorScheme of ['light','dark'] as const){
       await page.emulateMedia({colorScheme,reducedMotion:'reduce'})
       for(const width of [320,390,565]){
@@ -765,7 +765,7 @@ const groups:Record<string,Group>={
   },
 }
 for(const [name,visit] of Object.entries(groups)){
-  if(!["plan","save-map","search","key-place","layers","public","import","filters"].includes(name))continue
+  if(!["plan","save-map","search","key-place","layers","public","import","filters","stop","no-save"].includes(name))continue
   test('survey '+name,async({page})=>{
     page.setDefaultTimeout(15_000)
     if(['off-map','public','slow','no-data'].includes(name))await stubNetwork(page)
@@ -783,7 +783,7 @@ for(const [name,visit] of Object.entries(groups)){
     try{
       await visit(page,async (label,target)=>{
         await target.waitFor()
-        if(["day-words","save-map","results","place","search","busy","photos","next-time","new-stop","empty","preview","filters"].includes(label))await measure(page,label)
+        if(["day-words","save-map","results","place","search","busy","photos","next-time","new-stop","empty","preview","filters","leave","failed-save"].includes(label))await measure(page,label)
         if(label==='bookings')await measure(page,'rows')
       })
     }catch (error){
