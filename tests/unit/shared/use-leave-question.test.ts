@@ -35,7 +35,7 @@ async function open({ changed = true, saving = false } = {}) {
     await flushPromises()
     return router.currentRoute.value.path
   }
-  return { question, isChanged, close, go, router }
+  return { question, isChanged, isSaving, close, go, router }
 }
 
 describe('The question before a form drops its words', () => {
@@ -84,6 +84,21 @@ describe('The question before a form drops its words', () => {
 
     question.tryClose()
     expect(question.asksToLeave.value).toBe(true)
+  })
+
+  it('goes away with a save, and when the person takes the change back', async () => {
+    const { question, isChanged, isSaving, go } = await open()
+    await go('/trips')
+    isSaving.value = true
+    await flushPromises()
+    expect(question.asksToLeave.value).toBe(false)
+
+    isSaving.value = false
+    await go('/trips')
+    expect(question.asksToLeave.value).toBe(true)
+    isChanged.value = false
+    await flushPromises()
+    expect(question.asksToLeave.value).toBe(false)
   })
 
   it('keeps the page without a question while a save runs', async () => {

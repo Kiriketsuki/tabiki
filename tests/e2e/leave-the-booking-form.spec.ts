@@ -99,3 +99,35 @@ test('"Cancel" in the form of a new booking leads back to the list', async ({
   await expect(page).toHaveURL(/sheet=bookings$/)
   await expect(page.getByText('Booking not found.')).toHaveCount(0)
 })
+
+test('"Save" answers the question and takes it away', async ({ page }) => {
+  await company(page).fill('New Stays')
+  await page.getByRole('link', { name: 'Back to bookings' }).tap()
+  await expect(question(page)).toBeVisible()
+  await button(page, 'Save booking').tap()
+  await expect(company(page)).toHaveCount(0)
+  await expect(question(page)).toHaveCount(0)
+  await expect(page).toHaveURL(new RegExp(BOOKING + '$'))
+})
+
+for (const [label, typed] of [
+  ['Start', '2027-05-1'],
+  ['Start time', '7:'],
+])
+  test(`a step back asks when the field "${label}" is half typed`, async ({
+    page,
+  }) => {
+    await page.goto(`${TRIP}?sheet=bookings`)
+    await page.getByRole('button', { name: /Sample House Lisbon/ }).tap()
+    await button(page, 'Edit').tap()
+    if (label === 'Start time') await button(page, 'Add a time to Start').tap()
+    const field = page.getByLabel(label, { exact: true })
+    await field.click()
+    await field.press('ControlOrMeta+a')
+    await field.pressSequentially(typed)
+
+    await goBack(page)
+    await expect(question(page)).toBeInViewport({ ratio: 1 })
+    await question(page).getByRole('button', { name: 'Cancel' }).tap()
+    await expect(field).toHaveValue(typed)
+  })

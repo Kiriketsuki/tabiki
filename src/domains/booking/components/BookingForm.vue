@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { PaperButton, PaperField, PaperSheet } from '@/shared/ui/paper'
-import { computed, provide, reactive, watch } from 'vue'
+import { computed, reactive, watch } from 'vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
@@ -27,7 +27,7 @@ import RestaurantFields from './RestaurantFields.vue'
 import GenericFields from './GenericFields.vue'
 import BookingLinkPicker from './BookingLinkPicker.vue'
 import BookingDateTime from './BookingDateTime.vue'
-import { FORM_CHECKS } from '@/shared/ui/form-checks'
+import { provideFormChecks } from '@/shared/ui/form-checks'
 import { toCurrencyCode } from '@/shared/currency-options'
 
 type Mutable<T> = {
@@ -96,8 +96,7 @@ function buildState(): FormState {
 
 const state = reactive<FormState>(buildState())
 
-const checks = new Set<() => boolean>()
-provide(FORM_CHECKS, checks)
+const fields = provideFormChecks()
 
 watch(
   () => [props.booking, props.linkedItemIds, props.defaultCurrency],
@@ -127,7 +126,9 @@ const wordsOf = (form: FormState): string =>
     (_key, value: unknown) =>
       value === '' || value === null ? undefined : value,
   )
-const isChanged = computed(() => wordsOf(state) !== wordsOf(buildState()))
+const isChanged = computed(
+  () => wordsOf(state) !== wordsOf(buildState()) || fields.hasTyped(),
+)
 defineExpose({ isChanged })
 
 const canSubmit = computed(
@@ -135,8 +136,7 @@ const canSubmit = computed(
 )
 
 function handleSubmit(): void {
-  // Each check reads its field, so ask them all and not only the first one.
-  if ([...checks].map((check) => check()).includes(false)) return
+  if (!fields.isUsable()) return
   if (!canSubmit.value) return
 
   emit(

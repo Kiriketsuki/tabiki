@@ -84,6 +84,14 @@ export function useLeaveQuestion(form: FormOnPage): LeaveQuestion {
   onBeforeRouteLeave(guard)
   onBeforeRouteUpdate(guard)
 
+  // A save answers the question, and so does a person who takes the change back.
+  watch(
+    () => form.isSaving() || !form.isChanged(),
+    (isSettled) => {
+      if (isSettled) wayOut.value = undefined
+    },
+  )
+
   async function close(): Promise<void> {
     isLeaving = true
     try {
