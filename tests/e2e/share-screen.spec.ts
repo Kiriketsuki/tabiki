@@ -199,7 +199,11 @@ test('two windows send only what the last act allows', async ({ page }) => {
   await expect(costs).toBeEnabled({ timeout: 20_000 })
 
   await publish(page).tap()
-  await expect.poll(() => server.renewals).toBe(1)
+  await expect.poll(() => server.renewals).toBeGreaterThan(0)
+  // Each window has its own key and also sends what another window left. So both can
+  // work on this publish at the same time, and the last act must still count.
+  await second.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect.poll(() => server.renewals).toBeGreaterThan(1)
   await costs.tap()
   await expect(costs).toHaveAttribute('aria-checked', 'true')
   release()
@@ -291,13 +295,25 @@ test('the delete of all trips stops the link and restarts a second window', asyn
   await page.keyboard.press('Escape')
   await expect(question).toHaveCount(0)
   await start.tap()
+  await expect(question).toContainText(
+    'Your settings and your sign-in for sharing stay.',
+  )
+  const signOut = question.getByLabel('Sign out of sharing too')
+  await expect(signOut).not.toBeChecked()
+  await signOut.tap()
   await question.getByRole('button', { name: 'Delete all trips' }).tap()
   // An open window must not keep the old trips, because it could share them again.
   await expect(second.getByText('Tabiki cannot find this trip.')).toBeVisible({
     timeout: 20_000,
   })
+  // The sign-in stopped the link first, and it went away after that.
   const [share] = server.documents.values()
   expect(share.state.stringValue).toBe('stopped')
+  await expect
+    .poll(() =>
+      second.evaluate(() => localStorage.getItem('tabiki:planner-session')),
+    )
+    .toBeNull()
   await page.goto(`${SITE}/trips/portugal-sample/share`)
   await expect(page.getByText('Tabiki cannot find this trip.')).toBeVisible({
     timeout: 20_000,

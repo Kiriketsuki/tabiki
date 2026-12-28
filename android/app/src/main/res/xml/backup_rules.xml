@@ -15,4 +15,16 @@
         <include domain="database" path="tabiki.db-journal" />
         <include domain="file" path="tickets" />
     </device-transfer>
+    <!-- From Android to an iPhone, since Android 16 QPR2. Nothing goes this way yet. -->
+    <cross-platform-transfer platform="ios">
+        <exclude domain="root" />
+        <exclude domain="file" />
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+        <exclude domain="external" />
+        <exclude domain="device_root" />
+        <exclude domain="device_file" />
+        <exclude domain="device_database" />
+        <exclude domain="device_sharedpref" />
+    </cross-platform-transfer>
 </data-extraction-rules>

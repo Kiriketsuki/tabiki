@@ -156,7 +156,7 @@ function workerParts(): Plugin {
         // block is not enough: in Safari 16.4, its functions do not see its constants.
         writeFileSync(
           path,
-          `;(() => {\n${parts}})()\n${WORKER_STARTS}\n${worker}`,
+          `;(() => {\n${parts}})();\n${WORKER_STARTS}\n${worker}`,
         )
       },
     },

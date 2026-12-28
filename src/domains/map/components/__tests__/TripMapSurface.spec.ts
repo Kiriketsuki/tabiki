@@ -244,6 +244,8 @@ function makeMockMap() {
     queryRenderedFeatures: vi.fn().mockReturnValue([]),
     getCanvas: vi.fn().mockReturnValue(canvas),
     getCenter: vi.fn().mockReturnValue({ lat: 0, lng: 0 }),
+    getZoom: vi.fn().mockReturnValue(12),
+    getMaxZoom: vi.fn().mockReturnValue(22),
     getBounds: vi.fn().mockReturnValue({
       getWest: vi.fn().mockReturnValue(-180),
       getSouth: vi.fn().mockReturnValue(-90),

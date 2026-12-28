@@ -1,0 +1,99 @@
+---
+type: day
+format_version: '1.0'
+trip: example-portugal
+date: '2027-05-12'
+day_number: 3
+title: 'Day trip to Sintra'
+cities:
+  - Sintra
+items:
+  - id: train-sintra
+    type: transport
+    name: 'Train from Rossio to Sintra'
+    time_start: '08:41'
+    time_end: '09:21'
+    duration: 40
+    location:
+      name: 'Rossio Square'
+      lat: 38.7139
+      lng: -9.1394
+    cost:
+      amount: 500
+      currency: EUR
+    category: train
+
+  - id: pena-palace
+    type: activity
+    name: 'Pena Palace'
+    time_start: '10:00'
+    time_end: '12:30'
+    duration: 150
+    location:
+      name: 'Pena Palace'
+      lat: 38.7876
+      lng: -9.3906
+    cost:
+      amount: 2000
+      currency: EUR
+    category: sightseeing
+    booked: true
+
+  - id: lunch-sintra
+    type: meal
+    name: 'Lunch in the old town'
+    time_start: '13:00'
+    time_end: '14:00'
+    duration: 60
+    location:
+      name: 'Sintra Station'
+      lat: 38.7991
+      lng: -9.3862
+    cost:
+      amount: 1700
+      currency: EUR
+    category: lunch
+
+  - id: regaleira
+    type: activity
+    name: 'Quinta da Regaleira and its well'
+    time_start: '14:20'
+    time_end: '16:20'
+    duration: 120
+    location:
+      name: 'Quinta da Regaleira'
+      lat: 38.7963
+      lng: -9.396
+    cost:
+      amount: 1500
+      currency: EUR
+    category: sightseeing
+
+  - id: train-back
+    type: transport
+    name: 'Train back to Lisbon'
+    time_start: '17:10'
+    time_end: '17:50'
+    duration: 40
+    location:
+      name: 'Sintra Station'
+      lat: 38.7991
+      lng: -9.3862
+    cost:
+      amount: 500
+      currency: EUR
+    category: train
+
+  - id: early-night
+    type: rest
+    name: 'Early night'
+    time_start: '21:00'
+    location:
+      name: 'Sample House Lisbon'
+      address: 'Rua do Exemplo 5, Lisbon'
+      lat: 38.7131
+      lng: -9.1371
+    cost:
+      amount: 0
+      currency: EUR
+---

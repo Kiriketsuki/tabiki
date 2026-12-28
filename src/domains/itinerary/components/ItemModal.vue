@@ -4,7 +4,12 @@ import LeaveQuestion from '@/shared/ui/LeaveQuestion.vue'
 import SafeQuestion from '@/shared/ui/SafeQuestion.vue'
 import TimeField from '@/shared/ui/TimeField.vue'
 import { provideFormChecks } from '@/shared/ui/form-checks'
-import { PaperButton, PaperField, PaperMessage } from '@/shared/ui/paper'
+import {
+  PaperButton,
+  PaperField,
+  PaperFold,
+  PaperMessage,
+} from '@/shared/ui/paper'
 import { computed, ref, watch, nextTick } from 'vue'
 import { useFocusReturn } from '@/shared/ui/use-focus-return'
 import { Dialog, DialogPanel } from '@headlessui/vue'
@@ -63,6 +68,7 @@ const {
   errors: formErrors,
   isDirty,
   canSave,
+  hasRareValue,
   losesPlace,
   toPayload,
   toChanges,
@@ -72,6 +78,12 @@ const {
   props.dayId ?? undefined,
   context.trip?.home_currency,
 )
+
+/** A fault shows only after a try to save, so an empty form blames nobody. */
+const hasTried = ref(false)
+const shownErrors = computed(() => (hasTried.value ? formErrors.value : {}))
+/** The rare fields. They stay in sight when the stop already uses one of them. */
+const isMoreOpen = ref(hasRareValue)
 
 const crud = useItemCrud()
 const { error: crudError } = crud
@@ -196,6 +208,8 @@ function tryClose() {
 function confirmDiscard() {
   reset()
   selectedDestinationId.value = resetSelectedDestination()
+  hasTried.value = false
+  isMoreOpen.value = hasRareValue
   showDiscardConfirm.value = false
   crudError.value = null
   if (props.item) {
@@ -210,10 +224,29 @@ function cancelDiscard() {
   showDiscardConfirm.value = false
 }
 
+const FIELDS_WITH_FAULTS = {
+  name: 'stop-name',
+  dayId: 'stop-day',
+  timeEnd: 'stop-end',
+  costAmount: 'stop-price',
+}
+
+async function showFirstFault(): Promise<void> {
+  const faults = Object.entries(FIELDS_WITH_FAULTS).filter(
+    ([field]) => field in formErrors.value,
+  )
+  if (faults.length === 0) return
+  if ('costAmount' in formErrors.value) isMoreOpen.value = true
+  await nextTick()
+  document.getElementById(faults[0][1])?.focus()
+}
+
 async function handleSave() {
   // The person wants to keep the words, so the question has its answer.
   showDiscardConfirm.value = false
+  hasTried.value = true
   if (!fields.isUsable()) return
+  if (!canSave.value) return showFirstFault()
   try {
     if (props.item) {
       const changes = toChanges()
@@ -370,6 +403,15 @@ watch(showDeleteConfirm, (asked) => {
               </PaperMessage>
 
               <div class="paper-body paper-fields">
+                <PaperField
+                  id="stop-name"
+                  v-model="formName"
+                  label="Name"
+                  type="text"
+                  placeholder="Name of the stop"
+                  :error="shownErrors['name']"
+                />
+
                 <div class="paper-field">
                   <label for="stop-day">Day</label>
                   <select id="stop-day" v-model="formDayId">
@@ -378,42 +420,10 @@ watch(showDeleteConfirm, (asked) => {
                       Day {{ d.day_number }}{{ d.title ? ` · ${d.title}` : '' }}
                     </option>
                   </select>
-                  <p v-if="formErrors['dayId']" role="alert">
-                    {{ formErrors['dayId'] }}
+                  <p v-if="shownErrors['dayId']" role="alert">
+                    {{ shownErrors['dayId'] }}
                   </p>
                 </div>
-
-                <PaperField
-                  id="stop-name"
-                  v-model="formName"
-                  label="Name"
-                  type="text"
-                  placeholder="Name of the stop"
-                  :error="formErrors['name']"
-                />
-
-                <div class="paper-field" role="group" aria-label="Kind of stop">
-                  <small>Kind of stop</small>
-                  <div class="paper-choice stop-window__kinds">
-                    <button
-                      v-for="t in ITEM_TYPES"
-                      :key="t"
-                      type="button"
-                      :aria-pressed="formType === t"
-                      @click="formType = t"
-                    >
-                      <FieldIcon :name="t" /> {{ t }}
-                    </button>
-                  </div>
-                </div>
-
-                <PaperField
-                  id="stop-theme"
-                  v-model="formCategory"
-                  label="Theme"
-                  type="text"
-                  placeholder="for example sightseeing"
-                />
 
                 <div class="stop-window__pair">
                   <TimeField
@@ -426,9 +436,9 @@ watch(showDeleteConfirm, (asked) => {
                       v-model="formTimeEnd"
                       input-id="stop-end"
                       label="End"
-                      :invalid="!!formErrors['timeEnd']"
+                      :invalid="!!shownErrors['timeEnd']"
                       :described-by="
-                        formErrors['timeEnd']
+                        shownErrors['timeEnd']
                           ? 'item-time-end-error'
                           : undefined
                       "
@@ -438,39 +448,9 @@ watch(showDeleteConfirm, (asked) => {
                       class="stop-window__error"
                       aria-live="polite"
                     >
-                      {{ formErrors['timeEnd'] }}
+                      {{ shownErrors['timeEnd'] }}
                     </p>
                   </div>
-                </div>
-
-                <div class="paper-field">
-                  <label for="stop-minutes">How long, in minutes</label>
-                  <input
-                    id="stop-minutes"
-                    v-model.number="formDuration"
-                    type="number"
-                    min="0"
-                    placeholder="Tabiki works it out"
-                  />
-                </div>
-
-                <div class="paper-field">
-                  <label for="stop-destination">Take the place from</label>
-                  <select
-                    id="stop-destination"
-                    v-model="selectedDestinationId"
-                    data-testid="destination-picker"
-                    @change="handleDestinationSelection"
-                  >
-                    <option value="">No destination</option>
-                    <option
-                      v-for="destination in destinationOptions"
-                      :key="destination.id"
-                      :value="destination.id"
-                    >
-                      {{ destination.name }}
-                    </option>
-                  </select>
                 </div>
 
                 <div class="paper-field">
@@ -487,51 +467,112 @@ watch(showDeleteConfirm, (asked) => {
                   </small>
                 </div>
 
-                <div class="stop-window__pair">
-                  <div class="paper-field">
-                    <label for="stop-price">Price</label>
-                    <input
-                      id="stop-price"
-                      v-model="formCostAmount"
-                      type="number"
-                      inputmode="decimal"
-                      min="0"
-                      :step="costStep(formCostCurrency)"
-                      placeholder="0"
-                    />
-                    <p v-if="formErrors['costAmount']" role="alert">
-                      {{ formErrors['costAmount'] }}
-                    </p>
+                <div class="paper-field" role="group" aria-label="Kind of stop">
+                  <small>Kind of stop</small>
+                  <div class="paper-choice stop-window__kinds">
+                    <button
+                      v-for="t in ITEM_TYPES"
+                      :key="t"
+                      type="button"
+                      :aria-pressed="formType === t"
+                      @click="formType = t"
+                    >
+                      <FieldIcon :name="t" /> {{ t }}
+                    </button>
                   </div>
-                  <PaperField
-                    id="stop-currency"
-                    v-model="formCostCurrency"
-                    label="Currency"
-                    type="text"
-                    maxlength="3"
-                    placeholder="USD"
-                  />
                 </div>
 
-                <label for="booked-toggle" class="paper-check">
-                  <input
-                    id="booked-toggle"
-                    v-model="formBooked"
-                    type="checkbox"
-                  />
-                  Booked
-                </label>
+                <PaperFold
+                  v-model:open="isMoreOpen"
+                  class="stop-window__fold"
+                  label="More"
+                >
+                  <div class="paper-fields stop-window__more">
+                    <PaperField
+                      id="stop-theme"
+                      v-model="formCategory"
+                      label="Theme"
+                      type="text"
+                      placeholder="for example sightseeing"
+                    />
 
-                <div class="paper-field">
-                  <label for="stop-notes">Notes</label>
-                  <textarea
-                    id="stop-notes"
-                    v-model="formNotes"
-                    class="tabiki-hand"
-                    rows="3"
-                    placeholder="Notes"
-                  />
-                </div>
+                    <div class="paper-field">
+                      <label for="stop-minutes">How long, in minutes</label>
+                      <input
+                        id="stop-minutes"
+                        v-model.number="formDuration"
+                        type="number"
+                        min="0"
+                        placeholder="Tabiki works it out"
+                      />
+                    </div>
+
+                    <div class="paper-field">
+                      <label for="stop-destination">Take the place from</label>
+                      <select
+                        id="stop-destination"
+                        v-model="selectedDestinationId"
+                        data-testid="destination-picker"
+                        @change="handleDestinationSelection"
+                      >
+                        <option value="">No destination</option>
+                        <option
+                          v-for="destination in destinationOptions"
+                          :key="destination.id"
+                          :value="destination.id"
+                        >
+                          {{ destination.name }}
+                        </option>
+                      </select>
+                    </div>
+
+                    <div class="stop-window__pair">
+                      <div class="paper-field">
+                        <label for="stop-price">Price</label>
+                        <input
+                          id="stop-price"
+                          v-model="formCostAmount"
+                          type="number"
+                          inputmode="decimal"
+                          min="0"
+                          :step="costStep(formCostCurrency)"
+                          placeholder="0"
+                        />
+                        <p v-if="shownErrors['costAmount']" role="alert">
+                          {{ shownErrors['costAmount'] }}
+                        </p>
+                      </div>
+                      <PaperField
+                        id="stop-currency"
+                        v-model="formCostCurrency"
+                        label="Currency"
+                        type="text"
+                        maxlength="3"
+                        placeholder="USD"
+                      />
+                    </div>
+
+                    <label for="booked-toggle" class="paper-check">
+                      <input
+                        id="booked-toggle"
+                        v-model="formBooked"
+                        type="checkbox"
+                      />
+                      Booked
+                    </label>
+
+                    <div class="paper-field">
+                      <label for="stop-notes">Notes</label>
+                      <textarea
+                        id="stop-notes"
+                        v-model="formNotes"
+                        class="tabiki-hand"
+                        rows="3"
+                        placeholder="Notes"
+                      />
+                    </div>
+                  </div>
+                </PaperFold>
               </div>
 
               <footer>
@@ -539,7 +580,7 @@ watch(showDeleteConfirm, (asked) => {
                   <PaperButton @click="tryClose">Cancel</PaperButton>
                   <PaperButton
                     kind="primary"
-                    :disabled="!canSave"
+                    :disabled="item !== null && !isDirty"
                     @click="handleSave"
                   >
                     Save
@@ -583,6 +624,14 @@ watch(showDeleteConfirm, (asked) => {
   flex: 1;
 }
 
+.stop-window__fold {
+  margin-block-start: calc(-1 * var(--paper-margin));
+}
+
+.stop-window__more {
+  padding-block-start: var(--paper-margin);
+}
+
 .stop-window__pair {
   display: grid;
   align-items: start;
@@ -600,6 +649,8 @@ watch(showDeleteConfirm, (asked) => {
 }
 
 .stop-window .stop-window__kinds {
+  /* The buttons have air of their own, and "More" must show at the lower edge. */
+  row-gap: 0;
   /* Three columns, or fewer when the sign and the longest word do not fit. */
   grid-template-columns: repeat(
     auto-fit,

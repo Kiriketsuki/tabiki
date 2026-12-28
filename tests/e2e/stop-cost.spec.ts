@@ -77,10 +77,11 @@ test.describe('Cost of a stop at 390 by 664', () => {
     await page.getByRole('button', { name: 'Edit', exact: true }).tap()
     await expect(amountField(page)).toHaveValue('18.00')
     await amountField(page).fill('20.505')
+    await save(page).tap()
     await expect(
       page.getByText('Write at most 2 decimals for EUR.'),
     ).toBeVisible()
-    await expect(save(page)).toBeDisabled()
+    await expect(amountField(page)).toBeFocused()
     await amountField(page).fill('20.5')
     await save(page).tap()
     await expect(save(page)).toBeHidden(SLOW)

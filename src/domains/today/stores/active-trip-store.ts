@@ -66,7 +66,7 @@ function rememberTrip(
 
   return async (db, now, onlySlug) => {
     const zone = phoneTimeZone()
-    const near = await findNearTrips(db, now, zone)
+    const near = await findNearTrips(db, now, zone, onlySlug)
     onRead?.(near.coming)
     const key = JSON.stringify([near.key, onlySlug])
     // Each page change asks. A whole trip takes 0.7 seconds in WebKit.

@@ -1,5 +1,6 @@
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
 import type { FullTrip } from '@/domains/trip/models/persisted'
+import { isExampleTripId } from '@/domains/trip/example-trip'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { localDate } from '@/shared/clock'
@@ -47,15 +48,21 @@ export interface NearTrips {
   readonly coming: readonly ComingTrip[]
 }
 
-/** Finds the trips whose dates are near today. It reads only the list of trips. */
+/**
+ * Finds the trips whose dates are near today. It reads only the list of trips. Nobody
+ * travels with the example, so it counts only during its own test day.
+ */
 export async function findNearTrips(
   db: ISqliteAdapter,
   now: Date,
   phoneZone: string,
+  testTripId?: string,
 ): Promise<NearTrips> {
   const phoneDate = localDate(now, phoneZone)
   const coming = (await new TripRepository(db).findAll()).filter(
-    (trip) => trip.end_date >= addDaysISO(phoneDate, -DATES_OF_DOUBT),
+    (trip) =>
+      trip.end_date >= addDaysISO(phoneDate, -DATES_OF_DOUBT) &&
+      (!isExampleTripId(trip.id) || trip.id === testTripId),
   )
   const near = coming.filter(
     (trip) => trip.start_date <= addDaysISO(phoneDate, DATES_OF_DOUBT),

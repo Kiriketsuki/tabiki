@@ -1,0 +1,105 @@
+---
+type: day
+format_version: '1.0'
+trip: example-portugal
+date: '2027-05-14'
+day_number: 5
+title: 'Train to Porto'
+cities:
+  - Lisbon
+  - Porto
+items:
+  - id: checkout-lisbon
+    type: stay
+    name: 'Check out of Sample House Lisbon'
+    time_start: '08:30'
+    time_end: '09:00'
+    duration: 30
+    location:
+      name: 'Sample House Lisbon'
+      address: 'Rua do Exemplo 5, Lisbon'
+      lat: 38.7131
+      lng: -9.1371
+    cost:
+      amount: 0
+      currency: EUR
+    category: hotel
+
+  - id: train-porto
+    type: transport
+    name: 'Train to Porto'
+    time_start: '09:39'
+    time_end: '12:52'
+    duration: 193
+    location:
+      name: 'Santa Apolónia Station'
+      lat: 38.7139
+      lng: -9.1225
+    cost:
+      amount: 3200
+      currency: EUR
+    category: train
+    booked: true
+
+  - id: checkin-porto
+    type: stay
+    name: 'Check in at Sample House Porto'
+    time_start: '13:30'
+    time_end: '14:00'
+    duration: 30
+    location:
+      name: 'Sample House Porto'
+      address: 'Rua do Exemplo 12, Porto'
+      lat: 41.1462
+      lng: -8.6119
+    cost:
+      amount: 0
+      currency: EUR
+    category: hotel
+    booked: true
+
+  - id: station-tiles
+    type: activity
+    name: 'Tile hall at São Bento Station'
+    time_start: '14:15'
+    time_end: '14:45'
+    duration: 30
+    location:
+      name: 'São Bento Station'
+      lat: 41.1456
+      lng: -8.6103
+    cost:
+      amount: 0
+      currency: EUR
+    category: sightseeing
+
+  - id: tower-climb
+    type: activity
+    name: 'Climb the Clérigos Tower'
+    time_start: '15:00'
+    time_end: '16:00'
+    duration: 60
+    location:
+      name: 'Clérigos Tower'
+      lat: 41.1458
+      lng: -8.6139
+    cost:
+      amount: 800
+      currency: EUR
+    category: sightseeing
+
+  - id: dinner-ribeira
+    type: meal
+    name: 'Dinner on the riverfront'
+    time_start: '19:30'
+    time_end: '21:00'
+    duration: 90
+    location:
+      name: 'Cais da Ribeira'
+      lat: 41.1407
+      lng: -8.6132
+    cost:
+      amount: 2600
+      currency: EUR
+    category: dinner
+---

@@ -225,8 +225,15 @@ describe('Paper map parts', () => {
         leaf.get('h2').attributes('id'),
       )
       expect(leaf.get('footer button').text()).toBe('Edit')
-      await leaf.get('[aria-label=Close]').trigger('click')
+
+      // The browser closed it by force, and the page still wants it open.
+      dialog.open = false
+      await leaf.get('dialog').trigger('close')
+      await nextTick()
+      expect(dialog.open).toBe(true)
       expect(leaf.emitted('close')).toHaveLength(1)
+      await leaf.get('[aria-label=Close]').trigger('click')
+      expect(leaf.emitted('close')).toHaveLength(2)
       await leaf.setProps({ open: false })
       await nextTick()
       expect(dialog.open).toBe(false)

@@ -101,8 +101,9 @@ test.describe('F10.2/F10.3 new-trip guided flow', () => {
     expect(tripDays[0]?.['date']).toBe(TRIP_DATE)
     await expect(page.locator('.day-list__entry--highlighted')).toHaveCount(1)
 
+    // On the first map, a finger covers hundreds of kilometres, so taps come closer.
     const firstDropPrompt = page.getByText(
-      'Tap the map to add your first place.',
+      'Tap where your trip goes to come closer.',
     )
     await expect(firstDropPrompt).toBeVisible()
     const promptBox = await firstDropPrompt.boundingBox()
@@ -120,7 +121,20 @@ test.describe('F10.2/F10.3 new-trip guided flow', () => {
 
     const mapBox = await mapCanvas.boundingBox()
     if (!mapBox) throw new Error('Map canvas has no dimensions')
-    await mapCanvas.click({ position: { x: mapBox.width / 2, y: 180 } })
+    const tapMap = () =>
+      mapCanvas.click({ position: { x: mapBox.width / 2, y: 180 } })
+    const nearPrompt = page.getByText('Tap the map to add your first place.')
+    let taps = 0
+    for (; !(await nearPrompt.isVisible()); taps++) {
+      await tapMap()
+      await page.waitForTimeout(1500)
+    }
+    expect(taps).toBe(3)
+    const farTables = await readSeededTables(page)
+    expect(farTables.pins.filter((row) => row['trip_id'] === tripId)).toEqual(
+      [],
+    )
+    await tapMap()
 
     const swimlane = page.locator('[data-unscheduled-swimlane]')
     await expect(
@@ -232,6 +246,7 @@ test.describe('F10.2/F10.3 new-trip guided flow', () => {
     await page.getByRole('tab', { name: /^bookings$/i }).click()
     await page.getByRole('button', { name: 'Add booking' }).click()
     await expect(page).toHaveURL(/\/bookings\/new$/)
+    await page.getByText('More', { exact: true }).click()
     await expect(page.getByRole('textbox', { name: 'Currency' })).toHaveValue(
       'SGD',
     )

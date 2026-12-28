@@ -2,7 +2,7 @@
 import { storageAdvice } from '@/shared/db/storage-full'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperBar, PaperButton, PaperPage } from '@/shared/ui/paper'
-import { inject, nextTick, provide, ref } from 'vue'
+import { computed, inject, nextTick, provide, ref } from 'vue'
 import { RouterView, RouterLink, useRoute, useRouter } from 'vue-router'
 import { useTabDirection } from '../composables/useTabDirection'
 import { DB_KEY, TRIP_ACTIONS_KEY } from '@/domains/trip-data/injection-keys'
@@ -16,6 +16,7 @@ import { useAddStopStore } from '@/domains/today/stores/add-stop-store'
 import { useTestDayStore } from '@/domains/today/stores/test-day-store'
 import TestDay from '@/domains/today/components/TestDay.vue'
 import RadialFab from '@/app/components/RadialFab.vue'
+import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
 import NewTripModal from '@/domains/trip/components/NewTripModal.vue'
 
 const route = useRoute()
@@ -45,9 +46,39 @@ function openNewTrip(opener?: EventTarget | null): void {
   isModalOpen.value = true
 }
 
-async function onRadialImport(): Promise<void> {
-  radialRef.value?.close()
-  await router.push(importPage)
+const context = useTripContextStore()
+/** The trip of the open page, when the person can change it. */
+const ownTrip = computed(() => {
+  const { trip, readOnly, days } = context
+  const isPage = route.name === 'trip-detail' || route.name === 'booking-detail'
+  return isPage &&
+    !readOnly &&
+    trip?.slug === route.params['slug'] &&
+    days.length > 0
+    ? trip
+    : undefined
+})
+
+/** The address carries the wish, so it also survives the question of a booking form. */
+async function addStopToPlan(slug: string): Promise<void> {
+  const plan = { name: 'trip-detail', params: { slug } }
+  if (route.name === 'trip-detail')
+    await router.replace({ ...plan, query: { ...route.query, add: 'stop' } })
+  else await router.push({ ...plan, query: { add: 'stop' } })
+}
+
+async function onAdd(
+  choice: 'stop' | 'booking' | 'new' | 'import',
+): Promise<void> {
+  const slug = ownTrip.value?.slug
+  if (choice === 'new') openNewTrip()
+  else if (choice === 'import') await router.push(importPage)
+  else if (slug && choice === 'stop') await addStopToPlan(slug)
+  else if (slug)
+    await router.push({
+      name: 'booking-detail',
+      params: { slug, bookingId: 'new' },
+    })
 }
 
 function onModalClose(): void {
@@ -161,8 +192,8 @@ async function onModalSubmit(payload: {
           v-else
           ref="radialRef"
           :suppress-close="isModalOpen"
-          @new="openNewTrip()"
-          @import="onRadialImport"
+          :in-trip="ownTrip !== undefined"
+          @choose="onAdd"
         />
 
         <RouterLink to="/settings" class="tab-item" aria-label="Settings">

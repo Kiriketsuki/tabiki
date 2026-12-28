@@ -389,19 +389,50 @@ describe('ItemModal', () => {
     expect((saveBtn.element as HTMLButtonElement).disabled).toBe(true)
   })
 
-  // 7. Save disabled when name is empty
-  it('disables Save button when name is cleared', async () => {
-    const item = makeItem()
-    const wrapper = mountModal({ item, mode: 'view' })
+  // 7. A fault shows only after a try to save
+  it('says what is wrong after a try to save, and not before', async () => {
+    const wrapper = mountModal({ mode: 'create', dayId: defaultDays[0].id })
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
 
-    await button(wrapper, 'Edit').trigger('click')
+    await button(wrapper, 'Save').trigger('click')
+    expect(wrapper.get('[role="alert"]').text()).toBe('Give the stop a name.')
+    expect(mockCreateItem).not.toHaveBeenCalled()
 
-    const nameInput = wrapper.find('input[placeholder="Name of the stop"]')
-    await nameInput.setValue('')
-
-    const saveBtn = button(wrapper, 'Save')
-    expect((saveBtn.element as HTMLButtonElement).disabled).toBe(true)
+    await wrapper.get('#stop-name').setValue('Fushimi Inari')
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   })
+
+  it.each([
+    ['nothing rare', {}, false],
+    ['a note', { notes: 'Bring water' }, true],
+    ['a price', { cost: { amount: 500, currency: 'JPY' } }, true],
+    [
+      'the length between its times',
+      { time_start: '09:00', time_end: '10:00', duration: 60 },
+      false,
+    ],
+    [
+      'a length of its own',
+      { time_start: '09:00', time_end: '10:00', duration: 45 },
+      true,
+    ],
+  ])(
+    'opens "More" only when it holds a value: %s',
+    async (_name, own, isOpen) => {
+      const plain = {
+        category: undefined,
+        notes: undefined,
+        cost: undefined,
+        booked: false,
+        duration: undefined,
+        time_start: undefined,
+        time_end: undefined,
+      }
+      const wrapper = mountModal({ item: makeItem({ ...plain, ...own }) })
+      await button(wrapper, 'Edit').trigger('click')
+      expect(wrapper.get('details').element.open).toBe(isOpen)
+    },
+  )
 
   // 8. Save enabled after editing a field
   it('enables Save button after changing a field', async () => {

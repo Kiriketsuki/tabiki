@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import BookingDateTime from './BookingDateTime.vue'
 import { PaperField } from '@/shared/ui/paper'
 import type { FlightDetails } from '@/domains/booking/models/booking-types'
 
 const props = defineProps<{
   modelValue: FlightDetails
+  /** The form also keeps it as the company of the booking. */
+  airline: string
 }>()
 
 const emit = defineEmits<{
   'update:modelValue': [value: FlightDetails]
+  'update:airline': [value: string]
 }>()
 
 function update<K extends keyof FlightDetails>(
@@ -27,8 +29,8 @@ function update<K extends keyof FlightDetails>(
     <div class="booking-pair">
       <PaperField
         label="Airline"
-        :model-value="modelValue.airline"
-        @update:model-value="update('airline', String($event))"
+        :model-value="airline"
+        @update:model-value="emit('update:airline', String($event))"
       />
       <PaperField
         label="Flight number"
@@ -36,18 +38,6 @@ function update<K extends keyof FlightDetails>(
         @update:model-value="update('flight_number', String($event))"
       />
     </div>
-    <BookingDateTime
-      label="Departure date"
-      time-label="Departure time"
-      :model-value="modelValue.departure_time"
-      @update:model-value="update('departure_time', $event)"
-    />
-    <BookingDateTime
-      label="Arrival date"
-      time-label="Arrival time"
-      :model-value="modelValue.arrival_time"
-      @update:model-value="update('arrival_time', $event)"
-    />
     <div class="booking-pair">
       <PaperField
         label="Departure terminal"

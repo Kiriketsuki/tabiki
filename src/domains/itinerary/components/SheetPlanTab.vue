@@ -24,6 +24,7 @@ import { useOpenAllDays } from '../composables/use-open-all-days'
 import DateRangeWarning from './DateRangeWarning.vue'
 import PlanHourColumn from './PlanHourColumn.vue'
 import PlanTripOverview from './PlanTripOverview.vue'
+import StopsOffMap from './StopsOffMap.vue'
 import UnscheduledSwimlane from './UnscheduledSwimlane.vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '../models/persisted'
@@ -302,6 +303,12 @@ const focusedDay = computed(() => {
       :days="days"
       :assigning-pin-id="assigningPinId"
       @assign="emit('assignPin', $event)"
+    />
+
+    <StopsOffMap
+      v-if="!readOnly"
+      :days="days"
+      :items-by-day-id="itemsByDayId"
     />
 
     <p v-if="showInlineEmptyState" class="plan-tab__inline-empty" role="status">

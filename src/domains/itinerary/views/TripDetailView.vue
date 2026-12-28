@@ -34,6 +34,7 @@ import { useFollowedChanges } from '@/domains/sharing/followed-changes'
 import TryToday from '@/domains/today/components/TryToday.vue'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
 import TripMissing from '@/domains/trip/components/TripMissing.vue'
+import { isExampleTripId } from '@/domains/trip/example-trip'
 import { TRIP_NOT_FOUND, type MissingReason } from '@/domains/trip/missing-trip'
 import { provideTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
@@ -44,6 +45,7 @@ import {
   usePreferencesStore,
   type SheetDetent,
 } from '@/shared/stores/preferences-store'
+import { openParts } from '@/shared/top-part'
 import { clock, phoneTimeZone } from '@/shared/clock'
 import { logger } from '@/shared/logger'
 import { findToday } from '@/domains/today/time-zones'
@@ -111,6 +113,9 @@ const TripShareRow = readShareConfig()
   : null
 const RemoveFollowedTrip = defineAsyncComponent(
   () => import('@/domains/sharing/components/RemoveFollowedTrip.vue'),
+)
+const ExampleTripRow = defineAsyncComponent(
+  () => import('@/domains/trip/components/ExampleTripRow.vue'),
 )
 const FollowedTripRow = defineAsyncComponent(
   () => import('@/domains/sharing/components/FollowedTripRow.vue'),
@@ -199,6 +204,7 @@ useFollowedChanges((tripId, change) => {
   context.clear()
 })
 
+const isExample = computed(() => isExampleTripId(context.trip?.id ?? ''))
 const missingBecause = computed<MissingReason | undefined>(() => {
   if (goneBecause.value) return goneBecause.value
   if (!context.error) return undefined
@@ -351,7 +357,7 @@ const heightOf = (bucket: SheetDetent): number => {
   })
 }
 /** From the first move on, the sheet keeps the share that the person chose. */
-let isHeightChosen = false
+const isHeightChosen = ref(false)
 
 const persistSheetBucket = (next: SheetDetent) => {
   sheetBucket.value = next
@@ -394,7 +400,7 @@ const refitSheet = () => {
   stageHeightPx.value = stageEl.value?.clientHeight ?? 0
   const nextHeight = viewportHeight()
   if (nextHeight === measuredViewHeight) return
-  if (sheetBucket.value === 'full' || !isHeightChosen) {
+  if (sheetBucket.value === 'full' || !isHeightChosen.value) {
     sheetRestingPx.value = heightOf(sheetBucket.value)
   } else if (sheetBucket.value !== 'peek') {
     sheetRestingPx.value = Math.round(
@@ -466,7 +472,7 @@ const handleCardOpenChange = (isOpen: boolean) => {
 
 // A person who moves the sheet wants that height, not the one from before.
 const keepChosenSheetHeight = () => {
-  isHeightChosen = true
+  isHeightChosen.value = true
   smallestSheetPx = 0
   sheetBeforeCard = null
   if (sheetBucket.value !== 'peek') mapSurfaceRef.value?.closeCards?.()
@@ -647,12 +653,17 @@ const unscheduledPins = computed(() =>
   context.pins.filter((pin) => pin.source === 'user' && pin.day_id === null),
 )
 
+/** A new trip can have a destination already, and still needs its first place. */
+const hasNoPlace = computed(
+  () => context.items.length === 0 && context.pins.length === 0,
+)
+
 const guidedDropEnabled = computed(
   () =>
     isGuidedMode.value &&
     !context.readOnly &&
     context.trip !== null &&
-    context.destinations.length === 0,
+    (context.destinations.length === 0 || hasNoPlace.value),
 )
 
 const showFirstRunOverlay = computed(
@@ -819,6 +830,21 @@ const closeModal = () => {
   modalMode.value = 'view'
   showModal.value = false
 }
+
+// "Stop" in the menu of the tab bar can come from another page of this trip.
+watch(
+  () => route.query.add === 'stop' && context.trip?.slug === slug,
+  (isAsked) => {
+    if (!isAsked) return
+    // The form opens once, and not again after a step back or a new load.
+    const query = { ...route.query }
+    delete query.add
+    void router.replace({ path: route.path, query })
+    const day = shownDayId.value ?? todayId.value ?? context.days[0]?.id
+    if (day && !context.readOnly) handleCreateItem(day)
+  },
+  { immediate: true },
+)
 
 // ------- planning helpers -------
 
@@ -1023,14 +1049,26 @@ const handlePlanAddDay = async () => {
 
 // ------- pin-drop mode -------
 
+/** The person made the map large on this visit. A card does that only for itself. */
+const isMapLarge = computed(
+  () =>
+    isHeightChosen.value &&
+    sheetBucket.value === 'peek' &&
+    !isMapCardOpen.value &&
+    !isMapAway.value,
+)
+/** Escape and a step back end each of these first. */
+const closesOnBack = computed(() => pinDrop.active || isMapLarge.value)
+
 const handleEscKey = (e: KeyboardEvent) => {
-  if (e.key === 'Escape' && pinDrop.active) {
-    pinDrop.deactivate()
-  }
+  // A window or the search over the map closes before the map gets small.
+  if (e.key !== 'Escape' || openParts().length > 1) return
+  if (pinDrop.active) pinDrop.deactivate()
+  else setSheetBucket('half')
 }
 
 watch(
-  () => pinDrop.active,
+  closesOnBack,
   (isActive) => {
     if (isActive) {
       window.addEventListener('keydown', handleEscKey)
@@ -1222,8 +1260,11 @@ const handleEditSubmit = async ({
         <h1 class="trip-detail__banner-title tabiki-hand">
           <bdi dir="auto">{{ tripTitle }}</bdi>
         </h1>
-        <p v-if="context.readOnly" class="trip-detail__banner-eyebrow">
-          Shared with you
+        <p
+          v-if="context.readOnly || isExample"
+          class="trip-detail__banner-eyebrow"
+        >
+          {{ isExample ? 'Made-up trip' : 'Shared with you' }}
         </p>
         <p v-if="tripRangeLabel" class="trip-detail__banner-range">
           {{ tripRangeLabel }}
@@ -1285,7 +1326,11 @@ const handleEditSubmit = async ({
       {{ assignPinError }}
     </PaperMessage>
 
-    <div ref="stageEl" class="trip-detail__stage">
+    <div
+      ref="stageEl"
+      class="trip-detail__stage"
+      :data-closes-on-back="closesOnBack || undefined"
+    >
       <!-- Full-viewport map -->
       <Teleport
         v-if="
@@ -1481,10 +1526,15 @@ const handleEditSubmit = async ({
               db &&
               context.fullTrip &&
               !context.readOnly &&
+              !isExample &&
               activeTab === 'plan'
             "
             :db="db"
             :trip="context.fullTrip"
+          />
+          <ExampleTripRow
+            v-if="db && isExample && activeTab === 'plan'"
+            :db="db"
           />
           <RemoveFollowedTrip
             v-if="

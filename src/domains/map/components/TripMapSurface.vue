@@ -64,6 +64,7 @@ import { haversineKm, formatDistanceM } from '@/domains/map/utils/geo'
 import type { HeatmapMode } from '@/domains/map/workers/heatmap.worker'
 import type { OverpassBbox } from '@/domains/map/services/OverpassClient'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
+import { CITY_ZOOM, comeCloser, isNear } from '@/domains/map/utils/come-closer'
 import { isPersonMove, PERSON_MOVE } from '@/domains/map/utils/person-move'
 import MapCanvas from '@/domains/map/components/MapCanvas.vue'
 import MapLayerControl from '@/domains/map/components/MapLayerControl.vue'
@@ -273,6 +274,12 @@ const shouldShowPoiStatus = computed(() => pinStore.hasSearched)
 const dropModeActive = computed(
   () => props.pinDropActive || props.guidedDropEnabled,
 )
+/** A tap on half of the world means no place, so the map comes closer first. */
+const isTooFar = computed(() => {
+  void mapViewportVersion.value
+  const map = mapInstance.value
+  return dropModeActive.value && map !== null && !isNear(map, CITY_ZOOM)
+})
 
 const poiStatusCopy = computed(() => {
   if (!poiEnabled.value) {
@@ -492,7 +499,13 @@ watch(
 
 // ------- pin-drop mode -------
 
-function handlePinDropClick(e: { lngLat: { lat: number; lng: number } }) {
+function handlePinDropClick(e: { lngLat: LngLat }) {
+  const map = mapInstance.value
+  if (map && !isNear(map, CITY_ZOOM)) {
+    void map.once('moveend', onMapDragEnd)
+    comeCloser(map, e.lngLat)
+    return
+  }
   emit('pinDropDestination', { lat: e.lngLat.lat, lng: e.lngLat.lng })
 }
 
@@ -574,9 +587,9 @@ watch(
   { immediate: true },
 )
 
-watch([mapInstance, previewCoords], ([map, coords]) => {
+watch([mapInstance, previewCoords, isTooFar], ([map, coords, isFar]) => {
   if (!map) return
-  if (!coords) {
+  if (!coords || isFar) {
     previewMarker.value?.remove()
     previewMarker.value = null
     return
@@ -1088,6 +1101,7 @@ usePoiLayer({
     <MapFirstRunOverlay
       :visible="showFirstRunOverlay"
       :bottom-offset-px="props.sheetHeightPx"
+      :is-far="isTooFar"
     />
 
     <div

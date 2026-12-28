@@ -168,6 +168,38 @@ it('asks the worker once after each start to delete the old files', async () => 
   ])
 })
 
+it('says that a new version does not fit until it is there', async () => {
+  const { app, nav, registration, worker } = await browser()
+  const tell = () =>
+    nav.serviceWorker.dispatchEvent(
+      new MessageEvent('message', { data: { type: 'VERSION_DOES_NOT_FIT' } }),
+    )
+  await app.updateBeforeStartup()
+  nav.serviceWorker.dispatchEvent(new MessageEvent('message', { data: null }))
+  expect(app.updateDoesNotFit.value).toBe(false)
+  tell()
+  expect(app.updateDoesNotFit.value).toBe(true)
+
+  // The person made space, and the next try works.
+  const installing = new EventTarget()
+  registration.installing = installing
+  registration.dispatchEvent(new Event('updatefound'))
+  expect(app.updateDoesNotFit.value).toBe(true)
+  Object.assign(registration, { installing: null, waiting: worker })
+  installing.dispatchEvent(new Event('statechange'))
+  expect(app.updateDoesNotFit.value).toBe(false)
+  expect(app.updateReady.value).toBe(true)
+})
+
+it('says nothing about space on a first visit', async () => {
+  const { app, nav } = await firstVisit()
+  await app.updateBeforeStartup()
+  nav.serviceWorker.dispatchEvent(
+    new MessageEvent('message', { data: { type: 'VERSION_DOES_NOT_FIT' } }),
+  )
+  expect(app.updateDoesNotFit.value).toBe(false)
+})
+
 it('starts offline without activating a waiting version', async () => {
   const { app, worker } = await browser({ waiting: true, online: false })
   expect(await app.updateBeforeStartup()).toBe(false)
