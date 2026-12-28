@@ -1197,7 +1197,7 @@ usePoiLayer({
     <div
       ref="cardAreaRef"
       class="trip-map-surface__cards"
-      :style="{ bottom: `${props.sheetHeightPx + 16}px` }"
+      :style="{ '--above-sheet': `${props.sheetHeightPx + 16}px` }"
     >
       <PinBottomSheet
         :visible="openCard === 'place'"
@@ -1338,7 +1338,8 @@ usePoiLayer({
    The top keeps a strip of the map in view. */
 .trip-map-surface__cards {
   position: absolute;
-  inset-block-start: 30%;
+  inset-block-start: var(--map-card-start, 30%);
+  inset-block-end: var(--map-card-end, var(--above-sheet));
   inset-inline: var(--paper-margin);
   z-index: 20;
   display: grid;

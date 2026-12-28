@@ -1368,8 +1368,9 @@ const handleEditSubmit = async ({
           :destinations="context.destinations"
           :class="{
             'trip-detail__map--strip': mapSpace,
+            'trip-detail__map--card': isMapCardOpen,
             'trip-detail__map--away':
-              isMapAway || (!stripSpace && isMapCovered),
+              isMapAway || (!isMapCardOpen && !stripSpace && isMapCovered),
           }"
           :sheet-height-px="isStrip ? 0 : sheetHeightPx + marginPx"
           :shown-day-id="mapDayId"
@@ -1684,6 +1685,7 @@ const handleEditSubmit = async ({
   position: relative;
   flex: 1;
   min-height: 0;
+  container: trip-stage / size;
 }
 
 .trip-detail__map {
@@ -1695,6 +1697,15 @@ const handleEditSubmit = async ({
 
 .trip-detail__map--strip {
   inset: 0;
+}
+
+/* A place can need more room than the strip above the plan. */
+@container trip-stage (height < 15rem) {
+  .trip-detail__map--card {
+    z-index: 4;
+    --map-card-start: 0px;
+    --map-card-end: 0px;
+  }
 }
 
 /* The map keeps its size and its view, and the keyboard passes it. */
@@ -1791,10 +1802,15 @@ const handleEditSubmit = async ({
 
 .trip-detail__body {
   flex: 1 1 auto;
+  container: trip-body / size;
   overflow: hidden auto;
   touch-action: pan-y;
   scroll-behavior: smooth;
   /* A stop with the focus stays clear of the heading of its day. */
   scroll-padding-block-start: calc(2 * var(--paper-hit));
+}
+
+.trip-detail__body:has(.plan-tab__scrubber--away) {
+  scroll-padding-block-start: 0;
 }
 </style>

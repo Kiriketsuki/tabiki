@@ -404,6 +404,13 @@ const focusedDay = computed(() => {
   z-index: 1;
 }
 
+/* With only a few lines, these buttons would cover the whole list. */
+@container trip-body (height < 9rem) {
+  .plan-tab__scrubber--away {
+    position: static;
+  }
+}
+
 /* The words leave their line to the long view. They still name the group. */
 .plan-tab__scrubber--away > .plan-tab__view-label {
   display: none;
