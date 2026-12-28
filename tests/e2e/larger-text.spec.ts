@@ -12,7 +12,7 @@ import {
 } from '@test/helpers/filled-trip'
 import { isMobile } from '@test/helpers/is-mobile'
 import { longTrip } from '@test/helpers/long-trip'
-import { stubNetwork } from '@test/helpers/real-database'
+import { previewSample, stubNetwork } from '@test/helpers/real-database'
 import { sampleTrip, seedOf } from '@test/helpers/sample-trip'
 import { installSeededDb } from '@test/helpers/seeded-db'
 
@@ -302,6 +302,24 @@ test('the largest phone text leaves the stops and the bottom bar in reach', asyn
   await expectBar(page, 4)
 })
 
+test('the word Import fits on the first page and in the preview', async ({
+  page,
+}) => {
+  await stubNetwork(page)
+  await page.setViewportSize({ width: 320, height: 568 })
+  await setTextSize(page, 312)
+  await page.goto('/')
+  const start = page.locator('.field-journal__actions')
+  await expect(start.getByRole('link', { name: 'Import' })).toBeVisible()
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  expect.soft(await badWords(start)).toEqual([])
+  await previewSample(page)
+  const actions = page.locator('.import-flow__actions')
+  await expect(actions.getByRole('button', { name: 'Import' })).toBeVisible()
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  expect(await badWords(actions)).toEqual([])
+})
+
 test.describe('the largest text on a narrow phone', () => {
   test.use({ viewport: { width: 320, height: 568 }, reducedMotion: 'reduce' })
   test.beforeEach(async ({ page }) => {
@@ -321,6 +339,20 @@ test.describe('the largest text on a narrow phone', () => {
     )
     expect.soft(wide).toEqual([])
   }
+
+  test('the years and the kinds of stops keep their words', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: /Filters and years/ }).press('Enter')
+    await fits(page.locator('.waveform__zoom'))
+    await page.goto(sample)
+    await page
+      .getByRole('button', { name: 'Add stop', exact: true })
+      .press('Enter')
+    const kinds = page.getByRole('group', { name: 'Kind of stop' })
+    await fits(kinds.getByRole('button'))
+  })
 
   test('the next time and the search fit inside their buttons', async ({
     page,
