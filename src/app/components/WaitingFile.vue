@@ -34,16 +34,20 @@ const file = computed(() =>
     </template>
   </PaperMessage>
   <PaperMessage v-if="lostFiles.length" class="waiting-file" kind="alert">
-    Tabiki closed while <bdi>{{ lostFiles.join(', ') }}</bdi> waited for a
-    booking. Look at your bookings first. If a file is not there, open it with
-    Tabiki again.
+    <span class="waiting-file__words" tabindex="0">
+      Tabiki closed while <bdi>{{ lostFiles.join(', ') }}</bdi> waited for a
+      booking. Look at your bookings first. If a file is not there, open it with
+      Tabiki again.
+    </span>
     <template #action>
       <PaperButton @click="forgetLostFiles">OK</PaperButton>
     </template>
   </PaperMessage>
   <PaperMessage v-if="file" class="waiting-file">
-    <bdi>{{ file.name }}</bdi> waits for its booking. Tabiki did not save it
-    yet.
+    <span class="waiting-file__words">
+      <bdi>{{ file.name }}</bdi> waits for its booking. Tabiki did not save it
+      yet.
+    </span>
     <template #action>
       <PaperButton kind="primary" @click="router.push({ name: 'open-file' })">
         Choose the booking
@@ -59,5 +63,13 @@ const file = computed(() =>
   flex: none;
   padding: var(--paper-gap) var(--paper-margin);
   border-block-end: var(--paper-line);
+}
+
+/* Long names scroll here, so that the buttons and the page below stay on a small phone. */
+.waiting-file__words {
+  display: block;
+  max-block-size: min(3 * var(--paper-hit), 25dvh);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
 }
 </style>

@@ -7,6 +7,7 @@ import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import {
   addWaitingFile,
   removeWaitingFile,
+  savingFile,
   setSavingFile,
   waitingFiles,
 } from '@/shared/incoming-file'
@@ -80,15 +81,13 @@ describe('A file from another app', () => {
       {} as never,
     )
     const { page, router } = await open()
-    const replace = router.replace
-    vi.spyOn(router, 'replace').mockImplementation((to) =>
-      typeof to === 'string' ? replace(to) : Promise.reject(new Error('gone')),
-    )
+    vi.spyOn(router, 'replace').mockRejectedValue(new Error('gone'))
     await page.get('button').trigger('click')
     await flushPromises()
     expect(page.find('[role=alert]').exists()).toBe(false)
-    expect(router.currentRoute.value.path).toBe('/')
+    expect(page.get('h1').text()).toBe('Your booking has the file')
     expect(waitingFiles.value).toEqual([])
+    expect(savingFile.value).toBeUndefined()
   })
 
   it('has no note about a saved file while its booking opens', async () => {

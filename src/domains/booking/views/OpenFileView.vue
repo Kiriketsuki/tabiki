@@ -36,6 +36,8 @@ const file = computed(() => waitingFiles.value[0])
 const trips = ref<readonly TripChoice[]>()
 const saving = computed(() => savingFile.value !== undefined)
 const error = ref('')
+/** True when the booking has the file and its page did not open. */
+const isSaved = ref(false)
 
 onMounted(async () => {
   if (!db) return
@@ -77,8 +79,9 @@ async function openBooking(slug: string, bookingId: string): Promise<void> {
       params: { slug, bookingId },
     })
   } catch (reason) {
+    // The file is safe in its booking, so this page must not call it lost.
     logger.error('[incoming] the booking did not open', reason)
-    await router.replace('/')
+    isSaved.value = true
   }
 }
 
@@ -106,8 +109,12 @@ async function drop(): Promise<void> {
 <template>
   <PaperSheet class="open-file">
     <template v-if="!file">
-      <PaperTitle title="The file did not arrive" />
-      <PaperMessage>
+      <PaperTitle
+        :title="
+          isSaved ? 'Your booking has the file' : 'The file did not arrive'
+        "
+      />
+      <PaperMessage v-if="!isSaved">
         Go back to the other app and open the file with Tabiki again.
       </PaperMessage>
     </template>
