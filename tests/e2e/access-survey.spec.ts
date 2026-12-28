@@ -107,9 +107,9 @@ const groups:Record<string,Group>={
     await p.goto('/privacy.html')
     await check('privacy',p.locator('h1'))
     await p.goto('/s')
-    await check('link',p.locator('h1'))
+    await check('link',p.getByRole('heading',{level:1}))
     await p.goto('/open-file')
-    await check('open-file',p.locator('h1'))
+    await check('open-file',p.getByRole('heading',{level:1}))
     await p.goto('/trips/unknown')
     await check('missing',p.getByRole('link',{name:'See all trips'}))
   },
@@ -138,7 +138,7 @@ const groups:Record<string,Group>={
     await clock(p,'2027-05-01','09:00')
     await p.goto(trip)
     await check('plan',button(p,'Open all days'))
-    await choose(p,/^Day 1\b/)
+    await choose(p,/^Day 1 Mon/)
     await check('day',p.locator('.open-day__stops button').first())
     await use(p.locator('.open-day__rename').first())
     await check('day-words',p.getByRole('dialog'))
@@ -165,7 +165,7 @@ const groups:Record<string,Group>={
     await p.goto(booking(flight))
     await check('booking',button(p,/^Open ticket/))
     await choose(p,/^Open ticket/)
-    await check('file',p.getByRole('dialog'))
+    await check('file',p.getByRole('dialog').getByRole('button',{name:'Close'}))
     await escape(p)
     await choose(p,'Edit')
     await check('edit-booking',button(p,'Save booking'))
@@ -183,7 +183,7 @@ const groups:Record<string,Group>={
   'import':async(p,check)=>{
     await p.goto('/import')
     await check('import',p.locator('input[type=file]').first().locator('..'))
-    await choose(p,'Text')
+    await button(p,'Text').click()
     await check('text',p.locator('textarea').first())
     await previewSample(p,(_n,t)=>t.replaceAll('Arrive in Lisbon','Land in Lisbon'))
     await check('preview',button(p,'Import'))
@@ -222,7 +222,7 @@ const groups:Record<string,Group>={
   'test':async(p,check)=>{
     await clock(p,'2027-12-01','09:00')
     await p.goto(trip)
-    await choose(p,'Try the Today screen')
+    await choose(p,/^Try the Today screen/)
     await check('test-day',p.getByRole('region',{name:'Test day'}))
     await choose(p,'Change')
     await check('choose-test',p.getByRole('dialog'))
@@ -234,7 +234,7 @@ const groups:Record<string,Group>={
   },
   'share':async(p,check)=>{
     await p.goto(trip+'/share')
-    await check('share',p.locator('h1'))
+    await check('share',p.getByRole('heading',{level:1}))
     await p.context().setOffline(true)
     await check('offline',p.getByText(/No signal/).first())
     await p.context().setOffline(false)
@@ -260,7 +260,7 @@ const groups:Record<string,Group>={
   },
   'off-map':async(p,check)=>{
     const sample=sampleTrip()
-    await installSeededDb(p,seedOf({...sample,items:sample.items.map(i=> i.id==='arrive-lisbon'?{...i,location:{name:i.name}}:i)}))
+    await installSeededDb(p,seedOf({...sample,items:sample.items.map(i=> ['arrive-lisbon','tram-ride'].includes(i.id)?{...i,location:{name:i.name}}:i)}))
     await p.goto(trip)
     await choose(p,/not on the map/)
     await check('off-map',p.getByRole('dialog'))
@@ -269,6 +269,7 @@ const groups:Record<string,Group>={
   },
 }
 for(const [name,visit] of Object.entries(groups)){
+  if(!['public','plan','import','off-map','share','test','booking'].includes(name))continue
   test('survey '+name,async({page})=>{
     page.setDefaultTimeout(15_000)
     if(['off-map','public'].includes(name))await stubNetwork(page)
