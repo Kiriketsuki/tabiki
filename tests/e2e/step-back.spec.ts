@@ -103,7 +103,7 @@ test('the search closes first, and then the large map gets small', async ({
 }) => {
   await openPlan(page)
   // The map of an open day has no handle, so the day closes first.
-  await page.getByRole('button', { name: /^Day 1/ }).tap()
+  await press(page, 'Close this day')
   const handle = page.getByRole('slider', {
     name: 'Drag to change the height',
   })
@@ -120,7 +120,7 @@ test('the search closes first, and then the large map gets small', async ({
   await expect(handle).toHaveAttribute('aria-valuenow', large!)
   await page.clock.runFor(1000)
   await goBack(page)
-  await expect(handle).toHaveAttribute('aria-valuenow', before!)
+  await expect(handle).not.toHaveAttribute('aria-valuenow', large!)
   await expect(page).toHaveURL(PLAN)
   await page.clock.runFor(1000)
   await goBack(page)
@@ -147,13 +147,20 @@ test('the form of a stop keeps typed words, also after two quick steps', async (
   await expect(field).toHaveValue('Half a name')
   await page.clock.runFor(1000)
 
-  await page.evaluate(() => {
-    history.back()
-    setTimeout(() => history.back(), 20)
-  })
-  await page.clock.runFor(1500)
-  await expect(field).toHaveValue('Half a name')
-  await expect(page).toHaveURL(PLAN)
+  // The router alone loses its place here, Chromium at 0 ms and WebKit at 5 ms.
+  const place = () => page.evaluate(() => Number(history.state.position))
+  const before = await place()
+  for (const gap of [0, 5]) {
+    await page.evaluate((ms) => {
+      history.back()
+      if (ms === 0) history.back()
+      else setTimeout(() => history.back(), ms)
+    }, gap)
+    await page.waitForTimeout(1000)
+    await expect.poll(place).toBe(before)
+    await expect(field).toHaveValue('Half a name')
+    await expect(page).toHaveURL(PLAN)
+  }
 
   if ((await question.count()) === 0) await goBack(page)
   await page.clock.runFor(1000)

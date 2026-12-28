@@ -126,6 +126,15 @@ for (const [label, typed] of [
     await field.press('ControlOrMeta+a')
     await field.pressSequentially(typed)
 
+    // The calendar lies over the form, so the first step closes only the calendar.
+    const calendar = page.locator('.date-field__icon-button').first()
+    if (label === 'Start') {
+      await expect(calendar).toHaveAttribute('aria-expanded', 'true')
+      await goBack(page)
+      await expect(calendar).toHaveAttribute('aria-expanded', 'false')
+      await expect(field).toHaveValue(typed)
+      await page.waitForTimeout(500)
+    }
     await goBack(page)
     await expect(question(page)).toBeInViewport({ ratio: 1 })
     await question(page).getByRole('button', { name: 'Keep writing' }).tap()
