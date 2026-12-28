@@ -299,19 +299,17 @@ test('the days keep their place while the line of the shared trip loads', async 
       })
       const viewer = await context.newPage()
       await firestore.connect(viewer)
-      await viewer.goto(link)
-      await viewer.getByRole('button', { name: 'Open trip' }).tap()
-      const checkNow = viewer.getByRole('button', { name: 'Check now' })
-      await expect(checkNow).toBeVisible({ timeout: 20_000 })
-
-      // On a slow signal, the code of the line comes seconds after the days.
+      // On a slow signal, the code of the line comes seconds after the days. WebKit can
+      // take a file of an earlier visit from its memory, so this is the first visit.
       let send = () => {}
       const isSent = new Promise<void>((done) => (send = done))
       await viewer.route(/FollowedTripRow-[^/]+\.js/, async (route) => {
         await isSent
         await route.fallback()
       })
-      await viewer.reload()
+      await viewer.goto(link)
+      await viewer.getByRole('button', { name: 'Open trip' }).tap()
+      const checkNow = viewer.getByRole('button', { name: 'Check now' })
       const day = viewer.getByRole('button', { name: /^Day 1/ })
       const top = async () => (await day.boundingBox())?.y
       await expect(day).toBeVisible({ timeout: 20_000 })
