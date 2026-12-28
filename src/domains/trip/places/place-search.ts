@@ -69,8 +69,7 @@ const INSIDE = 1
 
 function scoreOf(name: string, text: string, isInside: boolean): number {
   if (!name) return 0
-  // A person who writes "New York" means the city, not the state.
-  if (name === text || name === `${text} city`) return EXACT
+  if (name === text) return EXACT
   if (name.startsWith(text)) return START
   return name.includes(isInside ? text : ` ${text}`) ? INSIDE : 0
 }
@@ -87,6 +86,11 @@ export function isNearlyStart(name: string, text: string): boolean {
   )
 }
 
+/**
+ * A person who writes "New York" means the city, not the state. "Spring" does not mean the
+ * small Spring City.
+ */
+const KNOWN_CITY = 4
 const HITS = 5
 /** A shorter text has too many names that are one letter away. */
 const LETTERS_FOR_A_GUESS = 5
@@ -158,7 +162,10 @@ export function readPlaces(file: string): PlaceList {
   function find(text: string, limit: number): PlaceHit[] {
     const isInside = hasNoSpaces(text)
     return rank(limit, (index) => {
+      const isKnownCity =
+        places[index].fame >= KNOWN_CITY && keys[index] === `${text} city`
       const own = Math.max(
+        isKnownCity ? EXACT : 0,
         scoreOf(keys[index], text, isInside),
         scoreOf(localKeys[index], text, isInside),
       )

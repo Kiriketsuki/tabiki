@@ -38,6 +38,8 @@ describe('the goal of a trip', () => {
     ['Porto', 'Porto, PT'],
     ['York', 'York, GB'],
     ['new york', 'New York City, US'],
+    ['Kansas', 'Kansas, US'],
+    ['spring', 'Springfield, US'],
     ['st petersburg', 'Saint Petersburg, RU'],
     ['St. Moritz', 'St. Moritz, CH'],
     ['japanese', 'Japanese Alps, JP'],
