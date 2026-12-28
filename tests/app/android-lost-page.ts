@@ -166,7 +166,11 @@ try {
         times: 8,
         isSudden: true,
         run: (isAimed) => {
-          adb(atOnce(isAimed, END_PAGE))
+          adb(
+            atOnce(isAimed, 'kill -9 $page', {
+              first: `page=$(${PAGE_PROCESS})`,
+            }),
+          )
           return Promise.resolve()
         },
       },
