@@ -64,6 +64,12 @@ function android(output, packages) {
     }
     const [group, name, version] = id.split(':')
     if (!apache(group, name)) throw new Error('Check the licence for ' + id)
+    // AndroidX can give the same code two names. For example, lifecycle-viewmodel
+    // points to lifecycle-viewmodel-android in its Gradle module file.
+    const androidName = `${group}:${name}-android:${version}`
+    if (group.startsWith('androidx.') && packages.includes(androidName)) {
+      continue
+    }
     add(group + ':' + name, version, 'Apache-2.0', terms)
   }
   // The test reads the SQLite source ID in each libsqliteJni.so in the app.
