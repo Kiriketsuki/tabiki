@@ -20,7 +20,13 @@ describe('MapLayerControl', () => {
         searchQuery: '',
         selectedCategory: 'all',
         results: [
-          { id: 'port', name: 'Lisbon', category: 'City', lat: 38.7, lng: -9.1 },
+          {
+            id: 'port',
+            name: 'Lisbon',
+            category: 'City',
+            lat: 38.7,
+            lng: -9.1,
+          },
         ],
       },
     })

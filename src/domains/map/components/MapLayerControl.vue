@@ -208,7 +208,11 @@ watch(
     if (!panel) return
     // The card can still have the focus while it fades out.
     const active = document.activeElement
-    if (active && active !== document.body && !active.closest('[data-map-card]'))
+    if (
+      active &&
+      active !== document.body &&
+      !active.closest('[data-map-card]')
+    )
       return
     const buttons = panel.querySelectorAll<HTMLButtonElement>('[data-place-id]')
     const previous = [...buttons].find(

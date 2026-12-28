@@ -50,36 +50,39 @@ function clickOutside(): void {
 }
 
 describe('the focus after a map card closes', () => {
-  it.each([false, true])('keeps a new choice of tab (%s)', async (changeTab) => {
-    const start = document.createElement('button')
-    const bookings = document.createElement('button')
-    const card = document.createElement('section')
-    card.tabIndex = -1
-    document.body.append(start, bookings, card)
-    const scope = effectScope()
-    try {
-      start.focus()
-      const visible = ref(true)
-      scope.run(() =>
-        useMapCard(
-          ref(card),
-          computed(() => visible.value),
-          () => (visible.value = false),
-        ),
-      )
-      await nextTick()
-      expect(document.activeElement).toBe(card)
-      if (changeTab) bookings.focus()
-      visible.value = false
-      await nextTick()
-      expect(document.activeElement).toBe(changeTab ? bookings : start)
-    } finally {
-      scope.stop()
-      card.remove()
-      bookings.remove()
-      start.remove()
-    }
-  })
+  it.each([false, true])(
+    'keeps a new choice of tab (%s)',
+    async (changeTab) => {
+      const start = document.createElement('button')
+      const bookings = document.createElement('button')
+      const card = document.createElement('section')
+      card.tabIndex = -1
+      document.body.append(start, bookings, card)
+      const scope = effectScope()
+      try {
+        start.focus()
+        const visible = ref(true)
+        scope.run(() =>
+          useMapCard(
+            ref(card),
+            computed(() => visible.value),
+            () => (visible.value = false),
+          ),
+        )
+        await nextTick()
+        expect(document.activeElement).toBe(card)
+        if (changeTab) bookings.focus()
+        visible.value = false
+        await nextTick()
+        expect(document.activeElement).toBe(changeTab ? bookings : start)
+      } finally {
+        scope.stop()
+        card.remove()
+        bookings.remove()
+        start.remove()
+      }
+    },
+  )
 })
 
 describe('use-dismissible-overlay', () => {
