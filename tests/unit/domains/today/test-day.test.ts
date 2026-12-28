@@ -42,6 +42,10 @@ describe('the days that a test can show', () => {
     const long = testDates('0001-01-01', '9999-12-31')
     expect(long).toHaveLength(901)
     expect(long.slice(0, 3)).toEqual(['0000-12-31', '0001-01-01', '0001-01-02'])
+    expect(testDates('0000-01-01', '0000-01-01')).toEqual([
+      '-000001-12-31',
+      '0000-01-01',
+    ])
     expect(testDates('9999-12-31', '9999-12-31')).toEqual([
       '9999-12-30',
       '9999-12-31',
