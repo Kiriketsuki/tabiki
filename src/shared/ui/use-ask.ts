@@ -1,4 +1,4 @@
-import { onUnmounted, type ShallowRef } from 'vue'
+import { onBeforeUnmount, type ShallowRef } from 'vue'
 import { useSafeQuestion } from './use-safe-question'
 
 /** The words of one question before a loss. */
@@ -22,6 +22,7 @@ interface OpenQuestion {
  */
 export function useAsk(control: () => HTMLElement | null | undefined): {
   readonly open: Readonly<ShallowRef<OpenQuestion | undefined>>
+  readonly signal: AbortSignal
   readonly ask: (words: Question) => Promise<boolean>
   readonly keep: () => Promise<void>
   readonly lose: () => void
@@ -30,12 +31,20 @@ export function useAsk(control: () => HTMLElement | null | undefined): {
     control,
     (question) => question.answer(false),
   )
-  onUnmounted(() => asked.value?.answer(false))
+  const page = new AbortController()
+  onBeforeUnmount(() => {
+    page.abort()
+    asked.value?.answer(false)
+    close()
+  })
 
   return {
     open: asked,
+    signal: page.signal,
     ask: (words) =>
       new Promise((answer) => {
+        // The page can go away while the caller prepares the next question.
+        if (page.signal.aborted) return answer(false)
         asked.value?.answer(false)
         ask({ words, answer })
       }),
