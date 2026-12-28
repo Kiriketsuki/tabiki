@@ -308,6 +308,42 @@ describe('A trip that the phone receives from a chat', () => {
     app.unmount()
   })
 
+  it.each(['different', 'same'])(
+    'handles a %s link while the first trip page loads',
+    async (kind) => {
+      const { app, router, store, tap, until, secret } = await start()
+      let loading = false
+      let finish = () => {}
+      const page = new Promise<void>((resolve) => (finish = resolve))
+      router.beforeResolve(async (to) => {
+        if (to.name !== 'trip-detail') return
+        loading = true
+        await page
+      })
+      send(current + secret)
+      await until(cover)
+      await tap('Open trip')
+      await vi.waitFor(() => expect(loading).toBe(true))
+      send(old + (kind === 'same' ? secret : 'cut'))
+      await flushPromises()
+      finish()
+      await vi.waitFor(() =>
+        expect(router.currentRoute.value.name).toBe('trip-detail'),
+      )
+      if (kind === 'different') {
+        await until('Open shared trip')
+        await tap('Open shared trip')
+        await until(cover)
+        await tap('Open trip')
+        await until('This link is not complete')
+      } else {
+        expect(app.text()).not.toContain('Open shared trip')
+      }
+      expect(store.requests).toBe(1)
+      app.unmount()
+    },
+  )
+
   it('offers the same link again after an error, with a fresh choice', async () => {
     const { app, server, router, store, tap, until, secret } = await start()
     const [[id, live]] = server.shares

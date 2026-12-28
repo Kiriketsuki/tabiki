@@ -56,9 +56,16 @@ let choice = 0
 // A paste can repair a cut link. Retry that submission, even if a different
 // draft still sits in the field behind a new cover.
 let submitted: string | undefined
+// The next page can still be loading when the phone brings a different
+// link. Leave that one for the waiting line on the next page.
+let leavingWith: typeof incomingLink.value | undefined
 onUnmounted(() => {
   choice++
-  forgetLink()
+  if (
+    leavingWith === undefined ||
+    leavingWith?.secret === incomingLink.value?.secret
+  )
+    forgetLink()
 })
 
 function restorePaste(): boolean {
@@ -72,6 +79,7 @@ function restorePaste(): boolean {
 if (onPhone) {
   onBeforeRouteLeave(() => {
     if (!isOpening.value && restorePaste()) return false
+    leavingWith = incomingLink.value
   })
 }
 
