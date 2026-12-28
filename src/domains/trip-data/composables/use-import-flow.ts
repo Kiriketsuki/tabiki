@@ -2,7 +2,10 @@ import { computed, hasInjectionContext, inject, ref } from 'vue'
 import type { TripFolder, ValidationResult } from '@/lib/trkip-format'
 import type { ImportFileError } from '@/domains/trip-data/types/import-types'
 import { parseFolder } from '@/lib/trkip-format'
-import { explainTripFiles } from '@/domains/trip-data/services/trip-file-words'
+import {
+  explainSavedPair,
+  explainTripFiles,
+} from '@/domains/trip-data/services/trip-file-words'
 import { validateForImport } from '@/domains/trip-data/validators/import-validator'
 import { EXISTS_BY_SLUG_KEY } from '@/domains/trip-data/injection-keys'
 import { logger } from '@/shared/logger'
@@ -26,7 +29,7 @@ function checkImport(
     ...files,
     errors: [...files.errors, ...errors],
     warnings: [
-      ...fileWarnings,
+      ...(isNewTrip ? fileWarnings : fileWarnings.map(explainSavedPair)),
       ...warnings.filter((warning) => !known.has(warning.code)),
     ],
   }

@@ -18,12 +18,13 @@ const DETAIL_GROUPS: readonly Group[] = [
 const COORDINATES = ['lat', 'lng']
 
 /** A skipped field is no request to clear a value or change half of a pair. */
-function keepSkipped<T extends object>(
+export function keepSkipped<T extends object>(
   saved: T | undefined,
   incoming: T,
   groups: readonly Group[],
+  source: object = incoming,
 ): T {
-  const names = skippedFields(incoming)
+  const names = skippedFields(source)
   if (!saved || !names.length) return incoming
   const result = { ...incoming }
   const pairs = groups.filter((group) =>

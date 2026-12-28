@@ -43,6 +43,8 @@ const NAMES: Readonly<Record<string, string>> = {
   'budget.categories.allocated_amount': 'amount in the budget',
   'map.pins.location.name': 'name of a place',
   'map.pins.location.address': 'address of a place',
+  'map.pins.location.lat': 'latitude of a place',
+  'map.pins.location.lng': 'longitude of a place',
   title: 'title of a day',
   'items.id': 'id of a stop',
   'items.type': 'kind of a stop',
@@ -79,6 +81,30 @@ function placeOf({ field = '' }: ValidationIssue): Place {
   const file = end < 0 ? '' : field.slice(0, end + '.trkip'.length)
   const path = end < 0 ? field : field.slice(end + '.trkip:'.length)
   return { file, field: path.replace(/\[\d+\]/g, '') }
+}
+
+const PAIRS: Readonly<Record<string, string>> = {
+  'bookings.cost_amount': 'price and currency',
+  'bookings.cost_currency': 'price and currency',
+  'items.cost.amount': 'price and currency',
+  'items.cost.currency': 'price and currency',
+  'bookings.date_start': 'start and end dates',
+  'bookings.date_end': 'start and end dates',
+  'items.time_start': 'start and end times',
+  'items.time_end': 'start and end times',
+  'destinations.lat': 'latitude and longitude',
+  'destinations.lng': 'latitude and longitude',
+  'items.location.lat': 'latitude and longitude',
+  'items.location.lng': 'latitude and longitude',
+}
+
+/** A second import keeps both saved values when it cannot read one of them. */
+export function explainSavedPair(issue: ValidationIssue): ValidationIssue {
+  if (issue.code !== 'UNREADABLE_FIELD') return issue
+  const pair = PAIRS[placeOf(issue).field]
+  return pair
+    ? { ...issue, message: `${issue.message} Tabiki keeps the saved ${pair}.` }
+    : issue
 }
 
 function cannotRead({ message, line }: ValidationIssue): string {
