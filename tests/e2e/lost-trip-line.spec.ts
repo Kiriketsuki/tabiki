@@ -17,6 +17,8 @@ test.use({
 async function importTrip(page: Page): Promise<void> {
   // A tab in Safari gets no promise, and the test needs a file and no share window.
   await page.addInitScript(() => {
+    // The notice about the offline copy would cover the line in the picture.
+    localStorage.setItem('tabiki:told-works-without-signal', '1')
     Object.defineProperty(StorageManager.prototype, 'persisted', {
       value: () => Promise.resolve(false),
     })
@@ -41,7 +43,7 @@ test('Issue 538: Safari on an iPhone leads to a backup before the trips go', asy
   await importTrip(page)
   const line = page.getByText(LINE)
   await expect(line).toBeVisible()
-  await line.scrollIntoViewIfNeeded()
+  await page.getByRole('button', { name: 'Hide this' }).scrollIntoViewIfNeeded()
   await page.screenshot({ path: `pictures/line-${browserName}.png` })
 
   await page.getByRole('link', { name: 'Save a backup' }).click()
