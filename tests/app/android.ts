@@ -60,6 +60,19 @@ try {
   let page = await openApp(phone)
   await step('Open the app', () => picture('1-start').then(() => undefined))
 
+  await step('Follow the day and the night of the phone', async () => {
+    // The way back to the day must work too.
+    for (const night of ['no', 'yes', 'no']) {
+      stopApp()
+      adb('cmd', 'uimode', 'night', night)
+      page = await openApp(phone)
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-theme',
+        night === 'yes' ? 'dark' : 'light',
+      )
+    }
+  })
+
   await step('Import the made-up trip', async () => {
     await page.getByRole('button', { name: 'New trip or import' }).click()
     await page.getByRole('button', { name: 'Import a trip' }).click()
