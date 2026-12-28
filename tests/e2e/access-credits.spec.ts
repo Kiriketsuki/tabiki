@@ -1,0 +1,80 @@
+/** Pictures of the letters below a map, before and after the credit gets more room. */
+import { expect, test, type Page } from '@playwright/test'
+import { instantAt } from '@/shared/clock'
+import { isMobile } from '@test/helpers/is-mobile'
+import { serveTiles } from '@test/helpers/map-tiles'
+import { sampleTrip, seedOf } from '@test/helpers/sample-trip'
+import { installSeededDb } from '@test/helpers/seeded-db'
+
+const LISBON = 'Europe/Lisbon'
+
+test.use({
+  timezoneId: LISBON,
+  viewport: { width: 390, height: 664 },
+  hasTouch: true,
+  isMobile,
+  serviceWorkers: 'block',
+})
+
+async function open(page: Page, path: string): Promise<void> {
+  await serveTiles(page)
+  // A map without a source of streets has nobody to credit.
+  await page.route('https://tiles.openfreemap.org/styles/**', (route) =>
+    route.fulfill({
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      json: {
+        version: 8,
+        sources: {
+          openmaptiles: {
+            type: 'vector',
+            url: 'https://tiles.openfreemap.org/planet',
+          },
+        },
+        layers: [],
+      },
+    }),
+  )
+  await installSeededDb(page, seedOf(sampleTrip()))
+  // On a day of the trip, the start page is Today and not the list.
+  await page.clock.install({
+    time: instantAt(
+      path === '/' ? '2027-04-01' : '2027-05-14',
+      '13:05',
+      LISBON,
+    ),
+  })
+  await page.goto(path)
+}
+
+test.describe.configure({retries:0,timeout:180_000})
+for(const [name, path] of [['trips','/'],['plan','/trips/portugal-sample'],['today','/trips/portugal-sample/today']]) {
+  test('the map credits on '+name,async({page})=>{
+    await open(page,path)
+    const credit=page.locator('.map-credits').first()
+    await expect(credit.getByRole('link')).toHaveCount(3)
+    const settle=()=>page.evaluate(async()=>{
+      await document.fonts.ready
+      await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))
+      for(const fade of document.getAnimations())if(fade instanceof CSSTransition)fade.finish()
+    })
+    for(const colorScheme of ['light','dark'] as const){
+      await page.emulateMedia({colorScheme,reducedMotion:'reduce'})
+      await expect(page.locator('html')).toHaveAttribute('data-theme',colorScheme)
+      for(const width of [320,390,414,565]) {
+        await page.setViewportSize({width,height:width===320?568:width===390?844:width===414?896:800})
+        for(const size of [100,200,312]) {
+          await page.evaluate(zoom=>document.documentElement.style.fontSize=zoom+'%',size)
+          await settle()
+          await credit.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+          await settle()
+          console.log(name,width,size,colorScheme,await credit.evaluate(el=>{
+            const s=getComputedStyle(el)
+            const clip=(n:Element)=>{const r=n.getBoundingClientRect();return [r.left,r.top,r.width,r.height].map(Math.round)}
+            return {font:s.fontSize,line:s.lineHeight,credit:clip(el),links:[...el.querySelectorAll('a')].map(clip),panel:document.querySelector('#sheet-panel')?.clientHeight}
+          }))
+          if(test.info().project.name==='chromium')await page.screenshot({path:'pictures/credits/'+[name,size,width,colorScheme].join('-')+'.png'})
+        }
+      }
+    }
+  })
+}

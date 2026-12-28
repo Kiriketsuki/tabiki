@@ -79,6 +79,30 @@ for (const [name, path] of [
   })
 }
 
+test('the name OpenFreeMap stays whole at the largest phone size', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 414, height: 896 })
+  await open(page, '/')
+  const name = page
+    .locator('.map-credits')
+    .getByRole('link', { name: 'OpenFreeMap' })
+  await expect(name).toBeVisible()
+  await page.evaluate(async () => {
+    document.documentElement.style.fontSize = '312%'
+    await document.fonts.ready
+  })
+  await expect
+    .poll(() =>
+      name.evaluate((el) => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        return new Set([...range.getClientRects()].map((part) => part.top)).size
+      }),
+    )
+    .toBe(1)
+})
+
 test('the credits take two lines beside the scale and the size of the map', async ({
   page,
 }) => {
