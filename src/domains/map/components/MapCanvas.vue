@@ -2,7 +2,7 @@
 import { logger } from '@/shared/logger'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import {
   useMapCoreStore,
@@ -17,12 +17,14 @@ import { loadMapFont, savedStyle } from '@/domains/map/services/saved-style'
 import { watchMemory } from '@/domains/map/utils/drawing-memory'
 import { PaperButton } from '@/shared/ui/paper'
 
+const descriptionId = useId()
 const props = withDefaults(
   defineProps<{
     tripKey?: string | null
     savedMap?: SavedMap | null
     fitCoordinates?: readonly [number, number][]
     ariaLabel?: string
+    description?: string
     /** Height of the panel that covers the bottom of the map. */
     bottomInsetPx?: number
     /** The part that the trip banner covers, from the top left. */
@@ -320,7 +322,9 @@ onUnmounted(() => {
       :data-paper="showingPaper || undefined"
       role="group"
       :aria-label="ariaLabel"
+      :aria-describedby="description ? descriptionId : undefined"
     />
+    <span v-if="description" :id="descriptionId" hidden>{{ description }}</span>
 
     <p v-if="mapCore.booting" class="map-message map-message--whole">
       Loading the map…

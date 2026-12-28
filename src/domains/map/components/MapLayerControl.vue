@@ -458,6 +458,8 @@ useDismissibleOverlay({
       </div>
     </div>
 
+    <slot />
+
     <div v-if="saveLabel" class="map-part">
       <strong>Without a signal</strong>
       <PaperButton @click="openSave">

@@ -79,11 +79,17 @@ export interface RouteThreadFeature {
   readonly properties: RouteThreadFeatureProperties
 }
 
+type PencilLink = Feature<LineString, {
+  layer_kind: 'pencil'
+  from_item_id: string
+  to_item_id: string
+}>
+
 export interface RouteThreadDataset {
   readonly features: readonly RouteThreadFeature[]
   readonly tooltipByRouteId: ReadonlyMap<string, RouteThreadTooltipData>
   readonly gapCount: number
-  readonly links: readonly Feature<LineString>[]
+  readonly links: readonly PencilLink[]
 }
 
 export interface RouteLayerPayload {
@@ -215,7 +221,7 @@ function pencilLinks(plan: Plan) {
       leg.to_item_id,
     ]),
   )
-  const links: Feature<LineString>[] = []
+  const links: PencilLink[] = []
   for (const day of byDay.values()) {
     day.sort(compareStops)
     const index = new Map(day.map((item, i) => [item.id, i]))
@@ -232,7 +238,11 @@ function pencilLinks(plan: Plan) {
       links.push({
         type: 'Feature',
         geometry: { type: 'LineString', coordinates: [a, b] },
-        properties: { layer_kind: 'pencil' },
+        properties: {
+          layer_kind: 'pencil',
+          from_item_id: day[i].id,
+          to_item_id: day[i + 1].id,
+        },
       })
     }
   }

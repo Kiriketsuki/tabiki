@@ -68,6 +68,7 @@ import { CITY_ZOOM, comeCloser, isNear } from '@/domains/map/utils/come-closer'
 import { isPersonMove, PERSON_MOVE } from '@/domains/map/utils/person-move'
 import MapCanvas from '@/domains/map/components/MapCanvas.vue'
 import MapLayerControl from '@/domains/map/components/MapLayerControl.vue'
+import MapStops from './MapStops.vue'
 import { createSteppedZoom } from '@/domains/map/composables/use-stepped-zoom'
 import MapMargin from '@/domains/map/components/MapMargin.vue'
 import { stripCamera } from '@/domains/map/utils/strip-camera'
@@ -1039,7 +1040,7 @@ watch(streetLevelEnabled, (enabled) => {
   }
 })
 
-useRouteLayer({
+const { dataset } = useRouteLayer({
   map: mapInstance,
   routes: computed(() => routeLayer.routes),
   gaps: computed(() => routeLayer.gaps),
@@ -1060,7 +1061,7 @@ const nextItemId = computed(() =>
     ? markStops(context.fullTrip, now.value, phoneTimeZone()).nextId
     : undefined,
 )
-useMarkerLayer({
+const { markerCollection } = useMarkerLayer({
   map: mapInstance,
   nextItemId,
   nearItemIds: () => (activeDayId.value ? props.nearStopIds : undefined),
@@ -1073,6 +1074,10 @@ useMarkerLayer({
     showItemCard(item, day)
   },
 })
+
+const hasStops = computed(() =>
+  markerCollection.value.features.length > 0 || dataset.value.tooltipByRouteId.size > 0,
+)
 
 usePoiLayer({
   map: mapInstance,
@@ -1094,6 +1099,7 @@ usePoiLayer({
       :bottom-inset-px="bottomInsetPx"
       :style="heldStyle"
       aria-label="Map of the trip"
+      :description="hasStops ? 'Find a place lists the stops and ways, including each stop in a group.' : undefined"
       @paper="emit('paper', $event)"
       @ready="handleMapReady"
     />
@@ -1189,7 +1195,14 @@ usePoiLayer({
           @select-result="handleSelectResult"
           @zoom-in="handleZoomStep(1)"
           @zoom-out="handleZoomStep(-1)"
-        />
+        >
+          <MapStops
+            v-if="hasStops"
+            :markers="markerCollection.features"
+            :dataset="dataset"
+            :items="context.items"
+          />
+        </MapLayerControl>
       </div>
     </Teleport>
 

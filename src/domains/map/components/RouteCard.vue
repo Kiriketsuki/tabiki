@@ -3,6 +3,7 @@ import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton } from '@/shared/ui/paper'
 import './map-tools.css'
 import { computed, ref } from 'vue'
+import { wayNote, wayWords } from '../utils/way-words'
 import { useMapCard } from '@/domains/map/composables/use-dismissible-overlay'
 import type { RouteThreadTooltipData } from '@/domains/map/composables/use-route-layer'
 
@@ -15,30 +16,6 @@ const emit = defineEmits<{ close: [] }>()
 const cardRef = ref<HTMLElement | null>(null)
 
 useMapCard(cardRef, computed(() => props.route !== null), () => emit('close'))
-
-const MODE_WORDS: Readonly<Record<string, string>> = {
-  drive: 'By car',
-  walk: 'On foot',
-  transit: 'By train or bus',
-}
-
-function formatDistance(distanceM: number): string {
-  if (distanceM >= 1000) {
-    return `${(distanceM / 1000).toFixed(distanceM >= 10000 ? 0 : 1)} km`
-  }
-  return `${Math.round(distanceM)} m`
-}
-
-function formatDuration(durationS: number): string {
-  const minutes = Math.max(1, Math.round(durationS / 60))
-  if (minutes < 60) return `${minutes} min`
-
-  const hours = Math.floor(minutes / 60)
-  const remainingMinutes = minutes % 60
-  return remainingMinutes === 0
-    ? `${hours} h`
-    : `${hours} h ${remainingMinutes} min`
-}
 </script>
 
 <template>
@@ -59,16 +36,11 @@ function formatDuration(durationS: number): string {
           <FieldIcon
             :name="route.mode === 'transit' ? 'transport' : route.mode"
           />
-          {{ MODE_WORDS[route.mode] ?? route.mode }} ·
-          {{ formatDistance(route.distance_m) }} ·
-          {{ formatDuration(route.duration_s) }}
+          {{ wayWords(route) }}
         </strong>
         <small>
           {{ route.day_label }}
-          <span v-if="route.stale"> · Not up to date</span>
-          <span v-else-if="route.is_fallback">
-            · Straight line, not the real way</span
-          >
+          <span v-if="wayNote(route)"> · {{ wayNote(route) }}</span>
         </small>
       </div>
       <PaperButton
