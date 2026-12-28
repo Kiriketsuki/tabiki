@@ -13,7 +13,7 @@ on:
       part:
         description: One part of the phone tests, or all of them
         type: choice
-        options: [all, walk, database, backup, both, flight, signal]
+        options: [all, walk, database, backup, both, flight]
         default: all
   # Only a run on main fills a store of downloads that each branch can read.
   push:

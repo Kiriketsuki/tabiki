@@ -82,6 +82,14 @@ Android can end the part of the app that draws the page. This happens when anoth
 
 A form leaves a note while it holds words that nobody saved. After a lost page, the app finds the note and says that these words are gone. `src/shared/unsaved-words.ts` holds this rule, and it works on both phones.
 
+## The signal
+
+The web view can miss the loss of the last network while it starts.
+The shell asks Android for the default network when a page starts, when the network changes and when the app returns.
+The code in `PageSignal.java` tells the web view the answer with `setNetworkAvailable`. The app contacts no server for this check.
+
+The trip uses its saved map when it has one. Without a signal, the map skips requests for missing streets.
+
 ## The bars of the phone
 
 The clock and the signs follow the colours of the page, also when Settings has another choice than the phone. `src/app/phone-bars.ts` tells the phone. An older web view does not reach to the edges, so `PageColorPlugin.java` paints the colour of the page there.

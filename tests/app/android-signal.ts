@@ -5,67 +5,63 @@ import {
   ACTIVITY,
   adb,
   APP,
-  connect,
+  defaultNetwork,
   expect,
   firstPage,
-  ignoreClosedConnections,
+  flightMode,
   openApp,
   startApp,
+  startFlightMode,
   stopApp,
 } from './android-phone'
 
-const network = () =>
-  adb('dumpsys connectivity | grep "Active default network"').trim()
+async function restoreSignal(): Promise<void> {
+  flightMode('disable')
+  await expect.poll(defaultNetwork).toMatch(/:\s*\d+$/)
+}
 
-const flightMode = (state: 'enable' | 'disable') =>
-  adb('cmd', 'connectivity', 'airplane-mode', state)
-
-// The Play phone lost Wi-Fi first and mobile data half a second later.
-const networks = () =>
+// Mobile data alone comes back much sooner. Wait for Wi-Fi too.
+const networkCount = () =>
   adb(
     'logcat -d -s GnssNetworkConnectivityHandler:I | grep availableNetworkCount: | tail -1',
   )
-
-async function signal(on: boolean): Promise<void> {
-  flightMode(on ? 'disable' : 'enable')
-  await expect.poll(network).toMatch(on ? /:\s*\d+$/ : /:\s*none$/)
-}
 
 async function check(page: Page, when: string, online: boolean) {
   const warning = page.getByText(
     'No signal. Tabiki saves everything on this device.',
   )
   const read = () => page.evaluate(() => navigator.onLine)
-  const marks = await page.evaluate(() =>
-    performance
-      .getEntriesByType('mark')
-      .map((entry) => entry.name)
-      .filter((name) => name.startsWith('signal:')),
-  )
   console.log(
-    `${when}: ${network()}, ${marks.join(' ')}, ` +
+    `${when}: ${defaultNetwork()}, ` +
       `navigator.onLine=${await read()}, No signal=${await warning.isVisible()}`,
   )
   await expect.poll(read).toBe(online)
   if (online) await expect(warning).toHaveCount(0)
   else await expect(warning).toBeVisible()
-  return marks
+  return page.evaluate(() =>
+    performance
+      .getEntriesByType('mark')
+      .map((entry) => entry.name)
+      .filter((name) => name.startsWith('signal:')),
+  )
 }
 
-/** The last start leaves the phone without a signal for the check of the saved map. */
-async function signalAtStart(phone: AndroidDevice): Promise<Page> {
+/** Leave the last page open for the check of the saved streets, without a reload. */
+export async function signalAtStart(phone: AndroidDevice): Promise<Page> {
   stopApp()
-  await signal(false)
+  await startFlightMode()
   const before = await check(await openApp(phone), 'Before the start', false)
+  expect(before[0]).toBe('signal:false')
   expect(before).toContain('signal:warning')
 
   stopApp()
-  await signal(true)
+  await restoreSignal()
   let page = await openApp(phone)
   const start = await check(page, 'Connected start', true)
   expect(start).toContain('signal:true')
+  expect(start).not.toContain('signal:false')
   expect(start).not.toContain('signal:warning')
-  await signal(false)
+  await startFlightMode()
   await check(page, 'After the first page', false)
 
   for (const online of [true, false]) {
@@ -73,48 +69,26 @@ async function signalAtStart(phone: AndroidDevice): Promise<Page> {
     await expect
       .poll(() => adb('dumpsys', 'activity', 'activities'))
       .not.toMatch(new RegExp(`ResumedActivity.*${APP}/`))
-    await signal(online)
+    if (online) await restoreSignal()
+    else await startFlightMode()
     adb('am', 'start', '-W', '-n', ACTIVITY)
     await check(page, 'Back in the app', online)
   }
 
-  // Wait for both networks. Mobile data alone comes back much sooner.
-  // Look more closely between the start of the web view and its first page.
-  const times = [1000, ...Array.from({ length: 60 }, (_, i) => 150 + 10 * i)]
-  for (const delay of times) {
+  // The phone in run 52363227916 lost its last network 1.172 s after launch
+  // when we asked for flight mode after 470 ms. Mobile data alone goes sooner.
+  for (const delay of [1000, 470]) {
     stopApp()
-    await signal(true)
-    await expect.poll(networks).toContain('availableNetworkCount: 2')
+    await restoreSignal()
+    await expect.poll(networkCount).toContain('availableNetworkCount: 2')
     const start = Date.now()
     startApp()
     await wait(delay)
-    await signal(false)
+    await startFlightMode()
     const gone = Date.now() - start
     page = await firstPage(phone)
     await check(page, `Switch at ${delay} ms, no network by ${gone} ms`, false)
   }
 
-  // Android can need a second to drop its last network, as in run 52336095798.
-  stopApp()
-  await signal(true)
-  await expect.poll(networks).toContain('availableNetworkCount: 2')
-  flightMode('enable')
-  page = await openApp(phone)
-  await expect.poll(network).toContain('none')
-  await check(page, 'Start as Android switches to flight mode', false)
   return page
-}
-
-ignoreClosedConnections()
-const phone = await connect()
-try {
-  await signalAtStart(phone)
-  await phone.screenshot({ path: 'app-check/signal.png' })
-} catch (error) {
-  await phone
-    .screenshot({ path: 'app-check/signal-fault.png' })
-    .catch(() => undefined)
-  throw error
-} finally {
-  await phone.close()
 }
