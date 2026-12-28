@@ -14,6 +14,10 @@ on:
         description: The number in the address of a good run. Its app goes behind the link. Leave this empty to build a new app.
         type: string
         default: ''
+      older:
+        description: Allow an app that is not newer than the one behind the link. No phone with the newer app can install it.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -210,6 +214,33 @@ jobs:
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
           "$tools/apksigner" verify --print-certs "$FILE" | tee certificate.txt
           grep -q "certificate SHA-256 digest: $CERTIFICATE\$" certificate.txt
+
+      # Android refuses an update that is not newer.
+      - name: Compare the build with the app behind the link
+        env:
+          OLDER: ${{ inputs.older }}
+        run: |
+          releases=$(gh release list --limit 100 --json tagName --jq '.[].tagName')
+          if ! grep -qx "$RELEASE" <<< "$releases"; then
+            echo 'No app stands behind the link yet.'
+            exit 0
+          fi
+          gh release download "$RELEASE" --pattern "$FILE" --output now.apk
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          build_of() {
+            "$tools/aapt2" dump badging "$1" | sed -n "1s/.* versionCode='\([0-9]*\)'.*/\1/p"
+          }
+          now=$(build_of now.apk)
+          next=$(build_of "$FILE")
+          echo "Behind the link: build $now. This app: build $next." | tee -a "$GITHUB_STEP_SUMMARY"
+          [[ "$now" =~ ^[0-9]+$ && "$next" =~ ^[0-9]+$ ]] || { echo '::error::An app has no build number.'; exit 1; }
+          if [ "$next" -gt "$now" ]; then exit 0; fi
+          if [ "$OLDER" = true ]; then
+            echo '::warning::This app is not newer. A phone with the newer app cannot install it.'
+          else
+            echo '::error::This app is not newer than the one behind the link. Choose "older" for a step back.'
+            exit 1
+          fi
 
       - name: Put the app behind its link
         run: |
