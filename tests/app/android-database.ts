@@ -26,18 +26,13 @@ const DATABASE = `/data/data/${APP}/databases/tabiki.db`
 const HALF_SAVE = `${DATABASE}-journal`
 const BOOT_ID = '/proc/sys/kernel/random/boot_id'
 const RESTART_LIMIT = 180_000
+const ROOT_LIMIT = 120_000
 /** Short beside a save, so that the kill comes before its end. */
 const LONGEST_AIM_S = 0.02
 const STOPS = 40
 const FIRST_STARTS = 8
 /** The app makes its tables within this time after it made the file. */
 const LONGEST_FIRST_SAVE_S = 1.5
-
-/** Only the root user of a virtual phone can look into the app and cut the power. */
-function becomeRoot(): void {
-  execFileSync('adb', ['root'], { timeout: 30_000 })
-  execFileSync('adb', ['wait-for-device'], { timeout: 60_000 })
-}
 
 function answerOf(...args: readonly string[]): string {
   try {
@@ -47,8 +42,26 @@ function answerOf(...args: readonly string[]): string {
   }
 }
 
+/**
+ * Only the root user of a virtual phone can look into the app and cut the power. The
+ * change to root closes the connection, and that can also hit the command itself.
+ */
+async function becomeRoot(): Promise<void> {
+  const end = Date.now() + ROOT_LIMIT
+  while (answerOf('id', '-u') !== '0') {
+    if (Date.now() > end) throw new Error('The phone gives no root user.')
+    try {
+      execFileSync('adb', ['root'], { timeout: 30_000, stdio: 'pipe' })
+      execFileSync('adb', ['wait-for-device'], { timeout: 60_000 })
+    } catch {
+      // The next question shows if it worked.
+    }
+    await wait(500)
+  }
+}
+
 ignoreClosedConnections()
-becomeRoot()
+await becomeRoot()
 const page = await bundlePage()
 let phone = await connect()
 
@@ -82,7 +95,7 @@ async function cutThePower(isAimed: boolean): Promise<void> {
     if (Date.now() > end) throw new Error('The phone did not start again.')
     await wait(1000)
   }
-  becomeRoot()
+  await becomeRoot()
   phone = await connect()
 }
 
