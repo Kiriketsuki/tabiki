@@ -441,6 +441,9 @@ select:disabled {
 }
 .paper-row strong {
   display: block;
+}
+/* The space belongs to the second line. Alone, the words stand on the line of the name. */
+.paper-row strong:not(:last-child) {
   margin-bottom: var(--paper-unit);
 }
 .paper-row[aria-current]:not([aria-current='false']) > span:first-child,

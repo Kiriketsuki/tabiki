@@ -227,6 +227,7 @@ useDismissibleOverlay({
   <aside
     v-else
     ref="panelRef"
+    data-closes-on-back
     class="map-tools-panel map-leaf"
     role="region"
     aria-label="Find a place"

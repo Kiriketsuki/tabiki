@@ -60,12 +60,12 @@ const ownTrip = computed(() => {
     : undefined
 })
 
+/** The address carries the wish, so it also survives the question of a booking form. */
 async function addStopToPlan(slug: string): Promise<void> {
-  addStop.planOpensForm = true
-  if (route.name === 'trip-detail') return
-  const failure = await router.push({ name: 'trip-detail', params: { slug } })
-  // A booking form can keep the person on its page.
-  if (failure) addStop.planOpensForm = false
+  const plan = { name: 'trip-detail', params: { slug } }
+  if (route.name === 'trip-detail')
+    await router.replace({ ...plan, query: { ...route.query, add: 'stop' } })
+  else await router.push({ ...plan, query: { add: 'stop' } })
 }
 
 async function onAdd(
