@@ -10,7 +10,7 @@ import type { FullTrip, PersistedDay } from '@/domains/trip/models/persisted'
 import { instantAt } from '@/shared/clock'
 import { flightBooking, flightOf, localDateTime } from './flight-of-stop'
 import type { StopFlight } from './flight-of-stop'
-import { compareStops, resolveZones } from './time-zones'
+import { compareStops, datedDays, resolveZones } from './time-zones'
 import type { TripZones } from './time-zones'
 
 export type TodayTrip = Pick<
@@ -81,7 +81,7 @@ function buildStops(
   readonly skipped: readonly TodayStop[]
 } {
   const zones = resolveZones(trip, phoneZone)
-  const days = [...trip.days].sort((a, b) => a.date.localeCompare(b.date))
+  const days = datedDays(trip.days).sort((a, b) => a.date.localeCompare(b.date))
   const plan = days.map((day) => {
     const all = trip.items
       .filter((item) => item.day_id === day.id)
@@ -295,9 +295,12 @@ function flightsBeforeTrip(
 }
 
 export function firstDate({ trip, days }: TodayTrip): string {
-  return [trip.start_date, ...days.map((day) => day.date)].sort()[0]
+  return [trip.start_date, ...datedDays(days).map((day) => day.date)].sort()[0]
 }
 
 export function lastDate({ trip, days }: TodayTrip): string {
-  return [trip.end_date, ...days.map((day) => day.date)].sort().at(-1) ?? ''
+  return (
+    [trip.end_date, ...datedDays(days).map((day) => day.date)].sort().at(-1) ??
+    ''
+  )
 }

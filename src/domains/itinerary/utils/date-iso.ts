@@ -33,12 +33,13 @@ export function addDaysISO(dateISO: string, n: number): string {
     )
   }
   const [year, month, day] = dateISO.split('-').map(Number)
-  const ms = Date.UTC(year, month - 1, day + n)
-  const d = new Date(ms)
+  // Date.UTC treats 1 to 99 as 1901 to 1999. Keep the year from the file.
+  const d = new Date(0)
+  d.setUTCFullYear(year, month - 1, day + n)
   if (Number.isNaN(d.getTime())) {
     throw new RangeError(`addDaysISO: invalid date ${dateISO}`)
   }
-  const y = d.getUTCFullYear()
+  const y = String(d.getUTCFullYear()).padStart(4, '0')
   const m = String(d.getUTCMonth() + 1).padStart(2, '0')
   const dd = String(d.getUTCDate()).padStart(2, '0')
   return `${y}-${m}-${dd}`

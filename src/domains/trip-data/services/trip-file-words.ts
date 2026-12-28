@@ -18,16 +18,46 @@ const NAMES: Readonly<Record<string, string>> = {
   date: 'date of the day',
   day_number: 'number of the day',
   'destinations.name': 'name of a destination',
+  'destinations.country': 'country of a destination',
   'destinations.lat': 'latitude of a destination',
   'destinations.lng': 'longitude of a destination',
   'bookings.id': 'id of a booking',
   'bookings.type': 'kind of a booking',
   'bookings.name': 'name of a booking',
+  'bookings.status': 'stage of a booking',
+  'bookings.confirmation_code': 'booking code',
+  'bookings.provider': 'provider of a booking',
+  'bookings.date_start': 'start date of a booking',
+  'bookings.date_end': 'end date of a booking',
+  'bookings.cost_amount': 'price of a booking',
+  'bookings.cost_currency': 'currency of a booking',
+  'bookings.attachments.id': 'id of a file',
+  'bookings.attachments.file_path': 'path of a file',
+  'bookings.attachments.thumbnail_path': 'path of a small picture',
+  'bookings.attachments.filename': 'name of a file',
+  'bookings.attachments.kind': 'kind of a file',
+  'bookings.attachments.mime_type': 'type of a file',
+  'bookings.attachments.size_bytes': 'size of a file',
+  'budget.total_amount': 'total budget',
+  'budget.home_currency': 'currency of the budget',
+  'budget.categories.allocated_amount': 'amount in the budget',
+  'map.pins.location.name': 'name of a place',
+  'map.pins.location.address': 'address of a place',
+  title: 'title of a day',
   'items.id': 'id of a stop',
   'items.type': 'kind of a stop',
   'items.name': 'name of a stop',
+  'items.duration': 'length of a stop',
+  'items.category': 'kind of a stop',
+  'items.time_start': 'start time of a stop',
+  'items.time_end': 'end time of a stop',
+  'items.booked': 'booking choice of a stop',
+  'items.cost.amount': 'price of a stop',
   'items.cost.currency': 'currency of a price',
   'items.location.name': 'name of a place',
+  'items.location.address': 'address of a place',
+  'items.location.lat': 'latitude of a place',
+  'items.location.lng': 'longitude of a place',
 }
 
 const UNREADABLE: Readonly<Record<string, string>> = {
@@ -86,6 +116,10 @@ function wrongType(issue: ValidationIssue, { file, field }: Place): string {
 type Words = (issue: ValidationIssue, place: Place) => string
 
 const WORDS: Readonly<Record<string, Words>> = {
+  UNREADABLE_FIELD: ({ line }, { field }) =>
+    `Tabiki will skip the ${NAMES[field] ?? 'value'} on line ${line}.`,
+  UNREADABLE_PART: ({ line }, { field }) =>
+    `Tabiki will skip part of the ${NAMES[field] ?? 'value'} on line ${line}.`,
   PARSE_ERROR: (issue, { file }) =>
     issue.severity === 'warning'
       ? `There are two trips. Tabiki uses ${file}.`

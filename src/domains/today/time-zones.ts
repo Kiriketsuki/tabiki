@@ -1,5 +1,6 @@
 import { isPoint, pointOf, type Point } from '@/shared/point'
 import tzLookup from '@photostructure/tz-lookup'
+import { isValidDate } from '@/lib/trkip-format/validator/utils'
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
 import { instantAt, isTimeZone } from '@/shared/clock'
 
@@ -7,6 +8,11 @@ export interface ZoneDay {
   readonly id: string
   readonly date: string
   readonly cities?: readonly string[]
+}
+
+/** An older day without a date stays in the plan, outside the clock. */
+export function datedDays<Day extends ZoneDay>(days: readonly Day[]): Day[] {
+  return days.filter((day) => isValidDate(day.date))
 }
 
 export interface ZoneStop {
@@ -94,7 +100,7 @@ export function findToday<Day extends ZoneDay>(
   phoneZone: string,
 ): Day | undefined {
   const zones = resolveZones(trip, phoneZone)
-  const days = [...trip.days]
+  const days = datedDays(trip.days)
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((day) => {
       const zone = zones.days.get(day.id) ?? {
