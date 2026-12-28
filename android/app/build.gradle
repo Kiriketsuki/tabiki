@@ -30,8 +30,14 @@ android {
     }
     buildTypes {
         release {
-            // The tests run the code as it is. So a person must get the same code.
-            minifyEnabled false
+            // Only for a comparison on this branch. Leave version 1 unchanged.
+            if (shell.appId == 'app.tabiki' && project.findProperty('measureR8') == 'yes') {
+                optimization {
+                    enable = true
+                }
+            } else {
+                minifyEnabled false
+            }
         }
     }
 }

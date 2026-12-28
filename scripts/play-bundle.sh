@@ -20,7 +20,7 @@ case "$1" in
     bundletool dump config --bundle="$bundle" > "$work/config.json"
     grep PAGE_ALIGNMENT_16K "$work/config.json"
     ;;
-  phone)
+  phone|measure)
     # Only the virtual phone needs a signature. Nothing from this folder leaves the job.
     openssl rand -hex 32 > "$work/pass"
     keytool -genkeypair -keystore "$work/once.p12" -storetype PKCS12 \
@@ -28,6 +28,20 @@ case "$1" in
     bundletool build-apks --bundle="$bundle" --output="$work/phone.apks" \
       --ks="$work/once.p12" --ks-pass="file:$work/pass" --ks-key-alias=once \
       --key-pass="file:$work/pass"
+    if [ "$1" = measure ]; then
+      bundletool build-apks --bundle="$3" --output="$work/r8.apks" \
+        --ks="$work/once.p12" --ks-pass="file:$work/pass" --ks-key-alias=once \
+        --key-pass="file:$work/pass"
+      for abi in arm64-v8a x86_64; do
+        echo "{\"supportedAbis\":[\"$abi\"],\"supportedLocales\":[\"en-US\"],\"screenDensity\":420,\"sdkVersion\":35}" > "$work/phone.json"
+        echo "Phone $abi, Android 15, 420 dpi, en-US. Downloads in bytes."
+        for mode in phone r8; do
+          echo "Build $mode"
+          bundletool get-size total --apks="$work/$mode.apks" --device-spec="$work/phone.json"
+        done
+      done
+      exit 0
+    fi
     tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
     # Check the packages for a real ARM phone too.
     for abi in arm64-v8a x86_64; do
