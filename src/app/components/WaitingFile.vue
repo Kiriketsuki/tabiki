@@ -18,14 +18,14 @@ const file = computed(() =>
 </script>
 
 <template>
-  <PaperMessage v-if="hasFailedFile" kind="alert">
+  <PaperMessage v-if="hasFailedFile" class="waiting-file" kind="alert">
     A file did not arrive. Go back to the other app and open it with Tabiki
     again.
     <template #action>
       <PaperButton @click="reportFailedFile(false)">OK</PaperButton>
     </template>
   </PaperMessage>
-  <PaperMessage v-if="file">
+  <PaperMessage v-if="file" class="waiting-file">
     <bdi>{{ file.name }}</bdi> waits for its booking. Tabiki did not save it
     yet.
     <template #action>
@@ -36,3 +36,12 @@ const file = computed(() =>
     </template>
   </PaperMessage>
 </template>
+
+<style scoped>
+/* The same margin and line as the other lines at the top of a page. */
+.waiting-file {
+  flex: none;
+  padding: var(--paper-gap) var(--paper-margin);
+  border-block-end: var(--paper-line);
+}
+</style>
