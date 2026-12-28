@@ -75,6 +75,8 @@ def need_dark(name):
     show(name)
     if not is_dark(): raise SystemExit("The app forgot the setting Dark.")
     print("OK   The setting Dark is there")
+    # An app asks here for dark signs. Without the word LIGHT, the signs are light.
+    print("BARS", sorted(set(re.findall(r"apr=[A-Z_ ]*", adb("shell", "dumpsys", "window", APP)))))
 
 older, backup, has_back = sys.argv[1], sys.argv[2], "yes" in sys.argv[3:]
 adb("shell", "cmd", "uimode", "night", "no")
