@@ -97,15 +97,27 @@ jobs:
           arch: x86_64
           cores: 4
           ram-size: 4096M
+          # With swiftshader_indirect, the emulator itself ended when a form got its
+          # keyboard. Issue 470 holds the tests.
+          emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim
           # A phone of 411 x 903 dp. The default screen is very small.
           pre-emulator-launch-script: |
             sed -i -E '/^hw\.lcd\.|^skin\./d' ~/.android/avd/test.avd/config.ini
             printf 'hw.lcd.width=1080\nhw.lcd.height=2370\nhw.lcd.density=420\n' >> ~/.android/avd/test.avd/config.ini
           script: |
+            mkdir -p app-check
+            (while true; do adb wait-for-device logcat -v time '*:I'; sleep 1; done) > app-check/phone-log.txt 2>&1 &
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
             npx tsx tests/app/android.ts
             npx tsx tests/app/android-database.ts
             npx tsx tests/app/android-start.ts android/app/build/outputs/apk/debug/app-debug.apk
+
+      # The log of the phone ends when the phone ends. The machine then knows more.
+      - name: Keep the state of the machine
+        if: failure() && github.event_name != 'push'
+        run: |
+          free -m > app-check/machine.txt
+          sudo dmesg --ctime | tail -80 >> app-check/machine.txt
 
       - name: Keep the pictures
         if: always() && github.event_name != 'push'
