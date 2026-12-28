@@ -35,6 +35,7 @@ interface Step {
 }
 
 interface Job {
+  uses?: string
   if?: string
   needs?: string
   environment?: string | { name: string }
@@ -60,6 +61,17 @@ function events({ on }: Workflow): string[] {
   return Array.isArray(on) ? on : Object.keys(on)
 }
 
+it('uses full commits for external actions and reusable workflows', () => {
+  for (const { file, workflow } of workflows) {
+    for (const [name, job] of Object.entries(workflow.jobs)) {
+      for (const { uses } of [job, ...(job.steps ?? [])]) {
+        if (uses === undefined || uses.startsWith('./')) continue
+        expect(uses, `${file}/${name}`).toMatch(/^[^@\s]+@[a-f0-9]{40}$/)
+      }
+    }
+  }
+})
+
 describe('the rights of a pull request', () => {
   for (const { file, workflow } of workflows) {
     const triggers = events(workflow)
@@ -72,9 +84,7 @@ describe('the rights of a pull request', () => {
         expect(rights, name).toEqual({ contents: 'read' })
         expect(job.environment, name).toBeUndefined()
         for (const { uses, with: inputs } of job.steps ?? []) {
-          if (!uses || uses.startsWith('./')) continue
-          expect(uses).toMatch(/@[a-f0-9]{40}$/)
-          if (uses.startsWith('actions/checkout@')) {
+          if (uses?.startsWith('actions/checkout@')) {
             expect(inputs?.['persist-credentials'], name).toBe(false)
           }
         }

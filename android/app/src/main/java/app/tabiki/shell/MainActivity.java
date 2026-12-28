@@ -20,6 +20,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(TripDatabasePlugin.class);
         registerPlugin(TripFilesPlugin.class);
         registerPlugin(PhoneBackupPlugin.class);
+        if (savedInstanceState != null) getIntent().putExtra(IncomingFilesPlugin.TAKEN, true);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // A phone without a web view shows an error page and has no bridge.
