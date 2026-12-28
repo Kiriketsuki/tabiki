@@ -8,6 +8,13 @@ name: iPhone App
 
 on:
   workflow_dispatch:
+    inputs:
+      part:
+        description: One part of the phone tests, or all of them
+        type: choice
+        # The part "database" also looks at the copy of the phone, which needs its tickets.
+        options: [all, stores, database, walk, lost-page]
+        default: all
   pull_request:
     paths:
       - ios/**
@@ -91,19 +98,24 @@ jobs:
           if [ -n "$PROJECT" ]; then grep -rqF "$PROJECT" "$app/public/assets"; fi
 
       - name: Test the stores and open Tabiki
+        if: contains(fromJSON('["", "all", "stores"]'), inputs.part || '')
         run: bash tests/app/on-iphone.sh tests/app/iphone.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 
       - name: Test the database
+        if: contains(fromJSON('["", "all", "database"]'), inputs.part || '')
         timeout-minutes: 80
         run: bash tests/app/on-iphone.sh tests/app/iphone-database.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 
       - name: Look at the copy of the phone
+        if: contains(fromJSON('["", "all", "database"]'), inputs.part || '')
         run: npx tsx tests/app/iphone-backup.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 
       - name: Open the trip without a signal
+        if: contains(fromJSON('["", "all", "walk"]'), inputs.part || '')
         run: bash tests/app/on-iphone.sh tests/app/iphone-walk.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 
       - name: End the page as the phone does
+        if: contains(fromJSON('["", "all", "lost-page"]'), inputs.part || '')
         run: bash tests/app/on-iphone.sh tests/app/iphone-lost-page.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 
       - name: Keep the pictures and the results

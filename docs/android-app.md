@@ -92,6 +92,8 @@ The clock and the signs follow the colours of the page, also when Settings has a
 
 ## The virtual phones
 
+[The tests on the virtual phones](phone-tests.md) says how to run one part alone, and which traps wait there.
+
 GitHub runs four parts at the same time: the walk, the database, the copy of the phone and the trip in flight mode. Each part has its own new phone.
 
 The virtual phone itself can end. The run then says "The virtual phone ended", and that part starts one time again on a new phone. A test that fails while the phone still runs never starts again. `tests/app/phone-result.sh` decides this.

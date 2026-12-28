@@ -9,6 +9,12 @@ name: Android App
 
 on:
   workflow_dispatch:
+    inputs:
+      part:
+        description: One part of the phone tests, or all of them
+        type: choice
+        options: [all, walk, database, backup, flight]
+        default: all
   # Only a run on main fills a store of downloads that each branch can read.
   push:
     branches: [main]
@@ -99,7 +105,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [walk, database, backup, flight]
+        part: ${{ fromJSON(contains(fromJSON('["", "all"]'), inputs.part || '') && '["walk", "database", "backup", "flight"]' || format('["{0}"]', inputs.part)) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
