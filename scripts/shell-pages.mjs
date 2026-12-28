@@ -6,7 +6,13 @@
  * contact. A phone app has no server, so its page holds the same rule. The offline
  * copy goes away, because the phone app already holds every page.
  */
-import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 
 const PAGES = {
@@ -42,6 +48,7 @@ export function withoutWindows(html) {
 }
 
 function change(folder) {
+  copyFileSync('build/licences/web.json', join(folder, 'web-licences.json'))
   const page = join(folder, 'index.html')
   const firebase = JSON.parse(readFileSync('firebase.json', 'utf8'))
   writeFileSync(
