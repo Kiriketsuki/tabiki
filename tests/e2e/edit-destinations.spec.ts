@@ -62,3 +62,36 @@ test('Edit trip renames and adds a destination, and a stop can use it', async ({
   await page.getByLabel('Take the place from').selectOption('London')
   await expect(page.getByLabel('Place', { exact: true })).toHaveValue('London')
 })
+
+test('Edit trip changes the currency, and a new price gets it', async ({
+  page,
+}) => {
+  await stubNetwork(page)
+  await importSample(page)
+  await page.goto('/trips/portugal-sample?sheet=bookings')
+  const total = page.locator('.bookings-tab')
+  await expect(total).toContainText('€')
+  const before = await total.innerText()
+
+  await page.getByRole('button', { name: 'Edit Portugal Sample' }).tap()
+  const currency = page.getByLabel('Currency')
+  await expect(currency).toHaveValue('SGD')
+  // The window grows when it opens, so the first size can be too small.
+  await expect
+    .poll(async () => (await currency.boundingBox())?.height)
+    .toBeGreaterThanOrEqual(48)
+  const box = (await currency.boundingBox())!
+  expect(box.x + box.width).toBeLessThanOrEqual(320)
+  await currency.selectOption('JPY')
+  await page.getByRole('button', { name: 'Save', exact: true }).tap()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(await total.innerText()).toBe(before)
+
+  await page.reload()
+  await page.getByRole('button', { name: 'Edit Portugal Sample' }).tap()
+  await expect(currency).toHaveValue('JPY')
+  await page.getByRole('button', { name: 'Cancel' }).tap()
+
+  await page.goto('/trips/portugal-sample/bookings/new')
+  await expect(page.getByLabel('Currency')).toHaveValue('JPY')
+})

@@ -40,6 +40,7 @@ import { useDayExpansion } from '@/domains/itinerary/composables/use-day-expansi
 import { tripDatesWords } from '@/shared/date-words'
 import {
   changeTrip,
+  type TripEdits,
   type TripHead,
 } from '@/domains/itinerary/services/change-trip'
 import {
@@ -68,7 +69,6 @@ import SheetBudgetTab, {
 } from '../components/SheetBudgetTab.vue'
 import ItemModal from '../components/ItemModal.vue'
 import NewTripModal from '@/domains/trip/components/NewTripModal.vue'
-import type { DestinationChanges } from '@/domains/trip/destination-drafts'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedPin } from '@/domains/map/models/persisted'
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
@@ -551,6 +551,11 @@ const displayCurrency = computed(
   () => context.trip?.home_currency ?? preferences.defaultHomeCurrency,
 )
 
+/** The budget counts a booking without a currency in its own, so the list does too. */
+const unnamedCurrency = computed(
+  () => context.fullTrip?.budget_plan?.home_currency ?? displayCurrency.value,
+)
+
 const bookingRows = computed<SheetBookingRow[]>(() =>
   context.bookings.map((b) => ({
     id: b.id,
@@ -559,7 +564,7 @@ const bookingRows = computed<SheetBookingRow[]>(() =>
     meta: b.provider,
     code: b.confirmation_code,
     amount: b.cost_amount ?? 0,
-    currency: b.cost_currency ?? displayCurrency.value,
+    currency: b.cost_currency || unnamedCurrency.value,
     status: b.status,
     dateLabel: whenWords(b),
   })),
@@ -999,14 +1004,14 @@ const closeEditModal = () => {
 const handleEditSubmit = async ({
   move_by: moveBy,
   destinations,
+  currency,
   ...payload
 }: {
   name: string
   start_date: string
   end_date: string
   move_by?: number
-  destinations?: DestinationChanges
-}) => {
+} & TripEdits) => {
   if (!db) {
     editError.value = 'Storage is unavailable. Reload Tabiki.'
     return
@@ -1020,13 +1025,10 @@ const handleEditSubmit = async ({
   scaffoldError.value = null
   try {
     await context.patchTrip(payload, async (entity) => {
-      const changed = await changeTrip(
-        db,
-        entity,
-        readFrom,
-        moveBy,
+      const changed = await changeTrip(db, entity, readFrom, moveBy, {
         destinations,
-      )
+        currency,
+      })
       mergeScaffoldedDayNumbers(changed.createdDayNumbers)
       return changed.trip
     })
