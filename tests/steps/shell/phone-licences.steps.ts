@@ -3,6 +3,7 @@ import { expect } from '@playwright/test'
 import type { TrKipWorld } from '../support/world'
 
 const link = { name: 'Open source licences' }
+const androidPart = 'androidx.versionedparcelable:versionedparcelable'
 
 Given(
   'the phone has a licence for its pages and one for the phone',
@@ -28,12 +29,13 @@ Given(
         },
       })
     })
-    for (const name of ['web', 'native']) {
-      await this.page.route(`**/${name}-licences.json`, (route) =>
+    for (const file of ['web', 'native']) {
+      const name = file === 'web' ? 'web' : androidPart
+      await this.page.route(`**/${file}-licences.json`, (route) =>
         route.fulfill({
           json: {
             parts: [{ name, version: '1.2.3', licence: 'MIT', text: 0 }],
-            texts: [`Full text for ${name}`],
+            texts: [`Full text for ${file}`],
           },
         }),
       )
@@ -51,10 +53,15 @@ Then(
   async function (this: TrKipWorld) {
     const list = this.page.locator('summary')
     await expect(list).toHaveCount(2)
-    await this.page.getByRole('searchbox').fill('NATIVE')
+    await this.page.setViewportSize({ width: 320, height: 568 })
+    await this.page.getByRole('searchbox').fill('VERSIONEDPARCELABLE')
     await expect(list).toHaveCount(1)
+    await expect(list).toContainText(androidPart)
     await expect(list).toContainText('1.2.3')
     await expect(list).toContainText('MIT')
+    await this.page.evaluate(() => document.fonts.ready.then(() => undefined))
+    const name = list.locator('span').first()
+    expect(await name.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
     await list.click()
     await expect(this.page.getByText('Full text for native')).toBeVisible()
   },
