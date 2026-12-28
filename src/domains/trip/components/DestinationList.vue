@@ -1,8 +1,16 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
+import { nextTick, ref, shallowRef } from 'vue'
+import { logger } from '@/shared/logger'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton, PaperField, PaperRow } from '@/shared/ui/paper'
-import { readPlace, type DestinationDraft } from '../destination-drafts'
+import {
+  placeText,
+  readPlace,
+  type DestinationDraft,
+} from '../destination-drafts'
+import { loadPlaces } from '../places/load-places'
+import type { PlaceHit, PlaceList } from '../places/place-search'
+import PlaceHits from './PlaceHits.vue'
 
 const drafts = defineModel<readonly DestinationDraft[]>({ required: true })
 const emit = defineEmits<{
@@ -27,8 +35,36 @@ function edit(key: string, part: Partial<DestinationDraft>): void {
   )
 }
 
+const places = shallowRef<PlaceList>()
+/** Offers the places of the list, and only a tap changes the destination. */
+const hitsOf = ({ name, place }: DestinationDraft): readonly PlaceHit[] =>
+  place ? [] : (places.value?.search(name) ?? [])
+
+async function readPlaceList(): Promise<void> {
+  try {
+    places.value ??= await loadPlaces()
+  } catch (reason) {
+    // A person can still write the two numbers or use the map.
+    logger.error('[places] the list did not load', reason)
+  }
+}
+
+function take(key: string, { place }: PlaceHit): void {
+  edit(key, {
+    name: place.name,
+    country: place.country,
+    place: placeText(place),
+  })
+}
+
+function toggle(key: string): void {
+  openKey.value = openKey.value === key ? undefined : key
+  if (openKey.value) void readPlaceList()
+}
+
 async function show(key: string, field = 'input'): Promise<void> {
   openKey.value = key
+  void readPlaceList()
   await nextTick()
   root.value?.querySelector<HTMLElement>(field)?.focus()
 }
@@ -68,7 +104,7 @@ defineExpose({ check })
           :name="draft.name || 'New destination'"
           :meta="draft.place ? draft.country : 'Not on the map'"
           :aria-expanded="openKey === draft.key"
-          @click="openKey = openKey === draft.key ? undefined : draft.key"
+          @click="toggle(draft.key)"
         />
         <div
           v-if="openKey === draft.key"
@@ -82,6 +118,7 @@ defineExpose({ check })
             :error="checked ? nameError(draft) : undefined"
             @update:model-value="edit(draft.key, { name: $event })"
           />
+          <PlaceHits :hits="hitsOf(draft)" @choose="take(draft.key, $event)" />
           <PaperField
             :model-value="draft.country"
             label="Country"
