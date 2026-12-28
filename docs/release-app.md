@@ -124,7 +124,9 @@ Check builds that still wait for review. Apple can reject one that used the old 
 
 ### Check the signed iPhone links in private first
 
-**Before the Apple file goes online**, [use a private test site](https://developer.apple.com/documentation/xcode/configuring-an-associated-domain).
+On the virtual iPhone, the log can miss messages. The Mac can also miss the crash report of the app. Check both on a signed iPhone before the Apple file goes online.
+
+[Use a private test site](https://developer.apple.com/documentation/xcode/configuring-an-associated-domain).
 Use a development profile with Associated Domains. Keep this test separate from the archive for the store.
 
 1. In Xcode, add `?mode=developer` to the domain entries for this test only. Keep it out of the links in Messages.
