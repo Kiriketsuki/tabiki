@@ -105,13 +105,19 @@ describe('The line about a file from another app', () => {
     expect(line.text()).toContain('while ticket.pdf, hotel.pdf waited')
   })
 
-  it('forgets a lost name when the person opens the file again', async () => {
+  it('names each of two lost files with the same name', async () => {
     addWaitingFile(new File(['pdf'], 'ticket.pdf'))
     startAgain()
+    // Many shops use this name, so it can be another ticket.
+    const other = new File(['pdf'], 'ticket.pdf')
+    addWaitingFile(other)
+    noteSavedFile(other)
     const { line } = await openLine()
+    expect(line.get('[role=alert]').text()).toContain('while ticket.pdf waited')
     addWaitingFile(new File(['pdf'], 'ticket.pdf'))
+    startAgain()
     await flushPromises()
-    expect(line.find('[role=alert]').exists()).toBe(false)
+    expect(line.text()).toContain('while ticket.pdf, ticket.pdf waited')
   })
 
   it('leaves no note for a saved file, also before the page moves on', () => {

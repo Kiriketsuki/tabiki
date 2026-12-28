@@ -36,8 +36,6 @@ function writeNote(): void {
 
 export function addWaitingFile(file: File): void {
   files.value = [...files.value, file]
-  // The person followed the line about the lost file, so the line can go.
-  lost.value = lost.value.filter((name) => name !== file.name)
   writeNote()
 }
 
@@ -71,9 +69,7 @@ export function lookForLostFiles(): void {
   try {
     const names: unknown = JSON.parse(localStorage.getItem(NOTE) ?? '[]')
     if (Array.isArray(names))
-      lost.value = [
-        ...new Set(names.filter((name) => typeof name === 'string')),
-      ]
+      lost.value = names.filter((name) => typeof name === 'string')
   } catch {
     // Without a readable note, nobody knows about a lost file.
   }
