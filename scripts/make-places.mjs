@@ -1,5 +1,5 @@
 /**
- * Makes the list of places for "Where do you go?" from Wikidata (CC0).
+ * Makes the list of places for "Where to?" from Wikidata (CC0).
  *
  *   node scripts/make-places.mjs <folder for the answers>
  *
@@ -12,10 +12,14 @@
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { brotliCompressSync } from 'node:zlib'
 
 const SERVICE = 'https://query.wikidata.org/sparql'
 const CLIENT = 'make-places/1.0'
 const COUNT = 20_000
+/** A phone loads the list and the names in one language, and both together stay below. */
+const LIMIT_BYTES = 300_000
+const PLACES_IN_ONE_STEP = 100
 /** Goals of a trip that few Wikipedia pages describe: Jiufen in Taiwan. */
 const ALWAYS = ['Q31093']
 /** Each one gets a file of its own, and a phone loads only the one of its language. */
@@ -309,7 +313,7 @@ const hundredths = (value) => Math.round(value * 100)
 const column = (places, read) => places.map(read).join('\n')
 
 /** Columns of equal things pack much better than rows. A form feed parts them. */
-function writeFiles(places) {
+function pack(places) {
   const byCountry = [...Map.groupBy(places, ({ country }) => country)]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([country, all]) => [
@@ -334,19 +338,48 @@ function writeFiles(places) {
   ].join('\f')
   // A language file fits only the list of its own run.
   const version = hashOf(text)
-  writeFileSync('src/domains/trip/places/places.txt', `${version}\f${text}`)
-  mkdirSync('public/places', { recursive: true })
-  for (const language of LANGUAGES) {
+  const languages = LANGUAGES.map((language) => {
     const names = column(sorted, ({ name, local, names }) => {
       const own = names[language]
       const isNew =
         own && ![name, local].some((one) => one && plain(one) === plain(own))
       return isNew ? own : ''
     })
-    writeFileSync(`public/places/${language}.txt`, `${version}\n${names}`)
-  }
-  console.log(`${sorted.length} places, version ${version}`)
+    return [language, `${version}\n${names}`]
+  })
+  return { version, list: `${version}\f${text}`, languages }
 }
 
-mkdirSync('src/domains/trip/places', { recursive: true })
-writeFiles(await addRegions(withoutTwins(await addNames(await findPlaces()))))
+const sizeOf = (text) => brotliCompressSync(text).length
+const sizeWithLargestLanguage = ({ list, languages }) =>
+  sizeOf(list) + Math.max(...languages.map(([, names]) => sizeOf(names)))
+
+/** Leaves out the least known places until the files fit. The short list always stays. */
+function packWithinLimit(places) {
+  const always = places.filter(({ id }) => ALWAYS.includes(id))
+  let others = places.filter(({ id }) => !ALWAYS.includes(id))
+  let files = pack(places)
+  while (sizeWithLargestLanguage(files) > LIMIT_BYTES) {
+    others = others.slice(0, -PLACES_IN_ONE_STEP)
+    files = pack([...others, ...always])
+  }
+  const count = others.length + always.length
+  const kilobytes = Math.ceil(sizeWithLargestLanguage(files) / 1000)
+  console.log(
+    `${count} places, ${kilobytes} KB with the largest language, version ${files.version}`,
+  )
+  console.log(`left out for the size: ${places.length - count}`)
+  return files
+}
+
+function writeFiles({ list, languages }) {
+  writeFileSync('src/domains/trip/places/places.txt', list)
+  mkdirSync('public/places', { recursive: true })
+  for (const [language, names] of languages)
+    writeFileSync(`public/places/${language}.txt`, names)
+}
+
+const places = await addRegions(
+  withoutTwins(await addNames(await findPlaces())),
+)
+writeFiles(packWithinLimit(places))
