@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { ref, defineComponent, nextTick } from 'vue'
+import { computed, effectScope, ref, defineComponent, nextTick } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
-import { useDismissibleOverlay } from '../use-dismissible-overlay'
+import { useDismissibleOverlay, useMapCard } from '../use-dismissible-overlay'
 
 /* jsdom does not implement PointerEvent — polyfill with MouseEvent */
 if (typeof globalThis.PointerEvent === 'undefined') {
@@ -48,6 +48,39 @@ function clickOutside(): void {
     new PointerEvent('pointerdown', { bubbles: true }),
   )
 }
+
+describe('the focus after a map card closes', () => {
+  it.each([false, true])('keeps a new choice of tab (%s)', async (changeTab) => {
+    const start = document.createElement('button')
+    const bookings = document.createElement('button')
+    const card = document.createElement('section')
+    card.tabIndex = -1
+    document.body.append(start, bookings, card)
+    const scope = effectScope()
+    try {
+      start.focus()
+      const visible = ref(true)
+      scope.run(() =>
+        useMapCard(
+          ref(card),
+          computed(() => visible.value),
+          () => (visible.value = false),
+        ),
+      )
+      await nextTick()
+      expect(document.activeElement).toBe(card)
+      if (changeTab) bookings.focus()
+      visible.value = false
+      await nextTick()
+      expect(document.activeElement).toBe(changeTab ? bookings : start)
+    } finally {
+      scope.stop()
+      card.remove()
+      bookings.remove()
+      start.remove()
+    }
+  })
+})
 
 describe('use-dismissible-overlay', () => {
   let wrapper: VueWrapper

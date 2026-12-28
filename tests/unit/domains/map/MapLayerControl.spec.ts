@@ -1,10 +1,41 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import MapLayerControl from '@/domains/map/components/MapLayerControl.vue'
 
 describe('MapLayerControl', () => {
   beforeEach(() => {
     window.sessionStorage.clear()
+  })
+  it('leaves the focus on a tab that closed a place card', async () => {
+    const bookings = document.createElement('button')
+    document.body.append(bookings)
+    const view = mount(MapLayerControl, {
+      attachTo: document.body,
+      props: {
+        poiEnabled: true,
+        heatmapEnabled: false,
+        heatmapMode: 'discovery',
+        streetLevelEnabled: false,
+        searchQuery: '',
+        selectedCategory: 'all',
+        results: [
+          { id: 'port', name: 'Lisbon', category: 'City', lat: 38.7, lng: -9.1 },
+        ],
+      },
+    })
+    try {
+      await view.get('[data-testid="map-layer-control-pill"]').trigger('click')
+      await view.get('[data-place-id="port"]').trigger('click')
+      await view.setProps({ suspended: true })
+      bookings.focus()
+      await view.setProps({ suspended: false })
+      await nextTick()
+      expect(document.activeElement).toBe(bookings)
+    } finally {
+      view.unmount()
+      bookings.remove()
+    }
   })
   it('says the count once and leaves the previous answer out of the next search', async () => {
     const view = mount(MapLayerControl, {
