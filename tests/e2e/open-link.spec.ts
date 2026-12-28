@@ -313,6 +313,42 @@ test('a friend inside Telegram reads the trip and finds the way to the browser',
   expect(firestore.asked.join()).not.toContain(secret)
 })
 
+test('a friend reads the trip in an app window that has no local storage', async ({
+  browser,
+}) => {
+  const firestore = new Firestore()
+  const planner = await browser.newPage()
+  await firestore.connect(planner)
+  const link = await publish(planner)
+
+  const context = await browser.newContext({
+    userAgent:
+      'Mozilla/5.0 (Linux; Android 15; K; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/143.0.0.0 Mobile Safari/537.36',
+  })
+  // A WebView gives null until its app turns the storage on.
+  await context.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', { value: null })
+  })
+  const friend = await context.newPage()
+  const faults: string[] = []
+  friend.on('pageerror', (error) => faults.push(String(error)))
+  await firestore.connect(friend)
+  await friend.goto(link)
+  await friend.getByRole('button', { name: 'Open trip' }).tap()
+  await expect(friend.getByText('Shared with you')).toBeVisible()
+  const line = friend.getByText('open it in your browser first.')
+  await expect(line).toBeVisible()
+  await expect(friend.getByRole('link', { name: 'Open in' })).toHaveCount(0)
+  await friend.getByRole('button', { name: 'Hide this' }).tap()
+  await expect(line).toHaveCount(0)
+
+  await friend.goto(`${friend.url().replace(/\?.*$/, '')}/today`)
+  await expect(friend.getByRole('heading', { level: 2 }).first()).toBeVisible()
+  await friend.goto(SITE)
+  await expect(friend.getByText('Shared with you')).toBeVisible()
+  expect(faults).toEqual([])
+})
+
 test('the group taps through Today and the booking page and changes nothing', async ({
   browser,
 }) => {
