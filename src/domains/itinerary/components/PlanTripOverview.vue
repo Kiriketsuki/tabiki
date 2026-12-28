@@ -28,20 +28,17 @@ const uid = useId()
 
 <template>
   <div class="plan-trip-overview" role="group" aria-label="Whole trip">
-    <div
+    <button
       v-for="(day, index) in days"
       :key="day.id"
-      data-overview-row
-      class="plan-trip-overview__row"
+      data-overview-day
+      class="plan-trip-overview__day"
+      :class="{ 'plan-trip-overview__day--today': day.id === todayId }"
+      type="button"
+      :aria-describedby="`${uid}-times-${index}`"
+      @click="emit('selectDay', day.id)"
     >
-      <button
-        data-overview-day
-        class="plan-trip-overview__day"
-        :class="{ 'plan-trip-overview__day--today': day.id === todayId }"
-        type="button"
-        :aria-describedby="`${uid}-times-${index}`"
-        @click="emit('selectDay', day.id)"
-      >
+      <span class="plan-trip-overview__head">
         <span class="plan-trip-overview__label tabiki-hand">{{
           day.label
         }}</span>
@@ -52,36 +49,30 @@ const uid = useId()
           >{{ day.items.length }}
           {{ day.items.length === 1 ? 'stop' : 'stops' }}</span
         >
-      </button>
+      </span>
+      <!-- The times describe the day. The six marks of the clock do not name it. -->
       <span class="plan-trip-overview__strip" aria-hidden="true">
         <DayInkStrip :id="`${uid}-times-${index}`" :items="day.items" />
       </span>
-    </div>
+    </button>
   </div>
 </template>
 
 <style scoped>
-.plan-trip-overview__row {
-  position: relative;
+.plan-trip-overview__day {
+  display: block;
+  width: 100%;
   padding-block: var(--paper-gap);
   border-block-end: var(--paper-line);
-}
-
-.plan-trip-overview__day {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  width: 100%;
   text-align: start;
-  gap: 0 var(--paper-gap);
   cursor: pointer;
 }
 
-/* The graph belongs to the button, but its six hour marks do not name the day. */
-.plan-trip-overview__day::after {
-  content: '';
-  position: absolute;
-  inset: 0;
+.plan-trip-overview__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--paper-gap);
 }
 
 .plan-trip-overview__label {
@@ -106,6 +97,5 @@ const uid = useId()
 .plan-trip-overview__strip {
   display: block;
   margin-block-start: var(--paper-gap);
-  pointer-events: none;
 }
 </style>

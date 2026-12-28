@@ -519,7 +519,9 @@ async function expectBar(page: Page, count: number): Promise<void> {
   }
 }
 
-test('Reload leaves both warnings in sight at the usual size', async ({ page }) => {
+test('Reload leaves both warnings in sight at the usual size', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await stubNetwork(page)
   await page.addInitScript(() => {

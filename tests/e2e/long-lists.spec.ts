@@ -92,7 +92,7 @@ for (const viewport of SIZES) {
               .map((slide) => slide.finished.catch(() => undefined)),
           ),
         )
-      const last = page.locator('[data-overview-row]').last()
+      const last = page.locator('[data-overview-day]').last()
       await last.evaluate((day) =>
         day.scrollIntoView({ block: 'end', behavior: 'instant' }),
       )

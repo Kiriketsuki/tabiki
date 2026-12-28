@@ -194,7 +194,7 @@ watch(
   (view) => {
     if (view !== 'trip') return
     const heights = [
-      ...(root.value?.querySelectorAll<HTMLElement>('[data-overview-row]') ??
+      ...(root.value?.querySelectorAll<HTMLElement>('[data-overview-day]') ??
         []),
     ].map((day) => day.offsetHeight)
     const choicePx = choice.value?.offsetHeight ?? 0

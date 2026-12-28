@@ -39,7 +39,9 @@ async function tabTo(
 const holdsFocus = (dialog: Locator) =>
   dialog.evaluate((el) => el.contains(document.activeElement))
 
-test('Choose stops puts the keyboard on the first stop in the list', async ({ page }) => {
+test('Choose stops puts the keyboard on the first stop in the list', async ({
+  page,
+}) => {
   await fillPhone(page)
   await page.goto(booking(flight))
   await page.getByRole('button', { name: 'Edit', exact: true }).press('Enter')

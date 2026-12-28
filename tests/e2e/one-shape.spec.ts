@@ -117,7 +117,9 @@ test('the fields of two forms have the same distance', async ({ page }) => {
     const labels = page.locator(`label[for="${first}"], label[for="${second}"]`)
     await expect(labels).toHaveCount(2)
     return labels.evaluateAll(([start, end]) =>
-      Math.round(end.getBoundingClientRect().top - start.getBoundingClientRect().top),
+      Math.round(
+        end.getBoundingClientRect().top - start.getBoundingClientRect().top,
+      ),
     )
   }
   await page.goto(trip)
