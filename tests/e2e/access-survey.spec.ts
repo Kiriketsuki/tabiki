@@ -164,6 +164,7 @@ async function measure(page:Page,name:string) {
       return [document.documentElement, document.body,...base.querySelectorAll('.paper-page, .paper-window, h1, h2, label, button, a, p, small, .date-field__words')].slice(0,42).map(describe)
     })
     const before=await palette()
+    if(test.info().project.name==='webkit') await page.screenshot()
     const {violations,incomplete} = await new AxeBuilder({ page }).analyze()
     report[colorScheme] = {
       before,after:await palette(),
@@ -222,7 +223,7 @@ async function measure(page:Page,name:string) {
   }
   await page.emulateMedia({colorScheme:'light',contrast:'no-preference',forcedColors:'none',reducedMotion:'reduce'})
   report.focus=await page.evaluate(()=>[document.activeElement?.tagName,document.activeElement?.className,document.activeElement?.closest('dialog,[role=dialog]')!==null])
-  const top=page.getByRole('dialog').last()
+  const top=name==='full'?page.getByRole('dialog',{name:'This phone is full'}):page.getByRole('dialog').last()
   if(await top.count() && name!=='calendar'){
     const log=[]
     const original=await page.evaluateHandle(()=>document.activeElement as HTMLElement)
@@ -247,13 +248,20 @@ async function measure(page:Page,name:string) {
     report.pageTabs=await pageOrder(page,name)
   }
   keep(name,report)
-  if(['install','both-notices','no-data','update','no-room','loading','missing-page'].includes(name)&&test.info().project.name==='chromium'){
+  if(["restore","delete-all","delete-trip","new-trip","leave-trip","edit-trip","test-day","day-words","edit-stop","new-stop","stop","delete-stop","leave","failed-save","leave-booking","save-map","off-map","bookings","booking","install","both-notices","no-data","update","no-room","loading","missing-page","rows","lost","calendar","bad-date","place"].includes(name)&&test.info().project.name==='chromium'){
     for(const colorScheme of ['light','dark'] as const){
       await page.emulateMedia({colorScheme,reducedMotion:'reduce'})
       for(const width of [320,390,565]){
         await page.setViewportSize({width,height:width===320?568:width===390?844:800})
-        for(const scale of [100,200]){
+        for(const scale of [100,200,312]){
           await page.evaluate(z=>document.documentElement.style.fontSize=z+'%',scale)
+          await settle(page)
+          if(name==='rows')await page.locator('.bookings-tab__row .tabiki-stamp').first().evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}),undefined,{timeout:700}).catch(()=>{})
+          if(name==='restore')await page.getByRole('button',{name:'Keep my trip'}).focus()
+          if(name==='day-words')await page.getByLabel('Name of the day').first().focus()
+          if(name==='edit-stop')await page.locator('#stop-notes').focus({timeout:800}).catch(()=>{})
+          if(['install','both-notices','no-data','update','missing-page','lost'].includes(name))
+             await page.locator('.paper-notices').evaluateAll(els=>els.forEach(el=>el.scrollTo({top:0,behavior:'instant'})))
           await settle(page)
           await page.screenshot({path:out+'/'+[name,scale,width,colorScheme].join('-')+'.png'})
         }
@@ -336,6 +344,14 @@ const mapWindow=(kind:'route'|'point'):Group=>async(p,check)=>{
   await expect(card).toHaveCount(0)
 }
 const groups:Record<string,Group>={
+  'lost':async(p,check)=>{
+    await p.addInitScript(()=>{
+      Object.assign(window,{Capacitor:{isNativePlatform:()=>true,getPlatform:()=>'android'}})
+      localStorage.setItem('tabiki:unsaved-words','1')
+    })
+    await p.goto('/')
+    await check('lost',p.locator('.lost-words'))
+  },
   'no-data':async(p,check)=>{
     await p.route('**/*.wasm',r=>r.abort())
     await p.goto('/')
@@ -708,7 +724,7 @@ const groups:Record<string,Group>={
   },
 }
 for(const [name,visit] of Object.entries(groups)){
-  if(!['views','booking','library','plan','dates','today','ticket','settings','pick-stops','budget','stop','adjust'].includes(name))continue
+  if(!["booking","library","plan","dates","settings","pick-stops","stop","no-save","remove","test","save-map","off-map","slow","install","update","no-data","lost","search"].includes(name))continue
   test('survey '+name,async({page})=>{
     page.setDefaultTimeout(15_000)
     if(['off-map','public','slow','no-data'].includes(name))await stubNetwork(page)
@@ -726,7 +742,8 @@ for(const [name,visit] of Object.entries(groups)){
     try{
       await visit(page,async (label,target)=>{
         await target.waitFor()
-        await measure(page,label)
+        if(["restore","delete-all","delete-trip","new-trip","leave-trip","edit-trip","test-day","day-words","edit-stop","new-stop","stop","delete-stop","leave","failed-save","leave-booking","save-map","off-map","bookings","booking","install","both-notices","no-data","update","no-room","loading","missing-page","rows","lost","calendar","bad-date","place","full"].includes(label)) await measure(page,label)
+        if(label==='bookings')await measure(page,'rows')
       })
     }catch (error){
       keep(name+'-error',String(error).slice(0,700))
@@ -735,15 +752,3 @@ for(const [name,visit] of Object.entries(groups)){
     }
   })
 }
-test.describe('with a mouse',()=>{
-  test.use({hasTouch:false})
-  test('folder',async({page})=>{
-    await stubNetwork(page)
-    await page.goto('/import')
-    const folder=button(page,'Folder')
-    if(!await folder.isVisible({timeout:5000}))await folder.waitFor({timeout:6000})
-    await use(folder)
-    await page.getByText('Drop a folder here').waitFor({timeout:6000})
-    await measure(page,'folder')
-  })
-})

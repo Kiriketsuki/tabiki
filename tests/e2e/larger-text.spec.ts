@@ -328,6 +328,59 @@ test.describe('the largest text on a narrow phone', () => {
       .toBe(0)
   })
 
+  test('a day name and both choices stay in reach', async ({ page }) => {
+    await page.goto(sample)
+    await page.locator('.open-day__rename').first().press('Enter')
+    const dialog = page.getByRole('dialog')
+    const name = dialog.getByLabel('Name of the day')
+    await name.focus()
+    await expect(name).toBeInViewport({ ratio: 1 })
+    const save = dialog.getByRole('button', { name: 'Save', exact: true })
+    await name.fill('A day in Lisbon')
+    await save.focus()
+    await expect(save).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Escape')
+    const question = dialog.getByRole('group', {
+      name: 'Leave without saving?',
+    })
+    await expect(
+      question.getByRole('button', { name: 'Keep writing' }),
+    ).toBeFocused()
+    expect(await badWords(question)).toEqual([])
+  })
+
+  test('a question leaves room for the link back to bookings', async ({
+    page,
+  }) => {
+    await page.goto(booking(flight))
+    await page.getByRole('button', { name: 'Edit', exact: true }).press('Enter')
+    await page
+      .getByLabel('Name', { exact: true })
+      .first()
+      .fill('Flight to Portugal')
+    await page.getByRole('button', { name: 'Cancel' }).press('Enter')
+    const question = page.getByRole('group', { name: 'Leave without saving?' })
+    await expect(
+      question.getByRole('button', { name: 'Keep writing' }),
+    ).toBeFocused()
+    expect(await badWords(question)).toEqual([])
+    const back = page.getByRole('link', { name: 'Back to bookings' })
+    await back.focus()
+    await expect
+      .poll(() =>
+        back.evaluate((link) => {
+          const box = link.getBoundingClientRect()
+          return link.contains(
+            document.elementFromPoint(
+              box.x + box.width / 2,
+              box.y + box.height / 2,
+            ),
+          )
+        }),
+      )
+      .toBe(true)
+  })
+
   test('the two lists and both answers fit in the restore window', async ({
     page,
   }) => {
