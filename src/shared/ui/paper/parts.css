@@ -605,6 +605,28 @@ select:disabled {
   :is(input, select, textarea, button):not(.paper-actions *) {
   scroll-margin-block-end: calc(var(--paper-hit) + 3 * var(--paper-gap));
 }
+/* The answers of a search, on the map and in a form. */
+/* The browser paints this button blue. */
+.paper-field input::-webkit-search-cancel-button {
+  filter: grayscale(1);
+}
+.paper-results {
+  max-block-size: calc(5 * var(--paper-hit));
+  overflow-y: auto;
+}
+.paper-results button {
+  display: grid;
+  inline-size: 100%;
+  min-block-size: var(--paper-hit);
+  padding-block: var(--paper-unit);
+  border-block-start: var(--paper-line);
+  text-align: start;
+  cursor: pointer;
+}
+.paper-results small {
+  color: var(--paper-quiet);
+  font: var(--paper-small);
+}
 /* A frame of the page places this window, and not the browser. */
 .paper-window--placed {
   position: relative;

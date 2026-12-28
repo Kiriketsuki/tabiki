@@ -6,6 +6,7 @@ import { computed, inject, nextTick, provide, ref } from 'vue'
 import { RouterView, RouterLink, useRoute, useRouter } from 'vue-router'
 import { useTabDirection } from '../composables/useTabDirection'
 import { DB_KEY, TRIP_ACTIONS_KEY } from '@/domains/trip-data/injection-keys'
+import type { DestinationChanges } from '@/domains/trip/destination-drafts'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
 import { askToKeepTrips } from '@/shared/db/persistent-storage'
@@ -96,6 +97,7 @@ async function onModalSubmit(payload: {
   name: string
   start_date: string
   end_date: string
+  destinations?: DestinationChanges
 }): Promise<void> {
   if (!db) {
     createError.value = 'Storage is unavailable. Reload Tabiki.'
@@ -107,7 +109,7 @@ async function onModalSubmit(payload: {
   createError.value = null
 
   try {
-    const { trip, createdDayNumbers } = await repo.createWithDays({
+    const newTrip = {
       id,
       slug: id,
       format_version: '1.0',
@@ -119,7 +121,11 @@ async function onModalSubmit(payload: {
       body: '',
       created_at: '',
       updated_at: '',
-    })
+    } as const
+    const { trip, createdDayNumbers } = await repo.createWithDays(
+      newTrip,
+      payload.destinations?.add,
+    )
 
     void askToKeepTrips()
     restoreFocus = undefined
