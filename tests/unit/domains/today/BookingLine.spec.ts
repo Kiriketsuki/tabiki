@@ -35,6 +35,29 @@ describe('the booking line of a trip from a link', () => {
     expect(line.findComponent(RouterLinkStub).exists()).toBe(false)
   })
 
+  it.each<[string, object, string | undefined, string]>([
+    [
+      'a hidden code',
+      { has_code: true, has_ticket: true },
+      undefined,
+      'Booked. Your planner has the code and the ticket.',
+    ],
+    [
+      'no code',
+      { has_ticket: true },
+      undefined,
+      'Booked. Your planner has the ticket.',
+    ],
+    [
+      'a visible code',
+      { has_ticket: true },
+      'EXAMPLE1',
+      'Your planner has the ticket.',
+    ],
+  ])('says that a ticket exists beside %s', (_, fields, code, words) => {
+    expect(lineOf(true, fields, code).text()).toContain(words)
+  })
+
   it('does not promise a code that the planner never saved', () => {
     const line = lineOf(true, {})
     expect(line.text()).toBe('Booked.')

@@ -299,6 +299,11 @@
   object-fit: contain;
 }
 
+.today-booking__planner {
+  flex-basis: 100%;
+  font: var(--paper-small);
+}
+
 .today-booking__status {
   flex-basis: 100%;
   font: var(--paper-small);

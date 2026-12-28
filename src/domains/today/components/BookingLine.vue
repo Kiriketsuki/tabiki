@@ -36,6 +36,18 @@ async function copy(code: string): Promise<void> {
   }
 }
 
+/** What stays with the planner. The shared copy holds only these two signs. */
+const plannerHas = computed(() => {
+  if (!readOnly.value) return ''
+  const { booking } = props.booking
+  return [
+    booking?.['has_code'] === true && 'the code',
+    booking?.['has_ticket'] === true && 'the ticket',
+  ]
+    .filter(Boolean)
+    .join(' and ')
+})
+
 /** Without a booking in the app, the page makes one for this stop. */
 const bookingPage = () => ({
   name: 'booking-detail',
@@ -87,11 +99,7 @@ const bookingPage = () => ({
     </template>
     <!-- A viewer cannot add a code, so there is nothing to open. -->
     <span v-else-if="readOnly">
-      {{
-        booking.booking?.['has_code'] === true
-          ? 'Booked. Your planner has the code.'
-          : 'Booked.'
-      }}
+      {{ plannerHas ? `Booked. Your planner has ${plannerHas}.` : 'Booked.' }}
     </span>
     <!-- The button for several tickets leads to the same page. -->
     <RouterLink
@@ -119,6 +127,9 @@ const bookingPage = () => ({
     >
       and {{ booking.more }} more
     </RouterLink>
+    <span v-if="booking.code && plannerHas" class="today-booking__planner">
+      Your planner has {{ plannerHas }}.
+    </span>
     <span class="today-booking__status" role="status">
       {{
         result === 'failed'
