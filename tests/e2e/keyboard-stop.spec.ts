@@ -68,7 +68,7 @@ test('a question in the stop window leaves Notes above its answers', async ({
   await expect(
     dialog.getByRole('button', { name: 'Keep writing' }),
   ).toBeFocused()
-  const notes = dialog.getByLabel('Notes', { exact: true })
+  const notes = dialog.getByRole('textbox', { name: 'Notes', exact: true })
   if (!(await notes.isVisible()))
     await dialog.getByText('More', { exact: true }).press('Enter')
   await reachNotes(page, notes)

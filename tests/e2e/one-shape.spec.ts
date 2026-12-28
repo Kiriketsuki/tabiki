@@ -113,9 +113,12 @@ for (const { name, open, main } of WINDOWS) {
 
 test('the fields of two forms have the same distance', async ({ page }) => {
   const distance = async (first: string, second: string) => {
-    const top = async (id: string) =>
-      (await page.locator(`label[for="${id}"]`).boundingBox())!.y
-    return Math.round((await top(second)) - (await top(first)))
+    // Read both positions in one frame while the keyboard moves the window.
+    const labels = page.locator(`label[for="${first}"], label[for="${second}"]`)
+    await expect(labels).toHaveCount(2)
+    return labels.evaluateAll(([start, end]) =>
+      Math.round(end.getBoundingClientRect().top - start.getBoundingClientRect().top),
+    )
   }
   await page.goto(trip)
   await tap(page, /^Edit Portugal/)
