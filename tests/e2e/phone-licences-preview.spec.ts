@@ -1,11 +1,40 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { installSeededDb, stayOnFirstPage } from '../helpers/seeded-db'
 import { stubNetwork } from '../helpers/real-database'
 import type { noticesFor } from '../../scripts/web-licences'
 
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } })
+
+test('read the notices inside Capacitor for Android', () => {
+  const copy = test.info().outputPath('android.json')
+  execFileSync(process.execPath, [
+    'scripts/native-licences.mjs',
+    copy,
+    resolve('node_modules/@capacitor/android'),
+  ])
+  const report = JSON.parse(
+    readFileSync(copy, 'utf8'),
+  ) as ReturnType<typeof noticesFor>
+  const cap = report.parts.find((part) => part.name === '@capacitor/android')!
+  expect(cap.licence).toBe('MIT, Apache-2.0, BSD-3-Clause')
+  const terms = report.texts[cap.text]
+  for (const name of [
+    'Ivan Pusic',
+    'Google Inc.',
+    'The Android Open Source Project',
+    'The Chromium Authors',
+  ])
+    expect(terms).toContain(name)
+  for (const file of [
+    'node_modules/@capacitor/android/LICENSE',
+    'node_modules/pdfjs-dist/LICENSE',
+    'scripts/licences/chromium.txt',
+  ])
+    expect(terms).toContain(readFileSync(file, 'utf8'))
+})
 
 test('preview the licences from the new packages', async ({ page }) => {
   execFileSync(process.execPath, ['scripts/native-licences.mjs'], {

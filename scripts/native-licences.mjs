@@ -13,9 +13,37 @@ function add(name, version, licence, terms) {
   parts.push({ name, version, licence, text: texts.indexOf(terms) })
 }
 
+function androidNotices(folder) {
+  const dir = join(folder, 'capacitor/src/main/java/com/getcapacitor')
+  const notice = (file) => {
+    const source = read(join(dir, file))
+    const header = /^(?:\/\*[\s\S]*?\*\/|(?:\/\/.*\r?\n)+)/.exec(source)?.[0]
+    if (!header?.includes('Copyright')) throw new Error('Check ' + file)
+    const text = header.replace(/^[ \t]*(?:\/\*+|\/\/|\*\/?) ?/gm, '')
+    return file + '\n' + text.trim()
+  }
+  return [
+    notice('FileUtils.java'),
+    notice('AndroidProtocolHandler.java'),
+    // https://chromium.googlesource.com/chromium/src/+/refs/tags/23.0.1271.97/LICENSE
+    read('scripts/licences/chromium.txt'),
+    notice('UriMatcher.java'),
+    notice('WebViewLocalServer.java'),
+    read('node_modules/pdfjs-dist/LICENSE'),
+  ].join('\n\n')
+}
+
 function npm(folder) {
   const pkg = JSON.parse(read(join(folder, 'package.json')))
-  add(pkg.name, pkg.version, pkg.license, read(join(folder, 'LICENSE')))
+  const terms = read(join(folder, 'LICENSE'))
+  if (pkg.name === '@capacitor/android') {
+    add(
+      pkg.name,
+      pkg.version,
+      pkg.license + ', Apache-2.0, BSD-3-Clause',
+      terms + '\n' + androidNotices(folder),
+    )
+  } else add(pkg.name, pkg.version, pkg.license, terms)
 }
 
 function save(path) {

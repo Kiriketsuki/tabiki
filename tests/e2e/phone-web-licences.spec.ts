@@ -48,6 +48,8 @@ test('the phone notices cover the packages that made the pages', () => {
   )
   expect(packages).not.toContain('vitest')
   expect(packages).not.toContain('@capacitor/cli')
+  const font = parts.find((part) => part.name === '@fontsource/source-sans-3')!
+  expect(texts[font.text]).toContain(read('dist/source-sans-license.txt'))
   const viewer = parts.find((part) => part.name === 'pdfjs-dist')!
   const folder = `dist/assets/pdfjs/${viewer.version}`
   for (const file of readdirSync(folder, { recursive: true }) as string[]) {
@@ -55,4 +57,27 @@ test('the phone notices cover the packages that made the pages', () => {
       expect(texts[viewer.text]).toContain(read(`${folder}/${file}`))
     }
   }
+})
+
+test('the phone notices include the database and data in the app', () => {
+  const { parts, texts } = JSON.parse(
+    read('build/licences/web.json'),
+  ) as ReturnType<typeof noticesFor>
+  const places = parts.find((part) => part.name === 'Wikidata places')!
+  expect(texts[places.text]).toContain('CC0 1.0 Universal')
+  for (const file of readdirSync('dist/places')) {
+    expect(read('dist/places/' + file).split('\n')[0]).toBe(places.version)
+  }
+  const zones = parts.find((part) => part.name === 'Time zone boundaries')!
+  expect(zones.version).toBe('2026f')
+  expect(texts[zones.text]).toContain('OpenStreetMap contributors')
+  expect(texts[zones.text]).toContain(read('scripts/licences/odbl.txt'))
+  const wasm = readdirSync('dist/assets').filter((file) =>
+    /^wa-sqlite-.*\.wasm$/.test(file),
+  )
+  expect(wasm).toHaveLength(1)
+  const sqlite = parts.find((part) => part.name === 'SQLite (WebAssembly)')!
+  expect(sqlite.licence).toBe('Public domain')
+  const bytes = readFileSync('dist/assets/' + wasm[0])
+  expect(bytes.includes(`${sqlite.version}\0`)).toBe(true)
 })

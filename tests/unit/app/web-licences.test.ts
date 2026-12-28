@@ -2,7 +2,15 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { mapParts } from '../../../scripts/licences/bundled'
-import { noticesFor } from '../../../scripts/web-licences'
+import { noticesFor, webLicences } from '../../../scripts/web-licences'
+
+it('keeps the list for the phone when the test build runs next', () => {
+  const { apply } = webLicences()
+  if (typeof apply !== 'function') throw new Error('Missing build check.')
+  expect(apply({}, { command: 'build', mode: 'production' })).toBe(true)
+  expect(apply({}, { command: 'build', mode: 'measure' })).toBe(false)
+  expect(apply({}, { command: 'serve', mode: 'development' })).toBe(false)
+})
 
 it('checks the exact versions inside each published map', () => {
   for (const [map, sdf, geo] of [
@@ -60,4 +68,22 @@ it('reads the licence from wa-sqlite even though the manifest omits it', () => {
   const { parts, texts } = noticesFor(['node_modules/wa-sqlite/src/VFS.js'])
   expect(parts[0].licence).toBe('MIT')
   expect(texts[0]).toBe(readFileSync('node_modules/wa-sqlite/LICENSE', 'utf8'))
+})
+
+it('checks the data versions and the SQLite inside the web copy', () => {
+  const files = [
+    'node_modules/@photostructure/tz-lookup/tz.js',
+    'src/domains/trip/places/places.txt?raw',
+  ]
+  const wasm = readFileSync('node_modules/wa-sqlite/dist/wa-sqlite-async.wasm')
+  const { parts } = noticesFor(files, wasm)
+  const names = parts.map(({ name }) => name)
+  expect(names).toEqual(
+    expect.arrayContaining([
+      'Time zone boundaries',
+      'Wikidata places',
+      'SQLite (WebAssembly)',
+    ]),
+  )
+  expect(() => noticesFor([], wasm.subarray(0, 10))).toThrow('SQLite')
 })
