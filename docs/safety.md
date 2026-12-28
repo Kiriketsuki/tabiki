@@ -4,7 +4,7 @@ Keep the group link and the backup file private. They give different access to a
 
 - **Anyone with the complete link** can read the plan and later updates without an account. They can forward the link.
 - **A viewer without a signal** keeps the last copy. After the planner stops the link, Tabiki removes that copy only when the next check with a signal confirms the stop.
-- **Anyone with a [manual backup](../src/domains/trip-data/adapters/backup-links.ts)** can read its trips, booking codes, tickets and planner links. The links open later versions until the planner stops them. The file stays readable.
+- **Anyone with a [manual backup](../src/domains/trip-data/adapters/backup-links.ts)** can read its trips, booking codes and tickets. A planner link in the backup can include the email address of the planner. The link opens later versions until the planner stops it. The file stays readable.
 - **Someone with an unlocked phone** can read the trips and tickets on it. Lock the phone before you hand it to someone else.
 
 ## What the planner sends
@@ -25,7 +25,7 @@ The [Firebase web key](https://firebase.google.com/docs/projects/api-keys) names
 
 Each update adds one to the version. A stop removes the body and leaves a record of the stop. A live copy can hold at most 900,000 bytes. The [emulator tests](../tests/share) check these rules without a live account.
 
-The [daily limits](https://firebase.google.com/docs/firestore/quotas) cover the whole project. Heavy traffic can delay updates for everyone. The [app](../src/domains/sharing/keep-following.ts) checks for changes when it opens, when a signal returns and every five minutes on screen.
+The [free limits](hosting.md#free-limits) cover the whole project. Heavy traffic can delay updates for everyone. The [app](../src/domains/sharing/keep-following.ts) checks for changes when it opens, when a signal returns and every five minutes on screen.
 
 ## Files from other people
 
