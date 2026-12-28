@@ -153,7 +153,6 @@ onBeforeUnmount(() => window.removeEventListener('tabiki:storage-full', warn))
 <style scoped>
 /* This message can come above another window, so it stands in the middle. */
 .full-phone {
-  --leaf-bottom: 0%;
   inset: 0;
   margin-block: auto;
   overflow: auto;

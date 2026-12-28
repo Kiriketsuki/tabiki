@@ -31,6 +31,12 @@ export function dayWords(date: string | undefined): string {
   return Number.isNaN(timeOf(date)) ? date : dayText(date)
 }
 
+/** `11:00` and `11:40` as "11:00 to 11:40". Either one can be missing. */
+export function timeWords(start?: string, end?: string): string {
+  if (start && end) return `${start} to ${end}`
+  return start || (end ? `Until ${end}` : '')
+}
+
 /** `2027-05-10` and `2027-05-16` as "10 to 16 May 2027 · 7 days". */
 export function tripDatesWords(start?: string, end?: string): string {
   if (!start) return ''

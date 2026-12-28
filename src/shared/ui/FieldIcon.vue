@@ -32,7 +32,8 @@ const geometry = computed(() => {
 </template>
 
 <style scoped>
-svg {
+/* Any rule of a page wins, whatever the order in which the styles load. */
+:where(svg) {
   display: inline-block;
   vertical-align: -0.125em;
   flex-shrink: 0;

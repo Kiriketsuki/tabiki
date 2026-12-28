@@ -234,7 +234,8 @@ async function handleSave(
   editing.value = false
 }
 
-const deleteButton = useTemplateRef<InstanceType<typeof PaperButton>>('delete')
+const deleteButton =
+  useTemplateRef<InstanceType<typeof PaperButton>>('deleteButton')
 const {
   asked: bookingToDelete,
   ask: askToDelete,
@@ -406,7 +407,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
               />
               <PaperButton
                 v-else-if="!readOnly"
-                ref="delete"
+                ref="deleteButton"
                 kind="quiet"
                 @click="askToDelete(currentBooking.id)"
               >

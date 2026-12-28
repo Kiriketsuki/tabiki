@@ -179,12 +179,10 @@ async function open(attachment: PersistedBookingAttachment) {
       <div class="fixed inset-0">
         <DialogPanel
           v-if="opened"
-          class="viewer flex h-dvh flex-col pt-[env(safe-area-inset-top)] pb-(--safe-bottom)"
+          class="paper-viewer h-dvh pt-[env(safe-area-inset-top)] pb-(--safe-bottom)"
         >
-          <div class="viewer__head">
-            <DialogTitle class="viewer__name">{{
-              opened.filename
-            }}</DialogTitle>
+          <header>
+            <DialogTitle>{{ opened.filename }}</DialogTitle>
             <PaperButton
               v-if="opened.pdf"
               :aria-label="`Download ${opened.filename}`"
@@ -193,7 +191,7 @@ async function open(attachment: PersistedBookingAttachment) {
               Download
             </PaperButton>
             <PaperButton @click="close">Close</PaperButton>
-          </div>
+          </header>
           <PdfTicket v-if="opened.pdf" :file="opened.pdf" />
           <img
             v-else
@@ -250,29 +248,6 @@ async function open(attachment: PersistedBookingAttachment) {
 
 .file-row__fault {
   color: var(--paper-pen);
-}
-
-.viewer {
-  inline-size: 100%;
-  background: var(--paper-bg);
-  color: var(--paper-ink);
-  font: var(--paper-text);
-}
-
-.viewer__head {
-  display: flex;
-  align-items: center;
-  gap: var(--paper-gap);
-  padding: var(--paper-unit) var(--paper-gap);
-}
-
-.viewer__name {
-  flex: 1;
-  min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 700;
 }
 
 .viewer__photo {

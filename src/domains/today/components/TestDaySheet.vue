@@ -109,16 +109,8 @@ function start(): void {
         can put the plan back. The test ends by itself after 24 hours.
       </p>
 
-      <div class="today-actions">
+      <div class="paper-actions paper-actions--sticky">
         <SheetProblem :texts="[error]" />
-        <button
-          type="submit"
-          class="today-button"
-          :class="{ 'today-button--main': !shown }"
-          :disabled="busy || !tripId || !date || !time"
-        >
-          {{ shown ? 'Go to this time' : 'Start the test' }}
-        </button>
         <button
           v-if="shown"
           type="button"
@@ -130,10 +122,18 @@ function start(): void {
         <button
           v-else
           type="button"
-          class="today-button today-button--wide"
+          class="today-button"
           @click="emit('close')"
         >
           Cancel
+        </button>
+        <button
+          type="submit"
+          class="today-button"
+          :class="{ 'today-button--main': !shown }"
+          :disabled="busy || !tripId || !date || !time"
+        >
+          {{ shown ? 'Go to this time' : 'Start the test' }}
         </button>
       </div>
     </form>

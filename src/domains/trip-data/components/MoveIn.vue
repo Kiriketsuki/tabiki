@@ -136,7 +136,7 @@ async function open() {
   display: grid;
   justify-items: start;
   gap: var(--space-3);
-  color: var(--color-ink);
+  color: var(--paper-ink);
 }
 
 .move-in__title {

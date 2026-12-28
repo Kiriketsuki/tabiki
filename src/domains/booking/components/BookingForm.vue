@@ -163,7 +163,7 @@ function handleSubmit(): void {
 
 <template>
   <form @submit.prevent="handleSubmit">
-    <PaperSheet>
+    <PaperSheet class="paper-fields">
       <div class="booking-pair">
         <div class="paper-field">
           <label for="booking-kind">Kind of booking</label>
@@ -270,10 +270,12 @@ function handleSubmit(): void {
         />
       </div>
 
-      <PaperButton kind="primary" type="submit" :disabled="!canSubmit">
-        {{ submitLabel ?? 'Save booking' }}
-      </PaperButton>
-      <PaperButton @click="emit('cancel')">Cancel</PaperButton>
+      <div class="paper-actions paper-actions--sticky">
+        <PaperButton @click="emit('cancel')">Cancel</PaperButton>
+        <PaperButton kind="primary" type="submit" :disabled="!canSubmit">
+          {{ submitLabel ?? 'Save booking' }}
+        </PaperButton>
+      </div>
     </PaperSheet>
   </form>
 </template>
@@ -287,7 +289,7 @@ function handleSubmit(): void {
     minmax(calc(var(--paper-hit) * 3), 1fr)
   );
   align-items: end;
-  gap: var(--paper-gap);
+  gap: var(--paper-margin) var(--paper-gap);
 }
 
 :deep(.booking-pair--wide) {
@@ -303,7 +305,7 @@ function handleSubmit(): void {
 
 :deep(.booking-stack) {
   display: grid;
-  gap: var(--paper-gap);
+  gap: var(--paper-margin);
 }
 
 .booking-form__part {

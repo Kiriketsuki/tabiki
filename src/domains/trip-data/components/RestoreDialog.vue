@@ -53,97 +53,99 @@ function toggle(line: ComparisonLine) {
     @close="answer(false)"
   >
     <div class="restore-dialog__backdrop" aria-hidden="true" />
-    <DialogPanel class="restore-dialog__panel">
-      <header>
-        <DialogTitle>Replace this trip?</DialogTitle>
-        <span v-if="question.total > 1">
-          {{ question.position }} of {{ question.total }}
-        </span>
-      </header>
+    <div class="paper-window__frame">
+      <DialogPanel class="paper-window paper-window--placed">
+        <header>
+          <DialogTitle>Replace this trip?</DialogTitle>
+          <span v-if="question.total > 1">
+            {{ question.position }} of {{ question.total }}
+          </span>
+        </header>
 
-      <div
-        class="restore-dialog__body"
-        tabindex="0"
-        role="region"
-        aria-label="Backup comparison"
-      >
-        <p
-          v-if="question.isRepeat"
-          class="restore-dialog__repeat"
-          role="status"
+        <div
+          class="restore-dialog__body"
+          tabindex="0"
+          role="region"
+          aria-label="Backup comparison"
         >
-          Another window changed this trip. Tabiki replaced nothing yet. Look at
-          the differences again.
-        </p>
-        <dl>
-          <dt>On this device</dt>
-          <dd>
-            <bdi>{{ question.device }}</bdi>
-          </dd>
-          <dt>In the backup</dt>
-          <dd>
-            <bdi>{{ question.backup }}</bdi>
-          </dd>
-        </dl>
-
-        <section v-for="section in question.sections" :key="section.heading">
-          <h3>{{ section.heading }}</h3>
-          <component
-            :is="line.names.length > limit ? 'button' : 'p'"
-            v-for="line in section.lines"
-            :key="line.label"
-            class="restore-dialog__line"
-            :aria-expanded="
-              line.names.length > limit ? expanded.has(line) : undefined
-            "
-            @click="line.names.length > limit && toggle(line)"
+          <p
+            v-if="question.isRepeat"
+            class="restore-dialog__repeat"
+            role="status"
           >
-            <strong>{{ line.label }}</strong>
-            <span>
-              <bdi>{{
-                (expanded.has(line)
-                  ? line.names
-                  : line.names.slice(0, limit)
-                ).join(', ')
-              }}</bdi>
-              <span
-                v-if="line.names.length > limit"
-                class="restore-dialog__more"
-              >
-                {{
-                  expanded.has(line)
-                    ? ' Show fewer'
-                    : ' and ' + (line.names.length - limit) + ' more'
-                }}
-                <FieldIcon name="down" />
-              </span>
-            </span>
-          </component>
-        </section>
-      </div>
+            Another window changed this trip. Tabiki replaced nothing yet. Look
+            at the differences again.
+          </p>
+          <dl>
+            <dt>On this device</dt>
+            <dd>
+              <bdi>{{ question.device }}</bdi>
+            </dd>
+            <dt>In the backup</dt>
+            <dd>
+              <bdi>{{ question.backup }}</bdi>
+            </dd>
+          </dl>
 
-      <footer @mousedown="!ready && $event.preventDefault()">
-        <button
-          ref="keep"
-          type="button"
-          class="paper-button"
-          data-kind="primary"
-          :aria-disabled="!ready"
-          @click="answer(false)"
-        >
-          Keep my trip
-        </button>
-        <button
-          type="button"
-          class="paper-button restore-dialog__replace"
-          :aria-disabled="!ready"
-          :tabindex="ready ? 0 : -1"
-          @click="answer(true)"
-        >
-          Replace with the backup
-        </button>
-      </footer>
-    </DialogPanel>
+          <section v-for="section in question.sections" :key="section.heading">
+            <h3>{{ section.heading }}</h3>
+            <component
+              :is="line.names.length > limit ? 'button' : 'p'"
+              v-for="line in section.lines"
+              :key="line.label"
+              class="restore-dialog__line"
+              :aria-expanded="
+                line.names.length > limit ? expanded.has(line) : undefined
+              "
+              @click="line.names.length > limit && toggle(line)"
+            >
+              <strong>{{ line.label }}</strong>
+              <span>
+                <bdi>{{
+                  (expanded.has(line)
+                    ? line.names
+                    : line.names.slice(0, limit)
+                  ).join(', ')
+                }}</bdi>
+                <span
+                  v-if="line.names.length > limit"
+                  class="restore-dialog__more"
+                >
+                  {{
+                    expanded.has(line)
+                      ? ' Show fewer'
+                      : ' and ' + (line.names.length - limit) + ' more'
+                  }}
+                  <FieldIcon name="down" />
+                </span>
+              </span>
+            </component>
+          </section>
+        </div>
+
+        <footer @mousedown="!ready && $event.preventDefault()">
+          <button
+            ref="keep"
+            type="button"
+            class="paper-button"
+            data-kind="primary"
+            :aria-disabled="!ready"
+            @click="answer(false)"
+          >
+            Keep my trip
+          </button>
+          <button
+            type="button"
+            class="paper-button restore-dialog__replace"
+            :aria-disabled="!ready"
+            :tabindex="ready ? 0 : -1"
+            @click="answer(true)"
+          >
+            Replace with the backup
+          </button>
+        </footer>
+      </DialogPanel>
+    </div>
   </Dialog>
 </template>
 
@@ -153,9 +155,6 @@ function toggle(line: ComparisonLine) {
   position: fixed;
   inset: 0;
   z-index: 1000;
-  display: flex;
-  padding: calc(var(--paper-margin) + env(safe-area-inset-top))
-    var(--paper-margin) calc(var(--paper-margin) + var(--safe-bottom));
 }
 
 .restore-dialog__backdrop {
@@ -164,31 +163,7 @@ function toggle(line: ComparisonLine) {
   background: var(--color-scrim);
 }
 
-.restore-dialog__panel {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  margin: auto;
-  inline-size: min(100%, calc(12 * var(--paper-hit)));
-  max-block-size: 100%;
-  border: var(--paper-line);
-  background: var(--paper-bg);
-  color: var(--paper-ink);
-  font: var(--paper-text);
-  overflow-wrap: anywhere;
-}
-
-.restore-dialog :is(header, footer) {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  gap: var(--paper-gap);
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--paper-gap) var(--paper-margin);
-}
-
-.restore-dialog :is(h2, h3, strong, dd) {
+.restore-dialog :is(h3, strong, dd) {
   font-weight: 700;
 }
 
@@ -206,7 +181,7 @@ function toggle(line: ComparisonLine) {
   gap: var(--paper-margin);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: var(--paper-gap) var(--paper-margin);
+  padding-block: var(--paper-gap);
 }
 
 .restore-dialog section {

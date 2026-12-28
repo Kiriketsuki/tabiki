@@ -4,6 +4,7 @@ import { build } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { tile } from './road-tile'
 import { DARK_MAP } from '@/domains/map/services/map-theme'
+import { oldAddresses } from '@test/helpers/old-addresses'
 
 test('draws saved tiles offline and loads only missing detail online', async ({
   page,
@@ -28,6 +29,8 @@ test('draws saved tiles offline and loads only missing detail online', async ({
     },
   })
   if (!Array.isArray(bundle)) throw new Error('Missing map bundle')
+  // Issue 488: the saved map also draws in a Chrome from before version 130.
+  await oldAddresses(page)
   const requests: string[] = []
   let serveDetail = false
   const root = 'https://tiles.openfreemap.org/planet/20261220_080001_pt/'

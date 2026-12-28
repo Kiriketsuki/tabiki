@@ -3,12 +3,15 @@ import type {
   BookingAttachmentKind,
   PersistedBookingAttachment,
 } from '@/domains/booking/models/persisted'
+import { logger } from '@/shared/logger'
 import { attachmentStore } from './attachment-store'
 
 export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
 const ROOT_DIR = 'trkip-bookings'
 
-export function isPdf(attachment: PersistedBookingAttachment) {
+export function isPdf(
+  attachment: Pick<PersistedBookingAttachment, 'mime_type' | 'filename'>,
+) {
   return (
     attachment.mime_type === 'application/pdf' ||
     /\.pdf$/i.test(attachment.filename)
@@ -94,6 +97,15 @@ export class AttachmentService {
       throw new Error('Invalid attachment path.')
     }
     await (await attachmentStore()).add(path, file)
+    // Each new file comes through here: from the person, a backup or an import.
+    if (isPdf({ mime_type: file.type, filename: path })) {
+      void import('./pdf-viewer')
+        .then(({ keepViewer }) => keepViewer())
+        .catch((error: unknown) => {
+          // The page says it beside the ticket, and the app tries again with a signal.
+          logger.error('[tickets] the PDF viewer did not load', error)
+        })
+    }
   }
 
   async saveAttachment(

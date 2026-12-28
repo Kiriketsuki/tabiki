@@ -5,6 +5,7 @@ import {
 } from '@/domains/map/services/saved-map'
 import { useMapCoreStore } from '@/domains/map/stores/use-map-core'
 import { forgetSeenPlan } from '@/domains/today/seen-plan'
+import { forgetComingTrip } from '@/domains/today/today-tab'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
 
 const FOLLOWED_ID = /shared-[0-9a-f]{32}/g
@@ -39,5 +40,6 @@ export async function forgetGoneTrips(
     useMapCoreStore().forgetViewport(tripId)
     usePreferencesStore().forgetTrip(tripId)
     forgetSeenPlan(tripId)
+    forgetComingTrip(tripId)
   }
 }

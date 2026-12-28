@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { cannotDrawMaps, checkDrawing } from '@/domains/map/utils/can-draw'
+import MapCredits from './MapCredits.vue'
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { DialogTitle } from '@headlessui/vue'
 import type { Map as MapLibreMap } from 'maplibre-gl'
@@ -89,6 +91,10 @@ async function open(source: PlaceMapSource): Promise<boolean> {
 
 /** The online map has the whole world, and the saved one works without a signal. */
 async function draw(): Promise<void> {
+  if (!checkDrawing()) {
+    state.value = 'none'
+    return
+  }
   state.value = 'loading'
   saved.value = null
   const { styleUrl } = mapCore
@@ -162,16 +168,18 @@ onUnmounted(() => {
           Loading the map…
         </p>
       </div>
-      <small v-if="state !== 'none'" class="place-map__note" role="status">
-        {{
-          isOutside
-            ? 'No signal. This place is outside your saved map.'
-            : 'OpenFreeMap © OpenMapTiles © OpenStreetMap'
-        }}
-      </small>
+      <div v-if="state !== 'none'" class="place-map__note" role="status">
+        <small v-if="isOutside">
+          No signal. This place is outside your saved map.
+        </small>
+        <MapCredits v-else />
+      </div>
       <PaperMessage v-else kind="alert">
-        The map did not open. Save the map of the trip for use without a signal,
-        or copy the two numbers from a map app.
+        {{
+          cannotDrawMaps
+            ? 'This phone cannot draw the map. Copy the two numbers from a map app.'
+            : 'The map did not open. Save the map of the trip for use without a signal, or copy the two numbers from a map app.'
+        }}
       </PaperMessage>
       <div class="place-map__actions">
         <PaperButton

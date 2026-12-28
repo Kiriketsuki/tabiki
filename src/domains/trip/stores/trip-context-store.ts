@@ -1,3 +1,4 @@
+import { TRIP_NOT_FOUND } from '../missing-trip'
 import {
   isFollowedTripId,
   NO_CURRENCY,
@@ -142,7 +143,7 @@ export const useTripContextStore = defineStore('trip-context', () => {
       const result = await findWithEverything(slug)
       if (!result) {
         fullTrip.value = null
-        error.value = 'Tabiki cannot find this trip'
+        error.value = TRIP_NOT_FOUND
         return
       }
       fullTrip.value = result

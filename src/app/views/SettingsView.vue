@@ -5,7 +5,6 @@ import {
   askToKeepTrips,
   canKeepTrips,
 } from '@/shared/db/persistent-storage'
-import { deleteDatabases, FilesLeftError } from '@/shared/db/delete-databases'
 import { storageAdvice } from '@/shared/db/storage-full'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import {
@@ -21,6 +20,7 @@ import type { RestoreQuestion } from '@/domains/trip-data/services/backup-compar
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { isPhoneApp } from '@/shared/phone-app'
 import { BackupService } from '@/domains/trip-data/services/backup-service'
+import DeleteAllTrips from '@/app/components/DeleteAllTrips.vue'
 import OtherLinks from '@/domains/sharing/components/OtherLinks.vue'
 import { BackupError } from '@/domains/trip-data/adapters/backup-archive'
 import {
@@ -28,8 +28,6 @@ import {
   lastBackup,
   saveBackup,
 } from '@/domains/trip-data/adapters/backup-file'
-import { isOtherLink, tripOfLink } from '@/domains/sharing/models/planned-share'
-import { ActsClosedError } from '@/domains/sharing/services/act-gate'
 import { SHARING_KEY, sharingFor } from '@/domains/sharing/sharing'
 import { useThemeStore } from '@/shared/theme/useThemeStore'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
@@ -38,6 +36,7 @@ import {
   PaperChoice,
   PaperSheet,
   PaperTitle,
+  PaperFold,
 } from '@/shared/ui/paper'
 import { appCopy } from '@/app/app-copy'
 import { homeScreenSteps, isOnHomeScreen } from '@/app/home-screen'
@@ -59,7 +58,6 @@ const contact = import.meta.env.VITE_CONTACT
 const theme = useThemeStore()
 const prefs = usePreferencesStore()
 const wiping = ref(false)
-const wipeError = ref('')
 const db = inject(DB_KEY, null)
 const sharing = inject(SHARING_KEY, null) ?? (db ? sharingFor(db) : null)
 const picker = ref<HTMLInputElement>()
@@ -197,64 +195,6 @@ async function restore() {
   }
 }
 
-/** Asks again when a link stays open, because nobody can stop it after the delete. */
-async function askForOpenLinks(open: readonly string[] | null) {
-  if (!open || !db) {
-    return confirm(
-      'Tabiki could not read your shared links. If you shared a trip, your group can still open it later, and nobody can stop it. Delete all trips now?',
-    )
-  }
-  const rows = await db.execute('SELECT id, name FROM trips')
-  const names = new Map(rows.map(({ id, name }) => [id, String(name)]))
-  const list = open
-    .map((id) => {
-      const name = names.get(tripOfLink(id)) ?? 'a deleted trip'
-      return isOtherLink(id) ? `${name} (a link of a backup)` : name
-    })
-    .join(', ')
-  return confirm(
-    `Tabiki could not stop the link of: ${list}. Your group can still open it, and nobody can stop it after you delete the trips. To stop it first, tap Cancel, check the signal and your sign-in, and try again. Delete all trips now?`,
-  )
-}
-
-async function eraseAll(): Promise<void> {
-  try {
-    await deleteDatabases()
-  } catch (reason) {
-    if (!(reason instanceof FilesLeftError)) throw reason
-    console.error('Tabiki could not delete all files', reason)
-    // The trips are gone, so this page must also go. A line on it would go with it.
-    alert(reason.message)
-  }
-  window.location.reload()
-}
-
-async function wipeDatabase(): Promise<void> {
-  if (
-    !confirm(
-      'Delete all trips, bookings and files on this device? You cannot get them back without a backup. Each link for a group ends too.',
-    )
-  )
-    return
-  wiping.value = true
-  wipeError.value = ''
-  try {
-    if (!sharing) return await eraseAll()
-    const isDeleted = await sharing.publisher.deleteAll(
-      askForOpenLinks,
-      eraseAll,
-    )
-    if (!isDeleted) wiping.value = false
-  } catch (reason) {
-    console.error('Tabiki could not delete all trips', reason)
-    wipeError.value =
-      reason instanceof ActsClosedError
-        ? reason.message
-        : 'Tabiki could not delete the trips. Try again.'
-    wiping.value = false
-  }
-}
-
 const APP_COPY_TEXT = {
   none: 'This browser cannot keep Tabiki for use without a signal. A private window is one possible reason.',
   saving:
@@ -336,15 +276,14 @@ const currency = computed({
         One ZIP file holds everything, also your codes and links. Keep it
         private.
       </p>
-      <details class="settings__file">
-        <summary>What is in the file?</summary>
+      <PaperFold label="What is in the file?">
         <p>
           All trips, bookings, budgets and files. It also holds your booking
           codes, the links that you shared and the email address of your
           sign-in. A person with the file can open your shared trips, also later
           versions, until you stop the link.
         </p>
-      </details>
+      </PaperFold>
       <PhoneCopyWords v-if="isPhoneApp()" />
       <PaperButton v-if="isTestDayOpen" @click="endTestDay">
         End the test day
@@ -456,14 +395,7 @@ const currency = computed({
         Deletes all trips, bookings and files on this device. Each link for a
         group ends too. Save a backup first.
       </p>
-      <PaperButton
-        class="settings__danger-btn"
-        :disabled="wiping || !!busy"
-        @click="wipeDatabase"
-      >
-        {{ wiping ? 'Deleting…' : 'Delete all trips' }}
-      </PaperButton>
-      <p v-if="wipeError" role="alert">{{ wipeError }}</p>
+      <DeleteAllTrips v-model:wiping="wiping" :disabled="!!busy" />
     </section>
     <small class="paper-fold settings__version">
       Version {{ version }}
@@ -495,6 +427,7 @@ const currency = computed({
 }
 
 .settings__section-title {
+  font: var(--paper-text);
   font-weight: 700;
 }
 
@@ -519,17 +452,6 @@ const currency = computed({
   );
   gap: var(--paper-gap);
   inline-size: 100%;
-}
-
-.settings__file {
-  inline-size: 100%;
-}
-
-.settings__file summary {
-  align-content: center;
-  min-block-size: var(--paper-hit);
-  font-weight: 700;
-  cursor: pointer;
 }
 
 .settings__colours,

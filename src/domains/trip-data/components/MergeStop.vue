@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { timeWords } from '@/shared/date-words'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { durationText } from '@/domains/today/today-text'
 import type { Item } from '@/lib/trkip-format'
@@ -24,7 +25,7 @@ defineProps<{
         side === 'yours' ? 'yours' : 'from the file'
       }}</span>
       <span v-if="item.time_start" class="merge-stop__time">
-        {{ item.time_start }}{{ item.time_end ? `–${item.time_end}` : '' }}
+        {{ timeWords(item.time_start, item.time_end) }}
       </span>
       <span v-else-if="item.duration" class="merge-stop__time">
         {{ durationText(item.duration) }}

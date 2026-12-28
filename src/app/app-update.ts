@@ -51,9 +51,29 @@ function register() {
     .catch(() => undefined)
 }
 
+/**
+ * The first installation can break off, for example when the signal goes away. The
+ * browser then forgets it, and an update of it does nothing. Only a new one helps. The
+ * files that the phone already has stay, so it goes on where it stopped.
+ */
+function hasBrokenCopy(): boolean {
+  if (!registration) return false
+  const { installing, waiting, active } = registration
+  return !installing && !waiting && !active
+}
+
+/** Starts a broken first installation again. Without one, it does nothing. */
+export function finishAppCopy(): void {
+  if (navigator.onLine && hasBrokenCopy()) register()
+}
+
 function onReturn() {
   if (document.visibilityState !== 'visible' || !navigator.onLine) return
   refreshNotice()
+  if (hasBrokenCopy()) {
+    register()
+    return
+  }
   if (registration?.waiting || registration?.installing || changed) return
   const now = Date.now()
   if (now - lastCheck < CHECK_INTERVAL) return
@@ -128,6 +148,7 @@ async function start(canActivate: () => boolean): Promise<boolean> {
     window.addEventListener('online', onReturn)
     window.addEventListener('offline', refreshNotice)
     if (!current && navigator.onLine) register()
+    else finishAppCopy()
   }
   // Give the first page the connection before fetching the offline copy.
   if (current || document.readyState === 'complete') watchForUpdates()

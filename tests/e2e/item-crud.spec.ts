@@ -45,7 +45,7 @@ test.describe('Item CRUD', () => {
 
       await expect(seededPage.getByText('meal', { exact: true })).toBeVisible()
       await expect(
-        seededPage.getByText('1200 JPY', { exact: true }),
+        seededPage.getByText('JPY 1,200', { exact: true }),
       ).toBeVisible()
     })
 
@@ -206,7 +206,7 @@ test.describe('Item CRUD', () => {
       await expect(seededPage.getByText('Delete this stop?')).toBeVisible()
 
       await seededPage
-        .getByRole('button', { name: 'Cancel', exact: true })
+        .getByRole('button', { name: 'Keep stop', exact: true })
         .click()
       await expect(
         seededPage.getByRole('button', { name: 'Edit', exact: true }),
@@ -239,13 +239,14 @@ test.describe('Item CRUD', () => {
         .getByPlaceholder('Name of the stop')
         .fill('Modified Name')
       await seededPage
-        .getByRole('button', { name: 'Back', exact: true })
-        .click()
-      await expect(seededPage.getByText('Leave without saving?')).toBeVisible()
-
-      await seededPage
         .getByRole('button', { name: 'Cancel', exact: true })
         .click()
+      const question = seededPage.getByRole('group', {
+        name: 'Leave without saving?',
+      })
+      await expect(question).toBeVisible()
+
+      await question.getByRole('button', { name: 'Keep writing' }).click()
       await expect(seededPage.getByPlaceholder('Name of the stop')).toHaveValue(
         'Modified Name',
       )
@@ -259,7 +260,7 @@ test.describe('Item CRUD', () => {
         .getByPlaceholder('Name of the stop')
         .fill('Modified Name')
       await seededPage
-        .getByRole('button', { name: 'Back', exact: true })
+        .getByRole('button', { name: 'Cancel', exact: true })
         .click()
       await seededPage
         .getByRole('button', { name: 'Leave', exact: true })

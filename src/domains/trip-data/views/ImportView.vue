@@ -16,10 +16,4 @@ import ImportFlow from '../components/ImportFlow.vue'
   min-block-size: 100%;
   grid-template-rows: auto 1fr;
 }
-
-/* On the page of the check, the answer about the file is the largest line. */
-.import-view:has(.import-check) :deep(h1) {
-  font: var(--paper-text);
-  font-weight: 700;
-}
 </style>

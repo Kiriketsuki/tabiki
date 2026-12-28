@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import NoMapNote from '@/domains/map/components/NoMapNote.vue'
+import { cannotDrawMaps, checkDrawing } from '@/domains/map/utils/can-draw'
 import { whenWords } from '@/domains/booking/services/ticket-words'
 import { plainReason } from '@/domains/trip-data/services/plain-error'
 import {
@@ -21,11 +23,18 @@ import {
   shallowRef,
   watch,
 } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import {
+  isNavigationFailure,
+  NavigationFailureType,
+  useRoute,
+  useRouter,
+} from 'vue-router'
 import { readShareConfig } from '@/domains/sharing/share-config'
 import { useFollowedChanges } from '@/domains/sharing/followed-changes'
 import TryToday from '@/domains/today/components/TryToday.vue'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
+import TripMissing from '@/domains/trip/components/TripMissing.vue'
+import { TRIP_NOT_FOUND, type MissingReason } from '@/domains/trip/missing-trip'
 import { provideTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { DayRepository } from '@/domains/trip/repositories/DayRepository'
@@ -111,6 +120,7 @@ type SheetTab = 'plan' | 'bookings' | 'budget'
 type AddDayResult = 'added' | 'missing-dates' | 'error'
 
 const route = useRoute()
+checkDrawing()
 const router = useRouter()
 const context = useTripContextStore()
 provideTripReadOnly(computed(() => context.readOnly))
@@ -187,6 +197,12 @@ useFollowedChanges((tripId, change) => {
   goneBecause.value ??= change
   routeLayer.stop()
   context.clear()
+})
+
+const missingBecause = computed<MissingReason | undefined>(() => {
+  if (goneBecause.value) return goneBecause.value
+  if (!context.error) return undefined
+  return context.error === TRIP_NOT_FOUND ? 'missing' : 'unreadable'
 })
 
 async function runScaffoldRepair(message: string): Promise<void> {
@@ -275,12 +291,14 @@ const tabs = computed<readonly SheetTab[]>(() =>
   context.hasCosts ? ['plan', 'bookings', 'budget'] : ['plan', 'bookings'],
 )
 
-const setTab = (tab: SheetTab) => {
-  activeTab.value = tab
-  void router.replace({
+const setTab = async (tab: SheetTab) => {
+  const failure = await router.replace({
     path: route.path,
     query: { ...route.query, sheet: tab },
   })
+  // The form of the budget can ask first, and the person stays there.
+  if (isNavigationFailure(failure, NavigationFailureType.aborted)) return
+  activeTab.value = tab
 }
 
 function openBooking(bookingId: string): void {
@@ -527,7 +545,9 @@ const handleRead = (place: ReadingPlace) => {
   if (!isSamePlace(place, readingPlace.value)) readingPlace.value = place
 }
 /** The list of bookings and the budget need the height, so the map waits below. */
-const isMapAway = computed(() => activeTab.value !== 'plan')
+const isMapAway = computed(
+  () => cannotDrawMaps.value || activeTab.value !== 'plan',
+)
 /** A day without a place has no way, and a card or a first place needs a wide map. */
 const wantedStripId = computed(() => {
   const needsWideMap =
@@ -830,7 +850,7 @@ function scrollPlanToUnscheduled(): void {
 }
 
 async function handleOpenUnscheduled(): Promise<void> {
-  setTab('plan')
+  await setTab('plan')
   if (sheetBucket.value === 'peek') {
     setSheetBucket('half')
   }
@@ -990,7 +1010,7 @@ const handleRemoveEmptyDays = () => {
 
 const promptForTripDates = () => {
   if (hasNameAndDates.value) return
-  setTab('plan')
+  void setTab('plan')
   openEditModal()
 }
 
@@ -1059,7 +1079,7 @@ const handlePinDropDestination = async (coords: {
     await refreshTripContext()
 
     if (isGuidedMode.value) {
-      setTab('plan')
+      await setTab('plan')
       setSheetBucket('half')
       await nextTick()
       scrollPlanToUnscheduled()
@@ -1231,6 +1251,10 @@ const handleEditSubmit = async ({
       />
     </div>
     <div ref="messagesEl" class="trip-detail__map-messages" />
+    <NoMapNote
+      v-if="cannotDrawMaps && context.trip && activeTab === 'plan'"
+      class="trip-detail__no-map"
+    />
 
     <PaperMessage
       v-if="pinDropError"
@@ -1273,6 +1297,7 @@ const handleEditSubmit = async ({
         :disabled="!mapSpace"
       >
         <TripMapSurface
+          v-if="!cannotDrawMaps"
           ref="mapSurfaceRef"
           class="trip-detail__map"
           :trip-id="context.trip.id"
@@ -1314,33 +1339,11 @@ const handleEditSubmit = async ({
       >
         Loading trip…
       </div>
-      <div v-else-if="goneBecause" class="trip-detail__error" role="alert">
-        <template v-if="goneBecause === 'stopped'">
-          <h1 class="trip-detail__error-title">
-            The planner stopped this link
-          </h1>
-          <p>Ask the person who planned the trip for a new link.</p>
-        </template>
-        <template v-else>
-          <h1 class="trip-detail__error-title">
-            This trip is not on this phone any more
-          </h1>
-          <p>Open the link again to get the trip back.</p>
-        </template>
-        <RouterLink to="/" class="trip-detail__error-link">
-          See all trips
-        </RouterLink>
-      </div>
-      <div v-else-if="context.error" class="trip-detail__error" role="alert">
-        <h1 class="trip-detail__error-title">This trip did not open</h1>
-        <p>
-          {{ context.error }}. A link opens only a trip that is saved on this
-          device.
-        </p>
-        <RouterLink to="/" class="trip-detail__error-link">
-          See all trips
-        </RouterLink>
-      </div>
+      <TripMissing
+        v-else-if="missingBecause"
+        class="trip-detail__missing"
+        :because="missingBecause"
+      />
       <div
         v-if="context.trip && !stripSpace && !isMapAway"
         class="trip-detail__handle"
@@ -1595,6 +1598,11 @@ const handleEditSubmit = async ({
   border-block-start: var(--paper-line);
 }
 
+.trip-detail__no-map {
+  flex: none;
+  margin: 0 var(--paper-margin) var(--paper-gap);
+}
+
 .trip-detail__stage {
   position: relative;
   flex: 1;
@@ -1624,36 +1632,16 @@ const handleEditSubmit = async ({
 }
 
 .trip-detail__loading,
-.trip-detail__error {
+.trip-detail__missing {
   position: absolute;
   inset: 0;
+}
+
+.trip-detail__loading {
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--paper-quiet);
-}
-
-.trip-detail__error {
-  flex-direction: column;
-  gap: var(--paper-margin);
-  padding: var(--paper-section);
-  text-align: center;
-}
-
-.trip-detail__error-title {
-  color: var(--paper-ink);
-  font: var(--paper-title);
-}
-
-.trip-detail__error-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--paper-hit);
-  padding-inline: var(--paper-margin);
-  background: var(--paper-ink);
-  color: var(--paper-bg);
-  font-weight: 700;
-  text-decoration: none;
 }
 
 .trip-detail__sheet {
