@@ -7,8 +7,16 @@ import {
   bookingStatusText,
   countText,
 } from '@/domains/booking/services/booking-words'
-import { computed } from 'vue'
+import {
+  computed,
+  onMounted,
+  onUnmounted,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { priceWords, totalWords } from '@/domains/booking/services/cost-words'
+import type { NextBooking } from '@/domains/today/next-booking'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 
 export interface SheetBookingRow {
@@ -28,11 +36,14 @@ interface Props {
   bookings: ReadonlyArray<SheetBookingRow>
   currency?: string
   showCosts?: boolean
+  /** The first booking that has not started. Missing after the last one. */
+  next?: NextBooking
 }
 
 const props = withDefaults(defineProps<Props>(), {
   currency: 'USD',
   showCosts: true,
+  next: undefined,
 })
 const readOnly = useTripReadOnly()
 
@@ -87,10 +98,45 @@ const groups = computed<Group[]>(() => {
 })
 
 const total = computed(() => totalWords(props.bookings, props.currency))
+
+const root = useTemplateRef<HTMLElement>('root')
+const nextLine = useTemplateRef<HTMLElement>('nextLine')
+/** The list starts without its next booking in sight, so a line leads to it. */
+const isNextAway = ref(false)
+
+function findNext(): void {
+  const list = root.value
+  const page = list?.closest<HTMLElement>('[role="tabpanel"]')
+  const row =
+    props.next &&
+    list?.querySelector(`[data-booking-id="${CSS.escape(props.next.id)}"]`)
+  if (!page || !row) {
+    isNextAway.value = false
+    return
+  }
+  // The place in the list counts and not the scroll. The line itself moves the
+  // rows, so its height does not count either.
+  const top = page.getBoundingClientRect().top - page.scrollTop
+  const end = row.getBoundingClientRect().bottom - top
+  isNextAway.value =
+    end - (nextLine.value?.offsetHeight ?? 0) > page.clientHeight
+}
+
+let observer: ResizeObserver | undefined
+onMounted(() => {
+  findNext()
+  const page = root.value?.closest('[role="tabpanel"]')
+  if (!page || !root.value || typeof ResizeObserver === 'undefined') return
+  observer = new ResizeObserver(findNext)
+  observer.observe(page)
+  observer.observe(root.value)
+})
+onUnmounted(() => observer?.disconnect())
+watch([() => props.next?.id, () => props.bookings], findNext, { flush: 'post' })
 </script>
 
 <template>
-  <section aria-label="Bookings">
+  <section ref="root" aria-label="Bookings">
     <PaperSheet class="bookings-tab">
       <header class="bookings-tab__head">
         <p v-if="bookings.length">
@@ -115,6 +161,19 @@ const total = computed(() => totalWords(props.bookings, props.currency))
         </PaperButton>
       </header>
 
+      <button
+        v-if="next && isNextAway"
+        ref="nextLine"
+        type="button"
+        class="bookings-tab__next"
+        @click="emit('openBooking', next.id)"
+      >
+        <span class="bookings-tab__next-name">
+          Next: <bdi dir="auto">{{ next.name }}</bdi>
+        </span>
+        <small>{{ next.when }}</small>
+      </button>
+
       <div v-for="group in groups" :key="group.key">
         <div class="bookings-tab__group-head">
           <h3>{{ group.label }}</h3>
@@ -126,6 +185,7 @@ const total = computed(() => totalWords(props.bookings, props.currency))
           <li v-for="row in group.rows" :key="row.id">
             <div
               class="bookings-tab__row"
+              :data-booking-id="row.id"
               role="button"
               tabindex="0"
               @click="emit('openBooking', row.id)"
@@ -191,6 +251,31 @@ const total = computed(() => totalWords(props.bookings, props.currency))
 .bookings-tab__head > button {
   flex: none;
   margin-inline-start: auto;
+}
+
+/* One line. A long name gives way, and the day and the time stay complete. */
+.bookings-tab__next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--paper-gap);
+  inline-size: 100%;
+  min-block-size: var(--paper-hit);
+  border-block-start: var(--paper-fold);
+  text-align: start;
+  cursor: pointer;
+}
+
+.bookings-tab__next-name {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.bookings-tab__next > small {
+  flex: none;
 }
 
 .bookings-tab__empty {
