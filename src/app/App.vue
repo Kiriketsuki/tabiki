@@ -67,6 +67,6 @@ function reload() {
 
 <style scoped>
 .recovery {
-  padding-block-end: calc(var(--paper-margin) + env(safe-area-inset-bottom));
+  padding-block-end: calc(var(--paper-margin) + var(--safe-bottom));
 }
 </style>
