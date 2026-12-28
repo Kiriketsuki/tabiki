@@ -364,7 +364,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
             stopToBook?.name ??
             (isNewForm() ? 'New booking' : 'Booking')
           "
-          detail="Booking"
+          :detail="currentBooking || stopToBook ? 'Booking' : undefined"
         >
           <template #action>
             <PaperButton

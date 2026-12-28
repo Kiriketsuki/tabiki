@@ -25,6 +25,13 @@ import {
   bookingTypeText,
 } from '@/domains/booking/services/booking-words'
 import { emptyDetails } from '@/domains/booking/services/booking-for-stop'
+import {
+  MOMENT_LABELS,
+  momentsOf,
+  isOddTime,
+  timeLabelOf,
+  withMoments,
+} from '@/domains/booking/services/booking-moments'
 import FlightFields from './FlightFields.vue'
 import HotelFields from './HotelFields.vue'
 import ActivityFields from './ActivityFields.vue'
@@ -120,6 +127,51 @@ watch(
   },
 )
 
+/** The kind gives the words, and one field stands for both places in the data. */
+const labels = computed(() => MOMENT_LABELS[state.type])
+const momentField = (edge: 'start' | 'end') =>
+  computed({
+    get: () => momentsOf(state as Parameters<typeof momentsOf>[0])[edge],
+    set: (value: string) => {
+      const booking = state as Parameters<typeof momentsOf>[0]
+      const moments = { ...momentsOf(booking), [edge]: value }
+      Object.assign(state, withMoments(booking, moments))
+    },
+  })
+const start = momentField('start')
+const end = momentField('end')
+
+/** A flight that somebody sold keeps its seller beside its airline. */
+const airlineOf = (form: FormState): string =>
+  form.type === 'flight' ? (form.details as FlightDetails).airline || '' : ''
+const hasSeller =
+  airlineOf(state) !== '' &&
+  state.provider !== '' &&
+  airlineOf(state) !== state.provider
+const airline = computed({
+  get: () => airlineOf(state) || (hasSeller ? '' : state.provider),
+  set: (value: string) => {
+    if (!hasSeller) state.provider = value
+    state.details = { ...(state.details as FlightDetails), airline: value }
+  },
+})
+
+/** Both places of a moment and of an airline get the value that the person sees. */
+function filled(): FormState {
+  const booking = state as Parameters<typeof momentsOf>[0]
+  const form = {
+    ...state,
+    ...withMoments(booking, momentsOf(booking)),
+  } as FormState
+  return form.type === 'flight'
+    ? {
+        ...form,
+        provider: form.provider || airline.value,
+        details: { ...(form.details as FlightDetails), airline: airline.value },
+      }
+    : form
+}
+
 const statusOptions = computed<readonly BookingStatus[]>(
   () => props.statusOptions ?? ['pending', 'confirmed', 'cancelled'],
 )
@@ -142,6 +194,14 @@ const nameFault = computed(() =>
   hasTried.value && !state.name.trim() ? 'Give the booking a name.' : undefined,
 )
 
+/** The form shows these details in its two moments. */
+const MOMENTS: ReadonlySet<string> = new Set([
+  'departure_time',
+  'arrival_time',
+  'reservation_time',
+])
+const CLOCKS: ReadonlySet<string> = new Set(['check_in_time', 'check_out_time'])
+
 /** The booking has a value that the short form does not show. */
 function hasRareValue(): boolean {
   const { booking } = props
@@ -153,6 +213,8 @@ function hasRareValue(): boolean {
     ([key, value]) =>
       value !== '' &&
       value != null &&
+      !MOMENTS.has(key) &&
+      !(CLOCKS.has(key) && !isOddTime(value)) &&
       !empty.some(
         ([field, nothing]) =>
           field === key && JSON.stringify(nothing) === JSON.stringify(value),
@@ -180,6 +242,7 @@ async function handleSubmit(): Promise<void> {
   if (nameFault.value) return document.getElementById('booking-name')?.focus()
   if (!props.tripId) return
 
+  const form = filled()
   emit(
     'save',
     {
@@ -189,13 +252,13 @@ async function handleSubmit(): Promise<void> {
       status: state.status,
       name: state.name.trim(),
       confirmation_code: state.confirmation_code || undefined,
-      provider: state.provider || undefined,
-      date_start: state.date_start || undefined,
-      date_end: state.date_end || undefined,
+      provider: form.provider || undefined,
+      date_start: form.date_start || undefined,
+      date_end: form.date_end || undefined,
       cost_amount: state.cost_amount ? Number(state.cost_amount) : undefined,
       cost_currency: toCurrencyCode(state.cost_currency) || undefined,
       notes: state.notes || undefined,
-      details: state.details,
+      details: form.details,
     },
     [...state.linkedItemIds],
   )
@@ -237,14 +300,15 @@ async function handleSubmit(): Promise<void> {
       <PaperField v-model="state.confirmation_code" label="Booking code" />
       <div class="booking-stack">
         <BookingDateTime
-          v-model="state.date_start"
-          label="Start"
-          time-label="Start time"
+          v-model="start"
+          :label="labels[0]"
+          :time-label="timeLabelOf(labels[0])"
         />
         <BookingDateTime
-          v-model="state.date_end"
-          label="End"
-          time-label="End time"
+          v-if="labels[1]"
+          v-model="end"
+          :label="labels[1]"
+          :time-label="timeLabelOf(labels[1])"
         />
       </div>
 
@@ -260,7 +324,11 @@ async function handleSubmit(): Promise<void> {
       <div ref="more">
         <PaperFold v-model:open="isMoreOpen" label="More">
           <div class="paper-fields booking-form__more">
-            <PaperField v-model="state.provider" label="Company" />
+            <PaperField
+              v-if="state.type !== 'flight'"
+              v-model="state.provider"
+              label="Company"
+            />
             <div class="booking-pair">
               <PaperField
                 label="Price"
@@ -278,6 +346,7 @@ async function handleSubmit(): Promise<void> {
             </div>
             <FlightFields
               v-if="state.type === 'flight'"
+              v-model:airline="airline"
               :model-value="state.details as FlightDetails"
               @update:model-value="state.details = $event"
             />
