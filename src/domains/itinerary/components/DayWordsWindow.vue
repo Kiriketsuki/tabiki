@@ -7,7 +7,6 @@ import {
   PaperButton,
   PaperField,
   PaperMessage,
-  PaperSheet,
   PaperWindow,
 } from '@/shared/ui/paper'
 import LeaveQuestion from '@/shared/ui/LeaveQuestion.vue'
@@ -124,7 +123,7 @@ async function handleSave(): Promise<void> {
       </div>
     </template>
     <template v-if="!readOnly" #actions>
-      <PaperSheet class="day-words__actions">
+      <div class="paper-actions">
         <PaperButton :disabled="saving" @click="tryClose">Cancel</PaperButton>
         <PaperButton
           kind="primary"
@@ -134,7 +133,7 @@ async function handleSave(): Promise<void> {
         >
           {{ saving ? 'Saving…' : 'Save' }}
         </PaperButton>
-      </PaperSheet>
+      </div>
     </template>
   </PaperWindow>
 </template>
@@ -148,15 +147,5 @@ async function handleSave(): Promise<void> {
 
 .day-words__note {
   white-space: pre-wrap;
-}
-
-/* The window supplies the side margins. Both buttons share the line. */
-.day-words__actions.paper-sheet {
-  flex: 1;
-  padding-inline: 0;
-}
-
-.day-words__actions > .paper-button {
-  grid-column: span calc(var(--paper-columns) / 2);
 }
 </style>

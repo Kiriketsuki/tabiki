@@ -341,18 +341,8 @@ watch(showDeleteConfirm, (asked) =>
           >
             <div class="stop-window__backdrop" />
             <div class="paper-window paper-window--placed" @click.stop>
-              <header class="paper-signs">
-                <PaperButton kind="quiet" @click="tryClose">
-                  <FieldIcon name="back" /> Back
-                </PaperButton>
-                <strong>{{ item ? 'Edit stop' : 'New stop' }}</strong>
-                <PaperButton
-                  kind="primary"
-                  :disabled="!canSave"
-                  @click="handleSave"
-                >
-                  <FieldIcon name="check" /> Save
-                </PaperButton>
+              <header>
+                <h2>{{ item ? 'Edit stop' : 'New stop' }}</h2>
               </header>
 
               <LeaveQuestion
@@ -534,6 +524,19 @@ watch(showDeleteConfirm, (asked) =>
                   />
                 </div>
               </div>
+
+              <footer>
+                <div class="paper-actions">
+                  <PaperButton @click="tryClose">Cancel</PaperButton>
+                  <PaperButton
+                    kind="primary"
+                    :disabled="!canSave"
+                    @click="handleSave"
+                  >
+                    Save
+                  </PaperButton>
+                </div>
+              </footer>
             </div>
           </div>
         </Transition>
@@ -556,12 +559,6 @@ watch(showDeleteConfirm, (asked) =>
 
 .stop-window__backdrop {
   background: var(--color-scrim);
-}
-
-/* The buttons keep their words, and the title takes two lines first. */
-.stop-window__leaf > .paper-signs > strong {
-  overflow-wrap: break-word;
-  text-align: center;
 }
 
 .stop-window__main {

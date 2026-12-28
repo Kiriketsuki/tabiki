@@ -239,7 +239,7 @@ test.describe('Item CRUD', () => {
         .getByPlaceholder('Name of the stop')
         .fill('Modified Name')
       await seededPage
-        .getByRole('button', { name: 'Back', exact: true })
+        .getByRole('button', { name: 'Cancel', exact: true })
         .click()
       await expect(seededPage.getByText('Leave without saving?')).toBeVisible()
 
@@ -259,7 +259,7 @@ test.describe('Item CRUD', () => {
         .getByPlaceholder('Name of the stop')
         .fill('Modified Name')
       await seededPage
-        .getByRole('button', { name: 'Back', exact: true })
+        .getByRole('button', { name: 'Cancel', exact: true })
         .click()
       await seededPage
         .getByRole('button', { name: 'Leave', exact: true })

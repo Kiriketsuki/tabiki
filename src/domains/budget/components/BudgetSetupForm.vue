@@ -122,13 +122,19 @@ async function onSubmit() {
         @update:currency="allocationCurrencies[cat] = $event"
       />
 
-      <PaperButton type="submit" kind="primary" :disabled="budgetStore.loading">
-        <span v-if="budgetStore.loading">Saving…</span>
-        <span v-else>Save budget</span>
-      </PaperButton>
-      <PaperButton :disabled="budgetStore.loading" @click="emit('cancel')">
-        Cancel
-      </PaperButton>
+      <div class="paper-actions paper-actions--sticky">
+        <PaperButton :disabled="budgetStore.loading" @click="emit('cancel')">
+          Cancel
+        </PaperButton>
+        <PaperButton
+          type="submit"
+          kind="primary"
+          :disabled="budgetStore.loading"
+        >
+          <span v-if="budgetStore.loading">Saving…</span>
+          <span v-else>Save budget</span>
+        </PaperButton>
+      </div>
     </form>
   </PaperSheet>
 </template>

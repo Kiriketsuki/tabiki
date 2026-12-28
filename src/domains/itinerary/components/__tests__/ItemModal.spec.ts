@@ -479,7 +479,7 @@ describe('ItemModal', () => {
     const nameInput = wrapper.find('input[placeholder="Name of the stop"]')
     await nameInput.setValue('Changed name')
 
-    const backBtn = button(wrapper, 'Back')
+    const backBtn = button(wrapper, 'Cancel')
     await backBtn.trigger('click')
 
     expect(wrapper.text()).toContain('Leave without saving?')
@@ -491,8 +491,8 @@ describe('ItemModal', () => {
     const name = () =>
       wrapper.find<HTMLInputElement>('input[placeholder="Name of the stop"]')
     await name().setValue('Changed name')
-    await button(wrapper, 'Back').trigger('click')
-    await button(wrapper, 'Back').trigger('click')
+    await button(wrapper, 'Cancel').trigger('click')
+    await button(wrapper, 'Cancel').trigger('click')
     expect(wrapper.text()).not.toContain('Leave without saving?')
     expect(name().element.value).toBe('Changed name')
   })
@@ -504,7 +504,7 @@ describe('ItemModal', () => {
     await wrapper
       .find('input[placeholder="Name of the stop"]')
       .setValue('Changed name')
-    await button(wrapper, 'Back').trigger('click')
+    await button(wrapper, 'Cancel').trigger('click')
     expect(wrapper.text()).toContain('Leave without saving?')
 
     await button(wrapper, 'Save').trigger('click')
@@ -517,7 +517,7 @@ describe('ItemModal', () => {
     const wrapper = mountModal({ item: makeItem(), mode: 'view' })
     await button(wrapper, 'Edit').trigger('click')
     await wrapper.find('[data-time-field]').setValue('7:')
-    await button(wrapper, 'Back').trigger('click')
+    await button(wrapper, 'Cancel').trigger('click')
     expect(wrapper.text()).toContain('Leave without saving?')
   })
 
@@ -530,7 +530,7 @@ describe('ItemModal', () => {
     await wrapper
       .find('input[placeholder="Name of the stop"]')
       .setValue('Changed')
-    await button(wrapper, 'Back').trigger('click')
+    await button(wrapper, 'Cancel').trigger('click')
 
     // Click Discard button (amber)
     const discardBtn = button(wrapper, 'Leave')
@@ -551,7 +551,7 @@ describe('ItemModal', () => {
     await wrapper
       .find('input[placeholder="Name of the stop"]')
       .setValue('Changed')
-    await button(wrapper, 'Back').trigger('click')
+    await button(wrapper, 'Cancel').trigger('click')
 
     expect(wrapper.text()).toContain('Leave without saving?')
 

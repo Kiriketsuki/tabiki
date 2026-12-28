@@ -118,16 +118,19 @@ function save(): void {
 
       <NewTimes :rows="preview.rows" />
 
-      <div class="today-actions">
+      <div class="paper-actions paper-actions--sticky">
         <SheetProblem :texts="[preview.problem?.text, error]" />
         <button
           v-if="preview.solution"
           type="button"
-          class="today-button today-button--main"
+          class="today-button today-button--main paper-actions__all"
           :disabled="busy"
           @click="emit('save', preview.solution)"
         >
           {{ preview.solution.button }}
+        </button>
+        <button type="button" class="today-button" @click="emit('close')">
+          Cancel
         </button>
         <button
           v-if="preview.problem?.kind !== 'no-room'"
@@ -137,14 +140,6 @@ function save(): void {
           :disabled="busy || !preview.change"
         >
           {{ saveText }}
-        </button>
-        <button
-          type="button"
-          class="today-button"
-          :class="{ 'today-button--wide': !preview.problem }"
-          @click="emit('close')"
-        >
-          Cancel
         </button>
       </div>
     </form>

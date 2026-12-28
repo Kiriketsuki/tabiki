@@ -574,6 +574,25 @@ select:disabled {
 .paper-window footer {
   flex-wrap: wrap;
 }
+/* Cancel stands left and the main action right, in each window and on each page. */
+.paper-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--paper-gap);
+  flex: 1;
+  min-width: 0;
+}
+.paper-actions > :is(p, .paper-actions__all) {
+  grid-column: 1 / -1;
+}
+/* Inside a list that scrolls, the line stays in sight at the lower edge. */
+.paper-actions--sticky {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  padding-block: var(--paper-gap);
+  background: var(--paper-bg);
+}
 /* A frame of the page places this window, and not the browser. */
 .paper-window--placed {
   position: relative;

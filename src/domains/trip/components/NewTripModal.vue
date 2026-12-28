@@ -494,7 +494,7 @@ async function confirm(): Promise<void> {
                 </button>
               </div>
 
-              <PaperSheet class="new-trip-modal__actions">
+              <footer class="paper-actions">
                 <PaperButton :disabled="submitting" @click="close">
                   Cancel
                 </PaperButton>
@@ -506,7 +506,7 @@ async function confirm(): Promise<void> {
                 >
                   {{ submitting ? submittingLabel : submitLabel }}
                 </PaperButton>
-              </PaperSheet>
+              </footer>
             </form>
           </DialogPanel>
         </TransitionChild>
@@ -563,14 +563,6 @@ async function confirm(): Promise<void> {
 .new-trip-modal .paper-sheet {
   margin-inline: 0;
   padding-inline: 0;
-}
-
-.new-trip-modal__actions.paper-sheet {
-  flex: none;
-}
-
-.new-trip-modal__actions .paper-button {
-  grid-column: span calc(var(--paper-columns) / 2);
 }
 
 .new-trip-modal .new-trip-modal__delete:enabled {
