@@ -3,7 +3,7 @@ import type {
   BookingAttachmentKind,
   PersistedBookingAttachment,
 } from '@/domains/booking/models/persisted'
-import { askAttachmentStore } from './attachment-store'
+import { attachmentStore } from './attachment-store'
 
 export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
 const ROOT_DIR = 'trkip-bookings'
@@ -93,13 +93,7 @@ export class AttachmentService {
     if (parts.length !== 2 || !parts.every(Boolean)) {
       throw new Error('Invalid attachment path.')
     }
-    const bytes = await file.arrayBuffer()
-    if (bytes.byteLength !== file.size)
-      throw new Error('Tabiki could not read the whole file.')
-    // add rejects a duplicate key. Wait for the transaction before creating a row.
-    await askAttachmentStore('readwrite', (files) =>
-      files.add({ bytes, type: file.type }, path),
-    )
+    await attachmentStore().add(path, file)
   }
 
   async saveAttachment(
@@ -130,10 +124,8 @@ export class AttachmentService {
       throw new Error(`Invalid attachment path "${path}"`)
     }
 
-    const saved = await askAttachmentStore('readonly', (files) =>
-      files.get(path),
-    )
-    if (saved) return new Blob([saved.bytes], { type: saved.type })
+    const saved = await attachmentStore().get(path)
+    if (saved) return saved
     const parent = await legacyParent(parts.slice(0, -1))
     const fileHandle = await parent.getFileHandle(parts.at(-1) as string)
     return fileHandle.getFile()
@@ -152,14 +144,7 @@ export class AttachmentService {
     const parts = path.split('/').filter(Boolean)
     if (parts.length < 2) return
 
-    const removed = await askAttachmentStore('readwrite', async (files) => {
-      const [found] = await Promise.all([
-        files.getKey(path),
-        files.delete(path),
-      ])
-      return !!found
-    })
-    if (removed) return
+    if (await attachmentStore().remove(path)) return
     try {
       const parent = await legacyParent(parts.slice(0, -1))
       await parent.removeEntry(parts.at(-1) as string)
@@ -173,9 +158,7 @@ export class AttachmentService {
   async listAttachmentPaths(): Promise<string[]> {
     // Without a cross-tab lock another tab may be saving a new attachment.
     if (!globalThis.navigator?.locks || !globalThis.indexedDB) return []
-    const paths = await askAttachmentStore('readonly', (files) =>
-      files.getAllKeys(),
-    )
+    const paths = await attachmentStore().paths()
     const legacy: string[] = []
     try {
       await collectFiles(await legacyParent([]), '', legacy)

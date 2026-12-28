@@ -61,6 +61,10 @@ export class PhoneSqliteAdapter extends SerialSqlite implements ISqliteAdapter {
 
   async init(): Promise<void> {
     if (this.#isOpen) return
+    // Capacitor for Android can send the first answer of a page to the page before it, and
+    // then the start waits for ever (https://github.com/ionic-team/capacitor/issues/8616).
+    // The answer to a second call always arrives, and it also reports a failure.
+    void this.phone.open().catch(() => undefined)
     await this.phone.open()
     for (const rule of RULES) await this.run(rule)
     const [row] = await this.run('PRAGMA foreign_keys')

@@ -3,7 +3,7 @@
  * The Android walk and the iPhone check give it their own phone.
  */
 import { setTimeout as wait } from 'node:timers/promises'
-import { build } from 'vite'
+import { FILE_RULES, PHONE_FILE_RULES } from './file-rules'
 import { DATABASE_RULES, PHONE_RULES } from './rules'
 
 const LINE = /DATABASE (RULE|FAULT|WHOLE|BEGIN|SAVED) (.*)/
@@ -11,7 +11,8 @@ const START_LIMIT = 240_000
 /** Longer than a save and its pause, so that a kill hits each part of both. */
 const LONGEST_WAIT = 1500
 const LOG_DELAY = 100
-const RULES = DATABASE_RULES.length + PHONE_RULES.length
+const RULES = [DATABASE_RULES, PHONE_RULES, FILE_RULES, PHONE_FILE_RULES].flat()
+  .length
 
 export interface KillPhone {
   /** Starts the app with the test page, and gives each line of its log. */
@@ -27,26 +28,6 @@ export interface Kill {
   readonly isSudden: boolean
   /** An aimed kill waits until SQLite has its journal, and then a very short time. */
   readonly run: (isAimed: boolean) => Promise<void>
-}
-
-/** Puts the page of the test and all its parts into one text. */
-export async function bundlePage(): Promise<string> {
-  const result = await build({
-    configFile: false,
-    logLevel: 'warn',
-    resolve: { alias: { '@': `${process.cwd()}/src` } },
-    build: {
-      write: false,
-      lib: {
-        entry: 'tests/app/database/page.ts',
-        formats: ['iife'],
-        name: 'databaseTest',
-      },
-    },
-  })
-  const [bundle] = [result].flat()
-  if (!bundle || !('output' in bundle)) throw new Error('Vite made no page.')
-  return bundle.output[0].code
 }
 
 interface Seen {
@@ -91,7 +72,7 @@ export async function testDatabase(
   if (seen.rules !== RULES) {
     throw new Error(`Only ${seen.rules} of ${RULES} rules ran.`)
   }
-  console.log(`OK  The database keeps all ${RULES} rules`)
+  console.log(`OK  The phone keeps all ${RULES} rules`)
 
   for (const { name, times, isSudden, run } of kills) {
     let inside = 0
@@ -121,7 +102,7 @@ export async function testDatabase(
     console.log(
       `OK  ${name}: ${times} times, ${inside} of them inside a save, ` +
         `${half} left half a save on the disk, ${seen.whole - first} saves, ` +
-        `each trip whole`,
+        `each trip and ticket whole`,
     )
   }
 }

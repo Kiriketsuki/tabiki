@@ -2,6 +2,7 @@ import { MigrationRunner } from '@/shared/db/MigrationRunner'
 import { migrations } from '@/shared/db/migrations'
 import { isStorageFull } from '@/shared/db/storage-full'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
+import { errorOf, refuses, same } from './compare'
 
 /** A database that a test can start again, as after the end of the app. */
 export interface TestDatabase {
@@ -13,24 +14,6 @@ export interface TestDatabase {
 interface Rule {
   readonly name: string
   readonly check: (test: TestDatabase) => Promise<void>
-}
-
-// The rules also run inside a page of the phone, so they cannot use `node:assert`.
-function same(actual: unknown, wanted: unknown): void {
-  const [found, right] = [actual, wanted].map((value) => JSON.stringify(value))
-  if (found !== right) throw new Error(`Found ${found}, not ${right}.`)
-}
-
-const errorOf = (save: Promise<unknown>): Promise<unknown> =>
-  save.then(
-    () => undefined,
-    (error: unknown) => error,
-  )
-
-async function refuses(save: Promise<unknown>, text: RegExp): Promise<void> {
-  const error = await errorOf(save)
-  if (!text.test(String(error)))
-    throw new Error(`Wrong error: ${String(error)}`)
 }
 
 const one = async (db: ISqliteAdapter, sql: string, params?: unknown[]) =>
