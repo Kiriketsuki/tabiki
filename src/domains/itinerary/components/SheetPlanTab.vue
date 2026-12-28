@@ -95,6 +95,7 @@ const { isExpanded, openedByPlan, toggle, expand, expandAll, collapseAll } =
   props.expansion ?? useDayExpansion()
 
 const root = useTemplateRef<HTMLElement>('root')
+const choice = useTemplateRef<HTMLElement>('choice')
 
 const pageOf = (day: HTMLElement) =>
   day.closest<HTMLElement>('[role="tabpanel"]')
@@ -154,6 +155,22 @@ function showNextStopOf(day: HTMLElement): void {
     behavior: 'instant',
   })
 }
+
+/** The choice lies over a long view, so one complete day must fit above it. */
+watch(
+  zoom,
+  (view) => {
+    if (view !== 'trip') return
+    const heights = [
+      ...(root.value?.querySelectorAll<HTMLElement>('[data-overview-day]') ??
+        []),
+    ].map((day) => day.offsetHeight)
+    const choicePx = choice.value?.offsetHeight ?? 0
+    if (heights.length > 0) emit('needsHeight', Math.max(...heights) + choicePx)
+  },
+  { flush: 'post' },
+)
+
 const PERSON_ACTS = ['pointerdown', 'wheel', 'keydown'] as const
 let stopFollowing = () => {}
 onBeforeUnmount(() => stopFollowing())
@@ -309,6 +326,7 @@ const focusedDay = computed(() => {
     />
 
     <div
+      ref="choice"
       class="plan-tab__scrubber"
       :class="{ 'plan-tab__scrubber--away': zoom !== 'day' }"
     >
@@ -346,6 +364,11 @@ const focusedDay = computed(() => {
   position: sticky;
   inset-block-end: 0;
   z-index: 1;
+}
+
+/* The words leave their line to the long view. They still name the group. */
+.plan-tab__scrubber--away > .plan-tab__view-label {
+  display: none;
 }
 
 .plan-tab__view-label {
