@@ -1,6 +1,13 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import BookingFiles from '@/domains/booking/components/BookingFiles.vue'
 import type { PersistedBookingAttachment } from '@/domains/booking/models/persisted'
 import { BookingAttachmentRepository } from '@/domains/booking/repositories/BookingAttachmentRepository'
+import { AttachmentService } from '@/domains/booking/services/AttachmentService'
+import * as pdf from '@/domains/booking/services/pdf-ticket'
+import * as viewer from '@/domains/booking/services/pdf-viewer'
+import { useBookingStore } from '@/domains/booking/stores/booking-store'
 import {
   prepareTickets,
   savedMarks,
@@ -119,7 +126,10 @@ describe('the trips whose tickets need this', () => {
 })
 
 describe('the marks of the ready tickets', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
 
   function fakeCaches() {
     const stores = new Map<string, Map<string, Response>>()
@@ -147,6 +157,44 @@ describe('the marks of the ready tickets', () => {
     expect(await savedMarks('1.0.0').has(file('b.pdf'))).toBe(false)
     expect(await savedMarks('2.0.0').has(file('a.pdf'))).toBe(false)
     expect([...stores.keys()]).toEqual(['tabiki-pdf', 'tabiki-pdf-ready-2.0.0'])
+  })
+
+  it('waits for the viewer before counting a read on the booking page', async () => {
+    fakeCaches()
+    const ticket = file('ticket.pdf')
+    const pinia = createPinia()
+    vi.spyOn(useBookingStore(pinia), 'getAttachments').mockReturnValue([ticket])
+    vi.spyOn(viewer, 'keepViewer')
+      .mockRejectedValueOnce(new viewer.ViewerMissingError())
+      .mockRejectedValueOnce(new viewer.ViewerMissingError())
+      .mockResolvedValue(true)
+    vi.spyOn(pdf, 'prepareTicket').mockImplementation(() => viewer.keepViewer())
+    const read = vi
+      .spyOn(AttachmentService.prototype, 'readAttachment')
+      .mockResolvedValue(new Blob())
+    const page = mount(BookingFiles, {
+      props: {
+        bookingId: ticket.booking_id,
+        ensureBooking: async () => ticket.booking_id,
+      },
+      global: { plugins: [pinia] },
+    })
+    try {
+      await flushPromises()
+      expect(page.text()).toContain(viewer.VIEWER_NEEDS_SIGNAL)
+      window.dispatchEvent(new Event('online'))
+      await flushPromises()
+      expect(page.text()).toContain(viewer.VIEWER_NEEDS_SIGNAL)
+      expect(read).not.toHaveBeenCalled()
+      window.dispatchEvent(new Event('online'))
+      await vi.waitFor(() =>
+        expect(page.text()).toContain('Ready for offline use.'),
+      )
+      expect(read).toHaveBeenCalledExactlyOnceWith(ticket.file_path)
+      expect(await savedMarks().has(ticket)).toBe(true)
+    } finally {
+      page.unmount()
+    }
   })
 
   it('counts a start even when the first read never finishes', async () => {
