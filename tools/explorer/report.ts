@@ -123,8 +123,10 @@ if (import.meta.main) {
     blood: blood ?? null,
     playwright: plain,
   }
+  const table = comparison(runs)
+  console.log(table)
   if (process.env.GITHUB_STEP_SUMMARY)
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, comparison(runs))
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, table)
   const source = Object.values(runs).find(
     (r) => r?.stage === 'complete' && repeat(r, replay),
   )
@@ -138,6 +140,8 @@ if (import.meta.main) {
       trial?.stage === 'complete'
         ? trial
         : visit('out/visits/fallback', 'playwright', seed)
+    // Log only the checked records, even if we refuse to publish the proof.
+    console.log(JSON.stringify({ found, check, repaired }))
     equal(found.stage, 'complete')
     equal(check.fault, 'missing-name')
     equal(check.path.length, 1)

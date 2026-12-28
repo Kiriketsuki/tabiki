@@ -53,7 +53,8 @@ jobs:
           npx vite build --mode measure
       - name: Walk, compare and repeat in a fresh container
         env:
-          SEED: ${{ inputs.seed }}
+          # Repeat the same seed on task pushes. Nightly walks take a new seed.
+          SEED: ${{ github.event_name == 'push' && '867362119' || inputs.seed }}
           DRILL: ${{ github.event_name == 'push' || inputs.drill }}
         run: bash tools/explorer/isolated.sh
       - name: Keep the traces from Playwright

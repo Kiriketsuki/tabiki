@@ -1,6 +1,13 @@
 import { deepStrictEqual, equal, notEqual } from 'node:assert/strict'
 import { test } from 'node:test'
-import { choose, delivered, detect, repeat, type Observation } from './walk.ts'
+import {
+  choices,
+  choose,
+  delivered,
+  detect,
+  repeat,
+  type Observation,
+} from './walk.ts'
 
 const clear: Observation = {
   pageError: false,
@@ -29,6 +36,24 @@ void test('each of five faults has a separate signal', () => {
   equal(detect({ ...clear, wordsGone: true, consent: true }), undefined)
   equal(detect({ ...clear, duration: 12_000 }), 'slow-step')
   equal(detect({ ...clear, unnamed: true }), 'missing-name')
+})
+
+void test('the drill opens the trip even when more map controls arrive', () => {
+  const banner = { index: 0, banner: true, field: false }
+  const field = { index: 1, banner: false, field: true }
+  const map = { index: 2, banner: false, field: false }
+  const first = [banner]
+  const later = [banner, field, map]
+  const pick = (items: typeof later, mode: string) => {
+    const pool = choices(items, false, mode)
+    return pool[choose(867362119)(pool.length)]
+  }
+  equal(pick(first, 'plant'), banner)
+  equal(pick(later, 'plant'), banner)
+  equal(pick(later, 'repaired'), banner)
+  deepStrictEqual(choices(later, false, 'normal'), later)
+  deepStrictEqual(choices(later, true, 'normal'), [banner, map])
+  deepStrictEqual(choices([map], false, 'plant'), [])
 })
 
 void test('the last page must deliver every finished span, even a second save', () => {

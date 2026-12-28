@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { Page } from 'playwright'
-import { choose, detect, type Trip } from './walk.ts'
+import type { TracePage } from '../../tests/measure/browser.ts'
+import { choices, choose, detect, type Trip } from './walk.ts'
 
 const marker = 'Tabiki sample words'
 const surfaces =
@@ -71,6 +72,7 @@ async function inspect(page: Page) {
       return [
         {
           index,
+          banner: node.matches('.trip-detail__banner--tappable'),
           field: Boolean(field),
           save: /^(save|add|create|done)\b/i.test(name.trim()),
         },
@@ -146,6 +148,18 @@ export async function explore(
     await page.getByRole('button', { name: 'Import', exact: true }).click()
     await page.waitForURL(/\/trips\/portugal/)
     await page.locator('.trip-detail__banner--tappable').waitFor()
+    // The map adds controls while the app saves the 31 routes after the import.
+    await page.waitForFunction(
+      () => {
+        const spans = (window as TracePage).finishedSpans
+        return (
+          spans.some((s) => s.name === 'map.ready') &&
+          spans.filter((s) => s.name === 'save').length >= 32
+        )
+      },
+      undefined,
+      { polling: 100, timeout: 20_000 },
+    )
   } catch (error) {
     if (!pageError) throw error
     trial.screen = (await inspect(page)).screen
@@ -159,8 +173,8 @@ export async function explore(
     // Allow the transition to settle before looking for a dead end.
     await page.waitForTimeout(350)
     if (mode !== 'normal' && i === steps) {
-      const overlay = page.locator(surfaces).last()
-      const host = (await overlay.count()) ? overlay : page.locator('body')
+      const host = page.getByRole('dialog', { name: 'Edit trip', exact: true })
+      await host.getByLabel('Name', { exact: true }).waitFor()
       await host.evaluate((element, repaired) => {
         const dialog = document.createElement('div')
         dialog.className = 'explorer-drill'
@@ -202,7 +216,7 @@ export async function explore(
     if (trial.fault || i === steps) break
     if (wordsGone && !question) typed = false
     consent = question
-    const options = state.actions.filter((a) => !a.field || !typed)
+    const options = choices(state.actions, typed, mode)
     if (!options.length) break
     const fresh = options.filter(
       (a) => !tried.has(state.screen + '/' + a.index),

@@ -62,5 +62,9 @@ A stage such as `launch` or `file` tells where an engine stopped. A missing resu
 Download `walk-pictures` and `walk-traces`.
 The `replay` folder in each download has the result from ordinary Playwright.
 That container has neither Bloodwright nor Blood Browser.
-The drill uses one tap, then adds a button without a name.
+The normal walk chooses its own way. Only the drill taps the trip heading to open the same form each time.
+It then adds a button without a name.
+Task pushes use seed `867362119` from [the first failed replay](https://github.com/Kiriketsuki/tabiki/actions/runs/52406969671).
+The first drill chose among controls while the page could still change. The check refused to confirm the fault.
+Now the walk waits for the map and the 32 saves before it chooses a control.
 See `check` for the replay of the fault and `repaired` for the same button with the word **Close**.

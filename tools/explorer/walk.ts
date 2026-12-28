@@ -34,6 +34,17 @@ export function choose(seed: number) {
   }
 }
 
+export function choices<T extends { field: boolean; banner: boolean }>(
+  actions: T[],
+  typed: boolean,
+  mode: string,
+) {
+  // Only the drill needs one fixed tap to reach the control under test.
+  return actions.filter((a) =>
+    mode === 'normal' ? !a.field || !typed : a.banner,
+  )
+}
+
 export function detect(o: Observation): Fault | undefined {
   if (o.pageError) return 'page-error'
   if (o.wordsGone && !o.consent) return 'lost-words'
