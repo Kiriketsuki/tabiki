@@ -32,6 +32,10 @@
   --paper-tape-ink: #213529;
 }
 
+:root[data-plain-letters] {
+  --paper-hand: var(--font-body);
+}
+
 :root,
 [data-theme='light'] {
   --paper-bg: #f8f3e4;

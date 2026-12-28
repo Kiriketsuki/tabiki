@@ -233,6 +233,10 @@ const colours = computed({
   get: () => theme.currentTheme as string,
   set: (choice) => theme.setTheme(choice as ThemeChoice),
 })
+const plainLetters = computed({
+  get: () => theme.plainLetters,
+  set: (on: boolean) => theme.setPlainLetters(on),
+})
 const tips = computed({
   get: () => (prefs.guidedPlanningEnabled ? 'on' : 'off'),
   set: (choice) => prefs.setGuidedPlanningEnabled(choice === 'on'),
@@ -383,6 +387,10 @@ const currency = computed({
         aria-label="Colours"
         :items="themeOptions"
       />
+      <label class="paper-check">
+        <input v-model="plainLetters" type="checkbox" role="switch" />
+        Plain letters for names
+      </label>
     </section>
 
     <section class="settings__section paper-fold">
