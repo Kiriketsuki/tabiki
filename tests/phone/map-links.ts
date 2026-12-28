@@ -1,0 +1,232 @@
+/**
+ * Taps on links to a map on a virtual phone, as a finger does.
+ * node tests/phone/map-links.ts <iphone | android with | android without>
+ * On Android, "with" and "without" say if the phone has a map app.
+ */
+import { execFileSync } from 'node:child_process'
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { resolve } from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
+import { Page } from './page.ts'
+import { AndroidPhone, OUT } from './phones.ts'
+import { importTrip } from './prepare.ts'
+import { SafariTab } from './safari-tab.ts'
+import { DAYS, replay } from './seven-days.ts'
+import { builtSite } from './site.ts'
+
+const [kind, maps] = process.argv.slice(2)
+const APPLE = 'https://maps.apple.com/?daddr=41.1456,-8.6103&dirflg=w'
+const GOOGLE =
+  'https://www.google.com/maps/dir/?api=1&destination=41.1456,-8.6103&travelmode=walking'
+const LINKS_PORT = 4300
+const LINKS = `http://localhost:${LINKS_PORT}/`
+const BROWSERS = {
+  Firefox: 'org.mozilla.firefox',
+  Chrome: 'com.android.chrome',
+} as const
+const MAPS = 'com.google.android.apps.maps'
+const log = [`## Map links, ${kind} ${maps ?? ''}`, '']
+
+function note(text: string): void {
+  console.log(text)
+  log.push(text)
+}
+
+/** A page with one link, that opens a new tab as Tabiki does. */
+async function serveLink(link: string): Promise<void> {
+  const page = `<!doctype html><title>Links</title><meta name="viewport" content="width=device-width"><body style="font:28px sans-serif;padding:120px 24px"><a target="_blank" rel="noopener noreferrer" href="${link.replaceAll('&', '&amp;')}">Way on foot</a>`
+  const server = createServer((_request, response) => {
+    response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+    response.end(page)
+  })
+  await new Promise<void>((done) =>
+    server.listen(LINKS_PORT, '127.0.0.1', done),
+  )
+}
+
+async function part(name: string, work: () => Promise<void>): Promise<void> {
+  note(`\n### ${name}\n`)
+  try {
+    await work()
+  } catch (error) {
+    note(`**Fault:** ${String(error).slice(0, 600)}`)
+  }
+}
+
+const adb = (command: string): string =>
+  execFileSync('adb', ['shell', command], { timeout: 60_000 }).toString()
+
+/** The app that the person sees now. */
+const inFront = (): string =>
+  /topResumedActivity=.*? (\S+\/\S+)/.exec(
+    adb('dumpsys activity activities'),
+  )?.[1] ?? 'unknown'
+
+/** Keeps each sign of a lost focus, and when the line of the page came. */
+function watchPage(): void {
+  const start = performance.now()
+  const seen: string[] = []
+  Object.assign(window, { seen })
+  const say = (text: string) =>
+    seen.push(`${((performance.now() - start) / 1000).toFixed(1)} s ${text}`)
+  addEventListener('click', () => say('tap'), true)
+  for (const name of ['blur', 'focus', 'pagehide', 'pageshow']) {
+    addEventListener(name, () => say(name))
+  }
+  document.addEventListener('visibilitychange', () =>
+    say(document.visibilityState),
+  )
+  let isShown = false
+  new MutationObserver(() => {
+    const isNow = document.body.innerText.includes('No map app opened.')
+    if (isNow !== isShown) say(isNow ? 'THE LINE COMES' : 'the line goes')
+    isShown = isNow
+  }).observe(document.body, { childList: true, subtree: true })
+}
+
+const readPage = () => {
+  const line = [...document.querySelectorAll<HTMLElement>('[role=alert]')].find(
+    (element) => element.innerText.includes('No map app opened.'),
+  )
+  return {
+    seen: (window as Window & { seen?: string[] }).seen ?? [],
+    line: line?.parentElement?.innerText.replaceAll('\n', ' / ') ?? 'no line',
+  }
+}
+
+async function android(): Promise<void> {
+  const tab = new SafariTab()
+  const site = builtSite('app', { tab })
+  const phone = new AndroidPhone(site)
+  const question = /^(Open|Open in app|Open link|Just once|Allow|Continue)$/i
+  const cards =
+    /^(Continue|Cancel|Not now|Skip|Don.t allow|No thanks|Got it|Accept & continue|Use without an account)$/i
+  const look = async (name: string, ms = 0) => {
+    await wait(ms)
+    phone.picture(name)
+    const texts = phone.textsOnScreen().slice(0, 420)
+    note(`- **${name}:** in front \`${inFront()}\`, on the screen: ${texts}`)
+  }
+  const dismiss = async () => {
+    for (let quiet = 0, turn = 0; quiet < 3 && turn < 14; turn++) {
+      await wait(1500)
+      quiet = (await phone.tapOnScreen(cards)) ? 0 : quiet + 1
+    }
+  }
+  const open = (browser: string, url: string) =>
+    adb(`am start -a android.intent.action.VIEW -d '${url}' -p ${browser}`)
+
+  if (maps === 'without') {
+    note(`- ${adb(`pm disable-user --user 0 ${MAPS}`).trim()}`)
+  }
+  adb(
+    'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome',
+  )
+  note(
+    `- apps for a geo link: ${adb("cmd package query-activities --brief -a android.intent.action.VIEW -d 'geo:0,0?q=1,1'").trim().replaceAll(/\s+/g, ' ')}`,
+  )
+  await serveLink(GOOGLE)
+  await site.open()
+  for (const [name, browser] of Object.entries(BROWSERS)) {
+    adb(`monkey -p ${browser} -c android.intent.category.LAUNCHER 1`)
+    await dismiss()
+    await part(`${name}, the Google link`, async () => {
+      open(browser, LINKS)
+      await wait(6000)
+      if (!(await phone.tapOnScreen(/^Way on foot$/))) {
+        throw new Error(`No link: ${phone.textsOnScreen()}`)
+      }
+      await look(`${name}-link-1-after-the-tap`, 9000)
+      for (let turn = 2; turn < 5; turn++) {
+        if (!(await phone.tapOnScreen(question))) break
+        await look(`${name}-link-${turn}-after-the-answer`, 9000)
+      }
+    })
+    adb(`am force-stop ${MAPS}`)
+    await part(`${name}, "Open in Maps" on Today`, async () => {
+      await tab.meet(() => void open(browser, `${site.address}/`))
+      const page = new Page(tab)
+      await importTrip(page, site.address)
+      await wait(3000)
+      await phone.allowData()
+      await page.driver.run(replay, 'today', DAYS[4])
+      const link = await page.driver.run(() =>
+        [...document.querySelectorAll('a')]
+          .find((element) => element.innerText.includes('Open in Maps'))
+          ?.getAttribute('href'),
+      )
+      note(`- the link: \`${link}\``)
+      await page.driver.run(watchPage)
+      await look(`${name}-today-1-before`)
+      if (!(await phone.tapOnScreen(/^Open in Maps$/))) {
+        throw new Error('No button on the screen.')
+      }
+      await look(`${name}-today-2-after-3-seconds`, 1500)
+      for (let turn = 3; turn < 5; turn++) {
+        if (!inFront().includes(browser)) break
+        if (!(await phone.tapOnScreen(question))) break
+        await look(`${name}-today-${turn}-after-the-answer`, 6000)
+      }
+      if (!inFront().includes(browser)) {
+        await wait(6000)
+        adb(`monkey -p ${browser} -c android.intent.category.LAUNCHER 1`)
+        await look(`${name}-today-5-back-in-the-browser`, 4000)
+      }
+      const { seen, line } = await page.driver.run(readPage)
+      note(`- the page saw: ${seen.join(', ')}`)
+      note(`- the line now: ${line}`)
+    })
+    adb(`am force-stop ${browser}; am force-stop ${MAPS}`)
+  }
+}
+
+async function iPhone(): Promise<void> {
+  const udid = process.env['UDID'] ?? ''
+  await serveLink(APPLE)
+  const taps = (...steps: readonly string[]) => {
+    const project = ['-project', 'tests/phone/taps/PhoneTaps.xcodeproj']
+    const build = ['-derivedDataPath', `${process.env['RUNNER_TEMP']}/build`]
+    const phone = ['-scheme', 'PhoneTaps', '-destination', `id=${udid}`]
+    const env = {
+      ...process.env,
+      TEST_RUNNER_TAPS: steps.join('|'),
+      TEST_RUNNER_OUT: resolve(OUT),
+    }
+    try {
+      execFileSync(
+        'xcodebuild',
+        ['test-without-building', ...project, ...phone, ...build],
+        { env, timeout: 900_000, maxBuffer: 64 * 1024 * 1024 },
+      )
+    } catch (error) {
+      note(`- the test tool: ${String(error).slice(0, 200)}`)
+    }
+    note(readFileSync(`${OUT}/taps.txt`, 'utf8').replaceAll(/^/gm, '    '))
+  }
+  await part('Safari, the Apple link', async () => {
+    for (let turn = 1; turn <= 2; turn++) {
+      try {
+        execFileSync('xcrun', ['simctl', 'openurl', udid, LINKS])
+        break
+      } catch (error) {
+        note(`- open the page, try ${turn}: ${String(error).split('\n')[0]}`)
+      }
+    }
+    await wait(15_000)
+    taps(
+      ...['app:com.apple.mobilesafari', 'look:1-link', 'tap:Way on foot'],
+      ...['wait:10', 'state:com.apple.Maps', 'app:com.apple.springboard'],
+      ...['look:2-after-the-tap', 'tap:Allow While Using App', 'wait:3'],
+      ...['app:com.apple.Maps', 'tap:Continue', 'wait:8', 'look:3-maps'],
+      ...['tap:Not Now', 'wait:8', 'look:4-maps-later'],
+    )
+  })
+}
+
+mkdirSync(OUT, { recursive: true })
+await part('The phone', kind === 'iphone' ? iPhone : android)
+writeFileSync(`${OUT}/map-links.md`, log.join('\n'))
+const summary = process.env['GITHUB_STEP_SUMMARY']
+if (summary) appendFileSync(summary, `${log.join('\n')}\n`)
+process.exit(0)
