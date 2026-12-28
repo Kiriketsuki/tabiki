@@ -65,6 +65,10 @@ final class ReadTabiki: XCTestCase {
         if tap(letters) {
             sleep(2)
             photo("letters")
+            XCUIDevice.shared.orientation = .landscapeLeft
+            sleep(3)
+            photo("side")
+            XCUIDevice.shared.orientation = .portrait
         }
     }
 }

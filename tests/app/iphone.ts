@@ -115,9 +115,12 @@ async function openWithChoice(theme: 'dark' | 'light'): Promise<void> {
       clearInterval(readSize)
       document.fonts.ready.then(() => requestAnimationFrame(() => {
         const size = parseFloat(getComputedStyle(page).fontSize)
-        const fits = [...bar.querySelectorAll('a,button')].every(button => {
+        const buttons = [...bar.querySelectorAll('a,button')]
+        const fits = buttons.length >= 3 && buttons.every(button => {
           const box = button.getBoundingClientRect()
-          return box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight
+          const middle = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+          return button.contains(middle) && box.left >= 0 &&
+            box.right <= innerWidth + 1 && box.bottom <= innerHeight + 1
         })
         console.log('PAPER TEXT ' + JSON.stringify({ size, fits }))
       }))

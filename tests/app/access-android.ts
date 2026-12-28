@@ -14,7 +14,15 @@ async function record(name:string) {
   const facts=await page.evaluate(()=>[...document.querySelectorAll<HTMLElement>('h1,h2,main,nav a,nav button,.paper-window,.paper-body,button[data-day-toggle],.stop,.paper-field input')].filter(e=>e.offsetWidth>0).map(e=>({
     label:e.ariaLabel||e.innerText.slice(0,65),font:getComputedStyle(e).fontSize,box:e.getBoundingClientRect().toJSON(),scroll:e.scrollWidth,width:e.clientWidth
   })))
-  writeFileSync(out+'/'+name+'.json',JSON.stringify({scale:adb('settings','get','system','font_scale').trim(),facts},null,2))
+  const state=await page.evaluate(()=>{
+    const buttons=[...document.querySelectorAll<HTMLElement>('.paper-bar a,.paper-bar button')]
+    const covered=buttons.filter(e=>{
+      const b=e.getBoundingClientRect()
+      return !e.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))||b.bottom>innerHeight+1||b.right>innerWidth+1||b.left<0
+    }).map(e=>e.innerText)
+    return {width:innerWidth,height:innerHeight,count:buttons.length,covered}
+  })
+  writeFileSync(out+'/'+name+'.json',JSON.stringify({scale:adb('settings','get','system','font_scale').trim(),facts,state},null,2))
   const file='/sdcard/tabiki-'+name+'.xml'
   let tree=''
   for(let attempt=0;attempt<4;attempt++) {
@@ -82,6 +90,38 @@ try {
   await hit('Start the test')
   await expect(page.locator('.today__day')).toBeVisible()
   await record('today')
+  // Match the browser width on this fresh test phone as well.
+  stopApp()
+  const density=Number(adb('wm','density').match(/\d+/g)?.at(-1))
+  if(!density)throw new Error('The virtual phone has no density.')
+  const width=Math.round(320*density/160)
+  const height=Math.round(568*density/160)
+  try{
+    adb('wm','size',width+'x'+height)
+    page=await openApp(phone)
+    await go(trip)
+    await expect(page.getByRole('tab',{name:'Plan'})).toBeVisible()
+    await record('narrow')
+    await hit('Find a place')
+    const tools=page.getByRole('region',{name:'Find a place'})
+    await tools.getByText('Stops and ways',{exact:true}).press('Enter')
+    await expect(tools.getByRole('list',{name:'Stops and ways'})).toBeVisible()
+    await record('ways')
+    await go('/settings')
+    const choice=page.getByRole('switch',{name:'Plain letters for names'})
+    await choice.click()
+    await expect(choice).toBeChecked()
+    await record('letters')
+    await go(trip)
+    await expect(page.getByRole('tab',{name:'Plan'})).toBeVisible()
+    await record('plain')
+    adb('wm','user-rotation','lock','1')
+    await page.waitForTimeout(1800)
+    await record('side')
+  }finally{
+    adb('wm','user-rotation','free')
+    adb('wm','size','reset')
+  }
 } finally {
   adb('settings','put','system','font_scale',normal || '1.0')
   await phone.close()
