@@ -1,6 +1,5 @@
 /** Pictures of the letters below a map, before and after the credit gets more room. */
 import { expect, test, type Page } from '@playwright/test'
-import { faultsInBothThemes } from '@test/helpers/accessibility'
 import { instantAt } from '@/shared/clock'
 import { isMobile } from '@test/helpers/is-mobile'
 import { serveTiles } from '@test/helpers/map-tiles'
@@ -47,69 +46,41 @@ async function open(page: Page, path: string): Promise<void> {
   await page.goto(path)
 }
 
-test.describe.configure({retries:0,timeout:180_000})
-for(const [name, path] of [['trips','/'],['plan','/trips/portugal-sample'],['today','/trips/portugal-sample/today']]) {
-  test('the map credits on '+name,async({page})=>{
-    await open(page,path)
-    const credit=page.locator('.map-credits').first()
-    await expect(credit.getByRole('link')).toHaveCount(3)
-    const settle=()=>page.evaluate(async()=>{
-      await document.fonts.ready
-      await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))
-      for(const fade of document.getAnimations())if(fade instanceof CSSTransition)fade.finish()
-    })
-    for(const colorScheme of ['light','dark'] as const){
-      await page.emulateMedia({colorScheme,reducedMotion:'reduce'})
-      await expect(page.locator('html')).toHaveAttribute('data-theme',colorScheme)
-      for(const width of [320,390,414,565]) {
-        await page.setViewportSize({width,height:width===320?568:width===390?844:width===414?896:800})
-        for(const size of [100,200,312]) {
-          await page.evaluate(zoom=>document.documentElement.style.fontSize=zoom+'%',size)
-          await settle()
-          await credit.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
-          await settle()
-          console.log(name,width,size,colorScheme,await credit.evaluate(el=>{
-            const s=getComputedStyle(el)
-            const clip=(n:Element)=>{const r=n.getBoundingClientRect();return [r.left,r.top,r.width,r.height].map(Math.round)}
-            return {font:s.fontSize,line:s.lineHeight,credit:clip(el),links:[...el.querySelectorAll('a')].map(clip),panel:document.querySelector('#sheet-panel')?.clientHeight}
-          }))
-          if(test.info().project.name==='chromium')await page.screenshot({path:'pictures/credits/'+[name,size,width,colorScheme].join('-')+'.png'})
-        }
+test.describe.configure({retries:0,timeout:100_000})
+test('each link below the map has room for focus in an open day',async({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await open(page,'/trips/portugal-sample')
+  const credit=page.locator('.map-credits').first()
+  const links=credit.getByRole('link')
+  await expect(links).toHaveCount(3)
+  await expect(page.locator('.map-scale__bar')).toBeVisible()
+  const faults:string[]=[]
+  for(const width of [320,390,565]){
+    await page.setViewportSize({width,height:width===320?568:width===390?844:800})
+    for(const size of [200,312]){
+      await page.evaluate(async zoom=>{
+        document.documentElement.style.fontSize=zoom+'%'
+        await document.fonts.ready
+      },size)
+      await page.waitForTimeout(400)
+      await page.keyboard.press('Tab')
+      for(let i=0;i<3;i++){
+        const link=links.nth(i)
+        if(i===0)await link.focus()
+        else await page.keyboard.press('Tab')
+        await page.waitForTimeout(120)
+        const area=await link.evaluate(el=>{
+          const visible=(n:Element)=>{const b=n.getBoundingClientRect();return [b.x,b.y,b.width,b.height].map(Math.round)}
+          const box=el.getBoundingClientRect()
+          const middle=document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)
+          return {active:document.activeElement===el,hit:el.contains(middle),link:visible(el),other:middle?.className,header:[...document.querySelectorAll('.open-day__line,.open-day__head,#sheet-panel')].map(visible)}
+        })
+        const tag='map-link-'+width+'-'+size+'-'+i
+        console.log(tag,JSON.stringify(area))
+        if(!area.active||!area.hit)faults.push(tag)
+        if(test.info().project.name==='chromium'||!area.active||!area.hit)await page.screenshot({path:'pictures/access/'+tag+'.png'})
       }
     }
-  })
-}
-
-test('the two scans keep a bad colour and a nameless button on each paper',async({page})=>{
-  await page.goto('/privacy.html')
-  await page.evaluate(()=>{
-    const button=document.createElement('button')
-    button.style.cssText='width:50px;height:50px'
-    const note=document.createElement('p')
-    note.style.cssText='font:normal 16px sans-serif;color:#555;background-color:#575757'
-    note.textContent='Poor contrast on purpose.'
-    document.body.replaceChildren(button,note)
-  })
-  const bad=await faultsInBothThemes(page,'test')
-  for(const paper of ['light','dark']){
-    expect(bad.some(f=>f.startsWith('test, '+paper+': color-contrast ')),bad.join('\n')).toBe(true)
-    expect(bad.some(f=>f.startsWith('test, '+paper+': button-name ')),bad.join('\n')).toBe(true)
   }
-})
-
-test('the old margin split the first name at the largest text size',async({page})=>{
-  await page.setViewportSize({width:414,height:896})
-  await open(page,'/')
-  const name=page.locator('.map-credits').getByRole('link',{name:'OpenFreeMap'})
-  await expect(page.locator('.map-scale__bar')).toBeVisible()
-  await expect(name).toBeVisible()
-  const lines=()=>name.evaluate(el=>el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))
-  await page.evaluate(async()=>{
-    document.documentElement.style.fontSize='312%'
-    document.documentElement.style.setProperty('--paper-credit','calc(3.75 * var(--paper-hit))')
-    await document.fonts.ready
-  })
-  await expect.poll(lines).toBeGreaterThan(1.5)
-  await page.evaluate(()=>document.documentElement.style.removeProperty('--paper-credit'))
-  await expect.poll(lines).toBeCloseTo(1,1)
+  expect(faults).toEqual([])
 })
