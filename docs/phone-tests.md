@@ -51,7 +51,7 @@ The last line gets the pictures and the log of the phone. Look at the pictures a
 
 **A web view does not see everything.** Without the right `ACCESS_NETWORK_STATE`, the page on Android always believes that it has a signal. When an app behaves in a strange way, look at the rights in the manifest first. The web view can also miss a signal that goes in the second of its start. So use `startFlightMode` before you open the app.
 
-**A note in `localStorage` comes late to the disk.** The web view of Android waits at least 5 seconds, and longer after many writes. If the app closes before that, the older note comes back. The database has a save on the disk at once, so ask it when the answer must be right.
+**A note in `localStorage` comes late to the disk.** The web view of Android writes several notes together, as [the source of Chromium](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/components/services/storage/dom_storage/local_storage_impl.cc) shows. The default delay is five seconds. A batch can reach the disk earlier or later. If the app closes before that, the older note comes back. The database has a save on the disk at once, so ask it when the answer must be right.
 
 **The page can end while the shell lives on.** After that, Playwright still shows the old page. Close the connection and make a new one, as `android-lost-page.ts` does.
 

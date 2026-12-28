@@ -183,7 +183,7 @@ export class BookingService {
     bookingIdOrInput: string | AttachmentCreateInput,
     maybeInput?: AttachmentWriteInput,
   ): Promise<PersistedBookingAttachment> {
-    const normalized =
+    const normalized: AttachmentCreateInput =
       typeof bookingIdOrInput === 'string'
         ? {
             bookingId: bookingIdOrInput,
@@ -195,10 +195,27 @@ export class BookingService {
     try {
       return await withAttachmentAccess(() => this.saveAttachment(normalized))
     } catch (error) {
+      const saved = await this.findSavedAttachment(normalized)
+      if (saved) return saved
       await cleanAttachments(this.#bookingAttachmentRepository, {
         files: this.#attachmentService,
       })
       throw error
+    }
+  }
+
+  /** The phone can save a file and then fail to read it back. The file is safe then. */
+  private async findSavedAttachment({
+    id,
+    bookingId,
+  }: AttachmentCreateInput): Promise<PersistedBookingAttachment | undefined> {
+    if (!id) return undefined
+    try {
+      const saved = await this.#bookingAttachmentRepository.findById(id)
+      return saved?.booking_id === bookingId ? saved : undefined
+    } catch {
+      // The person gets the first error.
+      return undefined
     }
   }
 

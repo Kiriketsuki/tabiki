@@ -29,7 +29,10 @@ const SCREEN_MS = 5000
 const MAP_MS = 15_000
 /** A slow virtual phone needed two seconds until its keyboard was gone. */
 const KEYBOARD_MS = 4000
-/** The web view waits at least 5 seconds before it writes a note to the disk. */
+/**
+ * The default delay until a note is on the disk is five seconds. A batch of notes can
+ * reach the disk earlier or later.
+ */
 const NOTE_MS = 10_000
 
 mkdirSync(OUT, { recursive: true })
