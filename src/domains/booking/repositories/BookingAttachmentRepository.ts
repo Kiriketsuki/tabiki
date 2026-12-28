@@ -14,6 +14,14 @@ export class BookingAttachmentRepository extends BaseRepository<PersistedBooking
     return rows.length > 0
   }
 
+  async hasPdf(): Promise<boolean> {
+    const rows = await this.db.execute(
+      `SELECT 1 FROM booking_attachments
+       WHERE mime_type = 'application/pdf' OR lower(filename) LIKE '%.pdf' LIMIT 1`,
+    )
+    return rows.length > 0
+  }
+
   async referencedPaths(): Promise<Set<string>> {
     // Migration 7 keeps recovery copies of rows that lost their booking.
     const rows = await this.db.execute(`
