@@ -12,7 +12,7 @@ vi.mock('@/app/lost-trips', () => ({ browserThatForgets: () => forgets() }))
 const DAY = 24 * 60 * 60_000
 const trip = (stops: number, bookings = 0, id = 'lisbon', date = 'monday') =>
   ({
-    trip: { id, updated_at: date },
+    trip: { id, created_at: 'monday', updated_at: date },
     items: Array.from({ length: stops }, () => ({})),
     bookings: Array.from({ length: bookings }, () => ({})),
   }) as unknown as FullTrip
@@ -118,6 +118,12 @@ describe('Issue 538: the line about a browser that deletes the trips', () => {
     expect((await open()).text()).toBe('')
     vi.setSystemTime(Date.now() + 7 * DAY)
     expect((await open()).text()).toContain('Safari can delete')
+  })
+
+  it('counts the made-up trip only after a change', async () => {
+    const example = (date: string) => trip(9, 2, 'example-portugal', date)
+    expect((await open(example('monday'))).text()).toBe('')
+    expect((await open(example('tuesday'))).text()).toContain('Safari can')
   })
 
   it('goes away for good with one tap', async () => {

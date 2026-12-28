@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { browserThatForgets } from '@/app/lost-trips'
+import { isUntouchedExample } from '@/domains/trip/example-trip'
 import type { FullTrip } from '@/domains/trip/models/persisted'
 import { tripsDeletedAt } from '@/shared/db/delete-traces'
 import {
@@ -58,6 +59,7 @@ const needsBackup = computed(() => {
 const isShown = computed(
   () =>
     browser.value !== null &&
+    !isUntouchedExample(props.trip.trip) &&
     !isHidden.value &&
     needsBackup.value &&
     (props.trip.items.length >= ENOUGH_STOPS || !!props.trip.bookings?.length),

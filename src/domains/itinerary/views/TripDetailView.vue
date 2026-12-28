@@ -1498,7 +1498,6 @@ const handleEditSubmit = async ({
               db &&
               context.fullTrip &&
               !context.readOnly &&
-              !isExample &&
               activeTab === 'plan'
             "
             :trip="context.fullTrip"
