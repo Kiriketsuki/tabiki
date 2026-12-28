@@ -1,6 +1,6 @@
 import { Given, When, Then } from '@cucumber/cucumber'
 import { expect } from '@playwright/test'
-import { device, sampleDevice } from '@test/helpers/backup-device'
+import { device, sampleDevice, wrongDate } from '@test/helpers/backup-device'
 import { readFile } from 'node:fs/promises'
 import type { TrKipWorld } from '../support/world'
 
@@ -47,6 +47,25 @@ When(
 
 Then(
   'both devices have the same trip records and attachment files',
+  async function (this: BackupWorld) {
+    expect(await this.target.snapshot()).toEqual(await this.source.snapshot())
+  },
+)
+
+When(
+  'I choose a backup with a wrong trip date',
+  async function (this: BackupWorld) {
+    this.target = await device()
+    const archive = await this.source.backup.create()
+    await this.target.backup.restore(archive, () => false)
+    await expect(
+      this.target.backup.restore(await wrongDate(archive), () => true),
+    ).rejects.toThrow('Check the trip dates in this backup and try again.')
+  },
+)
+
+Then(
+  'Tabiki tells me to check the date and keeps my trips',
   async function (this: BackupWorld) {
     expect(await this.target.snapshot()).toEqual(await this.source.snapshot())
   },

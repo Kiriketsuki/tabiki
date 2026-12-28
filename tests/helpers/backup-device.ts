@@ -1,5 +1,7 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { readdirSync, readFileSync } from 'node:fs'
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
+import { digest } from '@/domains/trip-data/adapters/backup-archive'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { MigrationRunner } from '@/shared/db/MigrationRunner'
 import { migrations } from '@/shared/db/migrations'
@@ -10,6 +12,31 @@ interface DeviceOptions {
   /** A file keeps the data, so that a test can close it and open it again. */
   readonly path?: string
 }
+
+/** Keep the rest of a sample backup intact when a test changes one record. */
+export async function changeBackup<T>(
+  archive: Uint8Array,
+  name: string,
+  change: (data: T) => void,
+) {
+  const files = unzipSync(archive)
+  const data = JSON.parse(strFromU8(files[name]))
+  change(data)
+  files[name] = strToU8(JSON.stringify(data))
+  const manifest = JSON.parse(strFromU8(files['manifest.json']))
+  manifest.checksums[name] = await digest(files[name])
+  files['manifest.json'] = strToU8(JSON.stringify(manifest))
+  return zipSync(files, { level: 0 })
+}
+
+export const wrongDate = (archive: Uint8Array) =>
+  changeBackup<{ trip: { start_date: string } }>(
+    archive,
+    'portugal-sample.trkip/records.json',
+    (data) => {
+      data.trip.start_date = 'soon'
+    },
+  )
 
 export async function device({ path = ':memory:' }: DeviceOptions = {}) {
   // The same rule as in SqliteAdapter.init.

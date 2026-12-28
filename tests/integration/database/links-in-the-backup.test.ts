@@ -2,6 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { ExportService } from '@/domains/trip-data/services/export-service'
+import { changeBackup } from '@test/helpers/backup-device'
+import type { BackupLink } from '@/domains/trip-data/adapters/backup-links'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import {
   OTHER_TRIP,
@@ -80,15 +82,43 @@ describe('The links of the planner in a backup', () => {
     })
   })
 
-  it('keeps control of a link whose answer got lost', async () => {
+  it('leaves out a link that the old phone never sent', async () => {
+    await publish(old)
+    const archive = await changeBackup<BackupLink[]>(
+      await old.backup.create(),
+      'links.json',
+      (links) => {
+        links[0] = { ...links[0], version: 0, serverMark: null, sent: [] }
+      },
+    )
+    const next = await newDevice(server, SESSION)
+    await next.backup.restore(archive, () => true)
+    expect((await next.shares.findAll()).length).toBe(0)
+    await publish(next)
+    const link = await next.shares.find(TRIP)
+    expect(textOf(archive).includes(link!.linkSecret)).toBe(false)
+  })
+
+  it('can stop the old link and publish on a new one', async () => {
     old.store.faults = ['lost answer', 'no signal']
     await old.publisher.publish(TRIP)
     expect(await old.shares.find(TRIP)).toMatchObject({ version: 0 })
     expect(server.shares.size).toBe(1)
 
     const next = await move()
-    expect(await next.publisher.stop(TRIP)).toEqual({ kind: 'stopped' })
-    expect([...server.shares.values()][0]).toMatchObject({ state: 'stopped' })
+    const [other] = await next.shares.findOtherLinks()
+    expect(other).toMatchObject({ tripName: 'Portugal Sample' })
+    await publish(next)
+    const link = await next.shares.find(TRIP)
+    expect(textOf(next.archive).includes(link!.linkSecret)).toBe(false)
+    expect([...server.shares.values()][0]).toEqual(server.writes[0])
+    expect(await next.publisher.endOtherLink(other.id)).toEqual({
+      kind: 'stopped',
+    })
+    expect([...server.shares.values()].map(({ state }) => state)).toEqual([
+      'stopped',
+      'live',
+    ])
   })
 
   it('ends the link of a deleted trip after a move', async () => {
