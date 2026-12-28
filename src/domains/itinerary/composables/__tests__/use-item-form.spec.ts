@@ -420,3 +420,28 @@ describe('useItemForm — cost in minor units', () => {
     expect(form.toChanges()).toEqual({ cost: undefined })
   })
 })
+
+describe('the currency of the trip in the stop form', () => {
+  it('stands in a new stop, and is no change by itself', () => {
+    const { costCurrency, isDirty, toPayload, name } = useItemForm(
+      undefined,
+      'day-1',
+      'JPY',
+    )
+    expect(costCurrency.value).toBe('JPY')
+    expect(isDirty.value).toBe(false)
+    name.value = 'Lunch'
+    expect(toPayload().cost).toBeUndefined()
+  })
+
+  it('goes with a price that the person types', () => {
+    const { costAmount, toPayload } = useItemForm(undefined, 'day-1', 'JPY')
+    costAmount.value = '1200'
+    expect(toPayload().cost).toEqual({ amount: 1200, currency: 'JPY' })
+  })
+
+  it('never replaces the currency of a saved price', () => {
+    const item = { ...baseItem, cost: { amount: 2000, currency: 'EUR' } }
+    expect(useItemForm(item, undefined, 'JPY').costCurrency.value).toBe('EUR')
+  })
+})

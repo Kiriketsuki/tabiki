@@ -73,6 +73,7 @@ function readAmount(input: AmountInput): number | null {
 function buildInitials(
   item?: PersistedItem,
   prefillDayId?: string,
+  tripCurrency = '',
 ): InitialValues {
   return {
     dayId: item?.day_id ?? prefillDayId ?? '',
@@ -84,14 +85,18 @@ function buildInitials(
     duration: item?.duration ?? null,
     locationName: item?.location?.name ?? '',
     costAmount: item?.cost ? costAmountText(item.cost) : null,
-    costCurrency: item?.cost?.currency ?? '',
+    costCurrency: item?.cost?.currency ?? tripCurrency,
     booked: item?.booked ?? false,
     notes: item?.notes ?? '',
   }
 }
 
-export function useItemForm(item?: PersistedItem, prefillDayId?: string) {
-  const initial = buildInitials(item, prefillDayId)
+export function useItemForm(
+  item?: PersistedItem,
+  prefillDayId?: string,
+  tripCurrency?: string,
+) {
+  const initial = buildInitials(item, prefillDayId, tripCurrency)
 
   const dayId = ref(initial.dayId)
   const name = ref(initial.name)
