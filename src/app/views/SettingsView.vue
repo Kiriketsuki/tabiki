@@ -273,7 +273,7 @@ const currency = computed({
         }}
         <strong v-if="backupDue(last)">Save a new backup this week.</strong>
       </p>
-      <div class="settings__backup">
+      <div class="settings__backup paper-signs">
         <PaperButton
           kind="primary"
           :disabled="!db || !!busy || wiping"
