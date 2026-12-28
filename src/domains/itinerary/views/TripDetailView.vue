@@ -21,7 +21,12 @@ import {
   shallowRef,
   watch,
 } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import {
+  isNavigationFailure,
+  NavigationFailureType,
+  useRoute,
+  useRouter,
+} from 'vue-router'
 import { readShareConfig } from '@/domains/sharing/share-config'
 import { useFollowedChanges } from '@/domains/sharing/followed-changes'
 import TryToday from '@/domains/today/components/TryToday.vue'
@@ -275,12 +280,14 @@ const tabs = computed<readonly SheetTab[]>(() =>
   context.hasCosts ? ['plan', 'bookings', 'budget'] : ['plan', 'bookings'],
 )
 
-const setTab = (tab: SheetTab) => {
-  activeTab.value = tab
-  void router.replace({
+const setTab = async (tab: SheetTab) => {
+  const failure = await router.replace({
     path: route.path,
     query: { ...route.query, sheet: tab },
   })
+  // The form of the budget can ask first, and the person stays there.
+  if (isNavigationFailure(failure, NavigationFailureType.aborted)) return
+  activeTab.value = tab
 }
 
 function openBooking(bookingId: string): void {
@@ -830,7 +837,7 @@ function scrollPlanToUnscheduled(): void {
 }
 
 async function handleOpenUnscheduled(): Promise<void> {
-  setTab('plan')
+  await setTab('plan')
   if (sheetBucket.value === 'peek') {
     setSheetBucket('half')
   }
@@ -990,7 +997,7 @@ const handleRemoveEmptyDays = () => {
 
 const promptForTripDates = () => {
   if (hasNameAndDates.value) return
-  setTab('plan')
+  void setTab('plan')
   openEditModal()
 }
 
@@ -1059,7 +1066,7 @@ const handlePinDropDestination = async (coords: {
     await refreshTripContext()
 
     if (isGuidedMode.value) {
-      setTab('plan')
+      await setTab('plan')
       setSheetBucket('half')
       await nextTick()
       scrollPlanToUnscheduled()

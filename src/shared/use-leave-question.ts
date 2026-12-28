@@ -1,5 +1,13 @@
-import { computed, nextTick, shallowRef, watch, type ComputedRef } from 'vue'
 import {
+  computed,
+  inject,
+  nextTick,
+  shallowRef,
+  watch,
+  type ComputedRef,
+} from 'vue'
+import {
+  matchedRouteKey,
   onBeforeRouteLeave,
   onBeforeRouteUpdate,
   useRoute,
@@ -33,23 +41,14 @@ interface FormOnPage {
 }
 
 /**
- * Asks "Leave without saving?" for a form that is a part of its page. The guard of
- * the router sees each way to another page: a tap on a tab, the back button of the
+ * Asks "Leave without saving?" for a form. For a form on a page, the guard of the
+ * router also sees each way to another page: a tap on a tab, the back button of the
  * browser and the back gesture of a phone.
  */
 export function useLeaveQuestion(form: FormOnPage): LeaveQuestion {
-  const router = useRouter()
-  const route = useRoute()
   const wayOut = shallowRef<WayOut>()
   let isLeaving = false
   let opener: Element | null = null
-
-  const stepOf = useStepInHistory()
-  watch(
-    () => route.fullPath,
-    () => (isLeaving = false),
-    { flush: 'post' },
-  )
 
   function mayGo(way: WayOut): boolean {
     if (isLeaving || !form.isChanged()) return true
@@ -68,21 +67,33 @@ export function useLeaveQuestion(form: FormOnPage): LeaveQuestion {
     return false
   }
 
-  function guard(to: RouteLocationNormalized): boolean {
-    // "Leave" takes the same step again later.
-    const steps = stepOf()
-    return mayGo({
-      key: to.fullPath,
-      isStep: steps !== 0,
-      go: () => {
-        isLeaving = true
-        if (steps) router.go(steps)
-        else void router.push(to.fullPath)
-      },
-    })
+  function guardPage(): void {
+    const router = useRouter()
+    const route = useRoute()
+    const stepOf = useStepInHistory()
+    const guard = (to: RouteLocationNormalized): boolean => {
+      // "Leave" takes the same step again later.
+      const steps = stepOf()
+      return mayGo({
+        key: to.fullPath,
+        isStep: steps !== 0,
+        go: () => {
+          isLeaving = true
+          if (steps) router.go(steps)
+          else void router.push(to.fullPath)
+        },
+      })
+    }
+    onBeforeRouteLeave(guard)
+    onBeforeRouteUpdate(guard)
+    watch(
+      () => route.fullPath,
+      () => (isLeaving = false),
+      { flush: 'post' },
+    )
   }
-  onBeforeRouteLeave(guard)
-  onBeforeRouteUpdate(guard)
+  // The window for a new trip belongs to the whole app, so no page can take it away.
+  if (inject(matchedRouteKey, null)) guardPage()
 
   // A save answers the question, and so does a person who takes the change back.
   watch(
