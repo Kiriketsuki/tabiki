@@ -2,8 +2,34 @@
  * Issue 52: every page starts with the chosen theme, not only Settings.
  */
 import { test, expect } from './fixtures'
+import { booking, fillPhone, flight, trip } from '@test/helpers/filled-trip'
 
 const html = 'html'
+
+test('plain letters change names on the trip, Today and a booking', async ({ page }) => {
+  await fillPhone(page)
+  const choice = page.getByRole('switch', { name: 'Plain letters for names' })
+  await expect(choice).not.toBeChecked()
+  await page.goto(trip)
+  const title = page.getByRole('heading', { level: 1, name: 'Portugal Sample' })
+  await expect(title).toHaveCSS('font-family', /Tabiki Hand/)
+  const size = await title.evaluate((element) => getComputedStyle(element).fontSize)
+  await page.goto('/settings')
+  await choice.press('Space')
+  await expect(choice).toBeChecked()
+  for (const path of [trip, trip + '/today', booking(flight)]) {
+    await page.goto(path)
+    const name = page.locator('.tabiki-hand').first()
+    await expect(name).toBeAttached()
+    await expect(name).not.toHaveCSS('font-family', /Tabiki Hand/)
+    if (path === trip) await expect(title).toHaveCSS('font-size', size)
+  }
+  await page.goto('/settings')
+  await expect(choice).toBeChecked()
+  await choice.press('Space')
+  await page.goto(trip)
+  await expect(title).toHaveCSS('font-family', /Tabiki Hand/)
+})
 
 test.describe('Theme at start', () => {
   test('a reload of the trips page keeps the dark theme', async ({

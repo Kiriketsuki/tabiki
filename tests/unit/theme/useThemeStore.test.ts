@@ -63,6 +63,27 @@ describe('useThemeStore', () => {
     })
   })
 
+  it('keeps plain names on this device until the person turns them off', () => {
+    const store = useThemeStore()
+    expect(store.plainLetters).toBe(false)
+    store.setPlainLetters(true)
+    expect(storageMap.get(STORAGE_KEY)).toBeUndefined()
+    setActivePinia(createPinia())
+    expect(useThemeStore().plainLetters).toBe(true)
+    useThemeStore().setPlainLetters(false)
+    setActivePinia(createPinia())
+    expect(useThemeStore().plainLetters).toBe(false)
+  })
+
+  it('can change the letters for this visit if the device cannot save the choice', () => {
+    const store = useThemeStore()
+    mockLocalStorage.setItem.mockImplementationOnce(() => { throw new Error('No space') })
+    store.setPlainLetters(true)
+    expect(store.plainLetters).toBe(true)
+    setActivePinia(createPinia())
+    expect(useThemeStore().plainLetters).toBe(false)
+  })
+
   // -------------------------------------------------------------------------
   // localStorage persistence
   // -------------------------------------------------------------------------
