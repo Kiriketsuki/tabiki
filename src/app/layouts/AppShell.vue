@@ -236,7 +236,7 @@ async function onModalSubmit(payload: {
 
 /* The names of incoming tickets already scroll. Leave room for the answer below them. */
 .paper-notices:has(.waiting-file__words) {
-  max-block-size: 50dvh;
+  max-block-size: var(--paper-notices-max);
 }
 
 .tab-bar .tab-action {

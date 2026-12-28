@@ -24,6 +24,8 @@
   --paper-words: 10rem;
   /* A long notice scrolls, so that the page below it stays on a short phone. */
   --paper-notice: min(3 * var(--paper-hit), 25dvh);
+  /* Even with more than one message, leave half the screen for the page and bar. */
+  --paper-notices-max: 50dvh;
   /* Keep each maker of the map on one line as the small print grows. */
   --paper-credit: max(calc(3.75 * var(--paper-hit)), 7em);
 

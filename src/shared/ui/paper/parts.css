@@ -31,7 +31,7 @@
 /* A lost page and a failed start can give two warnings together.
    Use up to half a tall page before the words need to scroll. */
 .paper-notices:has(> div > [role='alert'] ~ [role='alert']) {
-  max-block-size: clamp(30dvh, 100dvh - 18rem, 50dvh);
+  max-block-size: clamp(30dvh, 100dvh - 18rem, var(--paper-notices-max));
 }
 .paper-page .paper-notices:focus-visible {
   outline-offset: calc(-1 * var(--paper-unit));
