@@ -1,13 +1,24 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onUnmounted,
+  ref,
+  shallowRef,
+} from 'vue'
 import {
   bookingStatusText,
   bookingTypeText,
 } from '@/domains/booking/services/booking-words'
+import { ticketsAmong } from '@/domains/booking/services/ticket-files'
 import { ticketWords } from '@/domains/booking/services/ticket-words'
 import BookingCode from '@/domains/booking/components/BookingCode.vue'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
+import { useBookingStore } from '@/domains/booking/stores/booking-store'
 import MapsLink from '@/domains/today/components/MapsLink.vue'
+import OpenTicket from '@/domains/today/components/OpenTicket.vue'
+import type { TicketRequest } from '@/domains/today/open-ticket'
 import { durationText } from '@/domains/today/today-text'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
@@ -36,6 +47,7 @@ const emit = defineEmits<{ close: []; toggle: [booking: PersistedBooking] }>()
 
 const readOnly = useTripReadOnly()
 const context = useTripContextStore()
+const bookingStore = useBookingStore()
 
 const dayLine = computed(() =>
   props.day
@@ -45,19 +57,24 @@ const dayLine = computed(() =>
     : '',
 )
 
-/** The booking page makes a booking for this stop when it has none. */
-const addCode = computed(() => ({
+/** "Back to the plan" on that page leads to this stop. */
+const bookingPage = (bookingId: string) => ({
   name: 'booking-detail',
-  params: { slug: context.trip?.slug, bookingId: 'new' },
+  params: { slug: context.trip?.slug, bookingId },
   query: { from: 'plan', stop: props.item.id },
-}))
+})
 
 const tickets = computed(() =>
   props.linked.map((booking) => {
     const words = ticketWords(booking)
     // The name of the stop often holds the flight or the hotel already.
     const isKnown = props.item.name.includes(words.main)
-    return { booking, ...words, main: isKnown ? '' : words.main }
+    return {
+      booking,
+      ...words,
+      main: isKnown ? '' : words.main,
+      files: ticketsAmong(bookingStore.getAttachments(booking.id)),
+    }
   }),
 )
 
@@ -66,6 +83,18 @@ const kind = computed(() =>
     .filter(Boolean)
     .join(', '),
 )
+
+const TicketDialog = defineAsyncComponent(
+  () => import('@/domains/today/components/TicketDialog.vue'),
+)
+const shownTicket = shallowRef<TicketRequest>()
+async function closeTicket(): Promise<void> {
+  const opener = shownTicket.value?.opener
+  shownTicket.value = undefined
+  // This window takes no focus until the ticket is gone.
+  await nextTick()
+  opener?.focus({ preventScroll: true })
+}
 
 const COPIED_MS = 2000
 const copied = ref<{ id: string; text: string } | null>(null)
@@ -127,7 +156,7 @@ async function copy(id: string, code: string): Promise<void> {
     <section class="leaf__bookings">
       <h3 class="leaf__heading"><FieldIcon name="booking" /> Bookings</h3>
       <div
-        v-for="{ booking, company, main, times } in tickets"
+        v-for="{ booking, company, main, times, files } in tickets"
         :key="booking.id"
       >
         <PaperTicket :code="booking.confirmation_code">
@@ -165,6 +194,14 @@ async function copy(id: string, code: string): Promise<void> {
               copied?.id === booking.id ? copied.text : ''
             }}</small>
           </template>
+          <template v-if="files.length > 0" #file>
+            <OpenTicket
+              class="paper-button leaf__file"
+              :tickets="files"
+              :booking-page="bookingPage(booking.id)"
+              @open-ticket="shownTicket = $event"
+            />
+          </template>
         </PaperTicket>
         <PaperButton
           v-if="!readOnly"
@@ -177,7 +214,7 @@ async function copy(id: string, code: string): Promise<void> {
       <template v-if="linked.length === 0">
         <template v-if="item.booked && !readOnly">
           <p>Booked. No code or ticket saved.</p>
-          <RouterLink class="leaf__add-code" :to="addCode">
+          <RouterLink class="leaf__add-code" :to="bookingPage('new')">
             Add the code or the ticket
           </RouterLink>
         </template>
@@ -222,6 +259,13 @@ async function copy(id: string, code: string): Promise<void> {
       </p>
     </section>
   </div>
+
+  <!-- Inside the window of the stop, so Escape closes only the ticket. -->
+  <TicketDialog
+    v-if="shownTicket"
+    :ticket="shownTicket.ticket"
+    @close="closeTicket"
+  />
 </template>
 
 <style scoped>
@@ -254,6 +298,10 @@ async function copy(id: string, code: string): Promise<void> {
 
 .leaf__first :deep(.leaf__maps) {
   font-weight: 700;
+  text-decoration: none;
+}
+
+.leaf__file {
   text-decoration: none;
 }
 

@@ -132,6 +132,14 @@ test('a ticket from the window of a stop leads back to that window', async ({
   await expect(ticket.locator('canvas')).toBeVisible()
   await ticket.getByRole('button', { name: 'Close' }).tap()
   await expect(stop).toBeVisible()
+
+  // A step back closes only the ticket.
+  await stop.getByRole('button', { name: 'Open the ticket' }).tap()
+  await expect(ticket).toBeVisible()
+  await page.evaluate(() => history.back())
+  await expect(ticket).toHaveCount(0)
+  await expect(stop).toBeVisible()
+  await expect(page).toHaveURL(new RegExp(TODAY + '$'))
 })
 
 test('Undo after a skip waits for the next tap on the page', async ({
