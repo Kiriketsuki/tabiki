@@ -71,7 +71,12 @@ function watchPage(): void {
   Object.assign(window, { seen })
   const say = (text: string) =>
     seen.push(`${((performance.now() - start) / 1000).toFixed(1)} s ${text}`)
-  addEventListener('click', () => say('tap'), true)
+  addEventListener(
+    'click',
+    ({ target }) =>
+      say(`tap on "${(target as HTMLElement).innerText.trim().slice(0, 20)}"`),
+    true,
+  )
   for (const name of ['blur', 'focus', 'pagehide', 'pageshow']) {
     addEventListener(name, () => say(name))
   }
@@ -227,7 +232,9 @@ async function android(): Promise<void> {
         const top = /Web ?View"[^>]*bounds="\[\d+,(\d+)\]/.exec(screen)?.[1]
         if (!top) throw new Error(`No page on the screen: ${screen}`)
         note(`- a tap by position: ${JSON.stringify(spot)}, top ${top}`)
-        adb(`input tap ${spot.x} ${spot.y + Number(top)}`)
+        // Chrome counts its bar of 56 dp as a part of the page.
+        const y = spot.y + Number(top) + 56 * (306 / 160)
+        adb(`input tap ${Math.round(spot.x)} ${Math.round(y)}`)
         await wait(1500)
       }
       await look(`${name}-today-2-after-3-seconds`, 1500)
