@@ -1,10 +1,10 @@
-import { formatMoney } from '@/domains/budget/format-money'
+import { stopPriceWords } from '@/shared/stop-cost'
 import { durationText } from '@/domains/today/today-text'
 import type {
   DayConflict,
   MergePlan,
 } from '@/domains/trip-data/types/import-types'
-import { dayWords } from '@/shared/date-words'
+import { dayWords, timeWords } from '@/shared/date-words'
 import type { Item } from '@/lib/trkip-format'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import { pointOf } from '@/shared/point'
@@ -43,7 +43,7 @@ export function dayName(date: string, { existing }: MergePlan): string {
 /** What a side says about a moved stop, only when the two versions differ. */
 export function movedTexts(stop: Stop, other: Stop): string {
   if (changedFields(stop, other).length === 0) return ''
-  const time = [stop.time_start, stop.time_end].filter(Boolean).join('–')
+  const time = timeWords(stop.time_start, stop.time_end)
   const name = stop.name === other.name ? '' : stop.name
   return [name, time || 'Any time', ...differenceTexts(stop, other)]
     .filter(Boolean)
@@ -65,8 +65,7 @@ function placeText(stop: Stop, other: Stop): string {
 
 const FIELDS: Readonly<Record<string, (stop: Stop, other: Stop) => string>> = {
   location: placeText,
-  cost: ({ cost }) =>
-    cost ? formatMoney(cost.amount, cost.currency) : 'No price',
+  cost: ({ cost }) => (cost ? stopPriceWords(cost) : 'No price'),
   notes: ({ notes }) => {
     if (!notes) return 'No note'
     return typeof notes === 'string' ? notes : JSON.stringify(notes)

@@ -1,0 +1,76 @@
+/** Issue 480: the margin of a map and the title of the import look the same everywhere. */
+import { expect, test, type Page } from '@playwright/test'
+import { instantAt } from '@/shared/clock'
+import { isMobile } from '@test/helpers/is-mobile'
+import { serveTiles } from '@test/helpers/map-tiles'
+import { previewSample } from '@test/helpers/real-database'
+import { sampleTrip, seedOf } from '@test/helpers/sample-trip'
+import { installSeededDb } from '@test/helpers/seeded-db'
+
+const LISBON = 'Europe/Lisbon'
+
+test.use({
+  timezoneId: LISBON,
+  viewport: { width: 390, height: 664 },
+  hasTouch: true,
+  isMobile,
+  serviceWorkers: 'block',
+})
+
+async function open(page: Page, path: string): Promise<void> {
+  await serveTiles(page)
+  await installSeededDb(page, seedOf(sampleTrip()))
+  // On a day of the trip, the start page is Today and not the list.
+  await page.clock.install({
+    time: instantAt(
+      path === '/' ? '2027-04-01' : '2027-05-14',
+      '13:05',
+      LISBON,
+    ),
+  })
+  await page.goto(path)
+}
+
+for (const [name, path] of [
+  ['the trips', '/'],
+  ['the plan', '/trips/portugal-sample'],
+  ['Today', '/trips/portugal-sample/today'],
+]) {
+  test(`the margin of the map has one form on ${name}`, async ({ page }) => {
+    await open(page, path)
+    const scale = page.locator('.map-scale')
+    await expect(scale).toHaveText(/\d+ k?m/)
+    const [line, bar] = await Promise.all([
+      scale.boundingBox(),
+      page.locator('.map-scale__bar').boundingBox(),
+    ])
+    // The words stand beside the bar, so the line is not much higher than a word.
+    expect(line!.height).toBeLessThan(24)
+    expect(bar!.x).toBe(line!.x)
+
+    const credits = page.locator('.map-credits')
+    const names = credits.getByRole('link')
+    await expect(names).toHaveText([
+      'OpenFreeMap',
+      '© OpenMapTiles',
+      '© OpenStreetMap contributors',
+    ])
+    const box = (await credits.boundingBox())!
+    expect(box.x + box.width).toBeGreaterThan(390 - 20)
+    // The sign © and its name stay together.
+    for (const link of await names.all())
+      expect((await link.boundingBox())!.height).toBeLessThan(24)
+  })
+}
+
+test('the title of the import keeps its size', async ({ page }) => {
+  const size = () =>
+    page
+      .getByRole('heading', { name: 'Import trip' })
+      .evaluate((title) => getComputedStyle(title).fontSize)
+  await page.goto('/import')
+  const first = await size()
+  await previewSample(page)
+  await expect(page.getByText('Everything is fine')).toBeVisible()
+  expect(await size()).toBe(first)
+})

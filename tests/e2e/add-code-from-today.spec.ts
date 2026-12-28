@@ -68,6 +68,8 @@ test('a ticket is enough, and a typed code stays while the file saves', async ({
   await expect(field).toHaveValue('HALF')
 
   await backToToday(page)
+  // The half code is no booking code yet, so the app asks about it.
+  await page.getByRole('button', { name: 'Leave', exact: true }).tap()
   await page.getByRole('link', { name: 'See the booking' }).tap()
   await expect(
     page.getByRole('button', { name: 'Open made-up-ticket.png' }),

@@ -1,8 +1,12 @@
 import type { PDFPageProxy } from 'pdfjs-dist'
-import viewerUrl from 'pdfjs-dist/legacy/build/pdf.min.mjs?url'
-import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 import { cacheKey } from '@/shared/cache-key'
 import { storageAdvice } from '@/shared/db/storage-full'
+import {
+  isWebPage,
+  keepViewer,
+  openViewer,
+  viewerWorkerUrl,
+} from './pdf-viewer'
 
 type Resource = {
   kind: 'cMapUrl' | 'standardFontDataUrl' | 'wasmUrl'
@@ -10,17 +14,12 @@ type Resource = {
 }
 type Paths = Record<Resource['kind'], string>
 
-// Keep both minified files intact. A second build adds about 16 KB.
-function viewer(): Promise<typeof import('pdfjs-dist')> {
-  return import(/* @vite-ignore */ viewerUrl)
-}
-
 const cacheName = 'tabiki-pdf'
 let cleaned = false
 
 async function removeOldFiles() {
   if (cleaned || import.meta.env.DEV || !navigator.onLine) return
-  const { version } = await viewer()
+  const { version } = await openViewer()
   const cache = await caches.open(cacheName)
   for (const key of await cache.keys()) {
     const path = new URL(key.url).pathname
@@ -31,13 +30,6 @@ async function removeOldFiles() {
     }
   }
   cleaned = true
-}
-
-// A server can answer with a web page in place of a missing file. The type does
-// not tell, because Firebase sends a compressed font map as text/html.
-function isWebPage(bytes: Uint8Array): boolean {
-  const start = new TextDecoder().decode(bytes.subarray(0, 100))
-  return /^\s*<(?:!doctype|html)/i.test(start)
 }
 
 // The first tab can add a ticket before a service worker controls the page.
@@ -76,8 +68,8 @@ export async function openTicket(
   missing: () => void,
   uncached: () => void = () => undefined,
 ) {
-  const { getDocument, GlobalWorkerOptions, version } = await viewer()
-  GlobalWorkerOptions.workerSrc = workerUrl
+  const { getDocument, GlobalWorkerOptions, version } = await openViewer()
+  GlobalWorkerOptions.workerSrc = viewerWorkerUrl
   const root = import.meta.env.DEV
     ? '/node_modules/pdfjs-dist/'
     : `/assets/pdfjs/${version}/`
@@ -123,7 +115,7 @@ export async function missingInk(
       if (pixel !== 0xffffffff) return false
     }
   }
-  const { OPS } = await viewer()
+  const { OPS } = await openViewer()
   const { fnArray } = await page.getOperatorList()
   return Object.entries(OPS).some(
     ([name, code]) =>
@@ -135,7 +127,7 @@ export async function missingInk(
 // PDF.js sends page instructions before it finishes decoding images. Wait for
 // the same objects as the renderer before cleaning up the page and its worker.
 async function preparePage(page: PDFPageProxy) {
-  const { OPS } = await viewer()
+  const { OPS } = await openViewer()
   const { fnArray, argsArray } = await page.getOperatorList()
   for (let i = 0; i < fnArray.length; i++) {
     if (fnArray[i] !== OPS.dependency) continue
@@ -156,6 +148,7 @@ export async function prepareTicket(file: Blob) {
   const incomplete = () => {
     complete = false
   }
+  if (!(await keepViewer())) incomplete()
   const task = await openTicket(
     await file.arrayBuffer(),
     incomplete,

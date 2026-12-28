@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { rememberOpener } from '@/shared/ui/use-focus-return'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import LeaveQuestion from '@/shared/ui/LeaveQuestion.vue'
+import { useLeaveQuestion } from '@/shared/use-leave-question'
 import {
   Dialog,
   DialogPanel,
@@ -269,8 +271,34 @@ function close(): void {
     void nextTick(() => deleteButton.value?.focus())
     return
   }
-  emit('close')
+  tryClose()
 }
+
+/** The words of the form. The key of a destination is no word of a person. */
+const wordsOf = (): string =>
+  JSON.stringify([
+    name.value,
+    startDate.value,
+    endDate.value,
+    currency.value,
+    destinations.value.map((one) => [one.id, one.name, one.country, one.place]),
+  ])
+const opened = ref('')
+watch(
+  () => props.open,
+  (isOpen) => {
+    if (isOpen) opened.value = wordsOf()
+  },
+  { immediate: true },
+)
+const { asksToLeave, tryClose, stay, leave } = useLeaveQuestion({
+  isChanged: () =>
+    props.open &&
+    (wordsOf() !== opened.value ||
+      [startField, endField].some((field) => field.value?.hasTypedDate())),
+  isSaving: () => submitting.value,
+  close: () => emit('close'),
+})
 
 /**
  * Reads both dates at the moment of the save, so the trip gets what the person
@@ -370,6 +398,12 @@ async function confirm(): Promise<void> {
               novalidate
               @submit.prevent="confirm"
             >
+              <LeaveQuestion
+                v-if="asksToLeave"
+                class="new-trip-modal__ask"
+                @stay="stay"
+                @leave="leave"
+              />
               <div ref="body" class="paper-body">
                 <div class="new-trip-modal__intro">
                   <component
@@ -557,6 +591,11 @@ async function confirm(): Promise<void> {
   min-height: 0;
   gap: var(--paper-section);
   padding-block: var(--paper-gap);
+}
+
+.new-trip-modal__ask {
+  flex: none;
+  padding-inline: var(--paper-margin);
 }
 
 .new-trip-modal__intro {

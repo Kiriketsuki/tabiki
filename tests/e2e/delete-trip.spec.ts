@@ -121,6 +121,7 @@ test('backing up or cancelling keeps the trip and the edit', async ({
   await question.getByRole('button', { name: 'Keep trip' }).tap()
   await expect(edit.getByLabel('Name')).toHaveValue('Changed name')
   await edit.getByRole('button', { name: 'Cancel' }).tap()
+  await edit.getByRole('button', { name: 'Leave' }).tap()
   await expect(
     page.getByRole('heading', { name: 'Portugal Sample' }),
   ).toBeVisible()

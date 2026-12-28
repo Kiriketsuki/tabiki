@@ -8,6 +8,7 @@ import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { FilesLeftError } from '@/shared/db/delete-databases'
 import { sampleDevice } from '@test/helpers/backup-device'
 import { FakeShareStore, ShareServer } from '@test/helpers/share-server'
+import { pressWhenReady } from '@test/helpers/ready-button'
 
 const SESSION: PlannerSession = {
   plannerId: 'planner',
@@ -32,13 +33,21 @@ async function openSettings() {
   const wrapper = mount(SettingsView, {
     global: { provide: { [DB_KEY]: db, [SHARING_KEY]: sharing } },
   })
-  const wipe = () => wrapper.get('.settings__danger-btn').trigger('click')
-  return { server, store, sql, wipe }
+  const press = (label: string) =>
+    pressWhenReady(() =>
+      wrapper.findAll('button').find((each) => each.text() === label),
+    )
+  const question = () => wrapper.find('.safe-question').text()
+  /** The first tap opens the question, and the second one answers it. */
+  const wipe = async () => {
+    await press('Delete all trips')
+    await press('Delete all trips')
+  }
+  return { server, store, sql, wipe, press, question }
 }
 
 describe('a wipe of the database', () => {
   const deleteDatabase = vi.fn()
-  const confirm = vi.fn<(question: string) => boolean>()
 
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -47,7 +56,6 @@ describe('a wipe of the database', () => {
       matches: false,
       addEventListener() {},
     }))
-    vi.stubGlobal('confirm', confirm.mockReset().mockReturnValue(true))
     vi.stubGlobal('indexedDB', {
       databases: () => Promise.resolve([{ name: 'tabiki-vfs' }]),
       deleteDatabase: deleteDatabase.mockReset().mockImplementation(deleted),
@@ -68,29 +76,43 @@ describe('a wipe of the database', () => {
     })
     await wipe()
     await vi.waitFor(() => expect(deleteDatabase).toHaveBeenCalledTimes(1))
-    expect(confirm).toHaveBeenCalledTimes(1)
+  })
+
+  it('deletes nothing after the safe answer', async () => {
+    const { server, press, question } = await openSettings()
+    await press('Delete all trips')
+    expect(question()).toContain('Delete all trips?')
+    expect(question()).toContain('You cannot undo this.')
+    await press('Keep my trips')
+    await flushPromises()
+    expect(deleteDatabase).not.toHaveBeenCalled()
+    expect(server.writes.at(-1)?.state).not.toBe('stopped')
   })
 
   it('names each trip whose link stays open, and waits for an answer', async () => {
-    const { store, wipe } = await openSettings()
+    const { store, wipe, press, question } = await openSettings()
     store.online = false
-    confirm.mockReturnValueOnce(true).mockReturnValueOnce(false)
     await wipe()
-    await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(2))
-    expect(confirm.mock.calls[1][0]).toContain('the link of: Portugal Sample.')
+    await vi.waitFor(() =>
+      expect(question()).toContain('the link of: Portugal Sample.'),
+    )
+    await press('Keep my trips')
     await flushPromises()
     expect(deleteDatabase).not.toHaveBeenCalled()
 
     await wipe()
+    await vi.waitFor(() => expect(question()).toContain('the link of:'))
+    await press('Delete all trips')
     await vi.waitFor(() => expect(deleteDatabase).toHaveBeenCalledTimes(1))
   })
 
   it('still works when the app cannot read the links', async () => {
-    const { sql, wipe } = await openSettings()
+    const { sql, wipe, press, question } = await openSettings()
     sql.exec('DROP TABLE shares')
     await wipe()
+    await vi.waitFor(() => expect(question()).toContain('could not read'))
+    await press('Delete all trips')
     await vi.waitFor(() => expect(deleteDatabase).toHaveBeenCalledTimes(1))
-    expect(confirm.mock.calls[1][0]).toContain('could not read')
   })
 
   it('starts the app again when the phone keeps some files', async () => {
