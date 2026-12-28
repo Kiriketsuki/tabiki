@@ -28,21 +28,13 @@ test('each screen has names and enough contrast by day and by night', async ({
   await stubNetwork(page)
   await page.goto('/')
   await check('no trips', page.getByText('No trips yet.'))
-  // The import buttons use capture and click. Let time run between the two.
   await page.goto('/import')
   await check('import', button('Choose a file'))
-  await button('Text').click()
-  await check('text', page.getByRole('textbox'))
 
   await fillPhone(page)
   await check('settings', button('Restore'))
   await page.goto('/')
   await check('trips', page.locator('.field-journal__row').first())
-  await button(/New trip or import/).click()
-  await check('add', button('Start a new trip'))
-  await button('Start a new trip').click()
-  await check('new trip', button('Create trip'))
-
   await previewSample(page, (_name, text) =>
     text.replaceAll('Arrive in Lisbon', 'Land in Lisbon'),
   )
@@ -54,12 +46,8 @@ test('each screen has names and enough contrast by day and by night', async ({
   await check('today', page.locator('.today-next'))
   await page.goto(trip)
   await check('plan', page.locator('.open-day__stops button').first())
-  await page.locator('.open-day__stops button').first().click()
-  await check('stop', button('Edit'))
-  await button('Edit').click()
-  await check('edit stop', page.locator('#stop-name'))
-
-  await page.goto(trip + '?sheet=bookings')
+  // The window tests check the popups and their focus in both themes.
+  await page.getByRole('tab', { name: 'bookings' }).click()
   await check('bookings', page.locator('.bookings-tab__row').first())
   await page.goto(booking(flight))
   await check('booking', button('Edit'))
@@ -73,8 +61,6 @@ test('each screen has names and enough contrast by day and by night', async ({
   await check('new booking', button(/^Save/))
   await page.goto(trip + '?sheet=budget')
   await check('budget', button('Change'))
-  await button('Change').click()
-  await check('edit budget', button('Save budget'))
 
   await page.goto(trip + '/share')
   await check('share', page.getByRole('heading', { level: 1 }))
