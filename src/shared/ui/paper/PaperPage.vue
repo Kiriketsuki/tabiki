@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { onBeforeUnmount, onMounted } from 'vue'
+
 defineProps<{ mainClass?: string }>()
 
 /** A browser can stop with half a button under a row or below a window. */
@@ -28,10 +30,14 @@ function showFocus(event: FocusEvent): void {
       })
   })
 }
+
+// The windows of Headless UI sit beside the page in the document.
+onMounted(() => document.addEventListener('focusin', showFocus))
+onBeforeUnmount(() => document.removeEventListener('focusin', showFocus))
 </script>
 
 <template>
-  <div class="paper-page" @focusin="showFocus">
+  <div class="paper-page">
     <slot name="notice" />
     <main :class="mainClass"><slot /></main>
     <slot name="navigation" />
