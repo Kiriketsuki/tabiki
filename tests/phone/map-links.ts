@@ -165,6 +165,10 @@ async function android(): Promise<void> {
         if (!(await tapOn(question, 1500))) break
         await look(`${name}-link-${turn}-after-the-answer`, 9000)
       }
+      // Google Maps asks for a sign-in first, and the way comes after that.
+      if (inFront().includes(MAPS) && (await tapOn(/^Skip$/i, 5000))) {
+        await look(`${name}-link-5-in-maps`, 12_000)
+      }
     })
     adb(`am force-stop ${MAPS}`)
     await part(`${name}, "Open in Maps" on Today`, async () => {
