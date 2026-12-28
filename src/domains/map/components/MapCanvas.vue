@@ -12,6 +12,7 @@ import {
 import { followTheme } from '@/domains/map/services/map-theme'
 import { restoreMap, type SavedMap } from '@/domains/map/services/saved-map'
 import { loadMapFont, savedStyle } from '@/domains/map/services/saved-style'
+import { onMemoryGone } from '@/domains/map/utils/drawing-memory'
 
 const props = withDefaults(
   defineProps<{
@@ -160,6 +161,14 @@ async function mountMap(
     })
 
     showTripAtOnce(mapInstance, start !== null)
+
+    onMemoryGone(mapInstance, () => {
+      if (mount !== generation) return
+      const place = mapCore.captureViewport() ?? viewport
+      const isPaper = showingPaper
+      releaseMap()
+      void mountMap(isPaper, place)
+    })
 
     // Before the first tile shows, so that a dark map never starts light.
     stopTheme = followTheme(mapInstance)

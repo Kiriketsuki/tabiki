@@ -21,6 +21,7 @@ import { getDayColour } from '@/domains/map/utils/day-colours'
 import { MAP_FONT, ONLINE_MAP_FONT } from '@/domains/map/services/saved-style'
 import { CLUSTER_LAYER_ID, STOP_LAYER_ID } from '@/domains/map/utils/layer-ids'
 import { CLUSTER_RADII_PX } from '@/domains/map/utils/stop-groups'
+import { drawable } from '@/domains/map/utils/drawing-memory'
 
 export interface MarkerLayerSelection {
   readonly item: PersistedItem
@@ -178,7 +179,7 @@ export function useMarkerLayer(options: MarkerLayerOptions) {
   let pinHandler: ((event: unknown) => void) | null = null
 
   function getMap(): MapLibreMap | null {
-    return toValue(options.map)
+    return drawable(toValue(options.map))
   }
 
   function clearFeatureStates(

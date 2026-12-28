@@ -2,6 +2,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Map as MapLibreMap, VectorSourceSpecification } from 'maplibre-gl'
 import { readTile } from '@/domains/map/services/saved-map'
 import { loadMapFont, MAP_FONT } from '@/domains/map/services/saved-style'
+import { onMemoryGone } from '@/domains/map/utils/drawing-memory'
 import { mapColours, PIN_SPACE_IMAGE, smallMapStyle } from './small-map-style'
 import type { Rgb } from './small-map-style'
 import type { SmallMapView, TileSource } from './small-map-view'
@@ -21,6 +22,7 @@ export async function drawSmallMap(
   { view, source }: { view: SmallMapView; source: TileSource },
   next: Point,
   signal: AbortSignal,
+  drawAgain: () => void,
 ): Promise<void> {
   const [library] = await Promise.all([import('maplibre-gl'), loadMapFont()])
   signal.throwIfAborted()
@@ -45,6 +47,7 @@ export async function drawSmallMap(
       hasTwoPins: view.now !== undefined,
     }),
   })
+  onMemoryGone(map, drawAgain)
   signal.addEventListener('abort', () => {
     map.remove()
     tiles.close()

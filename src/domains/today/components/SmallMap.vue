@@ -77,7 +77,13 @@ async function draw(): Promise<void> {
   try {
     const { drawSmallMap } = await import('../small-map-canvas')
     if (current.signal.aborted) return
-    await drawSmallMap(canvas.value, { view, source }, next, current.signal)
+    await drawSmallMap(
+      canvas.value,
+      { view, source },
+      next,
+      current.signal,
+      () => void draw(),
+    )
     if (!current.signal.aborted) state.value = 'drawn'
   } catch (error) {
     if (current.signal.aborted) return

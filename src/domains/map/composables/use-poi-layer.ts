@@ -20,6 +20,7 @@ import type {
   PoiTip,
 } from '@/domains/map/models/persisted'
 import { POI_LAYER_ID } from '@/domains/map/utils/layer-ids'
+import { drawable } from '@/domains/map/utils/drawing-memory'
 
 export interface PoiLayerSelection {
   readonly pin: PersistedPin
@@ -166,7 +167,7 @@ export function usePoiLayer(options: PoiLayerOptions) {
   let labelHandler: ((event: unknown) => void) | null = null
 
   function getMap(): MapLibreMap | null {
-    return toValue(options.map)
+    return drawable(toValue(options.map))
   }
 
   function clearFeatureStates(

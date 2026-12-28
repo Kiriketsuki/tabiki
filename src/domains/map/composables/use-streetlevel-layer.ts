@@ -15,6 +15,7 @@ import type {
 } from 'maplibre-gl'
 import type { FeatureCollection, Point } from 'geojson'
 import { STREET_LEVEL_LAYER_ID } from '@/domains/map/utils/layer-ids'
+import { drawable } from '@/domains/map/utils/drawing-memory'
 
 export interface StreetLevelCoveragePoint {
   readonly id: string
@@ -313,7 +314,7 @@ function syncMap(
   enabled: boolean,
   collection: FeatureCollection<Point, StreetLevelFeatureProperties>,
 ): void {
-  if (!map) return
+  if (!map || !drawable(map)) return
 
   const visible = enabled && collection.features.length > 0
   const existing = map.getSource(sourceId)
@@ -351,7 +352,7 @@ function removeMapArtifacts(
   layerId: string,
   clickHandler: ((event: unknown) => void) | null,
 ): void {
-  if (!map) return
+  if (!map || !drawable(map)) return
   if (clickHandler) {
     map.off?.('click', layerId, clickHandler)
   }
@@ -423,7 +424,7 @@ export function useStreetlevelLayer(
   })
 
   function ensureClickHandler(nextMap: StreetLevelMap | null): void {
-    if (!nextMap) return
+    if (!nextMap || !drawable(nextMap)) return
     if (!nextMap.getLayer(layerId)) return
 
     if (!clickHandler) {

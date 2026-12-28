@@ -12,6 +12,7 @@ import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedRoute, RouteGap } from '@/domains/route/models/persisted'
 import { ROUTE_LAYER_IDS } from '@/domains/map/utils/layer-ids'
+import { drawable } from '@/domains/map/utils/drawing-memory'
 
 type RouteLayerMap = MapLibreMap & {
   getSource(sourceId: string): GeoJSONSource | undefined
@@ -426,7 +427,7 @@ export function useRouteLayer(options: RouteLayerPayload) {
   let detachMapListeners: (() => void) | null = null
 
   function syncMap(): void {
-    const map = toValue(options.map) as RouteLayerMap | null | undefined
+    const map = drawable(toValue(options.map) as RouteLayerMap | null)
     if (!map || typeof map.addSource !== 'function') return
     ensureSource(map, dataset.value)
   }
@@ -496,7 +497,7 @@ export function useRouteLayer(options: RouteLayerPayload) {
   )
 
   function removeRouteArtifacts(): void {
-    const map = toValue(options.map) as RouteLayerMap | null | undefined
+    const map = drawable(toValue(options.map) as RouteLayerMap | null)
     if (!map || typeof map.getLayer !== 'function') return
 
     for (const layerId of Object.values(ROUTE_LAYER_IDS)) {
