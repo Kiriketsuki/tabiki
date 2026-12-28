@@ -84,3 +84,36 @@ it('keeps the thumbnail only while the photo is visible', async () => {
   expect(wrapper.find('img').exists()).toBe(false)
   wrapper.unmount()
 })
+
+it('asks before it deletes a file, and the safe answer has the focus', async () => {
+  const wrapper = mount(AttachmentList, {
+    props: { attachments: [ticket] },
+    attachTo: document.body,
+  })
+  const press = (label: string) =>
+    wrapper
+      .findAll('button')
+      .find((button) => button.text() === label)!
+      .trigger('click')
+
+  await press('Delete')
+  expect(wrapper.text()).toContain('Delete ticket.pdf?')
+  expect(document.activeElement?.textContent).toContain('Keep file')
+  expect(wrapper.emitted('delete')).toBeUndefined()
+
+  await press('Keep file')
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('Delete ticket.pdf?')
+  expect(document.activeElement?.textContent).toContain('Delete')
+
+  // The second tap of a double tap can land on this answer.
+  vi.useFakeTimers()
+  await press('Delete')
+  await press('Delete file')
+  expect(wrapper.emitted('delete')).toBeUndefined()
+  await vi.advanceTimersByTimeAsync(500)
+  await press('Delete file')
+  expect(wrapper.emitted('delete')).toEqual([['file']])
+  vi.useRealTimers()
+  wrapper.unmount()
+})

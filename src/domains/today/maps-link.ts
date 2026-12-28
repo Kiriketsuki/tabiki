@@ -1,8 +1,8 @@
-import { pointOf } from '@/shared/point'
+import { pointOf, type Point } from '@/shared/point'
 
 export type PhoneKind = 'iphone' | 'android' | 'other'
 
-interface MapPlace {
+export interface MapPlace {
   readonly name?: string
   readonly address?: string
   readonly lat?: number
@@ -32,11 +32,23 @@ export function mapsLink(
   return text ? searchLink(encode(text), phone) : undefined
 }
 
-function pinLink(
-  { lat, lng }: { readonly lat: number; readonly lng: number },
-  name: string,
+/**
+ * The way on foot to a near place. It starts where the map app finds the phone, so
+ * Tabiki never asks for the position. A place without coordinates has no way.
+ */
+export function walkLink(
+  place: MapPlace | undefined,
   phone: PhoneKind,
-): string {
+): string | undefined {
+  const point = pointOf(place)
+  if (!point) return undefined
+  const at = `${point.lat},${point.lng}`
+  return phone === 'iphone'
+    ? `https://maps.apple.com/?daddr=${at}&dirflg=w`
+    : `https://www.google.com/maps/dir/?api=1&destination=${at}&travelmode=walking`
+}
+
+function pinLink({ lat, lng }: Point, name: string, phone: PhoneKind): string {
   const at = `${lat},${lng}`
   if (phone === 'iphone') {
     return `https://maps.apple.com/place?coordinate=${at}&name=${name}`

@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { whenWords } from '@/domains/booking/services/ticket-words'
 import { plainReason } from '@/domains/trip-data/services/plain-error'
+import {
+  isSamePlace,
+  NOTHING_READ,
+  type ReadingPlace,
+} from '../composables/use-reading-place'
 import { afterPaint } from '@/shared/after-paint'
 import { storageAdvice } from '@/shared/db/storage-full'
 import { prefersReducedMotion } from '@/shared/motion'
@@ -33,6 +38,7 @@ import {
 import { clock, phoneTimeZone } from '@/shared/clock'
 import { logger } from '@/shared/logger'
 import { findToday } from '@/domains/today/time-zones'
+import { findNextBooking } from '@/domains/today/next-booking'
 import { markStops } from '@/domains/today/next-stop'
 import { useNow } from '@/domains/today/composables/use-now'
 import { PaperMessage } from '@/shared/ui/paper'
@@ -337,13 +343,15 @@ const persistSheetBucket = (next: SheetDetent) => {
 let measuredViewHeight = 0
 /** The open tools of the map take at most the space below the title. */
 const stageHeightPx = ref(0)
+/** Under this height a strip of map shows nothing. */
+const SMALLEST_MAP_PX = 32
 /** The next stop of today needs this height until a person moves the sheet. */
 let smallestSheetPx = 0
 const fitNextStop = () => {
-  sheetRestingPx.value = Math.min(
-    fullHeight(),
-    Math.max(sheetRestingPx.value, smallestSheetPx),
-  )
+  if (smallestSheetPx <= sheetRestingPx.value) return
+  // A sheet that covers the map takes its whole space, so no empty band stays.
+  const coversMap = viewportHeight() - smallestSheetPx < SMALLEST_MAP_PX
+  sheetRestingPx.value = coversMap ? fullHeight() : smallestSheetPx
 }
 
 /** Only an act of a person moves the sheet slowly. A new fit must not slide. */
@@ -465,6 +473,12 @@ const stopMarks = computed(() =>
     : undefined,
 )
 
+const nextBooking = computed(() =>
+  context.fullTrip
+    ? findNextBooking(context.fullTrip, now.value, phoneTimeZone())
+    : undefined,
+)
+
 const focusItemId = computed(() =>
   typeof route.query.stop === 'string' ? route.query.stop : null,
 )
@@ -484,8 +498,16 @@ watch(openDayId, (dayId) => {
   }
 })
 
+// A person who opens or closes days left the next stop, and the map needs room.
+const lowerSheet = () => {
+  if (smallestSheetPx === 0) return
+  smallestSheetPx = 0
+  sheetRestingPx.value = heightOf(sheetBucket.value)
+}
+
 // The next stop must be in sight on a small phone. The stored height stays.
 const raiseSheet = (planPx: number) => {
+  if (planPx === 0) return lowerSheet()
   const { value: sheet } = sheetEl
   const { value: page } = sheetBodyRef
   if (!sheet || !page || sheetBucket.value !== 'half') return
@@ -499,6 +521,11 @@ const toolsEl = ref<HTMLElement | null>(null)
 const messagesEl = ref<HTMLElement | null>(null)
 
 const shownDayId = ref<string | null>(null)
+const readingPlace = shallowRef(NOTHING_READ)
+/** A new object would make the map draw again, so an equal place changes nothing. */
+const handleRead = (place: ReadingPlace) => {
+  if (!isSamePlace(place, readingPlace.value)) readingPlace.value = place
+}
 /** The list of bookings and the budget need the height, so the map waits below. */
 const isMapAway = computed(() => activeTab.value !== 'plan')
 /** A day without a place has no way, and a card or a first place needs a wide map. */
@@ -574,8 +601,6 @@ const onHandlePointerUp = (event?: PointerEvent) => {
 
 const isDragging = computed(() => dragStartY.value != null)
 
-/** Under this height a strip of map shows nothing. */
-const SMALLEST_MAP_PX = 32
 const isMapCovered = computed(
   () => viewportHeight() - sheetHeightPx.value < SMALLEST_MAP_PX,
 )
@@ -676,25 +701,44 @@ watch(
   { flush: 'sync' },
 )
 
-/** Where the map is, and the day that it shows. */
+/** Where the map is, the day that it shows, and the stops with a number. */
 const mapSpace = shallowRef<DayMapSpace | null>(null)
 const mapDayId = ref<string | null>(null)
+const mapReading = shallowRef(NOTHING_READ)
+/** The map left a day, and it draws its wide picture after the list. */
+const isMapHeld = ref(false)
 let stopMapEntry = (): void => {}
 // The map draws its first picture slowly, and the browser shows the stops only
 // together with it. So the open day gets on the screen first, and the map enters
-// its frame after that.
+// its frame after that. The place of the reader never keeps the list waiting.
 watch(
-  [stripSpace, shownDayId],
-  () => {
+  [stripSpace, shownDayId, readingPlace],
+  (_now, [spaceBefore, dayBefore]) => {
     const enter = () => {
       mapSpace.value = stripSpace.value
       mapDayId.value = shownDayId.value
+      mapReading.value = readingPlace.value
+      isMapHeld.value = false
     }
     stopMapEntry()
     // The day is known a moment before its frame is on the page.
     const isEntering = stripDayId.value !== null && mapSpace.value === null
-    if (!isEntering || !mapSurfaceRef.value || isTabChanging.value) {
+    const isReading =
+      stripSpace.value === spaceBefore && shownDayId.value === dayBefore
+    // A card also needs the wide map, but it moves the map at once.
+    const isLeaving =
+      isMapHeld.value ||
+      (mapSpace.value !== null &&
+        mapSpace.value !== stripSpace.value &&
+        mapDayId.value !== shownDayId.value)
+    const canWait = isEntering || isReading || isLeaving
+    const isAtOnce = isTabChanging.value || isMapAway.value
+    if (!canWait || !mapSurfaceRef.value || isAtOnce) {
       return enter()
+    }
+    if (isLeaving) {
+      isMapHeld.value = true
+      mapSpace.value = null
     }
     stopMapEntry = afterPaint(enter)
   },
@@ -1242,7 +1286,10 @@ const handleEditSubmit = async ({
           }"
           :sheet-height-px="isStrip ? 0 : sheetHeightPx + marginPx"
           :shown-day-id="mapDayId"
-          :is-strip="isStrip"
+          :read-day-id="mapReading.dayId"
+          :near-stop-ids="mapReading.stopIds"
+          :is-strip="isStrip || isMapHeld"
+          :is-held="isMapHeld"
           :is-covered="!stripSpace && isMapCovered"
           :tools-target="toolsEl"
           :messages-target="mapSpace && messagesEl"
@@ -1390,6 +1437,7 @@ const handleEditSubmit = async ({
             :unscheduled-pins="unscheduledPins"
             :assigning-pin-id="assigningPinId"
             :highlighted-day-numbers="scaffoldedDayNumbers"
+            :shown-day-id="shownDayId"
             :next-item-id="stopMarks?.nextId"
             :now-item-ids="stopMarks?.nowIds"
             :removable-day-count="removableDayCount"
@@ -1400,6 +1448,7 @@ const handleEditSubmit = async ({
             @remove-empty-days="handleRemoveEmptyDays"
             @needs-height="raiseSheet"
             @show-day="shownDayId = $event"
+            @read="handleRead"
             @assign-pin="handleAssignUnscheduledPin"
           />
           <SheetBookingsTab
@@ -1407,6 +1456,7 @@ const handleEditSubmit = async ({
             :bookings="bookingRows"
             :currency="displayCurrency"
             :show-costs="context.hasCosts"
+            :next="nextBooking"
             @open-booking="openBooking"
           />
           <SheetBudgetTab

@@ -235,3 +235,47 @@ describe('A saved time that is no full date, in the booking form', () => {
     },
   )
 })
+
+describe('A change in the booking form', () => {
+  const open = () =>
+    mount(BookingForm, {
+      props: {
+        tripId: 'trip',
+        items: [],
+        days: [],
+        booking: {
+          id: 'booking',
+          trip_id: 'trip',
+          type: 'generic',
+          created_at: '',
+          updated_at: '',
+          status: 'confirmed',
+          name: 'Made-up booking',
+          date_start: '2027-05-10T09:10',
+          details: { custom_fields: {} },
+        },
+      },
+      global: { plugins: [createPinia()] },
+    })
+
+  it.each([
+    ['Name', 'Other name'],
+    ['Start time', '7:'],
+    ['Start time', '09:20'],
+    ['Start', '2027-05-1'],
+    ['Start', '2027-05-12'],
+  ])('counts in the field %s with "%s"', async (label, typed) => {
+    const wrapper = open()
+    expect(wrapper.vm.isChanged).toBe(false)
+    const input = field(wrapper, label).element as HTMLInputElement
+    const old = input.value
+    // The person types and has not left the field, so no change event comes.
+    input.value = typed
+    await field(wrapper, label).trigger('input')
+    expect(wrapper.vm.isChanged).toBe(true)
+
+    input.value = old
+    await field(wrapper, label).trigger('input')
+    expect(wrapper.vm.isChanged).toBe(false)
+  })
+})

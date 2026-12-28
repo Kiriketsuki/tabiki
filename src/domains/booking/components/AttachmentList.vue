@@ -1,8 +1,17 @@
 <script setup lang="ts">
 import { rememberOpener } from '@/shared/ui/use-focus-return'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import SafeQuestion from '@/shared/ui/SafeQuestion.vue'
+import { useSafeQuestion } from '@/shared/ui/use-safe-question'
 import { PaperButton } from '@/shared/ui/paper'
-import { defineAsyncComponent, h, ref, watch, onUnmounted } from 'vue'
+import {
+  defineAsyncComponent,
+  h,
+  onUnmounted,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import AttachmentPreview from './AttachmentPreview.vue'
 import { downloadBlob } from '@/shared/download'
 import { Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
@@ -52,6 +61,23 @@ function reset() {
   loading.value = false
 }
 
+const root = useTemplateRef<HTMLElement>('root')
+const {
+  asked: fileToDelete,
+  ask: askToDelete,
+  keep: keepFile,
+  close: closeQuestion,
+} = useSafeQuestion<string>((id) =>
+  [...(root.value?.querySelectorAll<HTMLElement>('[data-delete]') ?? [])].find(
+    (button) => button.dataset['delete'] === id,
+  ),
+)
+
+function deleteFile(id: string): void {
+  closeQuestion()
+  emit('delete', id)
+}
+
 watch(() => props.attachments, reset)
 onUnmounted(reset)
 
@@ -90,7 +116,7 @@ async function open(attachment: PersistedBookingAttachment) {
 </script>
 
 <template>
-  <div>
+  <div ref="root">
     <div
       v-for="attachment in attachments"
       :key="attachment.id"
@@ -114,7 +140,18 @@ async function open(attachment: PersistedBookingAttachment) {
         </small>
       </div>
 
-      <div class="file-row__actions">
+      <SafeQuestion
+        v-if="fileToDelete === attachment.id"
+        class="file-row__question"
+        :question="`Delete ${attachment.filename}?`"
+        is-final
+        keep-label="Keep file"
+        lose-label="Delete file"
+        @keep="keepFile"
+        @lose="deleteFile(attachment.id)"
+        @keydown.esc="keepFile"
+      />
+      <div v-else class="file-row__actions">
         <span
           v-if="failed === attachment.id"
           role="alert"
@@ -129,7 +166,10 @@ async function open(attachment: PersistedBookingAttachment) {
         >
           {{ action(attachment) }}
         </PaperButton>
-        <PaperButton @click="emit('delete', attachment.id)">
+        <PaperButton
+          :data-delete="attachment.id"
+          @click="askToDelete(attachment.id)"
+        >
           <FieldIcon name="delete" /> Delete
         </PaperButton>
       </div>
@@ -202,6 +242,10 @@ async function open(attachment: PersistedBookingAttachment) {
   align-items: center;
   gap: var(--paper-gap);
   margin-inline-start: auto;
+}
+
+.file-row__question {
+  flex: 1 0 100%;
 }
 
 .file-row__fault {

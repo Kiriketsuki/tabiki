@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import LeaveQuestion from '@/shared/ui/LeaveQuestion.vue'
 import TimeField from '@/shared/ui/TimeField.vue'
-import { FORM_CHECKS } from '@/shared/ui/form-checks'
+import { provideFormChecks } from '@/shared/ui/form-checks'
 import { PaperButton, PaperField, PaperMessage } from '@/shared/ui/paper'
-import { computed, ref, watch, nextTick, provide } from 'vue'
+import { computed, ref, watch, nextTick } from 'vue'
 import { useFocusReturn } from '@/shared/ui/use-focus-return'
 import { Dialog, DialogPanel } from '@headlessui/vue'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
@@ -159,11 +160,13 @@ function openEditor() {
   state.value = 'editor'
 }
 
+const fields = provideFormChecks()
+
 function tryClose() {
   // The back button of a phone closes the question first, and the words stay.
   if (showDiscardConfirm.value) return cancelDiscard()
   if (state.value === 'editor') {
-    if (isDirty.value) {
+    if (isDirty.value || fields.hasTyped()) {
       showDiscardConfirm.value = true
     } else {
       crudError.value = null
@@ -193,12 +196,10 @@ function cancelDiscard() {
   showDiscardConfirm.value = false
 }
 
-const checks = new Set<() => boolean>()
-provide(FORM_CHECKS, checks)
-
 async function handleSave() {
-  // Each check reads its field, so ask them all and not only the first one.
-  if ([...checks].map((check) => check()).includes(false)) return
+  // The person wants to keep the words, so the question has its answer.
+  showDiscardConfirm.value = false
+  if (!fields.isUsable()) return
   try {
     if (props.item) {
       const changes = toChanges()
@@ -257,9 +258,6 @@ watch(state, () => focusInState('button:not(:disabled), input, select'))
 watch(showDeleteConfirm, (asked) =>
   focusInState(`[data-focus="${asked ? 'delete-cancel' : 'delete'}"]`),
 )
-watch(showDiscardConfirm, (asked) => {
-  if (asked) void focusInState('[data-focus="discard-cancel"]')
-})
 </script>
 
 <template>
@@ -357,18 +355,11 @@ watch(showDiscardConfirm, (asked) => {
                 </PaperButton>
               </header>
 
-              <div v-if="showDiscardConfirm" class="stop-window__ask">
-                <span class="stop-window__question">Leave without saving?</span>
-                <PaperButton data-focus="discard-cancel" @click="cancelDiscard">
-                  <FieldIcon name="close" /> Cancel
-                </PaperButton>
-                <PaperButton
-                  class="stop-window__delete"
-                  @click="confirmDiscard"
-                >
-                  Leave
-                </PaperButton>
-              </div>
+              <LeaveQuestion
+                v-if="showDiscardConfirm"
+                @stay="cancelDiscard"
+                @leave="confirmDiscard"
+              />
 
               <PaperMessage v-if="crudError" kind="alert">
                 {{ crudError }}
@@ -603,13 +594,6 @@ watch(showDiscardConfirm, (asked) => {
 
 .stop-window__question {
   flex: 1;
-}
-
-.stop-window__ask {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--paper-gap);
 }
 
 .stop-window__pair {

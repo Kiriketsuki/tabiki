@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { phoneCurrency } from '@/shared/phone-currency'
 
 export type ListViewportMode = 'highlight' | 'filter'
 export type SheetDetent = 'peek' | 'half' | 'full'
@@ -34,10 +35,9 @@ interface Preferences {
 const STORAGE_KEY = 'trkip:preferences'
 const DEFAULT_MAP_STRIP_HEIGHT = 240
 
-const DEFAULT_PREFERENCES: Preferences = {
+const DEFAULT_PREFERENCES: Omit<Preferences, 'defaultHomeCurrency'> = {
   listViewportMode: 'highlight',
   mapStripHeight: DEFAULT_MAP_STRIP_HEIGHT,
-  defaultHomeCurrency: 'USD',
   hasCompletedFirstTrip: false,
   guidedPlanningEnabled: false,
   fieldJournalPosition: { x: 16, y: 16 },
@@ -166,7 +166,7 @@ export const usePreferencesStore = defineStore('preferences', () => {
     stored?.mapStripHeight ?? DEFAULT_PREFERENCES.mapStripHeight,
   )
   const defaultHomeCurrency = ref<string>(
-    stored?.defaultHomeCurrency ?? DEFAULT_PREFERENCES.defaultHomeCurrency,
+    stored?.defaultHomeCurrency ?? phoneCurrency(),
   )
   const hasCompletedFirstTrip = ref<boolean>(
     stored?.hasCompletedFirstTrip ?? DEFAULT_PREFERENCES.hasCompletedFirstTrip,

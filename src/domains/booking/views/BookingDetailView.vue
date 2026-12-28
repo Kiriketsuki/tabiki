@@ -6,7 +6,11 @@ import {
   PaperTitle,
 } from '@/shared/ui/paper'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { computed, inject, onMounted, ref, watch } from 'vue'
+import LeaveQuestion from '@/shared/ui/LeaveQuestion.vue'
+import SafeQuestion from '@/shared/ui/SafeQuestion.vue'
+import { useSafeQuestion } from '@/shared/ui/use-safe-question'
+import { useLeaveQuestion } from '@/shared/use-leave-question'
+import { computed, inject, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { provideTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
@@ -35,6 +39,13 @@ const bookingStore = useBookingStore()
 const db = inject(DB_KEY)
 
 const editing = ref(false)
+const form = useTemplateRef<InstanceType<typeof BookingForm>>('form')
+const { asksToLeave, tryClose, stay, leave } = useLeaveQuestion({
+  // After a save, the form can still be on the page for a moment.
+  isChanged: () => editing.value && form.value?.isChanged === true,
+  isSaving: () => bookingStore.loading,
+  close: closeForm,
+})
 
 const slug = computed(() =>
   Array.isArray(route.params.slug) ? route.params.slug[0] : route.params.slug,
@@ -175,6 +186,18 @@ async function saveCode(code: string): Promise<void> {
   })
 }
 
+/** Without a booking, this page has nothing to show. */
+async function closeForm(): Promise<void> {
+  if (!currentBooking.value) {
+    await router.replace({
+      name: 'trip-detail',
+      params: { slug: slug.value },
+      query: { sheet: 'bookings' },
+    })
+  }
+  editing.value = false
+}
+
 // The store records write errors. Keep the editor mounted for another attempt.
 async function write(action: Promise<unknown>) {
   try {
@@ -211,7 +234,27 @@ async function handleSave(
   editing.value = false
 }
 
+const deleteButton = useTemplateRef<InstanceType<typeof PaperButton>>('delete')
+const {
+  asked: bookingToDelete,
+  ask: askToDelete,
+  keep: keepBooking,
+  close: closeDeleteQuestion,
+} = useSafeQuestion<string>(() => deleteButton.value?.$el as HTMLElement)
+watch([editing, currentBookingId], closeDeleteQuestion)
+
+/** The files lie only on this phone, so the person must know that they go too. */
+const filesToDelete = computed(() => {
+  const names = bookingStore
+    .getAttachments(currentBookingId.value)
+    .map((file) => file.filename)
+  return names.length > 0
+    ? `This also deletes ${new Intl.ListFormat('en-GB').format(names)}.`
+    : undefined
+})
+
 async function deleteCurrentBooking(): Promise<void> {
+  closeDeleteQuestion()
   if (!currentBooking.value) return
   await bookingStore.deleteBooking(currentBooking.value.id)
   await router.push({
@@ -241,6 +284,9 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
 <template>
   <div class="min-h-full">
     <div class="booking-page">
+      <PaperSheet v-if="asksToLeave" class="booking-page__question">
+        <LeaveQuestion @stay="stay" @leave="leave" />
+      </PaperSheet>
       <PaperSheet>
         <nav class="booking-back">
           <router-link
@@ -347,10 +393,22 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
                 @toggle="write(toggleItemLink($event))"
               />
 
+              <SafeQuestion
+                v-if="bookingToDelete && !readOnly"
+                question="Delete this booking?"
+                :note="filesToDelete"
+                is-final
+                keep-label="Keep booking"
+                lose-label="Delete booking"
+                @keep="keepBooking"
+                @lose="write(deleteCurrentBooking())"
+                @keydown.esc="keepBooking"
+              />
               <PaperButton
-                v-if="!readOnly"
+                v-else-if="!readOnly"
+                ref="delete"
                 kind="quiet"
-                @click="write(deleteCurrentBooking())"
+                @click="askToDelete(currentBooking.id)"
               >
                 <FieldIcon name="delete" /> Delete booking
               </PaperButton>
@@ -365,6 +423,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
         :disabled="bookingStore.loading"
       >
         <BookingForm
+          ref="form"
           :booking="currentBooking"
           :trip-id="context.trip?.id ?? ''"
           :items="context.items"
@@ -375,7 +434,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
             bookingStore.allowedStatuses(currentBooking?.status ?? 'pending')
           "
           @save="(payload, ids) => write(handleSave(payload, ids))"
-          @cancel="editing = false"
+          @cancel="tryClose"
         />
       </fieldset>
     </div>
@@ -385,6 +444,16 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
 <style scoped>
 .booking-page {
   padding-block-end: var(--paper-section);
+}
+
+/* A person can leave from each part of a long form, so the question stays in sight. */
+.booking-page__question {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--paper-bg);
+  padding-block: var(--paper-gap);
+  border-block-end: var(--paper-line);
 }
 
 .booking-page > fieldset {

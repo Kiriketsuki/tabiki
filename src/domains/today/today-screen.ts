@@ -1,3 +1,5 @@
+import { haversineKm } from '@/domains/map/utils/geo'
+import { pointOf } from '@/shared/point'
 import { stopSign } from '@/shared/stop-sign'
 import type { FlightDetails } from '@/domains/booking/models/booking-types'
 import { localTime } from '@/shared/clock'
@@ -46,6 +48,8 @@ export interface StopCard {
   readonly isRunning: boolean
   readonly isSkipped: boolean
   readonly isFixed: boolean
+  /** A person can walk here from the stop before. Only the next stop says so. */
+  readonly isNear?: boolean
 }
 
 export interface StopRow {
@@ -81,6 +85,9 @@ export interface TodayScreen {
   readonly zoneNote?: string
 }
 
+/** A longer way in a straight line is no walk for most people. */
+const WALK_KM = 2
+
 /** Turns a trip and a moment into the texts of the Today screen. */
 export function describeToday(
   trip: ScreenTrip,
@@ -100,7 +107,10 @@ export function describeToday(
       stop: toCard(stop, now, true),
     })),
     label: nextLabel(view, now),
-    next: view.next && toCard(view.next, now, view.nextIsNow),
+    next: view.next && {
+      ...toCard(view.next, now, view.nextIsNow),
+      isNear: isNear(trip, view.next, phoneZone),
+    },
     leave: leaveTime(trip, view.next, walks, now, phoneZone),
     lists: view.next ? listsOf(trip, view, now, phoneZone) : [],
     notes: notesOf(trip, view),
@@ -131,6 +141,17 @@ function toCard(stop: TodayStop, now: Date, isRunning = false): StopCard {
     isSkipped: stop.item?.skipped === true,
     isFixed: stop.item !== undefined && isFixedStop(stop.item, stop.bookings),
   }
+}
+
+/** Compares the places of the plan. Nobody asks where the phone is. */
+function isNear(trip: ScreenTrip, next: TodayStop, phoneZone: string): boolean {
+  const stops = buildTimeline(trip, phoneZone)
+  const place = stops.findIndex(({ id }) => id === next.id)
+  const before = place > 0 ? stops[place - 1] : undefined
+  const from = pointOf(before?.item?.location)
+  const to = pointOf(next.item?.location)
+  if (before?.date !== next.date || !from || !to) return false
+  return haversineKm(from, to) <= WALK_KM
 }
 
 function kindOf({ item }: TodayStop): string {

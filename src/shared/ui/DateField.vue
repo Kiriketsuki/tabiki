@@ -179,7 +179,7 @@ function toggleCalendar(): void {
   else openCalendar()
 }
 
-defineExpose({ commit, focus })
+defineExpose({ commit, focus, hasTypedDate })
 
 const isInside = (target: EventTarget | null): boolean =>
   target instanceof Node && rootRef.value?.contains(target) === true
