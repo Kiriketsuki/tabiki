@@ -123,11 +123,12 @@ test.describe('without a signal', () => {
 
   test('the saved map works, and says where it ends', async ({ page }) => {
     await openTrip(page)
-    await saveTiles(page, 'portugal-sample', [LISBON])
     await loseSignal(page)
+    await page.reload()
+    // Without a service worker, a new page load empties the caches of WebKit.
+    await saveTiles(page, 'portugal-sample', [LISBON])
     const asked: string[] = []
     page.on('request', (request) => asked.push(request.url()))
-    await page.reload()
     await openLisbon(page)
     await button(page, 'Choose on the map').tap()
     const take = button(page, 'Take the middle of the map')

@@ -140,6 +140,18 @@ const placing = shallowRef<{ draft: DestinationDraft; opener: HTMLElement }>()
 const PlaceOnMap = defineAsyncComponent(
   () => import('@/domains/map/components/PlaceOnMap.vue'),
 )
+/**
+ * The window takes its name from the title that mounts last, and a title that goes
+ * clears the name. So the title of the form comes back one update after the map goes.
+ */
+const formHasTitle = ref(true)
+watch(placing, async (now) => {
+  if (now) formHasTitle.value = false
+  else {
+    await nextTick()
+    formHasTitle.value = true
+  }
+})
 const placesAround = computed<Point[]>(() =>
   [
     ...destinations.value.map(({ place }) => readPlace(place)),
@@ -357,8 +369,8 @@ async function confirm(): Promise<void> {
               <div ref="body" class="paper-body">
                 <div class="new-trip-modal__intro">
                   <component
-                    :is="placing ? 'h2' : DialogTitle"
-                    :as="placing ? undefined : 'h2'"
+                    :is="formHasTitle ? DialogTitle : 'h2'"
+                    :as="formHasTitle ? 'h2' : undefined"
                     class="new-trip-modal__title"
                   >
                     {{ modalTitle }}
