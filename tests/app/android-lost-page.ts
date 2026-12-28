@@ -26,11 +26,10 @@ const LOST = 'Words that you did not save are gone.'
 const TRIP = '/trips/portugal-sample'
 /** The app counts the lost pages of the last minute. */
 const OVER_A_MINUTE = 65_000
-/**
- * The page draws in a process of its own. The brackets keep this command from finding
- * itself.
- */
-const END_PAGE = "pkill -9 -f '[s]andboxed_process'"
+/** The page draws in a process of its own. */
+const PAGE_PROCESS =
+  'com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0'
+const END_PAGE = `kill -9 $(pidof ${PAGE_PROCESS})`
 
 mkdirSync(OUT, { recursive: true })
 ignoreClosedConnections()
@@ -125,7 +124,7 @@ try {
   stopApp()
   startApp()
   // The page has its process some moments before it has an address.
-  adb(`while ! ${END_PAGE}; do :; done`)
+  adb(`while ! ${END_PAGE} 2> /dev/null; do :; done`)
   page = await pageAgain()
   await expect(
     page.locator('.field-journal').getByRole('button').first(),
