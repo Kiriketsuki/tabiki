@@ -65,6 +65,17 @@ def back(): adb("shell", "input", "keyevent", "BACK"); time.sleep(1.5)
 
 def front(): return APP in "".join(l for l in adb("shell", "dumpsys", "activity", "activities").splitlines() if "ResumedActivity" in l)
 
+def is_dark():
+    raw = adb("exec-out", "screencap", raw=True)
+    wide, high = (int.from_bytes(raw[i:i + 4], "little") for i in (0, 4))
+    at = len(raw) - wide * high * 4 + (high // 2 * wide + wide - 8) * 4
+    return sum(raw[at:at + 3]) < 240
+
+def need_dark(name):
+    show(name)
+    if not is_dark(): raise SystemExit("The app forgot the setting Dark.")
+    print("OK   The setting Dark is there")
+
 older, backup, has_back = sys.argv[1], sys.argv[2], "yes" in sys.argv[3:]
 adb("shell", "cmd", "uimode", "night", "no")
 adb("push", backup, "/sdcard/Download/tabiki-backup.zip")
@@ -77,6 +88,7 @@ hit = [b for t, b in words() if t.startswith("tabiki-backup")]
 if not hit: show("fault"); raise SystemExit("The backup is not in the list.")
 b = hit[-1]; adb("shell", "input", "tap", str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
 need("All numbers are equal", 60); show("older-app-with-a-trip")
+tap("^Settings$"); tap("^Dark$"); time.sleep(3); need_dark("older-app-in-dark")
 
 print("### Firefox")
 adb("shell", "pm", "grant", FIREFOX, "android.permission.POST_NOTIFICATIONS")
@@ -104,7 +116,7 @@ show("install-question"); tap("^(Update|Install)$"); need("App installed|App upd
 print(re.findall(r"version(?:Code|Name)=\S+", adb("shell", "dumpsys", "package", APP))[:2])
 
 print("### The newer app keeps the trip")
-tap("^Open$"); need("Portugal Sample", 90); show("newer-app")
+tap("^Open$"); need("Portugal Sample", 90); need_dark("newer-app")
 adb("shell", "cmd", "connectivity", "airplane-mode", "enable"); start()
 tap("Portugal Sample .*Europe", 90); need("^Day 1 "); show("trip-in-flight-mode")
 tap("^Bookings"); tap("^Flight to Lisbon"); time.sleep(2)
@@ -121,4 +133,7 @@ adb("shell", "cmd", "connectivity", "airplane-mode", "disable")
 
 print("### The first start of a new person")
 adb("shell", "pm", "clear", APP); start(); need("No trips yet", 90); time.sleep(4); show("first-start")
+if tap("made-up trip", 8, must=False):
+    need("^Day 1 ", 90); time.sleep(4); show("made-up-trip")
+    tap("Add to this trip"); tap("^Add a stop$|^Stop$"); time.sleep(4); show("form-of-a-stop")
 print("DONE")
