@@ -20,7 +20,9 @@ The test app starts empty, and the trips in the web app stay where they are. To 
 ## Make a new test app
 
 1. Open **Actions**, then **Test App**, and tap **Run workflow** on `main`.
-2. The run builds the app, starts it on a virtual phone, signs it and puts it behind the link.
+2. The run builds the app, starts it on a virtual phone and signs it. It keeps the app as the file `tabiki-test`. The link does not change.
+3. [Test the update](phone-tests.md#the-test-app-behind-the-link) over the app that stands behind the link.
+4. Run **Test App** again. Write the number of the first run into the field. This run puts exactly the tested app behind the link.
 
 Only this workflow can use the key, and only on `main`. The key is a secret of the environment `test-app`. The owner has a copy outside of this repository. Without this key, a new test app cannot replace the old one.
 

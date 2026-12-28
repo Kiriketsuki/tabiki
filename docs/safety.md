@@ -53,7 +53,7 @@ After you open a shared trip, the phone can include its link secret in a normal 
 
 A pull request can run its own code in a test. [GitHub limits access for a fork](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflows-in-forked-repositories). Use the sample trip for tests. Keep private files out of logs and pictures.
 
-The [test app workflow](../.github/workflows/test-app.yml) starts by hand. The build requires `main`. Only the separate sign job uses the `test-app` environment. Check its branch rule at GitHub after any change to repository settings.
+The [test app workflow](../.github/workflows/test-app.yml) starts by hand. The build requires `main`. Only the separate sign job uses the `test-app` environment. Another job puts a tested app behind the link, and it has no key. Check its branch rule at GitHub after any change to repository settings.
 
 When you update kTemplate, keep the full commit numbers in `uses` for external actions and reusable workflows.
 

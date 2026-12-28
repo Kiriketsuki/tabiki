@@ -131,11 +131,12 @@ it('installs the publishing tool from its own lock before sign-in', () => {
   ])
 })
 
-it('signs the test app in a separate job after a manual build on main', () => {
+it('signs the test app in a separate job, and only a tested one gets the link', () => {
   const workflow = read('test-app.yml')
-  const { build, sign } = workflow.jobs
+  const { build, sign, publish } = workflow.jobs
   expect(events(workflow)).toEqual(['workflow_dispatch'])
-  expect(build.if).toBe("github.ref == 'refs/heads/main'")
+  const isMain = "github.ref == 'refs/heads/main'"
+  expect(build.if).toBe(`${isMain} && inputs.tested == ''`)
   expect(build.permissions ?? workflow.permissions).toEqual({
     contents: 'read',
   })
@@ -143,9 +144,17 @@ it('signs the test app in a separate job after a manual build on main', () => {
   expect(sign.needs).toBe('build')
   expect(sign.if).toBeUndefined()
   expect(sign.environment).toBe('test-app')
-  expect(sign.permissions).toEqual({ contents: 'write' })
+  expect(sign.permissions).toEqual({ contents: 'read' })
   const actions = sign.steps?.flatMap((step) => step.uses ?? [])
   expect(actions).toEqual([
     expect.stringMatching(/^actions\/download-artifact@[a-f0-9]{40}$/),
+    expect.stringMatching(/^actions\/upload-artifact@[a-f0-9]{40}$/),
   ])
+
+  // This job can change the release, so it gets no key and runs no code of the packages.
+  expect(publish.if).toBe(`${isMain} && inputs.tested != ''`)
+  expect(publish.environment).toBeUndefined()
+  expect(publish.permissions).toEqual({ actions: 'read', contents: 'write' })
+  expect(publish.steps?.flatMap((step) => step.uses ?? [])).toEqual([])
+  expect(JSON.stringify(publish)).not.toContain('secrets.')
 })
