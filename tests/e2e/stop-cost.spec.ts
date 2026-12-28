@@ -65,9 +65,9 @@ test.describe('Cost of a stop at 390 by 664', () => {
     await page.getByRole('button', { name: 'Open all days' }).tap(SLOW)
 
     for (const [stop, cost] of [
-      ['Metro to the hotel', '1.234 BHD'],
-      ['Walk along the river to the square', '1200 JPY'],
-      [LUNCH, '18.00 EUR'],
+      ['Metro to the hotel', 'BHD 1.234'],
+      ['Walk along the river to the square', 'JPY 1,200'],
+      [LUNCH, '€18'],
     ]) {
       await openStop(page, stop)
       await expect(costOf(page)).toContainText(cost)
@@ -86,7 +86,7 @@ test.describe('Cost of a stop at 390 by 664', () => {
     await expect(save(page)).toBeHidden(SLOW)
 
     await openStop(page, LUNCH)
-    await expect(costOf(page)).toContainText('20.50 EUR')
+    await expect(costOf(page)).toContainText('€20.50')
     const database = await openStoredDatabase(page, info.outputPath('trip.db'))
     const saved = database
       .prepare('SELECT cost_amount, cost_currency FROM items WHERE id = ?')
@@ -100,6 +100,6 @@ test.describe('Cost of a stop at 390 by 664', () => {
 
     await expect(
       page.getByRole('button', { name: /Arrive in Lisbon/ }),
-    ).toContainText('EUR 18.00 + BHD 1.234 + JPY 1200')
+    ).toContainText('€18 + BHD 1.234 + JPY 1,200')
   })
 })

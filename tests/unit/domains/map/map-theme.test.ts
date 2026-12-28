@@ -1,9 +1,6 @@
+import { MAP_CREDIT } from '@/domains/map/services/map-credit'
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec'
-import {
-  atlasLayers,
-  MAP_CREDIT,
-  onlineStyle,
-} from '@/domains/map/services/atlas'
+import { atlasLayers, onlineStyle } from '@/domains/map/services/atlas'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { MultiLineString } from 'geojson'
 import type { Map as MapLibreMap } from 'maplibre-gl'

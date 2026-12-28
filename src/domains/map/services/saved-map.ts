@@ -105,6 +105,14 @@ async function read(cache: Cache, key: string, size: number) {
   return data.byteLength === size ? data : null
 }
 
+/**
+ * The key of a tile, from an address such as `tabiki-1://saved/14/7800/6133`.
+ * Chrome before version 130 finds no path in an address with its own scheme.
+ */
+export function tileKeyOf(address: string): string {
+  return address.split('/').slice(-3).join('/')
+}
+
 export async function readTile(map: SavedMap, key: string) {
   const index = map.tiles.indexOf(key)
   if (index < 0 || !(await caches.has(map.cache))) return null

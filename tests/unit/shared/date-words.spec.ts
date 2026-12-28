@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayWords, tripDatesWords } from '@/shared/date-words'
+import { dayWords, tripDatesWords, timeWords } from '@/shared/date-words'
 
 describe('dates in words', () => {
   it.each([
@@ -18,5 +18,14 @@ describe('dates in words', () => {
     expect(dayWords('2027-05-13')).toBe('Thu 13 May')
     expect(dayWords(undefined)).toBe('')
     expect(dayWords('soon')).toBe('soon')
+  })
+})
+
+describe('the time of a stop', () => {
+  it('has one form and never a dash', () => {
+    expect(timeWords('11:00', '11:40')).toBe('11:00 to 11:40')
+    expect(timeWords('11:00')).toBe('11:00')
+    expect(timeWords('', '11:40')).toBe('Until 11:40')
+    expect(timeWords()).toBe('')
   })
 })

@@ -7,12 +7,11 @@ import type {
   SymbolLayerSpecification,
 } from 'maplibre-gl'
 import { DAY_MAP, DARK_MAP } from '@/styles/map-inks'
+import { MAP_CREDIT } from './map-credit'
 import { PLANET } from './tile-download'
 
 export const MAP_FONT = 'Tabiki Sans'
 export const TITLE_FONT = 'Tabiki Semibold'
-export const MAP_CREDIT =
-  '<a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>'
 
 const zoom = (...stops: number[]): Expr => [
   'interpolate',

@@ -18,6 +18,7 @@ interface AskedQuestion<T> {
  */
 export function useSafeQuestion<T>(
   controlOf: (about: T) => HTMLElement | null | undefined,
+  onKeep: (about: T) => void = () => {},
 ): AskedQuestion<T> {
   const asked = shallowRef<T>()
   const close = (): void => {
@@ -28,7 +29,9 @@ export function useSafeQuestion<T>(
     const about = asked.value
     close()
     await nextTick()
-    if (about !== undefined) controlOf(about)?.focus()
+    if (about === undefined) return
+    onKeep(about)
+    controlOf(about)?.focus()
   }
 
   // A part can stand outside of a page, for example in a test.

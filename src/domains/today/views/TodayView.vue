@@ -15,7 +15,8 @@ import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
 import { savedMapOf } from '@/domains/map/services/saved-map'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { savedWalks } from '@/domains/route/services/saved-walks'
-import { OPEN_MESSAGES } from '@/domains/sharing/services/open-messages'
+import TripMissing from '@/domains/trip/components/TripMissing.vue'
+import type { MissingReason } from '@/domains/trip/missing-trip'
 import { readShareConfig } from '@/domains/sharing/share-config'
 import { clockOffset, phoneTimeZone } from '@/shared/clock'
 import { isPoint } from '@/shared/point'
@@ -89,14 +90,11 @@ provideTripReadOnly(ref(isReadOnly))
 
 const { saved, reload } = useSavedTrip(slug)
 /** The same words as on the plan page of a shared trip. */
-const gone = computed(() => {
+const missingBecause = computed<MissingReason>(() => {
   const { status } = saved.value
-  if (status === 'stopped') return OPEN_MESSAGES.stopped
-  if (status !== 'removed') return undefined
-  return {
-    title: 'This trip is not on this phone any more',
-    nextStep: 'Open the link again to get the trip back.',
-  }
+  if (status === 'stopped' || status === 'removed' || status === 'missing')
+    return status
+  return 'unreadable'
 })
 const now = useNow()
 const trip = computed(() =>
@@ -513,19 +511,5 @@ function setFixed(stop: StopCard, isFixed: boolean): void {
   </div>
 
   <div v-else-if="saved.status === 'loading'" class="today" aria-busy="true" />
-  <div v-else-if="gone" class="today today__error" role="alert">
-    <h1>{{ gone.title }}</h1>
-    <p>{{ gone.nextStep }}</p>
-    <RouterLink class="today-button" to="/">See all trips</RouterLink>
-  </div>
-  <div v-else class="today today__error" role="alert">
-    <h1>This trip did not open</h1>
-    <p v-if="saved.status === 'missing'">
-      A link opens only a trip that is saved on this device.
-    </p>
-    <p v-else>
-      The app could not read the trip. Close the app and open it again.
-    </p>
-    <RouterLink class="today-button" to="/">See all trips</RouterLink>
-  </div>
+  <TripMissing v-else :because="missingBecause" class="today" />
 </template>

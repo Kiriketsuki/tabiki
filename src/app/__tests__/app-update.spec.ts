@@ -18,6 +18,8 @@ async function browser({ waiting = false, windows = 1, online = true } = {}) {
   const worker = { postMessage: vi.fn() }
   const registration = Object.assign(new EventTarget(), {
     waiting: waiting ? worker : null,
+    installing: null as object | null,
+    active: { postMessage: vi.fn() } as object | null,
     update: vi.fn().mockResolvedValue(undefined),
   })
   const serviceWorker = Object.assign(new EventTarget(), {
@@ -101,6 +103,39 @@ it('waits for both the first page and a signal before installing', async () => {
   nav.onLine = true
   window.dispatchEvent(new Event('online'))
   expect(register).toHaveBeenCalledOnce()
+})
+
+it('starts a first installation again that broke off', async () => {
+  const { app, nav, register } = await firstVisit()
+  const broken = Object.assign(new EventTarget(), {
+    installing: {} as object | null,
+    waiting: null,
+    active: null as object | null,
+    update: vi.fn(),
+  })
+  register.mockResolvedValue(broken)
+  expect(await app.updateBeforeStartup()).toBe(false)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(register).toHaveBeenCalledOnce()
+
+  // The installation still runs.
+  app.finishAppCopy()
+  window.dispatchEvent(new Event('online'))
+  expect(register).toHaveBeenCalledOnce()
+
+  broken.installing = null
+  nav.onLine = false
+  app.finishAppCopy()
+  expect(register).toHaveBeenCalledOnce()
+  nav.onLine = true
+  window.dispatchEvent(new Event('online'))
+  expect(register).toHaveBeenCalledTimes(2)
+  app.finishAppCopy()
+  expect(register).toHaveBeenCalledTimes(3)
+
+  broken.active = {}
+  app.finishAppCopy()
+  expect(register).toHaveBeenCalledTimes(3)
 })
 
 it('checks on return once in 15 minutes and never while offline', async () => {

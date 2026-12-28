@@ -132,7 +132,10 @@ test('Escape closes only the window on top', async ({ page }) => {
   await expect(form.getByLabel('Name')).toHaveValue('Porto')
   await expect(form.getByLabel('Name')).toBeFocused()
 
+  // Nobody saved "Porto" yet, so the next Escape asks first.
   await page.keyboard.press('Escape')
+  const question = form.getByRole('group', { name: 'Leave without saving?' })
+  await question.getByRole('button', { name: 'Leave', exact: true }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 

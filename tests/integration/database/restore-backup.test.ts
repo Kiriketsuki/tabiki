@@ -242,7 +242,7 @@ describe('A trip that another window changes during the question', () => {
     [
       'the budget',
       run(`UPDATE budget_plans SET total_amount = 77 WHERE id = 'plan'`),
-      'Device: SGD 77 · Backup: SGD 2,500',
+      'Device: SGD\u00a077 · Backup: SGD\u00a02,500',
     ],
     [
       'the choice for the budget',
