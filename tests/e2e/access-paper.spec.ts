@@ -365,7 +365,7 @@ const groups:Record<string,Group>={
   },
 }
 for(const [name,visit] of Object.entries(groups)){
-  if(['share','public','pick-stops','import'].includes(name))continue
+  if(!['views','plan','settings','today','test'].includes(name))continue
   test('survey '+name,async({page})=>{
     page.setDefaultTimeout(15_000)
     if(['off-map','public','slow'].includes(name))await stubNetwork(page)

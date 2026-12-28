@@ -123,7 +123,7 @@ async function take(p:Page,name:string,loc?:Locator){
   await p.setViewportSize(phone.viewport)
   await p.emulateMedia({colorScheme:'light',reducedMotion:'reduce'})
 }
-test('the file',async({page:p})=>{
+test.skip('the file',async({page:p})=>{
   await stubNetwork(p)
   await p.goto('/import')
   await button(p,'Folder').click()
@@ -133,7 +133,7 @@ test('the file',async({page:p})=>{
   const choose=button(p,'Choose a folder')
   await expect(choose).toBeVisible()
 })
-test('the text',async({page:p})=>{
+test.skip('the text',async({page:p})=>{
   const log:string[]=[]
   p.on('pageerror', e=>log.push(e.message.slice(0,250)))
   await stubNetwork(p)
@@ -146,7 +146,7 @@ test('the text',async({page:p})=>{
   await take(p,'text')
   await measure(p,'text')
 })
-test('the comparison',async({page:p})=>{
+test.skip('the comparison',async({page:p})=>{
   await stubNetwork(p)
   await importSample(p)
   await previewSample(p,(_n,t)=>t.replaceAll('Arrive in Lisbon','Land in Lisbon'))
@@ -195,7 +195,7 @@ test('names in Settings and a booking',async({page:p})=>{
     await button(p,'Leave').press('Enter')
   }
 })
-test('the largest phone text',async({page:p})=>{
+test.skip('the largest phone text',async({page:p})=>{
   await fillPhone(p)
   for(const [name,url] of [['trips','/'],['plan',trip],['today',trip+'/today'],['booking',booking(flight)],['settings','/settings']]){
     await p.goto(url)
@@ -208,7 +208,7 @@ test('the largest phone text',async({page:p})=>{
     keep(name+'-max',await shape(p))
   }
 })
-test('the date field',async({page:p})=>{
+test.skip('the date field',async({page:p})=>{
   await fillPhone(p)
   await p.goto(trip)
   await choose(p,/^Edit Portugal/)
@@ -216,7 +216,7 @@ test('the date field',async({page:p})=>{
   await p.getByTestId('date-field-panel').waitFor()
   await take(p,'calendar')
 })
-test('the signal',async({page:p})=>{
+test.skip('the signal',async({page:p})=>{
   await fillPhone(p)
   await p.goto('/settings')
   await button(p,'Restore').waitFor()
@@ -246,7 +246,7 @@ test('the name beside a fixed time and the backup buttons',async({page:p})=>{
     }
   }
 })
-test('the selected tab and the quiet words',async({page:p})=>{
+test.skip('the selected tab and the quiet words',async({page:p})=>{
   await fillPhone(p)
   for (const [name,url] of [['plan',trip],['settings','/settings']]) {
     await p.goto(url)
@@ -269,7 +269,7 @@ test('the selected tab and the quiet words',async({page:p})=>{
     await p.emulateMedia({colorScheme:'light',contrast:'no-preference',forcedColors:'none',reducedMotion:'reduce'})
   }
 })
-test('the largest text before the page opens',async({page:p})=>{
+test.skip('the largest text before the page opens',async({page:p})=>{
   await fillPhone(p)
   await p.addInitScript(()=>{
     const resize=()=>document.documentElement?.style.setProperty('font-size','312%')

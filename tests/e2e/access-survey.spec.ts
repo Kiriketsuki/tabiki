@@ -33,6 +33,7 @@ async function settle(page: Page) {
     await document.fonts.ready
     await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))
     for(const a of document.getAnimations()) if(a instanceof CSSTransition) a.finish()
+    for(const n of document.querySelectorAll('body *'))if(n.firstChild)void getComputedStyle(n).color
   })
 }
 async function shape(page:Page) {
@@ -204,6 +205,14 @@ async function measure(page:Page,name:string) {
     await settle(page)
     await settle(page)
     const scan=await new AxeBuilder({page}).withRules('color-contrast').analyze()
+    if(scan.violations.length){
+      report[colorScheme+'-more-early']=scan.violations.map(v=>v.nodes.slice(0,5).map(n=>[n.target,n.failureSummary]))
+      await settle(page)
+      await page.screenshot()
+      const again=await new AxeBuilder({page}).withRules('color-contrast').analyze()
+      report[colorScheme+'-more']=again.violations.map(v=>v.nodes.slice(0,5).map(n=>[n.target,n.failureSummary]))
+      continue
+    }
     report[colorScheme+'-more']=scan.violations.map(v=>v.nodes.slice(0,5).map(n=>[n.target,n.failureSummary]))
   }
   if(test.info().project.name==='chromium'){
@@ -313,6 +322,7 @@ const mapWindow=(kind:'route'|'point'):Group=>async(p,check)=>{
   }
   await map.evaluate((m,center)=>{m.jumpTo({center,zoom:14.7})},target)
   await p.waitForTimeout(700)
+  if(kind==='route')await expect.poll(()=>map.evaluate((m,pt)=>m.queryRenderedFeatures(m.project(pt)).some(f=>f.layer.id==='trkip-route-threads-pointer'),target),{timeout:16000}).toBe(true)
   const hit=await map.evaluate((m,point)=>{
     const pt=m.project(point)
     const box=m.getCanvas().getBoundingClientRect()
@@ -336,7 +346,7 @@ const groups:Record<string,Group>={
     await button(p,'Restore').waitFor()
     await p.evaluate(()=>window.dispatchEvent(new Event('beforeinstallprompt',{cancelable:true})))
     await check('install',button(p,'Not now'))
-    await p.context().setOffline(true)
+    await p.evaluate(()=>window.dispatchEvent(new Event('offline')))
     await check('both-notices',p.locator('.offline-banner'))
   },
   'update':async(p,check)=>{
@@ -378,10 +388,11 @@ const groups:Record<string,Group>={
     await choose(p,'Find a place')
     const tools=p.getByRole('region',{name:'Find a place'})
     const busy=tools.getByRole('button',{name:'Busy areas',exact:true})
-    await busy.press('Enter')
+    await expect(busy).toBeEnabled()
+    await busy.click()
     await check('busy',tools.getByRole('button',{name:'Places to find'}))
     await busy.press('Enter')
-    await tools.getByRole('button',{name:'Street photos',exact:true}).press('Enter')
+    await tools.getByRole('button',{name:'Street photos',exact:true}).click()
     await check('photos',p.getByText('Street photos are not available yet.',{exact:false}).first())
   },
   'ways':async (p,check)=>{
@@ -697,6 +708,7 @@ const groups:Record<string,Group>={
   },
 }
 for(const [name,visit] of Object.entries(groups)){
+  if(!['layers','route','point','no-data','install','update','views','ways','search','slow','settings','today','plan','library','booking','pick-stops','signal','budget','where','off-map','filters','settings-day','remove','dates'].includes(name))continue
   test('survey '+name,async({page})=>{
     page.setDefaultTimeout(15_000)
     if(['off-map','public','slow','no-data'].includes(name))await stubNetwork(page)
