@@ -10,8 +10,8 @@ describe('The files of the phone', () => {
     await check(phoneFiles(phone, read))
   })
 
-  it('gives no name to a file when a piece fails', async () => {
-    const { phone, read, files } = fakeTripFiles()
+  it('keeps nothing of a file when a piece fails', async () => {
+    const { phone, read, files, waiting } = fakeTripFiles()
     let pieces = 0
     const store = phoneFiles(
       {
@@ -26,6 +26,7 @@ describe('The files of the phone', () => {
     const file = new Blob([new Uint8Array(2_000_000)])
     await expect(store.add('a/b.pdf', file)).rejects.toThrow('No space')
     expect(files.size).toBe(0)
+    expect(waiting.size).toBe(0)
   })
 
   it('refuses a file that the phone gives only in part', async () => {

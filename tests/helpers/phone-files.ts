@@ -29,6 +29,7 @@ export function fakeTripFiles() {
         files.set(path, bytes)
         waiting.delete(id)
       }),
+    discard: ({ id }) => inLine(() => void waiting.delete(id)),
     find: ({ path }) =>
       inLine(() => {
         check(path)
@@ -49,5 +50,5 @@ export function fakeTripFiles() {
   }
   const read = (address: string) =>
     inLine(() => new Blob([new Uint8Array(files.get(address) ?? [])]))
-  return { phone, read, files }
+  return { phone, read, files, waiting }
 }

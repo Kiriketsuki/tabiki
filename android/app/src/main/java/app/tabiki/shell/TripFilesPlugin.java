@@ -15,6 +15,7 @@ import java.io.File;
 import java.io.FileDescriptor;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -126,6 +127,15 @@ public class TripFilesPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void discard(PluginCall call) {
+        inLine(call, () -> {
+            File part = new File(waiting(), nameOf(need(call, "id")));
+            if (part.exists() && !part.delete()) throw new IOException("The file is still there.");
+            return new JSObject();
+        });
+    }
+
+    @PluginMethod
     public void find(PluginCall call) {
         inLine(call, () -> {
             File file = fileOf(call);
@@ -163,12 +173,16 @@ public class TripFilesPlugin extends Plugin {
         });
     }
 
+    /** One new name takes all files away at once. The next start deletes what stays. */
     @PluginMethod
     public void deleteAll(PluginCall call) {
         inLine(call, () -> {
+            make(waiting());
+            if (root().exists()) {
+                Os.rename(root().getPath(), new File(waiting(), UUID.randomUUID().toString()).getPath());
+                syncFolder(root().getParentFile());
+            }
             deleteFolder(waiting());
-            deleteFolder(root());
-            if (root().exists()) throw new IOException("Some files are still there.");
             return new JSObject();
         });
     }

@@ -14,6 +14,7 @@ public class TripFilesPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "append", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "finish", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "discard", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "find", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "remove", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "list", returnType: CAPPluginReturnPromise),
@@ -140,6 +141,13 @@ public class TripFilesPlugin: CAPPlugin, CAPBridgedPlugin {
         try files.attributesOfItem(atPath: file.path)[.size] as? Int
     }
 
+    @objc func discard(_ call: CAPPluginCall) {
+        inLine(call) { [self] in
+            try deleteFolder(waiting().appendingPathComponent(nameOf(need(call, "id"))))
+            return [:]
+        }
+    }
+
     @objc func find(_ call: CAPPluginCall) {
         inLine(call) { [self] in
             let file = try fileOf(call)
@@ -171,10 +179,15 @@ public class TripFilesPlugin: CAPPlugin, CAPBridgedPlugin {
         return try files.contentsOfDirectory(atPath: folder.path)
     }
 
+    /// One new name takes all files away at once. The next start deletes what stays.
     @objc func deleteAll(_ call: CAPPluginCall) {
         inLine(call) { [self] in
-            try deleteFolder(waiting())
-            try deleteFolder(root())
+            try make(waiting())
+            if files.fileExists(atPath: try root().path) {
+                try files.moveItem(at: root(), to: waiting().appendingPathComponent(UUID().uuidString))
+                try sync(home())
+            }
+            try? deleteFolder(waiting())
             return [:]
         }
     }

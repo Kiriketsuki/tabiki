@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
+import { logger } from '@/shared/logger'
 import type { AttachmentStore } from './attachment-store'
 
 /**
@@ -17,6 +18,8 @@ export interface TripFiles {
     readonly path: string
     readonly size: number
   }): Promise<void>
+  /** Deletes the pieces of a file that gets no name. */
+  discard(call: { readonly id: string }): Promise<void>
   /** Gives no address when there is no such file. */
   find(call: {
     readonly path: string
@@ -44,6 +47,15 @@ async function toBase64(piece: Blob): Promise<string> {
   return btoa(text)
 }
 
+/**
+ * A trip file from another place can name any path. The phone refuses such a path, but
+ * an import must see it as a missing file.
+ */
+function canHaveFile(path: string): boolean {
+  const parts = path.split('/')
+  return parts.length === 2 && !parts.some((part) => /^\.{0,2}$/.test(part))
+}
+
 /** The caller compares the size, because the iPhone gives a film without a status. */
 const readFrom = async (address: string): Promise<Blob> =>
   (await fetch(Capacitor.convertFileSrc(address))).blob()
@@ -54,14 +66,25 @@ export const phoneFiles = (
 ): AttachmentStore => ({
   async add(path, file) {
     const id = crypto.randomUUID()
-    // An empty file also needs one piece, because the phone makes the file with it.
-    for (let at = 0; at === 0 || at < file.size; at += PIECE_BYTES) {
-      const piece = await toBase64(file.slice(at, at + PIECE_BYTES))
-      await phone.append({ id, piece })
+    try {
+      // An empty file also needs one piece, because the phone makes the file with it.
+      for (let at = 0; at === 0 || at < file.size; at += PIECE_BYTES) {
+        const piece = await toBase64(file.slice(at, at + PIECE_BYTES))
+        await phone.append({ id, piece })
+      }
+      await phone.finish({ id, path, size: file.size })
+    } catch (error) {
+      // A full phone needs the room back now, and not at the next start of the app.
+      await phone
+        .discard({ id })
+        .catch((reason: unknown) =>
+          logger.error('Could not delete the pieces of a file.', reason),
+        )
+      throw error
     }
-    await phone.finish({ id, path, size: file.size })
   },
   async get(path) {
+    if (!canHaveFile(path)) return undefined
     const { address, size } = await phone.find({ path })
     if (!address) return undefined
     const file = await read(address)
@@ -69,7 +92,8 @@ export const phoneFiles = (
       throw new Error('Tabiki could not read the whole file.')
     return file
   },
-  remove: async (path) => (await phone.remove({ path })).found,
+  remove: async (path) =>
+    canHaveFile(path) && (await phone.remove({ path })).found,
   paths: async () => [...(await phone.list()).paths],
   // The phone gives each app its own folder, so nothing can refuse it.
   isWritable: () => Promise.resolve(true),

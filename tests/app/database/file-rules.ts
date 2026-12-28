@@ -83,10 +83,12 @@ export const PHONE_FILE_RULES: readonly FileRule[] = [
   {
     name: 'opens only its own folder',
     async check(files) {
-      for (const path of ['../a.pdf', 'a/..', 'a/b/c.pdf', '/a.pdf', 'a.pdf']) {
+      const paths = ['../a.pdf', './a.pdf', 'a/..', 'a/b/c.pdf', '/a.pdf']
+      for (const path of [...paths, 'a.pdf']) {
         await refuses(files.add(path, blobOf(1)), /name|path/)
-        await refuses(files.get(path), /name|path/)
-        await refuses(files.remove(path), /name|path/)
+        // A trip file can name such a path. Its import must go on without the file.
+        same((await files.get(path)) === undefined, true)
+        same(await files.remove(path), false)
       }
     },
   },

@@ -7,19 +7,40 @@ const BLOCKED_MS = 3_000
 
 let isMine = false
 
+/** The trips are gone then, so the advice to try again would be wrong. */
+export class FilesLeftError extends Error {
+  constructor(cause: unknown) {
+    super(
+      'Tabiki deleted the trips, but some files are still on this phone. Remove the app to delete them.',
+      { cause },
+    )
+    this.name = 'FilesLeftError'
+  }
+}
+
 /**
  * Deletes everything that this app keeps in IndexedDB. In the phone app, it also
- * deletes the database and the tickets of the phone. It resolves when the trips are gone, or when a window with an older app still holds them after three seconds.
+ * deletes the database and the tickets of the phone.
  */
 export async function deleteDatabases(): Promise<void> {
   isMine = true
-  if (isPhoneApp()) {
-    const { tripDatabase } = await import('./PhoneSqliteAdapter')
-    await tripDatabase.delete()
-    // The rows are gone now, so no row names a file that is missing.
-    const { tripFiles } = await import('@/domains/booking/services/phone-files')
-    await tripFiles.deleteAll()
+  if (!isPhoneApp()) return deleteBrowserDatabases()
+  const { tripDatabase } = await import('./PhoneSqliteAdapter')
+  await tripDatabase.delete()
+  // The rows are gone now, so no row names a file that is missing.
+  const { tripFiles } = await import('@/domains/booking/services/phone-files')
+  const files = await Promise.allSettled([tripFiles.deleteAll()])
+  await deleteBrowserDatabases()
+  for (const result of files) {
+    if (result.status === 'rejected') throw new FilesLeftError(result.reason)
   }
+}
+
+/**
+ * Resolves when the trips are gone, or when a window with an older app still holds
+ * them after three seconds.
+ */
+async function deleteBrowserDatabases(): Promise<void> {
   const databases = await indexedDB.databases()
   const requests = databases.map(({ name }) => ({
     name,

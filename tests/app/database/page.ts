@@ -5,8 +5,13 @@
  */
 import { PhoneSqliteAdapter } from '@/shared/db/PhoneSqliteAdapter'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
-import { withAttachmentAccess } from '@/domains/booking/services/attachment-cleanup'
+import {
+  cleanAttachments,
+  withAttachmentAccess,
+} from '@/domains/booking/services/attachment-cleanup'
+import { AttachmentService } from '@/domains/booking/services/AttachmentService'
 import { phoneFiles } from '@/domains/booking/services/phone-files'
+import { saveWithFiles } from '@/domains/trip-data/services/file-copies'
 import {
   contentOf,
   FILE_RULES,
@@ -20,7 +25,10 @@ const STOPS = 300
 /** Each save writes about 600 kB, so that many kills land inside a save. */
 const NOTE_LENGTH = 2000
 const LONGEST_PAUSE = 100
-const TICKET_BYTES = 200_000
+/** A large ticket goes to the phone in three pieces, so a kill can come between them. */
+const ticketBytes = (version: number) => (version % 2 ? 2_000_000 : 200_000)
+
+const NEW_TICKET = 'kill-test/new.pdf'
 
 const files = phoneFiles()
 
@@ -100,7 +108,8 @@ async function lookAtTickets(
   if (version > 0 && versions !== String(version))
     say('FAULT', `Save ${version} has the tickets of: ${versions}`)
   for (const row of rows) {
-    const wanted = contentOf(TICKET_BYTES, Number(row['version']))
+    const version = Number(row['version'])
+    const wanted = contentOf(ticketBytes(version), version)
     const file = await files.get(String(row['path']))
     if (!(await hasContent(file, wanted)))
       say('FAULT', `A row lost its file: ${JSON.stringify(row)}`)
@@ -129,14 +138,26 @@ async function look(db: ISqliteAdapter): Promise<number> {
   return version
 }
 
+/** Gives the ticket of one save to the code of the app that copies a trip. */
+class NewTicket extends AttachmentService {
+  constructor(private readonly ticket: Blob) {
+    super()
+  }
+
+  override readAttachment(path: string): Promise<Blob> {
+    return path === NEW_TICKET
+      ? Promise.resolve(this.ticket)
+      : super.readAttachment(path)
+  }
+}
+
+/** The app puts the file and the row in order, so a wrong order there fails here. */
 async function save(db: ISqliteAdapter, next: number): Promise<void> {
   const note = `${next} `.padEnd(NOTE_LENGTH, 'x')
   const path = `kill-${next}/${crypto.randomUUID()}.pdf`
-  const old = await ticketsOf(db)
-  // The file comes first, and then its row.
-  await files.add(path, new Blob([contentOf(TICKET_BYTES, next)]))
-  await db.executeBatch([
-    { sql: `DELETE FROM ${TICKETS}` },
+  const ticket = new Blob([contentOf(ticketBytes(next), next)])
+  const statements = [
+    { sql: `DELETE FROM ${TICKETS}`, params: [] },
     nameTicket(path, next),
     { sql: 'UPDATE kill_trip SET version = ?', params: [next] },
     { sql: 'DELETE FROM kill_stops WHERE id >= ?', params: [STOPS / 2] },
@@ -150,9 +171,19 @@ async function save(db: ISqliteAdapter, next: number): Promise<void> {
             INSERT INTO kill_stops SELECT id, ?, ? FROM stop`,
       params: [STOPS / 2, STOPS, next, note],
     },
-  ])
-  // A delete goes the other way: the row is gone, and now its file goes.
-  for (const row of old) await files.remove(String(row['path']))
+  ]
+  const fileCopies = [
+    { from: [NEW_TICKET], saved: [], to: path, filename: 'new.pdf' },
+  ]
+  await saveWithFiles(db, statements, {
+    fileCopies,
+    files: new NewTicket(ticket),
+  })
+  // This removes the file of the save before, because its row is gone.
+  await cleanAttachments(db)
+  const left = (await files.paths()).filter((name) => name.startsWith('kill-'))
+  if (left.join() !== path)
+    say('FAULT', `Save ${next} left these files: ${left.join()}`)
 }
 
 async function saveUntilTheEnd(
@@ -161,8 +192,7 @@ async function saveUntilTheEnd(
 ): Promise<never> {
   for (let next = version + 1; ; next++) {
     say('BEGIN', next)
-    // The same lock as in the app, so that its cleanup waits for the row.
-    await withAttachmentAccess(() => save(db, next))
+    await save(db, next)
     say('SAVED', next)
     // The next save also writes the end of this one to the disk. So a cut of the power
     // must also come in a pause, or it cannot show that the last save was not safe.

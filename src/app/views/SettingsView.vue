@@ -5,7 +5,7 @@ import {
   askToKeepTrips,
   canKeepTrips,
 } from '@/shared/db/persistent-storage'
-import { deleteDatabases } from '@/shared/db/delete-databases'
+import { deleteDatabases, FilesLeftError } from '@/shared/db/delete-databases'
 import { storageAdvice } from '@/shared/db/storage-full'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, inject, ref, shallowRef, onBeforeUnmount } from 'vue'
@@ -227,7 +227,7 @@ async function wipeDatabase(): Promise<void> {
   } catch (reason) {
     console.error('Tabiki could not delete all trips', reason)
     wipeError.value =
-      reason instanceof ActsClosedError
+      reason instanceof ActsClosedError || reason instanceof FilesLeftError
         ? reason.message
         : 'Tabiki could not delete the trips. Try again.'
     wiping.value = false
