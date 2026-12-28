@@ -70,6 +70,36 @@ function moveTags(address: string | undefined): HtmlTagDescriptor[] {
 
 let newAddress: string | undefined
 
+// Only the build knows which file and line contain each fault code. A report
+// never needs to read a stack, even when the fault comes from another script.
+function faultPlaces(): Plugin {
+  return {
+    name: 'fault-places',
+    apply: 'build',
+    transformIndexHtml(_, { bundle }) {
+      const tags: HtmlTagDescriptor[] = []
+      for (const file of Object.values(bundle ?? {})) {
+        if (file.type !== 'chunk' || !file.code.includes('fault:')) continue
+        const name = file.fileName.split('/').at(-1)
+        for (const [i, line] of file.code.split('\n').entries()) {
+          for (const [, code] of line.matchAll(
+            /["'`]fault:([a-zA-Z]+)["'`]/g,
+          )) {
+            tags.push({
+              tag: 'meta',
+              attrs: {
+                name: 'tabiki-fault-' + code,
+                content: name + ':' + (i + 1),
+              },
+            })
+          }
+        }
+      }
+      return tags
+    },
+  }
+}
+
 function testTraces(): Plugin {
   let measured = false
   return {
@@ -219,6 +249,7 @@ function workerParts(): Plugin {
 export default defineConfig({
   plugins: [
     testTraces(),
+    faultPlaces(),
     vue(),
     tailwindcss(),
     {

@@ -4,6 +4,7 @@ import type {
   PersistedBookingAttachment,
 } from '@/domains/booking/models/persisted'
 import { logger } from '@/shared/logger'
+import { recordFault } from '@/shared/report-log'
 import { attachmentStore } from './attachment-store'
 
 export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
@@ -96,7 +97,12 @@ export class AttachmentService {
     if (parts.length !== 2 || !parts.every(Boolean)) {
       throw new Error('Invalid attachment path.')
     }
-    await (await attachmentStore()).add(path, file)
+    try {
+      await (await attachmentStore()).add(path, file)
+    } catch (error) {
+      recordFault('fault:ticketSave')
+      throw error
+    }
     // Each new file comes through here: from the person, a backup or an import.
     if (isPdf({ mime_type: file.type, filename: path })) {
       void import('./pdf-viewer')
@@ -131,16 +137,21 @@ export class AttachmentService {
   }
 
   async readAttachment(path: string): Promise<Blob> {
-    const parts = path.split('/').filter(Boolean)
-    if (parts.length < 2) {
-      throw new Error(`Invalid attachment path "${path}"`)
-    }
+    try {
+      const parts = path.split('/').filter(Boolean)
+      if (parts.length < 2) {
+        throw new Error(`Invalid attachment path "${path}"`)
+      }
 
-    const saved = await (await attachmentStore()).get(path)
-    if (saved) return saved
-    const parent = await legacyParent(parts.slice(0, -1))
-    const fileHandle = await parent.getFileHandle(parts.at(-1) as string)
-    return fileHandle.getFile()
+      const saved = await (await attachmentStore()).get(path)
+      if (saved) return saved
+      const parent = await legacyParent(parts.slice(0, -1))
+      const fileHandle = await parent.getFileHandle(parts.at(-1) as string)
+      return await fileHandle.getFile()
+    } catch (error) {
+      recordFault('fault:ticket')
+      throw error
+    }
   }
 
   async createObjectUrl(path: string): Promise<string> {

@@ -22,6 +22,7 @@ import { migrations } from '@/shared/db/migrations'
 import { SqliteAdapter, type ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { keepTripsAtStart } from '@/shared/db/persistent-storage'
 import { logger } from '@/shared/logger'
+import { recordFault, recordTime } from '@/shared/report-log'
 import { isPhoneApp } from '@/shared/phone-app'
 import { lookForLostWords } from '@/shared/unsaved-words'
 import { DATABASE_FAILED_KEY } from '@/shared/db/database-status'
@@ -176,12 +177,14 @@ async function bootstrap(): Promise<void> {
   } catch (error) {
     opened?.(true) // @measure
     await untilPageStays()
+    recordFault('fault:database')
     console.error('Failed to initialize SQLite adapter at startup', error)
     app.provide(DATABASE_FAILED_KEY, true)
   }
 
   stopAnnouncing()
   app.mount('#app')
+  recordTime('start', performance.now())
   started?.() // @measure
   void watchAppCopy()
   if (isPhoneApp()) startPhoneParts()

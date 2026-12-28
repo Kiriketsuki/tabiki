@@ -1,4 +1,5 @@
 import { logger } from '@/shared/logger'
+import { forgetReport } from '@/shared/report-log'
 import type { Preferences } from '@/shared/stores/preferences-store'
 
 // "Delete all trips" removes everything outside the database that this file does not
@@ -83,6 +84,7 @@ async function deleteFolders(): Promise<void> {
  * the others.
  */
 export async function deleteTraces(): Promise<void> {
+  forgetReport()
   const parts = await Promise.allSettled([
     Promise.resolve().then(deleteNotes),
     deleteCaches(),

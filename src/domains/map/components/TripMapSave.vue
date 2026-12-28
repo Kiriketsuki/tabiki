@@ -3,6 +3,7 @@ import { appCopy } from '@/app/app-copy'
 import { measure, type Finish } from '@/shared/measure' // @measure
 import { finishAppCopy } from '@/app/app-update'
 import { isStorageFull } from '@/shared/db/storage-full'
+import { recordFault } from '@/shared/report-log'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { PaperButton, PaperWindow } from '@/shared/ui/paper'
 import { clock, localDate, phoneTimeZone } from '@/shared/clock'
@@ -213,6 +214,7 @@ async function save() {
     void checkFiles()
   } catch (error) {
     const previous = map.value ?? undefined
+    if (!pending.signal.aborted) recordFault('fault:mapSave')
     if (pending.signal.aborted) state.value = { kind: 'cancelled', previous }
     else if (error instanceof AreaTooLarge) state.value = { kind: 'too-large' }
     else if (isStorageFull(error)) state.value = { kind: 'no-space', previous }

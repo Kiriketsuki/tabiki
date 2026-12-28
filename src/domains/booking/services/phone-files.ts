@@ -29,7 +29,11 @@ export interface TripFiles {
   deleteAll(): Promise<void>
 }
 
-export const tripFiles = registerPlugin<TripFiles>('TripFiles')
+interface ReportFile {
+  shareReport(call: { readonly text: string }): Promise<void>
+}
+
+export const tripFiles = registerPlugin<TripFiles & ReportFile>('TripFiles')
 
 /** Three bytes make four letters, so each piece must end after a group of three. */
 const PIECE_BYTES = 3 * 256 * 1024

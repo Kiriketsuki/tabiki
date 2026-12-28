@@ -1,4 +1,5 @@
 import { isStorageFull } from '@/shared/db/storage-full'
+import { recordFault } from '@/shared/report-log'
 import { logger } from '@/shared/logger'
 import { mapTripFolder } from '@/domains/trip-data/mappers/type-mapper'
 import type { MappedEntities } from '@/domains/trip-data/types/import-types'
@@ -139,6 +140,7 @@ export class OpenService {
       await this.#take(linkSecret, keys, share, false)
       return { kind: 'opened', tripId }
     } catch (error) {
+      recordFault('fault:shareOpen')
       const problem = problemOf(error)
       return tripId
         ? this.#keepCopy(tripId, problem)

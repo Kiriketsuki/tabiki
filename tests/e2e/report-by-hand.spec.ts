@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
-import { stubNetwork } from '@test/helpers/real-database'
+import { importSample, stubNetwork } from '@test/helpers/real-database'
 
 async function settings(page: Page) {
   await stubNetwork(page)
@@ -12,6 +12,79 @@ async function settings(page: Page) {
   await expect(page.getByRole('button', { name: 'Restore' })).toBeEnabled()
   await page.evaluate(() => document.fonts.ready)
 }
+
+test('only a tap shares the file in the preview and a cancelled share saves nothing', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const shared: { name: string; type: string; text: string }[] = []
+  const downloads: string[] = []
+  page.on('download', (file) => downloads.push(file.suggestedFilename()))
+  await page.exposeFunction('receiveReport', (data: (typeof shared)[number]) =>
+    shared.push(data),
+  )
+  await page.addInitScript(() => {
+    Object.defineProperties(navigator, {
+      canShare: {
+        value: (data: ShareData) =>
+          data.files?.length === 1 && data.files[0].type === 'text/plain',
+      },
+      share: {
+        value: async (data: ShareData) => {
+          const [file] = data.files!
+          const receive = Reflect.get(window, 'receiveReport')
+          await receive({
+            name: file.name,
+            type: file.type,
+            text: await file.text(),
+          })
+          throw new DOMException('Cancel', 'AbortError')
+        },
+      },
+    })
+  })
+  await stubNetwork(page)
+  await importSample(page, (_, text) =>
+    text.replaceAll('Portugal Sample', 'Quillwhistle'),
+  )
+  await page.goto('/settings')
+  const open = page.getByRole('button', { name: 'Make a report' })
+  await expect(open).toBeVisible()
+  await context.setOffline(true)
+  await open.click()
+  const file = page.getByRole('region', { name: 'Report file' })
+  await expect(file).toContainText('Stops: 40')
+  await expect(file).not.toContainText(
+    /Quillwhistle|Lisbon|Portugal|EXAMPLE1|2027-05-10/,
+  )
+  const note = page.getByLabel('What happened?')
+  await note.fill('The map stayed blank.')
+  const share = page.getByRole('button', { name: 'Share the report' })
+  await expect(share).toBeEnabled()
+  await page.evaluate(() => document.fonts.ready)
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+    await page.screenshot({
+      path: `pictures/share-${browserName}-390-${colorScheme}.png`,
+    })
+  }
+  expect(shared).toEqual([])
+  const text = await file.textContent()
+  await share.click()
+  await expect.poll(() => shared.length).toBe(1)
+  await expect(share).toBeEnabled()
+  expect(shared).toEqual([
+    { name: 'tabiki-report.txt', type: 'text/plain', text },
+  ])
+  expect(downloads).toEqual([])
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await open.click()
+  await expect(note).toHaveValue('')
+})
 
 for (const width of [320, 390]) {
   for (const colorScheme of ['light', 'dark'] as const) {
