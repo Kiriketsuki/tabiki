@@ -10,6 +10,10 @@ import {
 import { storageAdvice } from '@/shared/db/storage-full'
 import { logger } from '@/shared/logger'
 import { PaperButton, PaperMessage } from '@/shared/ui/paper'
+import shell from '../../../../capacitor.config'
+
+/** A person keeps the trips in the browser as long as this is only the test app. */
+const isTestApp = shell.appId !== 'app.tabiki'
 
 const emit = defineEmits<{ moved: []; done: [] }>()
 
@@ -77,8 +81,12 @@ async function open() {
         </tbody>
       </table>
       <PaperMessage v-if="isComplete(moved)">
-        All numbers are equal. From now on, change your trips only here. The
-        copy in the browser stays as it is.
+        All numbers are equal.
+        {{
+          isTestApp
+            ? 'This is a test app, so go on with your trips in the browser.'
+            : 'From now on, change your trips only here. The copy in the browser stays as it is.'
+        }}
       </PaperMessage>
       <PaperMessage v-else kind="alert">
         The numbers differ. Go on with your trips in the browser. Save a new

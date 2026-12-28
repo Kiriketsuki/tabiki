@@ -6,9 +6,16 @@ import MoveIn from '@/domains/trip-data/components/MoveIn.vue'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { BackupService } from '@/domains/trip-data/services/backup-service'
 
+const shell = vi.hoisted(() => ({ appId: '' }))
+vi.mock('../../../../../capacitor.config', () => ({ default: shell }))
+
 const AMOUNTS = { trips: 2, stops: 40, bookings: 4, files: 3 }
 
-async function openBackup(answer: () => ReturnType<BackupService['moveIn']>) {
+async function openBackup(
+  answer: () => ReturnType<BackupService['moveIn']>,
+  appId = 'app.tabiki',
+) {
+  shell.appId = appId
   vi.spyOn(BackupService.prototype, 'moveIn').mockImplementation(answer)
   const page = mount(MoveIn, {
     global: { provide: { [DB_KEY as symbol]: {} as ISqliteAdapter } },
@@ -35,6 +42,16 @@ describe('The way over from the browser', () => {
     expect(page.emitted('moved')).toHaveLength(1)
     await page.get('button').trigger('click')
     expect(page.emitted('done')).toHaveLength(1)
+  })
+
+  it('keeps the trips in the browser while this is the test app', async () => {
+    const page = await openBackup(
+      () => Promise.resolve({ inBackup: AMOUNTS, inApp: AMOUNTS }),
+      'app.tabiki.test',
+    )
+    const text = page.get('[role=status]').text()
+    expect(text).toContain('go on with your trips in the browser')
+    expect(text).not.toContain('only here')
   })
 
   it('sends the person back to the browser when a file is missing', async () => {
