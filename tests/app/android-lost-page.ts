@@ -4,6 +4,7 @@
  * npx tsx tests/app/android-lost-page.ts
  */
 import { mkdirSync } from 'node:fs'
+import { setTimeout as wait } from 'node:timers/promises'
 import type { Page } from '@playwright/test'
 import { zipSample } from '../helpers/real-database'
 import {
@@ -87,6 +88,17 @@ try {
   await expect(page.getByText(LOST)).toHaveCount(0)
   await phone.screenshot({ path: `${OUT}/9-today-is-back.png` })
   console.log('OK  Today comes back when Android ends the page')
+
+  await page.waitForTimeout(OVER_A_MINUTE)
+  adb('input', 'keyevent', 'KEYCODE_HOME')
+  await expect
+    .poll(() => adb('dumpsys', 'activity', 'activities'))
+    .not.toMatch(new RegExp(`ResumedActivity.*${APP}/`))
+  await wait(3000)
+  page = await losePage()
+  expect(pathOf(page)).toBe(`${TRIP}/today`)
+  await expect(today()).toBeVisible()
+  console.log('OK  Today comes back when the page ends in the background')
 
   await page.waitForTimeout(OVER_A_MINUTE)
   await countStops(page)

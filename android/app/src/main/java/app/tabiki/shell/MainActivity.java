@@ -7,9 +7,11 @@ import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
 
-    private static final String LOST_PAGE = "lost-page";
-
-    private String lostPage;
+    /**
+     * The address of the page that Android ended. It stands here and not in the saved state,
+     * because Android saves a screen in the background before its page goes.
+     */
+    private static String lostPage;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -24,7 +26,8 @@ public class MainActivity extends BridgeActivity {
         // The web view is white until the page paints. So the paper behind it must show.
         getBridge().getWebView().setBackgroundColor(Color.TRANSPARENT);
         getBridge().addWebViewListener(new PageKeeper(this::openAgain));
-        String page = savedInstanceState != null ? savedInstanceState.getString(LOST_PAGE) : null;
+        String page = lostPage;
+        lostPage = null;
         if (page != null) getBridge().getWebView().loadUrl(page);
     }
 
@@ -32,11 +35,5 @@ public class MainActivity extends BridgeActivity {
     private void openAgain(String page) {
         lostPage = page;
         recreate();
-    }
-
-    @Override
-    public void onSaveInstanceState(Bundle outState) {
-        super.onSaveInstanceState(outState);
-        if (lostPage != null) outState.putString(LOST_PAGE, lostPage);
     }
 }

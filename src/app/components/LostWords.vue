@@ -5,8 +5,8 @@ import { forgetLostWords, wordsWereLost } from '@/shared/unsaved-words'
 
 <template>
   <PaperMessage v-if="wordsWereLost" class="lost-words" kind="alert">
-    The phone closed Tabiki while you wrote. Words that you did not save are
-    gone. Your trips are safe.
+    Tabiki closed while you wrote. Words that you did not save are gone. Your
+    trips are safe.
     <template #action>
       <PaperButton @click="forgetLostWords">OK</PaperButton>
     </template>
