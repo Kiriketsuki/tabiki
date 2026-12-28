@@ -3,7 +3,7 @@
 
     <!-- The two rule files say what goes into a copy of the phone. Issue 437 has the reasons. -->
     <application
-        android:allowBackup="true"
+        android:allowBackup="@bool/phone_may_copy"
         android:backupAgent=".TripBackupAgent"
         android:dataExtractionRules="@xml/backup_rules"
         android:fullBackupContent="@xml/backup_rules_older"

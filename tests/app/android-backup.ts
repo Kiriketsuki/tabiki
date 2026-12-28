@@ -101,13 +101,18 @@ const isDatabase = (name: string) => /^db\/tabiki\.db(-journal)?$/.test(name)
 
 const isThere = (path: string) => answerOf('ls', '-d', path) === path
 
+const { backup } = await sampleDevice()
+/** The backup file of the person. It holds the trips and one small ticket. */
+const OWN_FILE = {
+  name: 'backup.zip',
+  mimeType: 'application/zip',
+  buffer: Buffer.from(await backup.create()),
+}
+
 async function bringTrips(page: Page): Promise<void> {
-  const { backup } = await sampleDevice()
-  await page.getByLabel('Choose the backup from the browser').setInputFiles({
-    name: 'backup.zip',
-    mimeType: 'application/zip',
-    buffer: Buffer.from(await backup.create()),
-  })
+  await page
+    .getByLabel('Choose the backup from the browser')
+    .setInputFiles(OWN_FILE)
   await expect(page.getByText('All numbers are equal.')).toBeVisible({
     timeout: START_LIMIT,
   })
@@ -187,8 +192,16 @@ try {
   for (const name of LARGE)
     await expect(page.getByText(name, { exact: true })).toBeVisible()
   await phone.screenshot({ path: `${OUT}/8-trips-are-back.png` })
+  await page
+    .getByLabel('Choose the backup file with the tickets')
+    .setInputFiles(OWN_FILE)
+  await expect(page.getByText('2 tickets are missing.')).toBeVisible({
+    timeout: START_LIMIT,
+  })
+  await expect(page.getByText('ticket.pdf', { exact: true })).toHaveCount(0)
   await countStops(page)
   console.log('OK  A copy brings all stops back and names 3 missing tickets')
+  console.log('OK  A backup file brings its ticket back, and no trip changes')
 
   await leaveApp()
   moveToANewPhone('is_encrypted=false')

@@ -31,7 +31,7 @@ public class PhoneBackupPlugin extends Plugin {
 
     /** Android tells no app if the person switched its backup on. An old value for it is often wrong. */
     private String copy() {
-        // Android 8 cannot encrypt a copy, and the rules then allow none.
+        // Android 8 cannot encrypt a copy, so the manifest allows none there.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return "old-phone";
         KeyguardManager lock = getContext().getSystemService(KeyguardManager.class);
         return lock.isDeviceSecure() ? "possible" : "no-lock";

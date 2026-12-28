@@ -168,6 +168,54 @@ export class BackupService {
     }
   }
 
+  /**
+   * Takes only the files that are missing on this device. The backup of a phone brings
+   * newer trips than an older backup file, so a normal restore would lose changes.
+   *
+   * @returns The number of files that came back, without the small pictures.
+   */
+  async bringMissingFiles(archive: Uint8Array): Promise<number> {
+    try {
+      return await withAttachmentAccess(async () => {
+        const { trips, attachments } = await unpackBackup(archive)
+        const saved = new Map(
+          trips.flatMap(({ booking_attachments: files }) =>
+            files.map((file) => [file.id, file]),
+          ),
+        )
+        const bring = async (to?: string, from?: string): Promise<boolean> => {
+          const bytes = from && attachments.get(from)
+          if (!to || !bytes || (await this.isHere(to))) return false
+          await this.files.writeAttachment(
+            to,
+            new Blob([bytes as Uint8Array<ArrayBuffer>]),
+          )
+          return true
+        }
+        let count = 0
+        const local = await this.repository.readTrips()
+        for (const row of local.flatMap((trip) => trip.booking_attachments)) {
+          const file = saved.get(row.id)
+          if (file?.size_bytes !== row.size_bytes) continue
+          if (await bring(row.file_path, file.file_path)) count++
+          await bring(row.thumbnail_path, file.thumbnail_path)
+        }
+        return count
+      })
+    } finally {
+      backupTurns.value += 1
+    }
+  }
+
+  private async isHere(path: string): Promise<boolean> {
+    try {
+      await this.files.readAttachment(path)
+      return true
+    } catch {
+      return false
+    }
+  }
+
   private async open(archive: Uint8Array): Promise<OpenBackup> {
     const backup = await unpackBackup(archive)
     return { ...backup, files: new BackupFiles(this.files, backup) }

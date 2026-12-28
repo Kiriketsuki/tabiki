@@ -55,7 +55,7 @@ Android can copy the trips to the Google account of the person, about once in a 
 - The database holds booking codes and the secrets of shared links. So the phone needs a screen lock, which encrypts the copy. Android 8 cannot do that and makes no copy.
 - The map, the sign-in and the settings stay out.
 
-After a restore, the list of trips says that the trips are back. It also names each missing ticket. The file `TripBackupAgent.java` leaves a mark for that. The test `tests/app/android-backup.ts` makes a copy, removes the app and installs it again.
+After a restore, the list of trips says that the trips are back. It also names each missing ticket. A person can open a backup file there, and the app takes only the missing tickets from it. A normal restore would also bring back the older trips. The file `TripBackupAgent.java` leaves a mark for that. The test `tests/app/android-backup.ts` makes a copy, removes the app and installs it again.
 
 ## The back button
 
