@@ -68,7 +68,7 @@ export default defineConfig({
   // A browser keeps the data of each port apart. The test of the move to a new address
   // uses the second one as the new address.
   webServer: [4173, 4174].map((port) => ({
-    command: port === 4174 && process.env.CHECK_USUAL ? `npm --prefix screen-before run preview -- --host 127.0.0.1 --port 4174 --strictPort` : `npm run preview -- --host 127.0.0.1 --port ${port} --strictPort`,
+    command: `npm run preview -- --host 127.0.0.1 --port ${port} --strictPort`,
     url: `http://127.0.0.1:${port}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

@@ -13,7 +13,7 @@ on:
       part:
         description: One part of the phone tests, or all of them
         type: choice
-        options: [all, walk, database, backup, both, flight, access]
+        options: [all, walk, database, backup, both, flight]
         default: all
   # Only a run on main fills a store of downloads that each branch can read.
   push:
@@ -107,7 +107,7 @@ jobs:
           retention-days: 14
 
       - name: Build a second copy with the store name
-        if: github.event_name != 'push' && inputs.part != 'access'
+        if: github.event_name != 'push'
         env:
           APP_BUILD: ${{ github.run_number }}
           TABIKI_APP: store
@@ -118,7 +118,7 @@ jobs:
           ./gradlew assembleDebug --no-daemon
 
       - name: Keep the second copy for the phone with both apps
-        if: github.event_name != 'push' && inputs.part != 'access'
+        if: github.event_name != 'push'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: store-debug
