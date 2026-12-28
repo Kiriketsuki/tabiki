@@ -1,8 +1,6 @@
-import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import { goBack } from '@/app/phone-back'
-import { usePinDropStore } from '@/domains/map/stores/use-pin-drop-store'
 
 const component = { template: '<p />' }
 let router: Router
@@ -10,7 +8,6 @@ let keys: string[]
 const listen = ({ key }: KeyboardEvent) => keys.push(key)
 
 beforeEach(async () => {
-  setActivePinia(createPinia())
   keys = []
   window.addEventListener('keydown', listen)
   router = createRouter({
@@ -32,18 +29,13 @@ describe('The back button of Android', () => {
     '<div role="dialog"></div>',
     '<button class="radial-fab__button" aria-expanded="true"></button>',
     '<button class="date-field__icon-button" aria-expanded="true"></button>',
+    '<aside data-closes-on-back></aside>',
   ])('closes only the top window with Escape: %s', (html) => {
     document.body.innerHTML = html
     const back = vi.spyOn(router, 'back')
     expect(goBack(router)).toBe('closed')
     expect(keys).toEqual(['Escape'])
     expect(back).not.toHaveBeenCalled()
-  })
-
-  it('ends the choice of a place on the map', () => {
-    usePinDropStore().activate()
-    expect(goBack(router)).toBe('closed')
-    expect(keys).toEqual(['Escape'])
   })
 
   it('asks a window of the browser first, because it can be busy', () => {
@@ -62,7 +54,10 @@ describe('The back button of Android', () => {
   })
 
   it('goes to the page before, and leaves an open list alone', () => {
-    document.body.innerHTML = '<button aria-expanded="true"></button>'
+    // Nobody sees the search behind the list of bookings, so it takes no step.
+    document.body.innerHTML =
+      '<button aria-expanded="true"></button>' +
+      '<div style="visibility: hidden"><aside data-closes-on-back></aside></div>'
     const back = vi.spyOn(router, 'back')
     vi.spyOn(router.options.history, 'state', 'get').mockReturnValue({
       back: '/',
