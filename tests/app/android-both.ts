@@ -1,6 +1,7 @@
 /** Install both apps on a new phone, then run npx tsx tests/app/android-both.ts. */
 import { phoneApps } from '../../capacitor.config'
 import { zipSample } from '../helpers/real-database'
+import { takePictures } from './android-pictures'
 import {
   connect,
   expect,
@@ -47,6 +48,7 @@ try {
   await importTrip(store.appId, second)
   await checkTrip(test.appId, first, second)
   await checkTrip(store.appId, second, first)
+  await takePictures(phone, store.appId)
 } finally {
   await phone.close()
 }
