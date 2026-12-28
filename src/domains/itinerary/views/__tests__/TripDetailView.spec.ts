@@ -1130,12 +1130,14 @@ describe('TripDetailView', () => {
       ;(handle.element as HTMLElement).setPointerCapture = vi.fn()
       ;(handle.element as HTMLElement).releasePointerCapture = vi.fn()
 
-      await handle.trigger('pointerdown', {
+      const down = new PointerEvent('pointerdown', {
         button: 0,
         clientY: 700,
         pointerId: 1,
         pointerType: 'mouse',
       })
+      handle.element.dispatchEvent(down)
+      await wrapper.vm.$nextTick()
 
       window.dispatchEvent(
         Object.assign(new Event('pointermove'), {
