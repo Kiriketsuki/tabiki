@@ -25,6 +25,7 @@ const TICKET = 'UniJIS-UTF16-H.pdf'
 /** An empty page has no dark point, and the letters have some thousand. */
 const DARK_POINTS = 1000
 const SCREEN_MS = 5000
+const MAP_MS = 15_000
 
 mkdirSync(OUT, { recursive: true })
 // A slow virtual phone shows a warning about its own start screen on each picture.
@@ -123,6 +124,8 @@ try {
     await page.getByRole('button', { name: 'Import', exact: true }).click()
     await page.waitForURL(/\/trips\/portugal-sample/)
     await countStops(page)
+    // The map loads its pieces first, and the numbers of the day come last.
+    await page.waitForTimeout(MAP_MS)
     await picture('2-trip')
   })
 
