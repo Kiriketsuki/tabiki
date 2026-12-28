@@ -500,7 +500,6 @@ const currency = computed({
   min-block-size: var(--paper-hit);
   border-block-end: var(--paper-line);
   border-color: currentColor;
-  background: var(--paper-bg);
   color: inherit;
 }
 
