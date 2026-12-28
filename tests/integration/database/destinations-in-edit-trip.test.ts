@@ -30,7 +30,9 @@ async function save(
   const before = (await saved()).map(toDraft)
   const trip = await load()
   await meanwhile()
-  await changeTrip(app.db, trip, trip, 0, changesOf(before, edit(before)))
+  await changeTrip(app.db, trip, trip, 0, {
+    destinations: changesOf(before, edit(before)),
+  })
 }
 
 it('a new name keeps every other field, also the ones that the form hides', async () => {

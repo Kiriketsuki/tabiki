@@ -40,6 +40,7 @@ import { useDayExpansion } from '@/domains/itinerary/composables/use-day-expansi
 import { tripDatesWords } from '@/shared/date-words'
 import {
   changeTrip,
+  type TripEdits,
   type TripHead,
 } from '@/domains/itinerary/services/change-trip'
 import {
@@ -68,7 +69,6 @@ import SheetBudgetTab, {
 } from '../components/SheetBudgetTab.vue'
 import ItemModal from '../components/ItemModal.vue'
 import NewTripModal from '@/domains/trip/components/NewTripModal.vue'
-import type { DestinationChanges } from '@/domains/trip/destination-drafts'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedPin } from '@/domains/map/models/persisted'
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
@@ -999,14 +999,14 @@ const closeEditModal = () => {
 const handleEditSubmit = async ({
   move_by: moveBy,
   destinations,
+  currency,
   ...payload
 }: {
   name: string
   start_date: string
   end_date: string
   move_by?: number
-  destinations?: DestinationChanges
-}) => {
+} & TripEdits) => {
   if (!db) {
     editError.value = 'Storage is unavailable. Reload Tabiki.'
     return
@@ -1020,13 +1020,10 @@ const handleEditSubmit = async ({
   scaffoldError.value = null
   try {
     await context.patchTrip(payload, async (entity) => {
-      const changed = await changeTrip(
-        db,
-        entity,
-        readFrom,
-        moveBy,
+      const changed = await changeTrip(db, entity, readFrom, moveBy, {
         destinations,
-      )
+        currency,
+      })
       mergeScaffoldedDayNumbers(changed.createdDayNumbers)
       return changed.trip
     })
