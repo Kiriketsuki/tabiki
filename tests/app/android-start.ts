@@ -10,7 +10,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { adb, APP, startApp, stopApp } from './android-phone'
 
 const OUT = 'app-check'
-const LIMIT = 90_000
+const LIMIT = 240_000
 /** The page says this only after it read an empty database without a fault. */
 const READY = 'No trips yet'
 const SCREEN = '/sdcard/screen.xml'

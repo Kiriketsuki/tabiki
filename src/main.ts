@@ -87,6 +87,18 @@ async function openDatabase(): Promise<ISqliteAdapter> {
   return db
 }
 
+/** The list of trips tells it to the person, so the app must open there and not on Today. */
+async function cameBackFromACopy(): Promise<boolean> {
+  if (!isPhoneApp()) return false
+  try {
+    const { phoneBackupState } = await import('@/shared/phone-backup')
+    return (await phoneBackupState())?.wasRestored === true
+  } catch (error) {
+    logger.error('[backup] the phone does not tell about its copy', error)
+    return false
+  }
+}
+
 async function provideDatabase(
   app: ReturnType<typeof createApp>,
 ): Promise<ISqliteAdapter> {
@@ -143,7 +155,9 @@ async function bootstrap(): Promise<void> {
     afterFirstScreen(() => sendWaitingPublishes(db))
     prepareTicketsBeforeTrips(db)
     await firstPage
-      .then(() => openOnToday(router, db))
+      .then(async () => {
+        if (!(await cameBackFromACopy())) await openOnToday(router, db)
+      })
       .catch((error: unknown) => {
         // The app then starts on its normal first page.
         logger.error('[today] the app did not open on Today', error)

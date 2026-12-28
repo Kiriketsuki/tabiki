@@ -38,7 +38,7 @@ export interface Phone {
   takeBackup(page: Page): Promise<Facts>
 }
 
-const shell = (command: string, ...args: readonly string[]): Buffer =>
+export const shell = (command: string, ...args: readonly string[]): Buffer =>
   execFileSync(command, args, {
     maxBuffer: BIG_ANSWER,
     timeout: COMMAND_LIMIT,
@@ -76,7 +76,7 @@ async function connect(
 
 /** Firefox for Android in an emulator. */
 export class AndroidPhone implements Phone {
-  readonly name = 'Firefox on Android'
+  readonly name: string = 'Firefox on Android'
   readonly site: Site
   #driver?: ChildProcess
 
@@ -84,7 +84,7 @@ export class AndroidPhone implements Phone {
     this.site = site
   }
 
-  async start(): Promise<WebDriver> {
+  async start(): Promise<Browser> {
     const [process, page] = await startDriver(
       'geckodriver',
       ['--port', String(DRIVER_PORT)],
@@ -111,7 +111,7 @@ export class AndroidPhone implements Phone {
     }
   }
 
-  async restart(): Promise<WebDriver> {
+  async restart(): Promise<Browser> {
     this.kill()
     shell('adb', 'shell', 'am', 'force-stop', FIREFOX)
     await wait(2000)
