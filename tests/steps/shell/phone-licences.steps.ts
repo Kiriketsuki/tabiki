@@ -17,15 +17,18 @@ Given(
       Object.assign(window, {
         androidBridge: {},
         Capacitor: {
-          isNativePlatform: () => true,
+          isNativePlatform() {
+            return true
+          },
           PluginHeaders: [
             {
               name: 'PhoneBackup',
               methods: [{ name: 'state', rtype: 'promise' }],
             },
           ],
-          nativePromise: () =>
-            Promise.resolve({ wasRestored: false, copy: 'possible' }),
+          nativePromise() {
+            return Promise.resolve({ wasRestored: false, copy: 'possible' })
+          },
         },
       })
     })
