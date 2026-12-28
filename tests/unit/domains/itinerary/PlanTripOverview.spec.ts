@@ -138,9 +138,9 @@ describe('PlanTripOverview', () => {
     expect(first.attributes('aria-label')).toBe(
       '12:00 to 15:00, 21:00 to 01:00 the next day',
     )
-    expect(wrapper.get('[data-overview-day]').attributes('aria-describedby')).toBe(
-      first.attributes('id'),
-    )
+    expect(
+      wrapper.get('[data-overview-day]').attributes('aria-describedby'),
+    ).toBe(first.attributes('id'))
 
     const marks = first
       .findAll('.day-hours__stop')

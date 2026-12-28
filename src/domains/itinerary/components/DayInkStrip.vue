@@ -35,22 +35,20 @@ const stops = computed(() =>
     let words = timeWords(item.time_start, item.time_end)
     if (finish !== null && finish < start) words += ' the next day'
     if (!item.time_end && item.duration) words += ` for ${item.duration} min`
-    return [{ id: item.id, left: share(from), width: share(to) - share(from), words }]
+    return [
+      { id: item.id, left: share(from), width: share(to) - share(from), words },
+    ]
   }),
 )
 
 const hourText = (hour: number) => String(hour).padStart(2, '0')
-const times = computed(() =>
-  stops.value.map((stop) => stop.words).join(', ') || 'No start times',
+const times = computed(
+  () => stops.value.map((stop) => stop.words).join(', ') || 'No start times',
 )
 </script>
 
 <template>
-  <span
-    class="day-hours"
-    role="img"
-    :aria-label="times"
-  >
+  <span class="day-hours" role="img" :aria-label="times">
     <span
       v-for="stop in stops"
       :key="stop.id"

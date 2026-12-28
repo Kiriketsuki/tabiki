@@ -69,7 +69,9 @@ test('By hour and Whole trip give both times of a stop', async ({ page }) => {
   await expect(visit).toHaveAccessibleName(/Jerónimos Monastery 09:30 to 11:00/)
   await page.getByRole('button', { name: 'Whole trip' }).press('Enter')
   const day = page.locator('[data-overview-day]').nth(1)
-  await expect(day).toHaveAccessibleName(/Belém by the river Tue 11 May 6 stops/)
+  await expect(day).toHaveAccessibleName(
+    /Belém by the river Tue 11 May 6 stops/,
+  )
   await expect(day).toHaveAccessibleDescription(/09:30 to 11:00/)
 })
 
