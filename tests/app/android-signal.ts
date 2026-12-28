@@ -79,7 +79,8 @@ async function signalAtStart(phone: AndroidDevice): Promise<Page> {
   }
 
   // Wait for both networks. Mobile data alone comes back much sooner.
-  const times = [1000, 0, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1200]
+  // Look more closely between the start of the web view and its first page.
+  const times = [1000, ...Array.from({ length: 60 }, (_, i) => 150 + 10 * i)]
   for (const delay of times) {
     stopApp()
     await signal(true)
