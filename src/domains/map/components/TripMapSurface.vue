@@ -1134,7 +1134,7 @@ usePoiLayer({
             ref="marginRef"
             class="trip-map-surface__margin"
             :class="{ 'trip-map-surface__margin--below': !marginTarget }"
-            :map="mapInstance"
+            :map="mapInstance ?? (mapCore.isOnline ? undefined : null)"
             @height="emit('marginHeight', $event)"
           />
         </Teleport>

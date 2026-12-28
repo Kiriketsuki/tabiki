@@ -4,7 +4,7 @@ import type {
   PersistedBookingAttachment,
 } from '@/domains/booking/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
-import { isPdf } from '@/domains/booking/services/AttachmentService'
+import { ticketsAmong } from '@/domains/booking/services/ticket-files'
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
 import type { FullTrip, PersistedDay } from '@/domains/trip/models/persisted'
 import { instantAt } from '@/shared/clock'
@@ -223,24 +223,12 @@ function hasFile(trip: TodayTrip, booking?: PersistedBooking): boolean {
   )
 }
 
-/** A document comes before a photo, because a ticket is seldom a photo. */
-function ticketsOf(
-  trip: TodayTrip,
-  booking?: PersistedBooking,
-): readonly PersistedBookingAttachment[] {
-  const files = (trip.booking_attachments ?? []).filter(
-    (file) => file.booking_id === booking?.id && canShow(file),
+const ticketsOf = (trip: TodayTrip, booking?: PersistedBooking) =>
+  ticketsAmong(
+    (trip.booking_attachments ?? []).filter(
+      (file) => file.booking_id === booking?.id,
+    ),
   )
-  const isDocument = ({ kind }: PersistedBookingAttachment) =>
-    kind === 'document'
-  return [
-    ...files.filter(isDocument),
-    ...files.filter((file) => !isDocument(file)),
-  ]
-}
-
-const canShow = (file: PersistedBookingAttachment): boolean =>
-  isPdf(file) || file.mime_type.startsWith('image/')
 
 const isLinked = (trip: TodayTrip, bookingId: string, itemId: string) =>
   (trip.booking_links ?? []).some(

@@ -6,6 +6,7 @@ import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { usePlannerName } from '@/domains/sharing/planner-name'
 import type { StopBooking } from '../stop-details'
 import type { TicketRequest } from '../open-ticket'
+import OpenTicket from './OpenTicket.vue'
 
 const props = defineProps<{
   booking: StopBooking
@@ -74,29 +75,12 @@ const bookingPage = () => ({
         {{ result === 'copied' ? 'Copied' : 'Copy' }}
       </button>
     </template>
-    <button
-      v-if="tickets.length === 1"
-      type="button"
+    <OpenTicket
       class="today-button today-booking__ticket"
-      aria-haspopup="dialog"
-      @click="
-        emit('openTicket', {
-          ticket: tickets[0],
-          opener: $event.currentTarget as HTMLElement,
-        })
-      "
-    >
-      <FieldIcon name="booking" />
-      Open the ticket
-    </button>
-    <RouterLink
-      v-else-if="tickets.length > 1"
-      class="today-button today-booking__ticket"
-      :to="bookingPage()"
-    >
-      <FieldIcon name="booking" />
-      Open the tickets ({{ tickets.length }})
-    </RouterLink>
+      :tickets="tickets"
+      :booking-page="bookingPage()"
+      @open-ticket="emit('openTicket', $event)"
+    />
     <!-- A viewer cannot add a code, so there is nothing to open. -->
     <span v-if="!booking.code && readOnly">
       Booked.
