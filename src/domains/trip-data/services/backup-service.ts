@@ -1,3 +1,4 @@
+import { isUntouchedExample } from '@/domains/trip/example-trip'
 import {
   cleanAttachments,
   withAttachmentAccess,
@@ -74,12 +75,13 @@ export class BackupService {
   ) {
     return withAttachmentAccess(async () => {
       const unread: string[] = []
-      const trips = await readRealTrips(this.db, () =>
+      const all = await readRealTrips(this.db, () =>
         this.repository.readTrips(undefined, (name) => {
           unread.push(name)
           skippedTrip?.(name)
         }),
       )
+      const trips = all.filter(({ trip }) => !isUntouchedExample(trip))
       const table = new ShareRepository(this.db)
       const shares = await table.findAll()
       const orphans = await table.findOrphans()

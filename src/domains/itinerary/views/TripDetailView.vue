@@ -1511,8 +1511,9 @@ const handleEditSubmit = async ({
             :trip="context.fullTrip"
           />
           <ExampleTripRow
-            v-if="db && isExample && activeTab === 'plan'"
+            v-if="db && context.trip && isExample && activeTab === 'plan'"
             :db="db"
+            :trip="context.trip"
           />
           <RemoveFollowedTrip
             v-if="
