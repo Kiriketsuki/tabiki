@@ -38,7 +38,7 @@ def find(pattern, seconds=30):
     end = time.time() + seconds
     while time.time() < end:
         for text, box in words():
-            if re.search(pattern, text): return text, box
+            if re.search(pattern, text, re.I): return text, box
         time.sleep(0.5)
     return None
 
@@ -84,8 +84,8 @@ adb("shell", "am", "start", "-n", f"{FIREFOX}/.App")
 # The welcome pages of a new Firefox. The phone at GitHub shows each of them slowly.
 quiet = 0
 while quiet < 3:
-    page = words(); names = [t for t, _ in page]
-    word = next((w for w in ("Not now", "Cancel", "Skip", "Continue") if w in names), None)
+    page = words(); names = [t.lower() for t, _ in page]
+    word = next((w for w in ("not now", "cancel", "skip", "continue") if w in names), None)
     quiet = 0 if word else quiet + 1
     if word: tap(f"^{word}$", 5, must=False)
     time.sleep(2)
