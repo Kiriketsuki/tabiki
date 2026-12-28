@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed, ref } from 'vue'
+import { priceWords } from '@/shared/price-words'
 import BudgetDashboard from '@/domains/budget/components/BudgetDashboard.vue'
 import BudgetSetupForm from '@/domains/budget/components/BudgetSetupForm.vue'
 
@@ -44,17 +45,7 @@ const overLimit = computed(() =>
   props.limit ? props.spent > props.limit : false,
 )
 
-const formatMoney = (value: number): string => {
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency: props.currency,
-      maximumFractionDigits: 0,
-    }).format(value)
-  } catch {
-    return `${props.currency} ${Math.round(value)}`
-  }
-}
+const price = (value: number): string => priceWords(value, props.currency)
 
 const catSpentTotal = computed(() =>
   props.categories.reduce((acc, c) => acc + c.spent, 0),
@@ -98,9 +89,9 @@ const headProgressColor = computed(() =>
     <header class="budget-tab__head">
       <h2 class="budget-tab__title"><FieldIcon name="budget" /> Budget</h2>
       <div class="budget-tab__headline">
-        <span class="budget-tab__spent mono">{{ formatMoney(spent) }}</span>
+        <span class="budget-tab__spent mono">{{ price(spent) }}</span>
         <span v-if="limit" class="budget-tab__limit mono"
-          >/ {{ formatMoney(limit) }}</span
+          >/ {{ price(limit) }}</span
         >
         <span v-if="percentOfLimit != null" class="budget-tab__pct mono">
           · {{ percentOfLimit }}%
@@ -114,7 +105,7 @@ const headProgressColor = computed(() =>
       :aria-valuenow="spent"
       :aria-valuemin="0"
       :aria-valuemax="limit || catSpentTotal || 0"
-      :aria-label="`Total spent ${formatMoney(spent)}${limit ? ` of ${formatMoney(limit)}` : ''}`"
+      :aria-label="`Total spent ${price(spent)}${limit ? ` of ${price(limit)}` : ''}`"
     >
       <div
         class="budget-tab__bar-fill"
@@ -125,7 +116,7 @@ const headProgressColor = computed(() =>
       />
     </div>
     <p v-if="overLimit" class="budget-tab__warn">
-      {{ formatMoney(spent - limit) }} too much
+      {{ price(spent - limit) }} too much
     </p>
 
     <div class="budget-tab__break">
@@ -142,10 +133,10 @@ const headProgressColor = computed(() =>
             />
             <span class="budget-tab__cat-label">{{ cat.label }}</span>
             <span class="budget-tab__cat-amount mono">
-              {{ formatMoney(cat.spent) }}
+              {{ price(cat.spent) }}
               <template v-if="cat.limit != null">
                 <span class="budget-tab__cat-limit"
-                  >/ {{ formatMoney(cat.limit) }}</span
+                  >/ {{ price(cat.limit) }}</span
                 >
               </template>
             </span>
@@ -179,7 +170,7 @@ const headProgressColor = computed(() =>
   flex-direction: column;
   gap: 16px;
   padding: 16px;
-  color: var(--color-ink);
+  color: var(--paper-ink);
   font-family: var(--font-body);
 }
 
@@ -207,12 +198,12 @@ const headProgressColor = computed(() =>
 .budget-tab__spent {
   font-family: var(--font-mono);
   font-size: var(--text-lg);
-  color: var(--color-ink);
+  color: var(--paper-ink);
 }
 
 .budget-tab__limit {
   font-family: var(--font-mono);
-  color: var(--color-ink-dim);
+  color: var(--paper-quiet);
   font-size: var(--text-sm);
 }
 
@@ -245,7 +236,7 @@ const headProgressColor = computed(() =>
   font-family: var(--font-display);
   font-size: var(--text-base);
   margin: 0 0 8px;
-  color: var(--color-ink);
+  color: var(--paper-ink);
 }
 
 .budget-tab__cats {
@@ -274,17 +265,17 @@ const headProgressColor = computed(() =>
 
 .budget-tab__cat-label {
   font-size: var(--text-sm);
-  color: var(--color-ink);
+  color: var(--paper-ink);
 }
 
 .budget-tab__cat-amount {
   font-family: var(--font-mono);
   font-size: var(--text-sm);
-  color: var(--color-ink);
+  color: var(--paper-ink);
 }
 
 .budget-tab__cat-limit {
-  color: var(--color-ink-dim);
+  color: var(--paper-quiet);
   font-size: var(--text-xs);
 }
 
@@ -302,7 +293,7 @@ const headProgressColor = computed(() =>
 }
 
 .budget-tab__empty {
-  color: var(--color-ink-dim);
+  color: var(--paper-quiet);
   font-size: var(--text-sm);
   padding: 12px;
   border: 1px dashed var(--color-rule);

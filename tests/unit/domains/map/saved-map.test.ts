@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, it, expect, vi } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { selectArea } from '@/domains/map/services/saved-area'
 import {
   saveMap,
@@ -9,6 +9,7 @@ import {
   restoreMap,
   readTile,
   removeMap,
+  tileKeyOf,
 } from '@/domains/map/services/saved-map'
 
 vi.mock('@/shared/db/persistent-storage', () => ({
@@ -279,4 +280,22 @@ it('blocks deletion during a download of that trip only', async () => {
     expect(await withMapAccess('other', () => Promise.resolve(true))).toBe(true)
   })
   expect(await withMapAccess(trip, () => Promise.resolve(true))).toBe(true)
+})
+
+describe('Issue 488: the key of a tile from its own address', () => {
+  it.each([
+    'tabiki-today-1a2b://saved/14/7800/6133',
+    'tabiki-1a2b://detail/14/7800/6133',
+    'tabiki-1a2b://overview/14/7800/6133',
+  ])('reads %s without the help of the browser', (address) => {
+    // Chrome before version 130 gives '//saved/14/7800/6133' as the path.
+    vi.stubGlobal(
+      'URL',
+      class {
+        readonly pathname = address.slice(address.indexOf('//'))
+      },
+    )
+    expect(tileKeyOf(address)).toBe('14/7800/6133')
+    vi.unstubAllGlobals()
+  })
 })

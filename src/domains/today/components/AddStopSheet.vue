@@ -2,7 +2,9 @@
 import { computed, ref } from 'vue'
 import { generateItemId } from '@/lib/trkip-format/ids/generate-id'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import LeaveQuestion from '@/shared/ui/LeaveQuestion.vue'
 import { PaperField } from '@/shared/ui/paper'
+import { useLeaveQuestion } from '@/shared/use-leave-question'
 import { previewAdd } from '../add-stop-plan'
 import type { AddContext, NewStopMoment } from '../add-stop-plan'
 import type { PreparedChange } from '../quick-change-plan'
@@ -58,6 +60,13 @@ const saveText = computed(() => {
     : 'Add'
 })
 
+// The time and the length are one tap each, so only the words count.
+const { asksToLeave, tryClose, stay, leave } = useLeaveQuestion({
+  isChanged: () => [name, place].some((field) => field.value.trim() !== ''),
+  isSaving: () => props.busy,
+  close: () => emit('close'),
+})
+
 function save(): void {
   const { change, savedText } = preview.value
   if (change && savedText) emit('save', { change, savedText })
@@ -65,7 +74,8 @@ function save(): void {
 </script>
 
 <template>
-  <TodaySheet title="Add a stop" @close="emit('close')">
+  <TodaySheet title="Add a stop" @close="tryClose">
+    <LeaveQuestion v-if="asksToLeave" @stay="stay" @leave="leave" />
     <form @submit.prevent="save">
       <PaperField
         id="today-new-name"
@@ -118,16 +128,19 @@ function save(): void {
 
       <NewTimes :rows="preview.rows" />
 
-      <div class="today-actions">
+      <div class="paper-actions paper-actions--sticky">
         <SheetProblem :texts="[preview.problem?.text, error]" />
         <button
           v-if="preview.solution"
           type="button"
-          class="today-button today-button--main"
+          class="today-button today-button--main paper-actions__all"
           :disabled="busy"
           @click="emit('save', preview.solution)"
         >
           {{ preview.solution.button }}
+        </button>
+        <button type="button" class="today-button" @click="tryClose">
+          Cancel
         </button>
         <button
           v-if="preview.problem?.kind !== 'no-room'"
@@ -137,14 +150,6 @@ function save(): void {
           :disabled="busy || !preview.change"
         >
           {{ saveText }}
-        </button>
-        <button
-          type="button"
-          class="today-button"
-          :class="{ 'today-button--wide': !preview.problem }"
-          @click="emit('close')"
-        >
-          Cancel
         </button>
       </div>
     </form>

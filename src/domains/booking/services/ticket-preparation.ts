@@ -7,6 +7,7 @@ import { logger } from '@/shared/logger'
 import type { PersistedBookingAttachment } from '../models/persisted'
 import { BookingAttachmentRepository } from '../repositories/BookingAttachmentRepository'
 import { AttachmentService, isPdf } from './AttachmentService'
+import { keepViewer } from './pdf-viewer'
 
 const DAYS_BEFORE_A_TRIP = 14
 const PAUSE_MS = 1000
@@ -109,6 +110,8 @@ export function keepTicketsReady(
     if (running || !navigator.onLine) return
     running = true
     try {
+      // Each ticket needs the viewer, also one of a trip that is far away.
+      if (await repository.hasPdf()) await keepViewer()
       marks ??= savedMarks()
       while (isAskedAgain) {
         isAskedAgain = false

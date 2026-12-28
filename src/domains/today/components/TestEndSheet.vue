@@ -12,8 +12,16 @@ const emit = defineEmits<{ putBack: []; keep: []; close: [] }>()
       The plan of <bdi>{{ name }}</bdi> changed since the start of the test. If
       you put the plan back, all changes since then go away.
     </p>
-    <div class="today-actions">
+    <div class="paper-actions paper-actions--sticky">
       <SheetProblem :texts="[error]" />
+      <button
+        type="button"
+        class="today-button"
+        :disabled="busy"
+        @click="emit('keep')"
+      >
+        Keep the changes
+      </button>
       <button
         type="button"
         class="today-button today-button--main"
@@ -21,14 +29,6 @@ const emit = defineEmits<{ putBack: []; keep: []; close: [] }>()
         @click="emit('putBack')"
       >
         Put the plan back
-      </button>
-      <button
-        type="button"
-        class="today-button today-button--wide"
-        :disabled="busy"
-        @click="emit('keep')"
-      >
-        Keep the changes
       </button>
     </div>
   </TodaySheet>

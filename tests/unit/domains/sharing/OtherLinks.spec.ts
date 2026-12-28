@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import OtherLinks from '@/domains/sharing/components/OtherLinks.vue'
 import { ShareRepository } from '@/domains/sharing/repositories/ShareRepository'
 import type { PublishResult } from '@/domains/sharing/services/publish-service'
+import { pressWhenReady } from '@test/helpers/ready-button'
 
 const row = (id: string, tripName: string, isStopping = false) => ({
   ...{ id, tripName, isStopping },
@@ -17,8 +18,7 @@ async function open(
   vi.spyOn(ShareRepository.prototype, 'findOtherLinks').mockImplementation(() =>
     Promise.resolve(rows),
   )
-  const question = vi.fn((_text: string) => isSure)
-  vi.stubGlobal('confirm', question)
+  const question = vi.fn((_text: string) => {})
   const endOtherLink = vi.fn(answer)
   const leaveOtherLink = vi.fn(() => Promise.resolve())
   const sharing = {
@@ -35,6 +35,11 @@ async function open(
   const view = await show()
   const tap = async (index = 0) => {
     await view.findAll('button')[index].trigger('click')
+    await flushPromises()
+    const asked = view.find('.safe-question')
+    if (!asked.exists()) return
+    question(asked.text())
+    await pressWhenReady(() => asked.findAll('button')[isSure ? 1 : 0])
     await flushPromises()
   }
   const save = (next: typeof rows) => (rows = next)

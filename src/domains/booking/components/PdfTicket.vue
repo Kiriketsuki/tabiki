@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { missingInk, openTicket } from '../services/pdf-ticket'
+import { VIEWER_NEEDS_SIGNAL, ViewerMissingError } from '../services/pdf-viewer'
 import type {
   PDFDocumentLoadingTask,
   PDFDocumentProxy,
@@ -28,15 +29,21 @@ const resize = new ResizeObserver(() => {
 })
 
 function failed(reason: unknown) {
+  busy.value = false
+  if (reason instanceof ViewerMissingError) {
+    error.value = `${VIEWER_NEEDS_SIGNAL} You can download it now.`
+    window.addEventListener('online', openAgain, { once: true })
+    return
+  }
   error.value =
     reason instanceof Error && reason.name === 'PasswordException'
       ? 'This PDF needs a password. Download it to open it in a PDF reader.'
       : 'Tabiki could not open this PDF. Download it to try another reader.'
-  busy.value = false
 }
 
-onMounted(async () => {
-  resize.observe(container.value!)
+async function open(): Promise<void> {
+  error.value = ''
+  busy.value = true
   try {
     const data = await props.file.arrayBuffer()
     if (closed) return
@@ -51,10 +58,18 @@ onMounted(async () => {
   } catch (reason) {
     if (!closed) failed(reason)
   }
+}
+
+const openAgain = () => void open()
+
+onMounted(() => {
+  resize.observe(container.value!)
+  void open()
 })
 
 onBeforeUnmount(() => {
   closed = true
+  window.removeEventListener('online', openAgain)
   resize.disconnect()
   void task?.destroy()
 })

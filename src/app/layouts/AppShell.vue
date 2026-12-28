@@ -23,7 +23,7 @@ const router = useRouter()
 const { transitionName } = useTabDirection()
 const db = inject(DB_KEY)
 const prefs = usePreferencesStore()
-const activeTrip = useActiveTrip()
+const todayTab = useActiveTrip()
 const addStop = useAddStopStore()
 const testDay = useTestDayStore()
 
@@ -131,10 +131,10 @@ async function onModalSubmit(payload: {
       <slot name="prompt" />
       <PageNotice />
 
-      <PaperBar class="tab-bar" :class="{ 'tab-bar--today': activeTrip.slug }">
+      <PaperBar class="tab-bar" :class="{ 'tab-bar--today': todayTab }">
         <RouterLink
-          v-if="activeTrip.slug"
-          :to="{ name: 'today', params: { slug: activeTrip.slug } }"
+          v-if="todayTab"
+          :to="{ name: 'today', params: { slug: todayTab } }"
           class="tab-item"
           aria-label="Today"
         >

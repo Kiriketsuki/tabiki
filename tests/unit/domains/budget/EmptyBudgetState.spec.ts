@@ -15,12 +15,6 @@ vi.mock('@/domains/trip/stores/trip-context-store', () => ({
 }))
 
 const show = () => mount(EmptyBudgetState, { props: { tripId: 'trip' } })
-const money = (amount: number, currency: string) =>
-  new Intl.NumberFormat(undefined, {
-    style: 'currency',
-    currency,
-    maximumFractionDigits: 0,
-  }).format(amount)
 
 describe('the budget tab before a budget', () => {
   beforeEach(() => {
@@ -35,7 +29,7 @@ describe('the budget tab before a budget', () => {
     const wrapper = show()
 
     expect(wrapper.get('.budget-empty__sum').text()).toBe(
-      `${money(940, 'EUR')} + ${money(5000, 'JPY')}`,
+      '€940 + JPY\u00a05,000',
     )
     expect(wrapper.text()).toContain('Your bookings cost')
     expect(wrapper.text()).toContain('Set a budget to see what is left.')

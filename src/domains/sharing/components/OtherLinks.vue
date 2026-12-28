@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, shallowRef, watch } from 'vue'
+import { computed, onUnmounted, shallowRef, useTemplateRef, watch } from 'vue'
 import {
   ShareRepository,
   type OtherLink,
@@ -8,6 +8,8 @@ import type { PublishResult } from '@/domains/sharing/services/publish-service'
 import type { Sharing } from '@/domains/sharing/sharing'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { PaperButton } from '@/shared/ui/paper'
+import SafeQuestion from '@/shared/ui/SafeQuestion.vue'
+import { useAsk } from '@/shared/ui/use-ask'
 
 const props = defineProps<{
   db: ISqliteAdapter
@@ -20,6 +22,13 @@ const links = shallowRef<readonly OtherLink[]>([])
 const open = computed(() => links.value.filter((link) => !link.isStopping))
 const stopping = computed(() => links.value.filter((link) => link.isStopping))
 const isBusy = shallowRef(false)
+const first = useTemplateRef<InstanceType<typeof PaperButton>>('first')
+const {
+  open: question,
+  ask,
+  keep,
+  lose,
+} = useAsk(() => first.value?.$el as HTMLElement | undefined)
 const answer = shallowRef('')
 
 let latest = 0
@@ -85,9 +94,13 @@ async function run(work: () => Promise<string>): Promise<void> {
 
 async function stopAll(): Promise<void> {
   const chosen = open.value
-  const isSure = confirm(
-    `Stop these links for good? ${namesOf(chosen)}. Nobody can open them after that. An old phone that still shares the trip with this link loses the link too. The links that your trips on this device use stay.`,
-  )
+  const isSure = await ask({
+    question: 'Stop these links?',
+    note: `${namesOf(chosen)}. Nobody can open them after that. An old phone that still shares the trip with this link loses the link too. The links that your trips on this device use stay.`,
+    isFinal: true,
+    keepLabel: 'Keep the links',
+    loseLabel: 'Stop the links',
+  })
   if (!isSure) return
   await run(async () => {
     const results: PublishResult[] = []
@@ -98,9 +111,12 @@ async function stopAll(): Promise<void> {
 
 async function leaveAll(): Promise<void> {
   const chosen = open.value
-  const isSure = confirm(
-    `Let these links stay open? ${namesOf(chosen)}. A person with such a link can still open the trip, and this device forgets the link. To stop it later, you need the backup again.`,
-  )
+  const isSure = await ask({
+    question: 'Let these links stay open?',
+    note: `${namesOf(chosen)}. A person with such a link can still open the trip, and this device forgets the link. To stop it later, you need the backup again.`,
+    keepLabel: 'Decide later',
+    loseLabel: 'Let them stay open',
+  })
   if (!isSure) return
   await run(async () => {
     for (const { id } of chosen) await publisher.leaveOtherLink(id)
@@ -119,12 +135,21 @@ async function leaveAll(): Promise<void> {
           <bdi>{{ tripName }}</bdi>
         </li>
       </ul>
-      <PaperButton :disabled="isBusy" @click="stopAll">
-        {{ isBusy ? 'One moment…' : 'Stop the links of the backup' }}
-      </PaperButton>
-      <PaperButton :disabled="isBusy" @click="leaveAll">
-        Let them stay open
-      </PaperButton>
+      <SafeQuestion
+        v-if="question"
+        v-bind="question.words"
+        @keep="keep"
+        @lose="lose"
+        @keydown.esc="keep"
+      />
+      <template v-else>
+        <PaperButton ref="first" :disabled="isBusy" @click="stopAll">
+          {{ isBusy ? 'One moment…' : 'Stop the links of the backup' }}
+        </PaperButton>
+        <PaperButton :disabled="isBusy" @click="leaveAll">
+          Let them stay open
+        </PaperButton>
+      </template>
     </template>
     <p v-if="answer">{{ answer }}</p>
     <p v-else-if="stopping.length">

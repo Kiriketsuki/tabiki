@@ -16,7 +16,7 @@ function submit(): void {
 </script>
 
 <template>
-  <form class="planner-sign-in" @submit.prevent="submit">
+  <form class="paper-fields" @submit.prevent="submit">
     <p>
       Only you sign in, and only once on this phone. Your group opens the link
       with no account.
@@ -42,10 +42,3 @@ function submit(): void {
     </PaperButton>
   </form>
 </template>
-
-<style scoped>
-.planner-sign-in {
-  display: grid;
-  gap: var(--paper-margin);
-}
-</style>

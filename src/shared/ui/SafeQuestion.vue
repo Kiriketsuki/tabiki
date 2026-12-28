@@ -13,6 +13,8 @@ defineProps<{
   keepLabel: string
   /** The answer that lets it go. */
   loseLabel: string
+  /** The work runs, so no answer counts. */
+  isBusy?: boolean
 }>()
 const emit = defineEmits<{ keep: []; lose: [] }>()
 
@@ -33,16 +35,27 @@ onUnmounted(() => clearTimeout(timer))
 
 <template>
   <div class="safe-question" role="group" :aria-label="question">
-    <strong>{{ question }}</strong>
+    <slot name="question">
+      <strong>{{ question }}</strong>
+    </slot>
     <p v-if="note">{{ note }}</p>
+    <!-- More about the loss. -->
+    <slot />
     <p v-if="isFinal">You cannot undo this.</p>
+    <!-- A way to save something first, or a problem. -->
+    <slot name="help" />
     <div class="safe-question__answers">
-      <PaperButton ref="safe" kind="primary" @click="emit('keep')">
+      <PaperButton
+        ref="safe"
+        kind="primary"
+        :disabled="isBusy"
+        @click="emit('keep')"
+      >
         {{ keepLabel }}
       </PaperButton>
       <PaperButton
         class="safe-question__lose"
-        :disabled="!canLose"
+        :disabled="!canLose || isBusy"
         @click="emit('lose')"
       >
         {{ loseLabel }}
@@ -52,8 +65,10 @@ onUnmounted(() => clearTimeout(timer))
 </template>
 
 <style scoped>
+/* A section can place its parts at the start. The answers still share its width. */
 .safe-question {
   display: grid;
+  inline-size: 100%;
   gap: var(--paper-unit);
   overflow-wrap: anywhere;
 }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PaperFold } from '@/shared/ui/paper'
 import { computed, inject, onMounted, ref, shallowRef, watch } from 'vue'
 import { useNow } from '@/domains/today/composables/use-now'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
@@ -137,13 +138,17 @@ useFollowedChanges((tripId) => {
     </div>
     <p role="status" class="followed-row__answer">{{ answer }}</p>
     <AppWindowHint :trip-id="tripId" :link="linkFor(followed.linkSecret)" />
-    <details v-if="showsSteps" class="followed-row__steps">
-      <summary>Keep this trip for flight mode</summary>
+    <PaperFold
+      v-if="showsSteps"
+      class="followed-row__steps"
+      label="Keep this trip for flight mode"
+    >
       <ol>
         <li>Tap <strong>Copy link</strong> above.</li>
         <li>
           In Safari, tap the share button and then
-          <strong>Add to Home Screen</strong>.
+          <strong>Add to Home Screen</strong>. If you do not see them, look
+          behind the three dots and behind <strong>View More</strong>.
         </li>
         <li>
           Open Tabiki from your home screen, tap
@@ -151,7 +156,7 @@ useFollowedChanges((tripId) => {
         </li>
       </ol>
       <button type="button" @click="hideSteps">Hide these steps</button>
-    </details>
+    </PaperFold>
   </section>
 </template>
 
@@ -190,16 +195,6 @@ useFollowedChanges((tripId) => {
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 0.2em;
-  cursor: pointer;
-}
-
-.followed-row__steps {
-  border-block-start: var(--paper-fold);
-}
-
-.followed-row__steps summary {
-  align-content: center;
-  min-block-size: var(--paper-hit);
   cursor: pointer;
 }
 

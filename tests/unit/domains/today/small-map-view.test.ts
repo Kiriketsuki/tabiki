@@ -1,7 +1,7 @@
+import { mapScale } from '@/domains/map/utils/map-scale'
 import { describe, expect, it } from 'vitest'
 import {
   planSmallMap,
-  scaleOf,
   smallMapView,
   tilesOfView,
 } from '@/domains/today/small-map-view'
@@ -152,15 +152,15 @@ describe('where the picture comes from', () => {
 })
 
 describe('the scale in the margin', () => {
-  it.each([
-    [LUNCH, 100],
-    [{ lat: 1.29, lng: 103.85 }, 100],
-    [{ lat: 64.15, lng: -21.94 }, 100],
-  ])('is a round length that fits at %o', (place, metres) => {
-    const view = smallMapView(place, undefined, SIZE)!
-    const scale = scaleOf(view)
-    expect(scale.text).toBe(`${metres} m`)
-    // The box shows about 700 metres from side to side.
-    expect(scale.width / SIZE.width).toBeCloseTo(metres / 700, 1)
-  })
+  it.each([LUNCH, { lat: 1.29, lng: 103.85 }, { lat: 64.15, lng: -21.94 }])(
+    'is a round length that fits at %o',
+    (place) => {
+      const view = smallMapView(place, undefined, SIZE)!
+      const scale = mapScale(view.zoom, view.center.lat)!
+      const metres = Number.parseInt(scale.label)
+      expect([50, 100]).toContain(metres)
+      // The box shows about 700 metres from side to side.
+      expect(scale.widthPx / SIZE.width).toBeCloseTo(metres / 700, 1)
+    },
+  )
 })

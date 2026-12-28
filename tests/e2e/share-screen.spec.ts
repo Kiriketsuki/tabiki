@@ -274,8 +274,24 @@ test('the delete of all trips stops the link and restarts a second window', asyn
   })
 
   await page.goto(`${SITE}/settings`)
-  page.on('dialog', (dialog) => dialog.accept())
-  await page.getByRole('button', { name: 'Delete all trips' }).tap()
+  const start = page.getByRole('button', { name: 'Delete all trips' })
+  const question = page.getByRole('group', { name: 'Delete all trips?' })
+  await start.tap()
+  await expect(question).toBeInViewport({ ratio: 1 })
+  // Each answer takes half of the width, as in the other questions.
+  const section = page.locator('.settings__section').filter({ has: question })
+  const [whole, part] = [
+    await section.boundingBox(),
+    await question.boundingBox(),
+  ]
+  expect(part!.width).toBeCloseTo(whole!.width, 0)
+  await expect(
+    question.getByRole('button', { name: 'Keep my trips' }),
+  ).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(question).toHaveCount(0)
+  await start.tap()
+  await question.getByRole('button', { name: 'Delete all trips' }).tap()
   // An open window must not keep the old trips, because it could share them again.
   await expect(second.getByText('Tabiki cannot find this trip.')).toBeVisible({
     timeout: 20_000,

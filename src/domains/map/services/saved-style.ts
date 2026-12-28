@@ -1,15 +1,15 @@
+import { MAP_CREDIT } from './map-credit'
 import type { Map as MapLibreMap, StyleSpecification } from 'maplibre-gl'
 import font from '@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff2?url'
 import titleFont from '@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff2?url'
 import {
   atlasLayers,
   land,
-  MAP_CREDIT,
   MAP_FONT,
   TITLE_FONT,
   withoutDateLine,
 } from './atlas'
-import { readTile, type SavedMap } from './saved-map'
+import { readTile, tileKeyOf, type SavedMap } from './saved-map'
 import { PLANET, validTile } from './tile-download'
 
 export { MAP_FONT }
@@ -100,7 +100,7 @@ export function savedStyle(lib: typeof import('maplibre-gl'), map: SavedMap) {
     update()
   }
   lib.addProtocol(protocol, async ({ url }, controller) => {
-    const key = new URL(url).pathname.slice(1)
+    const key = tileKeyOf(url)
     const data = available.has(key)
       ? await readTile(map, key).catch(() => null)
       : null

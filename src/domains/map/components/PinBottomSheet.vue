@@ -2,7 +2,7 @@
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton } from '@/shared/ui/paper'
 import './map-tools.css'
-import { dayWords } from '@/shared/date-words'
+import { dayWords, timeWords } from '@/shared/date-words'
 import { computed, nextTick, onScopeDispose, ref, useId, watch } from 'vue'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { useDismissibleOverlay } from '@/domains/map/composables/use-dismissible-overlay'
@@ -218,12 +218,7 @@ function dayActionLabel(day: PersistedDay): string {
         </div>
         <div v-if="item && (item.time_start || item.time_end)">
           <dt>Time</dt>
-          <dd>
-            {{ item.time_start ?? 'Until'
-            }}<span v-if="item.time_end"
-              >{{ item.time_start ? ' - ' : ' ' }}{{ item.time_end }}</span
-            >
-          </dd>
+          <dd>{{ timeWords(item.time_start, item.time_end) }}</dd>
         </div>
         <div v-if="pinView?.enrichment?.rating != null">
           <dt>Rating</dt>

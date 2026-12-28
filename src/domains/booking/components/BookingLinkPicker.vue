@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { computed } from 'vue'
+import { PaperButton } from '@/shared/ui/paper'
+import { computed, ref } from 'vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 
@@ -25,6 +26,21 @@ const orderedItems = computed(() =>
   }),
 )
 
+/** A trip can have 40 stops, and most of them have nothing to do with this booking. */
+const isOpen = ref(false)
+/** A stop that a person takes off stays in sight, so a second tap brings it back. */
+const inSight = ref<ReadonlySet<string>>(new Set(props.modelValue))
+const shownItems = computed(() =>
+  isOpen.value
+    ? orderedItems.value
+    : orderedItems.value.filter(({ id }) => inSight.value.has(id)),
+)
+
+function toggleList(): void {
+  isOpen.value = !isOpen.value
+  if (!isOpen.value) inSight.value = new Set(props.modelValue)
+}
+
 function toggle(itemId: string): void {
   const next = new Set(props.modelValue)
   if (next.has(itemId)) {
@@ -37,8 +53,8 @@ function toggle(itemId: string): void {
 </script>
 
 <template>
-  <div class="booking-stack">
-    <div v-for="item in orderedItems" :key="item.id" class="link-row">
+  <div class="link-list">
+    <div v-for="item in shownItems" :key="item.id" class="link-row">
       <div>
         <p>{{ item.name }}</p>
         <small>
@@ -48,19 +64,35 @@ function toggle(itemId: string): void {
         </small>
       </div>
 
-      <label class="link-row__choice">
+      <label class="paper-check">
         <input
           type="checkbox"
           :checked="modelValue.includes(item.id)"
           @change="toggle(item.id)"
         />
-        Added
+        <span>
+          {{ modelValue.includes(item.id) ? 'Added' : 'Add' }}
+          <span class="sr-only">{{ item.name }}</span>
+        </span>
       </label>
     </div>
+    <p v-if="shownItems.length === 0">No stops yet.</p>
+    <PaperButton
+      v-if="items.length > 0"
+      :aria-expanded="isOpen"
+      @click="toggleList"
+    >
+      {{ isOpen ? 'Show only the chosen stops' : 'Choose stops' }}
+    </PaperButton>
   </div>
 </template>
 
 <style scoped>
+.link-list {
+  display: grid;
+  gap: var(--paper-gap);
+}
+
 .link-row {
   display: flex;
   align-items: center;
@@ -68,21 +100,5 @@ function toggle(itemId: string): void {
   gap: var(--paper-gap);
   padding-block-end: var(--paper-gap);
   border-block-end: var(--paper-line);
-}
-
-.link-row__choice {
-  display: inline-flex;
-  overflow-wrap: break-word;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--paper-gap);
-  min-block-size: var(--paper-hit);
-  min-inline-size: var(--paper-hit);
-}
-
-.link-row__choice input {
-  inline-size: var(--paper-section);
-  block-size: var(--paper-section);
-  accent-color: var(--paper-ink);
 }
 </style>

@@ -129,21 +129,6 @@
   }
 }
 
-.today__error {
-  align-items: flex-start;
-  justify-content: center;
-  gap: var(--paper-margin);
-  padding: var(--paper-margin);
-}
-
-.today__error h1 {
-  font: var(--paper-title);
-}
-
-.today__error .today-button {
-  flex: none;
-}
-
 /* ---- the stop that runs now ---- */
 
 .today-current {
@@ -283,33 +268,12 @@
 }
 
 .today-ticket__panel {
-  display: flex;
-  flex-direction: column;
   height: 100%;
   padding-block: env(safe-area-inset-top) var(--safe-bottom);
-  background: var(--paper-bg);
-  color: var(--paper-ink);
-  font: var(--paper-text);
 }
 
 .today-ticket__panel > p {
   padding-inline: var(--paper-margin);
-}
-
-.today-ticket__header {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--paper-gap);
-  padding: var(--paper-gap) var(--paper-margin);
-}
-
-.today-ticket__title {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .today-ticket__picture {
@@ -466,51 +430,12 @@
   background: var(--color-scrim);
 }
 
-/* The part of the screen that the keyboard leaves free. */
-.today-sheet__free {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 100%;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-}
-
-.today-sheet__panel {
-  display: flex;
-  flex-direction: column;
-  width: min(100%, calc(12 * var(--paper-hit)));
-  max-height: calc(100% - env(safe-area-inset-top) - var(--paper-section));
-  padding-block-end: var(--safe-bottom);
-  border: var(--paper-line);
-  border-color: var(--paper-quiet);
-  background: var(--paper-bg);
-}
-
-.today-sheet__header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--paper-gap);
-  padding: var(--paper-gap) var(--paper-gap) 0 var(--paper-margin);
-}
-
-.today-sheet__title {
-  min-width: 0;
-  padding-block: var(--paper-unit);
-  font: var(--paper-title);
-  color: inherit;
-  overflow-wrap: anywhere;
-}
-
-.today-sheet__close {
-  flex: none;
-}
-
 /* The body scrolls, and its last row with the actions stays in reach. */
+/* The room around it keeps the frame of a field in sight. */
 .today-sheet__body {
   min-height: 0;
-  padding-inline: var(--paper-margin);
+  padding: var(--paper-unit);
+  margin: calc(-1 * var(--paper-unit));
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-padding-block: var(--paper-margin) calc(2 * var(--paper-row));
@@ -524,7 +449,7 @@
 }
 
 .today-sheet .paper-field {
-  padding-block-start: var(--paper-gap);
+  padding-block-start: var(--paper-margin);
 }
 
 .today-sheet__time {
@@ -616,19 +541,8 @@
   font-weight: 700;
 }
 
-.today-scale {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--paper-gap);
-}
-
-.today .today-scale__bar {
-  fill: var(--paper-bg);
-  stroke: var(--paper-quiet);
-}
-
-.today-scale__bar .today-scale__half {
-  fill: var(--paper-quiet);
+.today-map__distance {
+  flex: 0 0 100%;
 }
 
 /* ---- quick changes ---- */

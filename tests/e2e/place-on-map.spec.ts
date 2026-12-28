@@ -81,6 +81,7 @@ test('a person takes the place of a destination from the map', async ({
 
   // Nothing is saved before "Save".
   await button(page, 'Cancel').tap()
+  await button(page, 'Leave').tap()
   await openLisbon(page)
   await expect(field).toHaveValue(before)
   await choose.tap()
