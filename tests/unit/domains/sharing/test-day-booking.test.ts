@@ -65,6 +65,21 @@ describe('a booking made during a test day', () => {
     expect(JSON.stringify(await day.read(id))).not.toContain('23:11')
   })
 
+  it('takes the new name of a stop that the person renamed', async () => {
+    const day = await testDay()
+    await day.start()
+    day.move('23:11')
+    day.sql
+      .prepare('UPDATE items SET name = ? WHERE id = ?')
+      .run('Made-up new name', STOP)
+
+    const id = await day.book()
+
+    const booking = await day.read(id)
+    expect(booking.name).toBe('Made-up new name')
+    expect(booking.date_start).toBe(REAL)
+  })
+
   it('keeps the time that a stop added during the test has', async () => {
     const day = await testDay()
     await day.start()

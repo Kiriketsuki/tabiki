@@ -3,9 +3,10 @@ import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { PlanSnapshotRepository } from './repositories/PlanSnapshotRepository'
 
 /**
- * The stop of the real plan. During a test day, the screen shows a pretended
- * one, and a booking must not take its time. A stop that the person added
- * during the test has no saved stop, so it keeps its own time.
+ * The stop with the day and the time of the real plan. During a test day, the
+ * screen shows pretended ones, and a booking must not take them. A new name or
+ * kind of the stop stays, because the person chose it. A stop that the person
+ * added during the test has no saved stop, so it keeps its own time.
  */
 export async function realStop(
   db: ISqliteAdapter,
@@ -13,5 +14,8 @@ export async function realStop(
   stop: PersistedItem,
 ): Promise<PersistedItem> {
   const test = await new PlanSnapshotRepository(db).find(tripId, 'test')
-  return test?.before.stops.find(({ id }) => id === stop.id) ?? stop
+  const saved = test?.before.stops.find(({ id }) => id === stop.id)
+  return saved
+    ? { ...stop, day_id: saved.day_id, time_start: saved.time_start }
+    : stop
 }
