@@ -127,9 +127,13 @@ async function openWithChoice(theme: 'dark' | 'light'): Promise<void> {
   simctl('ui', PHONE, 'appearance', phoneColours)
   simctl('uninstall', PHONE, APP)
   simctl('install', PHONE, copy)
-  const normal = await openApp(`5-${theme}-on-a-${phoneColours}-phone`, /never/, 15_000)
-  if (theme !== 'light') return
   const words = /PAPER TEXT (\{.*\})/
+  const normal = await openApp(
+    `5-${theme}-on-a-${phoneColours}-phone`,
+    words,
+    90_000,
+  )
+  if (theme !== 'light') return
   const read = (log: string) => {
     const text = words.exec(log)?.[1]
     if (!text) throw new Error('The iPhone did not give the size of the text.')
