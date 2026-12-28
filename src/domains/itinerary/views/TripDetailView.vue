@@ -33,6 +33,7 @@ import {
 import { clock, phoneTimeZone } from '@/shared/clock'
 import { logger } from '@/shared/logger'
 import { findToday } from '@/domains/today/time-zones'
+import { findNextBooking } from '@/domains/today/next-booking'
 import { markStops } from '@/domains/today/next-stop'
 import { useNow } from '@/domains/today/composables/use-now'
 import { PaperMessage } from '@/shared/ui/paper'
@@ -462,6 +463,12 @@ const now = useNow()
 const stopMarks = computed(() =>
   context.fullTrip
     ? markStops(context.fullTrip, now.value, phoneTimeZone())
+    : undefined,
+)
+
+const nextBooking = computed(() =>
+  context.fullTrip
+    ? findNextBooking(context.fullTrip, now.value, phoneTimeZone())
     : undefined,
 )
 
@@ -1407,6 +1414,7 @@ const handleEditSubmit = async ({
             :bookings="bookingRows"
             :currency="displayCurrency"
             :show-costs="context.hasCosts"
+            :next="nextBooking"
             @open-booking="openBooking"
           />
           <SheetBudgetTab
