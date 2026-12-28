@@ -3,9 +3,12 @@ withDefaults(
   defineProps<{
     visible: boolean
     bottomOffsetPx?: number
+    /** A tap brings the map closer first, because a finger covers a region. */
+    isFar?: boolean
   }>(),
   {
     bottomOffsetPx: 0,
+    isFar: false,
   },
 )
 </script>
@@ -31,7 +34,11 @@ withDefaults(
           <span class="map-first-run-overlay__crosshair-v" />
         </div>
         <p class="map-first-run-overlay__copy">
-          Tap the map to add your first place.
+          {{
+            isFar
+              ? 'Tap where your trip goes to come closer.'
+              : 'Tap the map to add your first place.'
+          }}
         </p>
       </div>
     </div>
