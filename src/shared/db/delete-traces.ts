@@ -97,7 +97,7 @@ export async function deleteTraces(): Promise<void> {
 // download. So each window that starts again after the delete cleans once more.
 const RESTARTS = 'tabiki:restarts-after-delete'
 /** A phone can wake a window hours later. New trips can have their own notes then. */
-const LATE_NOTES_MS = 60_000
+const LATE_NOTES_MS = 15_000
 
 /** Call this before the delete. The other windows start again during it. */
 export function noteDelete(): void {
