@@ -50,4 +50,4 @@ WebKit keeps the map, the sign-in and the settings in its own folders. It puts t
 
 An iPhone does not tell an app that its copy came back. So `PhoneBackupPlugin.swift` leaves a mark on each phone, and the copy leaves the mark out. Trips without a mark came from a copy, and then the list of trips names each missing ticket.
 
-A virtual iPhone makes no copy at Apple. The test `tests/app/iphone-backup.ts` looks which files may go there. It also opens the app with trips and without the mark. Then it makes the files of WebKit look two days old and starts the app again.
+A virtual iPhone makes no copy at Apple. The test `tests/app/iphone-backup.ts` looks which files may go there. It also opens the app with trips and without the mark. Then it takes the notes off the folders of WebKit, as WebKit does it after a day, and starts the app again.
