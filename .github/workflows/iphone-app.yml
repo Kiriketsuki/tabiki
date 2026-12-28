@@ -13,7 +13,7 @@ on:
         description: One part of the phone tests, or all of them
         type: choice
         # The part "database" also looks at the copy of the phone, which needs its tickets.
-        options: [all, stores, database, walk, lost-page]
+        options: [all, stores, database, walk, lost-page, pictures]
         default: all
   pull_request:
     paths:
@@ -115,6 +115,18 @@ jobs:
           mv walk.json "App.app/$config"
           test "$(level App.app)" = debug
           test "$(level Quiet.app)" = none
+
+      - name: Check the words of the map in Portugal Sample
+        if: inputs.part == 'pictures'
+        run: bash tests/app/on-iphone.sh tests/app/access-iphone.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
+
+      - name: Keep the two sizes on the iPhone
+        if: "!cancelled() && inputs.part == 'pictures'"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: iphone-pictures
+          path: app-check/access
+          retention-days: 7
 
       - name: Test the stores and open Tabiki
         if: contains(fromJSON('["", "all", "stores"]'), inputs.part || '')
