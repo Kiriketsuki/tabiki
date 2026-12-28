@@ -14,6 +14,7 @@ const FIREFOX_WALK = [
   'today-screen',
   'backup-dialog',
   'address-move',
+  'lost-map-picture',
 ].map((name) => `**/${name}.spec.ts`)
 
 export default defineConfig({
