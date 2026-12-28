@@ -3,16 +3,17 @@ import { computed, ref, useId, useTemplateRef } from 'vue'
 import DateField from '@/shared/ui/DateField.vue'
 import { PaperButton, PaperField } from '@/shared/ui/paper'
 import { isValid, parse } from 'date-fns'
-import TimeField from './TimeField.vue'
-import { useFormCheck } from './form-checks'
+import TimeField from '@/shared/ui/TimeField.vue'
+import { SAVED_TIME } from '@/shared/ui/saved-time'
+import { useFormCheck } from '@/shared/ui/form-checks'
 
 /**
  * A date with an optional time, as two fields. The saved value changes only
  * when the person changes one of them.
  */
 const props = defineProps<{
-  /** A trip file can hold a number here, such as 2350. */
-  modelValue?: string | number
+  /** A trip file can hold anything here, such as the number 2350. */
+  modelValue?: unknown
   label: string
   timeLabel: string
 }>()
@@ -20,10 +21,9 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 
 const id = useId()
 
-/** Older data holds a time alone, such as "19:00". */
-const TIME_ALONE = /^\d{1,2}:\d{2}(:\d{2})?$/
 function readParts(value: string) {
-  if (TIME_ALONE.test(value)) return { date: '', time: value }
+  // Older data holds a time alone, such as "19:00".
+  if (SAVED_TIME.test(value)) return { date: '', time: value }
   const match = value.match(/^(\d{4}-\d{2}-\d{2})(?:[T ](.*))?$/)
   return match && isValid(parse(match[1], 'yyyy-MM-dd', new Date()))
     ? { date: match[1], time: match[2] ?? '' }
@@ -32,11 +32,16 @@ function readParts(value: string) {
 
 // Other old text stays in a plain field, so a save keeps it. The choice is made
 // once, so that the field does not change while the person types.
+// What is no text and no number is no time that Tabiki knows. The field stays
+// empty, and the saved value stays as it is.
+const textOf = (value: unknown) =>
+  typeof value === 'string' || typeof value === 'number' ? String(value) : ''
 const asText = ref(
   typeof props.modelValue === 'number' ||
-    (!!props.modelValue && readParts(props.modelValue) === null),
+    (!!textOf(props.modelValue) &&
+      readParts(textOf(props.modelValue)) === null),
 )
-const text = computed(() => String(props.modelValue ?? ''))
+const text = computed(() => textOf(props.modelValue))
 const parts = computed(() => readParts(text.value) ?? { date: '', time: '' })
 const added = ref(false)
 const hasTime = computed(() => parts.value.time !== '' || added.value)

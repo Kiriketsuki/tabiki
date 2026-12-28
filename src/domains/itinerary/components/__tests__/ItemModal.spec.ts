@@ -367,6 +367,37 @@ describe('ItemModal', () => {
     expect((saveBtn.element as HTMLButtonElement).disabled).toBe(false)
   })
 
+  it('takes times on a clock of 24 hours, and How long follows', async () => {
+    mockUpdateItem.mockResolvedValue(undefined)
+    const wrapper = mountModal({ item: makeItem(), mode: 'view' })
+    await button(wrapper, 'Edit').trigger('click')
+
+    await wrapper.get('#stop-start').setValue('1330')
+    await wrapper.get('#stop-end').setValue('17.45')
+    await button(wrapper, 'Save').trigger('click')
+
+    expect(mockUpdateItem).toHaveBeenCalledWith({
+      id: 'item-1',
+      time_start: '13:30',
+      time_end: '17:45',
+      duration: 255,
+    })
+  })
+
+  it('does not save while a time is unreadable', async () => {
+    const wrapper = mountModal({ item: makeItem(), mode: 'view' })
+    await button(wrapper, 'Edit').trigger('click')
+
+    await wrapper
+      .find('input[placeholder="Name of the stop"]')
+      .setValue('Updated temple name')
+    await wrapper.get('#stop-start').setValue('25:00')
+    await button(wrapper, 'Save').trigger('click')
+
+    expect(mockUpdateItem).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('Write it like 23:50.')
+  })
+
   // 9. Delete confirmation flow
   it('shows Cancel and Delete stop buttons after clicking Delete', async () => {
     const item = makeItem()
