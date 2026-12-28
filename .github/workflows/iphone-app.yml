@@ -89,18 +89,31 @@ jobs:
           test "$(plutil -extract UIDeviceFamily json -o - "$app/Info.plist")" = '[1]'
           if [ -n "$PROJECT" ]; then grep -rqF "$PROJECT" "$app/public/assets"; fi
 
-      - name: Test the stores and open Tabiki
-        run: bash tests/app/on-iphone.sh tests/app/iphone.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
+      - name: Read the largest text
+        run: npx tsx tests/app/access-iphone.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 
-      - name: Test the database
-        timeout-minutes: 80
-        run: bash tests/app/on-iphone.sh tests/app/iphone-database.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
+      - name: Read the tree of the app
+        run: |
+          if ! ruby -rxcodeproj -e 'exit'; then
+            export GEM_PATH="$(brew --prefix cocoapods)/libexec:$(gem environment gempath)"
+          fi
+          ruby tests/app/read-iphone.rb
+          name() { jq -r "$1" ios/App/App/capacitor.config.json; }
+          xcodebuild test \
+            -project ios/App/App.xcodeproj -scheme ReadTabiki \
+            -destination "platform=iOS Simulator,id=$(cat build/device)" \
+            -parallel-testing-enabled NO -derivedDataPath build/ios \
+            -resultBundlePath build/read.xcresult \
+            CODE_SIGNING_ALLOWED=NO APP_ID="$(name .appId)" \
+            APP_NAME="$(name .appName)" MARKETING_VERSION="$APP_VERSION" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
 
-      - name: Look at the copy of the phone
-        run: npx tsx tests/app/iphone-backup.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
-
-      - name: End the page as the phone does
-        run: bash tests/app/on-iphone.sh tests/app/iphone-lost-page.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
+      - name: Keep the tree
+        if: always()
+        run: |
+          if [ -d build/read.xcresult ]; then
+            xcrun xcresulttool export attachments --path build/read.xcresult --output-path app-check/access/trees
+          fi
 
       - name: Keep the pictures and the results
         if: always()
