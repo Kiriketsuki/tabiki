@@ -884,6 +884,16 @@ select:disabled {
 .paper-window[open] > .paper-body {
   min-block-size: 3em;
 }
+/* A count such as 1 of 2 can go below a long question. */
+@container paper-leaf (width < 9em) {
+  .paper-window header:has(> span) {
+    flex-wrap: wrap;
+  }
+  .paper-window header:has(> span) > h2 {
+    font: var(--paper-text);
+    font-weight: 700;
+  }
+}
 /* Use the letters of the window itself. They can grow while it stays open.
    At the largest size the title and answers scroll with the fields. */
 @container paper-leaf (width < 6.5em) {

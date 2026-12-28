@@ -22,7 +22,13 @@ function showFocus(event: FocusEvent): void {
       box.x + box.width / 2,
       box.y + box.height / 2,
     )
-    if (!field.contains(middle))
+    // A long answer can lose its last line even when its middle shows.
+    const panel = field.closest('.paper-window')?.getBoundingClientRect()
+    const cut =
+      panel &&
+      box.height <= panel.height &&
+      (box.top < panel.top || box.bottom > panel.bottom)
+    if (cut || !field.contains(middle))
       field.scrollIntoView({
         block: 'center',
         inline: 'nearest',
