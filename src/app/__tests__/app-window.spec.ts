@@ -29,6 +29,18 @@ describe('a window inside another app', () => {
     expect(phoneOf(WEBVIEW)).toBe('android')
   })
 
+  it('is a plain window on an iPhone, which has no service worker', () => {
+    const plain = IPHONE.replace(/Version\/\S+ /, '').replace(/ Safari.*/, '')
+    vi.stubGlobal('isSecureContext', true)
+    expect(phoneOf(plain)).toBe('iphone')
+    // A browser with a worker missing for another reason still names itself.
+    expect(phoneOf(IPHONE)).toBeNull()
+
+    // An app on the home screen does not name Safari either.
+    vi.stubGlobal('navigator', { serviceWorker: {} })
+    expect(phoneOf(plain)).toBeNull()
+  })
+
   it.each([
     ['Safari', IPHONE],
     ['Chrome', ANDROID],

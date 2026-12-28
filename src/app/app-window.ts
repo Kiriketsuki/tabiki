@@ -5,6 +5,15 @@ import { isPhoneApp } from '@/shared/phone-app'
 const hasTelegramMark = (): boolean => 'TelegramWebviewProxy' in globalThis
 
 /**
+ * A plain window on an iPhone does not name Safari and has no service worker. Other
+ * browsers have a worker, and so has an app on the home screen. #447 has the test.
+ */
+const isPlainIPhoneWindow = (userAgent: string): boolean =>
+  !/Safari\//.test(userAgent) &&
+  globalThis.isSecureContext &&
+  !(navigator as { serviceWorker?: unknown }).serviceWorker
+
+/**
  * The phone, when the page runs in a window inside another app. Such a window keeps
  * its own data. The window of Telegram calls itself Safari or Chrome, so its name is
  * not enough. The Android app of Tabiki is such a window too, and it needs no way out.
@@ -18,7 +27,12 @@ export function phoneOfAppWindow({
 }): Exclude<PhoneKind, 'other'> | null {
   const phone = phoneKind(userAgent, maxTouchPoints)
   if (phone === 'other' || isPhoneApp()) return null
-  return hasTelegramMark() || /; wv\)/.test(userAgent) ? phone : null
+  if (hasTelegramMark()) return phone
+  const isPlainWindow =
+    phone === 'iphone'
+      ? isPlainIPhoneWindow(userAgent)
+      : /; wv\)/.test(userAgent)
+  return isPlainWindow ? phone : null
 }
 
 /**
