@@ -5,8 +5,9 @@ import type { ShareSwitches } from '@/domains/sharing/services/shared-copy'
 const props = defineProps<{ switches: ShareSwitches; disabled: boolean }>()
 const emit = defineEmits<{ change: [switches: ShareSwitches] }>()
 
+type Switch = Exclude<keyof ShareSwitches, 'plannerName'>
 const OPTIONS: readonly {
-  readonly key: keyof ShareSwitches
+  readonly key: Switch
   readonly label: string
   readonly hint: string
 }[] = [
@@ -27,7 +28,7 @@ const OPTIONS: readonly {
   },
 ]
 
-function toggle(key: keyof ShareSwitches): void {
+function toggle(key: Switch): void {
   emit('change', { ...props.switches, [key]: !props.switches[key] })
 }
 </script>

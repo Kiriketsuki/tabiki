@@ -3,6 +3,7 @@ import { defineComponent, h, ref } from 'vue'
 import { describe, expect, it } from 'vitest'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
 import BookingLine from '@/domains/today/components/BookingLine.vue'
+import { providePlannerName } from '@/domains/sharing/planner-name'
 import type { StopBooking } from '@/domains/today/stop-details'
 import { provideTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 
@@ -11,6 +12,7 @@ function lineOf(
   fields: object,
   code?: string,
   more: Partial<StopBooking> = {},
+  plannerName = '',
 ) {
   const booking = {
     booking: { id: 'hotel', ...fields } as unknown as PersistedBooking,
@@ -22,6 +24,7 @@ function lineOf(
   const page = defineComponent({
     setup() {
       provideTripReadOnly(ref(isReadOnly))
+      providePlannerName(ref(plannerName))
       return () => h(BookingLine, { booking, stopId: 'stop', slug: 'trip' })
     },
   })
@@ -56,6 +59,17 @@ describe('the booking line of a trip from a link', () => {
     ],
   ])('says that a ticket exists beside %s', (_, fields, code, words) => {
     expect(lineOf(true, fields, code).text()).toContain(words)
+  })
+
+  it('uses the name that the planner chose', () => {
+    const both = { has_code: true, has_ticket: true }
+    expect(lineOf(true, both, undefined, {}, 'Ana').text()).toBe(
+      'Booked. Ana has the code and the ticket.',
+    )
+    expect(
+      lineOf(true, { has_ticket: true }, 'EXAMPLE1', {}, 'Ana').text(),
+    ).toContain('Ana has the ticket.')
+    expect(lineOf(true, {}, undefined, {}, 'Ana').text()).toBe('Booked.')
   })
 
   it('does not promise a code that the planner never saved', () => {

@@ -3,6 +3,7 @@ import { computed, onUnmounted, ref } from 'vue'
 import { logger } from '@/shared/logger'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { usePlannerName } from '@/domains/sharing/planner-name'
 import type { StopBooking } from '../stop-details'
 import type { TicketRequest } from '../open-ticket'
 
@@ -16,6 +17,7 @@ const props = defineProps<{
 const emit = defineEmits<{ openTicket: [request: TicketRequest] }>()
 
 const readOnly = useTripReadOnly()
+const plannerName = usePlannerName()
 
 const tickets = computed(() => props.booking.tickets ?? [])
 
@@ -99,7 +101,10 @@ const bookingPage = () => ({
     </template>
     <!-- A viewer cannot add a code, so there is nothing to open. -->
     <span v-else-if="readOnly">
-      {{ plannerHas ? `Booked. Your planner has ${plannerHas}.` : 'Booked.' }}
+      Booked.
+      <template v-if="plannerHas">
+        <bdi>{{ plannerName || 'Your planner' }}</bdi> has {{ plannerHas }}.
+      </template>
     </span>
     <!-- The button for several tickets leads to the same page. -->
     <RouterLink
@@ -128,7 +133,7 @@ const bookingPage = () => ({
       and {{ booking.more }} more
     </RouterLink>
     <span v-if="booking.code && plannerHas" class="today-booking__planner">
-      Your planner has {{ plannerHas }}.
+      <bdi>{{ plannerName || 'Your planner' }}</bdi> has {{ plannerHas }}.
     </span>
     <span class="today-booking__status" role="status">
       {{

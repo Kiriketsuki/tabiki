@@ -26,6 +26,7 @@ import {
 } from '@/domains/sharing/services/shared-copy'
 import { ActsClosedError } from '@/domains/sharing/services/act-gate'
 import type { Sharing } from '@/domains/sharing/sharing'
+import { cleanName } from '@/domains/sharing/planner-name'
 
 const CANNOT_STOP =
   'This account cannot stop the link. Sign in with the account that published it.'
@@ -98,7 +99,23 @@ export function useShareScreen(
   const accepted = ref(false)
 
   const switches = computed(() => share.value?.switches ?? NOTHING_EXTRA)
-  const status = computed(() => shareStatusOf(share.value, hasChanges.value))
+  const savedName = computed(() => switches.value.plannerName ?? '')
+  /** The text in the field. It can be newer than the saved name. */
+  const plannerName = ref('')
+  watch(savedName, (now, before) => {
+    if (plannerName.value === before) plannerName.value = now
+  })
+  const withName = (next: ShareSwitches): ShareSwitches => ({
+    ...next,
+    plannerName: cleanName(plannerName.value) || undefined,
+  })
+  /** A new name counts before the person leaves the field, so one tap publishes it. */
+  const hasNewName = computed(
+    () => cleanName(plannerName.value) !== savedName.value,
+  )
+  const status = computed(() =>
+    shareStatusOf(share.value, hasChanges.value || hasNewName.value),
+  )
   const planner = computed(() => session.value?.email ?? null)
   /** Each tap carries the planner on the screen. */
   const shownPlanner = () => session.value?.plannerId
@@ -239,10 +256,12 @@ export function useShareScreen(
 
   const send = (replace: boolean) =>
     run(async () => {
+      // The tap also leaves the field of the name, so its save comes first.
+      await nameSave
       const seen = accepted.value ? codeLines.value.map(({ text }) => text) : []
       // Another window can have changed the switches. The screen that got the tap wins.
       const options = {
-        switches: switches.value,
+        switches: withName(switches.value),
         planner: shownPlanner(),
         replace,
         seen,
@@ -273,9 +292,24 @@ export function useShareScreen(
 
   const setSwitches = (next: ShareSwitches) =>
     run(async () => {
-      await publisher.saveSwitches(tripId, next)
+      await nameSave
+      await publisher.saveSwitches(tripId, withName(next))
       await read()
     })
+
+  let nameSave: Promise<void> = Promise.resolve()
+  /** It does not count as an action, because a tap on a button can cause it. */
+  function savePlannerName(): void {
+    plannerName.value = cleanName(plannerName.value)
+    if (plannerName.value === savedName.value) return
+    nameSave = publisher
+      .saveSwitches(tripId, withName(switches.value))
+      .then(async () => void (await read()))
+      .catch((error: unknown) => {
+        console.error('Tabiki could not save the name for the group', error)
+        problem.value = messageOf(error)
+      })
+  }
 
   const signIn = (email: string, password: string) =>
     run(async () => {
@@ -317,6 +351,8 @@ export function useShareScreen(
     problem,
     status,
     switches,
+    plannerName,
+    savePlannerName,
     codeLines,
     accepted,
     link,

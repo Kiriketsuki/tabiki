@@ -115,6 +115,75 @@ describe('SharePanel', () => {
     expect(plannerSessions.load()).toBeNull()
   })
 
+  describe('the name for the group', () => {
+    const open = async (phone?: Awaited<ReturnType<typeof sampleDevice>>) => {
+      plannerSessions.save(SESSION)
+      const screen = await openScreen(server, phone)
+      const field = screen.wrapper.get<HTMLInputElement>('[maxlength="40"]')
+      const name = async () =>
+        (await screen.sharing.publisher.find(TRIP))?.switches.plannerName
+      /** A browser sends "change" when a tap on a button leaves the field. */
+      const write = async (text: string) => {
+        field.element.value = text
+        await field.trigger('input')
+        await field.trigger('change')
+      }
+      return { ...screen, field, name, write }
+    }
+
+    it('goes out with the tap that leaves the field', async () => {
+      const screen = await open()
+      await screen.write('  Ana ')
+      await screen.tap('Publish the trip')
+      expect(await screen.name()).toBe('Ana')
+      expect(server.writes).toHaveLength(1)
+      expect(screen.wrapper.text()).toContain('no changes since then')
+    })
+
+    it('makes the button ready while the person still writes', async () => {
+      const screen = await open()
+      await screen.tap('Publish the trip')
+      const publish = () => screen.button('Publish changes')!.element
+      expect(publish()).toHaveProperty('disabled', true)
+      await screen.field.setValue('Ana')
+      expect(publish()).toHaveProperty('disabled', false)
+      expect(screen.wrapper.text()).toContain('Not published yet')
+      await screen.tap('Publish changes')
+      expect(await screen.name()).toBe('Ana')
+      expect(server.writes).toHaveLength(2)
+      expect(publish()).toHaveProperty('disabled', true)
+    })
+
+    it('stays when the planner comes back, and makes a change to publish', async () => {
+      const phone = await sampleDevice()
+      const first = await open(phone)
+      await first.tap('Publish the trip')
+      await first.write('Ana')
+      await vi.waitFor(async () => expect(await first.name()).toBe('Ana'))
+      await vi.waitFor(() =>
+        expect(first.wrapper.text()).toContain('Not published yet'),
+      )
+
+      const second = await open(phone)
+      expect(second.field.element.value).toBe('Ana')
+      await second.turnOn('Costs')
+      expect(await second.name()).toBe('Ana')
+      await second.write('')
+      await second.tap('Publish changes')
+      expect(await second.name()).toBeUndefined()
+    })
+
+    it('never leaves the phone as open text', async () => {
+      const screen = await open()
+      await screen.write('Anastasia-Made-Up')
+      await screen.tap('Publish the trip')
+      const [share] = server.writes
+      if (share.state !== 'live') throw new Error('Nothing went out.')
+      const text = new TextDecoder('latin1').decode(share.body)
+      expect(text).not.toContain('Anastasia-Made-Up')
+    })
+  })
+
   it('has each switch off, and a switch makes a change to publish', async () => {
     plannerSessions.save(SESSION)
     const screen = await openScreen(server)

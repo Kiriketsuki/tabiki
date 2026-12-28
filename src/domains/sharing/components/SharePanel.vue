@@ -9,6 +9,7 @@ import type { Sharing } from '@/domains/sharing/sharing'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton } from '@/shared/ui/paper'
 import CodeLineCheck from './CodeLineCheck.vue'
+import PlannerNameField from './PlannerNameField.vue'
 import PlannerSignIn from './PlannerSignIn.vue'
 import ShareLinkBox from './ShareLinkBox.vue'
 import ShareSwitchList from './ShareSwitchList.vue'
@@ -27,6 +28,8 @@ const {
   problem,
   status,
   switches,
+  plannerName,
+  savePlannerName,
   codeLines,
   accepted,
   link,
@@ -148,6 +151,11 @@ onMounted(load)
         :switches="switches"
         :disabled="busy"
         @change="setSwitches"
+      />
+      <PlannerNameField
+        v-model="plannerName"
+        :disabled="busy"
+        @save="savePlannerName"
       />
     </section>
 

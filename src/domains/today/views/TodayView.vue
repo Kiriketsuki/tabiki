@@ -52,6 +52,11 @@ import type { StopCard } from '../today-screen'
 import '../components/today.css'
 import { isFollowedTripId } from '@/domains/sharing/models/followed-trip'
 import { provideTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
+import {
+  cleanName,
+  NAME_FIELD,
+  providePlannerName,
+} from '@/domains/sharing/planner-name'
 
 const TicketDialog = defineAsyncComponent(
   () => import('../components/TicketDialog.vue'),
@@ -100,6 +105,9 @@ const trip = computed(() =>
 // The page reads the ways only with the trip. A line that arrives later would
 // move the buttons below it under a finger.
 const walks = computed(() => (trip.value ? savedWalks(slug) : []))
+providePlannerName(
+  computed(() => (isReadOnly ? cleanName(trip.value?.trip[NAME_FIELD]) : '')),
+)
 const phoneZone = computed(() => (now.value ? phoneTimeZone() : ''))
 const screen = computed(
   () =>
