@@ -47,12 +47,16 @@ export async function connect(): Promise<AndroidDevice> {
 /** Without a wait, so that a test can end the app at once. */
 export const startApp = () => adb('am', 'start', '-n', ACTIVITY)
 
-/**
- * Opens the app and waits for its first page. Playwright lists the pages of all apps,
- * and for some seconds also the old one, so only the number of the process is safe.
- */
 export async function openApp(phone: AndroidDevice, id = APP): Promise<Page> {
   adb('am', 'start', '-W', '-n', activity(id))
+  return firstPage(phone, id)
+}
+
+/**
+ * Waits for a start that the test already asked for. Playwright can still list the old
+ * page for some seconds, so only the number of the process is safe.
+ */
+export async function firstPage(phone: AndroidDevice, id = APP): Promise<Page> {
   const app = Number(adb('pidof', id))
   const find = () => phone.webViews().find((view) => view.pid() === app)
   await expect.poll(() => find()?.pid(), { timeout: START_LIMIT }).toBe(app)

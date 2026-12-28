@@ -9,6 +9,12 @@ name: Android App
 
 on:
   workflow_dispatch:
+    inputs:
+      part:
+        description: One part of the phone tests, or all of them
+        type: choice
+        options: [all, walk, database, backup, both, signal]
+        default: all
   # Only a run on main fills a store of downloads that each branch can read.
   push:
     branches: [main]
@@ -22,6 +28,7 @@ on:
       - src/shared/db/PhoneSqliteAdapter.ts
       - src/shared/db/SerialSqlite.ts
       - tests/app/android*.ts
+      - tests/app/android-signal-watch.js
       - tests/app/database/**
       - tests/app/on-phone.sh
       - tests/app/phone-result.sh
@@ -61,6 +68,8 @@ jobs:
           npm ci
           npx vite build
           npx cap sync android
+          # Only this test build watches the screen before Playwright can connect.
+          cat tests/app/android-signal-watch.js >> android/app/src/main/assets/public/boot.js
         env:
           # A link from the phone app needs the new address too. See docs/hosting.md.
           VITE_NEW_ADDRESS: ${{ vars.VITE_NEW_ADDRESS }}
@@ -119,7 +128,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [walk, database, backup, both]
+        part: ${{ fromJSON(contains(fromJSON('["", "all"]'), inputs.part || '') && '["walk", "database", "backup", "both"]' || format('["{0}"]', inputs.part)) }}
     env:
       STORE_APK: store-app/app-debug.apk
     steps:

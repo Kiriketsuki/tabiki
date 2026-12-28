@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs one part of the tests on the virtual Android phone that runs now:
-#   bash tests/app/on-phone.sh walk|database|backup|both app-debug.apk
+#   bash tests/app/on-phone.sh walk|database|backup|both|signal app-debug.apk
 #
 # The virtual phone itself can end or hang. Issue 470 holds the tests of that. So this
 # script leaves a file that says how the part ended, and phone-result.sh reads it.
@@ -44,6 +44,7 @@ run_part() {
         run_test tests/app/android-start.ts "$apk" &&
         run_test tests/app/android-lost-page.ts
       ;;
+    signal) run_test tests/app/android-signal.ts ;;
     database) run_test tests/app/android-database.ts ;;
     backup) run_test tests/app/android-backup.ts "$apk" ;;
     both)
