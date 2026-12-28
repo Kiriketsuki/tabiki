@@ -10,6 +10,7 @@ import {
   vi,
 } from 'vitest'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
+import DeleteAllTrips from '@/app/components/DeleteAllTrips.vue'
 import RecoveryActions from '@/app/components/RecoveryActions.vue'
 import SettingsView from '@/app/views/SettingsView.vue'
 import { ShareRepository } from '@/domains/sharing/repositories/ShareRepository'
@@ -39,6 +40,26 @@ afterEach(() => {
   localStorage.clear()
 })
 
+it('keeps backup off when the delete control goes away during the final erase', async () => {
+  const erase = Promise.withResolvers<void>()
+  vi.mocked(database.deleteDatabases).mockReturnValueOnce(erase.promise)
+  const changed = vi.fn()
+  const control = mount(DeleteAllTrips, {
+    props: { disabled: false, 'onUpdate:wiping': changed },
+  })
+  const button = () =>
+    control.findAll('button').find((b) => b.text() === 'Delete all trips')
+  await pressWhenReady(button)
+  await pressWhenReady(button)
+  await vi.waitFor(() =>
+    expect(database.deleteDatabases).toHaveBeenCalledTimes(1),
+  )
+  control.unmount()
+  erase.reject(new Error('Test only'))
+  await flushPromises()
+  expect(changed.mock.calls).toEqual([[true]])
+})
+
 describe.each(['/settings', '/recovery'])(
   'Leaving %s during a delete',
   (path) => {
@@ -54,7 +75,8 @@ describe.each(['/settings', '/recovery'])(
       const { db, sql } = await sampleDevice()
       const gate = gateInMemory()
       const shares = new ShareRepository(db)
-      const store = new FakeShareStore(new ShareServer())
+      const server = new ShareServer()
+      const store = new FakeShareStore(server)
       const sessions = { load: () => SESSION, save: vi.fn() }
       let finished = false
       const publisher = new PublishService({
@@ -148,7 +170,7 @@ describe.each(['/settings', '/recovery'])(
       else await router.push('/trips')
       await flushPromises()
       // A slow link or name must not block another window after we leave.
-      await expect(gate.enter(async () => true)).resolves.toBe(true)
+      await expect(gate.enter(() => Promise.resolve(true))).resolves.toBe(true)
       pause.resolve()
       await flushPromises()
       if (stage === 'stop' || stage === 'last link closed') {
@@ -160,6 +182,14 @@ describe.each(['/settings', '/recovery'])(
       expect(
         await db.execute('SELECT id FROM trips WHERE id = ?', [TRIP]),
       ).toEqual([{ id: TRIP }])
+      // The first link may have stopped already. Share the other trip for real.
+      store.online = true
+      const before = server.writes.length
+      expect(await publisher.publish('second')).toMatchObject({
+        kind: 'published',
+      })
+      expect(server.writes).toHaveLength(before + 1)
+      expect(server.writes.at(-1)?.state).toBe('live')
       if (stage !== 'keep') await router.push(path)
       await flushPromises()
       for (const label of [
