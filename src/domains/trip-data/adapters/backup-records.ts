@@ -28,12 +28,12 @@ const isRow = (value: unknown): value is Row =>
 const simple = (value: unknown) =>
   typeof value === 'object' && value !== null ? undefined : value
 
-// Booking details, notes on stops and old maps live in JSON columns.
+// Some trip fields live in JSON columns, including cities and booking details.
 // A trip file can give them lists and objects. Keep their contents intact.
 const json = (value: unknown) => value
 const named = (names: string, read: Reader): Fields =>
   Object.fromEntries(names.split(' ').map((name) => [name, read]))
-const detailsOf = (names: string) => named(names, json)
+const jsonFields = (names: string) => named(names, json)
 
 function fields(names: string, fallback?: string | number | null): Fields {
   return named(names, (value) => {
@@ -63,7 +63,8 @@ function record<T extends object = Row>(schema: Fields, fromFile = false) {
   }
 }
 
-// Only these rows can carry extensions from a trip file.
+// Only plain columns need a simple value. Named JSON fields and all
+// other fields from the trip file keep the value that the device saved.
 const fileRecord = <T extends object = Row>(schema: Fields) =>
   record<T>(schema, true)
 
@@ -85,8 +86,6 @@ function id(value: unknown) {
 }
 
 const values = list(simple)
-const cities = (value: unknown) =>
-  Array.isArray(value) ? values(value) : simple(value)
 const dates = fields('created_at updated_at', '')
 const place = fields('name address place_id')
 const coordinate = (bound: number) => (value: unknown) =>
@@ -101,17 +100,18 @@ const destination = fileRecord<TripBackup['destinations'][number]>({
   trip_id: id,
   ...fields('name', ''),
   ...point,
-  ...fields('country time_zone'),
+  ...fields('country'),
+  ...jsonFields('time_zone'),
   ...fields('sort_order', 0),
 })
 
 const details = fileRecord({
-  ...detailsOf('airline flight_number departure_terminal arrival_terminal'),
-  ...detailsOf('departure_time arrival_time seat cabin_class'),
-  ...detailsOf('property_name check_in_time check_out_time room_type'),
-  ...detailsOf('address phone venue time_slot ticket_count'),
-  ...detailsOf('special_instructions restaurant_name reservation_time'),
-  ...detailsOf('party_size dietary_notes custom_fields'),
+  ...jsonFields('airline flight_number departure_terminal arrival_terminal'),
+  ...jsonFields('departure_time arrival_time seat cabin_class'),
+  ...jsonFields('property_name check_in_time check_out_time room_type'),
+  ...jsonFields('address phone venue time_slot ticket_count'),
+  ...jsonFields('special_instructions restaurant_name reservation_time'),
+  ...jsonFields('party_size dietary_notes custom_fields'),
 })
 
 const pin = record({
@@ -154,9 +154,8 @@ export const readRecords = record<TripBackup>({
     slug: id,
     ...fields('format_version name start_date end_date home_currency body', ''),
     ...fields('status', 'planning'),
-    time_zone: simple,
     ...dates,
-    map: json,
+    ...jsonFields('time_zone map'),
   }),
   destinations: list((value) => {
     const { lat, lng, ...rest } = destination(value)
@@ -169,8 +168,8 @@ export const readRecords = record<TripBackup>({
       ...fields('format_version body', ''),
       date: simple,
       ...fields('day_number', 0),
-      ...fields('title time_zone'),
-      cities,
+      ...fields('title'),
+      ...jsonFields('time_zone cities'),
     }),
   ),
   items: list(
@@ -180,8 +179,7 @@ export const readRecords = record<TripBackup>({
       ...fields('type name', ''),
       ...fields('sort_order', 0),
       ...fields('time_start time_end duration category booked'),
-      notes: json,
-      ...fields('time_zone skipped fixed'),
+      ...jsonFields('notes time_zone skipped fixed'),
       location: optional((value) => withoutNoPlace(location(value))),
       cost: optional(record(fields('amount currency'))),
     }),

@@ -11,7 +11,8 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { config, mount } from '@vue/test-utils'
+import { config, flushPromises, mount } from '@vue/test-utils'
+import { PlainError } from '@/domains/trip-data/services/plain-error'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { defineComponent, h, onMounted, onUnmounted } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
@@ -49,7 +50,7 @@ const createSpy = vi.fn().mockResolvedValue({
 vi.mock('@/domains/trip/components/NewTripModal.vue', () => ({
   default: {
     name: 'NewTripModal',
-    props: ['open'],
+    props: ['open', 'errorMessage'],
     emits: ['close', 'submit'],
     template:
       '<div data-testid="new-trip-modal">' +
@@ -270,6 +271,23 @@ describe('AppShell — new trip defaults', () => {
 
   afterEach(() => {
     config.global.stubs = {}
+  })
+
+  it('tells the person to check the year of a long trip', async () => {
+    const router = makeRouter()
+    await router.push('/')
+    await router.isReady()
+    const wrapper = mount(AppShell, {
+      global: { plugins: [router], provide: { [DB_KEY as symbol]: {} } },
+    })
+    const message =
+      'This trip is too long for Tabiki. It has more than 900 days. Look at the year of its dates.'
+    createSpy.mockRejectedValueOnce(new PlainError(message))
+    await wrapper.get('[data-testid="new-trip-modal-submit"]').trigger('click')
+    await flushPromises()
+    const modal = wrapper.getComponent({ name: 'NewTripModal' })
+    expect(modal.props('errorMessage')).toBe(message)
+    expect(router.currentRoute.value.path).toBe('/')
   })
 
   it('uses the preferred home currency when creating a new trip', async () => {

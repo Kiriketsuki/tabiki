@@ -29,9 +29,10 @@ const DAY: PersistedDay = {
 
 async function open(day = DAY) {
   const wrapper = mount(DayWordsWindow, {
-    props: { open: true, day },
+    props: { open: false, day },
     attachTo: document.body,
   })
+  await wrapper.setProps({ open: true })
   await flushPromises()
   const button = (name: string) => {
     const found = wrapper.findAll('button').find((one) => one.text() === name)

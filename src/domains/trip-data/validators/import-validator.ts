@@ -6,7 +6,13 @@ import {
   readTags,
 } from '@/domains/trip-data/mappers/readable-blocks'
 import { hasUnreadableBudget } from '@/domains/budget/mappers/booking-budget'
+import { noteLines } from '@/shared/note-lines'
 import { describeDuplicate, findDuplicateIds } from './duplicate-ids'
+import {
+  MAX_TRIP_DAYS,
+  TRIP_TOO_LONG,
+  tripDays,
+} from '@/domains/itinerary/utils/trip-length'
 
 interface ImportTarget {
   /**
@@ -14,16 +20,28 @@ interface ImportTarget {
    * trips. A merge matches days by date, so it cannot take them.
    */
   readonly isNewTrip?: boolean
+  /** A viewer only reads saved days. No calendar gaps need new rows. */
+  readonly readOnly?: boolean
 }
 
 const sameDate = (date: string): string => `Two days have the date ${date}.`
 
 export function validateForImport(
   folder: TripFolder,
-  { isNewTrip = false }: ImportTarget = {},
+  { isNewTrip = false, readOnly = false }: ImportTarget = {},
 ): ImportValidation {
   const errors: ValidationIssue[] = []
   const warnings: ValidationIssue[] = []
+  const { start_date, end_date } = folder.trip
+  if (!readOnly && tripDays(start_date, end_date) > MAX_TRIP_DAYS) {
+    errors.push({
+      code: 'TRIP_TOO_LONG',
+      severity: 'error',
+      field: 'end_date',
+      message: TRIP_TOO_LONG,
+    })
+    return { errors, warnings }
+  }
 
   // Check 1: Duplicate dates
   const seenDates = new Set<string>()
@@ -103,8 +121,6 @@ export function validateForImport(
   }
 
   // Check 4: Dates outside trip range (warning only)
-  const { start_date, end_date } = folder.trip
-
   for (const day of folder.days) {
     if (day.date < start_date || day.date > end_date) {
       warnings.push({
@@ -116,8 +132,19 @@ export function validateForImport(
     }
   }
 
-  // Check 5: Bookings that name a stop that is not in the file (warning only)
+  // Check 5: Booking notes and stops that the import will skip
   for (const booking of folder.trip.bookings ?? []) {
+    const { skipped } = noteLines(booking.notes)
+    if (skipped.length > 0) {
+      const lines = skipped.length === 1 ? 'line' : 'lines'
+      const numbers = new Intl.ListFormat('en-GB').format(skipped.map(String))
+      warnings.push({
+        code: 'UNREADABLE_ENTRY',
+        severity: 'warning',
+        field: 'bookings',
+        message: `Tabiki will skip ${lines} ${numbers} in the notes for "${booking.name}".`,
+      })
+    }
     const unknown = (booking.item_ids ?? []).filter((id) => !stopsById.has(id))
     if (unknown.length > 0) {
       warnings.push({
