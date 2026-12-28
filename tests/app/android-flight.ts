@@ -1,6 +1,6 @@
 /**
- * Uses the build from Android App on a virtual phone. Saves a map and opens the trip
- * without a signal after a complete stop of the app and after a restart of the phone.
+ * Saves a map on a virtual phone and opens the trip without a signal, both after
+ * a complete stop of the app and after a restart of the phone.
  * npx tsx tests/app/android-flight.ts
  */
 import { mkdirSync } from 'node:fs'

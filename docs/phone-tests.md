@@ -51,7 +51,9 @@ The last line gets the pictures and the log of the phone. Look at the pictures a
 
 **Android needs time to drop its last network.** The app needs the right `ACCESS_NETWORK_STATE` to see the change. Use `startFlightMode` before you open the app if the test needs a phone without a signal.
 
-**The web view can miss a change as it starts.** The `flight` test cuts the signal before, during and after the start. It compares Android with `navigator.onLine` and the warning on the page. The test build alone watches for a warning before Playwright can see the screen. The test opens the trip and checks the saved streets before it loads the page again.
+**The web view can miss a change as it starts.** The `flight` test cuts the signal before, during and after the start. It compares Android with `navigator.onLine` and the warning on the page. The test opens the trip and checks the saved streets before it loads the page again.
+
+**Android App** adds a watch to `boot.js` and sets `SIGNAL_MARKS=yes`. The watch catches a warning before Playwright can see the screen. The Play bundle has no watch. Both builds run the same checks on the open page.
 
 **The page can end while the shell lives on.** After that, Playwright still shows the old page. Close the connection and make a new one, as `android-lost-page.ts` does.
 

@@ -57,7 +57,10 @@ export async function openApp(phone: AndroidDevice, id = APP): Promise<Page> {
  * page for some seconds, so only the number of the process is safe.
  */
 export async function firstPage(phone: AndroidDevice, id = APP): Promise<Page> {
-  const app = Number(adb('pidof', id))
+  // If another app started Tabiki just before, the command does not wait for the process.
+  const processOfTheApp = () => Number(adb(`pidof ${id} || true`))
+  await expect.poll(processOfTheApp).toBeGreaterThan(0)
+  const app = processOfTheApp()
   const find = () => phone.webViews().find((view) => view.pid() === app)
   await expect.poll(() => find()?.pid(), { timeout: START_LIMIT }).toBe(app)
   const page = await find()!.page()

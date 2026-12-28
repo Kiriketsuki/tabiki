@@ -15,6 +15,8 @@ import {
   stopApp,
 } from './android-phone'
 
+const checkMarks = process.env.SIGNAL_MARKS === 'yes'
+
 async function restoreSignal(): Promise<void> {
   flightMode('disable')
   await expect.poll(defaultNetwork).toMatch(/:\s*\d+$/)
@@ -31,13 +33,16 @@ async function check(page: Page, when: string, online: boolean) {
     'No signal. Tabiki saves everything on this device.',
   )
   const read = () => page.evaluate(() => navigator.onLine)
+  const first = await read()
+  if (first !== online)
+    console.log(`${when}: first read navigator.onLine=${first}`)
+  await expect.poll(read).toBe(online)
+  if (online) await expect(warning).toHaveCount(0)
+  else await expect(warning).toBeVisible()
   console.log(
     `${when}: ${defaultNetwork()}, ` +
       `navigator.onLine=${await read()}, No signal=${await warning.isVisible()}`,
   )
-  await expect.poll(read).toBe(online)
-  if (online) await expect(warning).toHaveCount(0)
-  else await expect(warning).toBeVisible()
   return page.evaluate(() =>
     performance
       .getEntriesByType('mark')
@@ -51,16 +56,24 @@ export async function signalAtStart(phone: AndroidDevice): Promise<Page> {
   stopApp()
   await startFlightMode()
   const before = await check(await openApp(phone), 'Before the start', false)
-  expect(before[0]).toBe('signal:false')
-  expect(before).toContain('signal:warning')
+  if (checkMarks) {
+    expect(before[0]).toBe('signal:false')
+    expect(before).toContain('signal:warning')
+  } else {
+    expect(before).toEqual([])
+    console.log('This build has no watch at boot. Check the page alone.')
+  }
 
   stopApp()
   await restoreSignal()
   let page = await openApp(phone)
   const start = await check(page, 'Connected start', true)
-  expect(start).toContain('signal:true')
-  expect(start).not.toContain('signal:false')
-  expect(start).not.toContain('signal:warning')
+  if (checkMarks) {
+    expect(start).toContain('signal:true')
+    expect(start).not.toContain('signal:false')
+    expect(start).not.toContain('signal:warning')
+    console.log('OK  The watch saw no warning during the connected start')
+  }
   await startFlightMode()
   await check(page, 'After the first page', false)
 
