@@ -369,6 +369,10 @@ describe('The short form of a booking', () => {
     ],
   ])('keeps %s of a flight', async (_name, fields, airline, provider) => {
     const wrapper = mountWith({ ...fields, details: { ...EMPTY, airline } })
+    // The ticket shows a seller, so a person can correct it here.
+    expect(labels(wrapper).includes('Booked with')).toBe(
+      provider === 'Example Travel',
+    )
     await wrapper.get('form').trigger('submit')
     expect(wrapper.emitted('save')?.[0][0]).toMatchObject({
       provider,

@@ -322,9 +322,9 @@ async function handleSubmit(): Promise<void> {
         <PaperFold v-model:open="isMoreOpen" label="More">
           <div class="paper-fields booking-form__more">
             <PaperField
-              v-if="state.type !== 'flight'"
+              v-if="state.type !== 'flight' || hasSeller"
               v-model="state.provider"
-              label="Company"
+              :label="state.type === 'flight' ? 'Booked with' : 'Company'"
             />
             <div class="booking-pair">
               <PaperField
