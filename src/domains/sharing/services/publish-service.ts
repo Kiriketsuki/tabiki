@@ -521,9 +521,12 @@ function withPlannerName(
   const { data } = parseFolder(new Map(files))
   if (!data) return null
   const others = Object.entries(data.trip).filter(([key]) => key !== NAME_FIELD)
+  // The digest reads the text, so the name stands where `buildSharedCopy` puts it.
+  const at = others.findIndex(([key]) => key === 'home_currency') + 1
   const trip = Object.fromEntries([
-    ...others,
+    ...others.slice(0, at),
     ...(name ? [[NAME_FIELD, name]] : []),
+    ...others.slice(at),
   ]) as unknown as Trip
   return [...serializeFolder({ ...data, trip })]
 }

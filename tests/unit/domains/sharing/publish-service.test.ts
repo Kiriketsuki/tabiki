@@ -308,6 +308,23 @@ describe('PublishService', () => {
       },
     )
 
+    it.each([
+      ['Ana', 'Ben'],
+      ['', 'Ben'],
+      ['Ana', ''],
+    ])('shows no change after "%s" went out as "%s"', async (first, second) => {
+      release()
+      await phone.service.resumeAll()
+      phone.store.online = false
+      phone.rename('Changed before the tap')
+      const switches = { ...NOTHING_EXTRA, plannerName: first || undefined }
+      await phone.service.publish(TRIP, { switches })
+      await phone.service.savePlannerName(TRIP, second)
+      phone.store.online = true
+      await phone.service.resumeAll()
+      expect(await phone.hasChanges()).toBe(false)
+    })
+
     it('sends nothing after a changed switch', async () => {
       const background = phone.service.resumeAll()
       await new Promise((resolve) => setTimeout(resolve, 20))
