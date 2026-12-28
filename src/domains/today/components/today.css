@@ -227,6 +227,13 @@
   display: inline-block;
 }
 
+/* The page gives the margins, and no list stands below this part. */
+.today .today__body .today-shared {
+  margin-inline: 0;
+  padding-block-start: var(--paper-gap);
+  border-block-end: 0;
+}
+
 .today-booking {
   display: flex;
   flex-wrap: wrap;

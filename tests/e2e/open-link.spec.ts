@@ -205,6 +205,7 @@ test('the group opens the link, reads the trip and cannot change it', async ({
     const stop = viewer.getByRole('heading', { level: 2 }).first()
     await expect(stop).toBeVisible()
     await expectNoEdit(viewer)
+    await expect(viewer.getByText(/Published .* Checked/)).toBeVisible()
     await viewer.locator('.today-current, .today-list button').first().tap()
     await expect(viewer.getByRole('dialog')).toBeVisible()
     await expect(viewer.getByRole('switch')).toHaveCount(0)
@@ -440,6 +441,16 @@ test('an iPhone gets the steps for the home screen after the trip is open', asyn
   await phone.goto(link)
   await expect(phone.getByText('flight mode')).toHaveCount(0)
   await phone.getByRole('button', { name: 'Open trip' }).tap()
+  await expect(phone.getByText('Shared with you')).toBeVisible()
+  // On the day before the trip, Today gives the same steps below its headline.
+  const plan = phone.url().replace(/\?.*$/, '')
+  await phone.clock.setFixedTime(new Date('2027-05-09T12:00:00Z'))
+  await phone.goto(`${plan}/today`)
+  await expect(phone.getByText('The trip starts tomorrow.')).toBeVisible()
+  await expect(
+    phone.getByText('Keep this trip for flight mode'),
+  ).toBeInViewport({ ratio: 1 })
+  await phone.goto(plan)
   await phone.getByText('Keep this trip for flight mode').tap()
   await expect(phone.getByText('Add to Home Screen')).toBeVisible()
   await phone.getByRole('button', { name: 'Hide these steps' }).tap()

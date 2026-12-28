@@ -2,6 +2,7 @@
 import {
   computed,
   defineAsyncComponent,
+  inject,
   nextTick,
   onMounted,
   onUnmounted,
@@ -12,7 +13,9 @@ import {
 import { useRoute } from 'vue-router'
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
 import { savedMapOf } from '@/domains/map/services/saved-map'
+import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { savedWalks } from '@/domains/route/services/saved-walks'
+import { OPEN_MESSAGES } from '@/domains/sharing/services/open-messages'
 import { readShareConfig } from '@/domains/sharing/share-config'
 import { clockOffset, phoneTimeZone } from '@/shared/clock'
 import { isPoint } from '@/shared/point'
@@ -59,6 +62,10 @@ const SendChangeLine = readShareConfig()
       () => import('@/domains/sharing/components/SendChangeLine.vue'),
     )
   : null
+const FollowedTripRow = defineAsyncComponent(
+  () => import('@/domains/sharing/components/FollowedTripRow.vue'),
+)
+const db = inject(DB_KEY, null)
 const sendLine = ref<{ send(): Promise<string | undefined> }>()
 const canSend = ref(false)
 
@@ -70,6 +77,16 @@ const isReadOnly = isFollowedTripId(slug)
 provideTripReadOnly(ref(isReadOnly))
 
 const { saved, reload } = useSavedTrip(slug)
+/** The same words as on the plan page of a shared trip. */
+const gone = computed(() => {
+  const { status } = saved.value
+  if (status === 'stopped') return OPEN_MESSAGES.stopped
+  if (status !== 'removed') return undefined
+  return {
+    title: 'This trip is not on this phone any more',
+    nextStep: 'Open the link again to get the trip back.',
+  }
+})
 const now = useNow()
 const trip = computed(() =>
   saved.value.status === 'ready' ? saved.value.trip : undefined,
@@ -124,6 +141,14 @@ watch(
   { immediate: true },
 )
 onUnmounted(() => loading?.abort())
+
+/** The day before a trip is the time to keep it on the phone. */
+const isBefore = computed(
+  () =>
+    trip.value !== undefined &&
+    screen.value !== undefined &&
+    screen.value.date < firstDate(trip.value),
+)
 
 const tripName = computed(() => trip.value?.trip.name ?? '')
 /** Outside the days of the trip, the line of the day names the trip already. */
@@ -285,6 +310,12 @@ function setFixed(stop: StopCard, isFixed: boolean): void {
         <p v-if="screen.headline" class="today__headline">
           {{ screen.headline }}
         </p>
+        <FollowedTripRow
+          v-if="isReadOnly && db && isBefore"
+          class="today-shared"
+          :db="db"
+          :trip-id="slug"
+        />
         <NextStop
           v-if="screen.next"
           :key="screen.next.id"
@@ -358,6 +389,12 @@ function setFixed(stop: StopCard, isFixed: boolean): void {
           :trip="trip"
           :aria-live="bar ? 'off' : 'polite'"
         />
+        <FollowedTripRow
+          v-if="isReadOnly && db && !isBefore"
+          class="today-shared"
+          :db="db"
+          :trip-id="slug"
+        />
       </div>
     </PaperSheet>
 
@@ -427,6 +464,11 @@ function setFixed(stop: StopCard, isFixed: boolean): void {
   </div>
 
   <div v-else-if="saved.status === 'loading'" class="today" aria-busy="true" />
+  <div v-else-if="gone" class="today today__error" role="alert">
+    <h1>{{ gone.title }}</h1>
+    <p>{{ gone.nextStep }}</p>
+    <RouterLink class="today-button" to="/">See all trips</RouterLink>
+  </div>
   <div v-else class="today today__error" role="alert">
     <h1>This trip did not open</h1>
     <p v-if="saved.status === 'missing'">
