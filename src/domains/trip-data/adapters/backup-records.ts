@@ -28,8 +28,8 @@ const isRow = (value: unknown): value is Row =>
 const simple = (value: unknown) =>
   typeof value === 'object' && value !== null ? undefined : value
 
-// The details of a booking and old maps live in JSON columns. A trip file
-// can give them lists and objects of its own. Keep their contents intact.
+// Booking details, notes on stops and old maps live in JSON columns.
+// A trip file can give them lists and objects. Keep their contents intact.
 const json = (value: unknown) => value
 const named = (names: string, read: Reader): Fields =>
   Object.fromEntries(names.split(' ').map((name) => [name, read]))
@@ -180,7 +180,8 @@ export const readRecords = record<TripBackup>({
       ...fields('type name', ''),
       ...fields('sort_order', 0),
       ...fields('time_start time_end duration category booked'),
-      ...fields('notes time_zone skipped fixed'),
+      notes: json,
+      ...fields('time_zone skipped fixed'),
       location: optional((value) => withoutNoPlace(location(value))),
       cost: optional(record(fields('amount currency'))),
     }),
