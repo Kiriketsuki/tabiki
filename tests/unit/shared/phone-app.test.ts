@@ -65,4 +65,14 @@ describe('the phone app', () => {
     vi.stubGlobal('location', new URL(page))
     expect(cacheKey('/__map/1')).toBe(key)
   })
+
+  it('needs no code of Capacitor in the web app', async () => {
+    vi.doMock('@capacitor/core', () => {
+      throw new Error('The web app loads Capacitor.')
+    })
+    const { attachmentStore, browserFiles } =
+      await import('@/domains/booking/services/attachment-store')
+    expect(await attachmentStore()).toBe(browserFiles)
+    vi.doUnmock('@capacitor/core')
+  })
 })

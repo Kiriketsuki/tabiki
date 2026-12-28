@@ -31,8 +31,8 @@ android {
     }
     buildTypes {
         release {
-            minifyEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            // The tests run the code as it is. So a person must get the same code.
+            minifyEnabled false
         }
     }
 }

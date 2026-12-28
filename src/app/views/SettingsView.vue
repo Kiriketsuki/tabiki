@@ -206,7 +206,14 @@ async function askForOpenLinks(open: readonly string[] | null) {
 }
 
 async function eraseAll(): Promise<void> {
-  await deleteDatabases()
+  try {
+    await deleteDatabases()
+  } catch (reason) {
+    if (!(reason instanceof FilesLeftError)) throw reason
+    console.error('Tabiki could not delete all files', reason)
+    // The trips are gone, so this page must also go. A line on it would go with it.
+    alert(reason.message)
+  }
   window.location.reload()
 }
 
@@ -229,7 +236,7 @@ async function wipeDatabase(): Promise<void> {
   } catch (reason) {
     console.error('Tabiki could not delete all trips', reason)
     wipeError.value =
-      reason instanceof ActsClosedError || reason instanceof FilesLeftError
+      reason instanceof ActsClosedError
         ? reason.message
         : 'Tabiki could not delete the trips. Try again.'
     wiping.value = false

@@ -11,6 +11,7 @@ import {
   type TripBackup,
 } from '../repositories/BackupRepository'
 import {
+  BackupError,
   copyAttachments,
   packBackup,
   unpackBackup,
@@ -21,10 +22,12 @@ import {
   type SavedTrip,
 } from '../adapters/backup-file'
 import { linksForBackup, linkStateOf } from '../adapters/backup-links'
+import { amountsOf, type Moved } from './moved-amounts'
 import { BackupFiles } from './backup-files'
 import { readRealTrips } from './test-day-check'
 import { replacementQuestion, type RestoreQuestion } from './backup-comparison'
 import {
+  hashOf,
   isSameState,
   readState,
   requireNoTestDay,
@@ -44,6 +47,9 @@ type AttachmentFiles = Pick<
 interface OpenBackup extends Awaited<ReturnType<typeof unpackBackup>> {
   readonly files: BackupFiles
 }
+const OLD_BACKUP =
+  'This backup is from an older version of Tabiki. Reload Tabiki in the browser, save a new backup there and open it here.'
+
 type Confirm = (question: RestoreQuestion) => boolean | Promise<boolean>
 
 /** The answers so far. A trip that the person replaces has the state that they saw. */
@@ -67,8 +73,12 @@ export class BackupService {
     skippedTrip?: (name: string) => void,
   ) {
     return withAttachmentAccess(async () => {
+      const unread: string[] = []
       const trips = await readRealTrips(this.db, () =>
-        this.repository.readTrips(undefined, (name) => skippedTrip?.(name)),
+        this.repository.readTrips(undefined, (name) => {
+          unread.push(name)
+          skippedTrip?.(name)
+        }),
       )
       const table = new ShareRepository(this.db)
       const shares = await table.findAll()
@@ -83,6 +93,7 @@ export class BackupService {
         (saved) => linksForBackup(shares, saved, orphans),
         ({ id, name, updated_at: date }) =>
           contents.push({ id, name, date, link: linkStateOf(shares, id) }),
+        unread,
       )
       return keepContents(archive, contents)
     })
@@ -121,6 +132,37 @@ export class BackupService {
       })
     } finally {
       // Staged files can be discarded only after the transaction has settled.
+      await cleanAttachments(this.db, { files: this.files })
+      backupTurns.value += 1
+    }
+  }
+
+  /**
+   * Restores a backup from the browser, and counts both sides after it. The numbers
+   * of the app come from its own store, so that they prove what it really holds.
+   */
+  async moveIn(archive: Uint8Array, confirm: Confirm): Promise<Moved> {
+    try {
+      return await withAttachmentAccess(async () => {
+        const backup = await this.open(archive)
+        const { leftOut } = backup
+        // Nobody can say then that all came over, so nothing may change.
+        if (!leftOut) throw new BackupError(OLD_BACKUP)
+        await this.restoreTrips(backup, confirm)
+        const ids = new Set(backup.trips.map(({ trip }) => trip.id))
+        const contents = new Set(backup.hashes.values())
+        return {
+          leftOut,
+          inBackup: await amountsOf(backup.trips, (path) =>
+            Promise.resolve(backup.attachments.has(path)),
+          ),
+          inApp: await amountsOf(
+            await this.repository.readTrips(ids),
+            async (path) => contents.has(await hashOf(this.files, path)),
+          ),
+        }
+      })
+    } finally {
       await cleanAttachments(this.db, { files: this.files })
       backupTurns.value += 1
     }
