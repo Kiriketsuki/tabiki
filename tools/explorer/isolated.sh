@@ -13,14 +13,14 @@ mkdir -p "$kit/out" "$kit/tests/measure" "$kit/tests/helpers" "$modules/bloodwri
 cp -R out/measure "$kit/out/"
 cp tests/measure/{session,receiver}.ts "$kit/tests/measure/"
 cp tests/helpers/site-server.ts "$kit/tests/helpers/"
-cp tools/explorer/{package.json,explore.ts,visit.ts,walk.ts} "$kit/tools/explorer/"
+cp tools/explorer/{package.json,drill.ts,explore.ts,visit.ts,walk.ts} "$kit/tools/explorer/"
 printf '{"type":"module"}\n' > "$kit/package.json"
 (cd tests/fixtures/portugal-sample && zip -qX "$kit/sample.zip" ./*.trkip)
 
 npm ci --prefix tools/explorer --ignore-scripts --no-audit --no-fund
 cp -R tools/explorer/node_modules/{playwright,playwright-core} "$modules/"
 run_visit() {
-  local label=$1 driver=$2 mode=$3
+  local label=$1 driver=$2 mode=$3 fault=${4:-}
   local dir=$PWD/out/visits/$label
   local -a mounts=()
   mkdir -p "$dir"
@@ -37,7 +37,7 @@ run_visit() {
     --memory 2g --pids-limit 512 --tmpfs /tmp:rw,size=512m --shm-size 512m \
     -e HOME=/tmp -e GITHUB_ACTIONS=true -e PLAYWRIGHT_HTML_OPEN=never \
     -v "$kit:/work:ro" -v "$dir:/proof:rw" "${mounts[@]}" -w /work "$image" \
-    node tools/explorer/visit.ts "$driver" "$seed" "$mode" > "$dir.log" 2>&1 || status=$?
+    node tools/explorer/visit.ts "$driver" "$seed" "$mode" "$fault" > "$dir.log" 2>&1 || status=$?
   echo "Visit $label ended with code $status."
   if [[ $status -ne 0 && $driver == playwright ]]; then
     grep -Eo 'ERR_[A-Z_]{2,64}|[A-Za-z]+Error:|Timeout [0-9]+ms exceeded' "$dir.log" | head -10 || true
@@ -46,14 +46,23 @@ run_visit() {
 }
 
 # The plain browser can always try the same seed if either experiment stops.
-run_visit chromium chromium normal || echo 'Bloodwright could not finish with Chromium.'
+drill_driver=playwright
+if run_visit chromium chromium normal; then
+  drill_driver=chromium
+else
+  echo 'Bloodwright could not finish with Chromium.'
+fi
 url=https://github.com/context-dot-dev/blood-browser/releases/download/v0.1.12/blood-browser-linux-x64.gz
 digest=8671c280575f8b568869f02c2dc51c84338bcbe4a8cd6ff359641ea9d3a6fd2c
 if curl --proto '=https' --proto-redir '=https' -fsSL --max-time 60 "$url" -o out/blood.gz &&
   echo "$digest  out/blood.gz" | sha256sum --check; then
   gzip -dc out/blood.gz > out/blood-browser
   chmod 555 out/blood-browser
-  run_visit blood blood normal || echo 'Blood Browser could not finish.'
+  if run_visit blood blood normal; then
+    drill_driver=blood
+  else
+    echo 'Blood Browser could not finish.'
+  fi
 else
   echo 'No verified Blood Browser archive. Skip this engine.'
 fi
@@ -63,8 +72,13 @@ run_visit replay playwright normal
 mode=normal
 if [[ $DRILL == true ]]; then
   mode=plant
-  run_visit plant chromium plant || run_visit fallback playwright plant
-  run_visit check playwright plant
-  run_visit repaired playwright repaired
+  for fault in missing-name page-error dead-end lost-words slow-step overflow early-save; do
+    if ! run_visit "plant-$fault" "$drill_driver" plant "$fault"; then
+      [[ $drill_driver != playwright ]] || exit 1
+      run_visit "fallback-$fault" playwright plant "$fault"
+    fi
+    run_visit "check-$fault" playwright plant "$fault"
+    run_visit "repaired-$fault" playwright repaired "$fault"
+  done
 fi
-node tools/explorer/report.ts "$seed" "$mode"
+node tools/explorer/report.ts "$seed" "$mode" "$drill_driver"

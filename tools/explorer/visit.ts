@@ -6,7 +6,13 @@ import { chromium, type Browser } from 'playwright'
 import type { TracePage } from '../../tests/measure/browser.ts'
 import { startTrace } from '../../tests/measure/session.ts'
 import { explore } from './explore.ts'
-import { delivered, type Engine, type Trip } from './walk.ts'
+import {
+  delivered,
+  faults,
+  type Fault,
+  type Engine,
+  type Trip,
+} from './walk.ts'
 
 ok(process.env.GITHUB_ACTIONS === 'true' && process.cwd() === '/work')
 ok(
@@ -19,7 +25,15 @@ const engine = process.argv[2] as Engine
 const seed = Number(process.argv[3])
 ok(['chromium', 'blood', 'playwright'].includes(engine))
 ok(Number.isSafeInteger(seed) && seed >= 0 && seed <= 0xffffffff)
-const trial: Trip = { engine, seed, path: [], screen: '' }
+const mode = process.argv[4]
+const fault = process.argv[5] as Fault | undefined
+ok(
+  mode === 'normal' ||
+    ((mode === 'plant' || mode === 'repaired') &&
+      fault &&
+      faults.includes(fault)),
+)
+const trial: Trip = { engine, seed, path: [], words: [], screen: '' }
 const start = performance.now()
 let stage = 'launch'
 let browser: Browser | undefined
@@ -30,6 +44,8 @@ try {
     executablePath:
       engine === 'blood' ? '/opt/blood-browser' : chromium.executablePath(),
     chromiumSandbox: engine === 'chromium' ? false : undefined,
+    // Match Playwright's software WebGL renderer on the isolated Linux runner.
+    args: engine === 'chromium' ? ['--enable-unsafe-swiftshader'] : undefined,
     headless: true,
     timeout: 15_000,
   }
@@ -60,11 +76,17 @@ try {
   await trace.attach(context)
   const page = await context.newPage()
   stage = 'sample'
-  await explore(page, trial, process.argv[4], (name) => {
-    stage = name
-  })
-  if (process.argv[4] === 'plant')
-    ok(trial.path.length === 1 && trial.fault === 'missing-name')
+  await explore(
+    page,
+    trial,
+    mode,
+    (name) => {
+      stage = name
+    },
+    fault,
+  )
+  if (mode === 'plant') ok(trial.path.length && trial.fault === fault)
+  if (mode === 'repaired') ok(trial.path.length && !trial.fault)
   stage = 'picture'
   await page.screenshot({ path: '/proof/page.png', timeout: 10_000 })
   stage = 'trace'

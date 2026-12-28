@@ -10,6 +10,8 @@ import {
 } from './walk.ts'
 
 const clear: Observation = {
+  overflow: false,
+  changed: false,
   pageError: false,
   ways: 1,
   wordsGone: false,
@@ -28,7 +30,7 @@ void test('the same seed repeats the choices among the current controls', () => 
   equal(path(0)[1], 0)
 })
 
-void test('each of five faults has a separate signal', () => {
+void test('each of seven faults has a separate signal', () => {
   equal(detect(clear), undefined)
   equal(detect({ ...clear, pageError: true }), 'page-error')
   equal(detect({ ...clear, ways: 0 }), 'dead-end')
@@ -36,6 +38,9 @@ void test('each of five faults has a separate signal', () => {
   equal(detect({ ...clear, wordsGone: true, consent: true }), undefined)
   equal(detect({ ...clear, duration: 12_000 }), 'slow-step')
   equal(detect({ ...clear, unnamed: true }), 'missing-name')
+  equal(detect({ ...clear, overflow: true }), 'overflow')
+  equal(detect({ ...clear, changed: true }), 'early-save')
+  equal(detect({ ...clear, changed: true, consent: true }), 'early-save')
 })
 
 void test('the drill opens the trip even when more map controls arrive', () => {
@@ -54,6 +59,9 @@ void test('the drill opens the trip even when more map controls arrive', () => {
   deepStrictEqual(choices(later, false, 'normal'), later)
   deepStrictEqual(choices(later, true, 'normal'), [banner, map])
   deepStrictEqual(choices([map], false, 'plant'), [])
+  const marked = { ...field, drill: true }
+  deepStrictEqual(choices([map, marked], false, 'plant', 1), [marked])
+  deepStrictEqual(choices([map, marked], false, 'repaired', 1), [marked])
 })
 
 void test('the last page must deliver every finished span, even a second save', () => {
@@ -72,6 +80,7 @@ void test('a different path or a second Bloodwright run cannot confirm a fault',
     engine: 'chromium',
     seed: 7,
     path: [2, 8],
+    words: ['Edit trip', 'Type words'],
     fault: 'dead-end',
     screen: 'dialog',
   } as const
@@ -79,6 +88,7 @@ void test('a different path or a second Bloodwright run cannot confirm a fault',
   equal(repeat(trial, replay), true)
   equal(repeat(trial, trial), false)
   equal(repeat(trial, { ...replay, path: [2, 4] }), false)
+  equal(repeat(trial, { ...replay, words: ['Edit trip', 'Save'] }), false)
   equal(repeat(trial, { ...replay, seed: 5 }), false)
   equal(repeat(trial, { ...replay, fault: undefined }), false)
   equal(repeat(trial, { ...replay, screen: 'page' }), false)

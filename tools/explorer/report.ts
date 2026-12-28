@@ -7,7 +7,16 @@ import {
   readFileSync,
   writeFileSync,
 } from 'node:fs'
-import { faults, repeat, samePath, type Engine, type Trip } from './walk.ts'
+import {
+  checkWords,
+  descriptions,
+  faults,
+  repeat,
+  samePath,
+  type Engine,
+  type Fault,
+  type Trip,
+} from './walk.ts'
 
 type Visit = Trip & {
   stage: string
@@ -26,7 +35,7 @@ function regular(file: string, limit: number) {
 export function visit(folder: string, engine: Engine, seed: number): Visit {
   const file = regular(folder + '/visit.json', 4096)
   const data = JSON.parse(readFileSync(file, 'utf8')) as Visit
-  const { fault, screen, path, stage, ms, peakBytes, trace } = data
+  const { fault, screen, path, words, stage, ms, peakBytes, trace } = data
   equal(data.engine, engine)
   equal(data.seed, seed)
   ok(
@@ -36,6 +45,8 @@ export function visit(folder: string, engine: Engine, seed: number): Visit {
       'sample',
       'file',
       'import',
+      'routes',
+      'map',
       'walk',
       'picture',
       'trace',
@@ -55,7 +66,19 @@ export function visit(folder: string, engine: Engine, seed: number): Visit {
         (stage !== 'complete' && screen === '')),
   )
   ok(fault === undefined || faults.includes(fault))
-  return { seed, engine, fault, screen, path, ms, peakBytes, stage, trace }
+  ok(checkWords(words, path.length))
+  return {
+    seed,
+    engine,
+    fault,
+    screen,
+    path,
+    words,
+    ms,
+    peakBytes,
+    stage,
+    trace,
+  }
 }
 
 function optional(name: string, engine: Engine, seed: number) {
@@ -81,15 +104,40 @@ function proof(name: string, replay: Visit) {
   )
 }
 
-export function comparison(runs: {
-  chromium: Visit | null
-  blood: Visit | null
-  playwright: Visit
-}) {
+export function confirmDrill(
+  fault: Fault,
+  trial: Trip,
+  replay: Trip,
+  repaired: Trip,
+) {
+  equal(trial.fault, fault)
+  ok(trial.path.length > 0 && trial.words[0] === 'Edit trip')
+  ok(repeat(trial, replay), 'Playwright did not repeat ' + fault)
+  ok(
+    !repaired.fault && samePath(trial, repaired),
+    'The repair failed for ' + fault,
+  )
+}
+
+function outcome(v: Visit) {
+  if (v.stage !== 'complete') return 'Stopped at ' + v.stage
+  const n = v.path.length
+  if (!v.fault) return n + (n === 1 ? ' step' : ' steps') + ', no fault'
+  return ['Import sample', ...v.words].join(', ') + '. ' + descriptions[v.fault]
+}
+
+export function comparison(
+  runs: {
+    chromium: Visit | null
+    blood: Visit | null
+    playwright: Visit
+  },
+  replay?: Visit,
+) {
   const base = runs.playwright
   function row(name: string, visit: Visit | null) {
-    if (!visit) return `| ${name} | no record | | | | |`
-    const { stage, path, ms, peakBytes } = visit
+    if (!visit) return `| ${name} | no record | | | |`
+    const { stage, ms, peakBytes } = visit
     let note = 'stopped'
     if (stage === 'complete') {
       if (!samePath(visit, base) || visit.fault !== base.fault)
@@ -97,15 +145,17 @@ export function comparison(runs: {
       else
         note = `${Math.round((100 * ms) / base.ms)}% / ${Math.round((100 * peakBytes) / base.peakBytes)}%`
     }
-    return `| ${name} | ${stage} | ${path.length} | ${ms} | ${(peakBytes / 1048576).toFixed(1)} | ${note} |`
+    return `| ${name} | ${outcome(visit)} | ${ms} | ${(peakBytes / 1048576).toFixed(1)} | ${note} |`
   }
   return [
-    '## Time and memory on one walk',
-    '| Driver | Stage | Steps | Time (ms) | Peak (MiB) | Share of Playwright time / memory |',
-    '| --- | --- | ---: | ---: | ---: | --- |',
+    '## Walk with seed ' + base.seed,
+    '',
+    '| Driver | Walk | Time (ms) | Peak (MiB) | Share of Playwright time / memory |',
+    '| --- | --- | ---: | ---: | --- |',
     row('Bloodwright with Chromium', runs.chromium),
     row('Bloodwright with Blood Browser', runs.blood),
     row('Playwright', base),
+    ...(replay ? [row('Playwright repeat', replay)] : []),
     '',
   ].join('\n')
 }
@@ -123,7 +173,7 @@ if (import.meta.main) {
     blood: blood ?? null,
     playwright: plain,
   }
-  const table = comparison(runs)
+  const table = comparison(runs, replay)
   console.log(table)
   if (process.env.GITHUB_STEP_SUMMARY)
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, table)
@@ -131,35 +181,51 @@ if (import.meta.main) {
     (r) => r?.stage === 'complete' && repeat(r, replay),
   )
   const drill = process.argv[3] === 'plant'
-  let planted
-  if (drill) {
-    const trial = optional('plant', 'chromium', seed)
-    const check = visit('out/visits/check', 'playwright', seed)
-    const repaired = visit('out/visits/repaired', 'playwright', seed)
-    const found =
-      trial?.stage === 'complete'
-        ? trial
-        : visit('out/visits/fallback', 'playwright', seed)
+  const lines = drill
+    ? [
+        '',
+        '## Deliberate faults',
+        '',
+        '| First visit | Playwright repeat | After repair |',
+        '| --- | --- | --- |',
+      ]
+    : []
+  const drills = (drill ? faults : []).map((fault) => {
+    const driver = process.argv[4] as Engine
+    ok(['chromium', 'blood', 'playwright'].includes(driver))
+    const initial = optional('plant-' + fault, driver, seed)
+    const trial =
+      initial?.stage === 'complete'
+        ? initial
+        : visit('out/visits/fallback-' + fault, 'playwright', seed)
+    const replay = visit('out/visits/check-' + fault, 'playwright', seed)
+    const repaired = visit('out/visits/repaired-' + fault, 'playwright', seed)
     // Log only the checked records, even if we refuse to publish the proof.
-    console.log(JSON.stringify({ found, check, repaired }))
-    equal(found.stage, 'complete')
-    equal(check.fault, 'missing-name')
-    equal(check.path.length, 1)
-    ok(repeat(found, check), 'Playwright did not repeat the fault')
-    proof('check', check)
-    proof('repaired', repaired)
-    ok(
-      !repaired.fault && samePath(found, repaired),
-      'The same screen still has a fault',
+    console.log(JSON.stringify({ trial, replay, repaired }))
+    equal(trial.stage, 'complete')
+    confirmDrill(fault, trial, replay, repaired)
+    proof('check-' + fault, replay)
+    proof('repaired-' + fault, repaired)
+    const name = {
+      blood: 'Blood Browser',
+      chromium: 'Chromium',
+      playwright: 'Playwright',
+    }[trial.engine]
+    lines.push(
+      `| ${name}. ${outcome(trial)} | ${outcome(replay)} | ${outcome(repaired)} |`,
     )
-    planted = { trial: found, replay: check, repaired }
-  }
+    return { trial, replay, repaired }
+  })
+  const results = lines.join('\n') + '\n'
+  if (process.env.GITHUB_STEP_SUMMARY)
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, results)
+  writeFileSync('out/proof/walk.md', table + results)
   const result = {
     seed,
     runs,
     replay,
     confirmedBy: source?.engine ?? null,
-    planted,
+    drills,
   }
   writeFileSync(
     'out/proof/summary.json',

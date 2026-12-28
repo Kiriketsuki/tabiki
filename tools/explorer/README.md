@@ -51,7 +51,10 @@ The walk chooses among visible controls at each step. It prefers a control that 
 The report keeps the numbers of the controls in order. A different path cannot confirm a fault.
 A step must take more than five seconds in both visits for a report of a slow step.
 
-Read `summary.json` in the `walk` download.
+Read the job summary or open `walk.md` in the `walk` download.
+Each line shows the count of steps or describes the steps that led to a fault.
+The report uses a short list of action names. It never copies a label from the page.
+The file `summary.json` also keeps the seed and the control numbers.
 Each engine gets a new container with the same local site, sample and seed.
 The visit time includes browser start, import, up to 16 steps, the picture and exit.
 Before exit the test checks the name and ID of every span that the last page finished before the picture.
@@ -62,9 +65,27 @@ A stage such as `launch` or `file` tells where an engine stopped. A missing resu
 Download `walk-pictures` and `walk-traces`.
 The `replay` folder in each download has the result from ordinary Playwright.
 That container has neither Bloodwright nor Blood Browser.
-The normal walk chooses its own way. Only the drill taps the trip heading to open the same form each time.
-It then adds a button without a name.
+The normal walk chooses its own way.
 Task pushes use seed `867362119` from [the first failed replay](https://github.com/Kiriketsuki/tabiki/actions/runs/52406969671).
 The first drill chose among controls while the page could still change. The check refused to confirm the fault.
 Now the walk waits for the map and the 32 saves before it chooses a control.
-See `check` for the replay of the fault and `repaired` for the same button with the word **Close**.
+
+## Check the seven faults
+
+Choose **drill** for a manual run. Only the drill opens the same trip form each time.
+It makes one change in a fresh copy of the page or its local database.
+Playwright must find the same fault on the same path. A third visit takes that path without the change.
+Look in `check-<fault>` and `repaired-<fault>` for the pictures and traces from Playwright.
+
+| Fault          | Change for the drill                                                   |
+| -------------- | ---------------------------------------------------------------------- |
+| `missing-name` | Leave the Close button blank.                                          |
+| `page-error`   | Throw an error from the page.                                          |
+| `dead-end`     | Omit the only button in a dialog.                                      |
+| `lost-words`   | Clear the name after the walk types it.                                |
+| `slow-step`    | Keep the page busy after a tap on Continue.                            |
+| `overflow`     | Make a line wider than the phone in a dialog that can scroll sideways. |
+| `early-save`   | Write to the trip before a tap on Save.                                |
+
+The page compares the trip name, dates and currency with the last saved values.
+It sends only a yes or no to the test. The sample database goes away with its container.

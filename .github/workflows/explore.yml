@@ -17,7 +17,7 @@ on:
         description: A number from 0 through 4294967295. Leave blank for a new walk.
         type: string
       drill:
-        description: Plant a control without a name and check the repair
+        description: Plant all seven faults and check each repair in Playwright
         type: boolean
         default: false
 
@@ -75,6 +75,8 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: walk
-          path: out/proof/summary.json
+          path: |
+            out/proof/summary.json
+            out/proof/walk.md
           retention-days: 30
           if-no-files-found: error

@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import type { Page } from 'playwright'
 import type { TracePage } from '../../tests/measure/browser.ts'
-import { choices, choose, detect, type Trip } from './walk.ts'
+import { choices, choose, detect, type Fault, type Trip } from './walk.ts'
+import { prepareDrill, tripChanged } from './drill.ts'
 
 const marker = 'Tabiki sample words'
 const surfaces =
@@ -26,7 +27,7 @@ const roles = [
   'switch',
 ] as const
 
-// Keep words and links in the page. Only a control number and a structural mark leave it.
+// Never copy a control's text or link. Choose only words that the report knows.
 async function inspect(page: Page) {
   const overlay = page.locator(surfaces).last()
   const scope = (await overlay.count()) ? overlay : page.locator('body')
@@ -69,12 +70,42 @@ async function inspect(page: Page) {
         node.matches('input:not([type=checkbox], [type=radio]), select')
       )
         return []
+      const banner = node.matches('.trip-detail__banner--tappable')
+      const save = /^(save|add|create|done)\b/i.test(name.trim())
+      function title() {
+        if (banner) return 'Edit trip'
+        if (field) return 'Type words'
+        const label = [
+          'Continue',
+          'Cancel',
+          'Close',
+          'Back',
+          'Trips',
+          'Add',
+          'Settings',
+          'Map',
+          'Search',
+          'Next',
+          'Previous',
+        ].find((word) =>
+          name.trim().toLowerCase().startsWith(word.toLowerCase()),
+        )
+        if (label) return label
+        if (save) return 'Save'
+        if (/day/i.test(name)) return 'Open a day'
+        if (node.matches('[role=tab]')) return 'Open a tab'
+        if (node.matches('a[href]')) return 'Open a link'
+        if (node.matches('input')) return 'Change a choice'
+        return 'Tap a button'
+      }
       return [
         {
           index,
-          banner: node.matches('.trip-detail__banner--tappable'),
+          banner,
+          word: title(),
+          drill: node.hasAttribute('data-drill'),
           field: Boolean(field),
-          save: /^(save|add|create|done)\b/i.test(name.trim()),
+          save,
         },
       ]
     }),
@@ -112,7 +143,14 @@ async function inspect(page: Page) {
           ),
       ).length,
   )
-  return { screen, targets, actions, ways, unnamed }
+  const overflow = await scope.evaluate(
+    (element) =>
+      document.documentElement.scrollWidth > innerWidth + 1 ||
+      (element !== document.body &&
+        element.scrollWidth > element.clientWidth + 1 &&
+        /auto|scroll/.test(getComputedStyle(element).overflowX)),
+  )
+  return { screen, targets, actions, ways, unnamed, overflow }
 }
 
 export async function explore(
@@ -120,14 +158,18 @@ export async function explore(
   trial: Trip,
   mode: string,
   stage: (name: string) => void,
+  fault?: Fault,
 ) {
   const next = choose(trial.seed)
   const tried = new Set<string>()
   const path: number[] = []
+  const words: string[] = []
   trial.path = path
+  trial.words = words
   let pageError = false
   let typed = false
   let consent = false
+  let saved = true
   let duration = 0
   page.on('pageerror', () => {
     pageError = true
@@ -149,14 +191,18 @@ export async function explore(
     await page.waitForURL(/\/trips\/portugal/)
     await page.locator('.trip-detail__banner--tappable').waitFor()
     // The map adds controls while the app saves the 31 routes after the import.
+    stage('routes')
     await page.waitForFunction(
-      () => {
-        const spans = (window as TracePage).finishedSpans
-        return (
-          spans.some((s) => s.name === 'map.ready') &&
-          spans.filter((s) => s.name === 'save').length >= 32
-        )
-      },
+      () =>
+        (window as TracePage).finishedSpans.filter((s) => s.name === 'save')
+          .length >= 32,
+      undefined,
+      { polling: 100, timeout: 20_000 },
+    )
+    stage('map')
+    await page.waitForFunction(
+      () =>
+        (window as TracePage).finishedSpans.some((s) => s.name === 'map.ready'),
       undefined,
       { polling: 100, timeout: 20_000 },
     )
@@ -168,28 +214,27 @@ export async function explore(
   }
   stage('walk')
 
-  const steps = mode === 'normal' ? 16 : 1
+  const steps = !fault
+    ? 16
+    : ['early-save', 'lost-words', 'slow-step'].includes(fault)
+      ? 2
+      : 1
   for (let i = 0; i <= steps; i++) {
     // Allow the transition to settle before looking for a dead end.
     await page.waitForTimeout(350)
-    if (mode !== 'normal' && i === steps) {
-      const host = page.getByRole('dialog', { name: 'Edit trip', exact: true })
-      await host.getByLabel('Name', { exact: true }).waitFor()
-      await host.evaluate((element, repaired) => {
-        const dialog = document.createElement('div')
-        dialog.className = 'explorer-drill'
-        dialog.setAttribute('role', 'dialog')
-        dialog.setAttribute('aria-label', 'Test the control')
-        dialog.style.cssText =
-          'position:fixed;top:8px;left:8px;z-index:99999;background:white;padding:12px'
-        const button = document.createElement('button')
-        button.style.cssText =
-          'width:64px;height:44px;background:#bc3426;color:white'
-        if (repaired) button.textContent = 'Close'
-        dialog.append(button)
-        element.append(dialog)
-      }, mode === 'repaired')
+    if (fault && i === 1) await prepareDrill(page, fault, mode === 'plant')
+    if (mode === 'plant' && i === 2 && fault === 'lost-words') {
+      await page.locator('[data-drill]').evaluate((node) => {
+        ;(node as HTMLInputElement).value = ''
+        node.dispatchEvent(new Event('input', { bubbles: true }))
+      })
     }
+    const changed = await tripChanged(
+      page,
+      saved,
+      mode === 'plant' && i === 2 && fault === 'early-save',
+    )
+    saved = false
     const state = await inspect(page)
     trial.screen = state.screen
     const wordsGone =
@@ -209,6 +254,7 @@ export async function explore(
       trial.fault = detect({
         ...state,
         pageError,
+        changed,
         duration,
         wordsGone,
         consent: consent || question,
@@ -216,7 +262,7 @@ export async function explore(
     if (trial.fault || i === steps) break
     if (wordsGone && !question) typed = false
     consent = question
-    const options = choices(state.actions, typed, mode)
+    const options = choices(state.actions, typed, mode, i)
     if (!options.length) break
     const fresh = options.filter(
       (a) => !tried.has(state.screen + '/' + a.index),
@@ -225,6 +271,7 @@ export async function explore(
     const action = pool[next(pool.length)]
     tried.add(state.screen + '/' + action.index)
     path.push(action.index)
+    words.push(action.word)
     const control = state.targets.nth(action.index)
     const start = performance.now()
     try {
@@ -233,7 +280,10 @@ export async function explore(
         typed = true
       } else {
         await control.tap()
-        if (action.save) consent = true
+        if (action.save) {
+          consent = true
+          saved = true
+        }
       }
       await page.waitForFunction(
         () => !document.querySelector('[aria-busy=true]'),

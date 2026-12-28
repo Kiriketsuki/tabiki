@@ -10,6 +10,7 @@ void test('a driver can supply only a bounded record for the requested seed', ()
     fault: 'dead-end',
     screen: '0'.repeat(16),
     path: [3, 7],
+    words: ['Edit trip', 'Type words'],
     ms: 4500,
     peakBytes: 128000000,
     stage: 'complete',
@@ -33,9 +34,19 @@ void test('a driver can supply only a bounded record for the requested seed', ()
   })
   match(table, /Chromium .+ 50%/)
   match(table, /Blood Browser .+ stopped/)
+  match(table, /Edit trip, Type words/)
+  match(table, /no way on/)
   match(
     comparison({
-      chromium: read({ path: [1] }),
+      chromium: null,
+      blood: null,
+      playwright: { ...plain, fault: undefined },
+    }),
+    /2 steps, no fault/,
+  )
+  match(
+    comparison({
+      chromium: read({ path: [1, 2] }),
       blood: null,
       playwright: plain,
     }),
@@ -45,6 +56,8 @@ void test('a driver can supply only a bounded record for the requested seed', ()
   throws(() => read({ seed: 9 }))
   throws(() => read({ trace: '../outside' }))
   throws(() => read({ path: [1, 'link'] }))
+  throws(() => read({ words: ['Edit trip'] }))
+  throws(() => read({ words: ['Edit trip', '[open](https://example.org)'] }))
   throws(() => read({ path: Array.from({ length: 17 }, () => 0) }))
   throws(() => read({ fault: 'another kind' }))
   throws(() => read({ ms: -1 }))

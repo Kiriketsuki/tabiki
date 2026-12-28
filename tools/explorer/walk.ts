@@ -1,15 +1,53 @@
-export const faults = [
-  'page-error',
-  'lost-words',
-  'missing-name',
-  'dead-end',
-  'slow-step',
-] as const
-export type Fault = (typeof faults)[number]
+export const descriptions = {
+  'missing-name': 'A control has no name',
+  'page-error': 'The page reports an error',
+  'dead-end': 'The page has no way on',
+  'lost-words': 'Words go away without a question',
+  'slow-step': 'A step takes more than five seconds',
+  overflow: 'The page scrolls sideways on a phone',
+  'early-save': 'The trip changes before Save',
+}
+export type Fault = keyof typeof descriptions
+export const faults = Object.keys(descriptions) as Fault[]
 export type Engine = 'chromium' | 'blood' | 'playwright'
+
+// Only these fixed words may appear in the report. Never keep text from a trip.
+export const actionNames: readonly string[] = [
+  'Edit trip',
+  'Type words',
+  'Continue',
+  'Save',
+  'Cancel',
+  'Close',
+  'Back',
+  'Trips',
+  'Add',
+  'Settings',
+  'Map',
+  'Search',
+  'Next',
+  'Previous',
+  'Open a day',
+  'Open a tab',
+  'Open a link',
+  'Change a choice',
+  'Tap a button',
+]
+
+export function checkWords(words: unknown, count: number): words is string[] {
+  return (
+    Array.isArray(words) &&
+    words.length === count &&
+    words.every(
+      (word) => typeof word === 'string' && actionNames.includes(word),
+    )
+  )
+}
 
 export interface Observation {
   pageError: boolean
+  changed: boolean
+  overflow: boolean
   ways: number
   wordsGone: boolean
   consent: boolean
@@ -21,6 +59,7 @@ export interface Trip {
   engine: Engine
   seed: number
   path: readonly number[]
+  words: readonly string[]
   screen: string
   fault?: Fault
 }
@@ -34,23 +73,21 @@ export function choose(seed: number) {
   }
 }
 
-export function choices<T extends { field: boolean; banner: boolean }>(
-  actions: T[],
-  typed: boolean,
-  mode: string,
-) {
-  // Only the drill needs one fixed tap to reach the control under test.
-  return actions.filter((a) =>
-    mode === 'normal' ? !a.field || !typed : a.banner,
-  )
+export function choices<
+  T extends { field: boolean; banner: boolean; drill?: boolean },
+>(actions: T[], typed: boolean, mode: string, step = 0) {
+  if (mode === 'normal') return actions.filter((a) => !a.field || !typed)
+  return actions.filter((a) => (step === 0 ? a.banner : a.drill))
 }
 
 export function detect(o: Observation): Fault | undefined {
   if (o.pageError) return 'page-error'
+  if (o.changed) return 'early-save'
   if (o.wordsGone && !o.consent) return 'lost-words'
   if (o.unnamed) return 'missing-name'
   if (o.ways === 0) return 'dead-end'
   if (o.duration > 5000) return 'slow-step'
+  if (o.overflow) return 'overflow'
 }
 
 type Span = { spanId: string; name: string }
@@ -72,6 +109,9 @@ export function samePath(first: Trip, second: Trip) {
     first.seed === second.seed &&
     first.screen === second.screen &&
     first.path.length === second.path.length &&
+    first.words.length === first.path.length &&
+    second.words.length === second.path.length &&
+    first.words.every((word, i) => word === second.words[i]) &&
     first.path.every((value, i) => value === second.path[i])
   )
 }
