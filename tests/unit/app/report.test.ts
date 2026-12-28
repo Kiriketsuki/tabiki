@@ -31,10 +31,13 @@ it('uses the Settings version and fixed words for the device, never the user age
     '<meta name="tabiki-fault-page" content="index-ABC12345.js:45">'
   localStorage.setItem('tabiki:saved-map:' + bad, bad)
   recordFault('fault:page')
-  recordTime('start', 96)
+  recordTime('start', 1033)
+  recordTime('start', 475)
+  recordTime('save', 51)
+  recordTime('save', 4)
   recordTime('map', 153)
   const report = await makeReport(null)
-  expect(report).toContain('Version 28 December 2026, 17936ef')
+  expect(report).toContain('Version: 28 December 2026, 17936ef')
   expect(report).toContain('Web')
   expect(report).toContain('iOS 18')
   expect(report).toContain('Safari 18')
@@ -46,8 +49,9 @@ it('uses the Settings version and fixed words for the device, never the user age
   expect(report).toContain('2026-12-28 20:08 UTC')
   expect(report).toContain('Page file failed')
   expect(report).toContain('index-ABC12345.js line 45')
-  expect(report).toContain('96 ms')
-  expect(report).toContain('153 ms')
+  expect(report).toContain('Starts: 1.0 s, 0.5 s')
+  expect(report).toContain('Saves: 0.05 s, 0.004 s')
+  expect(report).toContain('Maps: 0.2 s')
   expect(report).not.toContain(bad)
   expect(fetch).not.toHaveBeenCalled()
   expect(withNote(report, '   ')).toBe(report)
@@ -104,4 +108,16 @@ it('keeps the report available if one store hangs and another fails', async () =
   expect(text).toContain('Android 15')
   expect(text).toContain('Trips: unknown')
   expect(text).not.toContain(bad)
+})
+
+it('waits only once for a phone that cannot read the database', async () => {
+  vi.useFakeTimers()
+  vi.stubGlobal('Capacitor', { isNativePlatform: () => true })
+  const done = vi.fn()
+  const report = makeReport({
+    execute: () => new Promise(() => {}),
+  }).then(done)
+  await vi.advanceTimersByTimeAsync(1600)
+  expect(done).toHaveBeenCalledWith(expect.stringContaining('Trips: unknown'))
+  await report
 })

@@ -53,10 +53,16 @@ function times(value: unknown): number[] {
 }
 
 // Rebuild each entry. An older or damaged list must never add words to a report.
-function read(): Log {
+function read(): Log | null {
   const text = localStorage.getItem(KEY)
   if (!text) return empty()
-  const data = JSON.parse(text) as Log
+  let data: Log
+  try {
+    data = JSON.parse(text) as Log
+  } catch {
+    // Show that the list is unavailable. The next write can start a fresh list.
+    return null
+  }
   const faults: Fault[] = []
   if (Array.isArray(data?.faults)) {
     for (const fault of data.faults.slice(-MAX_FAULTS)) {
@@ -86,7 +92,7 @@ export function forgetReport(): void {
 function flush(): void {
   if (!timer && !pending.faults.length) return
   try {
-    const log = read()
+    const log = read() ?? empty()
     log.faults = log.faults.concat(pending.faults).slice(-MAX_FAULTS)
     for (const step of ['start', 'save', 'map'] as const) {
       log[step] = log[step].concat(pending[step]).slice(-MAX_TIMES)

@@ -54,7 +54,7 @@ function device(): string[] {
   const width = count(screen.width)
   const height = count(screen.height)
   return [
-    'Version ' + appVersion(),
+    'Version: ' + appVersion(),
     'Tabiki: ' + (isPhoneApp() ? 'App' : 'Web'),
     'System: ' + system,
     'Browser: ' + browser,
@@ -83,7 +83,7 @@ async function tryReading<T>(
 }
 
 async function counts(db: SqliteReader | null): Promise<string[]> {
-  const [rows, maps, estimate] = await Promise.all([
+  const [rows, maps, estimate, sizes] = await Promise.all([
     tryReading(() =>
       db?.execute(`SELECT
       (SELECT count(*) FROM trips) AS trips,
@@ -93,19 +93,19 @@ async function counts(db: SqliteReader | null): Promise<string[]> {
     ),
     tryReading(savedMapCount),
     tryReading(() => navigator.storage?.estimate?.()),
+    // The phone keeps the database and the tickets outside of its web view.
+    isPhoneApp() && db
+      ? tryReading(() =>
+          db.execute(`SELECT
+            (SELECT page_count FROM pragma_page_count) * (SELECT page_size FROM pragma_page_size)
+            + coalesce(sum(size_bytes), 0) AS bytes FROM booking_attachments`),
+        )
+      : undefined,
   ])
   const totals = rows?.[0]
   let bytes = count(estimate?.usage)
-  if (isPhoneApp() && db) {
-    // The phone keeps the database and the tickets outside of its web view.
-    const sizes = await tryReading(() =>
-      db.execute(`SELECT
-      (SELECT page_count FROM pragma_page_count) * (SELECT page_size FROM pragma_page_size)
-      + coalesce(sum(size_bytes), 0) AS bytes FROM booking_attachments`),
-    )
-    const native = count(sizes?.[0]?.bytes)
-    if (native !== undefined) bytes = (bytes ?? 0) + native
-  }
+  const native = count(sizes?.[0]?.bytes)
+  if (native !== undefined) bytes = (bytes ?? 0) + native
   const space =
     bytes === undefined
       ? UNKNOWN
@@ -120,11 +120,17 @@ async function counts(db: SqliteReader | null): Promise<string[]> {
   ]
 }
 
+function seconds(ms: number): string {
+  if (!ms) return 'under 0.001 s'
+  const digits = ms < 10 ? 3 : ms < 100 ? 2 : 1
+  return (ms / 1000).toFixed(digits) + ' s'
+}
+
 function history(): string[] {
   const log = reportLog()
   if (!log) return ['The list of faults is not available.']
   const times = (values: number[]) =>
-    values.length ? values.map((ms) => ms + ' ms').join(', ') : 'none yet'
+    values.length ? values.map(seconds).join(', ') : 'none yet'
   const lines = [
     'Starts: ' + times(log.start),
     'Saves: ' + times(log.save),

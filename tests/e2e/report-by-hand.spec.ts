@@ -13,6 +13,63 @@ async function settings(page: Page) {
   await page.evaluate(() => document.fonts.ready)
 }
 
+async function failRestore(page: Page) {
+  await page.getByLabel('Choose a backup').setInputFiles({
+    name: 'Quillwhistle.zip',
+    mimeType: 'application/zip',
+    buffer: Buffer.from('Cobalttrumpet'),
+  })
+  await expect(
+    page.getByText(/Tabiki cannot read this file as a backup/),
+  ).toBeVisible()
+}
+
+test('a failed restore names the line of the build and leaves out the file', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await settings(page)
+  await failRestore(page)
+  await page.getByRole('button', { name: 'Make a report' }).click()
+  const preview = page.getByRole('region', { name: 'Report file' })
+  await expect(preview).toContainText(
+    /UTC · Backup failed to open\s+[\w.-]+\.js line \d+/,
+  )
+  await expect(preview).not.toContainText(/Quillwhistle|Cobalttrumpet/)
+  await page.getByLabel('What happened?').fill('a'.repeat(500))
+  await expect(preview).toContainText('a'.repeat(500))
+  expect(
+    await page
+      .locator('dialog .paper-body')
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true)
+})
+
+test('a phone with no space left for the list still gives a report', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const write = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'tabiki:report') {
+        throw new DOMException('Quillwhistle', 'QuotaExceededError')
+      }
+      write.call(this, key, value)
+    }
+  })
+  await settings(page)
+  await failRestore(page)
+  await page.getByRole('button', { name: 'Make a report' }).click()
+  const preview = page.getByRole('region', { name: 'Report file' })
+  await expect(preview).toContainText('The list of faults is not available.')
+  await expect(preview).not.toContainText(/Quillwhistle|Cobalttrumpet/)
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save the file' }).click()
+  expect(await readFile(await (await download).path(), 'utf8')).toBe(
+    await preview.textContent(),
+  )
+})
+
 test('only a tap shares the file in the preview and a cancelled share saves nothing', async ({
   page,
   context,
@@ -56,6 +113,8 @@ test('only a tap shares the file in the preview and a cancelled share saves noth
   await open.click()
   const file = page.getByRole('region', { name: 'Report file' })
   await expect(file).toContainText('Stops: 40')
+  await expect(file).toContainText(/Version: .+/)
+  await expect(file).toContainText(/Starts: [\d.]+ s/)
   await expect(file).not.toContainText(
     /Quillwhistle|Lisbon|Portugal|EXAMPLE1|2027-05-10/,
   )

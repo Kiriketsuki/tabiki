@@ -105,6 +105,14 @@ it('leaves the app working when the phone is full or storage refuses access', ()
   expect(reportLog()).toBeNull()
 })
 
+it('can write again after a damaged list', () => {
+  localStorage.setItem(key, '{"faults":[{"message":"Quillwhistle')
+  expect(reportLog()).toBeNull()
+  recordFault('fault:map')
+  expect(reportLog()?.faults.map((fault) => fault.code)).toEqual(['map'])
+  expect(localStorage.getItem(key)).not.toContain('Quillwhistle')
+})
+
 it('deletes the list even if the browser refuses the session store', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   recordFault('fault:map')
