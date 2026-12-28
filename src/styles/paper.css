@@ -13,6 +13,10 @@
   --paper-text: 400 1.0625rem/1.5rem var(--font-body);
   --paper-small: 400 0.8125rem/1.25rem var(--font-body);
   --paper-hand: 'Tabiki Hand', var(--font-body);
+  /* The disc of a number holds its text, so it grows with the text. */
+  --paper-number: 1.5rem;
+  /* A narrower column breaks a time or a common word. */
+  --paper-words: 10rem;
 
   --paper-radius: var(--paper-unit);
   --paper-press: var(--motion-feedback);
