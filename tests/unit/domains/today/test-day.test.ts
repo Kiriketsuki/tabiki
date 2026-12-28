@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
 import {
   isTestOver,
   momentOf,
@@ -29,6 +30,22 @@ describe('the days that a test can show', () => {
     expect(dates).toHaveLength(8)
     expect(dates.at(0)).toBe('2027-05-09')
     expect(dates.at(-1)).toBe('2027-05-16')
+  })
+
+  it('offers the day before the trip and at most 900 travel days', () => {
+    const first = '2027-05-10'
+    const last = addDaysISO(first, 899)
+    const dates = testDates(first, last)
+    expect(dates).toHaveLength(901)
+    expect(dates.at(-1)).toBe(last)
+    expect(testDates(first, addDaysISO(last, 1))).toEqual(dates)
+    const long = testDates('0001-01-01', '9999-12-31')
+    expect(long).toHaveLength(901)
+    expect(long.slice(0, 3)).toEqual(['0000-12-31', '0001-01-01', '0001-01-02'])
+    expect(testDates('9999-12-31', '9999-12-31')).toEqual([
+      '9999-12-30',
+      '9999-12-31',
+    ])
   })
 })
 

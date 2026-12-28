@@ -41,6 +41,7 @@ test('a day without a date still opens with all its stops', async ({
   )
   const bytes = await backup.create()
   sql.close()
+  await page.clock.setFixedTime(new Date('2027-05-11T10:00:00Z'))
   await page.goto('/settings')
   await page.getByLabel('Choose a backup').setInputFiles({
     name: 'sample.zip',
@@ -48,14 +49,21 @@ test('a day without a date still opens with all its stops', async ({
     buffer: Buffer.from(bytes),
   })
   await expect(page.getByRole('status')).toContainText('restored 2 trips')
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
   await page.goto('/trips/portugal-sample')
   try {
+    await expect(page.locator('.day-list [aria-current="date"]')).toContainText(
+      'Day 2',
+    )
     await page
       .getByRole('button', { name: 'Open all days' })
       .click({ timeout: 15_000 })
-    await expect(
-      page.getByRole('button', { name: /Metro to the hotel/ }),
-    ).toBeVisible()
+    await page.getByRole('button', { name: /Metro to the hotel/ }).click()
+    const stop = page.getByRole('dialog')
+    await expect(stop).toContainText('Metro to the hotel')
+    await expect(stop).toContainText('Day 8')
+    expect(errors).toEqual([])
   } finally {
     await page.screenshot({ path: `pictures/undated-${browserName}.png` })
   }

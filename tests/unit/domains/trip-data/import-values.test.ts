@@ -94,3 +94,19 @@ it('names the file and each unreadable line before the import', () => {
   expect(stop?.duration).toBeUndefined()
   expect(stop?.category).toBeUndefined()
 })
+
+it('leaves out an unreadable stop price and a booking choice', () => {
+  const files = readSampleFiles()
+  files.set(
+    'day-1.trkip',
+    files
+      .get('day-1.trkip')!
+      .replace('amount: 0', 'amount: [200, 300]')
+      .replace('booked: true', 'booked: [false, true]'),
+  )
+  const { data, validation } = parseFolder(files)
+  expect(validation.errors).toEqual([])
+  expect(validation.warnings.map(({ line }) => line).sort()).toEqual([22, 25])
+  expect(data?.days[0].items[0].cost).toBeUndefined()
+  expect(data?.days[0].items[0].booked).toBeUndefined()
+})
