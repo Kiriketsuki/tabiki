@@ -9,6 +9,7 @@ import {
 import { openContact } from '@/domains/sharing/early-contact'
 import { FIRESTORE_URL } from '@/domains/sharing/services/firebase-share-store'
 import { SHARING_KEY, sharingFor } from '@/domains/sharing/sharing'
+import { isPhoneApp } from '@/shared/phone-app'
 import {
   PaperButton,
   PaperField,
@@ -44,7 +45,7 @@ const asksForLink = computed(() =>
 )
 
 onMounted(() => {
-  if (sharing && secret.value) openContact(FIRESTORE_URL)
+  if (sharing && secret.value && !isPhoneApp()) openContact(FIRESTORE_URL)
 })
 
 // A second link in the same tab changes only the part after the #.
