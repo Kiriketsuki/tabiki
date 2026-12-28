@@ -248,12 +248,14 @@ it('checks the files when a ticket changes but leaves them alone for other edits
   w.unmount()
 })
 
+const pendingMap = () =>
+  Promise.withResolvers<Awaited<ReturnType<typeof restoreMap>>>()
+
 it('leaves tickets alone when the map check ends after the page closes', async () => {
   const { w, read } = await panelWithFailedTicket()
   await w.get('[aria-label="Close"]').trigger('click')
   const saved = w.vm.map ?? null
-  const pending =
-    Promise.withResolvers<Awaited<ReturnType<typeof restoreMap>>>()
+  const pending = pendingMap()
   vi.mocked(restoreMap).mockReturnValueOnce(pending.promise)
   const opened = openAgain(w)
   expect(restoreMap).toHaveBeenLastCalledWith('portugal-sample', 'bodies')
@@ -263,6 +265,58 @@ it('leaves tickets alone when the map check ends after the page closes', async (
   expect(read).toHaveBeenCalledOnce()
   expect(prepareTicket).toHaveBeenCalledOnce()
 })
+
+it.each([
+  { first: 'older', change: false },
+  { first: 'newer', change: false },
+  { first: 'older', change: true },
+  { first: 'newer', change: true },
+])(
+  'checks tickets once on a quick reopen, $first map first, file change $change',
+  async ({ first, change }) => {
+    const { w, read } = await panelWithFailedTicket()
+    const close = () => w.get('[aria-label="Close"]').trigger('click')
+    const saved = w.vm.map ?? null
+    await close()
+    read.mockClear()
+    vi.mocked(prepareTicket).mockClear()
+
+    const older = pendingMap()
+    const newer = pendingMap()
+    vi.mocked(restoreMap)
+      .mockReturnValueOnce(older.promise)
+      .mockReturnValueOnce(newer.promise)
+    const oldOpen = openAgain(w)
+    await flushPromises()
+    await close()
+    const newOpen = openAgain(w)
+    if (change) {
+      const [file] = sample.booking_attachments!
+      await w.setProps({
+        trip: {
+          ...sample,
+          booking_attachments: [{ ...file, file_path: 'new.pdf' }],
+        },
+      })
+    }
+
+    const checks = [
+      [older, oldOpen],
+      [newer, newOpen],
+    ] as const
+    for (const [map, done] of first === 'older'
+      ? checks
+      : [...checks].reverse()) {
+      map.resolve(saved)
+      await done
+    }
+    await vi.waitFor(() => expect(w.text()).toContain('Ready for flight mode'))
+    expect(read).toHaveBeenCalledOnce()
+    expect(read).toHaveBeenCalledWith(change ? 'new.pdf' : 'flight/ticket.pdf')
+    expect(prepareTicket).toHaveBeenCalledOnce()
+    w.unmount()
+  },
+)
 
 it('does not start work on a ticket that finishes loading after the window closes', async () => {
   const file = Promise.withResolvers<Blob>()
