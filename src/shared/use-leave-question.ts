@@ -10,6 +10,8 @@ import {
 /** One way out of the form. The key tells if the person takes it again. */
 interface WayOut {
   readonly key: string
+  /** The browser moved in its history already, and the router moves it back. */
+  readonly isStep?: boolean
   readonly go: () => unknown
 }
 
@@ -64,7 +66,11 @@ export function useLeaveQuestion(form: FormOnPage): LeaveQuestion {
       return false
     }
     if (!wayOut.value) opener = document.activeElement
-    wayOut.value = way
+    const ask = () => (wayOut.value = way)
+    // The router brings the page back a moment later. Another step before that
+    // would leave the page for real, so the question comes after it.
+    if (way.isStep) addEventListener('popstate', ask, { once: true })
+    else ask()
     return false
   }
 
@@ -72,6 +78,7 @@ export function useLeaveQuestion(form: FormOnPage): LeaveQuestion {
     const steps = placeInHistory() - here
     return mayGo({
       key: to.fullPath,
+      isStep: steps !== 0,
       go: () => {
         isLeaving = true
         if (steps) router.go(steps)
