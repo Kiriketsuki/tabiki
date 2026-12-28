@@ -100,8 +100,8 @@ const allStores = (page: Page): Promise<string> =>
       })
       for (const part of store.objectStoreNames) {
         const reading = store.transaction(part).objectStore(part)
-        const ask = (request: IDBRequest<unknown[]>) =>
-          new Promise<unknown[]>((resolve, reject) => {
+        const ask = <T>(request: IDBRequest<T[]>) =>
+          new Promise<T[]>((resolve, reject) => {
             request.onsuccess = () => resolve(request.result)
             request.onerror = () =>
               reject(new Error('The store does not answer.'))
