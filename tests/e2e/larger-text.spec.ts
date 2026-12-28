@@ -157,7 +157,7 @@ for (const [name, width, height, percent, trip] of [
       )
       if (!frame || !first) throw new Error('The page has no map or no trip')
       const end = await map.evaluate(
-        (part) =>
+        (part: HTMLElement) =>
           part.getBoundingClientRect().top +
           Math.max(part.scrollHeight, part.offsetHeight),
       )
