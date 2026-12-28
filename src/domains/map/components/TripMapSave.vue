@@ -134,18 +134,22 @@ onBeforeUnmount(() =>
 
 let check = 0
 async function checkFiles() {
+  if (!isOpen.value) return
   const run = ++check
+  const isStopped = () => !isOpen.value || run !== check
   checked.value = 0
   files.value = null
   const attachments = new AttachmentService()
   const answer = await checkFlightFiles(props.trip.booking_attachments ?? [], {
     read: (path) => attachments.readAttachment(path),
-    prepare: async (ticket) =>
-      (await import('@/domains/booking/services/pdf-ticket')).prepareTicket(
-        ticket,
-      ),
+    prepare: async (ticket) => {
+      if (isStopped()) return false
+      const { prepareTicket } =
+        await import('@/domains/booking/services/pdf-ticket')
+      return !isStopped() && prepareTicket(ticket)
+    },
     progress: (count) => (checked.value = count),
-    isStopped: () => run !== check,
+    isStopped,
   })
   if (answer) files.value = answer
 }
