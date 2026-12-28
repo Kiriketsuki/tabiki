@@ -11,8 +11,13 @@ import {
   computeMergePlan,
 } from '@/domains/trip-data/services/merge-service'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
-import { openAppDatabase, type AppDatabase } from '@test/helpers/app-database'
 import {
+  openAppDatabase,
+  readSampleFiles,
+  type AppDatabase,
+} from '@test/helpers/app-database'
+import {
+  importService,
   readSampleFolder,
   saveFullSampleTrip,
   TRIP,
@@ -101,6 +106,102 @@ describe('A merge changes only the fields of the file', () => {
   })
 
   afterEach(() => vi.unstubAllGlobals())
+
+  async function importAgain(trip: string, day: string) {
+    const files = readSampleFiles()
+      .set('trip.trkip', trip)
+      .set('day-1.trkip', day)
+    const result = await importService(app.db).importTrip(files)
+    if (result.status !== 'conflict')
+      throw new Error('Expected a second import')
+    await merge(app.db, result.incoming)
+    return app.tables()
+  }
+
+  it.each([true, false])(
+    'keeps both saved values when one of a pair fails, first field %s',
+    async (first) => {
+      const files = readSampleFiles()
+      const trip = files
+        .get('trip.trkip')!
+        .replace(
+          'cost_amount: 240',
+          first ? 'cost_amount: [240, 300]' : 'cost_amount: 300',
+        )
+        .replace(
+          'cost_currency: EUR',
+          first ? 'cost_currency: SGD' : 'cost_currency: [[EUR]]',
+        )
+        .replace(
+          "date_start: '2027-05-10'",
+          first ? 'date_start: [[x]]' : "date_start: '2027-05-08'",
+        )
+        .replace(
+          "date_end: '2027-05-10'",
+          first ? "date_end: '2027-05-12'" : 'date_end: [[x]]',
+        )
+        .replace('lat: 38.7223', first ? 'lat: [1, 2]' : 'lat: 41')
+        .replace('lng: -9.1393', first ? 'lng: -8.6' : 'lng: [3, 4]')
+        .replace('EXAMPLE1', '[ABC, DEF]')
+      const day = files
+        .get('day-1.trkip')!
+        .replace('amount: 200', 'amount: [200, 300]')
+        .replace('duration: 40', 'duration: [40, 50]')
+        .replace('category: train', 'category: {bad: train}')
+        .replace('lat: 38.7139', 'lat: [1, 2]')
+        .replace('lng: -9.1394', 'lng: -8.6')
+        .replace("time_end: '11:00'", "time_end: '11:05'")
+      const rows = await importAgain(trip, day)
+      expect(find(rows, 'bookings', FLIGHT)).toMatchObject({
+        confirmation_code: 'ABC, DEF',
+        cost_amount: 240,
+        cost_currency: 'EUR',
+        date_start: DAY_1,
+        date_end: DAY_1,
+      })
+      expect(
+        rows.destinations.find((row) => row.name === 'Lisbon'),
+      ).toMatchObject({
+        lat: 38.7223,
+        lng: -9.1393,
+      })
+      expect(find(rows, 'items', 'metro-to-hotel')).toMatchObject({
+        time_end: '11:05',
+        duration: 40,
+        category: 'train',
+        cost_amount: 200,
+        cost_currency: 'EUR',
+        location_lat: 38.7139,
+        location_lng: -9.1394,
+      })
+    },
+  )
+
+  it('still applies a new price, explicit clears and an omitted stop price', async () => {
+    const files = readSampleFiles()
+    const trip = files
+      .get('trip.trkip')!
+      .replace('cost_amount: 240', 'cost_amount: 320')
+      .replace("date_end: '2027-05-10'", 'date_end: null')
+      .replace('EXAMPLE1', 'null')
+    const day = files
+      .get('day-1.trkip')!
+      .replace('duration: 40', 'duration: null')
+      .replace('    cost:\n      amount: 200\n      currency: EUR\n', '')
+    const rows = await importAgain(trip, day)
+    expect(find(rows, 'bookings', FLIGHT)).toMatchObject({
+      confirmation_code: null,
+      cost_amount: 320,
+      cost_currency: 'EUR',
+      date_start: DAY_1,
+      date_end: null,
+    })
+    expect(find(rows, 'items', 'metro-to-hotel')).toMatchObject({
+      duration: null,
+      cost_amount: null,
+      cost_currency: null,
+    })
+  })
 
   it('booking: absent fields stay, empty fields go', async () => {
     const folder = readSampleFolder()
