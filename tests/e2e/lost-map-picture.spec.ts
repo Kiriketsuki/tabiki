@@ -77,6 +77,39 @@ test('a trip whose map lost its memory still opens another page', async ({
   await expect(page.locator('[data-map-canvas]')).toHaveCount(0)
 })
 
+test('a person can load the map again when the phone has no memory for it', async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    const { getContext } = HTMLCanvasElement.prototype
+    // The map that is there keeps its context. Only a new map gets none.
+    const first = document.querySelector('[data-map-canvas] .maplibregl-canvas')
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      ...wanted: Parameters<typeof getContext>
+    ) {
+      return this === first ? getContext.apply(this, wanted) : null
+    } as typeof getContext
+    addEventListener(
+      'memory-is-back',
+      () => (HTMLCanvasElement.prototype.getContext = getContext),
+    )
+  })
+  await takeMemory(page, false)
+  const button = page.getByRole('button', { name: 'Load the map again' })
+  await expect(button).toBeVisible(SLOW)
+  await expect(page.getByRole('alert')).toContainText(
+    'The phone closed the map to free memory.',
+  )
+  await button.tap()
+  await expect(button).toBeVisible(SLOW)
+
+  await page.evaluate(() => dispatchEvent(new Event('memory-is-back')))
+  await button.tap()
+  await expect(button).toHaveCount(0, SLOW)
+  await expect.poll(() => hasRoute(page), SLOW).toBe(true)
+})
+
 for (const givesBack of [true, false]) {
   const name = givesBack
     ? 'the map draws again when the phone gives the memory back'

@@ -51,6 +51,9 @@ let resizeObserver: ResizeObserver | null = null
 let local: ReturnType<typeof savedStyle> | undefined
 let generation = 0
 let showingPaper = false
+/** The phone took the map away, and no new map is there yet. */
+const isTaken = ref(false)
+let lastPlace: MapViewportState | null = null
 let stopTheme: (() => void) | undefined
 
 function releaseMap() {
@@ -136,6 +139,8 @@ async function mountMap(
     emit('paper', paper)
 
     const start = viewport ?? mapCore.getSavedViewport(props.tripKey ?? null)
+    // A map that did not start leaves its empty parts here.
+    containerRef.value.replaceChildren()
     mapInstance = new maplibre.Map({
       container: containerRef.value,
       style:
@@ -164,10 +169,9 @@ async function mountMap(
 
     onMemoryGone(mapInstance, () => {
       if (mount !== generation) return
-      const place = mapCore.captureViewport() ?? viewport
-      const isPaper = showingPaper
-      releaseMap()
-      void mountMap(isPaper, place)
+      isTaken.value = true
+      lastPlace = mapCore.captureViewport() ?? viewport
+      loadAgain()
     })
 
     // Before the first tile shows, so that a dark map never starts light.
@@ -175,6 +179,7 @@ async function mountMap(
 
     mapInstance.on('load', () => {
       if (mount !== generation || !mapInstance) return
+      isTaken.value = false
       local?.bind(mapInstance)
       mapCore.attachMap(mapInstance)
       mapCore.setBottomInset(props.bottomInsetPx)
@@ -221,6 +226,12 @@ async function mountMap(
   } finally {
     if (mount === generation) mapCore.setBooting(false)
   }
+}
+
+function loadAgain(): void {
+  const isPaper = showingPaper
+  releaseMap()
+  void mountMap(isPaper, lastPlace)
 }
 
 onMounted(() => {
@@ -294,6 +305,16 @@ onUnmounted(() => {
     </div>
 
     <div
+      v-else-if="mapCore.error && isTaken"
+      class="taken"
+      :style="{ bottom: `${bottomInsetPx}px` }"
+      role="alert"
+    >
+      <p>The phone closed the map to free memory.</p>
+      <button type="button" @click="loadAgain">Load the map again</button>
+    </div>
+
+    <div
       v-else-if="mapCore.error && !tripKey"
       class="absolute left-4 top-4 max-w-sm border px-4 py-3 text-sm shadow-[var(--shadow-md)]"
       style="
@@ -312,6 +333,30 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.taken {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  text-align: center;
+  pointer-events: none;
+}
+
+.taken button {
+  min-height: 44px;
+  padding-inline: var(--space-4);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  pointer-events: auto;
+}
+
 [data-map-canvas] :deep(.maplibregl-ctrl-attrib) {
   background: var(--color-surface);
   color: var(--color-ink);
