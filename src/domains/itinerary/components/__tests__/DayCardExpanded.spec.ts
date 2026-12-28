@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import DayCardExpanded from '../DayCardExpanded.vue'
+import DayWordsWindow from '../DayWordsWindow.vue'
 import ItemRow from '../ItemRow.vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
@@ -53,6 +54,30 @@ describe('DayCardExpanded', () => {
       props: { day: makeDay(), items: [] },
     })
     expect(wrapper.text()).toContain('No stops on this day yet')
+  })
+
+  it('holds the window for the words only while it is open', async () => {
+    const wrapper = mount(DayCardExpanded, {
+      props: { day: makeDay({ body: 'Take the tram' }), items: [] },
+      global: { stubs: { DayWordsWindow: true } },
+    })
+    const words = () => wrapper.findComponent(DayWordsWindow)
+    expect(words().exists()).toBe(false)
+    await wrapper.get('.open-day__notes').trigger('click')
+    expect(words().props()).toMatchObject({ open: true, start: 'note' })
+    words().vm.$emit('close')
+    await wrapper.vm.$nextTick()
+    expect(words().exists()).toBe(false)
+  })
+
+  it('fills the lines of the tape with words, not with empty lines', () => {
+    const body = 'First line\n\nSecond line\n  \n\nThird line'
+    const wrapper = mount(DayCardExpanded, {
+      props: { day: makeDay({ body }), items: [] },
+    })
+    expect(wrapper.get('.open-day__note').element.textContent).toBe(
+      'First line\nSecond line\nThird line',
+    )
   })
 
   it('emits toggle when collapse button is clicked', async () => {
@@ -133,8 +158,9 @@ describe('DayCardExpanded', () => {
     const rows = wrapper.findAllComponents(ItemRow)
     expect(
       rows.map((row) => {
+        // Plain tsc does not know the props of a component, so the test names them.
         const { item, number, mark } = row.props()
-        return [item.id, number, mark]
+        return [(item as { id: string }).id, number, mark]
       }),
     ).toEqual([
       ['first', 1, 'past'],
@@ -160,7 +186,7 @@ describe('DayCardExpanded', () => {
     })
     const text = wrapper.getComponent(ItemRow).text()
     expect(text).toContain('Rossio Square')
-    expect(text).toContain('1h 30m')
+    expect(text).toContain('1 h 30 min')
     expect(text).toContain('Skipped')
   })
 })

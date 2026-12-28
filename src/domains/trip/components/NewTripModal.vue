@@ -9,9 +9,17 @@ import {
 } from '@headlessui/vue'
 import { computed, ref, shallowRef, watch, nextTick } from 'vue'
 import DeleteTripPanel from './DeleteTripPanel.vue'
+import DestinationList from './DestinationList.vue'
+import {
+  changesOf,
+  toDraft,
+  type DestinationChanges,
+  type DestinationDraft,
+} from '../destination-drafts'
 import type { FullTrip } from '../models/persisted'
 import { addDaysISO, daysBetweenISO } from '@/domains/itinerary/utils/date-iso'
 import { localDate, phoneTimeZone } from '@/shared/clock'
+import { COMMON_CURRENCY_OPTIONS } from '@/shared/currency-options'
 import DateField from '@/shared/ui/DateField.vue'
 import {
   PaperButton,
@@ -26,6 +34,9 @@ interface NewTripSubmit {
   end_date: string
   /** Only when the person chose to move the whole plan with the dates. */
   move_by?: number
+  /** Only in the form of a saved trip. */
+  destinations?: DestinationChanges
+  currency?: string
 }
 
 const props = withDefaults(
@@ -104,6 +115,17 @@ watch(container, (element, _, onCleanup) => {
   })
 })
 
+const currency = ref('')
+/** A trip from a file can have a currency that is not in the list. */
+const currencies = computed(() => [
+  ...new Set([
+    props.trip?.trip.home_currency ?? '',
+    ...COMMON_CURRENCY_OPTIONS,
+  ]),
+])
+const oldDestinations = shallowRef<readonly DestinationDraft[]>([])
+const destinations = shallowRef<readonly DestinationDraft[]>([])
+const destinationList = ref<InstanceType<typeof DestinationList>>()
 const planChoice = ref<'move' | 'stay' | null>(null)
 const needsChoice = ref(false)
 const startField = ref<InstanceType<typeof DateField>>()
@@ -114,7 +136,7 @@ const isEditMode = computed(() => props.mode === 'edit')
 const modalTitle = computed(() => (isEditMode.value ? 'Edit trip' : 'New trip'))
 const modalSubtitle = computed(() =>
   isEditMode.value
-    ? 'Change the name or the dates.'
+    ? 'Change the name, the dates, the currency or the destinations.'
     : 'Give the trip a name and dates. You can change them later.',
 )
 const submitLabel = computed(() => (isEditMode.value ? 'Save' : 'Create trip'))
@@ -136,6 +158,9 @@ watch(
         endDate.value = tomorrowISO()
       }
       submitting.value = false
+      currency.value = props.trip?.trip.home_currency ?? ''
+      oldDestinations.value = (props.trip?.destinations ?? []).map(toDraft)
+      destinations.value = oldDestinations.value
       question.value = undefined
       planChoice.value = null
       needsChoice.value = false
@@ -211,6 +236,7 @@ function readDates(): boolean {
 
 async function confirm(): Promise<void> {
   if (submitting.value || !name.value.trim() || !readDates()) return
+  if (destinationList.value?.check() === false) return
   if (movedBy.value !== 0 && planChoice.value === null) {
     needsChoice.value = true
     await nextTick()
@@ -224,6 +250,12 @@ async function confirm(): Promise<void> {
     end_date: endDate.value,
     ...(movedBy.value !== 0 && planChoice.value === 'move'
       ? { move_by: movedBy.value }
+      : {}),
+    ...(destinationList.value
+      ? { destinations: changesOf(oldDestinations.value, destinations.value) }
+      : {}),
+    ...(currency.value !== (props.trip?.trip.home_currency ?? '')
+      ? { currency: currency.value }
       : {}),
   })
 }
@@ -348,6 +380,31 @@ async function confirm(): Promise<void> {
                   </PaperMessage>
                   <small>Your bookings keep their own dates.</small>
                 </fieldset>
+
+                <PaperSheet v-if="isEditMode && trip">
+                  <div class="paper-field">
+                    <label for="trip-currency">Currency</label>
+                    <select
+                      id="trip-currency"
+                      v-model="currency"
+                      aria-describedby="trip-currency-help"
+                    >
+                      <option v-for="code in currencies" :key="code">
+                        {{ code }}
+                      </option>
+                    </select>
+                    <small id="trip-currency-help">
+                      Tabiki offers it for a new price. The prices and the
+                      budget that you have stay as they are.
+                    </small>
+                  </div>
+                </PaperSheet>
+
+                <DestinationList
+                  v-if="isEditMode && trip"
+                  ref="destinationList"
+                  v-model="destinations"
+                />
               </div>
 
               <PaperSheet class="new-trip-modal__actions">

@@ -149,6 +149,7 @@ function isHighlightedDay(dayNumber: number): boolean {
 /* The words start and end on the margin of the page. */
 .day-list__actions > * {
   padding-inline: 0;
+  border-inline-width: 0;
 }
 
 .day-list__all {

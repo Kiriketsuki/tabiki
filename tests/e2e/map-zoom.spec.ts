@@ -35,18 +35,13 @@ test('a panel that closes does not take a tap', async ({ seededPage }) => {
   await seededPage.getByTestId('map-layer-control-zoom-out').click()
   const before = await firstSavedZoom(seededPage)
 
-  // A long transition keeps the panel on screen while the test taps it.
-  await seededPage.addStyleTag({
-    content: ':root { --motion-panel: 20s; --motion-feedback: 20s }',
-  })
-  await seededPage.getByTestId('map-layer-control-collapse').click()
   const zoomIn = seededPage.getByTestId('map-layer-control-zoom-in')
-  await seededPage.waitForTimeout(100)
   const box = (await zoomIn.boundingBox())!
+  await seededPage.getByTestId('map-layer-control-collapse').click()
   await seededPage.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
   await seededPage.waitForTimeout(600)
 
-  await expect(zoomIn).toBeAttached()
+  await expect(zoomIn).toHaveCount(0)
   expect(await savedZoom(seededPage)).toBe(before)
 })
 

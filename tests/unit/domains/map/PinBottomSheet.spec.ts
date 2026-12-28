@@ -136,9 +136,59 @@ describe('PinBottomSheet', () => {
     expect(wrapper.text()).toContain('Go early before the queue builds.')
 
     await wrapper
-      .get('button[aria-label="Add to day 1 · Tokyo"]')
+      .get('button[aria-label="Add to day 1 · Tokyo, Wed 1 Apr"]')
       .trigger('click')
 
     expect(wrapper.emitted('add-to-day')).toEqual([[day.id]])
+  })
+
+  it('says beside the days that the place is not in the plan', async () => {
+    const wrapper = mount(PinBottomSheet, {
+      props: {
+        visible: true,
+        item: null,
+        day: null,
+        pinView: poiView,
+        days: [day],
+      },
+    })
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+
+    await wrapper.setProps({ problem: 'This place is not in the plan.' })
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      'This place is not in the plan.',
+    )
+    expect(
+      wrapper
+        .get('button[aria-label="Add to day 1 · Tokyo, Wed 1 Apr"]')
+        .attributes(),
+    ).not.toHaveProperty('disabled')
+  })
+
+  it('names each day with its date, and repeats nothing from the title', () => {
+    const wrapper = mount(PinBottomSheet, {
+      props: {
+        visible: true,
+        item: null,
+        day: null,
+        pinView: {
+          ...poiView,
+          enrichment: null,
+          tips: [],
+          pin: {
+            ...poiView.pin,
+            poi_data: null,
+            location: { lat: 1, lng: 1, name: 'Ichiran Ramen' },
+          },
+        },
+        days: [day],
+      },
+    })
+
+    expect(wrapper.get('button[aria-label^="Add to day 1"]').text()).toMatch(
+      /^Day 1\s+Wed 1 Apr$/,
+    )
+    expect(wrapper.text().match(/Ichiran Ramen/g)).toHaveLength(1)
+    expect(wrapper.find('dt').exists()).toBe(false)
   })
 })

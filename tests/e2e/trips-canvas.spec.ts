@@ -1,3 +1,4 @@
+import { sampleTrip, seedOf } from '@test/helpers/sample-trip'
 import { installSeededDb } from '@test/helpers/seeded-db'
 import { test, expect, SEED } from './fixtures'
 
@@ -34,6 +35,41 @@ test.describe('Empty Trips', () => {
       ).toBeInViewport({ ratio: 1 })
     })
   }
+
+  test('nothing moves when a slow map comes', async ({ emptyPage: page }) => {
+    let send: () => void = () => {}
+    const held = new Promise<void>((resolve) => (send = resolve))
+    const root = 'https://tiles.openfreemap.org/'
+    await page.route(root + '**', async (route) => {
+      const path = route.request().url().slice(root.length)
+      if (path.startsWith('styles/')) {
+        const openmaptiles = { type: 'vector', url: root + 'planet' }
+        await route.fulfill({
+          json: { version: 8, sources: { openmaptiles }, layers: [] },
+        })
+      } else if (path === 'planet') {
+        await held
+        await route.fulfill({
+          json: { tiles: [root + 'planet/{z}/{x}/{y}.pbf'], maxzoom: 14 },
+        })
+      } else await route.fulfill({ status: 204 })
+    })
+    await page.goto('/')
+    const margin = page.locator('.paper-map figcaption')
+    const credit = margin.getByRole('link', { name: '© OpenMapTiles' })
+    const message = page.getByText('No trips yet.')
+    await expect(credit).toBeVisible()
+    await expect(margin.locator('.maplibregl-ctrl-attrib')).toHaveCount(0)
+    const before = [await credit.boundingBox(), await message.boundingBox()]
+
+    send()
+    await expect(margin.locator('.maplibregl-ctrl-attrib')).toBeVisible()
+    await expect(margin.locator('.maplibregl-ctrl-scale')).toBeVisible()
+    await expect(credit).toHaveCount(1)
+    expect([await credit.boundingBox(), await message.boundingBox()]).toEqual(
+      before,
+    )
+  })
 
   test('the first actions fit at double text size and lead to the form and import', async ({
     emptyPage: page,
@@ -269,4 +305,38 @@ test('the four controls keep whole labels at twice the text size', async ({
       edge = label.right
     }
   }
+})
+
+test('one trip opens on its country, with the pin on the first destination', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 664 })
+  await page.route('https://tiles.openfreemap.org/**', (route) =>
+    route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
+  )
+  await installSeededDb(page, seedOf(sampleTrip()))
+  await page.goto('/')
+  const scale = page.locator('.maplibregl-ctrl-scale')
+  await expect(scale).toHaveText(/^(100|200)\skm$/)
+
+  // The map leaves at least 40 percent of the page to the list.
+  const map = await page.locator('.paper-map').boundingBox()
+  const main = await page.locator('main').boundingBox()
+  expect(map?.height).toBeLessThanOrEqual(0.6 * (main?.height ?? 0) + 1)
+  await expect(page.locator('[data-trip-id="portugal-sample"]')).toBeInViewport(
+    { ratio: 1 },
+  )
+
+  // Lisbon is the first of the two cities. The map centres the only pin.
+  const frame = await page.locator('.trips-view__canvas').boundingBox()
+  const pin = await page
+    .getByRole('button', { name: 'Portugal Sample on the map' })
+    .boundingBox()
+  if (!frame || !pin) throw new Error('The map or its pin has no size')
+  expect(
+    Math.abs(pin.x + pin.width / 2 - frame.x - frame.width / 2),
+  ).toBeLessThan(4)
+  expect(
+    Math.abs(pin.y + pin.height / 2 - frame.y - frame.height / 2),
+  ).toBeLessThan(4)
 })

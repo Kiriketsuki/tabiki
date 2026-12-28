@@ -2,13 +2,21 @@
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton, PaperMessage } from '@/shared/ui/paper'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
-import { computed, useTemplateRef } from 'vue'
+import {
+  computed,
+  nextTick,
+  ref,
+  useTemplateRef,
+  type ComponentPublicInstance,
+} from 'vue'
 import { useDayMapSpace } from '../composables/use-day-map'
 import { useStripSize } from '../composables/use-strip-size'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import { stopsInOrder } from '../utils/stop-order'
 import { dayWords } from '@/shared/date-words'
+import { dayName } from '../utils/day-name'
+import DayWordsWindow from './DayWordsWindow.vue'
 import ItemRow from './ItemRow.vue'
 
 const props = defineProps<{
@@ -35,9 +43,30 @@ const stripDayId = useDayMapSpace(
 const isStrip = computed(() => stripDayId.value === props.day.id)
 
 const label = computed(() => `Day ${props.day.day_number}`)
-const title = computed(() =>
-  props.day.title === label.value ? '' : props.day.title,
-)
+const name = computed(() => dayName(props.day))
+/** Three lines of tape hold words only. The window shows the empty lines too. */
+const tapeText = computed(() => props.day.body.trim().replace(/\n\s*\n/g, '\n'))
+const hasNotes = computed(() => tapeText.value !== '')
+const isWindowOpen = ref(false)
+const start = ref<'name' | 'note'>('name')
+const rename = useTemplateRef<HTMLButtonElement>('rename')
+const tape = useTemplateRef<HTMLButtonElement>('tape')
+const addNote = useTemplateRef<ComponentPublicInstance>('addNote')
+
+function openWords(field: 'name' | 'note'): void {
+  start.value = field
+  isWindowOpen.value = true
+}
+
+async function closeWords(): Promise<void> {
+  isWindowOpen.value = false
+  await nextTick()
+  // Safari gives a tapped button no focus, and a save can swap the tape and its button.
+  const note = tape.value ?? (addNote.value?.$el as HTMLElement | undefined)
+  const target = start.value === 'name' ? rename.value : note
+  target?.focus({ preventScroll: true })
+}
+
 const stops = computed(() => stopsInOrder(props.items))
 const nextIndex = computed(() =>
   stops.value.findIndex((item) => item.id === props.nextItemId),
@@ -57,8 +86,25 @@ const nextIndex = computed(() =>
           <strong>{{ label }}</strong>
           <span>{{ dayWords(day.date) }}</span>
         </p>
-        <h2 v-if="title" class="open-day__title tabiki-hand">
-          <bdi dir="auto">{{ title }}</bdi>
+        <h2
+          v-if="name || !readOnly"
+          class="open-day__title"
+          :class="{ 'tabiki-hand': name }"
+        >
+          <bdi v-if="readOnly" dir="auto">{{ name }}</bdi>
+          <button
+            v-else
+            ref="rename"
+            type="button"
+            class="open-day__rename"
+            :class="{ 'open-day__rename--empty': !name }"
+            aria-haspopup="dialog"
+            @click="openWords('name')"
+          >
+            <bdi dir="auto">{{ name || 'Name this day' }}</bdi
+            >&nbsp;<FieldIcon name="builder" />
+            <span v-if="name" class="sr-only">Edit</span>
+          </button>
         </h2>
       </div>
       <PaperButton
@@ -71,6 +117,7 @@ const nextIndex = computed(() =>
       </PaperButton>
       <PaperButton
         kind="quiet"
+        class="paper-edge"
         aria-label="Close this day"
         aria-expanded="true"
         data-day-toggle
@@ -79,6 +126,17 @@ const nextIndex = computed(() =>
         <FieldIcon name="up" />
       </PaperButton>
     </header>
+
+    <button
+      v-if="hasNotes"
+      ref="tape"
+      type="button"
+      class="paper-note tabiki-hand open-day__notes"
+      aria-haspopup="dialog"
+      @click="openWords('note')"
+    >
+      <span class="open-day__note" dir="auto">{{ tapeText }}</span>
+    </button>
 
     <div class="open-day__way" :class="{ 'open-day__way--strip': isStrip }">
       <div
@@ -108,6 +166,24 @@ const nextIndex = computed(() =>
       </PaperMessage>
     </div>
     <div v-if="isStrip" ref="marginSpace" />
+    <PaperButton
+      v-if="!hasNotes && !readOnly"
+      ref="addNote"
+      kind="quiet"
+      class="open-day__add-note"
+      aria-haspopup="dialog"
+      @click="openWords('note')"
+    >
+      Add a note
+    </PaperButton>
+    <!-- A closed window would leave a hidden Save in the page for each open day. -->
+    <DayWordsWindow
+      v-if="isWindowOpen"
+      open
+      :day="day"
+      :start="start"
+      @close="closeWords"
+    />
   </div>
 </template>
 
@@ -170,6 +246,54 @@ const nextIndex = computed(() =>
   position: sticky;
   align-self: start;
   height: 100%;
+}
+
+.open-day__rename {
+  max-width: 100%;
+  min-height: var(--paper-hit);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-wrap: inherit;
+  cursor: pointer;
+}
+
+.open-day__rename > svg {
+  display: inline-block;
+  vertical-align: middle;
+  width: var(--space-5);
+  height: var(--space-5);
+  color: var(--paper-quiet);
+}
+
+.open-day__rename--empty {
+  color: var(--paper-quiet);
+  font: var(--paper-text);
+}
+
+.open-day__notes {
+  display: block;
+  width: 100%;
+  min-height: var(--paper-hit);
+  margin-block-end: var(--paper-margin);
+  font: var(--paper-text);
+  font-family: var(--paper-hand);
+  cursor: pointer;
+}
+
+/* The tape is short. A tap opens the rest of a long note. */
+.open-day__note {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow-wrap: anywhere;
+}
+
+.open-day__add-note {
+  padding-inline: 0;
+  color: var(--paper-quiet);
 }
 
 .open-day__stops {

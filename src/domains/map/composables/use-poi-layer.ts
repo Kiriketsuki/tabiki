@@ -8,18 +8,22 @@ import {
   type MaybeRefOrGetter,
 } from 'vue'
 import type {
+  ExpressionSpecification,
   GeoJSONSource,
   Map as MapLibreMap,
   MapGeoJSONFeature,
 } from 'maplibre-gl'
 import type { FeatureCollection, Point } from 'geojson'
-import { MAP_FONT, ONLINE_MAP_FONT } from '@/domains/map/services/saved-style'
+import { ONLINE_MAP_FONT } from '@/domains/map/services/saved-style'
+import { TITLE_FONT } from '@/domains/map/services/atlas'
 import type {
   PersistedPin,
   PoiEnrichment,
   PoiTip,
 } from '@/domains/map/models/persisted'
 import { POI_LAYER_ID } from '@/domains/map/utils/layer-ids'
+import { drawable } from '@/domains/map/utils/drawing-memory'
+import { DARK_MAP, DAY_MAP } from '@/styles/map-inks'
 
 export interface PoiLayerSelection {
   readonly pin: PersistedPin
@@ -45,7 +49,6 @@ interface PoiFeatureProperties {
   readonly address: string
   readonly placeId: string
   readonly category: string
-  readonly colour: string
   readonly hasEnrichment: boolean
 }
 
@@ -71,16 +74,17 @@ function hasCoordinates(pin: PersistedPin): pin is PersistedPin & {
   return isPoint(pin.location)
 }
 
-function getPinColour(pin: PersistedPin): string {
-  switch (pin.source) {
-    case 'itinerary':
-      return '#38bdf8'
-    case 'user':
-      return '#f472b6'
-    case 'poi':
-    default:
-      return '#f59e0b'
-  }
+/** A found place is an open ring, and the chosen one is full. */
+function whenChosen<T extends string | number>(
+  chosen: T,
+  other: T,
+): ExpressionSpecification {
+  return [
+    'case',
+    ['boolean', ['feature-state', 'chosen'], false],
+    chosen,
+    other,
+  ]
 }
 
 function getLabel(pin: PersistedPin): string {
@@ -125,7 +129,6 @@ export function buildPoiPinCollection(params: {
           pin.poi_data?.categories[0]?.name ??
           pin.location.address?.trim() ??
           '',
-        colour: getPinColour(pin),
         hasEnrichment: pin.poi_data !== null,
       },
     }))
@@ -166,7 +169,7 @@ export function usePoiLayer(options: PoiLayerOptions) {
   let labelHandler: ((event: unknown) => void) | null = null
 
   function getMap(): MapLibreMap | null {
-    return toValue(options.map)
+    return drawable(toValue(options.map))
   }
 
   function clearFeatureStates(
@@ -190,16 +193,9 @@ export function usePoiLayer(options: PoiLayerOptions) {
       const featureId = String(feature.id)
       currentFeatureIds.add(featureId)
 
-      const isActive = activePinId === null || feature.id === activePinId
       map.setFeatureState(
-        {
-          source: sourceId,
-          id: featureId,
-        },
-        {
-          active: isActive,
-          dimmed: !isActive,
-        },
+        { source: sourceId, id: featureId },
+        { chosen: feature.id === activePinId },
       )
     }
 
@@ -273,27 +269,17 @@ export function usePoiLayer(options: PoiLayerOptions) {
       type: 'circle',
       source: sourceId,
       paint: {
-        'circle-color': [
-          'case',
-          ['boolean', ['feature-state', 'active'], false],
-          ['get', 'colour'],
-          '#64748b',
-        ],
-        'circle-opacity': [
-          'case',
-          ['boolean', ['feature-state', 'active'], false],
-          1,
-          0.45,
-        ],
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 5, 14, 9],
-        'circle-stroke-color': '#ffffff',
-        'circle-stroke-opacity': [
-          'case',
-          ['boolean', ['feature-state', 'active'], false],
-          0.95,
-          0.45,
-        ],
+        'circle-color': DAY_MAP.pen,
+        'circle-opacity': whenChosen(1, 0),
+        'circle-radius': 7,
+        'circle-stroke-color': whenChosen(DAY_MAP.pen, DAY_MAP.ink),
         'circle-stroke-width': 2,
+      },
+      metadata: {
+        night: {
+          'circle-color': DARK_MAP.pen,
+          'circle-stroke-color': whenChosen(DARK_MAP.pen, DARK_MAP.ink),
+        },
       },
     })
 
@@ -304,17 +290,21 @@ export function usePoiLayer(options: PoiLayerOptions) {
       layout: {
         'text-field': ['get', 'name'],
         'text-font': map.getLayer('paper')
-          ? [MAP_FONT, 'sans-serif']
+          ? [TITLE_FONT, 'sans-serif']
           : [ONLINE_MAP_FONT],
-        'text-size': 11,
-        'text-offset': [0, 1.35],
+        'text-size': 15,
+        'text-max-width': 8,
+        'text-offset': [0, 0.9],
         'text-anchor': 'top',
         'text-allow-overlap': false,
       },
       paint: {
-        'text-color': '#e2e8f0',
-        'text-halo-color': '#020617',
-        'text-halo-width': 1,
+        'text-color': DAY_MAP.ink,
+        'text-halo-color': DAY_MAP.bg,
+        'text-halo-width': 2,
+      },
+      metadata: {
+        night: { 'text-color': DARK_MAP.ink, 'text-halo-color': DARK_MAP.bg },
       },
     })
 

@@ -6,10 +6,15 @@
 // This file system keeps those pages in memory and writes them together. If the
 // page dies, IndexedDB drops the whole save, so a save needs no journal on disk.
 //
+// Each transaction gets its commit() together with its last request. Without that, the
+// browser waits until the page handled the last answer. Safari can freeze a page that
+// the person left, and that answer then never comes. See page-away.ts.
+//
 // SQLite still uses a rollback journal for the first save of a new database and
 // for a save that is larger than its page cache. That path must stay correct.
 import * as VFS from 'wa-sqlite/src/VFS.js'
-import { WebLocksExclusive as WebLocks } from 'wa-sqlite/src/examples/WebLocks.js'
+import { WebLocksExclusive } from 'wa-sqlite/src/examples/WebLocks.js'
+import { isPageAway, never, onPageAway, requestLock } from '@/shared/page-away'
 
 const STORE = 'blocks'
 const SECTOR_SIZE = 512
@@ -37,20 +42,45 @@ const blocksUpTo = (path, position) =>
 
 const endOf = (block) => block.data.byteLength - block.offset
 
+/** The locks of wa-sqlite, but a page that is away does not keep them. */
+class PageLocks extends WebLocksExclusive {
+  #releasers = new Map()
+
+  _acquireWebLock(name, options) {
+    return new Promise((resolve, reject) => {
+      requestLock(name, options, (lock) => {
+        resolve(lock)
+        return new Promise((release) => this.#releasers.set(name, release))
+      }).catch(reject)
+    })
+  }
+
+  _releaseWebLock(name) {
+    this.#releasers.get(name)?.()
+    this.#releasers.delete(name)
+  }
+}
+
 export class IDBAtomicVFS extends VFS.Base {
   #files = new Map()
   #connection = null
   #unsynced = []
   #isDeleted = false
   #onDelete
+  #stopWatching
 
   constructor(idbDatabaseName, onDelete = () => {}) {
     super()
     this.name = idbDatabaseName
     this.#onDelete = onDelete
+    // The connection closes after the transactions that already have their commit.
+    this.#stopWatching = onPageAway(() => {
+      this.#connection?.then((connection) => connection.close()).catch(() => {})
+    })
   }
 
   async close() {
+    this.#stopWatching()
     for (const fileId of [...this.#files.keys()]) {
       await this.xClose(fileId)
     }
@@ -72,7 +102,7 @@ export class IDBAtomicVFS extends VFS.Base {
         flags,
         fileSize: last ? endOf(last) : 0,
         batch: null,
-        locks: new WebLocks(path),
+        locks: new PageLocks(path),
       })
       pOutFlags.setInt32(0, flags & VFS.SQLITE_OPEN_READONLY, true)
       return VFS.SQLITE_OK
@@ -270,8 +300,9 @@ export class IDBAtomicVFS extends VFS.Base {
   async #read(request) {
     const connection = await this.#connect()
     return new Promise((resolve, reject) => {
-      const store = connection.transaction(STORE, 'readonly').objectStore(STORE)
-      const pending = request(store)
+      const transaction = connection.transaction(STORE, 'readonly')
+      const pending = request(transaction.objectStore(STORE))
+      transaction.commit()
       pending.onsuccess = () => resolve(pending.result)
       pending.onerror = () => reject(pending.error)
     })
@@ -287,6 +318,7 @@ export class IDBAtomicVFS extends VFS.Base {
         reject(transaction.error ?? new Error('IndexedDB stopped the write.'))
       try {
         change(transaction.objectStore(STORE))
+        transaction.commit()
       } catch (error) {
         transaction.abort()
         reject(error)
@@ -303,6 +335,7 @@ export class IDBAtomicVFS extends VFS.Base {
   }
 
   async #connect() {
+    if (isPageAway()) return never()
     const forget = () => {
       this.#connection = null
     }
@@ -326,6 +359,7 @@ function openDatabase(name, onClose, onDelete) {
     const request = globalThis.indexedDB.open(name, 1)
     request.onupgradeneeded = () => {
       request.result.createObjectStore(STORE, { keyPath: ['path', 'offset'] })
+      request.transaction.commit()
     }
     request.onsuccess = () => {
       // Safari can close the connection of a page in the background.

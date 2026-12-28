@@ -1,7 +1,14 @@
 import type { Map as MapLibreMap, StyleSpecification } from 'maplibre-gl'
 import font from '@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff2?url'
 import titleFont from '@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff2?url'
-import { atlasLayers, land, MAP_CREDIT, MAP_FONT, TITLE_FONT } from './atlas'
+import {
+  atlasLayers,
+  land,
+  MAP_CREDIT,
+  MAP_FONT,
+  TITLE_FONT,
+  withoutDateLine,
+} from './atlas'
 import { readTile, type SavedMap } from './saved-map'
 import { PLANET, validTile } from './tile-download'
 
@@ -32,7 +39,7 @@ export function savedStyle(lib: typeof import('maplibre-gl'), map: SavedMap) {
   const overview = atlasLayers('overview')
   const detail = atlasLayers('detail')
   const printed = [...overview, ...detail]
-  const style: StyleSpecification = {
+  const style: StyleSpecification = withoutDateLine({
     version: 8,
     sources: {
       overview: {
@@ -54,7 +61,7 @@ export function savedStyle(lib: typeof import('maplibre-gl'), map: SavedMap) {
       ...printed.filter(({ type }) => type !== 'symbol'),
       ...printed.filter(({ type }) => type === 'symbol'),
     ],
-  }
+  })
   let instance: MapLibreMap | undefined
   let showingDetail = false
   const failed = new Set<string>()

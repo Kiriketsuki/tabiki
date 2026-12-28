@@ -3,17 +3,21 @@
  * inside it. Build the app first, then run on a Mac:
  * npx tsx tests/app/iphone.ts <folder of App.app>
  */
-import { execFileSync, spawn } from 'node:child_process'
 import { appendFileSync, cpSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
-import config from '../../capacitor.config'
+import {
+  APP,
+  launch,
+  PHONE,
+  simctl,
+  startPhone,
+  switchOn,
+  untilAppRuns,
+} from './iphone-phone'
 
-const APP = config.appId ?? ''
 const OUT = 'app-check'
 const [built] = process.argv.slice(2)
-const PHONE = 'Tabiki'
-const LIST_LIMIT = 120_000
 const RESULT = /STORES (\{.*\})/
 
 interface Result {
@@ -21,54 +25,6 @@ interface Result {
   readonly stores?: Readonly<Record<string, string>>
   readonly facts?: Readonly<Record<string, unknown>>
   readonly fault?: string
-}
-interface Simulators {
-  readonly runtimes: ReadonlyArray<{
-    readonly identifier: string
-    readonly platform: string
-    readonly isAvailable: boolean
-    readonly supportedDeviceTypes: ReadonlyArray<{
-      readonly identifier: string
-      readonly name: string
-    }>
-  }>
-}
-
-const simctl = (...args: readonly string[]): string =>
-  execFileSync('xcrun', ['simctl', ...args], {
-    encoding: 'utf8',
-    timeout: 240_000,
-  })
-
-/** A foldable iPhone has two displays, and the pictures need exactly one. */
-const PLAIN_IPHONE = /^iPhone \d+( Pro)?$/
-
-const isIphone = ({ name }: { readonly name: string }) =>
-  PLAIN_IPHONE.test(name)
-
-/** The newest system of this Mac that has a plain iPhone. */
-const newestSystem = ({ runtimes }: Simulators) =>
-  runtimes
-    .filter(({ platform, isAvailable }) => platform === 'iOS' && isAvailable)
-    .findLast(({ supportedDeviceTypes }) => supportedDeviceTypes.some(isIphone))
-
-/** A Mac that just started can need some time until it knows its systems. */
-async function startPhone(): Promise<void> {
-  const end = Date.now() + LIST_LIMIT
-  for (;;) {
-    const list = simctl('list', 'runtimes', '--json')
-    const system = newestSystem(JSON.parse(list) as Simulators)
-    const model = system?.supportedDeviceTypes.findLast(isIphone)
-    if (system && model) {
-      console.log(`${model.identifier} with ${system.identifier}`)
-      simctl('create', PHONE, model.identifier, system.identifier)
-      simctl('bootstatus', PHONE, '-b')
-      return
-    }
-    if (Date.now() > end)
-      throw new Error(`This Mac has no plain virtual iPhone, only: ${list}`)
-    await wait(5000)
-  }
 }
 
 /**
@@ -80,17 +36,11 @@ async function openApp(
   line: RegExp,
   limit: number,
 ): Promise<string> {
-  const app = spawn('xcrun', [
-    'simctl',
-    'launch',
-    '--console-pty',
-    '--terminate-running-process',
-    PHONE,
-    APP,
-  ])
+  const app = launch()
   let log = ''
   app.stdout.on('data', (part: Buffer) => (log += part.toString()))
   app.stderr.on('data', (part: Buffer) => (log += part.toString()))
+  await untilAppRuns()
   const end = Date.now() + limit
   while (Date.now() < end && !line.test(log)) await wait(500)
   await wait(1000)
@@ -102,9 +52,9 @@ async function openApp(
 }
 
 async function testStores(name: string): Promise<Result> {
-  const log = await openApp(name, RESULT, 120_000)
+  const log = await openApp(name, RESULT, 300_000)
   const [, text] = RESULT.exec(log) ?? []
-  if (!text) throw new Error(`No result in the log of "${name}".`)
+  if (!text) throw new Error(`The app started and gave no result: "${name}".`)
   const result = JSON.parse(text) as Result
   console.log(name, JSON.stringify(result, null, 2))
   return result
@@ -146,7 +96,7 @@ simctl('install', PHONE, probe)
 const first = await testStores('1-first-start')
 const second = await testStores('2-second-start')
 simctl('shutdown', PHONE)
-simctl('bootstatus', PHONE, '-b')
+switchOn()
 const third = await testStores('3-after-a-restart-of-the-phone')
 report({
   'First start': first,

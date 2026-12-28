@@ -121,4 +121,9 @@ summary,
 .stop-row small {
   display: block;
 }
+
+/* The word of the button stays whole beside a long name. */
+.stop-row > button {
+  flex: none;
+}
 </style>

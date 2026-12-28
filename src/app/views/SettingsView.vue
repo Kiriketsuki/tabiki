@@ -13,12 +13,14 @@ import RestoreDialog from '@/domains/trip-data/components/RestoreDialog.vue'
 import type { RestoreQuestion } from '@/domains/trip-data/services/backup-comparison'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { BackupService } from '@/domains/trip-data/services/backup-service'
+import OtherLinks from '@/domains/sharing/components/OtherLinks.vue'
 import { BackupError } from '@/domains/trip-data/adapters/backup-archive'
 import {
   backupDue,
   lastBackup,
   saveBackup,
 } from '@/domains/trip-data/adapters/backup-file'
+import { isOtherLink, tripOfLink } from '@/domains/sharing/models/planned-share'
 import { ActsClosedError } from '@/domains/sharing/services/act-gate'
 import { SHARING_KEY, sharingFor } from '@/domains/sharing/sharing'
 import { useThemeStore } from '@/shared/theme/useThemeStore'
@@ -40,12 +42,14 @@ import { COMMON_CURRENCY_OPTIONS } from '@/shared/currency-options'
 import type { ThemeChoice } from '@/shared/theme/useThemeStore'
 
 const version = import.meta.env.VITE_APP_VERSION || 'local build'
+/** The address for questions. Without it, the line stays away. */
+const contact = import.meta.env.VITE_CONTACT
 const theme = useThemeStore()
 const prefs = usePreferencesStore()
 const wiping = ref(false)
 const wipeError = ref('')
 const db = inject(DB_KEY, null)
-const givenSharing = inject(SHARING_KEY, null)
+const sharing = inject(SHARING_KEY, null) ?? (db ? sharingFor(db) : null)
 const picker = ref<HTMLInputElement>()
 const busy = ref<'save' | 'restore' | null>(null)
 const last = ref(lastBackup())
@@ -71,7 +75,8 @@ async function keepTrips() {
 const message = ref('')
 const error = ref('')
 const skipped = ref<string[]>([])
-const otherLinks = ref<string[]>([])
+/** The list of the other links reads again after each restore. */
+const restores = ref(0)
 const testDay = useTestDayStore()
 /** The last backup or restore stopped because of a test day. */
 const isTestDayOpen = ref(false)
@@ -88,7 +93,6 @@ async function backUp() {
   busy.value = 'save'
   skippedTrips.value = []
   skipped.value = []
-  otherLinks.value = []
   error.value = message.value = ''
   isTestDayOpen.value = false
   try {
@@ -148,7 +152,6 @@ async function restore() {
   busy.value = 'restore'
   skippedTrips.value = []
   skipped.value = []
-  otherLinks.value = []
   error.value = message.value = ''
   isTestDayOpen.value = false
   try {
@@ -156,7 +159,6 @@ async function restore() {
       new Uint8Array(await file.arrayBuffer()),
       ask,
       (name) => skipped.value.push(name),
-      (name) => otherLinks.value.push(name),
     )
     if (count === 'identical') {
       message.value = 'Your trips already match this backup.'
@@ -178,6 +180,7 @@ async function restore() {
         : 'Tabiki could not restore the backup. Check the ZIP file and free space, then try again.')
   } finally {
     if (picker.value) picker.value.value = ''
+    restores.value += 1
     busy.value = null
   }
 }
@@ -191,7 +194,12 @@ async function askForOpenLinks(open: readonly string[] | null) {
   }
   const rows = await db.execute('SELECT id, name FROM trips')
   const names = new Map(rows.map(({ id, name }) => [id, String(name)]))
-  const list = open.map((id) => names.get(id) ?? 'a deleted trip').join(', ')
+  const list = open
+    .map((id) => {
+      const name = names.get(tripOfLink(id)) ?? 'a deleted trip'
+      return isOtherLink(id) ? `${name} (a link of a backup)` : name
+    })
+    .join(', ')
   return confirm(
     `Tabiki could not stop the link of: ${list}. Your group can still open it, and nobody can stop it after you delete the trips. To stop it first, tap Cancel, check the signal and your sign-in, and try again. Delete all trips now?`,
   )
@@ -211,7 +219,6 @@ async function wipeDatabase(): Promise<void> {
     return
   wiping.value = true
   wipeError.value = ''
-  const sharing = givenSharing ?? (db ? sharingFor(db) : null)
   try {
     if (!sharing) return await eraseAll()
     const isDeleted = await sharing.publisher.deleteAll(
@@ -307,11 +314,18 @@ const currency = computed({
       </div>
       <p v-if="error" role="alert">{{ error }}</p>
       <p>
-        Save all trips, bookings, budgets and files in one ZIP file. It also
-        holds your booking codes, the links that you shared and the email
-        address of your sign-in. A person with the file can open your shared
-        trips, also later versions, until you stop the link. Keep it private.
+        One ZIP file holds everything, also your codes and links. Keep it
+        private.
       </p>
+      <details class="settings__file">
+        <summary>What is in the file?</summary>
+        <p>
+          All trips, bookings, budgets and files. It also holds your booking
+          codes, the links that you shared and the email address of your
+          sign-in. A person with the file can open your shared trips, also later
+          versions, until you stop the link.
+        </p>
+      </details>
       <PaperButton v-if="isTestDayOpen" @click="endTestDay">
         End the test day
       </PaperButton>
@@ -331,15 +345,12 @@ const currency = computed({
           </li>
         </ul>
       </div>
-      <div v-if="otherLinks.length" role="alert">
-        These trips already have a link on this device. Tabiki kept it, and the
-        link in the backup did not come back.
-        <ul>
-          <li v-for="(name, index) in otherLinks" :key="index">
-            <bdi>{{ name }}</bdi>
-          </li>
-        </ul>
-      </div>
+      <OtherLinks
+        v-if="db && sharing"
+        :db="db"
+        :sharing="sharing"
+        :restores="restores"
+      />
       <p aria-live="polite" :role="message ? 'status' : undefined">
         {{ message }}
       </p>
@@ -434,7 +445,14 @@ const currency = computed({
       </PaperButton>
       <p v-if="wipeError" role="alert">{{ wipeError }}</p>
     </section>
-    <small class="paper-fold settings__version">Version {{ version }}</small>
+    <small class="paper-fold settings__version">
+      Version {{ version }}
+      <template v-if="contact">
+        <br />
+        Questions about Tabiki:
+        <a :href="`mailto:${contact}`">{{ contact }}</a>
+      </template>
+    </small>
   </PaperSheet>
 </template>
 
@@ -468,7 +486,32 @@ const currency = computed({
   display: none;
 }
 
-.settings__backup,
+/* Each button takes half a line or a full line. A phone has no room for halves. */
+.settings__section :deep(.paper-button) {
+  inline-size: 100%;
+}
+
+.settings__backup {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, calc(5 * var(--paper-hit))), 1fr)
+  );
+  gap: var(--paper-gap);
+  inline-size: 100%;
+}
+
+.settings__file {
+  inline-size: 100%;
+}
+
+.settings__file summary {
+  align-content: center;
+  min-block-size: var(--paper-hit);
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .settings__colours,
 .settings__tips {
   display: flex;
@@ -477,7 +520,6 @@ const currency = computed({
   inline-size: 100%;
 }
 
-.settings__backup > *,
 .settings__colours > :deep(*),
 .settings__tips > :deep(*) {
   flex: 1 1 auto;
@@ -498,7 +540,6 @@ const currency = computed({
   min-block-size: var(--paper-hit);
   border-block-end: var(--paper-line);
   border-color: currentColor;
-  background: var(--paper-bg);
   color: inherit;
 }
 

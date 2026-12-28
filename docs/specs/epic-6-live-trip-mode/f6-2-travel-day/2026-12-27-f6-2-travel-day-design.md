@@ -157,6 +157,31 @@ One tap leaves Tabiki and opens the map app of the phone with a pin. The link ho
 
 In flight mode, the map app needs its own offline map. The address stays on the Today screen in every case.
 
+### When to leave
+
+One line stands between the next stop and **Open in Maps**: "About 15 min on foot from Pastéis de Belém. **Leave by 14:25.**" After that time, only the way on foot stays.
+
+**A wrong time is worse than no time.** So each doubt takes the line away:
+
+- The time comes only from a real street route between the two saved places. A straight line can cross a river, a railway or a hill, so it never gives a time.
+- A stop that moved to another place has no route, until a new one is there.
+- The first stop of a day has no line. A transport before or after the way has none either.
+- An earlier stop of the day can end after the time to leave. Then the plan has no room, and the line stays away.
+
+The line names the start of the way, because the app does not know where the person is.
+
+These numbers are a choice. Each one makes the person early and not late:
+
+| Number                                  | Reason                                                                                                                                      |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| 4.3 km an hour                          | A person with a bag and a map is slower than the [5.1 km an hour of Valhalla](https://valhalla.github.io/valhalla/api/route/api-reference/) |
+| 5 minutes of reserve                    | A person packs, pays and looks for the way                                                                                                  |
+| 10 minutes for a stop with a fixed time | Nobody waits there                                                                                                                          |
+| Ways of at most 3 km in a straight line | A longer way is no walk for most people                                                                                                     |
+| Rounding to 5 minutes                   | The way rounds up and the time to leave rounds down                                                                                         |
+
+**The routes** load with a signal and wait on the phone, so the line works without one. The app asks for the ways of today and tomorrow, one after the other, and stops at the first failure. A request holds two points and no name, date or trip. A test day asks nothing. A backup leaves the routes out, and they go away with the trip. `docs/hosting.md` tells how to turn the route server on.
+
 ## 2. Open and leave
 
 **Open.** The app opens on Today when all of these are true:
@@ -273,13 +298,24 @@ A viewer sees the same next stop, current stop, list and **Open in Maps**. Skipp
 | Quick changes | No Later, Skip, plus button, Undo or Publish. The screen does not show disabled buttons |
 | Test day      | Yes, on this phone only                                                                 |
 
+### What changed
+
+When the planner sends a new plan, the group reads what is different: "Check in: 13:30, was 13:00." The lines stay until a tap on **Seen**.
+
+- Only stops of today and tomorrow count. A line about tomorrow names the day.
+- A removed or skipped stop comes first, because a person could go there for nothing. Then come the moved stops, the largest move first, and then new stops and new places.
+- Three lines show at first, and one line on a small phone. A tap on "and 2 more changes" opens all of them. On a phone of at most 600 pixels, the lines stand below the buttons, so that **Open in Maps** stays in sight.
+- **Seen** counts only for the lines on the page. A change of a later day waits until that day comes near.
+- A note, a price, a new name, a new end time and the order inside a day show nothing.
+- The phone keeps the plan that the person last saw and compares it with the new one. So the lines also show after a change while Tabiki was closed. This copy never leaves the phone, and it goes away with the trip.
+
 The code that stores a quick change also refuses a shared trip. Hidden buttons alone are not enough.
 
 The share design sends a fixed list of fields. That list needs `skipped` and `time_zone`. Without `skipped`, a viewer sees a skipped stop as the next stop.
 
 ## 6. The test day
 
-**Settings, Test a travel day** asks for a trip, a day and a time. The time then runs on from there, also after a restart. The page of a past trip has **Try the Today screen**. One tap there starts a test on day 1 at 09:00.
+**Settings, Test a travel day** asks for a trip, a day and a time. The time then runs on from there, also after a restart. The page of a past trip has a quiet line below the days: "This trip is over. Try the Today screen on one of its days." One tap there starts a test on day 1 at 09:00.
 
 - **One clock.** The Today screen, the automatic opening and the mark for today in the plan ask one shared clock. The app stores the distance between the real time and the pretended time.
 - **Real time stays elsewhere.** Saved records, the share checks and the map storage keep the real time. A pretended year must not expire a file.

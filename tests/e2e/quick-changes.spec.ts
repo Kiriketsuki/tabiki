@@ -109,17 +109,28 @@ test('one tap skips a stop, and it stays visible here and in the plan', async ({
   await expect(clock(page)).toHaveText('11:00')
 })
 
-test('a skipped booking still stands, and the bar goes after ten seconds', async ({
+test('a skipped booking still stands, and Undo waits for the next tap', async ({
   page,
 }) => {
   await openDay4(page, '13:20')
   await tap(page, 'Skip')
   await expect(bar(page)).toContainText('Skipped. The booking still stands.')
-  await page.clock.fastForward(10_500)
+  await page.clock.fastForward(60_000)
+  await expect(bar(page).getByRole('button', { name: 'Undo' })).toBeVisible()
+  await page.locator('.today__day').tap()
   await expect(bar(page)).toHaveCount(0)
   await expect(
     page.getByText('Last change: Oceanário de Lisboa skipped.'),
   ).toBeVisible()
+})
+
+test('the bar of another change goes after ten seconds', async ({ page }) => {
+  await openDay4(page)
+  await tap(page, 'Later')
+  await tap(page, 'Save new times')
+  await expect(bar(page)).toContainText('Saved. 2 stops moved.')
+  await page.clock.fastForward(10_500)
+  await expect(bar(page)).toHaveCount(0)
 })
 
 test('a stop that runs can take longer', async ({ page }) => {

@@ -44,7 +44,9 @@ interface OverpassElement {
   readonly tags?: Record<string, string>
 }
 
-const DEFAULT_BASE_URL = 'https://overpass-api.de/api/interpreter'
+/** The terms ask for an address that a new build can change. */
+const DEFAULT_BASE_URL =
+  import.meta.env.VITE_PLACE_SERVER || 'https://overpass-api.de/api/interpreter'
 const DEFAULT_TIMEOUT_MS = 10_000
 /** In Tokyo, most places have their Latin name only in "name:en". */
 const TEXT_FIELDS = ['name', 'name:en', 'brand', 'operator', 'alt_name']

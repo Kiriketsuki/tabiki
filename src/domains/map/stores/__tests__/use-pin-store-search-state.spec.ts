@@ -177,12 +177,8 @@ describe('SearchState transitions', () => {
     log.mockRestore()
   })
 
-  it('shows the places of the same search again when the server fails', async () => {
-    const log = vi.spyOn(console, 'error').mockReturnValue(undefined)
-    const search = vi
-      .fn()
-      .mockResolvedValueOnce([makeCandidate()])
-      .mockRejectedValueOnce(new Error('504'))
+  it('sends no second request for the same search', async () => {
+    const search = vi.fn().mockResolvedValue([makeCandidate()])
     store = createPinStore(
       makeTestDeps({
         overpassClient: {
@@ -191,13 +187,32 @@ describe('SearchState transitions', () => {
       }),
     )
     await store.searchPois(SEARCH_PARAMS)
-
+    store.clearPoiSearch()
     await store.searchPois(SEARCH_PARAMS)
 
+    expect(search).toHaveBeenCalledOnce()
     expect(store.lastSearchState.value).toBe('results')
-    expect(store.offlineFallbackUsed.value).toBe(true)
     expect(store.poiPins.value).toHaveLength(1)
-    log.mockRestore()
+  })
+
+  it('stops at ten searches in a minute, and a known search still answers', async () => {
+    const search = vi.fn().mockResolvedValue([makeCandidate()])
+    store = createPinStore(
+      makeTestDeps({
+        overpassClient: {
+          search,
+        } as unknown as PinStoreDependencies['overpassClient'],
+      }),
+    )
+    for (let n = 0; n < 11; n += 1) {
+      await store.searchPois({ ...SEARCH_PARAMS, query: `ramen ${n}` })
+    }
+    expect(search).toHaveBeenCalledTimes(10)
+    expect(store.lastSearchState.value).toBe('limited')
+    expect(store.poiPins.value).toEqual([])
+
+    await store.searchPois({ ...SEARCH_PARAMS, query: 'ramen 3' })
+    expect(store.lastSearchState.value).toBe('results')
   })
 
   it('ignores the failure of an older search', async () => {

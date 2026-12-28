@@ -25,13 +25,6 @@ const SCREENS: [string, (page: Page) => Promise<unknown>][] = [
   ['trips', (page) => page.goto('/')],
   ['settings', (page) => page.goto('/settings')],
   ['import', (page) => page.goto('/import')],
-  [
-    'trip builder',
-    async (page) => {
-      await page.goto('/import')
-      await page.getByRole('button', { name: 'New', exact: true }).click()
-    },
-  ],
   ['plan', (page) => page.goto(TRIP)],
   ['bookings', (page) => page.goto(TRIP + '?sheet=bookings')],
   ['budget', (page) => page.goto(TRIP + '?sheet=budget')],

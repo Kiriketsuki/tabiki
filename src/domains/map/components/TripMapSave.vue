@@ -3,6 +3,7 @@ import { appCopy } from '@/app/app-copy'
 import { isStorageFull } from '@/shared/db/storage-full'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { PaperButton, PaperWindow } from '@/shared/ui/paper'
 import { clock, localDate, phoneTimeZone } from '@/shared/clock'
 import type { FullTrip } from '@/domains/trip/models/persisted'
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
@@ -27,9 +28,11 @@ const props = defineProps<{
   paper?: boolean
   /** Another page has its own button and needs only the panel. */
   panelOnly?: boolean
+  /** The place below the map for the line. Without the map there is none yet. */
+  space?: HTMLElement | null
 }>()
 const core = useMapCoreStore()
-const dialog = ref<HTMLDialogElement>()
+const isOpen = ref(false)
 const map = shallowRef<SavedMap | null>()
 const state = shallowRef<SaveMapState>({ kind: 'size' })
 const detail = ref<13 | 14>(14)
@@ -135,13 +138,13 @@ watch(
 watch(
   () => props.trip,
   () => {
-    if (dialog.value?.open && map.value) void checkFiles()
+    if (isOpen.value && map.value) void checkFiles()
   },
 )
 
 async function open() {
   confirming.value = false
-  dialog.value?.showModal()
+  isOpen.value = true
   if (!map.value || controller) return
   const current = state.value
   ++check
@@ -152,7 +155,11 @@ async function open() {
   showMap(verified)
   if (verified) await checkFiles()
 }
-defineExpose({ open, map, label })
+/** The line comes with the map, so the page can keep its room before that. */
+const lineIsComing = computed(
+  () => map.value === undefined && soon.value && area.value.tiles.length > 0,
+)
+defineExpose({ open, map, label, lineIsComing })
 
 function estimate(zoom: 13 | 14) {
   detail.value = zoom
@@ -199,29 +206,34 @@ async function remove() {
 </script>
 
 <template>
-  <template v-if="panelOnly" />
-  <template v-else-if="map === null">
-    <p v-if="!core.isOnline || paper" class="paper" role="status">
-      Your stops stay on the map without a signal.
+  <Teleport v-if="!panelOnly && space !== null" :to="space" :disabled="!space">
+    <template v-if="map === null">
+      <p v-if="!core.isOnline || paper" class="paper" role="status">
+        Your stops stay on the map without a signal.
+      </p>
+      <button
+        v-else-if="soon && area.tiles.length"
+        type="button"
+        class="reminder"
+        @click="open"
+      >
+        <FieldIcon name="download" />{{
+          state.kind === 'progress'
+            ? 'Saving map'
+            : 'Save the map for use without a signal'
+        }}
+      </button>
+    </template>
+    <p v-else-if="map && !core.isOnline" class="paper" role="status">
+      No signal. You see your saved map.
     </p>
-    <button
-      v-else-if="soon && area.tiles.length"
-      type="button"
-      class="reminder"
-      @click="open"
-    >
-      <FieldIcon name="download" />{{
-        state.kind === 'progress'
-          ? 'Saving map'
-          : 'Save the map for use without a signal'
-      }}
-    </button>
-  </template>
-  <p v-else-if="map && !core.isOnline" class="paper" role="status">
-    No signal. You see your saved map.
-  </p>
+  </Teleport>
   <Teleport to="body">
-    <dialog ref="dialog" aria-label="Map without a signal">
+    <PaperWindow
+      :open="isOpen"
+      title="Map without a signal"
+      @close="isOpen = false"
+    >
       <SaveMapPanel
         :area="area"
         :area-name="title"
@@ -231,16 +243,6 @@ async function remove() {
         @smaller="estimate(13)"
         @remove="confirming = true"
       >
-        <template #close>
-          <button
-            class="close"
-            type="button"
-            aria-label="Close"
-            @click="dialog?.close()"
-          >
-            <FieldIcon name="close" />
-          </button>
-        </template>
         <template #details>
           <div class="trip-check">
             <p v-if="tripTime">
@@ -279,79 +281,43 @@ async function remove() {
               </p>
               <p v-else>Ready for flight mode</p>
             </div>
-            <button class="again" type="button" @click="estimate(14)">
-              Save again
-            </button>
+            <PaperButton @click="estimate(14)">Save again</PaperButton>
           </div>
         </template>
         <template v-if="confirming" #confirm>
           <p>Remove the saved map from this phone?</p>
-          <button type="button" @click="confirming = false">Keep map</button>
-          <button type="button" @click="remove">Remove map</button>
+          <PaperButton kind="primary" @click="confirming = false">
+            Keep map
+          </PaperButton>
+          <PaperButton class="remove" @click="remove">Remove map</PaperButton>
         </template>
       </SaveMapPanel>
-    </dialog>
+    </PaperWindow>
   </Teleport>
 </template>
 
 <style scoped>
-dialog {
-  margin: auto;
-  width: min(29rem, calc(100% - var(--space-6)));
-  max-height: calc(100dvh - var(--space-6));
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-modal);
-  color: var(--color-ink);
-  background: var(--color-surface);
-  overscroll-behavior: contain;
-}
-dialog::backdrop {
-  background: var(--color-scrim);
-}
-button {
+.reminder {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  min-height: var(--tap-target);
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--color-accent-primary);
-  touch-action: manipulation;
-}
-.close {
-  justify-content: center;
-  margin-inline-start: auto;
-  min-width: var(--tap-target);
-  color: var(--color-ink);
-}
-.reminder,
-.paper {
-  font-size: var(--text-sm);
-  line-height: 1.3;
-  margin-top: var(--space-2);
-  border-top: 1px dashed var(--color-rule);
+  gap: var(--paper-gap);
+  min-block-size: var(--paper-hit);
   text-align: start;
+  cursor: pointer;
 }
 .paper {
-  padding-top: var(--space-2);
-  color: var(--color-pencil);
+  color: var(--paper-quiet);
 }
 .trip-check {
-  border-top: 1px dashed var(--color-rule);
-  margin-top: var(--space-4);
-  padding-top: var(--space-3);
+  display: grid;
+  gap: var(--paper-gap);
+  padding-block-start: var(--paper-margin);
+  border-block-start: var(--paper-fold);
 }
 time {
-  font-family: var(--font-mono);
-  color: var(--color-pencil);
-  font-size: var(--text-sm);
+  color: var(--paper-quiet);
 }
-.again {
-  margin-top: var(--space-2);
-  justify-content: center;
-  width: 100%;
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-stamp);
+.remove {
+  color: var(--paper-pen);
 }
 </style>

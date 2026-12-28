@@ -8,6 +8,7 @@ import {
   watch,
 } from 'vue'
 import type { SavedMap } from '@/domains/map/services/saved-map'
+import { watchMemory } from '@/domains/map/utils/drawing-memory'
 import { logger } from '@/shared/logger'
 import { useThemeStore } from '@/shared/theme/useThemeStore'
 import ring from '@/assets/pen/ring.svg?raw'
@@ -24,6 +25,8 @@ const props = defineProps<{
   slug: string
   /** The map on this phone. The page reads it again after each save. */
   savedMap: SavedMap | null
+  /** The page shows a way on foot, so its source needs a credit. */
+  hasWalk?: boolean
 }>()
 
 // The frame has one of two heights, as the shared part sets them. The first
@@ -79,6 +82,14 @@ function freeMoment(): Promise<void> {
   })
 }
 
+const keepMemory = watchMemory(
+  () => void draw(),
+  () => {
+    drawing?.abort()
+    state.value = 'failed'
+  },
+)
+
 async function draw(): Promise<void> {
   drawing?.abort()
   state.value = 'waiting'
@@ -97,6 +108,7 @@ async function draw(): Promise<void> {
       next,
       theme.resolvedTheme === 'dark',
       current.signal,
+      keepMemory,
     )
     if (!current.signal.aborted) state.value = 'drawn'
   } catch (error) {
@@ -235,6 +247,15 @@ const anchor = (side: number): 'start' | 'end' => (side < 0 ? 'end' : 'start')
           OpenFreeMap © OpenMapTiles © OpenStreetMap
         </span>
       </template>
+      <span v-if="hasWalk" class="today-map__walks">
+        Ways on foot: Valhalla, FOSSGIS.
+        <a
+          href="https://www.openstreetmap.org/fixthemap"
+          target="_blank"
+          rel="noopener"
+          >Fix the map</a
+        >
+      </span>
       <slot />
     </template>
   </PaperMap>

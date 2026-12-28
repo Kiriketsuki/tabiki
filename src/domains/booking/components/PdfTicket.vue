@@ -7,6 +7,7 @@ import type {
   RenderTask,
 } from 'pdfjs-dist'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { PaperButton } from '@/shared/ui/paper'
 
 const props = defineProps<{ file: Blob }>()
 const container = ref<HTMLElement>()
@@ -147,80 +148,108 @@ function end() {
 }
 </script>
 <template>
-  <p v-if="missing || blank" role="alert" class="p-4 text-ink">
+  <p v-if="missing || blank" role="alert" class="note">
     Some text of this file may be missing. Download it to see all.
   </p>
-  <p v-else-if="error" role="alert" class="p-4 text-ink">{{ error }}</p>
+  <p v-else-if="error" role="alert" class="note">{{ error }}</p>
   <div
     v-show="!error"
     ref="container"
-    class="relative min-h-0 flex-1 overflow-auto overscroll-contain bg-bg [touch-action:pan-x_pan-y]"
+    class="ground"
     @touchstart="begin"
     @touchmove="pinch"
     @touchend="end"
     @touchcancel="end"
   >
-    <p
-      v-if="busy"
-      role="status"
-      class="absolute top-2 left-2 rounded-lg bg-card px-2 py-1 text-ink"
-    >
-      Opening page {{ page }}…
-    </p>
+    <p v-if="busy" role="status" class="busy">Opening page {{ page }}…</p>
     <canvas
       ref="canvas"
-      class="block max-w-none"
+      class="page"
       :style="{ width: width * zoom + 'px' }"
       :aria-label="`Page ${page}`"
     />
   </div>
-  <div
-    v-if="pdf && !error"
-    class="flex items-center justify-center gap-2 py-1 text-ink"
-  >
-    <button
-      type="button"
+  <div v-if="pdf && !error" class="controls">
+    <PaperButton
+      class="control"
       aria-label="Previous page"
       :disabled="page === 1"
       @click="turn(-1)"
     >
       <FieldIcon name="back" />
-    </button>
+    </PaperButton>
     <span aria-live="polite">{{ page }} of {{ pdf.numPages }}</span>
-    <button
-      type="button"
+    <PaperButton
+      class="control"
       aria-label="Next page"
       :disabled="page === pdf.numPages"
       @click="turn(1)"
     >
       <FieldIcon name="next" />
-    </button>
-    <button
-      type="button"
+    </PaperButton>
+    <PaperButton
+      class="control"
       aria-label="Zoom out"
       :disabled="zoom <= 1"
       @click="step(-0.5)"
     >
       <FieldIcon name="minus" />
-    </button>
-    <button
-      type="button"
+    </PaperButton>
+    <PaperButton
+      class="control"
       aria-label="Zoom in"
       :disabled="zoom >= 4"
       @click="step(0.5)"
     >
       <FieldIcon name="add" />
-    </button>
+    </PaperButton>
   </div>
 </template>
+
 <style scoped>
-button {
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--color-edge);
+.note {
+  padding: var(--paper-margin);
 }
-button:disabled {
-  opacity: 0.45;
+
+.ground {
+  position: relative;
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
+}
+
+.busy {
+  position: absolute;
+  inset-block-start: var(--paper-gap);
+  inset-inline-start: var(--paper-gap);
+  border: var(--paper-line);
+  padding: var(--paper-unit) var(--paper-gap);
+  background: var(--paper-bg);
+}
+
+.page {
+  display: block;
+  max-width: none;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--paper-gap);
+  padding-block: var(--paper-unit);
+}
+
+.control {
+  inline-size: var(--paper-hit);
+  block-size: var(--paper-hit);
+  padding: 0;
+}
+
+.control:disabled {
+  color: var(--paper-quiet);
+  border-color: var(--paper-rule);
 }
 </style>

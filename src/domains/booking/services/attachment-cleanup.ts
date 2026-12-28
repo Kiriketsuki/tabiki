@@ -1,5 +1,6 @@
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { logger } from '@/shared/logger'
+import { requestLock } from '@/shared/page-away'
 import { BookingAttachmentRepository } from '../repositories/BookingAttachmentRepository'
 import { AttachmentService } from './AttachmentService'
 
@@ -13,7 +14,7 @@ export async function withAttachmentAccess<T>(
   work: () => Promise<T>,
 ): Promise<T> {
   if (globalThis.navigator?.locks) {
-    return await navigator.locks.request('tabiki-attachments', work)
+    return await requestLock('tabiki-attachments', {}, work)
   }
   const next = pending.then(work)
   pending = next.then(

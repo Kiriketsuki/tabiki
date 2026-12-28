@@ -140,7 +140,8 @@ test('the saved map draws the picture without a signal', async ({ page }) => {
   await checkIn(page)
   await page.goto('/settings')
   await saveTiles(page, TRIP, [PORTO_HOTEL])
-  await page.goto(TODAY)
+  // Without a service worker, a new page load empties the caches of WebKit.
+  await page.getByRole('link', { name: 'Today', exact: true }).tap()
   await expect(drawn(page)).toBeVisible({ timeout: 20_000 })
   expect(requests).toEqual([])
 })

@@ -21,6 +21,7 @@ export async function drawSmallMap(
   next: Point,
   night: boolean,
   signal: AbortSignal,
+  watchMemory: (map: MapLibreMap) => void,
 ): Promise<void> {
   const [library] = await Promise.all([import('maplibre-gl'), loadMapFont()])
   signal.throwIfAborted()
@@ -38,6 +39,7 @@ export async function drawSmallMap(
       night,
     }),
   })
+  watchMemory(map)
   signal.addEventListener('abort', () => {
     map.remove()
     tiles.close()

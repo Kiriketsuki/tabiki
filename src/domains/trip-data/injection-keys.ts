@@ -5,7 +5,8 @@ import type { FullTrip } from '@/domains/trip/models/persisted'
 
 export const DB_KEY: InjectionKey<ISqliteAdapter> = Symbol('db')
 export const TRIP_ACTIONS_KEY: InjectionKey<{
-  newTrip: (event: MouseEvent) => void
+  /** The focus goes back to the opener when the form closes. */
+  newTrip: (opener?: EventTarget | null) => void
   importPage: RouteLocationRaw
 }> = Symbol('tripActions')
 export const FIND_EXISTING_TRIP_KEY: InjectionKey<

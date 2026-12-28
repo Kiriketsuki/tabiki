@@ -1,47 +1,58 @@
 <script setup lang="ts">
-import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { PaperButton } from '@/shared/ui/paper'
+import { computed } from 'vue'
+import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
+import { totalWords } from '@/domains/booking/services/cost-words'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 defineProps<{ tripId: string }>()
 const emit = defineEmits<{ 'setup-clicked': [] }>()
 const readOnly = useTripReadOnly()
+const context = useTripContextStore()
+
+/** What the bookings cost, as the list of bookings says it. */
+const bookingCost = computed(() => {
+  const home = context.trip?.home_currency ?? ''
+  const costs = context.bookings.map((booking) => ({
+    amount: booking.cost_amount ?? 0,
+    currency: booking.cost_currency ?? home,
+  }))
+  return costs.some(({ amount }) => amount) ? totalWords(costs, home) : ''
+})
 </script>
 
 <template>
-  <div
-    class="flex flex-col items-center justify-center p-12 text-center"
-    style="
-      border-radius: var(--radius-card);
-      border: 1px solid var(--color-border);
-      background: var(--color-surface);
-      box-shadow: var(--shadow-sm);
-    "
-  >
-    <span class="text-5xl" aria-hidden="true"><FieldIcon name="budget" /></span>
-    <h2
-      class="mt-4 text-xl"
-      style="font-family: var(--font-display); color: var(--color-ink)"
-    >
-      {{ readOnly ? 'This trip has no budget' : 'No budget set up yet' }}
-    </h2>
-    <p
-      v-if="!readOnly"
-      class="mt-2 max-w-xs text-sm"
-      style="color: var(--color-ink-dim)"
-    >
-      Track your spending by setting up a budget for this trip.
+  <div class="budget-empty">
+    <!-- A viewer cannot set a budget, so the page says that there is none. -->
+    <h2 v-if="readOnly">This trip has no budget</h2>
+    <p v-if="bookingCost">
+      Your bookings cost
+      <strong class="budget-empty__sum">{{ bookingCost }}</strong>
     </p>
-    <button
-      v-if="!readOnly"
-      type="button"
-      class="mt-6 px-5 py-2.5 text-sm font-medium"
-      style="
-        border-radius: var(--radius-stamp);
-        background: var(--color-accent-primary);
-        color: var(--color-surface);
-      "
-      @click="emit('setup-clicked')"
-    >
-      Set up budget
-    </button>
+    <h2 v-else-if="!readOnly">No budget set up yet</h2>
+    <template v-if="!readOnly">
+      <p>Set a budget to see what is left.</p>
+      <PaperButton kind="primary" @click="emit('setup-clicked')">
+        Set up budget
+      </PaperButton>
+    </template>
   </div>
 </template>
+
+<style scoped>
+.budget-empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--paper-gap);
+  padding-block: var(--paper-gap);
+}
+
+.budget-empty__sum {
+  display: block;
+  font: var(--paper-title);
+}
+
+h2 {
+  font: var(--paper-text);
+  font-weight: 700;
+}
+</style>

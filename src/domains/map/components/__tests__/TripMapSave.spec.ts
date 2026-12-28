@@ -99,6 +99,20 @@ it.each([
     w.unmount()
   },
 )
+it('puts its line below the map and waits for that place', async () => {
+  const space = document.createElement('div')
+  const wrapper = mount(TripMapSave, {
+    props: { trip: sample, space: null as HTMLElement | null },
+    global: { plugins: [createPinia()] },
+  })
+  await flushPromises()
+  expect(wrapper.find('.reminder').exists()).toBe(false)
+  await wrapper.setProps({ space })
+  expect(space.querySelector('.reminder')?.textContent).toContain(
+    'Save the map for use without a signal',
+  )
+  wrapper.unmount()
+})
 it('checks included files on each open and keeps both save times when one goes missing', async () => {
   const read = vi
     .spyOn(AttachmentService.prototype, 'readAttachment')

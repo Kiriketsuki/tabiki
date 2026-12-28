@@ -34,9 +34,8 @@ const importPage = { name: 'import' }
 provide(TRIP_ACTIONS_KEY, { newTrip: openNewTrip, importPage })
 let restoreFocus: (() => void) | undefined
 
-function openNewTrip(event?: MouseEvent): void {
+function openNewTrip(opener?: EventTarget | null): void {
   radialRef.value?.close()
-  const opener = event?.currentTarget
   restoreFocus = () => {
     if (opener instanceof HTMLElement && opener.isConnected)
       opener.focus({ preventScroll: true })
@@ -162,7 +161,7 @@ async function onModalSubmit(payload: {
           v-else
           ref="radialRef"
           :suppress-close="isModalOpen"
-          @new="openNewTrip"
+          @new="openNewTrip()"
           @import="onRadialImport"
         />
 

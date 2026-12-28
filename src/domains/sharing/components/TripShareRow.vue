@@ -1,49 +1,28 @@
 <script setup lang="ts">
-import { inject, onUnmounted, ref, watch } from 'vue'
+import { inject } from 'vue'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import type { FullTrip } from '@/domains/trip/models/persisted'
-import {
-  shareStatusOf,
-  type ShareStatus,
-} from '@/domains/sharing/services/share-status'
+import { useShareStatus } from '@/domains/sharing/composables/use-share-status'
+import type { ShareStatus } from '@/domains/sharing/services/share-status'
 import { SHARING_KEY, sharingFor } from '@/domains/sharing/sharing'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 
 const props = defineProps<{ db: ISqliteAdapter; trip: FullTrip }>()
 
 const sharing = inject(SHARING_KEY, null) ?? sharingFor(props.db)
-const status = ref<ShareStatus>()
+const { status } = useShareStatus(sharing, () => props.trip)
 
-// The row shows only what this phone knows. It asks the server for nothing.
 const TEXTS: Readonly<Record<ShareStatus, string>> = {
   'not-shared': 'Only you can see it',
   published: 'Published',
   changed: 'Not published yet',
   'from-other': 'Another phone published',
   unsure: 'Not confirmed yet',
+  unchecked: 'Not checked yet',
   waiting: 'Not confirmed yet',
   stopping: 'Not stopped yet',
   stopped: 'Link stopped',
 }
-
-let latest = 0
-async function read(): Promise<void> {
-  if (!sharing) return
-  const { trip } = props
-  const mine = ++latest
-  const share = await sharing.publisher.find(trip.trip.id)
-  const hasChanges =
-    share !== null && (await sharing.publisher.hasChanges(trip, share))
-  // A slow answer for an older trip must not win.
-  if (mine === latest) status.value = shareStatusOf(share, hasChanges)
-}
-
-watch(() => props.trip, read, { immediate: true })
-onUnmounted(
-  sharing?.publisher.onResult((tripId) => {
-    if (tripId === props.trip.trip.id) void read()
-  }) ?? (() => undefined),
-)
 </script>
 
 <template>
@@ -74,6 +53,12 @@ onUnmounted(
   border-block-end: var(--paper-line);
   color: var(--paper-ink);
   text-decoration: none;
+}
+
+/* The same sign as "Add day", so both words start in one column. */
+.share-row > svg {
+  width: var(--paper-section);
+  height: var(--paper-section);
 }
 
 .share-row__label {

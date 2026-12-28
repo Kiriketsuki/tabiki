@@ -57,6 +57,50 @@ export interface PlannedShare {
   readonly stop: 'waiting' | 'done' | null
 }
 
+/** What a backup holds of a link. Work that waits belongs to the old device. */
+export type SavedLink = Omit<PlannedShare, 'ticket' | 'queued' | 'pending'>
+
+/**
+ * The link as it comes back from a backup. The planner can have stopped or changed it
+ * since then, so the phone forgets what the server holds and asks again.
+ *
+ * With `isKept`, the trip on the phone is not the trip of the backup. The content of
+ * the link then counts as unknown, so a publish first asks the planner.
+ */
+export const afterRestore = <T extends SavedLink>(
+  link: T,
+  isKept: boolean,
+): T =>
+  link.stop
+    ? link
+    : {
+        ...link,
+        serverMark: null,
+        sent: isKept
+          ? link.sent.map((bytes) => ({ ...bytes, mark: '' }))
+          : link.sent,
+      }
+
+/**
+ * A trip has one link here, and a backup can hold another one that is still open. That
+ * link gets a row of its own, until the planner stops it or lets it stay. The id names
+ * its trip, for the text on the screen.
+ */
+const OTHER = 'other:'
+export const otherLinkId = (tripId: string, mark: string): string =>
+  `${OTHER}${tripId}:${mark}`
+export const isOtherLink = (id: string): boolean => id.startsWith(OTHER)
+export const tripOfLink = (id: string): string =>
+  isOtherLink(id) ? id.slice(OTHER.length, id.lastIndexOf(':')) : id
+
+/** The link came back from a backup, and the server did not say yet if it is open. */
+export const isUnchecked = ({
+  version,
+  serverMark,
+  stop,
+}: Pick<PlannedShare, 'version' | 'serverMark' | 'stop'>): boolean =>
+  version > 0 && serverMark === null && stop === null
+
 /** The app has something to send by itself. */
 export const isWaiting = ({ queued, stop }: PlannedShare): boolean =>
   stop === 'waiting' || (stop === null && queued !== null)
@@ -67,10 +111,11 @@ export const lastPublished = (share: PlannedShare): SentBytes | null =>
 
 /** Another phone published the last version. This phone does not know its content. */
 export const isFromOther = (share: PlannedShare): boolean =>
-  share.version > 0 && lastPublished(share) === null
+  share.version > 0 && !isUnchecked(share) && lastPublished(share) === null
 
-/** Bytes are on their way, and they can still arrive. */
+/** Only the server knows what the group sees. Bytes can still be on their way. */
 export const isUnsure = (share: PlannedShare): boolean =>
+  isUnchecked(share) ||
   share.sent.some(({ version }) => version > share.version)
 
 /** The group can open the link, or could do it in a moment. */

@@ -109,6 +109,13 @@ VITE_MAPILLARY_TOKEN=
 
 # Optional OpenRouteService routing; the app retains offline fallbacks
 VITE_ORS_API_KEY=
+
+# Optional route server for "Leave by" on the Today screen (docs/hosting.md)
+VITE_WALK_SERVER=
+
+# Optional Overpass server for the place search, and an address for questions
+VITE_PLACE_SERVER=
+VITE_CONTACT=
 ```
 
 Vite bundles all `VITE_*` values into client code. Do not use credentials that

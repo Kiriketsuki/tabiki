@@ -238,7 +238,11 @@ function edgesOf(tile: string): [number, number] {
 }
 
 test.describe('Issue 281: the first view of a trip', () => {
-  test.use({ viewport: { width: 390, height: 664 } })
+  test.use({
+    viewport: { width: 390, height: 664 },
+    // In WebKit, the service worker gets the real map past the made-up one.
+    serviceWorkers: 'block',
+  })
 
   for (const from of ['its stops', 'the position that the person chose']) {
     test(`starts at ${from}, and loads no tile of another continent`, async ({
@@ -301,7 +305,6 @@ test('the compass and the zoom buttons save a position', async ({ page }) => {
 })
 
 test('the trips page still shows all trips', async ({ seededPage }) => {
-  // On a phone, no pin is in view (issue 233). The new trips page changes this.
   await seededPage.setViewportSize({ width: 1280, height: 720 })
   await seededPage.goto('/')
   await restingCamera(seededPage)

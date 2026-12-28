@@ -17,10 +17,20 @@ Tabiki keeps the map and the font maps of PDF tickets in stores of the browser. 
 
 After that, the check opens Tabiki itself and takes a picture.
 
+## The database
+
+The app keeps the trips in an SQLite file of the phone, as the [Android app](android-app.md#the-database) does. `TripDatabasePlugin.swift` uses the SQLite of the iPhone. The check runs the same rules, kills the app 20 times, and switches the phone off 2 times.
+
+The check cannot cut the power, because a virtual iPhone writes into the files of the Mac.
+
+## Which Mac
+
+The check runs on `macos-26-intel` with Xcode 26.6 and a virtual iPhone with iOS 26. On 28 December 2026, GitHub had too few Macs with an Apple processor, and several jobs ended without one. [Capacitor 9 names Xcode 27](https://capacitorjs.com/docs/main/reference/support-policy), so a build for the store must use the machine `xcode-27`.
+
 ## Where things are
 
 | What            | Where                                                                 |
 | --------------- | --------------------------------------------------------------------- |
 | Name of the app | `capacitor.config.ts`, and only there. The workflow gives it to Xcode |
 | Icon            | `ios/App/App/Assets.xcassets`                                         |
-| Check           | `tests/app/iphone.ts`                                                 |
+| Check           | `tests/app/iphone.ts` and `tests/app/iphone-database.ts`              |

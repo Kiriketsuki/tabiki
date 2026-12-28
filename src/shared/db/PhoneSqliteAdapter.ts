@@ -1,0 +1,100 @@
+import { registerPlugin } from '@capacitor/core'
+import { SerialSqlite } from './SerialSqlite'
+import type { ISqliteAdapter, SqliteAdapterRow } from './SqliteAdapter'
+
+type PhoneValue = string | number | null
+
+interface PhoneRows {
+  readonly columns: readonly string[]
+  readonly rows: ReadonlyArray<readonly PhoneValue[]>
+}
+
+/**
+ * The part of the phone app that holds the database: TripDatabasePlugin.java and
+ * TripDatabasePlugin.swift. It opens one connection, and it runs one statement.
+ */
+export interface TripDatabase {
+  /** Closes an older connection first. SQLite then takes back its half save. */
+  open(): Promise<void>
+  run(call: {
+    readonly sql: string
+    readonly values: readonly PhoneValue[]
+  }): Promise<PhoneRows>
+  delete(): Promise<void>
+}
+
+export const tripDatabase = registerPlugin<TripDatabase>('TripDatabase')
+
+/**
+ * The rules of the connection. They stay outside of a transaction, because SQLite
+ * ignores `foreign_keys` inside it. The three rules after it make each save safe when the phone
+ * loses its power: SQLite waits until the save is really on the disk. FULL is not
+ * enough with this journal, because the end of a save removes a file, and only EXTRA
+ * also waits for that (https://sqlite.org/pragma.html#pragma_synchronous). Android
+ * ignores `fullfsync`, which is for the iPhone.
+ */
+const RULES = [
+  // Android can start a new screen before the old one closed its connection.
+  'PRAGMA busy_timeout = 5000',
+  'PRAGMA foreign_keys = ON',
+  'PRAGMA journal_mode = DELETE',
+  'PRAGMA synchronous = EXTRA',
+  'PRAGMA fullfsync = ON',
+]
+
+function toPhone(value: unknown): PhoneValue {
+  if (value === undefined || value === null) return null
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' && Number.isFinite(value)) return value
+  throw new TypeError(
+    `The database cannot hold a value of type ${typeof value}.`,
+  )
+}
+
+/** The trips in the SQLite database of the phone, which the system does not clean. */
+export class PhoneSqliteAdapter extends SerialSqlite implements ISqliteAdapter {
+  #isOpen = false
+
+  constructor(private readonly phone: TripDatabase = tripDatabase) {
+    super()
+  }
+
+  async init(): Promise<void> {
+    if (this.#isOpen) return
+    await this.phone.open()
+    for (const rule of RULES) await this.run(rule)
+    const [row] = await this.run('PRAGMA foreign_keys')
+    if (row?.['foreign_keys'] !== 1) {
+      throw new Error('The database does not protect the links of a trip.')
+    }
+    this.#isOpen = true
+  }
+
+  /** Only wa-sqlite has such a number, and only for its own tools. */
+  getDatabase(): number {
+    throw new Error('The database of the phone has no handle.')
+  }
+
+  protected assertReady(): void {
+    if (!this.#isOpen) {
+      throw new Error(
+        'PhoneSqliteAdapter.init() must be awaited before querying.',
+      )
+    }
+  }
+
+  protected async run(
+    sql: string,
+    params: unknown[] = [],
+  ): Promise<SqliteAdapterRow[]> {
+    const { columns, rows } = await this.phone.run({
+      sql,
+      values: params.map(toPhone),
+    })
+    return rows.map((row) =>
+      Object.fromEntries(
+        columns.map((column, index) => [column, row[index] ?? null]),
+      ),
+    )
+  }
+}

@@ -14,6 +14,7 @@ const FIREFOX_WALK = [
   'today-screen',
   'backup-dialog',
   'address-move',
+  'lost-map-picture',
 ].map((name) => `**/${name}.spec.ts`)
 
 export default defineConfig({
@@ -45,6 +46,22 @@ export default defineConfig({
         // A headless Firefox has no WebGL on GitHub, so the map needs a screen.
         headless: !process.env.CI,
         launchOptions: { firefoxUserPrefs: { 'webgl.force-enabled': true } },
+      },
+    },
+    {
+      // The engine of Safari at the size of an iPhone. It runs each night and by
+      // hand (webkit.yml), and never in the check of a pull request.
+      name: 'webkit',
+      timeout: 90_000,
+      expect: { timeout: 15_000 },
+      use: {
+        browserName: 'webkit',
+        viewport: { width: 390, height: 664 },
+        hasTouch: true,
+        isMobile: true,
+        // The processor draws the map here. The density of an iPhone means nine
+        // times as many pixels, and the page then stands still.
+        deviceScaleFactor: 1,
       },
     },
   ],

@@ -72,6 +72,7 @@ const mockContext = {
   isLoaded: false,
   readOnly: false,
   hasCosts: true,
+  fullTrip: undefined as object | undefined,
   trip: null as {
     name: string
     id?: string
@@ -271,6 +272,7 @@ describe('TripDetailView', () => {
     mockContext.error = null
     mockContext.isLoaded = false
     mockContext.trip = null
+    mockContext.fullTrip = undefined
     mockContext.days = []
     mockContext.items = []
     mockContext.itemsByDayId = emptyMap
@@ -624,6 +626,23 @@ describe('TripDetailView', () => {
       const bookingsTab = wrapper.find('[data-testid="sheet-bookings-tab"]')
       expect(bookingsTab.attributes('data-currency')).toBe('EUR')
       expect(bookingsTab.attributes('data-first-booking-currency')).toBe('EUR')
+    })
+
+    it('shows a price without a currency in the one of the budget', async () => {
+      mockContext.isLoaded = true
+      mockContext.trip = baseTrip
+      const budget_plan = { home_currency: 'SGD' }
+      const none = { days: [], items: [], destinations: [], tags: [] }
+      mockContext.fullTrip = { trip: baseTrip, ...none, budget_plan }
+      mockContext.bookings = [
+        { id: 'booking-1', type: 'flight', cost_amount: 120 },
+      ]
+
+      const wrapper = mountView('euro-trip', {}, { sheet: 'bookings' })
+      await Promise.resolve()
+
+      const bookingsTab = wrapper.find('[data-testid="sheet-bookings-tab"]')
+      expect(bookingsTab.attributes('data-first-booking-currency')).toBe('SGD')
     })
 
     it('preserves explicit booking-row currency while totals use trip home currency', async () => {

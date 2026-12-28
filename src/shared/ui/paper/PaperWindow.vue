@@ -71,7 +71,12 @@ onBeforeUnmount(close)
   >
     <header>
       <h2 :id="heading">{{ title }}</h2>
-      <PaperButton kind="quiet" aria-label="Close" @click="emit('close')">
+      <PaperButton
+        kind="quiet"
+        class="paper-edge"
+        aria-label="Close"
+        @click="emit('close')"
+      >
         <FieldIcon name="close" />
       </PaperButton>
     </header>

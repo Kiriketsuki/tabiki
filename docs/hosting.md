@@ -80,6 +80,33 @@ The build reads the server for the share link from two repository variables:
 
 A [Firebase web key](https://firebase.google.com/docs/projects/api-keys) names the project and gives no access to data. The rules decide who can read and write.
 
+## The place search and the address for questions
+
+The place search asks `overpass-api.de`, a server of FOSSGIS. Its [terms](https://www.fossgis.de/arbeitsgruppen/osm-server/nutzungsbedingungen/) count for the app:
+
+- A phone sends at most 10 searches in a minute. The same search in the same area sends no second request. A phone cannot see the searches of other phones, so the app cannot hold the limit for all of them together.
+- The results name OpenStreetMap and link to "Fix the map".
+- The terms ask for an address where the server team can reach us.
+
+| Variable            | Value                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------- |
+| `VITE_CONTACT`      | An email address. Settings then shows it below the version. If it is empty, no line shows   |
+| `VITE_PLACE_SERVER` | The full address of another Overpass server. If it is empty, the app asks `overpass-api.de` |
+
+The address in `VITE_CONTACT` is public on the web. Another place server also needs its host in the content policy, as "Headers" tells.
+
+## The server for ways on foot
+
+The line "Leave by" on the Today screen needs street routes. The app asks a route server only when the build has the variable `VITE_WALK_SERVER`. Today the variable is empty, so no request leaves the phone.
+
+The server can be [Valhalla of FOSSGIS](https://github.com/valhalla/valhalla), with the address `https://valhalla1.openstreetmap.de/route`. Before you turn it on:
+
+1. Read the [terms of FOSSGIS](https://www.fossgis.de/arbeitsgruppen/osm-server/nutzungsbedingungen/) and tell the Valhalla team about the app. Issue 278 holds the text.
+2. Add the variable to the step "Build" in `publish.yml`.
+3. Add the host to `vite.config.ts`, `firebase.json` and `tests/e2e/content-policy.spec.ts`.
+
+The terms allow all phones together 10 requests in a minute. Each phone waits 6.5 seconds between two requests, but it cannot see the other phones. If the group of users grows, run an own server.
+
 ## Move to a new address
 
 A browser ties all trips to the web address, so each person moves their own trips with a backup. The repository variable `VITE_NEW_ADDRESS` starts the move. While it is empty, nothing changes. `publish.yml` gives it to the build.

@@ -1,3 +1,5 @@
+import { requestLock } from '@/shared/page-away'
+import { forgetWalks } from '@/domains/route/services/saved-walks'
 import { cacheKey } from '@/shared/cache-key'
 import { areTripsKept, askToKeepTrips } from '@/shared/db/persistent-storage'
 import {
@@ -170,14 +172,10 @@ export async function withMapAccess<T>(
   work: () => Promise<T>,
 ): Promise<T> {
   if (globalThis.navigator?.locks) {
-    return navigator.locks.request(
-      prefix(trip),
-      { ifAvailable: true },
-      (lock) => {
-        if (!lock) throw new MapBusy()
-        return work()
-      },
-    )
+    return requestLock(prefix(trip), { ifAvailable: true }, (lock) => {
+      if (!lock) throw new MapBusy()
+      return work()
+    })
   }
   if (busy.has(trip)) throw new MapBusy()
   busy.add(trip)
@@ -205,6 +203,7 @@ export async function forgetTripMap(trip: string) {
     }
   }
   localStorage.removeItem(storageKey(trip))
+  forgetWalks(trip)
 }
 
 export function saveMap(

@@ -26,6 +26,10 @@ export interface BudgetStoreApi {
   readonly error: Ref<string | null>
   loadForTrip(tripId: string): Promise<void>
   createPlan(input: BudgetPlanInput): Promise<PersistedBudgetPlan>
+  updatePlan(
+    planId: string,
+    input: BudgetPlanInput,
+  ): Promise<PersistedBudgetPlan>
   updateAllocation(
     planId: string,
     category: BudgetCategory,
@@ -104,6 +108,27 @@ export function createBudgetStore(
       categories.value = await svc.getCategoriesForPlan(created.id)
       summary.value = await svc.computeSummary(input.tripId)
       return created
+    } catch (reason) {
+      error.value = plainReason(reason, SAVE_FAILED)
+      throw reason
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function updatePlan(
+    planId: string,
+    input: BudgetPlanInput,
+  ): Promise<PersistedBudgetPlan> {
+    loading.value = true
+    error.value = null
+    try {
+      const svc = resolveService()
+      const changed = await svc.updatePlan(planId, input)
+      plan.value = changed
+      categories.value = await svc.getCategoriesForPlan(planId)
+      summary.value = await svc.computeSummary(input.tripId)
+      return changed
     } catch (reason) {
       error.value = plainReason(reason, SAVE_FAILED)
       throw reason
@@ -201,6 +226,7 @@ export function createBudgetStore(
     error,
     loadForTrip,
     createPlan,
+    updatePlan,
     updateAllocation,
     setBookingOverride,
     deletePlan,
