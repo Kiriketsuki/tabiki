@@ -66,10 +66,10 @@ def back(): adb("shell", "input", "keyevent", "BACK"); time.sleep(1.5)
 def front(): return APP in "".join(l for l in adb("shell", "dumpsys", "activity", "activities").splitlines() if "ResumedActivity" in l)
 
 def scroll_to(pattern, turns=14):
-    """The bar at the bottom covers the last part of the page, so the words must stand above it."""
+    """The bar at the bottom starts at 2160, and the words must stand above it."""
     for _ in range(turns):
         hit = find(pattern, 2)
-        if hit and hit[1][3] < 1950: return hit
+        if hit and hit[1][3] < 2150: return hit
         adb("shell", "input", "swipe", "540", "1700", "540", "900", "400"); time.sleep(1)
     show("fault"); raise SystemExit(f"NOT ON THE PAGE: {pattern}")
 
