@@ -1,6 +1,5 @@
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PlanSnapshotRepository } from '../repositories/PlanSnapshotRepository'
-import { withRealTimes } from '../real-times'
 import { areSameStops, isSamePlace, isSameStop } from '../same-stop'
 
 /** `day-missing`: a stop has no day to return to, so nothing changed. */
@@ -67,8 +66,8 @@ export class TestPlanService {
     const snapshot = await this.plans.find(tripId, 'test')
     if (!snapshot) return 'none'
     const { stops, links } = snapshot.before
-    const dates = await this.plans.datesOfTrip(tripId)
-    if (!stops.every((stop) => dates.has(stop.day_id))) return 'day-missing'
+    const dayIds = await this.plans.dayIdsOfTrip(tripId)
+    if (!stops.every((stop) => dayIds.has(stop.day_id))) return 'day-missing'
 
     const current = await this.plans.stopsOfTrip(tripId)
     const now = new Map(current.map((stop) => [stop.id, stop]))
@@ -77,14 +76,6 @@ export class TestPlanService {
     const insertedIds = new Set(insert.map(({ id }) => id))
     await this.plans.write({
       expected: { tripId, stops: current },
-      // A booking made during the test holds the time that the screen showed.
-      bookings: withRealTimes({
-        before: snapshot.before,
-        bookings: await this.plans.bookingsOfTrip(tripId),
-        links: await this.plans.linksOfTrip(tripId),
-        stops: current,
-        dates,
-      }),
       update: stops.filter(
         (stop) => now.has(stop.id) && !isSameStop(now.get(stop.id), stop),
       ),

@@ -1,10 +1,6 @@
 import { withoutNoPlace } from '@/shared/point'
 import { rethrowSaveError } from '@/shared/db/storage-full'
-import type {
-  PersistedBooking,
-  PersistedBookingItemLink,
-} from '@/domains/booking/models/persisted'
-import { bookingFromRow, bookingToRow } from '@/domains/booking/mappers/row-fns'
+import type { PersistedBookingItemLink } from '@/domains/booking/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import { itemFromRow } from '@/domains/trip/repositories/TripRepository'
 import { buildInsert } from '@/domains/trip-data/builders/statement-builder'
@@ -49,8 +45,6 @@ export interface PlanWrites {
   readonly links?: readonly PersistedBookingItemLink[]
   /** The stops whose routes need a new calculation. */
   readonly movedIds?: readonly string[]
-  /** The bookings whose times need a change. */
-  readonly bookings?: readonly PersistedBooking[]
   readonly saveSnapshot?: PlanSnapshot
   readonly dropSnapshots?: {
     readonly tripId: string
@@ -112,23 +106,12 @@ export class PlanSnapshotRepository {
     }))
   }
 
-  /** The date of each day of the trip, by the ID of the day. */
-  async datesOfTrip(tripId: string): Promise<ReadonlyMap<string, string>> {
+  async dayIdsOfTrip(tripId: string): Promise<ReadonlySet<string>> {
     const rows = await this.db.execute(
-      'SELECT id, date FROM days WHERE trip_id = ?',
+      'SELECT id FROM days WHERE trip_id = ?',
       [tripId],
     )
-    return new Map(
-      rows.map((row) => [row['id'] as string, row['date'] as string]),
-    )
-  }
-
-  async bookingsOfTrip(tripId: string): Promise<readonly PersistedBooking[]> {
-    const rows = await this.db.execute(
-      'SELECT * FROM bookings WHERE trip_id = ?',
-      [tripId],
-    )
-    return rows.map(bookingFromRow)
+    return new Set(rows.map((row) => row['id'] as string))
   }
 
   /** Runs all writes in one transaction. A failure leaves the trip as it was. */
@@ -139,7 +122,6 @@ export class PlanSnapshotRepository {
     deleteIds = [],
     links = [],
     movedIds = [],
-    bookings = [],
     saveSnapshot,
     dropSnapshots,
   }: PlanWrites): Promise<void> {
@@ -159,7 +141,6 @@ export class PlanSnapshotRepository {
         sql: 'UPDATE routes SET stale = 1 WHERE from_item_id = ? OR to_item_id = ?',
         params: [id, id],
       })),
-      ...bookings.map(updateBookingTimes),
       ...(dropSnapshots?.kinds ?? []).map((kind) => ({
         sql: 'DELETE FROM plan_snapshots WHERE trip_id = ? AND kind = ?',
         params: [dropSnapshots?.tripId, kind],
@@ -188,21 +169,6 @@ async function readStops(
     [tripId],
   )
   return rows.map(itemFromRow)
-}
-
-/** Changes the start and the details of a booking, and nothing else. */
-function updateBookingTimes(booking: PersistedBooking): SqlStatement {
-  const row = bookingToRow(booking)
-  return {
-    sql: `UPDATE bookings SET date_start = ?, extra_fields = ?, updated_at = ?
-          WHERE id = ?`,
-    params: [
-      row['date_start'],
-      row['extra_fields'],
-      new Date().toISOString(),
-      booking.id,
-    ],
-  }
 }
 
 /** The columns come from itemToRow, which returns fixed names only. */

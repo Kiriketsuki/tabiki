@@ -16,6 +16,7 @@ import BookingFiles from '@/domains/booking/components/BookingFiles.vue'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import { bookingForStop } from '@/domains/booking/services/booking-for-stop'
+import { realStop } from '@/domains/today/real-stop'
 import type { BookingWriteInput } from '@/domains/booking/services/BookingService'
 
 const route = useRoute()
@@ -139,10 +140,12 @@ async function ensureBooking(code?: string): Promise<string> {
   if (currentBooking.value) return currentBooking.value.id
   const stop = stopToBook.value
   if (!stop || !context.trip) throw new Error('There is no stop to book')
-  const day = context.days.find((candidate) => candidate.id === stop.day_id)
+  // During a test day, the screen shows pretended times.
+  const real = db ? await realStop(db, context.trip.id, stop) : stop
+  const day = context.days.find((candidate) => candidate.id === real.day_id)
   const created = await bookingStore.createBooking(
     {
-      ...bookingForStop(context.trip.id, stop, day),
+      ...bookingForStop(context.trip.id, real, day),
       confirmation_code: code,
     },
     [stop.id],
