@@ -4,7 +4,11 @@ import { computed } from 'vue'
 import type { BudgetSummary } from '@/domains/budget/models/persisted'
 import { formatMoney } from '@/domains/budget/format-money'
 
-const props = defineProps<{ summary: BudgetSummary }>()
+/** The missing bookings are a warning. The age of the rates ends the page. */
+const props = defineProps<{
+  summary: BudgetSummary
+  part?: 'skipped' | 'age'
+}>()
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const startOfDay = (moment: Date): number =>
@@ -24,7 +28,7 @@ const age = computed(() => {
 
 <template>
   <div
-    v-if="summary.skippedBookings.length > 0"
+    v-if="part !== 'age' && summary.skippedBookings.length > 0"
     class="rate-note"
     data-testid="skipped-bookings"
   >
@@ -49,7 +53,7 @@ const age = computed(() => {
   </div>
 
   <p
-    v-if="age"
+    v-if="part !== 'skipped' && age"
     class="rate-age"
     :class="{ 'rate-age--old': summary.hasStaleRates }"
     data-testid="rate-age"

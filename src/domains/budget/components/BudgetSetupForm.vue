@@ -20,15 +20,26 @@ const emit = defineEmits<{
 
 const budgetStore = useBudgetStore()
 
-const totalAmount = ref<number>(0)
-const homeCurrency = ref<string>(props.homeCurrency ?? 'USD')
+/** The budget of this trip, when the person changes one. */
+const saved =
+  budgetStore.plan?.trip_id === props.tripId ? budgetStore.plan : null
+const savedAmount = (category: BudgetCategory) =>
+  (saved &&
+    budgetStore.categories.find((item) => item.category === category)
+      ?.allocated_amount) ||
+  0
+
+const totalAmount = ref<number>(saved?.total_amount ?? 0)
+const homeCurrency = ref<string>(
+  saved?.home_currency ?? props.homeCurrency ?? 'USD',
+)
 
 const allocations = ref<Record<BudgetCategory, number>>({
-  flights: 0,
-  hotels: 0,
-  food: 0,
-  activities: 0,
-  misc: 0,
+  flights: savedAmount('flights'),
+  hotels: savedAmount('hotels'),
+  food: savedAmount('food'),
+  activities: savedAmount('activities'),
+  misc: savedAmount('misc'),
 })
 
 const allocationCurrencies = ref<Record<BudgetCategory, string>>({
@@ -50,13 +61,16 @@ watch(homeCurrency, (newCurrency, oldCurrency) => {
 
 async function onSubmit() {
   try {
-    const plan = await budgetStore.createPlan({
+    const input = {
       tripId: props.tripId,
       homeCurrency: homeCurrency.value,
       totalAmount: totalAmount.value,
       allocations: { ...allocations.value },
       allocationCurrencies: { ...allocationCurrencies.value },
-    })
+    }
+    const plan = saved
+      ? await budgetStore.updatePlan(saved.id, input)
+      : await budgetStore.createPlan(input)
     emit('saved', plan)
   } catch {
     // error surfaced via budgetStore.error
@@ -66,7 +80,7 @@ async function onSubmit() {
 
 <template>
   <PaperSheet class="budget-form">
-    <h2>Set up budget</h2>
+    <h2>{{ saved ? 'Change budget' : 'Set up budget' }}</h2>
 
     <form @submit.prevent="onSubmit">
       <PaperMessage v-if="budgetStore.error" kind="alert">
@@ -131,6 +145,15 @@ form {
 
 h2 {
   font: var(--paper-title);
+}
+
+/* The arrows of the browser have a colour of their own. */
+input[type='number'] {
+  appearance: textfield;
+}
+
+input[type='number']::-webkit-inner-spin-button {
+  appearance: none;
 }
 
 .budget-form__part {

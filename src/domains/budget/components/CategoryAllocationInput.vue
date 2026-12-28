@@ -64,5 +64,10 @@ input {
   border-block-end: var(--paper-line);
   font: var(--paper-text);
   text-align: end;
+  appearance: textfield;
+}
+
+input::-webkit-inner-spin-button {
+  appearance: none;
 }
 </style>
