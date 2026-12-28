@@ -1,0 +1,142 @@
+/** Issue 476: the same thing has the same shape in each window and on each page. */
+import { expect, test, type Page } from '@playwright/test'
+import { instantAt } from '@/shared/clock'
+import { fillPhone, phone, trip } from '@test/helpers/filled-trip'
+
+const LISBON = 'Europe/Lisbon'
+const SIDE = 16
+const FIELD = 88
+
+test.use({ ...phone, timezoneId: LISBON, reducedMotion: 'reduce' })
+test.describe.configure({ timeout: 90_000 })
+
+test.beforeEach(async ({ page }) => {
+  await fillPhone(page)
+  await page.clock.setFixedTime(instantAt('2027-05-13', '13:30', LISBON))
+})
+
+const tap = (page: Page, name: string | RegExp) =>
+  page.getByRole('button', { name, exact: typeof name === 'string' }).tap()
+const openStop = async (page: Page) => {
+  await page.goto(trip)
+  await page.locator('.open-day__stops button').first().tap()
+}
+
+/** Each window with a way to open it, and its main action if it has a form. */
+const WINDOWS: readonly {
+  readonly name: string
+  readonly open: (page: Page) => Promise<void>
+  readonly main?: string
+}[] = [
+  {
+    name: 'a new trip',
+    main: 'Create trip',
+    open: async (page) => {
+      await page.goto('/')
+      await tap(page, 'New trip or import')
+      await tap(page, 'Start a new trip')
+    },
+  },
+  {
+    name: 'the words of a day',
+    main: 'Save',
+    open: async (page) => {
+      await page.goto(trip)
+      await page.locator('.open-day__notes').tap()
+    },
+  },
+  { name: 'a stop', open: openStop },
+  {
+    name: 'the form of a stop',
+    main: 'Save',
+    open: async (page) => {
+      await openStop(page)
+      await tap(page, 'Edit')
+    },
+  },
+  {
+    name: 'a later start',
+    main: 'Save new times',
+    open: async (page) => {
+      await page.goto(`${trip}/today`)
+      await tap(page, 'Later')
+    },
+  },
+  {
+    name: 'a stop from Today',
+    main: 'Add',
+    open: async (page) => {
+      await page.goto(`${trip}/today`)
+      await tap(page, 'Add a stop')
+      await page.getByLabel('Name').fill('Ice cream')
+      await tap(page, 'Any time')
+    },
+  },
+]
+
+for (const { name, open, main } of WINDOWS) {
+  test(`the window of ${name} stands ${SIDE} pixels inside`, async ({
+    page,
+  }) => {
+    await open(page)
+    const leaf = page.locator('.paper-window:visible')
+    await expect(leaf).toHaveCount(1)
+    const view = page.viewportSize()!
+    const edges = async () => {
+      const box = (await leaf.boundingBox())!
+      return [
+        box.x,
+        view.width - box.x - box.width,
+        view.height - box.y - box.height,
+      ].map(Math.round)
+    }
+    await expect.poll(edges).toEqual([SIDE, SIDE, SIDE])
+
+    if (!main) return
+    const cancel = (await leaf
+      .getByRole('button', { name: 'Cancel', exact: true })
+      .boundingBox())!
+    const save = (await leaf
+      .getByRole('button', { name: main, exact: true })
+      .boundingBox())!
+    expect(cancel.x).toBeLessThan(save.x)
+    expect(cancel.y).toBe(save.y)
+    expect(cancel.width).toBe(save.width)
+  })
+}
+
+test('the fields of two forms have the same distance', async ({ page }) => {
+  const distance = async (first: string, second: string) => {
+    const top = async (id: string) =>
+      (await page.locator(`label[for="${id}"]`).boundingBox())!.y
+    return Math.round((await top(second)) - (await top(first)))
+  }
+  await page.goto(trip)
+  await tap(page, /^Edit Portugal/)
+  expect(await distance('trip-start', 'trip-end')).toBe(FIELD)
+  await openStop(page)
+  await tap(page, 'Edit')
+  await page.locator('#stop-notes').scrollIntoViewIfNeeded()
+  expect(await distance('stop-day', 'stop-name')).toBe(FIELD)
+})
+
+test('only a filled button has bold words', async ({ page }) => {
+  for (const path of [trip, `${trip}/today`, '/settings', '/import']) {
+    await page.goto(path)
+    await expect(page.getByRole('navigation').first()).toBeVisible()
+    const wrong = await page
+      .locator('main :is(.paper-button, .today-button):visible')
+      .evaluateAll((buttons) =>
+        buttons
+          .filter((button) => {
+            const { fontWeight } = getComputedStyle(button)
+            const isFilled = button.matches(
+              '[data-kind="primary"], .today-button--main',
+            )
+            return isFilled !== fontWeight >= '600'
+          })
+          .map((button) => button.textContent),
+      )
+    expect(wrong, path).toEqual([])
+  }
+})
