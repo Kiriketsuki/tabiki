@@ -4,6 +4,9 @@ import { homeScreenSteps, isSafariOnPhone } from '../home-screen'
 const steps = (userAgent: string, maxTouchPoints = 5) =>
   homeScreenSteps({ userAgent, maxTouchPoints }).join(' ')
 
+const IPHONE =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1'
+
 describe('the way to the home screen', () => {
   it('names the menu of Firefox on Android', () => {
     expect(
@@ -14,11 +17,13 @@ describe('the way to the home screen', () => {
   })
 
   it('names the share menu of Safari on an iPhone', () => {
-    expect(
-      steps(
-        'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1',
-      ),
-    ).toContain('Add to Home Screen')
+    const words = steps(IPHONE)
+    // Safari 26 hides both behind another button.
+    for (const name of ['Share', 'the three dots', 'View More'])
+      expect(words).toContain(name)
+    // The app and Safari keep separate trips.
+    expect(words).toContain('starts without your trips')
+    expect(steps(IPHONE)).toContain('Add to Home Screen')
   })
 
   it.each([

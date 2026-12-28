@@ -147,7 +147,8 @@ useFollowedChanges((tripId) => {
         <li>Tap <strong>Copy link</strong> above.</li>
         <li>
           In Safari, tap the share button and then
-          <strong>Add to Home Screen</strong>.
+          <strong>Add to Home Screen</strong>. If you do not see them, look
+          behind the three dots and behind <strong>View More</strong>.
         </li>
         <li>
           Open Tabiki from your home screen, tap
