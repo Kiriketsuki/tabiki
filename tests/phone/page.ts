@@ -1,4 +1,4 @@
-import { WebDriver } from './webdriver.ts'
+import type { Browser } from './webdriver.ts'
 
 /** A visible element: a CSS selector, and a text that it must contain. */
 export interface Sight {
@@ -13,7 +13,8 @@ interface Watch {
 
 type WatchedWindow = Window & { phoneCheck?: Watch }
 
-const WAIT_LIMIT = 60_000
+/** The virtual iPhone on a slow Mac sometimes needs a minute for one page. */
+const WAIT_LIMIT = Number(process.env['PHONE_WAIT_LIMIT'] ?? 60_000)
 
 /** What a screen reader can say. It says nothing of a window that is closed. */
 const CONTROL =
@@ -45,9 +46,9 @@ export function inWindow(find: string): string {
 }
 
 export class Page {
-  readonly driver: WebDriver
+  readonly driver: Browser
 
-  constructor(driver: WebDriver) {
+  constructor(driver: Browser) {
     this.driver = driver
   }
 
