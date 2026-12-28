@@ -9,16 +9,16 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
-import { expect, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
 import { MAX_ATTACHMENT_BYTES } from '@/domains/booking/services/AttachmentService'
 import { sampleDevice } from '../helpers/backup-device'
 import {
   adb,
   APP,
   connect,
+  expect,
   ignoreClosedConnections,
   openApp,
-  START_LIMIT,
   stopApp,
 } from './android-phone'
 import {
@@ -113,9 +113,7 @@ async function bringTrips(page: Page): Promise<void> {
   await page
     .getByLabel('Choose the backup from the browser')
     .setInputFiles(OWN_FILE)
-  await expect(page.getByText('All numbers are equal.')).toBeVisible({
-    timeout: START_LIMIT,
-  })
+  await expect(page.getByText('All numbers are equal.')).toBeVisible()
 }
 
 async function addLargeTickets(page: Page): Promise<void> {
@@ -127,7 +125,7 @@ async function addLargeTickets(page: Page): Promise<void> {
     await page.locator('input[accept*=".pdf"]').setInputFiles(path)
     await expect(
       page.getByRole('button', { name: `Open ${name}` }),
-    ).toBeVisible({ timeout: START_LIMIT })
+    ).toBeVisible()
   }
 }
 
@@ -138,16 +136,14 @@ async function countStops(page: Page): Promise<void> {
     .first()
     .click()
   await page.getByRole('button', { name: 'Open all days' }).click()
-  await expect(page.locator('[data-item-id]')).toHaveCount(STOPS, {
-    timeout: START_LIMIT,
-  })
+  await expect(page.locator('[data-item-id]')).toHaveCount(STOPS)
 }
 
 /** The sentence must be true for this phone, so each setting has its own one. */
 async function checkSettings(page: Page): Promise<void> {
   const says = async (words: string) => {
     await page.goto(new URL('/settings', page.url()).href)
-    await expect(page.getByText(words)).toBeVisible({ timeout: START_LIMIT })
+    await expect(page.getByText(words)).toBeVisible()
   }
   await says('This phone has no screen lock')
   adb('locksettings', 'set-pin', PIN)
@@ -185,9 +181,7 @@ try {
   expect(isThere(DATABASE)).toBe(true)
   expect(isThere(TICKETS)).toBe(false)
   page = await openApp(phone)
-  await expect(page.getByText('Your trips are back')).toBeVisible({
-    timeout: START_LIMIT,
-  })
+  await expect(page.getByText('Your trips are back')).toBeVisible()
   await expect(page.getByText('3 tickets are missing.')).toBeVisible()
   for (const name of LARGE)
     await expect(page.getByText(name, { exact: true })).toBeVisible()
@@ -195,9 +189,7 @@ try {
   await page
     .getByLabel('Choose the backup file with the tickets')
     .setInputFiles(OWN_FILE)
-  await expect(page.getByText('2 tickets are missing.')).toBeVisible({
-    timeout: START_LIMIT,
-  })
+  await expect(page.getByText('2 tickets are missing.')).toBeVisible()
   await expect(page.getByText('ticket.pdf', { exact: true })).toHaveCount(0)
   await countStops(page)
   console.log('OK  A copy brings all stops back and names 3 missing tickets')
