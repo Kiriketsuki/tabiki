@@ -1,0 +1,116 @@
+import { computed, nextTick, shallowRef, watch, type ComputedRef } from 'vue'
+import {
+  onBeforeRouteLeave,
+  onBeforeRouteUpdate,
+  useRoute,
+  useRouter,
+  type RouteLocationNormalized,
+} from 'vue-router'
+
+/** One way out of the form. The key tells if the person takes it again. */
+interface WayOut {
+  readonly key: string
+  readonly go: () => unknown
+}
+
+interface LeaveQuestion {
+  readonly asksToLeave: ComputedRef<boolean>
+  /** Closes the form at once, or asks first. */
+  readonly tryClose: () => void
+  readonly stay: () => Promise<void>
+  readonly leave: () => void
+}
+
+interface FormOnPage {
+  readonly isChanged: () => boolean
+  /** While a save runs, nothing leaves. The words are then on their way. */
+  readonly isSaving: () => boolean
+  /** Can lead to another page, and nobody gets a second question there. */
+  readonly close: () => unknown
+}
+
+/**
+ * Asks "Leave without saving?" for a form that is a part of its page. The guard of
+ * the router sees each way to another page: a tap on a tab, the back button of the
+ * browser and the back gesture of a phone.
+ */
+export function useLeaveQuestion(form: FormOnPage): LeaveQuestion {
+  const router = useRouter()
+  const route = useRoute()
+  const wayOut = shallowRef<WayOut>()
+  let isLeaving = false
+  let opener: Element | null = null
+
+  // The browser changes its place in the history before the guard runs. So the
+  // distance tells a step back from a tap, and "Leave" can take the same step.
+  const placeInHistory = (): number =>
+    Number(router.options.history.state['position'] ?? 0)
+  let here = placeInHistory()
+  watch(
+    () => route.fullPath,
+    () => {
+      here = placeInHistory()
+      isLeaving = false
+    },
+    { flush: 'post' },
+  )
+
+  function mayGo(way: WayOut): boolean {
+    if (isLeaving || !form.isChanged()) return true
+    if (form.isSaving()) return false
+    // The same way again closes only the question, and the words stay.
+    if (wayOut.value?.key === way.key) {
+      void stay()
+      return false
+    }
+    if (!wayOut.value) opener = document.activeElement
+    wayOut.value = way
+    return false
+  }
+
+  function guard(to: RouteLocationNormalized): boolean {
+    const steps = placeInHistory() - here
+    return mayGo({
+      key: to.fullPath,
+      go: () => {
+        isLeaving = true
+        if (steps) router.go(steps)
+        else void router.push(to.fullPath)
+      },
+    })
+  }
+  onBeforeRouteLeave(guard)
+  onBeforeRouteUpdate(guard)
+
+  async function close(): Promise<void> {
+    isLeaving = true
+    try {
+      await form.close()
+    } finally {
+      isLeaving = false
+    }
+  }
+
+  function tryClose(): void {
+    if (mayGo({ key: 'close', go: close })) void close()
+  }
+
+  async function stay(): Promise<void> {
+    wayOut.value = undefined
+    await nextTick()
+    if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+  }
+
+  function leave(): void {
+    const way = wayOut.value
+    wayOut.value = undefined
+    void way?.go()
+  }
+
+  return {
+    asksToLeave: computed(() => wayOut.value !== undefined),
+    tryClose,
+    stay,
+    leave,
+  }
+}

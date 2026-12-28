@@ -120,6 +120,16 @@ const statusOptions = computed<readonly BookingStatus[]>(
   () => props.statusOptions ?? ['pending', 'confirmed', 'cancelled'],
 )
 
+/** The words of the form. An empty field and a missing one say the same. */
+const wordsOf = (form: FormState): string =>
+  JSON.stringify(
+    { ...form, linkedItemIds: [...form.linkedItemIds].sort() },
+    (_key, value: unknown) =>
+      value === '' || value === null ? undefined : value,
+  )
+const isChanged = computed(() => wordsOf(state) !== wordsOf(buildState()))
+defineExpose({ isChanged })
+
 const canSubmit = computed(
   () => state.name.trim().length > 0 && props.tripId.length > 0,
 )
