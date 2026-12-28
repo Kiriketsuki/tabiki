@@ -27,7 +27,7 @@ const db = inject(DB_KEY, null)
 const sharing = inject(SHARING_KEY, null) ?? (db ? sharingFor(db) : null)
 
 const onPhone = isPhoneApp()
-const secret = computed(() => incomingLink.value ?? route.hash.slice(1))
+const secret = computed(() => incomingLink.value?.secret ?? route.hash.slice(1))
 const pasted = ref('')
 const isOpening = ref(false)
 const problem = ref<keyof typeof OPEN_MESSAGES | null>(
@@ -53,13 +53,17 @@ onMounted(() => {
 // A slow answer must never take over a second cover, even if the first
 // link comes again. Only the latest choice may change this page.
 let choice = 0
+// A paste can repair a cut link. Retry that submission, even if a different
+// draft still sits in the field behind a new cover.
+let submitted: string | undefined
 onUnmounted(() => {
   choice++
   forgetLink()
 })
 
 function restorePaste(): boolean {
-  if (!incomingLink.value || !pasted.value || asksForLink.value) return false
+  if (!incomingLink.value?.secret || !pasted.value || asksForLink.value)
+    return false
   forgetLink()
   return true
 }
@@ -77,9 +81,12 @@ function leave(): void {
   else void router.replace({ name: 'trips' })
 }
 
-// A second link in the same tab changes only the part after the #.
-watch(secret, () => {
+// The web changes its hash. A phone can send the same link again after
+// an error. A double tap during a read must leave that read alone.
+watch([secret, incomingLink], ([current], [previous]) => {
+  if (isOpening.value && current === previous) return
   choice++
+  submitted = undefined
   isOpening.value = false
   // On the phone a new link can arrive while someone types a different one.
   if (!onPhone) pasted.value = ''
@@ -88,6 +95,7 @@ watch(secret, () => {
 
 async function open(linkSecret: string): Promise<void> {
   if (!sharing || isOpening.value) return
+  submitted = linkSecret
   isOpening.value = true
   problem.value = null
   const selected = ++choice
@@ -139,9 +147,11 @@ const openPasted = () => open(secretFromPaste(pasted.value))
             <PaperField
               v-model="pasted"
               label="Link to the trip"
-              :type="onPhone ? 'password' : 'text'"
+              type="text"
+              :class="{ 'private-link': onPhone }"
               inputmode="url"
               autocomplete="off"
+              :autocorrect="onPhone ? 'off' : undefined"
               autocapitalize="off"
               spellcheck="false"
               required
@@ -154,7 +164,7 @@ const openPasted = () => open(secretFromPaste(pasted.value))
             v-else-if="!message || message.action === 'try-again'"
             kind="primary"
             :busy="isOpening"
-            @click="open(secret)"
+            @click="open(submitted ?? secret)"
           >
             {{ isOpening ? 'Opening…' : message ? 'Try again' : 'Open trip' }}
           </PaperButton>
@@ -169,6 +179,11 @@ const openPasted = () => open(secretFromPaste(pasted.value))
 </template>
 
 <style scoped>
+/* Cover the paste in both phone WebViews without a password field. */
+.open-link :deep(.private-link) {
+  -webkit-text-security: disc;
+}
+
 .open-link :deep(main) {
   display: grid;
   padding: var(--paper-gap);

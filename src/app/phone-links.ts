@@ -11,9 +11,10 @@ interface IncomingLinks {
 }
 
 const links = registerPlugin<IncomingLinks>('IncomingLinks')
-// Match the whole address before the first #. The normal reader checks the
-// fragment, including a link that a chat cut short. Never follow the address.
-const SHARE_PAGE = /^https:\/\/(?:tabiki\.app|tabiki\.tetsuhiro\.dev)\/s\/?$/
+// A chat can add a query after the path. Discard it with the address.
+// Only the fragment goes to the reader. Never follow the address.
+const SHARE_PAGE =
+  /^https:\/\/(?:tabiki\.app|tabiki\.tetsuhiro\.dev)\/s\/?(?:\?[^\s#]*)?$/
 
 /** Both shells keep the first link until this listener is ready. */
 export async function receiveLinks(router: Router): Promise<void> {
@@ -22,7 +23,7 @@ export async function receiveLinks(router: Router): Promise<void> {
     const mark = url.indexOf('#')
     if (!SHARE_PAGE.test(mark < 0 ? url : url.slice(0, mark))) return
     const secret = mark < 0 ? '' : url.slice(mark + 1)
-    const same = incomingLink.value === secret
+    const same = incomingLink.value?.secret === secret
     keepLink(secret)
     if (navigating || router.currentRoute.value.name === 'open-link') return
     // A window has no route guard. The person can finish the form first.

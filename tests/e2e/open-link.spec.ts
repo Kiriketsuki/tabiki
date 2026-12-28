@@ -312,7 +312,11 @@ test('a friend takes the link from the web to a fresh copy and gets one trip', a
   await fresh.goto(SITE)
   await fresh.getByRole('link', { name: 'Open a shared trip' }).tap()
   await fresh.getByLabel('Link to the trip').fill(copied)
+  firestore.fault = 'no signal'
   await fresh.getByRole('button', { name: 'Open trip' }).tap()
+  await expect(fresh.getByText('There is no signal')).toBeVisible()
+  firestore.fault = null
+  await fresh.getByRole('button', { name: 'Try again' }).tap()
   await expect(fresh.getByText('Shared with you')).toBeVisible()
   expect(fresh.url() === address).toBe(true)
   await fresh.goto(link)

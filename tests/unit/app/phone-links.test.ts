@@ -186,7 +186,10 @@ describe('A trip that the phone receives from a chat', () => {
     await router.push('/s')
     await until('Paste the link')
     const input = app.get('input')
-    expect(input.attributes('type')).toBe('password')
+    expect(input.attributes('type')).toBe('text')
+    expect(input.attributes('autocomplete')).toBe('off')
+    expect(input.attributes('autocorrect')).toBe('off')
+    expect(input.classes()).toContain('private-link')
     await input.setValue('Half a link')
     send(current + secret)
     await until(cover)
@@ -200,6 +203,38 @@ describe('A trip that the phone receives from a chat', () => {
     await until('Paste the link')
     expect(app.get('input').element.value).toBe('Half a link')
     expect(store.requests).toBe(0)
+    app.unmount()
+  })
+
+  it('forgets the last retry when a different cover arrives', async () => {
+    const { app, router, store, tap, until, secret } = await start()
+    await router.push('/s')
+    store.faults = ['offline']
+    await app.get('input').setValue(current + secret)
+    await app.get('form').trigger('submit')
+    await until('There is no signal')
+    send(old + 'cut')
+    await until(cover)
+    await tap('Open trip')
+    await until('This link is not complete')
+    expect(store.requests).toBe(1)
+    app.unmount()
+  })
+
+  it('retries the chat link while a different paste waits', async () => {
+    const { app, router, store, tap, until, secret } = await start()
+    await router.push('/s')
+    await app.get('input').setValue('Half a link')
+    send(old + secret)
+    await until(cover)
+    store.faults = ['offline']
+    await tap('Open trip')
+    await until('There is no signal')
+    await tap('Try again')
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.name).toBe('trip-detail'),
+    )
+    expect(store.requests).toBe(2)
     app.unmount()
   })
 
@@ -256,6 +291,10 @@ describe('A trip that the phone receives from a chat', () => {
     await until(cover)
     await tap('Open trip')
     await vi.waitFor(() => expect(store.requests).toBe(1))
+    send(old + secret)
+    await flushPromises()
+    expect(app.text()).toContain('Opening…')
+    expect(store.requests).toBe(1)
     send(current + 'short')
     await vi.waitFor(() => expect(app.text()).not.toContain('Opening…'))
     await tap('Open trip')
@@ -266,6 +305,45 @@ describe('A trip that the phone receives from a chat', () => {
     )
     expect(app.text()).toContain('This link is not complete')
     expect(router.currentRoute.value.path).toBe('/s')
+    app.unmount()
+  })
+
+  it('offers the same link again after an error, with a fresh choice', async () => {
+    const { app, server, router, store, tap, until, secret } = await start()
+    const [[id, live]] = server.shares
+    server.shares.delete(id)
+    send(current + secret)
+    await until(cover)
+    await tap('Open trip')
+    await until('This trip is not online')
+    server.shares.set(id, live)
+    send(current + secret)
+    await until(cover)
+    expect(store.requests).toBe(1)
+    await tap('Open trip')
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.name).toBe('trip-detail'),
+    )
+    expect(store.requests).toBe(2)
+    app.unmount()
+  })
+
+  it.each([
+    'https://tabiki.app/s?from=chat',
+    'https://tabiki.tetsuhiro.dev/s/?next=https://example.invalid/&from=chat',
+  ])('discards the query in %s and keeps the fragment', async (url) => {
+    const { app, visited, store, tap, until, secret, sharing } = await start()
+    send(url + '#' + secret)
+    await until(cover)
+    expect(visited).toEqual(['/s'])
+    expect(store.requests).toBe(0)
+    await tap('Open trip')
+    await vi.waitFor(async () =>
+      expect((await sharing.opener.findAll())[0]?.linkSecret === secret).toBe(
+        true,
+      ),
+    )
+    expect(store.requests).toBe(1)
     app.unmount()
   })
 
@@ -280,7 +358,8 @@ describe('A trip that the phone receives from a chat', () => {
       'https://tabiki.app/s/another',
       'intent://tabiki.app/s',
       'file:///s',
-      'https://tabiki.app/s?next=there',
+      'https://tabiki.app/setting?next=/s',
+      'https://tabiki.app/s?from=chat\nother',
       'bad address',
     ])
       send(wrong + '#' + secret)

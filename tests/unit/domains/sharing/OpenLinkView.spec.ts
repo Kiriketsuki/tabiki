@@ -136,6 +136,27 @@ describe('OpenLinkView', () => {
     expect(requests).not.toHaveBeenCalled()
   })
 
+  it.each(['#abc', ''])(
+    'retries the full paste after a lost signal with an initial fragment of "%s"',
+    async (hash) => {
+      const server = new ShareServer()
+      const secret = await publish(server)
+      const { wrapper, store, tap, paste, router } = await openPage(
+        hash,
+        server,
+      )
+      if (hash) await tap()
+      store.faults = ['offline']
+      await paste('https://tabiki.app/s#' + secret)
+      expect(wrapper.find('h1').text()).toBe('There is no signal')
+      expect(wrapper.find('button').text()).toBe('Try again')
+      await tap()
+      expect(router.currentRoute.value.name).toBe('trip-detail')
+      expect(store.requests).toBe(2)
+      expect(router.currentRoute.value.fullPath.includes(secret)).toBe(false)
+    },
+  )
+
   it.each([
     ['offline', 'There is no signal'],
     ['unavailable', 'The server cannot answer now'],
