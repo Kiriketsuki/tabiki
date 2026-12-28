@@ -22,6 +22,8 @@
   --paper-number: 1.5rem;
   /* A narrower column breaks a time or a common word. */
   --paper-words: 10rem;
+  /* Keep each maker of the map on one line as the small print grows. */
+  --paper-credit: max(calc(3.75 * var(--paper-hit)), 7em);
 
   --paper-radius: var(--paper-unit);
   --paper-press: var(--motion-feedback);
