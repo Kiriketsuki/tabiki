@@ -11,6 +11,7 @@ A pull request that changes the shell starts these runs. They also run by hand. 
 | `walk`                      | Uses the app as a person does, updates it, and ends its page                       | 10 min |
 | `database`                  | Kills the app 20 times, cuts the power 6 times, and looks for each trip and ticket | 13 min |
 | `backup`                    | Copies the phone and restores it, also while the app saves                         | 10 min |
+| `both`                      | Puts Tabiki and Tabiki Test on one phone, and looks if each keeps its own trip     | 4 min  |
 | `flight`                    | Opens a trip, its saved map and a ticket without a signal, also after a restart    | 7 min  |
 
 | iPhone (`iphone-app.yml`) | What it does                                                          |
