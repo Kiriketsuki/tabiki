@@ -89,6 +89,26 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
 
+      - name: Build a second copy with the store name
+        if: github.event_name != 'push'
+        env:
+          APP_BUILD: ${{ github.run_number }}
+          TABIKI_APP: store
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          npx cap sync android
+          cd android
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Keep the second copy for the phone with both apps
+        if: github.event_name != 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: store-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 1
+
   # Each part gets its own new phone, so a phone that ends costs only one part.
   phone:
     name: Phone (${{ matrix.part }})
@@ -99,7 +119,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [walk, database, backup]
+        part: [walk, database, backup, both]
+    env:
+      STORE_APK: store-app/app-debug.apk
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -124,6 +146,13 @@ jobs:
         with:
           name: tabiki-test-app
           path: test-app
+
+      - name: Get the second copy
+        if: matrix.part == 'both'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: store-debug
+          path: store-app
 
       # The next step decides, because the phone itself can also end.
       - name: Run the part
