@@ -18,6 +18,7 @@
 		9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E846302683BC004C1ED7 /* CapacitorView.swift */; };
 		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
 		7AB1C1D000000000000000A2 /* TripDatabasePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AB1C1D000000000000000A1 /* TripDatabasePlugin.swift */; };
+		7AB1C1D000000000000000C2 /* PhoneBackupPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AB1C1D000000000000000C1 /* PhoneBackupPlugin.swift */; };
 		7AB1C1D000000000000000B2 /* TripFilesPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AB1C1D000000000000000B1 /* TripFilesPlugin.swift */; };
 /* End PBXBuildFile section */
 
@@ -34,6 +35,7 @@
 		9575E846302683BC004C1ED7 /* CapacitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacitorView.swift; sourceTree = "<group>"; };
 		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		7AB1C1D000000000000000A1 /* TripDatabasePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripDatabasePlugin.swift; sourceTree = "<group>"; };
+		7AB1C1D000000000000000C1 /* PhoneBackupPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneBackupPlugin.swift; sourceTree = "<group>"; };
 		7AB1C1D000000000000000B1 /* TripFilesPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripFilesPlugin.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -74,6 +76,7 @@
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				9575E848302683D5004C1ED7 /* SceneDelegate.swift */,
 				7AB1C1D000000000000000A1 /* TripDatabasePlugin.swift */,
+				7AB1C1D000000000000000C1 /* PhoneBackupPlugin.swift */,
 				7AB1C1D000000000000000B1 /* TripFilesPlugin.swift */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
@@ -169,6 +172,7 @@
 				9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */,
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,
 				7AB1C1D000000000000000A2 /* TripDatabasePlugin.swift in Sources */,
+				7AB1C1D000000000000000C2 /* PhoneBackupPlugin.swift in Sources */,
 				7AB1C1D000000000000000B2 /* TripFilesPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

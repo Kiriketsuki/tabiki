@@ -36,3 +36,11 @@ The check runs on `macos-26-intel` with Xcode 26.6 and a virtual iPhone with iOS
 | Name of the app | `capacitor.config.ts`, and only there. The workflow gives it to Xcode |
 | Icon            | `ios/App/App/Assets.xcassets`                                         |
 | Check           | `tests/app/iphone.ts` and `tests/app/iphone-database.ts`              |
+
+## The copy of the phone
+
+An iPhone can copy its apps to the account of the person at Apple. The trips go into that copy. The tickets and the map stay out, as in the [Android app](android-app.md#the-copy-of-the-phone).
+
+An iPhone does not tell an app that its copy came back. So `PhoneBackupPlugin.swift` leaves a mark on each phone, and the copy leaves the mark out. Trips without a mark came from a copy, and then the list of trips names each missing ticket.
+
+A virtual iPhone makes no copy at Apple. The test `tests/app/iphone-backup.ts` looks which files may go there. It also opens the app with trips and without the mark.

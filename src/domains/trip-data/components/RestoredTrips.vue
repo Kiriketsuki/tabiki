@@ -28,7 +28,7 @@ async function readMissing(): Promise<void> {
 
 onMounted(async () => {
   try {
-    if (!db || !(await phoneBackupState())?.wasRestored) return
+    if (!db || !(await phoneBackupState()).wasRestored) return
     await readMissing()
     isOpen.value = true
   } catch (reason) {

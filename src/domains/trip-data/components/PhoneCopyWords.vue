@@ -16,7 +16,7 @@ const WORDS: Readonly<Record<PhoneCopy, string>> = {
 const copy = ref<PhoneCopy>()
 onMounted(async () => {
   try {
-    copy.value = (await phoneBackupState())?.copy
+    copy.value = (await phoneBackupState()).copy
   } catch (reason) {
     logger.error('[backup] the phone does not tell about its copy', reason)
   }
