@@ -4,10 +4,7 @@ import { expect, type Page } from '@playwright/test'
 /** Keep every A and AA rule, even when axe calls the fault small. */
 const levels = /^wcag2(?:1|2)?aa?$/
 
-async function faultsInTheme(
-  page: Page,
-  screen: string,
-): Promise<string[]> {
+async function faultsInTheme(page: Page, screen: string): Promise<string[]> {
   const { violations } = await new AxeBuilder({ page }).analyze()
   return violations
     .filter(
@@ -24,15 +21,16 @@ async function faultsInTheme(
 
 /** A colour in the middle of its fade has no contrast of its own. */
 async function endFades(page: Page): Promise<void> {
-  const fades = () =>
-    page.evaluate(() => {
-      const open = document
-        .getAnimations()
-        .filter((animation) => animation instanceof CSSTransition)
-      for (const fade of open) fade.finish()
-      return open.length
-    })
-  await expect.poll(fades).toBe(0)
+  await page.evaluate(async () => {
+    const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done()))
+    await document.fonts.ready
+    // The media change and the new style can reach WebKit in separate frames.
+    await frame()
+    for (const fade of document.getAnimations()) {
+      if (fade instanceof CSSTransition) fade.finish()
+    }
+    await frame()
+  })
 }
 
 /** Checks the open screen by day and by night. The theme follows the phone. */
