@@ -2,6 +2,7 @@
 import {
   PaperButton,
   PaperMessage,
+  PaperMissing,
   PaperSheet,
   PaperTitle,
 } from '@/shared/ui/paper'
@@ -93,6 +94,7 @@ useFollowedChanges((tripId, change) => {
 watch(
   () => route.params.bookingId,
   () => {
+    isDeleted.value = false
     editing.value = isNewForm()
   },
 )
@@ -139,6 +141,19 @@ const isNewForm = () =>
   bookingId.value === 'new' &&
   !currentBooking.value &&
   !stopToBook.value
+
+/** After a delete, this page still stands for a moment. It is no wrong address then. */
+const isDeleted = ref(false)
+const isMissing = computed(
+  () =>
+    !context.loading &&
+    !context.error &&
+    !isDeleted.value &&
+    !editing.value &&
+    !isNewForm() &&
+    !currentBooking.value &&
+    !stopToBook.value,
+)
 
 const currentBookingId = computed(() => currentBooking.value?.id ?? '')
 
@@ -257,6 +272,7 @@ const filesToDelete = computed(() => {
 async function deleteCurrentBooking(): Promise<void> {
   closeDeleteQuestion()
   if (!currentBooking.value) return
+  isDeleted.value = true
   await bookingStore.deleteBooking(currentBooking.value.id)
   await router.push({
     name: 'trip-detail',
@@ -288,7 +304,19 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
       <PaperSheet v-if="asksToLeave" class="booking-page__question">
         <LeaveQuestion @stay="stay" @leave="leave" />
       </PaperSheet>
-      <PaperSheet>
+      <PaperSheet v-if="isMissing">
+        <PaperMissing
+          title="Booking not found"
+          next-step="The trip has no booking at this address."
+          :to="{
+            name: 'trip-detail',
+            params: { slug },
+            query: { sheet: 'bookings' },
+          }"
+          action="See all bookings"
+        />
+      </PaperSheet>
+      <PaperSheet v-else>
         <nav class="booking-back">
           <router-link
             v-if="fromToday"
@@ -328,7 +356,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
           :title="
             currentBooking?.name ??
             stopToBook?.name ??
-            (readOnly ? 'Booking' : 'New booking')
+            (isNewForm() ? 'New booking' : 'Booking')
           "
           detail="Booking"
         >
@@ -356,7 +384,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
           </PaperMessage>
 
           <template v-if="editing" />
-          <template v-else-if="currentBooking || stopToBook">
+          <template v-else>
             <template v-if="cameForCode && !readOnly">
               <BookingCodeCard
                 v-if="!currentBooking?.confirmation_code"
@@ -415,7 +443,6 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
               </PaperButton>
             </template>
           </template>
-          <PaperMessage v-else kind="empty">Booking not found.</PaperMessage>
         </template>
       </PaperSheet>
 
