@@ -140,7 +140,7 @@ async function checkFiles() {
   files.value = null
   const attachments = new AttachmentService()
   const answer = await checkFlightFiles(props.trip.booking_attachments ?? [], {
-    read: (path) => attachments.readAttachment(path),
+    read: (path) => attachments.readTicket(path),
     prepare: async (ticket) =>
       (await import('@/domains/booking/services/pdf-ticket')).prepareTicket(
         ticket,

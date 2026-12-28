@@ -8,13 +8,17 @@ export interface Statement {
 }
 
 // Observe only the outcome and duration. No SQL or values go into the report.
-function timeSave<T>(task: Promise<T>): Promise<T> {
+function timeSave<T>(task: Promise<T>, didWrite = () => true): Promise<T> {
   const start = performance.now()
-  const finish = () => recordTime('save', performance.now() - start)
-  void task.then(finish, () => {
-    finish()
-    recordFault('fault:save')
-  })
+  const finish = (failed: boolean) => {
+    if (!didWrite()) return
+    recordTime('save', performance.now() - start)
+    if (failed) recordFault('fault:save')
+  }
+  void task.then(
+    () => finish(false),
+    () => finish(true),
+  )
   return task
 }
 
@@ -67,14 +71,15 @@ export abstract class SerialSqlite {
     statements: Array<{ sql: string; params?: unknown[] }>,
     check?: (db: SqliteReader) => Promise<void>,
   ): Promise<void> {
-    return timeSave(
-      this.transaction(async (db) => {
-        await check?.(db)
-        // The check can fill the parameters of a statement, so read them only now.
-        for (const { sql, params = [] } of statements)
-          await this.run(sql, params)
-      }),
-    )
+    // A check can stop a save because another window already made the change.
+    let checked = !check
+    const task = this.transaction(async (db) => {
+      await check?.(db)
+      checked = true
+      // The check can fill the parameters of a statement, so read them only now.
+      for (const { sql, params = [] } of statements) await this.run(sql, params)
+    })
+    return timeSave(task, () => checked)
   }
 
   /** Use the supplied reader for all queries so they hold one SQLite lock. */

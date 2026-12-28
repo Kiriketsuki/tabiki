@@ -136,22 +136,27 @@ export class AttachmentService {
     }
   }
 
-  async readAttachment(path: string): Promise<Blob> {
+  /** Call this to open or prepare a ticket. A restore can ask about an absent file. */
+  async readTicket(path: string): Promise<Blob> {
     try {
-      const parts = path.split('/').filter(Boolean)
-      if (parts.length < 2) {
-        throw new Error(`Invalid attachment path "${path}"`)
-      }
-
-      const saved = await (await attachmentStore()).get(path)
-      if (saved) return saved
-      const parent = await legacyParent(parts.slice(0, -1))
-      const fileHandle = await parent.getFileHandle(parts.at(-1) as string)
-      return await fileHandle.getFile()
+      return await this.readAttachment(path)
     } catch (error) {
       recordFault('fault:ticket')
       throw error
     }
+  }
+
+  async readAttachment(path: string): Promise<Blob> {
+    const parts = path.split('/').filter(Boolean)
+    if (parts.length < 2) {
+      throw new Error(`Invalid attachment path "${path}"`)
+    }
+
+    const saved = await (await attachmentStore()).get(path)
+    if (saved) return saved
+    const parent = await legacyParent(parts.slice(0, -1))
+    const fileHandle = await parent.getFileHandle(parts.at(-1) as string)
+    return fileHandle.getFile()
   }
 
   async createObjectUrl(path: string): Promise<string> {

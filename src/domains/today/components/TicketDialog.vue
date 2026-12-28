@@ -31,7 +31,7 @@ let isClosed = false
 
 async function read(): Promise<void> {
   try {
-    const file = await new AttachmentService().readAttachment(
+    const file = await new AttachmentService().readTicket(
       props.ticket.file_path,
     )
     if (isClosed) return

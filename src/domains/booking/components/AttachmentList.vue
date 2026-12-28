@@ -95,7 +95,7 @@ async function open(attachment: PersistedBookingAttachment) {
   failed.value = undefined
   loading.value = true
   try {
-    const blob = await attachmentService.readAttachment(attachment.file_path)
+    const blob = await attachmentService.readTicket(attachment.file_path)
     if (current !== generation) return
     if (isPdf(attachment)) {
       opened.value = { filename: attachment.filename, pdf: blob }

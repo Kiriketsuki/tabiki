@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs'
+import { Blob as NodeBlob } from 'node:buffer'
+import { webcrypto } from 'node:crypto'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, expect, it, vi } from 'vitest'
-import { sampleDevice } from '@test/helpers/backup-device'
+import { device, sampleDevice } from '@test/helpers/backup-device'
 import { watchPageFiles } from '@/app/page-files'
 import { makeReport } from '@/app/report'
 import { shareReport } from '@/app/report-file'
@@ -10,10 +12,15 @@ import { useImportStore } from '@/domains/trip-data/stores/import-store'
 import { BackupService } from '@/domains/trip-data/services/backup-service'
 import { useMapCoreStore } from '@/domains/map/stores/use-map-core'
 import { AttachmentService } from '@/domains/booking/services/AttachmentService'
+import { browserFiles } from '@/domains/booking/services/attachment-store'
 import { OpenService } from '@/domains/sharing/services/open-service'
-import { FollowedTripRepository } from '@/domains/sharing/repositories/FollowedTripRepository'
+import {
+  FollowedTripRepository,
+  OutdatedVersionError,
+} from '@/domains/sharing/repositories/FollowedTripRepository'
 import * as lock from '@/domains/sharing/services/share-lock'
 import { SerialSqlite } from '@/shared/db/SerialSqlite'
+import { recordFault, reportLog } from '@/shared/report-log'
 
 // A name, a place, a date, a code, a note, a price, a file, an address and a point.
 const privateWords = [
@@ -101,6 +108,72 @@ afterEach(() => {
   sessionStorage.clear()
 })
 
+it('keeps the real fault when a restore looks for 25 tickets on an empty device', async () => {
+  vi.stubGlobal('Blob', NodeBlob)
+  vi.stubGlobal('crypto', webcrypto)
+  const source = await sampleDevice()
+  const target = await device()
+  try {
+    source.sql.exec(
+      "DELETE FROM booking_attachments; DELETE FROM trips WHERE id='second'",
+    )
+    source.files.clear()
+    const add = source.sql.prepare(`INSERT INTO booking_attachments VALUES
+      (?, 'sample-flight-out', 'document', ?, 'text/plain', ?, NULL, 1, '2027-01-01')`)
+    for (let i = 0; i < 25; i++) {
+      const name = `Quillwhistle-${i}.txt`
+      const path = 'sample-flight-out/' + name
+      add.run(String(i), name, path)
+      source.files.set(path, new Blob(['x']))
+    }
+    const archive = await source.backup.create()
+    vi.spyOn(browserFiles, 'get').mockImplementation((path) =>
+      Promise.resolve(target.files.get(path)),
+    )
+    vi.spyOn(browserFiles, 'add').mockImplementation((path, file) => {
+      target.files.set(path, file)
+      return Promise.resolve()
+    })
+    recordFault('fault:page')
+    const restored = await new BackupService(target.db).restore(
+      archive,
+      () => true,
+    )
+    expect(restored).toBe(1)
+    expect(target.files.size).toBe(25)
+    expect(reportLog()?.faults.map(({ code }) => code)).toEqual(['page'])
+  } finally {
+    source.sql.close()
+    target.sql.close()
+  }
+})
+
+it('keeps a refused batch out of the saves but records a failed write or commit', async () => {
+  class Batch extends SerialSqlite {
+    protected assertReady() {}
+    failOn = ''
+    protected run(sql: string) {
+      return sql === this.failOn ? Promise.reject(failure) : Promise.resolve([])
+    }
+  }
+  const db = new Batch()
+  const statements = [{ sql: 'UPDATE trips SET name=?', params: [secret] }]
+  const stop = new OutdatedVersionError()
+  await expect(
+    db.executeBatch(statements, () => Promise.reject(stop)),
+  ).rejects.toBe(stop)
+  expect(reportLog()?.faults).toEqual([])
+  expect(reportLog()?.save).toEqual([])
+  for (const sql of [statements[0].sql, 'COMMIT']) {
+    db.failOn = sql
+    await expect(
+      db.executeBatch(statements, () => Promise.resolve()),
+    ).rejects.toBe(failure)
+  }
+  expect(reportLog()?.faults.map(({ code }) => code)).toEqual(['save', 'save'])
+  expect(reportLog()?.save).toHaveLength(2)
+})
+
 it('keeps words of the sample trip out of seven real fault paths and the finished report', async () => {
   setActivePinia(createPinia())
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -135,7 +208,7 @@ it('keeps words of the sample trip out of seven real fault paths and the finishe
     ).rejects.toBe(failure)
     useMapCoreStore().setError(secret)
     await expect(
-      new AttachmentService().readAttachment('Rosemarble.pdf'),
+      new AttachmentService().readTicket('Rosemarble.pdf'),
     ).rejects.toThrow()
     vi.spyOn(lock, 'deriveShareKeys').mockRejectedValue(failure)
     const sharing = new OpenService({
