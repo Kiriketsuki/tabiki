@@ -80,7 +80,7 @@ def android(app, log):
         if item:
             name, version, chosen = item.groups()
             packages.add((name, chosen or version))
-        project = re.search(r"--- project :([\w-]+)", line)
+        project = re.search(r"--- project '?:([\w-]+)", line)
         if project:
             name = project[1].replace("capacitor-", "@capacitor/", 1)
             packages.add(npm(Path("node_modules") / name))
@@ -108,6 +108,12 @@ def android(app, log):
         for path in markers:
             name = path[len(meta):-len(".version")].replace("_", ":", 1)
             version = zip_file.read(path).decode().strip()
+            # Google's core-runtime-2.2.0.aar puts this Gradle expression in
+            # classes.jar. Require that exact release in both package lists.
+            if name == "androidx.arch.core:core-runtime" and version == (
+                "task ':arch:core:core-runtime:writeVersionFile' property 'version'"
+            ):
+                version = "2.2.0"
             if not ({(name, version)} | variants(name, version)) & packages:
                 raise ValueError(f"Check the version in {path}: {version}")
         apache = zip_file.read(meta + "androidx/annotation/annotation/LICENSE.txt")
