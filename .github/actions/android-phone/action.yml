@@ -23,7 +23,7 @@ runs:
       uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
       with:
         api-level: 35
-        target: google_apis
+        target: ${{ inputs.part == 'pages' && 'google_apis_ps16k' || 'google_apis' }}
         arch: x86_64
         # One of the four cores stays free, because the computer draws the screen.
         cores: 3

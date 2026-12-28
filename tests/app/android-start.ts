@@ -1,7 +1,6 @@
 /**
- * Starts the build that a person gets, and looks if it opens its trips. That build lets
- * no tool look into its pages, so the walk of `android.ts` cannot use it. Then it
- * installs the app again over itself, as a person does with each new version:
+ * Starts the build that a person gets and reads the screen without a debugger.
+ * Then it installs the app over itself, as a person does with each new version:
  * npx tsx tests/app/android-start.ts copy.apk
  */
 import { execFileSync } from 'node:child_process'
@@ -62,7 +61,9 @@ await start('start')
 console.log('OK  The app opens its page of the trips')
 
 query(ADD_RATE)
-execFileSync('adb', ['install', '-r', copy], { stdio: 'pipe' })
+execFileSync('bash', ['tests/app/install-android.sh', copy, '-r'], {
+  stdio: 'pipe',
+})
 await start('after-an-update')
 if (query(COUNT_RATE) !== '1')
   throw new Error('The new version lost the database.')

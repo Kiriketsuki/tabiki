@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs one part of the tests on the virtual Android phone that runs now:
-#   bash tests/app/on-phone.sh walk|database|backup|both app-debug.apk
+#   bash tests/app/on-phone.sh walk|database|backup|both|pages app-debug.apk
 #
 # The virtual phone itself can end or hang. Issue 470 holds the tests of that. So this
 # script leaves a file that says how the part ended, and phone-result.sh reads it.
@@ -37,7 +37,7 @@ run_test() {
 }
 
 run_part() {
-  timeout 300 adb install -r "$apk" || return 1
+  timeout 300 bash tests/app/install-android.sh "$apk" -r || return 1
   case "$part" in
     walk)
       run_test tests/app/android.ts &&
@@ -46,6 +46,12 @@ run_part() {
       ;;
     database) run_test tests/app/android-database.ts ;;
     backup) run_test tests/app/android-backup.ts "$apk" ;;
+    pages)
+      local size
+      size=$(adb shell getconf PAGE_SIZE) || return 1
+      echo "This phone uses $size bytes per memory page."
+      [ "$size" = 16384 ] && run_test tests/app/android-start.ts "$apk"
+      ;;
     both)
       timeout 300 adb install -r "$STORE_APK" &&
         run_test tests/app/android-both.ts
