@@ -1,5 +1,6 @@
 import {
   isFromOther,
+  isUnchecked,
   isUnsure,
   isWaiting,
   type PlannedShare,
@@ -11,6 +12,7 @@ export type ShareStatus =
   | 'changed'
   | 'from-other'
   | 'unsure'
+  | 'unchecked'
   | 'waiting'
   | 'stopping'
   | 'stopped'
@@ -23,6 +25,7 @@ export function shareStatusOf(
   if (share.stop === 'done') return 'stopped'
   if (share.stop === 'waiting') return 'stopping'
   if (isWaiting(share)) return 'waiting'
+  if (isUnchecked(share)) return 'unchecked'
   if (isUnsure(share)) return 'unsure'
   if (share.version === 0) return 'not-shared'
   if (isFromOther(share)) return 'from-other'

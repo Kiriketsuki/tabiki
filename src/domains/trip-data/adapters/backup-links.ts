@@ -1,5 +1,6 @@
 import {
   isMaybeOpen,
+  isOtherLink,
   type PlannedShare,
 } from '@/domains/sharing/models/planned-share'
 
@@ -67,7 +68,8 @@ export function linksForBackup(
     if (orphans.includes(share.tripId)) {
       return isMaybeOpen(share) ? [{ ...toLink(share), stop: 'waiting' }] : []
     }
-    return isUsed(share) && saved.includes(share.tripId) ? [toLink(share)] : []
+    const isSaved = isOtherLink(share.tripId) || saved.includes(share.tripId)
+    return isUsed(share) && isSaved ? [toLink(share)] : []
   })
 }
 
