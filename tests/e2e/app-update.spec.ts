@@ -33,8 +33,12 @@ function withOldWorker(from: SiteFiles, folder: string): SiteFiles {
   const worker = readFileSync(from.get('/sw.js')!, 'utf8')
   const old = worker
     .slice(worker.indexOf('// workbox\n'))
-    .replace('precacheAndRoute([', `precacheAndRoute([${entries.join('')}`)
-  if (viewer.length !== 2 || old.includes('tabiki-pdf-viewer'))
+    .replace('[{url:"', `[${entries.join('')}{url:"`)
+  if (
+    viewer.length !== 2 ||
+    !old.includes(entries.join('')) ||
+    old.includes('tabiki-pdf-viewer')
+  )
     throw new Error('The worker of the live version is not right.')
   const path = join(folder, 'old-sw.js')
   writeFileSync(path, old)
@@ -210,6 +214,44 @@ test('only the window that taps Update reloads', async ({ page, context }) => {
   await expect(page.getByText('Version ' + version)).toBeVisible()
 })
 
+/** Looks for a new version and waits for the end of its installation. */
+const lookForVersion = (page: Page) =>
+  page.evaluate(async () => {
+    const worker = await navigator.serviceWorker.getRegistration()
+    await worker?.update().catch(() => undefined)
+    const { installing } = worker ?? {}
+    if (installing) {
+      await new Promise<void>((done) => {
+        installing.addEventListener('statechange', () => done())
+      })
+    }
+    return worker?.waiting ? 'waits' : 'nothing new'
+  })
+
+test('a new version of which only the first file came does not wait', async ({
+  page,
+}) => {
+  server.site = second
+  server.isMissing = (path) => path !== '/sw.js'
+  expect(await lookForVersion(page)).toBe('nothing new')
+  server.isMissing = () => false
+  await publish(page)
+  await startNewVersion(page)
+})
+
+test('a version that waits without its code goes away with the next version', async ({
+  page,
+}, info) => {
+  // The versions before had a worker of two files. When the second file did not come,
+  // the browser kept a worker without code.
+  const empty = info.outputPath('empty-sw.js')
+  writeFileSync(empty, '// The second file did not come.\n')
+  server.site = new Map([...first, ['/sw.js', empty]])
+  await expect.poll(() => lookForVersion(page)).toBe('waits')
+  server.site = second
+  await startNewVersion(page)
+})
+
 const TICKET = '/trips/portugal-sample/bookings/sample-flight-out'
 
 async function openTicketOffline(page: Page) {
@@ -297,18 +339,7 @@ test.describe('the PDF viewer', () => {
     context,
   }) => {
     await restoreTicket(page, 'ticket.pdf', 'EXAMPLE1', origin)
-    const check = () =>
-      page.evaluate(async () => {
-        const worker = await navigator.serviceWorker.getRegistration()
-        await worker?.update().catch(() => undefined)
-        const { installing } = worker ?? {}
-        if (installing) {
-          await new Promise<void>((done) => {
-            installing.addEventListener('statechange', () => done())
-          })
-        }
-        return worker?.waiting ? 'waits' : 'nothing new'
-      })
+    const check = () => lookForVersion(page)
     server.site = newViewer
     server.isMissing = (path) => path.includes('worker.min-NewViewer')
     expect(await check()).toBe('nothing new')

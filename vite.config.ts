@@ -209,6 +209,10 @@ export default defineConfig({
         // The offline copy also controls the first visit. Without this, a page that
         // the person did not open yet is missing until the next start.
         clientsClaim: true,
+        // The worker is one file. With a second file, a signal that goes away between
+        // the two installs a worker without any code. It never starts, and the browser
+        // does not load it again, because the first file stays the same.
+        inlineWorkboxRuntime: true,
         // The PDF viewer comes with the first PDF. See pdf-viewer-worker.js.
         globIgnores: ['assets/pdfjs/**', 'assets/pdf.*min-*.mjs'],
         // Each browser that can run Tabiki reads woff2, so nobody needs the woff files.
