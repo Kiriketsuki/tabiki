@@ -262,3 +262,30 @@ test('a new trip during a test keeps the real date', async ({
   database.close()
   expect(trip?.['created_at']).toMatch(/^2027-12-01T/)
 })
+
+test('a booking made during a test keeps the real time of the stop', async ({
+  page,
+}, testInfo) => {
+  await openSettings(page)
+  await startTest(page, '2027-05-12', '09:05')
+  // The screen now shows Pena Palace later than the plan says.
+  await tap(page, 'Later')
+  await tap(page, 'Save new times')
+  await page
+    .getByRole('link', { name: 'Booked. Add the code or the ticket.' })
+    .tap()
+  await page.getByLabel('Booking code').fill('MADEUP7')
+  await tap(page, 'Save code')
+  await expect(page.getByText('MADEUP7')).toBeVisible()
+  await page.getByRole('link', { name: 'Back to Today' }).tap()
+
+  await tap(page, 'End')
+  await tap(page, 'Put the plan back')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const database = await openStoredDatabase(page, testInfo.outputPath('b.db'))
+  const booking = database
+    .prepare('SELECT date_start FROM bookings WHERE confirmation_code = ?')
+    .get('MADEUP7')
+  database.close()
+  expect(booking?.['date_start']).toBe('2027-05-12T10:00')
+})
