@@ -23,6 +23,9 @@ on:
       - src/shared/db/SerialSqlite.ts
       - tests/app/android*.ts
       - tests/app/database/**
+      - tests/app/links/**
+      - src/app/phone-links.ts
+      - src/domains/sharing/views/OpenLinkView.vue
       - tests/app/on-phone.sh
       - tests/app/phone-result.sh
       - .github/actions/android-phone/**
@@ -62,6 +65,9 @@ jobs:
           npx vite build
           npx cap sync android
         env:
+          # The link test only reads the server in memory.
+          VITE_FIREBASE_PROJECT_ID: demo-tabiki
+          VITE_FIREBASE_API_KEY: made-up
           # A link from the phone app needs the new address too. See docs/hosting.md.
           VITE_NEW_ADDRESS: ${{ vars.VITE_NEW_ADDRESS }}
 
@@ -99,7 +105,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [walk, database, backup]
+        part: [walk, database, backup, links]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

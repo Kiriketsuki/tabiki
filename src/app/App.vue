@@ -4,6 +4,7 @@ import AddressMove from './components/AddressMove.vue'
 import FullPhoneDialog from './components/FullPhoneDialog.vue'
 import LostWords from './components/LostWords.vue'
 import WaitingFile from './components/WaitingFile.vue'
+import WaitingLink from './components/WaitingLink.vue'
 import AppShell from './layouts/AppShell.vue'
 import InstallPrompt from '@/shared/ui/InstallPrompt.vue'
 import DatabaseFailedNotice from '@/shared/ui/DatabaseFailedNotice.vue'
@@ -20,6 +21,7 @@ const route = useRoute()
       <LostWords />
       <DatabaseFailedNotice />
       <WaitingFile />
+      <WaitingLink />
       <AddressMove />
     </template>
     <template #prompt><InstallPrompt /></template>

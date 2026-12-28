@@ -1,0 +1,49 @@
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+
+/** Keep only a short overlap and counts. No line goes into an artifact or a failure. */
+export class Audit {
+  readonly #needles: Buffer[]
+  readonly #hits = new Set<string>()
+
+  constructor(...secrets: string[]) {
+    this.#needles = secrets.flatMap((secret) =>
+      [secret.slice(0, 16), secret.slice(-16)].flatMap((part) => [
+        Buffer.from(part), Buffer.from(part, 'utf16le'),
+      ]),
+    )
+  }
+
+  inspect(label: string, data: Buffer | string): void {
+    const bytes = Buffer.isBuffer(data) ? data : Buffer.from(data)
+    if (this.#needles.some((part) => bytes.includes(part))) this.#hits.add(label)
+  }
+
+  /** Read all processes at all levels, also while a short log buffer turns over. */
+  watch(label: string, command: string, args: string[]) {
+    const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'] })
+    let length = 0
+    for (const pipe of [child.stdout, child.stderr]) {
+      let tail: Buffer = Buffer.alloc(0)
+      pipe.on('data', (chunk: Buffer) => {
+        if (pipe === child.stdout) length += chunk.length
+        const data = Buffer.concat([tail, chunk])
+        this.inspect(label, data)
+        tail = data.subarray(-64)
+      })
+    }
+    const done = once(child, 'close')
+    return async (stop = false) => {
+      const running = child.exitCode === null && child.signalCode === null
+      if (stop && running) child.kill()
+      const [code] = await done
+      if (!length || (stop ? !running : code !== 0)) throw new Error('Incomplete ' + label)
+      console.log('Checked ' + length + ' bytes of ' + label + '.')
+    }
+  }
+
+  finish(): void {
+    if (this.#hits.size) throw new Error('Private text in ' + [...this.#hits].join(', '))
+    console.log('No part of either test secret matched.')
+  }
+}

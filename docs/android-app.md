@@ -61,6 +61,12 @@ Android can copy the trips to the Google account of the person, about once in a 
 
 After a restore, the list of trips says that the trips are back. It also names each missing ticket. A person can open a backup file there, and the app takes only the missing tickets from it. A normal restore would also bring back the older trips. The file `TripBackupAgent.java` leaves a mark for that. The test `tests/app/android-backup.ts` makes a copy, removes the app and installs it again.
 
+## A link from a chat
+
+Android opens `LinkActivity` for the two [share addresses](hosting.md#open-a-shared-trip-in-a-phone-app). This short screen stays out of recent tasks. It gives the link to the app in memory and opens the normal screen without the address. The cover waits for **Open trip**. With a form open, finish writing first and tap **Open shared trip**.
+
+The `links` check gives the virtual phone local approval for the debug app. It checks the two addresses and sends a VIEW intent. Only the server in memory answers. The check reads the database, all log buffers, recent tasks and the crash report of the test app. It keeps no copy of the log. The signed app still needs the check at both sites.
+
 ## The back button
 
 The back button closes the top window in the same way as its own button, so a form asks before it drops words. With no window open, it goes one page back. From the list of trips, it leaves the app. `src/shared/top-part.ts` finds the top part, and `src/app/step-back.ts` uses the same rule in the browser.

@@ -78,10 +78,12 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - name: Get firebase.json from the repository
+      - name: Get the hosting settings from the repository
         uses: actions/checkout@v4
         with:
-          sparse-checkout: firebase.json
+          sparse-checkout: |
+            /firebase.json
+            /scripts/app-links.mjs
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
@@ -95,6 +97,15 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 'lts/*'
+
+      # Only the owner turns this on. No app package runs in this job.
+      - name: Prepare the files for phone links
+        if: vars.PUBLISH_APP_LINKS == 'true'
+        env:
+          PUBLISH_APP_LINKS: ${{ vars.PUBLISH_APP_LINKS }}
+          PLAY_APP_SHA256: ${{ vars.PLAY_APP_SHA256 }}
+          APPLE_APP_ID_PREFIX: ${{ vars.APPLE_APP_ID_PREFIX }}
+        run: node scripts/app-links.mjs
 
       - name: Sign in to Google without a key
         uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0

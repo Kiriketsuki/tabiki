@@ -165,7 +165,7 @@ describe('OpenLinkView', () => {
     })
     const secret = 'A'.repeat(43)
     const { wrapper, store, tap } = await openPage(`#${secret}`)
-    vi.spyOn(store, 'get').mockRejectedValue(new Error('Unexpected'))
+    vi.spyOn(store, 'get').mockRejectedValue(new Error(`Unexpected: ${secret}`))
     await tap()
     expect(wrapper.find('h1').text()).toBe('This trip did not open')
     expect(lines).toHaveLength(1)

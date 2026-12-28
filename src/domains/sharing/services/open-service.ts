@@ -106,7 +106,8 @@ function problemOf(error: unknown): OpenProblem {
     return error.reason === 'offline' ? 'offline' : 'unavailable'
   }
   if (error instanceof SaveError) {
-    logger.error('[sharing] A shared trip was not saved.', error.cause)
+    // A database error can repeat the values it could not save.
+    logger.error('[sharing] A shared trip was not saved.')
     return isStorageFull(error.cause) ? 'phone-full' : 'not-saved'
   }
   throw error

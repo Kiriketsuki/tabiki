@@ -1,7 +1,9 @@
 package app.tabiki.shell;
 
 import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.WindowManager;
 import androidx.activity.EdgeToEdge;
 import com.getcapacitor.BridgeActivity;
 
@@ -16,11 +18,13 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(IncomingFilesPlugin.class);
+        registerPlugin(IncomingLinksPlugin.class);
         registerPlugin(PageColorPlugin.class);
         registerPlugin(TripDatabasePlugin.class);
         registerPlugin(TripFilesPlugin.class);
         registerPlugin(PhoneBackupPlugin.class);
         super.onCreate(savedInstanceState);
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false);
         EdgeToEdge.enable(this);
         // A phone without a web view shows an error page and has no bridge.
         if (getBridge() == null) return;
@@ -30,6 +34,19 @@ public class MainActivity extends BridgeActivity {
         String page = lostPage;
         lostPage = null;
         if (page != null) getBridge().getWebView().loadUrl(page);
+    }
+
+    // An older phone has no separate switch for its list of open apps.
+    @Override
+    public void onPause() {
+        if (Build.VERSION.SDK_INT < 33) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        super.onPause();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (Build.VERSION.SDK_INT < 33) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
     }
 
     /** Android allows nothing with a lost web view, so a new screen brings a new one. */

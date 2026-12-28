@@ -52,14 +52,20 @@ export const startApp = () => adb('am', 'start', '-n', ACTIVITY)
  */
 export async function openApp(phone: AndroidDevice): Promise<Page> {
   adb('am', 'start', '-W', '-n', ACTIVITY)
+  const page = await currentPage(phone)
+  await expect(page.getByRole('link', { name: 'Trips' })).toBeVisible({
+    timeout: START_LIMIT,
+  })
+  return page
+}
+
+/** Also works when a tap on a link started the app on the cover. */
+export async function currentPage(phone: AndroidDevice): Promise<Page> {
   const app = Number(adb('pidof', APP))
   const find = () => phone.webViews().find((view) => view.pid() === app)
   await expect.poll(() => find()?.pid(), { timeout: START_LIMIT }).toBe(app)
   const page = await find()!.page()
   page.setDefaultTimeout(START_LIMIT)
-  await expect(page.getByRole('link', { name: 'Trips' })).toBeVisible({
-    timeout: START_LIMIT,
-  })
   return page
 }
 

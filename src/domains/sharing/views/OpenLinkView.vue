@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, ref, watch } from 'vue'
+import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import {
@@ -10,6 +10,7 @@ import { openContact } from '@/domains/sharing/early-contact'
 import { FIRESTORE_URL } from '@/domains/sharing/services/firebase-share-store'
 import { SHARING_KEY, sharingFor } from '@/domains/sharing/sharing'
 import { isPhoneApp } from '@/shared/phone-app'
+import { forgetLink, incomingLink } from '@/shared/incoming-link'
 import {
   PaperButton,
   PaperField,
@@ -25,7 +26,8 @@ const router = useRouter()
 const db = inject(DB_KEY, null)
 const sharing = inject(SHARING_KEY, null) ?? (db ? sharingFor(db) : null)
 
-const secret = computed(() => route.hash.slice(1))
+const onPhone = isPhoneApp()
+const secret = computed(() => incomingLink.value ?? route.hash.slice(1))
 const pasted = ref('')
 const isOpening = ref(false)
 const problem = ref<keyof typeof OPEN_MESSAGES | null>(
@@ -45,20 +47,35 @@ const asksForLink = computed(() =>
 )
 
 onMounted(() => {
-  if (sharing && secret.value && !isPhoneApp()) openContact(FIRESTORE_URL)
+  if (sharing && secret.value && !onPhone) openContact(FIRESTORE_URL)
 })
+
+let left = false
+onUnmounted(() => {
+  left = true
+  forgetLink()
+})
+
+function leave(): void {
+  if (router.options.history.state['back']) router.back()
+  else void router.replace({ name: 'trips' })
+}
 
 // A second link in the same tab changes only the part after the #.
 watch(secret, () => {
-  if (!isOpening.value) problem.value = null
+  pasted.value = ''
+  if (sharing) problem.value = null
 })
 
 async function open(linkSecret: string): Promise<void> {
   if (!sharing || isOpening.value) return
   isOpening.value = true
   problem.value = null
+  const original = secret.value
   try {
     const result = await sharing.opener.open(linkSecret)
+    // A second link or the back button can arrive before the server answers.
+    if (left || secret.value !== original) return
     if (result.kind === 'problem') {
       problem.value = result.problem
       return
@@ -68,8 +85,9 @@ async function open(linkSecret: string): Promise<void> {
       name: 'trip-detail',
       params: { slug: result.tripId },
     })
-  } catch (error) {
-    console.error('The link did not open', error)
+  } catch {
+    if (left || secret.value !== original) return
+    console.error('The link did not open')
     problem.value = 'failed'
   } finally {
     isOpening.value = false
@@ -102,7 +120,7 @@ const openPasted = () => open(secretFromPaste(pasted.value))
             <PaperField
               v-model="pasted"
               label="Link to the trip"
-              type="text"
+              :type="onPhone ? 'password' : 'text'"
               inputmode="url"
               autocomplete="off"
               autocapitalize="off"
@@ -124,6 +142,7 @@ const openPasted = () => open(secretFromPaste(pasted.value))
           <small v-if="!message">
             You need no account. Tabiki saves the trip on this phone.
           </small>
+          <PaperButton v-if="onPhone" @click="leave">Not now</PaperButton>
         </footer>
       </div>
     </div>
