@@ -13,7 +13,10 @@ import type {
   PersistedDay,
   PersistedDestination,
 } from '@/domains/trip/models/persisted'
-import type { PersistedBooking } from '@/domains/booking/models/persisted'
+import type {
+  PersistedBooking,
+  PersistedBookingAttachment,
+} from '@/domains/booking/models/persisted'
 import { pressWhenReady } from '@test/helpers/ready-button'
 
 // ── Mocks ────────────────────────────────────────────────────────────────────
@@ -41,6 +44,7 @@ const mockBookingLinksByItemId = new Map<
 >()
 const mockReplaceLinkedItems = vi.fn()
 const mockBookings: PersistedBooking[] = []
+const mockFiles: PersistedBookingAttachment[] = []
 const mockDestinations: PersistedDestination[] = []
 
 vi.mock('@/domains/trip/stores/trip-context-store', () => ({
@@ -56,6 +60,8 @@ vi.mock('@/domains/booking/stores/booking-store', () => ({
   useBookingStore: () => ({
     bookings: mockBookings,
     getLinkedItemIds: () => [],
+    getAttachments: (id: string) =>
+      mockFiles.filter((file) => file.booking_id === id),
     replaceLinkedItems: mockReplaceLinkedItems,
   }),
 }))
@@ -181,6 +187,7 @@ describe('ItemModal', () => {
     mockBookingLinksByItemId.clear()
     mockDestinations.splice(0, mockDestinations.length)
     mockBookings.splice(0, mockBookings.length)
+    mockFiles.splice(0, mockFiles.length)
     setActivePinia(createPinia())
   })
 
@@ -231,6 +238,43 @@ describe('ItemModal', () => {
     expect(others.get('summary').text()).toBe('Other bookings')
     await button(others, 'Add').trigger('click')
     expect(mockReplaceLinkedItems).toHaveBeenCalledWith('other', ['item-1'])
+  })
+
+  it.each([
+    ['nothing without a file', [], undefined],
+    ['nothing for a file that Tabiki cannot show', ['mail.eml'], undefined],
+    ['one ticket', ['ticket.pdf', 'mail.eml'], 'Open the ticket'],
+    [
+      'the way to the booking for two tickets',
+      ['ticket.pdf', 'seat.pdf'],
+      'Open the tickets (2)',
+    ],
+  ])('shows %s beside the code', (_name, filenames, words) => {
+    mockBookings.push(makeBooking())
+    mockBookingLinksByItemId.set('item-1', [
+      { booking_id: 'booking-1', item_id: 'item-1' },
+    ])
+    mockFiles.push(
+      ...filenames.map((filename) => ({
+        id: filename,
+        booking_id: 'booking-1',
+        kind: 'document' as const,
+        filename,
+        mime_type: 'application/octet-stream',
+        file_path: filename,
+        size_bytes: 1,
+        created_at: '',
+      })),
+    )
+    const wrapper = mountModal({ item: makeItem(), mode: 'view' })
+    const file = wrapper.find('.paper-ticket .leaf__file')
+    expect(file.exists() ? file.text() : undefined).toBe(words)
+    if (filenames.length === 2 && words?.includes('tickets'))
+      expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual({
+        name: 'booking-detail',
+        params: { slug: 'portugal-sample', bookingId: 'booking-1' },
+        query: { from: 'plan', stop: 'item-1' },
+      })
   })
 
   it('says one thing about the booking of a stop', () => {
