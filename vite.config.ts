@@ -162,7 +162,8 @@ export default defineConfig({
         // the person did not open yet is missing until the next start.
         clientsClaim: true,
         globIgnores: ['assets/pdfjs/**'],
-        globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,woff,woff2,wasm}'],
+        // Each browser that can run Tabiki reads woff2, so nobody needs the woff files.
+        globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,woff2,wasm}'],
       },
     }),
   ],
