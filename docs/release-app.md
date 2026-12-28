@@ -62,7 +62,8 @@ Check the last number in each store before you sign. Never send the same number 
    For [the export answer at Apple](https://developer.apple.com/help/app-store-connect/manage-app-information/determine-and-upload-app-encryption-documentation/), **the user decides**.
    Tabiki locks a shared trip with AES-GCM from the system through Web Crypto. It uses HTTPS and has no encryption algorithm of its own.
    The checksums on backup files do not lock a backup ZIP. Keep the ZIP private.
-   Answer the questions for this build. Give Apple any documents it asks for.
+   In App Store Connect, open **App Information** for Tabiki. Under **App Encryption Documentation**, click **+** and answer the questions for this build.
+   Give Apple any documents it asks for before review.
 3. On a trusted Mac, use an Apple Account with two-factor sign-in. Join the Apple Developer Program. Check the recovery details and agreements.
 4. [Register an explicit App ID](https://developer.apple.com/help/account/identifiers/register-an-app-id/) for `app.tabiki`. Include **Associated Domains** for the links that open the app.
    Create **Tabiki** in App Store Connect with this ID. Check the team and the ID again before you upload.
@@ -71,7 +72,9 @@ Check the last number in each store before you sign. Never send the same number 
 6. Open `Tabiki.xcarchive.zip` for inspection. It has no signature. To sign, use a clean copy of the same commit on the Mac.
    Use the same public build settings as the run. Use the same version and number. Follow the steps below from the root of the project.
 7. Open the new archive in Xcode Organizer. Check the name, team, version and build number. Read the privacy report. Validate the app.
-   Choose **Distribute App**, then **App Store Connect**. Check the signing certificate and profile. Upload only after the owner agrees.
+   Choose **Distribute App**, **Custom**, then **App Store Connect**. Turn off **Manage version and build number**.
+   Otherwise [Xcode can change the number](https://developer.apple.com/documentation/xcode/preparing-your-app-for-distribution).
+   Check the signing certificate and profile. Upload only after the owner agrees. Check that App Store Connect shows the same numbers as GitHub.
 8. In [TestFlight](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/), make a group and add the build.
    Apple reviews the first build for [people outside the team](https://developer.apple.com/help/app-store-connect/test-a-beta-version/invite-external-testers/). Invite the group after approval.
    On an iPhone, install TestFlight, accept the invitation and install Tabiki. Do the checks below. A test build lasts up to 90 days.
