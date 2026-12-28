@@ -1,14 +1,14 @@
 # The goal of a trip: a list of places inside Tabiki
 
-**Status:** proposal of 28 December 2026 for points 1 and 2 of #518. No code yet.
+**Status:** built in #533. The Owner approved the proposal on 28 December 2026. It answers points 1 and 2 of #518.
 
-**The problem:** a person names a trip "Kyoto in winter", and Tabiki does not know Kyoto. The map starts at Singapore for everybody, and the search looks only in the part of the map in view.
+**The problem before:** a person named a trip "Kyoto in winter", and Tabiki did not know Kyoto. The map started at Singapore for everybody, and the search looked only in the part of the map in view.
 
-**The proposal:** "New trip" asks "Where do you go?". The answer comes from a list of 20,000 places inside the app, made from Wikidata. It needs no server and also works without a signal. Without an answer, the new trip shows the world.
+**The answer:** "New trip" asks "Where to?". The answer comes from a list of 20,000 places inside the app, made from Wikidata. It needs no server and also works without a signal. Without an answer, the new trip shows the world.
 
 ## Which source
 
-I tested 60 usual goals. Small ones are among them, such as Hakone, Sintra, Hallstatt and Chefchaouen.
+I tested 60 usual goals. Small ones are among them, such as Hakone, Sintra, Hallstatt and Chefchaouen. The sizes are those of the test. The built list has more columns and is a little larger.
 
 | Source                      | Goals found | Packed size | Credit line |
 | --------------------------- | ----------- | ----------- | ----------- |
@@ -18,6 +18,7 @@ I tested 60 usual goals. Small ones are among them, such as Hakone, Sintra, Hall
 | Wikidata, best 22,000       | 60          | 218 KB      | No          |
 
 - **Which places:** each place with a page in the English travel guide Wikivoyage. We use only the fact that the page exists, and no text of it. The places with the most Wikipedia pages come first.
+- **What stays out:** pages about languages, airports and old empires, because they are no goal of a trip.
 - **More than towns:** the list also knows Bali, Tuscany, Yosemite, the Amalfi Coast and the Scottish Highlands.
 - **The missing one** is Jiufen in Taiwan. The script keeps a short list of places that always go in.
 - **Size:** packed with Brotli, with the English name, the local name, the country and the position. Tabiki itself needs about 2.1 MB today.
@@ -29,27 +30,31 @@ I tested 60 usual goals. Small ones are among them, such as Hakone, Sintra, Hall
 
 | Language                                              | List and language together |
 | ----------------------------------------------------- | -------------------------- |
-| German, French, Spanish, Italian, Dutch, Polish, more | 212 to 221 KB              |
-| Korean                                                | 268 KB                     |
-| Russian                                               | 280 KB                     |
-| Japanese                                              | 283 KB                     |
-| Chinese                                               | 295 KB                     |
+| German, French, Spanish, Italian, Dutch, Polish, more | 222 to 229 KB              |
+| Korean                                                | 271 KB                     |
+| Russian                                               | 285 KB                     |
+| Japanese                                              | 288 KB                     |
+| Chinese                                               | 299 KB                     |
 
-- **All stay below the limit of 300 KB.**
+- **All stay below the limit of 300 KB.** The list without a language has 202 KB and 19,939 places. When the data grows, the script leaves out the least known places by itself and says how many.
+- **When it loads:** the phone gets its language file when "New trip" opens with a signal, and keeps it. Nothing waits for it.
 - **Without these files,** 12 of 20 German city names find nothing, for example "Mailand" and "Kopenhagen". With them, all 20 work.
 - **Local names:** 54 of 60 work at the start of a word. Thai and Khmer names have words such as "town of" in front, so the search must also look inside a name there.
 
 ## Names that exist more than once
 
 - The best known place comes first, and each line shows the country: "Porto, Portugal" stands before "Porto, France".
-- 668 names exist more than once in one country, for example Springfield in the USA. The script adds the region to these 1,791 places, so that a person sees "Springfield, Illinois". I have not measured that size yet.
+- Some names exist more than once in one country, for example Springfield in the USA. The script adds the region to these 1,687 places, so that a person sees "Springfield, Illinois". For 23 of them, Wikidata has no region.
+- "New York" finds the city before the state, because a person who writes it means the city.
 
 ## How it works
 
 1. The list comes with the offline copy of the app. Tabiki reads it only when "New trip" or "Edit trip" opens.
-2. A trip can hold destinations already, with a name, a country and a position. The choice fills the first one.
+2. The choice becomes a destination with a name, a country and a position. "Add another place" is for a round trip.
 3. The map then opens there, and so the search for places looks in the right part.
 4. A person can leave the field empty, or write a place that the list does not know. That trip shows the world.
+5. "Edit trip" offers places for an old destination without a position. Only a tap changes it.
+6. The search reads "sao paulo", "Zuerich" and "kobenhavn", and it forgives one wrong letter.
 
 One search takes about 1 millisecond on the PC. A phone needs a test.
 
@@ -57,8 +62,9 @@ One search takes about 1 millisecond on the PC. A phone needs a test.
 
 - One script in the repository, `scripts/make-places.mjs`, asks the query service of Wikidata and writes the files.
 - It holds the questions, asks one at a time, and waits when the server says so.
+- Its requests name no person and no project.
 - A person runs it by hand, about once a year. Tabiki itself never asks Wikidata.
 
-## Open for the Owner
+## The decision about friends
 
-**Do friends who only read a trip need the list?** I recommend yes for now, because it is simple and always works without a signal. The other way is to load it with the first "New trip". That saves 198 KB for friends, but the first "New trip" then needs a signal.
+Friends who only read a trip get the list too. So "New trip" works without a signal on each phone. The other way was to load the list with the first "New trip", and that needs a signal.
