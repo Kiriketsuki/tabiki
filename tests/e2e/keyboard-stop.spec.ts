@@ -3,7 +3,7 @@
  */
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import { expectNoFault } from '@test/helpers/accessibility'
-import { booking, fillPhone, flight } from '@test/helpers/filled-trip'
+import { booking, fillPhone, flight, trip } from '@test/helpers/filled-trip'
 import {
   importSample,
   stubNetwork,
@@ -51,6 +51,30 @@ test('the answers below a booking leave the field with focus in sight', async ({
   const notes = page.getByLabel('Notes', { exact: true })
   if (!(await notes.isVisible())) await page.keyboard.press('Enter')
   await expect(notes).toBeVisible()
+  await reachNotes(page, notes)
+})
+
+test('a question in the stop window leaves Notes above its answers', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await fillPhone(page)
+  await page.goto(trip)
+  await page.locator('.open-day__stops button').first().press('Enter')
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Edit', exact: true }).press('Enter')
+  await dialog.getByLabel('Name', { exact: true }).fill('Lisbon')
+  await page.keyboard.press('Escape')
+  await expect(
+    dialog.getByRole('button', { name: 'Keep writing' }),
+  ).toBeFocused()
+  const notes = dialog.getByLabel('Notes', { exact: true })
+  if (!(await notes.isVisible()))
+    await dialog.getByText('More', { exact: true }).press('Enter')
+  await reachNotes(page, notes)
+})
+
+async function reachNotes(page: Page, notes: Locator): Promise<void> {
   await tabTo(page, notes)
   await expect
     .poll(() =>
@@ -65,7 +89,7 @@ test('the answers below a booking leave the field with focus in sight', async ({
       }),
     )
     .toBe(true)
-})
+}
 
 test('Enter and Space open the trip, a day and a booking', async ({ page }) => {
   await stubNetwork(page)
