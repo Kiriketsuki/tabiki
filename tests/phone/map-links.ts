@@ -148,6 +148,18 @@ async function android(): Promise<void> {
   note(
     `- apps for a geo link: ${adb("cmd package query-activities --brief -a android.intent.action.VIEW -d 'geo:0,0?q=1,1'").trim().replaceAll(/\s+/g, ' ')}`,
   )
+  // The phone stands in Porto, a short walk from the place of the link.
+  for (const app of [MAPS, ...Object.values(BROWSERS)]) {
+    for (const exact of ['FINE', 'COARSE']) {
+      try {
+        adb(`pm grant ${app} android.permission.ACCESS_${exact}_LOCATION`)
+      } catch (error) {
+        note(`- ${String(error).split('\n')[0]}`)
+      }
+    }
+  }
+  const position = ['emu', 'geo', 'fix', '-8.6119', '41.1500']
+  execFileSync('adb', position, { timeout: 30_000 })
   await serveLink(GOOGLE)
   await site.open()
   for (const [name, browser] of Object.entries(BROWSERS)) {
@@ -164,6 +176,9 @@ async function android(): Promise<void> {
       for (let turn = 2; turn < 5; turn++) {
         if (!(await tapOn(question, 1500))) break
         await look(`${name}-link-${turn}-after-the-answer`, 9000)
+      }
+      if (await tapOn(/^Keep using web$/i, 3000)) {
+        await look(`${name}-link-6-in-the-browser`, 8000)
       }
       // Google Maps asks for a sign-in first, and the way comes after that.
       if (inFront().includes(MAPS) && (await tapOn(/^Skip$/i, 5000))) {
@@ -186,8 +201,26 @@ async function android(): Promise<void> {
       note(`- the link: \`${link}\``)
       await page.driver.run(watchPage)
       await look(`${name}-today-1-before`)
-      if (!(await tapOn(/^Open in Maps$/, 40_000))) {
-        throw new Error('No button on the screen.')
+      // Chrome does not always tell Android the texts of a page. Then the page
+      // gives the position of its button, and the finger taps there.
+      if (!(await tapOn(/^Open in Maps$/, 10_000))) {
+        const spot = await page.driver.run(() => {
+          const button = [...document.querySelectorAll('a')].find((element) =>
+            element.innerText.includes('Open in Maps'),
+          )
+          const box = button?.getBoundingClientRect()
+          if (!box) throw new Error('No button on the page.')
+          return {
+            x: (box.x + box.width / 2) * devicePixelRatio,
+            y: (box.y + box.height / 2) * devicePixelRatio,
+          }
+        })
+        const screen = adb('uiautomator dump /dev/tty')
+        const top = /WebView"[^>]*bounds="\[\d+,(\d+)\]/.exec(screen)?.[1]
+        if (!top) throw new Error('No page on the screen.')
+        note(`- a tap by position: ${JSON.stringify(spot)}, top ${top}`)
+        adb(`input tap ${spot.x} ${spot.y + Number(top)}`)
+        await wait(1500)
       }
       await look(`${name}-today-2-after-3-seconds`, 1500)
       for (let turn = 3; turn < 5; turn++) {
