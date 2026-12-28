@@ -19,8 +19,12 @@ final class ReadTabiki: XCTestCase {
             add(tree)
         }
         func tap(_ text: String) -> Bool {
-            let target = find(text)
-            if !target.waitForExistence(timeout: 30) || !target.isHittable { return false }
+            let target = words.matching(NSPredicate(format: "label CONTAINS[c] %@ AND NOT (label CONTAINS[c] 'on the map')",text)).firstMatch
+            if !target.waitForExistence(timeout: 30) { return false }
+            if !target.isHittable {
+                app.swipeUp()
+            }
+            if !target.isHittable { return false }
             target.tap()
             return true
         }
@@ -51,5 +55,6 @@ final class ReadTabiki: XCTestCase {
             _ = find("Restore").waitForExistence(timeout: 30)
             photo("settings")
         }
+        XCTAssertTrue(find("Settings").exists)
     }
 }
