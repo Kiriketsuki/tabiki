@@ -2,7 +2,7 @@
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton, PaperField } from '@/shared/ui/paper'
 import './map-tools.css'
-import { computed, ref, useId } from 'vue'
+import { computed, nextTick, ref, useId } from 'vue'
 import { useDismissibleOverlay } from '@/domains/map/composables/use-dismissible-overlay'
 
 const SESSION_KEY = 'trkip:map-layer-control:expanded'
@@ -167,6 +167,7 @@ function clearSearch(): void {
 const kindId = useId()
 const expanded = ref<boolean>(readSessionExpanded())
 const panelRef = ref<HTMLElement | null>(null)
+const pill = ref<InstanceType<typeof PaperButton>>()
 
 /** The places of an older search must not look like the answer to this one. */
 const searchProblem = computed(() => {
@@ -185,21 +186,26 @@ function expandPanel(): void {
   emit('expand')
   expanded.value = true
   writeSessionExpanded(true)
+  void nextTick(() => panelRef.value?.focus())
 }
 
-function openSave() {
-  collapsePanel()
+async function openSave(): Promise<void> {
+  await collapsePanel()
   emit('open-save')
 }
 
-function collapsePanel(): void {
+/** The button takes the focus of the panel, but never the focus of another part. */
+async function collapsePanel(): Promise<void> {
+  const hadFocus = panelRef.value?.contains(document.activeElement)
   expanded.value = false
   writeSessionExpanded(false)
+  await nextTick()
+  if (hadFocus) pill.value?.$el.focus()
 }
 
 useDismissibleOverlay({
   isOpen: isPanelOpen,
-  onClose: collapsePanel,
+  onClose: () => void collapsePanel(),
   rootRef: panelRef,
 })
 </script>
@@ -207,6 +213,7 @@ useDismissibleOverlay({
 <template>
   <PaperButton
     v-if="!isPanelOpen"
+    ref="pill"
     class="map-tools-pill paper-edge"
     kind="quiet"
     aria-label="Find a place"
@@ -223,6 +230,7 @@ useDismissibleOverlay({
     class="map-tools-panel map-leaf"
     role="region"
     aria-label="Find a place"
+    tabindex="-1"
     data-testid="map-layer-control"
   >
     <header>

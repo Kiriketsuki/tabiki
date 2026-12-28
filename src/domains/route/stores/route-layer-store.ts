@@ -1,6 +1,8 @@
+import { joinsStops } from '@/domains/route/services/route-ends'
 import { routeStop } from '@/domains/route/services/route-stop'
 import { isFollowedTripId } from '@/domains/sharing/models/followed-trip'
 import { saveError } from '@/shared/db/storage-full'
+import { logger } from '@/shared/logger'
 import { computed, ref, watch } from 'vue'
 import type { WatchStopHandle } from 'vue'
 import { defineStore } from 'pinia'
@@ -222,6 +224,34 @@ function sortGaps(
   )
 }
 
+/**
+ * For a write that holds only a line of the map. The app can compute the line again,
+ * so a full phone must not show a warning to a person who changed nothing.
+ */
+async function storeLine(write: Promise<unknown>): Promise<boolean> {
+  try {
+    await write
+    return true
+  } catch (reason) {
+    logger.error('[route] Tabiki did not store a line of the map', reason)
+    return false
+  }
+}
+
+/**
+ * Another window can store a newer line, or the way to travel that a person chose
+ * there. The line in the memory of this window must not win over that.
+ */
+function isNewerInStore(
+  stored: PersistedRoute | undefined,
+  line: PersistedRoute,
+): boolean {
+  if (!stored) return false
+  const hasOtherChoice =
+    stored.mode_override && !(line.mode_override && line.mode === stored.mode)
+  return hasOtherChoice || stored.updated_at > line.updated_at
+}
+
 export const useRouteLayerStore = defineStore('route-layer', () => {
   const context = useTripContextStore()
 
@@ -242,6 +272,8 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
   let activeCandidates: PlannedRouteCandidate[] = []
   let knownSignatures = new Map<string, string>()
   let obsoleteRouteIds = new Set<string>()
+  /** The computed lines that the database does not hold. They stay on the map. */
+  let unsavedRoutes = new Map<string, PersistedRoute>()
   let syncVersion = 0
   let recomputeVersion = 0
   let timer: ReturnType<typeof setTimeout> | null = null
@@ -262,6 +294,7 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
     activeCandidates = []
     knownSignatures = new Map()
     obsoleteRouteIds = new Set()
+    unsavedRoutes = new Map()
     currentTripId = null
     clearTimer()
   }
@@ -290,6 +323,7 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
       currentTripId = trip.id
       knownSignatures = new Map()
       obsoleteRouteIds = new Set()
+      unsavedRoutes = new Map()
       gaps.value = []
     }
 
@@ -299,12 +333,17 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
       itemsByDayId: context.itemsByDayId,
     })
 
-    const persisted = await routeRepository.findByTripId(trip.id)
+    const stored = await routeRepository.findByTripId(trip.id)
     if (version !== syncVersion || currentTripId !== trip.id) {
       return
     }
 
-    const persistedById = new Map(persisted.map((route) => [route.id, route]))
+    const persistedById = new Map(stored.map((route) => [route.id, route]))
+    for (const [id, line] of unsavedRoutes) {
+      if (isNewerInStore(persistedById.get(id), line)) unsavedRoutes.delete(id)
+      else persistedById.set(id, line)
+    }
+    const persisted = [...persistedById.values()]
     const activeIds = new Set(candidates.map((candidate) => candidate.id))
 
     const staleIds = new Set<string>()
@@ -323,7 +362,8 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
         existing &&
         !existing.stale &&
         !metadataChanged &&
-        !knownSignatures.has(candidate.id)
+        !knownSignatures.has(candidate.id) &&
+        joinsStops(existing, candidate.from_item, candidate.to_item)
       ) {
         knownSignatures.set(candidate.id, candidate.signature)
       }
@@ -346,7 +386,7 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
     }
 
     if (staleIds.size > 0) {
-      await routeRepository.markStale([...staleIds], true)
+      await storeLine(routeRepository.markStale([...staleIds], true))
     }
 
     const staleRoutes = persisted.map((route) =>
@@ -453,13 +493,19 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
         // The next route of this run uses the same places.
         for (const item of result.updated_items) resolved.set(item.id, item)
         if (result.kind === 'route') {
-          const saved = hasLocations
-            ? result.route
-            : await routeRepository.upsert(result.route)
-          workingRoutes.set(saved.id, saved)
-          gapMap.delete(saved.id)
+          const isStored =
+            hasLocations ||
+            (await storeLine(routeRepository.upsert(result.route)))
+          if (isStored) unsavedRoutes.delete(result.route.id)
+          // The person can open another trip while the phone still tries to write.
+          else if (currentTripId === tripId)
+            unsavedRoutes.set(result.route.id, result.route)
+          workingRoutes.set(result.route.id, result.route)
+          gapMap.delete(result.route.id)
         } else {
-          if (!hasLocations) await routeRepository.deleteMany([result.gap.id])
+          if (!hasLocations)
+            await storeLine(routeRepository.deleteMany([result.gap.id]))
+          unsavedRoutes.delete(result.gap.id)
           workingRoutes.delete(result.gap.id)
           gapMap.set(result.gap.id, result.gap)
         }
@@ -475,16 +521,13 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
     }
 
     if (obsoleteRouteIds.size > 0) {
-      try {
-        const ids = [...obsoleteRouteIds]
-        await routeRepository.deleteMany(ids)
-        for (const id of ids) {
-          workingRoutes.delete(id)
-          knownSignatures.delete(id)
-        }
-        obsoleteRouteIds = new Set()
-      } catch (reason) {
-        errors.push(saveError(reason, 'Failed to clean up obsolete routes'))
+      const ids = [...obsoleteRouteIds]
+      const isStored = await storeLine(routeRepository.deleteMany(ids))
+      for (const id of ids) {
+        workingRoutes.delete(id)
+        knownSignatures.delete(id)
+        unsavedRoutes.delete(id)
+        if (isStored) obsoleteRouteIds.delete(id)
       }
     }
 
@@ -567,6 +610,7 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
       return null
     }
 
+    unsavedRoutes.delete(routeId)
     routes.value = sortRoutes(
       routes.value.map((route) => (route.id === routeId ? saved : route)),
       activeCandidates,

@@ -258,9 +258,10 @@
   padding-inline: var(--paper-margin);
 }
 
-/* The code has its own line when a ticket stands below it. */
-.today-booking__code:has(+ .today-booking__ticket) {
+/* Copy belongs to the code, so the ticket goes on the line below them. */
+.today-booking__copy ~ .today-booking__ticket {
   flex-basis: 100%;
+  margin-block-start: var(--paper-gap);
 }
 
 /* The ticket covers the whole screen, so a scanner sees nothing else. */
@@ -332,6 +333,17 @@
 
 .today-actions:empty {
   display: none;
+}
+
+/* On a short phone, Open in Maps stays complete above the bar. */
+.today__now--short .today-booking__copy ~ .today-booking__ticket {
+  margin-block-start: var(--paper-unit);
+}
+
+.today__now--short
+  .today-booking:has(> .today-booking__ticket)
+  + .today-actions {
+  padding-block-start: var(--paper-gap);
 }
 
 .today-button {

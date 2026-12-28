@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { inject, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { inject, nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { rememberOpener } from '@/shared/ui/use-focus-return'
 import { FULL_PHONE, SAVE_ADVICE } from '@/shared/db/storage-full'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
@@ -8,19 +9,25 @@ import type { SavedMap } from '@/domains/map/services/saved-map'
 
 const db = inject(DB_KEY, null)
 const dialog = ref<HTMLDialogElement>()
+/** A closed window stays out of the page, so no tap finds its hidden buttons. */
+const isOpen = ref(false)
+let giveFocusBack = () => {}
 const choices = shallowRef<{ map: SavedMap; label: string }[]>([])
 const selected = ref(0)
 const confirming = ref(false)
 const busy = ref(false)
 const result = ref('')
 
-function open() {
-  if (!dialog.value || dialog.value.open) return
+async function open(): Promise<void> {
+  if (isOpen.value) return
+  giveFocusBack = rememberOpener()
+  isOpen.value = true
   choices.value = []
   selected.value = 0
   confirming.value = false
   result.value = ''
-  dialog.value.showModal()
+  await nextTick()
+  dialog.value?.showModal()
   void loadMaps()
 }
 
@@ -65,20 +72,28 @@ async function remove() {
   }
 }
 
-window.addEventListener('tabiki:storage-full', open)
-onBeforeUnmount(() => window.removeEventListener('tabiki:storage-full', open))
+function closed(): void {
+  isOpen.value = false
+  giveFocusBack()
+}
+
+const warn = () => void open()
+window.addEventListener('tabiki:storage-full', warn)
+onBeforeUnmount(() => window.removeEventListener('tabiki:storage-full', warn))
 </script>
 
 <template>
   <!-- A trip form makes the app root inert while it is open. -->
   <Teleport to="body">
     <dialog
+      v-if="isOpen"
       ref="dialog"
       class="paper-window full-phone"
       aria-labelledby="full-title"
       aria-describedby="full-advice"
       @keydown.stop
       @cancel="busy && $event.preventDefault()"
+      @close="closed"
     >
       <h2 id="full-title">{{ result ? 'Saved map' : FULL_PHONE }}</h2>
       <p id="full-advice" role="status">{{ result || SAVE_ADVICE }}</p>

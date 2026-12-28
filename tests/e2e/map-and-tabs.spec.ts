@@ -56,7 +56,10 @@ for (const [name, date] of [
 
     await tab(page, 'plan').tap()
     await expect(canvas).toBeVisible()
-    expect(await canvas.boundingBox()).toEqual(box)
+    // The map fits its new place in the next frame. It must not stay wrong.
+    await expect
+      .poll(() => canvas.boundingBox(), { timeout: 1_000 })
+      .toEqual(box)
     const after = await restingCamera(page)
     expect(after.lng).toBeCloseTo(before.lng, 5)
     expect(after.lat).toBeCloseTo(before.lat, 5)

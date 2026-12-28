@@ -37,6 +37,7 @@ function onAmountInput(event: Event) {
       @input="onAmountInput"
     />
     <CurrencyPicker
+      :aria-label="`Currency of ${BUDGET_CATEGORY_WORDS[props.category]}`"
       :model-value="props.currency"
       :disabled="props.disabled"
       @update:model-value="emit('update:currency', $event)"

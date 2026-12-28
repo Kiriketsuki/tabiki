@@ -28,7 +28,8 @@ async function fillPhone(
   operation:
     | 'INSERT ON bookings'
     | 'INSERT ON booking_item_links'
-    | 'INSERT ON days',
+    | 'INSERT ON days'
+    | 'INSERT ON routes',
 ) {
   // Force SQLite to allocate more pages during the actual form write.
   await sql(page, 'CREATE TABLE padding (bytes BLOB)')
@@ -178,4 +179,36 @@ test('offers to remove only a saved map and keeps the new booking open', async (
       "SELECT name FROM bookings WHERE name = 'Lisbon walking tour'",
     ),
   ).toEqual([])
+})
+
+test('opens a trip without a warning when nobody changed it', async ({
+  page,
+}) => {
+  // WebKit needs up to ten seconds to compute the 31 lines of the sample trip.
+  test.setTimeout(90_000)
+  const SLOW = { timeout: 30_000 }
+  const notStored: string[] = []
+  page.on('console', (message) => {
+    if (message.text().includes('did not store a line')) {
+      notStored.push(message.text())
+    }
+  })
+  const lines = async () =>
+    (await sql(page, 'SELECT id FROM routes ORDER BY id')).length
+  await importSample(page)
+  await expect.poll(lines, SLOW).toBe(31)
+
+  // The link keeps the page, because the limit of the database ends with a reload.
+  await page.getByRole('link', { name: 'Trips' }).first().tap()
+  await expect(page).toHaveURL(/\/$/)
+  await sql(page, 'DELETE FROM routes')
+  await fillPhone(page, 'INSERT ON routes')
+  await page.getByText('Portugal Sample').first().tap()
+  await expect(page).toHaveURL(/\/trips\/portugal-sample/)
+
+  const warnings = page.getByRole('dialog', { name: 'This phone is full' })
+  await expect
+    .poll(async () => [notStored.length, await warnings.count()], SLOW)
+    .toEqual([31, 0])
+  expect(await lines()).toBe(0)
 })
