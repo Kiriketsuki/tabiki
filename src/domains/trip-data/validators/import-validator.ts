@@ -6,6 +6,7 @@ import {
   readTags,
 } from '@/domains/trip-data/mappers/readable-blocks'
 import { hasUnreadableBudget } from '@/domains/budget/mappers/booking-budget'
+import { noteLines } from '@/shared/note-lines'
 import { describeDuplicate, findDuplicateIds } from './duplicate-ids'
 
 interface ImportTarget {
@@ -116,8 +117,19 @@ export function validateForImport(
     }
   }
 
-  // Check 5: Bookings that name a stop that is not in the file (warning only)
+  // Check 5: Booking notes and stops that the import will skip
   for (const booking of folder.trip.bookings ?? []) {
+    const { skipped } = noteLines(booking.notes)
+    if (skipped.length > 0) {
+      const lines = skipped.length === 1 ? 'line' : 'lines'
+      const numbers = new Intl.ListFormat('en-GB').format(skipped.map(String))
+      warnings.push({
+        code: 'UNREADABLE_ENTRY',
+        severity: 'warning',
+        field: 'bookings',
+        message: `Tabiki will skip ${lines} ${numbers} in the notes for "${booking.name}".`,
+      })
+    }
     const unknown = (booking.item_ids ?? []).filter((id) => !stopsById.has(id))
     if (unknown.length > 0) {
       warnings.push({

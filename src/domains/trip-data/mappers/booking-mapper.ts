@@ -1,4 +1,5 @@
 import { reverseMapBookingBudget } from '@/domains/budget/mappers/booking-budget'
+import { noteLines } from '@/shared/note-lines'
 import type { PersistedBookingBudgetOverride } from '@/domains/budget/models/persisted'
 import type {
   Booking,
@@ -35,7 +36,8 @@ export function mapBooking(
     date_end: booking.date_end,
     cost_amount: booking.cost_amount,
     cost_currency: booking.cost_currency,
-    notes: booking.notes,
+    notes:
+      booking.notes == null ? booking.notes : noteLines(booking.notes).text,
     details: booking.details,
     created_at: booking.created_at ?? now,
     updated_at: booking.updated_at ?? now,
