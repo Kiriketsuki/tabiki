@@ -28,8 +28,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Get the last change to the app
@@ -38,7 +39,7 @@ jobs:
           echo "VITE_APP_VERSION=$version" >> "$GITHUB_ENV"
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 'lts/*'
           cache: 'npm'
@@ -59,7 +60,7 @@ jobs:
           VITE_PLACE_SERVER: ${{ vars.VITE_PLACE_SERVER }}
 
       - name: Keep the built app
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: site
           path: dist
@@ -78,23 +79,25 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - name: Get the hosting settings from the repository
-        uses: actions/checkout@v4
+      - name: Get the Hosting settings and the publishing tool
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           sparse-checkout: |
             /firebase.json
             /scripts/app-links.mjs
+            /.github/tools/firebase/package.json
+            /.github/tools/firebase/package-lock.json
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
       - name: Get the built app
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: site
           path: dist
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 'lts/*'
 
@@ -107,6 +110,10 @@ jobs:
           APPLE_APP_ID_PREFIX: ${{ vars.APPLE_APP_ID_PREFIX }}
         run: node scripts/app-links.mjs
 
+      - name: Install the publishing tool from its lock file
+        working-directory: .github/tools/firebase
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
       - name: Sign in to Google without a key
         uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
@@ -117,13 +124,13 @@ jobs:
       - name: Publish to the preview channel
         if: vars.PUBLISH_LIVE != 'true'
         run: >-
-          npx --yes firebase-tools@16.0.1 hosting:channel:deploy main
+          .github/tools/firebase/node_modules/.bin/firebase hosting:channel:deploy main
           --expires 30d --no-authorized-domains
           --project "$PROJECT_ID" --non-interactive
 
       - name: Publish to the live site
         if: vars.PUBLISH_LIVE == 'true'
         run: >-
-          npx --yes firebase-tools@16.0.1 deploy --only hosting
+          .github/tools/firebase/node_modules/.bin/firebase deploy --only hosting
           --message "$GITHUB_SHA"
           --project "$PROJECT_ID" --non-interactive

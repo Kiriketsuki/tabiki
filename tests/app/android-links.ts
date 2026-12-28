@@ -2,7 +2,14 @@
 import { execFileSync } from 'node:child_process'
 import { setTimeout as wait } from 'node:timers/promises'
 import type { Page } from '@playwright/test'
-import { adb, APP, connect, currentPage, stopApp } from './android-phone'
+import {
+  adb,
+  APP,
+  connect,
+  currentPage,
+  startFlightMode,
+  stopApp,
+} from './android-phone'
 import { DATABASE } from './android-root'
 import { Audit } from './links/audit'
 import { sampleLinks } from './links/sample'
@@ -101,6 +108,8 @@ async function crashReport() {
 try {
   stopApp()
   await approve()
+  phase = 'flight mode'
+  await startFlightMode()
   await walk(links, {
     async tap(url) {
       phase = 'VIEW intent'

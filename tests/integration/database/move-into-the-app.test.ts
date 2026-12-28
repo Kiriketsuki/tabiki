@@ -92,10 +92,12 @@ describe('The way from the browser into the phone app', () => {
     delete manifest.left_out
     files['manifest.json'] = strToU8(JSON.stringify(manifest))
     const old = zipSync(files)
+    phone.files.set('second/ticket.pdf', new Blob(['keep']))
+    const before = await phone.snapshot({ allTables: true })
     await expect(phone.backup.moveIn(old, never)).rejects.toThrow(
-      'older version',
+      'This backup is from an older version of Tabiki. Nothing changed on this device.',
     )
-    expect(await phone.db.execute('SELECT id FROM trips')).toEqual([])
+    expect(await phone.snapshot({ allTables: true })).toEqual(before)
     // A normal restore still takes it.
     expect(await phone.backup.restore(old, never)).toBe(2)
   })

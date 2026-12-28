@@ -8,6 +8,13 @@ name: iPhone App
 
 on:
   workflow_dispatch:
+    inputs:
+      part:
+        description: One part of the phone tests, or all of them
+        type: choice
+        # The part "database" also looks at the copy of the phone, which needs its tickets.
+        options: [all, stores, database, walk, lost-page, links]
+        default: all
   pull_request:
     paths:
       - ios/**
@@ -21,6 +28,7 @@ on:
       - src/app/phone-links.ts
       - src/domains/sharing/views/OpenLinkView.vue
       - tests/app/stores/**
+      - tests/app/walk/**
       - .github/workflows/iphone-app.yml
 
 permissions:
@@ -108,14 +116,16 @@ jobs:
           test "$(level Quiet.app)" = none
 
       - name: Test the stores and open Tabiki
+        if: contains(fromJSON('["", "all", "stores"]'), inputs.part || '')
         run: bash tests/app/on-iphone.sh tests/app/iphone.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 
       - name: Open links with the log of a normal app
+        if: contains(fromJSON('["", "all", "links"]'), inputs.part || '')
         run: bash tests/app/on-iphone.sh tests/app/iphone-links.ts build/ios/Build/Products/Debug-iphonesimulator/Quiet.app
 
       # Apple can check the paths of a local file without a team or a live site.
       - name: Check the share paths with the Apple tool
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && contains(fromJSON('["", "all", "links"]'), inputs.part || '') }}
         env:
           PUBLISH_APP_LINKS: 'true'
           APPLE_APP_ID_PREFIX: AB12CD34EF
@@ -134,13 +144,20 @@ jobs:
           done
 
       - name: Test the database
+        if: contains(fromJSON('["", "all", "database"]'), inputs.part || '')
         timeout-minutes: 80
         run: bash tests/app/on-iphone.sh tests/app/iphone-database.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 
       - name: Look at the copy of the phone
+        if: contains(fromJSON('["", "all", "database"]'), inputs.part || '')
         run: npx tsx tests/app/iphone-backup.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 
+      - name: Open the trip without a signal
+        if: contains(fromJSON('["", "all", "walk"]'), inputs.part || '')
+        run: bash tests/app/on-iphone.sh tests/app/iphone-walk.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
+
       - name: End the page as the phone does
+        if: contains(fromJSON('["", "all", "lost-page"]'), inputs.part || '')
         run: bash tests/app/on-iphone.sh tests/app/iphone-lost-page.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 
       - name: Keep the pictures and the results

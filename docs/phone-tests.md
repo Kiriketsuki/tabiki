@@ -1,0 +1,103 @@
+# The tests on the virtual phones
+
+GitHub starts a virtual Android phone and a virtual iPhone, puts the app on them and uses it. This page is for a person who changes the shell of an app or one of these tests.
+
+A pull request that changes the shell starts these runs. They also run by hand. No phone runs on your own computer.
+
+## The parts
+
+| Android (`android-app.yml`) | What it does                                                                       | Time   |
+| --------------------------- | ---------------------------------------------------------------------------------- | ------ |
+| `walk`                      | Uses the app as a person does, updates it, and ends its page                       | 10 min |
+| `database`                  | Kills the app 20 times, cuts the power 6 times, and looks for each trip and ticket | 13 min |
+| `backup`                    | Copies the phone and restores it, also while the app saves                         | 10 min |
+| `both`                      | Puts Tabiki and Tabiki Test on one phone, and looks if each keeps its own trip     | 4 min  |
+| `flight`                    | Opens a trip, its saved map and a ticket without a signal, also after a restart    | 7 min  |
+| `links`                     | Opens a shared trip from a chat and checks the phone log and a crash report        |        |
+
+| iPhone (`iphone-app.yml`) | What it does                                                          |
+| ------------------------- | --------------------------------------------------------------------- |
+| `stores`                  | Tests the stores of the browser and takes pictures of the app         |
+| `database`                | Kills the app, switches the phone off, and lists what may go to Apple |
+| `walk`                    | Opens a trip, its saved map and a ticket without the web              |
+| `lost-page`               | Ends the page and looks if it comes back                              |
+| `links`                   | Opens a trip from a test chat and checks the log and a crash report   |
+
+The complete iPhone run needs between 30 minutes and an hour, because some of its Macs are slow. The two sides share the rules in `tests/app/database`.
+
+## Run one part alone
+
+```
+gh workflow run android-app.yml --ref <branch> -f part=walk
+gh workflow run iphone-app.yml --ref <branch> -f part=lost-page
+gh run download <run id>
+```
+
+The last line gets the pictures and the log of the phone. Look at the pictures also when the run is green. A green run can still show the wrong page.
+
+For a shared trip, use `-f part=links` on either phone. This part reads the full log in memory and keeps only the pictures and the result. The test chat on the iPhone can open only the temporary copy of Tabiki.
+
+## The traps
+
+**The virtual phone itself can fail.** It ends, it freezes, or it never starts. If the scripts recognise such a fault, the part starts one time again on a new phone. A warning in the run names the reason. If the scripts do not recognise the fault, the test counts as failed and does not start again. `phone-result.sh` and `on-iphone.sh` decide this.
+
+**Android has more than one way to draw.** With `swiftshader_indirect`, the phone is fast, but it ended when a form got its keyboard. So all parts use `lavapipe`. [Issue 470](https://github.com/Kiriketsuki/tabiki/issues/470) holds the tests of both ways.
+
+**The keyboard takes the back button.** An open keyboard takes the first press, also while it closes. Use `closeKeyboard` in `android.ts` before a press.
+
+**The page is ready before the screen.** Playwright finds a button some seconds before the phone draws it. Wait before a picture. A map loads its pieces first, and its numbers come last.
+
+**An iPhone is slow, and nobody can tap on it.** A start of the phone can need five minutes. A script in a copy of the app does the walk. Never let it wait for a fixed time. It must wait until the Mac says that it has its picture.
+
+**An iPhone can end its browser before the first page.** The app then loads the page again. If no page comes within two minutes, the test takes a new phone.
+
+**WebKit changes the backup after 24 hours.** In the first day, it keeps its own folders out of the copy at Apple. After that, it puts them back. A test on a new phone does not show this. So `iphone-backup.ts` makes the files look two days old. WebKit does not always react to this during the test. Then the test takes the notes of WebKit away itself, and looks if our own note still holds.
+
+**A web view does not see everything.** Without the right `ACCESS_NETWORK_STATE`, the page on Android always believes that it has a signal. When an app behaves in a strange way, look at the rights in the manifest first. The web view can also miss a signal that goes in the second of its start. So use `startFlightMode` before you open the app.
+
+**The page can end while the shell lives on.** After that, Playwright still shows the old page. Close the connection and make a new one, as `android-lost-page.ts` does.
+
+**An open command can return too early.** If another app has just started Tabiki, `am start -W` returns before the process exists. Ask for the process more than one time.
+
+**A shared file needs its right.** `am start` gives the right to read only for the address after `-d`, and not for the shared file in the extras.
+
+**Two names can be the same.** A pin on the map has the name of its trip. Look for the trip inside `.field-journal`.
+
+**A restart breaks the connection.** `adb reboot` ends with an error, although the phone restarts. Compare `boot_id` before and after it, and connect again.
+
+**A copy of the phone needs a new installation.** `adb install -r` keeps the old data and restores nothing. So `android-backup.ts` first removes the app.
+
+## When a run fails
+
+1. Read the last line of the part. It says if the phone or the test failed.
+2. If it was the test, look at `fault.png` and at `phone-log.txt`. Compare the times of both before you name a cause.
+3. If a machine of GitHub failed, start only that job again with `gh run rerun <run id> --failed`. Examples are a Mac that never came, or a package that did not load.
+4. Never add a wait before you know the cause. A wait can hide a fault of the app.
+
+A new push stops all runs of the branch. So wait for a result that you need, or collect your changes.
+
+## The test app behind the link
+
+[The Android app](android-app.md#make-a-new-test-app) says how to make a new build. People have it on their phones, so make one only when the owner of the project says so. Test the update too, because it must keep their trips.
+
+The branch `test/409-install-the-test-app-with-firefox` holds that walk. It installs an older build, brings a trip into it, gets the new build with Firefox and looks for the trip.
+
+1. Before the new build, run `gh workflow run phone-check.yml --ref test/409-install-the-test-app-with-firefox`. The run keeps the build of today as `older-app` for 14 days.
+2. Make the new build.
+3. Start the same workflow with `-f branch=<run id>`. Here, `branch` takes the number of the first run.
+
+The text of the version names the last change of the pages. A change of the shell alone does not change it. The number of the build in the text of the release always changes.
+
+## What nobody has tested
+
+- A real phone of either kind, and an app with its key from a store.
+- A real copy at Google or Apple, and a move to a new phone.
+- "Open in Tabiki" on an iPhone.
+- An iPhone that ends the page while the app is in the background.
+
+## Rules
+
+- A test uses only the made-up trip and made-up links. The logs and the pictures of the phones are public, and they can hold trip data.
+- Give each limit a lot of time. A limit only stops a test that hangs.
+- If a test is green on its first run, break the thing that it tests. The test must then fail.
+- Say in the pull request what no phone showed. A virtual phone makes no real copy at Google or Apple, and a virtual iPhone has no flight mode.

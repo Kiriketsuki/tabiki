@@ -2,17 +2,13 @@ import { BaseRepository } from '@/shared/db/BaseRepository'
 import type { SqliteAdapterRow, SqliteReader } from '@/shared/db/SqliteAdapter'
 import type { PersistedBookingBudgetOverride } from '@/domains/budget/models/persisted'
 import { isBudgetCategory } from '@/domains/budget/models/budget-types'
+import { bookingBudgetOverrideToRow } from '@/domains/budget/mappers/booking-budget'
 
 export class BookingBudgetOverrideRepository extends BaseRepository<PersistedBookingBudgetOverride> {
   readonly tableName = 'booking_budget_overrides'
 
   toRow(entity: PersistedBookingBudgetOverride): Record<string, unknown> {
-    return {
-      booking_id: entity.booking_id,
-      excluded: entity.excluded,
-      override_category: entity.override_category,
-      updated_at: entity.updated_at,
-    }
+    return bookingBudgetOverrideToRow(entity)
   }
 
   fromRow(row: SqliteAdapterRow): PersistedBookingBudgetOverride {

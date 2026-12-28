@@ -1,0 +1,62 @@
+name: Check the publishing tool
+
+on:
+  pull_request:
+    paths:
+      - '.github/tools/firebase/**'
+      - '.github/workflows/ci-publish.yml'
+      - '.github/workflows/publish.yml'
+      - 'firebase.json'
+      - 'scripts/app-links.mjs'
+      - 'tests/share/phone-sites.ts'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Hosting emulator without sign-in
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          sparse-checkout: |
+            /firebase.json
+            /scripts/app-links.mjs
+            /tests/share/phone-sites.ts
+            /.github/tools/firebase/package.json
+            /.github/tools/firebase/package-lock.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 'lts/*'
+
+      - name: Install the publishing tool from its lock file
+        working-directory: .github/tools/firebase
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Serve one local page without a Google account
+        run: |
+          tool=.github/tools/firebase/node_modules/.bin/firebase
+          "$tool" --version
+          mkdir dist
+          echo Tabiki > dist/index.html
+          "$tool" emulators:exec --only hosting --project demo-tabiki \
+            'curl --fail --silent --show-error http://127.0.0.1:5000/ | grep -Fx Tabiki'
+
+      - name: Serve both phone files and the web page in the Hosting emulator
+        env:
+          PUBLISH_APP_LINKS: 'true'
+          APPLE_APP_ID_PREFIX: AB12CD34EF
+        run: |
+          node scripts/app-links.mjs
+          jq '.emulators = {hosting: {host:"127.0.0.1", port:5000}, ui:{enabled:false}}' firebase.json > sites.json
+          .github/tools/firebase/node_modules/.bin/firebase emulators:exec \
+            --config sites.json --only hosting --project demo-tabiki 'node tests/share/phone-sites.ts'
