@@ -4,8 +4,8 @@ import BookingBudgetPill from '@/domains/budget/components/BookingBudgetPill.vue
 
 describe('BookingBudgetPill', () => {
   it.each([
-    [40, /^Hotels: ?EUR 60\.00 left$/],
-    [130, /^Hotels: ?EUR 30\.00 too much$/],
+    [40, /^Hotels: ?€60 left$/],
+    [130, /^Hotels: ?€30 too much$/],
   ])('says what is left after %i of 100', async (spent, text) => {
     const wrapper = mount(BookingBudgetPill, {
       props: {

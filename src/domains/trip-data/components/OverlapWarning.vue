@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { timeWords } from '@/shared/date-words'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref } from 'vue'
 import type { OverlapEntry } from '@/domains/trip-data/types/import-types'
@@ -36,7 +37,9 @@ const expanded = ref(false)
 
     <ul v-if="expanded">
       <li v-for="(overlap, i) in overlaps" :key="i">
-        <strong>{{ overlap.overlapStart }}–{{ overlap.overlapEnd }}</strong
+        <strong>{{
+          timeWords(overlap.overlapStart, overlap.overlapEnd)
+        }}</strong
         >: {{ overlap.itemA }} and {{ overlap.itemB }}
       </li>
     </ul>
