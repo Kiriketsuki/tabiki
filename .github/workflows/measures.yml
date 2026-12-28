@@ -36,7 +36,10 @@ jobs:
       - name: Compare the normal and test builds
         run: |
           npx vite build
+          # The phone takes the notices of the normal build only.
+          sha256sum build/licences/{modules,web}.json > "$RUNNER_TEMP/phone-licences.txt"
           npx vite build --mode measure
+          sha256sum --check "$RUNNER_TEMP/phone-licences.txt"
           node --test tests/measure/*.test.ts
       - name: Get the main commit that GitHub used for this test
         if: env.COMPARE == 'true'

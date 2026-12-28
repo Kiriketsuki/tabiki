@@ -7,6 +7,7 @@ import { defineConfig, type HtmlTagDescriptor, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { webLicences } from './scripts/web-licences'
 
 // The page holds the secret of each shared trip. These lists name each service that
 // the app uses, so that foreign code in the page cannot send a secret anywhere else.
@@ -326,6 +327,7 @@ export default defineConfig({
       },
     }),
     pdfViewerFiles(),
+    webLicences(),
     workerParts(),
   ],
   resolve: {

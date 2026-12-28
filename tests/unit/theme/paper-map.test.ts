@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished } from 'vitest'
 import { paperInks } from '@/styles/paper-inks'
 
 const css = (file: string) => readFileSync(`src/styles/${file}.css`, 'utf8')
@@ -12,18 +12,22 @@ function sheet(theme: 'light' | 'dark') {
   const surface = document.createElement('div')
   surface.dataset.theme = theme
   document.body.append(surface)
-  try {
-    const values = getComputedStyle(surface)
-    const root = getComputedStyle(document.documentElement)
-    return (name: string) =>
-      (
-        values.getPropertyValue('--paper-' + name) ||
-        root.getPropertyValue('--paper-' + name)
-      ).trim()
-  } finally {
+  onTestFinished(() => {
     surface.remove()
     style.remove()
-  }
+  })
+  const values = getComputedStyle(surface)
+  // The grid test checks the var() links without loading the spacing and font values.
+  const root = Array.from(style.sheet?.cssRules ?? []).find(
+    (rule): rule is CSSStyleRule =>
+      rule instanceof CSSStyleRule && rule.selectorText === ':root',
+  )
+  return (name: string) =>
+    (
+      values.getPropertyValue('--paper-' + name) ||
+      root?.style.getPropertyValue('--paper-' + name) ||
+      ''
+    ).trim()
 }
 
 function luminance(hex: string): number {

@@ -74,7 +74,10 @@ function moveToANewPhone(way: Way): string {
     timeout: 300_000,
   })
   execFileSync('adb', ['uninstall', APP], { stdio: 'pipe' })
-  execFileSync('adb', ['install', apk], { stdio: 'pipe', timeout: 300_000 })
+  execFileSync('bash', ['tests/app/install-android.sh', apk], {
+    stdio: 'pipe',
+    timeout: 300_000,
+  })
   if (isTransfer) {
     const [, copy] =
       /^\s*([0-9a-f]+) : /m.exec(adb('bmgr', 'list', 'sets')) ?? []

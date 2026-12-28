@@ -1,0 +1,50 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+import org.gradle.api.attributes.Attribute
+
+// The assets of a variant need a folder of their own. The test app and the app
+// for Google Play can use different packages.
+abstract class WriteLicences extends Exec {
+    @OutputDirectory
+    abstract DirectoryProperty getAssets()
+}
+
+def repo = rootDir.parentFile
+def projects = rootProject.subprojects.findAll { it.path != ':app' }.collectEntries {
+    [(it.path): it.projectDir.parentFile.absolutePath]
+}
+
+androidComponents.onVariants(androidComponents.selector().all(), { variant ->
+    def runtime = variant.runtimeConfiguration.incoming.artifactView {
+        // A project offers several outputs. Ask for the code of the app.
+        attributes.attribute(Attribute.of('artifactType', String), 'android-classes-jar')
+    }
+    def packages = runtime.artifacts.resolvedArtifacts.map { results ->
+        results.collect { item ->
+            def id = item.id.componentIdentifier
+            if (id instanceof ModuleComponentIdentifier) {
+                return "${id.group}:${id.module}:${id.version}".toString()
+            }
+            if (id instanceof ProjectComponentIdentifier && projects[id.projectPath]) {
+                return projects[id.projectPath]
+            }
+            throw new GradleException("Check the licence for ${id.displayName}")
+        }.unique().sort()
+    }
+
+    def write = tasks.register("write${variant.name.capitalize()}Licences", WriteLicences) {
+        workingDir repo
+        inputs.property('packages', packages)
+        inputs.files("${repo}/scripts/native-licences.mjs", "${repo}/node_modules/pdfjs-dist/LICENSE")
+        inputs.file("${repo}/scripts/licences/chromium.txt")
+        inputs.dir("${repo}/node_modules/@capacitor/android/capacitor/src/main/java")
+        projects.values().each { folder ->
+            inputs.files("${folder}/package.json", "${folder}/LICENSE")
+        }
+        doFirst {
+            commandLine 'node', 'scripts/native-licences.mjs',
+                assets.file('public/native-licences.json').get().asFile, *packages.get()
+        }
+    }
+    variant.sources.assets.addGeneratedSourceDirectory(write, { it.assets })
+} as Action)
