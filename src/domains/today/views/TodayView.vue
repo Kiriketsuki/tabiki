@@ -65,7 +65,13 @@ const SendChangeLine = readShareConfig()
 const FollowedTripRow = defineAsyncComponent(
   () => import('@/domains/sharing/components/FollowedTripRow.vue'),
 )
+const PlanChanges = defineAsyncComponent(
+  () => import('../components/PlanChanges.vue'),
+)
 const db = inject(DB_KEY, null)
+/** No line fits above "Open in Maps" here, so the changes stand below it. */
+const SHORT_PHONE_HEIGHT = 600
+const isShortPhone = window.innerHeight <= SHORT_PHONE_HEIGHT
 const sendLine = ref<{ send(): Promise<string | undefined> }>()
 const canSend = ref(false)
 
@@ -289,6 +295,15 @@ function setFixed(stop: StopCard, isFixed: boolean): void {
 
     <PaperSheet class="today__body" split>
       <div class="today__now">
+        <PlanChanges
+          v-if="isReadOnly && db && trip && !isShortPhone"
+          :db="db"
+          :trip-id="slug"
+          :trip="trip"
+          :date="screen.date"
+          :now="now"
+          :phone-zone="phoneZone"
+        />
         <button
           v-for="{ label, stop } in screen.current"
           :key="stop.id"
@@ -330,6 +345,15 @@ function setFixed(stop: StopCard, isFixed: boolean): void {
           @open-notes="open({ kind: 'notes' })"
           @act="act($event, screen.next)"
           @open-ticket="openTicket"
+        />
+        <PlanChanges
+          v-if="isReadOnly && db && trip && isShortPhone"
+          :db="db"
+          :trip-id="slug"
+          :trip="trip"
+          :date="screen.date"
+          :now="now"
+          :phone-zone="phoneZone"
         />
         <button
           v-if="!screen.next && screen.isEmpty && addStop.isPossible"

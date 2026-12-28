@@ -379,6 +379,19 @@ test('one tap on Today sends a change to the group, also after a time with no si
         viewer.getByText(/^You (see the new|have the latest) version\.$/),
       ).toBeVisible({ timeout: 20_000 })
       await viewer.goto(`${plan}/today`)
+      // The first look at Today has nothing to compare with.
+      const changes = viewer.getByRole('region', {
+        name: 'Changes in the plan',
+      })
+      if (count > 1) {
+        await expect(changes.getByText('Skipped:')).toBeVisible()
+        await expect(
+          viewer.getByRole('link', { name: 'Open in Maps' }),
+        ).toBeInViewport({ ratio: 1 })
+        await changes.getByRole('button', { name: 'Seen' }).tap()
+      }
+      await expect(viewer.locator('.today-next')).toBeVisible()
+      await expect(changes).toHaveCount(0)
       await expect(viewer.getByText('Skipped')).toHaveCount(count)
     })
 
