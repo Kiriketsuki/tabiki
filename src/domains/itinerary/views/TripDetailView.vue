@@ -80,6 +80,7 @@ import {
 import {
   sheetBucketForHeight,
   sheetHeightForBucket,
+  startSheetHeight,
 } from '@/domains/itinerary/utils/sheet-height'
 
 // A build with no server has no sharing, so it does not load the code either.
@@ -288,10 +289,32 @@ const viewportHeight = () =>
     ? Math.max(1, stageEl.value.clientHeight - marginPx.value)
     : window.innerHeight
 
+/** With the map covered, the margin holds only the handle. */
+const fullHeight = () =>
+  stageEl.value?.clientHeight
+    ? Math.max(1, stageEl.value.clientHeight - MARGIN_ROW_PX)
+    : window.innerHeight
+
 const sheetBucket = ref<SheetDetent>(preferences.getSheetDetent(slug))
 const sheetRestingPx = ref<number>(
   sheetHeightForBucket(sheetBucket.value, viewportHeight()),
 )
+
+const heightOf = (bucket: SheetDetent): number => {
+  if (bucket === 'full') return fullHeight()
+  if (bucket === 'peek') return sheetHeightForBucket('peek', viewportHeight())
+  const { value: sheet } = sheetEl
+  const { value: page } = sheetBodyRef
+  const root = getComputedStyle(document.documentElement)
+  return startSheetHeight({
+    viewportPx: viewportHeight(),
+    fullPx: fullHeight(),
+    tabsPx: sheet && page ? sheet.offsetHeight - page.clientHeight : 0,
+    remPx: Number.parseFloat(root.fontSize) || 16,
+  })
+}
+/** From the first move on, the sheet keeps the share that the person chose. */
+let isHeightChosen = false
 
 const persistSheetBucket = (next: SheetDetent) => {
   sheetBucket.value = next
@@ -305,7 +328,7 @@ const stageHeightPx = ref(0)
 let smallestSheetPx = 0
 const fitNextStop = () => {
   sheetRestingPx.value = Math.min(
-    viewportHeight(),
+    fullHeight(),
     Math.max(sheetRestingPx.value, smallestSheetPx),
   )
 }
@@ -331,7 +354,9 @@ const refitSheet = () => {
   stageHeightPx.value = stageEl.value?.clientHeight ?? 0
   const nextHeight = viewportHeight()
   if (nextHeight === measuredViewHeight) return
-  if (sheetBucket.value !== 'peek') {
+  if (sheetBucket.value === 'full' || !isHeightChosen) {
+    sheetRestingPx.value = heightOf(sheetBucket.value)
+  } else if (sheetBucket.value !== 'peek') {
     sheetRestingPx.value = Math.round(
       (sheetRestingPx.value * nextHeight) / measuredViewHeight,
     )
@@ -352,10 +377,7 @@ onMounted(() => {
   fitAtOnce()
   measuredViewHeight = viewportHeight()
   stageHeightPx.value = stageEl.value?.clientHeight ?? 0
-  sheetRestingPx.value = sheetHeightForBucket(
-    sheetBucket.value,
-    measuredViewHeight,
-  )
+  sheetRestingPx.value = heightOf(sheetBucket.value)
   if (!stageEl.value || typeof ResizeObserver === 'undefined') return
   stageResizeObserver = new ResizeObserver(refitSheet)
   stageResizeObserver.observe(stageEl.value)
@@ -403,6 +425,7 @@ const handleCardOpenChange = (isOpen: boolean) => {
 
 // A person who moves the sheet wants that height, not the one from before.
 const keepChosenSheetHeight = () => {
+  isHeightChosen = true
   smallestSheetPx = 0
   sheetBeforeCard = null
   if (sheetBucket.value !== 'peek') mapSurfaceRef.value?.closeCards?.()
@@ -411,7 +434,7 @@ const keepChosenSheetHeight = () => {
 const setSheetBucket = (next: SheetDetent) => {
   persistSheetBucket(next)
   keepChosenSheetHeight()
-  sheetRestingPx.value = sheetHeightForBucket(next, viewportHeight())
+  sheetRestingPx.value = heightOf(next)
 }
 
 const todayId = computed<string | null>(() => {
@@ -489,7 +512,10 @@ const sheetHeightPx = computed(
   () => dragCurrentPx.value ?? sheetRestingPx.value,
 )
 const sheetHeightRatio = computed(() =>
-  Math.round((sheetHeightPx.value / Math.max(1, viewportHeight())) * 100),
+  Math.min(
+    100,
+    Math.round((sheetHeightPx.value / Math.max(1, viewportHeight())) * 100),
+  ),
 )
 
 const onHandlePointerDown = (event: PointerEvent) => {
@@ -507,7 +533,7 @@ const onHandlePointerMove = (event: PointerEvent) => {
   const dy = event.clientY - dragStartY.value
   dragCurrentPx.value = Math.max(
     64,
-    Math.min(viewportHeight(), dragStartHeight.value - dy),
+    Math.min(fullHeight(), dragStartHeight.value - dy),
   )
 }
 
@@ -1224,7 +1250,7 @@ const handleEditSubmit = async ({
         class="trip-detail__handle"
         :style="{
           bottom: `${sheetHeightPx}px`,
-          height: `${marginPx}px`,
+          height: `${isMapCovered ? MARGIN_ROW_PX : marginPx}px`,
           transition: isFitting ? 'none' : undefined,
         }"
         role="slider"
