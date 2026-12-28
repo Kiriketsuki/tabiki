@@ -12,7 +12,21 @@ Given(
     await this.page.getByRole('link', { name: 'Settings' }).waitFor()
     // Keep the browser database. Only Settings needs to see the phone.
     await this.page.evaluate(() => {
-      Object.assign(window, { Capacitor: { isNativePlatform: () => true } })
+      // Capacitor reads the bridge again when Settings loads PhoneCopyWords.
+      Object.assign(window, {
+        androidBridge: {},
+        Capacitor: {
+          isNativePlatform: () => true,
+          PluginHeaders: [
+            {
+              name: 'PhoneBackup',
+              methods: [{ name: 'state', rtype: 'promise' }],
+            },
+          ],
+          nativePromise: () =>
+            Promise.resolve({ wasRestored: false, copy: 'possible' }),
+        },
+      })
     })
     for (const name of ['web', 'native']) {
       await this.page.route(`**/${name}-licences.json`, (route) =>

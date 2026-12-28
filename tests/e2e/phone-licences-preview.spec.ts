@@ -39,15 +39,30 @@ test('preview the licences from the new packages', async ({ page }) => {
     route.fulfill({ path: native }),
   )
   await page.evaluate(() => {
-    Object.assign(window, { Capacitor: { isNativePlatform: () => true } })
+    // Capacitor reads the bridge again when Settings loads PhoneCopyWords.
+    Object.assign(window, {
+      webkit: { messageHandlers: { bridge: {} } },
+      Capacitor: {
+        isNativePlatform: () => true,
+        PluginHeaders: [
+          {
+            name: 'PhoneBackup',
+            methods: [{ name: 'state', rtype: 'promise' }],
+          },
+        ],
+        nativePromise: () =>
+          Promise.resolve({ wasRestored: false, copy: 'at-apple' }),
+      },
+    })
   })
   await page.getByRole('link', { name: 'Settings' }).click()
+  await expect(page.getByText(/Apple holds the key/)).toBeVisible()
   await link.scrollIntoViewIfNeeded()
   await page.screenshot({ path: 'pictures/settings.png' })
   await link.click()
+  await expect(page).toHaveTitle('Open source licences - Tabiki')
   const summaries = page.locator('summary')
   await expect(summaries).toHaveCount(names.size)
-  await expect(page).toHaveTitle('Open source licences - Tabiki')
   const shot = async (file: string) => {
     await page.evaluate(() => document.fonts.ready.then(() => undefined))
     const overflow = await page.locator('main').evaluate(
