@@ -67,16 +67,17 @@ async function openPage(hash: string, server = new ShareServer()) {
 describe('OpenLinkView', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  it('shows one sentence and one button, and loads nothing before the tap', async () => {
+  it('shows a cover with one button, and loads nothing before the tap', async () => {
     const server = new ShareServer()
     const secret = await publish(server)
     const { wrapper, requests, tap, router } = await openPage(
       `#${secret}`,
       server,
     )
-    expect(wrapper.text()).toBe(
-      'Someone in your group shared a trip with you.Open trip',
+    expect(wrapper.find('h1').text()).toBe(
+      'Someone in your group shared a trip with you.',
     )
+    expect(wrapper.text()).toContain('You need no account.')
     expect(wrapper.findAll('button, a, input')).toHaveLength(1)
     expect(requests).not.toHaveBeenCalled()
 
@@ -137,6 +138,8 @@ describe('OpenLinkView', () => {
     await tap()
     expect(wrapper.find('h1').text()).toBe('The planner stopped this link')
     expect(wrapper.find('button').exists()).toBe(false)
+    // The promise about this phone belongs only to a link that can open.
+    expect(wrapper.text()).not.toContain('Tabiki saves the trip')
   })
 
   it('never writes the secret into a log', async () => {

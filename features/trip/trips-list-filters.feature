@@ -1,7 +1,7 @@
-Feature: Trips list uses the world canvas + Field Journal card
-  As a Tabiki user
-  I want the root screen to be a world map with a floating Field Journal
-  So that my trips feel spatial, not listed in a dashboard
+Feature: Find a trip on the map or in the index
+  As a traveller
+  I want to see my trips in order and find each one on the map
+  So that I can open the one I need
 
   Background:
     Given the dev server is running
@@ -9,9 +9,9 @@ Feature: Trips list uses the world canvas + Field Journal card
 
   Scenario: Root renders the split trips list
     When the user visits "/"
-    Then a world-map canvas is rendered behind the tab bar
+    Then the trips map is framed above the tab bar
     And a "FieldJournalCard" is rendered with filter chips and a trip list
-    And a "TravelYearWaveform" strip is rendered above the tab bar
+    And the year index leads to a trip without filtering the others
     And the "Cards" and "List" toggle is not present anywhere
 
   Scenario: Continent and tag filters AND-compose
@@ -22,9 +22,15 @@ Feature: Trips list uses the world canvas + Field Journal card
   Scenario: Pin tap scrolls the row into view
     Given three trip pins are visible on the world canvas
     When the user taps the "Japan" pin
-    Then the "Japan" row is highlighted and scrolled into view inside the card
+    Then the "Japan" row is highlighted and scrolled into view in the index
 
-  Scenario: Field Journal card drag position persists
-    When the user drags the Field Journal card 200 pixels to the right
+  Scenario: The index stays in its column
+    When the user drags the trips heading 200 pixels to the right
     And the user reloads the page
-    Then the card appears at the dragged position
+    Then the index stays in the same column
+
+  Scenario: The choice to hide the index persists
+    When the user visits "/"
+    And the user hides the trip index
+    And the user reloads the page
+    Then the index stays hidden until the user shows it

@@ -14,105 +14,51 @@ function stepState(index: number): StepState {
   if (index === props.activeStep) return 'active'
   return 'future'
 }
-
-function isCompletedConnector(index: number): boolean {
-  return index < props.activeStep
-}
 </script>
 
 <template>
-  <div class="flex items-start justify-center w-full py-4">
-    <template v-for="(stepLabel, index) in steps" :key="index">
-      <!-- Step: circle + label -->
-      <div
-        class="flex flex-col items-center"
-        style="
-          min-width: 64px;
-          transition:
-            opacity var(--motion-reveal) var(--ease-standard),
-            transform var(--motion-reveal) var(--ease-standard);
-        "
-      >
-        <!-- Circle -->
-        <div
-          class="flex items-center justify-center transition-all duration-(--motion-panel)"
-          :style="{
-            width: '32px',
-            height: '32px',
-            borderRadius: 'var(--radius-full)',
-            backgroundColor:
-              stepState(index) === 'active'
-                ? 'var(--color-accent-primary)'
-                : stepState(index) === 'completed'
-                  ? 'var(--color-accent-success)'
-                  : 'transparent',
-            border:
-              stepState(index) === 'future'
-                ? '2px solid var(--color-edge)'
-                : 'none',
-            color:
-              stepState(index) === 'future'
-                ? 'var(--color-ink-dim)'
-                : 'var(--color-on-accent)',
-            flexShrink: '0',
-          }"
-          :aria-current="stepState(index) === 'active' ? 'step' : undefined"
-        >
-          <!-- Checkmark for completed -->
-          <FieldIcon
-            v-if="stepState(index) === 'completed'"
-            name="check"
-            style="width: 14px; height: 14px"
-          />
-          <!-- Step number -->
-          <span
-            v-else
-            :style="{
-              fontFamily: 'var(--font-body)',
-              fontSize: 'var(--text-sm)',
-              fontWeight: '600',
-              lineHeight: '1',
-            }"
-          >
-            {{ index + 1 }}
-          </span>
-        </div>
-
-        <!-- Step label -->
-        <span
-          class="mt-1 text-center whitespace-nowrap transition-colors duration-(--motion-panel)"
-          :style="{
-            fontFamily: 'var(--font-body)',
-            fontSize: 'var(--text-sm)',
-            color:
-              stepState(index) === 'future'
-                ? 'var(--color-ink-dim)'
-                : 'var(--color-ink)',
-          }"
-        >
-          {{ stepLabel }}
-        </span>
-      </div>
-
-      <!-- Connector line between steps -->
-      <div
-        v-if="index < steps.length - 1"
-        class="flex-1 transition-all duration-(--motion-panel)"
-        style="
-          max-width: 80px;
-          min-width: 32px;
-          height: 2px;
-          margin-top: 15px;
-          flex-shrink: 1;
-        "
-        :style="{
-          background: isCompletedConnector(index)
-            ? 'var(--color-accent-success)'
-            : 'repeating-linear-gradient(90deg, var(--color-border) 0, var(--color-border) 6px, transparent 6px, transparent 10px)',
-          opacity: isCompletedConnector(index) ? '1' : '0.7',
-        }"
-        aria-hidden="true"
-      />
-    </template>
+  <div class="stepper" :style="{ '--steps': steps.length }">
+    <div
+      v-for="(stepLabel, index) in steps"
+      :key="index"
+      class="stepper__step"
+      :data-state="stepState(index)"
+      :aria-current="stepState(index) === 'active' ? 'step' : undefined"
+    >
+      <FieldIcon v-if="stepState(index) === 'completed'" name="check" />
+      <span v-else>{{ index + 1 }}</span>
+      <span>{{ stepLabel }}</span>
+    </div>
   </div>
 </template>
+
+<style scoped>
+.stepper {
+  display: grid;
+  grid-template-columns: repeat(var(--steps), minmax(0, 1fr));
+  gap: var(--paper-gap);
+}
+
+.stepper__step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--paper-gap);
+  padding-block-end: var(--paper-unit);
+  border-block-end: var(--paper-frame);
+  border-color: var(--paper-rule);
+  font: var(--paper-small);
+  color: var(--paper-quiet);
+}
+
+.stepper__step[data-state='active'] {
+  border-color: var(--paper-ink);
+  color: var(--paper-ink);
+  font-weight: 700;
+}
+
+.stepper__step svg {
+  inline-size: var(--paper-margin);
+  block-size: var(--paper-margin);
+}
+</style>

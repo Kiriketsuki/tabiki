@@ -7,6 +7,12 @@ import {
   secretFromPaste,
 } from '@/domains/sharing/services/open-messages'
 import { SHARING_KEY, sharingFor } from '@/domains/sharing/sharing'
+import {
+  PaperButton,
+  PaperField,
+  PaperPage,
+  PaperTitle,
+} from '@/shared/ui/paper'
 
 // The page loads nothing by itself. A chat app that makes a preview runs this page
 // too, and it must not get the trip.
@@ -25,6 +31,12 @@ const problem = ref<keyof typeof OPEN_MESSAGES | null>(
 const message = computed(() =>
   problem.value ? OPEN_MESSAGES[problem.value] : null,
 )
+const title = computed(() => {
+  if (message.value) return message.value.title
+  return asksForLink.value
+    ? 'Open a shared trip'
+    : 'Someone in your group shared a trip with you.'
+})
 const asksForLink = computed(() =>
   message.value ? message.value.action === 'paste' : secret.value === '',
 )
@@ -61,95 +73,93 @@ const openPasted = () => open(secretFromPaste(pasted.value))
 </script>
 
 <template>
-  <main class="open-link">
-    <h1 v-if="message">{{ message.title }}</h1>
-    <h1 v-else-if="asksForLink">Open a shared trip</h1>
-    <h1 v-else>Someone in your group shared a trip with you.</h1>
+  <PaperPage class="open-link">
+    <!-- The cover of a folded map. It says whose page this is before the trip opens. -->
+    <div class="cover">
+      <div class="cover__sheet">
+        <header>
+          <p class="cover__name tabiki-hand">Tabiki</p>
+          <p>The travel plan of your group.</p>
+        </header>
 
-    <p v-if="message" role="alert">{{ message.nextStep }}</p>
-    <p v-else-if="asksForLink">Paste the link that you got in the chat.</p>
+        <div>
+          <PaperTitle :title="title" />
+          <p v-if="message" role="alert">{{ message.nextStep }}</p>
+          <p v-else-if="asksForLink">
+            Paste the link that you got in the chat.
+          </p>
+        </div>
 
-    <form v-if="asksForLink" @submit.prevent="openPasted">
-      <input
-        v-model="pasted"
-        type="text"
-        inputmode="url"
-        autocomplete="off"
-        autocapitalize="off"
-        spellcheck="false"
-        aria-label="Link to the trip"
-        required
-      />
-      <button type="submit" :disabled="isOpening">
-        {{ isOpening ? 'Opening…' : 'Open trip' }}
-      </button>
-    </form>
-    <button
-      v-else-if="!message || message.action === 'try-again'"
-      type="button"
-      :disabled="isOpening"
-      @click="open(secret)"
-    >
-      {{ isOpening ? 'Opening…' : message ? 'Try again' : 'Open trip' }}
-    </button>
-  </main>
+        <footer>
+          <form v-if="asksForLink" @submit.prevent="openPasted">
+            <PaperField
+              v-model="pasted"
+              label="Link to the trip"
+              type="text"
+              inputmode="url"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              required
+            />
+            <PaperButton type="submit" kind="primary" :busy="isOpening">
+              {{ isOpening ? 'Opening…' : 'Open trip' }}
+            </PaperButton>
+          </form>
+          <PaperButton
+            v-else-if="!message || message.action === 'try-again'"
+            kind="primary"
+            :busy="isOpening"
+            @click="open(secret)"
+          >
+            {{ isOpening ? 'Opening…' : message ? 'Try again' : 'Open trip' }}
+          </PaperButton>
+          <small v-if="!message">
+            You need no account. Tabiki saves the trip on this phone.
+          </small>
+        </footer>
+      </div>
+    </div>
+  </PaperPage>
 </template>
 
 <style scoped>
-.open-link {
-  display: flex;
-  flex-direction: column;
+.open-link :deep(main) {
+  display: grid;
+  padding: var(--paper-gap);
+  padding-block-end: calc(var(--paper-gap) + var(--safe-bottom));
+}
+
+/* The two lines around a map also frame its cover. */
+.cover {
+  display: grid;
+  inline-size: 100%;
+  max-inline-size: calc(12 * var(--paper-hit));
+  margin-inline: auto;
+  padding: var(--paper-unit);
+  border: var(--paper-frame);
+}
+
+.cover__sheet {
+  display: grid;
+  grid-template-rows: auto minmax(min-content, 1fr) auto;
+  gap: var(--paper-section);
   align-items: center;
-  justify-content: center;
-  gap: var(--space-5);
-  min-height: 100dvh;
-  padding: calc(var(--space-6) + env(safe-area-inset-top)) var(--space-6)
-    calc(var(--space-6) + var(--safe-bottom));
-  text-align: center;
-  color: var(--color-ink);
+  min-inline-size: 0;
+  padding: var(--paper-margin);
+  border: var(--paper-line);
+  border-color: var(--paper-quiet);
 }
 
-h1 {
-  max-width: 22rem;
-  font-size: var(--text-3xl);
-  text-wrap: balance;
+/* The name works as a mark, so it keeps its size when the text grows. */
+.cover__name {
+  font-size: calc(1.5 * var(--paper-hit));
+  line-height: normal;
 }
 
-p {
-  max-width: 22rem;
-  font-size: var(--text-lg);
-}
-
+.cover footer,
 form {
   display: grid;
-  gap: var(--space-3);
-  width: min(100%, 22rem);
-}
-
-input {
-  min-height: 48px;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-ink);
-  border-radius: var(--radius-paper);
-  background: var(--color-card);
-  color: var(--color-ink);
-  font: var(--text-base) var(--font-mono);
-}
-
-button {
-  min-width: 12rem;
-  min-height: 48px;
-  padding: var(--space-3) var(--space-6);
-  border: 1px solid var(--color-ink);
-  border-radius: var(--radius-stamp);
-  background: var(--color-ink);
-  color: var(--color-surface);
-  font: 600 var(--text-lg) var(--font-body);
-  cursor: pointer;
-}
-
-button:disabled {
-  opacity: 0.6;
-  cursor: wait;
+  gap: var(--paper-margin);
 }
 </style>

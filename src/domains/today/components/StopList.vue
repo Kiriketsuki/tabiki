@@ -21,6 +21,7 @@ const titleId = useId()
           @click="emit('open', row.stop)"
         >
           <span v-if="row.time" class="today-row__time">{{ row.time }}</span>
+          <FieldIcon :name="row.stop.kind" class="today-row__kind" />
           <span class="today-row__name">
             <bdi>{{ row.stop.name }}</bdi>
           </span>
@@ -28,6 +29,7 @@ const titleId = useId()
             <FieldIcon v-if="row.tag === 'Fixed'" name="booking" />
             {{ row.tag }}
           </span>
+          <FieldIcon name="next" class="today-row__open" />
         </button>
       </li>
     </ul>

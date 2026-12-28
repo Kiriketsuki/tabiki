@@ -17,12 +17,15 @@ const props = withDefaults(
     disabled?: boolean
     required?: boolean
     min?: string
+    /** The calendar marks this day and the days up to the chosen one. */
+    tripStart?: string
   }>(),
   {
     placeholder: 'YYYY-MM-DD',
     disabled: false,
     required: false,
     min: undefined,
+    tripStart: undefined,
   },
 )
 
@@ -41,7 +44,6 @@ const inputValue = ref(props.modelValue)
 const lastValidIso = ref(props.modelValue)
 const fault = ref<Fault | null>(null)
 const isOpen = ref(false)
-const isPressing = ref(false)
 const calendarMonth = ref(startOfMonth(new Date()))
 
 const hasTypedDate = (): boolean => inputValue.value !== lastValidIso.value
@@ -56,6 +58,13 @@ const message = computed(() => {
   return fault.value === 'early'
     ? `This date is too early.${first}`
     : `Tabiki cannot read this date. Write it like 2027-05-10.${first}`
+})
+
+/** People read the words. The input keeps the ISO text for typing and for the form. */
+const words = computed(() => {
+  if (fault.value || hasTypedDate()) return ''
+  const day = parse(lastValidIso.value, ISO, new Date())
+  return isValid(day) ? format(day, 'EEE d MMM yyyy') : ''
 })
 
 watch(
@@ -168,16 +177,36 @@ const isInside = (target: EventTarget | null): boolean =>
 const isTextField = (target: EventTarget | null): boolean =>
   target instanceof HTMLInputElement && target.type === 'text'
 
-function startPress(): void {
-  isPressing.value = true
+let pressTarget: EventTarget | null = null
+
+function startPress(event: Event): void {
+  pressTarget = event.target
 }
 
 function endPress(): void {
-  isPressing.value = false
+  pressTarget = null
 }
 
+const partOf = (target: EventTarget | null): Element | null =>
+  target instanceof Element
+    ? target.closest('.date-field__surface, .date-field__panel')
+    : null
+
+/**
+ * A press on this field closes the calendar of the field above it. The page then
+ * moves, and the click of the same tap can land on a day or beside the field.
+ */
+const hasMovedAway = (event: Event): boolean =>
+  isInside(pressTarget) && partOf(pressTarget) !== partOf(event.target)
+
 function handleDocumentClick(event: Event): void {
+  const movedAway = hasMovedAway(event)
   endPress()
+  if (movedAway) {
+    event.preventDefault()
+    event.stopPropagation()
+    return
+  }
   if (isInside(event.target)) return
   if (isOpen.value || hasTypedDate()) commit()
 }
@@ -230,8 +259,8 @@ function handleInputKeydown(event: KeyboardEvent): void {
 
 /**
  * During a press the click decides, not the focus. Safari gives a tapped button no
- * focus, so the calendar would close before the tap reaches the day. On a phone the
- * calendar is part of the page flow, so an early close also moves the other buttons.
+ * focus, so the calendar would close before the tap reaches the day. The calendar is
+ * part of the page flow, so an early close also moves the other buttons.
  *
  * A tap on another text field is different. It has arrived as soon as that field has
  * the focus, and the calendar of that field can move the page before the click. Then
@@ -240,7 +269,7 @@ function handleInputKeydown(event: KeyboardEvent): void {
 function handleFocusOut(event: FocusEvent): void {
   const { relatedTarget } = event
   if (isInside(relatedTarget)) return
-  if (isPressing.value && !isTextField(relatedTarget)) return
+  if (pressTarget && !isTextField(relatedTarget)) return
   // The element keeps its place as the active one when the person leaves the window.
   if (document.activeElement === event.target) {
     isWindowAway = true
@@ -288,6 +317,7 @@ function handleSelect(date: Date): void {
           v-model="inputValue"
           type="text"
           class="date-field__input"
+          :class="{ 'date-field__input--words': words }"
           :placeholder="props.placeholder"
           :disabled="props.disabled"
           :required="props.required"
@@ -301,6 +331,13 @@ function handleSelect(date: Date): void {
           @focus="handleInputFocus"
           @keydown="handleInputKeydown"
         />
+        <span
+          v-if="words"
+          class="date-field__words"
+          aria-hidden="true"
+          data-testid="date-field-words"
+          >{{ words }}</span
+        >
 
         <button
           ref="iconButtonRef"
@@ -312,7 +349,7 @@ function handleSelect(date: Date): void {
           data-testid="date-field-icon-button"
           @click.stop.prevent="toggleCalendar"
         >
-          <FieldIcon name="calendar" width="16" height="16" />
+          <FieldIcon name="calendar" />
         </button>
       </div>
 
@@ -335,6 +372,7 @@ function handleSelect(date: Date): void {
           :month="calendarMonth"
           :selected-date="lastValidIso"
           :min="props.min"
+          :trip-start="props.tripStart"
           @show-month="calendarMonth = $event"
           @select="handleSelect"
         />
@@ -344,85 +382,75 @@ function handleSelect(date: Date): void {
 </template>
 
 <style scoped>
-.date-field {
-  width: 100%;
-}
-
+.date-field,
 .date-field__root {
-  position: relative;
   width: 100%;
 }
 
+/* The date and its calendar button are separate targets on the same line. */
 .date-field__surface {
-  position: relative;
-  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--paper-hit);
+  gap: var(--paper-gap);
+  align-items: center;
   cursor: text;
 }
 
-.date-field__input {
-  width: 100%;
+.date-field__input,
+.date-field__words {
+  grid-area: 1 / 1;
   min-width: 0;
-  padding: 9px 40px 9px 11px;
-  border: 1px solid var(--color-edge);
-  border-radius: var(--radius-paper);
-  background: var(--color-surface);
-  color: var(--color-ink);
-  font: inherit;
 }
 
-.date-field__input:focus {
-  outline: 2px solid var(--color-accent-primary);
-  outline-offset: 1px;
+/* The words cover the ISO text until the field gets the focus. */
+.date-field__words {
+  overflow: clip;
+  pointer-events: none;
+  white-space: nowrap;
 }
 
-.date-field__icon-button {
-  position: absolute;
-  top: 50%;
-  right: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--tap-target);
-  height: 100%;
-  border: none;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--color-ink-dim);
-  cursor: pointer;
-  transform: translateY(-50%);
+.date-field__surface .date-field__input--words:not(:focus) {
+  color: transparent;
 }
 
-.date-field__icon-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
+.date-field__input:focus ~ .date-field__words {
+  visibility: hidden;
 }
 
-.date-field__panel {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
-  z-index: 20;
-  width: min(320px, 100%);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-modal);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-md);
-  padding: 12px 8px;
-}
-
-/* A phone has no room below the field, so the calendar joins the page flow and
-   scrolls with the dialog. */
-@media (max-width: 480px) {
-  .date-field__panel {
-    position: static;
-    width: 100%;
-    margin-top: 8px;
+/* High contrast draws its own text colour, so the ISO text would show below. */
+@media (forced-colors: active) {
+  .date-field__words {
+    display: none;
   }
 }
 
+.date-field__icon-button {
+  display: grid;
+  place-items: center;
+  width: var(--paper-hit);
+  height: var(--paper-hit);
+  border: var(--paper-line);
+  border-color: var(--paper-quiet);
+  color: var(--paper-ink);
+  cursor: pointer;
+}
+
+.date-field__icon-button svg {
+  width: var(--paper-section);
+  height: var(--paper-section);
+}
+
+/* The calendar is part of the page flow, so the dialog grows and no day is cut. */
+.date-field__panel {
+  margin-block-start: var(--paper-gap);
+  padding-block: var(--paper-gap);
+  border-block: var(--paper-line);
+  border-color: var(--paper-quiet);
+}
+
 .date-field__hint {
-  margin: 6px 0 0;
-  font-size: var(--text-xs);
-  color: var(--color-accent-danger);
+  margin-block-start: var(--paper-unit);
+  color: var(--paper-pen);
+  font: var(--paper-small);
 }
 </style>

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { storageAdvice } from '@/shared/db/storage-full'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { inject, ref } from 'vue'
+import { PaperBar, PaperButton, PaperPage } from '@/shared/ui/paper'
+import { inject, nextTick, provide, ref } from 'vue'
 import { RouterView, RouterLink, useRoute, useRouter } from 'vue-router'
 import { useTabDirection } from '../composables/useTabDirection'
-import { DB_KEY } from '@/domains/trip-data/injection-keys'
+import { DB_KEY, TRIP_ACTIONS_KEY } from '@/domains/trip-data/injection-keys'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
 import { askToKeepTrips } from '@/shared/db/persistent-storage'
@@ -29,21 +30,35 @@ const testDay = useTestDayStore()
 const isModalOpen = ref(false)
 const createError = ref<string | null>(null)
 const radialRef = ref<InstanceType<typeof RadialFab> | null>(null)
+const importPage = { name: 'import' }
+provide(TRIP_ACTIONS_KEY, { newTrip: openNewTrip, importPage })
+let restoreFocus: (() => void) | undefined
 
-function onRadialNew(): void {
+function openNewTrip(opener?: EventTarget | null): void {
   radialRef.value?.close()
+  restoreFocus = () => {
+    if (opener instanceof HTMLElement && opener.isConnected)
+      opener.focus({ preventScroll: true })
+    else radialRef.value?.focus()
+  }
   createError.value = null
   isModalOpen.value = true
 }
 
 async function onRadialImport(): Promise<void> {
   radialRef.value?.close()
-  await router.push({ name: 'import' })
+  await router.push(importPage)
 }
 
 function onModalClose(): void {
   createError.value = null
   isModalOpen.value = false
+}
+
+// Wait until the dialog releases the page. A successful save opens another page.
+function onModalLeave(): void {
+  if (restoreFocus) void nextTick(restoreFocus)
+  restoreFocus = undefined
 }
 
 async function onModalSubmit(payload: {
@@ -76,6 +91,7 @@ async function onModalSubmit(payload: {
     })
 
     void askToKeepTrips()
+    restoreFocus = undefined
     isModalOpen.value = false
     await router.push({
       name: 'trip-detail',
@@ -94,118 +110,119 @@ async function onModalSubmit(payload: {
 </script>
 
 <template>
-  <div class="app-shell">
-    <TestDay />
-    <slot name="notice" />
+  <PaperPage class="app-shell" main-class="app-shell__content">
+    <template #notice>
+      <TestDay />
+      <slot name="notice" />
+    </template>
 
-    <main class="app-shell__content">
-      <!-- The new page comes at once, and only CSS moves it in. A transition that
+    <!-- The new page comes at once, and only CSS moves it in. A transition that
            waits for the old page needs two animation frames. A busy phone can
            draw none for seconds, and the tap then seems to do nothing. -->
-      <RouterView v-slot="{ Component }">
-        <component
-          :is="Component"
-          :key="`${route.path}#${testDay.planVersion}`"
-          :class="`page-${transitionName}`"
-        />
-      </RouterView>
-    </main>
+    <RouterView v-slot="{ Component }">
+      <component
+        :is="Component"
+        :key="`${route.path}#${testDay.planVersion}`"
+        :class="`page-${transitionName}`"
+      />
+    </RouterView>
 
-    <slot name="prompt" />
-    <PageNotice />
+    <template #navigation>
+      <slot name="prompt" />
+      <PageNotice />
 
-    <!-- Bottom tab bar: always visible, full-width, every viewport -->
-    <nav class="tab-bar" aria-label="Main navigation">
-      <div class="tab-bar__group">
+      <PaperBar class="tab-bar" :class="{ 'tab-bar--today': activeTrip.slug }">
         <RouterLink
           v-if="activeTrip.slug"
           :to="{ name: 'today', params: { slug: activeTrip.slug } }"
           class="tab-item"
-          :class="{ 'tab-item--active': route.name === 'today' }"
           aria-label="Today"
         >
-          <span class="tab-item__icon">
-            <FieldIcon name="clock" />
-          </span>
-          <span class="tab-item__label">Today</span>
+          <FieldIcon name="clock" />
+          <span>Today</span>
         </RouterLink>
-        <RouterLink
-          to="/"
-          class="tab-item icon-trigger"
-          :class="{ 'tab-item--active': route.name === 'trips' }"
-          aria-label="Trips"
-        >
-          <span class="tab-item__icon">
-            <FieldIcon name="compass" />
-          </span>
-          <span class="tab-item__label">Trips</span>
+        <RouterLink to="/" class="tab-item icon-trigger" aria-label="Trips">
+          <FieldIcon name="compass" />
+          <span>Trips</span>
         </RouterLink>
-      </div>
 
-      <div class="tab-bar__fab-slot">
-        <button
+        <PaperButton
           v-if="route.name === 'today' && addStop.isPossible"
-          type="button"
-          class="add-stop"
+          class="add-stop tab-action"
+          kind="quiet"
           aria-haspopup="dialog"
           aria-label="Add a stop"
           @click="addStop.isOpen = true"
         >
           <FieldIcon name="add" />
-        </button>
+          <span>Add</span>
+        </PaperButton>
         <RadialFab
           v-else
           ref="radialRef"
           :suppress-close="isModalOpen"
-          @new="onRadialNew"
+          @new="openNewTrip()"
           @import="onRadialImport"
         />
-      </div>
 
-      <div class="tab-bar__group">
-        <RouterLink
-          to="/settings"
-          class="tab-item"
-          :class="{ 'tab-item--active': route.name === 'settings' }"
-          aria-label="Settings"
-        >
-          <span class="tab-item__icon">
-            <FieldIcon name="settings" />
-          </span>
-          <span class="tab-item__label">Settings</span>
+        <RouterLink to="/settings" class="tab-item" aria-label="Settings">
+          <FieldIcon name="settings" />
+          <span>Settings</span>
         </RouterLink>
-      </div>
-    </nav>
+      </PaperBar>
 
-    <NewTripModal
-      :open="isModalOpen"
-      :error-message="createError"
-      @close="onModalClose"
-      @submit="onModalSubmit"
-    />
-  </div>
+      <NewTripModal
+        :open="isModalOpen"
+        :error-message="createError"
+        @close="onModalClose"
+        @after-leave="onModalLeave"
+        @submit="onModalSubmit"
+      />
+    </template>
+  </PaperPage>
 </template>
 
 <!-- Global: these classes sit on the roots of the pages, so they cannot be scoped. -->
 <style>
+.app-shell__content {
+  position: relative;
+}
+
+.tab-bar .tab-action {
+  place-self: center;
+  flex-direction: column;
+  gap: var(--paper-unit);
+  padding-inline: 0;
+  font: var(--paper-small);
+  font-weight: 700;
+}
+
+.tab-bar .tab-action[data-kind='quiet'] {
+  color: var(--paper-quiet);
+}
+
+.tab-bar:has(.radial-fab--open) > [aria-current='page']::before {
+  inset-block-start: calc(-1 * var(--paper-unit));
+}
+
 .page-slide-left {
-  animation: page-from-right var(--motion-panel) var(--ease-standard);
+  animation: page-from-right var(--paper-turn) var(--paper-ease);
 }
 
 .page-slide-right {
-  animation: page-from-left var(--motion-panel) var(--ease-standard);
+  animation: page-from-left var(--paper-turn) var(--paper-ease);
 }
 
 @keyframes page-from-right {
   from {
-    transform: translateX(28px);
+    transform: translateX(var(--paper-section));
     opacity: 0;
   }
 }
 
 @keyframes page-from-left {
   from {
-    transform: translateX(-28px);
+    transform: translateX(calc(-1 * var(--paper-section)));
     opacity: 0;
   }
 }
@@ -219,112 +236,28 @@ async function onModalSubmit(payload: {
 @media (prefers-reduced-motion: reduce) {
   .page-slide-left,
   .page-slide-right {
-    animation: page-fade var(--motion-feedback) var(--ease-standard);
+    animation: page-fade var(--paper-press) var(--paper-ease);
   }
 }
 </style>
 
 <style scoped>
 .app-shell {
-  height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  color: var(--color-ink);
-  font-family: var(--font-body);
   overflow: hidden;
-  /* The tab bar pads the bottom inset, so its paper reaches the screen edge. */
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0
-    env(safe-area-inset-left);
 }
 
-.app-shell__content {
-  flex: 1;
-  overflow: auto;
-  position: relative;
-  min-height: 0;
-}
-
-/* Bottom tab bar — always visible, full width, every viewport */
+/* The open action row spans all columns. Every tab keeps its place below it. */
 .tab-bar {
-  flex: 0 0 auto;
-  display: grid;
-  grid-template-columns: 1fr 72px 1fr;
-  background: var(--color-surface);
-  border-top: 1px solid var(--color-border);
-  box-shadow: var(--shadow-sm);
-  padding-bottom: var(--safe-bottom);
-  overflow: visible;
-  position: relative;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   z-index: 10;
 }
 
-.tab-bar__group {
-  display: flex;
+.tab-bar--today {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .tab-item {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  padding: 10px 4px;
-  text-decoration: none;
-  color: var(--color-ink-dim);
-  transition: color var(--motion-feedback) var(--ease-standard);
-  min-height: 60px;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.tab-item--active {
-  color: var(--color-accent-primary);
-}
-
-.tab-item__icon {
-  width: 24px;
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.tab-item__icon svg {
-  width: 24px;
-  height: 24px;
-}
-
-.tab-item__label {
-  font-size: var(--text-xs);
-  font-family: var(--font-body);
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: 0.01em;
-}
-
-.tab-bar__fab-slot {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-}
-
-/* The same look as the plus button of the other pages. */
-.add-stop {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border: 3px solid var(--color-card);
-  border-radius: var(--radius-full);
-  background: var(--color-ink);
-  box-shadow: var(--shadow-sm);
-  color: var(--color-on-accent);
-}
-
-.add-stop svg {
-  width: 22px;
-  height: 22px;
+  text-align: center;
+  white-space: nowrap;
 }
 </style>

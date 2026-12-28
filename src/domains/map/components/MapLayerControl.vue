@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { computed, ref } from 'vue'
+import { PaperButton, PaperField } from '@/shared/ui/paper'
+import './map-tools.css'
+import { computed, ref, useId } from 'vue'
 import { useDismissibleOverlay } from '@/domains/map/composables/use-dismissible-overlay'
-
-const SECTION_SPACING = 'mt-4'
 
 const SESSION_KEY = 'trkip:map-layer-control:expanded'
 
@@ -137,11 +137,6 @@ function emitToggle(
   emit('toggle-street-level', next)
 }
 
-function updateSearchQuery(event: Event): void {
-  const target = event.target as HTMLInputElement | null
-  emit('update:searchQuery', target?.value ?? '')
-}
-
 function updateCategory(event: Event): void {
   const target = event.target as HTMLSelectElement | null
   emit('update:selectedCategory', target?.value ?? 'all')
@@ -168,12 +163,7 @@ function clearSearch(): void {
   emit('clear')
 }
 
-function toggleButtonClass(active: boolean): string {
-  return active
-    ? 'border-[color:var(--color-accent-primary)] bg-[color:var(--color-accent-primary)] text-[color:var(--color-surface)]'
-    : 'border-[color:var(--color-edge)] bg-[color:var(--color-surface)] text-[color:var(--color-ink)] hover:bg-[color:var(--color-bg)]'
-}
-
+const kindId = useId()
 const expanded = ref<boolean>(readSessionExpanded())
 const panelRef = ref<HTMLElement | null>(null)
 
@@ -211,436 +201,264 @@ useDismissibleOverlay({
 </script>
 
 <template>
-  <Transition name="map-control-pill">
-    <button
-      v-if="!isPanelOpen"
-      type="button"
-      class="pointer-events-auto flex h-11 w-11 items-center justify-center border shadow-[var(--shadow-sm)] transition-colors hover:bg-[color:var(--color-bg)]"
-      style="
-        border-radius: var(--radius-pill);
-        border-color: var(--color-edge);
-        background-color: var(--color-surface);
-        color: var(--color-ink);
-      "
-      aria-label="Find a place"
-      aria-expanded="false"
-      data-testid="map-layer-control-pill"
-      @click="expandPanel"
-    >
-      <FieldIcon name="layers" width="20" height="20" />
-    </button>
+  <PaperButton
+    v-if="!isPanelOpen"
+    class="map-tools-pill"
+    kind="quiet"
+    aria-label="Find a place"
+    aria-expanded="false"
+    data-testid="map-layer-control-pill"
+    @click="expandPanel"
+  >
+    <FieldIcon name="search" />
+  </PaperButton>
 
-    <aside
-      v-else
-      ref="panelRef"
-      class="map-tools-panel pointer-events-auto min-h-0 max-h-full w-[min(92vw,22rem)] shrink overflow-y-auto border p-4 shadow-[var(--shadow-md)]"
-      style="
-        border-radius: var(--radius-modal);
-        border-color: var(--color-border);
-        background-color: var(--color-surface);
-        color: var(--color-ink);
-        font-family: var(--font-body);
-      "
-      role="region"
-      aria-label="Find a place"
-      data-testid="map-layer-control"
-    >
-      <div class="flex items-start justify-between gap-3">
-        <div>
-          <p
-            class="text-[11px] font-semibold uppercase tracking-[0.26em]"
-            style="color: var(--color-accent-primary)"
-          >
-            Map
-          </p>
-          <h2
-            class="mt-1 text-lg font-semibold"
-            style="font-family: var(--font-display); color: var(--color-ink)"
-          >
-            Find a place
-          </h2>
-          <p class="mt-1 text-sm leading-5" style="color: var(--color-ink-dim)">
-            Search the part of the map that you see.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          class="flex h-11 w-11 shrink-0 items-center justify-center border text-[color:var(--color-ink-dim)] transition-colors hover:bg-[color:var(--color-bg)] hover:text-[color:var(--color-ink)]"
-          style="
-            border-radius: var(--radius-pill);
-            border-color: var(--color-edge);
-            background-color: var(--color-bg);
-          "
-          aria-label="Close"
-          data-testid="map-layer-control-collapse"
-          @click="collapsePanel"
-        >
-          <FieldIcon name="close" width="14" height="14" />
-        </button>
+  <aside
+    v-else
+    ref="panelRef"
+    class="map-tools-panel map-leaf"
+    role="region"
+    aria-label="Find a place"
+    data-testid="map-layer-control"
+  >
+    <header>
+      <div>
+        <h2>Find a place</h2>
+        <small>Search the part of the map that you see.</small>
       </div>
-
-      <button
-        v-if="saveLabel"
-        type="button"
-        class="flex min-h-11 items-center gap-2 text-sm font-semibold text-[color:var(--color-accent-primary)]"
-        @click="openSave"
+      <PaperButton
+        kind="quiet"
+        aria-label="Close"
+        data-testid="map-layer-control-collapse"
+        @click="collapsePanel"
       >
-        <FieldIcon name="download" />{{ saveLabel }}
-      </button>
-      <form
-        :class="[SECTION_SPACING, 'space-y-3']"
-        @submit.prevent="submitSearch"
-      >
-        <div class="space-y-3">
-          <label class="grid gap-1.5">
-            <span
-              class="text-[11px] font-semibold uppercase tracking-[0.2em]"
-              style="color: var(--color-ink-dim)"
-            >
-              Search
-            </span>
-            <input
-              :value="props.searchQuery"
-              :disabled="props.disabled"
-              type="search"
-              inputmode="search"
-              autocomplete="off"
-              spellcheck="false"
-              placeholder="Name of a place or a street"
-              class="border px-3 py-2.5 text-sm outline-none transition"
-              style="
-                border-radius: var(--radius-paper);
-                border-color: var(--color-edge);
-                background-color: var(--color-bg);
-                color: var(--color-ink);
-              "
-              data-testid="map-layer-control-search"
-              @input="updateSearchQuery"
-            />
-          </label>
+        <FieldIcon name="close" />
+      </PaperButton>
+    </header>
 
-          <label class="grid gap-1.5">
-            <span
-              class="text-[11px] font-semibold uppercase tracking-[0.2em]"
-              style="color: var(--color-ink-dim)"
-            >
-              Kind of place
-            </span>
-            <select
-              :value="props.selectedCategory"
-              :disabled="props.disabled"
-              class="border px-3 py-2.5 text-sm outline-none transition"
-              style="
-                border-radius: var(--radius-paper);
-                border-color: var(--color-edge);
-                background-color: var(--color-bg);
-                color: var(--color-ink);
-              "
-              data-testid="map-layer-control-category"
-              @change="updateCategory"
-            >
-              <option
-                v-for="category in categories"
-                :key="category.value"
-                :value="category.value"
-              >
-                {{ category.label }}
-              </option>
-            </select>
-          </label>
-        </div>
-
-        <div class="flex gap-2">
-          <button
-            type="submit"
-            :disabled="props.disabled"
-            class="flex-1 border px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-            style="
-              border-radius: var(--radius-stamp);
-              border-color: var(--color-accent-primary);
-              background-color: var(--color-accent-primary);
-              color: var(--color-surface);
-            "
-            data-testid="map-layer-control-search-submit"
+    <form class="map-part" @submit.prevent="submitSearch">
+      <PaperField
+        :model-value="props.searchQuery"
+        label="Search"
+        :disabled="props.disabled"
+        type="search"
+        inputmode="search"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Name of a place or a street"
+        data-testid="map-layer-control-search"
+        @update:model-value="emit('update:searchQuery', $event)"
+      />
+      <div class="paper-field">
+        <label :for="kindId">Kind of place</label>
+        <select
+          :id="kindId"
+          :value="props.selectedCategory"
+          :disabled="props.disabled"
+          data-testid="map-layer-control-category"
+          @change="updateCategory"
+        >
+          <option
+            v-for="category in categories"
+            :key="category.value"
+            :value="category.value"
           >
-            <FieldIcon name="search" /> Search
-          </button>
+            {{ category.label }}
+          </option>
+        </select>
+      </div>
+      <div class="map-actions">
+        <PaperButton
+          kind="primary"
+          type="submit"
+          class="map-tools-panel__search"
+          :disabled="props.disabled"
+          data-testid="map-layer-control-search-submit"
+        >
+          <FieldIcon name="search" /> Search
+        </PaperButton>
+        <PaperButton
+          :disabled="props.disabled"
+          data-testid="map-layer-control-clear"
+          @click="clearSearch"
+        >
+          Clear
+        </PaperButton>
+      </div>
+    </form>
 
+    <div v-if="searchProblem" class="map-actions">
+      <p role="alert">{{ searchProblem }}</p>
+      <PaperButton :disabled="props.disabled" @click="submitSearch">
+        Try again
+      </PaperButton>
+    </div>
+
+    <div
+      v-else-if="
+        results.length > 0 ||
+        resultsLoading ||
+        (hasSearched && lastSearchState === 'empty')
+      "
+      class="map-part"
+      role="status"
+      aria-live="polite"
+      aria-atomic="false"
+    >
+      <strong>Results</strong>
+      <p v-if="resultsLoading && results.length === 0">Searching…</p>
+      <p
+        v-else-if="
+          !resultsLoading && results.length === 0 && lastSearchState === 'empty'
+        "
+        data-testid="map-layer-control-empty-state"
+      >
+        No places found.
+      </p>
+      <ul v-else class="map-tools-panel__results" role="list">
+        <li v-for="result in results" :key="result.id" role="listitem">
           <button
             type="button"
-            :disabled="props.disabled"
-            class="border px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 hover:bg-[color:var(--color-bg)]"
-            style="
-              border-radius: var(--radius-stamp);
-              border-color: var(--color-edge);
-              background-color: var(--color-surface);
-              color: var(--color-ink);
-            "
-            data-testid="map-layer-control-clear"
-            @click="clearSearch"
+            data-testid="map-layer-control-result-row"
+            @click="emit('select-result', result.id)"
           >
-            Clear
+            <strong>{{ result.name }}</strong>
+            <small>
+              {{ result.category || 'Place'
+              }}<span v-if="result.distance"> · {{ result.distance }}</span>
+            </small>
           </button>
-        </div>
-      </form>
+        </li>
+      </ul>
+      <small v-if="results.length > 0">
+        {{ results.length }} {{ results.length === 1 ? 'place' : 'places' }}
+      </small>
+    </div>
 
-      <div
-        v-if="searchProblem"
-        :class="[SECTION_SPACING, 'flex items-center justify-between gap-3']"
-      >
-        <p role="alert" class="text-sm" style="color: var(--color-ink)">
-          {{ searchProblem }}
-        </p>
+    <div class="map-part">
+      <strong>Show on the map</strong>
+      <div class="paper-choice map-tools-panel__choice">
         <button
           type="button"
           :disabled="props.disabled"
-          class="border px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 hover:bg-[color:var(--color-bg)]"
-          style="
-            border-radius: var(--radius-stamp);
-            border-color: var(--color-edge);
-            background-color: var(--color-surface);
-            color: var(--color-ink);
-          "
-          @click="submitSearch"
+          :aria-pressed="props.poiEnabled"
+          data-testid="map-layer-control-poi-toggle"
+          @click="emitToggle('poi', props.poiEnabled)"
         >
-          Try again
+          Places
         </button>
-      </div>
-
-      <div
-        v-else-if="
-          results.length > 0 ||
-          resultsLoading ||
-          (hasSearched && lastSearchState === 'empty')
-        "
-        :class="SECTION_SPACING"
-        role="status"
-        aria-live="polite"
-        aria-atomic="false"
-      >
-        <p
-          class="text-[11px] font-semibold uppercase tracking-[0.2em]"
-          style="color: var(--color-ink-dim)"
-        >
-          Results
-        </p>
-
-        <p
-          v-if="resultsLoading && results.length === 0"
-          class="mt-2 text-sm"
-          style="color: var(--color-ink-dim)"
-        >
-          <FieldIcon name="pending" /> Searching…
-        </p>
-
-        <p
-          v-else-if="
-            !resultsLoading &&
-            results.length === 0 &&
-            lastSearchState === 'empty'
-          "
-          class="mt-2 text-sm"
-          style="color: var(--color-ink-dim)"
-          data-testid="map-layer-control-empty-state"
-        >
-          <FieldIcon name="empty" /> No places found.
-        </p>
-
-        <ul v-else class="mt-2 max-h-48 space-y-1 overflow-y-auto" role="list">
-          <li v-for="result in results" :key="result.id" role="listitem">
-            <button
-              type="button"
-              class="w-full border px-3 py-2 text-left text-sm transition-colors hover:bg-[color:var(--color-surface)]"
-              style="
-                border-radius: var(--radius-card);
-                border-color: var(--color-edge);
-                background-color: var(--color-bg);
-                color: var(--color-ink);
-              "
-              data-testid="map-layer-control-result-row"
-              @click="emit('select-result', result.id)"
-            >
-              <p class="truncate font-medium">
-                <FieldIcon
-                  :name="result.category === 'food' ? 'food' : 'pin'"
-                />
-                {{ result.name }}
-              </p>
-              <p
-                class="mt-0.5 truncate text-xs"
-                style="color: var(--color-ink-dim)"
-              >
-                {{ result.category || 'Place'
-                }}<span v-if="result.distance"> · {{ result.distance }}</span>
-              </p>
-            </button>
-          </li>
-        </ul>
-
-        <p
-          v-if="results.length > 0"
-          class="mt-2 text-xs"
-          style="color: var(--color-ink-dim)"
-        >
-          {{ results.length }} {{ results.length === 1 ? 'place' : 'places' }}
-        </p>
-      </div>
-
-      <div :class="SECTION_SPACING">
-        <p
-          class="text-[11px] font-semibold uppercase tracking-[0.2em]"
-          style="color: var(--color-ink-dim)"
-        >
-          Show on the map
-        </p>
-
-        <div class="mt-2 grid grid-cols-3 gap-2">
-          <button
-            type="button"
-            :disabled="props.disabled"
-            :class="toggleButtonClass(props.poiEnabled)"
-            class="rounded-[var(--radius-stamp)] border px-3 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-            :aria-pressed="props.poiEnabled"
-            data-testid="map-layer-control-poi-toggle"
-            @click="emitToggle('poi', props.poiEnabled)"
-          >
-            Places
-          </button>
-
-          <button
-            type="button"
-            :disabled="props.disabled"
-            :class="toggleButtonClass(props.heatmapEnabled)"
-            class="rounded-[var(--radius-stamp)] border px-3 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-            :aria-pressed="props.heatmapEnabled"
-            data-testid="map-layer-control-heatmap-toggle"
-            @click="emitToggle('heatmap', props.heatmapEnabled)"
-          >
-            Busy areas
-          </button>
-
-          <button
-            type="button"
-            :disabled="props.disabled"
-            :class="toggleButtonClass(props.streetLevelEnabled)"
-            class="rounded-[var(--radius-stamp)] border px-3 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-            :aria-pressed="props.streetLevelEnabled"
-            data-testid="map-layer-control-street-toggle"
-            @click="emitToggle('streetLevel', props.streetLevelEnabled)"
-          >
-            Street photos
-          </button>
-        </div>
-      </div>
-
-      <div :class="SECTION_SPACING">
-        <p
-          class="text-[11px] font-semibold uppercase tracking-[0.2em]"
-          style="color: var(--color-ink-dim)"
-        >
-          Zoom
-        </p>
-
-        <div class="mt-2 grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            :disabled="props.disabled"
-            class="rounded-[var(--radius-stamp)] border px-3 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 hover:bg-[color:var(--color-bg)]"
-            style="
-              border-color: var(--color-edge);
-              background-color: var(--color-surface);
-              color: var(--color-ink);
-            "
-            aria-label="Zoom in"
-            data-testid="map-layer-control-zoom-in"
-            @click="emit('zoom-in')"
-          >
-            <FieldIcon name="add" />
-          </button>
-          <button
-            type="button"
-            :disabled="props.disabled"
-            class="rounded-[var(--radius-stamp)] border px-3 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 hover:bg-[color:var(--color-bg)]"
-            style="
-              border-color: var(--color-edge);
-              background-color: var(--color-surface);
-              color: var(--color-ink);
-            "
-            aria-label="Zoom out"
-            data-testid="map-layer-control-zoom-out"
-            @click="emit('zoom-out')"
-          >
-            <FieldIcon name="minus" />
-          </button>
-        </div>
-      </div>
-
-      <div v-if="props.heatmapEnabled" :class="SECTION_SPACING">
-        <p
-          class="text-[11px] font-semibold uppercase tracking-[0.2em]"
-          style="color: var(--color-ink-dim)"
+        <button
+          type="button"
+          :disabled="props.disabled"
+          :aria-pressed="props.heatmapEnabled"
+          data-testid="map-layer-control-heatmap-toggle"
+          @click="emitToggle('heatmap', props.heatmapEnabled)"
         >
           Busy areas
-        </p>
-
-        <div class="mt-2 grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            :disabled="props.disabled"
-            :class="toggleButtonClass(props.heatmapMode === 'discovery')"
-            class="rounded-[var(--radius-stamp)] border px-3 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-            :aria-pressed="props.heatmapMode === 'discovery'"
-            data-testid="map-layer-control-heatmap-discovery"
-            @click="setHeatmapMode('discovery')"
-          >
-            Places to find
-          </button>
-
-          <button
-            type="button"
-            :disabled="props.disabled"
-            :class="toggleButtonClass(props.heatmapMode === 'coverage')"
-            class="rounded-[var(--radius-stamp)] border px-3 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-            :aria-pressed="props.heatmapMode === 'coverage'"
-            data-testid="map-layer-control-heatmap-coverage"
-            @click="setHeatmapMode('coverage')"
-          >
-            Your stops
-          </button>
-        </div>
+        </button>
+        <button
+          type="button"
+          :disabled="props.disabled"
+          :aria-pressed="props.streetLevelEnabled"
+          data-testid="map-layer-control-street-toggle"
+          @click="emitToggle('streetLevel', props.streetLevelEnabled)"
+        >
+          Street photos
+        </button>
       </div>
-    </aside>
-  </Transition>
+    </div>
+
+    <div class="map-part">
+      <strong>Zoom</strong>
+      <div class="map-actions">
+        <PaperButton
+          :disabled="props.disabled"
+          aria-label="Zoom in"
+          data-testid="map-layer-control-zoom-in"
+          @click="emit('zoom-in')"
+        >
+          <FieldIcon name="add" />
+        </PaperButton>
+        <PaperButton
+          :disabled="props.disabled"
+          aria-label="Zoom out"
+          data-testid="map-layer-control-zoom-out"
+          @click="emit('zoom-out')"
+        >
+          <FieldIcon name="minus" />
+        </PaperButton>
+      </div>
+    </div>
+
+    <div v-if="props.heatmapEnabled" class="map-part">
+      <strong>Busy areas</strong>
+      <div class="paper-choice map-tools-panel__choice">
+        <button
+          type="button"
+          :disabled="props.disabled"
+          :aria-pressed="props.heatmapMode === 'discovery'"
+          data-testid="map-layer-control-heatmap-discovery"
+          @click="setHeatmapMode('discovery')"
+        >
+          Places to find
+        </button>
+        <button
+          type="button"
+          :disabled="props.disabled"
+          :aria-pressed="props.heatmapMode === 'coverage'"
+          data-testid="map-layer-control-heatmap-coverage"
+          @click="setHeatmapMode('coverage')"
+        >
+          Your stops
+        </button>
+      </div>
+    </div>
+
+    <div v-if="saveLabel" class="map-part">
+      <strong>Without a signal</strong>
+      <PaperButton @click="openSave">
+        <FieldIcon name="download" />{{ saveLabel }}
+      </PaperButton>
+    </div>
+  </aside>
 </template>
 
 <style scoped>
-.map-control-pill-enter-active,
-.map-control-pill-leave-active {
-  transition:
-    transform var(--motion-panel) var(--ease-standard),
-    opacity var(--motion-feedback) var(--ease-standard);
-  transform-origin: top right;
+.map-tools-pill {
+  pointer-events: auto;
 }
 
-.map-control-pill-leave-active {
-  position: absolute;
-  top: 56px;
-  right: 0;
-  /* The map rail sets pointer-events: auto on its children with a stronger selector. */
-  pointer-events: none !important;
+.map-tools-panel {
+  align-self: start;
+  inline-size: min(100%, calc(8 * var(--paper-hit)));
+  max-block-size: 100%;
+  overflow-y: auto;
 }
 
-.map-control-pill-enter-from,
-.map-control-pill-leave-to {
-  opacity: 0;
-  transform: scale(0.92);
+.map-tools-panel__search {
+  flex: 1;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .map-control-pill-enter-active,
-  .map-control-pill-leave-active {
-    transition: none;
-  }
+.map-tools-panel__results {
+  max-block-size: calc(5 * var(--paper-hit));
+  overflow-y: auto;
+}
+
+.map-tools-panel__results button {
+  inline-size: 100%;
+  min-block-size: var(--paper-hit);
+  padding-block: var(--paper-unit);
+  border-block-start: var(--paper-line);
+  text-align: start;
+  cursor: pointer;
+}
+
+.map-tools-panel__choice {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.map-tools-panel__choice > button {
+  flex: 1 1 auto;
 }
 </style>

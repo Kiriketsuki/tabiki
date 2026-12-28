@@ -2,11 +2,13 @@
 import { computed, ref } from 'vue'
 import { generateItemId } from '@/lib/trkip-format/ids/generate-id'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { PaperField } from '@/shared/ui/paper'
 import { previewAdd } from '../add-stop-plan'
 import type { AddContext, NewStopMoment } from '../add-stop-plan'
 import type { PreparedChange } from '../quick-change-plan'
 import type { TodayTrip } from '../timeline'
 import NewTimes from './NewTimes.vue'
+import SheetProblem from './SheetProblem.vue'
 import TodaySheet from './TodaySheet.vue'
 
 const props = defineProps<{
@@ -65,23 +67,21 @@ function save(): void {
 <template>
   <TodaySheet title="Add a stop" @close="emit('close')">
     <form @submit.prevent="save">
-      <label class="today-sheet__label" for="today-new-name">Name</label>
-      <input
+      <PaperField
         id="today-new-name"
         v-model="name"
-        class="today-field"
+        label="Name"
         type="text"
         autocomplete="off"
         maxlength="200"
       />
 
       <p id="today-new-when" class="today-sheet__label">When</p>
-      <div class="today-chips" role="group" aria-labelledby="today-new-when">
+      <div class="paper-choice" role="group" aria-labelledby="today-new-when">
         <button
           v-for="{ value, text } in moments"
           :key="value"
           type="button"
-          class="today-chip"
           :aria-pressed="moment === value"
           @click="moment = value"
         >
@@ -90,12 +90,11 @@ function save(): void {
       </div>
 
       <p id="today-new-length" class="today-sheet__label">How long</p>
-      <div class="today-chips" role="group" aria-labelledby="today-new-length">
+      <div class="paper-choice" role="group" aria-labelledby="today-new-length">
         <button
           v-for="{ value, text } in LENGTHS"
           :key="value"
           type="button"
-          class="today-chip"
           :aria-pressed="minutes === value"
           @click="minutes = value"
         >
@@ -103,31 +102,24 @@ function save(): void {
         </button>
       </div>
 
-      <template v-if="hasPlace">
-        <label class="today-sheet__label" for="today-new-place">
-          Place or address
-        </label>
-        <input
-          id="today-new-place"
-          v-model="place"
-          class="today-field"
-          type="text"
-          autocomplete="off"
-          maxlength="200"
-        />
-      </template>
+      <PaperField
+        v-if="hasPlace"
+        id="today-new-place"
+        v-model="place"
+        label="Place or address"
+        type="text"
+        autocomplete="off"
+        maxlength="200"
+      />
       <button v-else type="button" class="today-more" @click="hasPlace = true">
         Add a place
         <FieldIcon name="add" />
       </button>
 
-      <NewTimes
-        :rows="preview.rows"
-        :problem="preview.problem"
-        :error="error"
-      />
+      <NewTimes :rows="preview.rows" />
 
       <div class="today-actions">
+        <SheetProblem :texts="[preview.problem?.text, error]" />
         <button
           v-if="preview.solution"
           type="button"

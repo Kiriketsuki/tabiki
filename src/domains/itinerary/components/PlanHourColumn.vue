@@ -16,6 +16,7 @@ export const DEFAULT_HOUR_END = 22
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { dayWords } from '@/shared/date-words'
 
 interface Props {
   day: PlanDay
@@ -118,26 +119,13 @@ const hourLabels = computed(() => {
   }
   return labels
 })
-
-const categoryColor = (category?: string): string => {
-  const c = (category ?? '').toLowerCase()
-  if (c.includes('transport') || c.includes('transit'))
-    return 'var(--color-accent-info)'
-  if (c.includes('lodging') || c.includes('hotel') || c.includes('stay'))
-    return 'var(--color-accent-decorative)'
-  if (c.includes('food') || c.includes('meal') || c.includes('eat'))
-    return 'var(--color-accent-primary)'
-  if (c.includes('hike') || c.includes('outdoor') || c.includes('trail'))
-    return 'var(--color-accent-success)'
-  return 'var(--color-accent-primary)'
-}
 </script>
 
 <template>
   <div class="plan-hour-column" aria-label="Hour by hour">
     <header class="plan-hour-column__head">
-      <h3 class="plan-hour-column__title">{{ day.label }}</h3>
-      <span class="plan-hour-column__date mono">{{ day.dateISO }}</span>
+      <h3 class="plan-hour-column__title tabiki-hand">{{ day.label }}</h3>
+      <span class="plan-hour-column__date">{{ dayWords(day.dateISO) }}</span>
     </header>
 
     <div
@@ -151,7 +139,7 @@ const categoryColor = (category?: string): string => {
         class="plan-hour-column__tick"
         :style="{ top: `${tick.y}px` }"
       >
-        <span class="plan-hour-column__tick-label mono">{{ tick.label }}</span>
+        <span class="plan-hour-column__tick-label">{{ tick.label }}</span>
         <span class="plan-hour-column__tick-line" />
       </div>
 
@@ -161,19 +149,12 @@ const categoryColor = (category?: string): string => {
         :key="pos.item.id"
         type="button"
         class="plan-hour-column__item"
-        :style="{
-          top: `${pos.top}px`,
-          height: `${pos.height}px`,
-          '--item-color': categoryColor(pos.item.category ?? pos.item.type),
-        }"
+        :style="{ top: `${pos.top}px`, height: `${pos.height}px` }"
         :aria-label="`${pos.item.name} at ${pos.item.time_start}`"
         @click="emit('selectItem', pos.item.id)"
       >
         <span class="plan-hour-column__item-name">{{ pos.item.name }}</span>
-        <span
-          v-if="pos.item.time_start"
-          class="plan-hour-column__item-time mono"
-        >
+        <span v-if="pos.item.time_start" class="plan-hour-column__item-time">
           {{ pos.item.time_start
           }}{{ pos.item.time_end ? ` – ${pos.item.time_end}` : '' }}
         </span>
@@ -216,186 +197,108 @@ const categoryColor = (category?: string): string => {
 
 <style scoped>
 .plan-hour-column {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 12px 40px;
-  color: var(--color-ink);
-  font-family: var(--font-body);
+  padding-block: var(--paper-gap) var(--paper-section);
 }
 
 .plan-hour-column__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: 0 var(--paper-gap);
 }
 
 .plan-hour-column__title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  color: var(--color-ink);
+  color: inherit;
+  font: var(--paper-title);
+  font-family: var(--paper-hand);
+  font-weight: 400;
 }
 
-.plan-hour-column__date {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--color-pencil);
+.plan-hour-column__date,
+.plan-hour-column__tick-label,
+.plan-hour-column__item-time,
+.plan-hour-column__unscheduled-reason {
+  color: var(--paper-quiet);
+  font: var(--paper-small);
 }
 
 .plan-hour-column__grid {
   position: relative;
-  margin-top: 4px;
+  margin-block-start: var(--paper-gap);
 }
 
 .plan-hour-column__tick {
   position: absolute;
-  left: 0;
-  right: 0;
+  inset-inline: 0;
   display: flex;
-  align-items: center;
-  gap: 8px;
+  gap: var(--paper-gap);
   pointer-events: none;
 }
 
 .plan-hour-column__tick-label {
-  flex-shrink: 0;
-  width: 42px;
-  text-align: right;
-  font-size: 10px;
-  color: var(--color-pencil);
+  flex: none;
+  width: calc(var(--paper-hit) - var(--paper-gap));
 }
 
 .plan-hour-column__tick-line {
   flex: 1;
-  height: 0;
-  border-top: 1px dashed var(--color-rule);
+  border-block-start: var(--paper-line);
 }
 
 .plan-hour-column__item {
   position: absolute;
-  left: 56px;
-  right: 8px;
+  inset-inline: var(--paper-hit) 0;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-  padding: 4px 10px;
-  border: 0;
-  border-left: 3px solid var(--item-color, var(--color-accent-primary));
-  background: color-mix(
-    in oklch,
-    var(--item-color, var(--color-accent-primary)) 8%,
-    var(--color-surface)
-  );
-  border-radius: var(--radius-stamp);
-  cursor: pointer;
-  text-align: left;
+  flex-wrap: wrap;
+  align-content: start;
+  gap: 0 var(--paper-gap);
+  min-height: var(--paper-section);
+  padding-inline: var(--paper-gap);
   overflow: hidden;
-  min-height: 24px;
-  font-family: var(--font-body);
-}
-
-.plan-hour-column__item:hover {
-  background: color-mix(
-    in oklch,
-    var(--item-color, var(--color-accent-primary)) 14%,
-    var(--color-surface)
-  );
-}
-
-.plan-hour-column__item:focus-visible {
-  outline: 2px solid var(--color-accent-primary);
-  outline-offset: 1px;
+  border-inline-start: var(--paper-frame);
+  border-color: var(--paper-pen);
+  background: var(--paper-panel);
+  text-align: start;
+  cursor: pointer;
 }
 
 .plan-hour-column__item-name {
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.plan-hour-column__item-time {
-  font-size: 10px;
-  color: var(--color-pencil);
+  white-space: nowrap;
 }
 
 .plan-hour-column__unscheduled {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px dashed var(--color-rule);
+  margin-block-start: var(--paper-margin);
+  padding-block-start: var(--paper-gap);
+  border-block-start: var(--paper-fold);
 }
 
 .plan-hour-column__unscheduled-title {
-  margin: 0 0 8px;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink-dim);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  color: inherit;
+  font: var(--paper-text);
+  font-weight: 700;
 }
 
 .plan-hour-column__unscheduled-list {
-  list-style: none;
-  margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  list-style: none;
 }
 
 .plan-hour-column__unscheduled-btn {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--paper-gap);
   width: 100%;
-  padding: 6px 10px;
-  border: 1px dashed var(--color-edge);
-  background: transparent;
-  border-radius: var(--radius-stamp);
+  min-height: var(--paper-hit);
+  border-block-end: var(--paper-line);
+  text-align: start;
   cursor: pointer;
-  text-align: left;
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink-dim);
-}
-
-.plan-hour-column__unscheduled-btn:hover {
-  border-color: var(--color-accent-primary);
-  color: var(--color-ink);
-}
-
-.plan-hour-column__unscheduled-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .plan-hour-column__unscheduled-reason {
-  flex-shrink: 0;
-  padding: 1px 6px;
-  border-radius: var(--radius-stamp);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--color-pencil);
-  background: color-mix(in oklch, var(--color-rule) 40%, transparent);
-}
-
-.plan-hour-column__unscheduled-reason[data-reason='wrap'] {
-  color: var(--color-accent-danger);
-  background: color-mix(in oklch, var(--color-accent-danger) 12%, transparent);
-}
-
-.plan-hour-column__unscheduled-reason[data-reason='out-of-range'] {
-  color: var(--color-accent-info);
-  background: color-mix(in oklch, var(--color-accent-info) 12%, transparent);
-}
-
-.mono {
-  font-family: var(--font-mono);
+  flex: none;
 }
 </style>

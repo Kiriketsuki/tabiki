@@ -9,18 +9,23 @@ import {
   type MaybeRefOrGetter,
 } from 'vue'
 import type {
+  ExpressionSpecification,
   GeoJSONSource,
   Map as MapLibreMap,
-  MapGeoJSONFeature,
+  MapLayerMouseEvent,
 } from 'maplibre-gl'
-import type { FeatureCollection, Point } from 'geojson'
+import type { Feature, FeatureCollection, Point, LineString } from 'geojson'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import { PERSON_MOVE } from '@/domains/map/utils/person-move'
-import { getDayColour } from '@/domains/map/utils/day-colours'
-import { MAP_FONT, ONLINE_MAP_FONT } from '@/domains/map/services/saved-style'
+import { stopSign } from '@/shared/stop-sign'
+import { compareStops } from '@/domains/today/time-zones'
+import type { MapCorner } from '@/domains/map/stores/use-map-core'
+import { placeNumbers } from '@/domains/map/utils/stop-layout'
+import { TITLE_FONT } from '@/domains/map/services/atlas'
+import { DARK_MAP, DAY_MAP } from '@/styles/map-inks'
+import { ONLINE_MAP_FONT } from '@/domains/map/services/saved-style'
 import { CLUSTER_LAYER_ID, STOP_LAYER_ID } from '@/domains/map/utils/layer-ids'
-import { CLUSTER_RADII_PX } from '@/domains/map/utils/stop-groups'
 
 export interface MarkerLayerSelection {
   readonly item: PersistedItem
@@ -32,6 +37,8 @@ export interface MarkerLayerOptions {
   readonly items: MaybeRefOrGetter<readonly PersistedItem[]>
   readonly days: MaybeRefOrGetter<readonly PersistedDay[]>
   readonly activeDayId?: MaybeRefOrGetter<string | null>
+  readonly nextItemId?: MaybeRefOrGetter<string | undefined>
+  readonly coveredCorner?: MaybeRefOrGetter<MapCorner | null>
   readonly sourceId?: string
   readonly clusterLayerId?: string
   readonly clusterCountLayerId?: string
@@ -51,17 +58,19 @@ interface MarkerFeatureProperties {
   readonly itemCategory: string
   readonly locationName: string
   readonly locationAddress: string
-  readonly colour: string
-}
-
-interface MarkerFeature {
-  type: 'Feature'
-  id: string
-  readonly geometry: {
-    type: 'Point'
-    coordinates: [number, number]
-  }
-  properties: MarkerFeatureProperties
+  readonly order: number
+  readonly active: boolean
+  readonly next: boolean
+  readonly sign: string
+  readonly shiftX?: number
+  readonly shiftY?: number
+  readonly hidden?: boolean
+  readonly overflowCount?: number
+  readonly nextPage?: number
+  readonly singleTarget?: boolean
+  readonly labelOffset?: number[]
+  readonly iconOffset: number[]
+  readonly numberOffset: number[]
 }
 
 const DEFAULT_SOURCE_ID = 'itinerary-markers'
@@ -97,14 +106,30 @@ export function buildMarkerCollection(params: {
   readonly items: readonly PersistedItem[]
   readonly days: readonly PersistedDay[]
   readonly activeDayId: string | null
+  readonly nextItemId?: string
 }): FeatureCollection<Point, MarkerFeatureProperties> {
   const dayMap = getDayMap(params.days)
 
+  const next = params.items.find((item) => item.id === params.nextItemId)
+  const counts = new Map<string, number>()
   const features = params.items
-    .filter(hasCoordinates)
-    .map<MarkerFeature>((item) => {
+    .slice()
+    .sort(
+      (a, b) =>
+        (dayMap.get(a.day_id)?.day_number ?? 0) -
+          (dayMap.get(b.day_id)?.day_number ?? 0) || compareStops(a, b),
+    )
+    .flatMap<Feature<Point, MarkerFeatureProperties>>((item) => {
       const day = dayMap.get(item.day_id) ?? null
       const itemDayNumber = normalizeDayNumber(day)
+      const order = (counts.get(item.day_id) ?? 0) + 1
+      counts.set(item.day_id, order)
+      if (!hasCoordinates(item)) return []
+      const active = !params.activeDayId || params.activeDayId === item.day_id
+      const ring = active && item.id === params.nextItemId
+      const past =
+        next && item.day_id === next.day_id && compareStops(item, next) < 0
+      const sign = ring ? 'next' : past ? 'past' : 'stop'
 
       return {
         type: 'Feature',
@@ -123,7 +148,12 @@ export function buildMarkerCollection(params: {
           itemCategory: item.category ?? '',
           locationName: item.location.name,
           locationAddress: item.location.address ?? '',
-          colour: getDayColour(Math.max(0, itemDayNumber - 1)),
+          order,
+          active,
+          next: ring,
+          sign: active ? `tabiki-${sign}-${stopSign(item)}` : 'tabiki-dot',
+          iconOffset: [ring ? 12 : 10, 0],
+          numberOffset: [0, 0],
         },
       }
     })
@@ -138,6 +168,18 @@ function isMarkerSource(source: unknown): source is GeoJSONSource {
   return Boolean(source && typeof source === 'object' && 'setData' in source)
 }
 
+// GeoJSON supplies pairs when drawing. A rendered feature query encodes them
+// as strings, so use the original point for the query's layout evaluation.
+function offset(key: string): ExpressionSpecification {
+  const value: ExpressionSpecification = ['get', key]
+  return [
+    'case',
+    ['==', ['typeof', value], 'string'],
+    ['literal', [0, 0]],
+    ['array', 'number', 2, value],
+  ]
+}
+
 export function useMarkerLayer(options: MarkerLayerOptions) {
   const sourceId = options.sourceId ?? DEFAULT_SOURCE_ID
   const clusterLayerId = options.clusterLayerId ?? CLUSTER_LAYER_ID
@@ -146,7 +188,11 @@ export function useMarkerLayer(options: MarkerLayerOptions) {
   const pinLayerId = options.pinLayerId ?? STOP_LAYER_ID
   const labelId = pinLayerId + '-name'
   const clusterMaxZoom = options.clusterMaxZoom ?? 9
-  const clusterRadius = options.clusterRadius ?? 40
+  const clusterRadius = options.clusterRadius ?? 52
+  const leaders = sourceId + '-leaders'
+  const anchorId = pinLayerId + '-anchor'
+  const lineId = pinLayerId + '-leader'
+  const edgeId = lineId + '-edge'
 
   const itemLookup = computed(() => {
     const lookup = new Map<string, PersistedItem>()
@@ -168,14 +214,15 @@ export function useMarkerLayer(options: MarkerLayerOptions) {
     buildMarkerCollection({
       items: toValue(options.items),
       days: toValue(options.days),
+      nextItemId: toValue(options.nextItemId),
       activeDayId: toValue(options.activeDayId ?? null) ?? null,
     }),
   )
 
   let previousFeatureIds = new Set<string>()
   const sourceReady = ref(false)
-  let clusterHandler: ((event: unknown) => void) | null = null
-  let pinHandler: ((event: unknown) => void) | null = null
+  const groupLayers = [clusterLayerId, clusterCountLayerId]
+  const stopLayers = [pinLayerId, anchorId]
 
   function getMap(): MapLibreMap | null {
     return toValue(options.map)
@@ -230,175 +277,245 @@ export function useMarkerLayer(options: MarkerLayerOptions) {
     previousFeatureIds = currentFeatureIds
   }
 
-  function bindInteractions(map: MapLibreMap): void {
-    if (clusterHandler) {
-      map.off('click', clusterLayerId, clusterHandler)
+  function expandGroup({ features, target: map }: MapLayerMouseEvent) {
+    const feature = features?.[0]
+    if (!feature) return
+
+    const page = feature.properties?.nextPage
+    if (typeof page === 'number') {
+      if (feature.properties.singleTarget) selectItem(String(feature.id))
+      groupPage = page
+      position(map, true)
+      return
     }
-    if (pinHandler) {
-      map.off('click', pinLayerId, pinHandler)
+    const clusterId = feature.properties?.cluster_id as number | undefined
+    if (clusterId == null) return
+
+    const source = map.getSource(sourceId)
+    if (!isMarkerSource(source)) return
+
+    void source.getClusterExpansionZoom(clusterId).then((zoom) => {
+      const coordinates =
+        feature.geometry.type === 'Point'
+          ? (feature.geometry.coordinates as [number, number])
+          : null
+      if (!coordinates) return
+
+      map.easeTo(
+        {
+          center: coordinates,
+          zoom,
+          duration: cameraDuration('orient'),
+        },
+        PERSON_MOVE,
+      )
+    })
+  }
+
+  function selectStop({ features }: MapLayerMouseEvent) {
+    const feature = features?.[0]
+    if (!feature?.id) return
+
+    selectItem(String(feature.id))
+  }
+
+  function selectItem(id: string) {
+    const item = itemLookup.value.get(id)
+    if (!item) return
+
+    options.onSelect?.({
+      item,
+      day: dayLookup.value.get(item.day_id) ?? null,
+    })
+  }
+
+  let groupPage = 0
+  let clustered = false
+  let positioned = false
+
+  /** Shift only the printed marks. The source and every card keep the true coordinates. */
+  function position(map: MapLibreMap, changed = false) {
+    const source = map.getSource(sourceId)
+    const lines = map.getSource(leaders)
+    if (!isMarkerSource(source) || !isMarkerSource(lines)) return
+    const data = markerCollection.value
+    const group = !toValue(options.activeDayId)
+    if (clustered !== group) {
+      clustered = group
+      source.setClusterOptions({ cluster: group })
     }
-
-    clusterHandler = (event: unknown) => {
-      const candidate = event as {
-        point?: { x: number; y: number }
-        features?: readonly MapGeoJSONFeature[]
-      }
-      const feature = candidate.features?.[0]
-      if (!feature) return
-
-      const clusterId = feature.properties?.cluster_id as number | undefined
-      if (clusterId == null) return
-
-      const source = map.getSource(sourceId)
-      if (!isMarkerSource(source)) return
-
-      void source.getClusterExpansionZoom(clusterId).then((zoom) => {
-        const coordinates =
-          feature.geometry.type === 'Point'
-            ? (feature.geometry.coordinates as [number, number])
-            : null
-        if (!coordinates) return
-
-        map.easeTo(
-          {
-            center: coordinates,
-            zoom,
-            duration: cameraDuration('orient'),
+    const canvas = map.getCanvas()
+    const { bottom = 0 } = map.getPadding()
+    const credit = map
+      .getContainer()
+      .querySelector<HTMLElement>('.maplibregl-ctrl-attrib')
+    const shifts: ReturnType<typeof placeNumbers> =
+      clustered && map.getZoom() < clusterMaxZoom + 1
+        ? new Map()
+        : placeNumbers(
+            data.features
+              .filter((f) => f.properties.active)
+              .map(({ geometry, properties }) => {
+                const { x, y } = map.project(
+                  geometry.coordinates as [number, number],
+                )
+                return { id: properties.itemId, next: properties.next, x, y }
+              }),
+            {
+              width: canvas.clientWidth,
+              height: canvas.clientHeight - bottom,
+              creditHeight: credit?.offsetHeight,
+              corner: toValue(options.coveredCorner),
+            },
+            groupPage,
+          )
+    const groupIds = new Set(
+      [...shifts.values()].flatMap((shift) => shift.group ?? []),
+    )
+    if (!groupIds.size) groupPage = 0
+    const connectors: FeatureCollection<Point | LineString> = {
+      type: 'FeatureCollection',
+      features: [],
+    }
+    const features = data.features.map((feature) => {
+      const delta = shifts.get(feature.properties.itemId)
+      if (delta?.group) {
+        // Centre two stacked discs above the word "stops" in one target.
+        const dx = delta.x + (feature.properties.next ? 12 : 10)
+        const dy = delta.y - 6
+        return {
+          ...feature,
+          properties: {
+            ...feature.properties,
+            overflowCount: delta.group.length,
+            nextPage: delta.nextPage,
+            singleTarget: shifts.size === 1,
+            shiftX: dx,
+            shiftY: dy,
+            iconOffset: [dx, dy],
+            numberOffset: [(dx - 1.5) / 15, (dy + 1.5) / 15],
+            labelOffset: [dx / 13, (dy + 22) / 13],
           },
-          PERSON_MOVE,
-        )
-      })
-    }
-
-    pinHandler = (event: unknown) => {
-      const candidate = event as {
-        features?: readonly MapGeoJSONFeature[]
+        }
       }
-      const feature = candidate.features?.[0]
-      if (!feature?.id) return
-
-      const item = itemLookup.value.get(String(feature.id))
-      if (!item) return
-
-      options.onSelect?.({
-        item,
-        day: dayLookup.value.get(item.day_id) ?? null,
-      })
+      if (groupIds.has(feature.properties.itemId))
+        return {
+          ...feature,
+          properties: { ...feature.properties, hidden: true },
+        }
+      if (!delta || Math.hypot(delta.x, delta.y) < 1) return feature
+      const at = feature.geometry.coordinates as [number, number]
+      const { x, y } = map.project(at)
+      const end = map.unproject([x + delta.x, y + delta.y]).toArray()
+      connectors.features.push(
+        {
+          type: 'Feature',
+          properties: {},
+          geometry: { type: 'LineString', coordinates: [at, end] },
+        },
+        {
+          type: 'Feature',
+          properties: { itemId: feature.properties.itemId },
+          geometry: feature.geometry,
+        },
+      )
+      return {
+        ...feature,
+        properties: {
+          ...feature.properties,
+          shiftX: delta.x,
+          shiftY: delta.y,
+          iconOffset: [delta.x + (feature.properties.next ? 12 : 10), delta.y],
+          numberOffset: [delta.x / 15, delta.y / 15],
+        },
+      }
+    })
+    const shifted = groupIds.size > 0 || connectors.features.length > 0
+    if (changed || positioned || shifted) {
+      source.setData({ ...data, features })
+      lines.setData(connectors)
     }
+    positioned = shifted
+  }
 
-    map.on('click', clusterLayerId, clusterHandler)
-    map.on('click', pinLayerId, pinHandler)
+  function reposition() {
+    const map = getMap()
+    if (map) position(map)
   }
 
   function ensureSource(map: MapLibreMap): void {
-    const existing = map.getSource(sourceId)
-    const data = markerCollection.value
-
-    if (isMarkerSource(existing)) {
-      existing.setData(data)
-      sourceReady.value = true
+    groupPage = 0
+    if (isMarkerSource(map.getSource(sourceId))) {
+      position(map, true)
       applyHighlightState(map)
       return
     }
 
-    if (existing) {
-      if (map.getLayer(labelId)) map.removeLayer(labelId)
-      if (map.getLayer(clusterLayerId)) {
-        map.removeLayer(clusterLayerId)
-      }
-      if (map.getLayer(clusterCountLayerId)) {
-        map.removeLayer(clusterCountLayerId)
-      }
-      if (map.getLayer(pinLayerId)) {
-        map.removeLayer(pinLayerId)
-      }
-      map.removeSource(sourceId)
-    }
-
+    const empty = { type: 'FeatureCollection' as const, features: [] }
+    map.addSource(leaders, {
+      type: 'geojson',
+      data: empty,
+      promoteId: 'itemId',
+    })
     map.addSource(sourceId, {
       type: 'geojson',
-      data,
-      // MapLibre drops a text id, so taps and colours need this property.
+      data: empty,
       promoteId: 'itemId',
-      cluster: true,
+      cluster: false,
       clusterRadius,
       clusterMaxZoom,
     })
-
+    clustered = false
+    const local = !!map.getLayer('paper')
+    const font = local ? [TITLE_FONT, 'sans-serif'] : [ONLINE_MAP_FONT]
+    const overflow: ExpressionSpecification = ['has', 'overflowCount']
+    const cluster: ExpressionSpecification = [
+      'any',
+      ['has', 'point_count'],
+      overflow,
+    ]
+    const individual: ExpressionSpecification = [
+      'all',
+      ['!', cluster],
+      ['!', ['has', 'hidden']],
+    ]
+    for (const [id, width, color, dark] of [
+      [edgeId, 3, DAY_MAP.bg, DARK_MAP.bg],
+      [lineId, 1, DAY_MAP.quiet, DARK_MAP.quiet],
+    ] as const) {
+      map.addLayer({
+        id,
+        type: 'line',
+        source: leaders,
+        filter: ['==', ['geometry-type'], 'LineString'],
+        paint: { 'line-width': width, 'line-color': color },
+        metadata: { night: { 'line-color': dark } },
+      })
+    }
+    // A symbol reserves label space at the address as well as at its number.
     map.addLayer({
-      id: clusterLayerId,
-      type: 'circle',
-      source: sourceId,
-      filter: ['has', 'point_count'],
-      paint: {
-        'circle-color': '#0f172a',
-        'circle-opacity': 0.82,
-        'circle-radius': [
-          'step',
-          ['get', 'point_count'],
-          CLUSTER_RADII_PX[0],
-          10,
-          CLUSTER_RADII_PX[1],
-          25,
-          CLUSTER_RADII_PX[2],
-        ],
-        'circle-stroke-color': '#ffffff',
-        'circle-stroke-width': 2,
-      },
-    })
-
-    const local = !!map.getLayer('paper') || !!map.getSource('overview')
-    map.addLayer({
-      id: clusterCountLayerId,
+      id: anchorId,
       type: 'symbol',
-      source: sourceId,
-      filter: ['has', 'point_count'],
+      source: leaders,
+      filter: ['==', ['geometry-type'], 'Point'],
       layout: {
-        'text-field': '{point_count_abbreviated}',
-        'text-font': local ? [MAP_FONT, 'sans-serif'] : [ONLINE_MAP_FONT],
-        'text-size': 12,
-      },
-      paint: {
-        'text-color': '#ffffff',
+        'icon-image': 'tabiki-address',
+        'icon-allow-overlap': true,
       },
     })
 
-    map.addLayer({
-      id: pinLayerId,
-      type: 'circle',
-      source: sourceId,
-      filter: ['!', ['has', 'point_count']],
-      paint: {
-        'circle-color': [
-          'case',
-          ['boolean', ['feature-state', 'active'], false],
-          ['get', 'colour'],
-          '#64748b',
-        ],
-        'circle-opacity': [
-          'case',
-          ['boolean', ['feature-state', 'active'], false],
-          1,
-          0.34,
-        ],
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 6, 14, 9],
-        'circle-stroke-color': '#ffffff',
-        'circle-stroke-opacity': [
-          'case',
-          ['boolean', ['feature-state', 'active'], false],
-          0.95,
-          0.45,
-        ],
-        'circle-stroke-width': 2,
-      },
-    })
-
+    // Place names yield to stop numbers and the handwritten loop.
     if (local)
       map.addLayer({
         id: labelId,
         type: 'symbol',
         source: sourceId,
-        filter: ['!', ['has', 'point_count']],
+        filter: [
+          'all',
+          individual,
+          ['get', 'active'],
+          ['any', ['get', 'next'], ['>=', ['zoom'], 14]],
+        ],
         layout: {
           'text-field': [
             'case',
@@ -406,49 +523,165 @@ export function useMarkerLayer(options: MarkerLayerOptions) {
             ['get', 'itemName'],
             ['get', 'locationName'],
           ],
-          'text-font': [MAP_FONT, 'sans-serif'],
-          'text-size': 16,
-          'text-offset': [0, 1],
-          'text-anchor': 'top',
-          'text-allow-overlap': true,
+          'text-font': font,
+          'text-size': 15,
+          'text-max-width': 6,
+          // The pictogram sits to the right of the number. Leave room for both.
+          'text-variable-anchor-offset': [
+            'left',
+            [3.5, 0],
+            'right',
+            [-2, 0],
+            'top',
+            [0, 2],
+            'bottom',
+            [0, -2],
+          ],
+          'text-padding': 4,
         },
         paint: {
-          'text-color': '#392a20',
-          'text-halo-color': '#faf4e7',
+          'text-color': DAY_MAP.ink,
+          'text-halo-color': DAY_MAP.bg,
           'text-halo-width': 2,
         },
+        metadata: {
+          night: { 'text-color': DARK_MAP.ink, 'text-halo-color': DARK_MAP.bg },
+        },
       })
+    map.addLayer({
+      id: clusterLayerId,
+      type: 'symbol',
+      source: sourceId,
+      filter: cluster,
+      layout: {
+        'icon-image': 'tabiki-stack',
+        'icon-allow-overlap': true,
+        'icon-offset': [
+          'case',
+          overflow,
+          offset('iconOffset'),
+          ['literal', [0, 0]],
+        ],
+        'text-field': [
+          'to-string',
+          ['coalesce', ['get', 'overflowCount'], ['get', 'point_count']],
+        ],
+        'text-offset': [
+          'case',
+          overflow,
+          offset('numberOffset'),
+          ['literal', [-0.1, 0.1]],
+        ],
+        'text-size': [
+          'step',
+          ['coalesce', ['get', 'overflowCount'], ['get', 'point_count']],
+          15,
+          100,
+          13,
+        ],
+        'text-font': font,
+        'text-allow-overlap': true,
+      },
+      paint: { 'text-color': DAY_MAP.bg },
+      metadata: { night: { 'text-color': DARK_MAP.bg } },
+    })
+    map.addLayer({
+      id: clusterCountLayerId,
+      type: 'symbol',
+      source: sourceId,
+      filter: cluster,
+      layout: {
+        'text-field': 'stops',
+        'text-font': font,
+        'text-size': 13,
+        'text-offset': [
+          'case',
+          overflow,
+          offset('labelOffset'),
+          ['literal', [0, 1.75]],
+        ],
+        'text-allow-overlap': true,
+      },
+      paint: {
+        'text-color': DAY_MAP.ink,
+        'text-halo-color': DAY_MAP.bg,
+        'text-halo-width': 2,
+      },
+      metadata: {
+        night: { 'text-color': DARK_MAP.ink, 'text-halo-color': DARK_MAP.bg },
+      },
+    })
+    map.addLayer({
+      id: pinLayerId,
+      type: 'symbol',
+      source: sourceId,
+      filter: individual,
+      layout: {
+        'symbol-sort-key': [
+          'case',
+          ['get', 'next'],
+          2,
+          ['get', 'active'],
+          1,
+          0,
+        ],
+        'icon-image': ['get', 'sign'],
+        'icon-allow-overlap': true,
+        'icon-offset': [
+          'case',
+          ['get', 'active'],
+          offset('iconOffset'),
+          ['literal', [0, 0]],
+        ],
+        'text-field': [
+          'case',
+          ['get', 'active'],
+          ['to-string', ['get', 'order']],
+          '',
+        ],
+        'text-size': 15,
+        'text-font': font,
+        'text-allow-overlap': true,
+        'text-offset': offset('numberOffset'),
+      },
+      paint: {
+        'text-color': DAY_MAP.bg,
+        'icon-opacity': [
+          'case',
+          ['boolean', ['feature-state', 'dimmed'], false],
+          0.55,
+          1,
+        ],
+      },
+      metadata: { night: { 'text-color': DARK_MAP.bg } },
+    })
+
+    position(map, true)
     sourceReady.value = true
-    bindInteractions(map)
+    map.on('click', groupLayers, expandGroup)
+    map.on('click', stopLayers, selectStop)
+    map.on('moveend', reposition)
     applyHighlightState(map)
   }
-
   function destroy(): void {
     const map = getMap()
     if (!map) return
 
-    if (clusterHandler) {
-      map.off('click', clusterLayerId, clusterHandler)
-      clusterHandler = null
-    }
-    if (pinHandler) {
-      map.off('click', pinLayerId, pinHandler)
-      pinHandler = null
-    }
-
-    if (map.getLayer(labelId)) map.removeLayer(labelId)
-    if (map.getLayer(clusterCountLayerId)) {
-      map.removeLayer(clusterCountLayerId)
-    }
-    if (map.getLayer(clusterLayerId)) {
-      map.removeLayer(clusterLayerId)
-    }
-    if (map.getLayer(pinLayerId)) {
-      map.removeLayer(pinLayerId)
-    }
-    if (map.getSource(sourceId)) {
-      map.removeSource(sourceId)
-    }
+    map.off('click', groupLayers, expandGroup)
+    map.off('click', stopLayers, selectStop)
+    map.off('moveend', reposition)
+    for (const id of [
+      labelId,
+      clusterCountLayerId,
+      clusterLayerId,
+      pinLayerId,
+      edgeId,
+      lineId,
+      anchorId,
+    ])
+      if (map.getLayer(id)) map.removeLayer(id)
+    for (const id of [sourceId, leaders])
+      if (map.getSource(id)) map.removeSource(id)
 
     previousFeatureIds = new Set()
     sourceReady.value = false
@@ -459,14 +692,14 @@ export function useMarkerLayer(options: MarkerLayerOptions) {
       [
         toValue(options.map),
         markerCollection.value,
-        toValue(options.activeDayId ?? null),
+        toValue(options.coveredCorner),
       ] as const,
     () => {
       const map = getMap()
       if (!map) return
       ensureSource(map)
     },
-    { immediate: true, deep: true },
+    { immediate: true },
   )
 
   onScopeDispose(() => {

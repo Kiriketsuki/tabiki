@@ -42,6 +42,18 @@ for (const viewport of SIZES) {
       await expect(page.locator('.trip-detail__banner-range')).toHaveText(range)
     }
 
+    test('a date shows in words until the field gets the focus', async () => {
+      const words = dialog.getByText('Sun 16 May 2027', { exact: true })
+      await expect(words).toBeVisible()
+      await expect(end).toHaveValue('2027-05-16')
+
+      await end.focus()
+      await expect(words).toBeHidden()
+      await end.press('Escape')
+      await dialog.getByRole('textbox', { name: 'Name' }).focus()
+      await expect(words).toBeVisible()
+    })
+
     for (const [text, reason] of [
       ['2027-02-30', 'Tabiki cannot read this date.'],
       ['2027-05-09', 'This date is too early.'],
@@ -62,7 +74,7 @@ for (const viewport of SIZES) {
 
         await end.fill('2027-05-18')
         await press(save)
-        await expectDates(page, '2027-05-10 → 2027-05-18')
+        await expectDates(page, '10 to 18 May 2027 · 9 days')
       })
     }
 
@@ -95,7 +107,7 @@ for (const viewport of SIZES) {
       await expect(answer).not.toBeChecked()
       await answer.check()
       await press(save)
-      await expectDates(page, '2027-05-21 → 2027-05-27')
+      await expectDates(page, '21 to 27 May 2027 · 7 days')
     })
 
     test('the calendar of the end follows a start that is still typed', async () => {
@@ -152,7 +164,7 @@ for (const viewport of SIZES) {
       )
       await end.fill('2027-05-18')
       await press(save)
-      await expectDates(page, '2027-05-16 → 2027-05-18')
+      await expectDates(page, '16 to 18 May 2027 · 3 days')
     })
 
     test('the arrow keys choose a day, and Tab stops at one day', async ({
@@ -186,7 +198,7 @@ for (const viewport of SIZES) {
       await page.keyboard.press('Enter')
       await expect(end).toHaveValue('2027-05-18')
       await press(save)
-      await expectDates(page, '2027-05-10 → 2027-05-18')
+      await expectDates(page, '10 to 18 May 2027 · 9 days')
     })
   })
 }

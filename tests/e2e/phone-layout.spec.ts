@@ -70,13 +70,28 @@ async function expectInsideWidth(page: Page, control: Locator): Promise<void> {
 async function swipe(page: Page, yDistance: number): Promise<void> {
   const session = await page.context().newCDPSession(page)
   const { width, height } = page.viewportSize()!
-  await session.send('Input.synthesizeScrollGesture', {
-    x: width / 2,
-    y: height / 2,
-    yDistance,
-    gestureSourceType: 'touch',
-  })
-  await session.detach()
+  // Keep the finger on screen. A synthetic scroll can leave even a plain box still.
+  const start = height / 2
+  const end = Math.max(1, Math.min(height - 1, start + yDistance))
+  const steps = 12
+  const touch = (type: 'touchStart' | 'touchMove', y: number) =>
+    session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: [{ x: width / 2, y }],
+    })
+
+  try {
+    await touch('touchStart', start)
+    for (let step = 1; step <= steps; step++) {
+      await touch('touchMove', start + ((end - start) * step) / steps)
+    }
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    })
+  } finally {
+    await session.detach()
+  }
 }
 
 const plusButton = (page: Page) =>
@@ -105,6 +120,21 @@ for (const viewport of PHONES) {
       await expect(emptyPage).toHaveURL(/\/import$/)
     })
 
+    test('each heading of the settings has the font of the text', async ({
+      emptyPage,
+    }) => {
+      await emptyPage.goto('/settings')
+      const headings = emptyPage.locator('.settings :is(h1, h2)')
+      await expect(headings.first()).toBeVisible()
+      const fonts = await headings.evaluateAll((all) =>
+        all.map((heading) => getComputedStyle(heading).fontFamily),
+      )
+      const text = await emptyPage
+        .locator('body')
+        .evaluate((body) => getComputedStyle(body).fontFamily)
+      expect(new Set(fonts)).toEqual(new Set([text]))
+    })
+
     test('no settings control hides behind the + button', async ({
       emptyPage,
     }) => {
@@ -114,7 +144,7 @@ for (const viewport of PHONES) {
         emptyPage.getByRole('button', { name: 'Delete all trips' }),
       )
       await expectTapTarget(emptyPage.getByRole('combobox'))
-      const segments = emptyPage.locator('.settings__segment')
+      const segments = emptyPage.locator('.settings [aria-pressed]')
       await expect(segments).toHaveCount(5)
       for (const segment of await segments.all()) await expectTapTarget(segment)
     })
@@ -123,18 +153,16 @@ for (const viewport of PHONES) {
       emptyPage,
     }) => {
       await emptyPage.goto('/import')
-      for (const name of ['File', 'Text', 'New']) {
+      for (const name of ['File', 'Text']) {
         const tab = emptyPage.getByRole('button', { name, exact: true })
         await expectInsideWidth(emptyPage, tab)
         await expectUncovered(tab)
         await expectTapTarget(tab)
         await tab.tap()
         if (name === 'File') {
-          const picker = emptyPage.getByRole('button', {
-            name: /Choose a file/,
-          })
-          const box = await picker.boundingBox()
-          expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(300)
+          await expectTapTarget(
+            emptyPage.getByRole('button', { name: /Choose a file/ }),
+          )
         }
         const next = emptyPage.getByRole('button', { name: 'Next' })
         await expect(next).toHaveCount(name === 'File' ? 0 : 1)
@@ -142,21 +170,33 @@ for (const viewport of PHONES) {
       }
     })
 
-    test('the builder steps and its preview cover nothing', async ({
+    test('"New" in the import opens the form of a new trip', async ({
       emptyPage,
     }) => {
       await emptyPage.goto('/import')
-      await emptyPage.getByRole('button', { name: 'New', exact: true }).tap()
-      await emptyPage.getByRole('tab', { name: 'Check' }).tap()
-      for (const step of await emptyPage.getByRole('tab').all()) {
-        await expectUncovered(step)
-      }
-      await emptyPage.getByRole('button', { name: 'Show the trip file' }).tap()
+      await emptyPage.getByRole('button', { name: 'Text', exact: true }).tap()
+      await emptyPage.getByRole('textbox').fill('type: trip')
+      const choice = emptyPage.getByRole('button', { name: 'New', exact: true })
+      await expectInsideWidth(emptyPage, choice)
+      await expectUncovered(choice)
+      await expectTapTarget(choice)
+      await choice.tap()
+
+      const form = emptyPage.getByRole('dialog')
       await expect(
-        emptyPage.getByText('Trip file', { exact: true }),
+        form.getByRole('heading', { name: 'New trip' }),
       ).toBeVisible()
-      await expectUncovered(plusButton(emptyPage))
-      await expectUncovered(emptyPage.getByLabel('Hide the trip file'))
+      await form.getByRole('button', { name: 'Cancel' }).tap()
+      await expect(form).toHaveCount(0)
+      await expect(choice).toBeFocused()
+      await expect(emptyPage.getByRole('textbox')).toHaveValue('type: trip')
+
+      await choice.tap()
+      await form.getByLabel('Name').fill('Porto in May')
+      await form.getByRole('button', { name: 'Create trip' }).tap()
+      await expect(
+        emptyPage.getByRole('heading', { name: 'Porto in May' }),
+      ).toBeVisible()
     })
 
     test('no day in the import preview hides behind the + button', async ({
@@ -243,18 +283,33 @@ for (const viewport of PHONES) {
       }
     })
 
-    test('the day filter stays above the trip sheet', async ({
+    test('the margin of the map stays above the trip sheet', async ({
       seededPage,
     }) => {
       await seededPage.goto('/trips/japan-2026')
-      const filter = seededPage.getByRole('toolbar', {
-        name: 'Show the stops of one day',
+      await expect(async () => {
+        const margin = await seededPage.locator('.map-margin').boundingBox()
+        const sheet = await seededPage
+          .getByRole('region', { name: 'Plan and bookings' })
+          .boundingBox()
+        if (!margin || !sheet) throw new Error('A part has no dimensions')
+        expect(margin.y + margin.height).toBeLessThanOrEqual(sheet.y + 1)
+      }).toPass({ timeout: 5000 })
+      const handle = seededPage.getByRole('slider', {
+        name: 'Drag to change the height',
       })
-      for (const name of ['All', /^Day 14$/]) {
-        const chip = filter.getByRole('button', { name })
-        await expectUncovered(chip)
-        await expectTapTarget(chip)
-      }
+      await expectUncovered(handle)
+      await expectTapTarget(handle)
+    })
+
+    test('a tap on a day row opens the day', async ({ seededPage }) => {
+      await seededPage.goto('/trips/japan-2026')
+      const row = seededPage.getByRole('button', { name: /^Day 1 / })
+      await expectTapTarget(row)
+      await row.tap()
+      const close = seededPage.getByRole('button', { name: 'Close this day' })
+      await expectUncovered(close)
+      await expectTapTarget(close)
     })
 
     test('the budget form fits the width', async ({ seededPage }) => {

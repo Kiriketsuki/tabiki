@@ -48,6 +48,8 @@
       window.matchMedia &&
       window.matchMedia('(prefers-color-scheme: dark)').matches)
   root.setAttribute('data-theme', dark ? 'dark' : 'light')
+  var bar = document.querySelector('meta[name="theme-color"]')
+  if (bar && dark) bar.setAttribute('content', '#142329')
 
   // Tabiki moved, and a chat still holds a link with the old address. The trip would
   // stay at the old address, so the new one opens the link. The browser keeps the part
