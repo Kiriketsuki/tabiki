@@ -165,6 +165,11 @@ export function sevenDaysZip(): Buffer {
 
 /** What a page shows for one part of a day. */
 export type Shown = Readonly<Record<string, string | number>>
+interface MapStore {
+  readonly map: { loaded(): boolean } | null
+  readonly booting: boolean
+  readonly error: string | null
+}
 export type Part = 'save-map' | 'today' | 'plan' | 'ticket'
 
 /**
@@ -174,7 +179,7 @@ export type Part = 'save-map' | 'today' | 'plan' | 'ticket'
  */
 export async function replay(part: Part, day: Day): Promise<Shown> {
   const TIME_LIMIT = part === 'save-map' ? 85_000 : 60_000
-  const MAP_LIMIT = 20_000
+  const MAP_LIMIT = 40_000
   const CONTROL = 'button, a, [role=button], [role=tab]'
   const OPEN_WINDOW = 'dialog[open], [role=dialog]'
   const NEXT = '[aria-labelledby="today-next-name"]'
@@ -299,7 +304,33 @@ export async function replay(part: Part, day: Day): Promise<Shown> {
       () => items().some((item) => item.textContent?.includes(day.stop)),
       `"${day.stop}" in the plan`,
     )
-    return { stops: items().length }
+    const stops = items().length
+
+    // The app keeps its large map in a store. The map is complete when each
+    // street of the picture is there.
+    const start = performance.now()
+    const { $pinia } = (
+      document.querySelector('#app') as unknown as {
+        __vue_app__: {
+          config: {
+            globalProperties: { $pinia: { _s: Map<string, MapStore> } }
+          }
+        }
+      }
+    ).__vue_app__.config.globalProperties
+    const store = () => $pinia._s.get('map-core')
+    return wait(() => store()?.map?.loaded(), 'the large map', MAP_LIMIT).then(
+      () => ({
+        stops,
+        plan: 'shows',
+        planSeconds: Math.round((performance.now() - start) / 1000),
+      }),
+      () => {
+        const { map, booting, error } = store() ?? {}
+        const state = { hasMap: Boolean(map), booting, error }
+        return { stops, plan: `missing ${JSON.stringify(state)}` }
+      },
+    )
   }
 
   // The ticket stays open, so that the picture shows it.
@@ -333,6 +364,7 @@ export function rowOf(day: Day, shown: Shown): string {
     code: day.code,
     map: 'shows',
     stops: day.stops,
+    plan: 'shows',
     ticket: 'shows',
   }
   const cells = Object.entries(wanted).map(([name, value]) => {
@@ -343,6 +375,6 @@ export function rowOf(day: Day, shown: Shown): string {
 }
 
 export const TABLE_HEAD = [
-  '| Day | Test time | Next stop | Its time | Address | Code | Small map | Stops in the plan | Ticket |',
-  '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+  '| Day | Test time | Next stop | Its time | Address | Code | Small map | Stops in the plan | Large map | Ticket |',
+  '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
 ]

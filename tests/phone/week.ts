@@ -16,8 +16,6 @@ import { builtSite, liveSite } from './site.ts'
 
 /** The screen of a virtual phone shows a new page later than the page itself. */
 const PAINT_TIME = 2500
-/** The large map draws its streets much later than the page. */
-const MAP_TIME = 5000
 
 const [kind, folder] = process.argv.slice(2)
 const live = process.env['LIVE_SITE'] ?? ''
@@ -81,6 +79,7 @@ async function startWithoutSignal(): Promise<Page> {
 
 async function replayWeek(page: Page): Promise<void> {
   const rows: string[] = []
+  const mapTimes: string[] = []
   for (const day of DAYS) {
     let shown: Shown = {}
     for (const part of ['today', 'plan', 'ticket'] as const) {
@@ -89,7 +88,7 @@ async function replayWeek(page: Page): Promise<void> {
         page.driver.run(replay, part, day),
       )
       shown = { ...shown, ...found }
-      await wait(part === 'plan' ? MAP_TIME : PAINT_TIME)
+      await wait(PAINT_TIME)
       phone.picture(name.replaceAll(' ', '-'))
     }
     if (shown['ticket']) {
@@ -98,8 +97,10 @@ async function replayWeek(page: Page): Promise<void> {
       )
     }
     rows.push(rowOf(day, shown))
+    mapTimes.push(`${shown['planSeconds'] ?? 'more than 40'} s`)
   }
   note(['', ...TABLE_HEAD, ...rows, ''].join('\n'))
+  note(`- Wait for the large map, day by day: ${mapTimes.join(', ')}`)
   hasFault ||= rows.some((row) => row.includes('**'))
   const faults = await attempt('the messages of the page', () =>
     page.driver.run(
