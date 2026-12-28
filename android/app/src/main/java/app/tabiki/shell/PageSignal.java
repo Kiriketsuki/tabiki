@@ -14,7 +14,7 @@ import com.getcapacitor.WebViewListener;
  */
 final class PageSignal extends WebViewListener {
     // Android can report the loss of Wi-Fi just before it names mobile data.
-    private static final int HANDOVER_MS = 500;
+    private static final int HANDOVER_MS = 3_000;
     private final Handler main = new Handler(Looper.getMainLooper());
     private ConnectivityManager networks;
     private WebView page;

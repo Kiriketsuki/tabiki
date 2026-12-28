@@ -116,7 +116,8 @@ The web view can miss the loss of the last network while it starts.
 The shell asks Android for the default network when a page starts and when the app returns.
 For later changes it uses the notice from Android. A second check can still name the network that just went away.
 When Wi-Fi goes away, Android can take a moment to name mobile data as the new network.
-The shell waits half a second before it reports a loss. A new network cancels that report.
+The shell waits three seconds before it reports a live loss. A new network cancels that report.
+The checks at the start of a page and on return to the app have no wait.
 The code in `PageSignal.java` tells the web view the answer with `setNetworkAvailable`. The app contacts no server for this check.
 
 The trip uses its saved map when it has one. Without a signal, the map skips requests for missing streets.
