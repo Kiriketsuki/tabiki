@@ -6,6 +6,7 @@ import {
   itemToRow,
 } from '@/domains/trip-data/mappers/row-fns'
 import { pinToRow } from '@/domains/map/mappers/pin-row-fns'
+import { bookingBudgetOverrideToRow } from '@/domains/budget/mappers/booking-budget'
 import {
   bookingToRow,
   bookingItemLinkToRow,
@@ -21,18 +22,22 @@ export interface SqlStatement {
   params: unknown[]
 }
 
-// ---------------------------------------------------------------------------
-// Private helper
-// ---------------------------------------------------------------------------
+function columnNames(row: Record<string, unknown>): string[] {
+  const names = Object.keys(row)
+  if (names.some((name) => !/^[a-z_]+$/.test(name)))
+    throw new Error('Invalid column name.')
+  return names
+}
 
 export function buildInsert(
   table: string,
   row: Record<string, unknown>,
+  verb: 'INSERT' | 'INSERT OR IGNORE' | 'INSERT OR REPLACE' = 'INSERT',
 ): SqlStatement {
-  const columns = Object.keys(row)
+  const columns = columnNames(row)
   const placeholders = columns.map(() => '?').join(', ')
   return {
-    sql: `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${placeholders})`,
+    sql: `${verb} INTO ${table} (${columns.join(', ')}) VALUES (${placeholders})`,
     params: Object.values(row),
   }
 }
@@ -46,7 +51,7 @@ export function buildUpdate(
   table: string,
   row: Record<string, unknown>,
 ): SqlStatement {
-  const columns = Object.keys(row).filter((key) => key !== 'id')
+  const columns = columnNames(row).filter((key) => key !== 'id')
   return {
     sql: `UPDATE ${table} SET ${columns.map((key) => key + ' = ?').join(', ')} WHERE id = ?`,
     params: [...columns.map((key) => row[key]), row['id']],
@@ -110,7 +115,12 @@ export function buildInsertStatements(
 
   // 9b. How a booking counts in the budget
   for (const override of entities.booking_budget_overrides ?? []) {
-    statements.push(buildInsert('booking_budget_overrides', { ...override }))
+    statements.push(
+      buildInsert(
+        'booking_budget_overrides',
+        bookingBudgetOverrideToRow(override),
+      ),
+    )
   }
 
   // 10. Budget plan

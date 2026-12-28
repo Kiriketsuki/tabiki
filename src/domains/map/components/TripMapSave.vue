@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { appCopy } from '@/app/app-copy'
+import { measure, type Finish } from '@/shared/measure' // @measure
 import { finishAppCopy } from '@/app/app-update'
 import { isStorageFull } from '@/shared/db/storage-full'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
@@ -91,6 +92,28 @@ const label = computed(() =>
 )
 
 let controller: AbortController | undefined
+// #measure
+let flight: Finish | undefined
+if (measure) {
+  watch(
+    () =>
+      isOpen.value &&
+      state.value.kind === 'saved' &&
+      covered.value &&
+      appCopy.value === 'saved' &&
+      files.value &&
+      !files.value.missing.length &&
+      !files.value.notReady.length,
+    (ready) => {
+      if (ready) {
+        flight?.()
+        flight = undefined
+      }
+    },
+    { flush: 'post' },
+  )
+}
+// #end-measure
 onBeforeUnmount(() => controller?.abort())
 
 function showMap(copy: SavedMap | null) {
@@ -149,6 +172,7 @@ async function open() {
   // This window promises flight mode, and that needs the copy of the app itself.
   finishAppCopy()
   if (!map.value || controller) return
+  flight = measure?.('flight.ready') // @measure
   const current = state.value
   ++check
   checked.value = 0
@@ -171,6 +195,7 @@ function estimate(zoom: 13 | 14) {
 
 async function save() {
   if (controller || map.value === undefined) return
+  flight = measure?.('flight.ready') // @measure
   const pending = new AbortController()
   controller = pending
   state.value = { kind: 'progress', completed: 0 }
