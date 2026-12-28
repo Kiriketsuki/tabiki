@@ -1,7 +1,28 @@
 import { test } from 'node:test'
-import { throws } from 'node:assert/strict'
+import { ok, throws } from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { checkBuild } from './check-build.ts'
+import { readBuiltPaths } from './extra/packages.ts'
+
+void test('the package count covers the normal build, its worker and both shells', () => {
+  const paths = readBuiltPaths()
+  for (const name of [
+    'wa-sqlite',
+    '@fontsource/jetbrains-mono',
+    '@fontsource/source-sans-3',
+    'workbox-core',
+    'workbox-precaching',
+    'workbox-routing',
+    'workbox-strategies',
+    '@capacitor/android',
+    '@capacitor/ios',
+    '@capacitor/app',
+    '@capacitor/core',
+  ])
+    ok(paths.has('node_modules/' + name), name)
+  for (const name of ['workbox-build', '@capacitor/cli', 'vitest'])
+    ok(!paths.has('node_modules/' + name), name)
+})
 
 void test('the whole normal build excludes traces, including lazy chunks and the worker', () => {
   checkBuild('dist', false)

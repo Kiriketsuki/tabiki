@@ -1,0 +1,116 @@
+import { deepEqual, equal, match, ok, throws } from 'node:assert/strict'
+import { test } from 'node:test'
+import { builtPaths, packageLine } from './extra/packages.ts'
+import { extraLines } from './numbers.ts'
+
+const packages = builtPaths(
+  [
+    'C:\\app\\node_modules\\vue\\index.js',
+    '/app/node_modules/@fontsource/source-sans-3',
+    '/app/node_modules/pdf/node_modules/viewer/worker.js?url',
+    'node_modules/map/node_modules/viewer/index.js',
+    'node_modules/wa-sqlite/file.wasm?url',
+  ],
+  'self["workbox:core:7.4.0"]',
+  "new File('../node_modules/@capacitor/android/capacitor')",
+  'path: "symlinks/capacitor-ios"\npath: "../../../node_modules/@capacitor/app"',
+)
+
+const clean = { auditReportVersion: 2, vulnerabilities: {} }
+const tools = {
+  ...clean,
+  vulnerabilities: {
+    viewer: { severity: 'critical', nodes: ['node_modules/viewer'] },
+    pdf: { severity: 'high', nodes: ['node_modules/pdf'] },
+    'workbox-build': {
+      severity: 'high',
+      nodes: ['node_modules/workbox-build'],
+    },
+    'wa-sqlite': { severity: 'low', nodes: ['node_modules/wa-sqlite'] },
+  },
+}
+const mixed = {
+  ...clean,
+  vulnerabilities: {
+    ...tools.vulnerabilities,
+    vue: { severity: 'moderate', nodes: ['node_modules/vue'] },
+  },
+}
+const unavailable = { error: { code: 'E503', message: 'private details' } }
+
+void test('a clean report gives a real zero with an absolute limit', () => {
+  equal(
+    packageLine(packages, 0, JSON.stringify(clean)),
+    '{"name":"packages.known","value":0,"unit":"faults","limit":0}',
+  )
+})
+
+void test('only Vue counts when the other copies belong to tools', () => {
+  const line = packageLine(packages, 1, JSON.stringify(mixed))
+  equal(line, '{"name":"packages.known","value":1,"unit":"faults","limit":0}')
+  equal(
+    packageLine(packages, 1, JSON.stringify(tools)),
+    packageLine(packages, 0, JSON.stringify(clean)),
+  )
+})
+
+void test('match the full path and count each package once across the two shells and the web', () => {
+  const paths = [
+    '@capacitor/android',
+    '@capacitor/ios',
+    '@capacitor/app',
+    '@fontsource/source-sans-3',
+    'workbox-core',
+    'wa-sqlite',
+  ]
+  const vulnerabilities = Object.fromEntries(
+    paths.map((name) => [
+      name,
+      { severity: 'high', nodes: ['node_modules/' + name] },
+    ]),
+  )
+  vulnerabilities.viewer = {
+    severity: 'critical',
+    nodes: [
+      'node_modules/pdf/node_modules/viewer',
+      'node_modules/map/node_modules/viewer',
+    ],
+  }
+  const report = { ...clean, vulnerabilities }
+  const line = packageLine(packages, 1, JSON.stringify(report))
+  equal(extraLines('packages.ts', line)[0].value, paths.length + 1)
+  ok(!packages.has('node_modules/@capacitor/cli'))
+})
+
+void test('an unavailable registry leaves a blank and a warning, never a zero', () => {
+  const warnings: string[] = []
+  const missing = packageLine(
+    packages,
+    1,
+    JSON.stringify(unavailable),
+    (reason) => warnings.push(reason),
+  )
+  equal(missing, '')
+  deepEqual(extraLines('packages.ts', missing), [])
+  equal(warnings.length, 1)
+  match(warnings[0], /registry/)
+  ok(!warnings[0].includes('private details'))
+  const offline = {
+    name: 'offline.bytes',
+    value: 123,
+    unit: 'bytes',
+    limit: null,
+  }
+  deepEqual(extraLines('offline.ts', JSON.stringify(offline)), [offline])
+  throws(() => extraLines('offline.ts', ''))
+  throws(() => extraLines('packages.ts', 'bad line'))
+})
+
+void test('a timeout or an incomplete report cannot give an all clear', () => {
+  const warnings: string[] = []
+  const warn = (reason: string) => warnings.push(reason)
+  equal(packageLine(packages, null, '', warn), '')
+  equal(packageLine(packages, 1, 'not JSON', warn), '')
+  equal(packageLine(packages, 0, '{}', warn), '')
+  equal(warnings.length, 3)
+})
