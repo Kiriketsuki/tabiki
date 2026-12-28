@@ -187,6 +187,37 @@ test.describe('windows at 320 pixels with twice the text size', () => {
   })
 })
 
+test('a fixed stop and the backup button have room for large words', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await fillPhone(page)
+  await setTextSize(page, 312)
+  await page.goto(sample + '/today')
+  const stop = page.locator('.today-row').filter({ hasText: 'Fixed' }).first()
+  await expect(stop).toBeVisible()
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  const name = stop.locator('.today-row__name')
+  expect.soft(
+    await name.evaluate(
+      (el) => el.clientWidth / parseFloat(getComputedStyle(el).fontSize),
+    ),
+  ).toBeGreaterThan(3)
+  expect.soft(
+    await stop.evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1)
+  await page.goto('/settings')
+  const save = page.getByRole('button', {
+    name: 'Back up everything',
+    exact: true,
+  })
+  await expect(save).toBeVisible()
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  expect(
+    await save.evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1)
+})
+
 test('the largest phone text leaves the stops and the bottom bar in reach', async ({
   page,
 }) => {

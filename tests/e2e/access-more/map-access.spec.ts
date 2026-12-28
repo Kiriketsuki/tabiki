@@ -224,6 +224,28 @@ test('the signal',async({page:p})=>{
   await p.getByText(/No signal. Tabiki saves/).waitFor({timeout:5000})
   await take(p,'offline')
 })
+test('the name beside a fixed time and the backup buttons',async({page:p})=>{
+  await fillPhone(p)
+  for(const [name,path,control] of [
+    ['fixed-time',trip+'/today',p.locator('.today-row').filter({hasText:'Fixed'}).first()],
+    ['backup-words','/settings',button(p,'Back up everything')]
+  ] as const){
+    await p.goto(path)
+    await control.waitFor()
+    await take(p,name,control)
+    for(const colorScheme of ['light','dark'] as const){
+      await p.emulateMedia({colorScheme,reducedMotion:'reduce'})
+      for(const width of [320,390,565]){
+        await p.setViewportSize({width,height:width===320?568:width===390?844:800})
+        await p.evaluate(()=>document.documentElement.style.fontSize='312%')
+        await settle(p)
+        await control.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}))
+        await settle(p)
+        await p.screenshot({path:out+'/'+[name,312,width,colorScheme].join('-')+'.png'})
+      }
+    }
+  }
+})
 test('the selected tab and the quiet words',async({page:p})=>{
   await fillPhone(p)
   for (const [name,url] of [['plan',trip],['settings','/settings']]) {
