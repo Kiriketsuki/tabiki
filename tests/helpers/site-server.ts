@@ -1,4 +1,4 @@
-import { createServer } from 'node:http'
+import { createServer, type RequestListener } from 'node:http'
 import { once } from 'node:events'
 import { readFileSync, readdirSync } from 'node:fs'
 import { extname, join, sep } from 'node:path'
@@ -44,12 +44,17 @@ export class SiteServer {
   /** Each path that a browser asked for. */
   readonly asked: string[] = []
   origin = ''
+  receiveTraces?: RequestListener
   readonly #server = createServer((request, response) => {
     if (this.isCut) {
       request.socket.destroy()
       return
     }
     const { pathname } = new URL(request.url!, 'http://127.0.0.1')
+    if (pathname === '/v1/traces' && this.receiveTraces) {
+      this.receiveTraces(request, response)
+      return
+    }
     this.asked.push(pathname)
     const file = this.isMissing(pathname)
       ? undefined

@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
+  buildInsert,
+  buildUpdate,
   buildInsertStatements,
   buildReplaceStatements,
 } from '@/domains/trip-data/builders/statement-builder'
@@ -169,6 +171,34 @@ const bookingEntities: MappedEntities = {
 // ---------------------------------------------------------------------------
 
 describe('buildInsertStatements()', () => {
+  it.each(['', 'Name', 'line2', 'two words', 'short-name'])(
+    'rejects the column "%s" on insert and update',
+    (column) => {
+      const row = { id: 'sample', [column]: 'text' }
+      expect(() => buildInsert('trips', row)).toThrow()
+      expect(() => buildUpdate('trips', row)).toThrow()
+    },
+  )
+
+  it('writes just the four fields of a booking budget choice', () => {
+    const rows = buildInsertStatements({
+      ...minimalEntities,
+      booking_budget_overrides: [
+        {
+          booking_id: 'sample-flight-out',
+          excluded: 0,
+          override_category: null,
+          updated_at: '',
+          note: 'extra',
+        },
+      ],
+    })
+    expect(rows.at(-1)).toEqual({
+      sql: 'INSERT INTO booking_budget_overrides (booking_id, excluded, override_category, updated_at) VALUES (?, ?, ?, ?)',
+      params: ['sample-flight-out', 0, null, ''],
+    })
+  })
+
   it('produces one statement per entity: 1 trip + 1 dest + 1 day + 1 item + 1 pin + 1 tag = 6', () => {
     const stmts = buildInsertStatements(fullEntities)
     expect(stmts).toHaveLength(6)

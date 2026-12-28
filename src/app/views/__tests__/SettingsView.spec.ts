@@ -80,8 +80,16 @@ describe('SettingsView', () => {
       'New trips',
       'Tips for the first trip',
       'Test a travel day',
-      'Delete everything',
+      'Delete all trips',
     ])
+  })
+
+  it('explains what happens if a group link stays open', () => {
+    const view = mount(SettingsView)
+    const section = view.get('section:has(.delete-all)')
+    expect(section.get('p').text()).toBe(
+      'Deletes all trips, bookings and files on this device. Tabiki stops your links for a group first, and asks you again if one stays open. Save a backup first.',
+    )
   })
 
   it('shows both backup actions and a reminder for an old backup', () => {

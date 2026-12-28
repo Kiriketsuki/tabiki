@@ -6,7 +6,6 @@ import type { ISqliteAdapter, SqliteReader } from '@/shared/db/SqliteAdapter'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { RouteRepository } from '@/domains/route/repositories/RouteRepository'
 import type { PersistedRoute } from '@/domains/route/models/persisted'
-import { BookingBudgetOverrideRepository } from '@/domains/budget/repositories/BookingBudgetOverrideRepository'
 import { ExchangeRateCacheRepository } from '@/domains/budget/repositories/ExchangeRateCacheRepository'
 import type {
   PersistedBookingBudgetOverride,
@@ -33,13 +32,11 @@ export class BackupRepository {
   private readonly trips: TripRepository
   readonly rates: ExchangeRateCacheRepository
   private readonly routes: RouteRepository
-  private readonly overrides: BookingBudgetOverrideRepository
 
   constructor(private readonly db: ISqliteAdapter) {
     this.trips = new TripRepository(db)
     this.routes = new RouteRepository(db)
     this.rates = new ExchangeRateCacheRepository(db)
-    this.overrides = new BookingBudgetOverrideRepository(db)
   }
 
   async readTrips(
@@ -97,18 +94,19 @@ export class BackupRepository {
     }
   }
 
-  /** @param kept The trips that stay as they are on the device. */
+  /** @param matches The trips that will match the file after the restore. */
   async restore(
     trips: TripBackup[],
     replacements: Set<string>,
     rates: PersistedExchangeRateCache[],
     links: readonly BackupLink[] = [],
-    kept: ReadonlySet<string> = new Set(),
+    matches: ReadonlySet<string> = new Set(trips.map(({ trip }) => trip.id)),
     check?: (reader: SqliteReader) => Promise<void>,
   ) {
     const changes: SqlStatement[] = []
     for (const trip of trips) {
       const id = trip.trip.id
+      const entities = { ...trip, booking_budget_overrides: trip.overrides }
       changes.push(...orphanDeletes(trip))
       if (replacements.has(id)) {
         // Some adapters do not enable cascading deletes.
@@ -122,18 +120,14 @@ export class BackupRepository {
             sql: 'DELETE FROM budget_categories WHERE plan_id IN (SELECT id FROM budget_plans WHERE trip_id = ?)',
             params: [id],
           },
-          ...buildReplaceStatements(id, trip),
+          ...buildReplaceStatements(id, entities),
         )
       } else {
-        changes.push(...buildInsertStatements(trip))
+        changes.push(...buildInsertStatements(entities))
       }
       for (const route of trip.routes)
         changes.push(
           buildInsert(this.routes.tableName, this.routes.toRow(route)),
-        )
-      for (const override of trip.overrides)
-        changes.push(
-          buildInsert(this.overrides.tableName, this.overrides.toRow(override)),
         )
       // Each row above sets the date of the trip to now. A restore is no edit, so
       // the trip gets the date of the backup again.
@@ -158,7 +152,7 @@ export class BackupRepository {
     // A link needs its trip, so the links come last.
     changes.push(
       ...restoreLinks(
-        links.map((link) => afterRestore(link, kept.has(link.tripId))),
+        links.map((link) => afterRestore(link, !matches.has(link.tripId))),
       ),
     )
     await this.db.executeBatch(changes, check)

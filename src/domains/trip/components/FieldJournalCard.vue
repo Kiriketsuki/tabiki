@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, ref } from 'vue'
-import { format, parseISO } from 'date-fns'
+import { tripDatesWords } from '@/shared/date-words'
 import { isFollowedTripId } from '@/domains/sharing/models/followed-trip'
 import { isExampleTripId } from '../example-trip'
 import { TRIP_ACTIONS_KEY } from '@/domains/trip-data/injection-keys'
@@ -71,16 +71,8 @@ function toggle(selected: string[], item: string) {
     : [...selected, item]
 }
 
-function dates({ start_date: start, end_date: end }: PersistedTrip) {
-  const last = format(parseISO(end), 'd MMM yyyy')
-  if (start === end) return last
-  const pattern =
-    start.slice(0, 7) === end.slice(0, 7)
-      ? 'd'
-      : start.slice(0, 4) === end.slice(0, 4)
-        ? 'd MMM'
-        : 'd MMM yyyy'
-  return format(parseISO(start), pattern) + ' to ' + last
+function dates(trip: PersistedTrip) {
+  return tripDatesWords(trip.start_date, trip.end_date, false)
 }
 
 const hasOwnTrip = computed(() =>
