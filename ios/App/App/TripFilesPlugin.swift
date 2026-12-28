@@ -1,5 +1,6 @@
 import Capacitor
 import Foundation
+import UIKit
 
 private struct FileError: Error {
     let text: String
@@ -12,6 +13,7 @@ public class TripFilesPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "TripFilesPlugin"
     public let jsName = "TripFiles"
     public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "shareReport", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "append", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "finish", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "discard", returnType: CAPPluginReturnPromise),
@@ -94,7 +96,48 @@ public class TripFilesPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     override public func load() {
-        line.async { [self] in try? deleteFolder(waiting()) }
+        line.async { [self] in
+            try? deleteFolder(waiting())
+            try? deleteFolder(reports)
+        }
+    }
+
+    private var reports: URL {
+        files.temporaryDirectory.appendingPathComponent("tabiki-reports", isDirectory: true)
+    }
+
+    /// Only the tap on Share can make this file. It stays outside the phone backup.
+    @objc func shareReport(_ call: CAPPluginCall) {
+        line.async { [self] in
+            let folder = reports
+            let file = folder.appendingPathComponent("tabiki-report.txt")
+            do {
+                let text = try need(call, "text")
+                guard text.utf16.count <= 16384 else { throw FileError(text: "Report too long.") }
+                try files.createDirectory(at: folder, withIntermediateDirectories: true)
+                try text.write(to: file, atomically: true, encoding: .utf8)
+            } catch {
+                try? deleteFolder(folder)
+                call.reject("The report file is not available.")
+                return
+            }
+            DispatchQueue.main.async { [self] in
+                guard let screen = bridge?.viewController, screen.presentedViewController == nil else {
+                    try? deleteFolder(folder)
+                    call.reject("The share menu did not open.")
+                    return
+                }
+                let menu = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+                menu.popoverPresentationController?.sourceView = screen.view
+                menu.popoverPresentationController?.sourceRect = screen.view.bounds
+                menu.completionWithItemsHandler = { [self] _, _, _, error in
+                    try? deleteFolder(folder)
+                    if error == nil { call.resolve() }
+                    else { call.reject("The phone could not share the report.") }
+                }
+                screen.present(menu, animated: true)
+            }
+        }
     }
 
     @objc func append(_ call: CAPPluginCall) {
@@ -182,6 +225,7 @@ public class TripFilesPlugin: CAPPlugin, CAPBridgedPlugin {
     /// One new name takes all files away at once. The next start deletes what stays.
     @objc func deleteAll(_ call: CAPPluginCall) {
         inLine(call) { [self] in
+            try deleteFolder(reports)
             try make(waiting())
             if files.fileExists(atPath: try root().path) {
                 try files.moveItem(at: root(), to: waiting().appendingPathComponent(UUID().uuidString))

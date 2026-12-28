@@ -1,10 +1,13 @@
 package app.tabiki.shell;
 
+import android.content.ClipData;
+import android.content.Intent;
 import android.net.Uri;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
 import android.util.Base64;
+import androidx.core.content.FileProvider;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -15,6 +18,7 @@ import java.io.File;
 import java.io.FileDescriptor;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -92,7 +96,52 @@ public class TripFilesPlugin extends Plugin {
 
     @Override
     public void load() {
-        line.execute(() -> deleteFolder(waiting()));
+        line.execute(() -> {
+            deleteFolder(waiting());
+            deleteFolder(reports());
+        });
+    }
+
+    private File reports() {
+        return new File(getContext().getCacheDir(), "tabiki-reports");
+    }
+
+    /** A reader can open the file after the chooser closes. Keep it until the next
+     * share, start or deletion. A right to read one report cannot open the next. */
+    @PluginMethod
+    public void shareReport(PluginCall call) {
+        line.execute(() -> {
+            try {
+                String text = need(call, "text");
+                if (text.length() > 16384) throw new IOException();
+                deleteFolder(reports());
+                File folder = new File(reports(), UUID.randomUUID().toString());
+                make(folder);
+                File report = new File(folder, "tabiki-report.txt");
+                try (FileOutputStream out = new FileOutputStream(report)) {
+                    out.write(text.getBytes(StandardCharsets.UTF_8));
+                }
+                Uri uri = FileProvider.getUriForFile(
+                    getContext(), getContext().getPackageName() + ".fileprovider", report);
+                Intent send = new Intent(Intent.ACTION_SEND)
+                    .setType("text/plain")
+                    .putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                send.setClipData(ClipData.newRawUri(report.getName(), uri));
+                getActivity().runOnUiThread(() -> {
+                    try {
+                        getActivity().startActivity(Intent.createChooser(send, null));
+                        call.resolve();
+                    } catch (RuntimeException error) {
+                        line.execute(() -> deleteFolder(folder));
+                        call.reject("The share menu did not open.");
+                    }
+                });
+            } catch (Exception error) {
+                deleteFolder(reports());
+                call.reject("The report file is not available.");
+            }
+        });
     }
 
     @PluginMethod
@@ -177,6 +226,7 @@ public class TripFilesPlugin extends Plugin {
     @PluginMethod
     public void deleteAll(PluginCall call) {
         inLine(call, () -> {
+            deleteFolder(reports());
             make(waiting());
             if (root().exists()) {
                 Os.rename(root().getPath(), new File(waiting(), UUID.randomUUID().toString()).getPath());

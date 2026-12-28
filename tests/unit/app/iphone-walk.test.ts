@@ -13,6 +13,8 @@ describe('The lines of the walk on the virtual iPhone', () => {
     expect(missingLine('setup', SETUP)).toBeUndefined()
     expect(missingLine('open', OPEN)).toBeUndefined()
     expect(missingLine('offline', OFFLINE)).toBeUndefined()
+    expect(missingLine('report', log(SAID.report))).toBeUndefined()
+    expect(missingLine('report', OFFLINE)).toBe(SAID.report)
   })
 
   it('fail when a later start brings the trip again', () => {

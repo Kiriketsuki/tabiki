@@ -149,6 +149,14 @@ async function walk(): Promise<void> {
     document.querySelector('.field-journal'),
   )
   say(`OPEN after ${seconds()}`)
+  if (phase === 'report') {
+    if (navigator.onLine) throw new Error('The page has a signal.')
+    await tap('Settings')
+    await tap('Make a report')
+    await text('Stops: 40')
+    await tap('Share the report', WINDOW)
+    return say(SAID.report)
+  }
   if (phase === 'setup') {
     await restoreBackup()
     say('STEP The trip and its ticket are in the app')

@@ -9,6 +9,7 @@
 import { execFileSync } from 'node:child_process'
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -122,6 +123,21 @@ async function walk(name: string, phase: Phase): Promise<void> {
       throw new Error(`The map is empty: ${name}`)
   }
   await until(/WALK (END|FAULT)/)
+  if (phase === 'report' && !log.includes('WALK FAULT')) {
+    const data = simctl('get_app_container', PHONE, APP, 'data').trim()
+    const file = join(data, 'tmp/tabiki-reports/tabiki-report.txt')
+    const limit = Date.now() + 30_000
+    while (!existsSync(file) && Date.now() < limit) await wait(250)
+    const report = readFileSync(file, 'utf8')
+    if (
+      !report.includes('Stops: 40') ||
+      /Portugal|Lisbon|EXAMPLE1|ticket\.pdf/.test(report)
+    ) {
+      throw new Error('The report must hold only counts from the trip.')
+    }
+    // Give the system menu time to appear on the screen.
+    await wait(4_000)
+  }
   picture('end')
   writeFileSync(join(OUT, `${name}.log`), log)
   app.kill()
@@ -169,4 +185,5 @@ await walk('15-without-the-web', 'offline')
 simctl('shutdown', PHONE)
 switchOn()
 await walk('16-without-the-web-after-a-restart', 'offline')
+await walk('17-report-menu', 'report')
 simctl('uninstall', PHONE, APP)

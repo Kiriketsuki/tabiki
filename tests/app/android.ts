@@ -332,6 +332,42 @@ try {
       await picture(`7-settings-${theme.toLowerCase()}`)
     }
   })
+
+  await step(
+    'Give the Android share menu one report in flight mode',
+    async () => {
+      await page.getByRole('button', { name: 'Make a report' }).click()
+      const preview = page.getByRole('region', { name: 'Report file' })
+      await expect(preview).toContainText('Stops: 40', { timeout: START_LIMIT })
+      const shown = await preview.textContent()
+      expect(shown).not.toMatch(/Portugal|Lisbon|EXAMPLE1|ticket\.pdf/)
+      await page.getByRole('button', { name: 'Share the report' }).click()
+      await expect
+        .poll(
+          () =>
+            /ResumedActivity.*ChooserActivity/.test(
+              adb('dumpsys', 'activity', 'activities'),
+            ),
+          { timeout: START_LIMIT },
+        )
+        .toBe(true)
+      const file = adb(
+        'run-as',
+        APP,
+        'find',
+        'cache/tabiki-reports',
+        '-type',
+        'f',
+      ).trim()
+      expect(file).toMatch(
+        /^cache\/tabiki-reports\/[\da-f-]+\/tabiki-report\.txt$/,
+      )
+      expect(adb('run-as', APP, 'cat', file)).toBe(shown)
+      await page.waitForTimeout(SCREEN_MS)
+      await picture('8-report-menu')
+      adb('input', 'keyevent', 'KEYCODE_BACK')
+    },
+  )
 } catch (error) {
   await picture('fault').catch(() => undefined)
   throw error
