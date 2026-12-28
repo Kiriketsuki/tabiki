@@ -81,7 +81,15 @@ need("All numbers are equal", 60); show("older-app-with-a-trip")
 print("### Firefox")
 adb("shell", "pm", "grant", FIREFOX, "android.permission.POST_NOTIFICATIONS")
 adb("shell", "am", "start", "-n", f"{FIREFOX}/.App")
-for word in ("^Continue$", "^Cancel$", "^Not now$", "^Not now$", "^Skip$"): tap(word, 25 if word == "^Continue$" else 8, must=False)
+# The welcome pages of a new Firefox. The phone at GitHub shows each of them slowly.
+quiet = 0
+while quiet < 3:
+    page = words(); names = [t for t, _ in page]
+    word = next((w for w in ("Not now", "Cancel", "Skip", "Continue") if w in names), None)
+    quiet = 0 if word else quiet + 1
+    if word: tap(f"^{word}$", 5, must=False)
+    time.sleep(2)
+show("firefox-is-ready")
 adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", LINK, FIREFOX)
 need("Download file", 90); show("firefox-asks")
 tap("^Download$")
