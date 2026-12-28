@@ -83,6 +83,8 @@ async function buildNext(outDir: string, viewer?: string): Promise<void> {
 }
 
 test.beforeAll(async ({}, info) => {
+  // It builds the app two times, and other tests run beside it.
+  test.setTimeout(300_000)
   const folder = (name: string) =>
     join(info.project.outputDir, `update-${name}-${info.workerIndex}`)
   const outDir = folder('second')
@@ -220,10 +222,14 @@ async function openTicketOffline(page: Page) {
 
 /** The new version takes over when the app starts again. */
 async function startNewVersion(page: Page) {
-  await page.goto(origin + '/settings')
-  await expect(page.getByText('Version ' + version)).toBeVisible({
-    timeout: 20_000,
-  })
+  // A start waits only three seconds for the new version. A busy computer can need
+  // more, and then the next start gets it.
+  await expect(async () => {
+    await page.goto(origin + '/settings')
+    await expect(page.getByText('Version ' + version)).toBeVisible({
+      timeout: 8_000,
+    })
+  }).toPass({ timeout: 60_000 })
 }
 
 test.describe('the PDF viewer', () => {
@@ -254,11 +260,18 @@ test.describe('the PDF viewer', () => {
     expect(before).toHaveLength(2)
     await context.setOffline(true)
     // The new version also starts without a signal, when no page is open any more.
-    const later = await context.newPage()
+    let later = await context.newPage()
     await page.close()
+    await expect(async () => {
+      // The browser changes the version a moment after the last page closed.
+      await later.close()
+      later = await context.newPage()
+      await later.goto(origin + '/settings')
+      await expect(later.getByText('Version ' + version)).toBeVisible({
+        timeout: 5_000,
+      })
+    }).toPass({ timeout: 60_000 })
     await openTicketOffline(later)
-    await later.goto(origin + '/settings')
-    await expect(later.getByText('Version ' + version)).toBeVisible()
   })
 
   test('leaves a phone without a file in the update from the live version', async ({

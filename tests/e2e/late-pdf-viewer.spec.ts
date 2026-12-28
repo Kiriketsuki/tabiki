@@ -16,6 +16,9 @@ async function openBooking(page: Page): Promise<void> {
   await importSample(page)
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
   await page.goto(BOOKING)
+  // While a test answers requests, Firefox goes around the offline worker. This page
+  // has no map, so it asks no other server.
+  await page.unrouteAll()
   await expect(page.locator('input[accept*=".pdf"]')).toBeAttached()
 }
 
