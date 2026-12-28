@@ -72,6 +72,14 @@ describe('The records of a backup', () => {
       'day-3.trkip',
       files.get('day-3.trkip')!.replace(/cities:\s+- Sintra/, 'cities: 7'),
     )
+    const flight = `638
+      seat: 12
+      custom_fields: [Gate 4]
+      future: keep`
+    const hotel = `'from 3 pm'
+      phone: 12345
+      room_type: { beds: 2 }
+      custom_fields: Reception`
     const table = `bookings:
   - id: sample-table
     type: restaurant
@@ -80,14 +88,16 @@ describe('The records of a backup', () => {
     details:
       restaurant_name: Table
       reservation_time: '13:00'
-      party_size: '4 people'`
+      party_size: '4 people'
+      dietary_notes: [No nuts]
+      custom_fields: { table: { by: Window } }`
     files.set(
       'trip.trkip',
       trip
         .replace('EXAMPLE1', '123456')
-        .replace("'EX101'", '638\n      seat: 12\n      future: keep')
+        .replace("'EX101'", flight)
         .replace("'2027-05-09T23:50'", '2350')
-        .replace("'15:00'", "'from 3 pm'\n      phone: 12345")
+        .replace("'15:00'", hotel)
         .replace('bookings:', table),
     )
     const source = await device()
@@ -112,16 +122,56 @@ describe('The records of a backup', () => {
       flight_number: 638,
       seat: 12,
       departure_time: 2350,
+      custom_fields: ['Gate 4'],
       future: 'keep',
     })
     expect(details('sample-hotel-lisbon')).toMatchObject({
       check_in_time: 'from 3 pm',
+      room_type: { beds: 2 },
+      custom_fields: 'Reception',
     })
-    expect(details('sample-table')).toMatchObject({ party_size: '4 people' })
+    expect(details('sample-table')).toMatchObject({
+      party_size: '4 people',
+      dietary_notes: ['No nuts'],
+      custom_fields: { table: { by: 'Window' } },
+    })
     const target = await device()
     const archive = await source.backup.create()
     expect(await target.backup.restore(archive, () => true)).toBe(1)
     expect(await target.snapshot()).toEqual(before)
+    expect(await target.backup.restore(archive, () => false)).toBe('identical')
+  })
+
+  it('keeps the map and place details of an older trip', async () => {
+    const source = await sampleDevice()
+    const cafe = {
+      fsq_id: 'cafe',
+      name: 'Cafe',
+      categories: ['cafe'],
+      hours: '9 to 5',
+      tips: ['go early'],
+      fetched_at: '2027-05-05',
+    }
+    const oldPin = {
+      id: 'old',
+      source: 'user',
+      location: { lat: 38.7, lng: -9.1 },
+    }
+    const map = {
+      pins: [oldPin],
+      tile_regions: [],
+      poi_cache: { cafe },
+    }
+    source.sql
+      .prepare('UPDATE trips SET extra_fields=? WHERE id=?')
+      .run(JSON.stringify({ sample: true, map }), 'portugal-sample')
+    source.sql
+      .prepare('UPDATE pins SET poi_data=?, sort_order=1.5')
+      .run(JSON.stringify(cafe))
+    const archive = await source.backup.create()
+    const target = await device()
+    expect(await target.backup.restore(archive, () => true)).toBe(2)
+    expect(await target.snapshot()).toEqual(await source.snapshot())
     expect(await target.backup.restore(archive, () => false)).toBe('identical')
   })
 
