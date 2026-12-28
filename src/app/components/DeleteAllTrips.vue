@@ -1,0 +1,119 @@
+<script setup lang="ts">
+import { inject, ref, useTemplateRef } from 'vue'
+import { isOtherLink, tripOfLink } from '@/domains/sharing/models/planned-share'
+import { ActsClosedError } from '@/domains/sharing/services/act-gate'
+import { SHARING_KEY, sharingFor } from '@/domains/sharing/sharing'
+import { DB_KEY } from '@/domains/trip-data/injection-keys'
+import { deleteDatabases, FilesLeftError } from '@/shared/db/delete-databases'
+import { PaperButton } from '@/shared/ui/paper'
+import SafeQuestion from '@/shared/ui/SafeQuestion.vue'
+import { useAsk } from '@/shared/ui/use-ask'
+
+defineProps<{ disabled: boolean }>()
+
+const db = inject(DB_KEY, null)
+const sharing = inject(SHARING_KEY, null) ?? (db ? sharingFor(db) : null)
+/** The page stops its other work while the delete runs. */
+const isWiping = defineModel<boolean>('wiping', { default: false })
+const problem = ref('')
+const start = useTemplateRef<InstanceType<typeof PaperButton>>('start')
+const { open, ask, keep, lose } = useAsk(
+  () => start.value?.$el as HTMLElement | undefined,
+)
+
+const ANSWERS = {
+  isFinal: true,
+  keepLabel: 'Keep my trips',
+  loseLabel: 'Delete all trips',
+} as const
+
+/** Asks again when a link stays open, because nobody can stop it after the delete. */
+async function askForOpenLinks(links: readonly string[] | null) {
+  if (!links || !db) {
+    return ask({
+      ...ANSWERS,
+      question: 'Delete all trips now?',
+      note: 'Tabiki could not read your shared links. If you shared a trip, your group can still open it later, and nobody can stop it.',
+    })
+  }
+  const rows = await db.execute('SELECT id, name FROM trips')
+  const names = new Map(rows.map(({ id, name }) => [id, String(name)]))
+  const list = links
+    .map((id) => {
+      const name = names.get(tripOfLink(id)) ?? 'a deleted trip'
+      return isOtherLink(id) ? `${name} (a link of a backup)` : name
+    })
+    .join(', ')
+  return ask({
+    ...ANSWERS,
+    question: 'Delete all trips now?',
+    note: `Tabiki could not stop the link of: ${list}. Your group can still open it, and nobody can stop it after you delete the trips. To stop it first, keep your trips, check the signal and your sign-in, and try again.`,
+  })
+}
+
+async function eraseAll(): Promise<void> {
+  try {
+    await deleteDatabases()
+  } catch (reason) {
+    if (!(reason instanceof FilesLeftError)) throw reason
+    console.error('Tabiki could not delete all files', reason)
+    // The trips are gone, so this page must also go. A line on it would go with it.
+    alert(reason.message)
+  }
+  window.location.reload()
+}
+
+async function wipe(): Promise<void> {
+  const isSure = await ask({
+    ...ANSWERS,
+    question: 'Delete all trips?',
+    note: 'This deletes all trips, bookings and files on this device. Each link for a group ends too. Save a backup first.',
+  })
+  if (!isSure) return
+  isWiping.value = true
+  problem.value = ''
+  try {
+    if (!sharing) return await eraseAll()
+    const isDeleted = await sharing.publisher.deleteAll(
+      askForOpenLinks,
+      eraseAll,
+    )
+    if (!isDeleted) isWiping.value = false
+  } catch (reason) {
+    console.error('Tabiki could not delete all trips', reason)
+    problem.value =
+      reason instanceof ActsClosedError
+        ? reason.message
+        : 'Tabiki could not delete the trips. Try again.'
+    isWiping.value = false
+  }
+}
+</script>
+
+<template>
+  <SafeQuestion
+    v-if="open"
+    :key="open.words.note"
+    v-bind="open.words"
+    @keep="keep"
+    @lose="lose"
+    @keydown.esc="keep"
+  />
+  <PaperButton
+    v-else
+    ref="start"
+    class="delete-all"
+    :disabled="isWiping || disabled"
+    @click="wipe"
+  >
+    {{ isWiping ? 'Deleting…' : 'Delete all trips' }}
+  </PaperButton>
+  <p v-if="problem" role="alert">{{ problem }}</p>
+</template>
+
+<style scoped>
+.delete-all:enabled {
+  border-color: var(--paper-pen);
+  color: var(--paper-pen);
+}
+</style>
