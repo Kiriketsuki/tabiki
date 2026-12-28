@@ -149,12 +149,15 @@ it('checks included files on each open and keeps both save times when one goes m
   w.unmount()
 })
 
-it('names a ticket without its font maps, and checks again when the signal is back', async () => {
-  vi.spyOn(AttachmentService.prototype, 'readAttachment').mockResolvedValue(
-    Object.assign(new Blob(['x']), {
-      arrayBuffer: () => Promise.resolve(new ArrayBuffer(1)),
-    }),
-  )
+const ticket = () =>
+  Object.assign(new Blob(['x']), {
+    arrayBuffer: () => Promise.resolve(new ArrayBuffer(1)),
+  })
+
+async function panelWithFailedTicket() {
+  const read = vi
+    .spyOn(AttachmentService.prototype, 'readAttachment')
+    .mockResolvedValue(ticket())
   vi.mocked(prepareTicket).mockResolvedValueOnce(false)
   answerWithMap()
   const w = await mountTrip()
@@ -166,13 +169,52 @@ it('names a ticket without its font maps, and checks again when the signal is ba
     ),
   )
   expect(w.text()).not.toContain('Ready for flight mode')
+  return { w, read }
+}
 
+async function reconnect() {
   const core = useMapCoreStore()
   core.isOnline = false
   await flushPromises()
   core.isOnline = true
+  await flushPromises()
+}
+
+it('names a ticket without its font maps, and checks again when the signal is back', async () => {
+  const { w, read } = await panelWithFailedTicket()
+  await reconnect()
   await vi.waitFor(() => expect(w.text()).toContain('Ready for flight mode'))
   expect(w.text()).not.toContain('empty page')
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(prepareTicket).toHaveBeenCalledTimes(2)
+  w.unmount()
+})
+
+it('leaves a failed ticket alone after the map window closes', async () => {
+  const { w, read } = await panelWithFailedTicket()
+  await w.get('[aria-label="Close"]').trigger('click')
+  expect(w.find('dialog').exists()).toBe(false)
+  for (let i = 0; i < 3; i++) await reconnect()
+  expect(read).toHaveBeenCalledOnce()
+  expect(prepareTicket).toHaveBeenCalledOnce()
+  w.unmount()
+})
+
+it('does not start work on a ticket that finishes loading after the window closes', async () => {
+  const file = Promise.withResolvers<Blob>()
+  const read = vi
+    .spyOn(AttachmentService.prototype, 'readAttachment')
+    .mockReturnValue(file.promise)
+  answerWithMap()
+  const w = await mountTrip()
+  await w.get('.reminder').trigger('click')
+  await w.get('button.primary').trigger('click')
+  await vi.waitFor(() => expect(read).toHaveBeenCalledOnce())
+  await w.get('[aria-label="Close"]').trigger('click')
+  file.resolve(ticket())
+  await flushPromises()
+  await vi.dynamicImportSettled()
+  expect(prepareTicket).not.toHaveBeenCalled()
   w.unmount()
 })
 
