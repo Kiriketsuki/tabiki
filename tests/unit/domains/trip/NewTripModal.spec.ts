@@ -112,6 +112,40 @@ describe('NewTripModal (F10.2) — New Trip requires explicit name and dates', (
     }
   })
 
+  describe('the end of the trip follows the start', () => {
+    const dates = () =>
+      [...panel()!.querySelectorAll<HTMLInputElement>('input')].slice(1, 3)
+    const choose = async (index: 0 | 1, date: string) => {
+      dates()[index].value = date
+      dates()[index].dispatchEvent(new Event('input'))
+      await nextTick()
+    }
+    const shown = () => dates().map(({ value }) => value)
+
+    it('keeps one day while nobody chose an end', async () => {
+      await mountModal(true)
+      await choose(0, '2027-02-10')
+      expect(shown()).toEqual(['2027-02-10', '2027-02-11'])
+      await choose(0, '2027-01-31')
+      expect(shown()).toEqual(['2027-01-31', '2027-02-01'])
+    })
+
+    it('leaves a chosen end alone when the start still fits', async () => {
+      await mountModal(true)
+      await choose(1, '2027-02-14')
+      await choose(0, '2027-02-10')
+      expect(shown()).toEqual(['2027-02-10', '2027-02-14'])
+    })
+
+    it('keeps the length when the start goes past a chosen end', async () => {
+      await mountModal(true)
+      await choose(0, '2027-02-10')
+      await choose(1, '2027-02-14')
+      await choose(0, '2027-03-01')
+      expect(shown()).toEqual(['2027-03-01', '2027-03-05'])
+    })
+  })
+
   it('Scenario: Submitting the new trip modal emits (name, start_date, end_date) trimmed', async () => {
     const wrapper = await mountModal(true)
     const p = panel()!
@@ -231,6 +265,24 @@ describe('NewTripModal — edit mode', () => {
     expect(inputs[0].value).toBe('Japan')
     expect(inputs[1].value).toBe('2026-06-01')
     expect(inputs[2].value).toBe('2026-06-10')
+  })
+
+  // An earlier start makes a saved trip longer. It does not take the last day away.
+  it.each([
+    ['an earlier start', '2026-05-30', '2026-06-10'],
+    ['a later start inside the trip', '2026-06-03', '2026-06-10'],
+    ['a start after the end', '2026-07-01', '2026-07-10'],
+  ])('gives a saved trip the right end after %s', async (_name, start, end) => {
+    await mountEditModal({
+      name: 'Japan',
+      start_date: '2026-06-01',
+      end_date: '2026-06-10',
+    })
+    const inputs = panel()!.querySelectorAll<HTMLInputElement>('input')
+    inputs[1].value = start
+    inputs[1].dispatchEvent(new Event('input'))
+    await nextTick()
+    expect(inputs[2].value).toBe(end)
   })
 
   it('emits submit with edited values', async () => {
