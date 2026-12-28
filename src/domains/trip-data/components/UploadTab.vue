@@ -2,10 +2,15 @@
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton } from '@/shared/ui/paper'
 import { ref } from 'vue'
-import { unzipSync } from 'fflate'
+import { TripSize } from '@/lib/trkip-format/trip-size'
 import { adaptFiles } from '../adapters/file-adapter'
 import { isTripEntry } from '../adapters/trip-entry'
-import { PlainError, plainReason } from '../services/plain-error'
+import {
+  readAsText,
+  readTripZip,
+  tripReadError,
+} from '../adapters/read-trip-files'
+import { PlainError } from '../services/plain-error'
 import ImportErrors from './ImportErrors.vue'
 import type { ImportFileError } from '../types/import-types'
 
@@ -17,6 +22,7 @@ const fileInputRef = ref<HTMLInputElement | null>(null)
 const selectedFileName = ref<string | null>(null)
 const selectedFileSize = ref<number | null>(null)
 const readError = ref<ImportFileError | null>(null)
+let selection = 0
 
 function triggerFileInput() {
   fileInputRef.value?.click()
@@ -28,17 +34,12 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
-function getExtension(filename: string): string {
-  if (filename.endsWith('.trkip.md')) return '.trkip.md'
-  const dot = filename.lastIndexOf('.')
-  return dot >= 0 ? filename.slice(dot) : ''
-}
-
 async function onFileChange(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   if (!file) return
 
+  const current = ++selection
   selectedFileName.value = file.name
   selectedFileSize.value = file.size
   readError.value = null
@@ -46,52 +47,31 @@ async function onFileChange(event: Event) {
   input.value = ''
 
   try {
-    emit('data', await readTripFiles(file))
+    const files = await readTripFiles(file)
+    if (selection === current) emit('data', files)
   } catch (e: unknown) {
-    readError.value = {
-      file: file.name,
-      error: plainReason(e, 'Tabiki could not open the file.'),
-    }
+    if (selection !== current) return
+    readError.value = tripReadError(
+      e,
+      'Tabiki could not open the file.',
+      file.name,
+    )
     emit('data', null)
   }
 }
 
 async function readTripFiles(file: File): Promise<Map<string, string>> {
-  const ext = getExtension(file.name)
-
-  if (ext === '.trkip' || ext === '.trkip.md') {
+  if (isTripEntry(file.name)) {
+    new TripSize().add(file.size)
     const content = await readAsText(file)
     return adaptFiles([{ name: file.name, content }])
   }
 
-  if (ext === '.zip') {
-    const unzipped = unzip(new Uint8Array(await readAsArrayBuffer(file)))
-    const decoder = new TextDecoder('utf-8')
-    const files = Object.entries(unzipped)
-      .filter(([name]) => isTripEntry(name))
-      .map(([name, data]) => ({ name, content: decoder.decode(data) }))
-    return adaptFiles(files)
+  if (file.name.endsWith('.zip')) {
+    return readTripZip(new Uint8Array(await readAsArrayBuffer(file)))
   }
 
   throw new PlainError('Tabiki cannot read this kind of file.')
-}
-
-function unzip(bytes: Uint8Array): Record<string, Uint8Array> {
-  try {
-    return unzipSync(bytes)
-  } catch {
-    throw new PlainError('The ZIP file is damaged.')
-  }
-}
-
-function readAsText(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(reader.result as string)
-    reader.onerror = () =>
-      reject(reader.error ?? new Error('FileReader failed'))
-    reader.readAsText(file)
-  })
 }
 
 function readAsArrayBuffer(file: File): Promise<ArrayBuffer> {

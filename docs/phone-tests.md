@@ -43,6 +43,8 @@ The last line gets the pictures and the log of the phone. Look at the pictures a
 
 **The page is ready before the screen.** Playwright finds a button some seconds before the phone draws it. Wait before a picture. A map loads its pieces first, and its numbers come last.
 
+In Chromium without a screen, a picture of the whole page can lose a part of the map. Take the map with a `clip`, or use Firefox.
+
 **An iPhone is slow, and nobody can tap on it.** A start of the phone can need five minutes. A script in a copy of the app does the walk. Never let it wait for a fixed time. It must wait until the Mac says that it has its picture.
 
 **An iPhone can end its browser before the first page.** The app then loads the page again. If no page comes within two minutes, the test takes a new phone.

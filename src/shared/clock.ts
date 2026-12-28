@@ -27,7 +27,8 @@ export function setClockOffset(milliseconds: number): void {
 }
 
 export function phoneTimeZone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  return isTimeZone(zone) ? zone : 'UTC'
 }
 
 /** A trip has some hundred moments. The limit only stops a growth without an end. */

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import type { PersistedDay } from '@/domains/trip/models/persisted'
+import { destinationStatements } from '@/domains/trip/services/destination-statements'
 import {
   changesOf,
   placeText,
@@ -42,6 +44,24 @@ describe('the place of a destination, as a person types or copies it', () => {
 
 describe('the changes in the list of destinations', () => {
   const before = [toDraft(LISBON), toDraft({ ...LISBON, id: 'porto' })]
+
+  it('renames only the matching city and keeps the other values', () => {
+    const days = [
+      { id: 'one', cities: 'Lisbon' },
+      { id: 'two', cities: [7, 'Lisbon', { name: 'Porto' }] },
+      { id: 'three', cities: 7 },
+    ] as unknown as PersistedDay[]
+    const statements = destinationStatements('trip', days, {
+      add: [],
+      change: [],
+      removeIds: [],
+      renames: [{ from: 'Lisbon', to: 'Lisboa' }],
+    })
+    expect(statements.map(({ params }) => params)).toEqual([
+      ['"Lisboa"', 'one', 'trip'],
+      ['[7,"Lisboa",{"name":"Porto"}]', 'two', 'trip'],
+    ])
+  })
 
   it('are empty when the person changes nothing', () => {
     const none = { add: [], change: [], removeIds: [], renames: [] }
