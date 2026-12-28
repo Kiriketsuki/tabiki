@@ -13,6 +13,16 @@ vi.mock('@/domains/today/quick-change-plan', () => ({
   ) => (typed.time || typed.place ? typed : undefined),
 }))
 
+// The window of a sheet watches its size, and jsdom has no observer for that.
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+)
+
 afterEach(() => {
   document.body.innerHTML = ''
 })
