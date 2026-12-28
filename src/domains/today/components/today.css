@@ -449,7 +449,7 @@
 }
 
 .today-sheet .paper-field {
-  padding-block-start: var(--paper-gap);
+  padding-block-start: var(--paper-margin);
 }
 
 .today-sheet__time {

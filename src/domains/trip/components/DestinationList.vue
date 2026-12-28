@@ -70,7 +70,10 @@ defineExpose({ check })
           :aria-expanded="openKey === draft.key"
           @click="openKey = openKey === draft.key ? undefined : draft.key"
         />
-        <div v-if="openKey === draft.key" class="destination-list__fields">
+        <div
+          v-if="openKey === draft.key"
+          class="destination-list__fields paper-fields"
+        >
           <PaperField
             :model-value="draft.name"
             label="Name"
@@ -122,8 +125,7 @@ defineExpose({ check })
 </template>
 
 <style scoped>
-.destination-list,
-.destination-list__fields {
+.destination-list {
   display: grid;
   gap: var(--paper-gap);
 }

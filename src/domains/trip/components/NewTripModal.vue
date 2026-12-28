@@ -373,7 +373,7 @@ async function confirm(): Promise<void> {
               novalidate
               @submit.prevent="confirm"
             >
-              <div ref="body" class="paper-body">
+              <div ref="body" class="paper-body paper-fields">
                 <div class="new-trip-modal__intro">
                   <component
                     :is="formHasTitle ? DialogTitle : 'h2'"
@@ -393,7 +393,7 @@ async function confirm(): Promise<void> {
                   {{ errorMessage }}
                 </PaperMessage>
 
-                <PaperSheet>
+                <PaperSheet class="paper-fields">
                   <PaperField
                     v-model="name"
                     label="Name"
@@ -494,7 +494,7 @@ async function confirm(): Promise<void> {
                 </button>
               </div>
 
-              <footer class="paper-actions">
+              <div class="paper-actions">
                 <PaperButton :disabled="submitting" @click="close">
                   Cancel
                 </PaperButton>
@@ -506,7 +506,7 @@ async function confirm(): Promise<void> {
                 >
                   {{ submitting ? submittingLabel : submitLabel }}
                 </PaperButton>
-              </footer>
+              </div>
             </form>
           </DialogPanel>
         </TransitionChild>

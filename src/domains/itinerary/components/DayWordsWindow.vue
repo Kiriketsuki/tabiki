@@ -103,23 +103,25 @@ async function handleSave(): Promise<void> {
         @stay="keepWriting"
         @leave="emit('close')"
       />
-      <PaperField
-        :id="ids.name"
-        v-model="name"
-        label="Name of the day"
-        hand
-        type="text"
-        dir="auto"
-      />
-      <div class="paper-field">
-        <label :for="ids.note">Note</label>
-        <textarea
-          :id="ids.note"
-          v-model="note"
-          class="tabiki-hand"
+      <div class="paper-fields">
+        <PaperField
+          :id="ids.name"
+          v-model="name"
+          label="Name of the day"
+          hand
+          type="text"
           dir="auto"
-          rows="5"
         />
+        <div class="paper-field">
+          <label :for="ids.note">Note</label>
+          <textarea
+            :id="ids.note"
+            v-model="note"
+            class="tabiki-hand"
+            dir="auto"
+            rows="5"
+          />
+        </div>
       </div>
     </template>
     <template v-if="!readOnly" #actions>

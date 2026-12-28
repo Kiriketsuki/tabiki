@@ -360,7 +360,7 @@ watch(showDeleteConfirm, (asked) =>
                 </template>
               </PaperMessage>
 
-              <div class="paper-body">
+              <div class="paper-body paper-fields">
                 <div class="paper-field">
                   <label for="stop-day">Day</label>
                   <select id="stop-day" v-model="formDayId">

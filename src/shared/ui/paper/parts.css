@@ -571,6 +571,9 @@ select:disabled {
 .paper-window header > h2 {
   padding-block: var(--paper-unit);
 }
+.paper-window header > :not(h2, button) {
+  align-self: center;
+}
 .paper-window footer {
   flex-wrap: wrap;
 }
@@ -644,4 +647,9 @@ select:disabled {
   scroll-padding-block: var(--paper-unit);
   padding: var(--paper-unit);
   margin: calc(-1 * var(--paper-unit));
+}
+/* From one field to the next: 20 for the label, 4, 48 for the value and 16. */
+.paper-fields {
+  display: grid;
+  gap: var(--paper-margin) var(--paper-gap);
 }

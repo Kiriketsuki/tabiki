@@ -87,27 +87,29 @@ async function onSubmit() {
         {{ budgetStore.error }}
       </PaperMessage>
 
-      <div class="paper-field">
-        <label for="budget-total">Budget</label>
-        <input
-          id="budget-total"
-          v-model.number="totalAmount"
-          type="number"
-          min="0"
-          step="0.01"
-          placeholder="0.00"
-          :disabled="budgetStore.loading"
-          required
-        />
-      </div>
+      <div class="paper-fields">
+        <div class="paper-field">
+          <label for="budget-total">Budget</label>
+          <input
+            id="budget-total"
+            v-model.number="totalAmount"
+            type="number"
+            min="0"
+            step="0.01"
+            placeholder="0.00"
+            :disabled="budgetStore.loading"
+            required
+          />
+        </div>
 
-      <div class="paper-field">
-        <label for="budget-currency">Your currency</label>
-        <CurrencyPicker
-          id="budget-currency"
-          v-model="homeCurrency"
-          :disabled="budgetStore.loading"
-        />
+        <div class="paper-field">
+          <label for="budget-currency">Your currency</label>
+          <CurrencyPicker
+            id="budget-currency"
+            v-model="homeCurrency"
+            :disabled="budgetStore.loading"
+          />
+        </div>
       </div>
 
       <p class="budget-form__part">How much for what?</p>
