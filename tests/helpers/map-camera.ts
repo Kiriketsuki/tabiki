@@ -28,7 +28,10 @@ function readCamera(page: Page): Promise<Camera | null> {
   })
 }
 
-/** A second read after a short time proves that no other flight starts. */
+/**
+ * A second read after a short time proves that no other flight starts. WebKit at
+ * GitHub draws without a graphics chip, so a flight can need more than 10 seconds.
+ */
 export async function restingCamera(page: Page): Promise<Camera> {
   let camera: Camera | null = null
   await expect(async () => {
@@ -36,6 +39,6 @@ export async function restingCamera(page: Page): Promise<Camera> {
     expect(camera).not.toBeNull()
     await page.waitForTimeout(300)
     expect(await readCamera(page)).toEqual(camera)
-  }).toPass({ timeout: 10_000 })
+  }).toPass({ timeout: 30_000 })
   return camera!
 }

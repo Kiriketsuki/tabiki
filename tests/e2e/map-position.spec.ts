@@ -240,7 +240,7 @@ function edgesOf(tile: string): [number, number] {
 test.describe('Issue 281: the first view of a trip', () => {
   test.use({
     viewport: { width: 390, height: 664 },
-    // In WebKit, a request passes the service worker, and the test never sees it.
+    // In WebKit, the service worker gets the real map past the made-up one.
     serviceWorkers: 'block',
   })
 
