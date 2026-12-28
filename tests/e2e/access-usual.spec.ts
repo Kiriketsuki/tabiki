@@ -1,0 +1,556 @@
+/** Compare the branch with its parent at the usual size of text. */
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { test, expect, type Page, type Locator } from '@playwright/test'
+import { sampleDevice } from '@test/helpers/backup-device'
+import { booking, fillPhone, flight, phone, restore, trip } from '@test/helpers/filled-trip'
+import { previewSample, stubNetwork, importSample } from '@test/helpers/real-database'
+import { PLACE_SERVER } from '@test/helpers/place-server'
+import { sampleTrip, seedOf } from '@test/helpers/sample-trip'
+import { installSeededDb } from '@test/helpers/seeded-db'
+import { instantAt } from '@/shared/clock'
+import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
+
+test.use({ ...phone, reducedMotion: 'reduce' })
+test.describe.configure({ timeout: 540_000, retries: 0 })
+const out = 'pictures/usual'
+mkdirSync(out, { recursive: true })
+function keep(name: string, data: unknown) {
+  writeFileSync(out + '/' + name + '.json', JSON.stringify(data, null, 2))
+}
+const clock = (page: Page, date: string, time: string) =>
+  page.clock.setFixedTime(instantAt(date, time, 'Europe/Lisbon'))
+const button = (page: Page, name: string | RegExp) =>
+  page.getByRole('button', {name, exact: typeof name === 'string'}).first()
+const use = (target: Locator) => target.press('Enter')
+const choose = (page:Page, name: string | RegExp) => use(button(page, name))
+const escape = async (page: Page) => {
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+}
+async function settle(page: Page) {
+  await page.evaluate(async () => {
+    await document.fonts.ready
+    await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))
+    for(const a of document.getAnimations()) if(a instanceof CSSTransition) a.finish()
+    for(const n of document.querySelectorAll('body *'))if(n.firstChild)void getComputedStyle(n).color
+  })
+}
+async function photograph(page: Page, label: string, root:string, width:number) {
+  // Hold the same time and scroll position in both builds. Do not hide any app controls.
+  if(label==='file')await page.getByText(/Tabiki could not open this PDF/).waitFor()
+  if(label==='ticket'){
+    await page.locator('.paper-viewer canvas,.paper-viewer img').first().waitFor()
+    await page.getByText(/Opening page/).waitFor({state:'hidden'})
+  }
+  if(label==='delete-trip')await expect(page.getByRole('dialog').getByRole('button',{name:'Delete trip',exact:true})).toBeEnabled()
+  await settle(page)
+  for (const colorScheme of ['light','dark'] as const) {
+    await page.emulateMedia({colorScheme, reducedMotion:'reduce'})
+    if(label!=='privacy'&&await page.locator('html[data-theme]').count())await expect(page.locator('html')).toHaveAttribute('data-theme',colorScheme)
+    await settle(page)
+    await settle(page)
+    const name=root+'/'+[label,100,width,colorScheme].join('-')
+    const take=()=>page.screenshot({animations:'disabled',caret:'hide'})
+    let image=await take(), stable=false
+    for(let n=0;n<4;n++){
+      await settle(page)
+      const next=await take()
+      stable=next.equals(image)
+      image=next
+      if(stable)break
+    }
+    writeFileSync(name+'.png',image)
+    const geometry=await page.evaluate(()=>{
+      const reading=(el:Element)=>[el.tagName,el.classList[0]||'',(el.textContent??'').trim().replace(/\s+/g,' ').slice(0,34)]
+      const box=(el:Element)=>{
+        const {x,y,width,height}=el.getBoundingClientRect()
+        return [x,y,width,height,el.scrollLeft,el.scrollTop].map(n=>Math.round(n*10)/10)
+      }
+      const order=[...document.querySelectorAll('header,footer,section,nav,button,input,textarea,dialog,a,p,ul,li,main,article,fieldset,form,label,h1,h2,h3,small,b,strong,summary,canvas,[role=dialog],.paper-body,.paper-window,.paper-bar,.paper-actions')]
+      const visible=order.filter(el=>{
+        const b=el.getBoundingClientRect()
+        return b.width>0&&b.height>0&&b.bottom>=0&&b.top<innerHeight&&getComputedStyle(el).visibility!=='hidden'
+      })
+      return {focus:document.activeElement&&reading(document.activeElement),width:innerWidth, height:innerHeight, font:getComputedStyle(document.documentElement).fontSize,parts:visible.map(el=>[...reading(el),...box(el)])}
+    })
+    writeFileSync(name+'.json',JSON.stringify({stable,...geometry}))
+  }
+  await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'})
+  await settle(page)
+}
+async function observe(p:Page) {
+  return p.evaluateHandle(()=>{
+    const selector='[role=status],[role=alert],[aria-live=polite],[aria-live=assertive]'
+    const log:string[][]=[]
+    const known=new Set<Element>(document.querySelectorAll(selector))
+    const messages=new Map<Element,string>()
+    new MutationObserver(()=>{
+      for(const item of document.querySelectorAll(selector)){
+        const text=(item.textContent??'').trim().replace(/\s+/g,' ').slice(0,140)
+        if(text&&messages.get(item)!==text)log.push([known.has(item)?'updated':'new',item.getAttribute('role')??item.getAttribute('aria-live')??'',text])
+        known.add(item)
+        messages.set(item,text)
+      }
+    }).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['role','aria-live']})
+    return log
+  })
+}
+type Check=(name:string,target:Locator)=>Promise<void>
+type Group=(page:Page,check:Check)=>Promise<void>
+const today=trip+'/today'
+const mapWindow=(kind:'route'|'point'):Group=>async(p,check)=>{
+  await clock(p,'2027-05-01','09:00')
+  await p.goto(trip)
+  const slider=p.getByRole('slider',{name:'Drag to change the height'})
+  await slider.press('ArrowDown')
+  await slider.press('ArrowDown')
+  await p.waitForFunction(()=> {
+    const app=document.querySelector('#app') as unknown as {__vue_app__:{config:{globalProperties:{$pinia:{_s:Map<string,{map?:import('maplibre-gl').Map}>}}}}}
+    const map=app.__vue_app__.config.globalProperties.$pinia._s.get('map-core')?.map
+    return !!map?.getLayer('itinerary-markers-pin')&&!!map.getLayer('trkip-route-threads-active-solid')
+  },undefined,{timeout:20_000})
+  const map=await p.evaluateHandle(()=>{
+    const app=document.querySelector('#app') as unknown as {__vue_app__:{config:{globalProperties:{$pinia:{_s:Map<string,{map:import('maplibre-gl').Map}>}}}}}
+    return app.__vue_app__.config.globalProperties.$pinia._s.get('map-core')!.map
+  })
+  const target:[number,number]=kind==='point'?[-9.1371,38.7131]:[-9.1415,38.71005]
+  if(kind==='point'){
+    await map.evaluate(m=>{m.jumpTo({center:[-9.1371,38.7131],zoom:8.7})})
+    await p.waitForTimeout(550)
+    const groups=await map.evaluate(m=>m.queryRenderedFeatures({layers:['itinerary-markers-clusters']}).map(f=>({text:f.properties.point_count,overflow:f.properties.overflowCount})))
+    keep('displayed-groups-events',groups)
+  }
+  await map.evaluate((m,center)=>{m.jumpTo({center,zoom:14.7})},target)
+  await p.waitForTimeout(700)
+  if(kind==='route')await expect.poll(()=>map.evaluate((m,pt)=>m.queryRenderedFeatures(m.project(pt)).some(f=>f.layer.id==='trkip-route-threads-pointer'),target),{timeout:16000}).toBe(true)
+  const hit=await map.evaluate((m,point)=>{
+    const pt=m.project(point)
+    const box=m.getCanvas().getBoundingClientRect()
+    return {x:box.left+pt.x,y:box.top+pt.y,layers:m.queryRenderedFeatures(pt).map(f=>[f.layer.id,f.properties.itemId,f.properties.from_item_id,f.properties.to_item_id])}
+  },target)
+  keep(kind+'-events',hit)
+  await p.mouse.click(hit.x,hit.y)
+  const card=kind==='route'?p.getByTestId('route-card'):p.getByTestId('pin-bottom-sheet')
+  await check(kind,card)
+  await p.keyboard.press('Escape')
+  await expect(card).toHaveCount(0)
+}
+const groups:Record<string,Group>={
+  'words':async (p,check)=>{
+    await clock(p,'2027-05-10','12:40')
+    for(const [name,path,control] of [
+      ['fixed-time',trip+'/today',p.locator('.today-row').filter({hasText:'Fixed'}).first()],
+      ['backup-words','/settings',button(p,'Back up everything')]
+    ] as const){
+      await p.goto(path)
+      await control.waitFor()
+      await control.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+      await check(name,control)
+    }
+  },
+  'folder':async(p,check)=>{
+    await p.goto('/import')
+    await button(p,'Folder').press('Enter')
+    await check('folder',p.getByText('Drop a folder here'))
+  },
+  'offset':async(p,check)=>{
+    await p.goto(trip+'?sheet=bookings')
+    const rows=p.locator('.bookings-tab__row')
+    await rows.last().evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+    await check('rows',rows.last())
+    await p.goto(today)
+    await choose(p,'Add a stop')
+    const save=p.locator('[role=dialog] .paper-actions,dialog[open] .paper-actions').first()
+    await save.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+    await check('add-actions',save)
+  },
+  'lost':async(p,check)=>{
+    await p.addInitScript(()=>{
+      Object.assign(window,{Capacitor:{isNativePlatform:()=>true,getPlatform:()=>'android'}})
+      localStorage.setItem('tabiki:unsaved-words','1')
+    })
+    await p.goto('/')
+    await check('lost',p.locator('.lost-words'))
+  },
+  'no-data':async(p,check)=>{
+    await p.route('**/*.wasm',r=>r.abort())
+    await p.goto('/')
+    await check('no-data',button(p,'Reload'))
+  },
+  'install':async(p,check)=>{
+    await p.goto('/settings')
+    await button(p,'Restore').waitFor()
+    await p.evaluate(()=>window.dispatchEvent(new Event('beforeinstallprompt',{cancelable:true})))
+    await check('install',button(p,'Not now'))
+    await p.evaluate(()=>window.dispatchEvent(new Event('offline')))
+    await check('both-notices',p.locator('.offline-banner'))
+  },
+  'update':async(p,check)=>{
+    // Only the worker belongs to this test. The notice belongs to the built app.
+    await p.addInitScript(()=>{
+      const registration=Object.assign(new EventTarget(),{active:new EventTarget(),waiting:null as EventTarget|null,update:()=>Promise.resolve()})
+      const service=Object.assign(new EventTarget(),{
+        controller:{postMessage(){}},
+        getRegistration:()=>Promise.resolve(registration),
+        ready:new Promise(()=>{}),
+      })
+      Object.defineProperty(navigator,'serviceWorker',{value:service,configurable:true})
+      window.addEventListener('update-ready',()=>{
+        registration.waiting=new EventTarget()
+        registration.dispatchEvent(new Event('updatefound'))
+      })
+    })
+    await p.goto('/settings')
+    await button(p,'Restore').waitFor()
+    const log=await observe(p)
+    await p.evaluate(()=>navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{type:'VERSION_DOES_NOT_FIT'}})))
+    await check('no-room',p.getByText(/A new version of Tabiki does not fit/))
+    for(let i=0;i<2;i++){
+      await p.evaluate(()=>window.dispatchEvent(new Event('update-ready')))
+      await settle(p)
+    }
+    await check('update',button(p,'Update'))
+    keep('update-events',await log.jsonValue())
+  },
+  'route':mapWindow('route'),
+  'point':mapWindow('point'),
+  'filters':async(p,check)=>{
+    await p.goto('/')
+    await choose(p,/Filters and years/)
+    await check('filters',button(p,/Filters and years/))
+  },
+  'layers':async (p,check)=>{
+    await p.goto(trip)
+    await choose(p,'Find a place')
+    const tools=p.getByRole('region',{name:'Find a place'})
+    const busy=tools.getByRole('button',{name:'Busy areas',exact:true})
+    await expect(busy).toBeEnabled()
+    await busy.click()
+    await check('busy',tools.getByRole('button',{name:'Places to find'}))
+    await busy.press('Enter')
+    await tools.getByRole('button',{name:'Street photos',exact:true}).click()
+    await check('photos',p.getByText('Street photos are not available yet.',{exact:false}).first())
+  },
+  'ways':async (p,check)=>{
+    await clock(p,'2027-05-01','09:00')
+    await p.goto(trip)
+    await choose(p,'Find a place')
+    const tools=p.getByRole('region',{name:'Find a place'})
+    const show=tools.getByText('Stops and ways',{exact:true})
+    if(await show.count())await show.press('Enter');else return check('ways',tools)
+    await check('ways',tools.getByRole('list',{name:'Stops and ways'}))
+  },
+  'views':async (p,check)=>{
+    await p.goto(trip)
+    await choose(p,'By hour')
+    await check('hours',p.locator('.plan-hour-column').first())
+    await choose(p,'Whole trip')
+    await check('whole',p.locator('.plan-trip-overview'))
+    await choose(p,'By day')
+    await button(p,'Open all days').focus()
+    await settle(p)
+    await choose(p,'Open all days')
+    await check('all',p.locator('.open-day__stops button').last())
+  },
+  'remove':async (p,check)=>{
+    await p.goto(trip)
+    await choose(p,/^Edit Portugal/)
+    await choose(p,'Delete trip')
+    await check('delete-trip',button(p,'Keep trip'))
+    await choose(p,'Keep trip')
+    await p.getByRole('dialog').getByLabel('Name',{exact:true}).first().fill('Portugal')
+    await p.keyboard.press('Escape')
+    await check('leave-trip',button(p,'Leave'))
+  },
+  'where':async (p,check)=>{
+    await p.goto('/')
+    await choose(p,/New trip or import/)
+    await choose(p,'Start a new trip')
+    await p.getByLabel('Where to?').fill('Lisbon')
+    await check('where',p.getByRole('list',{name:'Places'}))
+  },
+  'adjust':async (p,check)=>{
+    await clock(p,'2027-05-10','12:40')
+    await p.goto(today)
+    await choose(p,/Metro to the hotel/)
+    await check('today-details',button(p,'Add time or place'))
+    await choose(p,'Add time or place')
+    await check('time-or-place',p.locator('#today-time'))
+    await p.reload()
+    await use(p.locator('.today-current').filter({hasText:'Lunch at the food market'}))
+    await choose(p,'Stay longer')
+    await check('longer',button(p,'Save new times'))
+  },
+  'notes':async (p,check)=>{
+    await p.goto(today)
+    await choose(p,'Notes for today')
+    await check('notes',p.getByRole('dialog',{name:'Notes for today'}))
+    await escape(p)
+    await use(p.locator('.today-row').first())
+    await check('today-row',p.getByRole('dialog'))
+  },
+  'settings-day':async (p,check)=>{
+    await p.goto('/settings')
+    await choose(p,'Choose a day')
+    await check('set-test',button(p,'Start the test'))
+  },
+  'pick-stops':async(p,check)=>{
+    await p.goto(booking(flight))
+    await choose(p,'Edit')
+    await button(p,'Choose stops').focus()
+    await settle(p)
+    await choose(p,'Choose stops')
+    await check('choose-stops',p.getByRole('checkbox',{name:/^Add/}).first())
+    await p.getByLabel('Name',{exact:true}).first().fill('Flight to Portugal')
+    await choose(p,'Cancel')
+    await check('leave-booking',p.getByRole('group',{name:'Leave without saving?'}))
+  },
+  'no-save':async(p,check)=>{
+    await p.goto(trip)
+    await use(p.locator('.open-day__stops button').first())
+    await choose(p,'Edit')
+    await p.locator('#stop-name').fill('Portugal')
+    await p.evaluate(async()=>{
+      const app=document.querySelector('#app') as HTMLElement & {__vue_app__:{_context:{provides: Record<symbol,ISqliteAdapter>}}}
+      const services=app.__vue_app__._context.provides
+      const db=Object.getOwnPropertySymbols(services).find(s=>s.description==='db')!
+      await services[db].execute("CREATE TEMP TRIGGER failed BEFORE UPDATE ON items BEGIN SELECT RAISE(ABORT, 'Test'); END")
+    })
+    const log=await observe(p)
+    await choose(p,'Save')
+    await check('failed-save',p.getByRole('alert').first())
+    keep('failed-save-events',await log.jsonValue())
+  },
+  'signal':async(p,check)=>{
+    await p.goto('/settings')
+    await button(p,'Restore').waitFor()
+    const log=await observe(p)
+    let first=true
+    for(const event of ['offline','offline','online','online']){
+      await p.evaluate(e=>window.dispatchEvent(new Event(e)),event)
+      await settle(p)
+      if(first)await check('no-signal',p.locator('.offline-banner'))
+      first=false
+    }
+    keep('signal-events',await log.jsonValue())
+  },
+  'slow':async(p,check)=>{
+    let unblock=()=>{}
+    const blocked=new Promise<void>(resolve=>{unblock=resolve})
+    await p.route(/\/assets\/ImportView.*\.js/,async r=>{await blocked; await r.abort()})
+    await p.goto('/')
+    await choose(p,/New trip or import/)
+    const log=await observe(p)
+    await choose(p,'Import a trip')
+    try{await check('loading',p.getByText('Loading…',{exact:true}))}finally{unblock()}
+    await check('missing-page',button(p,'Try again'))
+    keep('loading-events',await log.jsonValue().catch(()=>['The app loaded the page again.']))
+  },
+  'public':async (p,check)=>{
+    await p.goto('/')
+    await check('empty',p.getByText('No trips yet',{exact:false}).first())
+    await p.goto('/privacy.html')
+    await check('privacy',p.locator('h1'))
+    await p.goto('/s')
+    await check('link',p.getByRole('heading',{level:1}))
+    await p.goto('/open-file')
+    await check('open-file',p.getByRole('heading',{level:1}))
+    await p.goto('/trips/unknown')
+    await check('missing',p.getByRole('link',{name:'See all trips'}))
+  },
+  'library':async (p,check)=>{
+    await p.goto('/')
+    await check('trips',p.locator('.field-journal__row').first())
+    await choose(p,/New trip or import/)
+    await check('new-menu',button(p,'Start a new trip'))
+    await choose(p,'Start a new trip')
+    await check('new-trip',p.getByRole('dialog'))
+    await p.evaluate(()=>window.dispatchEvent(new Event('tabiki:storage-full')))
+    await check('full',p.getByRole('dialog',{name:'This phone is full'}))
+  },
+  'dates':async (p,check)=>{
+    await p.goto(trip)
+    await choose(p,/^Edit Portugal/)
+    await check('edit-trip',p.locator('#trip-start'))
+    await choose(p,'Open the calendar for End')
+    await check('calendar',p.getByTestId('date-field-panel'))
+    await p.keyboard.press('Escape')
+    await p.locator('#trip-end').fill('wrong')
+    await choose(p,'Save')
+    await check('bad-date',p.locator('#trip-end'))
+  },
+  'plan':async(p,check)=>{
+    await clock(p,'2027-05-01','09:00')
+    await p.goto(trip)
+    await check('plan',button(p,'Open all days'))
+    await choose(p,/^Day 1 Mon/)
+    await check('day',p.locator('.open-day__stops button').first())
+    await use(p.locator('.open-day__rename').first())
+    await check('day-words',p.getByRole('dialog'))
+    await escape(p)
+    await choose(p,'Add stop')
+    await check('new-stop',p.getByRole('dialog',{name:'New stop'}))
+  },
+  'stop':async(p,check)=>{
+    await p.goto(trip)
+    await use(p.locator('.open-day__stops button').first())
+    await check('stop',button(p,'Edit'))
+    await choose(p,'Delete')
+    await check('delete-stop',button(p,'Keep stop'))
+    await choose(p,'Keep stop')
+    await choose(p,'Edit')
+    await check('edit-stop',p.locator('#stop-name'))
+    await p.locator('#stop-name').fill('Portugal')
+    await p.keyboard.press('Escape')
+    await check('leave',p.getByRole('group',{name:'Leave without saving?'}))
+  },
+  'booking':async (p,check)=>{
+    await p.goto(trip+'?sheet=bookings')
+    await check('bookings',p.locator('.bookings-tab__row').first())
+    await p.goto(booking(flight))
+    await check('booking',button(p,/^Open ticket/))
+    await choose(p,/^Open ticket/)
+    await check('file',p.getByRole('dialog').getByRole('button',{name:'Close'}))
+    await escape(p)
+    await choose(p,'Edit')
+    await check('edit-booking',button(p,'Save booking'))
+    await p.goto(booking('new'))
+    await check('new-booking',button(p,/^Save/))
+    await p.goto(booking('missing'))
+    await check('no-booking',p.getByRole('heading',{name:'Booking not found'}))
+  },
+  'budget':async(p,check)=>{
+    await p.goto(trip+'?sheet=budget')
+    await check('budget',button(p,'Change'))
+    await choose(p,'Change')
+    await check('budget-form',button(p,'Save budget'))
+  },
+  'import':async(p,check)=>{
+    await p.goto('/import')
+    await check('import',p.locator('input[type=file]').first().locator('..'))
+    await p.goto('/import')
+    await button(p,'Text').click()
+    await check('text',p.locator('textarea').first())
+    await previewSample(p,(_n,t)=>t.replaceAll('Arrive in Lisbon','Land in Lisbon'))
+    await check('preview',button(p,'Import'))
+    await choose(p,'Import')
+    await check('compare',button(p,'Save this trip'))
+  },
+  'settings':async(p,check)=>{
+    await p.goto('/settings')
+    await check('settings',button(p,'Restore'))
+    await choose(p,/Delete all trips|Delete everything/)
+    await check('delete-all',button(p,'Keep my trips'))
+    await choose(p,'Keep my trips')
+    const {backup,sql}=await sampleDevice()
+    try { await restore(p,Buffer.from(await backup.create())) } finally {sql.close()}
+    await check('restore',p.getByRole('dialog'))
+  },
+  'today':async (p,check)=>{
+    await p.goto(today)
+    await check('today',button(p,'Later'))
+    await choose(p,'Later')
+    await check('later',button(p,'Save new times'))
+    await escape(p)
+    await choose(p,'Add a stop')
+    await check('add-today',p.getByRole('dialog'))
+    await escape(p)
+    await use(p.locator('.today-current,.today-next button[aria-haspopup=dialog],.today-row').first())
+    await check('today-stop',p.getByRole('dialog'))
+  },
+  'ticket':async(p,check)=>{
+    await clock(p,'2027-05-10','08:30')
+    await p.goto(today)
+    await check('flight',p.locator('.today-next'))
+    await choose(p,'Open the ticket')
+    await check('ticket',p.getByRole('dialog'))
+  },
+  'test':async(p,check)=>{
+    await clock(p,'2027-12-01','09:00')
+    await p.goto(trip)
+    await choose(p,/^Try the Today screen/)
+    await check('test-day',p.locator('.test-band').first())
+    await choose(p,'Change')
+    await check('choose-test',p.getByRole('dialog'))
+    await escape(p)
+    await choose(p,'Later')
+    await choose(p,'Save new times')
+    await choose(p,'End')
+    await check('end-test',p.getByRole('dialog'))
+  },
+  'share':async(p,check)=>{
+    await p.goto(trip+'/share')
+    await check('share',p.getByRole('heading',{level:1}))
+    await p.context().setOffline(true)
+    await check('offline',p.getByText(/No signal/).first())
+    await p.context().setOffline(false)
+  },
+  'search':async(p,check)=>{
+    await p.route(PLACE_SERVER,route=>route.fulfill({json:{elements:[{type:'node',id:1,lat:38.77,lon:-9.13,tags:{name:'Lisbon Airport',tourism:'museum'}}]}}))
+    await p.goto(trip)
+    await check('next-time',p.locator('.stop[data-mark="next"]'))
+    await choose(p,'Find a place')
+    const tools=p.getByRole('region',{name:'Find a place'})
+    await check('search',tools)
+    await tools.getByTestId('map-layer-control-category').selectOption('sights')
+    await choose(p,'Search')
+    const place=tools.getByRole('button',{name:/Lisbon Airport/})
+    await check('results',place)
+    await use(place)
+    await check('place',p.getByTestId('pin-bottom-sheet'))
+  },
+  'save-map':async(p,check)=>{
+    await p.goto(trip)
+    await choose(p,'Find a place')
+    await choose(p,'Save map')
+    await check('save-map',p.getByRole('dialog'))
+  },
+  'off-map':async(p,check)=>{
+    const sample=sampleTrip()
+    await installSeededDb(p,seedOf({...sample,items:sample.items.map(i=> ['arrive-lisbon','tram-ride'].includes(i.id)?{...i,location:{name:i.name}}:i)}))
+    await p.goto(trip)
+    await choose(p,/not on the map/)
+    await check('off-map',button(p,/Arrive in Lisbon/))
+    await choose(p,/Arrive in Lisbon/)
+    await check('locate',button(p,'Take the middle of the map'))
+  },
+}
+for(const [batch,port] of [['before',4174],['after',4173]] as const){
+ for (const width of [390,565] as const) {
+  const root=out+'/'+batch
+  mkdirSync(root,{recursive:true})
+  test.describe(batch+' at '+width,()=>{
+   test.use({baseURL:'http://127.0.0.1:'+port,viewport:{width,height:width===390?844:800},colorScheme:'light'})
+   for(const [name,visit] of Object.entries(groups)){
+    test.describe(name,()=>{
+     test.use({hasTouch:name!=='folder'})
+     test('read each screen',async({page})=>{
+       if(!process.env.CHECK_USUAL)throw Error('The second copy of Tabiki is missing.')
+    page.setDefaultTimeout(15_000)
+    if(['off-map','public','slow','no-data'].includes(name))await stubNetwork(page)
+    else if(name==='adjust')await fillPhone(page,{missingTime:true})
+    else if(['import','ticket','test'].includes(name)){
+      await stubNetwork(page)
+      await importSample(page)
+      if(name==='ticket') {
+        await page.goto(booking(flight))
+        await page.locator('input[accept*=".pdf"]').setInputFiles('tests/fixtures/ticket.pdf')
+        await button(page,/Open ticket/).waitFor()
+      }
+    }else await fillPhone(page)
+    if(name!=='import')await clock(page,'2027-05-13','13:30')
+    try{
+      await visit(page,async (label,target)=>{
+        await target.waitFor()
+        await photograph(page,label,root,width)
+      })
+    }catch(error){
+      writeFileSync(root+'/'+name+'-'+width+'-error.txt',String(error).slice(0,600)+'\n'+await page.locator('body').ariaSnapshot())
+      throw error
+    }
+     })
+    })
+   }
+  })
+ }
+}
