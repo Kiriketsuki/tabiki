@@ -82,6 +82,16 @@ for (const viewport of SIZES) {
       await open(page, '2027-05-01', 'plan')
       const views = page.getByRole('group', { name: 'Show the plan' })
       await views.getByRole('button', { name: 'Whole trip' }).tap()
+      // The sheet slides to its new height, so the test waits until it stands.
+      await page
+        .locator('.trip-detail__sheet')
+        .evaluate((sheet) =>
+          Promise.all(
+            sheet
+              .getAnimations({ subtree: true })
+              .map((slide) => slide.finished.catch(() => undefined)),
+          ),
+        )
       const last = page.locator('.plan-trip-overview__day').last()
       await last.evaluate((day) =>
         day.scrollIntoView({ block: 'end', behavior: 'instant' }),
@@ -93,14 +103,16 @@ for (const viewport of SIZES) {
       expect((day?.y ?? 0) + (day?.height ?? 0)).toBeLessThanOrEqual(
         (bar?.y ?? 0) + 1,
       )
-      // The list or the map stands below the title, and no empty band.
-      const map = page.locator('.trip-map-surface__frame')
-      if (!(await map.isVisible())) {
-        const title = await page.locator('.trip-detail__banner').boundingBox()
-        const tabs = await page.getByRole('tablist').boundingBox()
-        const band = (tabs?.y ?? 0) - (title?.y ?? 0) - (title?.height ?? 0)
-        expect(band).toBeLessThanOrEqual(60)
-      }
+      // A list that covers the map starts below the title and its handle.
+      const covered = page.locator('.trip-map-surface__frame--covered')
+      await expect(covered).toHaveCount(viewport.width === 320 ? 1 : 0)
+      if (viewport.width > 320) return
+      const title = await page.locator('.trip-detail__banner').boundingBox()
+      const tabs = await page
+        .getByRole('tablist', { name: 'Parts of the trip' })
+        .boundingBox()
+      const band = (tabs?.y ?? 0) - (title?.y ?? 0) - (title?.height ?? 0)
+      expect(band).toBeLessThanOrEqual(60)
     })
 
     test('no sum of the budget stands alone at the right', async ({
