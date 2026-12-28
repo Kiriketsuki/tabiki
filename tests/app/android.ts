@@ -269,7 +269,10 @@ try {
     // The virtual phone shows the page some seconds after the page itself is ready.
     await page.waitForTimeout(SCREEN_MS)
     await picture('6-which-booking')
-    await page.getByRole('button', { name: /Flight to Lisbon/ }).click()
+    // The flight leaves on the evening before the first day of the trip.
+    await page
+      .getByRole('button', { name: /Flight to Lisbon.*Sun 9 May, 23:50/ })
+      .click()
     await expect(
       page.getByRole('button', { name: `Open ${name}` }),
     ).toBeVisible({ timeout: START_LIMIT })

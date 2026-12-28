@@ -15,7 +15,6 @@ import {
 import { BookingService } from '@/domains/booking/services/BookingService'
 import { saveError } from '@/shared/db/storage-full'
 import { incomingFile } from '@/shared/incoming-file'
-import { dayWords } from '@/shared/date-words'
 import { logger } from '@/shared/logger'
 import {
   PaperButton,
@@ -99,7 +98,7 @@ async function give(trip: TripChoice, booking: BookingChoice): Promise<void> {
             <PaperRow
               :label="bookingTypeText(booking.type)"
               :name="booking.name"
-              :time="booking.dateStart ? dayWords(booking.dateStart) : ''"
+              :time="booking.when"
               :disabled="saving"
               @click="give(trip, booking)"
             />

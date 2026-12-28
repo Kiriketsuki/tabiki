@@ -92,6 +92,15 @@ export function ticketWords(booking: PersistedBooking): TicketWords {
   }
 }
 
+/** The moment to sort by. A flight can leave on the day before the day of its booking. */
+export function startOf(booking: PersistedBooking): string {
+  const details = (booking.details ?? {}) as unknown as Record<string, unknown>
+  const exact = details['departure_time'] || details['reservation_time']
+  return typeof exact === 'string' && DATE_AND_TIME.test(exact)
+    ? exact
+    : (booking.date_start ?? '')
+}
+
 const TIME_LABELS = ['Departure', 'Time', 'Date', 'Start']
 
 /** The two days of a stay, as "Mon 10 to Fri 14 May". */

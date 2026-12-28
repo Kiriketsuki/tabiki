@@ -1,11 +1,14 @@
-import type { SqliteReader } from '@/shared/db/SqliteAdapter'
+import type { SqliteAdapterRow, SqliteReader } from '@/shared/db/SqliteAdapter'
 import type { BookingType } from '@/domains/booking/models/booking-types'
+import { bookingFromRow } from '@/domains/booking/mappers/row-fns'
+import { startOf, whenWords } from '@/domains/booking/services/ticket-words'
 
 export interface BookingChoice {
   readonly id: string
   readonly name: string
   readonly type: BookingType
-  readonly dateStart: string | null
+  /** The same words as in the list of bookings, for example "Sun 9 May, 23:50". */
+  readonly when: string
 }
 
 export interface TripChoice {
@@ -15,14 +18,16 @@ export interface TripChoice {
   readonly bookings: readonly BookingChoice[]
 }
 
-interface Row {
-  readonly id: string
-  readonly name: string
-  readonly type: BookingType
-  readonly date_start: string | null
+interface Row extends SqliteAdapterRow {
   readonly trip_id: string
   readonly trip_name: string
   readonly trip_end: string
+}
+
+/** The first one comes first, and a booking without a day comes last. */
+function byStart(one: string, other: string): number {
+  if (!one || !other) return Number(!one) - Number(!other)
+  return Number(one > other) - Number(one < other)
 }
 
 /**
@@ -35,16 +40,14 @@ export async function bookingsForFile(
   today: string,
 ): Promise<TripChoice[]> {
   const rows = (await db.execute(
-    `SELECT bookings.id, bookings.name, bookings.type, bookings.date_start,
-       trips.id AS trip_id, trips.name AS trip_name, trips.end_date AS trip_end
+    `SELECT bookings.*, trips.name AS trip_name, trips.end_date AS trip_end
      FROM bookings JOIN trips ON trips.id = bookings.trip_id
      WHERE bookings.status <> 'cancelled'
        AND trips.id NOT IN (SELECT id FROM followed_trips)
      ORDER BY
        trips.end_date < ?,
        CASE WHEN trips.end_date >= ? THEN trips.start_date END,
-       trips.end_date DESC, trips.id,
-       bookings.date_start IS NULL, bookings.date_start, bookings.name`,
+       trips.end_date DESC, trips.id, bookings.name`,
     [today, today],
   )) as unknown as readonly Row[]
   const ids = [...new Set(rows.map(({ trip_id }) => trip_id))]
@@ -55,12 +58,16 @@ export async function bookingsForFile(
       id,
       name: first.trip_name,
       isOver: first.trip_end < today,
-      bookings: own.map((row) => ({
-        id: row.id,
-        name: row.name,
-        type: row.type,
-        dateStart: row.date_start,
-      })),
+      bookings: own
+        .map(bookingFromRow)
+        // The list is new here, and an older web view has no toSorted.
+        .sort((one, other) => byStart(startOf(one), startOf(other)))
+        .map((booking) => ({
+          id: booking.id,
+          name: booking.name,
+          type: booking.type,
+          when: whenWords(booking),
+        })),
     }
   })
 }

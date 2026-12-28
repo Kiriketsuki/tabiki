@@ -69,4 +69,28 @@ describe('The bookings that can take a file', () => {
       'no-day',
     ])
   })
+
+  it('shows a flight with the day and the time when it leaves', async () => {
+    const { db, sql, book } = await tripsOf([
+      ['mine', '2027-06-01', '2027-06-05'],
+    ])
+    const flight = (id: string, leaves: string) => {
+      book(id, 'mine', '2027-06-02')
+      const extra = JSON.stringify({ details: { departure_time: leaves } })
+      sql
+        .prepare(
+          `UPDATE bookings SET type = 'flight', extra_fields = ? WHERE id = ?`,
+        )
+        .run(extra, id)
+    }
+    book('a-hotel', 'mine', '2027-06-02')
+    flight('b-late', '2027-06-02T18:00')
+    flight('c-night', '2027-06-01T23:50')
+    const [trip] = await bookingsForFile(db, TODAY)
+    expect(trip.bookings.map(({ id, when }) => [id, when])).toEqual([
+      ['c-night', 'Tue 1 Jun, 23:50'],
+      ['a-hotel', 'Wed 2 Jun'],
+      ['b-late', 'Wed 2 Jun, 18:00'],
+    ])
+  })
 })
