@@ -7,9 +7,11 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 
-const ROOT = fileURLToPath(new URL('..', import.meta.url))
+// The picture test keeps its drawings away from the files in the project.
+const folder = process.argv.includes('--pictures') ? '../pictures/' : '..'
+const ROOT = fileURLToPath(new URL(folder, import.meta.url))
 const ANDROID = 'android/app/src/main/res/drawable'
-const IPHONE = 'ios/App/App/Assets.xcassets/AppIcon.appiconset'
+const PHONES = 'scripts/phone-icons'
 
 /** The paper under the tickets. The test app has the night colour, so that nobody takes it for the real app. */
 const REAL_APP = { ground: '#17634e', shadow: '#0e4738' }
@@ -234,8 +236,8 @@ try {
   write('public/icons/icon-512x512.png', await draw(512, WHOLE, real))
   write('public/icons/icon-192x192.png', await draw(192, WHOLE, real))
   write('public/icons/apple-touch-icon.png', await draw(180, WHOLE, real))
-  // Both phone apps are "Tabiki Test" now, see capacitor.config.ts.
-  write(`${IPHONE}/AppIcon-512@2x.png`, await draw(1024, WHOLE, test))
+  write(`${PHONES}/test.png`, await draw(1024, WHOLE, test))
+  write(`${PHONES}/store.png`, await draw(1024, WHOLE, real))
   const small = []
   for (const size of [16, 32, 48])
     small.push({
@@ -247,9 +249,10 @@ try {
     })
   write('public/favicon.ico', ico(small))
   write(
-    `${ANDROID}/ic_app.xml`,
+    `${PHONES}/test.xml`,
     androidVector(test, 'The icon of the test app.'),
   )
+  write(`${PHONES}/store.xml`, androidVector(real, 'The icon of Tabiki.'))
   write(
     `${ANDROID}/ic_app_shape.xml`,
     androidVector(SHAPE, 'The app icon in one colour.'),
