@@ -30,8 +30,8 @@ async function remove(): Promise<void> {
 <template>
   <section class="example-row" aria-label="Example">
     <p>
-      This trip is made up. Change what you like, and remove it when you know
-      enough.
+      This trip is made up, and a backup leaves it out. Change what you like,
+      and remove it when you know enough.
     </p>
     <PaperButton :busy="busy" :disabled="busy" @click="remove">
       Remove the example

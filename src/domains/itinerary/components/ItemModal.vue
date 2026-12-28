@@ -482,7 +482,11 @@ watch(showDeleteConfirm, (asked) => {
                   </div>
                 </div>
 
-                <PaperFold v-model:open="isMoreOpen" label="More">
+                <PaperFold
+                  v-model:open="isMoreOpen"
+                  class="stop-window__fold"
+                  label="More"
+                >
                   <div class="paper-fields stop-window__more">
                     <PaperField
                       id="stop-theme"
@@ -620,6 +624,10 @@ watch(showDeleteConfirm, (asked) => {
   flex: 1;
 }
 
+.stop-window__fold {
+  margin-block-start: calc(-1 * var(--paper-margin));
+}
+
 .stop-window__more {
   padding-block-start: var(--paper-margin);
 }
@@ -641,6 +649,8 @@ watch(showDeleteConfirm, (asked) => {
 }
 
 .stop-window .stop-window__kinds {
+  /* The buttons have air of their own, and "More" must show at the lower edge. */
+  row-gap: 0;
   /* Three columns, or fewer when the sign and the longest word do not fit. */
   grid-template-columns: repeat(
     auto-fit,
