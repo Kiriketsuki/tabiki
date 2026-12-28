@@ -518,6 +518,43 @@ describe('A merge of a changed copy of the sample trip', () => {
       expect(await datesOf(MOVED)).toEqual([DAY_2])
     })
 
+    // A pasted part of a trip can use an ID such as "lunch" again.
+    describe('and another stop of the file with the same ID', () => {
+      const MARKET = 'Night market'
+      const withMarket = (hasDay1: boolean): Files => {
+        const [files] = cut(readSample())
+        if (!hasDay1) files.delete('day-1.trkip')
+        return paste(
+          files,
+          'day-2.trkip',
+          `  - id: ${MOVED}\n    type: activity\n    name: ${MARKET}\n    time_start: '23:00'\n`,
+        )
+      }
+
+      it.each([
+        ['takes day 2', true, TAKE],
+        ['takes day 2', false, TAKE],
+        ['keeps both sides of day 2', true, BOTH],
+        ['keeps both sides of day 2', false, BOTH],
+      ])(
+        'keeps both stops when the person %s (the file has day 1: %s)',
+        async (_name, hasDay1, choose) => {
+          await mergeFiles(withMarket(hasDay1), (merge) => {
+            expect(merge.moves.value).toEqual([])
+            if (hasDay1) merge.nextDay()
+            choose(merge)
+          })
+
+          expect(await stopsOf(DAY_1)).toEqual(ownStops)
+          expect(await linksOf(ownStops)).toEqual(ownLinks)
+          expect(
+            (await stopsOf(DAY_2)).filter(({ name }) => name === MARKET),
+          ).toEqual([{ id: expect.not.stringMatching(MOVED), name: MARKET }])
+          expect(await countStops()).toBe(41)
+        },
+      )
+    })
+
     it('stands between the other stops of the day by its time', async () => {
       const before = await stopsOf(DAY_2)
 
@@ -706,15 +743,8 @@ describe('A merge of a changed copy of the sample trip', () => {
         merge.takeIncoming()
       })
 
-      // The stop moved, so both flights stand on the same stop.
-      expect(await stopsOf(DAY_2)).toContainEqual({
-        id: FIRST_STOP,
-        name: NEW_NAME,
-      })
-      expect(await flights()).toEqual([
-        [NEW_BOOKING, NEW_NAME],
-        ['sample-flight-out', NEW_NAME],
-      ])
+      expect((await stopsOf(DAY_2))[0].name).toBe(NEW_NAME)
+      expect(await flights()).toEqual([[NEW_BOOKING, NEW_NAME], OWN_LINK])
     })
 
     it('hangs both flights on the stop that replaces the own stop', async () => {

@@ -38,13 +38,22 @@ const moves = (own: Days, file: Days) =>
 const [MON, TUE, WED] = ['2027-05-10', '2027-05-11', '2027-05-12']
 
 describe('A moved stop', () => {
-  it('has the same ID on another day, also with another name', () => {
+  it('has the same ID and the same name on another day', () => {
     expect(
       moves(
-        { [MON]: [stop('a')], [TUE]: [] },
-        { [MON]: [], [TUE]: [stop('a', 'New')] },
+        { [MON]: [stop('a', 'Dinner')], [TUE]: [] },
+        { [MON]: [], [TUE]: [stop('a', 'Dinner ')] },
       ),
     ).toEqual([`a ${MON} > a ${TUE}`])
+  })
+
+  it('is no other stop that uses the same ID', () => {
+    expect(
+      moves(
+        { [MON]: [stop('lunch', 'Lunch')], [TUE]: [] },
+        { [MON]: [], [TUE]: [stop('lunch', 'Night market')] },
+      ),
+    ).toEqual([])
   })
 
   it('counts more than a new stop with its name on the old day', () => {

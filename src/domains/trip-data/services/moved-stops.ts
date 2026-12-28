@@ -31,10 +31,14 @@ export interface SettledPlan {
   readonly emptied: ReadonlySet<string>
 }
 
+/** A file can use an ID such as "lunch" again, so the ID alone proves nothing. */
+const isSameStop = (yours: PersistedItem, incoming: Item): boolean =>
+  yours.id === incoming.id && yours.name.trim() === incoming.name.trim()
+
 /**
- * Finds the stops that moved. The ID decides first. The file can also give each
- * stop a new ID. Then a stop moved when its content is gone from a day of the
- * file and stands on another one.
+ * Finds the stops that moved. The ID and the name decide first. The file can also
+ * give each stop a new ID. Then a stop moved when its content is gone from a day
+ * of the file and stands on another one.
  */
 export function findMovedStops({
   incoming,
@@ -59,9 +63,9 @@ export function findMovedStops({
   const sameId = first.flatMap(({ date: from, yours }) =>
     yours.flatMap((stop): MovedStop[] => {
       const day = first.find(({ incoming: items }) =>
-        items.some((item) => item.id === stop.id),
+        items.some((item) => isSameStop(stop, item)),
       )
-      const item = day?.incoming.find(({ id }) => id === stop.id)
+      const item = day?.incoming.find((other) => isSameStop(stop, other))
       return day && item
         ? [{ yours: stop, incoming: item, from, to: day.date }]
         : []
