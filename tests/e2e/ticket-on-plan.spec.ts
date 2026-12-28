@@ -4,6 +4,7 @@
  */
 import { expect, test, type Page } from '@playwright/test'
 import { bookingAttachmentToRow } from '@/domains/booking/mappers/row-fns'
+import { instantAt } from '@/shared/clock'
 import {
   flightTrip,
   groupSeed,
@@ -22,8 +23,13 @@ test.use({
   timezoneId: 'Europe/Lisbon',
 })
 
+/** A new address loads a new page, and a step back leaves it. So a tap leads here. */
 async function openStop(page: Page, plan = PLAN) {
-  await page.goto(plan + '?stop=arrive-lisbon')
+  await page.clock.install({
+    time: instantAt('2027-05-10', '08:00', 'Europe/Lisbon'),
+  })
+  await page.goto(plan + '/today')
+  await page.getByRole('link', { name: 'Plan', exact: true }).tap()
   await page.locator('[data-item-id="arrive-lisbon"]').tap()
   const stop = page.getByRole('dialog', { name: STOP })
   await expect(stop.getByText('EXAMPLE1', { exact: true })).toBeVisible()
@@ -34,6 +40,7 @@ test('one tap opens the ticket without a signal, and each way back leads to the 
   page,
   context,
 }) => {
+  test.setTimeout(60_000)
   await restoreTicket(page, 'ticket.pdf')
   const stop = await openStop(page)
   const address = page.url()

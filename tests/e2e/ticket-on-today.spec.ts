@@ -125,6 +125,10 @@ test('a ticket from the window of a stop leads back to that window', async ({
   page,
 }) => {
   await openToday(page)
+  // A new address loads a new page, and a step back leaves it. So a tap leads here.
+  await page.getByRole('link', { name: 'Plan', exact: true }).tap()
+  await expect(page).not.toHaveURL(/today$/)
+  await page.getByRole('link', { name: 'Today', exact: true }).tap()
   await page.locator('.today-current').first().tap()
   const stop = page.getByRole('dialog', { name: 'Flight to Lisbon' })
   await stop.getByRole('button', { name: 'Open the ticket' }).tap()
