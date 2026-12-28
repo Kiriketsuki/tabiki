@@ -297,6 +297,9 @@ describe('SharePanel', () => {
     await screen.turnOn('Costs')
     await screen.tap('Publish changes')
     expect(screen.wrapper.text()).toContain('Another phone published')
+    expect(screen.wrapper.text()).toContain(
+      'If you replace it, everyone with this link will see this trip.',
+    )
     expect(screen.button('Publish changes')).toBeUndefined()
     expect(server.writes).toHaveLength(2)
 

@@ -72,12 +72,25 @@ describe('The records of a backup', () => {
         .replace(/cities:\s+- Lisbon/, 'cities: Lisbon\nnotes: [By the river]')
         .replace(
           'booked: true',
-          'booked: true\n    notes: [East door, Upstairs]',
+          'booked: true\n    notes: [East door, Upstairs]\n    time_zone: [Lisbon]\n    fixed: [Ticket]\n    skipped: {when: Later}',
         ),
     )
     files.set(
       'day-3.trkip',
       files.get('day-3.trkip')!.replace(/cities:\s+- Sintra/, 'cities: 7'),
+    )
+    files.set(
+      'day-4.trkip',
+      files
+        .get('day-4.trkip')!
+        .replace(
+          /cities:\s+- Lisbon/,
+          'cities: [Lisbon, {name: Porto}]\ntime_zone: [Lisbon]',
+        ),
+    )
+    files.set(
+      'day-6.trkip',
+      files.get('day-6.trkip')!.replace(/cities:\s+- Porto/, 'cities: 0'),
     )
     const flight = `638
       seat: 12
@@ -101,7 +114,11 @@ describe('The records of a backup', () => {
     files.set(
       'trip.trkip',
       trip
-        .replace('status: planning', 'status: planning\nnotes: [Travel light]')
+        .replace(
+          'status: planning',
+          'status: planning\nnotes: [Travel light]\ntime_zone: [Lisbon]',
+        )
+        .replace('name: Lisbon', 'name: Lisbon\n    time_zone: [Lisbon]')
         .replace('EXAMPLE1', '123456')
         .replace("'EX101'", flight)
         .replace("'2027-05-09T23:50'", '2350')
@@ -112,19 +129,33 @@ describe('The records of a backup', () => {
     const result = await importService(source.db).importTrip(files)
     expect(result.status).toBe('success')
     const before = await source.snapshot()
-    const { bookings, days, items, trips }: Rows = before.records
-    const notes = (row: Record<string, unknown>) =>
-      JSON.parse(String(row.extra_fields)).notes
-    expect(notes(trips[0])).toEqual(['Travel light'])
-    expect(notes(days.find((day) => day.day_number === 2)!)).toEqual([
-      'By the river',
-    ])
-    expect(notes(items.find((row) => row.id === 'monastery')!)).toEqual([
-      'East door',
-      'Upstairs',
-    ])
+    const { bookings, days, destinations, items, trips }: Rows = before.records
+    const extra = (row: Record<string, unknown>) =>
+      JSON.parse(String(row.extra_fields))
+    expect(extra(trips[0])).toMatchObject({
+      notes: ['Travel light'],
+      time_zone: ['Lisbon'],
+    })
+    expect(
+      extra(destinations.find((row) => row.name === 'Lisbon')!).time_zone,
+    ).toEqual(['Lisbon'])
+    const day = (n: number) => days.find((row) => row.day_number === n)!
+    expect(extra(day(4)).time_zone).toEqual(['Lisbon'])
+    expect(extra(day(2)).notes).toEqual(['By the river'])
+    expect(extra(items.find((row) => row.id === 'monastery')!)).toMatchObject({
+      notes: ['East door', 'Upstairs'],
+      time_zone: ['Lisbon'],
+      fixed: ['Ticket'],
+      skipped: { when: 'Later' },
+    })
     expect(days.map((day) => day.cities)).toEqual(
-      expect.arrayContaining(['[7]', '"Lisbon"', '7']),
+      expect.arrayContaining([
+        '[7]',
+        '"Lisbon"',
+        '7',
+        '0',
+        '["Lisbon",{"name":"Porto"}]',
+      ]),
     )
     const stop = items.find((row) => row.id === 'arrive-lisbon')
     expect(stop).toMatchObject({
@@ -133,8 +164,7 @@ describe('The records of a backup', () => {
       duration: '2h',
     })
     const booking = (id: string) => bookings.find((row) => row.id === id)!
-    const details = (id: string) =>
-      JSON.parse(String(booking(id).extra_fields)).details
+    const details = (id: string) => extra(booking(id)).details
     const code = booking('sample-flight-out').confirmation_code
     expect(Number(code)).toBe(123456)
     expect(details('sample-flight-out')).toMatchObject({
