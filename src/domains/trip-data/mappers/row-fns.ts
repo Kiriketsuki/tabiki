@@ -89,7 +89,7 @@ export function dayToRow(entity: PersistedDay): Record<string, unknown> {
     date: entity.date,
     day_number: entity.day_number,
     title: entity.title ?? null,
-    cities: entity.cities ? JSON.stringify(entity.cities) : null,
+    cities: entity.cities == null ? null : JSON.stringify(entity.cities),
     body: entity.body,
     extra_fields: serializeExtraFields(entity, DAY_KNOWN_KEYS, 'day'),
   }

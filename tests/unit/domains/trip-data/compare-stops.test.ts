@@ -165,6 +165,23 @@ describe('The words of the comparison', () => {
     ])
   })
 
+  it('compares city names even when a file gives one name or a number', () => {
+    for (const cities of ['Lisbon', [7, 'Lisbon', { name: 'Porto' }], 7]) {
+      const conflict = {
+        existingDay: { cities: cities === 7 ? [] : ['Lisbon'] },
+        incomingDay: { cities },
+      } as unknown as DayConflict
+      expect(dayTexts(conflict)).toEqual([])
+    }
+    const withoutNames = {
+      existingDay: { cities: ['Lisbon'] },
+      incomingDay: { cities: [{ name: 'Porto' }] },
+    } as unknown as DayConflict
+    expect(dayTexts(withoutNames)).toEqual([
+      'The file has no cities for this day.',
+    ])
+  })
+
   it('name what else is different on the day', () => {
     const conflict = {
       existingDay: { title: 'Lisbon', body: 'Mine', cities: ['Lisbon'] },

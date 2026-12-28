@@ -1,9 +1,9 @@
 import { PlainError } from '../services/plain-error'
 
-export function adaptFolder(
-  files: ReadonlyMap<string, string>,
-): Map<string, string> {
-  const result = new Map<string, string>()
+export function adaptFolder<T>(
+  files: Iterable<readonly [string, T]>,
+): Map<string, T> {
+  const result = new Map<string, T>()
   for (const [key, value] of files) {
     const normalizedKey = normalizeTrkipExtension(key)
     if (result.has(normalizedKey)) {
