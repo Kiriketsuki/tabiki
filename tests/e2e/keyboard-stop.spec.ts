@@ -20,12 +20,12 @@ const showsFocus = (page: Page) =>
   })
 
 /** Tabs until the control has the focus, as a person without a mouse does. */
-async function tabTo(page: Page, control: Locator): Promise<void> {
+async function tabTo(page: Page, control: Locator, key: 'Tab' | 'Shift+Tab' = 'Tab'): Promise<void> {
   await control.waitFor()
   for (let presses = 0; presses < 60; presses++) {
     if (await control.evaluate((el) => el === document.activeElement)) return
     expect(await showsFocus(page)).toBe(true)
-    await page.keyboard.press('Tab')
+    await page.keyboard.press(key)
   }
   throw new Error('Tab never reached the control')
 }
@@ -148,7 +148,7 @@ test('the arrow keys move between the parts of a trip', async ({ page }) => {
   const total = page.getByLabel('Budget', { exact: true })
   await tabTo(page, total)
   await page.keyboard.type('500')
-  await tabTo(page, tab('budget'))
+  await tabTo(page, tab('budget'), 'Shift+Tab')
   await page.keyboard.press('Home')
   await expect(
     page.getByRole('group', { name: 'Leave without saving?' }),

@@ -115,7 +115,8 @@ async function openWithChoice(theme: 'dark' | 'light'): Promise<void> {
       clearInterval(readSize)
       document.fonts.ready.then(() => requestAnimationFrame(() => {
         const size = parseFloat(getComputedStyle(page).fontSize)
-        const buttons = [...bar.querySelectorAll('a,button')]
+        // Only the Add button is on the bar. Its choices wait in a closed menu.
+        const buttons = [...bar.querySelectorAll(':scope > a, :scope > button, .radial-fab > button')]
         const fits = buttons.length >= 3 && buttons.every(button => {
           const box = button.getBoundingClientRect()
           const middle = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)

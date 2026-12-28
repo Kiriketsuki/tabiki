@@ -12,6 +12,7 @@ import {
 } from '@test/helpers/filled-trip'
 import { isMobile } from '@test/helpers/is-mobile'
 import { longTrip } from '@test/helpers/long-trip'
+import { stubNetwork } from '@test/helpers/real-database'
 import { sampleTrip, seedOf } from '@test/helpers/sample-trip'
 import { installSeededDb } from '@test/helpers/seeded-db'
 
@@ -104,7 +105,9 @@ test.describe('windows at 320 pixels with twice the text size', () => {
       name: 'Replace with the backup',
     })
     await expect(replace).toBeInViewport({ ratio: 1 })
-    expect(await badWords(page.getByRole('dialog'))).toEqual([])
+    const answers = page.getByRole('dialog').locator('footer')
+    await expect(answers.getByRole('button')).toHaveCount(2)
+    expect(await badWords(answers)).toEqual([])
   })
 
   test('both buttons of a stop keep their words', async ({ page }) => {
@@ -242,12 +245,53 @@ test('the largest phone text leaves the stops and the bottom bar in reach', asyn
   expect(
     await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
   ).toBeLessThanOrEqual(1)
-  for (const link of await page
-    .getByRole('navigation', { name: 'Main navigation' })
-    .locator('a,button')
-    .all()) {
-    await expect(link).toBeInViewport({ ratio: 1 })
+  await expectBar(page, 4)
+})
+
+async function expectBar(page: Page, count: number): Promise<void> {
+  const bar = page.getByRole('navigation', { name: 'Main navigation' })
+  const controls = bar.getByRole('link').or(bar.getByRole('button'))
+  await expect(controls).toHaveCount(count)
+  for (const control of await controls.all()) {
+    await expect(control).toBeInViewport({ ratio: 1 })
   }
+}
+
+test.describe('notices at 320 pixels with twice the text size', () => {
+  test.use({ viewport: { width: 320, height: 568 }, reducedMotion: 'reduce' })
+
+  test('the message about the database leaves room for the bar', async ({ page }) => {
+    await stubNetwork(page)
+    await setTextSize(page, 200)
+    await page.route('**/*.wasm', (route) => route.abort())
+    await page.goto('/')
+    const reload = page.getByRole('button', { name: 'Reload' })
+    await expect(reload).toBeVisible()
+    await expectBar(page, 3)
+    await reload.focus()
+    await expect(reload).toBeInViewport({ ratio: 1 })
+  })
+
+  test('the two notices leave the page and its bar in reach', async ({ page }) => {
+    await fillPhone(page)
+    await setTextSize(page, 200)
+    await page.goto('/settings')
+    await expect(page.getByRole('button', { name: 'Restore' })).toBeVisible()
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('beforeinstallprompt', { cancelable: true }))
+      window.dispatchEvent(new Event('offline'))
+    })
+    const dismiss = page.getByRole('button', { name: 'Not now' })
+    await expect(dismiss).toBeVisible()
+    await expect(page.locator('.offline-banner')).toBeVisible()
+    await expectBar(page, 4)
+    expect(await page.getByRole('main').evaluate((el) => el.clientHeight)).toBeGreaterThan(90)
+    await dismiss.focus()
+    await expect(dismiss).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Enter')
+    await expect(dismiss).toHaveCount(0)
+    await expectBar(page, 4)
+  })
 })
 
 for (const [name, width, height, percent, trip] of [
