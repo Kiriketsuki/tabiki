@@ -28,9 +28,15 @@ const field = (page: Page) => words(page).getByLabel('Note', { exact: true })
 const save = (page: Page) =>
   words(page).getByRole('button', { name: 'Save', exact: true })
 
+/** The list still moves right after an import, so a first tap can miss its row. */
 async function openDay(page: Page): Promise<void> {
-  await page.getByRole('button', { name: /^Day 4/ }).tap(SLOW)
-  await expect(page.getByText('Oceanário de Lisboa').first()).toBeVisible()
+  const row = page.getByRole('button', { name: /^Day 4/ })
+  const stop = page.getByText('Oceanário de Lisboa').first()
+  await expect(row.or(stop).first()).toBeVisible(SLOW)
+  await expect(async () => {
+    if (await row.isVisible()) await row.tap({ timeout: 2_000 })
+    await expect(stop).toBeVisible({ timeout: 2_000 })
+  }).toPass(SLOW)
 }
 
 async function sql(page: Page, statement: string) {

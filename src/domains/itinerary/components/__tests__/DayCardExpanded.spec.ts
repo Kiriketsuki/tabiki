@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import DayCardExpanded from '../DayCardExpanded.vue'
+import DayWordsWindow from '../DayWordsWindow.vue'
 import ItemRow from '../ItemRow.vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
@@ -53,6 +54,20 @@ describe('DayCardExpanded', () => {
       props: { day: makeDay(), items: [] },
     })
     expect(wrapper.text()).toContain('No stops on this day yet')
+  })
+
+  it('holds the window for the words only while it is open', async () => {
+    const wrapper = mount(DayCardExpanded, {
+      props: { day: makeDay({ body: 'Take the tram' }), items: [] },
+      global: { stubs: { DayWordsWindow: true } },
+    })
+    const words = () => wrapper.findComponent(DayWordsWindow)
+    expect(words().exists()).toBe(false)
+    await wrapper.get('.open-day__notes').trigger('click')
+    expect(words().props()).toMatchObject({ open: true, start: 'note' })
+    words().vm.$emit('close')
+    await wrapper.vm.$nextTick()
+    expect(words().exists()).toBe(false)
   })
 
   it('emits toggle when collapse button is clicked', async () => {
