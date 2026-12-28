@@ -44,7 +44,7 @@ Each attached file is a normal file in the folder of the app. The part `TripFile
 
 ## The back button
 
-The back button closes the top window in the same way as its own button, so a form asks before it drops words. With no window open, it goes one page back. From the list of trips, it leaves the app. `src/app/phone-back.ts` holds these steps.
+The back button closes the top window in the same way as its own button, so a form asks before it drops words. With no window open, it goes one page back. From the list of trips, it leaves the app. `src/shared/top-part.ts` finds the top part, and `src/app/step-back.ts` uses the same rule in the browser.
 
 ## The bars of the phone
 

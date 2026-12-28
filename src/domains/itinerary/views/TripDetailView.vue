@@ -45,6 +45,7 @@ import {
   usePreferencesStore,
   type SheetDetent,
 } from '@/shared/stores/preferences-store'
+import { openParts } from '@/shared/top-part'
 import { clock, phoneTimeZone } from '@/shared/clock'
 import { logger } from '@/shared/logger'
 import { findToday } from '@/domains/today/time-zones'
@@ -357,7 +358,7 @@ const heightOf = (bucket: SheetDetent): number => {
   })
 }
 /** From the first move on, the sheet keeps the share that the person chose. */
-let isHeightChosen = false
+const isHeightChosen = ref(false)
 
 const persistSheetBucket = (next: SheetDetent) => {
   sheetBucket.value = next
@@ -400,7 +401,7 @@ const refitSheet = () => {
   stageHeightPx.value = stageEl.value?.clientHeight ?? 0
   const nextHeight = viewportHeight()
   if (nextHeight === measuredViewHeight) return
-  if (sheetBucket.value === 'full' || !isHeightChosen) {
+  if (sheetBucket.value === 'full' || !isHeightChosen.value) {
     sheetRestingPx.value = heightOf(sheetBucket.value)
   } else if (sheetBucket.value !== 'peek') {
     sheetRestingPx.value = Math.round(
@@ -472,7 +473,7 @@ const handleCardOpenChange = (isOpen: boolean) => {
 
 // A person who moves the sheet wants that height, not the one from before.
 const keepChosenSheetHeight = () => {
-  isHeightChosen = true
+  isHeightChosen.value = true
   smallestSheetPx = 0
   sheetBeforeCard = null
   if (sheetBucket.value !== 'peek') mapSurfaceRef.value?.closeCards?.()
@@ -1043,14 +1044,26 @@ const handlePlanAddDay = async () => {
 
 // ------- pin-drop mode -------
 
+/** The person made the map large on this visit. A card does that only for itself. */
+const isMapLarge = computed(
+  () =>
+    isHeightChosen.value &&
+    sheetBucket.value === 'peek' &&
+    !isMapCardOpen.value &&
+    !isMapAway.value,
+)
+/** Escape and a step back end each of these first. */
+const closesOnBack = computed(() => pinDrop.active || isMapLarge.value)
+
 const handleEscKey = (e: KeyboardEvent) => {
-  if (e.key === 'Escape' && pinDrop.active) {
-    pinDrop.deactivate()
-  }
+  // A window or the search over the map closes before the map gets small.
+  if (e.key !== 'Escape' || openParts().length > 1) return
+  if (pinDrop.active) pinDrop.deactivate()
+  else setSheetBucket('half')
 }
 
 watch(
-  () => pinDrop.active,
+  closesOnBack,
   (isActive) => {
     if (isActive) {
       window.addEventListener('keydown', handleEscKey)
@@ -1308,7 +1321,11 @@ const handleEditSubmit = async ({
       {{ assignPinError }}
     </PaperMessage>
 
-    <div ref="stageEl" class="trip-detail__stage">
+    <div
+      ref="stageEl"
+      class="trip-detail__stage"
+      :data-closes-on-back="closesOnBack || undefined"
+    >
       <!-- Full-viewport map -->
       <Teleport
         v-if="
