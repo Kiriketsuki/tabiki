@@ -1265,15 +1265,7 @@ const handleEditSubmit = async ({
     }"
   >
     <div v-if="context.trip" class="trip-detail__banner">
-      <header
-        :class="{ 'trip-detail__banner--tappable': !context.readOnly }"
-        :aria-label="context.readOnly ? undefined : `Edit ${tripTitle}`"
-        :tabindex="context.readOnly ? undefined : 0"
-        :role="context.readOnly ? undefined : 'button'"
-        @click="openEditModal"
-        @keydown.enter.prevent="openEditModal"
-        @keydown.space.prevent="openEditModal"
-      >
+      <header>
         <h1 class="trip-detail__banner-title tabiki-hand">
           <bdi dir="auto">{{ tripTitle }}</bdi>
         </h1>
@@ -1286,6 +1278,13 @@ const handleEditSubmit = async ({
         <p v-if="tripRangeLabel" class="trip-detail__banner-range">
           {{ tripRangeLabel }}
         </p>
+        <button
+          v-if="!context.readOnly"
+          type="button"
+          class="trip-detail__banner--tappable"
+          :aria-label="`Edit ${tripTitle}`"
+          @click="openEditModal"
+        />
       </header>
       <TripMapSave
         v-if="context.fullTrip"
@@ -1624,11 +1623,15 @@ const handleEditSubmit = async ({
 
 .trip-detail__banner > header {
   /* A long name takes its two lines beside the search, not a row of its own. */
+  position: relative;
   flex: 1 1 0;
   min-width: calc(3 * var(--paper-hit));
 }
 
 .trip-detail__banner--tappable {
+  position: absolute;
+  inset: 0;
+  width: 100%;
   min-height: var(--paper-hit);
   cursor: pointer;
 }

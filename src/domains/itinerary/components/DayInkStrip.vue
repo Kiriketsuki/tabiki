@@ -43,7 +43,7 @@ const hourText = (hour: number) => String(hour).padStart(2, '0')
 </script>
 
 <template>
-  <div
+  <span
     class="day-hours"
     role="img"
     :aria-label="dayLabel ? `Times of ${dayLabel}` : 'Times of the day'"
@@ -65,11 +65,12 @@ const hourText = (hour: number) => String(hour).padStart(2, '0')
     >
       {{ hourText(hour) }}
     </span>
-  </div>
+  </span>
 </template>
 
 <style scoped>
 .day-hours {
+  display: block;
   position: relative;
   height: calc(2 * var(--paper-margin) + var(--paper-unit));
   color: var(--paper-quiet);

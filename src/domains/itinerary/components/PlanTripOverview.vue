@@ -25,20 +25,17 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="plan-trip-overview" aria-label="Whole trip">
-    <article
+  <div class="plan-trip-overview" role="group" aria-label="Whole trip">
+    <button
       v-for="day in days"
       :key="day.id"
       data-overview-day
       class="plan-trip-overview__day"
       :class="{ 'plan-trip-overview__day--today': day.id === todayId }"
-      role="button"
-      tabindex="0"
+      type="button"
       @click="emit('selectDay', day.id)"
-      @keydown.enter="emit('selectDay', day.id)"
-      @keydown.space.prevent="emit('selectDay', day.id)"
     >
-      <header class="plan-trip-overview__head">
+      <span class="plan-trip-overview__head">
         <span class="plan-trip-overview__label tabiki-hand">{{
           day.label
         }}</span>
@@ -49,16 +46,19 @@ const emit = defineEmits<{
           >{{ day.items.length }}
           {{ day.items.length === 1 ? 'stop' : 'stops' }}</span
         >
-      </header>
-      <div class="plan-trip-overview__strip">
+      </span>
+      <span class="plan-trip-overview__strip">
         <DayInkStrip :items="day.items" :day-label="day.label" />
-      </div>
-    </article>
+      </span>
+    </button>
   </div>
 </template>
 
 <style scoped>
 .plan-trip-overview__day {
+  display: block;
+  width: 100%;
+  text-align: start;
   padding-block: var(--paper-gap);
   border-block-end: var(--paper-line);
   /* The choice of the view lies over the end of the list. */
@@ -93,6 +93,7 @@ const emit = defineEmits<{
 }
 
 .plan-trip-overview__strip {
+  display: block;
   margin-block-start: var(--paper-gap);
   pointer-events: none;
 }

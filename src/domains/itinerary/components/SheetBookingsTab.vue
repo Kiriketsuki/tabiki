@@ -177,20 +177,18 @@ watch([() => props.next?.id, () => props.bookings], findNext, { flush: 'post' })
 
       <div v-for="group in groups" :key="group.key">
         <div class="bookings-tab__group-head">
-          <h3>{{ group.label }}</h3>
+          <h2>{{ group.label }}</h2>
           <span v-if="showCosts && group.rows.length > 1">{{
             group.total
           }}</span>
         </div>
         <ul>
           <li v-for="row in group.rows" :key="row.id">
-            <div
+            <button
               class="bookings-tab__row"
               :data-booking-id="row.id"
-              role="button"
-              tabindex="0"
+              type="button"
               @click="emit('openBooking', row.id)"
-              @keydown.enter.prevent="emit('openBooking', row.id)"
             >
               <span class="bookings-tab__line">
                 <strong>{{ row.title }}</strong>
@@ -218,7 +216,7 @@ watch([() => props.next?.id, () => props.bookings], findNext, { flush: 'post' })
                   {{ bookingStatusText(row.status) }}
                 </PaperTag>
               </span>
-            </div>
+            </button>
           </li>
         </ul>
       </div>
@@ -289,7 +287,7 @@ watch([() => props.next?.id, () => props.bookings], findNext, { flush: 'post' })
   padding-block-start: var(--paper-gap);
 }
 
-.bookings-tab__group-head h3,
+.bookings-tab__group-head h2,
 .bookings-tab__group-head span {
   color: inherit;
   font: var(--paper-text);
@@ -306,6 +304,8 @@ ul {
 
 .bookings-tab__row {
   display: grid;
+  width: 100%;
+  text-align: start;
   gap: var(--paper-unit);
   min-block-size: var(--paper-hit);
   border-block-end: var(--paper-line);

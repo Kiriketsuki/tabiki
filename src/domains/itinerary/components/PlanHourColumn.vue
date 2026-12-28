@@ -122,7 +122,7 @@ const hourLabels = computed(() => {
 </script>
 
 <template>
-  <div class="plan-hour-column" aria-label="Hour by hour">
+  <div class="plan-hour-column" role="group" aria-label="Hour by hour">
     <header class="plan-hour-column__head">
       <h3 class="plan-hour-column__title tabiki-hand">{{ day.label }}</h3>
       <span class="plan-hour-column__date">{{ dayWords(day.dateISO) }}</span>
@@ -150,7 +150,6 @@ const hourLabels = computed(() => {
         type="button"
         class="plan-hour-column__item"
         :style="{ top: `${pos.top}px`, height: `${pos.height}px` }"
-        :aria-label="`${pos.item.name} at ${pos.item.time_start}`"
         @click="emit('selectItem', pos.item.id)"
       >
         <span class="plan-hour-column__item-name">{{ pos.item.name }}</span>
