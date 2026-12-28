@@ -2,6 +2,7 @@
  * Issue 188: a person opens and closes a stop with the keyboard only.
  */
 import { test, expect, type Locator, type Page } from '@playwright/test'
+import { booking, fillPhone, flight } from '@test/helpers/filled-trip'
 import {
   importSample,
   stubNetwork,
@@ -36,6 +37,23 @@ async function tabTo(
 
 const holdsFocus = (dialog: Locator) =>
   dialog.evaluate((el) => el.contains(document.activeElement))
+
+test('the answers below a booking leave the field with focus in sight', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await fillPhone(page)
+  await page.goto(booking(flight))
+  await page.getByRole('button', { name: 'Edit', exact: true }).press('Enter')
+  const more = page.getByText('More', { exact: true })
+  await more.focus()
+  const notes = page.getByLabel('Notes', { exact: true })
+  if (!(await notes.isVisible())) await page.keyboard.press('Enter')
+  await expect(notes).toBeVisible()
+  await tabTo(page, notes)
+  await expect.poll(() => notes.evaluate(field => {
+    const box = field.getBoundingClientRect()
+    return field.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
+  })).toBe(true)
+})
 
 test('Enter and Space open the trip, a day and a booking', async ({ page }) => {
   await stubNetwork(page)
