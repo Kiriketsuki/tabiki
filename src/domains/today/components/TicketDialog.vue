@@ -8,7 +8,6 @@ import {
 } from '@/domains/booking/services/AttachmentService'
 import { downloadBlob } from '@/shared/download'
 import { logger } from '@/shared/logger'
-import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton } from '@/shared/ui/paper'
 
 const props = defineProps<{ ticket: PersistedBookingAttachment }>()
@@ -51,9 +50,9 @@ onUnmounted(() => {
 
 <template>
   <Dialog :open="true" class="today-ticket" @close="emit('close')">
-    <DialogPanel class="today-ticket__panel">
-      <header class="today-ticket__header">
-        <DialogTitle class="today-ticket__title">
+    <DialogPanel class="paper-viewer today-ticket__panel">
+      <header>
+        <DialogTitle>
           <bdi>{{ ticket.filename }}</bdi>
         </DialogTitle>
         <!-- The viewer cannot open a file with a password. -->
@@ -65,10 +64,7 @@ onUnmounted(() => {
         >
           Download
         </PaperButton>
-        <PaperButton @click="emit('close')">
-          <FieldIcon name="close" />
-          Close
-        </PaperButton>
+        <PaperButton @click="emit('close')">Close</PaperButton>
       </header>
       <p v-if="isMissing" role="alert">
         This file is missing. Open the booking to add it again.

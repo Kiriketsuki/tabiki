@@ -22,7 +22,7 @@ test.beforeEach(async ({ page }) => {
   await expect(company(page)).toHaveValue('Example Stays')
 })
 
-test('each way out asks first, and "Cancel" keeps the words', async ({
+test('each way out asks first, and "Keep writing" keeps the words', async ({
   page,
 }) => {
   await company(page).fill('Half a name')
@@ -36,7 +36,7 @@ test('each way out asks first, and "Cancel" keeps the words', async ({
   for (const leave of waysOut) {
     await leave()
     await expect(question(page)).toBeInViewport({ ratio: 1 })
-    const stay = question(page).getByRole('button', { name: 'Cancel' })
+    const stay = question(page).getByRole('button', { name: 'Keep writing' })
     await expect(stay).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(question(page)).toHaveCount(0)
@@ -128,6 +128,6 @@ for (const [label, typed] of [
 
     await goBack(page)
     await expect(question(page)).toBeInViewport({ ratio: 1 })
-    await question(page).getByRole('button', { name: 'Cancel' }).tap()
+    await question(page).getByRole('button', { name: 'Keep writing' }).tap()
     await expect(field).toHaveValue(typed)
   })

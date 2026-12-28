@@ -1,11 +1,16 @@
 import type { Cost } from '@/lib/trkip-format'
 import { currencyDecimals, toCurrencyCode } from './currency-options'
+import { priceWords } from './price-words'
 
 // The cost of a stop is in minor units, in the trip file and in the database:
 // 2000 with EUR is 20.00 euros, and 2000 with JPY is 2000 yen. Only the screens
 // convert. The cost of a booking is a plain amount and does not belong here.
 
-/** The amount as a person reads and types it, for example "20.00". */
+/** The price as each screen shows it, for example `€2.50`. */
+export const stopPriceWords = ({ amount, currency }: Cost): string =>
+  priceWords(amount / 10 ** currencyDecimals(currency), currency)
+
+/** The amount as a person types it, for example "20.00". */
 export function costAmountText({ amount, currency }: Cost): string {
   const digits = currencyDecimals(currency)
   return (amount / 10 ** digits).toFixed(digits)

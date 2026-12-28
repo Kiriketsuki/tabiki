@@ -64,7 +64,7 @@ test.describe('Empty Trips', () => {
 
     send()
     await expect(margin.locator('.maplibregl-ctrl-attrib')).toBeVisible()
-    await expect(margin.locator('.maplibregl-ctrl-scale')).toBeVisible()
+    await expect(margin.locator('.map-scale__bar')).toBeVisible()
     await expect(credit).toHaveCount(1)
     expect([await credit.boundingBox(), await message.boundingBox()]).toEqual(
       before,
@@ -318,8 +318,8 @@ test('one trip opens on its country, with the pin on the first destination', asy
   )
   await installSeededDb(page, seedOf(sampleTrip()))
   await page.goto('/')
-  const scale = page.locator('.maplibregl-ctrl-scale')
-  await expect(scale).toHaveText(/^(100|200)\skm$/)
+  const scale = page.locator('.map-scale')
+  await expect(scale).toHaveText(/^\s*(50|100|200)\skm$/)
 
   // The map leaves at least 40 percent of the page to the list.
   const map = await page.locator('.paper-map').boundingBox()

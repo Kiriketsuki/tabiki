@@ -58,7 +58,9 @@ for (const viewport of [
       page,
     }) => {
       await checkInPorto(page, withNotes(sample, '2027-05-14', NOTE))
-      for (const control of await page.locator('.today :is(a, button)').all()) {
+      // The credits of the map are links inside small print, as on the other maps.
+      const controls = page.locator('.today :is(a:not(.map-credits a), button)')
+      for (const control of await controls.all()) {
         const box = await control.boundingBox()
         const name = await control.innerText()
         expect(box?.width, name).toBeGreaterThanOrEqual(TAP_TARGET)

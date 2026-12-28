@@ -37,7 +37,13 @@ export function homeScreenSteps({
     ]
   }
   if (isSafariOnPhone({ userAgent, maxTouchPoints })) {
-    return ['Tap "Share" in Safari.', 'Tap "Add to Home Screen".']
+    // Safari 26 hides both behind another button. A person can change its bar.
+    return [
+      'Tap "Share" in Safari. If you do not see it, tap the three dots first.',
+      'Tap "Add to Home Screen". If you do not see it, tap "View More" first.',
+      'Look for the Tabiki icon. It can be on another page of the home screen.',
+      'The new app starts without your trips. Save a backup here and restore it there.',
+    ]
   }
   return []
 }

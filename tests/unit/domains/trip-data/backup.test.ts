@@ -417,7 +417,10 @@ describe('All trips backup', () => {
         "SET filename='boarding-pass.pdf'",
         /1 file.*boarding-pass\.pdf/i,
       ],
-      budget_plans: ['SET total_amount=3000', /budget.*SGD 3,000.*SGD 2,500/i],
+      budget_plans: [
+        'SET total_amount=3000',
+        /budget.*SGD\s3,000.*SGD\s2,500/i,
+      ],
       budget_categories: [
         'SET allocated_amount=800',
         /1 budget category.*Hotels/,

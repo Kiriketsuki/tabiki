@@ -15,7 +15,8 @@ import {
   useTemplateRef,
   watch,
 } from 'vue'
-import { priceWords, totalWords } from '@/domains/booking/services/cost-words'
+import { totalWords } from '@/domains/booking/services/cost-words'
+import { priceWords } from '@/shared/price-words'
 import type { NextBooking } from '@/domains/today/next-booking'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 

@@ -250,35 +250,37 @@ useDismissibleOverlay({
     </header>
 
     <form class="map-part" @submit.prevent="submitSearch">
-      <PaperField
-        :model-value="props.searchQuery"
-        label="Search"
-        :disabled="props.disabled"
-        type="search"
-        inputmode="search"
-        autocomplete="off"
-        spellcheck="false"
-        placeholder="Name of a place or a street"
-        data-testid="map-layer-control-search"
-        @update:model-value="emit('update:searchQuery', $event)"
-      />
-      <div class="paper-field">
-        <label :for="kindId">Kind of place</label>
-        <select
-          :id="kindId"
-          :value="props.selectedCategory"
+      <div class="paper-fields">
+        <PaperField
+          :model-value="props.searchQuery"
+          label="Search"
           :disabled="props.disabled"
-          data-testid="map-layer-control-category"
-          @change="updateCategory"
-        >
-          <option
-            v-for="category in categories"
-            :key="category.value"
-            :value="category.value"
+          type="search"
+          inputmode="search"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Name of a place or a street"
+          data-testid="map-layer-control-search"
+          @update:model-value="emit('update:searchQuery', $event)"
+        />
+        <div class="paper-field">
+          <label :for="kindId">Kind of place</label>
+          <select
+            :id="kindId"
+            :value="props.selectedCategory"
+            :disabled="props.disabled"
+            data-testid="map-layer-control-category"
+            @change="updateCategory"
           >
-            {{ category.label }}
-          </option>
-        </select>
+            <option
+              v-for="category in categories"
+              :key="category.value"
+              :value="category.value"
+            >
+              {{ category.label }}
+            </option>
+          </select>
+        </div>
       </div>
       <div class="map-actions">
         <PaperButton

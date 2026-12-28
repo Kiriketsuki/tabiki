@@ -16,7 +16,7 @@ export const DEFAULT_HOUR_END = 22
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { dayWords } from '@/shared/date-words'
+import { dayWords, timeWords } from '@/shared/date-words'
 
 interface Props {
   day: PlanDay
@@ -155,8 +155,7 @@ const hourLabels = computed(() => {
       >
         <span class="plan-hour-column__item-name">{{ pos.item.name }}</span>
         <span v-if="pos.item.time_start" class="plan-hour-column__item-time">
-          {{ pos.item.time_start
-          }}{{ pos.item.time_end ? ` – ${pos.item.time_end}` : '' }}
+          {{ timeWords(pos.item.time_start, pos.item.time_end) }}
         </span>
       </button>
     </div>

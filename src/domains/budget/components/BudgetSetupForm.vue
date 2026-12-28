@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import LeaveQuestion from '@/shared/ui/LeaveQuestion.vue'
 import { PaperButton, PaperMessage, PaperSheet } from '@/shared/ui/paper'
+import { useLeaveQuestion } from '@/shared/use-leave-question'
 import { ref, watch } from 'vue'
 import { useBudgetStore } from '@/domains/budget/stores/budget-store'
 import { BUDGET_CATEGORIES } from '@/domains/budget/models/budget-types'
@@ -59,6 +61,20 @@ watch(homeCurrency, (newCurrency, oldCurrency) => {
   }
 })
 
+const numbers = () =>
+  JSON.stringify([
+    totalAmount.value,
+    homeCurrency.value,
+    allocations.value,
+    allocationCurrencies.value,
+  ])
+const opened = numbers()
+const { asksToLeave, tryClose, stay, leave } = useLeaveQuestion({
+  isChanged: () => numbers() !== opened,
+  isSaving: () => budgetStore.loading,
+  close: () => emit('cancel'),
+})
+
 async function onSubmit() {
   try {
     const input = {
@@ -82,32 +98,35 @@ async function onSubmit() {
   <PaperSheet class="budget-form">
     <h2>{{ saved ? 'Change budget' : 'Set up budget' }}</h2>
 
+    <LeaveQuestion v-if="asksToLeave" @stay="stay" @leave="leave" />
     <form @submit.prevent="onSubmit">
       <PaperMessage v-if="budgetStore.error" kind="alert">
         {{ budgetStore.error }}
       </PaperMessage>
 
-      <div class="paper-field">
-        <label for="budget-total">Budget</label>
-        <input
-          id="budget-total"
-          v-model.number="totalAmount"
-          type="number"
-          min="0"
-          step="0.01"
-          placeholder="0.00"
-          :disabled="budgetStore.loading"
-          required
-        />
-      </div>
+      <div class="paper-fields">
+        <div class="paper-field">
+          <label for="budget-total">Budget</label>
+          <input
+            id="budget-total"
+            v-model.number="totalAmount"
+            type="number"
+            min="0"
+            step="0.01"
+            placeholder="0.00"
+            :disabled="budgetStore.loading"
+            required
+          />
+        </div>
 
-      <div class="paper-field">
-        <label for="budget-currency">Your currency</label>
-        <CurrencyPicker
-          id="budget-currency"
-          v-model="homeCurrency"
-          :disabled="budgetStore.loading"
-        />
+        <div class="paper-field">
+          <label for="budget-currency">Your currency</label>
+          <CurrencyPicker
+            id="budget-currency"
+            v-model="homeCurrency"
+            :disabled="budgetStore.loading"
+          />
+        </div>
       </div>
 
       <p class="budget-form__part">How much for what?</p>
@@ -122,13 +141,19 @@ async function onSubmit() {
         @update:currency="allocationCurrencies[cat] = $event"
       />
 
-      <PaperButton type="submit" kind="primary" :disabled="budgetStore.loading">
-        <span v-if="budgetStore.loading">Saving…</span>
-        <span v-else>Save budget</span>
-      </PaperButton>
-      <PaperButton :disabled="budgetStore.loading" @click="emit('cancel')">
-        Cancel
-      </PaperButton>
+      <div class="paper-actions paper-actions--sticky">
+        <PaperButton :disabled="budgetStore.loading" @click="tryClose">
+          Cancel
+        </PaperButton>
+        <PaperButton
+          type="submit"
+          kind="primary"
+          :disabled="budgetStore.loading"
+        >
+          <span v-if="budgetStore.loading">Saving…</span>
+          <span v-else>Save budget</span>
+        </PaperButton>
+      </div>
     </form>
   </PaperSheet>
 </template>

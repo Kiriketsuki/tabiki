@@ -2,7 +2,7 @@
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { computed } from 'vue'
 import type { BudgetSummary } from '@/domains/budget/models/persisted'
-import { formatMoney } from '@/domains/budget/format-money'
+import { priceWords } from '@/shared/price-words'
 
 /** The missing bookings are a warning. The age of the rates ends the page. */
 const props = defineProps<{
@@ -43,7 +43,7 @@ const age = computed(() => {
     <ul>
       <li v-for="booking in summary.skippedBookings" :key="booking.id">
         {{ booking.name }},
-        {{ formatMoney(booking.amount, booking.currency) }}
+        {{ priceWords(booking.amount, booking.currency) }}
       </li>
     </ul>
     <p>
