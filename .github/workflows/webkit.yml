@@ -16,9 +16,6 @@ on:
       files:
         description: Names of test files, with a space between them. Leave it empty for all.
         type: string
-  push:
-    branches:
-      - task/355-task-test-tabiki-in-webkit-at-github
 
 permissions:
   contents: read
