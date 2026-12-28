@@ -155,6 +155,15 @@ One tap leaves Tabiki and opens the map app of the phone with a pin. The link ho
 | Android | [`geo:0,0?q=LAT,LNG(NAME)`](https://developer.android.com/guide/components/intents-common#Maps)                                                     | `geo:0,0?q=TEXT`                           |
 | Other   | [`https://www.google.com/maps/search/?api=1&query=LAT,LNG`](https://developers.google.com/maps/documentation/urls/get-started)                      | The same link with the text                |
 
+**A near stop opens the way on foot.** Near means at most 2 km in a straight line from the stop before it on the same day. The way starts where the map app finds the phone. Tabiki never asks for the position. Every other stop opens the pin.
+
+| Phone  | The way on foot                                                                                                                                                   |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| iPhone | `https://maps.apple.com/?daddr=LAT,LNG&dirflg=w`                                                                                                                  |
+| Other  | [`https://www.google.com/maps/dir/?api=1&destination=LAT,LNG&travelmode=walking`](https://developers.google.com/maps/documentation/urls/get-started), Android too |
+
+**A phone can have no map app.** A browser does not report that. When the page keeps the focus for 2 seconds after the tap, one line says "No map app opened." It offers **Copy the address** and **Open the map in the browser**.
+
 In flight mode, the map app needs its own offline map. The address stays on the Today screen in every case.
 
 ### When to leave

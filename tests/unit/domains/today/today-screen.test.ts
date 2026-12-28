@@ -343,3 +343,27 @@ describe('the time of the phone', () => {
     expect(at('2027-05-14', '13:05').zoneNote).toBeUndefined()
   })
 })
+
+describe('the way on foot to the next stop', () => {
+  const nearAt = (trip: typeof sample, time: string) =>
+    describeToday(trip, instantAt('2027-05-14', time, LISBON), LISBON).next
+      ?.isNear
+
+  it('counts for at most 2 km from the stop before', () => {
+    expect(nearAt(sample, '14:05')).toBe(true)
+    // The train before the hotel starts in Lisbon.
+    expect(nearAt(sample, '13:05')).toBe(false)
+    const at = (lat: number) =>
+      changeItem(sample, 'station-tiles', {
+        location: { name: 'North of the hotel', lat, lng: -8.6119 },
+      })
+    expect(nearAt(at(41.1462 + 0.0179), '14:05')).toBe(true)
+    expect(nearAt(at(41.1462 + 0.0181), '14:05')).toBe(false)
+  })
+
+  it('does not count without the place or for the first stop of a day', () => {
+    const noPlace = changeItem(sample, 'checkin-porto', { location: undefined })
+    expect(nearAt(noPlace, '14:05')).toBe(false)
+    expect(nearAt(sample, '08:00')).toBe(false)
+  })
+})
