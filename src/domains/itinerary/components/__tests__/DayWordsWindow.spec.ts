@@ -3,6 +3,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { computed, ref } from 'vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import DayWordsWindow from '../DayWordsWindow.vue'
+import { pressWhenReady } from '@test/helpers/ready-button'
 
 const save = vi.fn()
 const saving = ref(false)
@@ -131,7 +132,7 @@ describe('the window for the words of a day', () => {
     await wrapper.get('[aria-label="Close"]').trigger('click')
     expect(wrapper.emitted('close')).toBeUndefined()
     expect(wrapper.text()).toContain('Leave without saving?')
-    await button('Leave').trigger('click')
+    await pressWhenReady(() => button('Leave'))
     expect(wrapper.emitted('close')).toHaveLength(1)
     expect(save).not.toHaveBeenCalled()
   })

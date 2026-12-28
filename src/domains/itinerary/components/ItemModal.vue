@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import LeaveQuestion from '@/shared/ui/LeaveQuestion.vue'
+import SafeQuestion from '@/shared/ui/SafeQuestion.vue'
 import TimeField from '@/shared/ui/TimeField.vue'
 import { provideFormChecks } from '@/shared/ui/form-checks'
 import { PaperButton, PaperField, PaperMessage } from '@/shared/ui/paper'
@@ -133,6 +134,16 @@ const linkedBookings = computed(() => {
     .filter((booking): booking is PersistedBooking => booking !== undefined)
 })
 
+/** A person can fear for the ticket, so the question says that it stays. */
+const bookingsThatStay = computed(() => {
+  const names = linkedBookings.value.map((booking) => booking.name)
+  if (names.length === 0) return undefined
+  const list = new Intl.ListFormat('en-GB').format(names)
+  return names.length === 1
+    ? `The booking stays: ${list}.`
+    : `The bookings stay: ${list}.`
+})
+
 const availableBookings = computed(() => {
   if (!props.item) return []
   const linkedIds = new Set(linkedBookings.value.map((booking) => booking.id))
@@ -173,6 +184,9 @@ function tryClose() {
       state.value = props.item ? 'card' : 'closed'
       if (!props.item) emit('close')
     }
+  } else if (showDeleteConfirm.value) {
+    // Each way out answers the question with the safe answer first.
+    showDeleteConfirm.value = false
   } else {
     state.value = 'closed'
     emit('close')
@@ -255,9 +269,9 @@ async function focusInState(selector: string): Promise<void> {
   panel.value?.querySelector<HTMLElement>(inState.join(', '))?.focus()
 }
 watch(state, () => focusInState('button:not(:disabled), input, select'))
-watch(showDeleteConfirm, (asked) =>
-  focusInState(`[data-focus="${asked ? 'delete-cancel' : 'delete'}"]`),
-)
+watch(showDeleteConfirm, (asked) => {
+  if (!asked) void focusInState('[data-focus="delete"]')
+})
 </script>
 
 <template>
@@ -311,22 +325,17 @@ watch(showDeleteConfirm, (asked) =>
                     <FieldIcon name="builder" /> Edit
                   </PaperButton>
                 </template>
-                <template v-else>
-                  <span class="stop-window__question">Delete this stop?</span>
-                  <PaperButton
-                    data-focus="delete-cancel"
-                    @click="showDeleteConfirm = false"
-                  >
-                    <FieldIcon name="close" /> Cancel
-                  </PaperButton>
-                  <PaperButton
-                    class="stop-window__delete"
-                    data-focus="delete-stop"
-                    @click="confirmDelete"
-                  >
-                    <FieldIcon name="check" /> Delete stop
-                  </PaperButton>
-                </template>
+                <SafeQuestion
+                  v-else
+                  class="stop-window__question"
+                  question="Delete this stop?"
+                  :note="bookingsThatStay"
+                  is-final
+                  keep-label="Keep stop"
+                  lose-label="Delete stop"
+                  @keep="showDeleteConfirm = false"
+                  @lose="confirmDelete"
+                />
               </footer>
             </div>
           </div>

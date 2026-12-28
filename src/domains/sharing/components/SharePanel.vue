@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, useTemplateRef } from 'vue'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { useShareScreen } from '@/domains/sharing/composables/use-share-screen'
@@ -8,6 +8,8 @@ import type { ShareStatus } from '@/domains/sharing/services/share-status'
 import type { Sharing } from '@/domains/sharing/sharing'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton } from '@/shared/ui/paper'
+import SafeQuestion from '@/shared/ui/SafeQuestion.vue'
+import { useSafeQuestion } from '@/shared/ui/use-safe-question'
 import CodeLineCheck from './CodeLineCheck.vue'
 import PlannerNameField from './PlannerNameField.vue'
 import PlannerSignIn from './PlannerSignIn.vue'
@@ -101,10 +103,18 @@ const statusText = computed(() => {
 const isOver = computed(
   () => status.value === 'stopping' || status.value === 'stopped',
 )
-const asksToStop = ref(false)
+// A ref with the name of a function calls it, and "stop" ends the link.
+const stopButton =
+  useTemplateRef<InstanceType<typeof PaperButton>>('stopButton')
+const {
+  asked: asksToStop,
+  ask: askToStop,
+  keep: keepLink,
+  close: closeStopQuestion,
+} = useSafeQuestion<true>(() => stopButton.value?.$el as HTMLElement)
 
 async function confirmStop(): Promise<void> {
-  asksToStop.value = false
+  closeStopQuestion()
   await stop()
 }
 
@@ -225,26 +235,20 @@ onMounted(load)
 
     <section v-if="canStop && !otherPlanner" aria-labelledby="share-stop-title">
       <h2 id="share-stop-title">Stop sharing</h2>
-      <template v-if="asksToStop">
-        <p>
-          The link then opens nothing, and you cannot start it again. The app of
-          each person deletes the trip at its next check.
-        </p>
-        <div class="share-panel__actions">
-          <PaperButton :disabled="busy" @click="asksToStop = false">
-            Keep the link
-          </PaperButton>
-          <PaperButton
-            class="share-panel__replace"
-            :disabled="busy"
-            @click="confirmStop"
-          >
-            Stop the link now
-          </PaperButton>
-        </div>
-      </template>
+      <SafeQuestion
+        v-if="asksToStop"
+        question="Stop the link?"
+        note="The link then opens nothing. The app of each person deletes the trip at its next check."
+        is-final
+        keep-label="Keep the link"
+        lose-label="Stop the link now"
+        :is-busy="busy"
+        @keep="keepLink"
+        @lose="confirmStop"
+        @keydown.esc="keepLink"
+      />
       <div v-else class="share-panel__actions">
-        <PaperButton :disabled="busy" @click="asksToStop = true">
+        <PaperButton ref="stopButton" :disabled="busy" @click="askToStop(true)">
           Stop sharing…
         </PaperButton>
       </div>
