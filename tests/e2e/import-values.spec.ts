@@ -1,7 +1,11 @@
 import { expect, test } from '@playwright/test'
 import { sampleDevice } from '@test/helpers/backup-device'
 import { twoCodes } from '@test/helpers/import-values'
-import { previewSample, stubNetwork } from '@test/helpers/real-database'
+import {
+  importSample,
+  previewSample,
+  stubNetwork,
+} from '@test/helpers/real-database'
 
 test.use({ viewport: { width: 390, height: 664 }, serviceWorkers: 'block' })
 test.beforeEach(({ page }) => stubNetwork(page))
@@ -29,6 +33,26 @@ test('the preview names the price it skips and the booking keeps both codes', as
   await page.waitForURL(/\/trips\/portugal-sample$/)
   await page.goto('/trips/portugal-sample/bookings/sample-flight-out')
   await expect(page.getByText('ABC, DEF', { exact: true })).toBeVisible()
+})
+
+test('a second import explains that a saved price keeps its currency', async ({
+  page,
+  browserName,
+}) => {
+  await importSample(page)
+  await previewSample(page, (name, text) =>
+    name === 'trip.trkip'
+      ? text
+          .replace('cost_amount: 240', 'cost_amount: 300')
+          .replace('cost_currency: EUR', 'cost_currency: [[EUR]]')
+      : text,
+  )
+  await page.getByRole('button', { name: '1 thing to check' }).click()
+  const issue = page.getByRole('listitem').filter({ hasText: 'line 29' })
+  await expect(issue).toContainText(
+    'Tabiki keeps the saved price and currency.',
+  )
+  await page.screenshot({ path: `pictures/pair-${browserName}.png` })
 })
 
 test('a day without a date still opens with all its stops', async ({

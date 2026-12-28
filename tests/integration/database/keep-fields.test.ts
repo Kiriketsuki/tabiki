@@ -203,6 +203,24 @@ describe('A merge changes only the fields of the file', () => {
     })
   })
 
+  it('keeps an unreadable pin name and changes the address from the same file', async () => {
+    const files = readSampleFiles()
+    const trip = files.get('trip.trkip')!.replace(
+      'bookings:',
+      `map:
+  pins:
+    - id: day-pin
+      source: user
+      location: { lat: 38.7, lng: -9.1, name: { place: 5 }, address: [Rossio, Square] }
+bookings:`,
+    )
+    const rows = await importAgain(trip, files.get('day-1.trkip')!)
+    expect(find(rows, 'pins', 'day-pin')).toMatchObject({
+      name: 'Kiosk',
+      address: 'Rossio, Square',
+    })
+  })
+
   it('booking: absent fields stay, empty fields go', async () => {
     const folder = readSampleFolder()
     await merge(
