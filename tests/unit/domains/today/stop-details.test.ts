@@ -67,6 +67,7 @@ describe('missing details in section 1 of the design', () => {
       booking: undefined,
       code: undefined,
       hasFile: false,
+      tickets: [],
       more: 0,
     })
   })
@@ -86,7 +87,13 @@ describe('the details of a stop', () => {
   })
 
   it('knows that a booking without a code holds a ticket', () => {
-    const file = { id: 'ticket', booking_id: 'sample-hotel-porto' } as never
+    const file = {
+      id: 'ticket',
+      booking_id: 'sample-hotel-porto',
+      kind: 'document',
+      filename: 'ticket.pdf',
+      mime_type: 'application/pdf',
+    } as never
     const trip = {
       ...sample,
       bookings: sample.bookings?.map((booking) => ({
@@ -97,7 +104,37 @@ describe('the details of a stop', () => {
     expect(bookingOf(checkIn(trip))).toMatchObject({ hasFile: false })
     expect(
       bookingOf(checkIn({ ...trip, booking_attachments: [file] })),
-    ).toMatchObject({ code: undefined, hasFile: true })
+    ).toMatchObject({ code: undefined, hasFile: true, tickets: [file] })
+  })
+
+  it('puts the documents before the photos, and leaves out other files', () => {
+    const file = (
+      id: string,
+      kind: string,
+      filename: string,
+      mime_type: string,
+    ) =>
+      ({
+        id,
+        booking_id: 'sample-hotel-porto',
+        kind,
+        filename,
+        mime_type,
+      }) as never
+    const mail = file('mail', 'document', 'mail.eml', 'message/rfc822')
+    const photo = file('photo', 'photo', 'door.jpg', 'image/jpeg')
+    const first = file('first', 'document', 'first.pdf', 'application/pdf')
+    const second = file('second', 'document', 'second.pdf', 'application/pdf')
+    const idsOf = (...files: never[]) =>
+      bookingOf(
+        checkIn({ ...sample, booking_attachments: files }),
+      )?.tickets?.map(({ id }) => id)
+    expect(idsOf(mail, photo, first, second)).toEqual([
+      'first',
+      'second',
+      'photo',
+    ])
+    expect(idsOf(mail)).toEqual([])
   })
 
   it('keeps a place that has only coordinates', () => {

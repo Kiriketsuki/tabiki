@@ -3,6 +3,7 @@ import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperTag } from '@/shared/ui/paper'
 import type { LeaveTime } from '../leave-time'
+import type { TicketRequest } from '../open-ticket'
 import type { StopCard } from '../today-screen'
 import BookingLine from './BookingLine.vue'
 import MapsButton from './MapsButton.vue'
@@ -22,6 +23,7 @@ defineProps<{
   offersToAdd: boolean
 }>()
 const emit = defineEmits<{
+  openTicket: [request: TicketRequest]
   openNotes: []
   add: []
   act: [action: StopAction]
@@ -53,6 +55,7 @@ const emit = defineEmits<{
       :booking="stop.booking"
       :stop-id="stop.id"
       :slug="slug"
+      @open-ticket="emit('openTicket', $event)"
     />
 
     <p v-if="leave" class="today-leave">

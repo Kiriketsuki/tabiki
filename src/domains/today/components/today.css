@@ -188,7 +188,7 @@
 }
 
 .today-next__label {
-  font: var(--paper-small);
+  font: var(--paper-text);
   font-weight: 700;
   text-transform: uppercase;
   color: var(--paper-pen);
@@ -243,6 +243,60 @@
 
 .today-booking__add {
   flex: 1;
+}
+
+/* At a door, the ticket comes first. */
+.today-booking__ticket {
+  flex: 0 1 auto;
+  padding-inline: var(--paper-margin);
+}
+
+/* The code has its own line when a ticket stands below it. */
+.today-booking__code:has(+ .today-booking__ticket) {
+  flex-basis: 100%;
+}
+
+/* The ticket covers the whole screen, so a scanner sees nothing else. */
+.today-ticket {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+}
+
+.today-ticket__panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding-block: env(safe-area-inset-top) var(--safe-bottom);
+  background: var(--paper-bg);
+  color: var(--paper-ink);
+  font: var(--paper-text);
+}
+
+.today-ticket__panel > p {
+  padding-inline: var(--paper-margin);
+}
+
+.today-ticket__header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--paper-gap);
+  padding: var(--paper-gap) var(--paper-margin);
+}
+
+.today-ticket__title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.today-ticket__picture {
+  flex: 1;
+  min-height: 0;
+  object-fit: contain;
 }
 
 .today-booking__status {

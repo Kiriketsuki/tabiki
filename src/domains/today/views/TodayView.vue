@@ -2,6 +2,7 @@
 import {
   computed,
   defineAsyncComponent,
+  nextTick,
   onMounted,
   onUnmounted,
   ref,
@@ -36,6 +37,7 @@ import { useSavedTrip } from '../composables/use-saved-trip'
 import { loadWalks } from '../load-walks'
 import { firstDate, lastDate } from '../timeline'
 import { describeToday } from '../today-screen'
+import type { TicketRequest } from '../open-ticket'
 import {
   canMove,
   fixChange,
@@ -48,6 +50,9 @@ import '../components/today.css'
 import { isFollowedTripId } from '@/domains/sharing/models/followed-trip'
 import { provideTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 
+const TicketDialog = defineAsyncComponent(
+  () => import('../components/TicketDialog.vue'),
+)
 // The code of the sharing loads after the page, and only in a build with a server.
 const SendChangeLine = readShareConfig()
   ? defineAsyncComponent(
@@ -158,6 +163,26 @@ function open(next: Sheet | undefined): void {
   changes.clearError()
   addStop.isOpen = false
   sheet.value = next
+}
+
+/**
+ * The page keeps the ticket, and not the block of the stop. That block goes to the
+ * next stop by itself, and a person can stand at a door in that moment.
+ */
+const shownTicket = shallowRef<TicketRequest>()
+function openTicket(request: TicketRequest): void {
+  shownTicket.value = request
+}
+async function closeTicket(): Promise<void> {
+  const opener = shownTicket.value?.opener
+  shownTicket.value = undefined
+  // The page behind the ticket takes no focus until the ticket is gone.
+  await nextTick()
+  if (sheet.value) return
+  const target = opener?.isConnected
+    ? opener
+    : document.querySelector<HTMLElement>('.today-next a, .today-next button')
+  target?.focus({ preventScroll: true })
 }
 
 /** Another window can change the stop of the open sheet. This runs before Vue
@@ -273,6 +298,7 @@ function setFixed(stop: StopCard, isFixed: boolean): void {
           @add="addStop.isOpen = true"
           @open-notes="open({ kind: 'notes' })"
           @act="act($event, screen.next)"
+          @open-ticket="openTicket"
         />
         <button
           v-if="!screen.next && screen.isEmpty && addStop.isPossible"
@@ -346,14 +372,20 @@ function setFixed(stop: StopCard, isFixed: boolean): void {
       @send="sendToGroup"
     />
 
+    <TicketDialog
+      v-if="shownTicket"
+      :ticket="shownTicket.ticket"
+      @close="closeTicket"
+    />
     <StopSheet
-      v-if="sheet?.kind === 'stop'"
+      v-if="sheet?.kind === 'stop' && !shownTicket"
       :stop="sheet.stop"
       :slug="slug"
       :busy="busy"
       :error="error"
       @close="open(undefined)"
       @act="act($event, sheet.stop)"
+      @open-ticket="openTicket"
       @fix="setFixed(sheet.stop, $event)"
     />
     <MoveSheet

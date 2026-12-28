@@ -116,6 +116,7 @@ describe('skip', () => {
         changed: [{ id: 'aquarium', skipped: true }],
       },
       savedText: 'Skipped. The booking still stands.',
+      keepsUndo: true,
     })
     expect(skipChange(sample, 'tile-shop').savedText).toBe('Skipped.')
   })

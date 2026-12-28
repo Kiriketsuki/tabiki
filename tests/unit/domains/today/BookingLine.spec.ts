@@ -6,12 +6,18 @@ import BookingLine from '@/domains/today/components/BookingLine.vue'
 import type { StopBooking } from '@/domains/today/stop-details'
 import { provideTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 
-function lineOf(isReadOnly: boolean, fields: object, code?: string) {
+function lineOf(
+  isReadOnly: boolean,
+  fields: object,
+  code?: string,
+  more: Partial<StopBooking> = {},
+) {
   const booking = {
     booking: { id: 'hotel', ...fields } as unknown as PersistedBooking,
     code,
     hasFile: false,
     more: 0,
+    ...more,
   } as StopBooking
   const page = defineComponent({
     setup() {
@@ -43,5 +49,58 @@ describe('the booking line of a trip from a link', () => {
     const line = lineOf(false, {})
     expect(line.text()).toBe('Booked. Add the code or the ticket.')
     expect(line.findComponent(RouterLinkStub).exists()).toBe(true)
+  })
+})
+
+describe('the ticket on the booking line', () => {
+  const ticket = { id: 'file', filename: 'ticket.pdf' } as never
+  const other = { id: 'other', filename: 'second.pdf' } as never
+
+  it('is the first button beside a code, and Copy is the second', async () => {
+    const line = lineOf(false, {}, 'EXAMPLE1', {
+      hasFile: true,
+      tickets: [ticket],
+    })
+    expect(line.findAll('button').map((button) => button.text())).toEqual([
+      'Open the ticket',
+      'Copy',
+    ])
+    // The page opens the ticket, because this line goes away with its stop.
+    await line.get('button').trigger('click')
+    const [request] = line.getComponent(BookingLine).emitted('openTicket')![0]
+    expect(request).toMatchObject({ ticket: { id: 'file' } })
+  })
+
+  it('leads to the files of the booking when there are two', () => {
+    for (const code of ['EXAMPLE1', undefined]) {
+      const line = lineOf(false, {}, code, {
+        hasFile: true,
+        tickets: [ticket, other],
+      })
+      expect(line.findAllComponents(RouterLinkStub)).toHaveLength(1)
+      const link = line.getComponent(RouterLinkStub)
+      expect(link.text()).toBe('Open the tickets (2)')
+      expect(link.props('to')).toMatchObject({
+        name: 'booking-detail',
+        query: { from: 'today' },
+      })
+    }
+  })
+
+  it('leads to the booking beside a ticket without a code', () => {
+    const line = lineOf(false, {}, undefined, {
+      hasFile: true,
+      tickets: [ticket],
+    })
+    expect(line.get('button').text()).toBe('Open the ticket')
+    expect(line.findComponent(RouterLinkStub).text()).toBe('See the booking')
+  })
+
+  it('leads to the booking for a file that Tabiki cannot show', () => {
+    const line = lineOf(false, {}, undefined, { hasFile: true })
+    expect(line.find('button').exists()).toBe(false)
+    expect(line.findComponent(RouterLinkStub).text()).toBe(
+      'Booked. Open the file.',
+    )
   })
 })

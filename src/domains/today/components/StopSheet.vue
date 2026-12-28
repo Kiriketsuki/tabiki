@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
+import type { TicketRequest } from '../open-ticket'
 import type { StopCard } from '../today-screen'
 import BookingLine from './BookingLine.vue'
 import MapsButton from './MapsButton.vue'
@@ -10,6 +11,7 @@ import TodaySheet from './TodaySheet.vue'
 
 defineProps<{ stop: StopCard; slug: string; busy: boolean; error?: string }>()
 const emit = defineEmits<{
+  openTicket: [request: TicketRequest]
   close: []
   act: [action: StopAction]
   fix: [isFixed: boolean]
@@ -33,6 +35,7 @@ const readOnly = useTripReadOnly()
       :booking="stop.booking"
       :stop-id="stop.id"
       :slug="slug"
+      @open-ticket="emit('openTicket', $event)"
     />
     <button
       v-if="!readOnly && stop.hasItem && stop.start && !stop.isSkipped"

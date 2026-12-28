@@ -1,5 +1,8 @@
 import type { HotelDetails } from '@/domains/booking/models/booking-types'
-import type { PersistedBooking } from '@/domains/booking/models/persisted'
+import type {
+  PersistedBooking,
+  PersistedBookingAttachment,
+} from '@/domains/booking/models/persisted'
 import { pointOf } from '@/shared/point'
 import type { TodayStop } from './timeline'
 
@@ -17,6 +20,8 @@ export interface StopBooking {
   readonly code?: string
   /** A ticket or another file lies in the booking. */
   readonly hasFile: boolean
+  /** The files that Tabiki can show, the documents first. */
+  readonly tickets?: readonly PersistedBookingAttachment[]
   /** The number of other bookings that nobody cancelled. */
   readonly more: number
 }
@@ -40,6 +45,7 @@ export function bookingOf(stop: TodayStop): StopBooking | undefined {
     booking,
     code: filled(booking?.confirmation_code),
     hasFile: stop.hasFile === true,
+    tickets: stop.tickets,
     more: Math.max(0, stop.bookings.length - 1),
   }
 }

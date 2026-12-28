@@ -68,7 +68,10 @@ test('one tap on the page of a past trip opens the Today screen', async ({
   await openSettings(page)
   await page.goto('/trips/portugal-sample')
   const button = page.getByRole('button', { name: 'Try the Today screen' })
-  await expect(button).toBeInViewport({ ratio: 1 })
+  // The days of the plan come first.
+  const lastDay = await page.getByText('Day 7', { exact: true }).boundingBox()
+  const line = await button.boundingBox()
+  expect(line?.y).toBeGreaterThan(lastDay?.y ?? 0)
   await button.tap()
   await expect(page).toHaveURL(TODAY)
   await expect(band(page)).toContainText('Test: Mon 10 May, 09:00')
