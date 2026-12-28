@@ -125,3 +125,4 @@ Apple may ask for documents and give a code for `ITSEncryptionExportComplianceCo
 **iPhone archive** builds Tabiki with Xcode 27 for a real iPhone. It keeps `Tabiki.xcarchive.zip`.
 `tests/app/iphone-archive.py` checks the privacy file, name, version, build number and supported phones inside the archive.
 The workflow checks the ARM code and stops if it finds a signature. The archive cannot go on a phone as it stands.
+For a release, follow [the steps for the owner on a Mac](release-app.md#iphone-on-the-app-store).
