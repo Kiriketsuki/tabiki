@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { FollowedTripRepository } from '@/domains/sharing/repositories/FollowedTripRepository'
 import { ShareRepository } from '@/domains/sharing/repositories/ShareRepository'
+import { OpenService } from '@/domains/sharing/services/open-service'
 import type { SessionStorage } from '@/domains/sharing/services/publish-service'
 import {
   deriveShareKeys,
@@ -7,7 +9,8 @@ import {
 } from '@/domains/sharing/services/share-lock'
 import type { PlannerSession } from '@/domains/sharing/services/share-store'
 import { createSharing } from '@/domains/sharing/sharing'
-import { sampleDevice } from '@test/helpers/backup-device'
+import { TripRepository } from '@/domains/trip/repositories/TripRepository'
+import { device, sampleDevice } from '@test/helpers/backup-device'
 import { newPlanner, newStore, type Person } from './emulator'
 
 const TRIP = 'portugal-sample'
@@ -75,6 +78,40 @@ describe('publish on the emulator', () => {
       version: 1,
       trip: expect.stringContaining('Portugal Sample') as string,
     })
+  })
+
+  it('removes the viewer copy when the phone learns of a stop', async () => {
+    const { db } = await device()
+    const trips = new TripRepository(db)
+    let online = true
+    const store = newStore(async (input, init) => {
+      if (!online) throw new TypeError('Failed to fetch')
+      return fetch(input, init)
+    })
+    const viewer = new OpenService({
+      followed: new FollowedTripRepository(db),
+      store,
+    })
+    expect(await phone.publisher.publish(TRIP)).toEqual({ kind: 'published' })
+    const { linkSecret } = (await phone.shares.find(TRIP))!
+    const result = await viewer.open(linkSecret)
+    if (result.kind !== 'opened') throw new Error(result.problem)
+    const { tripId } = result
+
+    online = false
+    expect(await phone.publisher.stop(TRIP)).toEqual({ kind: 'stopped' })
+    expect(await viewer.check(tripId)).toEqual({
+      kind: 'kept',
+      problem: 'offline',
+    })
+    const copy = await trips.findWithEverything(tripId)
+    expect(copy?.trip.name).toBe('Portugal Sample')
+    expect(copy?.days).toHaveLength(7)
+
+    online = true
+    expect(await viewer.check(tripId)).toEqual({ kind: 'stopped' })
+    expect((await viewer.findAll()).length).toBe(0)
+    expect(await trips.findWithEverything(tripId)).toBeNull()
   })
 
   it('does not publish twice after a lost answer', async () => {

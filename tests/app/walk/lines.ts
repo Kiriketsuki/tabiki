@@ -1,0 +1,30 @@
+/** What the walk on the virtual iPhone writes, and what the Mac must read in each start. */
+export const PHASES = ['setup', 'open', 'offline'] as const
+export type Phase = (typeof PHASES)[number]
+
+export const STOPS = 40
+export const DAY = 'Day 4'
+export const SAID = {
+  stops: `STEP The trip opens with ${STOPS} stops`,
+  saved: 'END The map is saved',
+  offline: 'STEP The page has no signal and names its saved map',
+  map: 'MAP The map is open',
+  day: `DAY ${DAY} is open`,
+  ticket: 'END The ticket shows its letters',
+} as const
+
+const AGAIN = [SAID.map, SAID.day, SAID.stops, SAID.ticket]
+const NEEDED: Readonly<Record<Phase, readonly string[]>> = {
+  setup: [SAID.stops, SAID.saved],
+  open: AGAIN,
+  offline: [SAID.offline, ...AGAIN],
+}
+
+/** Names the first line that is not there in its order. A good walk gives nothing. */
+export function missingLine(phase: Phase, log: string): string | undefined {
+  if (log.includes('WALK FAULT')) return 'a walk without a fault'
+  const places = NEEDED[phase].map((line) => log.indexOf(`WALK ${line}`))
+  return NEEDED[phase].find(
+    (_line, at) => places[at] < 0 || places[at] < (places[at - 1] ?? 0),
+  )
+}

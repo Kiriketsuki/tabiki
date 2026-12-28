@@ -132,6 +132,8 @@ function fromRow(row: SqliteAdapterRow): PlannedShare {
  */
 function placeLink(link: SavedLink): Statement {
   const share = { ...link, ticket: 1, queued: null, pending: null }
+  // Only a separate link of this same trip can move into its place.
+  const prefix = otherLinkId(share.tripId, '')
   const changes = COLUMNS.filter((name) => name !== 'id' && name !== 'ticket')
     .map((name) => `${name} = excluded.${name}`)
     .join(', ')
@@ -140,7 +142,9 @@ function placeLink(link: SavedLink): Statement {
       SELECT ${COLUMNS.map(() => '?').join(', ')}
       WHERE (? = 'waiting' OR EXISTS (SELECT 1 FROM trips WHERE id = ?))
         AND NOT EXISTS (SELECT 1 FROM shares
-          WHERE link_secret = ? AND id <> ? AND stop_state = 'waiting')
+          WHERE link_secret = ? AND id <> ?
+            AND (stop_state IS NOT NULL OR instr(id, ?) <> 1
+              OR instr(substr(id, length(?) + 1), ':') <> 0))
       ON CONFLICT (id) DO UPDATE SET ticket = shares.ticket + 1, ${changes}
       WHERE (shares.version = 0 AND shares.sent = '[]'
           AND shares.queued IS NULL AND shares.stop_state IS NULL)
@@ -152,6 +156,8 @@ function placeLink(link: SavedLink): Statement {
       share.tripId,
       share.linkSecret,
       share.tripId,
+      prefix,
+      prefix,
     ],
   }
 }

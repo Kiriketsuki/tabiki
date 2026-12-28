@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect, vi } from 'vitest'
 import { unzipSync, strFromU8, zipSync, strToU8 } from 'fflate'
-import { device, sampleDevice } from '@test/helpers/backup-device'
+import { device, sampleDevice, wrongDate } from '@test/helpers/backup-device'
 import type { RestoreQuestion } from '@/domains/trip-data/services/backup-comparison'
 import { BackupService } from '@/domains/trip-data/services/backup-service'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
@@ -215,24 +215,48 @@ describe('All trips backup', () => {
     expect(await target.snapshot()).toEqual(before)
   })
 
-  it('rejects incomplete files, damaged data and unknown versions before it prompts', async () => {
+  it('leaves every table and file alone when it cannot read the backup', async () => {
     const target = await sampleDevice()
     const backup = await target.backup.create()
-    const before = await target.snapshot()
+    // A file without a row can be the only remaining copy of a ticket.
+    target.files.set('second/ticket.pdf', new Blob(['keep']))
+    const snapshot = () => target.snapshot({ allTables: true })
+    const before = await snapshot()
     const confirm = vi.fn(() => true)
-    for (const name of [
-      'manifest.json',
-      'portugal-sample.trkip/records.json',
-      'portugal-sample.trkip/attachments/sample-flight-out/ticket.pdf',
-    ]) {
+    function change(name: string, text: string) {
       const files = unzipSync(backup)
-      files[name] = strToU8('{"version":2}')
-      await expect(
-        target.backup.restore(zipSync(files, { level: 0 }), confirm),
-      ).rejects.toThrow()
+      files[name] = strToU8(text)
+      return zipSync(files, { level: 0 })
+    }
+    const unreadable =
+      'Tabiki cannot read this file as a backup. Nothing changed on this device.'
+    for (const [file, message] of [
+      [
+        await wrongDate(backup),
+        'A trip in this backup has a wrong date. Nothing changed on this device.',
+      ],
+      [
+        change('manifest.json', '{"version":2}'),
+        'This backup needs a different version of Tabiki. Nothing changed on this device.',
+      ],
+      [strToU8('No ZIP'), unreadable],
+      [change('manifest.json', '{}'), unreadable],
+      [change('manifest.json', '{'), unreadable],
+      [change('portugal-sample.trkip/records.json', '{}'), unreadable],
+      [
+        change(
+          'portugal-sample.trkip/attachments/sample-flight-out/ticket.pdf',
+          '',
+        ),
+        unreadable,
+      ],
+    ] as const) {
+      await expect(target.backup.restore(file, confirm)).rejects.toMatchObject({
+        message,
+      })
+      expect(await snapshot()).toEqual(before)
     }
     expect(confirm).not.toHaveBeenCalled()
-    expect(await target.snapshot()).toEqual(before)
   })
 
   it('omits links and routes that an older version left, without editing the device', async () => {

@@ -31,18 +31,18 @@
     "date-fns": "^4.1.0",
     "fflate": "^0.8.2",
     "idb": "^7.1.1",
-    "maplibre-gl": "^5.22.0",
+    "maplibre-gl": "^5.24.2",
     "nanoid": "^3.3.18",
     "pdfjs-dist": "^6.5.438",
     "pinia": "^3.0.2",
     "pmtiles": "^4.4.1",
-    "vue": "^3.5.13",
+    "vue": "~3.5.48",
     "vue-draggable-plus": "^0.6.1",
     "vue-router": "^4.5.1",
     "yaml": "^2.8.3"
   },
   "overrides": {
-    "serialize-javascript": "^7.0.5",
+    "serialize-javascript": "^7.1.7",
     "tsx": {
       "esbuild": "^0.28.2"
     }
@@ -55,6 +55,9 @@
     "@cucumber/cucumber": "^13.2.1",
     "@fontsource/jetbrains-mono": "^5.2.5",
     "@fontsource/source-sans-3": "^5.2.5",
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/exporter-trace-otlp-http": "0.303.0",
+    "@opentelemetry/sdk-trace": "3.2.0",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.1.8",
     "@tsconfig/node22": "^22.0.1",
@@ -75,7 +78,7 @@
     "tailwindcss": "^4.1.8",
     "tsx": "^4.19.4",
     "typescript": "^5.8.3",
-    "vite": "^6.3.5",
+    "vite": "^6.4.6",
     "vite-plugin-pwa": "^1.0.0",
     "vitest": "^3.2.1",
     "vue-tsc": "^2.2.10",

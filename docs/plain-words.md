@@ -36,7 +36,7 @@ This list holds the words that change in the app. A person who only wants to tra
 | Word                | Proposal                             | Reason                                                              |
 | ------------------- | ------------------------------------ | ------------------------------------------------------------------- |
 | `Field Journal`     | Your trips                           | It is a nice name, but it does not say what the list holds          |
-| `Danger Zone`       | Delete everything                    | The title then says what the section does                           |
+| `Danger Zone`       | Delete all trips                     | The title then says what the section does                           |
 | `Item`              | Stop                                 | The Today screen, the share screen and the merge already say "stop" |
 | `Hold` on a booking | Not confirmed                        | The app knows only confirmed, not confirmed and cancelled           |
 | `.trkip`            | "trip file", with `.trkip` behind it | A person must still find the file                                   |
@@ -335,7 +335,7 @@ A person sees these messages in the import. The new text names the day or the st
 | `Re-enables the first-trip planning hints, including the first-drop prompt and auto-rise behavior.` | Shows the tips again that help you to plan your first trip.                                     |
 | `Trip Defaults`, `Base currency`                                                                    | New trips, Your currency                                                                        |
 | `New trips start in this currency unless you change them later.`                                    | New trips start in this currency.                                                               |
-| `Danger Zone`, `Wipe Database`, `Wiping…`                                                           | Delete everything, Delete all trips, Deleting…                                                  |
+| `Danger Zone`, `Wipe Database`, `Wiping…`                                                           | Delete all trips (title and button), Deleting…                                                  |
 | `Deletes all local data and reloads the app.`                                                       | Deletes all trips, bookings and files on this device. Save a backup first.                      |
 | `This will delete ALL trips and data. Are you sure?`                                                | Delete all trips, bookings and files on this device? You cannot get them back without a backup. |
 | `attachments` in the texts of the backup                                                            | files                                                                                           |
