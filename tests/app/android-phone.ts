@@ -13,7 +13,8 @@ export const APP = config.appId ?? ''
 export const START_LIMIT = 150_000
 /** Each look at a page gets this time too, because the phone draws slowly. */
 export const expect = baseExpect.configure({ timeout: START_LIMIT })
-export const ACTIVITY = `${APP}/app.tabiki.shell.MainActivity`
+const activity = (id: string) => `${id}/app.tabiki.shell.MainActivity`
+export const ACTIVITY = activity(APP)
 
 /** Runs one command on the phone and gives its answer. */
 export const adb = (...args: readonly string[]): string =>
@@ -50,9 +51,9 @@ export const startApp = () => adb('am', 'start', '-n', ACTIVITY)
  * Opens the app and waits for its first page. Playwright lists the pages of all apps,
  * and for some seconds also the old one, so only the number of the process is safe.
  */
-export async function openApp(phone: AndroidDevice): Promise<Page> {
-  adb('am', 'start', '-W', '-n', ACTIVITY)
-  const page = await currentPage(phone)
+export async function openApp(phone: AndroidDevice, id = APP): Promise<Page> {
+  adb('am', 'start', '-W', '-n', activity(id))
+  const page = await currentPage(phone, id)
   await expect(page.getByRole('link', { name: 'Trips' })).toBeVisible({
     timeout: START_LIMIT,
   })
@@ -60,8 +61,8 @@ export async function openApp(phone: AndroidDevice): Promise<Page> {
 }
 
 /** Also works when a tap on a link started the app on the cover. */
-export async function currentPage(phone: AndroidDevice): Promise<Page> {
-  const app = Number(adb('pidof', APP))
+export async function currentPage(phone: AndroidDevice, id = APP): Promise<Page> {
+  const app = Number(adb('pidof', id))
   const find = () => phone.webViews().find((view) => view.pid() === app)
   await expect.poll(() => find()?.pid(), { timeout: START_LIMIT }).toBe(app)
   const page = await find()!.page()
@@ -69,4 +70,4 @@ export async function currentPage(phone: AndroidDevice): Promise<Page> {
   return page
 }
 
-export const stopApp = () => adb('am', 'force-stop', APP)
+export const stopApp = (id = APP) => adb('am', 'force-stop', id)

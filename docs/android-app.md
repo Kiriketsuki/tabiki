@@ -2,7 +2,7 @@
 
 The Android app shows the same pages as the web app. [Capacitor](https://capacitorjs.com) puts them into a small shell in the folder `android`. The [plan](https://github.com/Kiriketsuki/tabiki/issues/12#issuecomment-8125547591) holds the reasons and the next steps.
 
-**Today it is a test app with the name "Tabiki Test".** Keep a backup of each trip. The web app and the test app do not share their trips.
+**The download gives you Tabiki Test.** Keep a backup of each trip. The web app, Tabiki Test and Tabiki each keep their own trips.
 
 ## Install the test app on a phone
 
@@ -25,6 +25,17 @@ The test app starts empty, and the trips in the web app stay where they are. To 
 Only this workflow can use the key, and only on `main`. The key is a secret of the environment `test-app`. The owner has a copy outside of this repository. Without this key, a new test app cannot replace the old one.
 
 The workflow **Android App** makes another build for the checks of a pull request. It has a new key for each run, so never install it on a real phone.
+
+## Two apps on one phone
+
+By default, `npx cap sync android` selects Tabiki Test (`app.tabiki.test`). Only `TABIKI_APP=store npx cap sync android` selects Tabiki (`app.tabiki`).
+Run the first command again to return to the test app.
+
+Both phones and their tests read the name from `capacitor.config.ts`. A Gradle flavor would give Android a second place to choose the name.
+The Java classes stay in `app.tabiki.shell`. Android gives each app its own files and database.
+
+The check `tests/app/android-both.ts` opens both apps on one virtual phone. It gives the same sample trip a different name in each app.
+It stops both apps and checks which trip each one shows after a new start.
 
 ## The database
 
