@@ -80,6 +80,23 @@ jobs:
       - name: Build the app
         run: npm run build
 
+      # One check of issue 562 against the parent of the change.
+      - name: Get the same app without the repairs for access
+        if: inputs.branch == 'task/562-access-for-each-person' && matrix.browser == 'chromium' && inputs.files == 'access-preview.spec.ts larger-text.spec.ts'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: screen-before
+          ref: d2fbd28f15f4272edca352279788eda321ad032e
+          persist-credentials: false
+
+      - name: Build the same app without the repairs
+        if: inputs.branch == 'task/562-access-for-each-person' && matrix.browser == 'chromium' && inputs.files == 'access-preview.spec.ts larger-text.spec.ts'
+        working-directory: screen-before
+        run: |
+          npm ci
+          npm run build
+          echo 'CHECK_USUAL=yes' >> "$GITHUB_ENV"
+
       - name: Run the test files
         run: |
           read -ra files <<< "$FILES"
