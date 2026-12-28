@@ -35,6 +35,8 @@ export interface AttachmentWriteInput {
 }
 
 export interface AttachmentCreateInput extends AttachmentWriteInput {
+  /** A file from another app has its ID before it has a booking. */
+  readonly id?: string
   readonly bookingId: string
   readonly tripId?: string
 }
@@ -215,7 +217,7 @@ export class BookingService {
     })
 
     return this.#bookingAttachmentRepository.create({
-      id: stored.id,
+      id: normalized.id ?? stored.id,
       booking_id: normalized.bookingId,
       kind: stored.kind,
       filename: stored.filename,

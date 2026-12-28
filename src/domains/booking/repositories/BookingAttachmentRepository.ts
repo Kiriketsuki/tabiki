@@ -22,20 +22,6 @@ export class BookingAttachmentRepository extends BaseRepository<PersistedBooking
     return rows.length > 0
   }
 
-  /** True when a booking got this file at that time or later. */
-  async hasFileSince(
-    name: string,
-    size: number,
-    since: string,
-  ): Promise<boolean> {
-    const rows = await this.db.execute(
-      `SELECT 1 FROM booking_attachments
-       WHERE filename = ? AND size_bytes = ? AND created_at >= ? LIMIT 1`,
-      [name, size, since],
-    )
-    return rows.length > 0
-  }
-
   async referencedPaths(): Promise<Set<string>> {
     // Migration 7 keeps recovery copies of rows that lost their booking.
     const rows = await this.db.execute(`

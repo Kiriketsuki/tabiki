@@ -1,22 +1,24 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { checkLostFiles } from '@/app/lost-files'
+import { BookingService } from '@/domains/booking/services/BookingService'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import {
+  addWaitingFile,
   forgetLostFiles,
+  idOfFile,
   lookForLostFiles,
   lostFiles,
+  removeWaitingFile,
+  waitingFiles,
 } from '@/shared/incoming-file'
 import { sampleDevice } from '../../helpers/backup-device'
 
 vi.mock('@/shared/phone-app', () => ({ isPhoneApp: () => true }))
 
 const NOTE = 'tabiki:waiting-files'
-/** The sample trip has a file "ticket.pdf" with 3 bytes from 1 January 2027. */
-const TICKET = {
-  name: 'ticket.pdf',
-  size: 3,
-  arrivedAt: '2026-12-31T23:59:00.000Z',
-}
+/** The sample trip has a file "ticket.pdf" with the ID "file". */
+const SAVED = { id: 'file', name: 'ticket.pdf' }
+const LOST = { id: 'attachment-lost', name: 'ticket.pdf' }
 
 function startWith(...note: readonly object[]) {
   localStorage.setItem(NOTE, JSON.stringify(note))
@@ -30,31 +32,62 @@ describe('The files that waited when the app closed', () => {
     vi.restoreAllMocks()
   })
 
-  it('leaves out a ticket that has its booking, also from the note', async () => {
-    const { db } = await sampleDevice()
-    const lost = { ...TICKET, name: 'hotel.pdf' }
-    startWith(TICKET, lost)
-    await checkLostFiles(db)
-    expect(lostFiles.value).toEqual([lost])
-    expect(localStorage.getItem(NOTE)).toBe(JSON.stringify([lost]))
-  })
+  it.each([
+    ['both files, because the app closed just after the save', [SAVED, LOST]],
+    ['only the file that waits', [LOST]],
+  ])(
+    'name only the lost one of two tickets with one name when the note has %s',
+    async (_when, note) => {
+      const { db } = await sampleDevice()
+      startWith(...note)
+      await checkLostFiles(db)
+      expect(lostFiles.value).toEqual([LOST])
+      expect(localStorage.getItem(NOTE)).toBe(JSON.stringify([LOST]))
+    },
+  )
 
-  it('names a ticket when only an older or another file has its name', async () => {
+  it('find a ticket by the ID from its arrival', async () => {
     const { db } = await sampleDevice()
-    const later = { ...TICKET, arrivedAt: '2027-06-01T00:00:00.000Z' }
-    const other = { ...TICKET, size: 4 }
-    startWith(later, other)
+    const [first, second] = ['one', 'two'].map(
+      (words) => new File([words], 'ticket.pdf'),
+    )
+    addWaitingFile(first)
+    addWaitingFile(second)
+    const note = localStorage.getItem(NOTE) ?? ''
+    const store = {
+      saveAttachment: () =>
+        Promise.resolve({
+          id: 'attachment-of-the-store',
+          kind: 'document',
+          filename: first.name,
+          mime_type: 'application/pdf',
+          file_path: 'sample-flight-out/first.pdf',
+          size_bytes: first.size,
+          created_at: '2027-01-01',
+        }),
+    }
+    await new BookingService(db, store as never).addAttachment({
+      id: idOfFile(first),
+      bookingId: 'sample-flight-out',
+      kind: 'document',
+      file: first,
+    })
+    waitingFiles.value.forEach(removeWaitingFile)
+    localStorage.setItem(NOTE, note)
+    lookForLostFiles()
     await checkLostFiles(db)
-    expect(lostFiles.value).toEqual([later, other])
+    expect(lostFiles.value).toEqual([
+      { id: idOfFile(second), name: 'ticket.pdf' },
+    ])
   })
 
   it('names each file when the database gives no answer', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    startWith(TICKET)
+    startWith(LOST)
     await checkLostFiles({
       execute: () => Promise.reject(new Error('closed')),
     } as unknown as ISqliteAdapter)
-    expect(lostFiles.value).toEqual([TICKET])
+    expect(lostFiles.value).toEqual([LOST])
   })
 
   it('starts without a note that nobody can read', () => {

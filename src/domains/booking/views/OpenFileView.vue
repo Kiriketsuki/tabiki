@@ -15,6 +15,7 @@ import {
 import { BookingService } from '@/domains/booking/services/BookingService'
 import { saveError } from '@/shared/db/storage-full'
 import {
+  idOfFile,
   noteSavedFile,
   removeWaitingFile,
   savingFile,
@@ -54,6 +55,7 @@ async function save(given: File, bookingId: string): Promise<boolean> {
   if (!db) return false
   try {
     await new BookingService(db).addAttachment({
+      id: idOfFile(given),
       bookingId,
       kind: given.type.startsWith('image/') ? 'photo' : 'document',
       file: given,

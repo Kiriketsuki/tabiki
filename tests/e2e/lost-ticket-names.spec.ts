@@ -13,11 +13,7 @@ const NAMES = [
   ),
 ]
 
-const NOTES = NAMES.map((name) => ({
-  name,
-  size: 3,
-  arrivedAt: '2026-12-28T10:00:00.000Z',
-}))
+const NOTES = NAMES.map((name, at) => ({ id: `attachment-${at}`, name }))
 
 test.use({
   hasTouch: true,

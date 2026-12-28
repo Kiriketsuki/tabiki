@@ -1,4 +1,5 @@
 import { readonly, shallowRef } from 'vue'
+import { generateNanoid } from '@/lib/trkip-format/ids/generate-id'
 import { isPhoneApp } from './phone-app'
 
 /** "Delete all trips" removes this note, as each note that nobody names. */
@@ -6,13 +7,13 @@ const NOTE = 'tabiki:waiting-files'
 
 /** What the note says about a file. The file itself ends with the app. */
 export interface LostFile {
+  /** Its booking saves the file with this ID. Two tickets can have the same name. */
+  readonly id: string
   readonly name: string
-  readonly size: number
-  readonly arrivedAt: string
 }
 
 const files = shallowRef<readonly File[]>([])
-const arrivals = new WeakMap<File, string>()
+const ids = new WeakMap<File, string>()
 const saving = shallowRef<File>()
 const lost = shallowRef<readonly LostFile[]>([])
 const failed = shallowRef(false)
@@ -27,6 +28,13 @@ export const waitingFiles = readonly(files)
 /** These files have their booking. They stay in the list until the page moved on. */
 const saved = new WeakSet<File>()
 
+/** The booking must save the file with this ID, so that the next start finds it there. */
+export function idOfFile(file: File): string {
+  const id = ids.get(file) ?? `attachment-${generateNanoid()}`
+  ids.set(file, id)
+  return id
+}
+
 /**
  * The next start finds the names, because the files themselves end with the app. An older
  * lost name stays in the note too, until the person read it.
@@ -35,11 +43,7 @@ function writeNote(): void {
   const waiting = files.value.filter((file) => !saved.has(file))
   const note: readonly LostFile[] = [
     ...lost.value,
-    ...waiting.map((file) => ({
-      name: file.name,
-      size: file.size,
-      arrivedAt: arrivals.get(file) ?? '',
-    })),
+    ...waiting.map((file) => ({ id: idOfFile(file), name: file.name })),
   ]
   try {
     if (note.length) localStorage.setItem(NOTE, JSON.stringify(note))
@@ -50,7 +54,6 @@ function writeNote(): void {
 }
 
 export function addWaitingFile(file: File): void {
-  arrivals.set(file, new Date().toISOString())
   files.value = [...files.value, file]
   writeNote()
 }
@@ -82,12 +85,10 @@ export const lostFiles = readonly(lost)
 const isLostFile = (value: unknown): value is LostFile =>
   typeof value === 'object' &&
   value !== null &&
+  'id' in value &&
+  typeof value.id === 'string' &&
   'name' in value &&
-  typeof value.name === 'string' &&
-  'size' in value &&
-  typeof value.size === 'number' &&
-  'arrivedAt' in value &&
-  typeof value.arrivedAt === 'string'
+  typeof value.name === 'string'
 
 /** Call this at the start, before a new file can arrive. */
 export function lookForLostFiles(): void {

@@ -6,6 +6,7 @@ import OpenFileView from '@/domains/booking/views/OpenFileView.vue'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import {
   addWaitingFile,
+  idOfFile,
   removeWaitingFile,
   savingFile,
   setSavingFile,
@@ -66,10 +67,12 @@ describe('A file from another app', () => {
     expect(page.text()).toContain('ticket.pdf')
     const button = page.get('button')
     expect(button.text()).toContain('1 Jun')
+    const id = idOfFile(waitingFiles.value[0])
     await Promise.all([button.trigger('click'), button.trigger('click')])
     await flushPromises()
     expect(add).toHaveBeenCalledOnce()
     expect(add.mock.calls[0]?.[0]).toMatchObject({
+      id,
       bookingId: 'train',
       kind: 'document',
     })

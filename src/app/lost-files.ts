@@ -9,9 +9,7 @@ export async function checkLostFiles(db: ISqliteAdapter): Promise<void> {
     const { BookingAttachmentRepository } =
       await import('@/domains/booking/repositories/BookingAttachmentRepository')
     const tickets = new BookingAttachmentRepository(db)
-    await forgetSavedFiles(({ name, size, arrivedAt }) =>
-      tickets.hasFileSince(name, size, arrivedAt),
-    )
+    await forgetSavedFiles(async ({ id }) => !!(await tickets.findById(id)))
   } catch (error) {
     // The line then names each file, and it asks the person to look at the bookings.
     logger.error('[incoming] nobody knows which lost files are saved', error)
