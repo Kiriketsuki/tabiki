@@ -162,7 +162,7 @@ One tap leaves Tabiki and opens the map app of the phone with a pin. The link ho
 | iPhone | `https://maps.apple.com/?daddr=LAT,LNG&dirflg=w`                                                                                                                  |
 | Other  | [`https://www.google.com/maps/dir/?api=1&destination=LAT,LNG&travelmode=walking`](https://developers.google.com/maps/documentation/urls/get-started), Android too |
 
-**A phone can have no map app.** A browser does not report that. When the page keeps the focus for 2 seconds after the tap, one line says "No map app opened." It offers **Copy the address** and **Open the map in the browser**.
+**A phone can have no map app.** A browser does not report that. Firefox also asks a question before it opens an app, and the page gets no sign of it. So the words are true in both cases. When the page keeps the focus for 2 seconds after the tap, one line says "If no map app opens, use one of these." It offers **Copy the address** and **Open the map in the browser**.
 
 In flight mode, the map app needs its own offline map. The address stays on the Today screen in every case.
 

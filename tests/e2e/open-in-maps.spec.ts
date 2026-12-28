@@ -26,7 +26,8 @@ test.use({
 })
 
 const maps = (page: Page) => page.getByRole('link', { name: 'Open in Maps' })
-const problem = (page: Page) => page.getByText('No map app opened.')
+const problem = (page: Page) =>
+  page.getByText('If no map app opens, use one of these.')
 
 /** No browser on a computer has a map app, so each tap on a link opens nothing. */
 async function open(page: Page, time: string): Promise<void> {
@@ -118,14 +119,16 @@ for (const viewport of [
       browserName,
     }) => {
       await open(page, '13:05')
-      await page.goto('/trips/portugal-sample?stop=checkin-porto')
+      await page.goto('/trips/portugal-sample')
       await page.locator('[data-item-id="checkin-porto"]').first().tap()
       const stop = page.getByRole('dialog', {
         name: 'Check in at Sample House Porto',
       })
       await maps(page).tap()
       await page.clock.runFor(2_100)
-      await expect(stop.getByText('No map app opened.')).toBeVisible()
+      await expect(
+        stop.getByText('If no map app opens, use one of these.'),
+      ).toBeVisible()
       await page.screenshot({
         path: `pictures/maps-${browserName}-${viewport.width}-stop.png`,
       })
