@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PaperField } from '@/shared/ui/paper'
 import type { HotelDetails } from '@/domains/booking/models/booking-types'
 
 const props = defineProps<{
@@ -21,81 +22,47 @@ function update<K extends keyof HotelDetails>(
 </script>
 
 <template>
-  <div class="grid gap-3 md:grid-cols-2">
-    <label class="space-y-1 md:col-span-2">
-      <span class="text-sm font-medium text-ink">Name of the hotel</span>
-      <input
-        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
-        :value="modelValue.property_name"
-        @input="
-          update('property_name', ($event.target as HTMLInputElement).value)
-        "
-      />
-    </label>
-
-    <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Check-in time</span>
-      <input
+  <div class="booking-stack">
+    <PaperField
+      label="Name of the hotel"
+      :model-value="modelValue.property_name"
+      @update:model-value="update('property_name', String($event))"
+    />
+    <div class="booking-pair">
+      <PaperField
+        label="Check-in time"
         type="time"
-        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
-        :value="modelValue.check_in_time ?? ''"
-        @input="
-          update(
-            'check_in_time',
-            ($event.target as HTMLInputElement).value || undefined,
-          )
+        :model-value="String(modelValue.check_in_time ?? '')"
+        @update:model-value="
+          update('check_in_time', String($event) || undefined)
         "
       />
-    </label>
-
-    <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Check-out time</span>
-      <input
+      <PaperField
+        label="Check-out time"
         type="time"
-        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
-        :value="modelValue.check_out_time ?? ''"
-        @input="
-          update(
-            'check_out_time',
-            ($event.target as HTMLInputElement).value || undefined,
-          )
+        :model-value="String(modelValue.check_out_time ?? '')"
+        @update:model-value="
+          update('check_out_time', String($event) || undefined)
         "
       />
-    </label>
-
-    <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Room type</span>
-      <input
-        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
-        :value="modelValue.room_type ?? ''"
-        @input="
-          update(
-            'room_type',
-            ($event.target as HTMLInputElement).value || undefined,
-          )
-        "
+    </div>
+    <div class="booking-pair">
+      <PaperField
+        label="Room type"
+        :model-value="String(modelValue.room_type ?? '')"
+        @update:model-value="update('room_type', String($event) || undefined)"
       />
-    </label>
-
-    <label class="space-y-1">
-      <span class="text-sm font-medium text-ink">Phone</span>
-      <input
-        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
-        :value="modelValue.phone ?? ''"
-        @input="
-          update(
-            'phone',
-            ($event.target as HTMLInputElement).value || undefined,
-          )
-        "
+      <PaperField
+        label="Phone"
+        :model-value="String(modelValue.phone ?? '')"
+        @update:model-value="update('phone', String($event) || undefined)"
       />
-    </label>
-
-    <label class="space-y-1 md:col-span-2">
-      <span class="text-sm font-medium text-ink">Address</span>
+    </div>
+    <div class="paper-field">
+      <label for="booking-address">Address</label>
       <textarea
+        id="booking-address"
         rows="2"
-        class="w-full rounded-xl border border-edge px-3 py-2 text-sm"
         :value="modelValue.address ?? ''"
         @input="
           update(
@@ -104,6 +71,6 @@ function update<K extends keyof HotelDetails>(
           )
         "
       />
-    </label>
+    </div>
   </div>
 </template>

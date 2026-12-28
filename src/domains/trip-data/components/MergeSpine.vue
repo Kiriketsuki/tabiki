@@ -7,6 +7,7 @@ import type {
 import { stopKey } from '@/domains/trip-data/composables/use-merge'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { Item } from '@/lib/trkip-format'
+import MergeDayTitle from './MergeDayTitle.vue'
 import MergeItem from './MergeItem.vue'
 import OverlapWarning from './OverlapWarning.vue'
 
@@ -22,15 +23,6 @@ type SidedItem =
 
 const props = defineProps<Props>()
 const emit = defineEmits<{ toggleItem: [side: MergeSide, id: string] }>()
-
-function formatDate(date: string): string {
-  const d = new Date(date + 'T00:00:00')
-  return d.toLocaleDateString(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  })
-}
 
 function interleaved(): SidedItem[] {
   const yours = props.conflict.existingItems.map(
@@ -50,83 +42,58 @@ function interleaved(): SidedItem[] {
 </script>
 
 <template>
-  <div class="flex flex-col gap-[var(--space-4)]">
-    <!-- Day header -->
-    <div
-      class="text-[length:var(--text-sm)] font-semibold text-[var(--color-ink)]"
-      :style="{ fontFamily: 'var(--font-display)' }"
-    >
-      Day {{ props.conflict.existingDay.day_number }} ·
-      {{ formatDate(props.conflict.date) }}
+  <div class="merge">
+    <MergeDayTitle :conflict="conflict" />
+
+    <div class="merge__names">
+      <span>Your trip</span>
+      <span>From the file</span>
     </div>
 
-    <!-- Column headers -->
-    <div class="grid grid-cols-2 gap-0">
+    <div class="merge__spine">
       <div
-        class="text-[length:var(--text-xs)] font-semibold text-center"
-        style="color: var(--color-accent-info); font-family: var(--font-body)"
+        v-for="sided in interleaved()"
+        :key="stopKey(sided.source, sided.item.id)"
+        :data-side="sided.source"
+        :title="sided.item.name"
       >
-        Your trip
-      </div>
-      <div
-        class="text-[length:var(--text-xs)] font-semibold text-center"
-        style="
-          color: var(--color-accent-decorative);
-          font-family: var(--font-body);
-        "
-      >
-        From the file
+        <MergeItem
+          :item="sided.item"
+          :side="sided.source"
+          :kept="
+            selectionMap.get(stopKey(sided.source, sided.item.id)) === 'keep'
+          "
+          @toggle="emit('toggleItem', sided.source, sided.item.id)"
+        />
       </div>
     </div>
 
-    <!-- Spine layout -->
-    <div class="relative">
-      <!-- Central spine -->
-      <div
-        class="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2"
-        style="background: var(--color-border)"
-        aria-hidden="true"
-      />
-
-      <!-- Items branching left/right -->
-      <div class="flex flex-col gap-[var(--space-2)]">
-        <div
-          v-for="sided in interleaved()"
-          :key="stopKey(sided.source, sided.item.id)"
-          class="w-[calc(50%-var(--space-3))]"
-          :class="sided.source === 'yours' ? 'self-start' : 'self-end'"
-        >
-          <div
-            class="overflow-hidden"
-            :style="{
-              borderLeft:
-                sided.source === 'yours'
-                  ? '3px solid color-mix(in oklch, var(--color-accent-info) 60%, transparent)'
-                  : 'none',
-              borderRight:
-                sided.source === 'incoming'
-                  ? '3px solid color-mix(in oklch, var(--color-accent-decorative) 60%, transparent)'
-                  : 'none',
-              paddingLeft: sided.source === 'yours' ? 'var(--space-2)' : '0',
-              paddingRight:
-                sided.source === 'incoming' ? 'var(--space-2)' : '0',
-            }"
-            :title="sided.item.name"
-          >
-            <MergeItem
-              :item="sided.item"
-              :side="sided.source"
-              :kept="
-                props.selectionMap.get(stopKey(sided.source, sided.item.id)) ===
-                'keep'
-              "
-              @toggle="emit('toggleItem', sided.source, sided.item.id)"
-            />
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <OverlapWarning :overlaps="props.overlaps" />
+    <OverlapWarning :overlaps="overlaps" />
   </div>
 </template>
+
+<style scoped>
+.merge {
+  display: grid;
+  gap: var(--paper-gap);
+}
+
+.merge__names,
+.merge__spine {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--paper-section);
+}
+
+.merge__names {
+  font-weight: 700;
+}
+
+.merge__spine > [data-side='yours'] {
+  grid-column: 1;
+}
+
+.merge__spine > [data-side='incoming'] {
+  grid-column: 2;
+}
+</style>

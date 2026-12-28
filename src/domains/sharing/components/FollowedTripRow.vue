@@ -1,9 +1,14 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, ref, shallowRef } from 'vue'
+import { computed, inject, onMounted, ref, shallowRef, watch } from 'vue'
+import { useNow } from '@/domains/today/composables/use-now'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { FollowedTripRepository } from '@/domains/sharing/repositories/FollowedTripRepository'
 import type { FollowedTrip } from '@/domains/sharing/models/followed-trip'
-import { useFollowedChanges } from '@/domains/sharing/followed-changes'
+import {
+  tellFollowedChange,
+  useFollowedChanges,
+} from '@/domains/sharing/followed-changes'
+import { useMomentWords } from '@/domains/sharing/composables/use-moment-words'
 import { checkFollowedTrip } from '@/domains/sharing/keep-following'
 import type { OpenProblem } from '@/domains/sharing/services/open-service'
 import { SHARING_KEY, sharingFor } from '@/domains/sharing/sharing'
@@ -37,15 +42,7 @@ function hideSteps(): void {
   }
 }
 
-function timeOf(iso: string): string {
-  const time = new Date(iso)
-  const isToday = time.toDateString() === new Date().toDateString()
-  return time.toLocaleString(undefined, {
-    ...(isToday ? {} : { day: 'numeric', month: 'short' }),
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-}
+const timeOf = useMomentWords()
 
 const times = computed(() => {
   const { publishedAt, checkedAt } = followed.value ?? {}
@@ -73,7 +70,10 @@ const isChecking = ref(false)
 const answer = ref('')
 
 const read = async () => {
+  const wasHere = followed.value !== null
   followed.value = await new FollowedTripRepository(props.db).find(props.tripId)
+  // Another window took the trip away, and the page around this bar still shows it.
+  if (wasHere && !followed.value) tellFollowedChange(props.tripId, 'removed')
 }
 
 async function checkNow(): Promise<void> {
@@ -107,6 +107,8 @@ async function copy(): Promise<void> {
 }
 
 onMounted(read)
+// The app checks by itself too, and that changes only the time of the last check.
+watch(useNow(), read)
 useFollowedChanges((tripId) => {
   if (tripId === props.tripId) void read()
 })
@@ -151,12 +153,9 @@ useFollowedChanges((tripId) => {
 
 <style scoped>
 .followed-row {
-  margin: var(--space-3) var(--space-3) 0;
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-card);
-  background: var(--color-card);
-  color: var(--color-ink);
+  margin-inline: var(--paper-margin);
+  border-block-end: var(--paper-line);
+  color: var(--paper-ink);
 }
 
 .followed-row__top {
@@ -164,48 +163,46 @@ useFollowedChanges((tripId) => {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: 0 var(--paper-gap);
+}
+
+.followed-row__top > span:first-child {
+  font: var(--paper-small);
+  color: var(--paper-quiet);
 }
 
 .followed-row__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--space-4);
+  gap: 0 var(--paper-margin);
 }
 
 .followed-row__answer:not(:empty) {
-  padding-bottom: var(--space-2);
+  padding-block-end: var(--paper-gap);
 }
 
 .followed-row button {
-  min-height: var(--tap-target);
-  padding: var(--space-2) 0;
-  color: var(--color-ink);
-  font: inherit;
-  font-weight: 600;
+  min-block-size: var(--paper-hit);
+  color: inherit;
   text-decoration: underline;
   text-underline-offset: 0.2em;
   cursor: pointer;
 }
 
 .followed-row__steps {
-  border-top: 1px dashed var(--color-rule);
+  border-block-start: var(--paper-fold);
 }
 
 .followed-row__steps summary {
-  min-height: var(--tap-target);
-  padding: var(--space-2) 0;
-  font-weight: 600;
+  align-content: center;
+  min-block-size: var(--paper-hit);
   cursor: pointer;
 }
 
 .followed-row__steps ol {
-  margin: var(--space-2) 0;
-  padding-left: var(--space-5);
+  display: grid;
+  gap: var(--paper-unit);
+  padding-inline-start: var(--paper-section);
   list-style: decimal;
-}
-
-.followed-row__steps li + li {
-  margin-top: var(--space-1);
 }
 </style>

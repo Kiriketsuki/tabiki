@@ -1,14 +1,29 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { PaperButton, PaperMessage } from '@/shared/ui/paper'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
-import { computed } from 'vue'
+import {
+  computed,
+  nextTick,
+  ref,
+  useTemplateRef,
+  type ComponentPublicInstance,
+} from 'vue'
+import { useDayMapSpace } from '../composables/use-day-map'
+import { useStripSize } from '../composables/use-strip-size'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
+import { stopsInOrder } from '../utils/stop-order'
+import { dayWords } from '@/shared/date-words'
+import { dayName } from '../utils/day-name'
+import DayWordsWindow from './DayWordsWindow.vue'
 import ItemRow from './ItemRow.vue'
 
 const props = defineProps<{
   day: PersistedDay
   items: readonly PersistedItem[]
+  isToday?: boolean
+  nextItemId?: string
 }>()
 
 const emit = defineEmits<{
@@ -19,85 +34,267 @@ const emit = defineEmits<{
 
 const readOnly = useTripReadOnly()
 
-const weekday = computed(() =>
-  new Date(props.day.date + 'T00:00:00').toLocaleDateString('en-US', {
-    weekday: 'long',
-  }),
+const mapSpace = useTemplateRef<HTMLElement>('mapSpace')
+const stripSize = useStripSize(mapSpace, useTemplateRef<HTMLElement>('heading'))
+const stripDayId = useDayMapSpace(
+  mapSpace,
+  useTemplateRef<HTMLElement>('marginSpace'),
 )
+const isStrip = computed(() => stripDayId.value === props.day.id)
 
-const formattedDate = computed(() =>
-  new Date(props.day.date + 'T00:00:00').toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-  }),
+const label = computed(() => `Day ${props.day.day_number}`)
+const name = computed(() => dayName(props.day))
+const hasNotes = computed(() => props.day.body.trim() !== '')
+const isWindowOpen = ref(false)
+const start = ref<'name' | 'note'>('name')
+const rename = useTemplateRef<HTMLButtonElement>('rename')
+const tape = useTemplateRef<HTMLButtonElement>('tape')
+const addNote = useTemplateRef<ComponentPublicInstance>('addNote')
+
+function openWords(field: 'name' | 'note'): void {
+  start.value = field
+  isWindowOpen.value = true
+}
+
+async function closeWords(): Promise<void> {
+  isWindowOpen.value = false
+  await nextTick()
+  // Safari gives a tapped button no focus, and a save can swap the tape and its button.
+  const note = tape.value ?? (addNote.value?.$el as HTMLElement | undefined)
+  const target = start.value === 'name' ? rename.value : note
+  target?.focus({ preventScroll: true })
+}
+
+const stops = computed(() => stopsInOrder(props.items))
+const nextIndex = computed(() =>
+  stops.value.findIndex((item) => item.id === props.nextItemId),
 )
-
-const sortedItems = computed(() => {
-  const timed = props.items
-    .filter((i) => i.time_start)
-    .slice()
-    .sort((a, b) => {
-      if (a.time_start === b.time_start) return a.sort_order - b.sort_order
-      return a.time_start! < b.time_start! ? -1 : 1
-    })
-  const timeless = props.items.filter((i) => !i.time_start)
-  return [...timed, ...timeless]
-})
 </script>
 
 <template>
   <div
-    class="rounded-card border border-border bg-card shadow-sm"
+    class="open-day"
     :data-day-id="day.id"
+    :aria-current="isToday ? 'date' : undefined"
   >
-    <!-- Header -->
-    <div
-      class="flex items-center justify-between border-b border-border px-4 py-3"
-    >
-      <div>
-        <div class="flex items-center gap-2 text-sm text-pencil">
-          <span class="font-semibold text-ink">Day {{ day.day_number }}</span>
-          <span>·</span>
-          <span>{{ weekday }}</span>
-          <span>·</span>
-          <span>{{ formattedDate }}</span>
-        </div>
-        <p v-if="day.title" class="mt-0.5 text-sm font-medium text-pencil">
-          {{ day.title }}
+    <header ref="heading" class="open-day__head" data-day-heading>
+      <div class="open-day__name">
+        <p class="open-day__when">
+          <strong v-if="isToday" class="open-day__today">Today</strong>
+          <strong>{{ label }}</strong>
+          <span>{{ dayWords(day.date) }}</span>
         </p>
-      </div>
-      <div class="flex items-center gap-1">
-        <button
-          v-if="!readOnly"
-          class="flex h-11 w-11 items-center justify-center rounded-md border border-edge bg-surface text-accent-primary transition-colors hover:border-accent-primary hover:bg-surface"
-          aria-label="Add stop"
-          @click="emit('create-item', day.id)"
+        <h2
+          v-if="name || !readOnly"
+          class="open-day__title"
+          :class="{ 'tabiki-hand': name }"
         >
-          <FieldIcon name="add" />
-        </button>
-        <button
-          class="flex h-11 w-11 items-center justify-center rounded-md text-ink-dim transition-colors hover:bg-surface hover:text-pencil"
-          aria-label="Close this day"
-          @click="emit('toggle')"
-        >
-          <FieldIcon name="up" />
-        </button>
+          <bdi v-if="readOnly" dir="auto">{{ name }}</bdi>
+          <button
+            v-else
+            ref="rename"
+            type="button"
+            class="open-day__rename"
+            :class="{ 'open-day__rename--empty': !name }"
+            aria-haspopup="dialog"
+            @click="openWords('name')"
+          >
+            <bdi dir="auto">{{ name || 'Name this day' }}</bdi
+            >&nbsp;<FieldIcon name="builder" />
+            <span v-if="name" class="sr-only">Edit</span>
+          </button>
+        </h2>
       </div>
-    </div>
+      <PaperButton
+        v-if="!readOnly"
+        kind="quiet"
+        aria-label="Add stop"
+        @click="emit('create-item', day.id)"
+      >
+        <FieldIcon name="add" />
+      </PaperButton>
+      <PaperButton
+        kind="quiet"
+        aria-label="Close this day"
+        aria-expanded="true"
+        data-day-toggle
+        @click="emit('toggle')"
+      >
+        <FieldIcon name="up" />
+      </PaperButton>
+    </header>
 
-    <!-- Items list -->
-    <div class="px-3 py-2">
-      <template v-if="sortedItems.length > 0">
-        <ItemRow
-          v-for="item in sortedItems"
-          :key="item.id"
-          :item="item"
-          @select="emit('select-item', $event)"
-        />
-      </template>
-      <p v-else class="py-8 text-center text-sm text-ink-dim">
+    <button
+      v-if="hasNotes"
+      ref="tape"
+      type="button"
+      class="paper-note tabiki-hand open-day__notes"
+      aria-haspopup="dialog"
+      @click="openWords('note')"
+    >
+      <span class="open-day__note" dir="auto">{{ day.body.trim() }}</span>
+    </button>
+
+    <div class="open-day__way" :class="{ 'open-day__way--strip': isStrip }">
+      <div
+        v-if="isStrip"
+        ref="mapSpace"
+        class="open-day__map"
+        :style="stripSize"
+      />
+      <ol v-if="stops.length > 0" class="open-day__stops">
+        <li v-for="(item, index) in stops" :key="item.id">
+          <ItemRow
+            :item="item"
+            :number="index + 1"
+            :mark="
+              index === nextIndex
+                ? 'next'
+                : index < nextIndex
+                  ? 'past'
+                  : undefined
+            "
+            @select="emit('select-item', $event)"
+          />
+        </li>
+      </ol>
+      <PaperMessage v-else kind="empty">
         <FieldIcon name="empty" /> No stops on this day yet
-      </p>
+      </PaperMessage>
     </div>
+    <div v-if="isStrip" ref="marginSpace" />
+    <PaperButton
+      v-if="!hasNotes && !readOnly"
+      ref="addNote"
+      kind="quiet"
+      class="open-day__add-note"
+      aria-haspopup="dialog"
+      @click="openWords('note')"
+    >
+      Add a note
+    </PaperButton>
+    <!-- A closed window would leave a hidden Save in the page for each open day. -->
+    <DayWordsWindow
+      v-if="isWindowOpen"
+      open
+      :day="day"
+      :start="start"
+      @close="closeWords"
+    />
   </div>
 </template>
+
+<style scoped>
+.open-day {
+  padding-block-end: var(--paper-margin);
+  border-block-end: var(--paper-line);
+}
+
+/* The heading stays while the stops of a long day pass below it. */
+.open-day__head {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  padding-block: var(--paper-gap);
+  background: var(--paper-bg);
+  display: flex;
+  align-items: center;
+  gap: var(--paper-gap);
+}
+
+.open-day__name {
+  flex: 1;
+  min-width: 0;
+}
+
+.open-day__when {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--paper-gap);
+  font: var(--paper-small);
+  color: var(--paper-quiet);
+}
+
+.open-day__when > strong {
+  color: var(--paper-ink);
+}
+
+.open-day__when > .open-day__today {
+  color: var(--paper-pen);
+}
+
+.open-day__title {
+  margin-block-start: var(--paper-unit);
+  font: var(--paper-title);
+  font-family: var(--paper-hand);
+  font-weight: 400;
+  color: inherit;
+  text-wrap: balance;
+}
+
+.open-day__way--strip {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--paper-margin);
+}
+
+/* The whole way stays in sight while the list scrolls beside it. */
+.open-day__map {
+  position: sticky;
+  align-self: start;
+  height: 100%;
+}
+
+.open-day__rename {
+  max-width: 100%;
+  min-height: var(--paper-hit);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-wrap: inherit;
+  cursor: pointer;
+}
+
+.open-day__rename > svg {
+  display: inline-block;
+  vertical-align: middle;
+  width: var(--space-5);
+  height: var(--space-5);
+  color: var(--paper-quiet);
+}
+
+.open-day__rename--empty {
+  color: var(--paper-quiet);
+  font: var(--paper-text);
+}
+
+.open-day__notes {
+  display: block;
+  width: 100%;
+  min-height: var(--paper-hit);
+  margin-block-end: var(--paper-margin);
+  font: var(--paper-text);
+  font-family: var(--paper-hand);
+  cursor: pointer;
+}
+
+/* The tape is short. A tap opens the rest of a long note. */
+.open-day__note {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow-wrap: anywhere;
+}
+
+.open-day__add-note {
+  padding-inline: 0;
+  color: var(--paper-quiet);
+}
+
+.open-day__stops {
+  list-style: none;
+  padding: 0;
+}
+</style>

@@ -51,6 +51,7 @@ class Firestore {
   fault: 'no signal' | 404 | 429 | null = null
   /** Each address that a page asked for outside the app. */
   readonly asked: string[] = []
+  writes = 0
 
   async connect(page: Page): Promise<void> {
     await page.route(/^https:/, (route) => {
@@ -71,6 +72,15 @@ class Firestore {
           expiresIn: '3600',
         })
       }
+      if (url.hostname === 'securetoken.googleapis.com') {
+        // After a reload, the first publish renews the sign-in.
+        return answer({
+          user_id: 'planner',
+          id_token: 'id',
+          refresh_token: 'refresh',
+          expires_in: '3600',
+        })
+      }
       return route.abort()
     })
   }
@@ -84,6 +94,7 @@ class Firestore {
     if (route.request().method() === 'PATCH') {
       const { fields } = route.request().postDataJSON() as { fields: unknown }
       this.documents.set(id, fields)
+      this.writes += 1
       return answer({ fields })
     }
     if (this.fault) {
@@ -220,15 +231,18 @@ test('the group opens the link, reads the trip and cannot change it', async ({
     const checkNow = second.getByRole('button', { name: 'Check now' })
     await expect(checkNow).toBeVisible({ timeout: 20_000 })
     await viewer.bringToFront()
-    firestore.asked.length = 0
+    const { writes } = firestore
     await viewer.getByRole('button', { name: 'Remove trip' }).tap()
     await expect(viewer.getByText('No trips yet.')).toBeVisible()
-    // The start page draws a map, so only the map server gets a request.
-    expect(firestore.asked.join()).not.toContain('googleapis')
+    // The app can check for a new version in the same moment, but it writes nothing.
+    expect(firestore.writes).toBe(writes)
 
-    // The second window learns that the trip is gone, and it blames nobody.
+    // The second window learns it by itself when the person returns to it, and it
+    // blames nobody.
     await second.bringToFront()
-    await checkNow.tap()
+    await second.evaluate(() =>
+      document.dispatchEvent(new Event('visibilitychange')),
+    )
     const gone = { name: 'This trip is not on this phone any more' }
     await expect(second.getByRole('heading', gone)).toBeVisible()
     await expect(second.getByText('Shared with you')).toHaveCount(0)
@@ -337,6 +351,79 @@ test('the planner opens the own link, with costs and codes', async ({
   await expect(page.getByRole('button', { name: 'Add day' })).toBeVisible()
 })
 
+test('one tap on Today sends a change to the group, also after a time with no signal', async ({
+  browser,
+}) => {
+  const firestore = new Firestore()
+  const context = await browser.newContext({ timezoneId: 'Europe/Lisbon' })
+  const planner = await context.newPage()
+  // Day 4 at 09:05. The sign-in must be from the same day, or it is over.
+  const time = new Date('2027-05-13T08:05:00Z')
+  await planner.clock.setFixedTime(time)
+  await firestore.connect(planner)
+  const link = await publish(planner)
+  const viewer = await (await browser.newContext()).newPage()
+  await viewer.clock.setFixedTime(time)
+  await firestore.connect(viewer)
+  await viewer.goto(link)
+  await viewer.getByRole('button', { name: 'Open trip' }).tap()
+  await expect(viewer.getByText('Shared with you')).toBeVisible()
+  const plan = viewer.url().replace(/\?.*$/, '')
+  const skipped = (count: number) =>
+    test.step(`the group sees ${count} skipped stops`, async () => {
+      await viewer.goto(plan)
+      await viewer.getByRole('button', { name: 'Check now' }).tap()
+      // The page also reads by itself, so the tap can come after the new version.
+      await expect(
+        viewer.getByText(/^You (see the new|have the latest) version\.$/),
+      ).toBeVisible({ timeout: 20_000 })
+      await viewer.goto(`${plan}/today`)
+      await expect(viewer.getByText('Skipped')).toHaveCount(count)
+    })
+
+  await planner.goto(`${SITE}/trips/portugal-sample/today`)
+  const line = planner.locator('.send-change')
+  const bar = planner.locator('.today-bar')
+  const old = 'Your group still sees the old plan.'
+  const thanks = 'Your group has the new plan.'
+  const send = line.getByRole('button', { name: 'Send the change' })
+  const skip = planner.getByRole('button', { name: /^Skip/ }).first()
+  await expect(skip).toBeVisible()
+  await expect(line).toHaveText('')
+  await skip.tap()
+  await expect(line).toContainText(old)
+  await expect(bar.getByRole('status')).toHaveText(`Skipped. ${old}`)
+  const buttons = [
+    send,
+    bar.getByRole('button', { name: 'Undo' }),
+    bar.getByRole('button', { name: 'Send' }),
+  ]
+  for (const width of [320, 390]) {
+    await planner.setViewportSize({ width, height: 664 })
+    for (const button of buttons) {
+      const box = (await button.boundingBox())!
+      expect(box.height).toBeGreaterThanOrEqual(48)
+      expect(box.width).toBeGreaterThanOrEqual(48)
+      expect(box.x + box.width).toBeLessThanOrEqual(width)
+    }
+  }
+  await bar.getByRole('button', { name: 'Send' }).tap()
+  await expect(bar).toHaveText(thanks)
+  await expect(line).toHaveText('', { timeout: 10_000 })
+  await skipped(1)
+
+  await test.step('the change waits for the signal and then goes out', async () => {
+    firestore.fault = 'no signal'
+    await skip.tap()
+    await send.tap()
+    await expect(line).toContainText('when it is open and has a signal.')
+    firestore.fault = null
+    await planner.evaluate(() => window.dispatchEvent(new Event('online')))
+    await expect(line).toHaveText(thanks)
+    await skipped(2)
+  })
+})
+
 test('an iPhone gets the steps for the home screen after the trip is open', async ({
   browser,
 }) => {
@@ -441,7 +528,8 @@ test('the group gets a change, keeps the trip with no signal and loses it after 
     await planner.getByRole('button', { name: 'Stop sharing…' }).tap()
     await planner.getByRole('button', { name: 'Stop the link now' }).tap()
     await expect(planner.getByText('You stopped this link.')).toBeVisible()
-    await checkNow()
+    // The phone also checks by itself, and then the button is gone before a tap.
+    await viewer.evaluate(() => window.dispatchEvent(new Event('online')))
     const stopped = viewer.getByRole('heading', {
       name: 'The planner stopped this link',
     })

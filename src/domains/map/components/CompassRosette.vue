@@ -21,13 +21,11 @@ const props = withDefaults(
   defineProps<{
     map?: MapLike | null
     bearing?: number
-    size?: number
     ariaLabel?: string
   }>(),
   {
     map: null,
     bearing: 0,
-    size: 56,
     ariaLabel: 'Turn the map to north',
   },
 )
@@ -35,6 +33,8 @@ const props = withDefaults(
 const liveBearing = ref(props.bearing)
 
 const rotation = computed(() => -liveBearing.value)
+/** A map with north at the top needs no arrow. */
+const isTurned = computed(() => Math.abs(liveBearing.value) >= 0.5)
 
 const handleRotate = () => {
   const m = props.map
@@ -83,128 +83,42 @@ const resetNorth = () => {
 
 <template>
   <button
+    v-show="isTurned"
     type="button"
     class="compass-rosette"
-    :style="{ width: `${size}px`, height: `${size}px` }"
     :aria-label="ariaLabel"
     title="Turn the map to north"
     @click="resetNorth"
   >
     <svg
-      viewBox="0 0 100 100"
-      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
       class="compass-rosette__svg"
       :style="{ transform: `rotate(${rotation}deg)` }"
       aria-hidden="true"
     >
-      <!-- Outer paper ring -->
-      <circle
-        cx="50"
-        cy="50"
-        r="46"
-        fill="var(--color-surface)"
-        stroke="var(--color-rule)"
-        stroke-width="0.8"
-      />
-      <!-- Inner hairline -->
-      <circle
-        cx="50"
-        cy="50"
-        r="40"
-        fill="none"
-        stroke="var(--color-rule)"
-        stroke-width="0.5"
-        stroke-dasharray="1 3"
-      />
-
-      <!-- Cardinal ticks every 30°: long at N/E/S/W, short elsewhere -->
-      <g stroke="var(--color-ink-dim)" stroke-linecap="round">
-        <line x1="50" y1="6" x2="50" y2="12" stroke-width="1.2" />
-        <line x1="50" y1="88" x2="50" y2="94" stroke-width="1.2" />
-        <line x1="6" y1="50" x2="12" y2="50" stroke-width="1.2" />
-        <line x1="88" y1="50" x2="94" y2="50" stroke-width="1.2" />
-        <g stroke-width="0.6" opacity="0.7">
-          <line x1="50" y1="10" x2="50" y2="14" transform="rotate(30 50 50)" />
-          <line x1="50" y1="10" x2="50" y2="14" transform="rotate(60 50 50)" />
-          <line x1="50" y1="10" x2="50" y2="14" transform="rotate(120 50 50)" />
-          <line x1="50" y1="10" x2="50" y2="14" transform="rotate(150 50 50)" />
-          <line x1="50" y1="10" x2="50" y2="14" transform="rotate(210 50 50)" />
-          <line x1="50" y1="10" x2="50" y2="14" transform="rotate(240 50 50)" />
-          <line x1="50" y1="10" x2="50" y2="14" transform="rotate(300 50 50)" />
-          <line x1="50" y1="10" x2="50" y2="14" transform="rotate(330 50 50)" />
-        </g>
-      </g>
-
-      <!-- Needle: north compass-orange, south ink-dim -->
-      <path
-        d="M50 14 L56 50 L50 54 L44 50 Z"
-        fill="var(--color-accent-primary)"
-        stroke="var(--color-ink)"
-        stroke-width="0.4"
-        stroke-linejoin="round"
-      />
-      <path
-        d="M50 86 L56 50 L50 46 L44 50 Z"
-        fill="var(--color-ink-dim)"
-        stroke="var(--color-ink)"
-        stroke-width="0.4"
-        stroke-linejoin="round"
-        opacity="0.75"
-      />
-
-      <!-- Hub -->
-      <circle cx="50" cy="50" r="2.4" fill="var(--color-ink)" />
-      <circle cx="50" cy="50" r="0.9" fill="var(--color-surface)" />
-
-      <!-- Cardinal letters -->
-      <g
-        font-family="Georgia, 'Palatino Linotype', serif"
-        font-size="8"
-        fill="var(--color-ink)"
-        text-anchor="middle"
-        dominant-baseline="central"
-      >
-        <text x="50" y="22">N</text>
-        <text x="78" y="50">E</text>
-        <text x="50" y="78">S</text>
-        <text x="22" y="50">W</text>
-      </g>
+      <path d="M12 3L18 20L12 16L6 20Z" fill="none" stroke="currentColor" />
+      <path d="M12 3L18 20L12 16Z" fill="currentColor" />
     </svg>
+    N
   </button>
 </template>
 
 <style scoped>
 .compass-rosette {
-  display: inline-block;
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  border: 1px solid var(--color-edge);
-  box-shadow: var(--shadow-sm);
-  padding: 4px;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--paper-unit);
+  min-width: var(--paper-hit);
+  min-height: var(--paper-hit);
+  color: var(--paper-ink);
+  font: var(--paper-small);
+  font-weight: 700;
   cursor: pointer;
-  transition: background-color var(--motion-feedback) var(--ease-standard);
-}
-
-.compass-rosette:hover {
-  background: var(--color-bg);
-}
-
-.compass-rosette:focus-visible {
-  outline: 2px solid var(--color-accent-primary);
-  outline-offset: 2px;
 }
 
 .compass-rosette__svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-  transition: transform var(--motion-feedback) var(--ease-linear);
-  will-change: transform;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .compass-rosette__svg {
-    transition: none;
-  }
+  width: var(--space-5);
+  height: var(--space-5);
 }
 </style>

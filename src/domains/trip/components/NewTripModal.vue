@@ -9,9 +9,23 @@ import {
 } from '@headlessui/vue'
 import { computed, ref, shallowRef, watch, nextTick } from 'vue'
 import DeleteTripPanel from './DeleteTripPanel.vue'
+import DestinationList from './DestinationList.vue'
+import {
+  changesOf,
+  toDraft,
+  type DestinationChanges,
+  type DestinationDraft,
+} from '../destination-drafts'
 import type { FullTrip } from '../models/persisted'
-import { daysBetweenISO } from '@/domains/itinerary/utils/date-iso'
+import { addDaysISO, daysBetweenISO } from '@/domains/itinerary/utils/date-iso'
+import { localDate, phoneTimeZone } from '@/shared/clock'
 import DateField from '@/shared/ui/DateField.vue'
+import {
+  PaperButton,
+  PaperField,
+  PaperMessage,
+  PaperSheet,
+} from '@/shared/ui/paper'
 
 interface NewTripSubmit {
   name: string
@@ -19,6 +33,8 @@ interface NewTripSubmit {
   end_date: string
   /** Only when the person chose to move the whole plan with the dates. */
   move_by?: number
+  /** Only in the form of a saved trip. */
+  destinations?: DestinationChanges
 }
 
 const props = withDefaults(
@@ -47,13 +63,12 @@ const emit = defineEmits<{
 }>()
 
 function todayISO(): string {
-  return new Date().toISOString().slice(0, 10)
+  // A new trip is real data, so a test day does not change its date.
+  return localDate(new Date(), phoneTimeZone())
 }
 
 function tomorrowISO(): string {
-  const d = new Date()
-  d.setDate(d.getDate() + 1)
-  return d.toISOString().slice(0, 10)
+  return addDaysISO(todayISO(), 1)
 }
 
 const name = ref('')
@@ -64,7 +79,43 @@ const question = shallowRef<FullTrip>()
 const deleting = ref(false)
 const panel = ref<InstanceType<typeof DeleteTripPanel>>()
 const deleteButton = ref<HTMLButtonElement>()
+const container = ref<HTMLElement>()
+const body = ref<HTMLElement>()
 
+function revealName() {
+  const input = body.value?.querySelector('input[autofocus]:focus')
+  input?.closest('.paper-field')?.scrollIntoView?.({ block: 'nearest' })
+}
+
+// The keyboard can shrink the scroll area after the viewport event.
+watch(body, (element, _, onCleanup) => {
+  if (!element || typeof ResizeObserver === 'undefined') return
+  const observer = new ResizeObserver(revealName)
+  observer.observe(element)
+  onCleanup(() => observer.disconnect())
+})
+
+// The phone keyboard can cover part of the layout viewport. Keep the actions
+// inside the visible area, even when the browser pans to the name field.
+watch(container, (element, _, onCleanup) => {
+  const view = window.visualViewport
+  if (!element || !view) return
+  const fit = () => {
+    element.style.setProperty('--trip-height', view.height + 'px')
+    element.style.top = view.offsetTop + 'px'
+  }
+  fit()
+  view.addEventListener('resize', fit)
+  view.addEventListener('scroll', fit)
+  onCleanup(() => {
+    view.removeEventListener('resize', fit)
+    view.removeEventListener('scroll', fit)
+  })
+})
+
+const oldDestinations = shallowRef<readonly DestinationDraft[]>([])
+const destinations = shallowRef<readonly DestinationDraft[]>([])
+const destinationList = ref<InstanceType<typeof DestinationList>>()
 const planChoice = ref<'move' | 'stay' | null>(null)
 const needsChoice = ref(false)
 const startField = ref<InstanceType<typeof DateField>>()
@@ -97,6 +148,8 @@ watch(
         endDate.value = tomorrowISO()
       }
       submitting.value = false
+      oldDestinations.value = (props.trip?.destinations ?? []).map(toDraft)
+      destinations.value = oldDestinations.value
       question.value = undefined
       planChoice.value = null
       needsChoice.value = false
@@ -172,6 +225,7 @@ function readDates(): boolean {
 
 async function confirm(): Promise<void> {
   if (submitting.value || !name.value.trim() || !readDates()) return
+  if (destinationList.value?.check() === false) return
   if (movedBy.value !== 0 && planChoice.value === null) {
     needsChoice.value = true
     await nextTick()
@@ -185,6 +239,9 @@ async function confirm(): Promise<void> {
     end_date: endDate.value,
     ...(movedBy.value !== 0 && planChoice.value === 'move'
       ? { move_by: movedBy.value }
+      : {}),
+    ...(destinationList.value
+      ? { destinations: changesOf(oldDestinations.value, destinations.value) }
       : {}),
   })
 }
@@ -205,7 +262,7 @@ async function confirm(): Promise<void> {
         <div class="new-trip-modal__backdrop" aria-hidden="true" />
       </TransitionChild>
 
-      <div class="new-trip-modal__container">
+      <div ref="container" class="new-trip-modal__container">
         <TransitionChild
           as="template"
           enter="nt-panel-enter"
@@ -215,7 +272,10 @@ async function confirm(): Promise<void> {
           leave-from="nt-panel-leave-from"
           leave-to="nt-panel-leave-to"
         >
-          <DialogPanel v-if="question" class="new-trip-modal__panel">
+          <DialogPanel
+            v-if="question"
+            class="paper-window new-trip-modal__panel new-trip-modal__confirmation"
+          >
             <DeleteTripPanel
               ref="panel"
               :trip="question"
@@ -224,124 +284,121 @@ async function confirm(): Promise<void> {
               @deleted="emit('deleted')"
             />
           </DialogPanel>
-          <DialogPanel v-else class="new-trip-modal__panel">
-            <DialogTitle class="new-trip-modal__title">{{
-              modalTitle
-            }}</DialogTitle>
-            <p class="new-trip-modal__subtitle">{{ modalSubtitle }}</p>
-
-            <p
-              v-if="errorMessage"
-              class="new-trip-modal__error"
-              role="alert"
-              aria-live="polite"
-            >
-              {{ errorMessage }}
-            </p>
-
+          <DialogPanel v-else class="paper-window new-trip-modal__panel">
             <form
               class="new-trip-modal__form"
               novalidate
               @submit.prevent="confirm"
             >
-              <label class="new-trip-modal__field">
-                <span class="new-trip-modal__label">Name</span>
-                <input
-                  v-model="name"
-                  type="text"
-                  class="new-trip-modal__input"
-                  placeholder="for example Kyoto in winter"
-                  required
-                  autofocus
-                />
-              </label>
+              <div ref="body" class="paper-body">
+                <div class="new-trip-modal__intro">
+                  <DialogTitle as="h2" class="new-trip-modal__title">
+                    {{ modalTitle }}
+                  </DialogTitle>
+                  <p>{{ modalSubtitle }}</p>
+                </div>
 
-              <div class="new-trip-modal__row">
-                <!-- A label around the whole field also reads the calendar. -->
-                <div class="new-trip-modal__field">
-                  <label class="new-trip-modal__label" for="trip-start">
-                    Start
-                  </label>
-                  <DateField
-                    ref="startField"
-                    v-model="startDate"
-                    input-id="trip-start"
-                    label="Start"
+                <PaperMessage
+                  v-if="errorMessage"
+                  kind="alert"
+                  aria-live="polite"
+                >
+                  {{ errorMessage }}
+                </PaperMessage>
+
+                <PaperSheet>
+                  <PaperField
+                    v-model="name"
+                    label="Name"
+                    hand
+                    type="text"
+                    placeholder="for example Kyoto in winter"
                     required
+                    autofocus
+                    @focus="revealName"
                   />
-                </div>
-                <div class="new-trip-modal__field">
-                  <label class="new-trip-modal__label" for="trip-end">
-                    End
+
+                  <!-- Keep each label separate from the buttons in its calendar. -->
+                  <div class="paper-field">
+                    <label for="trip-start">Start</label>
+                    <DateField
+                      ref="startField"
+                      v-model="startDate"
+                      input-id="trip-start"
+                      label="Start"
+                      required
+                    />
+                  </div>
+                  <div class="paper-field">
+                    <label for="trip-end">End</label>
+                    <DateField
+                      ref="endField"
+                      v-model="endDate"
+                      input-id="trip-end"
+                      label="End"
+                      :min="startDate"
+                      :trip-start="startDate"
+                      required
+                    />
+                  </div>
+                </PaperSheet>
+
+                <fieldset v-if="movedBy !== 0" class="new-trip-modal__choice">
+                  <legend>{{ moveQuestion }}</legend>
+                  <label class="new-trip-modal__option">
+                    <input
+                      ref="firstChoice"
+                      v-model="planChoice"
+                      type="radio"
+                      value="move"
+                    />
+                    <span>Move all stops with the trip</span>
                   </label>
-                  <DateField
-                    ref="endField"
-                    v-model="endDate"
-                    input-id="trip-end"
-                    label="End"
-                    :min="startDate"
-                    required
-                  />
-                </div>
+                  <label class="new-trip-modal__option">
+                    <input v-model="planChoice" type="radio" value="stay" />
+                    <span>Keep each stop on its date</span>
+                  </label>
+                  <PaperMessage
+                    v-if="needsChoice && planChoice === null"
+                    kind="alert"
+                  >
+                    Choose what happens with your stops. Then save again.
+                  </PaperMessage>
+                  <small>Your bookings keep their own dates.</small>
+                </fieldset>
+
+                <DestinationList
+                  v-if="isEditMode && trip"
+                  ref="destinationList"
+                  v-model="destinations"
+                />
               </div>
 
-              <fieldset v-if="movedBy !== 0" class="new-trip-modal__choice">
-                <legend class="new-trip-modal__label">
-                  {{ moveQuestion }}
-                </legend>
-                <label class="new-trip-modal__option">
-                  <input
-                    ref="firstChoice"
-                    v-model="planChoice"
-                    type="radio"
-                    value="move"
-                  />
-                  <span>Move all stops with the trip</span>
-                </label>
-                <label class="new-trip-modal__option">
-                  <input v-model="planChoice" type="radio" value="stay" />
-                  <span>Keep each stop on its date</span>
-                </label>
-                <p
-                  v-if="needsChoice && planChoice === null"
-                  class="new-trip-modal__error"
-                  role="alert"
-                >
-                  Choose what happens with your stops. Then save again.
-                </p>
-                <p class="new-trip-modal__hint">
-                  Your bookings keep their own dates.
-                </p>
-              </fieldset>
-
-              <div class="new-trip-modal__actions">
-                <button
-                  type="button"
-                  class="new-trip-modal__btn new-trip-modal__btn--ghost"
-                  :disabled="submitting"
-                  @click="close"
-                >
-                  <FieldIcon name="close" /> Cancel
-                </button>
-                <button
+              <PaperSheet class="new-trip-modal__actions">
+                <PaperButton :disabled="submitting" @click="close">
+                  Cancel
+                </PaperButton>
+                <PaperButton
                   type="submit"
-                  class="new-trip-modal__btn new-trip-modal__btn--primary"
-                  :disabled="!name.trim() || submitting"
+                  kind="primary"
+                  :disabled="!name.trim()"
+                  :busy="submitting"
                 >
                   {{ submitting ? submittingLabel : submitLabel }}
+                </PaperButton>
+                <button
+                  v-if="isEditMode && trip"
+                  ref="deleteButton"
+                  type="button"
+                  class="paper-button new-trip-modal__delete"
+                  data-kind="quiet"
+                  :disabled="submitting"
+                  @click="question = trip"
+                >
+                  <FieldIcon name="delete" /> Delete trip
                 </button>
-              </div>
+              </PaperSheet>
             </form>
-            <div v-if="isEditMode && trip" class="new-trip-modal__delete">
-              <button
-                ref="deleteButton"
-                type="button"
-                :disabled="submitting"
-                @click="question = trip"
-              >
-                <FieldIcon name="delete" /> Delete trip
-              </button>
-            </div>
           </DialogPanel>
         </TransitionChild>
       </div>
@@ -349,37 +406,11 @@ async function confirm(): Promise<void> {
   </TransitionRoot>
 </template>
 
-<!--
-  Non-scoped: Headless UI Dialog renders via internal Portal at <body> end,
-  outside Vue's scoped CSS reach. Scoped selectors won't match portaled DOM.
--->
 <style>
 .new-trip-modal {
   position: fixed;
   inset: 0;
   z-index: 1000;
-}
-
-.new-trip-modal__choice {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  border: none;
-}
-
-.new-trip-modal__option {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--tap-target);
-  font-size: var(--text-sm);
-}
-
-.new-trip-modal__hint {
-  margin: 0;
-  font-size: var(--text-xs);
-  color: var(--color-ink-dim);
 }
 
 .new-trip-modal__backdrop {
@@ -392,151 +423,97 @@ async function confirm(): Promise<void> {
   position: fixed;
   inset: 0;
   display: flex;
-  overflow-y: auto;
-  padding: calc(16px + env(safe-area-inset-top)) 16px
-    calc(16px + var(--safe-bottom));
+  height: var(--trip-height, 100%);
+  /* Centre on a pair of grid units so both margins land on the grid. */
+  height: round(down, var(--trip-height, 100%), var(--paper-gap));
+  padding-block: calc(var(--paper-margin) + env(safe-area-inset-top))
+    calc(var(--paper-margin) + var(--safe-bottom));
 }
 
-.new-trip-modal__panel {
-  position: relative;
-  background: var(--color-card);
-  color: var(--color-ink);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-paper);
-  box-shadow: var(--shadow-md);
-  padding: 22px 22px 18px;
-  width: 100%;
-  max-width: 420px;
-  /* Auto margins center the panel and still let a tall panel scroll. */
-  margin: auto;
-  font-family: var(--font-body);
-}
-
-.new-trip-modal__delete {
-  margin-top: var(--space-5);
-  border-top: 1px dashed var(--color-rule);
-  padding-top: var(--space-2);
-}
-.new-trip-modal__delete button {
+/* Keep the dialog centred. The container already clears the bottom inset. */
+.new-trip-modal .new-trip-modal__panel {
+  --leaf-bottom: 0%;
+  position: static;
   display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--tap-target);
-  font-weight: 600;
-  color: var(--color-accent-danger);
-  cursor: pointer;
-}
-.new-trip-modal__title {
-  overflow-wrap: anywhere;
-  font-family: var(--font-display, Georgia, serif);
-  font-size: 20px;
-  font-weight: 700;
-  margin: 0;
-}
-
-.new-trip-modal__subtitle {
-  color: var(--color-ink-dim);
-  font-size: 13px;
-  margin: 4px 0 14px;
+  flex-direction: column;
+  margin: auto;
+  max-height: 100%;
 }
 
 .new-trip-modal__form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  min-height: 0;
+  gap: var(--paper-section);
+  padding-block: var(--paper-gap);
 }
 
-.new-trip-modal__error {
-  margin: 0 0 10px;
-  padding: 8px 10px;
-  border: 1px solid var(--color-accent-danger);
-  border-radius: var(--radius-paper);
-  background: color-mix(in srgb, var(--color-accent-danger) 8%, transparent);
-  color: var(--color-accent-danger);
-  font-size: 13px;
+.new-trip-modal__intro {
+  display: grid;
+  gap: var(--paper-gap);
 }
 
-.new-trip-modal__field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  flex: 1;
+.new-trip-modal .new-trip-modal__title {
+  font: var(--paper-title);
+}
+
+.new-trip-modal__intro p {
+  color: var(--paper-quiet);
+  text-wrap: balance;
+}
+
+/* The paper window supplies the side margins for both grids. */
+.new-trip-modal .paper-sheet {
+  margin-inline: 0;
+  padding-inline: 0;
+}
+
+.new-trip-modal__actions.paper-sheet {
+  flex: none;
+}
+
+.new-trip-modal__actions .paper-button:not(.new-trip-modal__delete) {
+  grid-column: span calc(var(--paper-columns) / 2);
+}
+
+.new-trip-modal__actions .new-trip-modal__delete:enabled {
+  color: var(--paper-pen);
+}
+
+.new-trip-modal__choice {
+  display: grid;
+  gap: var(--paper-gap);
   min-width: 0;
 }
 
-.new-trip-modal__label {
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-ink-dim);
+.new-trip-modal__choice legend {
+  margin-block-end: var(--paper-gap);
+  font-weight: 700;
 }
 
-.new-trip-modal__input {
-  font: inherit;
-  color: inherit;
-  padding: 9px 11px;
-  border: 1px solid var(--color-edge);
-  border-radius: var(--radius-paper);
-  background: var(--color-surface);
-  min-width: 0;
-}
-
-.new-trip-modal__input:focus {
-  outline: 2px solid var(--color-accent-primary);
-  outline-offset: 1px;
-}
-
-.new-trip-modal__row {
+.new-trip-modal__option {
   display: flex;
-  gap: 10px;
-}
-
-/* The calendar is as wide as its field, so a phone needs a full row for it. */
-@media (max-width: 480px) {
-  .new-trip-modal__panel {
-    padding-inline: 16px;
-  }
-
-  .new-trip-modal__row {
-    flex-direction: column;
-  }
-}
-
-.new-trip-modal__actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 6px;
-}
-
-.new-trip-modal__btn {
-  font: inherit;
-  padding: 9px 16px;
-  border-radius: var(--radius-paper);
-  border: 1px solid transparent;
+  align-items: center;
+  gap: var(--paper-gap);
+  min-height: var(--paper-hit);
+  accent-color: var(--paper-pen);
   cursor: pointer;
-  font-weight: 600;
 }
 
-.new-trip-modal__btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
+/* The confirmation replaces the form inside the same dialog. */
+.new-trip-modal .new-trip-modal__confirmation {
+  display: block;
+  overflow: auto;
 }
 
-.new-trip-modal__btn--ghost {
-  background: transparent;
-  border-color: var(--color-edge);
-  color: var(--color-ink);
-}
-
-.new-trip-modal__btn--primary {
-  background: var(--color-ink);
-  color: var(--color-on-accent);
+.new-trip-modal__confirmation .new-trip-modal__error {
+  color: var(--paper-pen);
+  margin-block-end: var(--paper-gap);
 }
 
 .nt-enter,
 .nt-leave {
-  transition: opacity var(--motion-panel) var(--ease-standard);
+  transition: opacity var(--paper-turn) var(--paper-ease);
 }
 .nt-enter-from,
 .nt-leave-to {
@@ -549,18 +526,18 @@ async function confirm(): Promise<void> {
 
 .nt-panel-enter {
   transition:
-    opacity var(--motion-panel) var(--ease-standard),
-    transform var(--motion-panel) var(--ease-standard);
+    opacity var(--paper-turn) var(--paper-ease),
+    transform var(--paper-turn) var(--paper-ease);
 }
 .nt-panel-leave {
   transition:
-    opacity var(--motion-feedback) var(--ease-standard),
-    transform var(--motion-feedback) var(--ease-standard);
+    opacity var(--paper-press) var(--paper-ease),
+    transform var(--paper-press) var(--paper-ease);
 }
 .nt-panel-enter-from,
 .nt-panel-leave-to {
   opacity: 0;
-  transform: translateY(8px) scale(0.98);
+  transform: translateY(var(--paper-gap)) scale(0.98);
 }
 .nt-panel-enter-to,
 .nt-panel-leave-from {
@@ -571,7 +548,7 @@ async function confirm(): Promise<void> {
 @media (prefers-reduced-motion: reduce) {
   .nt-panel-enter,
   .nt-panel-leave {
-    transition: opacity var(--motion-feedback) var(--ease-standard);
+    transition: opacity var(--paper-press) var(--paper-ease);
   }
   .nt-panel-enter-from,
   .nt-panel-leave-to {

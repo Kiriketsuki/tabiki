@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { PaperButton } from '@/shared/ui/paper'
 import { ref, onMounted, onUnmounted } from 'vue'
 import type {
   MergePlan,
@@ -66,69 +67,31 @@ function handleApply(): void {
   }
   emit('apply', buildChoices())
 }
-
-function formatDate(date: string): string {
-  const d = new Date(date + 'T00:00:00')
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-}
 </script>
 
 <template>
-  <div
-    class="flex flex-col gap-[var(--space-4)]"
-    :style="{ fontFamily: 'var(--font-body)' }"
-  >
-    <!-- Quick actions bar -->
-    <QuickActions
-      @keep-yours="keepYours"
-      @take-incoming="takeIncoming"
-      @keep-both="keepBoth"
-      @reset="resetSelections"
-    />
-
-    <!-- Day pagination header -->
-    <div
-      v-if="conflictCount > 0"
-      class="flex items-center justify-between gap-[var(--space-3)] rounded-[var(--radius-card)] bg-[var(--color-surface)] px-[var(--space-4)] py-[var(--space-3)] shadow-[var(--shadow-sm)]"
-    >
-      <button
-        class="flex h-11 w-11 items-center justify-center rounded-[var(--radius-stamp)] text-[var(--color-ink-dim)] transition-colors hover:bg-[var(--color-border)] hover:text-[var(--color-ink)] disabled:cursor-not-allowed disabled:opacity-30"
+  <div class="merge-view">
+    <div v-if="conflictCount > 0" class="merge-view__pager">
+      <PaperButton
         :disabled="activeDayIndex === 0"
         aria-label="Day before"
         @click="prevDay"
       >
         <FieldIcon name="back" />
-      </button>
-
-      <div class="text-center">
-        <div
-          class="text-[length:var(--text-sm)] font-semibold text-[var(--color-ink)]"
-        >
-          Day {{ activeDayIndex + 1 }} of {{ conflictCount }} to compare
-        </div>
-        <div
-          v-if="activeConflict"
-          class="text-[length:var(--text-xs)] text-[var(--color-ink-dim)]"
-        >
-          {{ formatDate(activeConflict.date) }}
-        </div>
-      </div>
-
-      <button
-        class="flex h-11 w-11 items-center justify-center rounded-[var(--radius-stamp)] text-[var(--color-ink-dim)] transition-colors hover:bg-[var(--color-border)] hover:text-[var(--color-ink)] disabled:cursor-not-allowed disabled:opacity-30"
+      </PaperButton>
+      <strong
+        >Day {{ activeDayIndex + 1 }} of {{ conflictCount }} to compare</strong
+      >
+      <PaperButton
         :disabled="activeDayIndex >= conflictCount - 1"
         aria-label="Next day"
         @click="nextDay"
       >
         <FieldIcon name="next" />
-      </button>
+      </PaperButton>
     </div>
 
-    <!-- Active conflict layout — responsive -->
-    <div
-      v-if="activeConflict"
-      class="rounded-[var(--radius-card)] bg-[var(--color-surface)] p-[var(--space-4)] shadow-[var(--shadow-sm)]"
-    >
+    <template v-if="activeConflict">
       <MergeDesktop
         v-if="breakpoint === 'desktop'"
         :conflict="activeConflict"
@@ -150,34 +113,47 @@ function formatDate(date: string): string {
         :overlaps="getOverlaps()"
         @toggle-item="toggleItem"
       />
-    </div>
+    </template>
+    <p v-else>Both trips are the same</p>
 
-    <!-- Empty state -->
-    <div
-      v-else
-      class="rounded-[var(--radius-card)] bg-[var(--color-surface)] p-[var(--space-8)] text-center shadow-[var(--shadow-sm)]"
-    >
-      <div class="text-[length:var(--text-base)] text-[var(--color-ink-dim)]">
-        Both trips are the same
-      </div>
-    </div>
+    <QuickActions
+      v-if="activeConflict"
+      @keep-yours="keepYours"
+      @take-incoming="takeIncoming"
+      @keep-both="keepBoth"
+      @reset="resetSelections"
+    />
 
     <p
       v-if="emptyDayIndex === activeDayIndex"
-      class="text-right text-[length:var(--text-sm)] text-[var(--color-ink)]"
+      class="merge-view__problem"
       role="alert"
     >
-      <FieldIcon name="warning" /> Keep at least one stop on this day.
+      Keep at least one stop on this day.
     </p>
-
-    <!-- Apply button -->
-    <div class="flex justify-end">
-      <button
-        class="rounded-[var(--radius-stamp)] bg-[var(--color-accent-primary)] px-[var(--space-6)] py-[var(--space-3)] text-[length:var(--text-sm)] font-semibold text-on-accent shadow-[var(--shadow-sm)] transition-opacity hover:opacity-90 active:opacity-80"
-        @click="handleApply"
-      >
-        <FieldIcon name="check" /> Save this trip
-      </button>
-    </div>
+    <PaperButton kind="primary" @click="handleApply"
+      >Save this trip</PaperButton
+    >
   </div>
 </template>
+
+<style scoped>
+.merge-view {
+  display: grid;
+  gap: var(--paper-margin);
+  min-inline-size: 0;
+}
+
+.merge-view__pager {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--paper-gap);
+  text-align: center;
+}
+
+.merge-view__problem {
+  color: var(--paper-pen);
+  font-weight: 700;
+}
+</style>

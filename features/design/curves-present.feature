@@ -7,11 +7,11 @@ Feature: Hand-drawn curve surfaces render on trip screens
     Given the dev server is running
     And a trip "japan-2026" exists in the local database
 
-  Scenario: Planning curves are present on the trip detail
+  Scenario: The trip detail shows the days as a plain index
     When the user visits "/trips/japan-2026"
-    Then a horizontal planning waveform SVG renders inside the sheet
-    And a "CompassRosette" SVG is overlaid on the map
+    Then each day has one row with its number, date and stops
+    And the map stands in a frame with its scale and credits below
 
-  Scenario: Ambient contour marks appear on the trips screen
+  Scenario: The trips screen has one title and a framed map
     When the user visits "/"
-    Then ambient contour-line SVGs render in empty corners of the Trips screen
+    Then the trips screen has one title and a map frame clear of the index

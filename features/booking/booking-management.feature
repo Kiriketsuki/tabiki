@@ -38,7 +38,8 @@ Feature: Booking management
       | room_type         | Double           |
     And I save the booking form
     Then the booking card named "Shinjuku Granbell" shows type "Hotel"
-    And the booking card named "Shinjuku Granbell" shows date range "Apr 1 - Apr 4"
+    And the booking card named "Shinjuku Granbell" shows date range "Wed 1 Apr"
+    And the booking card named "Shinjuku Granbell" shows date range "Sat 4 Apr"
 
   Scenario: Create a restaurant booking
     When I open the booking list for "Japan Spring 2026"
@@ -121,7 +122,7 @@ Feature: Booking management
       | arrival_time   | 2026-04-01T14:00 |
     And I save the booking form
     And I update the current booking flight number to "NH205"
-    Then the booking card named "ANA NH203" shows summary "ANA NH205"
+    Then the booking card named "ANA NH203" shows summary "NH205"
 
   Scenario: Attach and delete booking files
     When I open the booking list for "Japan Spring 2026"

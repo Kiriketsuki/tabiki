@@ -31,27 +31,24 @@ const isOffered = computed(
 <style scoped>
 .try-today {
   display: grid;
-  gap: var(--space-2);
-  margin: var(--space-3) var(--space-3) 0;
-  padding: var(--space-3);
-  border: 1px solid var(--color-edge);
-  border-radius: var(--radius-paper);
-  background: var(--color-bg);
-  color: var(--color-ink);
-  font: var(--text-sm) / 1.4 var(--font-body);
+  gap: var(--paper-gap);
+  margin: var(--paper-margin) var(--paper-margin) 0;
+  padding-block: var(--paper-gap) var(--paper-margin);
+  border-block: var(--paper-line);
+  color: var(--paper-ink);
+  font: var(--paper-text);
 }
 
 .try-today button {
-  min-height: var(--tap-target);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-stamp);
-  background: var(--color-ink);
-  color: var(--color-bg);
-  font-size: var(--text-base);
-  font-weight: 600;
+  min-height: var(--paper-hit);
+  padding: var(--paper-unit) var(--paper-margin);
+  background: var(--paper-ink);
+  color: var(--paper-bg);
+  font-weight: 700;
 }
 
 .try-today button:disabled {
-  opacity: 0.55;
+  background: var(--paper-panel);
+  color: var(--paper-quiet);
 }
 </style>

@@ -1,20 +1,25 @@
 <script setup lang="ts">
-import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { PaperSheet, PaperTitle } from '@/shared/ui/paper'
 import ImportFlow from '../components/ImportFlow.vue'
 </script>
 
 <template>
-  <div class="mx-auto max-w-3xl px-4 py-6">
-    <h1
-      :style="{
-        fontFamily: 'var(--font-display)',
-        fontSize: 'var(--text-2xl)',
-        color: 'var(--color-ink)',
-        fontWeight: 700,
-      }"
-    >
-      <FieldIcon name="upload" /> Import trip
-    </h1>
+  <PaperSheet class="import-view">
+    <PaperTitle title="Import trip" />
     <ImportFlow />
-  </div>
+  </PaperSheet>
 </template>
+
+<style scoped>
+.import-view {
+  max-inline-size: calc(12 * var(--paper-hit));
+  min-block-size: 100%;
+  grid-template-rows: auto 1fr;
+}
+
+/* On the page of the check, the answer about the file is the largest line. */
+.import-view:has(.import-check) :deep(h1) {
+  font: var(--paper-text);
+  font-weight: 700;
+}
+</style>

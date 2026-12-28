@@ -23,6 +23,9 @@ interface Statement {
   readonly params: unknown[]
 }
 
+/** What a person writes about a day. */
+export type DayWords = Pick<PersistedDay, 'title' | 'body'>
+
 /** What the screen read before it made a plan for the days. */
 export interface PlannedFrom {
   readonly trip: Pick<PersistedTrip, 'start_date' | 'end_date'> &
@@ -80,6 +83,42 @@ export class DayRepository extends BaseRepository<PersistedDay> {
       [tripId],
     )
     return rows.map((r) => this.fromRow(r))
+  }
+
+  /**
+   * Saves only the name and the note of a day, in one transaction. Nothing changes
+   * when another window wrote them since the screen read them, because a text would
+   * then go away without a word.
+   */
+  async saveWords(
+    before: Pick<PersistedDay, 'id' | keyof DayWords>,
+    { title, body }: DayWords,
+  ): Promise<void> {
+    await this.db.executeBatch(
+      [
+        {
+          sql: `UPDATE days SET title = ?, body = ? WHERE id = ?`,
+          params: [title || null, body, before.id],
+        },
+      ],
+      async (reader) => {
+        const [saved] = await reader.execute(
+          `SELECT title, body FROM days WHERE id = ?`,
+          [before.id],
+        )
+        if (!saved) {
+          throw new PlainError(
+            'This day is no longer in the trip. Copy your text, then reload the page.',
+          )
+        }
+        const isSameName = (saved['title'] ?? '') === (before.title ?? '')
+        if (!isSameName || saved['body'] !== before.body) {
+          throw new PlainError(
+            'This day changed in another window. Copy your text, then reload the page.',
+          )
+        }
+      },
+    )
   }
 
   /** The days of the trip that hold a stop, and those that hold a pin. */

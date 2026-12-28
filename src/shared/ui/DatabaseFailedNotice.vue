@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PaperButton } from './paper'
 import { inject } from 'vue'
 import { DATABASE_FAILED_KEY } from '@/shared/db/database-status'
 
@@ -12,53 +13,26 @@ function reload(): void {
 <template>
   <div v-if="failed" class="database-failed" role="alert">
     <h2 class="database-failed__title">Your trips did not open</h2>
-    <p class="database-failed__text">
+    <p>
       Tabiki cannot open the trip database on this device. Close other Tabiki
       tabs, then reload. New changes are not saved while you see this message.
     </p>
-    <button type="button" class="database-failed__button" @click="reload">
-      Reload
-    </button>
+    <PaperButton kind="primary" @click="reload">Reload</PaperButton>
   </div>
 </template>
 
 <style scoped>
 .database-failed {
+  display: grid;
   flex: none;
-  position: relative;
-  z-index: 10;
-  padding: calc(var(--space-4) + env(safe-area-inset-top)) var(--space-6)
-    var(--space-4);
-  background: var(--color-surface);
-  border-bottom: 2px solid var(--color-accent-danger);
-  box-shadow: var(--shadow-md);
-  font-family: var(--font-body);
-  color: var(--color-ink);
-  text-align: center;
+  gap: var(--paper-gap);
+  justify-items: start;
+  padding: var(--paper-gap) var(--paper-margin) var(--paper-margin);
+  border-block-end: var(--paper-line);
 }
 
 .database-failed__title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 600;
-}
-
-.database-failed__text {
-  max-width: 32rem;
-  margin: var(--space-2) auto var(--space-3);
-  font-size: var(--text-sm);
-}
-
-.database-failed__button {
-  min-height: 44px;
-  padding: var(--space-2) var(--space-6);
-  background: var(--color-surface);
-  border: 1px solid var(--color-edge);
-  border-radius: var(--radius-stamp);
-  font: inherit;
-  font-weight: 600;
-  color: var(--color-ink);
-  cursor: pointer;
+  color: var(--paper-pen);
+  font-weight: 700;
 }
 </style>

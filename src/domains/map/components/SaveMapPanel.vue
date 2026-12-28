@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { PaperButton } from '@/shared/ui/paper'
 import { MAX_TILES, type SavedArea } from '../services/saved-area'
 import { MAX_BYTES } from '../services/tile-download'
 import type { SavedMap } from '../services/saved-map'
@@ -59,11 +60,7 @@ function size(bytes: number, estimate = false) {
 
 <template>
   <section class="save-panel" aria-label="Map without a signal">
-    <header>
-      <div class="caption">
-        <FieldIcon name="map" /> Map without a signal
-        <slot name="close" />
-      </div>
+    <header class="part">
       <h2>
         <bdi>{{ areaName }}</bdi>
       </h2>
@@ -76,14 +73,14 @@ function size(bytes: number, estimate = false) {
 
     <div aria-live="polite" aria-atomic="true">
       <template v-if="saved">
-        <h3 class="success"><FieldIcon name="check" /> Map saved</h3>
+        <h3><FieldIcon name="check" /> Map saved</h3>
         <time :datetime="saved.savedAt">{{
           formatTime.format(new Date(saved.savedAt))
         }}</time>
       </template>
       <p v-else-if="!count">Add a stop with a place on the map first.</p>
       <template v-else-if="state.kind === 'progress'">
-        <div class="caption">
+        <div class="row">
           <strong>{{
             !completed
               ? 'Checking the size'
@@ -91,9 +88,7 @@ function size(bytes: number, estimate = false) {
                 ? 'Checking the map'
                 : 'Saving map'
           }}</strong>
-          <span class="count"
-            >{{ Math.floor((100 * completed) / count) }}%</span
-          >
+          <span>{{ Math.floor((100 * completed) / count) }}%</span>
         </div>
         <progress aria-label="Map saved" :value="completed" :max="count" />
         <p>{{ size(state.bytes ?? 0) }} downloaded</p>
@@ -138,53 +133,40 @@ function size(bytes: number, estimate = false) {
           <dd>{{ size(saved?.storageBytes ?? area.storageBytes, !saved) }}</dd>
         </div>
       </dl>
-      <p v-if="!saved" class="note">It can need a little more space.</p>
+      <small v-if="!saved">It can need a little more space.</small>
     </template>
-    <aside v-if="saved && !saved.persistent">
-      <FieldIcon name="warning" />
-      <p>
-        This phone may remove the map to free space. Add Tabiki to your Home
-        Screen to keep it safer.
-      </p>
-    </aside>
+    <p v-if="saved && !saved.persistent">
+      This phone may remove the map to free space. Add Tabiki to your Home
+      Screen to keep it safer.
+    </p>
 
     <slot v-if="saved" name="details" />
-    <footer v-if="!saved && count && (!large || canReduce)">
-      <button
-        v-if="state.kind === 'progress'"
-        type="button"
-        @click="emit('cancel')"
-      >
+    <footer v-if="!saved && count && (!large || canReduce)" class="part">
+      <PaperButton v-if="state.kind === 'progress'" @click="emit('cancel')">
         Cancel
-      </button>
-      <button
-        v-else-if="large"
-        type="button"
-        class="primary"
-        @click="emit('smaller')"
-      >
+      </PaperButton>
+      <PaperButton v-else-if="large" kind="primary" @click="emit('smaller')">
         Use less detail
-      </button>
+      </PaperButton>
       <slot v-else name="confirm">
-        <p class="note">
+        <small>
           OpenFreeMap sees the areas you request. The download limit is
           <span class="limit">{{ size(MAX_BYTES) }}</span
           >.
-        </p>
-        <button type="button" class="primary" @click="emit('save')">
+        </small>
+        <PaperButton kind="primary" class="primary" @click="emit('save')">
           <FieldIcon name="download" />{{
             ['no-space', 'lost', 'failed'].includes(state.kind)
               ? 'Try again'
               : 'Save map'
           }}
-        </button>
-        <button
+        </PaperButton>
+        <PaperButton
           v-if="state.kind === 'no-space' && previous"
-          type="button"
           @click="emit('remove')"
         >
           Remove saved map
-        </button>
+        </PaperButton>
       </slot>
     </footer>
   </section>
@@ -192,159 +174,66 @@ function size(bytes: number, estimate = false) {
 
 <style scoped>
 .save-panel {
-  max-inline-size: 29rem;
-  min-inline-size: 0;
-  padding: var(--space-5);
-  color: var(--color-ink);
-  background: var(--color-surface);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-modal);
-  box-shadow: var(--shadow-sm);
-  font: var(--text-base)/1.4 var(--font-body);
-  overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
+  display: grid;
+  gap: var(--paper-margin);
 }
-header {
-  padding-block-end: var(--space-4);
-  border-bottom: 1px dashed var(--color-rule);
+/* PaperWindow lays out its own header and footer, so these need a class. */
+.save-panel > .part,
+[aria-live]:not(:empty) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--paper-gap);
+  align-items: stretch;
 }
-.caption,
+h2,
 h3,
-button,
-aside {
+strong {
+  font: var(--paper-text);
+  font-weight: 700;
+}
+h3 {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--paper-gap);
 }
-.caption {
-  flex-wrap: wrap;
-  color: var(--color-pencil);
-  font-weight: 600;
+.warning {
+  color: var(--paper-pen);
 }
-.caption :deep(svg),
-h3 :deep(svg),
-aside :deep(svg) {
-  font-size: var(--text-2xl);
-}
-header :deep(svg) {
-  color: var(--color-accent-primary);
-}
-.count {
-  margin-inline-start: auto;
+time {
+  color: var(--paper-quiet);
 }
 .limit {
   white-space: nowrap;
 }
-h2 {
-  font-size: var(--text-2xl);
-  margin-block: var(--space-3) var(--space-1);
-}
-h3 {
-  font: 600 var(--text-lg)/1.3 var(--font-body);
-  margin-block-end: var(--space-1);
-}
-.success :deep(svg) {
-  color: var(--color-accent-success);
-}
-.warning :deep(svg),
-aside :deep(svg) {
-  color: var(--color-accent-danger);
-}
-[aria-live]:not(:empty),
-dl,
-aside,
-footer {
-  margin-block-start: var(--space-4);
-}
-p + p {
-  margin-block-start: var(--space-2);
-}
-time,
-.note {
-  color: var(--color-pencil);
-  font-size: var(--text-sm);
-}
-time {
-  font-family: var(--font-mono);
-}
+.row,
 dl > div {
   display: flex;
-  align-items: baseline;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  justify-content: space-between;
+  gap: 0 var(--paper-margin);
 }
-dl > div + div {
-  margin-top: var(--space-2);
+dl > div {
+  padding-block: var(--paper-gap);
+  border-block-start: var(--paper-line);
 }
 dt {
-  display: flex;
-  align-items: baseline;
-  flex: 1;
-  gap: var(--space-2);
-}
-dt::after {
-  content: '';
-  flex: 1;
-  border-bottom: 1px dotted var(--color-rule);
-}
-dd {
-  margin-inline-start: auto;
-  font-weight: 600;
-}
-dl + p {
-  margin-top: var(--space-1);
-}
-aside {
-  align-items: flex-start;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-rule);
+  color: var(--paper-quiet);
 }
 progress {
   display: block;
-  width: 100%;
-  height: var(--space-2);
-  margin: var(--space-2) 0;
+  inline-size: 100%;
+  block-size: var(--paper-gap);
   appearance: none;
   border: 0;
-  background: var(--color-border);
+  background: var(--paper-rule);
 }
 progress::-webkit-progress-bar {
-  background: var(--color-border);
+  background: var(--paper-rule);
 }
 progress::-webkit-progress-value {
-  background: var(--color-accent-info);
+  background: var(--paper-ink);
 }
 progress::-moz-progress-bar {
-  background: var(--color-accent-info);
-}
-footer {
-  display: grid;
-  gap: var(--space-3);
-}
-button,
-footer :slotted(button) {
-  width: 100%;
-  min-height: var(--tap-target);
-  justify-content: center;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-stamp);
-  border: 1px solid var(--color-ink-dim);
-  color: var(--color-ink);
-  font-weight: 600;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-.primary {
-  background: var(--color-accent-primary);
-  border-color: transparent;
-  color: var(--color-on-accent);
-}
-button:active {
-  opacity: 0.8;
-}
-@media (hover: hover) and (pointer: fine) {
-  button:hover {
-    text-decoration: underline;
-  }
+  background: var(--paper-ink);
 }
 </style>

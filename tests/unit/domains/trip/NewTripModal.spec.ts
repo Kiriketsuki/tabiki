@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import NewTripModal from '@/domains/trip/components/NewTripModal.vue'
+import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
+import { localDate, phoneTimeZone, setClockOffset } from '@/shared/clock'
+import { PHONES, resetPhone, setPhone } from '@test/helpers/phone-time'
 
 vi.mock('@/shared/ui/DateField.vue', () => ({
   default: {
@@ -39,15 +42,8 @@ if (typeof globalThis.IntersectionObserver === 'undefined') {
   }
 }
 
-function todayISO(): string {
-  return new Date().toISOString().slice(0, 10)
-}
-
-function tomorrowISO(): string {
-  const d = new Date()
-  d.setDate(d.getDate() + 1)
-  return d.toISOString().slice(0, 10)
-}
+const todayISO = (): string => localDate(new Date(), phoneTimeZone())
+const tomorrowISO = (): string => addDaysISO(todayISO(), 1)
 
 async function mountModal(open: boolean) {
   const wrapper = mount(NewTripModal, {
@@ -86,6 +82,33 @@ describe('NewTripModal (F10.2) — New Trip requires explicit name and dates', (
 
     // Title copy
     expect(p.textContent).toContain('New trip')
+  })
+
+  it.each(PHONES)(
+    'starts on the date of the phone, $place',
+    async ({ today, tomorrow, ...phone }) => {
+      setPhone(phone)
+      try {
+        await mountModal(true)
+        const inputs = panel()!.querySelectorAll<HTMLInputElement>('input')
+        expect(inputs[1].value).toBe(today)
+        expect(inputs[2].value).toBe(tomorrow)
+      } finally {
+        resetPhone()
+      }
+    },
+  )
+
+  it('starts on the real date also during a test day', async () => {
+    setClockOffset(30 * 24 * 60 * 60 * 1000)
+    try {
+      await mountModal(true)
+      const inputs = panel()!.querySelectorAll<HTMLInputElement>('input')
+      expect(inputs[1].value).toBe(todayISO())
+      expect(inputs[2].value).toBe(tomorrowISO())
+    } finally {
+      setClockOffset(0)
+    }
   })
 
   it('Scenario: Submitting the new trip modal emits (name, start_date, end_date) trimmed', async () => {

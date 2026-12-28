@@ -3,6 +3,7 @@ import { createPinia } from 'pinia'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import MapCanvas from '@/domains/map/components/MapCanvas.vue'
 import { useMarkerLayer } from '@/domains/map/composables/use-marker-layer'
+import { useRouteLayer } from '@/domains/map/composables/use-route-layer'
 import { saveMap } from '@/domains/map/services/saved-map'
 import { selectArea } from '@/domains/map/services/saved-area'
 
@@ -61,6 +62,7 @@ export function start() {
           },
         ],
       })
+      useRouteLayer({ map, routes: [], items: [], days: [] })
       return () =>
         h(MapCanvas, {
           tripKey: trip,
@@ -91,6 +93,17 @@ export function stopsInView() {
 }
 export function theme(value: 'light' | 'dark') {
   document.documentElement.setAttribute('data-theme', value)
+}
+/** The route lies above all shapes of the printed map and below all its names. */
+export function routeIsBelowNames() {
+  const { layers } = instance.getStyle()
+  const first = layers.findIndex(({ id }) => id.startsWith('trkip-route'))
+  const printed = layers.map((layer) => 'source-layer' in layer && layer.type)
+  return (
+    first > 0 &&
+    printed.slice(0, first).every((type) => type !== 'symbol') &&
+    printed.slice(first).every((type) => !type || type === 'symbol')
+  )
 }
 export function paint(layer: string, name: string): unknown {
   return instance.getPaintProperty(layer, name)
