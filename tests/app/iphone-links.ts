@@ -16,6 +16,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { setTimeout as wait } from 'node:timers/promises'
 import { APP, PHONE, processOfApp, simctl, startPhone } from './iphone-phone'
 import { Audit } from './links/audit'
+import { installChat } from './links/iphone-chat'
 import { sampleLinks } from './links/sample'
 import { walk } from './links/walk'
 
@@ -24,7 +25,8 @@ if (!built) throw new Error('Name the quiet copy of App.app.')
 mkdirSync('app-check', { recursive: true })
 const links = await sampleLinks()
 const audit = new Audit(links.live, links.stopped)
-const copy = join(mkdtempSync(join(tmpdir(), 'tabiki-links-')), 'Links.app')
+const root = mkdtempSync(join(tmpdir(), 'tabiki-links-'))
+const copy = join(root, 'Links.app')
 cpSync(built, copy, { recursive: true })
 execFileSync('plutil', [
   '-insert',
@@ -43,6 +45,7 @@ writeFileSync(page, html.replace(boot, '<script src="/links.js"></script>$&'))
 writeFileSync(join(copy, 'public', 'links.js'), links.page)
 
 await startPhone()
+const chat = installChat(root)
 simctl('install', PHONE, copy)
 const home = simctl('get_app_container', PHONE, APP, 'data').trim()
 const support = join(home, 'Library/Application Support')
@@ -57,7 +60,7 @@ const stop = audit.watch('the full iPhone log', 'xcrun', [
   '--level',
   'debug',
 ])
-let phase = 'cold start'
+let phase = 'the chat'
 
 // A command error may quote its arguments. Do not print them or save a diagnostic log.
 const run = (...args: string[]) =>
@@ -148,12 +151,13 @@ async function crashReport() {
 
 try {
   await walk(links, {
-    tap(url) {
-      // Only this temporary copy has the scheme. SwiftUI delivers the whole URL.
-      run('openurl', PHONE, url.replace(/^https:/, 'tabiki-check:'))
-      return Promise.resolve()
+    async tap(url) {
+      phase = 'the chat'
+      await chat.tap(url)
+      phase = 'the system URL event'
     },
     steps() {
+      if (chat.failed()) throw new Error()
       const files = existsSync(marks) ? readdirSync(marks) : []
       return Promise.resolve(
         files
@@ -190,7 +194,8 @@ try {
       '--info',
     ])()
   } finally {
-    run('uninstall', PHONE, APP)
     audit.finish()
+    run('uninstall', PHONE, APP)
+    chat.remove()
   }
 }

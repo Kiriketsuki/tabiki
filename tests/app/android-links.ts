@@ -12,6 +12,9 @@ const hosts = ['tabiki.app', 'tabiki.tetsuhiro.dev']
 const view = [
   '-a',
   'android.intent.action.VIEW',
+  // resolve-activity does not add MATCH_DEFAULT_ONLY as startActivity does.
+  '-c',
+  'android.intent.category.DEFAULT',
   '-c',
   'android.intent.category.BROWSABLE',
   '-d',
@@ -22,23 +25,33 @@ const phone = await connect()
 const buffers = ['logcat', '-b', 'all', '-v', 'threadtime', '*:V']
 const stop = audit.watch('all Android buffers', 'adb', buffers)
 let page: Page | undefined
-let phase = 'app links'
+let phase = 'stop the app'
 
-function approve() {
-  adb('pm', 'set-app-links', '--package', APP, '2', ...hosts)
+async function approve() {
+  // Let the verification after install finish before we set the local choice.
+  await wait(20_000)
+  phase = 'approve the two sites'
+  adb('pm', 'set-app-links', '--package', APP, '2', 'all')
+  const state = adb('pm', 'get-app-links', '--user', 'cur', APP)
   for (const host of hosts) {
+    phase = 'approval for ' + host
+    if (!state.includes(host + ': approved')) throw new Error()
     for (const path of ['/s', '/s/', '/settings', '/s/bad']) {
+      phase = 'resolve ' + host + path
       const answer = adb(
         'cmd',
         'package',
         'resolve-activity',
-        '--brief',
+        '--components',
         ...view,
         'https://' + host + path,
       )
-      const opens = answer.includes(APP + '/app.tabiki.shell.LinkActivity')
-      if (opens !== (path === '/s' || path === '/s/')) throw new Error()
+      const share = path === '/s' || path === '/s/'
+      if (share && !answer.includes(APP + '/app.tabiki.shell.LinkActivity'))
+        throw new Error()
+      if (!share && answer.includes(APP + '/')) throw new Error()
     }
+    console.log('Android chose Tabiki only for share paths on ' + host + '.')
   }
 }
 
@@ -59,9 +72,14 @@ async function recents() {
   adb('input', 'keyevent', 'KEYCODE_HOME')
   await wait(800)
   const recent = adb('dumpsys', 'activity', 'recents')
-  if (!recent.includes(APP)) throw new Error()
   audit.inspect('recent tasks', recent)
   audit.inspect('activities', adb('dumpsys', 'activity', 'activities'))
+  // Even a phone that hides addresses in dumpsys must keep only the clean task.
+  if (
+    !recent.includes(APP) ||
+    recent.includes(APP + '/app.tabiki.shell.LinkActivity')
+  )
+    throw new Error()
   console.log('Checked the task and the list of open apps.')
 }
 
@@ -82,7 +100,7 @@ async function crashReport() {
 
 try {
   stopApp()
-  approve()
+  await approve()
   await walk(links, {
     async tap(url) {
       phase = 'VIEW intent'
@@ -95,7 +113,7 @@ try {
       if (!page) {
         phase = 'cold start'
         page = await currentPage(phone)
-        await page.locator('.open-link').waitFor()
+        await page.locator('#app').waitFor({ state: 'attached' })
         await page.evaluate(links.page)
       }
     },
@@ -135,7 +153,7 @@ try {
       '*:V',
     ])()
   } finally {
-    audit.finish()
     await phone.close()
+    audit.finish()
   }
 }

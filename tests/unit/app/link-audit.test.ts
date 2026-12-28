@@ -25,6 +25,15 @@ describe('The check of the phone logs', () => {
     expect(() => audit.finish()).toThrow(/^Private text in split log$/)
   })
 
+  it('spots a clipped value in a file with big-endian text', () => {
+    const audit = new Audit(value)
+    audit.inspect(
+      'saved state',
+      Buffer.from(value.slice(13, 29), 'utf16le').swap16(),
+    )
+    expect(() => audit.finish()).toThrow(/^Private text in saved state$/)
+  })
+
   it('fails when the phone gives no log', async () => {
     const audit = new Audit(value)
     const end = audit.watch('empty log', process.execPath, ['-e', ''])

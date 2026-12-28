@@ -7,12 +7,17 @@ export class Audit {
   readonly #hits = new Set<string>()
 
   constructor(...secrets: string[]) {
-    this.#needles = secrets.flatMap((secret) =>
-      [secret.slice(0, 16), secret.slice(-16)].flatMap((part) => [
-        Buffer.from(part),
-        Buffer.from(part, 'utf16le'),
-      ]),
-    )
+    this.#needles = secrets.flatMap((secret) => {
+      const parts = [
+        secret.slice(0, 16),
+        secret.slice(13, 29),
+        secret.slice(-16),
+      ]
+      return parts.flatMap((part) => {
+        const wide = Buffer.from(part, 'utf16le')
+        return [Buffer.from(part), wide, Buffer.from(wide).swap16()]
+      })
+    })
   }
 
   inspect(label: string, data: Buffer | string): void {
@@ -48,6 +53,6 @@ export class Audit {
   finish(): void {
     if (this.#hits.size)
       throw new Error('Private text in ' + [...this.#hits].join(', '))
-    console.log('No match for the start or end of either test secret.')
+    console.log('No match for the start, middle or end of either test secret.')
   }
 }

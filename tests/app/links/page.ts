@@ -49,7 +49,18 @@ const documentUrl =
 window.fetch = (input, init) => {
   const raw = input instanceof Request ? input.url : String(input)
   const url = new URL(raw, location.href)
-  if (url.protocol === location.protocol && url.host === location.host)
+  const request = input instanceof Request ? input : undefined
+  const headers = new Headers(init?.headers ?? request?.headers)
+  const carriesData =
+    privateText.test(raw) ||
+    privateText.test(init?.referrer ?? request?.referrer ?? '') ||
+    privateText.test(JSON.stringify([...headers])) ||
+    !!(init?.body ?? request?.body)
+  if (
+    url.protocol === location.protocol &&
+    url.host === location.host &&
+    !carriesData
+  )
     return original(input, init)
   const match = documentUrl.exec(raw)
   if (
@@ -65,8 +76,7 @@ window.fetch = (input, init) => {
     return Promise.resolve(Response.json(linkReplies[match[1]]))
   }
   // No outside request, even when the walk takes a wrong turn.
-  badRequest ||=
-    url.hostname === 'firestore.googleapis.com' || privateText.test(raw)
+  badRequest ||= url.hostname === 'firestore.googleapis.com' || carriesData
   return Promise.reject(new Error('No network in the link test.'))
 }
 
@@ -98,17 +108,22 @@ async function cover() {
     throw new Error()
   await mark(stage)
   await sleep(2500)
+  // Include requests from before the test attached to the Android page.
+  if (
+    stage === 'cover' &&
+    (reads ||
+      performance
+        .getEntriesByType('resource')
+        .some((item) => item.name.includes('firestore.googleapis.com')))
+  )
+    throw new Error()
   await tap('Open trip')
 }
 
 async function walk() {
-  // The first cover waits for the tap. No request can precede that choice.
-  const first = () =>
-    performance
-      .getEntriesByType('resource')
-      .some((item) => item.name.includes('firestore.googleapis.com'))
-  await until(() => text('Someone in your group shared a trip with you.'))
-  if (reads || first()) throw new Error()
+  await mark('page')
+  await until(() => document.querySelector('.open-link'))
+  await mark('route')
   await cover()
   stage = 'trip'
   await until(() => text('Shared with you') && text('Portugal Sample'))
@@ -116,14 +131,20 @@ async function walk() {
   if (!/^\/trips\/shared-[a-f0-9]{32}$/.test(route) || !reads) throw new Error()
   await mark(stage)
   await sleep(2500)
+  stage = 'settings'
   await tap('Settings')
   await until(() => location.pathname === '/settings')
-  await mark('settings')
+  await mark(stage)
   stage = 'warm'
   await cover()
-  stage = 'again'
+  stage = 'form'
   await until(() => text('Shared with you') && location.pathname === route)
   await tap('Trips')
+  // The same Add button exists on both pages. Wait for the list before
+  // opening its menu, since a page change closes the menu.
+  const rows = () => document.querySelectorAll('[data-trip-id^="shared-"]')
+  await until(() => location.pathname === '/' && rows().length)
+  if (rows().length !== 1) throw new Error()
   await tap('New trip or import')
   await tap('Start a new trip')
   const draft = () =>

@@ -33,6 +33,8 @@ export async function walk(
     console.log('OK  ' + name)
   }
   await driver.tap('https://tabiki.app/s#' + links.live)
+  await step('page')
+  await step('route')
   await step('cover', true)
   await step('trip', true)
   await step('settings')

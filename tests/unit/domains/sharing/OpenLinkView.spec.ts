@@ -65,7 +65,10 @@ async function openPage(hash: string, server = new ShareServer()) {
 }
 
 describe('OpenLinkView', () => {
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
 
   it('shows a cover with one button, and loads nothing before the tap', async () => {
     const server = new ShareServer()
