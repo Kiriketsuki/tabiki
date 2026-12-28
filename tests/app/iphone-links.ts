@@ -7,17 +7,17 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
-  statSync,
   writeFileSync,
 } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { setTimeout as wait } from 'node:timers/promises'
 import { APP, PHONE, processOfApp, simctl, startPhone } from './iphone-phone'
 import { Audit } from './links/audit'
-import { installChat } from './links/iphone-chat'
-import { IphoneLog, isIphoneCrash } from './links/iphone-log'
+import { installChat, onPhone } from './links/iphone-chat'
+import { crashReport } from './links/iphone-crash'
+import { TapLog } from './links/iphone-log'
 import { sampleLinks } from './links/sample'
 import { walk } from './links/walk'
 
@@ -28,7 +28,6 @@ if (PHONE !== 'TabikiLinks')
 mkdirSync('app-check', { recursive: true })
 const links = await sampleLinks()
 const audit = new Audit(links.live, links.stopped)
-const counts = new IphoneLog(links.live, links.stopped)
 const root = mkdtempSync(join(tmpdir(), 'tabiki-links-'))
 const copy = join(root, 'Links.app')
 cpSync(built, copy, { recursive: true })
@@ -63,8 +62,8 @@ writeFileSync(join(copy, 'public', 'links.js'), links.page)
 
 await startPhone()
 simctl('install', PHONE, copy)
-const chat = installChat(root)
 const home = simctl('get_app_container', PHONE, APP, 'data').trim()
+const chat = installChat(root, home)
 const web = join(
   simctl('get_app_container', PHONE, APP, 'app').trim(),
   'public',
@@ -73,20 +72,29 @@ const support = join(home, 'Library/Application Support')
 const marks = join(support, 'tickets-waiting')
 const start = Date.now()
 const log = ['simctl', 'spawn', PHONE, 'log']
-const stop = audit.watch(
-  'the full iPhone log',
+const stream = [...log, 'stream', '--style', 'compact', '--level', 'debug']
+const full = new TapLog()
+const focused = new TapLog()
+const stop = audit.watch('the full iPhone log', 'xcrun', stream, (line) =>
+  full.read(line),
+)
+// Debug lines may exist only in memory. Also follow the sender, the
+// receiver and their system helpers in a smaller, independent stream.
+const scope = [
+  'process == "App"',
+  'process == "Chat"',
+  'process BEGINSWITH "com.apple.WebKit"',
+  'process == "SpringBoard"',
+  'process == "lsd"',
+  'subsystem == "test.tabiki.links"',
+].join(' OR ')
+const stopFocused = audit.watch(
+  'the iPhone debug log for the tap',
   'xcrun',
-  [...log, 'stream', '--style', 'ndjson', '--level', 'debug'],
-  (line) => counts.read(line, 'stream'),
+  [...stream, '--predicate', scope],
+  (line) => focused.read(line),
 )
 let phase = 'the chat'
-
-// A command error may quote its arguments. Do not print them or save a diagnostic log.
-const run = (...args: string[]) =>
-  execFileSync('xcrun', ['simctl', ...args], {
-    timeout: 180_000,
-    stdio: 'pipe',
-  })
 
 function checkDatabase() {
   const db = new DatabaseSync(join(support, 'database/tabiki.db'), {
@@ -120,7 +128,7 @@ function checkDatabase() {
 let switcherFiles = 0
 async function recents() {
   phase = 'app switcher'
-  run('launch', PHONE, 'com.apple.Preferences')
+  await onPhone('launch', PHONE, 'com.apple.Preferences')
   await wait(2000)
   let count = 0
   for (const name of ['SplashBoard', 'Saved Application State']) {
@@ -142,58 +150,9 @@ async function recents() {
   console.log('Checked ' + count + ' app switcher files.')
 }
 
-async function crashReport() {
-  phase = 'bring the app back'
-  const pid = processOfApp()
-  run('launch', PHONE, APP)
-  await wait(1500)
-  if (!pid || processOfApp() !== pid) throw new Error()
-  phase = 'crash report'
-  const phone = join(home, '../../../..')
-  const folders = [
-    join(homedir(), 'Library/Logs/DiagnosticReports'),
-    '/Library/Logs/DiagnosticReports',
-    join(phone, 'Library/Logs/CrashReporter'),
-    join(phone, 'Library/Logs/DiagnosticReports'),
-  ]
-  const reports = new Set<string>()
-  const sameApp = new Set<string>()
-  // Only the process of the app on this throwaway phone.
-  process.kill(pid, 'SIGABRT')
-  for (let tries = 0; tries < 150; tries++) {
-    await wait(1000)
-    for (const folder of folders) {
-      if (!existsSync(folder)) continue
-      for (const file of readdirSync(folder, {
-        recursive: true,
-        withFileTypes: true,
-      })) {
-        if (!file.isFile() || !/\.(ips|crash)$/.test(file.name)) continue
-        const path = join(file.parentPath, file.name)
-        if ((statSync(path, { throwIfNoEntry: false })?.mtimeMs ?? 0) < start)
-          continue
-        reports.add(path)
-        const report = readFileSync(path, 'utf8')
-        audit.inspect('iPhone crash report', report)
-        if (report.includes(APP)) sameApp.add(path)
-        if (!isIphoneCrash(report, APP, pid)) continue
-        console.log('Checked the crash report of the test app.')
-        return
-      }
-    }
-  }
-  console.log(
-    'Report folders, new reports, matching bundle:',
-    folders.filter(existsSync).length,
-    reports.size,
-    sameApp.size,
-  )
-  throw new Error()
-}
-
 try {
-  phase = 'control app'
-  await chat.checkControl()
+  // Let both readers subscribe before the chat sends its first marker.
+  await wait(3000)
   await walk(links, {
     async tap(url) {
       phase = 'the chat'
@@ -209,18 +168,17 @@ try {
           .map((file) => file.slice(5)),
       )
     },
-    picture(name) {
+    async picture(name) {
       phase = name
-      run('io', PHONE, 'screenshot', 'app-check/' + name + '.png')
-      if (name === 'links-cover') counts.openedAt = Date.now()
+      await onPhone('io', PHONE, 'screenshot', 'app-check/' + name + '.png')
       writeFileSync(join(web, 'seen-' + name + '.txt'), name)
-      return Promise.resolve()
     },
     recents,
   })
   phase = 'one saved copy'
   checkDatabase()
-  await crashReport()
+  phase = 'crash report'
+  await crashReport(home, audit)
   phase = 'app switcher'
   if (!switcherFiles) throw new Error()
 } catch {
@@ -239,29 +197,41 @@ try {
   throw new Error('The iPhone link test failed at ' + phase)
 } finally {
   try {
-    await stop(true)
+    const readers = await Promise.allSettled([stop(true), stopFocused(true)])
     const seconds = Math.ceil((Date.now() - start) / 1000) + 5
-    await audit.watch(
-      'saved iPhone logs',
-      'xcrun',
-      [
-        ...log,
-        'show',
-        '--last',
-        seconds + 's',
-        '--style',
-        'ndjson',
-        '--debug',
-        '--info',
-      ],
-      (line) => counts.read(line),
-    )()
+    await audit.watch('saved iPhone logs', 'xcrun', [
+      ...log,
+      'show',
+      '--last',
+      seconds + 's',
+      '--style',
+      'compact',
+      '--debug',
+      '--info',
+    ])()
+    const taps = chat.count()
+    console.log(
+      'Debug markers for ' + taps + ' taps, full and focused:',
+      full.count(),
+      focused.count(),
+    )
+    console.log(
+      'Loss notices in the full and focused streams:',
+      full.lost,
+      focused.lost,
+    )
+    console.log('ReportCrash lines:', full.reports)
+    if (
+      readers.some((result) => result.status === 'rejected') ||
+      !full.complete(taps) ||
+      !focused.complete(taps)
+    )
+      throw new Error('Incomplete iPhone debug streams.')
   } finally {
     try {
       chat.remove()
-      run('uninstall', PHONE, APP)
+      await onPhone('uninstall', PHONE, APP)
     } finally {
-      console.log(counts.summary())
       audit.finish()
     }
   }

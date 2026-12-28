@@ -27,6 +27,7 @@ on:
       - tests/app/database/**
       - tests/app/links/**
       - scripts/app-links.mjs
+      - scripts/test-app-links.mjs
       - src/app/phone-links.ts
       - src/domains/sharing/views/OpenLinkView.vue
       - tests/app/stores/**
@@ -127,15 +128,12 @@ jobs:
       # Apple can check the paths of a local file without a team or a live site.
       - name: Check the share paths with the Apple tool
         if: ${{ !cancelled() && contains(fromJSON('["", "all", "links"]'), inputs.part || '') }}
-        env:
-          PUBLISH_APP_LINKS: 'true'
-          APPLE_APP_ID_PREFIX: AB12CD34EF
         run: |
           root=$PWD
           cd "$(mktemp -d)"
           cp "$root/firebase.json" .
           mkdir dist
-          node "$root/scripts/app-links.mjs"
+          node "$root/scripts/test-app-links.mjs"
           file="$PWD/dist/.well-known/apple-app-site-association"
           for host in tabiki.app tabiki.tetsuhiro.dev; do
             for path in /s /s/; do

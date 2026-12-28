@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { Audit, isAndroidCrash } from '@test/app/links/audit'
 import {
   isIphoneCrash,
-  IphoneLog,
-  controlWords,
+  TapLog,
+  testSignal,
+  crashProof,
 } from '@test/app/links/iphone-log'
 
 const value = 'a'.repeat(16) + 'b'.repeat(11) + 'c'.repeat(16)
@@ -33,55 +34,35 @@ describe('The check of the phone logs', () => {
     expect(isIphoneCrash(report.replace('309', '298'), app, 456)).toBe(false)
   })
 
-  it('names only known sources, never the contents of an iPhone log', () => {
-    const log = new IphoneLog(value, 'z'.repeat(43))
-    const line = JSON.stringify({
-      processImagePath: '/example/Chat',
-      senderImagePath: '/example/UIKitCore',
-      subsystem: value,
-      category: value,
-      formatString: 'Open %{private}@ ' + value,
-      eventMessage: 'tabiki-check://example/s#' + value,
-    })
-    log.read(line)
-    log.read(line)
-    log.read(
-      JSON.stringify({
-        processImagePath: value,
-        senderImagePath: value,
-        eventMessage: 'z'.repeat(16),
-        formatString: '%{public}@',
-      }),
-    )
-    const summary = log.summary()
-    expect(summary).toContain('live')
-    expect(summary).toContain('Chat')
-    expect(summary).toContain('UIKitCore')
-    expect(summary).toContain('private')
-    expect(summary).toContain('stopped')
-    expect(summary).toContain('public')
-    expect(summary).not.toContain('tabiki-check:')
-    expect(summary).not.toContain(value.slice(0, 16))
-    expect(summary).not.toContain('z'.repeat(16))
+  it('gives iOS only a fixed marker, even when the query or the secret changes', () => {
+    const first = testSignal(1)
+    const next = testSignal(2)
+    expect(first.startsWith('tabiki-check://example.invalid/s#')).toBe(true)
+    expect(first).not.toBe(next)
+    expect(first.split('#')[1]).toHaveLength(43)
+    expect(() => testSignal(0)).toThrow()
   })
 
-  it('counts the three independent simulator controls without repeating them', () => {
-    const log = new IphoneLog(value, 'z'.repeat(43))
-    log.read(
-      JSON.stringify({
-        eventMessage: 'tabiki-control://example/s#' + controlWords.link,
-      }),
-    )
-    log.read(
-      JSON.stringify({
-        eventMessage: controlWords.public + ' ' + controlWords.private,
-      }),
-    )
-    for (const marker of Object.values(controlWords))
-      expect(log.summary()).not.toContain(marker)
-    expect(log.summary()).toContain('control link')
-    expect(log.summary()).toContain('public marker')
-    expect(log.summary()).toContain('private marker')
+  it('requires a debug marker on both sides of each tap and rejects lost lines', () => {
+    const stream = new TapLog()
+    const line = (text: string) => stream.read('12:00:00 Df Chat[456] ' + text)
+    line('Tabiki link before 1')
+    line('Tabiki link after 1')
+    line('Tabiki link before 2')
+    line('Tabiki link after 1')
+    expect(stream.complete(2)).toBe(false)
+    line('Tabiki link after 2')
+    expect(stream.complete(2)).toBe(true)
+    line('Dropped 9 messages')
+    expect(stream.complete(2)).toBe(false)
+  })
+
+  it('allows no file only if the Mac also has no crash for its control', () => {
+    expect(crashProof(true, true, true)).toBe('checked')
+    expect(crashProof(true, false, true)).toBe('checked')
+    expect(crashProof(false, false, false)).toBe('unavailable')
+    expect(() => crashProof(false, true, false)).toThrow()
+    expect(() => crashProof(false, false, true)).toThrow()
   })
 
   it('requires the crash of the process that received the link', () => {

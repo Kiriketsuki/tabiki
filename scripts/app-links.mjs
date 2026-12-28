@@ -42,18 +42,21 @@ function apple(prefix) {
 }
 
 function prepare() {
-  const play = process.env.PLAY_APP_SHA256?.trim().toUpperCase()
-  const prefix = process.env.APPLE_APP_ID_PREFIX?.trim()
-  const apps = [android('app.tabiki.test', [TEST_CERTIFICATE])]
-  if (play)
-    apps.push(
-      android(
-        'app.tabiki',
-        play.split(',').map((part) => part.trim()),
-      ),
-    )
+  const play = (process.env.PLAY_APP_SHA256 ?? '')
+    .split(',')
+    .map((part) => part.trim().toUpperCase())
+  if (play.length !== 3 || play.includes(TEST_CERTIFICATE))
+    throw new Error('Add the three app signing certificates from Google Play.')
+  const apps = [
+    android('app.tabiki.test', [TEST_CERTIFICATE]),
+    android('app.tabiki', play),
+  ]
   const files = new Map([['assetlinks.json', apps]])
-  if (prefix) files.set('apple-app-site-association', apple(prefix))
+  if (process.env.PUBLISH_APPLE_LINKS === 'true')
+    files.set(
+      'apple-app-site-association',
+      apple(process.env.APPLE_APP_ID_PREFIX?.trim() ?? ''),
+    )
 
   const config = JSON.parse(readFileSync('firebase.json', 'utf8'))
   const { hosting } = config

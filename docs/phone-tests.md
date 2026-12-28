@@ -13,7 +13,7 @@ A pull request that changes the shell starts these runs. They also run by hand. 
 | `backup`                    | Copies the phone and restores it, also while the app saves                         | 10 min |
 | `both`                      | Puts Tabiki and Tabiki Test on one phone, and looks if each keeps its own trip     | 4 min  |
 | `flight`                    | Opens a trip, its saved map and a ticket without a signal, also after a restart    | 7 min  |
-| `links`                     | Opens a shared trip from a chat and checks the phone log and a crash report        |        |
+| `links`                     | Opens a shared trip from a chat and checks the phone log and a crash report        | 4 min  |
 
 | iPhone (`iphone-app.yml`) | What it does                                                          |
 | ------------------------- | --------------------------------------------------------------------- |
@@ -21,7 +21,7 @@ A pull request that changes the shell starts these runs. They also run by hand. 
 | `database`                | Kills the app, switches the phone off, and lists what may go to Apple |
 | `walk`                    | Opens a trip, its saved map and a ticket without the web              |
 | `lost-page`               | Ends the page and looks if it comes back                              |
-| `links`                   | Opens a trip from a test chat and checks the log and a crash report   |
+| `links`                   | Checks a chat tap, the trip, the logs and any crash report            |
 
 The complete iPhone run needs between 30 minutes and an hour, because some of its Macs are slow. The two sides share the rules in `tests/app/database`.
 
@@ -35,7 +35,7 @@ gh run download <run id>
 
 The last line gets the pictures and the log of the phone. Look at the pictures also when the run is green. A green run can still show the wrong page.
 
-For a shared trip, use `-f part=links` on either phone. This part reads the full log in memory and keeps only the pictures and the result. The test chat on the iPhone can open only the temporary copy of Tabiki.
+For a shared trip, use `-f part=links` on either phone. This part reads the full log in memory and keeps only the pictures and the result. The [iPhone test](iphone-app.md#a-link-from-a-chat) uses a separate simulator. Its chat sends only a harmless marker.
 
 ## The traps
 

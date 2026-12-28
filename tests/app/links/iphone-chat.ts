@@ -1,32 +1,34 @@
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
+import { promisify } from 'node:util'
 import { APP, PHONE, simctl } from '../iphone-phone'
-import { controlWords } from './iphone-log'
+import { testSignal } from './iphone-log'
+
+// Keep reading the debug streams while the simulator opens an app.
+export const onPhone = (...args: string[]) =>
+  promisify(execFile)('xcrun', ['simctl', ...args], {
+    timeout: 180_000,
+    maxBuffer: 8_000_000,
+  })
 
 const chat = 'test.tabiki.chat'
-const control = 'test.tabiki.control'
 
-function install(root: string, name: 'Chat' | 'Control', id: string) {
-  const app = join(root, name + '.app')
+/**
+ * The simulator can ask for confirmation the first time simctl itself opens a URL.
+ * Use a real call from a second app. No command line ever holds the link.
+ */
+export function installChat(root: string, home: string) {
+  const app = join(root, 'Chat.app')
   mkdirSync(app)
   const info = join(app, 'Info.plist')
   writeFileSync(
     info,
     JSON.stringify({
-      CFBundleName: name,
-      CFBundleExecutable: name,
-      CFBundleIdentifier: id,
-      CFBundleURLTypes:
-        name === 'Control'
-          ? [
-              {
-                CFBundleURLSchemes: ['tabiki-control'],
-                CFBundleURLName: id,
-              },
-            ]
-          : undefined,
+      CFBundleName: 'Chat',
+      CFBundleExecutable: 'Chat',
+      CFBundleIdentifier: chat,
       CFBundlePackageType: 'APPL',
       CFBundleShortVersionString: '1.0',
       CFBundleVersion: '1',
@@ -51,99 +53,64 @@ function install(root: string, name: 'Chat' | 'Control', id: string) {
       .trim(),
     '-target',
     arch + '-apple-ios16.0-simulator',
-    'tests/app/links/' + name + '.swift',
+    'tests/app/links/Chat.swift',
     '-o',
-    join(app, name),
+    join(app, 'Chat'),
   ])
   simctl('install', PHONE, app)
+  // Answer the first Open question for this pair of test apps on the
+  // disposable phone. This gives no permission for a real web address.
+  const approval = [
+    'com.apple.launchservices.schemeapproval',
+    chat + '-->tabiki-check',
+  ]
+  simctl('spawn', PHONE, 'defaults', 'write', ...approval, '-string', APP)
   const inbox = join(
-    simctl('get_app_container', PHONE, id, 'data').trim(),
+    simctl('get_app_container', PHONE, chat, 'data').trim(),
     'tmp',
   )
   mkdirSync(inbox, { recursive: true })
-  return inbox
-}
-
-/**
- * The simulator can ask for confirmation the first time simctl itself opens a URL.
- * Use a real call from a second app. No command line ever holds the link.
- */
-export function installChat(root: string) {
-  const inbox = install(root, 'Chat', chat)
-  const received = join(install(root, 'Control', control), 'received')
-  // Answer the first Open question for this pair of test apps on the
-  // disposable phone. This gives no permission for a real web address.
-  const domain = 'com.apple.launchservices.schemeapproval'
-  const approvals = new Map([
-    ['tabiki-check', APP],
-    ['tabiki-control', control],
-  ])
-  for (const [scheme, id] of approvals)
-    simctl(
-      'spawn',
-      PHONE,
-      'defaults',
-      'write',
-      domain,
-      chat + '-->' + scheme,
-      '-string',
-      id,
-    )
   const message = join(inbox, 'trip')
   const opened = join(inbox, 'opened')
-  const failed = () => existsSync(join(inbox, 'failed'))
-  async function tap(url: string) {
-    rmSync(opened, { force: true })
-    writeFileSync(message, url.replace(/^https:/, 'tabiki-check:'), {
-      mode: 0o600,
-    })
-    execFileSync(
-      'xcrun',
-      ['simctl', 'launch', '--terminate-running-process', PHONE, chat],
-      { stdio: 'pipe', timeout: 180_000 },
-    )
-    const end = Date.now() + 90_000
-    while (existsSync(message)) {
-      if (Date.now() > end) throw new Error()
-      await wait(200)
-    }
-  }
+  const privateFile = join(home, 'tmp', 'test-link')
+  mkdirSync(join(home, 'tmp'), { recursive: true })
+  let taps = 0
   return {
-    tap,
-    async checkControl() {
-      await tap('tabiki-control://example.invalid/s#' + controlWords.link)
+    count: () => taps,
+    async tap(address: string) {
+      const number = ++taps
+      const marker = testSignal(number)
+      // The address stays in Tabiki's private test container. The chat
+      // can only open the numbered marker. The app compares the whole of it.
+      writeFileSync(privateFile, JSON.stringify({ number, marker, address }), {
+        mode: 0o600,
+        flag: 'wx',
+      })
+      rmSync(opened, { force: true })
+      writeFileSync(message, marker, { mode: 0o600 })
+      await onPhone('launch', '--terminate-running-process', PHONE, chat)
       const end = Date.now() + 90_000
-      while (!existsSync(received)) {
-        if (failed() || Date.now() > end) throw new Error()
+      while (existsSync(message) || existsSync(privateFile)) {
+        if (Date.now() > end || existsSync(join(inbox, 'failed')))
+          throw new Error()
         await wait(200)
       }
-      console.log('The control app received the harmless marker.')
     },
     opened: () => existsSync(opened),
-    failed,
+    failed: () => existsSync(join(inbox, 'failed')),
     remove() {
-      for (const scheme of approvals.keys())
-        execFileSync(
-          'xcrun',
-          [
-            'simctl',
-            'spawn',
-            PHONE,
-            'defaults',
-            'delete',
-            domain,
-            chat + '-->' + scheme,
-          ],
-          {
-            stdio: 'pipe',
-            timeout: 180_000,
-          },
-        )
-      for (const id of [chat, control])
-        execFileSync('xcrun', ['simctl', 'uninstall', PHONE, id], {
+      execFileSync(
+        'xcrun',
+        ['simctl', 'spawn', PHONE, 'defaults', 'delete', ...approval],
+        {
           stdio: 'pipe',
           timeout: 180_000,
-        })
+        },
+      )
+      execFileSync('xcrun', ['simctl', 'uninstall', PHONE, chat], {
+        stdio: 'pipe',
+        timeout: 180_000,
+      })
     },
   }
 }

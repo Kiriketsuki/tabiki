@@ -1,5 +1,8 @@
 import SwiftUI
 import Capacitor
+#if DEBUG && targetEnvironment(simulator)
+import OSLog
+#endif
 
 @main
 struct CapacitorApp: App {
@@ -45,12 +48,24 @@ final class IncomingLinksPlugin: CAPPlugin, CAPBridgedPlugin {
 
     func receive(_ url: URL) {
         #if DEBUG && targetEnvironment(simulator)
-        // Only the unsigned test copy registers this scheme. A real device
-        // gets https directly from the association with the two sites.
-        if url.scheme == "tabiki-check",
-           var link = URLComponents(url: url, resolvingAgainstBaseURL: false) {
-            link.scheme = "https"
-            if let address = link.url { receive(address) }
+        // Only the temporary copy registers this scheme. iOS receives a
+        // harmless marker. The complete HTTPS test input stays in the app.
+        if url.scheme == "tabiki-check" {
+            struct Tap: Decodable {
+                let number: Int
+                let marker: String
+                let address: URL
+            }
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("test-link")
+            guard let data = try? Data(contentsOf: file) else { return }
+            try? FileManager.default.removeItem(at: file)
+            guard let tap = try? JSONDecoder().decode(Tap.self, from: data),
+                  url.absoluteString == tap.marker,
+                  url.fragment?.last?.wholeNumberValue == tap.number,
+                  tap.address.scheme == "https" else { return }
+            receive(tap.address)
+            let log = Logger(subsystem: "test.tabiki.links", category: "taps")
+            log.debug("Tabiki link after \(tap.number, privacy: .public)")
             return
         }
         #endif

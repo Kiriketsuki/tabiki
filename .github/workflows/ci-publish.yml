@@ -8,6 +8,7 @@ on:
       - '.github/workflows/publish.yml'
       - 'firebase.json'
       - 'scripts/app-links.mjs'
+      - 'scripts/test-app-links.mjs'
       - 'tests/share/phone-sites.ts'
 
 permissions:
@@ -28,6 +29,7 @@ jobs:
           sparse-checkout: |
             /firebase.json
             /scripts/app-links.mjs
+            /scripts/test-app-links.mjs
             /tests/share/phone-sites.ts
             /.github/tools/firebase/package.json
             /.github/tools/firebase/package-lock.json
@@ -52,11 +54,8 @@ jobs:
             'curl --fail --silent --show-error http://127.0.0.1:5000/ | grep -Fx Tabiki'
 
       - name: Serve both phone files and the web page in the Hosting emulator
-        env:
-          PUBLISH_APP_LINKS: 'true'
-          APPLE_APP_ID_PREFIX: AB12CD34EF
         run: |
-          node scripts/app-links.mjs
+          node scripts/test-app-links.mjs
           jq '.emulators = {hosting: {host:"127.0.0.1", port:5000}, ui:{enabled:false}}' firebase.json > sites.json
           .github/tools/firebase/node_modules/.bin/firebase emulators:exec \
             --config sites.json --only hosting --project demo-tabiki 'node tests/share/phone-sites.ts'

@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createInterface } from 'node:readline'
 
-export function sections(secret: string) {
+function sections(secret: string) {
   return [secret.slice(0, 16), secret.slice(13, 29), secret.slice(-16)]
 }
 
@@ -58,7 +58,9 @@ export class Audit {
       })
     }
     // Classification is in addition to the byte check on both streams.
-    if (count) createInterface({ input: child.stdout }).on('line', count)
+    if (count)
+      for (const input of [child.stdout, child.stderr])
+        createInterface({ input }).on('line', count)
     const done = once(child, 'close')
     return async (stop = false) => {
       const running = child.exitCode === null && child.signalCode === null

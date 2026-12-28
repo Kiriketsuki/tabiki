@@ -127,13 +127,13 @@ The terms allow all phones together 10 requests in a minute. Each phone waits 6.
 
 Both addresses need the same files. Keep the old address for links in old chats. The app takes only `/s` and `/s/`.
 
-The owner decides when these files go online. Leave `PUBLISH_APP_LINKS` empty until then. A normal build puts no file in `.well-known`.
+The owner decides when these files go online. Leave `PUBLISH_APP_LINKS` and `PUBLISH_APPLE_LINKS` empty until then. A normal build puts no file in `.well-known`.
 
-After the owner says yes, set the repository variable `PUBLISH_APP_LINKS` to `true` and run `Publish`. The last job makes the files after it gets the site. The build archive leaves out hidden folders.
+Android needs all three store fingerprints first. After the owner says yes, set the repository variable `PUBLISH_APP_LINKS` to `true` and run `Publish`. The last job makes the files after it gets the site. The build archive leaves out hidden folders.
 
 - **Android test app.** The script already has the public SHA-256 fingerprint of the [signed APK](https://github.com/Kiriketsuki/tabiki/releases/tag/test-app) for `app.tabiki.test`. To check a new one, run `apksigner verify --print-certs tabiki-test.apk` and compare the SHA-256 line with `scripts/app-links.mjs`.
-- **Android store app.** In Google Play, open **App signing**. Copy the SHA-256 fingerprint of each **app signing key certificate** into `PLAY_APP_SHA256`. Keep the colons and separate the fingerprints with commas. [Google Play](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en) gives new apps two certificates for Android 17 and later and one for older phones. The upload key signs a different file. Run `Publish` again to add `app.tabiki`.
-- **iPhone, once the owner has an Apple account.** Turn on **Associated Domains** for both app IDs and sign the apps with the new profiles. Put their ten-character App ID prefix in `APPLE_APP_ID_PREFIX`. This usually matches the team ID. Check the prefix in the signed `application-identifier`. Run `Publish` again, install the app and tap a link from Messages.
+- **Android store app.** In Google Play, open **App signing** for `app.tabiki`. Copy the SHA-256 fingerprint of each **app signing key certificate** into `PLAY_APP_SHA256`. Keep the colons and separate the fingerprints with commas. [Google Play](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en) gives new apps two certificates for Android 17 and later and one for older phones. The upload key signs a different file.
+- **iPhone, once the owner has an Apple account.** Turn on **Associated Domains** for both app IDs and sign the apps with the new profiles. Put their ten-character App ID prefix in `APPLE_APP_ID_PREFIX`. This usually matches the team ID. Check the prefix in the signed `application-identifier`. First [check both HTTPS links and the phone log](iphone-app.md#a-link-from-a-chat) on a real iPhone. Only after that check passes and the owner agrees, set `PUBLISH_APPLE_LINKS` to `true` and run `Publish` again.
 
 On **both** `tabiki.app` and `tabiki.tetsuhiro.dev`, check the following paths over HTTPS. Each file must give status 200 and `application/json` directly. A redirect or the HTML page breaks the check.
 

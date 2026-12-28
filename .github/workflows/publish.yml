@@ -107,6 +107,7 @@ jobs:
         env:
           PUBLISH_APP_LINKS: ${{ vars.PUBLISH_APP_LINKS }}
           PLAY_APP_SHA256: ${{ vars.PLAY_APP_SHA256 }}
+          PUBLISH_APPLE_LINKS: ${{ vars.PUBLISH_APPLE_LINKS }}
           APPLE_APP_ID_PREFIX: ${{ vars.APPLE_APP_ID_PREFIX }}
         run: node scripts/app-links.mjs
 

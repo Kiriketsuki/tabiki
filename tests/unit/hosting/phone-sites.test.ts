@@ -13,6 +13,15 @@ import { join, matchesGlob, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 const play = Array<string>(32).fill('AB').join(':')
+const certificates = [
+  play,
+  play.replaceAll('AB', 'CD'),
+  play.replaceAll('AB', 'EF'),
+]
+const ready = {
+  PUBLISH_APP_LINKS: 'true',
+  PLAY_APP_SHA256: certificates.join(', '),
+}
 const script = resolve('scripts/app-links.mjs')
 let root: string
 let files: string
@@ -40,8 +49,8 @@ describe('The files for the two Tabiki sites', () => {
     )
   })
 
-  it('starts with only the certificate of the signed test APK', () => {
-    run({ PUBLISH_APP_LINKS: 'true' })
+  it('keeps Apple off until its separate approval and uses the signed test APK', () => {
+    run({ ...ready, APPLE_APP_ID_PREFIX: 'AB12CD34EF' })
     expect(readdirSync(files)).toEqual(['assetlinks.json'])
     expect(read('assetlinks.json')).toEqual([
       {
@@ -54,13 +63,16 @@ describe('The files for the two Tabiki sites', () => {
           ],
         },
       },
+      expect.objectContaining({
+        target: expect.objectContaining({ package_name: 'app.tabiki' }),
+      }),
     ])
   })
 
-  it('adds the store certificate and restricts the Apple file to the share page', () => {
+  it('adds the store certificates and restricts the Apple file to the share page', () => {
     run({
-      PUBLISH_APP_LINKS: 'true',
-      PLAY_APP_SHA256: play,
+      ...ready,
+      PUBLISH_APPLE_LINKS: 'true',
       APPLE_APP_ID_PREFIX: 'AB12CD34EF',
     })
     expect(read('assetlinks.json')).toEqual([
@@ -72,7 +84,7 @@ describe('The files for the two Tabiki sites', () => {
         target: {
           namespace: 'android_app',
           package_name: 'app.tabiki',
-          sha256_cert_fingerprints: [play],
+          sha256_cert_fingerprints: certificates,
         },
       },
     ])
@@ -106,11 +118,6 @@ describe('The files for the two Tabiki sites', () => {
   })
 
   it('keeps all three Play fingerprints apart from the test certificate', () => {
-    const certificates = [
-      play,
-      play.replaceAll('AB', 'CD'),
-      play.replaceAll('AB', 'EF'),
-    ]
     run({
       PUBLISH_APP_LINKS: 'true',
       PLAY_APP_SHA256: certificates.join(', ').toLowerCase(),
@@ -124,18 +131,30 @@ describe('The files for the two Tabiki sites', () => {
     expect(store.target.sha256_cert_fingerprints).toEqual(certificates)
   })
 
-  it('stops before it writes any file when a setting has a wrong form', () => {
-    expect(() =>
-      run({ PUBLISH_APP_LINKS: 'true', APPLE_APP_ID_PREFIX: 'unknown' }),
-    ).toThrow()
-    expect(() =>
-      run({ PUBLISH_APP_LINKS: 'true', PLAY_APP_SHA256: 'AB:CD' }),
-    ).toThrow()
-    for (const bad of [play + ', AB:CD', play + ',', play + ', ' + play]) {
-      expect(() =>
-        run({ PUBLISH_APP_LINKS: 'true', PLAY_APP_SHA256: bad }),
-      ).toThrow()
+  it('requires all three store certificates before it prepares the files', () => {
+    for (const bad of [
+      '',
+      play,
+      certificates.slice(0, 2).join(','),
+      play + ',AB:CD,' + play,
+      play + ',' + play + ',' + certificates[1],
+      certificates.join(',') + ',',
+    ]) {
+      expect(() => run({ ...ready, PLAY_APP_SHA256: bad })).toThrow()
+      expect(readdirSync(join(root, 'dist'))).toEqual([])
     }
-    expect(readdirSync(join(root, 'dist'))).toEqual([])
+  })
+
+  it('requires an Apple prefix when the owner enables Universal Links', () => {
+    for (const prefix of ['', 'unknown']) {
+      expect(() =>
+        run({
+          ...ready,
+          PUBLISH_APPLE_LINKS: 'true',
+          APPLE_APP_ID_PREFIX: prefix,
+        }),
+      ).toThrow()
+      expect(readdirSync(join(root, 'dist'))).toEqual([])
+    }
   })
 })

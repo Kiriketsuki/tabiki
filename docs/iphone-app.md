@@ -25,9 +25,13 @@ The virtual iPhone itself can fail, for example when it ends its browser before 
 
 SwiftUI gives a Universal Link to the app. It waits in memory until the page can show the cover. The page opens at `/s` without the secret. When the app leaves the screen, a plain sheet covers its window.
 
-The virtual iPhone has no Apple account. Only a temporary copy of the app registers `tabiki-check`. The test lets one small chat app open this scheme on the virtual phone. The chat asks the system to open the whole link. The simulator changes only the scheme back to HTTPS. The check uses the same server in memory as Android. It checks the database, the phone log, the files of the app switcher and a crash report.
+The virtual iPhone has no Apple account. Only a temporary copy of the app registers `tabiki-check`. A small chat sends a harmless numbered marker through iOS. The simulator copy checks the whole marker. It then gives the complete HTTPS test link to the same handler as a real tap. The link comes from a temporary file inside that copy. The archive check rejects the test scheme.
 
-The Mac checks both addresses against the local site file with [the Apple tool `swcutil`](https://developer.apple.com/documentation/technotes/tn3155-debugging-universal-links). The simulator cannot prove that Apple sends HTTPS links from the two sites to a signed app. Finish the [Apple step](hosting.md#open-a-shared-trip-in-a-phone-app) when the owner has an account.
+The test uses the same server in memory as Android. It checks the database, the app switcher, two live log streams and the full saved log. Both streams must show debug messages before and after each tap. The Mac also ends a control process with the same signal as Tabiki. If neither leaves a crash file, the test reports that the crash report remains untested.
+
+The Mac checks both addresses against the local site file with [the Apple tool `swcutil`](https://developer.apple.com/documentation/technotes/tn3155-debugging-universal-links). The simulator cannot prove how iOS delivers or logs a real Universal Link.
+
+Before the [Apple file](hosting.md#open-a-shared-trip-in-a-phone-app) goes online, use a [private test site](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.associated-domains) and a development profile. Add `?mode=developer` only to the test domain entries. On a real iPhone, turn on Associated Domains Development. Install the signed app. Tap both HTTPS addresses from Messages with a made-up trip. Check the cover, the whole link, the app switcher and the requests. Search the full live and saved logs, including debug messages, and any crash report for each part of the test secret. Keep the logs private. Stop if any part appears or either tap fails. Remove the test mode before release.
 
 ## The database
 
