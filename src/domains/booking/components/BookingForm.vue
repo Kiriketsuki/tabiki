@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { PaperButton, PaperField, PaperSheet } from '@/shared/ui/paper'
-import { computed, reactive, watch } from 'vue'
+import { computed, provide, reactive, watch } from 'vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
@@ -26,6 +26,8 @@ import ActivityFields from './ActivityFields.vue'
 import RestaurantFields from './RestaurantFields.vue'
 import GenericFields from './GenericFields.vue'
 import BookingLinkPicker from './BookingLinkPicker.vue'
+import BookingDateTime from './BookingDateTime.vue'
+import { FORM_CHECKS } from './form-checks'
 import { toCurrencyCode } from '@/shared/currency-options'
 
 type Mutable<T> = {
@@ -94,6 +96,9 @@ function buildState(): FormState {
 
 const state = reactive<FormState>(buildState())
 
+const checks = new Set<() => boolean>()
+provide(FORM_CHECKS, checks)
+
 watch(
   () => [props.booking, props.linkedItemIds, props.defaultCurrency],
   () => {
@@ -120,6 +125,8 @@ const canSubmit = computed(
 )
 
 function handleSubmit(): void {
+  // Each check reads its field, so ask them all and not only the first one.
+  if ([...checks].map((check) => check()).includes(false)) return
   if (!canSubmit.value) return
 
   emit(
@@ -176,16 +183,16 @@ function handleSubmit(): void {
       />
       <PaperField v-model="state.provider" label="Company" />
       <PaperField v-model="state.confirmation_code" label="Booking code" />
-      <div class="booking-pair booking-pair--wide">
-        <PaperField
+      <div class="booking-stack">
+        <BookingDateTime
           v-model="state.date_start"
           label="Start"
-          type="datetime-local"
+          time-label="Start time"
         />
-        <PaperField
+        <BookingDateTime
           v-model="state.date_end"
           label="End"
-          type="datetime-local"
+          time-label="End time"
         />
       </div>
 
