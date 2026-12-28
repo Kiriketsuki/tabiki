@@ -1,0 +1,158 @@
+/**
+ * Walks through Tabiki on a virtual iPhone, where no tool can tap for us. The iPhone
+ * check puts this script into a copy of the app. The first start brings a trip with a
+ * ticket and saves its map. Each later start opens them again. Each line in the log
+ * starts with WALK.
+ */
+const STAGE = 'walk:stage'
+const TRIP = 'Portugal Sample'
+const BOOKING = '/trips/portugal-sample/bookings/sample-flight-out'
+const STEP_LIMIT = 120_000
+/** The Mac takes its picture in this time. The map loads its pieces first. */
+const PICTURE_MS = 30_000
+const WINDOW = ':is(dialog, [role="dialog"])'
+const MAP_LIMIT = 300_000
+/** An empty page has no dark point, and the letters have some thousand. */
+const DARK_POINTS = 1000
+
+const say = (kind: string, text: string) => console.log(`WALK ${kind} ${text}`)
+const seconds = () => `${(performance.now() / 1000).toFixed(1)} s`
+
+async function until<T>(
+  what: string,
+  find: () => T | undefined | null | false,
+  limit = STEP_LIMIT,
+): Promise<T> {
+  const end = performance.now() + limit
+  for (;;) {
+    const found = find()
+    if (found) return found
+    if (performance.now() > end) throw new Error(`Not there: ${what}`)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+}
+
+const nameOf = (element: Element) =>
+  (element.getAttribute('aria-label') ?? element.textContent).trim()
+
+/** Waits for a button or a link with this name, and taps it. */
+async function tap(name: string, inside = 'body'): Promise<void> {
+  const button = await until(name, () =>
+    [
+      ...document.querySelectorAll<HTMLElement>(`${inside} :is(button, a)`),
+    ].find(
+      (element) =>
+        nameOf(element) === name && !(element as HTMLButtonElement).disabled,
+    ),
+  )
+  button.click()
+}
+
+const text = (words: string, limit?: number) =>
+  until(words, () => document.body.textContent.includes(words), limit)
+
+async function restoreBackup(): Promise<void> {
+  await tap('Settings')
+  await until('an open database', () =>
+    [...document.querySelectorAll('button')].some(
+      (button) => nameOf(button) === 'Restore' && !button.disabled,
+    ),
+  )
+  const answer = await fetch('/walk-backup.zip')
+  const files = new DataTransfer()
+  files.items.add(new File([await answer.blob()], 'backup.zip'))
+  const input = document.querySelector<HTMLInputElement>(
+    'input[aria-label="Choose a backup"]',
+  )
+  if (!input) throw new Error('Not there: the choice of a backup')
+  input.files = files.files
+  input.dispatchEvent(new Event('change'))
+  await text('restored')
+}
+
+async function openTrip(): Promise<void> {
+  await tap('Trips')
+  const row = await until(TRIP, () =>
+    [...document.querySelectorAll<HTMLElement>('.field-journal button')].find(
+      (button) => nameOf(button).includes(TRIP),
+    ),
+  )
+  row.click()
+}
+
+async function countStops(): Promise<number> {
+  await tap('Open all days')
+  return until(
+    'the stops of the trip',
+    () => document.querySelectorAll('[data-item-id]').length,
+  )
+}
+
+async function saveMap(): Promise<void> {
+  await tap('Save the map for use without a signal')
+  await tap('Save map', WINDOW)
+  await text('Ready for flight mode', MAP_LIMIT)
+}
+
+function darkPoints(): number {
+  const canvas = document.querySelector<HTMLCanvasElement>(`${WINDOW} canvas`)
+  if (!canvas?.width || !canvas.height) return 0
+  const { width, height } = canvas
+  const image = canvas.getContext('2d')?.getImageData(0, 0, width, height)
+  const { data = new Uint8ClampedArray() } = image ?? {}
+  let dark = 0
+  for (let at = 0; at < data.length; at += 4) {
+    if (data[at] < 100 && data[at + 3] > 200) dark++
+  }
+  return dark
+}
+
+async function openTicket(): Promise<void> {
+  const button = await until('the ticket', () =>
+    [...document.querySelectorAll('button')].find((element) =>
+      nameOf(element).startsWith('Open ticket'),
+    ),
+  )
+  button.click()
+  await until('the letters of the ticket', () => darkPoints() > DARK_POINTS)
+}
+
+async function walk(): Promise<void> {
+  const stage = localStorage.getItem(STAGE)
+  await until('the list of trips', () =>
+    document.querySelector('.field-journal'),
+  )
+  say('OPEN', `after ${seconds()}`)
+  if (stage === null) {
+    await restoreBackup()
+    say('STEP', 'The trip and its ticket are in the app')
+    await openTrip()
+    await saveMap()
+    await tap('Close', WINDOW)
+    say('STEP', `The trip opens with ${await countStops()} stops`)
+    localStorage.setItem(STAGE, 'ready')
+    return say('END', 'The map is saved')
+  }
+  await openTrip()
+  await until('the map', () => document.querySelector('.maplibregl-canvas'))
+  if (!navigator.onLine) await text('No signal. You see your saved map.')
+  say('MAP', `The map is open after ${seconds()}`)
+  await new Promise((resolve) => setTimeout(resolve, PICTURE_MS))
+  say('STEP', `The trip opens with ${await countStops()} stops`)
+  localStorage.setItem(STAGE, 'ticket')
+  location.assign(BOOKING)
+}
+
+async function walkOnBooking(): Promise<void> {
+  await openTicket()
+  localStorage.setItem(STAGE, 'ready')
+  say('END', 'The ticket shows its letters')
+}
+
+const isTicket = localStorage.getItem(STAGE) === 'ticket'
+;(isTicket && location.pathname === BOOKING ? walkOnBooking() : walk()).catch(
+  (error: unknown) => {
+    const alerts = [...document.querySelectorAll('[role="alert"]')]
+    say('FAULT', [String(error), ...alerts.map(nameOf)].join(' | '))
+  },
+)

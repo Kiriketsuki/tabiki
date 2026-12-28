@@ -17,6 +17,7 @@ on:
       - tests/app/on-iphone.sh
       - tests/app/database/**
       - tests/app/stores/**
+      - tests/app/walk/**
       - .github/workflows/iphone-app.yml
 
 permissions:
@@ -98,6 +99,9 @@ jobs:
 
       - name: Look at the copy of the phone
         run: npx tsx tests/app/iphone-backup.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
+
+      - name: Open the trip without a signal
+        run: bash tests/app/on-iphone.sh tests/app/iphone-walk.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 
       - name: Keep the pictures and the results
         if: always()
