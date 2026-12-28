@@ -15,7 +15,8 @@ The link always gives the newest test app. Install it over the old one, and the 
 
 The test app starts empty, and the trips in the web app stay where they are. To see your trips in the test app, make a backup in the settings of the web app. Then open its ZIP file in the test app.
 
-**Google does not block this link now.** Its new check of the maker of an app covers only some stores until 2027. After that it covers each app on each phone. [Issue 14](https://github.com/Kiriketsuki/tabiki/issues/14#issuecomment-8136036171) holds the words of Google and the steps for the owner.
+The [first Google check](https://developer.android.com/developer-verification/guides/faq) covers some stores and leaves direct downloads out.
+Google plans to extend the check in 2027. [The steps for Tabiki Test](release-app.md#the-free-account-for-tabiki-test) cover the free account and the existing name.
 
 ## Make a new test app
 

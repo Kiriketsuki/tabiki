@@ -1,12 +1,162 @@
 # Give Tabiki to the first group
 
-Only the owner can agree to a fee, make a key, sign a build or send it to a store.
-Stop before each of these steps until the owner agrees. Keep all private keys and passwords off GitHub.
+Use the free account for **Tabiki Test** outside Google Play. You still need the Play account for the **Tabiki** invitation link.
 
-Use **Tabiki** on both stores. Check the identifier **`app.tabiki`** before the first upload. It stays with the app for life.
-**Tabiki Test** has its own name, key, trips and download. Never use its key or replace its download.
+## 1. What you do on Android
 
-## Start with the files at GitHub
+Only you sign in to the developer accounts, accept the terms and pay.
+These steps follow the Google guides on 29 December 2026.
+Google lists no extra fee or fixed wait unless a step says so.
+
+**On your phone now.** Start in Firefox. If a button is missing, open the [Firefox menu](https://support.mozilla.org/en-US/kb/how-do-i-change-desktop-view-firefox-android) and turn on **Desktop site**.
+Keep the signing step for a trusted computer. Windows works for Android.
+
+### The free account for Tabiki Test
+
+[Google started its checks](https://developer.android.com/developer-verification/guides) on **30 September 2026** in Brazil, Indonesia, Singapore and Thailand.
+There, participating stores can refuse new installs from developers who have not passed the checks.
+The rule covers certified phones with Android 8 or later.
+[Direct downloads](https://developer.android.com/developer-verification/guides/faq) such as our GitHub link fall outside that first check, even in Singapore.
+Google plans a worldwide rollout in 2027. It gives no exact date for direct downloads or other countries.
+
+1. **Keep your trips on the phone.** If you have Tabiki Test, tap **Settings** and **Back up everything**. Keep the ZIP private.
+   For a first install or an update, open [the test download](https://github.com/Kiriketsuki/tabiki/releases/download/test-app/tabiki-test.apk) in Firefox.
+   Open `tabiki-test.apk`. If Android asks, tap **Settings**, allow Firefox to install this file, return and tap **Install** or **Update**.
+   Then [turn off that permission](https://support.google.com/pixelphone/answer/7391672?hl=en) under **Settings > Apps > Special app access > Install unknown apps > Firefox**.
+   Keep Tabiki Test on the phone. Google does not require a developer account for this link during the first phase.
+
+2. **Set up the free account in Firefox.** Use a [Google Account](https://support.google.com/accounts/answer/27441?hl=en) with [2-Step Verification](https://support.google.com/accounts/answer/185839?hl=en).
+   Open [Android Developer Console](https://android.google.com/developerconsole/developers). Choose [Limited distribution](https://support.google.com/android-developer-console/answer/16604405?hl=en) and **Personal**.
+   Link a Google payments profile with your legal name and address. Give Google a private contact email address. Read the terms before you accept.
+   [This account costs nothing](https://developer.android.com/developer-verification/guides/limited-distribution). Google asks for no identity card.
+
+3. **Check the name in Firefox.** Under [Package names](https://support.google.com/android-developer-console/answer/16640821?hl=en), tap **Register package name**.
+   Type `app.tabiki.test` and the friendly name `Tabiki Test`. Tap **Next**.
+   The [free account](https://support.google.com/android-developer-console/answer/17131204?hl=en) accepts only names that Android has never seen.
+   If Google accepts it, tap **Add key**. Ask the developer for the public SHA-256 fingerprint of the current Tabiki Test certificate.
+   Paste that value and tap **Add key**. Keep the private key to yourself. Go to step 5.
+
+4. **If Google knows the name already, keep it.** You lose the free registration for that name. Your installed app and its trips stay.
+   A different package would start empty and could never update this copy. Leave Tabiki Test in place.
+   After you set up Play below, use a computer for [registration outside Play](https://support.google.com/googleplay/android-developer/answer/16761053?hl=en).
+   Open **Android developer verification > Package names > Register package name**. Use the same test name and package.
+   Tap **Select key** and match the test fingerprint. Follow [the proof steps](#prove-who-owns-tabiki-test). Skip the free device list.
+
+5. **For a name the free account accepts, add each phone.** In Firefox, open [Devices](https://support.google.com/android-developer-console/answer/17131204?hl=en).
+   Give the phone a name, such as `Travel phone`. Scan the code from a second screen or send the link to the phone.
+   Your friend checks your developer name, confirms trust and sends you the code privately.
+   Enter it and tap **Add device** within **7 days**. Then use the test download in step 1.
+   The account allows **50 phones at once**. Removing one stops future installs and updates until you add it again.
+
+### Android on Google Play
+
+For the [internal test](https://support.google.com/googleplay/android-developer/answer/9845334?hl=en), you need a Play account, an app entry, a signed file and a list of testers.
+Your friends install Tabiki for free. They need no developer account. You can finish the store page later.
+
+1. **Join Google Play in Firefox.** You must be at least 18. Open [Play Console sign-up](https://play.google.com/apps/publish/signup) with your Google Account.
+   Read the [distribution agreement](https://support.google.com/googleplay/android-developer/answer/6112435?hl=en). Pay **US$25 once** with a credit or debit card in your name.
+   Google refuses prepaid cards. Choose **Personal** if you publish as an individual.
+
+2. **Check your identity in Firefox.** Link your personal Google payments profile. Match your legal name and address to your documents.
+   [Choose a developer name](https://support.google.com/googleplay/android-developer/answer/13628312?hl=en), such as `Tabiki`.
+   Play shows that name, your legal name, country and developer email address. Some regions show more. Check the preview.
+   Use a separate public address for Tabiki. Give Google a private contact address and phone number. Enter each code when Google asks.
+   [Upload your official ID](https://support.google.com/googleplay/android-developer/answer/10841920?hl=en) only in the Google form if it asks.
+   [Google may take 1 to 7 days](https://support.google.com/faqs/answer/7644078?hl=en) to check payment documents. Check **Home** for any further steps.
+
+3. **Use your phone and a second screen.** Open [Play Console](https://play.google.com/console/) on a computer.
+   On **Home**, find the [Android device check](https://support.google.com/googleplay/android-developer/answer/14316361?hl=en) and tap **View details**.
+   Scan the QR code with a real phone on Android 10 or later. Google excludes phones with root access.
+   Install **Google Play Console** and sign in as the same owner. Select the developer account and tap **Verify**.
+   This usually takes less than a minute. Finish any contact checks on **Home**.
+
+4. **Create Tabiki in Firefox or on a computer.** In [Play Console, tap Create app](https://support.google.com/googleplay/android-developer/answer/9859152?hl=en).
+   Type `Tabiki` for the name and `app.tabiki` for the package name. Choose **English (United States)**, **App** and **Free**.
+   Enter the public support address. Read the developer rules, US export terms and Play App Signing terms. Only you can accept them.
+   Tap **Create app**. Check `app.tabiki` before the first upload. That upload makes the package name permanent.
+
+5. **Choose the testers in Firefox or on a computer.** Open [Test and release > Testing > Internal testing](https://support.google.com/googleplay/android-developer/answer/9845334?hl=en).
+   Tap **Testers > Create email list**. Name it `Tabiki friends`. Start with your own Google Play address.
+   Add the Google Play address of each friend who agrees. Put a comma between addresses. Keep this list private.
+   Tap **Save changes** and **Create**. Tick the list. Enter the Tabiki support address for feedback. Tap **Save changes**.
+   The test allows up to **100 people** including you.
+
+6. **Sign on your computer.** Use the [checked files from GitHub](#check-the-files-from-github) and [sign the Android file](#sign-the-android-file) with your own upload key.
+   This makes `tabiki-upload.aab`. Keep the key and passwords off GitHub. Use the same key for future uploads.
+
+7. **Start only the internal test on your computer.** Under **Internal testing > Releases**, tap [Create new release](https://support.google.com/googleplay/android-developer/answer/9859348?hl=en).
+   Keep the default [Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en). Let Google make the keys for the phones.
+   Upload only `tabiki-upload.aab`. Check `app.tabiki`, the version and the build number. Keep the release name that Google suggests.
+   For the first test, type `Plan a trip and share it with your group.` in the English release notes.
+   Tap **Next**. Check the preview and warnings. Fix any errors. Confirm **Internal testing** before you start the rollout.
+   If Google offers **Save**, open **Publishing overview** afterwards. Check the list and send only this test for review.
+
+8. **Wait for the link in Firefox.** Check **Internal testing** for **Published**. This status applies to the test.
+   With an unfinished store page, the test can open within minutes. The link can take several hours. A temporary name can appear for **48 hours**.
+   Check that name on **Dashboard**. Google can take [a few hours to 7 days or longer](https://support.google.com/googleplay/android-developer/answer/9859654?hl=en) to review a first release with full details.
+
+9. **Install on your phone first.** Under **Internal testing > Testers**, [copy the invitation link](https://support.google.com/googleplay/android-developer/answer/9845334?hl=en).
+   Open it with your invited Google Account. Join the test, follow the Google Play link and tap **Install**.
+   [Check Tabiki on the phone](#check-each-store-copy). Keep Tabiki Test and its trips.
+   Send the invitation privately to a friend on the list. Your friend follows the same steps with their invited account.
+   If Play cannot find Tabiki, check the account in Firefox and Play. Open the link again. Search cannot find an internal test.
+
+### What can wait until after the internal test
+
+Google allows an [internal test before you finish setup](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en).
+If **Create new release** stays grey, open **Dashboard** and finish the tasks Google lists there.
+Before a closed test, finish the store listing and the forms. Use a computer.
+Open [Monitor and improve > Policy and programs > App content](https://support.google.com/googleplay/android-developer/answer/9859455?hl=en). Start each declaration and save your answers.
+
+- **Privacy policy.** Open [https://tabiki.tetsuhiro.dev/privacy.html](https://tabiki.tetsuhiro.dev/privacy.html) without signing in. The current page needs a way to send account requests in private.
+  Check the contact and the copy under **Settings** before you enter the address.
+  After the move to `tabiki.app`, check the new page before you change the link.
+- **Ads.** Choose **No**. Tabiki shows no ads.
+- **App access.** Under [Sign-in details](https://support.google.com/googleplay/android-developer/answer/15748846?hl=en), mark that some features need a login. Tap **Add new instructions**.
+  Write “You can plan and view trips without an account. To publish, open a trip, tap Share with your group and sign in.”
+  Give the reviewer a separate working planner login in the private Google form. Use only the sample trip. Keep the login available throughout review.
+- **[Data safety](https://support.google.com/googleplay/android-developer/answer/10787469?hl=en).** Google skips this form only while the app stays on the internal track.
+  Answer **Yes** to collection and **Yes** to encryption in transit. The app uses HTTPS.
+  For **Email address** and **User IDs**, choose **Collected**, **Optional**, **Account management** and **App functionality**. Only planners who publish need to sign in.
+  Include **App interactions** for publishing and **In-app search history** for place searches. Both serve optional app features.
+  [Check the servers](iphone-app.md#before-the-first-iphone-release) for network addresses, map areas and search records before you answer about sharing or storage time.
+  A transfer to another company can count as sharing even without a sale. Google makes exceptions for service providers and some actions the user requests.
+  Nobody at the server can read the locked trip. Tickets stay out of that copy.
+  For [account creation](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en), choose **No**. The owner issues planner accounts separately. Test the deletion contact before you offer it.
+- **[Content ratings](https://support.google.com/googleplay/android-developer/answer/9859655?hl=en).** Tap **Start**. Enter the public contact. Choose the category for other apps.
+  Describe private trip sharing by link. Tabiki has no public feed, chat, live location sharing, purchases, gambling or built-in violent or sexual content.
+  Answer each question about this build. Check **Summary**. The rating bodies set the ages.
+- **[Target audience](https://support.google.com/googleplay/android-developer/answer/9285070?hl=en).** Choose **18 and over** only if you intend Tabiki for adults alone.
+  Include every younger group you also design it for. A content rating does not choose your audience.
+
+**Only for a later public release.** A new personal account needs [at least 12 testers in a closed test](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en).
+They must stay in it for **14 days** in a row before you apply for production access. The internal test does not count.
+Friends who switch must leave the internal test first.
+
+## 2. Who holds each key
+
+A certificate identifies a key. You can share the public certificate. Keep the private key and its passwords secret.
+
+| Key                            | Who makes it and where it stays                                                                                                                                         | If you lose it or someone else gets it                                                                                                                                                           |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Android upload key             | You make it on your computer. Keep two encrypted copies apart.                                                                                                          | Stop uploads. Secure the account. Ask Google to [reset the upload key](#replace-an-upload-key).                                                                                                  |
+| Google Play app signing keys   | Google makes and keeps them. They sign the copies on phones.                                                                                                            | Download lost public certificates again. For a suspected leak, contact Play support and [check key upgrades](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en).      |
+| Tabiki Test key                | With your approval, a coding agent made it on your computer. You keep a copy there. Only [Test App](android-app.md#make-a-new-test-app) on `main` uses the GitHub copy. | Stop updates. Recover the original key from your copy. If both copies vanish, no build can update that app. Back up its trips.                                                                   |
+| Apple Distribution certificate | Your Mac makes the private key. Apple issues the certificate. Keep both in Keychain and in two encrypted backups.                                                       | Restore a lost copy. If none remains or the key leaks, [revoke the certificate](https://developer.apple.com/help/account/certificates/revoke-a-certificate/), replace it and renew the profiles. |
+
+If a key leaks, secure the account and check recent uploads before you do anything else.
+For Tabiki Test, warn testers and check the download before anyone installs it.
+Keep new signing keys out of GitHub. Never reuse the test key for Tabiki.
+
+## 3. What GitHub does for the developer
+
+The [Release app workflow](../.github/workflows/release-app.yml) ignores ordinary pushes.
+A version tag starts the Android bundle, the iPhone archive and both virtual phones.
+The Android phone runs packages from the bundle with a temporary signature. The virtual iPhone runs a separate build.
+GitHub reports both checksums only after both builds and both phone tests pass.
+It stops before signing. It leaves the Tabiki Test link alone.
+
+### Check the files from GitHub
 
 For a check without a release, run **Release app** by hand. Use these files only for the check.
 A version tag also starts the [public GitHub release](../.github/workflows/release.yml). Get the owner's approval before you push one.
@@ -21,67 +171,50 @@ A version tag also starts the [public GitHub release](../.github/workflows/relea
 A new run gives both apps a new build number. A second try in the same run keeps the number.
 Check the last number in each store before you sign. Never send the same number twice.
 
-## Android on Google Play
+### Sign the Android file
 
-1. Sign in to the [Play Console](https://play.google.com/console/). Set up two-step sign-in, finish the checks on the developer account and keep a way back in.
-2. Create the app **Tabiki**. Choose **Internal testing**. Keep the default [Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en). Google makes and keeps the app signing keys.
-   The default gives Google three keys. Android 17 and later use two together. Earlier phones use the third.
-3. Make a separate upload key on your computer once. In [Android Studio](https://developer.android.com/studio/publish/app-signing), open **Build**, then **Generate Signed Bundle or APK**.
-   Choose **Android App Bundle**, **Next** and **Create new**. Save the keystore outside the project. Name the key `upload` and choose at least 25 years.
-   Use RSA with at least 2048 bits. Finish the key, then cancel the build. The run already made the bundle.
-4. Keep two encrypted copies of the keystore in separate places. Keep the alias and passwords in a password manager. Check that you can open a copy.
-5. In a terminal, go to the folder with `tabiki.aab`. Use the [Java tools](https://developer.android.com/build/building-cmdline) below. Give the actual path of the keystore.
-   Type the passwords only at the prompts. Check that the signature belongs to your upload certificate.
+Only the owner signs. On a trusted computer, install [Android Studio](https://developer.android.com/studio/publish/app-signing) and open the Android project.
+
+1. For the first upload, open **Build > Generate Signed Bundle or APK > Android App Bundle > Next > Create new**.
+   Save `upload.jks` outside the project. Name the key `upload`. Use RSA with at least 2048 bits and a life of at least 25 years.
+   After Android Studio saves the key, cancel the build. GitHub already made the bundle.
+2. Save two encrypted copies in separate places. Store the alias and passwords in a password manager. Check that you can open a copy.
+3. For each upload, open a terminal in the folder with `tabiki.aab`. Use the [Java tools](https://developer.android.com/build/building-cmdline) below.
+   Replace the example path with the path to your own file. Type passwords only at the prompts. Check the result against your upload certificate.
 
    ```sh
    jarsigner -keystore "/private/path/upload.jks" -signedjar tabiki-upload.aab tabiki.aab upload
    jarsigner -verify -verbose -certs tabiki-upload.aab
    ```
 
-6. In **Internal testing**, make a release. Upload only `tabiki-upload.aab`. Check the name, version, build number, rights and warnings. Fill in the store forms.
-7. Check the certificates on the **Play app signing** page. Google checks your upload signature, then signs the packages it sends to phones.
-   Use the SHA-256 fingerprints of all three app signing certificates for the links that open Tabiki. Keep the upload certificate separate.
-8. [Choose the testers](https://support.google.com/googleplay/android-developer/answer/9845334?hl=en), review the release and start only the internal test. Give the group its invitation link.
-9. On an Android phone, open that link with the invited Google account. Join the test and install **Tabiki** from Google Play. Do the checks below.
+4. After the first upload, check **Play app signing**. [Google](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en) checks the upload signature and signs the copies for phones.
+   The default uses two keys together for Android 17 and later, plus one key for earlier phones.
+   For [links to shared trips](hosting.md#open-a-shared-trip-in-a-phone-app), copy all three public app signing fingerprints into `PLAY_APP_SHA256`.
+   Keep the colons and separate the fingerprints with commas. Leave the upload certificate out.
 
-### If an Android key goes missing
+### Replace an upload key
 
-- **Upload key.** If you lose the key or someone else may have it, stop uploads. Secure the account and check its recent releases.
-  Make a new upload key on a trusted computer. Export its public certificate with `keytool -exportcert -rfc -keystore upload.jks -alias upload -file upload.pem`.
-  The account owner opens **Play app signing**, then **Upload key certificate** and **Request upload key reset**.
-  Give Google only the new public certificate. Wait for confirmation. The app signing keys stay the same, so people can still get updates.
-- **App signing keys.** Google keeps these private keys. You need only the public certificates. Download them again from Play Console if you lose them.
-  If a private key may have leaked, contact Google Play support at once. Check the [key upgrade options](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en).
-  Older Android versions can still need an old key. Update the fingerprints for links and test upgrades on old and new phones.
+Make a new upload key on a trusted computer. In the folder with the new file, export its public certificate.
 
-## iPhone on the App Store
+```sh
+keytool -exportcert -rfc -keystore upload.jks -alias upload -file upload.pem
+```
 
-1. The privacy page changes first, see [issue 13](https://github.com/Kiriketsuki/tabiki/issues/13). The iPhone can include the trips in its backup.
-2. Review the [data and encryption answers](iphone-app.md#before-the-first-iphone-release). Check how long the servers keep search words, map areas and network addresses.
-   Check the actual place server before you fill in the privacy form.
-   For [the export answer at Apple](https://developer.apple.com/help/app-store-connect/manage-app-information/determine-and-upload-app-encryption-documentation/), **the user decides**.
-   Tabiki locks a shared trip with AES-GCM from the system through Web Crypto. It uses HTTPS and has no encryption algorithm of its own.
-   The checksums on backup files do not lock a backup ZIP. Keep the ZIP private.
-   In App Store Connect, open **App Information** for Tabiki. Under **App Encryption Documentation**, click **+** and answer the questions for this build.
-   Give Apple any documents it asks for before review.
-3. On a trusted Mac, use an Apple Account with two-factor sign-in. Join the Apple Developer Program. Check the recovery details and agreements.
-4. [Register an explicit App ID](https://developer.apple.com/help/account/identifiers/register-an-app-id/) for `app.tabiki`. Include **Associated Domains** for the links that open the app.
-   Create **Tabiki** in App Store Connect with this ID. Check the team and the ID again before you upload.
-5. In Xcode, open **Settings**, **Accounts** and the team. Use **Manage Certificates** to create an **Apple Distribution** certificate on that Mac.
-   The private key stays in the keychain. Export the certificate with its private key as an encrypted `.p12` file. Keep two private copies and the password apart.
-6. Open `Tabiki.xcarchive.zip` for inspection. It has no signature. To sign, use a clean copy of the same commit on the Mac.
-   Use the same public build settings as the run. Use the same version and number. Follow the steps below from the root of the project.
-7. Open the new archive in Xcode Organizer. Check the name, team, version and build number. Read the privacy report. Validate the app.
-   Choose **Distribute App**, **Custom**, then **App Store Connect**. Turn off **Manage version and build number**.
-   Otherwise [Xcode can change the number](https://developer.apple.com/documentation/xcode/preparing-your-app-for-distribution).
-   Check the signing certificate and profile. Upload only after the owner agrees. Check that App Store Connect shows the same numbers as GitHub.
-8. In [TestFlight](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/), make a group and add the build.
-   Apple reviews the first build for [people outside the team](https://developer.apple.com/help/app-store-connect/test-a-beta-version/invite-external-testers/). Invite the group after approval.
-   On an iPhone, install TestFlight, accept the invitation and install Tabiki. Do the checks below. A test build lasts up to 90 days.
-9. Prepare the final version with its pictures, privacy page, support address, age rating and review notes. Choose [manual release](https://developer.apple.com/help/app-store-connect/manage-your-apps-availability/select-an-app-store-version-release-option/).
-   Say in the review notes that Tabiki needs unlisted distribution. Submit the final app to App Review. Then [request unlisted distribution](https://developer.apple.com/support/unlisted-app-distribution/).
-10. Wait for both approvals. If Apple refuses the request, stop and ask the owner. After approval, check **Unlisted** before you release the app.
-    Anyone with the link can get the app. Try the link on an iPhone before you give it to the group.
+The owner opens [Play app signing](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en), then **Upload key certificate > Request upload key reset**.
+Give the reason and upload only `upload.pem`. Tap **Request**. Wait for confirmation before the next upload.
+The app signing keys stay the same, so phones can still get updates.
+After any app signing key upgrade, update the public fingerprints and check updates on older and newer phones.
+
+### Prove who owns Tabiki Test
+
+For the free account, the public fingerprint comes from the certificate of the existing signed download.
+Check it against `CERTIFICATE` in [Test App](../.github/workflows/test-app.yml).
+If Play Console asks for [proof of an existing name](https://support.google.com/googleplay/android-developer/answer/16761055?hl=en), select the matching certificate and tap **Upload APK**.
+If the list lacks the fingerprint, [ask Google to use that key](https://support.google.com/googleplay/android-developer/answer/16761053?hl=en). Explain that a new package would break updates.
+
+On a private computer, put the code from Google into `android/app/src/main/assets/adi-registration.properties` in a separate copy of the project.
+The owner signs a proof APK for `app.tabiki.test` with the original test key. Upload that APK only to the verification form.
+Keep the code and APK out of Git and the test download. Wait for Google to confirm registration.
 
 ### Make the signed archive on the Mac
 
@@ -112,15 +245,10 @@ xcodebuild archive -project ios/App/App.xcodeproj -scheme App \
 open Tabiki.xcarchive
 ```
 
-### If an Apple key goes missing
-
-Restore a lost key and its certificate from your private copy on a trusted Mac.
-If no copy remains, or someone else may have the key, secure the account and check all uploads.
-[Revoke the certificate](https://developer.apple.com/help/account/certificates/revoke-a-certificate/), make a new one and renew the profiles that used it.
-[Existing apps stay on the App Store](https://developer.apple.com/help/account/certificates/certificates-overview/) while the membership lasts.
-Check builds that still wait for review. Apple can reject one that used the old certificate.
-
-## On both phones
+In Xcode Organizer, check the team, certificate, profile and privacy report. Validate the app.
+Choose **Distribute App**, **Custom**, then **App Store Connect**. Turn off **Manage version and build number**.
+Otherwise [Xcode can change the number](https://developer.apple.com/documentation/xcode/preparing-your-app-for-distribution).
+Only the owner approves the upload. Check that App Store Connect shows the same version and number as GitHub.
 
 ### Check the signed iPhone links in private first
 
@@ -131,7 +259,7 @@ Use a development profile with Associated Domains. Keep this test separate from 
 
 1. In Xcode, add `?mode=developer` to the domain entries for this test only. Keep it out of the links in Messages.
 2. On a real iPhone, turn on Developer Mode. In **Settings**, open **Developer** and turn on **Associated Domains Development**. Install the signed development build.
-3. Use a made-up trip and a test secret. Tap each HTTPS address from Messages. Check the cover, the whole link, the app switcher and the requests.
+3. Use a made-up trip and a test secret. Tap a link for each host from Messages. Check the cover, the whole link, the app switcher and the requests.
 4. Check the full live and saved phone logs, including debug messages, and any crash report. Look for the start, middle and end of the test secret.
 5. Keep the logs private. Stop if any part of the secret appears or if either link fails.
 6. Remove `?mode=developer` from the domain entries. Only then ask the owner to turn on [the Apple file](hosting.md#open-a-shared-trip-in-a-phone-app).
@@ -139,6 +267,26 @@ Use a development profile with Associated Domains. Keep this test separate from 
 ### Check each store copy
 
 - Check the app name, the store link, a shared trip, the map and a ticket. Try flight mode. Close the app and open it again.
-- If you use Tabiki Test, first save a backup ZIP there. Keep that app and the ZIP. Open the ZIP in the new app and check the trips and tickets.
+- If you use Tabiki Test, first save a backup ZIP there. Keep that app and the ZIP. In Tabiki, tap **Settings > Restore**. Choose the ZIP. Check the trips and tickets.
 - Use a sample trip for an update from the same store. Check that the update keeps it. Check the licences in Settings.
 - If a check fails, stop the release. Keep the run number and the phone model. Leave real trips and private details out of reports.
+
+## 4. iPhone. Not chosen yet
+
+### iPhone on the App Store
+
+1. You need a trusted Mac and an iPhone. [Apple Developer Program](https://developer.apple.com/programs/enroll/) costs **US$99 each year** or the local price.
+   Use an Apple Account with two-factor sign-in. Check the recovery details and agreements.
+2. [Register the App ID](https://developer.apple.com/help/account/identifiers/register-an-app-id/) `app.tabiki` with **Associated Domains**. Create **Tabiki** in App Store Connect with this ID.
+   In Xcode, open **Settings > Accounts**, select the team and use **Manage Certificates** to create an **Apple Distribution** certificate.
+   Export it with its private key as an encrypted `.p12` file. Store the password separately.
+3. Update the privacy page first. [Issue 13](https://github.com/Kiriketsuki/tabiki/issues/13) covers backups on iPhone. Read the [privacy and encryption notes](iphone-app.md#before-the-first-iphone-release).
+   Tabiki locks shared trips with AES-GCM through Web Crypto. It uses HTTPS. A backup ZIP has no lock.
+   You decide [the export answer](https://developer.apple.com/help/app-store-connect/manage-app-information/determine-and-upload-app-encryption-documentation/). In **App Information > App Encryption Documentation**, tap **+**. Follow the questions and supply any documents Apple requests.
+4. [Check the signed links in private](#check-the-signed-iphone-links-in-private-first). [Build and sign on the Mac](#make-the-signed-archive-on-the-mac). Upload the app.
+   In [TestFlight](https://developer.apple.com/help/app-store-connect/test-a-beta-version/invite-external-testers/), add the build to an external group. After Apple reviews it, invite a friend.
+   On an iPhone, install TestFlight, accept the invitation and install Tabiki. [Test builds last up to 90 days](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/).
+5. For the final app, add pictures, support details, the privacy page, age rating and review notes. Choose [manual release](https://developer.apple.com/help/app-store-connect/manage-your-apps-availability/select-an-app-store-version-release-option/).
+   Ask for unlisted distribution in the notes. Submit to App Review. Then [request an unlisted page](https://developer.apple.com/support/unlisted-app-distribution/).
+   Wait for both approvals. Release only when the page says **Unlisted**. Anyone with the link can install the app.
+   Check the store copy on an iPhone before you send the link.
