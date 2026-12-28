@@ -543,6 +543,8 @@ function onMapReady(instance: MapLibreMap) {
   position: absolute;
   inset: calc((var(--paper-hit) - 5 / 3 * var(--paper-number)) / 2);
   background: var(--paper-pen);
+  /* Chrome before version 120 knows only this name. */
+  -webkit-mask: url('@/assets/pen/ring.svg') center / contain no-repeat;
   mask: url('@/assets/pen/ring.svg') center / contain no-repeat;
 }
 </style>
