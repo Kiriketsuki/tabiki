@@ -34,12 +34,14 @@ import { ShareServer } from './share-server'
 
 export const TRIP = 'trip'
 /** Each text may leave only when its switch was on at the tap. */
-export const SECRETS: Readonly<Record<keyof ShareSwitches, string>> = {
+export const SECRETS: Readonly<
+  Record<Exclude<keyof ShareSwitches, 'plannerName'>, string>
+> = {
   bookingCodes: 'EXAMPLE1',
   costs: '4321',
   notes: 'A note for us only',
 }
-const SWITCHES = Object.keys(SECRETS) as (keyof ShareSwitches)[]
+const SWITCHES = Object.keys(SECRETS) as (keyof typeof SECRETS)[]
 const MAX_ACTS = 12
 /** After a stop, the planner often wants a new link and goes on with it. */
 const GOES_ON = { chance: 0.8, acts: 4 }

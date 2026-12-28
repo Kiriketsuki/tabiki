@@ -367,6 +367,52 @@ test('the planner opens the own link, with costs and codes', async ({
   await expect(page.getByRole('button', { name: 'Add day' })).toBeVisible()
 })
 
+test('the group reads the name of the person who has the code', async ({
+  browser,
+}) => {
+  const firestore = new Firestore()
+  // Day 1 at 08:00. The next stop is the flight, and it has a code.
+  const time = new Date('2027-05-10T07:00:00Z')
+  const open = async () => {
+    const context = await browser.newContext({ timezoneId: 'Europe/Lisbon' })
+    const page = await context.newPage()
+    await page.clock.setFixedTime(time)
+    await firestore.connect(page)
+    return page
+  }
+  const planner = await open()
+  const link = await publish(planner)
+  const viewer = await open()
+  await viewer.goto(link)
+  await viewer.getByRole('button', { name: 'Open trip' }).tap()
+  await expect(viewer.getByText('Shared with you')).toBeVisible()
+  const plan = viewer.url().replace(/\?.*$/, '')
+  const next = viewer.locator('.today-next')
+  await viewer.goto(`${plan}/today`)
+  await expect(next).toContainText('Booked. Your planner has the code.')
+
+  const field = planner.getByLabel('Your name for the group')
+  for (const width of [320, 390]) {
+    await planner.setViewportSize({ width, height: 844 })
+    const box = (await field.boundingBox())!
+    expect(box.height).toBeGreaterThanOrEqual(48)
+    expect(box.x + box.width).toBeLessThanOrEqual(width)
+  }
+  // The tap on the button also leaves the field.
+  await field.fill('Ana')
+  await planner.getByRole('button', { name: 'Publish changes' }).tap()
+  await expect(planner.getByText('no changes since then')).toBeVisible()
+  expect(firestore.writes).toBe(2)
+
+  await viewer.goto(plan)
+  await viewer.getByRole('button', { name: 'Check now' }).tap()
+  await expect(
+    viewer.getByText(/^You (see the new|have the latest) version\.$/),
+  ).toBeVisible({ timeout: 20_000 })
+  await viewer.goto(`${plan}/today`)
+  await expect(next).toContainText('Booked. Ana has the code.')
+})
+
 test('one tap on Today sends a change to the group, also after a time with no signal', async ({
   browser,
 }) => {

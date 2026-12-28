@@ -354,6 +354,7 @@
   gap: var(--paper-gap);
   min-width: min-content;
   min-height: var(--paper-hit);
+  overflow-wrap: break-word;
   padding: var(--paper-unit) var(--paper-gap);
   border: var(--paper-line);
   border-color: var(--paper-quiet);

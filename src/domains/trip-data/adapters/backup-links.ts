@@ -98,7 +98,8 @@ const isSwitches = (value: unknown): boolean =>
   isRecord(value) &&
   ['bookingCodes', 'costs', 'notes'].every(
     (name) => typeof value[name] === 'boolean',
-  )
+  ) &&
+  (value['plannerName'] === undefined || isText(value['plannerName']))
 
 /** A file from outside can hold anything, and a wrong link could break the sharing. */
 export function isBackupLink(value: unknown): value is BackupLink {
