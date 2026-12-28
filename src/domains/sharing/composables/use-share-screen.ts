@@ -293,7 +293,7 @@ export function useShareScreen(
   const setSwitches = (next: ShareSwitches) =>
     run(async () => {
       await nameSave
-      await publisher.saveSwitches(tripId, withName(next))
+      await publisher.saveSwitches(tripId, next)
       await read()
     })
 
@@ -303,7 +303,7 @@ export function useShareScreen(
     plannerName.value = cleanName(plannerName.value)
     if (plannerName.value === savedName.value) return
     nameSave = publisher
-      .saveSwitches(tripId, withName(switches.value))
+      .savePlannerName(tripId, plannerName.value)
       .then(async () => void (await read()))
       .catch((error: unknown) => {
         console.error('Tabiki could not save the name for the group', error)

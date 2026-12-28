@@ -201,10 +201,29 @@ export class PublishService {
   async saveSwitches(tripId: string, switches: ShareSwitches): Promise<void> {
     await this.#act(tripId, (row) => {
       const share = row ?? newShare(tripId)
-      const save = { ...nextTicket(share), switches }
+      // The name has a save of its own, so an old screen cannot bring one back.
+      const { plannerName } = share.switches
+      const save = {
+        ...nextTicket(share),
+        switches: { ...switches, plannerName },
+      }
       return share.stop ? { result: null } : { save, result: null }
     })
     this.#cancelOlder(tripId, null)
+  }
+
+  /**
+   * Saves only the name, onto the switches of the row. It hides and shows nothing, so
+   * it takes no ticket, and a publish that waits still goes out.
+   */
+  async savePlannerName(tripId: string, name: string): Promise<void> {
+    await this.#act(tripId, (row) => {
+      const share = row ?? newShare(tripId)
+      const switches = { ...share.switches, plannerName: name || undefined }
+      return share.stop
+        ? { result: null }
+        : { save: { ...share, switches }, result: null }
+    })
   }
 
   /** Ends the link for good. The stop waits until the server confirms it. */

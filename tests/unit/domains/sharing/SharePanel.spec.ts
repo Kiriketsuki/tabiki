@@ -173,6 +173,35 @@ describe('SharePanel', () => {
       expect(await second.name()).toBeUndefined()
     })
 
+    it('lets a publish go on that waits for a signal', async () => {
+      const screen = await open()
+      screen.store.online = false
+      await screen.tap('Publish the trip')
+      await screen.write('Ana')
+      await vi.waitFor(async () => expect(await screen.name()).toBe('Ana'))
+      const share = await screen.sharing.publisher.find(TRIP)
+      expect(share?.queued).not.toBeNull()
+      screen.store.online = true
+      await screen.sharing.publisher.resumeAll()
+      expect(server.writes).toHaveLength(1)
+    })
+
+    it('never changes a switch of another window, and no switch changes it', async () => {
+      const phone = await sampleDevice()
+      const { publisher } = (await open(phone)).sharing
+      const costs = { bookingCodes: false, costs: true, notes: false }
+      await publisher.saveSwitches(TRIP, costs)
+      const screen = await open(phone)
+      // Another window turns the costs off, and this screen does not know it yet.
+      await publisher.saveSwitches(TRIP, { ...costs, costs: false })
+      await screen.write('Ana')
+      await vi.waitFor(async () => expect(await screen.name()).toBe('Ana'))
+      const find = async () => (await publisher.find(TRIP))!.switches
+      expect(await find()).toMatchObject({ costs: false, plannerName: 'Ana' })
+      await publisher.saveSwitches(TRIP, costs)
+      expect(await find()).toMatchObject({ costs: true, plannerName: 'Ana' })
+    })
+
     it('never leaves the phone as open text', async () => {
       const screen = await open()
       await screen.write('Anastasia-Made-Up')
