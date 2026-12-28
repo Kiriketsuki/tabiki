@@ -68,6 +68,15 @@
   }
 }
 
+@media (prefers-contrast: more) {
+  :root,
+  [data-theme] {
+    --paper-quiet: var(--paper-ink);
+    --paper-rule: color-mix(in srgb, var(--paper-ink) 65%, var(--paper-bg));
+    --paper-focus: 3px solid var(--paper-pen);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --paper-press: var(--motion-instant);
