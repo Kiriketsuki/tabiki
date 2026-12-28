@@ -99,7 +99,8 @@ const TITLES: Record<string, string> = {
   share: 'Share',
 }
 
-router.afterEach((to) => {
+router.afterEach((to, _from, failure) => {
+  if (failure) return
   const title = showLicences(to)
     ? 'Open source licences'
     : TITLES[String(to.name)]

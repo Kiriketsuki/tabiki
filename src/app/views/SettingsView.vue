@@ -6,7 +6,7 @@ import {
   canKeepTrips,
 } from '@/shared/db/persistent-storage'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { RouterLink } from 'vue-router'
+import { onBeforeRouteUpdate, RouterLink, routerKey } from 'vue-router'
 import {
   computed,
   defineAsyncComponent,
@@ -78,6 +78,15 @@ const {
   explain,
   backUp,
 } = useBackup()
+// Both screens share the Settings route. Keep a pending question and its
+// answer together, even if the person uses Forward instead of the link.
+const working = computed(() => wiping.value || !!busy.value)
+if (inject(routerKey, null)) {
+  onBeforeRouteUpdate((to) => {
+    if (working.value && to.query['show'] === 'licences' && isPhoneApp())
+      return false
+  })
+}
 const sharing = inject(SHARING_KEY, null) ?? (db ? sharingFor(db) : null)
 const picker = ref<HTMLInputElement>()
 function dateWords(moment: number): string {
@@ -225,18 +234,11 @@ const currency = computed({
         <strong v-if="backupDue(last)">Save a new backup this week.</strong>
       </p>
       <div class="settings__backup">
-        <PaperButton
-          kind="primary"
-          :disabled="!db || !!busy || wiping"
-          @click="backUp"
-        >
+        <PaperButton kind="primary" :disabled="!db || working" @click="backUp">
           <FieldIcon name="download" />
           {{ busy === 'save' ? 'Saving…' : 'Back up everything' }}
         </PaperButton>
-        <PaperButton
-          :disabled="!db || !!busy || wiping"
-          @click="picker?.click()"
-        >
+        <PaperButton :disabled="!db || working" @click="picker?.click()">
           <FieldIcon name="upload" />
           {{ busy === 'restore' ? 'Restoring…' : 'Restore' }}
         </PaperButton>
@@ -372,7 +374,7 @@ const currency = computed({
       <a class="settings__privacy" href="/privacy.html"
         >What Tabiki knows about you</a
       >
-      <template v-if="isPhoneApp()">
+      <template v-if="isPhoneApp() && !working">
         <br />
         <RouterLink class="settings__privacy" to="/settings?show=licences">
           Open source licences
