@@ -32,9 +32,9 @@ function withOldWorker(from: SiteFiles, folder: string): SiteFiles {
   )
   const worker = readFileSync(from.get('/sw.js')!, 'utf8')
   const old = worker
-    .replace('importScripts("pdf-viewer-worker.js"),', '')
+    .slice(worker.indexOf('// workbox\n'))
     .replace('precacheAndRoute([', `precacheAndRoute([${entries.join('')}`)
-  if (viewer.length !== 2 || old.length <= worker.length)
+  if (viewer.length !== 2 || old.includes('tabiki-pdf-viewer'))
     throw new Error('The worker of the live version is not right.')
   const path = join(folder, 'old-sw.js')
   writeFileSync(path, old)
@@ -279,7 +279,17 @@ test.describe('the PDF viewer', () => {
   }) => {
     await publish(page)
     await startNewVersion(page)
-    await expect.poll(() => keptViewer(page)).toEqual([])
+    // A browser can refuse the older file store, as WebKit does here. Then nobody knows
+    // if the phone has a ticket, and it keeps the viewer.
+    const canTell = await page.evaluate(() =>
+      navigator.storage.getDirectory().then(
+        () => true,
+        () => false,
+      ),
+    )
+    await expect
+      .poll(async () => (await keptViewer(page)).length)
+      .toBe(canTell ? 0 : 2)
   })
 
   test('keeps the old version until a new viewer is complete', async ({
@@ -310,6 +320,9 @@ test.describe('the PDF viewer', () => {
     await context.setOffline(false)
     server.isMissing = () => false
     await expect.poll(check, { timeout: 30_000 }).toBe('waits')
+    // A version that waits already holds its complete viewer.
+    const kept = await keptViewer(page)
+    expect(kept.filter((path) => path.includes('NewViewer'))).toHaveLength(2)
     await startNewVersion(page)
     await context.setOffline(true)
     await openTicketOffline(page)

@@ -1,5 +1,5 @@
 // The part of the offline worker that keeps the PDF viewer. The build puts the names of
-// the viewer files into this text, and the worker loads it with importScripts.
+// the viewer files into this text, and this text at the top of the worker.
 //
 // The viewer is large, so a phone gets it only with its first file. No version without
 // a viewer may start on a phone with a ticket. So the installation of a new version

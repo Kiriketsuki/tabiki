@@ -1,9 +1,9 @@
 import { fileURLToPath, URL } from 'node:url'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import pdfjs from 'pdfjs-dist/package.json' with { type: 'json' }
-import { defineConfig, type HtmlTagDescriptor } from 'vite'
+import { defineConfig, type HtmlTagDescriptor, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -70,8 +70,51 @@ function moveTags(address: string | undefined): HtmlTagDescriptor[] {
 
 let newAddress: string | undefined
 
+/** The line between the part for the PDF viewer and the worker of Workbox. */
+const WORKER_STARTS = '// workbox'
 const PDF_VIEWER = /^assets\/pdf\.(?:worker\.)?min-[\w-]+\.mjs$/
-const PDF_WORKER_PART = 'pdf-viewer-worker.js'
+
+/**
+ * Puts the part that keeps the PDF viewer at the top of the offline worker. It must be in
+ * the same file. A browser can keep an old copy of a second file, and a new version then
+ * starts with the viewer of the version before.
+ */
+function pdfViewerWorker(): Plugin {
+  let folder = ''
+  let files: string[] = []
+  return {
+    name: 'pdf-viewer-worker',
+    apply: 'build',
+    enforce: 'post',
+    configResolved({ root, build }) {
+      folder = resolve(root, build.outDir)
+    },
+    writeBundle(_options, bundle) {
+      files = Object.keys(bundle).filter((name) => PDF_VIEWER.test(name))
+    },
+    closeBundle: {
+      sequential: true,
+      order: 'post',
+      handler() {
+        if (files.length !== 2)
+          throw new Error(`The PDF viewer has two files, not ${files.length}.`)
+        const part = readFileSync(
+          new URL('./src/shared/pdf-viewer-worker.js', import.meta.url),
+          'utf8',
+        ).replace(
+          '__VIEWER_FILES__',
+          JSON.stringify(files.map((name) => `/${name}`)),
+        )
+        const worker = resolve(folder, 'sw.js')
+        // The names inside this part must not meet the names of the worker.
+        writeFileSync(
+          worker,
+          `{\n${part}}\n${WORKER_STARTS}\n${readFileSync(worker, 'utf8')}`,
+        )
+      },
+    },
+  }
+}
 
 export default defineConfig({
   plugins: [
@@ -110,30 +153,6 @@ export default defineConfig({
             })
           }
         }
-      },
-    },
-    {
-      // The offline worker loads this part with importScripts. It keeps the PDF viewer.
-      name: 'pdf-viewer-worker',
-      apply: 'build',
-      generateBundle(_options, bundle) {
-        const files = Object.keys(bundle).filter((name) =>
-          PDF_VIEWER.test(name),
-        )
-        if (files.length !== 2)
-          throw new Error(`The PDF viewer has two files, not ${files.length}.`)
-        const source = readFileSync(
-          new URL('./src/shared/pdf-viewer-worker.js', import.meta.url),
-          'utf8',
-        )
-        this.emitFile({
-          type: 'asset',
-          fileName: PDF_WORKER_PART,
-          source: source.replace(
-            '__VIEWER_FILES__',
-            JSON.stringify(files.map((name) => `/${name}`)),
-          ),
-        })
       },
     },
     {
@@ -189,16 +208,12 @@ export default defineConfig({
         // the person did not open yet is missing until the next start.
         clientsClaim: true,
         // The PDF viewer comes with the first PDF. See pdf-viewer-worker.js.
-        importScripts: [PDF_WORKER_PART],
-        globIgnores: [
-          'assets/pdfjs/**',
-          'assets/pdf.*min-*.mjs',
-          PDF_WORKER_PART,
-        ],
+        globIgnores: ['assets/pdfjs/**', 'assets/pdf.*min-*.mjs'],
         // Each browser that can run Tabiki reads woff2, so nobody needs the woff files.
         globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,woff2,wasm}'],
       },
     }),
+    pdfViewerWorker(),
   ],
   resolve: {
     alias: {
