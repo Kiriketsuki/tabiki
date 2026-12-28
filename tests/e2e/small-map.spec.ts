@@ -5,6 +5,7 @@ import { saveTiles, serveTiles } from '@test/helpers/map-tiles'
 import { changeItem, sampleTrip, seedOf } from '@test/helpers/sample-trip'
 import { installSeededDb } from '@test/helpers/seeded-db'
 import { isMobile } from '@test/helpers/is-mobile'
+import { oldAddresses } from '@test/helpers/old-addresses'
 
 const LISBON = 'Europe/Lisbon'
 const TRIP = 'portugal-sample'
@@ -134,17 +135,22 @@ test('a tap opens the big map on that stop', async ({ page }) => {
   ).toBeVisible({ timeout: 20_000 })
 })
 
-test('the saved map draws the picture without a signal', async ({ page }) => {
-  const requests = await serveTiles(page)
-  await noSignal(page)
-  await checkIn(page)
-  await page.goto('/settings')
-  await saveTiles(page, TRIP, [PORTO_HOTEL])
-  // Without a service worker, a new page load empties the caches of WebKit.
-  await page.getByRole('link', { name: 'Today', exact: true }).tap()
-  await expect(drawn(page)).toBeVisible({ timeout: 20_000 })
-  expect(requests).toEqual([])
-})
+for (const browser of ['this browser', 'Chrome before version 130']) {
+  test(`the saved map draws the picture without a signal in ${browser}`, async ({
+    page,
+  }) => {
+    if (browser !== 'this browser') await oldAddresses(page)
+    const requests = await serveTiles(page)
+    await noSignal(page)
+    await checkIn(page)
+    await page.goto('/settings')
+    await saveTiles(page, TRIP, [PORTO_HOTEL])
+    // Without a service worker, a new page load empties the caches of WebKit.
+    await page.getByRole('link', { name: 'Today', exact: true }).tap()
+    await expect(drawn(page)).toBeVisible({ timeout: 20_000 })
+    expect(requests).toEqual([])
+  })
+}
 
 test('without a signal and without a saved map the box gives the reason', async ({
   page,

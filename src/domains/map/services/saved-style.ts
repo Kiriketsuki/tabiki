@@ -9,7 +9,7 @@ import {
   TITLE_FONT,
   withoutDateLine,
 } from './atlas'
-import { readTile, type SavedMap } from './saved-map'
+import { readTile, tileKeyOf, type SavedMap } from './saved-map'
 import { PLANET, validTile } from './tile-download'
 
 export { MAP_FONT }
@@ -100,7 +100,7 @@ export function savedStyle(lib: typeof import('maplibre-gl'), map: SavedMap) {
     update()
   }
   lib.addProtocol(protocol, async ({ url }, controller) => {
-    const key = new URL(url).pathname.slice(1)
+    const key = tileKeyOf(url)
     const data = available.has(key)
       ? await readTile(map, key).catch(() => null)
       : null
