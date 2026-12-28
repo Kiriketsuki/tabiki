@@ -74,18 +74,22 @@ export function changedFields(a: Stop, b: Stop): readonly string[] {
   )
 }
 
-const contentKey = (stop: Stop): string =>
+/** Two stops with the same key look the same to a person. */
+export const contentKey = (stop: Stop): string =>
   textOf(Object.fromEntries(contentOf(stop)))
 
-/**
- * Puts the two sides of one day together. Equal stops come first, also with
- * another ID. After them, the same ID or else the same name makes one changed
- * stop. Each stop is in one line only, so a stop that a side has twice stays.
- */
-export function compareStops(
+interface Pairs {
+  /** The own stop for each stop of the file that has one. */
+  readonly partners: ReadonlyMap<Item, PersistedItem>
+  readonly same: ReadonlySet<Item>
+}
+
+/** Pairs equal stops first, also with another ID. The same ID comes after them. */
+function pairStops(
   yours: readonly PersistedItem[],
   incoming: readonly Item[],
-): readonly StopRow[] {
+  byName: boolean,
+): Pairs {
   const partners = new Map<Item, PersistedItem>()
   const pairBy = (key: (stop: Stop) => string): void => {
     const paired = new Set(partners.values())
@@ -103,8 +107,54 @@ export function compareStops(
   pairBy((stop) => keys.get(stop)!)
   const same = new Set(partners.keys())
   pairBy((stop) => stop.id)
-  pairBy((stop) => stop.name)
-  return inOrder(yours, incoming, partners, same)
+  if (byName) pairBy((stop) => stop.name)
+  return { partners, same }
+}
+
+/** The IDs of the stops that moved to another day, for each side. */
+export interface MovedIds {
+  readonly yours: ReadonlySet<string>
+  readonly incoming: ReadonlySet<string>
+}
+
+const NONE: MovedIds = { yours: new Set(), incoming: new Set() }
+
+const without = <T extends Stop>(
+  stops: readonly T[],
+  moved: ReadonlySet<string>,
+): T[] => stops.filter(({ id }) => !moved.has(id))
+
+/** The stops of one day that have no partner on the other side. */
+export function openStops(
+  yours: readonly PersistedItem[],
+  incoming: readonly Item[],
+  moved: MovedIds,
+  byName: boolean,
+): { readonly yours: PersistedItem[]; readonly incoming: Item[] } {
+  const own = without(yours, moved.yours)
+  const file = without(incoming, moved.incoming)
+  const { partners } = pairStops(own, file, byName)
+  const paired = new Set(partners.values())
+  return {
+    yours: own.filter((stop) => !paired.has(stop)),
+    incoming: file.filter((stop) => !partners.has(stop)),
+  }
+}
+
+/**
+ * Puts the two sides of one day together. The same ID or else the same name makes
+ * one changed stop. Each stop is in one line only, so a stop that a side has
+ * twice stays. A stop that moved to another day is in no line.
+ */
+export function compareStops(
+  yours: readonly PersistedItem[],
+  incoming: readonly Item[],
+  moved: MovedIds = NONE,
+): readonly StopRow[] {
+  const own = without(yours, moved.yours)
+  const file = without(incoming, moved.incoming)
+  const { partners, same } = pairStops(own, file, true)
+  return inOrder(own, file, partners, same)
 }
 
 /** Your order leads. A stop that only the file has follows the one before it. */

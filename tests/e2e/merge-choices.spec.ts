@@ -138,6 +138,41 @@ test.describe('Merge of a changed trip at 390 by 664', () => {
     await expectStops(page, [7, 6, 6, 6, 6, 6, 4])
   })
 
+  test('a stop that moved stands on one day, as the person decides', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    const text = readFileSync(join(SAMPLE_DIR, 'day-1.trkip'), 'utf8')
+    const block = /^ {2}- id: sunset-view\n[\s\S]*?(?=^\S)/m.exec(text)![0]
+    await uploadSample(page, (name, source) =>
+      name === 'day-1.trkip'
+        ? source.replace(block, '')
+        : name === 'day-3.trkip'
+          ? source.replace('items:\n', `items:\n${block}`)
+          : source,
+    )
+    const moves = page.getByRole('region', { name: 'Stops on another day' })
+    await expect(moves).toContainText(
+      'Sunset from the viewpoint moved from day 1 to day 3.',
+    )
+    const stay = moves.getByRole('button', { name: 'Stay on day 1' })
+    const move = moves.getByRole('button', { name: 'Move to day 3' })
+    await expect(stay).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(320)
+
+    await stay.focus()
+    await page.keyboard.press('Tab')
+    await expect(move).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(move).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByText('Moves to day 3')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Save this trip' }).tap()
+    await expectStops(page, [5, 6, 7, 6, 6, 6, 4])
+  })
+
   test('a tap changes the stop of one side only', async ({ page }) => {
     await openMerge(page, changeDay1)
     await stop(page, 'Land in Lisbon').tap()

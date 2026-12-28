@@ -13,6 +13,7 @@ import DynamicStepper from './DynamicStepper.vue'
 import InputStep from './InputStep.vue'
 import ImportErrors from './ImportErrors.vue'
 import PreviewTimeline from './PreviewTimeline.vue'
+import type { MoveDecisions } from '@/domains/trip-data/services/moved-stops'
 import MergeView from './MergeView.vue'
 import MissingFiles from './MissingFiles.vue'
 import { useImportFlow } from '../composables/use-import-flow'
@@ -126,9 +127,12 @@ async function onNext(): Promise<void> {
   }
 }
 
-async function onApplyMerge(choices: Map<string, DayChoice>): Promise<void> {
+async function onApplyMerge(
+  choices: Map<string, DayChoice>,
+  moves: MoveDecisions,
+): Promise<void> {
   if (!db) return
-  await importStore.executeMerge(choices, db)
+  await importStore.executeMerge(choices, db, moves)
   await finishImport()
 }
 </script>

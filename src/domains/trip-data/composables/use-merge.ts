@@ -11,6 +11,12 @@ import {
   type StopRow,
 } from '@/domains/trip-data/services/compare-stops'
 import { daysWithItems } from '@/domains/trip-data/services/merge-service'
+import {
+  findMovedStops,
+  idsOf,
+  isMoveTaken,
+  type MovedStop,
+} from '@/domains/trip-data/services/moved-stops'
 
 type SelectionState = 'keep' | 'discard'
 type Selection = Map<string, SelectionState>
@@ -76,15 +82,18 @@ export function useMerge() {
   const takenDates = ref<ReadonlySet<string>>(new Set())
   const activeDayIndex = ref(0)
   const _plan = shallowRef<MergePlan | null>(null)
-  const rowsByDate = computed(
-    () =>
-      new Map(
-        (_plan.value?.conflictingDays ?? []).map((conflict) => [
-          conflict.date,
-          compareStops(conflict.existingItems, conflict.incomingItems),
-        ]),
-      ),
-  )
+  const moves = computed(() => (_plan.value ? findMovedStops(_plan.value) : []))
+  // What the person decided about a moved stop, by the ID of the own stop.
+  const moveDecisions = ref<ReadonlyMap<string, boolean>>(new Map())
+  const rowsByDate = computed(() => {
+    const moved = idsOf(moves.value)
+    return new Map(
+      (_plan.value?.conflictingDays ?? []).map((conflict) => [
+        conflict.date,
+        compareStops(conflict.existingItems, conflict.incomingItems, moved),
+      ]),
+    )
+  })
   const rowsOf = (date: string): readonly StopRow[] =>
     rowsByDate.value.get(date) ?? []
 
@@ -92,6 +101,7 @@ export function useMerge() {
     _plan.value = plan
     activeDayIndex.value = 0
     takenDates.value = new Set()
+    moveDecisions.value = new Map()
 
     selectionMap.value = new Map(
       plan.conflictingDays.flatMap((conflict) =>
@@ -154,8 +164,7 @@ export function useMerge() {
     const conflict = activeConflict.value
     if (!conflict) return []
 
-    const { yours, incoming } = keptStops(conflict.date)
-    const allItems = [...yours, ...incoming]
+    const allItems = stopsAfter(conflict.date)
 
     const overlaps: OverlapEntry[] = []
 
@@ -201,11 +210,41 @@ export function useMerge() {
     }
   }
 
+  function isTaken(move: MovedStop): boolean {
+    const taken = [...takenDates.value].map((date): [string, DayChoice] => [
+      date,
+      'take-incoming',
+    ])
+    return isMoveTaken(move, new Map(taken), moveDecisions.value)
+  }
+
+  /** One decision for both days, so the stop stands on one of them. */
+  function decideMove(ownId: string, takesFileDay: boolean): void {
+    moveDecisions.value = new Map(moveDecisions.value).set(ownId, takesFileDay)
+  }
+
+  /** The stops of a day as the person chose them, with the moved ones. */
+  function stopsAfter(date: string) {
+    const { yours, incoming } = keptStops(date)
+    const moved = moves.value.flatMap((move) => {
+      const takes = isTaken(move)
+      if ((takes ? move.to : move.from) !== date) return []
+      return [takes ? move.incoming : move.yours]
+    })
+    return [...yours, ...incoming, ...moved]
+  }
+
   function chooseDay({ date, existingItems }: DayConflict): DayChoice {
     if (takenDates.value.has(date)) return 'take-incoming'
 
     const kept = keptStops(date)
-    const yours = kept.yours.map((item) => item.id)
+    // The decision about a moved stop goes its own way.
+    const yours = [
+      ...kept.yours,
+      ...moves.value
+        .filter(({ from }) => from === date)
+        .map((move) => move.yours),
+    ].map((item) => item.id)
     const incoming = kept.incoming.map((item) => item.id)
 
     if (yours.length === existingItems.length && incoming.length === 0) {
@@ -225,10 +264,11 @@ export function useMerge() {
 
   /** A day needs a stop, unless the person takes a file day that has none. */
   const emptyDayIndex = computed(() =>
-    [...buildChoices().values()].findIndex(
-      (choice) =>
+    [...buildChoices()].findIndex(
+      ([date, choice]) =>
         typeof choice === 'object' &&
-        choice.yours.length + choice.incoming.length === 0,
+        stopsAfter(date).length === 0 &&
+        !moves.value.some((move) => move.from === date && isTaken(move)),
     ),
   )
 
@@ -241,7 +281,7 @@ export function useMerge() {
 
   /** One changed stop counts once, also when it has a box on each side. */
   const stopCounts = computed(() => {
-    if (!_plan.value) return { same: 0, different: 0 }
+    if (!_plan.value) return { same: 0, different: 0, moved: 0 }
     const { existing, unchangedDays } = _plan.value
     const unchanged = new Set(unchangedDays)
     const rows = [...rowsByDate.value.values()].flat()
@@ -252,6 +292,7 @@ export function useMerge() {
     return {
       same: same + unchangedStops.length,
       different: rows.length - same,
+      moved: moves.value.length,
     }
   })
 
@@ -265,6 +306,10 @@ export function useMerge() {
     activeConflict,
     activeRows,
     stopCounts,
+    moves,
+    moveDecisions,
+    isTaken,
+    decideMove,
     hasOverlaps,
     emptyDayIndex,
     conflictCount,

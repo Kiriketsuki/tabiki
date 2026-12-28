@@ -10,13 +10,16 @@ import { useMerge } from '@/domains/trip-data/composables/use-merge'
 import QuickActions from './QuickActions.vue'
 import { countText } from '@/domains/trip-data/services/merge-words'
 import MergeDay from './MergeDay.vue'
+import MergeMoves from './MergeMoves.vue'
 
 interface Props {
   mergePlan: MergePlan
 }
 
 const props = defineProps<Props>()
-const emit = defineEmits<{ apply: [choices: Map<string, DayChoice>] }>()
+const emit = defineEmits<{
+  apply: [choices: Map<string, DayChoice>, moves: ReadonlyMap<string, boolean>]
+}>()
 
 const {
   selectionMap,
@@ -24,6 +27,10 @@ const {
   activeConflict,
   activeRows,
   stopCounts,
+  moves,
+  moveDecisions,
+  isTaken,
+  decideMove,
   conflictCount,
   emptyDayIndex,
   initFromPlan,
@@ -60,15 +67,22 @@ function handleApply(): void {
     activeDayIndex.value = emptyDayIndex.value
     return
   }
-  emit('apply', buildChoices())
+  emit('apply', buildChoices(), moveDecisions.value)
 }
 </script>
 
 <template>
   <div class="merge-view">
-    <p v-if="conflictCount > 0" class="merge-view__count">
-      {{ countText(stopCounts.same, stopCounts.different) }}
+    <p v-if="conflictCount > 0 || moves.length > 0" class="merge-view__count">
+      {{ countText(stopCounts.same, stopCounts.different, stopCounts.moved) }}
     </p>
+    <MergeMoves
+      v-if="moves.length > 0"
+      :moves="moves"
+      :plan="mergePlan"
+      :is-taken="isTaken"
+      @decide="decideMove"
+    />
     <div v-if="conflictCount > 0" class="merge-view__pager">
       <PaperButton
         :disabled="activeDayIndex === 0"
@@ -93,12 +107,15 @@ function handleApply(): void {
       v-if="activeConflict"
       :conflict="activeConflict"
       :rows="activeRows"
+      :moves="moves"
+      :plan="mergePlan"
+      :is-taken="isTaken"
       :selection-map="selectionMap"
       :overlaps="getOverlaps()"
       :is-wide="isWide"
       @toggle-item="toggleItem"
     />
-    <p v-else>Both trips are the same</p>
+    <p v-else-if="moves.length === 0">Both trips are the same</p>
 
     <QuickActions
       v-if="activeConflict"
