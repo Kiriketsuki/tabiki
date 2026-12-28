@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { phoneIcon } from '../../../scripts/shell-pages.mjs'
 
 const PNG_WIDTH_OFFSET = 16
 const PNG_HEIGHT_OFFSET = 20
@@ -22,17 +23,21 @@ describe('app icons', () => {
     expect(png.readUInt32BE(PNG_HEIGHT_OFFSET)).toBe(size)
   })
 
-  // Apple refuses an app with a transparent icon.
-  it('the icon of the iPhone app is 1024 pixels wide and has no alpha', () => {
-    const png = readFileSync(
-      new URL(
-        '../../../ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png',
-        import.meta.url,
-      ),
-    )
-
+  it.each([
+    ['store', '#17634e'],
+    ['test', '#142329'],
+  ])('uses the right tickets for the %s app', (kind, colour) => {
+    const xml = readFileSync(phoneIcon('android', kind), 'utf8')
+    expect(xml).toContain(`android:fillColor="${colour}"`)
+    // Apple refuses an app with a transparent icon.
+    const png = readFileSync(phoneIcon('ios', kind))
     expect(png.readUInt32BE(PNG_WIDTH_OFFSET)).toBe(1024)
     expect(png.readUInt32BE(PNG_HEIGHT_OFFSET)).toBe(1024)
     expect(png.readUInt8(PNG_COLOUR_OFFSET)).toBe(COLOUR_WITHOUT_ALPHA)
+  })
+
+  it('keeps the test icon by default', () => {
+    expect(phoneIcon('ios')).toBe(phoneIcon('ios', 'test'))
+    expect(() => phoneIcon('android', 'typo')).toThrow()
   })
 })
