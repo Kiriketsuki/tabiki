@@ -1816,5 +1816,7 @@ const handleEditSubmit = async ({
 
 .trip-detail__body:has(.paper-list__tools) {
   scroll-padding-block-start: 0;
+  /* All the controls of the list can pass under the choice of the view. */
+  scroll-padding-block-end: calc(var(--paper-hit) + 3 * var(--paper-gap));
 }
 </style>

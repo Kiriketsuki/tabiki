@@ -28,18 +28,19 @@ const uid = useId()
 
 <template>
   <div class="plan-trip-overview" role="group" aria-label="Whole trip">
-    <button
+    <div
       v-for="(day, index) in days"
       :key="day.id"
-      data-overview-day
-      class="plan-trip-overview__day"
-      :class="{ 'plan-trip-overview__day--today': day.id === todayId }"
-      type="button"
-      :aria-labelledby="`${uid}-day-${index}`"
-      :aria-describedby="`${uid}-times-${index}`"
-      @click="emit('selectDay', day.id)"
+      class="plan-trip-overview__row"
     >
-      <span :id="`${uid}-day-${index}`" class="plan-trip-overview__head">
+      <button
+        data-overview-day
+        class="plan-trip-overview__day"
+        :class="{ 'plan-trip-overview__day--today': day.id === todayId }"
+        type="button"
+        :aria-describedby="`${uid}-times-${index}`"
+        @click="emit('selectDay', day.id)"
+      >
         <span class="plan-trip-overview__label tabiki-hand">{{
           day.label
         }}</span>
@@ -50,31 +51,36 @@ const uid = useId()
           >{{ day.items.length }}
           {{ day.items.length === 1 ? 'stop' : 'stops' }}</span
         >
-      </span>
-      <span class="plan-trip-overview__strip">
+      </button>
+      <span class="plan-trip-overview__strip" aria-hidden="true">
         <DayInkStrip :id="`${uid}-times-${index}`" :items="day.items" />
       </span>
-    </button>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.plan-trip-overview__day {
-  display: block;
-  width: 100%;
-  text-align: start;
+.plan-trip-overview__row {
+  position: relative;
   padding-block: var(--paper-gap);
   border-block-end: var(--paper-line);
-  /* The choice of the view lies over the end of the list. */
-  scroll-margin-block-end: calc(var(--paper-hit) + 3 * var(--paper-gap));
-  cursor: pointer;
 }
 
-.plan-trip-overview__head {
+.plan-trip-overview__day {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
+  width: 100%;
+  text-align: start;
   gap: 0 var(--paper-gap);
+  cursor: pointer;
+}
+
+/* The graph belongs to the button, but its six hour marks do not name the day. */
+.plan-trip-overview__day::after {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
 
 .plan-trip-overview__label {
