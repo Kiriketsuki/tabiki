@@ -95,8 +95,23 @@ jobs:
       - name: Count attempts and measure the normal offline copy
         run: |
           node tests/measure/numbers.ts
+      - name: Compare with earlier runs before we add this one
+        run: |
+          history=$(git ls-remote --heads origin refs/heads/measures)
+          if [[ -n $history ]]; then
+            git fetch --no-tags --depth=1 origin refs/heads/measures
+            git worktree add --detach out/history FETCH_HEAD
+          fi
+          node tests/measure/judge.ts
           node tests/measure/history.ts
           node tests/measure/check-page.ts
+      - name: Keep the limits and the evidence for each alarm
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: judgment
+          path: out/judge.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Keep one summary for this run
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -110,13 +125,13 @@ jobs:
           path: |
             out/history/index.html
             pictures/
-          retention-days: 7
+          retention-days: 30
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: spans
           path: out/spans/
-          retention-days: 7
+          retention-days: 30
       - name: Keep a failed browser check red after we save the evidence
         if: steps.sample.outcome == 'failure'
         run: exit 1
