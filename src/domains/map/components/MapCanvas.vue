@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { logger } from '@/shared/logger'
-import { measure } from '@/shared/measure'
+import { measure } from '@/shared/measure' // @measure
 import 'maplibre-gl/dist/maplibre-gl.css'
 
 import { onMounted, onUnmounted, ref, watch } from 'vue'
@@ -125,7 +125,7 @@ async function mountMap(
   }
 
   const mount = ++generation
-  const ready = measure?.('map.ready')
+  const ready = measure?.('map.ready') // @measure
   try {
     const [maplibre, saved] = await Promise.all([
       import('maplibre-gl'),
@@ -192,7 +192,7 @@ async function mountMap(
       mapCore.attachMap(mapInstance)
       mapCore.setBottomInset(props.bottomInsetPx)
       emit('ready', mapInstance)
-      ready?.()
+      ready?.() // @measure
     })
 
     mapInstance.on('moveend', mapCore.handleMoveEnd)

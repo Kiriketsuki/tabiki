@@ -12,6 +12,10 @@ export function checkBuild(folder: string, measured: boolean) {
     '/v1/traces',
     'tabiki-test',
     'traceparent',
+    'database.open',
+    'map.ready',
+    'flight.ready',
+    'page.missing',
   ]
   const found = new Set<string>()
   for (const entry of readdirSync(folder, {

@@ -1,5 +1,5 @@
 import { plainReason } from '@/domains/trip-data/services/plain-error'
-import { measure } from '@/shared/measure'
+import { measure } from '@/shared/measure' // @measure
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
@@ -65,11 +65,11 @@ export const useImportStore = defineStore('import', () => {
     importResult.value = null
     mergePlan.value = null
 
-    const imported = measure?.('import')
+    const imported = measure?.('import') // @measure
     try {
       const service = new ImportService(db, findExistingTrip, existsBySlug)
       const result = await service.importTrip(input)
-      imported?.(result.status === 'error')
+      imported?.(result.status === 'error') // @measure
       importResult.value = result
 
       if (result.status === 'success') {
@@ -81,7 +81,7 @@ export const useImportStore = defineStore('import', () => {
         error.value = result.errors.map((e) => e.message).join(' ')
       }
     } catch (e: unknown) {
-      imported?.(true)
+      imported?.(true) // @measure
       phase.value = 'error'
       error.value = plainReason(e, IMPORT_FAILED)
     }

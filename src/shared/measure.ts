@@ -1,4 +1,6 @@
-// Only the measurement build replaces this constant with a tracer.
+import type { ISqliteAdapter } from './db/SqliteAdapter'
+
+// Unit tests and development use these types. The normal build drops the calls before Vue.
 export type Step =
   | 'start'
   | 'database.open'
@@ -10,3 +12,4 @@ export type Step =
 
 export type Finish = (failed?: boolean) => void
 export const measure: ((step: Step) => Finish) | undefined = undefined
+export const traceWrites: ((db: ISqliteAdapter) => void) | undefined = undefined

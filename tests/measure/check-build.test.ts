@@ -11,6 +11,10 @@ void test('the same check can find the exporter in the test build', () => {
   checkBuild('out/measure', true)
 })
 
+void test('without the exporter a normal build fails the test build check', () => {
+  throws(() => checkBuild('dist', true), /opentelemetry/)
+})
+
 void test('the offline worker alone can break the privacy promise', () => {
   const folder = 'out/check-worker'
   mkdirSync(folder, { recursive: true })
