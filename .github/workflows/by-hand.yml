@@ -83,7 +83,7 @@ jobs:
       - name: Run the test files
         run: |
           read -ra files <<< "$FILES"
-          run=(npx playwright test "--project=$BROWSER" --reporter=list,html "${files[@]}")
+          run=(npx playwright test "--project=$BROWSER" "--reporter=list,html" "${files[@]}")
           if [ "$BROWSER" = firefox ]; then
             xvfb-run -a bash -c 'xcompmgr & sleep 1; "$@"' screen "${run[@]}"
           else
