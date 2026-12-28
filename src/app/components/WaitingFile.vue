@@ -68,7 +68,7 @@ const file = computed(() =>
 /* Long names scroll here, so that the buttons and the page below stay on a small phone. */
 .waiting-file__words {
   display: block;
-  max-block-size: calc(3 * var(--paper-hit));
+  max-block-size: var(--paper-notice);
   overflow-y: auto;
   overflow-wrap: anywhere;
 }
