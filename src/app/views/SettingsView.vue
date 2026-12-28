@@ -50,6 +50,7 @@ import { browserThatForgets } from '@/app/lost-trips'
 import TestDaySetting from '@/domains/today/components/TestDaySetting.vue'
 import { dayWords } from '@/shared/date-words'
 import { localDate, phoneTimeZone } from '@/shared/clock'
+import { useActiveTripStore } from '@/domains/today/stores/active-trip-store'
 import { useTestDayStore } from '@/domains/today/stores/test-day-store'
 import { TestDayOpenError } from '@/domains/trip-data/services/test-day-open-error'
 import { COMMON_CURRENCY_OPTIONS } from '@/shared/currency-options'
@@ -64,6 +65,7 @@ const version = import.meta.env.VITE_APP_VERSION || 'local build'
 const contact = import.meta.env.VITE_CONTACT
 const theme = useThemeStore()
 const prefs = usePreferencesStore()
+const activeTrip = useActiveTripStore()
 const wiping = ref(false)
 const db = inject(DB_KEY, null)
 const sharing = inject(SHARING_KEY, null) ?? (db ? sharingFor(db) : null)
@@ -185,7 +187,11 @@ async function restore() {
       message.value = 'Your trips already match this backup.'
       return
     }
-    if (count) void askToKeepTrips().then(readKept)
+    if (count) {
+      void askToKeepTrips().then(readKept)
+      // The next load of a page takes "Today" from a list that this renews.
+      await activeTrip.refresh(db)
+    }
     message.value =
       count === 1
         ? 'Tabiki restored one trip.'
