@@ -99,6 +99,36 @@ describe('The links of the planner in a backup', () => {
     expect(textOf(archive).includes(link!.linkSecret)).toBe(false)
   })
 
+  it.each([true, false])(
+    'keeps each link with its own trip (old link here: %s)',
+    async (hasLink) => {
+      await publish(old)
+      await new TripRepository(old.db).delete(OTHER_TRIP)
+      const original = await old.backup.create()
+      const next = await newDevice(server, SESSION)
+      await saveFullSampleTrip(next.db)
+      if (hasLink) await next.backup.restore(original, () => true)
+      else await new TripRepository(next.db).delete(TRIP)
+      const archive = await changeBackup<BackupLink[]>(
+        original,
+        'links.json',
+        (links) => {
+          links[0] = { ...links[0], tripId: OTHER_TRIP }
+        },
+      )
+      await next.backup.restore(archive, () => true)
+      if (hasLink) {
+        expect((await next.shares.find(OTHER_TRIP)) === null).toBe(true)
+        expect((await next.shares.findAll()).length).toBe(1)
+      } else {
+        expect(await next.publisher.publish(OTHER_TRIP)).toEqual({
+          kind: 'newer',
+        })
+      }
+      expect(server.writes).toHaveLength(1)
+    },
+  )
+
   it('can stop the old link and publish on a new one', async () => {
     old.store.faults = ['lost answer', 'no signal']
     await old.publisher.publish(TRIP)
