@@ -1,4 +1,5 @@
 import { isPhoneApp } from '@/shared/phone-app'
+import { restartClean } from './delete-traces'
 
 // A new name. The old store, trkip-vfs, can hold damaged keys.
 export const TRIP_DATABASE = 'tabiki-vfs'
@@ -67,5 +68,5 @@ async function deleteBrowserDatabases(): Promise<void> {
 
 /** Another window deleted the trips. This one starts again with an empty app. */
 export function restartAfterDelete(): void {
-  if (!isMine) window.location.reload()
+  if (!isMine) restartClean()
 }

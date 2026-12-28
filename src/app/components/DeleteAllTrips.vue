@@ -5,7 +5,11 @@ import { ActsClosedError } from '@/domains/sharing/services/act-gate'
 import { SHARING_KEY, sharingFor } from '@/domains/sharing/sharing'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { deleteDatabases, FilesLeftError } from '@/shared/db/delete-databases'
-import { deleteTraces } from '@/shared/db/delete-traces'
+import {
+  deleteTraces,
+  noteDelete,
+  restartClean,
+} from '@/shared/db/delete-traces'
 import { PaperButton } from '@/shared/ui/paper'
 import SafeQuestion from '@/shared/ui/SafeQuestion.vue'
 import { useAsk } from '@/shared/ui/use-ask'
@@ -56,6 +60,7 @@ async function askForOpenLinks(links: readonly string[] | null) {
 }
 
 async function eraseAll(): Promise<void> {
+  noteDelete()
   try {
     await deleteDatabases()
   } catch (reason) {
@@ -67,7 +72,7 @@ async function eraseAll(): Promise<void> {
   await deleteTraces()
   // Not before this, because only a planner with a sign-in can stop the links.
   if (signsOut.value) sharing?.sessions.save(null)
-  window.location.reload()
+  restartClean()
 }
 
 async function wipe(): Promise<void> {
