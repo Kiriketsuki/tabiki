@@ -94,8 +94,13 @@ export class SafariPhone implements Phone {
     }
   }
 
+  /** The walk goes on without a picture, when a slow Mac takes too long for it. */
   picture(name: string): void {
-    simctl('io', 'screenshot', pictureFile(name))
+    try {
+      simctl('io', 'screenshot', pictureFile(name))
+    } catch (error) {
+      console.log(`No picture ${name}: ${String(error).split('\n')[0]}`)
+    }
   }
 
   /**
