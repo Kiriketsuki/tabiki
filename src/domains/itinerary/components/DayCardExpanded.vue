@@ -44,7 +44,9 @@ const isStrip = computed(() => stripDayId.value === props.day.id)
 
 const label = computed(() => `Day ${props.day.day_number}`)
 const name = computed(() => dayName(props.day))
-const hasNotes = computed(() => props.day.body.trim() !== '')
+/** Three lines of tape hold words only. The window shows the empty lines too. */
+const tapeText = computed(() => props.day.body.trim().replace(/\n\s*\n/g, '\n'))
+const hasNotes = computed(() => tapeText.value !== '')
 const isWindowOpen = ref(false)
 const start = ref<'name' | 'note'>('name')
 const rename = useTemplateRef<HTMLButtonElement>('rename')
@@ -115,6 +117,7 @@ const nextIndex = computed(() =>
       </PaperButton>
       <PaperButton
         kind="quiet"
+        class="paper-edge"
         aria-label="Close this day"
         aria-expanded="true"
         data-day-toggle
@@ -132,7 +135,7 @@ const nextIndex = computed(() =>
       aria-haspopup="dialog"
       @click="openWords('note')"
     >
-      <span class="open-day__note" dir="auto">{{ day.body.trim() }}</span>
+      <span class="open-day__note" dir="auto">{{ tapeText }}</span>
     </button>
 
     <div class="open-day__way" :class="{ 'open-day__way--strip': isStrip }">

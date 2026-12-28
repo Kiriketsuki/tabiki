@@ -11,6 +11,7 @@ import { mapsLink, phoneKind } from '@/domains/today/maps-link'
 import { durationText } from '@/domains/today/today-text'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
+import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
 import { toCurrencyCode } from '@/shared/currency-options'
 import { dayWords } from '@/shared/date-words'
 import { logger } from '@/shared/logger'
@@ -34,6 +35,7 @@ const props = defineProps<{
 const emit = defineEmits<{ close: []; toggle: [booking: PersistedBooking] }>()
 
 const readOnly = useTripReadOnly()
+const context = useTripContextStore()
 
 const dayLine = computed(() =>
   props.day
@@ -54,6 +56,13 @@ const maps = computed(() =>
 const mapsTarget = computed(() =>
   maps.value?.startsWith('https:') ? '_blank' : undefined,
 )
+
+/** The booking page makes a booking for this stop when it has none. */
+const addCode = computed(() => ({
+  name: 'booking-detail',
+  params: { slug: context.trip?.slug, bookingId: 'new' },
+  query: { from: 'plan', stop: props.item.id },
+}))
 
 const tickets = computed(() =>
   props.linked.map((booking) => {
@@ -91,7 +100,12 @@ async function copy(id: string, code: string): Promise<void> {
 <template>
   <header class="leaf__head">
     <small>{{ dayLine }}</small>
-    <PaperButton kind="quiet" aria-label="Close" @click="emit('close')">
+    <PaperButton
+      kind="quiet"
+      class="paper-edge"
+      aria-label="Close"
+      @click="emit('close')"
+    >
       <FieldIcon name="close" />
     </PaperButton>
   </header>
@@ -174,9 +188,34 @@ async function copy(id: string, code: string): Promise<void> {
           Remove
         </PaperButton>
       </div>
-      <p v-if="linked.length === 0" class="leaf__quiet">
-        <FieldIcon name="empty" /> No bookings yet.
-      </p>
+      <template v-if="linked.length === 0">
+        <template v-if="item.booked && !readOnly">
+          <p>Booked. No code or ticket saved.</p>
+          <RouterLink class="leaf__add-code" :to="addCode">
+            Add the code or the ticket
+          </RouterLink>
+        </template>
+        <p v-else-if="item.booked">Booked.</p>
+        <p v-else class="leaf__quiet">
+          <FieldIcon name="empty" /> No bookings yet.
+        </p>
+      </template>
+      <details v-if="!readOnly && available.length > 0" class="leaf__other">
+        <summary>Other bookings</summary>
+        <p class="leaf__quiet">Add the bookings that belong to this stop.</p>
+        <ul>
+          <li v-for="booking in available" :key="booking.id">
+            <span>
+              <strong>{{ booking.name }}</strong>
+              <small>
+                {{ bookingTypeText(booking.type) }} ·
+                {{ bookingStatusText(booking.status) }}
+              </small>
+            </span>
+            <PaperButton @click="emit('toggle', booking)">Add</PaperButton>
+          </li>
+        </ul>
+      </details>
     </section>
 
     <section v-if="item.notes?.trim()" aria-label="Notes">
@@ -188,10 +227,6 @@ async function copy(id: string, code: string): Promise<void> {
         <FieldIcon :name="stopSign(item)" />
         <span class="leaf__kind">{{ kind }}</span>
       </p>
-      <p>
-        <FieldIcon :name="item.booked ? 'check' : 'close'" />
-        {{ item.booked ? 'Booked' : 'Not booked' }}
-      </p>
       <p v-if="item.cost?.amount">
         <span class="leaf__label">Price:</span>
         <span
@@ -200,23 +235,6 @@ async function copy(id: string, code: string): Promise<void> {
         >
       </p>
     </section>
-
-    <details v-if="!readOnly && available.length > 0" class="leaf__other">
-      <summary>Other bookings</summary>
-      <p class="leaf__quiet">Add the bookings that belong to this stop.</p>
-      <ul>
-        <li v-for="booking in available" :key="booking.id">
-          <span>
-            <strong>{{ booking.name }}</strong>
-            <small>
-              {{ bookingTypeText(booking.type) }} ·
-              {{ bookingStatusText(booking.status) }}
-            </small>
-          </span>
-          <PaperButton @click="emit('toggle', booking)">Add</PaperButton>
-        </li>
-      </ul>
-    </details>
   </div>
 </template>
 
@@ -272,6 +290,14 @@ async function copy(id: string, code: string): Promise<void> {
   font: var(--paper-title);
 }
 
+.leaf__add-code {
+  display: flex;
+  align-items: center;
+  min-height: var(--paper-hit);
+  color: inherit;
+  text-decoration: underline;
+}
+
 .leaf__link {
   margin-block-start: var(--paper-gap);
 }
@@ -301,22 +327,17 @@ async function copy(id: string, code: string): Promise<void> {
   text-transform: uppercase;
 }
 
-.leaf__other {
-  border-block-start: var(--paper-fold);
-}
-
 .leaf__other > summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
   min-height: var(--paper-hit);
-  font-weight: 700;
+  color: var(--paper-quiet);
   cursor: pointer;
 }
 
 .leaf__other > summary::after {
   content: '+';
-  font-weight: 400;
 }
 
 .leaf__other[open] > summary::after {

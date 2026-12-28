@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 import { logger } from '@/shared/logger'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import type { StopBooking } from '../stop-details'
+import type { TicketRequest } from '../open-ticket'
 
 const props = defineProps<{
   booking: StopBooking
@@ -11,7 +12,12 @@ const props = defineProps<{
   slug: string
 }>()
 
+/** The page keeps the open ticket, because this line goes away with its stop. */
+const emit = defineEmits<{ openTicket: [request: TicketRequest] }>()
+
 const readOnly = useTripReadOnly()
+
+const tickets = computed(() => props.booking.tickets ?? [])
 
 const COPIED_MS = 2000
 const result = ref<'copied' | 'failed' | null>(null)
@@ -30,6 +36,18 @@ async function copy(code: string): Promise<void> {
   }
 }
 
+/** What stays with the planner. The shared copy holds only these two signs. */
+const plannerHas = computed(() => {
+  if (!readOnly.value) return ''
+  const { booking } = props.booking
+  return [
+    booking?.['has_code'] === true && 'the code',
+    booking?.['has_ticket'] === true && 'the ticket',
+  ]
+    .filter(Boolean)
+    .join(' and ')
+})
+
 /** Without a booking in the app, the page makes one for this stop. */
 const bookingPage = () => ({
   name: 'booking-detail',
@@ -43,8 +61,33 @@ const bookingPage = () => ({
 
 <template>
   <div class="today-booking">
+    <span v-if="booking.code" class="today-booking__code">
+      {{ booking.code }}
+    </span>
+    <button
+      v-if="tickets.length === 1"
+      type="button"
+      class="today-button today-booking__ticket"
+      aria-haspopup="dialog"
+      @click="
+        emit('openTicket', {
+          ticket: tickets[0],
+          opener: $event.currentTarget as HTMLElement,
+        })
+      "
+    >
+      <FieldIcon name="booking" />
+      Open the ticket
+    </button>
+    <RouterLink
+      v-else-if="tickets.length > 1"
+      class="today-button today-booking__ticket"
+      :to="bookingPage()"
+    >
+      <FieldIcon name="booking" />
+      Open the tickets ({{ tickets.length }})
+    </RouterLink>
     <template v-if="booking.code">
-      <span class="today-booking__code">{{ booking.code }}</span>
       <button
         type="button"
         class="today-link"
@@ -56,22 +99,21 @@ const bookingPage = () => ({
     </template>
     <!-- A viewer cannot add a code, so there is nothing to open. -->
     <span v-else-if="readOnly">
-      {{
-        booking.booking?.['has_code'] === true
-          ? 'Booked. Your planner has the code.'
-          : 'Booked.'
-      }}
+      {{ plannerHas ? `Booked. Your planner has ${plannerHas}.` : 'Booked.' }}
     </span>
+    <!-- The button for several tickets leads to the same page. -->
     <RouterLink
-      v-else
+      v-else-if="tickets.length < 2"
       class="today-link today-booking__add"
       :to="bookingPage()"
     >
       <FieldIcon name="booking" />
       {{
-        booking.hasFile
-          ? 'Booked. Open the ticket.'
-          : 'Booked. Add the code or the ticket.'
+        tickets.length > 0
+          ? 'See the booking'
+          : booking.hasFile
+            ? 'Booked. Open the file.'
+            : 'Booked. Add the code or the ticket.'
       }}
     </RouterLink>
     <RouterLink
@@ -85,6 +127,9 @@ const bookingPage = () => ({
     >
       and {{ booking.more }} more
     </RouterLink>
+    <span v-if="booking.code && plannerHas" class="today-booking__planner">
+      Your planner has {{ plannerHas }}.
+    </span>
     <span class="today-booking__status" role="status">
       {{
         result === 'failed'

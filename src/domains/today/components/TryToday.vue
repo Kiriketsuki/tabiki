@@ -13,42 +13,39 @@ const isOffered = computed(
 </script>
 
 <template>
-  <section v-if="isOffered" class="try-today" aria-label="Today screen">
-    <p>
-      On a travel day, the Today screen shows your next stop. This trip is over,
-      but you can still try it.
-    </p>
+  <p v-if="isOffered" class="try-today">
+    This trip is over.
     <button
       type="button"
       :disabled="store.wantedTripId !== undefined"
       @click="store.wantedTripId = tripId"
     >
-      Try the Today screen
+      Try the Today screen on one of its days.
     </button>
-  </section>
+  </p>
 </template>
 
 <style scoped>
 .try-today {
-  display: grid;
-  gap: var(--paper-gap);
-  margin: var(--paper-margin) var(--paper-margin) 0;
-  padding-block: var(--paper-gap) var(--paper-margin);
-  border-block: var(--paper-line);
-  color: var(--paper-ink);
-  font: var(--paper-text);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--paper-gap);
+  padding-inline: var(--paper-margin);
+  color: var(--paper-quiet);
+  font: var(--paper-small);
 }
 
 .try-today button {
   min-height: var(--paper-hit);
-  padding: var(--paper-unit) var(--paper-margin);
-  background: var(--paper-ink);
-  color: var(--paper-bg);
-  font-weight: 700;
+  color: var(--paper-ink);
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: var(--paper-unit);
 }
 
 .try-today button:disabled {
-  background: var(--paper-panel);
+  background: none;
   color: var(--paper-quiet);
 }
 </style>

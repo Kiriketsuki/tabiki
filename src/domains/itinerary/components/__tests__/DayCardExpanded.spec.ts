@@ -70,6 +70,16 @@ describe('DayCardExpanded', () => {
     expect(words().exists()).toBe(false)
   })
 
+  it('fills the lines of the tape with words, not with empty lines', () => {
+    const body = 'First line\n\nSecond line\n  \n\nThird line'
+    const wrapper = mount(DayCardExpanded, {
+      props: { day: makeDay({ body }), items: [] },
+    })
+    expect(wrapper.get('.open-day__note').element.textContent).toBe(
+      'First line\nSecond line\nThird line',
+    )
+  })
+
   it('emits toggle when collapse button is clicked', async () => {
     const wrapper = mount(DayCardExpanded, {
       props: { day: makeDay(), items: [] },
@@ -176,7 +186,7 @@ describe('DayCardExpanded', () => {
     })
     const text = wrapper.getComponent(ItemRow).text()
     expect(text).toContain('Rossio Square')
-    expect(text).toContain('1h 30m')
+    expect(text).toContain('1 h 30 min')
     expect(text).toContain('Skipped')
   })
 })

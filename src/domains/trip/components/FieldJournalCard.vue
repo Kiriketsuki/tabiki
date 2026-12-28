@@ -169,7 +169,6 @@ defineExpose({ reveal })
           >Import</RouterLink
         >
       </div>
-      <slot name="reminder" />
     </div>
     <ul v-else class="field-journal__list paper-index">
       <li
@@ -202,6 +201,7 @@ defineExpose({ reveal })
         <PaperMessage kind="empty">No trips match these filters.</PaperMessage>
       </li>
     </ul>
+    <slot name="after" />
   </section>
 </template>
 

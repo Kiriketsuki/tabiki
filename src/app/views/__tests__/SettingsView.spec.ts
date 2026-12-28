@@ -47,6 +47,16 @@ describe('SettingsView', () => {
     expect((currencyPicker.element as HTMLSelectElement).value).toBe('USD')
   })
 
+  it('shows an address for questions only when the build has one', () => {
+    expect(mount(SettingsView).text()).not.toContain('Questions about Tabiki')
+
+    vi.stubEnv('VITE_CONTACT', 'hello@tabiki.example')
+    const link = mount(SettingsView).get('a[href^="mailto:"]')
+    expect(link.text()).toBe('hello@tabiki.example')
+    expect(link.attributes('href')).toBe('mailto:hello@tabiki.example')
+    vi.unstubAllEnvs()
+  })
+
   it('persists base currency changes through the preferences store', async () => {
     const wrapper = mount(SettingsView)
     const currencyPicker = wrapper.find('select')
@@ -164,7 +174,10 @@ describe('SettingsView', () => {
     const view = mount(SettingsView, {
       global: { provide: { [DB_KEY]: makeMockAdapter() } },
     })
-    const hint = view.get('[aria-labelledby="backup-title"]').text()
+    const backup = view.get('[aria-labelledby="backup-title"]')
+    const inSight = backup.findAll(':scope > p').map((p) => p.text())
+    expect(inSight.join(' ')).toMatch(/codes and links\. Keep it\s+private\./)
+    const hint = backup.get('details').text()
     expect(hint).toContain('booking codes')
     expect(hint).toContain('email address')
     expect(hint).toContain('until you stop the link')

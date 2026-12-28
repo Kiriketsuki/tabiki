@@ -88,15 +88,24 @@ watch(
 
 /** A tap on the booking line of the Today screen leads here. */
 const fromToday = computed(() => route.query.from === 'today')
+/** The window of a stop on the trip page leads here too. */
+const stopId = computed(() =>
+  typeof route.query.stop === 'string' ? route.query.stop : null,
+)
+const backToStop = computed(() =>
+  route.query.from === 'plan' ? stopId.value : null,
+)
+/** A person who comes for the code of a stop gets its field first. */
+const cameForCode = computed(() => fromToday.value || backToStop.value !== null)
 
-/** The booking that the address names, or the one of the stop from Today. */
+/** The booking that the address names, or the one of the stop that led here. */
 const currentBooking = computed<PersistedBooking | null>(() => {
   const { bookings } = bookingStore
   if (bookingId.value !== 'new') {
     return bookings.find(({ id }) => id === bookingId.value) ?? null
   }
-  if (!fromToday.value) return null
-  const links = context.bookingLinksByItemId.get(String(route.query.stop)) ?? []
+  if (!stopId.value) return null
+  const links = context.bookingLinksByItemId.get(stopId.value) ?? []
   const ids = new Set(links.map((link) => link.booking_id))
   return (
     bookings.find(({ id, status }) => ids.has(id) && status !== 'cancelled') ??
@@ -107,10 +116,10 @@ const currentBooking = computed<PersistedBooking | null>(() => {
 /** A stop with the mark "booked", and no booking in the app yet. */
 const stopToBook = computed(() =>
   !readOnly.value &&
-  fromToday.value &&
+  stopId.value &&
   bookingId.value === 'new' &&
   !currentBooking.value
-    ? context.items.find((item) => item.id === route.query.stop)
+    ? context.items.find((item) => item.id === stopId.value)
     : undefined,
 )
 
@@ -243,6 +252,18 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
             <FieldIcon name="back" /> Back to Today
           </router-link>
           <router-link
+            v-else-if="backToStop"
+            class="paper-button"
+            data-kind="quiet"
+            :to="{
+              name: 'trip-detail',
+              params: { slug },
+              query: { stop: backToStop },
+            }"
+          >
+            <FieldIcon name="back" /> Back to the plan
+          </router-link>
+          <router-link
             v-else
             class="paper-button"
             data-kind="quiet"
@@ -289,7 +310,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
 
           <template v-if="editing" />
           <template v-else-if="currentBooking || stopToBook">
-            <template v-if="fromToday && !readOnly">
+            <template v-if="cameForCode && !readOnly">
               <BookingCodeCard
                 v-if="!currentBooking?.confirmation_code"
                 :busy="bookingStore.loading"
@@ -312,7 +333,7 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
               <BookingFacts v-if="readOnly" :booking="currentBooking" />
 
               <BookingFiles
-                v-if="!fromToday && !readOnly"
+                v-if="!cameForCode && !readOnly"
                 :booking-id="currentBookingId"
                 :ensure-booking="ensureBooking"
               />
@@ -368,6 +389,15 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
 
 .booking-page > fieldset {
   margin-block-start: var(--paper-section);
+}
+
+/* On a narrow screen, Edit goes under a long name, so no word breaks. */
+.booking-page :deep(.paper-title) {
+  flex-wrap: wrap;
+}
+
+.booking-page :deep(.paper-title > div) {
+  flex-basis: calc(var(--paper-hit) * 5);
 }
 
 .booking-back a {

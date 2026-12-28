@@ -305,6 +305,7 @@ function shareDetails(
 
 function shareBooking(
   booking: PersistedBooking,
+  { booking_attachments: files = [] }: FullTrip,
   links: readonly PersistedBookingItemLink[],
   rules: Rules,
   choice?: PersistedBookingBudgetOverride,
@@ -316,6 +317,8 @@ function shareBooking(
   // The viewer then knows that a code exists and whom to ask.
   const hidesCode =
     !switches.bookingCodes && Boolean(booking.confirmation_code?.trim())
+  // No name, number or content of a file leaves the phone.
+  const hasTicket = files.some((file) => file.booking_id === booking.id)
   return {
     ...pick<Pick<Booking, 'id' | 'type' | 'name'>>(
       booking,
@@ -324,6 +327,7 @@ function shareBooking(
     ),
     ...(switches.bookingCodes ? pick(booking, CODE_FIELDS, codes) : {}),
     ...(hidesCode ? { has_code: true } : {}),
+    ...(hasTicket ? { has_ticket: true } : {}),
     ...(switches.costs ? pick(booking, BOOKING_COST_FIELDS, codes) : {}),
     ...(switches.costs && choice
       ? { budget: reverseMapBookingBudget(choice) }
@@ -396,7 +400,7 @@ export function buildSharedCopy(
         pick<Destination>(destination, DESTINATION_FIELDS, codes),
       ),
     bookings: (source.bookings ?? []).map((booking) =>
-      shareBooking(booking, links, rules, choices.get(booking.id)),
+      shareBooking(booking, source, links, rules, choices.get(booking.id)),
     ),
     ...(pins.length > 0
       ? { map: { pins, tile_regions: [], poi_cache: {} } }

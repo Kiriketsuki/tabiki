@@ -116,6 +116,7 @@ defineExpose({ check })
 }
 
 .destination-list h3 {
+  color: inherit;
   font: var(--paper-small);
   font-weight: 700;
 }

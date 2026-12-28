@@ -171,7 +171,12 @@ function dayActionLabel(day: PersistedDay): string {
           <h3 :id="titleId">{{ sheetTitle }}</h3>
           <small>{{ isPoi ? 'Result of your search' : dayLabel }}</small>
         </div>
-        <PaperButton kind="quiet" aria-label="Close" @click="emit('close')">
+        <PaperButton
+          kind="quiet"
+          class="paper-edge"
+          aria-label="Close"
+          @click="emit('close')"
+        >
           <FieldIcon name="close" />
         </PaperButton>
       </header>

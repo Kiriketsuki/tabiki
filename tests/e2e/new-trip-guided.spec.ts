@@ -160,10 +160,9 @@ test.describe('F10.2/F10.3 new-trip guided flow', () => {
     expect(preferences['hasCompletedFirstTrip']).toBe(true)
 
     await page.getByRole('tab', { name: /^bookings$/i }).click()
-    await expect(page.locator('.bookings-tab__total-amount')).toContainText(
-      'SGD',
-    )
-    await expect(page.locator('.bookings-tab__total-amount')).toContainText('0')
+    // A trip without a booking says no sum, in no currency.
+    await expect(page.getByText('No bookings yet.')).toBeVisible()
+    await expect(page.locator('.bookings-tab__total-amount')).toHaveCount(0)
     await expect(page.locator('[data-walkthrough-map="original"]')).toHaveCount(
       1,
     )
@@ -217,7 +216,6 @@ test.describe('F10.2/F10.3 new-trip guided flow', () => {
     await tools.getByRole('button', { name: 'Close' }).click()
 
     const scrubber = page.locator('.plan-tab__scrubber')
-    await scrubber.locator('.plan-tab__scrubber-toggle').click()
     await scrubber.getByRole('button', { name: 'By hour', exact: true }).click()
     await expect(page.locator('.plan-hour-column')).toBeVisible()
     await scrubber

@@ -59,5 +59,8 @@ test('a search says what is wrong, and a later try finds the place', async ({
     tools.getByRole('button', { name: /Ueno \(上野\)/ }),
   ).toBeVisible()
   await expect(tools.getByText('1 place', { exact: true })).toBeVisible()
+  await expect(
+    tools.getByRole('link', { name: 'Fix the map' }),
+  ).toHaveAttribute('href', 'https://www.openstreetmap.org/fixthemap')
   await expect(tools.getByRole('alert')).toHaveCount(0)
 })

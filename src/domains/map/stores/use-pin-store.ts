@@ -1,3 +1,4 @@
+import { requestLimit, type RequestLimit } from '@/shared/request-limit'
 import { logger } from '@/shared/logger'
 import { saveError } from '@/shared/db/storage-full'
 import { computed, hasInjectionContext, inject, ref } from 'vue'
@@ -86,7 +87,11 @@ export interface PinStoreDependencies {
   readonly poiSource?: PoiDataSource
   readonly isOnline?: () => boolean
   readonly now?: () => Date
+  readonly searchLimit?: RequestLimit
 }
+
+/** The terms of the place server allow an app 10 requests in a minute. */
+const SEARCHES_PER_MINUTE = 10
 
 export type SearchState =
   | 'idle'
@@ -94,6 +99,7 @@ export type SearchState =
   | 'results'
   | 'empty'
   | 'offline'
+  | 'limited'
   | 'error'
 
 const DEFAULT_CATEGORY = 'activity'
@@ -216,6 +222,8 @@ export function createPinStore(deps: PinStoreDependencies = {}): PinStoreApi {
   const enrichmentCache = new Map<string, PoiEnrichment>()
   const tipsCache = new Map<string, readonly PoiTip[]>()
   const searchCache = new Map<string, readonly PersistedPin[]>()
+  const searchLimit =
+    deps.searchLimit ?? requestLimit(SEARCHES_PER_MINUTE, 60_000)
   let searchId = 0
   let pinsLoadedForTrip: string | null = null
 
@@ -341,6 +349,20 @@ export function createPinStore(deps: PinStoreDependencies = {}): PinStoreApi {
         return poiPins.value
       }
 
+      // The same words in the same area need no second request.
+      const known = searchCache.get(searchKey)
+      if (known) {
+        poiPins.value = known.map(clonePin)
+        lastSearchState.value = known.length > 0 ? 'results' : 'empty'
+        return poiPins.value
+      }
+
+      if (!searchLimit.take()) {
+        poiPins.value = []
+        lastSearchState.value = 'limited'
+        return poiPins.value
+      }
+
       const client = resolveOverpassClient()
       const source = resolvePoiSource()
       const candidates = await client.search(params)
@@ -393,14 +415,6 @@ export function createPinStore(deps: PinStoreDependencies = {}): PinStoreApi {
     } catch (reason) {
       if (searchId !== thisSearchId) return []
       logger.error('[map] The place search failed', reason)
-      const cached = searchCache.get(searchKey)
-      if (cached) {
-        poiPins.value = cached.map(clonePin)
-        offlineFallbackUsed.value = true
-        lastSearchState.value = cached.length > 0 ? 'results' : 'empty'
-        return poiPins.value
-      }
-
       poiPins.value = persistedPins.value.filter((pin) => pin.source === 'poi')
       offlineFallbackUsed.value = true
       error.value = 'The search did not work. Try again.'

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, type DOMWrapper } from '@vue/test-utils'
+import { mount, RouterLinkStub, type DOMWrapper } from '@vue/test-utils'
 import { ref } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import ItemModal from '../ItemModal.vue'
@@ -42,6 +42,7 @@ vi.mock('@/domains/trip/stores/trip-context-store', () => ({
     itemsByDayId: mockItemsByDayId,
     bookingLinksByItemId: mockBookingLinksByItemId,
     destinations: mockDestinations,
+    trip: { slug: 'portugal-sample' },
   }),
 }))
 
@@ -157,6 +158,7 @@ function mountModal(props: {
           template: '<div><slot /></div>',
         },
         DialogPanel: { template: '<div><slot /></div>' },
+        RouterLink: RouterLinkStub,
       },
     },
   })
@@ -223,6 +225,35 @@ describe('ItemModal', () => {
     expect(others.get('summary').text()).toBe('Other bookings')
     await button(others, 'Add').trigger('click')
     expect(mockReplaceLinkedItems).toHaveBeenCalledWith('other', ['item-1'])
+  })
+
+  it('says one thing about the booking of a stop', () => {
+    const open = (booked: boolean) =>
+      mountModal({ item: makeItem({ booked }), mode: 'view' })
+
+    const booked = open(true)
+    const link = booked.getComponent(RouterLinkStub)
+    expect(link.text()).toBe('Add the code or the ticket')
+    expect(booked.text().match(/Booked/g)).toHaveLength(1)
+    expect(booked.text()).toContain('Booked. No code or ticket saved.')
+    expect(link.props('to')).toEqual({
+      name: 'booking-detail',
+      params: { slug: 'portugal-sample', bookingId: 'new' },
+      query: { from: 'plan', stop: 'item-1' },
+    })
+    expect(booked.text()).not.toContain('No bookings yet')
+
+    const free = open(false)
+    expect(free.text()).toContain('No bookings yet.')
+    expect(free.text()).not.toContain('Not booked')
+
+    mockBookings.push(makeBooking())
+    mockBookingLinksByItemId.set('item-1', [
+      { booking_id: 'booking-1', item_id: 'item-1' },
+    ])
+    const ticket = open(true).text()
+    expect(ticket).toContain('Confirmed')
+    expect(ticket).not.toContain('Booked')
   })
 
   it('says how long a stop takes in hours and minutes', () => {

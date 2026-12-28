@@ -13,7 +13,7 @@ import { checkFollowedTrip } from '@/domains/sharing/keep-following'
 import type { OpenProblem } from '@/domains/sharing/services/open-service'
 import { SHARING_KEY, sharingFor } from '@/domains/sharing/sharing'
 import { linkFor } from '@/domains/sharing/link-address'
-import { isIosBrowser, isOnHomeScreen } from '@/shared/install-prompt'
+import { isOnHomeScreen, isSafariOnPhone } from '@/app/home-screen'
 
 const props = defineProps<{ db: ISqliteAdapter; tripId: string }>()
 
@@ -23,7 +23,9 @@ const followed = shallowRef<FollowedTrip | null>(null)
 const copied = ref('')
 // Safari and an app on the home screen do not share their data, and Safari deletes
 // the data of a page after seven days without a visit.
-const showsSteps = ref(isIosBrowser() && !isOnHomeScreen() && !isHidden())
+const showsSteps = ref(
+  isSafariOnPhone(navigator) && !isOnHomeScreen() && !isHidden(),
+)
 
 function isHidden(): boolean {
   try {

@@ -8,6 +8,7 @@ import {
   countText,
 } from '@/domains/booking/services/booking-words'
 import { computed } from 'vue'
+import { priceWords, totalWords } from '@/domains/booking/services/cost-words'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 
 export interface SheetBookingRow {
@@ -70,7 +71,7 @@ const groups = computed<Group[]>(() => {
       key: meta.key,
       label: meta.label,
       rows,
-      total: totalText(rows),
+      total: totalWords(rows, props.currency),
     })
     buckets.delete(meta.key)
   }
@@ -79,52 +80,31 @@ const groups = computed<Group[]>(() => {
       key,
       label: key.charAt(0).toUpperCase() + key.slice(1),
       rows,
-      total: totalText(rows),
+      total: totalWords(rows, props.currency),
     })
   }
   return ordered
 })
 
-const total = computed(() => totalText(props.bookings))
-
-/** Two currencies have no common sum here, so each one keeps its own amount. */
-function totalText(rows: ReadonlyArray<SheetBookingRow>): string {
-  const sums = new Map<string, number>()
-  for (const { amount, currency } of rows) {
-    if (!amount) continue
-    // A person can type "eur" in the booking form.
-    const code = toCurrencyCode(currency) || toCurrencyCode(props.currency)
-    sums.set(code, (sums.get(code) ?? 0) + amount)
-  }
-  if (sums.size === 0) return formatMoney(0, toCurrencyCode(props.currency))
-  return [...sums].map(([code, sum]) => formatMoney(sum, code)).join(' + ')
-}
-
-/** Shows the cents only when there are some. */
-function formatMoney(value: number, ccy: string): string {
-  // A sum such as 0.3 - 0.1 - 0.2 is not exactly zero.
-  const amount = Math.round(value * 1000) / 1000 || 0
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency: ccy,
-      ...(Number.isInteger(amount) && { maximumFractionDigits: 0 }),
-    }).format(amount)
-  } catch {
-    return `${ccy} ${amount}`
-  }
-}
+const total = computed(() => totalWords(props.bookings, props.currency))
 </script>
 
 <template>
   <section aria-label="Bookings">
     <PaperSheet class="bookings-tab">
       <header class="bookings-tab__head">
-        <p>
+        <p v-if="bookings.length">
           {{ countText(bookings.length, 'booking', 'bookings')
           }}<template v-if="showCosts"
             >, <strong class="bookings-tab__total-amount">{{ total }}</strong>
           </template>
+        </p>
+        <p v-else class="bookings-tab__empty">
+          {{
+            readOnly
+              ? 'This trip has no bookings.'
+              : 'No bookings yet. Add a flight, a hotel, a table or a ticket.'
+          }}
         </p>
         <PaperButton
           v-if="!readOnly"
@@ -135,19 +115,12 @@ function formatMoney(value: number, ccy: string): string {
         </PaperButton>
       </header>
 
-      <p v-if="!bookings.length" class="bookings-tab__empty">
-        <FieldIcon name="empty" />
-        {{
-          readOnly
-            ? 'This trip has no bookings.'
-            : 'No bookings yet. Add a flight, a hotel, a table or a ticket.'
-        }}
-      </p>
-
       <div v-for="group in groups" :key="group.key">
         <div class="bookings-tab__group-head">
           <h3>{{ group.label }}</h3>
-          <span v-if="showCosts">{{ group.total }}</span>
+          <span v-if="showCosts && group.rows.length > 1">{{
+            group.total
+          }}</span>
         </div>
         <ul>
           <li v-for="row in group.rows" :key="row.id">
@@ -158,31 +131,31 @@ function formatMoney(value: number, ccy: string): string {
               @click="emit('openBooking', row.id)"
               @keydown.enter.prevent="emit('openBooking', row.id)"
             >
-              <span class="bookings-tab__row-body">
+              <span class="bookings-tab__line">
                 <strong>{{ row.title }}</strong>
-                <small v-if="row.dateLabel || row.meta || row.code">
+                <span v-if="showCosts && row.amount">
+                  {{
+                    priceWords(
+                      row.amount,
+                      toCurrencyCode(row.currency) || toCurrencyCode(currency),
+                    )
+                  }}
+                </span>
+              </span>
+              <span class="bookings-tab__line">
+                <small>
                   {{
                     [row.dateLabel, row.meta, row.code]
                       .filter(Boolean)
                       .join(' · ')
                   }}
                 </small>
-              </span>
-              <span class="bookings-tab__row-right">
                 <PaperTag
                   class="bookings-tab__chip"
                   :stamp="row.status === 'confirmed'"
                 >
                   {{ bookingStatusText(row.status) }}
                 </PaperTag>
-                <small v-if="showCosts">
-                  {{
-                    formatMoney(
-                      row.amount,
-                      toCurrencyCode(row.currency) || toCurrencyCode(currency),
-                    )
-                  }}
-                </small>
               </span>
             </div>
           </li>
@@ -199,20 +172,29 @@ function formatMoney(value: number, ccy: string): string {
 
 .bookings-tab__head,
 .bookings-tab__group-head,
-.bookings-tab__row {
+.bookings-tab__line {
   display: flex;
   justify-content: space-between;
   gap: var(--paper-gap);
 }
 
 .bookings-tab__head {
-  flex-wrap: wrap;
   align-items: center;
+}
+
+.bookings-tab__head > p {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+/* The button keeps its word on one line beside a long text. */
+.bookings-tab__head > button {
+  flex: none;
+  margin-inline-start: auto;
 }
 
 .bookings-tab__empty {
   color: var(--paper-quiet);
-  text-align: center;
 }
 
 .bookings-tab__group-head {
@@ -237,6 +219,8 @@ ul {
 }
 
 .bookings-tab__row {
+  display: grid;
+  gap: var(--paper-unit);
   min-block-size: var(--paper-hit);
   border-block-end: var(--paper-line);
   border-color: var(--paper-rule);
@@ -249,22 +233,18 @@ li:last-child > .bookings-tab__row {
   border-block-end: 0;
 }
 
-.bookings-tab__row-body,
-.bookings-tab__row-right {
-  display: grid;
-  align-content: start;
-  gap: var(--paper-unit);
+.bookings-tab__line {
+  align-items: center;
 }
 
-.bookings-tab__row-body {
+.bookings-tab__line > :first-child {
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
 
-.bookings-tab__row-right {
-  /* The stamp is one word, so this column never gives way. */
+/* The price and the stamp never give way, so the words wrap. */
+.bookings-tab__line > :last-child:not(:first-child) {
   flex: none;
-  justify-items: end;
-  text-align: end;
+  margin-inline-start: auto;
 }
 </style>
