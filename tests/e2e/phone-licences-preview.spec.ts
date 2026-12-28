@@ -119,3 +119,68 @@ test('preview the licences from the new packages', async ({ page }) => {
   await page.goBack()
   await expect(page).toHaveURL(/\/$/)
 })
+
+test('an Android package name fits before its arrow at 320 pixels', async ({
+  page,
+}) => {
+  const copy = test.info().outputPath('android.json')
+  const name = 'androidx.versionedparcelable:versionedparcelable'
+  execFileSync(process.execPath, [
+    'scripts/native-licences.mjs',
+    copy,
+    resolve('node_modules/@capacitor/android'),
+    name + ':1.1.1',
+  ])
+  await page.setViewportSize({ width: 320, height: 568 })
+  await stayOnFirstPage(page)
+  await installSeededDb(page, {})
+  await stubNetwork(page)
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Settings' }).waitFor()
+  await page.evaluate(() => {
+    Object.assign(window, {
+      androidBridge: {},
+      Capacitor: {
+        isNativePlatform: () => true,
+        PluginHeaders: [
+          { name: 'PhoneBackup', methods: [{ name: 'state', rtype: 'promise' }] },
+        ],
+        nativePromise: () =>
+          Promise.resolve({ wasRestored: false, copy: 'possible' }),
+      },
+    })
+  })
+  await page.route('**/web-licences.json', (route) =>
+    route.fulfill({ path: 'build/licences/web.json' }),
+  )
+  await page.route('**/native-licences.json', (route) =>
+    route.fulfill({ path: copy }),
+  )
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await page.getByRole('link', { name: 'Open source licences' }).click()
+  const find = page.getByRole('searchbox')
+  await find.fill('VERSIONEDPARCELABLE')
+  const list = page.locator('summary')
+  await expect(list).toHaveCount(1)
+  await expect(list).toContainText(name)
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  const label = list.locator('span').first()
+  const over = () => label.evaluate((el) => el.scrollWidth - el.clientWidth)
+  const old = await page.addStyleTag({
+    content: 'summary span { overflow-wrap: normal !important }',
+  })
+  console.log('Package name before the new rule', await over())
+  await page.screenshot({ path: 'pictures/long-before.png' })
+  await old.evaluate((style) => style.remove())
+  console.log('Package name with the new rule', await over())
+  expect(await over()).toBe(0)
+  await list.click()
+  await expect(page.locator('details p')).toContainText('Apache License')
+  await page.screenshot({ path: 'pictures/long-after.png' })
+  await find.fill('Tabiki')
+  await expect(list).toHaveCount(2)
+  await expect(list.last()).toContainText('1.000')
+  await list.last().click()
+  await expect(page.locator('details p')).toContainText('MIT License')
+  await page.screenshot({ path: 'pictures/tabiki.png' })
+})

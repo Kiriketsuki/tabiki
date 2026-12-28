@@ -50,6 +50,7 @@ summary::-webkit-details-marker {
 summary span {
   padding-block: var(--paper-gap);
   min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 
 summary small {

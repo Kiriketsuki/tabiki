@@ -6,7 +6,7 @@ const log = (...lines: readonly string[]) =>
 
 const SETUP = log(SAID.stops, SAID.saved)
 const OPEN = log(SAID.map, SAID.day, SAID.stops, SAID.ticket)
-const OFFLINE = log(SAID.offline) + OPEN
+const OFFLINE = log(SAID.licences, SAID.offline) + OPEN
 
 describe('The lines of the walk on the virtual iPhone', () => {
   it('pass when each start did its own work', () => {
@@ -17,11 +17,21 @@ describe('The lines of the walk on the virtual iPhone', () => {
 
   it('fail when a later start brings the trip again', () => {
     expect(missingLine('open', SETUP)).toBe(SAID.map)
-    expect(missingLine('offline', SETUP)).toBe(SAID.offline)
+    expect(missingLine('offline', SETUP)).toBe(SAID.licences)
+  })
+
+  it('fail if the phone skips the licences or opens them late', () => {
+    const map = log(SAID.offline)
+    expect(missingLine('offline', map + OPEN)).toBe(
+      'LICENCES The iPhone shows the terms without the web',
+    )
+    expect(missingLine('offline', map + log(SAID.licences) + OPEN)).toBe(
+      SAID.offline,
+    )
   })
 
   it('fail when a page without the web does not name its saved map', () => {
-    expect(missingLine('offline', OPEN)).toBe(SAID.offline)
+    expect(missingLine('offline', log(SAID.licences) + OPEN)).toBe(SAID.offline)
   })
 
   it('fail for each line that is not there', () => {

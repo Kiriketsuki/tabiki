@@ -13,7 +13,7 @@ test('the phone notices cover the packages that made the pages', () => {
     packages: Record<string, { version: string }>
   }
   const names = parts.map(({ name, version }) => `${name}@${version}`)
-  console.log(`The phone pages use ${names.length} packages.`, names.sort())
+  console.log(`The phone pages list ${names.length} parts.`, names.sort())
   expect(new Set(names).size).toBe(parts.length)
   for (const { text } of parts)
     expect(texts[text].trim().length).toBeGreaterThan(100)
@@ -50,6 +50,14 @@ test('the phone notices cover the packages that made the pages', () => {
   expect(packages).not.toContain('@capacitor/cli')
   const font = parts.find((part) => part.name === '@fontsource/source-sans-3')!
   expect(texts[font.text]).toContain(read('dist/source-sans-license.txt'))
+  const hand = parts.find((part) => part.name === 'Tabiki Hand')!
+  expect(texts[hand.text]).toBe(read('LICENSE'))
+  expect(readFileSync('dist/fonts/tabiki-hand.woff2')).toEqual(
+    readFileSync('public/fonts/tabiki-hand.woff2'),
+  )
+  const app = parts.find((part) => part.name === 'Tabiki')!
+  expect(texts[app.text]).toBe(read('LICENSE'))
+  expect(app.version).toBe(process.env.APP_VERSION || lock.packages[''].version)
   const viewer = parts.find((part) => part.name === 'pdfjs-dist')!
   const folder = `dist/assets/pdfjs/${viewer.version}`
   for (const file of readdirSync(folder, { recursive: true }) as string[]) {
