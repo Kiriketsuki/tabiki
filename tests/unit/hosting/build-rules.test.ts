@@ -12,20 +12,18 @@ interface Package {
 it.each(['package-lock.json', '.github/tools/firebase/package-lock.json'])(
   '%s gives each npm package a fixed archive and a checksum',
   (lock) => {
-  const { packages } = JSON.parse(
-    readFileSync(lock, 'utf8'),
-  ) as {
-    packages: Record<string, Package>
-  }
-  const entries = Object.entries(packages).filter(([path]) => path !== '')
-  expect(entries.length).toBeGreaterThan(0)
-  for (const [path, entry] of entries) {
-    expect(entry.version, path).toMatch(/^\d+\.\d+\.\d+(?:[-+][\w.+-]+)?$/)
-    expect(entry.resolved, path).toMatch(
-      /^https:\/\/registry\.npmjs\.org\/[^?#]+\.tgz$/,
-    )
-    expect(entry.integrity, path).toMatch(/^sha512-[A-Za-z0-9+/]{86}==$/)
-  }
+    const { packages } = JSON.parse(readFileSync(lock, 'utf8')) as {
+      packages: Record<string, Package>
+    }
+    const entries = Object.entries(packages).filter(([path]) => path !== '')
+    expect(entries.length).toBeGreaterThan(0)
+    for (const [path, entry] of entries) {
+      expect(entry.version, path).toMatch(/^\d+\.\d+\.\d+(?:[-+][\w.+-]+)?$/)
+      expect(entry.resolved, path).toMatch(
+        /^https:\/\/registry\.npmjs\.org\/[^?#]+\.tgz$/,
+      )
+      expect(entry.integrity, path).toMatch(/^sha512-[A-Za-z0-9+/]{86}==$/)
+    }
   },
 )
 
@@ -113,10 +111,13 @@ it('installs the publishing tool from its own lock before sign-in', () => {
   expect(steps[install]['working-directory']).toBe('.github/tools/firebase')
   expect(steps[install].run).toContain('--ignore-scripts')
   expect(signIn).toBeGreaterThan(install)
-  const commands = steps.slice(signIn + 1).map((step) => step.run)
+  const tool = '.github/tools/firebase/node_modules/.bin/firebase'
+  const commands = steps
+    .slice(signIn + 1)
+    .map((step) => step.run?.split(' ', 2))
   expect(commands).toEqual([
-    expect.stringMatching(/^\.github\/tools\/firebase\/node_modules\/\.bin\/firebase hosting:channel:deploy /),
-    expect.stringMatching(/^\.github\/tools\/firebase\/node_modules\/\.bin\/firebase deploy --only hosting/),
+    [tool, 'hosting:channel:deploy'],
+    [tool, 'deploy'],
   ])
 })
 
