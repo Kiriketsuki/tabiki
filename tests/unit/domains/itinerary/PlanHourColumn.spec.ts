@@ -68,7 +68,11 @@ describe('PlanHourColumn', () => {
       makeItem({ id: 'early', name: 'Market', time_start: '09:00' }),
     ])
     const wrapper = mount(PlanHourColumn, { props: { day } })
-    expect(wrapper.findAll('.plan-hour-column__item-name').map((part) => part.text())).toEqual(['Market', 'Lunch'])
+    expect(
+      wrapper
+        .findAll('.plan-hour-column__item-name')
+        .map((part) => part.text()),
+    ).toEqual(['Market', 'Lunch'])
   })
 
   it('items without time_start appear in the unscheduled bucket', () => {

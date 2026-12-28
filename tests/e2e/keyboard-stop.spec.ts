@@ -38,7 +38,9 @@ async function tabTo(
 const holdsFocus = (dialog: Locator) =>
   dialog.evaluate((el) => el.contains(document.activeElement))
 
-test('the answers below a booking leave the field with focus in sight', async ({ page }) => {
+test('the answers below a booking leave the field with focus in sight', async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await fillPhone(page)
   await page.goto(booking(flight))
@@ -49,10 +51,19 @@ test('the answers below a booking leave the field with focus in sight', async ({
   if (!(await notes.isVisible())) await page.keyboard.press('Enter')
   await expect(notes).toBeVisible()
   await tabTo(page, notes)
-  await expect.poll(() => notes.evaluate(field => {
-    const box = field.getBoundingClientRect()
-    return field.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
-  })).toBe(true)
+  await expect
+    .poll(() =>
+      notes.evaluate((field) => {
+        const box = field.getBoundingClientRect()
+        return field.contains(
+          document.elementFromPoint(
+            box.x + box.width / 2,
+            box.y + box.height / 2,
+          ),
+        )
+      }),
+    )
+    .toBe(true)
 })
 
 test('Enter and Space open the trip, a day and a booking', async ({ page }) => {

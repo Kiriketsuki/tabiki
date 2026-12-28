@@ -166,7 +166,7 @@ watch([() => props.next?.id, () => props.bookings], findNext, { flush: 'post' })
         v-if="next && isNextAway"
         ref="nextLine"
         type="button"
-        class="bookings-tab__next"
+        class="bookings-tab__next paper-list__pair"
         @click="emit('openBooking', next.id)"
       >
         <span class="bookings-tab__next-name">
@@ -190,7 +190,7 @@ watch([() => props.next?.id, () => props.bookings], findNext, { flush: 'post' })
               type="button"
               @click="emit('openBooking', row.id)"
             >
-              <span class="bookings-tab__line">
+              <span class="bookings-tab__line paper-list__pair">
                 <strong>{{ row.title }}</strong>
                 <span v-if="showCosts && row.amount">
                   {{
@@ -201,7 +201,7 @@ watch([() => props.next?.id, () => props.bookings], findNext, { flush: 'post' })
                   }}
                 </span>
               </span>
-              <span class="bookings-tab__line">
+              <span class="bookings-tab__line paper-list__pair">
                 <small>
                   {{
                     [row.dateLabel, row.meta, row.code]
@@ -252,7 +252,7 @@ watch([() => props.next?.id, () => props.bookings], findNext, { flush: 'post' })
   margin-inline-start: auto;
 }
 
-/* One line. A long name gives way, and the day and the time stay complete. */
+/* On a narrow list the name takes its own line above the day and time. */
 .bookings-tab__next {
   display: flex;
   align-items: center;
@@ -269,7 +269,7 @@ watch([() => props.next?.id, () => props.bookings], findNext, { flush: 'post' })
   min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: var(--paper-name-wrap, nowrap);
   font-weight: 700;
 }
 
@@ -304,6 +304,7 @@ ul {
 
 .bookings-tab__row {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   width: 100%;
   text-align: start;
   gap: var(--paper-unit);
@@ -331,6 +332,7 @@ li:last-child > .bookings-tab__row {
 /* The price and the stamp never give way, so the words wrap. */
 .bookings-tab__line > :last-child:not(:first-child) {
   flex: none;
+  max-inline-size: 100%;
   margin-inline-start: auto;
 }
 </style>

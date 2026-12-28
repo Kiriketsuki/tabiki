@@ -74,7 +74,8 @@ const scheduledItems = computed<PositionedItem[]>(() => {
     )
     out.push({ item, top, height })
   }
-  return out
+  // The buttons follow the same order as the marks, even after a time changes.
+  return out.sort((a, b) => a.top - b.top)
 })
 
 type UnscheduledReason = 'no-time' | 'wrap' | 'out-of-range'
@@ -129,14 +130,15 @@ const hourLabels = computed(() => {
     </header>
 
     <div
-      class="plan-hour-column__grid"
-      :style="{ height: `${gridHeight + GRID_TOP}px` }"
+      class="plan-hour-column__grid paper-hours"
+      :style="{ '--hours-height': `${gridHeight + GRID_TOP}px` }"
     >
       <!-- Hour lines -->
       <div
         v-for="tick in hourLabels"
         :key="tick.hour"
         class="plan-hour-column__tick"
+        aria-hidden="true"
         :style="{ top: `${tick.y}px` }"
       >
         <span class="plan-hour-column__tick-label">{{ tick.label }}</span>
@@ -149,7 +151,7 @@ const hourLabels = computed(() => {
         :key="pos.item.id"
         type="button"
         class="plan-hour-column__item"
-        :style="{ top: `${pos.top}px`, height: `${pos.height}px` }"
+        :style="{ top: `${pos.top}px`, '--stop-height': `${pos.height}px` }"
         @click="emit('selectItem', pos.item.id)"
       >
         <span class="plan-hour-column__item-name">{{ pos.item.name }}</span>
@@ -229,7 +231,6 @@ const hourLabels = computed(() => {
 .plan-hour-column__tick {
   position: absolute;
   inset-inline: 0;
-  display: flex;
   gap: var(--paper-gap);
   pointer-events: none;
 }
@@ -245,7 +246,6 @@ const hourLabels = computed(() => {
 }
 
 .plan-hour-column__item {
-  position: absolute;
   inset-inline: var(--paper-hit) 0;
   display: flex;
   flex-wrap: wrap;
@@ -264,7 +264,7 @@ const hourLabels = computed(() => {
 .plan-hour-column__item-name {
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: var(--paper-name-wrap, nowrap);
 }
 
 .plan-hour-column__unscheduled {
@@ -286,6 +286,7 @@ const hourLabels = computed(() => {
 
 .plan-hour-column__unscheduled-btn {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--paper-gap);
