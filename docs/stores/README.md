@@ -25,7 +25,6 @@ To make one size only, run `npx playwright test -c tests/pictures/playwright.con
 | Folder                     | Pixels       | What the store asks                                                            |
 | -------------------------- | ------------ | ------------------------------------------------------------------------------ |
 | `pictures/iphone/`         | 1320 by 2868 | Apple: 1 to 10 pictures. It makes the pictures for smaller phones from these   |
-| `pictures/ipad/`           | 2064 by 2752 | Apple: needed while the app also runs on an iPad                               |
 | `pictures/android/`        | 1080 by 1920 | Google: 2 to 8 pictures. Four or more in this size can appear in larger places |
 | `pictures/google-wide.png` | 1024 by 500  | Google: one wide picture. Google can cut its edges                             |
 | `pictures/readme/`         | 780 by 1688  | For the README. Its pictures in `docs/pictures/` are WebP files                |
@@ -34,10 +33,10 @@ Both stores take PNG files without a transparent part. The rules are from 28 Dec
 
 `npm run icons:app` makes the icons. Google asks for 512 by 512 pixels, and `public/icons/icon-512x512.png` has this size.
 
+Version 1 is for an iPhone and not for an iPad, so Apple needs no pictures of an iPad.
+
 ## Decisions for the owner
 
-1. **iPad:** the project allows an iPad today. If the app is only for an iPhone, Apple needs no iPad pictures and tests no iPad.
-2. **Address for questions:** both stores show it to each visitor. The privacy page needs the same one.
-3. **Name of the seller:** Apple and Google show the name of the account.
-4. **Account for the test at Apple:** a tester must see how a planner sends a trip, so Apple needs a made-up planner account.
-5. **Links in the iPhone app:** its build has no settings for the server of the links yet. The Android test app has them. Without them, the part "Send the trip to your group" must leave the text for Apple.
+1. **Address for questions:** both stores show it to each visitor. The privacy page needs the same one.
+2. **Name of the seller:** Apple and Google show the name of the account.
+3. **Account for the test at Apple:** a tester must see how a planner sends a trip, so Apple needs a made-up planner account.

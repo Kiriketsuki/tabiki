@@ -16,8 +16,6 @@ const SIZES = {
   readme: { width: 390, height: 844, density: 2 },
   // 1320 by 2868, the largest size of an iPhone. Apple makes the others from it.
   iphone: { width: 440, height: 956, density: 3 },
-  // 2064 by 2752. Apple asks for it, because the app also runs on an iPad.
-  ipad: { width: 1032, height: 1376, density: 2 },
   // 1080 by 1920, the size that Google asks for its large places.
   android: { width: 360, height: 640, density: 3 },
 } as const
@@ -129,14 +127,6 @@ for (const [size, { width, height, density }] of Object.entries(SIZES)) {
         })
         await page.goto(scene.path)
         await scene.ready(page)
-        // The large page shows the list of days from its start.
-        if (size === 'ipad') {
-          await page
-            .locator('[role="tabpanel"]')
-            .evaluateAll((lists) =>
-              lists.forEach((list) => list.scrollTo(0, 0)),
-            )
-        }
         await mapIsDrawn(page)
         await page.screenshot({
           path: `pictures/${size}/${scene.name}.png`,
