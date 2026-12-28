@@ -29,7 +29,7 @@ if(process.env.CHECK_USUAL){
       test.use({baseURL:'http://127.0.0.1:'+port})
       const dir='pictures/focus/'+stage
       mkdirSync(dir,{recursive:true})
-      for(const width of [320,390,565])for(const size of [100,200,312]){
+      for(const width of [320,390,565,568])for(const size of [100,200,312]){
         test('Open search at '+width+' with '+size+'% text',async({page})=>{
           await fillPhone(page)
           await page.clock.setFixedTime(instantAt('2027-05-13','13:30','Europe/Lisbon'))
@@ -42,7 +42,7 @@ if(process.env.CHECK_USUAL){
           await busy.press('Enter')
           const places=tools.getByRole('button',{name:'Places to find'})
           await expect(places).toBeVisible()
-          await page.setViewportSize({width,height:width===320?568:width===390?844:800})
+          await page.setViewportSize({width,height:width===568?320:width===320?568:width===390?844:800})
           await page.evaluate(n=>document.documentElement.style.fontSize=n+'%',size)
           await settle(page)
           await page.waitForTimeout(600)
@@ -72,6 +72,7 @@ if(process.env.CHECK_USUAL){
           await expect(open).toBeFocused()
           await page.waitForTimeout(500)
           await record('closed',open)
+          if(width===568)return
           await expect.poll(()=>page.getByRole('tabpanel').evaluate(el=>el.clientHeight)).toBeGreaterThan(47)
           const stop=page.locator('.open-day__stops button').first()
           await stop.press('Enter')

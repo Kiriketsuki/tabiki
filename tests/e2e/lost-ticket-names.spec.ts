@@ -63,24 +63,26 @@ for (const { name, width, height, room: least } of PHONES)
     expect(room.isTooWide).toBe(false)
 
     // A person with a keyboard can reach the last name, then the whole answer.
-    await page.evaluate(() => {
-      document.documentElement.style.fontSize = '200%'
-    })
-    await expect(ok).toBeInViewport({ ratio: 1 })
-    await words.focus()
-    await page.keyboard.press('Home')
-    await expect.poll(() => words.evaluate((el) => el.scrollTop)).toBe(0)
-    await page.keyboard.press('End')
-    await expect
-      .poll(() =>
-        words.evaluate(
-          (el) => el.scrollHeight - el.clientHeight - el.scrollTop,
-        ),
-      )
-      .toBeLessThanOrEqual(1)
-    await page.keyboard.press('Tab')
-    await expect(ok).toBeFocused()
-    await expect(ok).toBeInViewport({ ratio: 1 })
-    await ok.click()
+    for (const size of [200, 312]) {
+      await page.evaluate((n) => {
+        document.documentElement.style.fontSize = n + '%'
+      }, size)
+      await expect(ok).toBeInViewport({ ratio: 1 })
+      await words.focus()
+      await page.keyboard.press('Home')
+      await expect.poll(() => words.evaluate((el) => el.scrollTop)).toBe(0)
+      await page.keyboard.press('End')
+      await expect
+        .poll(() =>
+          words.evaluate(
+            (el) => el.scrollHeight - el.clientHeight - el.scrollTop,
+          ),
+        )
+        .toBeLessThanOrEqual(1)
+      await page.keyboard.press('Tab')
+      await expect(ok).toBeFocused()
+      await expect(ok).toBeInViewport({ ratio: 1 })
+    }
+    await page.keyboard.press('Enter')
     await expect(words).toHaveCount(0)
   })

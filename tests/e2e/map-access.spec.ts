@@ -43,13 +43,17 @@ test('the map keeps the focus in sight when the text grows', async ({
   await busy.press('Enter')
   const places = search(page).getByRole('button', { name: 'Places to find' })
   await expect(places).toBeVisible()
-  await page.setViewportSize({ width: 320, height: 568 })
   for (const size of [200, 312]) {
+    await page.setViewportSize({ width: 320, height: 568 })
     await page.evaluate((n) => {
       document.documentElement.style.fontSize = n + '%'
     }, size)
     await expectFocusInView(busy)
+    await page.setViewportSize({ width: 568, height: 320 })
+    await expectFocusInView(busy)
   }
+  await page.setViewportSize({ width: 320, height: 568 })
+  await expectFocusInView(busy)
   await places.focus()
   await expectFocusInView(places)
   await page.keyboard.press('Escape')
