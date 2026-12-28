@@ -274,6 +274,7 @@ const groups:Record<string,Group>={
   'import':async(p,check)=>{
     await p.goto('/import')
     await check('import',p.locator('input[type=file]').first().locator('..'))
+    await p.goto('/import')
     await button(p,'Text').click()
     await check('text',p.locator('textarea').first())
     await previewSample(p,(_n,t)=>t.replaceAll('Arrive in Lisbon','Land in Lisbon'))

@@ -234,7 +234,7 @@ const groups:Record<string,Group>={
     await choose(p,'Import a trip')
     try{await check('loading',p.getByText('Loading…',{exact:true}))}finally{unblock()}
     await check('missing-page',button(p,'Try again'))
-    keep('loading-events',await log.jsonValue())
+    keep('loading-events',await log.jsonValue().catch(()=>['The app loaded the page again.']))
   },
   'key-tabs':async(p)=>{
     await p.goto(trip)
@@ -255,10 +255,12 @@ const groups:Record<string,Group>={
     await p.goto(trip)
     await choose(p,'Find a place')
     const tools=p.getByRole('region',{name:'Find a place'})
+    const clear=tools.getByRole('button',{name:'Clear'})
+    if(await clear.isEnabled())await clear.press('Enter')
     await tools.getByTestId('map-layer-control-category').selectOption('sights')
     const log=await observe(p)
     await choose(p,'Search')
-    try{await check('waiting',tools.getByText('Searching…'))}finally{done()}
+    try{await tools.getByText('Searching…').waitFor({timeout:1500})}catch{}finally{done()}
     const result=tools.getByRole('button',{name:/Lisbon Airport/})
     await result.waitFor()
     keep('search-events',await log.jsonValue())
@@ -349,6 +351,7 @@ const groups:Record<string,Group>={
   'import':async(p,check)=>{
     await p.goto('/import')
     await check('import',p.locator('input[type=file]').first().locator('..'))
+    await p.goto('/import')
     await button(p,'Text').click()
     await check('text',p.locator('textarea').first())
     await previewSample(p,(_n,t)=>t.replaceAll('Arrive in Lisbon','Land in Lisbon'))

@@ -78,11 +78,11 @@ for(const by of ['keys','names']){
         const spoken=await plan.ariaSnapshot()
         save(label+'-plan',spoken)
         let position=-1
-        for(const stop of stops){
+        for(const [index,stop] of stops.entries()){
           const at=spoken.indexOf(stop.name,position+1)
           if(at<=position)answers.push('Missing or out of order '+stop.name)
           else position=at
-          const row=plan.getByRole('button',{name:new RegExp(stop.name.replace(/[.*+?^$()|[\]{}\\]/g,'\\$&'))}).last()
+          const row=plan.getByRole('button',{name:new RegExp('^'+(index+1)+' .*'+stop.name.replace(/[.*+?^$()|[\]{}\\]/g,'\\$&'))})
           const words=await row.ariaSnapshot()
           for(const fact of [stop.name,stop.time_start,stop.time_end]){
             if(fact&&!words.includes(fact))answers.push('Missing from row '+fact)
@@ -101,9 +101,11 @@ for(const by of ['keys','names']){
           if(by==='keys')await expect(row).toBeFocused()
         }
         const tab=page.getByRole('tab',{name:'plan',exact:true})
+        answers.push('Reached '+stops.length+' stops')
         if(by==='keys'){
           await tabTo(page,tab,log)
           await page.keyboard.press('ArrowRight')
+          await expect(page.getByRole('tab',{name:'bookings',selected:true})).toBeVisible({timeout:2000})
         }else await press(page.getByRole('tab',{name:'bookings',exact:true}))
         const bookings=page.getByRole('tabpanel',{name:'bookings',exact:true})
         await press(bookings.getByRole('button',{name:new RegExp(day.booking)}).first())
