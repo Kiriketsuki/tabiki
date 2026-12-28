@@ -4,11 +4,16 @@ import {
   spawn,
   type ChildProcessWithoutNullStreams,
 } from 'node:child_process'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { createInterface } from 'node:readline'
 import { setTimeout as wait } from 'node:timers/promises'
 import config from '../../capacitor.config'
 
 export const APP = config.appId ?? ''
 export const PHONE = 'Tabiki'
+const OUT = 'app-check'
+const LAST_LINES = 30
 const COMMAND_LIMIT = 240_000
 const BOOT_LIMIT = 900_000
 const LIST_LIMIT = 120_000
@@ -26,16 +31,47 @@ interface Simulators {
   }>
 }
 
+/** The last lines of the app. They show what happened when a test fails. */
+let lastLines: readonly string[] = []
+process.on('exit', (code) => {
+  if (code) console.log(['The last words of the app:', ...lastLines].join('\n'))
+})
+
+/**
+ * Ends the test, because the virtual iPhone itself failed. `on-iphone.sh` reads the file
+ * and gives the test one new phone.
+ */
+function endWithPhoneFault(words: string): never {
+  mkdirSync(OUT, { recursive: true })
+  writeFileSync(join(OUT, 'phone-ended'), words)
+  console.error(words)
+  process.exit(1)
+}
+
 const run = (args: readonly string[], timeout: number): string =>
   execFileSync('xcrun', ['simctl', ...args], { encoding: 'utf8', timeout })
 
+/** A command that never ends is a fault of the phone, and each other error is not. */
+function runInTime(args: readonly string[], timeout: number): string {
+  try {
+    return run(args, timeout)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ETIMEDOUT') throw error
+    return endWithPhoneFault(`The virtual iPhone did not answer: ${args[0]}.`)
+  }
+}
+
 /** Runs one command of the virtual iPhone and gives its answer. */
 export const simctl = (...args: readonly string[]): string =>
-  run(args, COMMAND_LIMIT)
+  runInTime(args, COMMAND_LIMIT)
 
 /** Waits until the phone is ready. A new phone on an Intel Mac needs some minutes. */
-export const switchOn = (): string =>
-  run(['bootstatus', PHONE, '-b'], BOOT_LIMIT)
+export function switchOn(): void {
+  const start = Date.now()
+  runInTime(['bootstatus', PHONE, '-b'], BOOT_LIMIT)
+  const seconds = Math.round((Date.now() - start) / 1000)
+  console.log(`The virtual iPhone is on after ${seconds} s.`)
+}
 
 /** A foldable iPhone has two displays, and the pictures need exactly one. */
 const PLAIN_IPHONE = /^iPhone \d+( Pro)?$/
@@ -49,8 +85,14 @@ const newestSystem = ({ runtimes }: Simulators) =>
     .filter(({ platform, isAvailable }) => platform === 'iOS' && isAvailable)
     .findLast(({ supportedDeviceTypes }) => supportedDeviceTypes.some(isIphone))
 
-/** A Mac that just started can need some time until it knows its systems. */
+const hasPhone = (): boolean => simctl('list', 'devices').includes(`${PHONE} (`)
+
+/**
+ * Makes the phone, if this Mac does not have it yet. A Mac that just started can need
+ * some time until it knows its systems.
+ */
 export async function startPhone(): Promise<void> {
+  if (hasPhone()) return
   const end = Date.now() + LIST_LIMIT
   for (;;) {
     const list = simctl('list', 'runtimes', '--json')
@@ -68,9 +110,27 @@ export async function startPhone(): Promise<void> {
   }
 }
 
+/**
+ * A slow phone can end its browser before the first page is there. Capacitor then loads
+ * nothing, and the page stays white.
+ */
+function watchBrowser({ stdout, stderr }: ChildProcessWithoutNullStreams) {
+  let isLoaded = false
+  for (const input of [stdout, stderr]) {
+    createInterface({ input }).on('line', (line) => {
+      lastLines = [...lastLines, line.slice(0, 500)].slice(-LAST_LINES)
+      isLoaded ||= line.includes('WebView loaded')
+      if (!isLoaded && line.includes('WebView process terminated'))
+        endWithPhoneFault(
+          'The virtual iPhone ended its browser before the first page.',
+        )
+    })
+  }
+}
+
 /** Opens the app. The new process gives the log of the app. */
-export const launch = (): ChildProcessWithoutNullStreams =>
-  spawn('xcrun', [
+export function launch(): ChildProcessWithoutNullStreams {
+  const app = spawn('xcrun', [
     'simctl',
     'launch',
     '--console-pty',
@@ -78,11 +138,14 @@ export const launch = (): ChildProcessWithoutNullStreams =>
     PHONE,
     APP,
   ])
+  watchBrowser(app)
+  return app
+}
 
 /** The number of the process of the app, or 0 while the app does not run. */
 export function processOfApp(): number {
   try {
-    const line = simctl('spawn', PHONE, 'launchctl', 'list')
+    const line = run(['spawn', PHONE, 'launchctl', 'list'], COMMAND_LIMIT)
       .split('\n')
       .find((text) => text.includes(`UIKitApplication:${APP}[`))
     return Number(/^\d+/.exec(line ?? '')?.[0] ?? 0)
@@ -103,7 +166,7 @@ export async function untilAppRuns(): Promise<number> {
     const app = processOfApp()
     if (app > 0) return app
     if (Date.now() > end)
-      throw new Error('The phone itself did not open the app.')
+      endWithPhoneFault('The virtual iPhone did not open the app.')
     await wait(500)
   }
 }
