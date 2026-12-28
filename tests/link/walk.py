@@ -65,6 +65,14 @@ def back(): adb("shell", "input", "keyevent", "BACK"); time.sleep(1.5)
 
 def front(): return APP in "".join(l for l in adb("shell", "dumpsys", "activity", "activities").splitlines() if "ResumedActivity" in l)
 
+def scroll_to(pattern, turns=14):
+    """The bar at the bottom covers the last part of the page, so the words must stand above it."""
+    for _ in range(turns):
+        hit = find(pattern, 2)
+        if hit and hit[1][3] < 1950: return hit
+        adb("shell", "input", "swipe", "540", "1700", "540", "900", "400"); time.sleep(1)
+    show("fault"); raise SystemExit(f"NOT ON THE PAGE: {pattern}")
+
 def is_dark():
     raw = adb("exec-out", "screencap", raw=True)
     wide, high = (int.from_bytes(raw[i:i + 4], "little") for i in (0, 4))
@@ -131,6 +139,11 @@ if has_back:
         back()
     need("^Your trips$"); print("in front:", front()); back(); print("in front after the last back:", front())
     if front(): raise SystemExit("The app did not go away.")
+    print("### What Tabiki knows, without a signal")
+    start(); tap("^Settings$", 90); scroll_to("What Tabiki knows about you"); tap("What Tabiki knows about you")
+    need("In short"); show("what-tabiki-knows")
+    print("OK  ", scroll_to("^The backup of an Android phone")[0]); show("the-backup-of-the-phone")
+    back(); need("^Settings$"); print("OK   The back gesture goes back to Settings")
 adb("shell", "cmd", "connectivity", "airplane-mode", "disable")
 
 print("### The first start of a new person")
