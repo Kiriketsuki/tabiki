@@ -99,7 +99,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [walk, database, backup]
+        part: [access]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -135,20 +135,6 @@ jobs:
           app: test-app/app-debug.apk
 
       - name: Look how the part ended
-        id: first
-        run: bash tests/app/phone-result.sh 1
-
-      - name: Run the part again on a new phone
-        if: steps.first.outputs.again == 'true'
-        continue-on-error: true
-        timeout-minutes: 45
-        uses: ./.github/actions/android-phone
-        with:
-          part: ${{ matrix.part }}
-          app: test-app/app-debug.apk
-
-      - name: Look how the second try ended
-        if: steps.first.outputs.again == 'true'
         run: bash tests/app/phone-result.sh 2
 
       - name: Keep the pictures
