@@ -121,3 +121,12 @@ it('waits only once for a phone that cannot read the database', async () => {
   expect(done).toHaveBeenCalledWith(expect.stringContaining('Trips: unknown'))
   await report
 })
+
+it('shows that a small store takes some space', async () => {
+  vi.stubGlobal('navigator', {
+    userAgent: '',
+    language: 'en',
+    storage: { estimate: () => Promise.resolve({ usage: 163840 }) },
+  })
+  expect(await makeReport(null)).toContain('Space in use: less than 1 MB')
+})

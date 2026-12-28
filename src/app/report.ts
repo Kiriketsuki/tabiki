@@ -5,6 +5,7 @@ import { faultNames, reportLog } from '@/shared/report-log'
 import { savedMapCount } from '@/domains/map/services/map-notes'
 
 const UNKNOWN = 'unknown'
+const MB = 1024 * 1024
 export const NOTE_LIMIT = 500
 
 function count(value: unknown): number | undefined {
@@ -109,7 +110,9 @@ async function counts(db: SqliteReader | null): Promise<string[]> {
   const space =
     bytes === undefined
       ? UNKNOWN
-      : 'about ' + Math.round(bytes / 1048576) + ' MB'
+      : bytes < MB
+        ? 'less than 1 MB'
+        : 'about ' + Math.round(bytes / MB) + ' MB'
   return [
     'Trips: ' + (count(totals?.trips) ?? UNKNOWN),
     'Stops: ' + (count(totals?.stops) ?? UNKNOWN),

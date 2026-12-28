@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { sampleDevice } from '@test/helpers/backup-device'
 import { watchPageFiles } from '@/app/page-files'
 import { makeReport } from '@/app/report'
+import { shareReport } from '@/app/report-file'
 import { useImportStore } from '@/domains/trip-data/stores/import-store'
 import { BackupService } from '@/domains/trip-data/services/backup-service'
 import { useMapCoreStore } from '@/domains/map/stores/use-map-core'
@@ -45,6 +46,27 @@ class BrokenSave extends SerialSqlite {
   protected run(): Promise<never> {
     return Promise.reject(failure)
   }
+}
+
+/** Read the one file that the share menu would receive, including its name. */
+async function shareAsFile(report: string) {
+  const share = vi
+    .fn<(data: ShareData) => Promise<void>>()
+    .mockResolvedValue(undefined)
+  vi.stubGlobal('navigator', { share })
+  await shareReport(report)
+  expect(share).toHaveBeenCalledTimes(1)
+  const [data] = share.mock.calls[0]
+  expect(Object.keys(data)).toEqual(['files'])
+  expect(data.files).toHaveLength(1)
+  const file = data.files![0]
+  expect(file.name).toBe('tabiki-report.txt')
+  return new Promise<FileReader['result']>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.onerror = reject
+    reader.readAsText(file)
+  })
 }
 
 async function losePageFile() {
@@ -146,9 +168,25 @@ it('keeps words of the sample trip out of seven real fault paths and the finishe
     }
     const saved = localStorage.getItem('tabiki:report')
     expect(saved).toBeTruthy()
+    const fileText = await shareAsFile(report)
+    expect(fileText).toBe(report)
+    // The phone also counts the space outside of its web view.
+    vi.stubGlobal('Capacitor', { isNativePlatform: () => true })
+    vi.stubGlobal('navigator', {
+      userAgent: 'Android 15',
+      language: 'en',
+      storage: { estimate: () => Promise.resolve({ usage: 2 * 1024 * 1024 }) },
+    })
+    sql.exec('UPDATE booking_attachments SET size_bytes=8388608')
+    const phoneReport = await makeReport(db)
+    expect(phoneReport).toContain('Tabiki: App')
+    expect(phoneReport).toContain('Trips: 1\nStops: 40\nBookings: 3\nFiles: 1')
+    const space = /Space in use: about (\d+) MB/.exec(phoneReport)
+    expect(Number(space?.[1])).toBeGreaterThanOrEqual(10)
     for (const word of privateWords) {
       expect(saved).not.toContain(word)
-      expect(report).not.toContain(word)
+      expect(fileText).not.toContain(word)
+      expect(phoneReport).not.toContain(word)
     }
   } finally {
     sql.close()
