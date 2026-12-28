@@ -66,11 +66,11 @@ The last line gets the pictures and the log of the phone. Look at the pictures a
 ## When a run fails
 
 1. Read the last line of the part. It says if the phone or the test failed.
-2. If it was the test, look at `fault.png` and at `phone-log.txt`. Compare the times of both before you name a cause.
-3. If a machine of GitHub failed, start only that job again with `gh run rerun <run id> --failed`. Examples are a Mac that never came, or a package that did not load.
+2. If it was the test, compare the time of the fault with the log before you name a cause. Android leaves the file `phone-log.txt` and sometimes a picture with `fault` in its name. Some parts of the iPhone leave a `.log` file, and `phone-system.log` comes when the phone itself failed.
+3. If a machine of GitHub failed, run the job again. Examples are a Mac that never came, or a package that did not load. The command `gh run rerun --job <databaseId>` repeats one job and the jobs that need it. The number comes from `gh run view <run id> --json jobs`. The choice `--failed` repeats all failed jobs, so it can start more Macs than you want.
 4. Never add a wait before you know the cause. A wait can hide a fault of the app.
 
-A new push stops all runs of the branch. So wait for a result that you need, or collect your changes.
+A new push to a pull request stops the older run of the same workflow for that pull request. A run by hand goes on. So wait for a result that you need, or collect your changes.
 
 ## The test app behind the link
 
