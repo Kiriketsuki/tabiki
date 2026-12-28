@@ -224,6 +224,7 @@ describe('shared copy of a trip with a marker in each column', () => {
         "copy.trip.bookings[].details.departure_time",
         "copy.trip.bookings[].details.flight_number",
         "copy.trip.bookings[].details.seat",
+        "copy.trip.bookings[].has_ticket",
         "copy.trip.bookings[].id",
         "copy.trip.bookings[].item_ids[]",
         "copy.trip.bookings[].name",
@@ -357,6 +358,29 @@ describe('shared copy of the Portugal sample trip', () => {
     expect(flight.confirmation_code).toBe('EXAMPLE1')
     expect(flight.notes).toBe('Sample note')
     expect(flight).not.toHaveProperty('has_code')
+  })
+
+  it.each([
+    ['no switch', NOTHING],
+    ['each switch', ALL],
+  ])('says only that a ticket exists, with %s', (_name, switches) => {
+    const [flight, ...others] = bookingsOf(switches)
+    expect(flight).toMatchObject({ id: 'sample-flight-out', has_ticket: true })
+    for (const other of others) expect(other).not.toHaveProperty('has_ticket')
+
+    const files = trip.booking_attachments ?? []
+    expect(files.length).toBeGreaterThan(0)
+    const text = textOf(trip, switches)
+    for (const { id, filename, file_path: path, mime_type: type } of files) {
+      for (const part of [id, filename, path, type]) {
+        expect(text).not.toContain(part)
+      }
+    }
+  })
+
+  it('has no sign when the planner has no file', () => {
+    const text = textOf({ ...trip, booking_attachments: [] }, ALL)
+    expect(text).not.toContain('has_ticket')
   })
 
   it('shows no cost and no currency until the switch for costs is on', () => {
