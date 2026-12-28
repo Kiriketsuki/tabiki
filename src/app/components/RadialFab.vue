@@ -1,23 +1,41 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { useRoute } from 'vue-router'
 
-const emit = defineEmits<{
-  (e: 'new'): void
-  (e: 'import'): void
-}>()
+type Choice = 'stop' | 'booking' | 'new' | 'import'
+const emit = defineEmits<{ choose: [choice: Choice] }>()
 
 const props = defineProps<{
   /** When true, outside-tap and Escape are ignored (e.g. a modal is open). */
   suppressClose?: boolean
+  /** The open page shows a trip that the person can change. */
+  inTrip?: boolean
 }>()
+
+// The things of the open trip come first, because the person is at work on it.
+const choices = computed(() => [
+  ...(props.inTrip
+    ? ([
+        { choice: 'stop', text: 'Stop', label: 'Add a stop' },
+        { choice: 'booking', text: 'Booking', label: 'Add a booking' },
+      ] as const)
+    : []),
+  { choice: 'new', text: 'New trip', label: 'Start a new trip' } as const,
+  { choice: 'import', text: 'Import', label: 'Import a trip' } as const,
+])
 
 const open = ref(false)
 const rootRef = ref<HTMLElement | null>(null)
 const trigger = ref<HTMLButtonElement | null>(null)
-const leftRef = ref<HTMLButtonElement | null>(null)
-const rightRef = ref<HTMLButtonElement | null>(null)
+const slices = useTemplateRef<HTMLButtonElement[]>('slices')
 const route = useRoute()
 
 function toggle(): void {
@@ -32,15 +50,19 @@ function focus(): void {
   trigger.value?.focus({ preventScroll: true })
 }
 
-function selectNew(): void {
+function select(choice: Choice): void {
   close()
-  focus()
-  emit('new')
+  // A window gives the focus back to this button. A new page takes it itself.
+  if (choice === 'new' || choice === 'stop') focus()
+  emit('choose', choice)
 }
 
-function selectImport(): void {
-  open.value = false
-  emit('import')
+/** The arrows go through the choices. From the button, they start at an end. */
+function move(step: 1 | -1): void {
+  const all = slices.value ?? []
+  const at = all.indexOf(document.activeElement as HTMLButtonElement)
+  const start = step === 1 ? all.length - 1 : 0
+  all[at === -1 ? start : at + step]?.focus()
 }
 
 function onDocPointer(evt: PointerEvent): void {
@@ -59,9 +81,9 @@ function onKey(evt: KeyboardEvent): void {
     return
   }
   if (evt.key === 'ArrowRight') {
-    rightRef.value?.focus()
+    move(1)
   } else if (evt.key === 'ArrowLeft') {
-    leftRef.value?.focus()
+    move(-1)
   }
 }
 
@@ -87,26 +109,17 @@ defineExpose({ close, focus })
   <div ref="rootRef" class="radial-fab" :class="{ 'radial-fab--open': open }">
     <div v-show="open" class="radial-fab__radial">
       <button
-        ref="leftRef"
+        v-for="{ choice, text, label } in choices"
+        :key="choice"
+        ref="slices"
         type="button"
         class="paper-button radial-fab__slice"
-        aria-label="Start a new trip"
-        @click="selectNew"
-        @keydown.enter.prevent="selectNew"
-        @keydown.space.prevent="selectNew"
+        :aria-label="label"
+        @click="select(choice)"
+        @keydown.enter.prevent="select(choice)"
+        @keydown.space.prevent="select(choice)"
       >
-        New trip
-      </button>
-      <button
-        ref="rightRef"
-        type="button"
-        class="paper-button radial-fab__slice"
-        aria-label="Import a trip"
-        @click="selectImport"
-        @keydown.enter.prevent="selectImport"
-        @keydown.space.prevent="selectImport"
-      >
-        Import
+        {{ text }}
       </button>
     </div>
 
@@ -115,7 +128,9 @@ defineExpose({ close, focus })
       type="button"
       class="paper-button radial-fab__button tab-action"
       :data-kind="open ? 'primary' : 'quiet'"
-      :aria-label="open ? 'Close menu' : 'New trip or import'"
+      :aria-label="
+        open ? 'Close menu' : inTrip ? 'Add to this trip' : 'New trip or import'
+      "
       :aria-expanded="open"
       @click="toggle"
     >
