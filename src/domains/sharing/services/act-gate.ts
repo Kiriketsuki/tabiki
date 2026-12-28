@@ -1,3 +1,5 @@
+import { requestLock } from '@/shared/page-away'
+
 /** Another window deletes all trips, so no new act can start. */
 export class ActsClosedError extends Error {
   constructor() {
@@ -22,13 +24,13 @@ const LOCK = 'tabiki-share-acts'
 const browserGate: ActGate = {
   async enter(act) {
     const options = { mode: 'shared', ifAvailable: true } as const
-    return await navigator.locks.request(LOCK, options, async (lock) => {
+    return await requestLock(LOCK, options, async (lock) => {
       if (!lock) throw new ActsClosedError()
       return act()
     })
   },
   async close(work) {
-    return await navigator.locks.request(LOCK, work)
+    return await requestLock(LOCK, {}, work)
   },
 }
 

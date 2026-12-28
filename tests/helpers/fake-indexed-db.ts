@@ -4,6 +4,9 @@
  * Transactions run one after the other, and each one commits completely or not
  * at all. The model keeps the state after every commit. Those are exactly the
  * states that a page can leave behind when it dies.
+ *
+ * Safari can also freeze a page and keep it. The page then gets no answer any more, and
+ * a transaction without a commit() stays open and blocks all later ones.
  */
 
 export interface Block {
@@ -24,6 +27,11 @@ interface KeyRange {
 interface FakeRequest {
   result?: Block
   onsuccess?: () => void
+}
+
+/** One page that uses the store. */
+interface Page {
+  isFrozen: boolean
 }
 
 /** Decides whether the commit of a transaction with these new blocks fails. */
@@ -64,6 +72,10 @@ export class FakeIndexedDb {
   failCommit: FailCommit = () => false
   /** The number of read requests. In Safari, each one takes several milliseconds. */
   reads = 0
+  /** Gets the number of each transaction, before the store runs it. */
+  onTransaction: (count: number) => void = () => undefined
+  #transactions = 0
+  #pages: Page[] = []
   #state: Snapshot
   #queue: Promise<void> = Promise.resolve()
 
@@ -75,11 +87,21 @@ export class FakeIndexedDb {
     return this.#state
   }
 
-  /** Replaces the IndexedDB globals of the current test environment. */
+  /** Freezes each page that is open now. */
+  freeze(): void {
+    for (const page of this.#pages) page.isFrozen = true
+  }
+
+  /**
+   * Opens a new page. The result replaces the IndexedDB globals of the current test
+   * environment.
+   */
   globals(): Record<string, unknown> {
+    const page: Page = { isFrozen: false }
+    this.#pages = [...this.#pages, page]
     const connection = {
       transaction: (_store: string, mode: IDBTransactionMode) =>
-        this.#transaction(mode),
+        this.#transaction(mode, page),
       close: () => undefined,
     }
     return {
@@ -91,27 +113,35 @@ export class FakeIndexedDb {
           const request: { result: unknown; onsuccess?: () => void } = {
             result: connection,
           }
-          setImmediate(() => request.onsuccess?.())
+          setImmediate(() => {
+            if (!page.isFrozen) request.onsuccess?.()
+          })
           return request
         },
       },
     }
   }
 
-  #transaction(mode: IDBTransactionMode) {
+  #transaction(mode: IDBTransactionMode, page: Page) {
+    this.#transactions += 1
+    this.onTransaction(this.#transactions)
+    let isCommitted = false
     const steps: Array<(draft: Map<string, Block>) => void> = []
     const written: Block[] = []
     const transaction = {
       error: null as Error | null,
       oncomplete: undefined as (() => void) | undefined,
       onabort: undefined as (() => void) | undefined,
+      commit: () => {
+        isCommitted = true
+      },
       objectStore: () => ({
         get: (range: KeyRange): FakeRequest => {
           const request: FakeRequest = {}
           this.reads += 1
           steps.push((draft) => {
             request.result = firstInRange(draft, range)
-            request.onsuccess?.()
+            if (!page.isFrozen) request.onsuccess?.()
           })
           return request
         },
@@ -137,18 +167,20 @@ export class FakeIndexedDb {
       if (mode === 'readwrite') {
         if (this.failCommit(written)) {
           transaction.error = new Error('QuotaExceededError')
-          transaction.onabort?.()
+          if (!page.isFrozen) transaction.onabort?.()
           return
         }
         this.#state = draft
         this.commits = [...this.commits, draft]
       }
-      transaction.oncomplete?.()
+      if (!page.isFrozen) transaction.oncomplete?.()
     }
     this.#queue = this.#queue.then(
       () =>
         new Promise((resolve) => {
           setImmediate(() => {
+            // The browser waits for the page, and the page never answers.
+            if (page.isFrozen && !isCommitted) return
             run()
             resolve()
           })
