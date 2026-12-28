@@ -13,27 +13,32 @@ type Reader = (value: unknown) => unknown
 type Fields = Record<string, Reader>
 type Row = Record<string, unknown>
 
-function object(value: unknown): asserts value is Row {
-  check(value && typeof value === 'object' && !Array.isArray(value))
-}
+const isRow = (value: unknown): value is Row =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
 
 // A trip file can give a number for a seat or words for a time. Keep the
 // value as the device saved it. A list or a record cannot fill one field.
 const simple = (value: unknown) =>
   typeof value === 'object' && value !== null ? undefined : value
 
+// The details of a booking and old maps live in JSON columns. A trip file
+// can give them lists and objects of its own. Keep their contents intact.
+const json = (value: unknown) => value
+const named = (names: string, read: Reader): Fields =>
+  Object.fromEntries(names.split(' ').map((name) => [name, read]))
+const detailsOf = (names: string) => named(names, json)
+
 function fields(names: string, fallback?: string | number | null): Fields {
-  const read = (value: unknown) => {
+  return named(names, (value) => {
     const field = simple(value)
     return field === undefined ? fallback : field
-  }
-  return Object.fromEntries(names.split(' ').map((name) => [name, read]))
+  })
 }
 
 function record<T extends object = Row>(schema: Fields, fromFile = false) {
   const names = Object.keys(schema)
   return (value: unknown): T => {
-    object(value)
+    check(isRow(value))
     const row: Row = {}
     const extra: Row | undefined = fromFile ? Object.create(null) : undefined
     // Reserve the place of a known field among the trip file extensions.
@@ -67,13 +72,6 @@ const list =
     return value.map(read).filter((entry) => entry !== undefined)
   }
 
-const dictionary = (read: Reader) => (value: unknown) => {
-  object(value)
-  return Object.fromEntries(
-    Object.entries(value).map(([key, field]) => [key, read(field)]),
-  )
-}
-
 function id(value: unknown) {
   check(typeof value === 'string' && value.length > 0)
   return value
@@ -101,20 +99,14 @@ const destination = fileRecord<TripBackup['destinations'][number]>({
 })
 
 const details = fileRecord({
-  ...fields('airline flight_number departure_terminal arrival_terminal'),
-  ...fields('departure_time arrival_time seat cabin_class'),
-  ...fields('property_name check_in_time check_out_time room_type'),
-  ...fields('address phone venue time_slot ticket_count special_instructions'),
-  ...fields('restaurant_name reservation_time party_size dietary_notes'),
-  custom_fields: optional(dictionary(simple)),
+  ...detailsOf('airline flight_number departure_terminal arrival_terminal'),
+  ...detailsOf('departure_time arrival_time seat cabin_class'),
+  ...detailsOf('property_name check_in_time check_out_time room_type'),
+  ...detailsOf('address phone venue time_slot ticket_count'),
+  ...detailsOf('special_instructions restaurant_name reservation_time'),
+  ...detailsOf('party_size dietary_notes custom_fields'),
 })
 
-const poi = record({
-  ...fields('fsq_id name rating price photo_url tips_count fetched_at'),
-  categories: optional(list(record(fields('id name icon_url')))),
-  hours: optional(record(fields('open_now display'))),
-  tips: optional(list(record(fields('id text created_at')))),
-})
 const pin = record({
   id,
   trip_id: id,
@@ -126,18 +118,8 @@ const pin = record({
     // A pin needs both numbers in the database. Zero, zero means no place.
     return { ...named, ...toStoredPoint(named) }
   },
-  poi_data: nullable(poi),
+  poi_data: (value) => (isRow(value) ? value : null),
   ...dates,
-})
-const tile = record({
-  ...fields('id trip_id name zoom_min zoom_max pmtiles_url bytes_estimate'),
-  ...fields('status downloaded_at expires_at'),
-  bbox: optional(values),
-})
-const map = record({
-  pins: optional(list(pin)),
-  tile_regions: optional(list(tile)),
-  poi_cache: optional(dictionary(poi)),
 })
 
 const positions = list((value) => {
@@ -167,7 +149,7 @@ export const readRecords = record<TripBackup>({
     ...fields('status', 'planning'),
     time_zone: simple,
     ...dates,
-    map: optional(map),
+    map: json,
   }),
   destinations: list((value) => {
     const { lat, lng, ...rest } = destination(value)
@@ -222,7 +204,7 @@ export const readRecords = record<TripBackup>({
   ),
   pins: list(pin),
   tags: values,
-  map: optional(map),
+  map: optional(record({ pins: json, tile_regions: json, poi_cache: json })),
   budget_plan: optional(
     record({
       id,

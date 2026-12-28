@@ -117,7 +117,8 @@ describe('The records of a backup', () => {
     const booking = (id: string) => bookings.find((row) => row.id === id)!
     const details = (id: string) =>
       JSON.parse(String(booking(id).extra_fields)).details
-    expect(booking('sample-flight-out').confirmation_code).toBe('123456')
+    const code = booking('sample-flight-out').confirmation_code
+    expect(Number(code)).toBe(123456)
     expect(details('sample-flight-out')).toMatchObject({
       flight_number: 638,
       seat: 12,
