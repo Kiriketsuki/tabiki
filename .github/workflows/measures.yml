@@ -7,6 +7,7 @@ on:
     types: [completed]
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '.github/workflows/measures.yml'
       - 'tests/measure/**'
@@ -17,8 +18,30 @@ permissions:
   contents: read
 
 jobs:
+  draft-files:
+    if: github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      measure: ${{ steps.files.outputs.measure }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The first parent of the test merge holds the target branch.
+          fetch-depth: 2
+          persist-credentials: false
+      - id: files
+        run: |
+          files=$(git diff --name-only HEAD^1 HEAD -- .github/workflows/measures.yml tests/measure/)
+          if [ -n "$files" ]; then echo 'measure=true' >> "$GITHUB_OUTPUT"; fi
+
   measure:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    needs: draft-files
+    # The other runs skip draft-files. Check cancellation so they can still start.
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
+      (!github.event.pull_request.draft || needs.draft-files.outputs.measure == 'true') &&
+      !cancelled()
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:

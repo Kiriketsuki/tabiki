@@ -15,6 +15,7 @@ class TabikiViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(TripDatabasePlugin())
         bridge?.registerPluginInstance(TripFilesPlugin())
         bridge?.registerPluginInstance(IncomingFilesPlugin())
+        bridge?.registerPluginInstance(IncomingLinksPlugin.shared)
     }
 }
 

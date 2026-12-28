@@ -11,7 +11,9 @@ import { setTimeout as wait } from 'node:timers/promises'
 import config from '../../capacitor.config'
 
 export const APP = config.appId ?? ''
-export const PHONE = 'Tabiki'
+export const PHONE =
+  process.env['TABIKI_LINK_TEST'] === '1' ? 'TabikiLinks' : 'Tabiki'
+const started = Date.now()
 const OUT = 'app-check'
 const LAST_LINES = 30
 const COMMAND_LIMIT = 240_000
@@ -48,7 +50,8 @@ function endWithPhoneFault(words: string): never {
   mkdirSync(OUT, { recursive: true })
   writeFileSync(join(OUT, 'phone-ended'), words)
   console.error(words)
-  keepSystemLog()
+  // The link phone sends its entire log to the in-memory audit only.
+  if (PHONE === 'Tabiki') keepSystemLog()
   process.exit(1)
 }
 
@@ -67,14 +70,17 @@ function keepSystemLog(): void {
     'eventMessage CONTAINS "com.apple.WebKit.WebContent"',
     `eventMessage CONTAINS "${APP}"`,
   ].join(' OR ')
-  const show = ['log', 'show', '--last', '5m', '--style', 'compact']
+  // Never collect an earlier walk, even if two simulators share a log.
+  const seconds = Math.min(300, Math.floor((Date.now() - started) / 1000))
+  if (seconds < 1) return
+  const show = ['log', 'show', '--last', seconds + 's', '--style', 'compact']
   try {
     writeFileSync(
       join(OUT, 'phone-system.log'),
       run(['spawn', PHONE, ...show, '--predicate', isAboutUs], LOG_LIMIT),
     )
-  } catch (error) {
-    console.error('The virtual iPhone gave no system log.', error)
+  } catch {
+    console.error('The virtual iPhone gave no system log.')
   }
 }
 

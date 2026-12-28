@@ -1,6 +1,7 @@
 // src/lib/trkip-format/parser/folder-parser.ts
 import type { ParseResult, TripFolder, ValidationIssue } from '../types/common'
 import { parseFrontmatter } from './frontmatter'
+import { readFieldValues } from './field-values'
 import { parseTrip } from './trip-parser'
 import { parseDay } from './day-parser'
 
@@ -22,7 +23,7 @@ export function parseFolder(
   for (const [filename, content] of trkipFiles) {
     // Parse frontmatter once and thread the result to parseTrip/parseDay
     // to avoid redundant YAML parsing
-    const peek = parseFrontmatter(content)
+    const peek = readFieldValues(parseFrontmatter(content), filename, warnings)
     if (peek.data?.type === 'trip') {
       if (tripResult !== null) {
         warnings.push({
