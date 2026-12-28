@@ -15,6 +15,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "icons:app": "node scripts/app-icon.mjs",
+    "pictures": "npm run build && playwright test -c tests/pictures/playwright.config.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:share": "npx --yes firebase-tools@16.0.1 emulators:exec --config firebase.emulators.json --only auth,firestore --project demo-tabiki \"vitest run --config tests/share/vitest.config.ts\"",
