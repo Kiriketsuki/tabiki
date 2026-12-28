@@ -144,7 +144,11 @@ describe('page files', () => {
     expect(page).toHaveBeenCalledTimes(1)
   })
 
-  it('loads the trip page first while a friend reads the cover', async () => {
+  it.each([
+    ['the trip page is there', 0],
+    ['the trip page did not come in ten seconds', 10_000],
+  ])('loads the other pages after the cover when %s', async (_name, pause) => {
+    vi.useFakeTimers()
     let finish = () => {}
     const trip = vi.fn(
       () =>
@@ -164,10 +168,12 @@ describe('page files', () => {
     await router.push('/s')
     loadPagesEarly(router)
     expect(trip).toHaveBeenCalledTimes(1)
-    await new Promise((done) => setTimeout(done))
     // The other pages would share the line with the trip page.
+    await vi.advanceTimersByTimeAsync(9_999)
     expect(settings).not.toHaveBeenCalled()
-    finish()
-    await vi.waitFor(() => expect(settings).toHaveBeenCalledTimes(1))
+    if (pause) await vi.advanceTimersByTimeAsync(1)
+    else finish()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(settings).toHaveBeenCalledTimes(1)
   })
 })

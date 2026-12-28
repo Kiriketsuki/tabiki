@@ -14,6 +14,8 @@ const TRIED_KEY = 'tabiki:page-load'
 const TRIED_FOR_MS = 20_000
 const SLOW_AFTER_MS = 400
 const EARLY_AFTER_MS = 1_500
+/** A trip page that never comes must not hold back the other pages. */
+const TRIP_FIRST_MS = 10_000
 const SERVER_ANSWER_MS = 8_000
 
 const state = ref<PageState>('ready')
@@ -113,6 +115,8 @@ export function loadPagesEarly(router: Router): void {
   const next =
     router.currentRoute.value.name === 'open-link' &&
     pages.find(({ name }) => name === 'trip-detail')
-  if (next) void load(next).then(loadAll)
-  else setTimeout(loadAll, EARLY_AFTER_MS)
+  if (next) {
+    const limit = new Promise((resolve) => setTimeout(resolve, TRIP_FIRST_MS))
+    void Promise.race([load(next), limit]).then(loadAll)
+  } else setTimeout(loadAll, EARLY_AFTER_MS)
 }
