@@ -11,10 +11,7 @@ Feature: Booking management
     And I start creating a booking using:
       | type              | flight           |
       | name              | ANA NH203        |
-      | provider          | ANA              |
       | confirmation_code | ABC123           |
-      | date_start        | 2026-04-01T10:30 |
-      | date_end          | 2026-04-01T14:00 |
       | airline           | ANA              |
       | flight_number     | NH203            |
       | departure_time    | 2026-04-01T10:30 |
@@ -32,8 +29,8 @@ Feature: Booking management
       | name              | Shinjuku Granbell |
       | provider          | Booking.com      |
       | confirmation_code | HT-99887         |
-      | date_start        | 2026-04-01T15:00 |
-      | date_end          | 2026-04-04T11:00 |
+      | check_in          | 2026-04-01T15:00 |
+      | check_out         | 2026-04-04T11:00 |
       | property_name     | Shinjuku Granbell |
       | room_type         | Double           |
     And I save the booking form
@@ -80,7 +77,6 @@ Feature: Booking management
     And I start creating a booking using:
       | type              | flight           |
       | name              | ANA NH203        |
-      | provider          | ANA              |
       | confirmation_code | ABC123           |
       | airline           | ANA              |
       | flight_number     | NH203            |
@@ -99,8 +95,8 @@ Feature: Booking management
       | type          | hotel             |
       | name          | Shinjuku Granbell |
       | property_name | Shinjuku Granbell |
-      | date_start    | 2026-04-01T15:00  |
-      | date_end      | 2026-04-04T11:00  |
+      | check_in      | 2026-04-01T15:00  |
+      | check_out     | 2026-04-04T11:00  |
     And I save the booking form
     And I link the current booking to item "Stay at Shinjuku - Day 1"
     And I link the current booking to item "Stay at Shinjuku - Day 2"
@@ -115,7 +111,6 @@ Feature: Booking management
     And I start creating a booking using:
       | type           | flight           |
       | name           | ANA NH203        |
-      | provider       | ANA              |
       | airline        | ANA              |
       | flight_number  | NH203            |
       | departure_time | 2026-04-01T10:30 |
@@ -146,7 +141,6 @@ Feature: Booking management
     And I start creating a booking using:
       | type              | flight           |
       | name              | ANA NH203        |
-      | provider          | ANA              |
       | confirmation_code | ABC123           |
       | airline           | ANA              |
       | flight_number     | NH203            |
@@ -167,7 +161,6 @@ Feature: Booking management
     And I start creating a booking using:
       | type              | flight           |
       | name              | ANA NH203        |
-      | provider          | ANA              |
       | confirmation_code | ABC123           |
       | airline           | ANA              |
       | flight_number     | NH203            |

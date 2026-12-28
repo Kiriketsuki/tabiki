@@ -21,10 +21,20 @@ const { asked, ask, keep, close } = useSafeQuestion<true>(
 
 /** One tap is enough while nobody changed it, because a tap also brings it back. */
 async function tapRemove(): Promise<void> {
-  // The page can still hold the date from before the last change.
-  const trip = await new TripRepository(props.db).findById(EXAMPLE_TRIP_ID)
-  if (!trip || isUntouchedExample(trip)) await remove()
-  else ask(true)
+  error.value = ''
+  try {
+    // The page can still hold the date from before the last change.
+    const trip = await new TripRepository(props.db).findById(EXAMPLE_TRIP_ID)
+    if (trip && !isUntouchedExample(trip)) return ask(true)
+  } catch (reason) {
+    return fail(reason)
+  }
+  await remove()
+}
+
+function fail(reason: unknown): void {
+  logger.error('[example] the trip stayed', reason)
+  error.value = 'Tabiki could not remove this trip. Try again.'
 }
 
 async function remove(): Promise<void> {
@@ -36,8 +46,7 @@ async function remove(): Promise<void> {
     await removeExample(props.db)
     await router.push('/')
   } catch (reason) {
-    logger.error('[example] the trip stayed', reason)
-    error.value = 'Tabiki could not remove this trip. Try again.'
+    fail(reason)
   } finally {
     busy.value = false
   }

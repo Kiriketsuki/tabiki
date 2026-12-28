@@ -9,6 +9,11 @@ import { restoreMap, type SavedMap } from '@/domains/map/services/saved-map'
 import type { PlaceMapSource } from '@/domains/map/services/place-map'
 import { useMapCoreStore } from '@/domains/map/stores/use-map-core'
 import { watchMemory } from '@/domains/map/utils/drawing-memory'
+import {
+  comeCloser,
+  isNear,
+  STREET_ZOOM,
+} from '@/domains/map/utils/come-closer'
 import { logger } from '@/shared/logger'
 import type { Point } from '@/shared/point'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
@@ -78,6 +83,9 @@ async function open(source: PlaceMapSource): Promise<boolean> {
     })
     map.value = opened
     opened.on('moveend', look)
+    opened.on('click', ({ lngLat }) => {
+      if (!isNear(opened, STREET_ZOOM)) comeCloser(opened, lngLat)
+    })
     look()
     state.value = 'ready'
     return true
@@ -130,7 +138,7 @@ onUnmounted(() => {
           <bdi>{{ title }}</bdi>
         </DialogTitle>
         <p v-if="state !== 'none'">
-          Move the map until the cross is on the place.
+          Move the map until the cross is on the place. A tap comes closer.
         </p>
       </div>
       <div v-show="state !== 'none'" class="place-map__frame">

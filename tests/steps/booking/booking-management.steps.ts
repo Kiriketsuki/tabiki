@@ -20,8 +20,6 @@ const FIELD_LABELS: Record<string, string> = {
   seat: 'Seat',
   cabin_class: 'Class',
   property_name: 'Name of the hotel',
-  check_in_time: 'Check-in time',
-  check_out_time: 'Check-out time',
   room_type: 'Room type',
   address: 'Address',
   phone: 'Phone',
@@ -36,10 +34,10 @@ const FIELD_LABELS: Record<string, string> = {
 
 /** A date with a time is two fields: the date field and the time field. */
 const DATE_AND_TIME_LABELS: Record<string, readonly [string, string]> = {
-  date_start: ['Start', 'Start time'],
-  date_end: ['End', 'End time'],
-  departure_time: ['Departure date', 'Departure time'],
-  arrival_time: ['Arrival date', 'Arrival time'],
+  check_in: ['Check-in', 'Check-in time'],
+  check_out: ['Check-out', 'Check-out time'],
+  departure_time: ['Departure', 'Departure time'],
+  arrival_time: ['Arrival', 'Arrival time'],
   reservation_time: ['Date', 'Time'],
 }
 
@@ -410,6 +408,7 @@ When(
   async function (this: TrKipWorld, table: DataTable) {
     await this.page.getByRole('button', { name: 'Add booking' }).click()
     await expect(bookingFormControl(this, 'Name')).toBeVisible()
+    await this.page.getByText('More', { exact: true }).click()
 
     const fields = table.rowsHash()
     for (const [key, value] of Object.entries(fields)) {
