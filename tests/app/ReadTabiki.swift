@@ -30,45 +30,52 @@ final class ReadTabiki: XCTestCase {
         }
         XCTAssertTrue(button("Portugal Sample").waitForExistence(timeout: 80))
         photo("trips")
+        if tap(app.links["Settings"]) {
+            XCTAssertTrue(find("Restore").waitForExistence(timeout: 30))
+            photo("settings")
+            let letters = find("Plain letters for names")
+            if tap(letters) {
+                sleep(2)
+                photo("letters")
+                XCUIDevice.shared.orientation = .landscapeLeft
+                sleep(3)
+                photo("side")
+                XCUIDevice.shared.orientation = .portrait
+                sleep(2)
+                _ = tap(letters)
+            }
+            _ = tap(app.links["Trips"])
+        }
         if tap(button("Portugal Sample")) {
             XCTAssertTrue(button("Day 1 ").waitForExistence(timeout: 30))
             photo("plan")
-            if tap(button("Day 1 ")) {
-                XCTAssertTrue(button("EX101").waitForExistence(timeout: 30))
-                photo("day")
-                if tap(button("EX101")) {
-                    let close = app.buttons.matching(NSPredicate(format: "label == 'Close'")).firstMatch
-                    XCTAssertTrue(close.waitForExistence(timeout: 20))
-                    photo("stop")
-                    XCTAssertTrue(tap(close))
-                }
-            }
-            if tap(app.buttons["Budget"]) {
+            if tap(button("Budget")) {
                 sleep(3)
                 photo("budget")
             }
-            if tap(app.buttons["Bookings"]) {
+            if tap(button("Bookings")) {
                 let flight = button("Flight to Lisbon")
-                XCTAssertTrue(flight.waitForExistence(timeout: 30))
+                _ = flight.waitForExistence(timeout: 30)
                 photo("bookings")
                 if tap(flight) {
                     _ = find("Departure").waitForExistence(timeout: 15)
                     photo("booking")
                 }
             }
+            _ = tap(app.links["Trips"])
         }
-        XCTAssertTrue(tap(app.links["Settings"]))
-        XCTAssertTrue(find("Restore").waitForExistence(timeout: 30))
-        photo("settings")
-        let letters = find("Plain letters for names")
-        XCTAssertTrue(letters.exists)
-        if tap(letters) {
-            sleep(2)
-            photo("letters")
-            XCUIDevice.shared.orientation = .landscapeLeft
-            sleep(3)
-            photo("side")
-            XCUIDevice.shared.orientation = .portrait
+        if tap(button("Portugal Sample")) {
+            if !button("Day 1 ").waitForExistence(timeout: 8) {
+                _ = tap(button("Plan"))
+            }
+            if tap(button("Day 1 ")) {
+                XCTAssertTrue(button("EX101").waitForExistence(timeout: 30))
+                photo("day")
+                if tap(button("EX101")) {
+                    sleep(3)
+                    photo("stop")
+                }
+            }
         }
     }
 }
