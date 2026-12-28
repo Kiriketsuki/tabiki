@@ -213,25 +213,22 @@ async function waitForRoutes(page: Page, count: number) {
 }
 
 function keepBoth(db: Tables, after: Tables) {
-  const firstDay = db.items['arrive-lisbon'].day_id
-  const originals = Object.values(db.items).filter(
-    (row) => row.day_id === firstDay,
+  const old = db.items['arrive-lisbon']
+  const stops = Object.values(db.items).filter(
+    (row) => row.day_id === old.day_id,
   )
-  const copies = Object.entries(after.items).filter(([id]) => !db.items[id])
-  expect(copies).toHaveLength(originals.length)
-  for (const [id, row] of copies) {
-    const order = Number(row.sort_order) - originals.length
-    const old = originals.find((original) => original.sort_order === order)!
-    db.items[id] = {
-      ...old,
-      id: row.id,
-      sort_order: row.sort_order,
-      name: order === 0 ? 'Land in Lisbon' : old.name,
-    }
+  // The other five stops are equal, so the day does not get them again.
+  const copies = Object.keys(after.items).filter((id) => !db.items[id])
+  expect(copies).toHaveLength(1)
+  db.items[copies[0]] = {
+    ...old,
+    id: copies[0],
+    sort_order: stops.length,
+    name: 'Land in Lisbon',
   }
-  // The four new stops with a place split one overnight leg into five.
+  // The new stop splits one overnight leg into two.
   delete db.routes[encodeURIComponent('portugal-sample:sunset-view:monastery')]
-  newRoutes(db, after, 5)
+  newRoutes(db, after, 2)
 }
 
 for (const choice of [
@@ -261,7 +258,7 @@ for (const choice of [
         await tap(page, 'Save this trip')
         await page.waitForURL('**/trips/portugal-sample**')
         await expect(page.locator('.trip-detail__banner')).toBeVisible()
-        if (choice === 'Keep both') await waitForRoutes(page, 35)
+        if (choice === 'Keep both') await waitForRoutes(page, 32)
       },
       (db, after) => {
         if (choice === 'Take from the file' || choice === 'Pick one')
