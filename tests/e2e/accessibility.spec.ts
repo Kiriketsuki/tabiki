@@ -30,6 +30,8 @@ test('each screen has names and enough contrast by day and by night', async ({
   await check('no trips', page.getByText('No trips yet.'))
   await page.goto('/import')
   await check('import', button('Choose a file'))
+  await button('Text').click()
+  await check('import of a text', page.locator('textarea').first())
 
   await fillPhone(page)
   await check('settings', button('Restore'))
@@ -61,6 +63,8 @@ test('each screen has names and enough contrast by day and by night', async ({
   await check('new booking', button(/^Save/))
   await page.goto(trip + '?sheet=budget')
   await check('budget', button('Change'))
+  await button('Change').click()
+  await check('budget form', button('Save budget'))
 
   await page.goto(trip + '/share')
   await check('share', page.getByRole('heading', { level: 1 }))

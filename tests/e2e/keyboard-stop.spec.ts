@@ -2,6 +2,7 @@
  * Issue 188: a person opens and closes a stop with the keyboard only.
  */
 import { test, expect, type Locator, type Page } from '@playwright/test'
+import { expectNoFault } from '@test/helpers/accessibility'
 import { booking, fillPhone, flight } from '@test/helpers/filled-trip'
 import {
   importSample,
@@ -220,6 +221,7 @@ test('a stop opens, keeps the focus and closes with the keyboard', async ({
   await expect(
     editor.getByRole('button', { name: 'Edit', exact: true }),
   ).toHaveCount(0)
+  await expectNoFault(page, 'stop editor')
 
   // Escape leaves the editor, and then the window.
   await page.keyboard.press('Escape')
