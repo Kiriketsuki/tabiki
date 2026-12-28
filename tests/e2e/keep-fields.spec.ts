@@ -16,6 +16,10 @@ test.beforeEach(async ({ page }) => fillPhone(page))
 async function plan(page: Page) {
   await page.goto(trip)
   await tap(page, 'Open all days')
+  // The days open in pairs, and a test can ask for the last one.
+  await expect(
+    page.getByRole('button', { name: 'Close all days' }),
+  ).toBeAttached()
   await expect(
     page.getByText('Lunch at the food market', { exact: true }),
   ).toBeVisible()
@@ -228,6 +232,7 @@ test('add and remove a photo beside the ticket and its thumbnail', async ({
         .locator('../..')
         .getByRole('button', { name: 'Delete' })
         .tap()
+      await tap(page, 'Delete file')
       await expect(page.getByText('lisbon.png')).toHaveCount(0)
     },
     (db) => {
@@ -260,6 +265,10 @@ test('add and delete one booking', async ({ page }) => {
     page,
     async () => {
       await tap(page, 'Delete booking')
+      await page
+        .getByRole('group', { name: 'Delete this booking?' })
+        .getByRole('button', { name: 'Delete booking' })
+        .tap()
       await page.waitForURL(/sheet=bookings/)
     },
     (db) => {

@@ -1,0 +1,72 @@
+<script setup lang="ts">
+import { onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
+import { PaperButton } from './paper'
+
+/** The one form of a question before something goes away. */
+defineProps<{
+  question: string
+  /** What else goes away. */
+  note?: string
+  /** True shows that there is no way back. */
+  isFinal?: boolean
+  /** The answer that keeps everything. */
+  keepLabel: string
+  /** The answer that lets it go. */
+  loseLabel: string
+}>()
+const emit = defineEmits<{ keep: []; lose: [] }>()
+
+// The safe answer gets the focus, so Enter never loses anything.
+const safe = useTemplateRef<InstanceType<typeof PaperButton>>('safe')
+onMounted(() => (safe.value?.$el as HTMLElement | undefined)?.focus())
+
+// The page can scroll when the question comes, so an answer can stand where the
+// first button was. The second tap of a double tap must not lose anything.
+const DOUBLE_TAP_MS = 500
+const canLose = ref(false)
+let timer: ReturnType<typeof setTimeout> | undefined
+onMounted(() => {
+  timer = setTimeout(() => (canLose.value = true), DOUBLE_TAP_MS)
+})
+onUnmounted(() => clearTimeout(timer))
+</script>
+
+<template>
+  <div class="safe-question" role="group" :aria-label="question">
+    <strong>{{ question }}</strong>
+    <p v-if="note">{{ note }}</p>
+    <p v-if="isFinal">You cannot undo this.</p>
+    <div class="safe-question__answers">
+      <PaperButton ref="safe" kind="primary" @click="emit('keep')">
+        {{ keepLabel }}
+      </PaperButton>
+      <PaperButton
+        class="safe-question__lose"
+        :disabled="!canLose"
+        @click="emit('lose')"
+      >
+        {{ loseLabel }}
+      </PaperButton>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.safe-question {
+  display: grid;
+  gap: var(--paper-unit);
+  overflow-wrap: anywhere;
+}
+
+.safe-question__answers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--paper-gap);
+  margin-block-start: var(--paper-gap);
+}
+
+.safe-question__lose:enabled {
+  border-color: var(--paper-pen);
+  color: var(--paper-pen);
+}
+</style>

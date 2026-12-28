@@ -193,6 +193,52 @@ describe('buildMarkerCollection', () => {
       [6, 'last-dinner-lisbon', 'tabiki-stop-meal'],
     ])
   })
+  it('keeps a number for the near stops and the next one', () => {
+    const shown = buildMarkerCollection({
+      days,
+      items: [...sample(4), ...items],
+      activeDayId: 'day-4',
+      nextItemId: 'castle',
+      nearItemIds: ['lunch-alfama', 'aquarium'],
+      isPlain: true,
+    }).features.map(({ properties: p }) => [p.itemId, p.numbered, p.sign])
+    expect(shown).toEqual([
+      ['castle', true, 'tabiki-next-plain'],
+      ['tram-ride', false, 'tabiki-point'],
+      ['lunch-alfama', true, 'tabiki-stop-plain'],
+      ['aquarium', true, 'tabiki-stop-plain'],
+      ['tile-shop', false, 'tabiki-point'],
+      ['last-dinner-lisbon', false, 'tabiki-point'],
+    ])
+  })
+
+  it('keeps a point for the other days on the wide map only', () => {
+    const plan = { days, items, activeDayId: 'day-1' }
+    const signs = (isPlain: boolean) =>
+      buildMarkerCollection({ ...plan, isPlain }).features.map(
+        ({ properties: p }) => [p.itemId, p.sign],
+      )
+    expect(signs(false)).toEqual([
+      ['item-1', 'tabiki-stop-activity'],
+      ['item-2', 'tabiki-dot'],
+    ])
+    expect(signs(true)).toEqual([['item-1', 'tabiki-stop-plain']])
+  })
+
+  it('puts a number without a sign on its place', () => {
+    const stop = { id: 'castle', next: false, x: 60, y: 90 }
+    const space = { width: 136, height: 380 }
+    expect(placeNumbers([stop], space).get('castle')).toEqual({ x: 0, y: 0 })
+    expect(
+      placeNumbers([stop], { ...space, isPlain: true }).get('castle'),
+    ).toEqual({ x: 0, y: 0 })
+    // At the edge the number moves less, because it needs less room.
+    const edge = { ...stop, x: 20 }
+    expect(
+      placeNumbers([edge], { ...space, isPlain: true }).get('castle'),
+    ).toEqual({ x: 0, y: 0 })
+  })
+
   it('raises both visits to a shared address above a two-line credit', () => {
     const stops = ['castle', 'tram-ride'].map((id) => ({
       id,

@@ -10,11 +10,20 @@ export interface MapSpace {
   readonly height: number
   readonly creditHeight?: number
   readonly corner?: MapCorner | null
+  /** The marks are numbers without a sign, so they are smaller. */
+  readonly isPlain?: boolean
 }
 
-const target = 48
-const halfWidth = (stop: Stop) => (stop.next ? 34 : target / 2)
-const numberInset = (stop: Stop) => (stop.next ? 12 : 10)
+/** The room of one mark, and the way from its middle to its number. */
+const sizesOf = ({ isPlain = false }: MapSpace) => {
+  const target = isPlain ? 36 : 48
+  const ringHalf = isPlain ? 24 : 34
+  return {
+    target,
+    halfWidth: (stop: Stop) => (stop.next ? ringHalf : target / 2),
+    numberInset: (stop: Stop) => (isPlain ? 0 : stop.next ? 12 : 10),
+  }
+}
 
 interface Placement extends ScreenPoint {
   /** The last available slot can open a further page of stops. */
@@ -26,6 +35,7 @@ interface Placement extends ScreenPoint {
 // each page and reserve one target for the stops that are out of sight.
 function fitRows(stops: readonly Stop[], space: MapSpace, page: number) {
   const { width, height, creditHeight = 0, corner } = space
+  const { target, halfWidth, numberInset } = sizesOf(space)
   const columns = Math.floor(width / target)
   const rows = Math.floor((height - creditHeight) / target)
   const cells: ScreenPoint[] = []
@@ -110,6 +120,7 @@ export function placeNumbers(
   page = 0,
 ): Map<string, Placement> {
   const { width, height, corner, creditHeight = 0 } = space
+  const { target, halfWidth, numberInset } = sizesOf(space)
   const placed = new Map<string, Placement>()
   const taken: { x: number; y: number; half: number }[] = []
   const visible = stops.filter(

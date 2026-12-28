@@ -147,6 +147,19 @@ describe('the window for the words of a day', () => {
     expect(field().element.value).toBe('Half a thought')
   })
 
+  it('takes the question away when the person saves, also if it fails', async () => {
+    save.mockResolvedValueOnce(false)
+    const { wrapper, button, field } = await open()
+    await field().setValue('Half a thought')
+    await wrapper.get('[aria-label="Close"]').trigger('click')
+    expect(wrapper.text()).toContain('Leave without saving?')
+
+    await button('Save').trigger('click')
+    await flushPromises()
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(wrapper.text()).not.toContain('Leave without saving?')
+  })
+
   it('lets a viewer read all lines and change nothing', async () => {
     readOnly.value = true
     const { wrapper } = await open()

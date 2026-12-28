@@ -9,7 +9,4 @@ export const ROUTE_LAYER_IDS = {
   activeSolid: `${ROUTE_LAYER_PREFIX}-active-solid`,
   activeStale: `${ROUTE_LAYER_PREFIX}-active-stale`,
   activeFallback: `${ROUTE_LAYER_PREFIX}-active-fallback`,
-  inactiveSolid: `${ROUTE_LAYER_PREFIX}-inactive-solid`,
-  inactiveStale: `${ROUTE_LAYER_PREFIX}-inactive-stale`,
-  inactiveFallback: `${ROUTE_LAYER_PREFIX}-inactive-fallback`,
 } as const
