@@ -50,8 +50,13 @@ jobs:
           npx vite build
           npx cap sync ios
         env:
+          # The shared links need the server and its public key, as in publish.yml.
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
           # A link from the phone app needs the new address too. See docs/hosting.md.
           VITE_NEW_ADDRESS: ${{ vars.VITE_NEW_ADDRESS }}
+          VITE_CONTACT: ${{ vars.VITE_CONTACT }}
+          VITE_PLACE_SERVER: ${{ vars.VITE_PLACE_SERVER }}
 
       # The project file has no name. It comes from capacitor.config.ts.
       - name: Build the app
@@ -68,6 +73,15 @@ jobs:
             APP_NAME="$(name .appName)" \
             MARKETING_VERSION="$(jq -r .version package.json)" \
             CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
+
+      # A pull request of a stranger gets no settings, so it has no server to look for.
+      - name: Look at the built app
+        env:
+          PROJECT: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+        run: |
+          app=build/ios/Build/Products/Debug-iphonesimulator/App.app
+          test "$(plutil -extract UIDeviceFamily json -o - "$app/Info.plist")" = '[1]'
+          if [ -n "$PROJECT" ]; then grep -rqF "$PROJECT" "$app/public/assets"; fi
 
       - name: Test the stores and open Tabiki
         run: npx tsx tests/app/iphone.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
