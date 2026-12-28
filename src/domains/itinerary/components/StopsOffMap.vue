@@ -3,7 +3,6 @@ import { computed, defineAsyncComponent, nextTick, ref, shallowRef } from 'vue'
 import { Dialog, DialogPanel } from '@headlessui/vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
-import { useCloseOnStepBack } from '@/shared/close-on-step-back'
 import { isPoint, pointOf, type Point } from '@/shared/point'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton, PaperMessage, PaperRow } from '@/shared/ui/paper'
@@ -87,7 +86,6 @@ function goBack(): void {
   if (placing.value && stops.value.length > 1) void showList()
   else close()
 }
-useCloseOnStepBack(() => isOpen.value, goBack)
 
 async function save({ lat, lng }: Point): Promise<void> {
   if (!placing.value) return

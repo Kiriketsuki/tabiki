@@ -52,7 +52,6 @@ import { findToday } from '@/domains/today/time-zones'
 import { findNextBooking } from '@/domains/today/next-booking'
 import { markStops } from '@/domains/today/next-stop'
 import { useNow } from '@/domains/today/composables/use-now'
-import { useAddStopStore } from '@/domains/today/stores/add-stop-store'
 import { PaperMessage } from '@/shared/ui/paper'
 import { isPoint } from '@/shared/point'
 import {
@@ -828,18 +827,19 @@ const closeModal = () => {
 }
 
 // "Stop" in the menu of the tab bar can come from another page of this trip.
-const addStop = useAddStopStore()
 watch(
-  () => addStop.planOpensForm && context.trip?.slug === slug,
+  () => route.query.add === 'stop' && context.trip?.slug === slug,
   (isAsked) => {
     if (!isAsked) return
-    addStop.planOpensForm = false
+    // The form opens once, and not again after a step back or a new load.
+    const query = { ...route.query }
+    delete query.add
+    void router.replace({ path: route.path, query })
     const day = shownDayId.value ?? todayId.value ?? context.days[0]?.id
-    if (day) handleCreateItem(day)
+    if (day && !context.readOnly) handleCreateItem(day)
   },
   { immediate: true },
 )
-onUnmounted(() => (addStop.planOpensForm = false))
 
 // ------- planning helpers -------
 
