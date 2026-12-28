@@ -197,3 +197,13 @@ describe('SheetBookingsTab rows', () => {
     expect(second.find('.bookings-tab__chip').text()).toBe('Confirmed')
   })
 })
+
+describe('SheetBookingsTab a booking without a price', () => {
+  it('shows no price of zero', () => {
+    const wrapper = mount(SheetBookingsTab, {
+      props: { bookings: [{ ...rows[0], amount: 0 }], currency: 'EUR' },
+    })
+
+    expect(wrapper.get('.bookings-tab__line').text()).toBe('SIN → CDG')
+  })
+})
