@@ -241,11 +241,12 @@ test.describe('Item CRUD', () => {
       await seededPage
         .getByRole('button', { name: 'Cancel', exact: true })
         .click()
-      await expect(seededPage.getByText('Leave without saving?')).toBeVisible()
+      const question = seededPage.getByRole('group', {
+        name: 'Leave without saving?',
+      })
+      await expect(question).toBeVisible()
 
-      await seededPage
-        .getByRole('button', { name: 'Cancel', exact: true })
-        .click()
+      await question.getByRole('button', { name: 'Cancel' }).click()
       await expect(seededPage.getByPlaceholder('Name of the stop')).toHaveValue(
         'Modified Name',
       )

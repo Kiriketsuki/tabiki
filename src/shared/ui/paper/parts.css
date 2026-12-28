@@ -600,6 +600,11 @@ select:disabled {
   padding-block: var(--paper-gap);
   background: var(--paper-bg);
 }
+/* A browser that scrolls to a field stops before this line, not behind it. */
+:has(> .paper-actions--sticky)
+  :is(input, select, textarea, button):not(.paper-actions *) {
+  scroll-margin-block-end: calc(var(--paper-hit) + 3 * var(--paper-gap));
+}
 /* A frame of the page places this window, and not the browser. */
 .paper-window--placed {
   position: relative;

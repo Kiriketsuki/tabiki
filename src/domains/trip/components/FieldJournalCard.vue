@@ -238,6 +238,11 @@ defineExpose({ reveal })
   text-decoration: none;
 }
 
+/* At double text size, the bold words need this room to stay on one line. */
+.field-journal__actions .paper-button {
+  padding-inline: var(--paper-unit);
+}
+
 .field-journal__chips button {
   max-width: 100%;
 }
