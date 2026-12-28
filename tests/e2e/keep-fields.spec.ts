@@ -232,6 +232,7 @@ test('add and remove a photo beside the ticket and its thumbnail', async ({
         .locator('../..')
         .getByRole('button', { name: 'Delete' })
         .tap()
+      await tap(page, 'Delete file')
       await expect(page.getByText('lisbon.png')).toHaveCount(0)
     },
     (db) => {
@@ -264,6 +265,10 @@ test('add and delete one booking', async ({ page }) => {
     page,
     async () => {
       await tap(page, 'Delete booking')
+      await page
+        .getByRole('group', { name: 'Delete this booking?' })
+        .getByRole('button', { name: 'Delete booking' })
+        .tap()
       await page.waitForURL(/sheet=bookings/)
     },
     (db) => {

@@ -6,6 +6,7 @@ import {
   useRouter,
   type RouteLocationNormalized,
 } from 'vue-router'
+import { useStepInHistory } from './step-in-history'
 
 /** One way out of the form. The key tells if the person takes it again. */
 interface WayOut {
@@ -43,17 +44,10 @@ export function useLeaveQuestion(form: FormOnPage): LeaveQuestion {
   let isLeaving = false
   let opener: Element | null = null
 
-  // The browser changes its place in the history before the guard runs. So the
-  // distance tells a step back from a tap, and "Leave" can take the same step.
-  const placeInHistory = (): number =>
-    Number(router.options.history.state['position'] ?? 0)
-  let here = placeInHistory()
+  const stepOf = useStepInHistory()
   watch(
     () => route.fullPath,
-    () => {
-      here = placeInHistory()
-      isLeaving = false
-    },
+    () => (isLeaving = false),
     { flush: 'post' },
   )
 
@@ -75,7 +69,8 @@ export function useLeaveQuestion(form: FormOnPage): LeaveQuestion {
   }
 
   function guard(to: RouteLocationNormalized): boolean {
-    const steps = placeInHistory() - here
+    // "Leave" takes the same step again later.
+    const steps = stepOf()
     return mayGo({
       key: to.fullPath,
       isStep: steps !== 0,

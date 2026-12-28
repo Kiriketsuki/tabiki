@@ -7,6 +7,8 @@ import {
 } from '@/shared/ui/paper'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import LeaveQuestion from '@/shared/ui/LeaveQuestion.vue'
+import SafeQuestion from '@/shared/ui/SafeQuestion.vue'
+import { useSafeQuestion } from '@/shared/ui/use-safe-question'
 import { useLeaveQuestion } from '@/shared/use-leave-question'
 import { computed, inject, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -232,7 +234,27 @@ async function handleSave(
   editing.value = false
 }
 
+const deleteButton = useTemplateRef<InstanceType<typeof PaperButton>>('delete')
+const {
+  asked: bookingToDelete,
+  ask: askToDelete,
+  keep: keepBooking,
+  close: closeDeleteQuestion,
+} = useSafeQuestion<string>(() => deleteButton.value?.$el as HTMLElement)
+watch([editing, currentBookingId], closeDeleteQuestion)
+
+/** The files lie only on this phone, so the person must know that they go too. */
+const filesToDelete = computed(() => {
+  const names = bookingStore
+    .getAttachments(currentBookingId.value)
+    .map((file) => file.filename)
+  return names.length > 0
+    ? `This also deletes ${new Intl.ListFormat('en-GB').format(names)}.`
+    : undefined
+})
+
 async function deleteCurrentBooking(): Promise<void> {
+  closeDeleteQuestion()
   if (!currentBooking.value) return
   await bookingStore.deleteBooking(currentBooking.value.id)
   await router.push({
@@ -371,10 +393,22 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
                 @toggle="write(toggleItemLink($event))"
               />
 
+              <SafeQuestion
+                v-if="bookingToDelete && !readOnly"
+                class="booking-page__delete"
+                question="Delete this booking?"
+                :note="filesToDelete"
+                stay-label="Keep booking"
+                go-label="Delete booking"
+                @stay="keepBooking"
+                @go="write(deleteCurrentBooking())"
+                @keydown.esc="keepBooking"
+              />
               <PaperButton
-                v-if="!readOnly"
+                v-else-if="!readOnly"
+                ref="delete"
                 kind="quiet"
-                @click="write(deleteCurrentBooking())"
+                @click="askToDelete(currentBooking.id)"
               >
                 <FieldIcon name="delete" /> Delete booking
               </PaperButton>
@@ -420,6 +454,11 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
   background: var(--paper-bg);
   padding-block: var(--paper-gap);
   border-block-end: var(--paper-line);
+}
+
+/* The words have their own line, so no answer lies where "Delete booking" was. */
+.booking-page__delete :deep(.safe-question__words) {
+  flex-basis: 100%;
 }
 
 .booking-page > fieldset {

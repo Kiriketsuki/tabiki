@@ -514,6 +514,7 @@ When(
       .filter({ has: this.page.getByText(filename, { exact: true }) })
       .first()
     await row.getByRole('button', { name: /^Delete$/ }).click()
+    await row.getByRole('button', { name: 'Delete file' }).click()
   },
 )
 
@@ -554,6 +555,10 @@ When(
 When('I delete the current booking', async function (this: TrKipWorld) {
   const bookingId = this.page.url().split('/').filter(Boolean).at(-1) ?? null
   await this.page.getByRole('button', { name: 'Delete booking' }).click()
+  await this.page
+    .getByRole('group', { name: 'Delete this booking?' })
+    .getByRole('button', { name: 'Delete booking' })
+    .click()
 
   if (this.tripSlug) {
     await expect(this.page).toHaveURL(
