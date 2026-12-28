@@ -14,10 +14,11 @@ import { parse } from 'yaml'
 
 interface Job {
   uses?: string
-  steps?: { run?: string }[]
+  steps?: { id?: string; if?: string; run?: string }[]
+  outputs?: Record<string, string>
   with?: Record<string, unknown>
   needs?: string | string[]
-  strategy?: { matrix: { part: string[] } }
+  strategy?: { matrix: { part: string } }
 }
 
 function workflow(name: string) {
@@ -62,23 +63,56 @@ it('runs both store builds and the iPhone checks under the store name', () => {
       expect.objectContaining({ uses: `./.github/workflows/${file}.yml` }),
     )
   }
-  expect(jobs.iphone.with).toEqual({ store: true })
-  expect(workflow('iphone-app').on.workflow_call).toMatchObject({
-    inputs: {
-      part: { type: 'string', default: 'all' },
-      store: { type: 'boolean', default: false },
-    },
-  })
+  expect(jobs.android.with).toEqual({ release: true })
+  expect(jobs.iphone.with).toEqual({ release: true })
+  for (const name of ['play-bundle', 'iphone-app']) {
+    expect(workflow(name).on.workflow_call).toMatchObject({
+      inputs: { release: { type: 'boolean', default: false } },
+    })
+  }
   expect(jobs.next.needs).toEqual(['version', 'android', 'archive', 'iphone'])
 })
 
+it('stops before the download if either phone skipped its tests', () => {
+  const { jobs } = workflow('release-app')
+  const files = jobs.next.steps?.find((step) => step.id === 'files')
+  for (const job of ['android', 'iphone']) {
+    expect(files?.if).toContain(`needs.${job}.outputs.phone == 'success'`)
+  }
+  const play = workflow('play-bundle')
+  expect(play.on.workflow_call).toMatchObject({
+    outputs: { phone: { value: '${{ jobs.phone.outputs.checked }}' } },
+  })
+  expect(play.jobs.phone.outputs?.checked).toBe('${{ steps.checked.outcome }}')
+  const result = play.jobs.phone.steps?.find((step) => step.id === 'checked')
+  expect(result?.run).toBe('test -f app-check/passed')
+  const ios = workflow('iphone-app')
+  expect(ios.on.workflow_call).toMatchObject({
+    outputs: { phone: { value: '${{ jobs.iphone.outputs.walk }}' } },
+  })
+  expect(ios.jobs.iphone.outputs?.walk).toBe('${{ steps.walk.outcome }}')
+  const walk = ios.jobs.iphone.steps?.find((step) => step.id === 'walk')
+  expect(walk?.run).toContain('tests/app/iphone-walk.ts')
+})
+
 it('checks every Android part and also starts a phone with 16 KB pages', () => {
-  const { workflow_dispatch: manual } = workflow('android-app').on
-  const { inputs } = manual as { inputs: { part: { options: string[] } } }
-  const parts = inputs.part.options.filter((name) => name !== 'all')
+  function options(name: string) {
+    const manual = workflow(name).on.workflow_dispatch as {
+      inputs: { part: { options: string[] } }
+    }
+    return manual.inputs.part.options
+  }
+  const parts = [...options('android-app'), 'pages']
   expect(parts).toContain('both')
+  expect(parts).toContain('links')
+  expect(options('play-bundle')).toEqual(parts)
   const { phone } = workflow('play-bundle').jobs
-  expect(phone.strategy?.matrix.part).toEqual([...parts, 'pages'])
+  const matrix = phone.strategy?.matrix.part ?? ''
+  expect(matrix).toContain("!inputs.part || inputs.part == 'all'")
+  const all = /'(\["[^']+\])'/.exec(matrix)?.[1]
+  expect(JSON.parse(all ?? '[]')).toEqual(
+    parts.filter((name) => name !== 'all'),
+  )
 })
 
 // Run the same Bash step as GitHub, with two small files in place of the apps.

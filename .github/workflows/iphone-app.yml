@@ -9,12 +9,13 @@ name: iPhone App
 on:
   workflow_call:
     inputs:
-      part:
-        type: string
-        default: all
-      store:
+      release:
         type: boolean
         default: false
+    outputs:
+      phone:
+        description: Result of the offline walk on the virtual iPhone
+        value: ${{ jobs.iphone.outputs.walk }}
   workflow_dispatch:
     inputs:
       part:
@@ -52,9 +53,11 @@ concurrency:
 
 jobs:
   iphone:
-    name: ${{ inputs.store && 'Tabiki on a virtual iPhone' || 'Test app' }}
+    name: ${{ inputs.release && 'Tabiki on a virtual iPhone' || 'Test app' }}
+    outputs:
+      walk: ${{ steps.walk.outcome }}
     env:
-      TABIKI_APP: ${{ inputs.store && 'store' || 'test' }}
+      TABIKI_APP: ${{ inputs.release && 'store' || 'test' }}
     # Capacitor 9 names Xcode 27, but GitHub has too few Macs with an Apple processor, and
     # jobs ended without one. The app also builds with Xcode 26.6 on an Intel Mac. A build
     # for the store must use the machine xcode-27.
@@ -124,6 +127,7 @@ jobs:
       - name: Give the walks their own log on the virtual iPhone
         id: phone
         if: >-
+          inputs.release ||
           github.event_name == 'workflow_dispatch' ||
           (github.event_name == 'pull_request' && !github.event.pull_request.draft)
         run: |
@@ -171,6 +175,7 @@ jobs:
         run: npx tsx tests/app/iphone-backup.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 
       - name: Open the trip without a signal
+        id: walk
         if: steps.phone.outcome == 'success' && contains(fromJSON('["", "all", "walk"]'), inputs.part || '')
         run: bash tests/app/on-iphone.sh tests/app/iphone-walk.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 
