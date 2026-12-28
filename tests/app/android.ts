@@ -59,6 +59,20 @@ const darkPoints = (page: Page): Promise<number> =>
       return dark
     })
 
+/** True when the strip behind the clock has the colour of the page under it. */
+async function hasOnePaper(page: Page): Promise<boolean> {
+  const png = (await phone.screenshot()).toString('base64')
+  return page.evaluate(`(async () => {
+    const bytes = Uint8Array.from(atob('${png}'), (sign) => sign.charCodeAt(0))
+    const image = await createImageBitmap(new Blob([bytes]))
+    const { width, height } = image
+    const pen = new OffscreenCanvas(width, height).getContext('2d')
+    pen.drawImage(image, 0, 0)
+    const colourAt = (x, y) => pen.getImageData(x, y, 1, 1).data.join()
+    return colourAt(width / 2, 10) === colourAt(width - 8, height / 2)
+  })()`)
+}
+
 async function step(name: string, run: () => Promise<void>): Promise<void> {
   const start = Date.now()
   await run()
@@ -209,6 +223,20 @@ try {
     // The page sleeps after this press, so it cannot count any more.
     adb('input', 'keyevent', 'KEYCODE_BACK')
     await expect.poll(isInFront).toBe(false)
+  })
+
+  await step('Keep the clock readable on both papers', async () => {
+    page = await openApp(phone)
+    await page.getByRole('link', { name: 'Settings' }).click()
+    // The phone itself is on day now, so one of the two differs from it.
+    for (const theme of ['Dark', 'Light']) {
+      await page.getByText(theme, { exact: true }).click()
+      const hasDarkClock = () =>
+        /apr=[A-Z_ ]*LIGHT_STATUS_BARS/.test(adb('dumpsys', 'window', APP))
+      await expect.poll(hasDarkClock).toBe(theme === 'Light')
+      await expect.poll(() => hasOnePaper(page)).toBe(true)
+      await picture(`7-settings-${theme.toLowerCase()}`)
+    }
   })
 } catch (error) {
   await picture('fault').catch(() => undefined)

@@ -3,7 +3,13 @@
  * inside it. Build the app first, then run on a Mac:
  * npx tsx tests/app/iphone.ts <folder of App.app>
  */
-import { appendFileSync, cpSync, mkdirSync, writeFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  cpSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import {
@@ -84,6 +90,31 @@ function report(results: Readonly<Record<string, Result>>): void {
   if (summary) appendFileSync(summary, lines)
 }
 
+/**
+ * Opens the app with the colours that a person chose in Settings, on a phone with the
+ * other colours. The picture shows if the clock is readable. The app starts with an
+ * extra file, because its rules allow no script inside the page.
+ */
+async function openWithChoice(theme: 'dark' | 'light'): Promise<void> {
+  const copy = join(OUT, `Choice-${theme}.app`)
+  cpSync(built, copy, { recursive: true })
+  const page = join(copy, 'public', 'index.html')
+  const boot = /<script\s+src="\/boot\.js">/
+  const text = readFileSync(page, 'utf8')
+  if (!boot.test(text)) throw new Error('The page does not load boot.js.')
+  const choice = '<script src="/choice.js"></script>'
+  writeFileSync(page, text.replace(boot, `${choice}$&`))
+  writeFileSync(
+    join(copy, 'public', 'choice.js'),
+    `localStorage.setItem('trkip:theme', '${theme}')`,
+  )
+  const phoneColours = theme === 'dark' ? 'light' : 'dark'
+  simctl('ui', PHONE, 'appearance', phoneColours)
+  simctl('uninstall', PHONE, APP)
+  simctl('install', PHONE, copy)
+  await openApp(`5-${theme}-on-a-${phoneColours}-phone`, /never/, 15_000)
+}
+
 if (!built) throw new Error('Name the folder of the built App.app.')
 mkdirSync(OUT, { recursive: true })
 await startPhone()
@@ -107,3 +138,8 @@ report({
 simctl('uninstall', PHONE, APP)
 simctl('install', PHONE, built)
 await openApp('4-tabiki', /never/, 15_000)
+
+await openWithChoice('dark')
+await openWithChoice('light')
+simctl('ui', PHONE, 'appearance', 'light')
+simctl('uninstall', PHONE, APP)

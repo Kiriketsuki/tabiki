@@ -46,6 +46,10 @@ Each attached file is a normal file in the folder of the app. The part `TripFile
 
 The back button closes the top window in the same way as its own button, so a form asks before it drops words. With no window open, it goes one page back. From the list of trips, it leaves the app. `src/app/phone-back.ts` holds these steps.
 
+## The bars of the phone
+
+The clock and the signs follow the colours of the page, also when Settings has another choice than the phone. `src/app/phone-bars.ts` tells the phone. An older web view does not reach to the edges, so `PageColorPlugin.java` paints the colour of the page there.
+
 ## Where things are
 
 | What                      | Where                                                                      |
