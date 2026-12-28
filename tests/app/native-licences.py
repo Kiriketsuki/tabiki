@@ -1,0 +1,102 @@
+"""Compare the notices in the app with the build tools and files that went into it."""
+
+import json
+import re
+import sys
+from pathlib import Path
+from zipfile import ZipFile
+
+NATIVE = "public/native-licences.json"
+# https://sqlite.org/releaselog/3_50_1.html
+SQLITE = b"b77dc5e0f596d2140d9ac682b2893ff65d3a4140aa86067a3efebe29dc914c95"
+
+
+def check(text, packages, apache=None):
+    data = json.loads(text)
+    seen = set()
+    for part in data["parts"]:
+        name = part["name"]
+        identity = (name, part["version"])
+        if identity in seen:
+            raise ValueError(f"Two entries for {identity}")
+        seen.add(identity)
+        terms = data["texts"][part["text"]]
+        if name.startswith("@"):
+            folder = Path("node_modules") / name
+            if terms != (folder / "LICENSE").read_text():
+                raise ValueError(f"Check the text for {name}")
+        elif name == "SQLite":
+            if "public domain" not in terms:
+                raise ValueError("Check the terms for SQLite")
+        elif part["licence"] != "Apache-2.0" or terms.strip() != apache:
+            raise ValueError(f"Check the terms for {name}")
+    if seen != packages:
+        raise ValueError(f"Missing: {packages - seen}. Extra: {seen - packages}.")
+    print("Checked", len(seen), "native packages and their versions.")
+
+
+def npm(folder):
+    package = json.loads((folder / "package.json").read_text())
+    return package["name"], package["version"]
+
+
+def iphone(app, log):
+    # Xcode reports the full graph, including dependencies of local packages.
+    section = log.split("Resolved source packages:\n", 1)[1].split("\n\n", 1)[0]
+    packages = set()
+    for line in section.strip().splitlines():
+        name, path = line.strip().split(": ", 1)
+        if not path.endswith(" @ local"):
+            raise ValueError(f"Check the new Swift package {name}.")
+        folder = Path(path.removesuffix(" @ local")).resolve()
+        if folder != Path("ios/App/CapApp-SPM").resolve():
+            packages.add(npm(folder))
+    if not packages:
+        raise ValueError("Xcode listed no native packages.")
+    check((app / NATIVE).read_text(), packages)
+
+
+def android(app, log):
+    # Read Gradle's dependency tree independently of the task that wrote the file.
+    packages = set()
+    for line in log.splitlines():
+        if " (c)" in line:  # A constraint does not add a package.
+            continue
+        item = re.search(r"--- ([\w.-]+:[\w.-]+):([^ ]+)(?: -> ([^ ]+))?", line)
+        if item:
+            name, version, chosen = item.groups()
+            packages.add((name, chosen or version))
+        project = re.search(r"--- project :([\w-]+)", line)
+        if project:
+            name = project[1].replace("capacitor-", "@capacitor/", 1)
+            packages.add(npm(Path("node_modules") / name))
+
+    # A Kotlin library may point to its Android or JVM package of the same version.
+    def variants(name, version):
+        return {(name + suffix, version) for suffix in ("-android", "-jvm")}
+
+    packages = {part for part in packages if not variants(*part) & packages}
+    packages = {part for part in packages if not part[0].endswith("-bom")}
+    with ZipFile(app) as zip_file:
+        bundle = app.suffix == ".aab"
+        assets = "base/assets/" if bundle else "assets/"
+        meta = "base/root/META-INF/" if bundle else "META-INF/"
+        libraries = [n for n in zip_file.namelist() if n.endswith("/libsqliteJni.so")]
+        if not libraries or any(SQLITE not in zip_file.read(n) for n in libraries):
+            raise ValueError("Check the SQLite version and source in each library.")
+        packages.add(("SQLite", "3.50.1"))
+        markers = [n for n in zip_file.namelist() if n.startswith(meta + "androidx.") and n.endswith(".version")]
+        if not markers:
+            raise ValueError("Found no AndroidX version files.")
+        for path in markers:
+            name = path[len(meta):-len(".version")].replace("_", ":", 1)
+            version = zip_file.read(path).decode().strip()
+            if not ({(name, version)} | variants(name, version)) & packages:
+                raise ValueError(f"Check the version in {path}: {version}")
+        apache = zip_file.read(meta + "androidx/annotation/annotation/LICENSE.txt")
+        check(zip_file.read(assets + NATIVE), packages, apache.decode().strip())
+
+
+file = Path(sys.argv[1])
+test = iphone if file.is_dir() else android
+test(file, Path(sys.argv[2]).read_text())
