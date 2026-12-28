@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { onUnmounted, ref } from 'vue'
+import {
+  defineAsyncComponent,
+  nextTick,
+  onUnmounted,
+  ref,
+  useTemplateRef,
+} from 'vue'
 import { logger } from '@/shared/logger'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
@@ -12,6 +18,17 @@ const props = defineProps<{
 }>()
 
 const readOnly = useTripReadOnly()
+
+const TicketDialog = defineAsyncComponent(() => import('./TicketDialog.vue'))
+const showsTicket = ref(false)
+const ticketButton = useTemplateRef<HTMLButtonElement>('ticketButton')
+
+/** The page behind the ticket takes no focus until the ticket is gone. */
+async function closeTicket(): Promise<void> {
+  showsTicket.value = false
+  await nextTick()
+  ticketButton.value?.focus({ preventScroll: true })
+}
 
 const COPIED_MS = 2000
 const result = ref<'copied' | 'failed' | null>(null)
@@ -43,8 +60,21 @@ const bookingPage = () => ({
 
 <template>
   <div class="today-booking">
+    <span v-if="booking.code" class="today-booking__code">
+      {{ booking.code }}
+    </span>
+    <button
+      v-if="booking.ticket"
+      ref="ticketButton"
+      type="button"
+      class="today-button today-booking__ticket"
+      aria-haspopup="dialog"
+      @click="showsTicket = true"
+    >
+      <FieldIcon name="booking" />
+      Open the ticket
+    </button>
     <template v-if="booking.code">
-      <span class="today-booking__code">{{ booking.code }}</span>
       <button
         type="button"
         class="today-link"
@@ -69,9 +99,11 @@ const bookingPage = () => ({
     >
       <FieldIcon name="booking" />
       {{
-        booking.hasFile
-          ? 'Booked. Open the ticket.'
-          : 'Booked. Add the code or the ticket.'
+        booking.ticket
+          ? 'Booked. Add the code.'
+          : booking.hasFile
+            ? 'Booked. Open the file.'
+            : 'Booked. Add the code or the ticket.'
       }}
     </RouterLink>
     <RouterLink
@@ -94,5 +126,10 @@ const bookingPage = () => ({
             : ''
       }}
     </span>
+    <TicketDialog
+      v-if="showsTicket && booking.ticket"
+      :ticket="booking.ticket"
+      @close="closeTicket"
+    />
   </div>
 </template>

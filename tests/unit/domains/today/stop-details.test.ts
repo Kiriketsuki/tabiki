@@ -86,7 +86,13 @@ describe('the details of a stop', () => {
   })
 
   it('knows that a booking without a code holds a ticket', () => {
-    const file = { id: 'ticket', booking_id: 'sample-hotel-porto' } as never
+    const file = {
+      id: 'ticket',
+      booking_id: 'sample-hotel-porto',
+      kind: 'document',
+      filename: 'ticket.pdf',
+      mime_type: 'application/pdf',
+    } as never
     const trip = {
       ...sample,
       bookings: sample.bookings?.map((booking) => ({
@@ -97,7 +103,32 @@ describe('the details of a stop', () => {
     expect(bookingOf(checkIn(trip))).toMatchObject({ hasFile: false })
     expect(
       bookingOf(checkIn({ ...trip, booking_attachments: [file] })),
-    ).toMatchObject({ code: undefined, hasFile: true })
+    ).toMatchObject({ code: undefined, hasFile: true, ticket: file })
+  })
+
+  it('opens the first document that Tabiki can show, and then a photo', () => {
+    const file = (
+      id: string,
+      kind: string,
+      filename: string,
+      mime_type: string,
+    ) =>
+      ({
+        id,
+        booking_id: 'sample-hotel-porto',
+        kind,
+        filename,
+        mime_type,
+      }) as never
+    const mail = file('mail', 'document', 'mail.eml', 'message/rfc822')
+    const photo = file('photo', 'photo', 'door.jpg', 'image/jpeg')
+    const first = file('first', 'document', 'first.pdf', 'application/pdf')
+    const second = file('second', 'document', 'second.pdf', 'application/pdf')
+    const ticketOf = (...files: never[]) =>
+      bookingOf(checkIn({ ...sample, booking_attachments: files }))?.ticket?.id
+    expect(ticketOf(mail, photo, first, second)).toBe('first')
+    expect(ticketOf(mail, photo)).toBe('photo')
+    expect(ticketOf(mail)).toBeUndefined()
   })
 
   it('keeps a place that has only coordinates', () => {

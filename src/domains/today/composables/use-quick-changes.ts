@@ -49,12 +49,21 @@ export function useQuickChanges(options: Options): QuickChanges {
   const error = ref<string>()
   const running = ref(0)
   let timer: ReturnType<typeof setTimeout> | undefined
-  onUnmounted(() => clearTimeout(timer))
-
-  function show(text: string, canUndo: boolean): void {
+  function hide(): void {
     clearTimeout(timer)
+    window.removeEventListener('click', hide)
+    bar.value = undefined
+  }
+  onUnmounted(hide)
+
+  /** With `stays`, the bar waits after its time until the next tap on the page. */
+  function show(text: string, canUndo: boolean, stays = false): void {
+    hide()
     bar.value = { text, canUndo }
-    timer = setTimeout(() => (bar.value = undefined), BAR_MS)
+    timer = setTimeout(
+      () => (stays ? window.addEventListener('click', hide) : hide()),
+      BAR_MS,
+    )
   }
 
   async function readLastChange(): Promise<void> {
@@ -101,12 +110,12 @@ export function useQuickChanges(options: Options): QuickChanges {
     busy: computed(() => running.value > 0),
     clearError: () => (error.value = undefined),
     tell: (text) => show(text, false),
-    save: ({ change, savedText }) =>
+    save: ({ change, savedText, keepsUndo }) =>
       run(async () => {
         const today = date()
         if (!service || !today) throw new Error('The trip is not open.')
         await service.save({ ...change, tripId, date: today })
-        show(savedText, true)
+        show(savedText, true, keepsUndo)
       }),
     async undo() {
       const isDone = await run(async () => {
