@@ -17,6 +17,7 @@ import {
   applyMergePlan,
 } from '@/domains/trip-data/services/merge-service'
 import { applyChoices } from '@/domains/trip-data/services/merge-choices'
+import type { MoveDecisions } from '@/domains/trip-data/services/moved-stops'
 
 export const IMPORT_FAILED = 'Tabiki could not import the trip. Try again.'
 const MERGE_FAILED = 'Tabiki could not save the trip. Try again.'
@@ -101,6 +102,7 @@ export const useImportStore = defineStore('import', () => {
   async function executeMerge(
     choices: ReadonlyMap<string, DayChoice>,
     db: ISqliteAdapter,
+    moves: MoveDecisions = new Map(),
   ): Promise<void> {
     // A failed write rolls back, so the same plan can run again.
     const retry = phase.value === 'error' && mergePlan.value !== null
@@ -114,7 +116,11 @@ export const useImportStore = defineStore('import', () => {
     phase.value = 'applying'
 
     try {
-      const { plan, resolutions } = applyChoices(mergePlan.value, choices)
+      const { plan, resolutions } = applyChoices(
+        mergePlan.value,
+        choices,
+        moves,
+      )
       const result = importResult.value
       const fileCopies =
         result?.status === 'conflict' ? result.fileCopies : undefined

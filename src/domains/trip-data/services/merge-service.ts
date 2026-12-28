@@ -155,21 +155,22 @@ export async function applyMergePlan(
     const { existingItems, incomingItems } = pickItems(
       conflict,
       resolution.cherryPick,
+      resolution.mayBeEmpty,
     )
-    // A replacement keeps its place. Append new stops and copies in file order.
+    // A replacement keeps its place, and a stop from another day brings its own.
+    // Append new stops and copies in file order.
     const positions = new Map(
       plan.existing.items
         .filter((item) => item.day_id === existingDay.id)
         .map((item) => [item.id, item.sort_order]),
     )
+    const own = new Set(existingItems.map((item) => item.id))
+    const placeOf = ({ id, sort_order }: PersistedItem): number =>
+      positions.get(id) ?? (own.has(id) ? sort_order : Number.MAX_SAFE_INTEGER)
     const items = [
       ...existingItems,
       ...mapItems(incomingItems, existingDay.id),
-    ].sort(
-      (a, b) =>
-        (positions.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
-        (positions.get(b.id) ?? Number.MAX_SAFE_INTEGER),
-    )
+    ].sort((a, b) => placeOf(a) - placeOf(b))
     return [
       {
         day: existingDay,
@@ -223,11 +224,12 @@ export async function applyMergePlan(
 function pickItems(
   conflict: DayConflict,
   cherryPick: readonly string[],
+  mayBeEmpty = false,
 ): { existingItems: PersistedItem[]; incomingItems: Item[] } {
   const keepIds = new Set(cherryPick)
 
   // Guard: reject empty cherry-pick, because it would delete all items
-  if (keepIds.size === 0) {
+  if (keepIds.size === 0 && !mayBeEmpty) {
     throw new Error(
       'Cherry-pick resolution must select at least one item ID. An empty selection would delete all items for this day.',
     )

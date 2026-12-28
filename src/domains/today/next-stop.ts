@@ -29,6 +29,13 @@ export interface TodayView {
   readonly anyTime: readonly TodayStop[]
 }
 
+/** The stops that the plan and the map mark. */
+export interface StopMarks {
+  readonly nextId?: string
+  /** The stops that run now. The next stop is one of them in its first minutes. */
+  readonly nowIds: readonly string[]
+}
+
 const LARGE_AFTER_START_MS = 15 * 60_000
 
 /** Finds the next stop at `now`. Section 1 of the F6.2 design holds the rules. */
@@ -62,6 +69,20 @@ export function findNextStop(
     anyTime: stops.filter(
       (stop) => !isTimed(stop) && stop !== next && stop.date === date,
     ),
+  }
+}
+
+/** The plan and the map get their marks from the view that Today shows. */
+export function markStops(
+  trip: TodayTrip,
+  now: Date,
+  phoneZone: string,
+): StopMarks {
+  const { next, nextIsNow, current } = findNextStop(trip, now, phoneZone)
+  const running = nextIsNow && next ? [next, ...current] : current
+  return {
+    nextId: next?.item?.id,
+    nowIds: running.flatMap(({ item }) => (item ? [item.id] : [])),
   }
 }
 
