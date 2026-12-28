@@ -1077,7 +1077,7 @@ const handleEditSubmit = async ({
         :tabindex="context.readOnly ? undefined : 0"
         :role="context.readOnly ? undefined : 'button'"
         @click="openEditModal"
-        @keydown.enter="openEditModal"
+        @keydown.enter.prevent="openEditModal"
         @keydown.space.prevent="openEditModal"
       >
         <h1 class="trip-detail__banner-title tabiki-hand">

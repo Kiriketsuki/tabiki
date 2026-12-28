@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton, PaperField, PaperMessage } from '@/shared/ui/paper'
-import { computed, ref, watch, nextTick, onUnmounted } from 'vue'
+import { computed, ref, watch, nextTick } from 'vue'
+import { useFocusReturn } from '@/shared/ui/use-focus-return'
 import { Dialog, DialogPanel } from '@headlessui/vue'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import { costStep } from '@/shared/stop-cost'
@@ -231,14 +232,7 @@ const windowName = computed(() => {
   return props.item ? 'Edit stop' : 'New stop'
 })
 
-// The focus goes back to the stop row that opened the window. Headless UI
-// drops it when Escape closes the window.
-const opener = document.activeElement as HTMLElement | null
-onUnmounted(() => {
-  setTimeout(() => {
-    if (opener?.isConnected) opener.focus()
-  })
-})
+useFocusReturn()
 
 // The control with the focus often goes away, so the next one takes it. The old
 // state stays for its fade, so the search stays inside the new state.
