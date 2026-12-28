@@ -514,7 +514,8 @@ useDismissibleOverlay({
 }
 
 .map-tools-panel__search {
-  flex: 1;
+  /* Let Clear move to the next line before it covers the word Search. */
+  flex: 1 1 auto;
 }
 
 .map-tools-panel__choice {

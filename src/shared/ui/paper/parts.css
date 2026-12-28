@@ -864,6 +864,10 @@ select:disabled {
   .paper-window header > span {
     flex: none;
   }
+  /* At this size the name of a stop kind needs the width of its sign. */
+  .paper-window .paper-choice button > svg {
+    display: none;
+  }
 }
 /* From one field to the next: 20 for the label, 4, 48 for the value and 16. */
 .paper-fields {

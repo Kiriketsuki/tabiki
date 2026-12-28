@@ -76,7 +76,7 @@ function applyZoom(zoom: Zoom) {
 <template>
   <section class="trip-years" role="group" aria-label="Your trips by year">
     <div class="trip-years__controls">
-      <div class="paper-choice">
+      <div class="paper-choice paper-actions">
         <button
           v-for="mode in ['all-time', 'year'] as const"
           :key="mode"

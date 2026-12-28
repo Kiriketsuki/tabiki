@@ -161,7 +161,7 @@ defineExpose({ reveal })
       <PaperMessage v-if="!rows.length" kind="empty"
         >No trips yet.</PaperMessage
       >
-      <div v-if="actions" class="field-journal__actions">
+      <div v-if="actions" class="field-journal__actions paper-actions">
         <PaperButton
           kind="primary"
           aria-haspopup="dialog"
@@ -231,17 +231,6 @@ defineExpose({ reveal })
   gap: var(--paper-gap);
 }
 
-.field-journal__actions > * {
-  flex: 1 0 calc(50% - var(--paper-gap));
-}
-
-.field-journal__actions,
-.field-journal__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--paper-gap);
-}
-
 .field-journal__actions a {
   text-decoration: none;
 }
@@ -252,6 +241,8 @@ defineExpose({ reveal })
 }
 
 .field-journal__chips {
+  display: flex;
+  flex-wrap: wrap;
   gap: 0 var(--paper-section);
 }
 

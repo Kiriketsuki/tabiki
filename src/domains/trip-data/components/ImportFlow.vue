@@ -196,7 +196,7 @@ async function onApplyMerge(
          and MergeView its own button to save. -->
     <div
       v-if="showBack"
-      class="import-flow__actions"
+      class="import-flow__actions paper-actions"
       :data-sticky="flow.step.value === 2 || undefined"
     >
       <PaperButton @click="goBack">Back</PaperButton>
@@ -221,9 +221,6 @@ async function onApplyMerge(
 }
 
 .import-flow__actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--paper-gap);
   padding-block: var(--paper-gap);
 }
 
