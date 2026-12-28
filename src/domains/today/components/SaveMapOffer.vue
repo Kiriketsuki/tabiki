@@ -11,7 +11,7 @@ import {
 import type { SavedMap } from '@/domains/map/services/saved-map'
 import type { FullTrip } from '@/domains/trip/models/persisted'
 import { logger } from '@/shared/logger'
-import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import SaveMapLine from '@/domains/map/components/SaveMapLine.vue'
 
 defineProps<{ trip: FullTrip; savedMap: SavedMap | null }>()
 const emit = defineEmits<{ saved: [] }>()
@@ -55,20 +55,11 @@ onUnmounted(() => {
 const text = computed(() =>
   state.value === 'failed'
     ? 'Tabiki could not open the map. Try again.'
-    : 'Save the map for use without a signal',
+    : undefined,
 )
 </script>
 
 <template>
-  <button
-    v-if="online && !savedMap"
-    type="button"
-    class="today-link today-save-map"
-    aria-haspopup="dialog"
-    @click="open"
-  >
-    <FieldIcon name="download" />
-    {{ text }}
-  </button>
+  <SaveMapLine v-if="online && !savedMap" :text="text" @click="open" />
   <Panel v-if="state === 'open'" ref="panel" :trip="trip" panel-only />
 </template>

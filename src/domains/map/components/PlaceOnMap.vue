@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MapCredits from './MapCredits.vue'
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { DialogTitle } from '@headlessui/vue'
 import type { Map as MapLibreMap } from 'maplibre-gl'
@@ -162,13 +163,12 @@ onUnmounted(() => {
           Loading the map…
         </p>
       </div>
-      <small v-if="state !== 'none'" class="place-map__note" role="status">
-        {{
-          isOutside
-            ? 'No signal. This place is outside your saved map.'
-            : 'OpenFreeMap © OpenMapTiles © OpenStreetMap'
-        }}
-      </small>
+      <div v-if="state !== 'none'" class="place-map__note" role="status">
+        <small v-if="isOutside">
+          No signal. This place is outside your saved map.
+        </small>
+        <MapCredits v-else />
+      </div>
       <PaperMessage v-else kind="alert">
         The map did not open. Save the map of the trip for use without a signal,
         or copy the two numbers from a map app.
