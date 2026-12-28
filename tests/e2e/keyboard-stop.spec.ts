@@ -10,11 +10,21 @@ import {
 
 test.use({ viewport: { width: 390, height: 664 }, serviceWorkers: 'block' })
 
+/** Each control on the way draws its own line, or the browser has the focus. */
+const showsFocus = (page: Page) =>
+  page.evaluate(() => {
+    const active = document.activeElement
+    if (!active || active === document.body) return true
+    const { outlineStyle, outlineWidth } = getComputedStyle(active)
+    return outlineStyle !== 'none' && parseFloat(outlineWidth) >= 2
+  })
+
 /** Tabs until the control has the focus, as a person without a mouse does. */
 async function tabTo(page: Page, control: Locator): Promise<void> {
   await control.waitFor()
   for (let presses = 0; presses < 60; presses++) {
     if (await control.evaluate((el) => el === document.activeElement)) return
+    expect(await showsFocus(page)).toBe(true)
     await page.keyboard.press('Tab')
   }
   throw new Error('Tab never reached the control')

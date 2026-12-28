@@ -3,9 +3,11 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import { Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton } from '@/shared/ui/paper'
+import { useFocusReturn } from '@/shared/ui/use-focus-return'
 
 defineProps<{ title: string }>()
 const emit = defineEmits<{ close: [] }>()
+useFocusReturn()
 
 /** The keyboard of a phone covers the page, so the window follows the free part. */
 const free = ref<{ top: string; height: string }>()

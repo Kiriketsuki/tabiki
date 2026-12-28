@@ -299,8 +299,13 @@ export class RouteComputeService {
         mode: mode as OrsRouteMode,
       })
 
+      const ends = [
+        [from.lng, from.lat],
+        [to.lng, to.lat],
+      ] as const
       return {
         ...result,
+        geometry: { ...result.geometry, ends },
         source: 'ors',
       }
     } catch (error) {

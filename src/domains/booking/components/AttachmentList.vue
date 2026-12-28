@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { rememberOpener } from '@/shared/ui/use-focus-return'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton } from '@/shared/ui/paper'
 import { defineAsyncComponent, h, ref, watch, onUnmounted } from 'vue'
@@ -35,10 +36,13 @@ const opened = ref<{ filename: string; url?: string; pdf?: Blob }>()
 const loading = ref(false)
 const failed = ref<string>()
 let generation = 0
+let giveFocusBack = () => {}
 
 function close() {
-  if (opened.value?.url) attachmentService.revokeObjectUrl(opened.value.url)
+  if (!opened.value) return
+  if (opened.value.url) attachmentService.revokeObjectUrl(opened.value.url)
   opened.value = undefined
+  giveFocusBack()
 }
 
 function reset() {
@@ -60,6 +64,8 @@ function action(attachment: PersistedBookingAttachment) {
 async function open(attachment: PersistedBookingAttachment) {
   if (loading.value) return
   const current = generation
+  // The button loses the focus while it waits for the file.
+  giveFocusBack = rememberOpener()
   failed.value = undefined
   loading.value = true
   try {

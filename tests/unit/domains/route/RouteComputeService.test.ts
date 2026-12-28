@@ -94,6 +94,10 @@ describe('RouteComputeService', () => {
     expect(directions).toHaveBeenCalledOnce()
     expect(result.route.source).toBe('ors')
     expect(result.route.geometry?.type).toBe('LineString')
+    expect(result.route.geometry?.ends).toEqual([
+      [139.7454, 35.6586],
+      [139.7044, 35.6932],
+    ])
     expect(result.route.mode).toBe('drive')
   })
 

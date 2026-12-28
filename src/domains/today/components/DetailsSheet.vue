@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { PaperField } from '@/shared/ui/paper'
+import TimeField from '@/shared/ui/TimeField.vue'
 import { detailsChange } from '../quick-change-plan'
 import type { PreparedChange } from '../quick-change-plan'
 import type { TodayTrip } from '../timeline'
@@ -29,12 +30,11 @@ const change = computed(() =>
 <template>
   <TodaySheet :title="stop.name" @close="emit('close')">
     <form @submit.prevent="change && emit('save', change)">
-      <PaperField
+      <TimeField
         v-if="!stop.start"
-        id="today-time"
         v-model="time"
+        input-id="today-time"
         label="Time"
-        type="time"
       />
       <PaperField
         v-if="!stop.place.saved"

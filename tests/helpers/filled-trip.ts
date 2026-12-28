@@ -24,12 +24,13 @@ export async function filledBackup({ missingTime = false } = {}) {
       INSERT INTO pins SELECT 'loose',trip_id,'user',NULL,NULL,lat,lng,'Extra place','Other address','other-id',NULL,created_at,updated_at FROM pins WHERE id='pin';
       DELETE FROM routes;
       WITH legs AS (
-        SELECT items.id AS a,lead(items.id) OVER plan AS b, day_id AS d1, lead(day_id) OVER plan AS d2,trip_id AS trip
+        SELECT items.id AS a,lead(items.id) OVER plan AS b, day_id AS d1, lead(day_id) OVER plan AS d2,trip_id AS trip,
+          json_array(location_lng,location_lat) AS start,lead(json_array(location_lng,location_lat)) OVER plan AS end
         FROM items JOIN days ON days.id=items.day_id WHERE items.type!='transport'
         WINDOW plan AS (ORDER BY day_number,sort_order)
       )
       INSERT INTO routes SELECT trip||':'||a||':'||b,trip,a,b,d1,d2,'walk',1,125,90,
-        '{"type":"LineString","coordinates":[[-9,38],[-9,39]]}','ors',d1!=d2,0,'2027-01-01','2027-01-02' FROM legs WHERE b IS NOT NULL;
+        json_object('type','LineString','coordinates',json_array(json(start),json(end))),'ors',d1!=d2,0,'2027-01-01','2027-01-02' FROM legs WHERE b IS NOT NULL;
     `)
     for (const [type, details] of Object.entries({
       activity: {

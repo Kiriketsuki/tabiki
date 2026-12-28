@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BookingDateTime from './BookingDateTime.vue'
 import { PaperField } from '@/shared/ui/paper'
 import type { FlightDetails } from '@/domains/booking/models/booking-types'
 
@@ -35,20 +36,18 @@ function update<K extends keyof FlightDetails>(
         @update:model-value="update('flight_number', String($event))"
       />
     </div>
-    <div class="booking-pair booking-pair--wide">
-      <PaperField
-        label="Departure time"
-        type="datetime-local"
-        :model-value="modelValue.departure_time"
-        @update:model-value="update('departure_time', String($event))"
-      />
-      <PaperField
-        label="Arrival time"
-        type="datetime-local"
-        :model-value="modelValue.arrival_time"
-        @update:model-value="update('arrival_time', String($event))"
-      />
-    </div>
+    <BookingDateTime
+      label="Departure date"
+      time-label="Departure time"
+      :model-value="modelValue.departure_time"
+      @update:model-value="update('departure_time', $event)"
+    />
+    <BookingDateTime
+      label="Arrival date"
+      time-label="Arrival time"
+      :model-value="modelValue.arrival_time"
+      @update:model-value="update('arrival_time', $event)"
+    />
     <div class="booking-pair">
       <PaperField
         label="Departure terminal"

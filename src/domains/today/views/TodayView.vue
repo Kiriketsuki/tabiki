@@ -302,7 +302,7 @@ function setFixed(stop: StopCard, isFixed: boolean): void {
     </header>
 
     <PaperSheet class="today__body" split>
-      <div class="today__now">
+      <div class="today__now" :class="{ 'today__now--short': isShortPhone }">
         <PlanChanges
           v-if="isReadOnly && db && trip && !isShortPhone"
           :db="db"

@@ -1,3 +1,4 @@
+import { timeFields } from '@test/helpers/time-field'
 import { sampler } from './measure'
 import { test, expect } from '../e2e/fixtures'
 import { writeFileSync } from 'node:fs'
@@ -76,7 +77,7 @@ for (const [device, width, height] of [
       )
       await page.getByPlaceholder('Name of the stop').fill('Motion audit lunch')
       await button('meal').click()
-      const times = page.locator('input[type="time"]')
+      const times = timeFields(page)
       await times.nth(0).fill('14:00')
       await measure(
         'invalid time',

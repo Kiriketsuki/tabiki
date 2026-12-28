@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import TimeField from '@/shared/ui/TimeField.vue'
+import { FORM_CHECKS } from '@/shared/ui/form-checks'
 import { PaperButton, PaperField, PaperMessage } from '@/shared/ui/paper'
-import { computed, ref, watch, nextTick, onUnmounted } from 'vue'
+import { computed, ref, watch, nextTick, provide } from 'vue'
+import { useFocusReturn } from '@/shared/ui/use-focus-return'
 import { Dialog, DialogPanel } from '@headlessui/vue'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import { costStep } from '@/shared/stop-cost'
@@ -188,7 +191,12 @@ function cancelDiscard() {
   showDiscardConfirm.value = false
 }
 
+const checks = new Set<() => boolean>()
+provide(FORM_CHECKS, checks)
+
 async function handleSave() {
+  // Each check reads its field, so ask them all and not only the first one.
+  if ([...checks].map((check) => check()).includes(false)) return
   try {
     if (props.item) {
       const changes = toChanges()
@@ -231,14 +239,7 @@ const windowName = computed(() => {
   return props.item ? 'Edit stop' : 'New stop'
 })
 
-// The focus goes back to the stop row that opened the window. Headless UI
-// drops it when Escape closes the window.
-const opener = document.activeElement as HTMLElement | null
-onUnmounted(() => {
-  setTimeout(() => {
-    if (opener?.isConnected) opener.focus()
-  })
-})
+useFocusReturn()
 
 // The control with the focus often goes away, so the next one takes it. The old
 // state stays for its fade, so the search stays inside the new state.
@@ -423,24 +424,22 @@ watch(showDiscardConfirm, (asked) => {
                 />
 
                 <div class="stop-window__pair">
-                  <PaperField
-                    id="stop-start"
+                  <TimeField
                     v-model="formTimeStart"
+                    input-id="stop-start"
                     label="Start"
-                    type="time"
                   />
-                  <div class="paper-field">
-                    <label for="stop-end">End</label>
-                    <input
-                      id="stop-end"
+                  <div>
+                    <TimeField
                       v-model="formTimeEnd"
-                      :aria-invalid="formErrors['timeEnd'] ? true : undefined"
-                      :aria-describedby="
+                      input-id="stop-end"
+                      label="End"
+                      :invalid="!!formErrors['timeEnd']"
+                      :described-by="
                         formErrors['timeEnd']
                           ? 'item-time-end-error'
                           : undefined
                       "
-                      type="time"
                     />
                     <p
                       id="item-time-end-error"

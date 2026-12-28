@@ -133,13 +133,14 @@ function closeAllDays(): void {
 /** The heading of the day stays at the top, so the next stop fits below it. */
 function showNextStopOf(day: HTMLElement): void {
   const page = pageOf(day)
-  const heading = day.querySelector<HTMLElement>('[data-day-heading]')
+  const heading = [...day.querySelectorAll<HTMLElement>('[data-day-heading]')]
   const stop = day.querySelector<HTMLElement>('[data-mark="next"]')
-  if (!page || !heading || !stop) {
+  if (!page || !stop) {
     day.scrollIntoView({ block: 'start', behavior: 'instant' })
     return
   }
-  const needed = heading.offsetHeight + stop.offsetHeight
+  const headingPx = heading.reduce((sum, part) => sum + part.offsetHeight, 0)
+  const needed = headingPx + stop.offsetHeight
   emit('needsHeight', needed)
 
   const origin = page.getBoundingClientRect().top - page.scrollTop

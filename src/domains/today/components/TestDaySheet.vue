@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import type { PersistedTrip } from '@/domains/trip/models/persisted'
 import { MORNING, testDates } from '../test-day'
 import { dayText } from '../today-text'
+import TimeField from '@/shared/ui/TimeField.vue'
 import SheetProblem from './SheetProblem.vue'
 import TodaySheet from './TodaySheet.vue'
 
@@ -101,8 +102,7 @@ function start(): void {
           {{ text }}
         </option>
       </select>
-      <label class="today-sheet__label" for="test-time">Time</label>
-      <input id="test-time" v-model="time" class="today-field" type="time" />
+      <TimeField v-model="time" input-id="test-time" label="Time" />
 
       <p class="today-test__note">
         A change of the plan goes into your trip. At the end of the test, you

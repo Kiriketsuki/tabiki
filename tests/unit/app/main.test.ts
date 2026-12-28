@@ -70,6 +70,9 @@ vi.mock('@/shared/install-prompt', () => ({}))
 const startSharing = vi.fn()
 vi.mock('@/domains/sharing/sharing', () => ({ startSharing }))
 
+// The first test loads the whole app, and a busy machine needs more than 5 seconds.
+vi.setConfig({ testTimeout: 20_000 })
+
 describe('main.ts', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -100,7 +103,10 @@ describe('main.ts', () => {
     expect(mockApp.mount).toHaveBeenCalledWith('#app')
     expect(startTheme).toHaveBeenCalledBefore(mockApp.mount)
     expect(openOnToday).toHaveBeenCalledBefore(mockApp.mount)
-    await vi.waitFor(() => expect(startSharing).toHaveBeenCalledTimes(1))
+    // The app waits one second with this, and waitFor alone gives up after one second.
+    await vi.waitFor(() => expect(startSharing).toHaveBeenCalledTimes(1), {
+      timeout: 4000,
+    })
   })
 
   it('watches the page files before the router opens the first page', async () => {

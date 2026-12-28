@@ -378,7 +378,10 @@ test('gets the font maps of 30 tickets before it says Ready for flight mode', as
     mimeType: 'application/zip',
     buffer: Buffer.from(await backup.create()),
   })
-  await expect(page.getByRole('status')).toContainText('restored 2 trips')
+  // WebKit opens the store again for each step of a file, so 30 files take 6 seconds.
+  await expect(page.getByRole('status')).toContainText('restored 2 trips', {
+    timeout: 20_000,
+  })
 
   await page.goto('/trips/portugal-sample')
   await page.getByRole('button', { name: /^Save the map/ }).click()

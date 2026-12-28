@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BookingDateTime from './BookingDateTime.vue'
 import { PaperField } from '@/shared/ui/paper'
 import type { RestaurantDetails } from '@/domains/booking/models/booking-types'
 
@@ -28,11 +29,11 @@ function update<K extends keyof RestaurantDetails>(
       :model-value="modelValue.restaurant_name"
       @update:model-value="update('restaurant_name', String($event))"
     />
-    <PaperField
-      label="Time"
-      type="datetime-local"
+    <BookingDateTime
+      label="Date"
+      time-label="Time"
       :model-value="modelValue.reservation_time"
-      @update:model-value="update('reservation_time', String($event))"
+      @update:model-value="update('reservation_time', $event)"
     />
     <PaperField
       label="Number of people"

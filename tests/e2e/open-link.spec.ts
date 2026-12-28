@@ -4,6 +4,7 @@ import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { extname, join } from 'node:path'
 import { expect, test, type Page, type Route } from '@playwright/test'
+import { expectNoFault } from '@test/helpers/accessibility'
 import {
   buildSite,
   importSample,
@@ -118,6 +119,17 @@ async function publish(page: Page, choose: string[] = []): Promise<string> {
   return page.getByLabel('Link to the trip').inputValue()
 }
 
+/** The list still moves when the trip opens, so a first tap can miss the button. */
+async function openAllDays(page: Page): Promise<void> {
+  const open = page.getByRole('button', { name: 'Open all days' })
+  const close = page.getByRole('button', { name: 'Close all days' })
+  await expect(open.or(close)).toBeVisible()
+  await expect(async () => {
+    if (await open.isVisible()) await open.tap({ timeout: 2_000 })
+    await expect(close).toBeVisible({ timeout: 2_000 })
+  }).toPass({ timeout: 20_000 })
+}
+
 /** Fails when the page shows a control that changes the trip. */
 async function expectNoEdit(page: Page): Promise<void> {
   const names = await page
@@ -174,7 +186,7 @@ test('the group opens the link, reads the trip and cannot change it', async ({
   })
 
   await test.step('the plan and a stop show no edit control', async () => {
-    await viewer.getByRole('button', { name: 'Open all days' }).tap()
+    await openAllDays(viewer)
     await expectNoEdit(viewer)
     await viewer.getByText('Arrive in Lisbon on EX101').first().tap()
     await expect(viewer.getByText('Place:')).toBeVisible()
@@ -267,8 +279,11 @@ test('the group taps through Today and the booking page and changes nothing', as
   const viewer = await (await browser.newContext()).newPage()
   await firestore.connect(viewer)
   await viewer.goto(link)
+  await expect(viewer.getByRole('button', { name: 'Open trip' })).toBeVisible()
+  await expectNoFault(viewer, 'page of a shared link')
   await viewer.getByRole('button', { name: 'Open trip' }).tap()
   await expect(viewer.getByText('Shared with you')).toBeVisible()
+  await expectNoFault(viewer, 'shared trip')
   const plan = viewer.url().replace(/\?.*$/, '')
   const tripId = plan.split('/').at(-1)!
 
@@ -540,7 +555,7 @@ test('the group gets a change, keeps the trip with no signal and loses it after 
   await viewer.getByRole('button', { name: 'Open trip' }).tap()
   const title = viewer.getByRole('heading', { level: 1 })
   await expect(title).toHaveText('Portugal Sample')
-  await viewer.getByRole('button', { name: 'Open all days' }).tap()
+  await openAllDays(viewer)
 
   const checkNow = () => viewer.getByRole('button', { name: 'Check now' }).tap()
 

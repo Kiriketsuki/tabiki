@@ -63,9 +63,17 @@ const bookingPage = () => ({
 
 <template>
   <div class="today-booking">
-    <span v-if="booking.code" class="today-booking__code">
-      {{ booking.code }}
-    </span>
+    <template v-if="booking.code">
+      <span class="today-booking__code">{{ booking.code }}</span>
+      <button
+        type="button"
+        class="today-link today-booking__copy"
+        :aria-label="`Copy the code ${booking.code}`"
+        @click="copy(booking.code)"
+      >
+        {{ result === 'copied' ? 'Copied' : 'Copy' }}
+      </button>
+    </template>
     <button
       v-if="tickets.length === 1"
       type="button"
@@ -89,18 +97,8 @@ const bookingPage = () => ({
       <FieldIcon name="booking" />
       Open the tickets ({{ tickets.length }})
     </RouterLink>
-    <template v-if="booking.code">
-      <button
-        type="button"
-        class="today-link"
-        :aria-label="`Copy the code ${booking.code}`"
-        @click="copy(booking.code)"
-      >
-        {{ result === 'copied' ? 'Copied' : 'Copy' }}
-      </button>
-    </template>
     <!-- A viewer cannot add a code, so there is nothing to open. -->
-    <span v-else-if="readOnly">
+    <span v-if="!booking.code && readOnly">
       Booked.
       <template v-if="plannerHas">
         <bdi>{{ plannerName || 'Your planner' }}</bdi> has {{ plannerHas }}.
@@ -108,7 +106,7 @@ const bookingPage = () => ({
     </span>
     <!-- The button for several tickets leads to the same page. -->
     <RouterLink
-      v-else-if="tickets.length < 2"
+      v-else-if="!booking.code && tickets.length < 2"
       class="today-link today-booking__add"
       :to="bookingPage()"
     >

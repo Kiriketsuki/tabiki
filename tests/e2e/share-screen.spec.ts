@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
+import { expectNoFault } from '@test/helpers/accessibility'
 import {
   buildSite,
   importSample,
@@ -116,12 +117,16 @@ test('the planner publishes, gets a link, publishes a change and stops', async (
   page,
 }) => {
   const server = await openApp(page)
+  await expect(page.getByLabel('Email')).toBeVisible()
+  await expectNoFault(page, 'share screen, sign-in')
   await signIn(page)
   await expect(
     page.getByRole('button', { name: 'Publish the trip' }),
   ).toBeEnabled()
+  await expectNoFault(page, 'share screen, before the first publish')
   await page.getByRole('button', { name: 'Publish the trip' }).tap()
   await expect(page.getByText('The trip has no changes')).toBeVisible()
+  await expectNoFault(page, 'share screen, published')
   const first = await link(page)
   expect(first).toMatch(/^https:\/\/tabiki\.example\/s#[\w-]{43}$/)
 
