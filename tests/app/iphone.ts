@@ -106,13 +106,45 @@ async function openWithChoice(theme: 'dark' | 'light'): Promise<void> {
   writeFileSync(page, text.replace(boot, `${choice}$&`))
   writeFileSync(
     join(copy, 'public', 'choice.js'),
-    `localStorage.setItem('trkip:theme', '${theme}')`,
+    `localStorage.setItem('trkip:theme', '${theme}')
+    // Measure the app in this test copy only.
+    const readSize = setInterval(() => {
+      const page = document.querySelector('.paper-page')
+      const bar = document.querySelector('.paper-bar')
+      if (!page || !bar) return
+      clearInterval(readSize)
+      document.fonts.ready.then(() => requestAnimationFrame(() => {
+        const size = parseFloat(getComputedStyle(page).fontSize)
+        const fits = [...bar.querySelectorAll('a,button')].every(button => {
+          const box = button.getBoundingClientRect()
+          return box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight
+        })
+        console.log('PAPER TEXT ' + JSON.stringify({ size, fits }))
+      }))
+    }, 250)`,
   )
   const phoneColours = theme === 'dark' ? 'light' : 'dark'
   simctl('ui', PHONE, 'appearance', phoneColours)
   simctl('uninstall', PHONE, APP)
   simctl('install', PHONE, copy)
-  await openApp(`5-${theme}-on-a-${phoneColours}-phone`, /never/, 15_000)
+  const normal = await openApp(`5-${theme}-on-a-${phoneColours}-phone`, /never/, 15_000)
+  if (theme !== 'light') return
+  const words = /PAPER TEXT (\{.*\})/
+  const read = (log: string) => {
+    const text = words.exec(log)?.[1]
+    if (!text) throw new Error('The iPhone did not give the size of the text.')
+    return JSON.parse(text) as { size: number; fits: boolean }
+  }
+  simctl('ui', PHONE, 'content_size', 'accessibility-extra-extra-extra-large')
+  try {
+    const large = read(await openApp('6-largest-text', words, 60_000))
+    const usual = read(normal)
+    console.log('Text size and bottom bar', { usual, large })
+    if (large.size < 2 * usual.size || !large.fits || !usual.fits)
+      throw new Error('The text must grow and the bottom bar must still fit.')
+  } finally {
+    simctl('ui', PHONE, 'content_size', 'large')
+  }
 }
 
 if (!built) throw new Error('Name the folder of the built App.app.')
