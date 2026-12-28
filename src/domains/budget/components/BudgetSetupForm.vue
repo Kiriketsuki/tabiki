@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import LeaveQuestion from '@/shared/ui/LeaveQuestion.vue'
 import { PaperButton, PaperMessage, PaperSheet } from '@/shared/ui/paper'
+import { useLeaveQuestion } from '@/shared/use-leave-question'
 import { ref, watch } from 'vue'
 import { useBudgetStore } from '@/domains/budget/stores/budget-store'
 import { BUDGET_CATEGORIES } from '@/domains/budget/models/budget-types'
@@ -59,6 +61,20 @@ watch(homeCurrency, (newCurrency, oldCurrency) => {
   }
 })
 
+const numbers = () =>
+  JSON.stringify([
+    totalAmount.value,
+    homeCurrency.value,
+    allocations.value,
+    allocationCurrencies.value,
+  ])
+const opened = numbers()
+const { asksToLeave, tryClose, stay, leave } = useLeaveQuestion({
+  isChanged: () => numbers() !== opened,
+  isSaving: () => budgetStore.loading,
+  close: () => emit('cancel'),
+})
+
 async function onSubmit() {
   try {
     const input = {
@@ -82,6 +98,7 @@ async function onSubmit() {
   <PaperSheet class="budget-form">
     <h2>{{ saved ? 'Change budget' : 'Set up budget' }}</h2>
 
+    <LeaveQuestion v-if="asksToLeave" @stay="stay" @leave="leave" />
     <form @submit.prevent="onSubmit">
       <PaperMessage v-if="budgetStore.error" kind="alert">
         {{ budgetStore.error }}
@@ -126,7 +143,7 @@ async function onSubmit() {
         <span v-if="budgetStore.loading">Saving…</span>
         <span v-else>Save budget</span>
       </PaperButton>
-      <PaperButton :disabled="budgetStore.loading" @click="emit('cancel')">
+      <PaperButton :disabled="budgetStore.loading" @click="tryClose">
         Cancel
       </PaperButton>
     </form>

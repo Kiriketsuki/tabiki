@@ -1,14 +1,23 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import { PaperButton } from '@/shared/ui/paper'
+import LeaveQuestion from '@/shared/ui/LeaveQuestion.vue'
+import { useLeaveQuestion } from '@/shared/use-leave-question'
 
-defineProps<{ busy: boolean }>()
+const props = defineProps<{ busy: boolean }>()
 const emit = defineEmits<{ save: [code: string] }>()
 
 const code = ref('')
 const typed = computed(() => code.value.trim())
 const field = useTemplateRef<HTMLInputElement>('field')
 onMounted(() => field.value?.focus())
+
+const { asksToLeave, stay, leave } = useLeaveQuestion({
+  isChanged: () => typed.value !== '',
+  isSaving: () => props.busy,
+  // This field has no way to close it.
+  close: () => {},
+})
 </script>
 
 <template>
@@ -16,6 +25,7 @@ onMounted(() => field.value?.focus())
     class="booking-code-card"
     @submit.prevent="typed && emit('save', typed)"
   >
+    <LeaveQuestion v-if="asksToLeave" @stay="stay" @leave="leave" />
     <div class="paper-field">
       <label for="booking-code-new">Booking code</label>
       <input
