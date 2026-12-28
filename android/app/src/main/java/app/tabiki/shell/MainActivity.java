@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
      * because Android saves a screen in the background before its page goes.
      */
     private static String lostPage;
+    private final PageSignal signal = new PageSignal();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -20,6 +21,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(TripDatabasePlugin.class);
         registerPlugin(TripFilesPlugin.class);
         registerPlugin(PhoneBackupPlugin.class);
+        bridgeBuilder.addWebViewListener(signal);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // A phone without a web view shows an error page and has no bridge.
@@ -32,8 +34,21 @@ public class MainActivity extends BridgeActivity {
         if (page != null) getBridge().getWebView().loadUrl(page);
     }
 
+    @Override
+    public void onResume() {
+        super.onResume();
+        signal.refresh();
+    }
+
+    @Override
+    public void onDestroy() {
+        signal.close();
+        super.onDestroy();
+    }
+
     /** Android allows nothing with a lost web view, so a new screen brings a new one. */
     private void openAgain(String page) {
+        signal.close();
         lostPage = page;
         recreate();
     }
