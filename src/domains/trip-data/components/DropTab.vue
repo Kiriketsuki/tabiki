@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PaperButton } from '@/shared/ui/paper'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref } from 'vue'
 import { adaptFolder } from '../adapters/folder-adapter'
@@ -11,6 +12,8 @@ const emit = defineEmits<{
   data: [result: Map<string, string> | null]
 }>()
 
+const picker = ref<HTMLInputElement>()
+let lastChoice = 0
 const isDragOver = ref(false)
 const droppedFileCount = ref<number | null>(null)
 const warningMessage = ref<string | null>(null)
@@ -25,19 +28,50 @@ function onDragLeave() {
   isDragOver.value = false
 }
 
-async function onDrop(event: DragEvent) {
+function onDrop(event: DragEvent) {
   event.preventDefault()
   isDragOver.value = false
+  const items = event.dataTransfer?.items
+  if (items) void readFolder(readDrop(items))
+}
+
+function chooseFolder(event: Event) {
+  const input = event.target as HTMLInputElement
+  const files = Array.from(input.files ?? [])
+  if (!files.length) return
+  input.value = ''
+  void readFolder(readChoice(files))
+}
+
+async function readChoice(files: File[]) {
+  const result = new Map<string, string>()
+  for (const file of files) {
+    // A drop starts inside the folder. The picker includes the folder name.
+    const path = file.webkitRelativePath?.replace(/^[^/]+\//, '') || file.name
+    if (isTripEntry(path)) result.set(path, await file.text())
+  }
+  return result
+}
+
+async function readFolder(files: Promise<Map<string, string>>) {
+  const choice = ++lastChoice
+  if (droppedFileCount.value !== null) emit('data', null)
   warningMessage.value = null
   droppedFileCount.value = null
   readError.value = null
-
-  const items = event.dataTransfer?.items
-  if (!items) return
-
   try {
-    await readDrop(items)
+    const entries = await files
+    if (choice !== lastChoice) return
+    if (!entries.size) {
+      warningMessage.value = 'This folder holds no trip file (.trkip).'
+      emit('data', null)
+      return
+    }
+    const result = adaptFolder(entries)
+    droppedFileCount.value = result.size
+    emit('data', result)
   } catch (e: unknown) {
+    if (choice !== lastChoice) return
     readError.value = {
       error: plainReason(e, 'Tabiki could not open the folder.'),
     }
@@ -70,15 +104,7 @@ async function readDrop(items: DataTransferItemList) {
     }
   }
 
-  if (filesMap.size === 0) {
-    warningMessage.value = 'This folder holds no trip file (.trkip).'
-    emit('data', null)
-    return
-  }
-
-  const result = adaptFolder(filesMap)
-  droppedFileCount.value = result.size
-  emit('data', result)
+  return filesMap
 }
 
 async function readDirectory(
@@ -157,23 +183,36 @@ function readFileEntry(entry: FileSystemFileEntry): Promise<string> {
     @dragleave="onDragLeave"
     @drop="onDrop"
   >
-    <FieldIcon name="folder" />
+    <input
+      ref="picker"
+      type="file"
+      webkitdirectory
+      multiple
+      hidden
+      @change="chooseFolder"
+    />
+    <PaperButton @click="picker?.click()">
+      <FieldIcon name="folder" />
+      Choose a folder
+    </PaperButton>
     <p>Drop a folder here</p>
     <small>Tabiki takes the trip files (.trkip) from it</small>
 
-    <p v-if="droppedFileCount !== null" class="drop-tab__found">
-      <FieldIcon name="check" />
-      {{ droppedFileCount }}
-      {{ droppedFileCount === 1 ? 'file' : 'files' }} found
-    </p>
-    <p v-if="warningMessage" class="drop-tab__warning">
-      {{ warningMessage }}
-    </p>
+    <div role="status" aria-atomic="true">
+      <p v-if="droppedFileCount !== null" class="drop-tab__found">
+        <FieldIcon name="check" />
+        {{ droppedFileCount }}
+        {{ droppedFileCount === 1 ? 'file' : 'files' }} found
+      </p>
+      <p v-if="warningMessage" class="drop-tab__warning">
+        {{ warningMessage }}
+      </p>
+    </div>
 
     <ImportErrors
       v-if="readError"
       :errors="[readError]"
-      advice="Correct the folder. Then drop the folder again."
+      advice="Correct the folder. Then choose or drop the folder again."
     />
   </div>
 </template>
