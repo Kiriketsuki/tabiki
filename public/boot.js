@@ -1,10 +1,34 @@
 // Keep this classic script in ES5. The browser may not understand the app bundle.
 ;(function () {
   var root = document.documentElement
-  // Tailwind uses this colour syntax on iOS 16.4 and Chrome 111.
+  // Tailwind uses this colour syntax. Chrome has it from version 111 on.
   var mix = 'color-mix(in srgb, red, blue)'
+
+  // Safari reads this pattern from version 16.4 on. An older one cannot load the files
+  // of Tabiki that use it. Each phone browser of Apple works like Safari.
+  function readsPatterns() {
+    try {
+      return new RegExp('(?<!a)b').test('b')
+    } catch (error) {
+      void error
+      return false
+    }
+  }
+  function isApplePhone() {
+    var agent = navigator.userAgent
+    return (
+      /iPhone|iPad|iPod/.test(agent) ||
+      (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1)
+    )
+  }
+
   try {
-    if (
+    if (!readsPatterns()) {
+      root.setAttribute(
+        'data-browser-issue',
+        isApplePhone() ? 'ios' : 'features',
+      )
+    } else if (
       !navigator.locks ||
       typeof navigator.locks.request !== 'function' ||
       !window.indexedDB ||

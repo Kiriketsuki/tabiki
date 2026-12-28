@@ -335,6 +335,8 @@ export async function replay(part: Part, day: Day): Promise<Shown> {
 
   // The ticket stays open, so that the picture shows it.
   await tap('Bookings')
+  // A stop in the plan can have the name of its booking.
+  await wait(() => !seen('[data-item-id]'), 'the bookings without the plan')
   await tapRow(day.booking)
   await tap('Open ticket.pdf')
   // The page is there when the note "Opening page 1" next to it is gone.

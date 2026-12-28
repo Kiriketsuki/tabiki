@@ -210,3 +210,35 @@ describe('the end of a test', () => {
     expect(band()).toBe('')
   })
 })
+
+describe('a page that asks for the end of a test', () => {
+  // One second after its start, a page looks for a changed plan. On a slow phone, a
+  // person can tap during that read.
+  it('opens the question also when the first read of the page ends late', async () => {
+    openApp('2027-12-01T10:00:00Z')
+    await startTest()
+    editPlan()
+    unmount()
+    openApp('2027-12-01T10:05:00Z')
+    expect(band()).toContain('Test:')
+
+    let letGo = () => {}
+    const held = new Promise<void>((resolve) => (letGo = resolve))
+    const execute = phone.db.execute.bind(phone.db)
+    const slow = vi
+      .spyOn(phone.db, 'execute')
+      .mockImplementation(async (sql, params) => {
+        await held
+        return execute(sql, params)
+      })
+    vi.advanceTimersByTime(1000)
+    await flushPromises()
+    expect(slow).toHaveBeenCalled()
+
+    useTestDayStore().endAndAsk()
+    letGo()
+    await vi.waitFor(() => expect(text()).toContain('The test is over'))
+    await flushPromises()
+    expect(text()).toContain('Put the plan back')
+  })
+})

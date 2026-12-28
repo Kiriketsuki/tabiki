@@ -12,7 +12,7 @@ on:
       walk:
         description: The walk. The week replays seven days in flight mode.
         type: choice
-        options: [android, android-week, iphone-week]
+        options: [android, android-week, chrome, chrome-week, iphone-week]
         default: android
 
 permissions:
@@ -25,7 +25,7 @@ env:
 
 jobs:
   android:
-    name: Firefox on Android
+    name: ${{ startsWith(inputs.walk, 'chrome') && 'Chrome' || 'Firefox' }} on Android
     if: inputs.walk != 'iphone-week'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -59,6 +59,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Get Firefox for Android
+        if: ${{ !startsWith(inputs.walk, 'chrome') }}
         run: |
           version=$(curl -fsS https://product-details.mozilla.org/1.0/mobile_versions.json | jq -r .version)
           curl -fsS -o "$RUNNER_TEMP/firefox.apk" "https://archive.mozilla.org/pub/fenix/releases/$version/android/fenix-$version-android-x86_64/fenix-$version.multi.android-x86_64.apk"
@@ -67,15 +68,17 @@ jobs:
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
-          # The image with Google services is too slow here. Its start screen stops.
-          target: default
+          # Only the image with Google services has Chrome. Firefox runs without them,
+          # because that image is faster.
+          target: ${{ startsWith(inputs.walk, 'chrome') && 'google_apis' || 'default' }}
           arch: x86_64
           # One of the four cores stays free, because the computer draws the screen.
           cores: 3
           ram-size: 4096M
           disable-animations: false
-          # With the normal mode, swiftshader, the screen froze in 1 of 5 runs.
-          emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim
+          # With the normal mode, swiftshader, the screen froze in 1 of 5 runs. With
+          # lavapipe, Chrome loses each WebGL picture, so its maps stay empty.
+          emulator-options: -no-window -gpu ${{ startsWith(inputs.walk, 'chrome') && 'swangle_indirect' || 'lavapipe' }} -no-snapshot -noaudio -no-boot-anim
           # About 560 x 1225 dp, like the large phone of a user.
           pre-emulator-launch-script: |
             sed -i -E '/^hw\.lcd\.|^skin\./d' ~/.android/avd/test.avd/config.ini
@@ -85,9 +88,9 @@ jobs:
             adb shell cmd uimode night yes
             adb shell settings put global hide_error_dialogs 1
             timeout 180 adb shell am wait-for-broadcast-idle
-            adb install -r "$RUNNER_TEMP/firefox.apk"
+            if [ -f "$RUNNER_TEMP/firefox.apk" ]; then adb install -r "$RUNNER_TEMP/firefox.apk"; fi
             adb reverse tcp:4173 tcp:4173
-            if [ "$WALK" = android-week ]; then node tests/phone/week.ts android ${BRANCH:+app}; else node tests/phone/run.ts ${BRANCH:+app}; fi
+            case "$WALK" in *-week) file=week ;; *) file=run ;; esac; node tests/phone/$file.ts "${WALK%-week}" ${BRANCH:+app}
 
       - name: Keep the pictures
         if: always()

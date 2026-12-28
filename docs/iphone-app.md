@@ -17,6 +17,8 @@ Tabiki keeps the map and the font maps of PDF tickets in stores of the browser. 
 
 After that, the check opens Tabiki itself and takes a picture.
 
+The virtual iPhone itself can fail, for example when it ends its browser before the first page. The run then says so, and the test starts one time again on a new phone. A test that fails on a good phone never starts again. `tests/app/on-iphone.sh` decides this.
+
 ## The database
 
 The app keeps the trips in an SQLite file of the phone, as the [Android app](android-app.md#the-database) does. `TripDatabasePlugin.swift` uses the SQLite of the iPhone. The check runs the same rules, kills the app 20 times, and switches the phone off 2 times.

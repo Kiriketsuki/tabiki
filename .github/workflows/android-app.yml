@@ -23,7 +23,8 @@ on:
       - src/shared/db/SerialSqlite.ts
       - tests/app/android*.ts
       - tests/app/database/**
-      - tests/app/*.sh
+      - tests/app/on-phone.sh
+      - tests/app/phone-result.sh
       - .github/actions/android-phone/**
       - .github/workflows/android-app.yml
 

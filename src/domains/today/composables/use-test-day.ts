@@ -85,7 +85,11 @@ export function useTestDay(): TestDayActions {
   }
 
   async function readWaiting(): Promise<void> {
-    const found = await plans?.waiting(store.test?.tripId)
+    const running = store.test?.tripId
+    const found = await plans?.waiting(running)
+    // The test ended or started during a slow read. Another read already waits, and
+    // this old answer must not close the question.
+    if (running !== store.test?.tripId) return
     waiting.value = found?.at(0)
     if (!waiting.value) isQuestionOpen.value = false
   }

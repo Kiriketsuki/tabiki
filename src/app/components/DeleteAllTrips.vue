@@ -69,11 +69,15 @@ async function wipe(): Promise<void> {
   if (!isSure) return
   isWiping.value = true
   problem.value = ''
+  let haveLinksEnded = false
   try {
     if (!sharing) return await eraseAll()
     const isDeleted = await sharing.publisher.deleteAll(
       askForOpenLinks,
-      eraseAll,
+      (haveEnded) => {
+        haveLinksEnded = haveEnded
+        return eraseAll()
+      },
     )
     if (!isDeleted) isWiping.value = false
   } catch (reason) {
@@ -81,7 +85,7 @@ async function wipe(): Promise<void> {
     problem.value =
       reason instanceof ActsClosedError
         ? reason.message
-        : 'Tabiki could not delete the trips. Try again.'
+        : `Tabiki could not delete the trips. ${haveLinksEnded ? 'Your group can no longer open the links that you shared. ' : ''}Try again.`
     isWiping.value = false
   }
 }
