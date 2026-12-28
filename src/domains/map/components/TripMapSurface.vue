@@ -24,7 +24,7 @@ import type {
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { phoneTimeZone } from '@/shared/clock'
 import { useNow } from '@/domains/today/composables/use-now'
-import { findNextStop } from '@/domains/today/next-stop'
+import { markStops } from '@/domains/today/next-stop'
 import { useRouteLayerStore } from '@/domains/route/stores/route-layer-store'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
 import {
@@ -87,8 +87,14 @@ const props = withDefaults(
     sheetHeightPx?: number
     /** The open day of the list. The map shows its stops and its way. */
     shownDayId?: string | null
+    /** The day that a person reads while several days are open. The map stays wide. */
+    readDayId?: string | null
+    /** Only these stops of the day get a number. Without them each stop gets one. */
+    nearStopIds?: readonly string[]
     /** The map stands as a strip beside the list of the open day. */
     isStrip?: boolean
+    /** The frame is new already, but the map waits hidden with its old size. */
+    isHeld?: boolean
     /** The page has its own places for these parts of the map. */
     toolsTarget?: HTMLElement | null
     messagesTarget?: HTMLElement | null
@@ -112,7 +118,10 @@ const props = withDefaults(
     emptyCopy: 'Add a place to see your trip on the map.',
     sheetHeightPx: 0,
     shownDayId: null,
+    readDayId: null,
+    nearStopIds: undefined,
     isStrip: false,
+    isHeld: false,
     toolsTarget: null,
     messagesTarget: null,
     marginTarget: null,
@@ -253,9 +262,9 @@ watch(isCardOpen, (isOpen) => emit('cardOpenChange', isOpen))
 // padding and stays still.
 const bottomInsetPx = ref(0)
 watch(
-  [() => props.sheetHeightPx, isCardOpen],
-  ([sheetHeightPx, isOpen]) => {
-    if (!isOpen) bottomInsetPx.value = sheetHeightPx
+  [() => props.sheetHeightPx, isCardOpen, () => props.isHeld],
+  ([sheetHeightPx, isOpen, isHeld]) => {
+    if (!isOpen && !isHeld) bottomInsetPx.value = sheetHeightPx
   },
   { immediate: true },
 )
@@ -891,7 +900,7 @@ watch(
 )
 
 watch(
-  () => props.shownDayId,
+  () => props.shownDayId ?? props.readDayId,
   (dayId) => {
     activeDayId.value = dayId && hasPlace(dayId) ? dayId : null
   },
@@ -899,7 +908,16 @@ watch(
 
 // ------- the strip of one day -------
 
+const heldStyle = computed(() => {
+  const size = props.isHeld && mapInstance.value?.getCanvas().style
+  if (!size) return undefined
+  const { width, height } = size
+  return { width, height, visibility: 'hidden' as const }
+})
+
 const surface = ref<HTMLElement | null>(null)
+/** Two stops in one street must not fill the wide map. */
+const LARGEST_DAY_ZOOM = 14
 let viewOfTrip: MapViewportState | null = null
 /** A person who moved the strip keeps that view, also when its size changes. */
 let isStripMoved = false
@@ -919,13 +937,28 @@ function fitStrip(map: MapLibreMap, dayId: string): void {
 }
 
 watch(
-  [mapInstance, () => props.isStrip, () => props.shownDayId],
-  ([map, isStrip, dayId]) => {
+  [
+    mapInstance,
+    () => props.isStrip,
+    () => props.shownDayId,
+    () => props.readDayId,
+  ],
+  ([map, isStrip, dayId, readDayId], [, wasStrip]) => {
     if (!map) return
     if (isStrip && dayId) {
       viewOfTrip ??= mapCore.captureViewport()
       isStripMoved = false
       fitStrip(map, dayId)
+      return
+    }
+    if (!dayId && readDayId && hasPlace(readDayId)) {
+      viewOfTrip ??= mapCore.captureViewport()
+      map.resize()
+      // The strip can turn the map, and the wide map always has north above.
+      if (wasStrip && viewOfTrip) map.jumpTo(viewOfTrip)
+      mapCore.fitToCoordinates(coordinatesOf(readDayId), {
+        maxZoom: LARGEST_DAY_ZOOM,
+      })
       return
     }
     if (!viewOfTrip) return
@@ -951,6 +984,7 @@ onMounted(() => {
   if (!surface.value || typeof ResizeObserver === 'undefined') return
   stripObserver = new ResizeObserver(() => {
     const { value: map } = mapInstance
+    if (props.isHeld) return
     if (map && props.isStrip && props.shownDayId && !isStripMoved)
       fitStrip(map, props.shownDayId)
   })
@@ -1010,12 +1044,14 @@ useRouteLayer({
 const now = useNow()
 const nextItemId = computed(() =>
   context.fullTrip
-    ? findNextStop(context.fullTrip, now.value, phoneTimeZone()).next?.item?.id
+    ? markStops(context.fullTrip, now.value, phoneTimeZone()).nextId
     : undefined,
 )
 useMarkerLayer({
   map: mapInstance,
   nextItemId,
+  nearItemIds: () => (activeDayId.value ? props.nearStopIds : undefined),
+  isPlain: () => props.isStrip,
   items: computed(() => context.items),
   days: computed(() => context.days),
   activeDayId,
@@ -1043,6 +1079,7 @@ usePoiLayer({
       :saved-map="savedMap"
       :fit-coordinates="fitCoordinates"
       :bottom-inset-px="bottomInsetPx"
+      :style="heldStyle"
       aria-label="Map of the trip"
       @paper="emit('paper', $event)"
       @ready="handleMapReady"

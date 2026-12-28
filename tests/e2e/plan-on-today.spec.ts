@@ -95,6 +95,18 @@ for (const size of [
   })
 }
 
+test('the plan says "Now" for the stop that Today calls "Now"', async ({
+  page,
+}) => {
+  await open(page, DAY_4, { time: '14:05' })
+  const stop = plan(page).getByRole('button', { name: /Oceanário de Lisboa/ })
+  await expect(stop.getByText('Now', { exact: true })).toBeVisible()
+  await expect(plan(page).getByText('Next', { exact: true })).toHaveCount(0)
+
+  await page.goto(`${TRIP}/today`)
+  await expect(page.getByText('Now, since 14:00')).toBeVisible()
+})
+
 test('the map opens on the stops of today, also with a slow font', async ({
   page,
 }) => {

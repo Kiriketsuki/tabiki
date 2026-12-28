@@ -59,7 +59,10 @@ function setTime(time: string): void {
 }
 
 const dateField = useTemplateRef<InstanceType<typeof DateField>>('dateField')
-useFormCheck(() => dateField.value?.commit() !== null)
+useFormCheck({
+  isUsable: () => dateField.value?.commit() !== null,
+  hasTyped: () => dateField.value?.hasTypedDate() === true,
+})
 </script>
 
 <template>

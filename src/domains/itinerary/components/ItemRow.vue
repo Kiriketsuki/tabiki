@@ -11,7 +11,9 @@ const props = defineProps<{
   item: PersistedItem
   /** The place of the stop in its day. The map shows the same number. */
   number?: number
+  /** Only one stop is large, and grey stops are over. */
   mark?: 'next' | 'past'
+  isNow?: boolean
 }>()
 const context = useTripContextStore()
 
@@ -67,7 +69,9 @@ const facts = computed(() => {
         <FieldIcon :name="stopSign(item)" />
         <b class="stop__start">{{ item.time_start || '—' }}</b>
         <small v-if="until">to {{ until }}</small>
-        <strong v-if="mark === 'next'" class="stop__next">Next</strong>
+        <strong v-if="isNow || mark === 'next'" class="stop__state">
+          {{ isNow ? 'Now' : 'Next' }}
+        </strong>
       </span>
       <span class="stop__name" :class="{ 'stop__name--skipped': item.skipped }">
         {{ item.name }}
@@ -213,7 +217,8 @@ li:not(:last-child) > .stop::before {
   font-weight: 700;
 }
 
-.stop__next {
+.stop__state {
+  color: var(--paper-pen);
   font: var(--paper-small);
   font-weight: 700;
   text-transform: uppercase;

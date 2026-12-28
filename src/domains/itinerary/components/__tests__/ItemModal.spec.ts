@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, RouterLinkStub, type DOMWrapper } from '@vue/test-utils'
+import {
+  flushPromises,
+  mount,
+  RouterLinkStub,
+  type DOMWrapper,
+} from '@vue/test-utils'
 import { ref } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import ItemModal from '../ItemModal.vue'
@@ -477,6 +482,42 @@ describe('ItemModal', () => {
     const backBtn = button(wrapper, 'Back')
     await backBtn.trigger('click')
 
+    expect(wrapper.text()).toContain('Leave without saving?')
+  })
+
+  it('closes only the question when the person goes back again', async () => {
+    const wrapper = mountModal({ item: makeItem(), mode: 'view' })
+    await button(wrapper, 'Edit').trigger('click')
+    const name = () =>
+      wrapper.find<HTMLInputElement>('input[placeholder="Name of the stop"]')
+    await name().setValue('Changed name')
+    await button(wrapper, 'Back').trigger('click')
+    await button(wrapper, 'Back').trigger('click')
+    expect(wrapper.text()).not.toContain('Leave without saving?')
+    expect(name().element.value).toBe('Changed name')
+  })
+
+  it('takes the question away when the person saves, also if it fails', async () => {
+    mockUpdateItem.mockRejectedValueOnce(new Error('disk full'))
+    const wrapper = mountModal({ item: makeItem(), mode: 'view' })
+    await button(wrapper, 'Edit').trigger('click')
+    await wrapper
+      .find('input[placeholder="Name of the stop"]')
+      .setValue('Changed name')
+    await button(wrapper, 'Back').trigger('click')
+    expect(wrapper.text()).toContain('Leave without saving?')
+
+    await button(wrapper, 'Save').trigger('click')
+    await flushPromises()
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(wrapper.text()).not.toContain('Leave without saving?')
+  })
+
+  it('asks when only a time is half typed', async () => {
+    const wrapper = mountModal({ item: makeItem(), mode: 'view' })
+    await button(wrapper, 'Edit').trigger('click')
+    await wrapper.find('[data-time-field]').setValue('7:')
+    await button(wrapper, 'Back').trigger('click')
     expect(wrapper.text()).toContain('Leave without saving?')
   })
 

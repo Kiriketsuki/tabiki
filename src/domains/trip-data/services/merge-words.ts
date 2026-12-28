@@ -1,6 +1,10 @@
 import { formatMoney } from '@/domains/budget/format-money'
 import { durationText } from '@/domains/today/today-text'
-import type { DayConflict } from '@/domains/trip-data/types/import-types'
+import type {
+  DayConflict,
+  MergePlan,
+} from '@/domains/trip-data/types/import-types'
+import { dayWords } from '@/shared/date-words'
 import type { Item } from '@/lib/trkip-format'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import { pointOf } from '@/shared/point'
@@ -8,7 +12,7 @@ import { changedDayFields, changedFields, type DayField } from './compare-stops'
 
 type Stop = Item | PersistedItem
 
-export function countText(same: number, different: number): string {
+export function countText(same: number, different: number, moved = 0): string {
   const first =
     same === 0
       ? 'No stop is the same.'
@@ -21,7 +25,29 @@ export function countText(same: number, different: number): string {
       : different === 1
         ? '1 is different.'
         : `${different} are different.`
-  return `${first} ${second}`
+  const parts = [
+    first,
+    (different > 0 || moved === 0) && second,
+    moved > 0 && `${moved} moved to another day.`,
+  ]
+  return parts.filter(Boolean).join(' ')
+}
+
+/** The name of a day. Only the date is sure for a day that the trip does not have. */
+export function dayName(date: string, { existing }: MergePlan): string {
+  const day = existing.days.find((candidate) => candidate.date === date)
+  // The number stays on the line of its word.
+  return day ? `day\u00a0${day.day_number}` : dayWords(date)
+}
+
+/** What a side says about a moved stop, only when the two versions differ. */
+export function movedTexts(stop: Stop, other: Stop): string {
+  if (changedFields(stop, other).length === 0) return ''
+  const time = [stop.time_start, stop.time_end].filter(Boolean).join('–')
+  const name = stop.name === other.name ? '' : stop.name
+  return [name, time || 'Any time', ...differenceTexts(stop, other)]
+    .filter(Boolean)
+    .join(', ')
 }
 
 /** The line of a stop shows these fields already. */

@@ -8,6 +8,8 @@ import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 defineProps<{
   item: Item | PersistedItem
   side?: 'yours' | 'incoming'
+  /** What the page says about a stop without a box. */
+  note?: string
   /** What tells the stop apart from the other version of it. */
   differences?: readonly string[]
 }>()
@@ -32,7 +34,7 @@ defineProps<{
         {{ item.type }}</span
       >
       <span v-if="item.category">{{ item.category }}</span>
-      <span v-if="!side">The same in both</span>
+      <span v-if="note">{{ note }}</span>
     </small>
     <bdi
       v-for="text in differences"

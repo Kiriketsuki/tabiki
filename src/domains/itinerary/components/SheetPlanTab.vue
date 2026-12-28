@@ -16,6 +16,11 @@ import {
   useDayExpansion,
   type DayExpansion,
 } from '../composables/use-day-expansion'
+import {
+  useReadingPlace,
+  type ReadingPlace,
+} from '../composables/use-reading-place'
+import { useOpenAllDays } from '../composables/use-open-all-days'
 import DateRangeWarning from './DateRangeWarning.vue'
 import PlanHourColumn from './PlanHourColumn.vue'
 import PlanTripOverview from './PlanTripOverview.vue'
@@ -45,6 +50,10 @@ interface Props {
   highlightedDayNumbers?: ReadonlyArray<number>
   /** The next stop of the trip. The map draws a ring around it. */
   nextItemId?: string
+  /** The stops that run now. Today calls each of them "Now". */
+  nowItemIds?: ReadonlyArray<string>
+  /** The open day that has the map beside its list. */
+  shownDayId?: string | null
   /** Empty days outside the trip dates or without a date. */
   removableDayCount?: number
   /** The page keeps the open days while a person looks at another tab. */
@@ -61,6 +70,8 @@ const props = withDefaults(defineProps<Props>(), {
   assigningPinId: null,
   highlightedDayNumbers: () => [],
   nextItemId: undefined,
+  nowItemIds: () => [],
+  shownDayId: null,
   removableDayCount: 0,
   expansion: undefined,
 })
@@ -74,7 +85,9 @@ const emit = defineEmits<{
   (e: 'removeEmptyDays'): void
   /** The day that a person opened last. The map shows its way. */
   (e: 'showDay', dayId: string | null): void
-  /** The day and its next stop fit into so many pixels of the page. */
+  /** The day and the stops that a person reads in the list. */
+  (e: 'read', place: ReadingPlace): void
+  /** The next stop needs so many pixels of the page. Zero gives them back. */
   (e: 'needsHeight', px: number): void
   (e: 'assignPin', payload: { pin: PersistedPin; dayId: string }): void
 }>()
@@ -88,10 +101,27 @@ const VIEWS = [
 ]
 const viewLabel = useId()
 
-const { isExpanded, openedByPlan, toggle, expand, expandAll, collapseAll } =
-  props.expansion ?? useDayExpansion()
+const {
+  expandedIds,
+  isExpanded,
+  openedByPlan,
+  toggle,
+  expand,
+  expandAll,
+  collapseAll,
+} = props.expansion ?? useDayExpansion()
 
 const root = useTemplateRef<HTMLElement>('root')
+const choice = useTemplateRef<HTMLElement>('choice')
+
+const allDays = useOpenAllDays(root, { expandedIds, expandAll })
+useReadingPlace(
+  root,
+  () => props.shownDayId,
+  isExpanded,
+  [() => props.shownDayId, expandedIds, () => props.itemsByDayId, zoom],
+  (place) => emit('read', place),
+)
 
 const pageOf = (day: HTMLElement) =>
   day.closest<HTMLElement>('[role="tabpanel"]')
@@ -107,8 +137,10 @@ async function showDay(dayId: string | null): Promise<void> {
 }
 
 async function toggleDay(dayId: string): Promise<void> {
+  allDays.finish()
   toggle(dayId)
   const isOpen = isExpanded(dayId)
+  if (!isOpen) emit('needsHeight', 0)
   await showDay(isOpen ? dayId : null)
   const day = dayElement(dayId)
   const page = day && pageOf(day)
@@ -121,11 +153,14 @@ async function toggleDay(dayId: string): Promise<void> {
 }
 
 function openAllDays(dayIds: string[]): void {
-  expandAll(dayIds)
-  void showDay(null)
+  void allDays.open(dayIds, () => {
+    emit('needsHeight', 0)
+    return showDay(null)
+  })
 }
 
 function closeAllDays(): void {
+  allDays.cancel()
   collapseAll()
   void showDay(null)
 }
@@ -151,6 +186,22 @@ function showNextStopOf(day: HTMLElement): void {
     behavior: 'instant',
   })
 }
+
+/** The choice lies over a long view, so one complete day must fit above it. */
+watch(
+  zoom,
+  (view) => {
+    if (view !== 'trip') return
+    const heights = [
+      ...(root.value?.querySelectorAll<HTMLElement>('[data-overview-day]') ??
+        []),
+    ].map((day) => day.offsetHeight)
+    const choicePx = choice.value?.offsetHeight ?? 0
+    if (heights.length > 0) emit('needsHeight', Math.max(...heights) + choicePx)
+  },
+  { flush: 'post' },
+)
+
 const PERSON_ACTS = ['pointerdown', 'wheel', 'keydown'] as const
 let stopFollowing = () => {}
 onBeforeUnmount(() => stopFollowing())
@@ -268,6 +319,7 @@ const focusedDay = computed(() => {
       :highlighted-day-numbers="highlightedDayNumbers"
       :today-id="todayId"
       :next-item-id="nextItemId"
+      :now-item-ids="nowItemIds"
       :is-expanded="isExpanded"
       :toggle="toggleDay"
       :expand-all="openAllDays"
@@ -305,6 +357,7 @@ const focusedDay = computed(() => {
     />
 
     <div
+      ref="choice"
       class="plan-tab__scrubber"
       :class="{ 'plan-tab__scrubber--away': zoom !== 'day' }"
     >
@@ -342,6 +395,11 @@ const focusedDay = computed(() => {
   position: sticky;
   inset-block-end: 0;
   z-index: 1;
+}
+
+/* The words leave their line to the long view. They still name the group. */
+.plan-tab__scrubber--away > .plan-tab__view-label {
+  display: none;
 }
 
 .plan-tab__view-label {
