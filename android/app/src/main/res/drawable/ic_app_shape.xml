@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app icon in one colour. scripts/app-icon.mjs writes this file. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.1607"
+        android:scaleY="0.1607"
+        android:translateX="12.857"
+        android:translateY="12.857">
+        <path
+            android:fillColor="#ffffff"
+            android:pathData="M100 192.8L125.1 104.9A17.7 17.7 0 0 1 147 92.8L186.7 104.2A19.6 19.6 0 0 0 224.4 115L336.2 147.1Z" />
+        <path
+            android:fillColor="#ffffff"
+            android:fillType="evenOdd"
+            android:pathData="M89.2 211.3L299.3 170.4A19.6 19.6 0 0 0 337.9 162.9L386.1 153.6A17.7 17.7 0 0 1 406.8 167.5L436 317.9A17.7 17.7 0 0 1 422 338.6L373.8 348A19.6 19.6 0 0 0 335.3 355.5L125.1 396.3A17.7 17.7 0 0 1 104.4 382.4L75.2 232A17.7 17.7 0 0 1 89.2 211.3ZM124.69999999999999 332.5a20 20 0 1 0 40 0a20 20 0 1 0 -40 0ZM228.7 249.6a34 34 0 1 0 68 0a34 34 0 1 0 -68 0ZM317.7 203.3a8 8 0 1 0 16 0a8 8 0 1 0 -16 0ZM325.2 241.9a8 8 0 1 0 16 0a8 8 0 1 0 -16 0ZM332.7 280.4a8 8 0 1 0 16 0a8 8 0 1 0 -16 0ZM340.2 319a8 8 0 1 0 16 0a8 8 0 1 0 -16 0Z" />
+    </group>
+</vector>

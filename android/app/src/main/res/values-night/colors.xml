@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The paper of the dark theme, as in src/styles/paper.css. -->
+<resources>
+    <color name="paper">#142329</color>
+</resources>

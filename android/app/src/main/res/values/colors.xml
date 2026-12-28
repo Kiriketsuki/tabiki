@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The colours of the icon in public/icons. -->
+<!-- The paper of the light theme, as in src/styles/paper.css. -->
 <resources>
-    <color name="paper">#F6EDE2</color>
-    <color name="ink">#301D0F</color>
-    <color name="needle">#B25200</color>
+    <color name="paper">#F8F3E4</color>
 </resources>
