@@ -85,10 +85,15 @@ export async function crashReport(home: string, audit: Audit) {
     candidate,
     app,
   )
-  if (crashProof(app, probe, candidate) === 'checked')
+  const result = crashProof(app, probe, candidate)
+  if (result === 'checked')
     console.log('Checked the crash report of the test app.')
+  else if (result === 'host-only')
+    console.log(
+      '::warning::Only the Mac control left a crash file. The iPhone app report remains untested.',
+    )
   else
     console.log(
-      '::warning::Neither the app nor the control gave a crash file. The report remains untested on this Mac.',
+      '::warning::Neither process left a crash file. The iPhone app report remains untested.',
     )
 }

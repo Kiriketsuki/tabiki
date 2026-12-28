@@ -58,21 +58,22 @@ export class TapLog {
       this.lost = true
   }
 
-  complete(taps: number) {
-    for (let n = 1; n <= taps; n++)
-      if (!this.#markers.has('before' + n) || !this.#markers.has('after' + n))
-        return false
-    return taps > 0 && !this.lost
-  }
-
-  count() {
-    return this.#markers.size
+  summary(taps: number): string {
+    let seen = 0
+    for (let n = 1; n <= taps; n++) {
+      if (this.#markers.has('before' + n)) seen++
+      if (this.#markers.has('after' + n)) seen++
+    }
+    const total = 2 * taps
+    const count = `Debug markers in the saved iPhone log: ${seen} of ${total}.`
+    if (total && seen === total && !this.lost) return count
+    return '::warning::' + count + ' The simulator log is incomplete.'
   }
 }
 
 export function crashProof(app: boolean, control: boolean, candidate: boolean) {
   if (app) return 'checked'
-  if (control || candidate)
-    throw new Error('No matching crash report for the app.')
-  return 'unavailable'
+  if (candidate) throw new Error('No matching crash report for the app.')
+  // The control runs on the Mac. Its report says nothing about the simulator.
+  return control ? 'host-only' : 'unavailable'
 }

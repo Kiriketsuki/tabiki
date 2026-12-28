@@ -27,7 +27,9 @@ SwiftUI gives a Universal Link to the app. It waits in memory until the page can
 
 The virtual iPhone has no Apple account. Only a temporary copy of the app registers `tabiki-check`. A small chat sends a harmless numbered marker through iOS. The simulator copy checks the whole marker. It then gives the complete HTTPS test link to the same handler as a real tap. The link comes from a temporary file inside that copy. The archive check rejects the test scheme.
 
-The test uses the same server in memory as Android. It checks the database, the app switcher, two live log streams and the full saved log. Both streams must show debug messages before and after each tap. The Mac also ends a control process with the same signal as Tabiki. If neither leaves a crash file, the test reports that the crash report remains untested.
+The test uses the same server in memory as Android. It checks the database and the app switcher. It asks the simulator to keep debug messages and searches the whole log after the walk. It counts the messages before and after each tap. A missing message gives a warning. An empty log or a match for part of a secret fails the test.
+
+The Mac ends a control process with the same signal as Tabiki. A report for this process alone says nothing about the app. The test checks each new crash file. It warns if the simulator gives no app report. It fails if a report for the app arrives but the test cannot read it or match it to the right process.
 
 The Mac checks both addresses against the local site file with [the Apple tool `swcutil`](https://developer.apple.com/documentation/technotes/tn3155-debugging-universal-links). The simulator cannot prove how iOS delivers or logs a real Universal Link.
 

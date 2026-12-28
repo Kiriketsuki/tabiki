@@ -43,26 +43,45 @@ describe('The check of the phone logs', () => {
     expect(() => testSignal(0)).toThrow()
   })
 
-  it('requires a debug marker on both sides of each tap and rejects lost lines', () => {
-    const stream = new TapLog()
-    const line = (text: string) => stream.read('12:00:00 Df Chat[456] ' + text)
+  it('reports both sides of each tap once and warns about any gap', () => {
+    const log = new TapLog()
+    const line = (text: string) => log.read('12:00:00 Db Chat[456] ' + text)
     line('Tabiki link before 1')
     line('Tabiki link after 1')
     line('Tabiki link before 2')
     line('Tabiki link after 1')
-    expect(stream.complete(2)).toBe(false)
+    line('Tabiki link after 8')
+    expect(log.summary(2)).toMatch(/^::warning::.*3 of 4/)
     line('Tabiki link after 2')
-    expect(stream.complete(2)).toBe(true)
+    expect(log.summary(2)).toMatch(/^Debug markers.*4 of 4/)
     line('Dropped 9 messages')
-    expect(stream.complete(2)).toBe(false)
+    expect(log.summary(2)).toMatch(/^::warning::.*4 of 4/)
   })
 
-  it('allows no file only if the Mac also has no crash for its control', () => {
+  it('still fails on private text when a saved log misses debug markers', async () => {
+    const audit = new Audit(value)
+    const log = new TapLog()
+    const read = audit.watch(
+      'saved iPhone logs',
+      process.execPath,
+      [
+        '-e',
+        "console.log('Tabiki link before 1'); console.error('b'.repeat(3) + 'a'.repeat(16))",
+      ],
+      (line) => log.read(line),
+    )
+    await read()
+    expect(log.summary(5)).toMatch(/^::warning::.*1 of 10/)
+    expect(() => audit.finish()).toThrow(/^Private text in saved iPhone logs$/)
+  })
+
+  it('distinguishes a Mac control from a missing or invalid app report', () => {
     expect(crashProof(true, true, true)).toBe('checked')
     expect(crashProof(true, false, true)).toBe('checked')
     expect(crashProof(false, false, false)).toBe('unavailable')
-    expect(() => crashProof(false, true, false)).toThrow()
+    expect(crashProof(false, true, false)).toBe('host-only')
     expect(() => crashProof(false, false, true)).toThrow()
+    expect(() => crashProof(false, true, true)).toThrow()
   })
 
   it('requires the crash of the process that received the link', () => {

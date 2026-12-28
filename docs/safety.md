@@ -48,6 +48,8 @@ After you open a shared trip, the phone can include its link secret in a normal 
 
 Someone with the unlocked iPhone and a trusted Mac can [read its log](https://support.apple.com/guide/console/log-messages-cnsl1012/1.1/mac/27). Apple can receive diagnostics if the owner [shares a report](https://support.apple.com/en-us/108971).
 
+The virtual iPhone can miss log messages and the crash report of the app. [Check both on a real iPhone with the signed app](iphone-app.md#a-link-from-a-chat) before the file for Apple goes online.
+
 - [Android](android-app.md) accepts tickets through the system file picker and share menu. Its [backup rules](../android/app/src/main/res/xml/backup_rules.xml) allow the database and its journal in an encrypted cloud backup. A direct transfer to another phone can include tickets.
 - The [iPhone test app](iphone-app.md) accepts files through the system. It allows the trip database in iCloud and asks the phone to leave tickets and web data out. [Apple explains who can read the backup](https://support.apple.com/en-us/102651). The [iPhone release checklist](https://github.com/Kiriketsuki/tabiki/issues/13) requires a change to the privacy page before release.
 

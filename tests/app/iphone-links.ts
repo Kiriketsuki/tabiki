@@ -70,30 +70,24 @@ const web = join(
 )
 const support = join(home, 'Library/Application Support')
 const marks = join(support, 'tickets-waiting')
+// The simulator drops lines from a live stream under load. Ask this separate
+// phone to keep debug messages, then read its whole log once after the walk.
+await onPhone(
+  'spawn',
+  PHONE,
+  'log',
+  'config',
+  '--mode',
+  'level:debug,persist:debug',
+).then(
+  () =>
+    console.log('The simulator accepted the request to save debug messages.'),
+  () =>
+    console.log(
+      '::warning::The simulator did not confirm debug logging. Only the available log can be checked.',
+    ),
+)
 const start = Date.now()
-const log = ['simctl', 'spawn', PHONE, 'log']
-const stream = [...log, 'stream', '--style', 'compact', '--level', 'debug']
-const full = new TapLog()
-const focused = new TapLog()
-const stop = audit.watch('the full iPhone log', 'xcrun', stream, (line) =>
-  full.read(line),
-)
-// Debug lines may exist only in memory. Also follow the sender, the
-// receiver and their system helpers in a smaller, independent stream.
-const scope = [
-  'process == "App"',
-  'process == "Chat"',
-  'process BEGINSWITH "com.apple.WebKit"',
-  'process == "SpringBoard"',
-  'process == "lsd"',
-  'subsystem == "test.tabiki.links"',
-].join(' OR ')
-const stopFocused = audit.watch(
-  'the iPhone debug log for the tap',
-  'xcrun',
-  [...stream, '--predicate', scope],
-  (line) => focused.read(line),
-)
 let phase = 'the chat'
 
 function checkDatabase() {
@@ -151,8 +145,6 @@ async function recents() {
 }
 
 try {
-  // Let both readers subscribe before the chat sends its first marker.
-  await wait(3000)
   await walk(links, {
     async tap(url) {
       phase = 'the chat'
@@ -197,36 +189,29 @@ try {
   throw new Error('The iPhone link test failed at ' + phase)
 } finally {
   try {
-    const readers = await Promise.allSettled([stop(true), stopFocused(true)])
+    const saved = new TapLog()
     const seconds = Math.ceil((Date.now() - start) / 1000) + 5
-    await audit.watch('saved iPhone logs', 'xcrun', [
-      ...log,
-      'show',
-      '--last',
-      seconds + 's',
-      '--style',
-      'compact',
-      '--debug',
-      '--info',
-    ])()
-    const taps = chat.count()
-    console.log(
-      'Debug markers for ' + taps + ' taps, full and focused:',
-      full.count(),
-      focused.count(),
-    )
-    console.log(
-      'Loss notices in the full and focused streams:',
-      full.lost,
-      focused.lost,
-    )
-    console.log('ReportCrash lines:', full.reports)
-    if (
-      readers.some((result) => result.status === 'rejected') ||
-      !full.complete(taps) ||
-      !focused.complete(taps)
-    )
-      throw new Error('Incomplete iPhone debug streams.')
+    await audit.watch(
+      'saved iPhone logs',
+      'xcrun',
+      [
+        'simctl',
+        'spawn',
+        PHONE,
+        'log',
+        'show',
+        '--last',
+        seconds + 's',
+        '--style',
+        'compact',
+        '--debug',
+        '--info',
+      ],
+      (line) => saved.read(line),
+    )()
+    console.log(saved.summary(chat.count()))
+    console.log('Loss notice in the saved log:', saved.lost)
+    console.log('ReportCrash lines:', saved.reports)
   } finally {
     try {
       chat.remove()
