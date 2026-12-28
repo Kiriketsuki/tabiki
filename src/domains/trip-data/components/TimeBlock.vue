@@ -31,9 +31,11 @@ const icon = computed(() => {
 <style scoped>
 .stop-row {
   display: grid;
-  grid-template-columns:
-    calc(var(--paper-hit) + var(--paper-margin))
-    var(--paper-section) minmax(0, 1fr);
+  grid-template-columns: var(
+    --paper-stop-columns,
+    calc(var(--paper-hit) + var(--paper-margin)) var(--paper-section)
+      minmax(0, 1fr)
+  );
   gap: var(--paper-gap);
   align-items: center;
   min-block-size: var(--paper-hit);
@@ -41,6 +43,7 @@ const icon = computed(() => {
 }
 
 .stop-row__time {
+  grid-column: var(--paper-time-span, auto);
   font-weight: 700;
 }
 

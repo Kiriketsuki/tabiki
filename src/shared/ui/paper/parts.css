@@ -660,6 +660,36 @@ select:disabled {
   gap: var(--paper-gap);
   padding-block: var(--paper-unit);
 }
+.paper-index--days {
+  container: paper-days / inline-size;
+}
+/* At large sizes the day, its name and the price need a line each.
+   Give the time its own line in the list of stops too. */
+@container paper-days (width < 17rem) {
+  .paper-index--days > .paper-row {
+    grid-template-columns: minmax(0, 1fr) var(--paper-margin);
+  }
+  .paper-index--days > .paper-row > :not(svg) {
+    grid-column: 1;
+  }
+  .paper-index--days > .paper-row > span {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--paper-gap);
+  }
+  .paper-index--days > .paper-row > .paper-meta {
+    justify-content: start;
+  }
+  .paper-index--days > .paper-row > svg {
+    grid-area: 1 / 2;
+  }
+  .paper-index--days > ol {
+    --paper-stop-columns: var(--paper-section) minmax(0, 1fr);
+    --paper-time-span: 1 / -1;
+    --paper-gap-columns: minmax(0, 1fr);
+  }
+}
 .paper-note {
   background: var(--paper-tape);
   color: var(--paper-tape-ink);
