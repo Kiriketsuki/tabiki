@@ -1,23 +1,46 @@
 import { test } from 'node:test'
-import { equal, match, throws } from 'node:assert/strict'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { equal, match, ok, throws } from 'node:assert/strict'
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { faultNames } from '../../src/shared/report-log.ts'
 import { checkBuild } from './check-build.ts'
 
-void test('each fault points to its one line in the normal build', () => {
-  const page = readFileSync('dist/index.html', 'utf8')
+function checkLocations(folder: string) {
+  const page = readFileSync(folder + '/index.html', 'utf8')
+  // Vite drops the two calls for sharing when the build has no group server.
+  const hasSharing = readdirSync(folder + '/assets')
+    .filter((name) => name.endsWith('.js'))
+    .some((name) =>
+      /\bfault:share(?:Open)?\b/.test(
+        readFileSync(folder + '/assets/' + name, 'utf8'),
+      ),
+    )
   for (const code of Object.keys(faultNames)) {
     const tag = new RegExp(
       `name="tabiki-fault-${code}" content="([\\w.-]+):(\\d+)"`,
       'g',
     )
     const entries = [...page.matchAll(tag)]
+    if (!hasSharing && (code === 'share' || code === 'shareOpen')) {
+      equal(entries.length, 0, code)
+      continue
+    }
     equal(entries.length, 1, code)
     const [, file, line] = entries[0]
     match(file, /^[\w.-]+\.js$/)
-    const lines = readFileSync('dist/assets/' + file, 'utf8').split('\n')
-    match(lines[Number(line) - 1], new RegExp(`fault:${code}\\b`))
+    const lines = readFileSync(folder + '/assets/' + file, 'utf8').split('\n')
+    ok(
+      new RegExp(`\\bfault:${code}\\b`).test(lines[Number(line) - 1]),
+      `The place of ${code} must be ${file} line ${line}`,
+    )
   }
+}
+
+void test('each fault points to its line in the finished normal build', () => {
+  checkLocations('dist')
+})
+
+void test('each fault points to its line in the finished test build', () => {
+  checkLocations('out/measure')
 })
 
 void test('the whole normal build excludes traces, including lazy chunks and the worker', () => {

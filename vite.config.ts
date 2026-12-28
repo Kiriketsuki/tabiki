@@ -77,27 +77,35 @@ function faultPlaces(): Plugin {
   return {
     name: 'fault-places',
     apply: 'build',
-    transformIndexHtml(_, { bundle }) {
-      const tags: HtmlTagDescriptor[] = []
-      for (const file of Object.values(bundle ?? {})) {
-        if (file.type !== 'chunk' || !file.code.includes('fault:')) continue
-        const name = file.fileName.split('/').at(-1)
-        for (const [i, line] of file.code.split('\n').entries()) {
-          for (const [, code] of line.matchAll(
-            /["'`]fault:([a-zA-Z]+)["'`]/g,
-          )) {
-            tags.push({
-              tag: 'meta',
-              injectTo: 'head',
-              attrs: {
-                name: 'tabiki-fault-' + code,
-                content: name + ':' + (i + 1),
-              },
-            })
+    // Vite adds a line for lazy imports after it makes the HTML. Count the
+    // lines after that step, while the offline worker can still see the change.
+    generateBundle: {
+      order: 'post',
+      handler(_, bundle) {
+        const page = bundle['index.html']
+        if (page?.type !== 'asset' || typeof page.source !== 'string') {
+          throw new Error('The report needs the main page of the build.')
+        }
+        const tags: string[] = []
+        for (const file of Object.values(bundle)) {
+          if (file.type !== 'chunk' || !file.code.includes('fault:')) continue
+          const name = /^assets\/([\w.-]+\.js)$/.exec(file.fileName)?.[1]
+          if (!name) continue
+          for (const [i, line] of file.code.split('\n').entries()) {
+            for (const [, code] of line.matchAll(
+              /["'`]fault:([a-zA-Z]+)["'`]/g,
+            )) {
+              tags.push(
+                `<meta name="tabiki-fault-${code}" content="${name}:${i + 1}">`,
+              )
+            }
           }
         }
-      }
-      return tags
+        page.source = page.source.replace(
+          '</head>',
+          tags.join('\n    ') + '\n  </head>',
+        )
+      },
     },
   }
 }
