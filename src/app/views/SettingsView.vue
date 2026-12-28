@@ -6,6 +6,7 @@ import {
   canKeepTrips,
 } from '@/shared/db/persistent-storage'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { RouterLink } from 'vue-router'
 import {
   computed,
   defineAsyncComponent,
@@ -49,7 +50,10 @@ import { useActiveTripStore } from '@/domains/today/stores/active-trip-store'
 import { COMMON_CURRENCY_OPTIONS } from '@/shared/currency-options'
 import type { ThemeChoice } from '@/shared/theme/useThemeStore'
 
-// Only the phone app needs it, so the web app does not load it.
+defineProps<{ licences?: boolean }>()
+
+// Only the phone app needs these, so the web app does not load them.
+const LicencesView = defineAsyncComponent(() => import('./LicencesView.vue'))
 const PhoneCopyWords = defineAsyncComponent(
   () => import('@/domains/trip-data/components/PhoneCopyWords.vue'),
 )
@@ -194,7 +198,8 @@ const currency = computed({
 </script>
 
 <template>
-  <PaperSheet class="settings" split>
+  <LicencesView v-if="licences" />
+  <PaperSheet v-else class="settings" split>
     <RestoreDialog
       v-if="pending"
       :question="pending.question"
@@ -367,6 +372,12 @@ const currency = computed({
       <a class="settings__privacy" href="/privacy.html"
         >What Tabiki knows about you</a
       >
+      <template v-if="isPhoneApp()">
+        <br />
+        <RouterLink class="settings__privacy" to="/settings?show=licences">
+          Open source licences
+        </RouterLink>
+      </template>
       <template v-if="contact">
         <br />
         Questions about Tabiki:
