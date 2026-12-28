@@ -110,6 +110,44 @@ test.describe('windows at 320 pixels with twice the text size', () => {
     expect(await badWords(answers)).toEqual([])
   })
 
+  test('the open window keeps room for a field when the text grows again', async ({
+    page,
+  }) => {
+    await page.goto(sample)
+    await page.locator('.open-day__rename').first().press('Enter')
+    const dialog = page.getByRole('dialog')
+    const name = dialog.getByLabel('Name of the day')
+    await expect(name).toBeFocused()
+    await expect(name).toBeInViewport({ ratio: 1 })
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '312%'
+    })
+    // A title can fill the whole window and leave only eight pixels for a field.
+    await expect(name).toBeInViewport({ ratio: 1 })
+    await expect(name).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%'
+    })
+    await page.getByRole('button', { name: 'Find a place' }).press('Enter')
+    await page
+      .getByRole('button', { name: 'Save map', exact: true })
+      .press('Enter')
+    const body = dialog.locator('.paper-body')
+    await expect(body).toBeVisible()
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '312%'
+    })
+    await expect
+      .poll(() =>
+        body.evaluate(
+          (el) => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight),
+        ),
+      )
+      .toBeGreaterThanOrEqual(1)
+  })
+
   test('both buttons of a stop keep their words', async ({ page }) => {
     await page.goto(sample)
     await page.locator('.open-day__stops button').first().press('Enter')
