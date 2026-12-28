@@ -102,6 +102,14 @@ export function useImportFlow() {
     }
 
     validationResult.value = checkImport(result.data, result.validation, true)
+    const limit = validationResult.value.errors.find(
+      (error) => error.code === 'TRIP_TOO_LONG',
+    )
+    if (limit) {
+      parsedFolder.value = null
+      parseErrors.value = [{ limit: true, error: limit.message }]
+      return
+    }
     void checkSavedTrip(result.data, result.validation, check)
 
     parsedFolder.value = result.data

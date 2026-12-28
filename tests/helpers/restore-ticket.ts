@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import pdfjs from 'pdfjs-dist/package.json' with { type: 'json' }
 import { expect, type Page } from '@playwright/test'
 import { sampleDevice } from '@test/helpers/backup-device'
 
@@ -47,6 +48,21 @@ export async function restoreTicketHere(
   await expect(
     page.getByRole('status').filter({ hasText: 'restored 2 trips' }),
   ).toBeVisible()
+}
+
+/** The sample ticket has two attempts and no mark of success. */
+export async function triedTwice(page: Page) {
+  const size = readFileSync('tests/fixtures/ticket.pdf').byteLength
+  await page.evaluate(
+    async ({ size, version }) => {
+      const cache = await caches.open('tabiki-pdf-ready-' + version)
+      await cache.put(
+        '/file/' + size,
+        new Response(null, { headers: { 'Tabiki-Tries': '2' } }),
+      )
+    },
+    { size, version: pdfjs.version },
+  )
 }
 
 /** The names of the PDF viewer files that the phone keeps. */

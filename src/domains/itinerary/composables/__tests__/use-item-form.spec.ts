@@ -116,6 +116,17 @@ describe('useItemForm — isDirty', () => {
     expect(isDirty.value).toBe(false)
   })
 
+  it('keeps the original notes when only the name changes', () => {
+    const form = useItemForm({
+      ...baseItem,
+      notes: ['East door', 'Upstairs'] as unknown as string,
+    })
+    expect(form.notes.value).toBe('East door\nUpstairs')
+    expect(form.isDirty.value).toBe(false)
+    form.name.value = 'Dinner'
+    expect(form.toChanges()).toEqual({ name: 'Dinner' })
+  })
+
   it('becomes true after a field changes', () => {
     const { name, isDirty } = useItemForm(baseItem)
     name.value = 'Changed name'

@@ -25,6 +25,7 @@ import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
 import { dayWords, timeWords } from '@/shared/date-words'
 import { logger } from '@/shared/logger'
+import { noteLines } from '@/shared/note-lines'
 import { stopPriceWords } from '@/shared/stop-cost'
 import { stopSign } from '@/shared/stop-sign'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
@@ -48,6 +49,7 @@ const emit = defineEmits<{ close: []; toggle: [booking: PersistedBooking] }>()
 const readOnly = useTripReadOnly()
 const context = useTripContextStore()
 const bookingStore = useBookingStore()
+const notes = computed(() => noteLines(props.item.notes).text ?? '')
 
 const dayLine = computed(() =>
   props.day
@@ -244,8 +246,8 @@ async function copy(id: string, code: string): Promise<void> {
       </PaperFold>
     </section>
 
-    <section v-if="item.notes?.trim()" aria-label="Notes">
-      <PaperNote :text="item.notes" />
+    <section v-if="notes.trim()" aria-label="Notes">
+      <PaperNote :text="notes" />
     </section>
 
     <section class="leaf__facts">

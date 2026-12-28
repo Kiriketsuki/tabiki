@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import pdfjs from 'pdfjs-dist/package.json' with { type: 'json' }
 import { expect, test, type Page } from '@playwright/test'
 import { sampleDevice } from '@test/helpers/backup-device'
-import { restoreTicket } from '@test/helpers/restore-ticket'
+import { restoreTicket, triedTwice } from '@test/helpers/restore-ticket'
 
 const booking = '/trips/portugal-sample/bookings/sample-flight-out'
 
@@ -64,6 +64,26 @@ test('open the first ticket offline, zoom, turn the page and return to the booki
   await expect(dialog).toHaveCount(0)
   await expect(open).toBeVisible()
   await expect(page).toHaveURL(new RegExp(booking + '$'))
+})
+
+test('opens a ticket by hand after the last automatic try', async ({
+  page,
+  browserName,
+}) => {
+  await restoreTicket(page, 'ticket.pdf')
+  await triedTwice(page)
+  await page.goto(booking)
+  await expect(
+    page.getByText(/PDF saved\.|Ready for offline use\./),
+  ).toBeVisible()
+  await page.locator('.booking-files').screenshot({
+    path: `pictures/tries-${browserName}.png`,
+  })
+  await expect(page.getByText('PDF saved.', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: 'Open ticket.pdf' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText('1 of 2')).toBeVisible()
+  await expect(dialog.locator('canvas')).toBeVisible()
 })
 
 /** Takes away what Chrome 111 lacks, in the page and in the worker of the viewer. */
