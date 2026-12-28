@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import TimeField from './TimeField.vue'
+import TimeField from '@/shared/ui/TimeField.vue'
 import { PaperField } from '@/shared/ui/paper'
 import type { HotelDetails } from '@/domains/booking/models/booking-types'
 
@@ -20,6 +20,10 @@ function update<K extends keyof HotelDetails>(
     [key]: value,
   })
 }
+
+/** What is no text and no number is no time that Tabiki knows. */
+const timeText = (value: unknown) =>
+  typeof value === 'string' || typeof value === 'number' ? String(value) : ''
 </script>
 
 <template>
@@ -33,13 +37,13 @@ function update<K extends keyof HotelDetails>(
       <TimeField
         input-id="booking-check-in-time"
         label="Check-in time"
-        :model-value="String(modelValue.check_in_time ?? '')"
+        :model-value="timeText(modelValue.check_in_time)"
         @update:model-value="update('check_in_time', $event || undefined)"
       />
       <TimeField
         input-id="booking-check-out-time"
         label="Check-out time"
-        :model-value="String(modelValue.check_out_time ?? '')"
+        :model-value="timeText(modelValue.check_out_time)"
         @update:model-value="update('check_out_time', $event || undefined)"
       />
     </div>
