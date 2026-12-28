@@ -47,6 +47,16 @@ describe('SettingsView', () => {
     expect((currencyPicker.element as HTMLSelectElement).value).toBe('USD')
   })
 
+  it('shows an address for questions only when the build has one', () => {
+    expect(mount(SettingsView).text()).not.toContain('Questions about Tabiki')
+
+    vi.stubEnv('VITE_CONTACT', 'hello@tabiki.example')
+    const link = mount(SettingsView).get('a[href^="mailto:"]')
+    expect(link.text()).toBe('hello@tabiki.example')
+    expect(link.attributes('href')).toBe('mailto:hello@tabiki.example')
+    vi.unstubAllEnvs()
+  })
+
   it('persists base currency changes through the preferences store', async () => {
     const wrapper = mount(SettingsView)
     const currencyPicker = wrapper.find('select')

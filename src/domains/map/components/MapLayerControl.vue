@@ -38,6 +38,7 @@ type SearchState =
   | 'results'
   | 'empty'
   | 'offline'
+  | 'limited'
   | 'error'
 
 type PoiSearchSubmission = {
@@ -171,6 +172,9 @@ const panelRef = ref<HTMLElement | null>(null)
 const searchProblem = computed(() => {
   if (props.resultsLoading) return null
   if (props.lastSearchState === 'offline') return 'The search needs a signal.'
+  if (props.lastSearchState === 'limited') {
+    return 'Many searches in one minute. Wait a moment.'
+  }
   if (props.lastSearchState === 'error') return 'The search did not work.'
   return null
 })
@@ -332,6 +336,21 @@ useDismissibleOverlay({
       </ul>
       <small v-if="results.length > 0">
         {{ results.length }} {{ results.length === 1 ? 'place' : 'places' }}
+      </small>
+      <small v-if="!resultsLoading">
+        Places:
+        <a
+          href="https://www.openstreetmap.org/copyright"
+          target="_blank"
+          rel="noopener"
+          >© OpenStreetMap contributors</a
+        >.
+        <a
+          href="https://www.openstreetmap.org/fixthemap"
+          target="_blank"
+          rel="noopener"
+          >Fix the map</a
+        >
       </small>
     </div>
 

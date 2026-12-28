@@ -42,6 +42,8 @@ import { COMMON_CURRENCY_OPTIONS } from '@/shared/currency-options'
 import type { ThemeChoice } from '@/shared/theme/useThemeStore'
 
 const version = import.meta.env.VITE_APP_VERSION || 'local build'
+/** The address for questions. Without it, the line stays away. */
+const contact = import.meta.env.VITE_CONTACT
 const theme = useThemeStore()
 const prefs = usePreferencesStore()
 const wiping = ref(false)
@@ -436,7 +438,14 @@ const currency = computed({
       </PaperButton>
       <p v-if="wipeError" role="alert">{{ wipeError }}</p>
     </section>
-    <small class="paper-fold settings__version">Version {{ version }}</small>
+    <small class="paper-fold settings__version">
+      Version {{ version }}
+      <template v-if="contact">
+        <br />
+        Questions about Tabiki:
+        <a :href="`mailto:${contact}`">{{ contact }}</a>
+      </template>
+    </small>
   </PaperSheet>
 </template>
 

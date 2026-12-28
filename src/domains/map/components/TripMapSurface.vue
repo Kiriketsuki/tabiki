@@ -282,6 +282,8 @@ const poiStatusCopy = computed(() => {
       return 'No places found.'
     case 'offline':
       return 'The search needs a signal.'
+    case 'limited':
+      return 'Many searches in one minute. Wait a moment.'
     case 'error':
       return 'The search did not work. Try again.'
     default:
