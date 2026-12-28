@@ -2,7 +2,15 @@ import type { ValidationIssue } from '../types/common'
 import type { FrontmatterResult } from './frontmatter'
 import { textValues } from './text-values'
 
-type Row = Record<string, unknown>
+// Object spread carries this list through the mappers. A trip file cannot
+// set a symbol, and neither JSON nor the database writes it back.
+const rejected = Symbol('fields the file reader skipped')
+type Row = Record<string, unknown> & { [rejected]?: string[] }
+
+export function skippedFields(row: object): readonly string[] {
+  return (row as Row)[rejected] ?? []
+}
+
 type Read = (value: unknown) => string | number | boolean | undefined
 type Field = 'text' | Read | Fields | [Fields]
 interface Fields {
@@ -161,6 +169,10 @@ export function readFieldValues(
       const value = readValue(source[name], rule, prefix + name)
       if (value === undefined) {
         delete result[name]
+        if (source[name] != null) {
+          const names = (result[rejected] ??= [])
+          names.push(name)
+        }
         if (fields === price || name === 'file_path') complete = false
       } else result[name] = value
     }

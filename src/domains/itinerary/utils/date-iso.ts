@@ -39,10 +39,7 @@ export function addDaysISO(dateISO: string, n: number): string {
   if (Number.isNaN(d.getTime())) {
     throw new RangeError(`addDaysISO: invalid date ${dateISO}`)
   }
-  const y = String(d.getUTCFullYear()).padStart(4, '0')
-  const m = String(d.getUTCMonth() + 1).padStart(2, '0')
-  const dd = String(d.getUTCDate()).padStart(2, '0')
-  return `${y}-${m}-${dd}`
+  return d.toISOString().split('T')[0]
 }
 
 /** Very old data can hold a day without a date. */
