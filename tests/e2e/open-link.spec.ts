@@ -331,7 +331,12 @@ test('a friend reads the trip in an app window that has no local storage', async
   })
   const friend = await context.newPage()
   const faults: string[] = []
-  friend.on('pageerror', (error) => faults.push(String(error)))
+  friend.on('pageerror', (error) => {
+    // WebKit reports a delayed resize as an error, and nothing breaks.
+    if (!error.message.includes('ResizeObserver loop')) {
+      faults.push(String(error))
+    }
+  })
   await firestore.connect(friend)
   await friend.goto(link)
   await friend.getByRole('button', { name: 'Open trip' }).tap()

@@ -8,6 +8,7 @@ const HIDDEN_KEY = `tabiki:app-window-hint-hidden:${props.tripId}`
 
 const phone = phoneOfAppWindow(navigator)
 const browser = phone === 'iphone' ? 'Safari' : 'your browser'
+const steps = `Tap "Copy link" above. Then open ${browser} and paste the link.`
 const address = computed(() => phone && browserAddress(props.link, phone))
 // The days of the trip stay on the first screen until the friend needs the steps.
 const hasTried = ref(false)
@@ -34,6 +35,7 @@ function hide(): void {
 <template>
   <div v-if="isShown" class="app-window-hint">
     <p>To keep this trip for flight mode, open it in {{ browser }} first.</p>
+    <p v-if="!address" class="app-window-hint__steps">{{ steps }}</p>
     <div class="app-window-hint__actions">
       <a
         v-if="address"
@@ -46,11 +48,7 @@ function hide(): void {
       <button type="button" @click="hide">Hide this</button>
     </div>
     <p role="status" class="app-window-hint__steps">
-      <template v-if="!address || hasTried">
-        {{ address ? 'Nothing opens? ' : '' }}Tap
-        <strong>Copy link</strong> above. Then open {{ browser }} and paste the
-        link.
-      </template>
+      {{ hasTried ? `Nothing opens? ${steps}` : '' }}
     </p>
   </div>
 </template>
