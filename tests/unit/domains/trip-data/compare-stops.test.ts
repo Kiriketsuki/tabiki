@@ -20,7 +20,7 @@ const FULL: Item = {
   time_start: '09:00',
   time_end: '10:00',
   location: { name: 'Museum', address: 'Rua 1', lat: 38.7, lng: -9.1 },
-  cost: { amount: 12, currency: 'EUR' },
+  cost: { amount: 1200, currency: 'EUR' },
   category: 'art',
   booked: true,
   notes: 'Bring a coat',
@@ -53,8 +53,8 @@ describe('An equal stop', () => {
     ['location', { location: { ...FULL.location!, name: 'Gallery' } }],
     ['location', { location: { ...FULL.location!, address: 'Rua 2' } }],
     ['location', { location: { ...FULL.location!, lat: 38.8 } }],
-    ['cost', { cost: { amount: 13, currency: 'EUR' } }],
-    ['cost', { cost: { amount: 12, currency: 'USD' } }],
+    ['cost', { cost: { amount: 1300, currency: 'EUR' } }],
+    ['cost', { cost: { amount: 1200, currency: 'USD' } }],
     ['cost', { cost: undefined }],
     ['notes', { notes: 'Bring a hat' }],
     ['booked', { booked: false }],
@@ -146,7 +146,7 @@ describe('The words of the comparison', () => {
   it('say what the line of a stop does not show', () => {
     const other = file({ cost: undefined, notes: undefined, skipped: true })
     expect(differenceTexts(own(), other)).toEqual([
-      'EUR 12.00',
+      '€12',
       'Bring a coat',
       'Not skipped',
     ])

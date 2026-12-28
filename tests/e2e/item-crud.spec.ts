@@ -45,7 +45,7 @@ test.describe('Item CRUD', () => {
 
       await expect(seededPage.getByText('meal', { exact: true })).toBeVisible()
       await expect(
-        seededPage.getByText('1200 JPY', { exact: true }),
+        seededPage.getByText('JPY 1,200', { exact: true }),
       ).toBeVisible()
     })
 

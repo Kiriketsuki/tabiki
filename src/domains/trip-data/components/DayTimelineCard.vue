@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import type { Day } from '@/lib/trkip-format'
 import { dayWords } from '@/shared/date-words'
 import { toCurrencyCode } from '@/shared/currency-options'
-import { costAmountText } from '@/shared/stop-cost'
+import { stopPriceWords } from '@/shared/stop-cost'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 
 interface Props {
@@ -33,10 +33,7 @@ const totalCost = computed(() => {
   if (byCurrency.size === 0) return null
 
   return Array.from(byCurrency.entries())
-    .map(
-      ([currency, amount]) =>
-        `${currency} ${costAmountText({ amount, currency })}`,
-    )
+    .map(([currency, amount]) => stopPriceWords({ amount, currency }))
     .join(' + ')
 })
 </script>

@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
+import { priceWords } from '@/shared/price-words'
 import SheetBookingsTab from '../SheetBookingsTab.vue'
 
 interface SheetBookingRow {
@@ -103,13 +104,6 @@ describe('SheetBookingsTab words', () => {
 })
 
 describe('SheetBookingsTab totals', () => {
-  const money = (amount: number, currency: string, digits = 0) =>
-    new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency,
-      minimumFractionDigits: digits,
-      maximumFractionDigits: digits,
-    }).format(amount)
   const costs = (...prices: readonly [number, string][]) =>
     prices.map(([amount, currency], index) => ({
       ...rows[0],
@@ -133,10 +127,10 @@ describe('SheetBookingsTab totals', () => {
 
   it('shows the total in the currency of the bookings, not of the trip', () => {
     const { total, groups, text } = show(rows)
-    expect(total.text()).toBe(money(2000, 'EUR'))
+    expect(total.text()).toBe(priceWords(2000, 'EUR'))
     // One booking has its price on its row, so its group says no sum.
     expect(groups).toEqual(['Flights', 'Hotels'])
-    expect(text).not.toContain(money(2000, 'SGD'))
+    expect(text).not.toContain(priceWords(2000, 'SGD'))
   })
 
   it('shows one amount for each currency', () => {
@@ -151,29 +145,32 @@ describe('SheetBookingsTab totals', () => {
         status: 'pending',
       },
     ])
-    const yen = money(50000, 'JPY')
-    expect(total.text()).toBe(`${money(2000, 'EUR')} + ${yen}`)
-    expect(groups).toEqual(['Flights', `Hotels${money(800, 'EUR')} + ${yen}`])
+    const yen = priceWords(50000, 'JPY')
+    expect(total.text()).toBe(`${priceWords(2000, 'EUR')} + ${yen}`)
+    expect(groups).toEqual([
+      'Flights',
+      `Hotels${priceWords(800, 'EUR')} + ${yen}`,
+    ])
   })
 
   it('counts a currency in small letters or with spaces as the same currency', () => {
     const { total } = show(costs([240, 'EUR'], [480, ' eur '], [220, 'EUR']))
-    expect(total.text()).toBe(money(940, 'EUR'))
+    expect(total.text()).toBe(priceWords(940, 'EUR'))
   })
 
   it('shows the cents when there are some', () => {
     const cents = show(costs([0.24, 'EUR'], [0.24, 'EUR'], [0.01, 'EUR']))
-    expect(cents.total.text()).toBe(money(0.49, 'EUR', 2))
+    expect(cents.total.text()).toBe(priceWords(0.49, 'EUR'))
 
     const refund = show(costs([240, 'EUR'], [-240.05, 'EUR']))
-    expect(refund.total.text()).toBe(money(-0.05, 'EUR', 2))
+    expect(refund.total.text()).toBe('-€0.05')
 
     const nothing = show(costs([0.3, 'EUR'], [-0.1, 'EUR'], [-0.2, 'EUR']))
-    expect(nothing.total.text()).toBe(money(0, 'EUR'))
+    expect(nothing.total.text()).toBe(priceWords(0, 'EUR'))
   })
 
   it('shows zero in the currency of the trip without a cost', () => {
-    const zero = money(0, 'SGD')
+    const zero = priceWords(0, 'SGD')
     // A trip without a booking says no sum, in no currency.
     expect(show([]).total.exists()).toBe(false)
     expect(show([]).text).not.toContain('0 bookings')

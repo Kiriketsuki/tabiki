@@ -12,10 +12,9 @@ import { durationText } from '@/domains/today/today-text'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
-import { toCurrencyCode } from '@/shared/currency-options'
-import { dayWords } from '@/shared/date-words'
+import { dayWords, timeWords } from '@/shared/date-words'
 import { logger } from '@/shared/logger'
-import { costAmountText } from '@/shared/stop-cost'
+import { stopPriceWords } from '@/shared/stop-cost'
 import { stopSign } from '@/shared/stop-sign'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import {
@@ -104,8 +103,10 @@ async function copy(id: string, code: string): Promise<void> {
         <bdi dir="auto">{{ item.name }}</bdi>
       </h2>
       <p v-if="item.time_start || item.time_end" class="leaf__time">
-        <strong>{{ item.time_start || '—' }}</strong>
-        <span v-if="item.time_end">to {{ item.time_end }}</span>
+        <strong>{{ item.time_start || timeWords('', item.time_end) }}</strong>
+        <span v-if="item.time_start && item.time_end"
+          >to {{ item.time_end }}</span
+        >
         <small v-if="item.duration">{{ durationText(item.duration) }}</small>
       </p>
       <p v-if="item.location?.name">
@@ -213,10 +214,7 @@ async function copy(id: string, code: string): Promise<void> {
       </p>
       <p v-if="item.cost?.amount">
         <span class="leaf__label">Price:</span>
-        <span
-          >{{ costAmountText(item.cost) }}
-          {{ toCurrencyCode(item.cost.currency) }}</span
-        >
+        <span>{{ stopPriceWords(item.cost) }}</span>
       </p>
     </section>
   </div>

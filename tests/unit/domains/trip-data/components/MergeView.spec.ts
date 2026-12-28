@@ -87,7 +87,7 @@ describe('MergeView with one changed stop on a day of six', () => {
         existingItems: [...stops, night()],
         incomingItems: [
           ...stops.map((stop) => ({ ...stop, id: `file-${stop.id}` })),
-          night({ amount: 20, currency: 'EUR' }),
+          night({ amount: 2000, currency: 'EUR' }),
         ],
       },
     ],
@@ -107,7 +107,7 @@ describe('MergeView with one changed stop on a day of six', () => {
     const boxes = wrapper.findAll('[role="checkbox"]')
     expect(boxes).toHaveLength(2)
     expect(boxes[0].text()).toContain('No price')
-    expect(boxes[1].text()).toContain('EUR 20.00')
+    expect(boxes[1].text()).toContain('€20')
 
     const same = wrapper.findAll('.merge__same')
     expect(same.map((row) => row.get('bdi').text())).toEqual(NAMES)
