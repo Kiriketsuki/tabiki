@@ -409,7 +409,9 @@ for (const viewport of PHONES) {
           new Event('beforeinstallprompt', { cancelable: true }),
         ),
       )
-      const offline = emptyPage.getByRole('status')
+      const offline = emptyPage
+        .locator('[aria-live="polite"]')
+        .filter({ hasText: 'No signal. Tabiki saves everything' })
       const install = emptyPage.locator('.install-prompt')
       await expect(offline).toBeVisible()
       await expect(install).toBeVisible()
