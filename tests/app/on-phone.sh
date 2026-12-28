@@ -40,7 +40,9 @@ run_part() {
   timeout 300 adb install -r "$apk" || return 1
   case "$part" in
     walk)
-      run_test tests/app/android.ts && run_test tests/app/android-start.ts "$apk"
+      run_test tests/app/android.ts &&
+        run_test tests/app/android-start.ts "$apk" &&
+        run_test tests/app/android-lost-page.ts
       ;;
     database) run_test tests/app/android-database.ts ;;
     backup) run_test tests/app/android-backup.ts "$apk" ;;

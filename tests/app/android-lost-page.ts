@@ -1,0 +1,162 @@
+/**
+ * Ends the part of the app that draws the page, as Android does when it needs the
+ * memory. The page must come back where the person was:
+ * npx tsx tests/app/android-lost-page.ts
+ */
+import { mkdirSync } from 'node:fs'
+import type { Page } from '@playwright/test'
+import { zipSample } from '../helpers/real-database'
+import {
+  adb,
+  APP,
+  connect,
+  expect,
+  ignoreClosedConnections,
+  openApp,
+  startApp,
+  stopApp,
+} from './android-phone'
+import { answerOf, atOnce, becomeRoot, hasHalfSave } from './android-root'
+import { bundlePage } from './database/bundle'
+import { testDatabase } from './database/kill-test'
+
+const OUT = 'app-check'
+const STOPS = 40
+const LOST = 'Words that you did not save are gone.'
+const TRIP = '/trips/portugal-sample'
+/** The app counts the lost pages of the last minute. */
+const OVER_A_MINUTE = 65_000
+/**
+ * The page draws in a process of its own. The brackets keep this command from finding
+ * itself.
+ */
+const END_PAGE = "pkill -9 -f '[s]andboxed_process'"
+
+mkdirSync(OUT, { recursive: true })
+ignoreClosedConnections()
+await becomeRoot()
+let phone = await connect()
+
+const appProcess = () => answerOf('pidof', APP)
+const pathOf = (page: Page) => new URL(page.url()).pathname
+
+/** The old connection still shows the lost page, so this makes a new one. */
+async function pageAgain(): Promise<Page> {
+  await phone.close().catch(() => undefined)
+  phone = await connect()
+  return openApp(phone)
+}
+
+async function losePage(): Promise<Page> {
+  const before = appProcess()
+  adb(END_PAGE)
+  const page = await pageAgain()
+  expect(appProcess()).toBe(before)
+  return page
+}
+
+async function countStops(page: Page): Promise<void> {
+  await page.goto(new URL(TRIP, page.url()).href)
+  await page.getByRole('button', { name: 'Open all days' }).click()
+  await expect(page.locator('[data-item-id]')).toHaveCount(STOPS)
+}
+
+try {
+  adb('pm', 'clear', APP)
+  let page = await openApp(phone)
+  await page.getByRole('button', { name: 'New trip or import' }).click()
+  await page.getByRole('button', { name: 'Import a trip' }).click()
+  await page.waitForURL(/\/import/)
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'portugal-sample.zip',
+    mimeType: 'application/zip',
+    buffer: zipSample((_name, text) => text),
+  })
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await page.waitForURL(/\/trips\/portugal-sample/)
+
+  await page.goto(new URL(`${TRIP}/today`, page.url()).href)
+  await expect(page.getByRole('link', { name: 'Today' })).toBeVisible()
+  page = await losePage()
+  expect(pathOf(page)).toBe(`${TRIP}/today`)
+  await expect(page.getByText(LOST)).toHaveCount(0)
+  await phone.screenshot({ path: `${OUT}/9-today-is-back.png` })
+  console.log('OK  Today comes back when Android ends the page')
+
+  await page.waitForTimeout(OVER_A_MINUTE)
+  await countStops(page)
+  const stop = page.locator('[data-item-id]').first()
+  await stop.click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByPlaceholder('Name of the stop').fill('Half a thought')
+  // The phone needs a moment to write the note down.
+  await page.waitForTimeout(1000)
+  page = await losePage()
+  expect(pathOf(page)).toBe(TRIP)
+  await expect(page.getByText(LOST)).toBeVisible()
+  await page.waitForTimeout(5000)
+  await phone.screenshot({ path: `${OUT}/10-words-are-gone.png` })
+  await page.getByRole('button', { name: 'OK', exact: true }).click()
+  await expect(page.getByText(LOST)).toHaveCount(0)
+  await countStops(page)
+  await expect(page.getByText('Half a thought')).toHaveCount(0)
+  console.log(
+    'OK  The app says that unsaved words are gone, and no stop changed',
+  )
+
+  page = await losePage()
+  expect(pathOf(page)).toBe('/')
+  console.log(
+    'OK  The first page comes when the page goes two times in a minute',
+  )
+
+  const before = appProcess()
+  adb(END_PAGE)
+  await expect.poll(appProcess).not.toBe(before)
+  page = await pageAgain()
+  await countStops(page)
+  console.log(
+    'OK  Android ends the app after the third time, and the trip is whole',
+  )
+
+  stopApp()
+  startApp()
+  // The page has its process some moments before it has an address.
+  adb(`while ! ${END_PAGE}; do :; done`)
+  page = await pageAgain()
+  await expect(
+    page.locator('.field-journal').getByRole('button').first(),
+  ).toBeVisible()
+  console.log('OK  The app opens when Android ends the page at the start')
+
+  const testPage = await bundlePage()
+  await testDatabase(
+    {
+      async start(onLine) {
+        const tabiki = await pageAgain()
+        tabiki.on('console', (message) => onLine(message.text()))
+        // The page saves without an end, so nobody waits for it.
+        void tabiki.evaluate(testPage).catch(() => undefined)
+      },
+      hasHalfSave,
+    },
+    [
+      {
+        name: 'End the page in a save',
+        times: 8,
+        isSudden: true,
+        run: (isAimed) => {
+          adb(atOnce(isAimed, END_PAGE))
+          return Promise.resolve()
+        },
+      },
+    ],
+  )
+} catch (error) {
+  await phone
+    .screenshot({ path: `${OUT}/lost-page-fault.png` })
+    .catch(() => undefined)
+  throw error
+} finally {
+  await phone.close().catch(() => undefined)
+}

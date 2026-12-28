@@ -2,6 +2,7 @@
 import { RouterView, useRoute } from 'vue-router'
 import AddressMove from './components/AddressMove.vue'
 import FullPhoneDialog from './components/FullPhoneDialog.vue'
+import LostWords from './components/LostWords.vue'
 import AppShell from './layouts/AppShell.vue'
 import InstallPrompt from '@/shared/ui/InstallPrompt.vue'
 import DatabaseFailedNotice from '@/shared/ui/DatabaseFailedNotice.vue'
@@ -15,6 +16,7 @@ const route = useRoute()
   <AppShell v-else>
     <template #notice>
       <OfflineBanner v-if="$route.name !== 'trip-detail'" />
+      <LostWords />
       <DatabaseFailedNotice />
       <AddressMove />
     </template>

@@ -15,6 +15,7 @@ import { useFocusReturn } from '@/shared/ui/use-focus-return'
 import { Dialog, DialogPanel } from '@headlessui/vue'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import { costStep } from '@/shared/stop-cost'
+import { markUnsavedWords } from '@/shared/unsaved-words'
 import type {
   PersistedDay,
   PersistedDestination,
@@ -184,12 +185,15 @@ function openEditor() {
 }
 
 const fields = provideFormChecks()
+const hasUnsavedWords = () =>
+  state.value === 'editor' && (isDirty.value || fields.hasTyped())
+markUnsavedWords(hasUnsavedWords)
 
 function tryClose() {
   // The back button of a phone closes the question first, and the words stay.
   if (showDiscardConfirm.value) return cancelDiscard()
   if (state.value === 'editor') {
-    if (isDirty.value || fields.hasTyped()) {
+    if (hasUnsavedWords()) {
       showDiscardConfirm.value = true
     } else {
       crudError.value = null

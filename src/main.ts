@@ -22,6 +22,7 @@ import { SqliteAdapter, type ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { keepTripsAtStart } from '@/shared/db/persistent-storage'
 import { logger } from '@/shared/logger'
 import { isPhoneApp } from '@/shared/phone-app'
+import { lookForLostWords } from '@/shared/unsaved-words'
 import { DATABASE_FAILED_KEY } from '@/shared/db/database-status'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { cleanAttachments } from '@/domains/booking/services/attachment-cleanup'
@@ -136,6 +137,7 @@ async function provideDatabase(
 async function bootstrap(): Promise<void> {
   if (await updateBeforeStartup()) return
   await deleteLateTraces()
+  lookForLostWords()
   const app = createApp(App)
 
   const pinia = createPinia()
