@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
+import { readSampleFiles } from '@test/helpers/app-database'
 import { changeBackup, device, sampleDevice } from '@test/helpers/backup-device'
+import { importService } from '@test/helpers/full-sample-trip'
 import {
   BackupError,
   unpackBackup,
@@ -9,6 +11,7 @@ import type { TripBackup } from '@/domains/trip-data/repositories/BackupReposito
 
 const sample = 'portugal-sample.trkip/records.json'
 const dateMessage = 'Check the trip dates in this backup and try again.'
+type Rows = Record<string, Record<string, unknown>[]>
 
 describe('The records of a backup', () => {
   it('takes only known fields from each record', async () => {
@@ -44,23 +47,81 @@ describe('The records of a backup', () => {
     }
   })
 
-  it('keeps a number for a time and the data of an older trip file', async () => {
-    const source = await sampleDevice()
-    source.sql.exec(`
-      UPDATE bookings SET extra_fields=json_set(extra_fields,
-        '$.details.departure_time',2350,'$.details.future','keep','$.future',42)
-        WHERE id='sample-flight-out';
-    `)
+  it('brings back every row of a trip that the import accepts with warnings', async () => {
+    const files = readSampleFiles()
+    const first = files.get('day-1.trkip')!
+    const trip = files.get('trip.trkip')!
+    files.set(
+      'day-1.trkip',
+      first
+        .replace(/cities:\s+- Lisbon/, 'cities: [7]')
+        .replace("'09:10'", "'9:00'")
+        .replace("'10:00'", "'24:00'")
+        .replace("'10:20'", "'morning'")
+        .replace('duration: 50', 'duration: 2h')
+        .replace(
+          'booked: true',
+          'booked: yes\n    skipped: later\n    notes: 45',
+        ),
+    )
+    files.set(
+      'day-2.trkip',
+      files.get('day-2.trkip')!.replace(/cities:\s+- Lisbon/, 'cities: Lisbon'),
+    )
+    files.set(
+      'day-3.trkip',
+      files.get('day-3.trkip')!.replace(/cities:\s+- Sintra/, 'cities: 7'),
+    )
+    const table = `bookings:
+  - id: sample-table
+    type: restaurant
+    name: Lunch
+    status: confirmed
+    details:
+      restaurant_name: Table
+      reservation_time: '13:00'
+      party_size: '4 people'`
+    files.set(
+      'trip.trkip',
+      trip
+        .replace('EXAMPLE1', '123456')
+        .replace("'EX101'", '638\n      seat: 12\n      future: keep')
+        .replace("'2027-05-09T23:50'", '2350')
+        .replace("'15:00'", "'from 3 pm'\n      phone: 12345")
+        .replace('bookings:', table),
+    )
+    const source = await device()
+    const result = await importService(source.db).importTrip(files)
+    expect(result.status).toBe('success')
+    const before = await source.snapshot()
+    const { bookings, days, items }: Rows = before.records
+    expect(days.map((day) => day.cities)).toEqual(
+      expect.arrayContaining(['[7]', '"Lisbon"', '7']),
+    )
+    const stop = items.find((row) => row.id === 'arrive-lisbon')
+    expect(stop).toMatchObject({
+      time_start: '9:00',
+      time_end: '24:00',
+      duration: '2h',
+    })
+    const booking = (id: string) => bookings.find((row) => row.id === id)!
+    const details = (id: string) =>
+      JSON.parse(String(booking(id).extra_fields)).details
+    expect(booking('sample-flight-out').confirmation_code).toBe('123456')
+    expect(details('sample-flight-out')).toMatchObject({
+      flight_number: 638,
+      seat: 12,
+      departure_time: 2350,
+      future: 'keep',
+    })
+    expect(details('sample-hotel-lisbon')).toMatchObject({
+      check_in_time: 'from 3 pm',
+    })
+    expect(details('sample-table')).toMatchObject({ party_size: '4 people' })
     const target = await device()
     const archive = await source.backup.create()
-    expect(await target.backup.restore(archive, () => true)).toBe(2)
-    const row = target
-      .records()
-      .bookings.find((b) => b.id === 'sample-flight-out')
-    expect(JSON.parse(String(row?.extra_fields))).toMatchObject({
-      future: 42,
-      details: { departure_time: 2350, future: 'keep' },
-    })
+    expect(await target.backup.restore(archive, () => true)).toBe(1)
+    expect(await target.snapshot()).toEqual(before)
     expect(await target.backup.restore(archive, () => false)).toBe('identical')
   })
 
@@ -92,14 +153,11 @@ describe('The records of a backup', () => {
     ['start', (data) => Object.assign(data.trip, { start_date: 'soon' })],
     ['end', (data) => Object.assign(data.trip, { end_date: '2027-02-29' })],
     ['day', (data) => Object.assign(data.days[0], { date: '2027-04-31' })],
-    ['time', (data) => Object.assign(data.items[0], { time_start: '25:00' })],
-    ['city', (data) => Object.assign(data.days[0], { cities: [1] })],
-    ['place', (data) => Object.assign(data.destinations[0], { lat: 'north' })],
-    ['pin', (data) => Object.assign(data.pins[0].location, { lng: 181 })],
-    ['price', (d) => Object.assign(d.items[0], { cost: { amount: '2' } })],
-    ['booking', (data) => Object.assign(data.bookings[0], { notes: [] })],
-    ['budget', (d) => Object.assign(d.budget_plan!, { total_amount: '5' })],
-    ['route', (data) => Object.assign(data.routes[0], { duration_s: [] })],
+    ['list', (data) => Object.assign(data, { days: {} })],
+    ['record', (data) => Object.assign(data, { routes: [null] })],
+    ['id', (data) => Object.assign(data.days[0], { id: '' })],
+    ['trip', (data) => Object.assign(data.pins[0], { trip_id: 'second' })],
+    ['booking', (d) => Object.assign(d.overrides[0], { booking_id: 'gone' })],
   ])('rejects a wrong %s before it asks or saves', async (field, change) => {
     const target = await sampleDevice()
     const original = await target.backup.create()
@@ -113,6 +171,41 @@ describe('The records of a backup', () => {
       await expect(restore).rejects.toThrow(dateMessage)
     expect(ask).not.toHaveBeenCalled()
     expect(await target.snapshot()).toEqual(before)
+  })
+
+  it('leaves out a bad field and keeps the rest, also on a second restore', async () => {
+    const source = await sampleDevice()
+    const archive = await changeBackup<TripBackup>(
+      await source.backup.create(),
+      sample,
+      (data) => {
+        const stop = data.items.find((item) => item.id === 'arrive-lisbon')!
+        Object.assign(stop, { notes: ['a list'] })
+        Object.assign(stop.location!, { lat: 999 })
+        const booking = data.bookings.find(
+          (row) => row.id === 'sample-flight-out',
+        )!
+        Object.assign(booking, { notes: { name: 'a record' } })
+        Object.assign(data.destinations[0], { lng: -181 })
+        Object.assign(data.pins[0].location, { lat: -91 })
+      },
+    )
+    const target = await device()
+    expect(await target.backup.restore(archive, () => true)).toBe(2)
+    const rows: Rows = target.records()
+    const stop = rows.items.find((row) => row.id === 'arrive-lisbon')
+    expect(stop).toMatchObject({
+      location_name: 'Lisbon Airport',
+      location_lat: null,
+    })
+    expect(JSON.parse(String(stop?.extra_fields))).toEqual({ sample: true })
+    const flight = rows.bookings.find((row) => row.id === 'sample-flight-out')
+    expect(flight?.notes).toBeNull()
+    expect(rows.destinations.some((row) => row.lng === 0)).toBe(true)
+    expect(rows.pins[0]).toMatchObject({ name: 'Airport', lat: 0, lng: 0 })
+    const ask = vi.fn(() => false)
+    expect(await target.backup.restore(archive, ask)).toBe('identical')
+    expect(ask).not.toHaveBeenCalled()
   })
 
   it('restores a day without a date and empty optional fields', async () => {
