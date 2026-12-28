@@ -1,14 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { timeWords } from '@/shared/date-words'
 import type { PersistedItem } from '../models/persisted'
 
-const props = withDefaults(
-  defineProps<{
-    items: ReadonlyArray<PersistedItem>
-    dayLabel?: string
-  }>(),
-  { dayLabel: '' },
-)
+const props = defineProps<{ items: ReadonlyArray<PersistedItem> }>()
 
 /** All days share these hours, so a person can compare one day with another. */
 const FIRST_HOUR = 6
@@ -30,23 +25,31 @@ const stops = computed(() =>
   props.items.flatMap((item) => {
     const start = hourOf(item.time_start)
     if (start === null) return []
-    const planned = hourOf(item.time_end) ?? start + (item.duration ?? 0) / 60
+    const finish = hourOf(item.time_end)
+    const planned = finish ?? start + (item.duration ?? 0) / 60
     // A stop can end after midnight, and this day ends there.
     const end = planned < start ? LAST_HOUR : planned
     const from = Math.min(inDay(start), LAST_HOUR - SHORTEST_HOURS)
     const to = Math.max(from + SHORTEST_HOURS, inDay(end))
-    return [{ id: item.id, left: share(from), width: share(to) - share(from) }]
+    // The mark ends at the edge. Its words give the actual time.
+    let words = timeWords(item.time_start, item.time_end)
+    if (finish !== null && finish < start) words += ' the next day'
+    if (!item.time_end && item.duration) words += ` for ${item.duration} min`
+    return [{ id: item.id, left: share(from), width: share(to) - share(from), words }]
   }),
 )
 
 const hourText = (hour: number) => String(hour).padStart(2, '0')
+const times = computed(() =>
+  stops.value.map((stop) => stop.words).join(', ') || 'No start times',
+)
 </script>
 
 <template>
   <span
     class="day-hours"
     role="img"
-    :aria-label="dayLabel ? `Times of ${dayLabel}` : 'Times of the day'"
+    :aria-label="times"
   >
     <span
       v-for="stop in stops"
