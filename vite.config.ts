@@ -70,6 +70,86 @@ function moveTags(address: string | undefined): HtmlTagDescriptor[] {
 
 let newAddress: string | undefined
 
+/** The files that each start needs for the trips. */
+const ENGINE =
+  /wa-sqlite\/(?:src\/sqlite-api|dist\/wa-sqlite-async)|IDBAtomicVFS/
+const COVER = /OpenLinkView\.vue$/
+
+/**
+ * Tells the browser early which files the start needs. Without these hints, the files
+ * come in steps, and each step waits for the one before. That costs seconds on a slow
+ * signal.
+ *
+ * boot.js asks for the files of the cover, because only a shared link needs them.
+ */
+function startHints(): Plugin {
+  return {
+    name: 'start-hints',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(page, { bundle = {} }) {
+        const chunks = Object.values(bundle).filter(
+          (file) => file.type === 'chunk',
+        )
+        const filesOf = (module: RegExp): string[] => {
+          const files = new Set<string>()
+          const add = (name: string) => {
+            const chunk = bundle[name]
+            if (chunk?.type !== 'chunk' || chunk.isEntry || files.has(name))
+              return
+            files.add(name)
+            for (const style of chunk.viteMetadata?.importedCss ?? [])
+              files.add(style)
+            chunk.imports.forEach(add)
+          }
+          for (const { fileName, modules } of chunks)
+            if (Object.keys(modules).some((id) => module.test(id)))
+              add(fileName)
+          return [...files]
+        }
+        const engine = Object.keys(bundle).find((name) =>
+          /wa-sqlite-async-[\w-]+\.wasm$/.test(name),
+        )
+        const [scripts, cover] = [filesOf(ENGINE), filesOf(COVER)]
+        if (!engine || !scripts.length || !cover.length)
+          throw new Error('The build has other start files.')
+        // The style and the start file stay first, so that the first words come early.
+        const hint = (attrs: Record<string, string>) => ({
+          tag: 'link',
+          attrs: {
+            ...attrs,
+            fetchpriority: 'low',
+            crossorigin: true,
+            'data-start-hint': true,
+          },
+          injectTo: 'head' as const,
+        })
+        // boot.js reads this list, so it stands before that file. The character set must
+        // stay in the first 1024 bytes, so the list comes after it.
+        const title = '<title>'
+        if (!page.includes(title)) throw new Error('The page has a new start.')
+        const list = cover.map((name) => `/${name}`).join(' ')
+        const html = page.replace(
+          title,
+          `<meta name="tabiki-cover" content="${list}" />\n    ${title}`,
+        )
+        const tags = [
+          ...scripts.map((name) =>
+            hint({ rel: 'modulepreload', href: `/${name}` }),
+          ),
+          hint({
+            rel: 'preload',
+            as: 'fetch',
+            href: `/${engine}`,
+          }),
+        ]
+        return { html, tags }
+      },
+    },
+  }
+}
+
 /** The line between the parts of Tabiki and the worker of Workbox. */
 const WORKER_STARTS = '// workbox'
 const PDF_VIEWER = /^assets\/pdf\.(?:worker\.)?min-[\w-]+\.mjs$/
@@ -271,6 +351,7 @@ export default defineConfig({
         ],
       },
     }),
+    startHints(),
     pdfViewerFiles(),
     workerParts(),
   ],

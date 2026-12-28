@@ -75,6 +75,22 @@
   var bar = document.querySelector('meta[name="theme-color"]')
   if (bar && dark) bar.setAttribute('content', '#142329')
 
+  // A friend with a shared link needs the cover first, so its files must not wait for
+  // the start file. The build names them (startHints in vite.config.ts).
+  var cover = document.querySelector('meta[name="tabiki-cover"]')
+  if (cover && /^\/s\/?$/.test(location.pathname)) {
+    var files = cover.getAttribute('content').split(' ')
+    for (var i = 0; i < files.length; i += 1) {
+      var isStyle = /\.css$/.test(files[i])
+      var hint = document.createElement('link')
+      hint.rel = isStyle ? 'preload' : 'modulepreload'
+      if (isStyle) hint.as = 'style'
+      hint.href = files[i]
+      hint.crossOrigin = ''
+      document.head.appendChild(hint)
+    }
+  }
+
   // Tabiki moved, and a chat still holds a link with the old address. The trip would
   // stay at the old address, so the new one opens the link. The browser keeps the part
   // after the # to itself, so no server gets the secret.

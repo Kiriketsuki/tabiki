@@ -143,4 +143,31 @@ describe('page files', () => {
     await vi.advanceTimersByTimeAsync(2_000)
     expect(page).toHaveBeenCalledTimes(1)
   })
+
+  it('loads the trip page first while a friend reads the cover', async () => {
+    let finish = () => {}
+    const trip = vi.fn(
+      () =>
+        new Promise<typeof HOME>((resolve) => {
+          finish = () => resolve(HOME)
+        }),
+    )
+    const settings = vi.fn(() => Promise.resolve(HOME))
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/s', name: 'open-link', component: HOME },
+        { path: '/settings', component: settings },
+        { path: '/trips/:slug', name: 'trip-detail', component: trip },
+      ],
+    })
+    await router.push('/s')
+    loadPagesEarly(router)
+    expect(trip).toHaveBeenCalledTimes(1)
+    await new Promise((done) => setTimeout(done))
+    // The other pages would share the line with the trip page.
+    expect(settings).not.toHaveBeenCalled()
+    finish()
+    await vi.waitFor(() => expect(settings).toHaveBeenCalledTimes(1))
+  })
 })
