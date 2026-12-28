@@ -8,10 +8,18 @@ import {
 import { deleteDatabases, FilesLeftError } from '@/shared/db/delete-databases'
 import { storageAdvice } from '@/shared/db/storage-full'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { computed, inject, ref, shallowRef, onBeforeUnmount } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  inject,
+  ref,
+  shallowRef,
+  onBeforeUnmount,
+} from 'vue'
 import RestoreDialog from '@/domains/trip-data/components/RestoreDialog.vue'
 import type { RestoreQuestion } from '@/domains/trip-data/services/backup-comparison'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
+import { isPhoneApp } from '@/shared/phone-app'
 import { BackupService } from '@/domains/trip-data/services/backup-service'
 import OtherLinks from '@/domains/sharing/components/OtherLinks.vue'
 import { BackupError } from '@/domains/trip-data/adapters/backup-archive'
@@ -41,6 +49,10 @@ import { TestDayOpenError } from '@/domains/trip-data/services/test-day-open-err
 import { COMMON_CURRENCY_OPTIONS } from '@/shared/currency-options'
 import type { ThemeChoice } from '@/shared/theme/useThemeStore'
 
+// Only the phone app needs it, so the web app does not load it.
+const PhoneCopyWords = defineAsyncComponent(
+  () => import('@/domains/trip-data/components/PhoneCopyWords.vue'),
+)
 const version = import.meta.env.VITE_APP_VERSION || 'local build'
 /** The address for questions. Without it, the line stays away. */
 const contact = import.meta.env.VITE_CONTACT
@@ -333,6 +345,7 @@ const currency = computed({
           versions, until you stop the link.
         </p>
       </details>
+      <PhoneCopyWords v-if="isPhoneApp()" />
       <PaperButton v-if="isTestDayOpen" @click="endTestDay">
         End the test day
       </PaperButton>
