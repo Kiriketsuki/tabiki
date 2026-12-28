@@ -246,8 +246,10 @@ try {
     const id = /_id=(\d+)/.exec(found)?.[1]
     expect(id, found).toBeDefined()
     adb(
+      // A real app gives the right to read with the shared file. This command gives it
+      // only for the address after -d.
       `am start -a android.intent.action.SEND -t application/pdf ` +
-        `--eu android.intent.extra.STREAM ${files}/${id} ` +
+        `-d ${files}/${id} --eu android.intent.extra.STREAM ${files}/${id} ` +
         `--grant-read-uri-permission -n ${ACTIVITY}`,
     )
     page = await openApp(phone)
