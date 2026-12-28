@@ -51,6 +51,7 @@ function formatDuration(durationS: number): string {
     v-if="route"
     ref="cardRef"
     data-map-card="route"
+    data-closes-on-back
     class="map-leaf"
     aria-label="Way to the next stop"
     data-testid="route-card"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, useId, watch } from 'vue'
+import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import PaperButton from './PaperButton.vue'
 import FieldIcon from '../FieldIcon.vue'
 
@@ -59,6 +59,18 @@ watch(
   { flush: 'post' },
 )
 onBeforeUnmount(close)
+
+/**
+ * Chrome lets a page refuse to close only once. The next Escape, or the next back button
+ * of Android, closes the window by force. The words of a form must stay in sight then, so
+ * a window that the page still wants open opens again.
+ */
+async function closedByForce(): Promise<void> {
+  if (!props.open) return
+  emit('close')
+  await nextTick()
+  if (props.open && leaf.value && !leaf.value.open) leaf.value.showModal()
+}
 </script>
 
 <template>
@@ -67,7 +79,7 @@ onBeforeUnmount(close)
     class="paper-window"
     :aria-labelledby="heading"
     @cancel.prevent="emit('close')"
-    @close="open && emit('close')"
+    @close="closedByForce"
   >
     <header>
       <h2 :id="heading">{{ title }}</h2>

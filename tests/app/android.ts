@@ -22,6 +22,8 @@ const BOOKING = '/trips/portugal-sample/bookings/sample-flight-out'
 const TICKET = 'UniJIS-UTF16-H.pdf'
 /** An empty page has no dark point, and the letters have some thousand. */
 const DARK_POINTS = 1000
+/** A slow virtual phone needed two seconds until its keyboard was gone. */
+const KEYBOARD_MS = 4000
 
 mkdirSync(OUT, { recursive: true })
 // A slow virtual phone shows a warning about its own start screen on each picture.
@@ -185,6 +187,15 @@ try {
     await expect.poll(() => page.evaluate('window.presses')).toBe(presses)
   }
 
+  /** An open keyboard takes the first press, as in each app, also while it closes. */
+  const closeKeyboard = async (tabiki: Page) => {
+    await tabiki.evaluate('document.activeElement.blur()')
+    const isOpen = () =>
+      /isOnScreen=true/.test(adb('dumpsys', 'window', 'InputMethod'))
+    await expect.poll(isOpen, { timeout: START_LIMIT }).toBe(false)
+    await tabiki.waitForTimeout(KEYBOARD_MS)
+  }
+
   await step('Close the ticket with the back button', async () => {
     await page.evaluate(`
       window.presses = 0
@@ -207,8 +218,7 @@ try {
     await page.getByRole('button', { name: 'Edit', exact: true }).click()
     const name = page.getByPlaceholder('Name of the stop')
     await name.fill('Half a thought')
-    // The first press can close only the keyboard, as in each app.
-    await page.evaluate('document.activeElement.blur()')
+    await closeKeyboard(page)
     const question = page.getByText('Leave without saving?')
     await back()
     await expect(question).toBeVisible()

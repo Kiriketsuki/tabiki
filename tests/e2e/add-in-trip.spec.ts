@@ -73,6 +73,21 @@ test('"Stop" on the page of a booking leads to the plan and its form', async ({
   await expect(form(page)).toHaveCount(0)
 })
 
+test('"Stop" opens its form also after the question of a booking form', async ({
+  page,
+}) => {
+  await installSeededDb(page, plannerSeed(flightTrip()))
+  await page.goto(`${TRIP}/bookings/sample-flight-out`)
+  await button(page, 'Edit').tap()
+  await page.getByLabel('Booking code').fill('HALF')
+  await button(page, 'Add to this trip').tap()
+  await button(page, 'Add a stop').tap()
+  const question = page.getByRole('group', { name: 'Leave without saving?' })
+  await question.getByRole('button', { name: 'Leave' }).click()
+  await expect(form(page)).toBeVisible()
+  await expect(page).toHaveURL(new RegExp(`${TRIP}$`))
+})
+
 test('the menu stays as it was for a friend and outside a trip', async ({
   page,
 }) => {

@@ -38,7 +38,30 @@ const kinds = (...classes: string[]): Expr => [
   ['literal', classes],
 ]
 const rank: Expr = ['to-number', get('rank'), 99]
-const local: Expr = ['coalesce', get('name'), get('name:latin'), '']
+const written: Expr = [
+  'to-string',
+  ['coalesce', get('name'), get('name:latin'), ''],
+]
+/** Thai and Lao stand next to each other in Unicode, from the first to the last sign. */
+const isThaiOrLao = (sign: Expr): Expr =>
+  all(['>=', sign, '\u0e00'], ['<=', sign, '\u0eff'])
+/**
+ * MapLibre draws each letter alone, because the map has no font server. It knows that it
+ * cannot do this for Arabic, Hebrew, Khmer, Burmese and the scripts of India. For Thai and
+ * Lao it says yes, and then a vowel mark gets the width of a letter (issue 532).
+ */
+const canDraw: Expr = all(
+  ['is-supported-script', written],
+  ['!', isThaiOrLao(['slice', written, 0, 1])],
+  ['!', isThaiOrLao(['slice', written, -1])],
+)
+/** No name is better than a broken one. */
+const local: Expr = [
+  'case',
+  canDraw,
+  written,
+  ['to-string', ['coalesce', get('name:latin'), '']],
+]
 const place: Expr = [
   'case',
   all(has('name:nonlatin'), has('name:latin'), [

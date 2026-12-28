@@ -1,10 +1,11 @@
 import { inject } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, routerKey } from 'vue-router'
 import { useStepInHistory } from './step-in-history'
+import { openParts } from './top-part'
 
 /**
- * A step back closes only the open part, as the back button of a phone closes the
- * top window. A tap on a link still leaves the page.
+ * A step back closes only a part that stands in the page, such as a question. A tap on a
+ * link still leaves. What lies over the page closes first, and `step-back.ts` does that.
  */
 export function useCloseOnStepBack(
   isOpen: () => boolean,
@@ -14,7 +15,7 @@ export function useCloseOnStepBack(
   if (!inject(routerKey, null)) return
   const stepOf = useStepInHistory()
   const guard = (): boolean => {
-    if (!isOpen() || stepOf() === 0) return true
+    if (!isOpen() || stepOf() === 0 || openParts().length > 0) return true
     close()
     return false
   }

@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import SheetPlanTab from '../SheetPlanTab.vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
@@ -121,6 +122,8 @@ vi.mock('../PlanTripOverview.vue', () => ({
     `,
   },
 }))
+
+beforeEach(() => setActivePinia(createPinia()))
 
 describe('SheetPlanTab', () => {
   it('goes from the whole trip back to the days', async () => {

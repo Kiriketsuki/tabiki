@@ -108,7 +108,7 @@ async function copy(code: string): Promise<void> {
 
     <dl v-if="words.otherCompany" class="booking-facts">
       <div>
-        <dt>Company</dt>
+        <dt>{{ booking.type === 'flight' ? 'Booked with' : 'Company' }}</dt>
         <dd>{{ words.otherCompany }}</dd>
       </div>
     </dl>

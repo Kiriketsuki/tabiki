@@ -3,9 +3,12 @@ withDefaults(
   defineProps<{
     visible: boolean
     bottomOffsetPx?: number
+    /** A tap brings the map closer first, because a finger covers a region. */
+    isFar?: boolean
   }>(),
   {
     bottomOffsetPx: 0,
+    isFar: false,
   },
 )
 </script>
@@ -22,16 +25,25 @@ withDefaults(
     <div
       v-if="visible"
       class="map-first-run-overlay"
+      :class="{ 'map-first-run-overlay--far': isFar }"
       :style="{ bottom: `${Math.max(0, bottomOffsetPx)}px` }"
       aria-hidden="true"
     >
       <div class="map-first-run-overlay__inner">
-        <div class="map-first-run-overlay__crosshair" aria-hidden="true">
+        <div
+          v-if="!isFar"
+          class="map-first-run-overlay__crosshair"
+          aria-hidden="true"
+        >
           <span class="map-first-run-overlay__crosshair-h" />
           <span class="map-first-run-overlay__crosshair-v" />
         </div>
         <p class="map-first-run-overlay__copy">
-          Tap the map to add your first place.
+          {{
+            isFar
+              ? 'Tap where your trip goes to come closer.'
+              : 'Tap the map to add your first place.'
+          }}
         </p>
       </div>
     </div>
@@ -46,6 +58,12 @@ withDefaults(
   display: grid;
   place-items: center;
   pointer-events: none;
+}
+
+/* The person looks for a place on the map, so the words leave its middle free. */
+.map-first-run-overlay--far {
+  align-items: end;
+  padding-block-end: var(--paper-gap);
 }
 
 .map-first-run-overlay__inner {
