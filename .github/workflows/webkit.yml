@@ -30,7 +30,7 @@ jobs:
       fail-fast: false
       matrix:
         # Some files fit on one machine. The complete suite needs three.
-        part: ${{ fromJSON(inputs.files && '["1/1"]' || '["1/1"]') }}
+        part: ${{ fromJSON(inputs.files && '["1/1"]' || '["1/3", "2/3", "3/3"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -57,7 +57,7 @@ jobs:
       - name: Run Playwright tests
         env:
           CI: true
-          FILES: map-position small-map keep-today-fields
+          FILES: ${{ inputs.files }}
           PART: ${{ matrix.part }}
         run: |
           # Only names of files can stand here, and no option of Playwright.
