@@ -11,6 +11,7 @@ import {
   type TripBackup,
 } from '../repositories/BackupRepository'
 import {
+  BackupError,
   copyAttachments,
   packBackup,
   unpackBackup,
@@ -46,6 +47,9 @@ type AttachmentFiles = Pick<
 interface OpenBackup extends Awaited<ReturnType<typeof unpackBackup>> {
   readonly files: BackupFiles
 }
+const OLD_BACKUP =
+  'This backup is from an older version of Tabiki. Reload Tabiki in the browser, save a new backup there and open it here.'
+
 type Confirm = (question: RestoreQuestion) => boolean | Promise<boolean>
 
 /** The answers so far. A trip that the person replaces has the state that they saw. */
@@ -69,8 +73,12 @@ export class BackupService {
     skippedTrip?: (name: string) => void,
   ) {
     return withAttachmentAccess(async () => {
+      const unread: string[] = []
       const trips = await readRealTrips(this.db, () =>
-        this.repository.readTrips(undefined, (name) => skippedTrip?.(name)),
+        this.repository.readTrips(undefined, (name) => {
+          unread.push(name)
+          skippedTrip?.(name)
+        }),
       )
       const table = new ShareRepository(this.db)
       const shares = await table.findAll()
@@ -85,6 +93,7 @@ export class BackupService {
         (saved) => linksForBackup(shares, saved, orphans),
         ({ id, name, updated_at: date }) =>
           contents.push({ id, name, date, link: linkStateOf(shares, id) }),
+        unread,
       )
       return keepContents(archive, contents)
     })
@@ -136,10 +145,14 @@ export class BackupService {
     try {
       return await withAttachmentAccess(async () => {
         const backup = await this.open(archive)
+        const { leftOut } = backup
+        // Nobody can say then that all came over, so nothing may change.
+        if (!leftOut) throw new BackupError(OLD_BACKUP)
         await this.restoreTrips(backup, confirm)
         const ids = new Set(backup.trips.map(({ trip }) => trip.id))
         const contents = new Set(backup.hashes.values())
         return {
+          leftOut,
           inBackup: await amountsOf(backup.trips, (path) =>
             Promise.resolve(backup.attachments.has(path)),
           ),

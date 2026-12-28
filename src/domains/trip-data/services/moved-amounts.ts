@@ -1,3 +1,4 @@
+import type { LeftOut } from '../adapters/backup-archive'
 import type { TripBackup } from '../repositories/BackupRepository'
 
 /** How much a backup or a device holds. */
@@ -12,6 +13,8 @@ export interface Amounts {
 export interface Moved {
   readonly inBackup: Amounts
   readonly inApp: Amounts
+  /** The browser could not read these, so no number shows them. */
+  readonly leftOut: LeftOut
 }
 
 const sum = (parts: readonly { readonly length: number }[]): number =>
@@ -33,8 +36,16 @@ export async function amountsOf(
   }
 }
 
-export const isComplete = ({ inBackup, inApp }: Moved): boolean =>
+export const missingNames = ({ leftOut }: Moved): readonly string[] => [
+  ...leftOut.trips,
+  ...leftOut.files,
+]
+
+export const hasEqualNumbers = ({ inBackup, inApp }: Moved): boolean =>
   inBackup.trips === inApp.trips &&
   inBackup.stops === inApp.stops &&
   inBackup.bookings === inApp.bookings &&
   inBackup.files === inApp.files
+
+export const isComplete = (moved: Moved): boolean =>
+  hasEqualNumbers(moved) && !missingNames(moved).length

@@ -4,7 +4,9 @@ import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { BackupError } from '@/domains/trip-data/adapters/backup-archive'
 import { BackupService } from '@/domains/trip-data/services/backup-service'
 import {
+  hasEqualNumbers,
   isComplete,
+  missingNames,
   type Moved,
 } from '@/domains/trip-data/services/moved-amounts'
 import { storageAdvice } from '@/shared/db/storage-full'
@@ -88,10 +90,19 @@ async function open() {
             : 'From now on, change your trips only here. The copy in the browser stays as it is.'
         }}
       </PaperMessage>
+      <PaperMessage v-else-if="hasEqualNumbers(moved)" kind="alert">
+        The browser could not read these, so the backup does not hold them. Go
+        on with your trips in the browser.
+      </PaperMessage>
       <PaperMessage v-else kind="alert">
         The numbers differ. Go on with your trips in the browser. Save a new
         backup there, then open it here in Settings.
       </PaperMessage>
+      <ul v-if="missingNames(moved).length" class="move-in__missing">
+        <li v-for="(name, index) in missingNames(moved)" :key="index">
+          <bdi>{{ name }}</bdi>
+        </li>
+      </ul>
       <PaperButton @click="emit('done')">Done</PaperButton>
     </template>
     <template v-else>
@@ -135,6 +146,11 @@ async function open() {
 .move-in__steps {
   padding-inline-start: var(--space-5);
   list-style: decimal;
+}
+
+.move-in__missing {
+  padding-inline-start: var(--space-5);
+  list-style: disc;
 }
 
 .move-in__table :is(th, td) {

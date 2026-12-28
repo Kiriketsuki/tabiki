@@ -1,5 +1,7 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest'
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
+import { describe, expect, it, vi } from 'vitest'
+import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { isComplete } from '@/domains/trip-data/services/moved-amounts'
 import { device, sampleDevice } from '@test/helpers/backup-device'
 
@@ -26,6 +28,76 @@ describe('The way from the browser into the phone app', () => {
     // The browser keeps its trips.
     const rows = await browser.db.execute('SELECT id FROM trips')
     expect(rows).toHaveLength(2)
+  })
+
+  it('names each ticket that the browser could not read', async () => {
+    const browser = await sampleDevice()
+    const phone = await device()
+    browser.files.delete('sample-flight-out/ticket.pdf')
+    const moved = await phone.backup.moveIn(
+      await browser.backup.create(),
+      never,
+    )
+    expect(moved.inApp).toEqual(moved.inBackup)
+    expect(moved.leftOut).toEqual({ trips: [], files: ['ticket.pdf'] })
+    expect(isComplete(moved)).toBe(false)
+  })
+
+  it('names a trip that the browser could not read', async () => {
+    const browser = await sampleDevice()
+    const phone = await device()
+    const read = TripRepository.prototype.findWithEverything
+    const damaged = vi
+      .spyOn(TripRepository.prototype, 'findWithEverything')
+      .mockImplementation(function (this: TripRepository, id) {
+        if (id === 'second') return Promise.reject(new Error('damaged'))
+        return read.call(this, id)
+      })
+    const archive = await browser.backup.create()
+    damaged.mockRestore()
+    const moved = await phone.backup.moveIn(archive, never)
+    expect(moved.leftOut).toEqual({ trips: ['Portugal Sample'], files: [] })
+    expect(isComplete(moved)).toBe(false)
+  })
+
+  it('names a trip that does not fit into the backup', async () => {
+    const browser = await sampleDevice()
+    const phone = await device()
+    browser.sql.exec("UPDATE trips SET name = 'Weekend' WHERE id = 'second'")
+    browser.sql.exec(
+      "UPDATE booking_attachments SET file_path = 'tickets/ticket.pdf'",
+    )
+    const moved = await phone.backup.moveIn(
+      await browser.backup.create(),
+      never,
+    )
+    expect(moved.inApp.trips).toBe(1)
+    expect(moved.leftOut.trips).toEqual(['Portugal Sample'])
+    expect(isComplete(moved)).toBe(false)
+  })
+
+  it('does not count a missing small picture', async () => {
+    const browser = await sampleDevice()
+    const phone = await device()
+    browser.files.delete('sample-flight-out/thumb.png')
+    const archive = await browser.backup.create()
+    expect(isComplete(await phone.backup.moveIn(archive, never))).toBe(true)
+  })
+
+  it('changes nothing for a backup that cannot name what is missing', async () => {
+    const browser = await sampleDevice()
+    const phone = await device()
+    const files = unzipSync(await browser.backup.create())
+    const manifest = JSON.parse(strFromU8(files['manifest.json']))
+    delete manifest.left_out
+    files['manifest.json'] = strToU8(JSON.stringify(manifest))
+    const old = zipSync(files)
+    await expect(phone.backup.moveIn(old, never)).rejects.toThrow(
+      'older version',
+    )
+    expect(await phone.db.execute('SELECT id FROM trips')).toEqual([])
+    // A normal restore still takes it.
+    expect(await phone.backup.restore(old, never)).toBe(2)
   })
 
   it('says that a file differs when the person keeps another one', async () => {
