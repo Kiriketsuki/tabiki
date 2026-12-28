@@ -49,7 +49,9 @@ I tested 60 usual goals. Small ones are among them, such as Hakone, Sintra, Hall
 
 ## Places in several countries
 
-**The rule: a place that Wikidata puts in several countries shows its name alone.** This is a decision of the Owner and not a gap in the data. Do not add a country to such a place.
+**The rule:** a place that Wikidata puts in several countries shows its name alone.
+
+This is a decision of the Owner and not a gap in the data. Do not add a country to such a place.
 
 - 259 places follow this rule today. Some are large, such as the Alps and the Nile. For others, such as Jerusalem, Crimea and Kashmir, one country would take a side.
 - The script writes the code `ZZ` for them, and a unit test guards the rule.
