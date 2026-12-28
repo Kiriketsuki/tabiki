@@ -102,16 +102,38 @@ async function android(): Promise<void> {
   const question = /^(Open|Open in app|Open link|Just once|Allow|Continue)$/i
   const cards =
     /^(Continue|Cancel|Not now|Skip|Don.t allow|No thanks|Got it|Accept & continue|Use without an account)$/i
+  /** Android sometimes cannot read its screen for a moment. */
+  const patiently = async <Result>(
+    work: () => Promise<Result> | Result,
+    isGood: (result: Result) => boolean,
+    limit: number,
+  ): Promise<Result | undefined> => {
+    const end = Date.now() + limit
+    let found: Result | undefined
+    do {
+      try {
+        found = await work()
+        if (isGood(found)) return found
+      } catch (error) {
+        console.log(String(error).slice(0, 120))
+      }
+      await wait(500)
+    } while (Date.now() < end)
+    return found
+  }
+  const tapOn = async (name: RegExp, limit: number) =>
+    (await patiently(() => phone.tapOnScreen(name), Boolean, limit)) === true
   const look = async (name: string, ms = 0) => {
     await wait(ms)
     phone.picture(name)
-    const texts = phone.textsOnScreen().slice(0, 420)
+    const found = await patiently(() => phone.textsOnScreen(), Boolean, 8000)
+    const texts = (found ?? 'not readable').slice(0, 420)
     note(`- **${name}:** in front \`${inFront()}\`, on the screen: ${texts}`)
   }
   const dismiss = async () => {
     for (let quiet = 0, turn = 0; quiet < 3 && turn < 14; turn++) {
       await wait(1500)
-      quiet = (await phone.tapOnScreen(cards)) ? 0 : quiet + 1
+      quiet = (await tapOn(cards, 500)) ? 0 : quiet + 1
     }
   }
   const open = (browser: string, url: string) =>
@@ -134,12 +156,13 @@ async function android(): Promise<void> {
     await part(`${name}, the Google link`, async () => {
       open(browser, LINKS)
       await wait(6000)
-      if (!(await phone.tapOnScreen(/^Way on foot$/))) {
-        throw new Error(`No link: ${phone.textsOnScreen()}`)
+      if (!(await tapOn(/^Way on foot$/, 40_000))) {
+        await look(`${name}-link-0-no-link`)
+        throw new Error('No link on the screen.')
       }
       await look(`${name}-link-1-after-the-tap`, 9000)
       for (let turn = 2; turn < 5; turn++) {
-        if (!(await phone.tapOnScreen(question))) break
+        if (!(await tapOn(question, 1500))) break
         await look(`${name}-link-${turn}-after-the-answer`, 9000)
       }
     })
@@ -149,7 +172,7 @@ async function android(): Promise<void> {
       const page = new Page(tab)
       await importTrip(page, site.address)
       await wait(3000)
-      await phone.allowData()
+      await patiently(() => phone.allowData(), Boolean, 5000)
       await page.driver.run(replay, 'today', DAYS[4])
       const link = await page.driver.run(() =>
         [...document.querySelectorAll('a')]
@@ -159,13 +182,13 @@ async function android(): Promise<void> {
       note(`- the link: \`${link}\``)
       await page.driver.run(watchPage)
       await look(`${name}-today-1-before`)
-      if (!(await phone.tapOnScreen(/^Open in Maps$/))) {
+      if (!(await tapOn(/^Open in Maps$/, 40_000))) {
         throw new Error('No button on the screen.')
       }
       await look(`${name}-today-2-after-3-seconds`, 1500)
       for (let turn = 3; turn < 5; turn++) {
         if (!inFront().includes(browser)) break
-        if (!(await phone.tapOnScreen(question))) break
+        if (!(await tapOn(question, 1500))) break
         await look(`${name}-today-${turn}-after-the-answer`, 6000)
       }
       if (!inFront().includes(browser)) {
