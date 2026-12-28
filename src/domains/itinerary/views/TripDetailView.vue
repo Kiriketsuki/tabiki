@@ -30,6 +30,7 @@ import {
   useRouter,
 } from 'vue-router'
 import { readShareConfig } from '@/domains/sharing/share-config'
+import FollowedTripSpace from '@/domains/sharing/components/FollowedTripSpace.vue'
 import { useFollowedChanges } from '@/domains/sharing/followed-changes'
 import TryToday from '@/domains/today/components/TryToday.vue'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
@@ -117,9 +118,11 @@ const RemoveFollowedTrip = defineAsyncComponent(
 const ExampleTripRow = defineAsyncComponent(
   () => import('@/domains/trip/components/ExampleTripRow.vue'),
 )
-const FollowedTripRow = defineAsyncComponent(
-  () => import('@/domains/sharing/components/FollowedTripRow.vue'),
-)
+const FollowedTripRow = defineAsyncComponent({
+  loader: () => import('@/domains/sharing/components/FollowedTripRow.vue'),
+  loadingComponent: FollowedTripSpace,
+  delay: 0,
+})
 
 type SheetTab = 'plan' | 'bookings' | 'budget'
 type AddDayResult = 'added' | 'missing-dates' | 'error'

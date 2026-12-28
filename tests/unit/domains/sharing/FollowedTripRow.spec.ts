@@ -1,8 +1,9 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { h } from 'vue'
+import { defineAsyncComponent, h } from 'vue'
 import FollowedTripRow from '@/domains/sharing/components/FollowedTripRow.vue'
+import FollowedTripSpace from '@/domains/sharing/components/FollowedTripSpace.vue'
 import { useFollowedChanges } from '@/domains/sharing/followed-changes'
 import { createSharing, SHARING_KEY } from '@/domains/sharing/sharing'
 import { device, sampleDevice } from '@test/helpers/backup-device'
@@ -121,5 +122,31 @@ describe('the bar of a shared trip', () => {
     expect(page.text()).toContain('open it in your browser first.')
     expect(page.text()).toContain('Then open your browser and paste the link.')
     expect(page.find('a').exists()).toBe(false)
+  })
+
+  it('keeps its room while its code and its trip are on the way', async () => {
+    const bar = mount(
+      defineAsyncComponent({
+        loader: () => new Promise<never>(() => {}),
+        loadingComponent: FollowedTripSpace,
+        delay: 0,
+      }),
+      { attrs: { db: {}, tripId: 'shared-1', class: 'today-shared' } },
+    )
+    expect(bar.classes()).toEqual(
+      expect.arrayContaining(['followed-row--coming', 'today-shared']),
+    )
+    expect(bar.attributes('db')).toBeUndefined()
+    expect(bar.findAll('button').map((button) => button.text())).toEqual([
+      'Check now',
+      'Copy link',
+    ])
+
+    // The same parts stand there when the trip comes, now with their words.
+    const { page } = await openRow()
+    const shape = (part: typeof bar | typeof page) =>
+      part.findAll('*').map(({ element }) => element.tagName)
+    expect(shape(page)).toEqual(shape(bar))
+    expect(page.get('section').classes()).toEqual(['followed-row'])
   })
 })
