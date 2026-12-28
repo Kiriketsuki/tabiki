@@ -46,7 +46,8 @@ async function install(event) {
   try {
     await navigator.locks.request(FILES_LOCK, () => runAll(installs, event))
   } catch (error) {
-    await tellAboutSpace(error)
+    // The first error ends the installation, also when the message fails.
+    await tellAboutSpace(error).catch(() => undefined)
     throw error
   }
 }
