@@ -196,7 +196,10 @@ export class BackupService {
         const local = await this.repository.readTrips()
         for (const row of local.flatMap((trip) => trip.booking_attachments)) {
           const file = saved.get(row.id)
-          if (file?.size_bytes !== row.size_bytes) continue
+          const isSame =
+            file?.booking_id === row.booking_id &&
+            file.size_bytes === row.size_bytes
+          if (!isSame) continue
           if (await bring(row.file_path, file.file_path)) count++
           await bring(row.thumbnail_path, file.thumbnail_path)
         }

@@ -68,6 +68,26 @@ describe('The first screen after the phone brought the trips back', () => {
     expect(phone.forget).not.toHaveBeenCalled()
   })
 
+  it('shows the shorter list when the phone gets full on the way', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    phone.missing = { first: ['flight.pdf', 'hotel.pdf'] }
+    vi.spyOn(BackupService.prototype, 'bringMissingFiles').mockImplementation(
+      () => {
+        phone.missing = { first: ['hotel.pdf'] }
+        return Promise.reject(new Error('No space left on device'))
+      },
+    )
+    const page = await open()
+    const input = page.get('input')
+    Object.defineProperty(input.element, 'files', {
+      value: [{ arrayBuffer: () => Promise.resolve(new ArrayBuffer(1)) }],
+    })
+    await input.trigger('change')
+    await flushPromises()
+    expect(page.findAll('li').map((line) => line.text())).toEqual(['hotel.pdf'])
+    expect(page.findAll('[role=alert]')).toHaveLength(2)
+  })
+
   it('says it when no ticket is missing, and stays closed after Done', async () => {
     const page = await open()
     expect(page.text()).toContain('No ticket is missing.')
