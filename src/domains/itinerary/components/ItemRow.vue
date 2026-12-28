@@ -83,11 +83,12 @@ const facts = computed(() => {
 <style scoped>
 /* One line joins the numbers. Each row draws the part to the next number. */
 .stop {
-  --disc: var(--paper-section);
-  --disc-middle: calc(var(--paper-unit) + var(--paper-section) / 2);
+  --column: calc(var(--paper-number) + var(--paper-gap));
+  --disc: var(--paper-number);
+  --disc-middle: calc(var(--paper-unit) + var(--paper-number) / 2);
   position: relative;
   display: grid;
-  grid-template-columns: calc(2 * var(--paper-margin)) minmax(0, 1fr);
+  grid-template-columns: var(--column) minmax(0, 1fr);
   gap: var(--paper-gap);
   width: 100%;
   min-height: var(--paper-hit);
@@ -102,7 +103,7 @@ li:not(:last-child) > .stop::before {
   content: '';
   position: absolute;
   inset-block: var(--disc-middle) calc(-1 * var(--disc-middle));
-  inset-inline-start: calc(var(--paper-margin) - var(--paper-unit) / 4);
+  inset-inline-start: calc(var(--column) / 2 - var(--paper-unit) / 4);
   width: calc(var(--paper-unit) / 2);
   background: var(--paper-pen);
 }
@@ -120,8 +121,8 @@ li:not(:last-child) > .stop::before {
   position: relative;
   display: grid;
   place-items: center;
-  width: var(--paper-section);
-  height: var(--paper-section);
+  width: var(--paper-number);
+  height: var(--paper-number);
   border-radius: var(--radius-pill);
   background: var(--paper-ink);
   color: var(--paper-bg);
@@ -141,8 +142,8 @@ li:not(:last-child) > .stop::before {
 .stop__ring {
   position: absolute;
   z-index: 1;
-  width: calc(var(--paper-hit) - var(--paper-gap));
-  height: calc(var(--paper-hit) - var(--paper-gap));
+  width: calc(var(--paper-number) * 5 / 3);
+  height: calc(var(--paper-number) * 5 / 3);
   color: var(--paper-pen);
 }
 
@@ -196,8 +197,12 @@ li:not(:last-child) > .stop::before {
 }
 
 .stop[data-mark='next'] {
-  --disc: calc(var(--paper-hit) - var(--paper-gap));
+  --disc: calc(var(--paper-number) * 5 / 3);
   --disc-middle: calc(var(--paper-unit) + var(--disc) / 2);
+}
+
+.stop__start {
+  white-space: nowrap;
 }
 
 .stop[data-mark='next'] .stop__start {

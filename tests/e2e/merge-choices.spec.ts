@@ -30,6 +30,11 @@ const changeDay1: ChangeFile = (name, text) =>
         .replace(/^ {2}- id: sunset-view\n[\s\S]*?(?=^\S)/m, '')
     : text
 
+const renameFirst: ChangeFile = (name, text) =>
+  name === 'day-1.trkip'
+    ? text.replace('Arrive in Lisbon on EX101', 'Land in Lisbon')
+    : text
+
 const emptyDay1: ChangeFile = (name, text) =>
   name === 'day-1.trkip'
     ? text.replace(/^items:\n[\s\S]*?(?=^\S)/m, 'items: []\n')
@@ -104,6 +109,35 @@ test.describe('Merge of a changed trip at 390 by 664', () => {
     await expectStops(page, [6, 6, 6, 6, 6, 6, 4])
   })
 
+  test('shows an equal stop once, and "Keep both" adds the changed one only', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await openMerge(page, renameFirst)
+    await expect(
+      page.getByText('39 stops are the same. 1 is different.'),
+    ).toBeVisible()
+    await expect(page.getByText('The same in both')).toHaveCount(5)
+    await expect(page.getByRole('checkbox')).toHaveCount(2)
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(320)
+
+    // The keyboard goes from box to box and stops at no equal stop.
+    await stop(page, 'Arrive in Lisbon on EX101').focus()
+    await page.keyboard.press('Tab')
+    await expect(stop(page, 'Land in Lisbon')).toBeFocused()
+    await page.keyboard.press('Space')
+    await expect(stop(page, 'Land in Lisbon')).toBeChecked()
+
+    await page.getByRole('button', { name: 'Start again' }).tap()
+    await page.getByRole('button', { name: 'Keep both' }).tap()
+    await page.getByRole('button', { name: 'Save this trip' }).tap()
+    await expectStops(page, [7, 6, 6, 6, 6, 6, 4])
+    await page.reload()
+    await expectStops(page, [7, 6, 6, 6, 6, 6, 4])
+  })
+
   test('a tap changes the stop of one side only', async ({ page }) => {
     await openMerge(page, changeDay1)
     await stop(page, 'Land in Lisbon').tap()
@@ -152,7 +186,7 @@ test.describe('Merge of a changed trip at 390 by 664', () => {
 
     await openMerge(page, changeDay1)
     const stops = page.getByRole('checkbox')
-    await expect(stops).toHaveCount(11)
+    await expect(stops).toHaveCount(3)
     for (const one of await stops.all()) await one.tap()
     await page.getByRole('button', { name: 'Save this trip' }).tap()
 

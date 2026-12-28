@@ -4,6 +4,12 @@
         <item name="android:windowBackground">@color/paper</item>
     </style>
 
+    <!--
+        Capacitor starts each page with a style of this name, and its own one is always
+        dark. The web view then tells the page that it is night.
+    -->
+    <style name="AppTheme.NoActionBar" parent="AppTheme" />
+
     <!-- Android shows this picture until the first page is ready. -->
     <style name="AppTheme.Launch" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/paper</item>

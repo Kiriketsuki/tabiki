@@ -341,7 +341,7 @@ watch(showDiscardConfirm, (asked) => {
           >
             <div class="stop-window__backdrop" />
             <div class="paper-window stop-window__leaf" @click.stop>
-              <header>
+              <header class="paper-signs">
                 <PaperButton kind="quiet" @click="tryClose">
                   <FieldIcon name="back" /> Back
                 </PaperButton>
@@ -583,6 +583,12 @@ watch(showDiscardConfirm, (asked) => {
   max-height: 100%;
 }
 
+/* The buttons keep their words, and the title takes two lines first. */
+.stop-window__leaf > .paper-signs > strong {
+  overflow-wrap: break-word;
+  text-align: center;
+}
+
 .stop-window__main {
   flex: 1;
   max-width: 50%;
@@ -621,10 +627,16 @@ watch(showDiscardConfirm, (asked) => {
 }
 
 .stop-window .stop-window__kinds {
-  /* Three columns, or two when a word would not fit. */
+  /* Three columns, or fewer when the sign and the longest word do not fit. */
   grid-template-columns: repeat(
     auto-fit,
-    minmax(max(2 * var(--paper-hit), (100% - 2 * var(--paper-gap)) / 3), 1fr)
+    minmax(
+      max(
+        var(--paper-section) + var(--paper-unit) + 3 * var(--paper-number),
+        (100% - 2 * var(--paper-gap)) / 3
+      ),
+      1fr
+    )
   );
 }
 

@@ -30,14 +30,36 @@ export function phoneTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone
 }
 
-export function isTimeZone(value: unknown): value is string {
-  if (typeof value !== 'string' || value === '') return false
+/** A trip has some hundred moments. The limit only stops a growth without an end. */
+const MOST_ANSWERS = 5000
+
+/**
+ * Remembers each answer. The app asks for the same zones and moments again for each
+ * stop, and the date functions of the browser are slow on a phone.
+ */
+function remember<T>(find: (key: string) => T): (key: string) => T {
+  const answers = new Map<string, T>()
+  return (key) => {
+    const known = answers.get(key)
+    if (known !== undefined) return known
+    if (answers.size >= MOST_ANSWERS) answers.clear()
+    const answer = find(key)
+    answers.set(key, answer)
+    return answer
+  }
+}
+
+const isKnownZone = remember((zone) => {
   try {
-    new Intl.DateTimeFormat('en', { timeZone: value })
+    new Intl.DateTimeFormat('en', { timeZone: zone })
     return true
   } catch {
     return false
   }
+})
+
+export function isTimeZone(value: unknown): value is string {
+  return typeof value === 'string' && value !== '' && isKnownZone(value)
 }
 
 /**
@@ -46,6 +68,12 @@ export function isTimeZone(value: unknown): value is string {
  * When the clock goes forward, a time that it skips becomes one hour later.
  */
 export function instantAt(date: string, time: string, zone: string): Date {
+  // A caller can change its date, so each one gets its own.
+  return new Date(millisecondsAt([date, time, zone].join(' ')))
+}
+
+const millisecondsAt = remember((key) => {
+  const [date, time, zone] = key.split(' ')
   const asUtc = new Date(`${date}T${time}:00Z`)
   // The day before and the day after hold both offsets around a clock change.
   const offsets = [-MINUTES_PER_DAY, MINUTES_PER_DAY].map((minutes) =>
@@ -54,8 +82,8 @@ export function instantAt(date: string, time: string, zone: string): Date {
   const first = offsets.find(
     (offset) => tzOffset(zone, shift(asUtc, -offset)) === offset,
   )
-  return shift(asUtc, -(first ?? Math.min(...offsets)))
-}
+  return shift(asUtc, -(first ?? Math.min(...offsets))).getTime()
+})
 
 /** The minutes that a clock in `zone` is ahead of UTC at `moment`. */
 export function utcOffset(moment: Date, zone: string): number {

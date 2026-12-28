@@ -214,6 +214,17 @@
   overflow-wrap: anywhere;
 }
 
+/* A person at the airport reads it from the hand, as the booking code. */
+.today-flight {
+  font: var(--paper-title);
+  overflow-wrap: anywhere;
+}
+
+.today__now--short .today-flight {
+  font: var(--paper-text);
+  font-weight: 700;
+}
+
 .today-map__walks a {
   text-decoration: underline;
 }
@@ -354,6 +365,7 @@
   gap: var(--paper-gap);
   min-width: min-content;
   min-height: var(--paper-hit);
+  overflow-wrap: break-word;
   padding: var(--paper-unit) var(--paper-gap);
   border: var(--paper-line);
   border-color: var(--paper-quiet);

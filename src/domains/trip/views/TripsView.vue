@@ -405,7 +405,7 @@ async function onMapReady(instance: MapLibreMap) {
 /* The list takes its height first. The map gets the rest, but at most 60 percent. */
 .trips-view--short {
   height: 100%;
-  grid-template-rows: auto minmax(calc(4 * var(--paper-hit)), 60%);
+  grid-template-rows: auto minmax(min-content, 60%);
 }
 
 .trips-view--short .paper-map,
@@ -415,9 +415,10 @@ async function onMapReady(instance: MapLibreMap) {
   min-height: 0;
 }
 
+/* With larger text the page scrolls before the map becomes a strip. */
 .trips-view--short :deep(.paper-map > div) {
   flex: 1;
-  min-block-size: var(--paper-row);
+  min-block-size: calc(4 * var(--paper-hit) - var(--paper-row));
 }
 
 /* The frame is a square, with and without a signal. On a small phone it gives way,
@@ -468,16 +469,21 @@ async function onMapReady(instance: MapLibreMap) {
   display: none;
 }
 
-/* The first column keeps the room of the scale, so nothing jumps when it comes. */
+/* The credits stand beside the scale, or below it when the text is larger. */
 .trips-view__margin {
-  display: grid;
-  grid-template-columns:
-    minmax(calc(10 * var(--paper-gap)), max-content)
-    minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--paper-gap);
+  gap: 0 var(--paper-gap);
   width: 100%;
   min-width: 0;
+}
+
+/* It keeps the room of the scale, so nothing jumps when the scale comes. */
+.trips-view__margin:not(:has(.maplibregl-ctrl-scale))::before {
+  content: '\00a0';
+  width: calc(10 * var(--paper-gap));
+  padding-block-end: var(--paper-gap);
 }
 
 .trips-view__margin :deep(.maplibregl-ctrl) {
@@ -489,8 +495,7 @@ async function onMapReady(instance: MapLibreMap) {
 }
 
 .trips-view__margin :deep(.maplibregl-ctrl-scale) {
-  grid-area: 1 / 1;
-  justify-self: start;
+  flex: none;
   border: none;
   white-space: nowrap;
 }
@@ -506,8 +511,15 @@ async function onMapReady(instance: MapLibreMap) {
 
 .trips-view__credits,
 .trips-view__margin :deep(.maplibregl-ctrl-attrib) {
-  grid-area: 1 / 2;
+  flex: 1 1 var(--paper-words);
+  min-width: 0;
   text-align: end;
+}
+
+/* The empty page keeps its first actions in sight, so it has no room for a line more. */
+.trips-view--empty .trips-view__credits,
+.trips-view--empty :deep(.maplibregl-ctrl-attrib) {
+  flex-basis: 0;
 }
 
 /* A tall link would push the two lines of the credits apart. */
@@ -558,8 +570,8 @@ async function onMapReady(instance: MapLibreMap) {
 .trips-pin span {
   display: grid;
   place-items: center;
-  min-width: var(--paper-section);
-  min-height: var(--paper-section);
+  min-width: var(--paper-number);
+  min-height: var(--paper-number);
   border: var(--paper-line);
   border-color: var(--paper-bg);
   border-radius: 50%;
@@ -589,7 +601,7 @@ async function onMapReady(instance: MapLibreMap) {
 .trips-pin--active::before {
   content: '';
   position: absolute;
-  inset: var(--paper-unit);
+  inset: calc((var(--paper-hit) - 5 / 3 * var(--paper-number)) / 2);
   background: var(--paper-pen);
   mask: url('@/assets/pen/ring.svg') center / contain no-repeat;
 }

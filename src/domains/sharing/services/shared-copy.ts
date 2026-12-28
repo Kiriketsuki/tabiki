@@ -24,6 +24,7 @@ import {
 import { NO_CURRENCY } from '@/domains/sharing/models/followed-trip'
 import type { PersistedBookingBudgetOverride } from '@/domains/budget/models/persisted'
 import { reverseMapBookingBudget } from '@/domains/budget/mappers/booking-budget'
+import { cleanName, NAME_FIELD } from '@/domains/sharing/planner-name'
 import { createCodeFilter } from './booking-codes'
 
 /** What the planner chose to share on top of the plan, the places and the times. */
@@ -32,6 +33,8 @@ export interface ShareSwitches {
   readonly costs: boolean
   /** The notes of the trip, of a day and of a stop. */
   readonly notes: boolean
+  /** The group reads it in place of "your planner". */
+  readonly plannerName?: string
 }
 
 /**
@@ -385,6 +388,8 @@ export function buildSharedCopy(
     ]),
   )
 
+  const plannerName = codes.text(cleanName(switches.plannerName))
+
   const trip: Trip = {
     type: 'trip',
     format_version: FORMAT_VERSION,
@@ -394,6 +399,7 @@ export function buildSharedCopy(
       codes,
     ),
     home_currency: switches.costs ? source.trip.home_currency : NO_CURRENCY,
+    ...(plannerName ? { [NAME_FIELD]: plannerName } : {}),
     destinations: [...source.destinations]
       .sort(byOrder)
       .map((destination) =>
