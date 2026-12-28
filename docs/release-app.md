@@ -92,8 +92,12 @@ set -eu
 test "$(git rev-parse HEAD)" = "$(git rev-parse "${TAG:?}^{commit}")"
 export GITHUB_REF="refs/tags/$TAG"
 export TABIKI_APP=store
-export VITE_APP_VERSION="$(bash scripts/app-version.sh | sed -n 's/^VITE_APP_VERSION=//p')"
-version="$(bash scripts/app-version.sh | sed -n 's/^APP_VERSION=//p')"
+names=$(bash scripts/app-version.sh)
+VITE_APP_VERSION=$(printf '%s\n' "$names" | sed -n 's/^VITE_APP_VERSION=//p')
+APP_VERSION=$(printf '%s\n' "$names" | sed -n 's/^APP_VERSION=//p')
+test -n "$VITE_APP_VERSION"
+test "$APP_VERSION" = "${TAG#v}"
+export VITE_APP_VERSION APP_VERSION
 npm ci
 npx vite build
 npx cap sync ios
@@ -101,7 +105,7 @@ xcodebuild archive -project ios/App/App.xcodeproj -scheme App \
   -configuration Release -destination 'generic/platform=iOS' \
   -archivePath "$PWD/Tabiki.xcarchive" -allowProvisioningUpdates \
   DEVELOPMENT_TEAM="${TEAM:?}" APP_ID=app.tabiki APP_NAME=Tabiki \
-  MARKETING_VERSION="${version:?}" CURRENT_PROJECT_VERSION="${NUMBER:?}"
+  MARKETING_VERSION="${APP_VERSION:?}" CURRENT_PROJECT_VERSION="${NUMBER:?}"
 open Tabiki.xcarchive
 ```
 
