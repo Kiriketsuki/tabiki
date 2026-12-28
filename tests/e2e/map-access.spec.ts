@@ -104,6 +104,26 @@ test('a late search says the count and its window gives the focus back', async (
       await page.keyboard.press(key)
       expect(await inside()).toBe(true)
     }
+    // From the last day, Tab wraps to Close, then visits each of the seven days.
+    const choices = card.getByRole('button')
+    await expect(choices).toHaveCount(8)
+    for (const choice of await choices.all()) {
+      await page.keyboard.press('Tab')
+      await expect(choice).toBeFocused()
+      await expect
+        .poll(() =>
+          choice.evaluate((button) => {
+            const box = button.getBoundingClientRect()
+            return button.contains(
+              document.elementFromPoint(
+                box.x + box.width / 2,
+                box.y + box.height / 2,
+              ),
+            )
+          }),
+        )
+        .toBe(true)
+    }
     if (close === 'Escape') await page.keyboard.press('Escape')
     else await page.evaluate(() => history.back())
     await expect(card).toHaveCount(0)
