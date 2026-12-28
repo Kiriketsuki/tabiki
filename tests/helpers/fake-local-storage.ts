@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
 
-/** Some versions of Node have no storage in a test. This one is always there. */
+/** A test in the Node environment has no storage. Each call gives a new, empty one. */
 export function stubLocalStorage(): void {
   const values = new Map<string, string>()
   vi.stubGlobal('localStorage', {
