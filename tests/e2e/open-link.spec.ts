@@ -210,7 +210,9 @@ test('the group opens the link, reads the trip and cannot change it', async ({
     await expectNoEdit(viewer)
     const page = viewer.url()
     await viewer.goto(page.replace(/[^/]+$/, 'new'))
-    await expect(viewer.getByText('Booking not found.')).toBeVisible()
+    await expect(
+      viewer.getByRole('heading', { name: 'Booking not found' }),
+    ).toBeVisible()
     await expectNoEdit(viewer)
   })
 
@@ -427,7 +429,9 @@ test('the group taps through Today and the booking page and changes nothing', as
     await planner.goto(address('portugal-sample', 'pena-palace'))
     await expect(planner.getByLabel('Booking code')).toBeVisible()
     await viewer.goto(address(tripId, `${tripId}-pena-palace`))
-    await expect(viewer.getByText('Booking not found.')).toBeVisible()
+    await expect(
+      viewer.getByRole('heading', { name: 'Booking not found' }),
+    ).toBeVisible()
     await expectNoField(viewer)
   })
 })

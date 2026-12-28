@@ -1,9 +1,10 @@
 /**
  * Walks through Tabiki in the browser of a virtual phone.
- * node tests/phone/run.ts [folder of a repository with a built app]
+ * node tests/phone/run.ts <android|chrome> [folder of a repository with a built app]
  */
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
+import { ChromePhone } from './chrome.ts'
 import { Page } from './page.ts'
 import { AndroidPhone, OUT } from './phones.ts'
 import { builtSite, liveSite } from './site.ts'
@@ -19,11 +20,11 @@ interface Result {
   readonly fault?: string
 }
 
-const folder = process.argv[2]
+const [kind, folder] = process.argv.slice(2)
 const site = folder
   ? builtSite(folder)
   : liveSite(process.env['LIVE_SITE'] ?? '')
-const phone = new AndroidPhone(site)
+const phone = kind === 'chrome' ? new ChromePhone(site) : new AndroidPhone(site)
 
 function tableOf(results: readonly Result[]): string {
   const rows = results.map(({ step, seconds, facts, fault }) => {

@@ -152,8 +152,12 @@ function workerParts(): Plugin {
         // See inlineWorkboxRuntime below. A worker of two files can lose its code.
         if (worker.includes('importScripts'))
           throw new Error('The offline worker must be one file.')
-        // The names inside these parts must not meet the names of the worker.
-        writeFileSync(path, `{\n${parts}}\n${WORKER_STARTS}\n${worker}`)
+        // The names inside these parts must not meet the names of the worker. A plain
+        // block is not enough: in Safari 16.4, its functions do not see its constants.
+        writeFileSync(
+          path,
+          `;(() => {\n${parts}})()\n${WORKER_STARTS}\n${worker}`,
+        )
       },
     },
   }

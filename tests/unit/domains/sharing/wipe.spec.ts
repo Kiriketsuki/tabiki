@@ -43,7 +43,7 @@ async function openSettings() {
     await press('Delete all trips')
     await press('Delete all trips')
   }
-  return { server, store, sql, wipe, press, question }
+  return { wrapper, server, store, sql, wipe, press, question }
 }
 
 describe('a wipe of the database', () => {
@@ -76,6 +76,19 @@ describe('a wipe of the database', () => {
     })
     await wipe()
     await vi.waitFor(() => expect(deleteDatabase).toHaveBeenCalledTimes(1))
+  })
+
+  it('Issue 512: deletes the known stores when the browser cannot list them', async () => {
+    vi.stubGlobal('indexedDB', { deleteDatabase })
+    const { wipe } = await openSettings()
+    await wipe()
+    await vi.waitFor(() =>
+      expect(deleteDatabase.mock.calls.flat().sort()).toEqual([
+        'tabiki-attachments',
+        'tabiki-vfs',
+        'trkip-vfs',
+      ]),
+    )
   })
 
   it('deletes nothing after the safe answer', async () => {
@@ -113,6 +126,41 @@ describe('a wipe of the database', () => {
     await vi.waitFor(() => expect(question()).toContain('could not read'))
     await press('Delete all trips')
     await vi.waitFor(() => expect(deleteDatabase).toHaveBeenCalledTimes(1))
+  })
+
+  it('Issue 512: says that the links ended when the delete fails after that', async () => {
+    const { wrapper, wipe } = await openSettings()
+    deleteDatabase.mockImplementation(() => {
+      throw new Error('The browser refuses the delete.')
+    })
+    const problem = () => wrapper.find('.delete-all ~ [role=alert]').text()
+    await wipe()
+    await vi.waitFor(() =>
+      expect(problem()).toBe(
+        'Tabiki could not delete the trips. Your group can no longer open the links that you shared. Try again.',
+      ),
+    )
+    // No link is open any more, so the second try has nothing to say about it.
+    await wipe()
+    await vi.waitFor(() =>
+      expect(problem()).toBe('Tabiki could not delete the trips. Try again.'),
+    )
+  })
+
+  it('says nothing about the links when one of them stays open', async () => {
+    const { wrapper, store, wipe, press, question } = await openSettings()
+    store.online = false
+    deleteDatabase.mockImplementation(() => {
+      throw new Error('The browser refuses the delete.')
+    })
+    await wipe()
+    await vi.waitFor(() => expect(question()).toContain('the link of:'))
+    await press('Delete all trips')
+    await vi.waitFor(() =>
+      expect(wrapper.find('.delete-all ~ [role=alert]').text()).toBe(
+        'Tabiki could not delete the trips. Try again.',
+      ),
+    )
   })
 
   it('starts the app again when the phone keeps some files', async () => {

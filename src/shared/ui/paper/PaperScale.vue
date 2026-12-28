@@ -26,15 +26,17 @@ defineProps<{
   flex: none;
   align-items: center;
   gap: var(--paper-gap);
+  /* The room of the longest bar with the longest words. It never changes, so the
+     credits beside it keep their lines. */
+  min-inline-size: calc(2 * var(--paper-hit) + var(--paper-margin));
   color: var(--paper-quiet);
   font: var(--paper-small);
   white-space: nowrap;
 }
 
-/* The room of the longest bar with the longest words. A short scale gives the rest
-   of its line to the credits. */
-.map-scale:empty {
-  min-inline-size: calc(2.5 * var(--paper-hit) + var(--paper-gap));
+/* It also keeps the height of its words. */
+.map-scale:empty::before {
+  content: '\00a0';
 }
 
 /* The first half of the bar is full, as on a printed map. */

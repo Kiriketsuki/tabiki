@@ -96,6 +96,34 @@ test('one line stands above the words that open more', async ({ page }) => {
   await expect(more).toHaveCSS('border-top-width', '0px')
 })
 
+for (const width of [320, 360, 375, 390, 430])
+  test(`the margin of the map keeps its height at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 700 })
+    let send = () => {}
+    const held = new Promise<void>((resolve) => (send = resolve))
+    await open(page, '/trips/portugal-sample')
+    // The first map waits, as with a slow signal.
+    await page.route('https://tiles.openfreemap.org/planet', async (route) => {
+      await held
+      await route.fallback()
+    })
+    await page.reload()
+    const margin = page.locator('.map-margin').first()
+    const height = async () => (await margin.boundingBox())?.height
+    await expect(margin.getByRole('link')).toHaveCount(3)
+    const before = await height()
+    // The credits and "Save the map" have 48 each. The smallest phone needs a line more.
+    expect(before).toBeLessThanOrEqual(width < 360 ? 116 : 96)
+    await expect(page.locator('.maplibregl-ctrl-attrib a')).toHaveCount(0)
+
+    send()
+    await expect(page.locator('.maplibregl-ctrl-attrib a')).toHaveCount(3)
+    await expect(page.locator('.map-scale__bar').first()).toBeVisible()
+    expect(await height()).toBe(before)
+  })
+
 test('the title of the import keeps its size', async ({ page }) => {
   const size = () =>
     page

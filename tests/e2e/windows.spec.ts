@@ -86,6 +86,9 @@ for (const [name, path] of [
     if (path === TRIP) await day.press('Enter')
     const openers = page.locator('[aria-haspopup="dialog"]:visible')
     await expect(openers.first()).toBeVisible()
+    // The line "Save the map" goes to the map of the day, so it is not the first now.
+    if (path === TRIP)
+      await expect(openers.first()).toContainText('Castle and aquarium')
     // A closed window in the page hides its buttons, and a tap can hit the wrong one.
     await expect(page.locator('dialog button')).toHaveCount(0)
     for (let index = 0; index < (await openers.count()); index++) {

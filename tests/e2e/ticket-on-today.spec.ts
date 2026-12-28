@@ -125,6 +125,10 @@ test('a ticket from the window of a stop leads back to that window', async ({
   page,
 }) => {
   await openToday(page)
+  // A new address loads a new page, and a step back leaves it. So a tap leads here.
+  await page.getByRole('link', { name: 'Plan', exact: true }).tap()
+  await expect(page).toHaveURL(/\?day=today$/)
+  await page.getByRole('link', { name: 'Today', exact: true }).tap()
   await page.locator('.today-current').first().tap()
   const stop = page.getByRole('dialog', { name: 'Flight to Lisbon' })
   await stop.getByRole('button', { name: 'Open the ticket' }).tap()
@@ -132,6 +136,14 @@ test('a ticket from the window of a stop leads back to that window', async ({
   await expect(ticket.locator('canvas')).toBeVisible()
   await ticket.getByRole('button', { name: 'Close' }).tap()
   await expect(stop).toBeVisible()
+
+  // A step back closes only the ticket.
+  await stop.getByRole('button', { name: 'Open the ticket' }).tap()
+  await expect(ticket).toBeVisible()
+  await page.evaluate(() => history.back())
+  await expect(ticket).toHaveCount(0)
+  await expect(stop).toBeVisible()
+  await expect(page).toHaveURL(new RegExp(TODAY + '$'))
 })
 
 test('Undo after a skip waits for the next tap on the page', async ({
