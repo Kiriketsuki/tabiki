@@ -122,15 +122,18 @@ test.describe('Item CRUD', () => {
       await expect(day2.getByText('Lunch at Ichiran')).toBeVisible()
     })
 
-    test('disables Save when the item name is empty', async ({
-      seededPage,
-    }) => {
+    test('asks for a name after a try to save', async ({ seededPage }) => {
       await openItemEditor(seededPage)
-      await seededPage.getByPlaceholder('Name of the stop').fill('')
+      const name = seededPage.getByPlaceholder('Name of the stop')
+      await name.fill('')
+      const fault = seededPage.getByText('Give the stop a name.')
+      await expect(fault).toHaveCount(0)
 
-      await expect(
-        seededPage.getByRole('button', { name: 'Save', exact: true }),
-      ).toBeDisabled()
+      await seededPage
+        .getByRole('button', { name: 'Save', exact: true })
+        .click()
+      await expect(fault).toBeVisible()
+      await expect(name).toBeFocused()
     })
 
     test('rejects an end time before the start time', async ({
@@ -140,13 +143,14 @@ test.describe('Item CRUD', () => {
       const timeInputs = timeFields(seededPage)
       await timeInputs.nth(0).fill('14:00')
       await timeInputs.nth(1).fill('12:00')
+      await seededPage
+        .getByRole('button', { name: 'Save', exact: true })
+        .click()
 
       await expect(
         seededPage.getByText('The end must be later than the start.'),
       ).toBeVisible()
-      await expect(
-        seededPage.getByRole('button', { name: 'Save', exact: true }),
-      ).toBeDisabled()
+      await expect(timeInputs.nth(1)).toBeFocused()
     })
   })
 
@@ -187,6 +191,7 @@ test.describe('Item CRUD', () => {
     }) => {
       await seededPage.getByRole('button', { name: 'Add stop' }).first().click()
       await seededPage.getByPlaceholder('Name of the stop').fill('Tokyo walk')
+      await seededPage.getByText('More', { exact: true }).click()
       await seededPage
         .getByTestId('destination-picker')
         .selectOption('destination-tokyo')

@@ -15,6 +15,7 @@ import {
   EXISTS_BY_SLUG_KEY,
   FIND_EXISTING_TRIP_KEY,
 } from '@/domains/trip-data/injection-keys'
+import { deleteLateTraces } from '@/shared/db/delete-traces'
 import { MigrationRunner } from '@/shared/db/MigrationRunner'
 import { migrations } from '@/shared/db/migrations'
 import { SqliteAdapter, type ISqliteAdapter } from '@/shared/db/SqliteAdapter'
@@ -134,6 +135,7 @@ async function provideDatabase(
 
 async function bootstrap(): Promise<void> {
   if (await updateBeforeStartup()) return
+  await deleteLateTraces()
   const app = createApp(App)
 
   const pinia = createPinia()

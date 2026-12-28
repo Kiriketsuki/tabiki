@@ -39,6 +39,7 @@ import {
   PaperFold,
 } from '@/shared/ui/paper'
 import { appCopy } from '@/app/app-copy'
+import { updateDoesNotFit } from '@/app/app-update'
 import { homeScreenSteps, isOnHomeScreen } from '@/app/home-screen'
 import TestDaySetting from '@/domains/today/components/TestDaySetting.vue'
 import { dayWords } from '@/shared/date-words'
@@ -333,6 +334,10 @@ const currency = computed({
     <section class="settings__section paper-fold">
       <h2 class="settings__section-title">Without a signal</h2>
       <p>{{ APP_COPY_TEXT[appCopy] }}</p>
+      <p v-if="updateDoesNotFit" role="status">
+        A new version of Tabiki does not fit on this device. Free some space,
+        and Tabiki loads it by itself.
+      </p>
     </section>
 
     <section v-if="homeScreen.length > 0" class="settings__section paper-fold">
@@ -399,6 +404,11 @@ const currency = computed({
     </section>
     <small class="paper-fold settings__version">
       Version {{ version }}
+      <br />
+      <!-- A page of its own, so a person can read it before the app starts. -->
+      <a class="settings__privacy" href="/privacy.html"
+        >What Tabiki knows about you</a
+      >
       <template v-if="contact">
         <br />
         Questions about Tabiki:
@@ -424,6 +434,13 @@ const currency = computed({
 .settings__section.paper-fold,
 .settings__version {
   padding-block-start: var(--paper-margin);
+}
+
+.settings__privacy {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--paper-hit);
+  text-decoration: underline;
 }
 
 .settings__section-title {

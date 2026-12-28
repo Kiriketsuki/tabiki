@@ -123,7 +123,7 @@ test('the fields of two forms have the same distance', async ({ page }) => {
   await openStop(page)
   await tap(page, 'Edit')
   await page.locator('#stop-notes').scrollIntoViewIfNeeded()
-  expect(await distance('stop-day', 'stop-name')).toBe(FIELD)
+  expect(await distance('stop-name', 'stop-day')).toBe(FIELD)
 })
 
 test('only a filled button has bold words', async ({ page }) => {
@@ -169,4 +169,20 @@ test('the form of a booking shows its own stops and keeps Save in sight', async 
   await tap(page, 'Show only the chosen stops')
   await expect(stops).toHaveCount(2)
   await expect(save).toBeInViewport({ ratio: 1 })
+})
+
+test('a new stop shows on a small phone that more fields follow', async ({
+  page,
+}) => {
+  await page.goto(trip)
+  await page.getByRole('button', { name: /^Day 1 Mon/ }).click()
+  await page.getByRole('button', { name: 'Add stop' }).first().click()
+  const form = page.getByRole('dialog', { name: 'New stop' })
+  const more = (await form.getByText('More', { exact: true }).boundingBox())!
+  const save = (await form
+    .getByRole('button', { name: 'Save', exact: true })
+    .boundingBox())!
+  // The word stands in the middle of its row. The list ends one gap above "Save".
+  const GAP = 8
+  expect(more.y + more.height / 2 + GAP).toBeLessThanOrEqual(save.y - GAP)
 })

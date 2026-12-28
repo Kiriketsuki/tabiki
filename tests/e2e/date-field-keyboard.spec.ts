@@ -166,9 +166,9 @@ for (const viewport of SIZES) {
       await dialog.locator('[data-iso="2027-05-15"]').tap()
       await start.tap()
       await dialog.locator('[data-iso="2027-05-16"]').tap()
-      await expect(dialog.getByRole('alert')).toContainText(
-        'The first date that works is 2027-05-16.',
-      )
+      // The trip keeps its length, so nobody sees a fault here.
+      await expect(end).toHaveValue('2027-05-21')
+      await expect(dialog.getByRole('alert')).toHaveCount(0)
       await end.fill('2027-05-18')
       await press(save)
       await expectDates(page, '16 to 18 May 2027 · 3 days')

@@ -77,8 +77,7 @@ describe('RadialFab (F10.2) — FAB never creates a trip on its own', () => {
     expect(wrapper.html()).toContain('Import')
 
     // No trip creation emission by merely opening
-    expect(wrapper.emitted('new')).toBeUndefined()
-    expect(wrapper.emitted('import')).toBeUndefined()
+    expect(wrapper.emitted('choose')).toBeUndefined()
   })
 
   it('Scenario: Tapping Close menu hides the two actions', async () => {
@@ -143,27 +142,25 @@ describe('RadialFab (F10.2) — FAB never creates a trip on its own', () => {
     expect(wrapper.classes()).toContain('radial-fab--open')
   })
 
-  it('Scenario: Starting a new trip — left slice emits "new" and closes the fan', async () => {
+  it('Scenario: Starting a new trip — left slice chooses "new" and closes the fan', async () => {
     const { wrapper } = await mountFab()
     await wrapper.get('button.radial-fab__button').trigger('click')
 
     const leftSlice = wrapper.findAll('button.radial-fab__slice')[0]
     await leftSlice.trigger('click')
 
-    expect(wrapper.emitted('new')).toHaveLength(1)
-    expect(wrapper.emitted('import')).toBeUndefined()
+    expect(wrapper.emitted('choose')).toEqual([['new']])
     expect(wrapper.classes()).not.toContain('radial-fab--open')
   })
 
-  it('Scenario: Tapping the import slice — right slice emits "import" and closes the fan', async () => {
+  it('Scenario: Tapping the import slice — right slice chooses "import" and closes the fan', async () => {
     const { wrapper } = await mountFab()
     await wrapper.get('button.radial-fab__button').trigger('click')
 
     const rightSlice = wrapper.findAll('button.radial-fab__slice')[1]
     await rightSlice.trigger('click')
 
-    expect(wrapper.emitted('import')).toHaveLength(1)
-    expect(wrapper.emitted('new')).toBeUndefined()
+    expect(wrapper.emitted('choose')).toEqual([['import']])
     expect(wrapper.classes()).not.toContain('radial-fab--open')
   })
 
@@ -188,6 +185,33 @@ describe('RadialFab (F10.2) — FAB never creates a trip on its own', () => {
 
     const slices = wrapper.findAll('button.radial-fab__slice')
     await slices[0].trigger('keydown', { key: 'Enter' })
-    expect(wrapper.emitted('new')).toHaveLength(1)
+    expect(wrapper.emitted('choose')).toEqual([['new']])
+  })
+
+  it('offers a stop and a booking first inside a trip', async () => {
+    const { wrapper } = await mountFab({ inTrip: true })
+    const trigger = wrapper.get('button.radial-fab__button')
+    expect(trigger.attributes('aria-label')).toBe('Add to this trip')
+    await trigger.trigger('click')
+    const slices = wrapper.findAll('button.radial-fab__slice')
+    expect(slices.map((slice) => slice.text())).toEqual([
+      'Stop',
+      'Booking',
+      'New trip',
+      'Import',
+    ])
+
+    // The arrows go through all four and stop at each end.
+    await trigger.trigger('keydown', { key: 'ArrowLeft' })
+    for (const slice of slices) {
+      expect(document.activeElement).toBe(slice.element)
+      await slice.trigger('keydown', { key: 'ArrowRight' })
+    }
+    expect(document.activeElement).toBe(slices[3].element)
+
+    await slices[0].trigger('click')
+    await slices[1].trigger('click')
+    expect(wrapper.emitted('choose')).toEqual([['stop'], ['booking']])
+    wrapper.unmount()
   })
 })
