@@ -1,0 +1,94 @@
+import { ok } from 'node:assert/strict'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { networkInterfaces } from 'node:os'
+import { chromium, type Browser } from 'playwright'
+import { startTrace } from '../../tests/measure/session.ts'
+import { explore } from './explore.ts'
+import type { Engine, Trip } from './walk.ts'
+
+ok(process.env.GITHUB_ACTIONS === 'true' && process.cwd() === '/work')
+ok(
+  Object.values(networkInterfaces())
+    .flat()
+    .every((entry) => entry?.internal),
+)
+
+const engine = process.argv[2] as Engine
+const seed = Number(process.argv[3])
+ok(['chromium', 'blood', 'playwright'].includes(engine))
+ok(Number.isSafeInteger(seed) && seed >= 0 && seed <= 0xffffffff)
+const trial: Trip = { engine, seed, path: [], screen: '' }
+const start = performance.now()
+let stage = 'launch'
+let browser: Browser | undefined
+const trace = await startTrace('/proof')
+try {
+  const options = {
+    engine,
+    executablePath:
+      engine === 'blood' ? '/opt/blood-browser' : chromium.executablePath(),
+    chromiumSandbox: engine === 'chromium' ? false : undefined,
+    headless: true,
+    timeout: 15_000,
+  }
+  if (engine === 'playwright') {
+    ok(
+      !existsSync(
+        '/work/tools/explorer/node_modules/bloodwright-core/package.json',
+      ),
+    )
+    browser = await chromium.launch({
+      executablePath: options.executablePath,
+      timeout: options.timeout,
+    })
+  } else {
+    const packageName = 'bloodwright-core'
+    const driver = (await import(packageName)) as typeof import('playwright')
+    browser = await driver.chromium.launch(options)
+  }
+  stage = 'context'
+  const context = await browser.newContext({
+    baseURL: trace.site.origin,
+    viewport: { width: 390, height: 760 },
+    hasTouch: true,
+    reducedMotion: 'reduce',
+    acceptDownloads: false,
+  })
+  context.setDefaultTimeout(8_000)
+  await trace.attach(context)
+  const page = await context.newPage()
+  stage = 'sample'
+  await explore(page, trial, process.argv[4], (name) => {
+    stage = name
+  })
+  if (process.argv[4] === 'plant')
+    ok(trial.path.length === 1 && trial.fault === 'missing-name')
+  stage = 'picture'
+  await page.screenshot({ path: '/proof/page.png', timeout: 10_000 })
+  await context.close()
+  stage = 'trace'
+  const spans = trace.read()
+  ok(
+    spans.some((s) => s.name === 'import' && !s.error) ||
+      (trial.fault === 'page-error' && spans.length > 0),
+  )
+  stage = 'complete'
+} finally {
+  await browser?.close().catch(() => {})
+  trace.site.close()
+  // Each container runs once, so the peak covers Node and the browser together.
+  const memory = '/sys/fs/cgroup/memory.peak'
+  const peakBytes = Number(
+    readFileSync(
+      existsSync(memory)
+        ? memory
+        : '/sys/fs/cgroup/memory/memory.max_usage_in_bytes',
+      'utf8',
+    ),
+  )
+  const ms = Math.round(performance.now() - start)
+  writeFileSync(
+    '/proof/visit.json',
+    JSON.stringify({ ...trial, stage, ms, peakBytes, trace: trace.id }),
+  )
+}

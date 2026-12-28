@@ -1,0 +1,65 @@
+# Explore a sample trip
+
+Only the optional GitHub job may run this walk. Never run it on a personal computer.
+It uses the local test build and the sample in `tests/fixtures/portugal-sample/`.
+It has no access to a real trip or to the live site.
+
+## Choice and inspection before the first run
+
+I read both projects and their package details on 28 December 2026.
+
+- [Bloodwright Core](https://github.com/raihankhan-rk/bloodwright) keeps the Playwright API.
+  It can start Chromium and Blood Browser. Its package takes 94,609 bytes before its dependencies.
+- [Bloodwright](https://github.com/Thimorrow/bloodwright) has its own driver and supports part of the API.
+  Its package at 0.1.2 takes 38,339,942 bytes.
+
+I chose the first one so that Playwright could repeat the same steps without a second driver.
+
+I checked all 20 files in the npm archive of `bloodwright-core` at `0.1.0-alpha.3`.
+The SHA-512 sum of the archive matches the lock file.
+The source commit is `c299d64f484d0155b18d5afab24abff5c152eae0`.
+
+- The package has no install script. The job uses `npm ci --ignore-scripts`.
+- The entry loads Playwright and the launch code. It also exports a direct client for the Chrome DevTools Protocol.
+  The walk does not use that client, the command line tool or a daemon.
+- The launcher reads the environment and can search for a browser.
+  We give it the engine and the path of the program.
+  We give it no address for a remote browser.
+- The launcher starts a child process with a temporary profile and a port on 127.0.0.1.
+  It also gives Chromium a pipe. Playwright connects to the local port.
+  The launcher closes the child and removes the profile on exit.
+
+[Blood Browser 0.1.12](https://github.com/context-dot-dev/blood-browser/releases/tag/v0.1.12) is a separate program.
+The job checks the Linux x64 archive against this SHA-256 sum before it opens the archive.
+
+```text
+8671c280575f8b568869f02c2dc51c84338bcbe4a8cd6ff359641ea9d3a6fd2c
+```
+
+The project warns that nobody has checked the TLS code and the browser has no safe sandbox.
+Treat both programs as untrusted.
+Use an empty set of GitHub permissions and give the container no secrets.
+The container has a read-only copy of the test, a temporary folder and its own output folder.
+[Docker cuts the network](https://docs.docker.com/engine/network/drivers/none/) except for the loopback interface.
+The test server listens on 127.0.0.1 and stops after the walk.
+
+## Repeat a walk
+
+Run **Explore Tabiki** in GitHub Actions. Choose a commit and enter the seed from the issue.
+For a new path, leave the seed empty.
+The walk chooses among visible controls at each step. It prefers a control that it has not tried on that screen.
+The report keeps the numbers of the controls in order. A different path cannot confirm a fault.
+A step must take more than five seconds in both visits for a report of a slow step.
+
+Read `summary.json` in the `walk` download.
+Each engine gets a new container with the same local site, sample and seed.
+The visit time includes browser start, import, up to 16 steps, the picture and exit.
+The memory peak includes Node and the browser in that container.
+Compare only complete visits that took the same path.
+A stage such as `launch` or `file` tells where an engine stopped. A missing result gives no time or memory claim.
+
+Download `walk-pictures` and `walk-traces`.
+The `replay` folder in each download has the result from ordinary Playwright.
+That container has neither Bloodwright nor Blood Browser.
+The drill uses one tap, then adds a button without a name.
+See `check` for the replay of the fault and `repaired` for the same button with the word **Close**.

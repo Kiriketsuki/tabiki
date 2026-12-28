@@ -1,0 +1,53 @@
+import { deepStrictEqual, equal, notEqual } from 'node:assert/strict'
+import { test } from 'node:test'
+import { choose, detect, repeat, type Observation } from './walk.ts'
+
+const clear: Observation = {
+  pageError: false,
+  ways: 1,
+  wordsGone: false,
+  consent: false,
+  duration: 130,
+  unnamed: false,
+}
+
+void test('the same seed repeats the choices among the current controls', () => {
+  const path = (seed: number) => {
+    const next = choose(seed)
+    return [4, 1, 9, 12, 2, 5].map((n) => next(n))
+  }
+  deepStrictEqual(path(7), path(7))
+  notEqual(path(7).join(), path(8).join())
+  equal(path(0)[1], 0)
+})
+
+void test('each of five faults has a separate signal', () => {
+  equal(detect(clear), undefined)
+  equal(detect({ ...clear, pageError: true }), 'page-error')
+  equal(detect({ ...clear, ways: 0 }), 'dead-end')
+  equal(detect({ ...clear, wordsGone: true }), 'lost-words')
+  equal(detect({ ...clear, wordsGone: true, consent: true }), undefined)
+  equal(detect({ ...clear, duration: 12_000 }), 'slow-step')
+  equal(detect({ ...clear, unnamed: true }), 'missing-name')
+})
+
+void test('a different path or a second Bloodwright run cannot confirm a fault', () => {
+  const trial = {
+    engine: 'chromium',
+    seed: 7,
+    path: [2, 8],
+    fault: 'dead-end',
+    screen: 'dialog',
+  } as const
+  const replay = { ...trial, engine: 'playwright' } as const
+  equal(repeat(trial, replay), true)
+  equal(repeat(trial, trial), false)
+  equal(repeat(trial, { ...replay, path: [2, 4] }), false)
+  equal(repeat(trial, { ...replay, seed: 5 }), false)
+  equal(repeat(trial, { ...replay, fault: undefined }), false)
+  equal(repeat(trial, { ...replay, screen: 'page' }), false)
+  equal(
+    repeat({ ...trial, fault: undefined }, { ...replay, fault: undefined }),
+    false,
+  )
+})
