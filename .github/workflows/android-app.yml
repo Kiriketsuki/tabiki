@@ -46,12 +46,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  play-flight:
-    if: github.event_name == 'workflow_dispatch' && inputs.part == 'flight'
-    uses: ./.github/workflows/play-bundle.yml
-
   android:
-    if: github.event_name != 'workflow_dispatch' || inputs.part != 'flight'
     name: Test app
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -138,7 +133,7 @@ jobs:
   phone:
     name: Phone (${{ matrix.part }})
     needs: android
-    if: github.event_name != 'push' && inputs.part != 'flight'
+    if: github.event_name != 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     strategy:

@@ -13,21 +13,20 @@ import com.getcapacitor.WebViewListener;
  * setNetworkAvailable, Chromium leaves later changes to us too.
  */
 final class PageSignal extends WebViewListener {
-    private final Handler main = new Handler(Looper.getMainLooper());
     private ConnectivityManager networks;
     private WebView page;
 
-    // Read the current network on the page thread. A switch from Wi-Fi to mobile
-    // data can finish before the page hears about the old network.
+    // Android can still return the lost network from getActiveNetwork after
+    // onLost. Use the change itself and let onAvailable report a replacement.
     private final NetworkCallback changes = new NetworkCallback() {
         @Override
         public void onAvailable(Network network) {
-            main.post(() -> trace("available " + network));
+            if (page != null) page.setNetworkAvailable(true);
         }
 
         @Override
         public void onLost(Network network) {
-            main.post(() -> trace("lost " + network));
+            if (page != null) page.setNetworkAvailable(false);
         }
     };
 
@@ -35,27 +34,14 @@ final class PageSignal extends WebViewListener {
     public void onPageStarted(WebView view) {
         if (page == null) {
             networks = view.getContext().getSystemService(ConnectivityManager.class);
-            networks.registerDefaultNetworkCallback(changes);
+            networks.registerDefaultNetworkCallback(changes, new Handler(Looper.getMainLooper()));
         }
         page = view;
         refresh();
     }
 
     void refresh() {
-        trace("page or resume");
-    }
-
-    // Temporary phone test only. Report what the unchanged decision sent to the page.
-    private void trace(String source) {
-        if (page == null) return;
-        Network current = networks.getActiveNetwork();
-        page.setNetworkAvailable(current != null);
-        android.util.Log.i("TabikiSignal", source + ", current " + current);
-        if (source.startsWith("lost")) {
-            main.postDelayed(() -> {
-                if (page != null) android.util.Log.i("TabikiSignal", "later " + networks.getActiveNetwork());
-            }, 1500);
-        }
+        if (page != null) page.setNetworkAvailable(networks.getActiveNetwork() != null);
     }
 
     void close() {
