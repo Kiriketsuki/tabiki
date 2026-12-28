@@ -11,7 +11,9 @@ Each browser gets its own table.
 On a phone, slide a table to the side to see earlier runs.
 
 - We use only traces from the successful attempts of the sample trip.
-  One trip can save several times. Each save counts once.
+  Each sample saves the import and 31 routes. It opens the map before and after the save.
+  Some routes finish after the app shows flight mode. We wait for all 32 saves before we close the page.
+  The test checks each step and span ID against the local file. The wait adds no time to the steps.
 - The map test asks the local server for each tile size and then its bytes.
   The time includes the save and the check of the real offline copy.
   It says nothing about the speed of a map provider.

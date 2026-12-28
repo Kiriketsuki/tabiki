@@ -33,6 +33,7 @@ test(
       return size
     })
     expect(bytes).toBeGreaterThan(0)
+    expect(await page.evaluate(() => 'finishedSpans' in window)).toBe(false)
     expect(recording.read()).toEqual([])
     expect(contacted).toBe(false)
     writeFileSync(`out/spans/${browserName}/offline.txt`, String(bytes))

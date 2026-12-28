@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs'
 import { expect } from '@playwright/test'
 import { importSample, stubNetwork } from '../helpers/real-database'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
+import type { FinishedSpan, TracePage } from './browser'
 import { test } from './fixture'
 
 test(
@@ -32,6 +33,11 @@ test(
       }
     })
     await importSample(page)
+    const finished = () =>
+      page.evaluate(() => (window as TracePage).finishedSpans)
+    await expect
+      .poll(async () => (await finished()).some((s) => s.name === 'map.ready'))
+      .toBe(true)
     await page.getByTestId('map-layer-control-pill').click()
     await page
       .getByTestId('map-layer-control')
@@ -53,16 +59,29 @@ test(
     const requests = recording.site.asked.filter((url) => url === '/sample.pbf')
     expect(requests.length).toBe(2 * saved)
     await page.screenshot({ path: `pictures/flight-${browserName}.png` })
+    // The import saves once. The 31 routes can still be saving after flight mode.
     await expect
-      .poll(() => [...new Set(recording.read().map((s) => s.name))].sort())
-      .toEqual([
-        'database.open',
-        'flight.ready',
-        'import',
-        'map.ready',
-        'save',
-        'start',
-      ])
+      .poll(
+        async () => {
+          const counts: Record<string, number> = {}
+          for (const { name } of await finished())
+            counts[name] = (counts[name] ?? 0) + 1
+          return counts
+        },
+        { timeout: 30_000 },
+      )
+      .toEqual({
+        start: 1,
+        'database.open': 1,
+        import: 1,
+        save: 32,
+        'map.ready': 2,
+        'flight.ready': 1,
+      })
+    const key = ({ name, spanId }: FinishedSpan) => name + '/' + spanId
+    await expect
+      .poll(() => recording.read().map(key).sort())
+      .toEqual((await finished()).map(key).sort())
     for (const span of recording.read()) {
       expect(span.traceId).toBe(recording.id)
       expect(span.parentSpanId).toBe(recording.parent)
