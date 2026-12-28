@@ -14,6 +14,29 @@ const count = async (page: Page, table: 'bookings' | 'booking_attachments') =>
     [row['id'], row['booking_id']].includes(FLIGHT),
   ).length
 
+/**
+ * Finds a point on "Delete booking" with the page at its end. The page grows while it
+ * opens. A point from before that can lie on the bar below, and the taps then miss.
+ */
+async function placeOfDelete(page: Page, part: number) {
+  const start = page.getByRole('button', { name: 'Delete booking' })
+  await expect(page.locator('[data-file-row]')).toBeVisible()
+  let point = { x: 0, y: 0 }
+  await expect(async () => {
+    await page
+      .locator('.booking-page')
+      .evaluate((element) => element.scrollIntoView({ block: 'end' }))
+    const box = (await start.boundingBox())!
+    point = { x: box.x + box.width * part, y: box.y + box.height / 2 }
+    const isHit = await start.evaluate(
+      (button, { x, y }) => button.contains(document.elementFromPoint(x, y)),
+      point,
+    )
+    expect(isHit).toBe(true)
+  }).toPass()
+  return point
+}
+
 test.beforeEach(async ({ page }) => {
   await installSeededDb(page, plannerSeed(flightTrip()))
   await page.goto(`${TRIP}?sheet=bookings`)
@@ -55,13 +78,7 @@ for (const part of [0.2, 0.5, 0.8])
   test(`two quick taps at ${part} of "Delete booking" delete nothing`, async ({
     page,
   }) => {
-    const start = page.getByRole('button', { name: 'Delete booking' })
-    await page
-      .locator('.booking-page')
-      .evaluate((part) => part.scrollIntoView({ block: 'end' }))
-    const box = (await start.boundingBox())!
-    const x = box.x + box.width * part
-    const y = box.y + box.height / 2
+    const { x, y } = await placeOfDelete(page, part)
     await page.touchscreen.tap(x, y)
     await page.touchscreen.tap(x, y)
     await page.waitForTimeout(700)
