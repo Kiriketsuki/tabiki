@@ -35,8 +35,8 @@ vi.mock('@/shared/stores/preferences-store', () => ({
 vi.mock('@/app/components/RadialFab.vue', () => ({
   default: {
     name: 'RadialFab',
-    props: ['suppressClose'],
-    emits: ['new', 'import'],
+    props: ['suppressClose', 'inTrip'],
+    emits: ['choose'],
     template: '<button data-testid="radial-fab" />',
   },
 }))

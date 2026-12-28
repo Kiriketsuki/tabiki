@@ -37,6 +37,7 @@ import {
   PaperTitle,
 } from '@/shared/ui/paper'
 import FieldJournalCard from '../components/FieldJournalCard.vue'
+import { EXAMPLE_TRIP_ID, isExampleTripId } from '../example-trip'
 import type { PersistedTrip } from '../models/persisted'
 import {
   TripRepository,
@@ -76,6 +77,32 @@ function continentOf(point: Point | undefined): string {
   return 'No place yet'
 }
 
+/** The made-up trip is no trip of this person. */
+const hasOwnTrip = computed(() =>
+  trips.value.some(({ trip }) => !isExampleTripId(trip.id)),
+)
+const isOpeningExample = ref(false)
+const exampleError = ref('')
+
+async function openExample(): Promise<void> {
+  if (!db || isOpeningExample.value) return
+  isOpeningExample.value = true
+  exampleError.value = ''
+  try {
+    const { addExample } = await import('../services/open-example')
+    await addExample(db, localDate(new Date(), phoneTimeZone()))
+    await router.push({
+      name: 'trip-detail',
+      params: { slug: EXAMPLE_TRIP_ID },
+    })
+  } catch (reason) {
+    logger.error('[example] the trip did not open', reason)
+    exampleError.value = 'Tabiki could not open the example. Try again.'
+  } finally {
+    isOpeningExample.value = false
+  }
+}
+
 async function readTrips(): Promise<void> {
   if (!db) {
     error.value = 'Storage is unavailable. Reload Tabiki.'
@@ -103,7 +130,7 @@ const offersMove = ref(false)
 
 onMounted(async () => {
   await readTrips()
-  offersMove.value = isPhoneApp() && !error.value && !trips.value.length
+  offersMove.value = isPhoneApp() && !error.value && !hasOwnTrip.value
 })
 useFollowedChanges(() => void readTrips())
 
@@ -116,6 +143,10 @@ function phase(trip: PersistedTrip): number {
 
 const rows = computed(() => {
   const ordered = [...trips.value].sort(({ trip: a }, { trip: b }) => {
+    // The example stands last, so it never is the next trip of this person.
+    const byOwner =
+      Number(isExampleTripId(a.id)) - Number(isExampleTripId(b.id))
+    if (byOwner) return byOwner
     const byPhase = phase(a) - phase(b)
     if (byPhase) return byPhase
     if (phase(a) === 0 && testDay.test) {
@@ -129,7 +160,8 @@ const rows = computed(() => {
   })
   return ordered.map(({ trip, destinations, tags }, index) => {
     const place = destinations.find(isPoint)
-    const when = index === 0 ? ['Today', 'Next'][phase(trip)] : undefined
+    const isNext = index === 0 && !isExampleTripId(trip.id)
+    const when = isNext ? ['Today', 'Next'][phase(trip)] : undefined
     return {
       trip,
       place,
@@ -369,16 +401,24 @@ function onMapReady(instance: MapLibreMap) {
         @reveal="reveal"
       >
         <template #reminder>
-          <RouterLink
-            v-if="remind && trips.length"
-            class="backup-reminder"
-            to="/settings"
-          >
+          <RouterLink v-if="remind" class="backup-reminder" to="/settings">
             A week has passed since your last backup. Save a new one in
             Settings.
           </RouterLink>
         </template>
         <template #after>
+          <button
+            v-if="!trips.length"
+            type="button"
+            class="backup-reminder"
+            :disabled="isOpeningExample"
+            @click="openExample"
+          >
+            {{ isOpeningExample ? 'Opening…' : 'Look at a made-up trip' }}
+          </button>
+          <PaperMessage v-if="exampleError" kind="alert">{{
+            exampleError
+          }}</PaperMessage>
           <RouterLink v-if="canShare" class="backup-reminder" to="/s">
             Open a shared trip
           </RouterLink>

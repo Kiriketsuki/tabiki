@@ -34,6 +34,7 @@ import { useFollowedChanges } from '@/domains/sharing/followed-changes'
 import TryToday from '@/domains/today/components/TryToday.vue'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
 import TripMissing from '@/domains/trip/components/TripMissing.vue'
+import { isExampleTripId } from '@/domains/trip/example-trip'
 import { TRIP_NOT_FOUND, type MissingReason } from '@/domains/trip/missing-trip'
 import { provideTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
@@ -50,6 +51,7 @@ import { findToday } from '@/domains/today/time-zones'
 import { findNextBooking } from '@/domains/today/next-booking'
 import { markStops } from '@/domains/today/next-stop'
 import { useNow } from '@/domains/today/composables/use-now'
+import { useAddStopStore } from '@/domains/today/stores/add-stop-store'
 import { PaperMessage } from '@/shared/ui/paper'
 import { isPoint } from '@/shared/point'
 import {
@@ -111,6 +113,9 @@ const TripShareRow = readShareConfig()
   : null
 const RemoveFollowedTrip = defineAsyncComponent(
   () => import('@/domains/sharing/components/RemoveFollowedTrip.vue'),
+)
+const ExampleTripRow = defineAsyncComponent(
+  () => import('@/domains/trip/components/ExampleTripRow.vue'),
 )
 const FollowedTripRow = defineAsyncComponent(
   () => import('@/domains/sharing/components/FollowedTripRow.vue'),
@@ -199,6 +204,7 @@ useFollowedChanges((tripId, change) => {
   context.clear()
 })
 
+const isExample = computed(() => isExampleTripId(context.trip?.id ?? ''))
 const missingBecause = computed<MissingReason | undefined>(() => {
   if (goneBecause.value) return goneBecause.value
   if (!context.error) return undefined
@@ -820,6 +826,20 @@ const closeModal = () => {
   showModal.value = false
 }
 
+// "Stop" in the menu of the tab bar can come from another page of this trip.
+const addStop = useAddStopStore()
+watch(
+  () => addStop.planOpensForm && context.trip?.slug === slug,
+  (isAsked) => {
+    if (!isAsked) return
+    addStop.planOpensForm = false
+    const day = shownDayId.value ?? todayId.value ?? context.days[0]?.id
+    if (day) handleCreateItem(day)
+  },
+  { immediate: true },
+)
+onUnmounted(() => (addStop.planOpensForm = false))
+
 // ------- planning helpers -------
 
 const hasNameAndDates = computed(() => {
@@ -1222,8 +1242,11 @@ const handleEditSubmit = async ({
         <h1 class="trip-detail__banner-title tabiki-hand">
           <bdi dir="auto">{{ tripTitle }}</bdi>
         </h1>
-        <p v-if="context.readOnly" class="trip-detail__banner-eyebrow">
-          Shared with you
+        <p
+          v-if="context.readOnly || isExample"
+          class="trip-detail__banner-eyebrow"
+        >
+          {{ isExample ? 'Made-up trip' : 'Shared with you' }}
         </p>
         <p v-if="tripRangeLabel" class="trip-detail__banner-range">
           {{ tripRangeLabel }}
@@ -1481,10 +1504,15 @@ const handleEditSubmit = async ({
               db &&
               context.fullTrip &&
               !context.readOnly &&
+              !isExample &&
               activeTab === 'plan'
             "
             :db="db"
             :trip="context.fullTrip"
+          />
+          <ExampleTripRow
+            v-if="db && isExample && activeTab === 'plan'"
+            :db="db"
           />
           <RemoveFollowedTrip
             v-if="

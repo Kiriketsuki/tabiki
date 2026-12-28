@@ -89,6 +89,10 @@ function tomorrowISO(): string {
 const name = ref('')
 const startDate = ref(todayISO())
 const endDate = ref(tomorrowISO())
+/** A person chose the end. Before that, it is only a guess of the app. */
+const isEndChosen = ref(false)
+/** The last dates that fitted together, with an end that a person chose. */
+const fitting = ref({ start: startDate.value, end: endDate.value })
 const submitting = ref(false)
 const question = shallowRef<FullTrip>()
 const deleting = ref(false)
@@ -208,6 +212,8 @@ watch(
         startDate.value = todayISO()
         endDate.value = tomorrowISO()
       }
+      isEndChosen.value = props.mode === 'edit'
+      fitting.value = { start: startDate.value, end: endDate.value }
       submitting.value = false
       currency.value = props.trip?.trip.home_currency ?? ''
       oldDestinations.value = (props.trip?.destinations ?? []).map(toDraft)
@@ -220,6 +226,27 @@ watch(
   },
   { immediate: true },
 )
+
+/** The end goes along, so nobody gets a fault for a date that they did not choose. */
+function chooseStart(next: string): void {
+  const { start, end } = fitting.value
+  // A corrected start brings the chosen end back, so a wrong tap moves nothing.
+  if (isEndChosen.value && next <= end) {
+    endDate.value = end
+    fitting.value = { start: next, end }
+  } else {
+    endDate.value = addDaysISO(end, daysBetweenISO(start, next))
+  }
+  startDate.value = next
+}
+
+function chooseEnd(next: string): void {
+  // The field also reports its old date, when the calendar closes without a choice.
+  if (next === endDate.value) return
+  isEndChosen.value = true
+  endDate.value = next
+  fitting.value = { start: startDate.value, end: next }
+}
 
 /**
  * How far the whole trip moves, or 0 if only one end changed. A trip also moves
@@ -304,8 +331,11 @@ const { asksToLeave, tryClose, stay, leave } = useLeaveQuestion({
  * Reads both dates at the moment of the save, so the trip gets what the person
  * sees. A field with a wrong date shows its own message and stops the save.
  */
-function readDates(): boolean {
+async function readDates(): Promise<boolean> {
+  const oldStart = startDate.value
   const start = startField.value?.commit()
+  // The end can move with a start that the person typed last. Its field sees it later.
+  if (startDate.value !== oldStart) await nextTick()
   const end = endField.value?.commit(start ?? undefined)
   if (start && end) return true
   const wrongField = start ? endField.value : startField.value
@@ -314,7 +344,8 @@ function readDates(): boolean {
 }
 
 async function confirm(): Promise<void> {
-  if (submitting.value || !name.value.trim() || !readDates()) return
+  if (submitting.value || !name.value.trim()) return
+  if (!(await readDates())) return
   if (destinationList.value?.check() === false) return
   if (movedBy.value !== 0 && planChoice.value === null) {
     needsChoice.value = true
@@ -444,22 +475,24 @@ async function confirm(): Promise<void> {
                     <label for="trip-start">Start</label>
                     <DateField
                       ref="startField"
-                      v-model="startDate"
+                      :model-value="startDate"
                       input-id="trip-start"
                       label="Start"
                       required
+                      @update:model-value="chooseStart"
                     />
                   </div>
                   <div class="paper-field">
                     <label for="trip-end">End</label>
                     <DateField
                       ref="endField"
-                      v-model="endDate"
+                      :model-value="endDate"
                       input-id="trip-end"
                       label="End"
                       :min="startDate"
                       :trip-start="startDate"
                       required
+                      @update:model-value="chooseEnd"
                     />
                   </div>
                 </PaperSheet>
