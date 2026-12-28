@@ -771,7 +771,11 @@ test('a friend saves the map of a shared trip and uses it with no signal', async
     // No server answers now, not even for the files of the app.
     firestore.fault = 'no signal'
     await server.close()
-    await context.setOffline(true)
+    // Firefox refuses a reload while Playwright holds it offline, so only the
+    // browser's own answer changes. The server and the proxy are really gone.
+    await context.addInitScript(() => {
+      Object.defineProperty(navigator, 'onLine', { get: () => false })
+    })
     const downloaded = tiles.length
 
     await test.step('Today draws the saved map with no signal', async () => {
