@@ -7,6 +7,11 @@ name: iPhone App
 # no secret. A build for a virtual iPhone cannot go on a real one.
 
 on:
+  workflow_call:
+    inputs:
+      store:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       part:
@@ -44,7 +49,9 @@ concurrency:
 
 jobs:
   iphone:
-    name: Test app
+    name: ${{ inputs.store && 'Tabiki on a virtual iPhone' || 'Test app' }}
+    env:
+      TABIKI_APP: ${{ inputs.store && 'store' || 'test' }}
     # Capacitor 9 names Xcode 27, but GitHub has too few Macs with an Apple processor, and
     # jobs ended without one. The app also builds with Xcode 26.6 on an Intel Mac. A build
     # for the store must use the machine xcode-27.

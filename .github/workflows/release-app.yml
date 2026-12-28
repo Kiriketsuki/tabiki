@@ -1,0 +1,121 @@
+name: Release app
+
+# A normal push never builds the store files. A run by hand checks the whole
+# process before the owner makes a tag. Neither path can publish a release.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-app-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Check the version and the public settings
+    if: github.event.deleted != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: check
+        env:
+          PROJECT: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          WEB_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+        run: |
+          set -o pipefail
+          version=$(bash scripts/app-version.sh | sed -n 's/^APP_VERSION=//p')
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Use a version tag like v1.0.0."
+            exit 1
+          fi
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::The app version must match the tag."
+            exit 1
+          fi
+          if [[ -z "$PROJECT" || -z "$WEB_KEY" ]]; then
+            echo "::error::Sharing needs the public Firebase settings. See docs/hosting.md."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  android:
+    needs: version
+    uses: ./.github/workflows/play-bundle.yml
+
+  archive:
+    needs: version
+    uses: ./.github/workflows/iphone-archive.yml
+
+  iphone:
+    needs: version
+    uses: ./.github/workflows/iphone-app.yml
+    with:
+      store: true
+
+  next:
+    name: What the owner still needs
+    needs: [version, android, archive, iphone]
+    if: always() && !cancelled() && github.event.deleted != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Get both unsigned files from this run
+        id: files
+        if: needs.android.result == 'success' && needs.archive.result == 'success' && needs.iphone.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: tabiki-unsigned-*
+          path: store
+          merge-multiple: true
+
+      - name: Stop before signing
+        if: ${{ !cancelled() }}
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          PASSED: ${{ steps.files.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          if [[ ! -s store/tabiki.aab || ! -s store/Tabiki.xcarchive.zip ]]; then
+            PASSED=false
+          fi
+          {
+            if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+              echo '## Run by hand. Use a tag for the release.'
+            fi
+            if [[ "$PASSED" == true ]]; then
+              echo "## Tabiki $VERSION, build $GITHUB_RUN_NUMBER"
+              echo "Both apps passed the virtual phone checks at commit $GITHUB_SHA."
+              echo 'Android ran packages from this bundle with a temporary signature.'
+              echo 'The virtual iPhone ran a separate build for the simulator.'
+              echo 'Test both store downloads on real phones before you invite anyone.'
+              echo
+              echo 'Download **tabiki-unsigned-android** and **tabiki-unsigned-iphone** within 14 days.'
+              echo
+              echo 'Compare these SHA-256 values with the files after you open each download.'
+              echo
+              (cd store && sha256sum tabiki.aab Tabiki.xcarchive.zip) | sed 's/^/    /'
+            else
+              echo '## Stop here. A build or a phone check did not pass.'
+              echo 'Do not sign any file from this run.'
+            fi
+            echo
+            echo 'No file has a store signature. No store received a file.'
+            echo
+            echo '- Google Play needs a developer account and a private upload key.'
+            echo '- Apple needs a developer account, a Mac and a signing certificate with its private key.'
+            echo '- The owner must approve the privacy and export answers, the signatures and each upload.'
+            echo
+            echo "[Read the steps for the owner]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/release-app.md)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          test "$PASSED" = true
