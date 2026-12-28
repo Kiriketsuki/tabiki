@@ -36,7 +36,14 @@ async function open(page: Page, path: string, isEmpty = false): Promise<void> {
   })
   await serveTiles(page)
   await installSeededDb(page, isEmpty ? {} : seedOf(sampleTrip()))
-  await page.clock.install({ time: instantAt('2027-05-14', '13:05', LISBON) })
+  // On a day of the trip, the start page is Today and not the list.
+  await page.clock.install({
+    time: instantAt(
+      path === '/' ? '2027-04-01' : '2027-05-14',
+      '13:05',
+      LISBON,
+    ),
+  })
   await page.goto(path)
 }
 

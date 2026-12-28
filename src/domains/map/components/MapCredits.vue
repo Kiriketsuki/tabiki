@@ -40,7 +40,11 @@ onBeforeUnmount(() => space.value?.replaceChildren())
 <style scoped>
 /* In a narrower column, the credits would break into four lines. */
 .map-credits {
+  display: grid;
   flex: 1 1 calc(2.5 * var(--paper-hit));
+  align-items: center;
+  /* The margin keeps its height also while a map has no credits. */
+  min-height: var(--paper-hit);
   min-width: 0;
   color: var(--paper-quiet);
   font: var(--paper-small);
