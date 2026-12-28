@@ -246,14 +246,15 @@ async function onModalSubmit(payload: {
   overflow: hidden;
 }
 
-/* The open action row spans all columns. Every tab keeps its place below it. */
+/* All parts have one width while each word fits. The open action row spans all
+   columns, and every tab keeps its place below it. */
 .tab-bar {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(max-content, 1fr));
   z-index: 10;
 }
 
 .tab-bar--today {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(max-content, 1fr));
 }
 
 .tab-item {
