@@ -77,6 +77,21 @@ jobs:
         if: matrix.browser == 'firefox'
         run: sudo apt-get install -y xcompmgr
 
+      # Use the two functions that the phone calls after a ticket arrives.
+      # This step affects only the copy of the app for the one browser check below.
+      - name: Supply a ticket from another app for the access check
+        if: inputs.branch == 'task/562-access-for-each-person' && inputs.files == 'access-last.spec.ts map-access.spec.ts access-incoming.spec.ts'
+        run: |
+          cat >> src/shared/incoming-file.ts <<'TICKET'
+
+          window.addEventListener('sample-file', () => {
+            const name = 'The train from Lisbon to Porto on Friday '.repeat(5) + 'ticket.pdf'
+            addWaitingFile(new File(['Portugal Sample'], name, { type: 'application/pdf' }))
+          })
+          window.addEventListener('sample-failed', () => reportFailedFile(true))
+          window.addEventListener('sample-unsaved', () => setSaveFault('Tabiki could not save the file. Try again.'))
+          TICKET
+
       - name: Build the app
         run: npm run build
 
@@ -116,7 +131,7 @@ jobs:
 
       # One check of issue 562 against the parent of the change.
       - name: Get the same app without the repairs for access
-        if: inputs.branch == 'task/562-access-for-each-person' && matrix.browser == 'chromium' && inputs.files == 'access-last.spec.ts map-access.spec.ts'
+        if: inputs.branch == 'task/562-access-for-each-person' && matrix.browser == 'chromium' && inputs.files == 'access-last.spec.ts map-access.spec.ts access-incoming.spec.ts'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: screen-before
@@ -124,7 +139,7 @@ jobs:
           persist-credentials: false
 
       - name: Build the same app without the repairs
-        if: inputs.branch == 'task/562-access-for-each-person' && matrix.browser == 'chromium' && inputs.files == 'access-last.spec.ts map-access.spec.ts'
+        if: inputs.branch == 'task/562-access-for-each-person' && matrix.browser == 'chromium' && inputs.files == 'access-last.spec.ts map-access.spec.ts access-incoming.spec.ts'
         working-directory: screen-before
         run: |
           npm ci
