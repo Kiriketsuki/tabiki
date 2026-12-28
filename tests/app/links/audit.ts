@@ -1,6 +1,19 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 
+/** The crash buffer must contain the Java exception we asked this process to raise. */
+export function isAndroidCrash(
+  report: string,
+  app: string,
+  pid: number,
+): boolean {
+  return (
+    report.includes('FATAL EXCEPTION') &&
+    report.split(/\r?\n/).includes('Process: ' + app + ', PID: ' + pid) &&
+    report.includes('shell-induced crash')
+  )
+}
+
 /** Keep only a short overlap and counts. No line goes into an artifact or a failure. */
 export class Audit {
   readonly #needles: Buffer[]

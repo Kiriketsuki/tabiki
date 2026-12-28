@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { setTimeout as wait } from 'node:timers/promises'
 import type { Page } from '@playwright/test'
 import {
+  ACTIVITY,
   adb,
   APP,
   connect,
@@ -11,7 +12,7 @@ import {
   stopApp,
 } from './android-phone'
 import { DATABASE } from './android-root'
-import { Audit } from './links/audit'
+import { Audit, isAndroidCrash } from './links/audit'
 import { sampleLinks } from './links/sample'
 import { walk } from './links/walk'
 
@@ -32,6 +33,7 @@ const phone = await connect()
 const buffers = ['logcat', '-b', 'all', '-v', 'threadtime', '*:V']
 const stop = audit.watch('all Android buffers', 'adb', buffers)
 let page: Page | undefined
+let processId = 0
 let phase = 'stop the app'
 
 async function approve() {
@@ -91,18 +93,43 @@ async function recents() {
 }
 
 async function crashReport() {
+  // HOME put the app in the background. Bring back the same process before
+  // asking Android for its crash, even on a phone that freezes cached apps.
+  phase = 'bring the app back'
+  adb('am', 'start', '-W', '-n', ACTIVITY)
+  if (!processId || Number(adb('pidof', APP)) !== processId) throw new Error()
   phase = 'crash report'
-  adb('am', 'crash', APP)
+  adb('am', 'crash', '--user', '0', String(processId))
+  let found = false
   for (let tries = 0; tries < 30; tries++) {
     await wait(1000)
-    const report = adb('dumpsys', 'dropbox', '--print', 'data_app_crash')
-    if (report.includes(APP)) {
-      audit.inspect('Android crash report', report)
-      console.log('Checked the crash report of the test app.')
-      return
-    }
+    const report = adb(
+      'logcat',
+      '-d',
+      '-b',
+      'crash',
+      '-v',
+      'raw',
+      '--pid=' + processId,
+      '*:V',
+    )
+    audit.inspect('Android crash report', report)
+    found = isAndroidCrash(report, APP, processId)
+    if (found) break
   }
-  throw new Error()
+  if (!found) throw new Error()
+  console.log(
+    'Checked the crash report of the test app in the Android crash buffer.',
+  )
+  // Some devices also keep a separate copy in the system DropBox.
+  await wait(3000)
+  const copy = adb('su', '0', 'dumpsys', 'dropbox', '--print', 'data_app_crash')
+  audit.inspect('Android DropBox', copy)
+  console.log(
+    copy.includes(APP)
+      ? 'Checked the saved crash report too.'
+      : 'Android kept no separate crash report for this app.',
+  )
 }
 
 try {
@@ -122,6 +149,7 @@ try {
       if (!page) {
         phase = 'cold start'
         page = await currentPage(phone)
+        processId = Number(adb('pidof', APP))
         await page.locator('#app').waitFor({ state: 'attached' })
         await page.evaluate(links.page)
       }

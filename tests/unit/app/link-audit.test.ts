@@ -1,10 +1,23 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { Audit } from '@test/app/links/audit'
+import { Audit, isAndroidCrash } from '@test/app/links/audit'
 
 const value = 'a'.repeat(16) + 'b'.repeat(11) + 'c'.repeat(16)
 
 describe('The check of the phone logs', () => {
+  it('requires the crash of the process that received the link', () => {
+    const app = 'app.tabiki.test'
+    const header = 'FATAL EXCEPTION: main\nProcess: ' + app + ', PID: 456\n'
+    const report =
+      header +
+      'android.app.RemoteServiceException$CrashedByAdbException: shell-induced crash'
+    expect(isAndroidCrash(report, app, 456)).toBe(true)
+    expect(isAndroidCrash(report, app, 45)).toBe(false)
+    expect(isAndroidCrash(report, 'app.tabiki', 456)).toBe(false)
+    expect(isAndroidCrash(header, app, 456)).toBe(false)
+    expect(isAndroidCrash('', app, 456)).toBe(false)
+  })
+
   it('finds the two ends of a link without repeating either in the error', () => {
     const audit = new Audit(value)
     audit.inspect('log', 'before ' + value.slice(0, 16))

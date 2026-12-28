@@ -186,5 +186,27 @@ async function walk() {
   await until(() => text('The planner stopped this link'))
   if (badRequest || reads < 3 || location.hash) throw new Error()
   await picture()
+  stage = 'again'
+  await until(
+    () =>
+      text('Someone in your group shared a trip with you.') &&
+      control('Open trip'),
+  )
+  await mark(stage)
+  stage = 'paste'
+  const paste = () =>
+    document.querySelector<HTMLInputElement>('.open-link input')
+  await until(paste)
+  const input = paste()!
+  if (
+    input.type !== 'text' ||
+    input.autocomplete !== 'off' ||
+    input.getAttribute('autocorrect') !== 'off' ||
+    getComputedStyle(input).getPropertyValue('-webkit-text-security') !== 'disc'
+  )
+    throw new Error()
+  input.value = 'Half a link'
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+  await picture()
 }
 void walk().catch(() => mark(badRequest ? 'bad-request' : 'failed-' + stage))
