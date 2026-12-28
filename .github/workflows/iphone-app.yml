@@ -92,6 +92,20 @@ jobs:
           test "$(plutil -extract UIDeviceFamily json -o - "$app/Info.plist")" = '[1]'
           if [ -n "$PROJECT" ]; then grep -rqF "$PROJECT" "$app/public/assets"; fi
 
+      # These walks read the words of their test pages from the log. Keep a second
+      # copy with the normal settings for checks that need a quiet phone.
+      - name: Give the walks their own log on the virtual iPhone
+        run: |
+          cd build/ios/Build/Products/Debug-iphonesimulator
+          config=capacitor.config.json
+          level() { jq -er '.ios.loggingBehavior // .loggingBehavior' "$1/$config"; }
+          test "$(level App.app)" = none
+          cp -R App.app Quiet.app
+          jq '.loggingBehavior = "debug"' "App.app/$config" > walk.json
+          mv walk.json "App.app/$config"
+          test "$(level App.app)" = debug
+          test "$(level Quiet.app)" = none
+
       - name: Open links with the log of a normal app
         run: bash tests/app/on-iphone.sh tests/app/iphone-links.ts build/ios/Build/Products/Debug-iphonesimulator/Quiet.app
 

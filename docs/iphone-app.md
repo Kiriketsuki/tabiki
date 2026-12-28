@@ -13,6 +13,8 @@ The iPhone app shows the same pages as the web app, in the same way as the [Andr
 
 ## What the check does
 
+The bridge keeps its log off in both phone apps. The walks on the virtual iPhone read the log of their test pages. The workflow keeps a copy named `Quiet.app` with the normal settings. It turns the log on only in `App.app` for those walks.
+
 Tabiki keeps the map and the font maps of PDF tickets in stores of the browser. An iPhone app has no web address, so a store can fail there. The page in `tests/app/stores` writes into each store at its first start. It reads them again after a second start, and after a restart of the phone.
 
 After that, the check opens Tabiki itself and takes a picture.
