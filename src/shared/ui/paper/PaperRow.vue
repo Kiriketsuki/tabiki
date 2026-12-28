@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, useAttrs } from 'vue'
 import FieldIcon from '../FieldIcon.vue'
 
 defineProps<{
@@ -9,6 +10,14 @@ defineProps<{
   meta?: string
   hand?: boolean
 }>()
+
+const attrs = useAttrs()
+/** A row that opens at its own place points down. Any other row leads away. */
+const sign = computed(() => {
+  const isOpen = attrs['aria-expanded']
+  if (isOpen === undefined) return 'next'
+  return isOpen === true || isOpen === 'true' ? 'up' : 'down'
+})
 </script>
 
 <template>
@@ -22,6 +31,6 @@ defineProps<{
       <bdi v-if="time" dir="ltr">{{ time }}</bdi>
       <span v-if="meta">{{ meta }}</span>
     </small>
-    <FieldIcon name="next" />
+    <FieldIcon :name="sign" />
   </button>
 </template>

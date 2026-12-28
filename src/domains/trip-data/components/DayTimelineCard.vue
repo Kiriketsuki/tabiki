@@ -57,6 +57,6 @@ const totalCost = computed(() => {
       <span v-if="totalCost">{{ totalCost }}</span>
       <span v-if="hasWarnings">to check</span>
     </small>
-    <FieldIcon name="next" />
+    <FieldIcon :name="isOpen ? 'up' : 'down'" />
   </button>
 </template>

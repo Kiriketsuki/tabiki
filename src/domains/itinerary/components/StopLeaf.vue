@@ -19,6 +19,7 @@ import { stopSign } from '@/shared/stop-sign'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import {
   PaperButton,
+  PaperFold,
   PaperNote,
   PaperTag,
   PaperTicket,
@@ -185,8 +186,11 @@ async function copy(id: string, code: string): Promise<void> {
           <FieldIcon name="empty" /> No bookings yet.
         </p>
       </template>
-      <details v-if="!readOnly && available.length > 0" class="leaf__other">
-        <summary>Other bookings</summary>
+      <PaperFold
+        v-if="!readOnly && available.length > 0"
+        class="leaf__other"
+        label="Other bookings"
+      >
         <p class="leaf__quiet">Add the bookings that belong to this stop.</p>
         <ul>
           <li v-for="booking in available" :key="booking.id">
@@ -200,7 +204,7 @@ async function copy(id: string, code: string): Promise<void> {
             <PaperButton @click="emit('toggle', booking)">Add</PaperButton>
           </li>
         </ul>
-      </details>
+      </PaperFold>
     </section>
 
     <section v-if="item.notes?.trim()" aria-label="Notes">
@@ -307,23 +311,6 @@ async function copy(id: string, code: string): Promise<void> {
 
 .leaf__kind::first-letter {
   text-transform: uppercase;
-}
-
-.leaf__other > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: var(--paper-hit);
-  color: var(--paper-quiet);
-  cursor: pointer;
-}
-
-.leaf__other > summary::after {
-  content: '+';
-}
-
-.leaf__other[open] > summary::after {
-  content: '−';
 }
 
 .leaf__other ul {
