@@ -41,22 +41,12 @@ export function withoutWindows(html) {
   return html.replace(WINDOWS, '')
 }
 
-/** The phone app has a database of its own, and all its files are on the phone. */
-export function withoutHints(html) {
-  const page = html.replace(/\s*<link[^>]* data-start-hint[^>]*>/g, '')
-  if (page === html) throw new Error('The page has no hints for the start.')
-  return page
-}
-
 function change(folder) {
   const page = join(folder, 'index.html')
   const firebase = JSON.parse(readFileSync('firebase.json', 'utf8'))
   writeFileSync(
     page,
-    withRule(
-      withoutHints(withoutWindows(readFileSync(page, 'utf8'))),
-      contentRule(firebase),
-    ),
+    withRule(withoutWindows(readFileSync(page, 'utf8')), contentRule(firebase)),
   )
   for (const name of readdirSync(folder)) {
     if (OFFLINE_COPY.test(name)) rmSync(join(folder, name))

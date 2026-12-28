@@ -30,10 +30,20 @@ test('a shared link asks for its cover early, and for each file once', async ({
   page,
 }) => {
   await page.goto(server.origin + '/s')
-  await expect(page.getByText('Open a shared trip')).toBeVisible()
+  await expect(page.getByText('The travel plan of your group.')).toBeVisible()
   await expect(coverHints(page)).toHaveCount(1)
   const cover = server.asked.filter((path) => path.includes('OpenLinkView'))
   // The page and its style.
   expect(cover).toHaveLength(2)
   expect(new Set(server.asked).size).toBe(server.asked.length)
+})
+
+test('the first words need no other file than the style', async ({ page }) => {
+  // The engine never comes, as on a very slow signal.
+  await page.route(/\/assets\/.*\.(?:js|wasm)$/, () => undefined)
+  await page.goto(server.origin + '/s', { waitUntil: 'commit' })
+  await expect(page.getByText('Opening your trips.')).toBeVisible()
+  const first = server.asked.slice(0, 3).join(' ')
+  expect(first).toMatch(/boot\.js/)
+  expect(first).toMatch(/index-[\w-]+\.css/)
 })

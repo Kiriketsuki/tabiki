@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   contentRule,
-  withoutHints,
   withoutWindows,
   withRule,
 } from '../../../scripts/shell-pages.mjs'
@@ -29,16 +28,6 @@ describe('the pages inside a phone app', () => {
     expect(page).toContain('This takes longer than usual.')
     expect(page).not.toContain('windows')
     expect(() => withoutWindows(page)).toThrow('advice')
-  })
-
-  it('ask for no file of the web start, because the phone has its own database', () => {
-    const page = withoutHints(
-      '<title>Tabiki</title>\n    <link rel="preload" href="/a.wasm" data-start-hint>\n    <link rel="icon" href="/favicon.ico" />',
-    )
-    expect(page).toBe(
-      '<title>Tabiki</title>\n    <link rel="icon" href="/favicon.ico" />',
-    )
-    expect(() => withoutHints(page)).toThrow('hints')
   })
 
   it('stop the build when the page or the rule changed its form', () => {

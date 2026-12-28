@@ -75,22 +75,6 @@
   var bar = document.querySelector('meta[name="theme-color"]')
   if (bar && dark) bar.setAttribute('content', '#142329')
 
-  // A friend with a shared link needs the cover first, so its files must not wait for
-  // the start file. The build names them (startHints in vite.config.ts).
-  var cover = document.querySelector('meta[name="tabiki-cover"]')
-  if (cover && /^\/s\/?$/.test(location.pathname)) {
-    var files = cover.getAttribute('content').split(' ')
-    for (var i = 0; i < files.length; i += 1) {
-      var isStyle = /\.css$/.test(files[i])
-      var hint = document.createElement('link')
-      hint.rel = isStyle ? 'preload' : 'modulepreload'
-      if (isStyle) hint.as = 'style'
-      hint.href = files[i]
-      hint.crossOrigin = ''
-      document.head.appendChild(hint)
-    }
-  }
-
   // Tabiki moved, and a chat still holds a link with the old address. The trip would
   // stay at the old address, so the new one opens the link. The browser keeps the part
   // after the # to itself, so no server gets the secret.
@@ -109,4 +93,35 @@
     root.setAttribute('data-moving', '')
     location.replace(address + '/s' + location.hash)
   }
+
+  // Asks for the files of the start before the start file does. The build names them
+  // (startHints in vite.config.ts). The first words need the style, so all this waits
+  // until the style is there. A phone app has another database and holds all its files.
+  function askEarly(name) {
+    var list = document.querySelector('meta[name="' + name + '"]')
+    var files = list ? list.getAttribute('content').split(' ') : []
+    for (var i = 0; i < files.length; i += 1) {
+      var hint = document.createElement('link')
+      var isScript = /\.js$/.test(files[i])
+      hint.rel = isScript ? 'modulepreload' : 'preload'
+      if (!isScript) hint.as = /\.css$/.test(files[i]) ? 'style' : 'fetch'
+      hint.crossOrigin = 'anonymous'
+      // The engine is large, and the start file must come first.
+      if (/\.wasm$/.test(files[i])) hint.setAttribute('fetchpriority', 'low')
+      hint.href = files[i]
+      document.head.appendChild(hint)
+    }
+  }
+  function onStyle(event) {
+    if (event.target.rel !== 'stylesheet') return
+    document.removeEventListener('load', onStyle, true)
+    if (/^\/s\/?$/.test(location.pathname)) askEarly('tabiki-cover')
+    askEarly('tabiki-engine')
+  }
+  if (
+    !isApp &&
+    !root.hasAttribute('data-moving') &&
+    !root.hasAttribute('data-browser-issue')
+  )
+    document.addEventListener('load', onStyle, true)
 })()
