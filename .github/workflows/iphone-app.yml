@@ -115,10 +115,6 @@ jobs:
           test "$(level App.app)" = debug
           test "$(level Quiet.app)" = none
 
-      - name: Test the stores and open Tabiki
-        if: contains(fromJSON('["", "all", "stores"]'), inputs.part || '')
-        run: bash tests/app/on-iphone.sh tests/app/iphone.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
-
       - name: Open links with the log of a normal app
         if: contains(fromJSON('["", "all", "links"]'), inputs.part || '')
         run: bash tests/app/on-iphone.sh tests/app/iphone-links.ts build/ios/Build/Products/Debug-iphonesimulator/Quiet.app
@@ -142,6 +138,10 @@ jobs:
               sudo -n swcutil verify -d "$host" -j "$file" -u "$url" 2>&1 | grep -F "Pattern \"$url\" matched."
             done
           done
+
+      - name: Test the stores and open Tabiki
+        if: contains(fromJSON('["", "all", "stores"]'), inputs.part || '')
+        run: bash tests/app/on-iphone.sh tests/app/iphone.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 
       - name: Test the database
         if: contains(fromJSON('["", "all", "database"]'), inputs.part || '')

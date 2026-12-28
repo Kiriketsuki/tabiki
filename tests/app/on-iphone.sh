@@ -11,6 +11,15 @@ app=$2
 out=app-check
 fault="$out/phone-ended"
 first="$out/first-try-$(basename "$test" .ts)"
+phone=Tabiki
+if [ "$(basename "$test")" = iphone-links.ts ]; then
+  export TABIKI_LINK_TEST=1
+  phone=TabikiLinks
+  # This simulator belongs only to this walk on the disposable GitHub Mac.
+  if [ "${GITHUB_ACTIONS:-}" = true ]; then
+    trap 'xcrun simctl shutdown TabikiLinks || true; xcrun simctl delete TabikiLinks || true' EXIT
+  fi
+fi
 
 for try in 1 2; do
   rm -f "$fault"
@@ -28,6 +37,6 @@ for try in 1 2; do
   echo "::warning::$words The test starts one time again on a new phone."
   mkdir -p "$first"
   find "$out" -maxdepth 1 -type f -exec mv {} "$first/" \;
-  xcrun simctl shutdown Tabiki || true
-  xcrun simctl delete Tabiki
+  xcrun simctl shutdown "$phone" || true
+  xcrun simctl delete "$phone"
 done

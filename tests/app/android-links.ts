@@ -172,6 +172,10 @@ try {
         ),
       )
       await phone.screenshot({ path: 'app-check/' + name + '.png' })
+      await page!.evaluate((seen) => {
+        const page = window as Window & { linkPictures?: string[] }
+        page.linkPictures!.push(seen)
+      }, name)
     },
     recents,
   })

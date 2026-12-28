@@ -3,23 +3,30 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { APP, PHONE, simctl } from '../iphone-phone'
+import { controlWords } from './iphone-log'
 
 const chat = 'test.tabiki.chat'
+const control = 'test.tabiki.control'
 
-/**
- * The simulator can ask for confirmation the first time simctl itself opens a URL.
- * Use a real call from a second app. No command line ever holds the link.
- */
-export function installChat(root: string) {
-  const app = join(root, 'Chat.app')
+function install(root: string, name: 'Chat' | 'Control', id: string) {
+  const app = join(root, name + '.app')
   mkdirSync(app)
   const info = join(app, 'Info.plist')
   writeFileSync(
     info,
     JSON.stringify({
-      CFBundleName: 'Chat',
-      CFBundleExecutable: 'Chat',
-      CFBundleIdentifier: chat,
+      CFBundleName: name,
+      CFBundleExecutable: name,
+      CFBundleIdentifier: id,
+      CFBundleURLTypes:
+        name === 'Control'
+          ? [
+              {
+                CFBundleURLSchemes: ['tabiki-control'],
+                CFBundleURLName: id,
+              },
+            ]
+          : undefined,
       CFBundlePackageType: 'APPL',
       CFBundleShortVersionString: '1.0',
       CFBundleVersion: '1',
@@ -44,57 +51,99 @@ export function installChat(root: string) {
       .trim(),
     '-target',
     arch + '-apple-ios16.0-simulator',
-    'tests/app/links/Chat.swift',
+    'tests/app/links/' + name + '.swift',
     '-o',
-    join(app, 'Chat'),
+    join(app, name),
   ])
   simctl('install', PHONE, app)
-  // Answer the first Open question for this pair of test apps on the
-  // disposable phone. This gives no permission for a real web address.
-  const approval = [
-    'com.apple.launchservices.schemeapproval',
-    chat + '-->tabiki-check',
-  ]
-  simctl('spawn', PHONE, 'defaults', 'write', ...approval, '-string', APP)
   const inbox = join(
-    simctl('get_app_container', PHONE, chat, 'data').trim(),
+    simctl('get_app_container', PHONE, id, 'data').trim(),
     'tmp',
   )
   mkdirSync(inbox, { recursive: true })
+  return inbox
+}
+
+/**
+ * The simulator can ask for confirmation the first time simctl itself opens a URL.
+ * Use a real call from a second app. No command line ever holds the link.
+ */
+export function installChat(root: string) {
+  const inbox = install(root, 'Chat', chat)
+  const received = join(install(root, 'Control', control), 'received')
+  // Answer the first Open question for this pair of test apps on the
+  // disposable phone. This gives no permission for a real web address.
+  const domain = 'com.apple.launchservices.schemeapproval'
+  const approvals = new Map([
+    ['tabiki-check', APP],
+    ['tabiki-control', control],
+  ])
+  for (const [scheme, id] of approvals)
+    simctl(
+      'spawn',
+      PHONE,
+      'defaults',
+      'write',
+      domain,
+      chat + '-->' + scheme,
+      '-string',
+      id,
+    )
   const message = join(inbox, 'trip')
   const opened = join(inbox, 'opened')
+  const failed = () => existsSync(join(inbox, 'failed'))
+  async function tap(url: string) {
+    rmSync(opened, { force: true })
+    writeFileSync(message, url.replace(/^https:/, 'tabiki-check:'), {
+      mode: 0o600,
+    })
+    execFileSync(
+      'xcrun',
+      ['simctl', 'launch', '--terminate-running-process', PHONE, chat],
+      { stdio: 'pipe', timeout: 180_000 },
+    )
+    const end = Date.now() + 90_000
+    while (existsSync(message)) {
+      if (Date.now() > end) throw new Error()
+      await wait(200)
+    }
+  }
   return {
-    async tap(url: string) {
-      rmSync(opened, { force: true })
-      writeFileSync(message, url.replace(/^https:/, 'tabiki-check:'), {
-        mode: 0o600,
-      })
-      execFileSync(
-        'xcrun',
-        ['simctl', 'launch', '--terminate-running-process', PHONE, chat],
-        { stdio: 'pipe', timeout: 180_000 },
-      )
+    tap,
+    async checkControl() {
+      await tap('tabiki-control://example.invalid/s#' + controlWords.link)
       const end = Date.now() + 90_000
-      while (existsSync(message)) {
-        if (Date.now() > end) throw new Error()
+      while (!existsSync(received)) {
+        if (failed() || Date.now() > end) throw new Error()
         await wait(200)
       }
+      console.log('The control app received the harmless marker.')
     },
     opened: () => existsSync(opened),
-    failed: () => existsSync(join(inbox, 'failed')),
+    failed,
     remove() {
-      execFileSync(
-        'xcrun',
-        ['simctl', 'spawn', PHONE, 'defaults', 'delete', ...approval],
-        {
+      for (const scheme of approvals.keys())
+        execFileSync(
+          'xcrun',
+          [
+            'simctl',
+            'spawn',
+            PHONE,
+            'defaults',
+            'delete',
+            domain,
+            chat + '-->' + scheme,
+          ],
+          {
+            stdio: 'pipe',
+            timeout: 180_000,
+          },
+        )
+      for (const id of [chat, control])
+        execFileSync('xcrun', ['simctl', 'uninstall', PHONE, id], {
           stdio: 'pipe',
           timeout: 180_000,
-        },
-      )
-      execFileSync('xcrun', ['simctl', 'uninstall', PHONE, chat], {
-        stdio: 'pipe',
-        timeout: 180_000,
-      })
+        })
     },
   }
 }

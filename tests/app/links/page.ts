@@ -4,7 +4,8 @@ import { registerPlugin } from '@capacitor/core'
 // The driver puts only encrypted answers in this global before it loads the page.
 declare const linkReplies: Record<string, unknown>
 const steps: string[] = []
-Object.assign(window, { linkSteps: steps })
+const pictures: string[] = []
+Object.assign(window, { linkSteps: steps, linkPictures: pictures })
 const files = registerPlugin<{
   append(options: { id: string; piece: string }): Promise<void>
 }>('TripFiles')
@@ -99,7 +100,17 @@ async function tap(name: string) {
 async function picture() {
   await sleep(1800)
   await mark(stage)
-  await sleep(4000)
+  const name = 'links-' + stage
+  if (!iphone) return until(() => pictures.includes(name))
+  const end = Date.now() + 120_000
+  while (Date.now() < end) {
+    const answer = await fetch(
+      '/seen-' + name + '.txt?' + performance.now(),
+    ).catch(() => undefined)
+    if (answer?.ok && (await answer.text()) === name) return
+    await sleep(300)
+  }
+  throw new Error()
 }
 
 async function cover() {
@@ -116,7 +127,8 @@ async function cover() {
     text('A file did not arrive')
   )
     throw new Error()
-  await picture()
+  if (stage === 'old') await mark(stage)
+  else await picture()
   // Include requests from before the test attached to the Android page.
   if (
     stage === 'cover' &&

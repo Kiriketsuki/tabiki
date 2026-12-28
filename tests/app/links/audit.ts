@@ -1,5 +1,10 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
+import { createInterface } from 'node:readline'
+
+export function sections(secret: string) {
+  return [secret.slice(0, 16), secret.slice(13, 29), secret.slice(-16)]
+}
 
 /** The crash buffer must contain the Java exception we asked this process to raise. */
 export function isAndroidCrash(
@@ -21,12 +26,7 @@ export class Audit {
 
   constructor(...secrets: string[]) {
     this.#needles = secrets.flatMap((secret) => {
-      const parts = [
-        secret.slice(0, 16),
-        secret.slice(13, 29),
-        secret.slice(-16),
-      ]
-      return parts.flatMap((part) => {
+      return sections(secret).flatMap((part) => {
         const wide = Buffer.from(part, 'utf16le')
         return [Buffer.from(part), wide, Buffer.from(wide).swap16()]
       })
@@ -40,7 +40,12 @@ export class Audit {
   }
 
   /** Read all processes at all levels, also while a short log buffer turns over. */
-  watch(label: string, command: string, args: string[]) {
+  watch(
+    label: string,
+    command: string,
+    args: string[],
+    count?: (line: string) => void,
+  ) {
     const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'] })
     let length = 0
     for (const pipe of [child.stdout, child.stderr]) {
@@ -52,6 +57,8 @@ export class Audit {
         tail = data.subarray(-64)
       })
     }
+    // Classification is in addition to the byte check on both streams.
+    if (count) createInterface({ input: child.stdout }).on('line', count)
     const done = once(child, 'close')
     return async (stop = false) => {
       const running = child.exitCode === null && child.signalCode === null

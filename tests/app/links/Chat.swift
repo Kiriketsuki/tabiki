@@ -15,7 +15,8 @@ struct Chat: App {
             let files = FileManager.default
             let message = files.temporaryDirectory.appendingPathComponent("trip")
             guard let text = try? String(contentsOf: message, encoding: .utf8),
-                  let link = URL(string: text), link.scheme == "tabiki-check" else { return }
+                  let link = URL(string: text),
+                  link.scheme == "tabiki-check" || link.scheme == "tabiki-control" else { return }
             try? files.removeItem(at: message)
             UIApplication.shared.open(link) { opened in
                 let result = opened ? "opened" : "failed"

@@ -1,10 +1,89 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { Audit, isAndroidCrash } from '@test/app/links/audit'
+import {
+  isIphoneCrash,
+  IphoneLog,
+  controlWords,
+} from '@test/app/links/iphone-log'
 
 const value = 'a'.repeat(16) + 'b'.repeat(11) + 'c'.repeat(16)
 
 describe('The check of the phone logs', () => {
+  it('accepts only the iPhone crash with this app, process and threads', () => {
+    const app = 'app.tabiki.test'
+    const details = {
+      pid: 456,
+      threads: [{ triggered: true }],
+      bundleInfo: { CFBundleIdentifier: app },
+    }
+    const header = JSON.stringify({ bug_type: '309', bundleID: app }) + '\n'
+    const report = header + JSON.stringify(details)
+    expect(isIphoneCrash(report, app, 456)).toBe(true)
+    expect(isIphoneCrash(report, 'app.tabiki', 456)).toBe(false)
+    expect(isIphoneCrash(report, app, 45)).toBe(false)
+    expect(isIphoneCrash(header, app, 456)).toBe(false)
+    expect(
+      isIphoneCrash(
+        header + JSON.stringify({ ...details, threads: [] }),
+        app,
+        456,
+      ),
+    ).toBe(false)
+    expect(isIphoneCrash(report.replace('309', '298'), app, 456)).toBe(false)
+  })
+
+  it('names only known sources, never the contents of an iPhone log', () => {
+    const log = new IphoneLog(value, 'z'.repeat(43))
+    const line = JSON.stringify({
+      processImagePath: '/example/Chat',
+      senderImagePath: '/example/UIKitCore',
+      subsystem: value,
+      category: value,
+      formatString: 'Open %{private}@ ' + value,
+      eventMessage: 'tabiki-check://example/s#' + value,
+    })
+    log.read(line)
+    log.read(line)
+    log.read(
+      JSON.stringify({
+        processImagePath: value,
+        senderImagePath: value,
+        eventMessage: 'z'.repeat(16),
+        formatString: '%{public}@',
+      }),
+    )
+    const summary = log.summary()
+    expect(summary).toContain('live')
+    expect(summary).toContain('Chat')
+    expect(summary).toContain('UIKitCore')
+    expect(summary).toContain('private')
+    expect(summary).toContain('stopped')
+    expect(summary).toContain('public')
+    expect(summary).not.toContain('tabiki-check:')
+    expect(summary).not.toContain(value.slice(0, 16))
+    expect(summary).not.toContain('z'.repeat(16))
+  })
+
+  it('counts the three independent simulator controls without repeating them', () => {
+    const log = new IphoneLog(value, 'z'.repeat(43))
+    log.read(
+      JSON.stringify({
+        eventMessage: 'tabiki-control://example/s#' + controlWords.link,
+      }),
+    )
+    log.read(
+      JSON.stringify({
+        eventMessage: controlWords.public + ' ' + controlWords.private,
+      }),
+    )
+    for (const marker of Object.values(controlWords))
+      expect(log.summary()).not.toContain(marker)
+    expect(log.summary()).toContain('control link')
+    expect(log.summary()).toContain('public marker')
+    expect(log.summary()).toContain('private marker')
+  })
+
   it('requires the crash of the process that received the link', () => {
     const app = 'app.tabiki.test'
     const header = 'FATAL EXCEPTION: main\nProcess: ' + app + ', PID: 456\n'
