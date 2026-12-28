@@ -3,15 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import LostTripLine from '@/domains/trip-data/components/LostTripLine.vue'
 import { backupTurns } from '@/domains/trip-data/adapters/backup-file'
 import type { FullTrip } from '@/domains/trip/models/persisted'
+import { deleteTraces, noteDelete } from '@/shared/db/delete-traces'
 import { stubLocalStorage } from '@test/helpers/fake-local-storage'
 
 const forgets = vi.fn()
 vi.mock('@/app/lost-trips', () => ({ browserThatForgets: () => forgets() }))
 
 const DAY = 24 * 60 * 60_000
-const trip = (stops: number, bookings = 0, id = 'lisbon') =>
+const trip = (stops: number, bookings = 0, id = 'lisbon', date = 'monday') =>
   ({
-    trip: { id },
+    trip: { id, updated_at: date },
     items: Array.from({ length: stops }, () => ({})),
     bookings: Array.from({ length: bookings }, () => ({})),
   }) as unknown as FullTrip
@@ -21,7 +22,9 @@ function saveBackup(...ids: string[]): void {
   localStorage.setItem('tabiki.lastBackup', String(Date.now()))
   localStorage.setItem(
     'tabiki.lastBackupTrips',
-    JSON.stringify(ids.map((id) => ({ id, name: id, date: '', link: null }))),
+    JSON.stringify(
+      ids.map((id) => ({ id, name: id, date: 'monday', link: null })),
+    ),
   )
   backupTurns.value += 1
 }
@@ -78,14 +81,43 @@ describe('Issue 538: the line about a browser that deletes the trips', () => {
     }
   })
 
-  it('comes for a trip that the backup lacks, until the weekly reminder', async () => {
+  it('comes for a trip that the backup lacks', async () => {
     saveBackup('porto')
-    expect((await open()).text()).toContain('Safari can delete')
+    for (const days of [0, 6, 8]) {
+      vi.setSystemTime(new Date('2027-01-10T20:00Z').getTime() + days * DAY)
+      expect((await open()).text()).toContain('Safari can delete')
+    }
+  })
+
+  it('comes for a changed trip only a week after the backup', async () => {
+    saveBackup('lisbon')
+    const changed = trip(4, 0, 'lisbon', 'tuesday')
     vi.setSystemTime(Date.now() + 6 * DAY)
-    expect((await open()).text()).toContain('Safari can delete')
-    // The list of the trips asks for a new backup from this day on.
+    expect((await open(changed)).text()).toBe('')
     vi.setSystemTime(Date.now() + DAY)
+    expect((await open(changed)).text()).toContain('Safari can delete')
+  })
+
+  it('comes for a new trip after the delete of all trips', async () => {
+    saveBackup('lisbon')
+    vi.setSystemTime(Date.now() + DAY)
+    noteDelete()
+    await deleteTraces()
+    // The storage of this test cannot list its notes, so the delete skips this one.
+    localStorage.removeItem('tabiki.lastBackupTrips')
+    // The backup file is still there, but nobody knows its trips any more.
+    expect(localStorage.getItem('tabiki.lastBackup')).not.toBeNull()
+    expect((await open()).text()).toContain('Safari can delete')
+    vi.setSystemTime(Date.now() + DAY)
+    saveBackup('lisbon')
     expect((await open()).text()).toBe('')
+  })
+
+  it('waits a week after a backup that has no list', async () => {
+    localStorage.setItem('tabiki.lastBackup', String(Date.now()))
+    expect((await open()).text()).toBe('')
+    vi.setSystemTime(Date.now() + 7 * DAY)
+    expect((await open()).text()).toContain('Safari can delete')
   })
 
   it('goes away for good with one tap', async () => {

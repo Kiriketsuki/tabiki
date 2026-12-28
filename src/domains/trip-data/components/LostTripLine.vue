@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { browserThatForgets } from '@/app/lost-trips'
 import type { FullTrip } from '@/domains/trip/models/persisted'
+import { tripsDeletedAt } from '@/shared/db/delete-traces'
 import {
   backupDue,
   backupTurns,
@@ -37,18 +38,21 @@ function hide(): void {
   }
 }
 
-/** After a week, the reminder in the list of the trips takes over. */
+/**
+ * True when no backup holds the trip. A change after the backup counts only after a week,
+ * as in the reminder of the list. The line would else come back with each new stop.
+ */
 const needsBackup = computed(() => {
   // A new backup changes the answer.
   void backupTurns.value
   const last = lastBackup()
-  if (last === null) return true
+  if (last === null || last < tripsDeletedAt()) return true
+  const { id, updated_at } = props.trip.trip
   const contents = lastContents()
-  return (
-    !backupDue(last) &&
-    contents !== null &&
-    !contents.some(({ id }) => id === props.trip.trip.id)
-  )
+  // A backup of an older version of Tabiki has no list, so nobody knows its trips.
+  if (!contents) return backupDue(last)
+  const copy = contents.find((trip) => trip.id === id)
+  return !copy || (backupDue(last) && copy.date !== updated_at)
 })
 
 const isShown = computed(
