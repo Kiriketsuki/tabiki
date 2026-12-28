@@ -175,7 +175,7 @@ describe('the marks of the ready tickets', () => {
     const page = mount(BookingFiles, {
       props: {
         bookingId: ticket.booking_id,
-        ensureBooking: async () => ticket.booking_id,
+        ensureBooking: () => Promise.resolve(ticket.booking_id),
       },
       global: { plugins: [pinia] },
     })
