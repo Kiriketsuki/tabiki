@@ -9,9 +9,9 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        registerPlugin(PhoneBackupPlugin.class);
         registerPlugin(TripDatabasePlugin.class);
         registerPlugin(TripFilesPlugin.class);
+        registerPlugin(PhoneBackupPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // A phone without a web view shows an error page and has no bridge.
