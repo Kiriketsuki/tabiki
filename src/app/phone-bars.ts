@@ -35,7 +35,7 @@ async function paintBars(theme: ResolvedTheme): Promise<void> {
   // The page of an iPhone reaches to each edge, so it paints there by itself.
   if (Capacitor.getPlatform() !== 'android') return
   const page = getComputedStyle(document.documentElement)
-  await pageColor.set({ color: toHex(page.getPropertyValue('--color-bg')) })
+  await pageColor.set({ color: toHex(page.getPropertyValue('--paper-bg')) })
 }
 
 /** The clock and the signs of the phone stay readable on day and on night paper. */

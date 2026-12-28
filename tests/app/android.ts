@@ -59,6 +59,20 @@ const darkPoints = (page: Page): Promise<number> =>
       return dark
     })
 
+/** True when the strip behind the clock has the colour of the page under it. */
+async function hasOnePaper(page: Page): Promise<boolean> {
+  const png = (await phone.screenshot()).toString('base64')
+  return page.evaluate(`(async () => {
+    const bytes = Uint8Array.from(atob('${png}'), (sign) => sign.charCodeAt(0))
+    const image = await createImageBitmap(new Blob([bytes]))
+    const { width, height } = image
+    const pen = new OffscreenCanvas(width, height).getContext('2d')
+    pen.drawImage(image, 0, 0)
+    const colourAt = (x, y) => pen.getImageData(x, y, 1, 1).data.join()
+    return colourAt(width / 2, 10) === colourAt(width - 8, height / 2)
+  })()`)
+}
+
 async function step(name: string, run: () => Promise<void>): Promise<void> {
   const start = Date.now()
   await run()
@@ -220,6 +234,7 @@ try {
       const hasDarkClock = () =>
         /apr=[A-Z_ ]*LIGHT_STATUS_BARS/.test(adb('dumpsys', 'window', APP))
       await expect.poll(hasDarkClock).toBe(theme === 'Light')
+      await expect.poll(() => hasOnePaper(page)).toBe(true)
       await picture(`7-settings-${theme.toLowerCase()}`)
     }
   })
