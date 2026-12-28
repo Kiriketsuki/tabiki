@@ -12,6 +12,7 @@ import { afterPaint } from '@/shared/after-paint'
 import { storageAdvice } from '@/shared/db/storage-full'
 import { prefersReducedMotion } from '@/shared/motion'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { tabByKey } from '@/shared/ui/paper/tab-keys'
 import {
   computed,
   defineAsyncComponent,
@@ -309,6 +310,18 @@ const setTab = async (tab: SheetTab) => {
   // The form of the budget can ask first, and the person stays there.
   if (isNavigationFailure(failure, NavigationFailureType.aborted)) return
   activeTab.value = tab
+}
+
+async function moveTab(event: KeyboardEvent): Promise<void> {
+  const parts = tabs.value
+  const index = tabByKey(event, parts.indexOf(activeTab.value), parts.length)
+  if (index === undefined || parts[index] === activeTab.value) return
+  const group = event.currentTarget as HTMLElement
+  await setTab(parts[index])
+  await nextTick()
+  // A question about unsaved words takes the focus before the tab can change.
+  if (activeTab.value === parts[index] && group.contains(document.activeElement))
+    group.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus()
 }
 
 function openBooking(bookingId: string): void {
@@ -1441,6 +1454,7 @@ const handleEditSubmit = async ({
           class="trip-detail__tabs paper-choice paper-signs"
           role="tablist"
           aria-label="Parts of the trip"
+          @keydown="moveTab"
         >
           <button
             v-for="tab in tabs"
@@ -1449,7 +1463,7 @@ const handleEditSubmit = async ({
             type="button"
             role="tab"
             :aria-selected="activeTab === tab"
-            :aria-controls="`sheet-panel-${tab}`"
+            aria-controls="sheet-panel"
             :tabindex="activeTab === tab ? 0 : -1"
             class="trip-detail__tab"
             @click="setTab(tab)"
@@ -1464,7 +1478,7 @@ const handleEditSubmit = async ({
         </nav>
 
         <div
-          :id="`sheet-panel-${activeTab}`"
+          id="sheet-panel"
           ref="sheetBodyRef"
           class="trip-detail__body"
           role="tabpanel"
