@@ -193,6 +193,28 @@ const showResults = computed(
 
 const isPanelOpen = computed(() => expanded.value && !props.suspended)
 
+// A change of text size can move a button without a new focus event.
+watch(panelRef, (panel, _previous, onClose) => {
+  if (!panel || typeof ResizeObserver === 'undefined') return
+  const resize = new ResizeObserver(() => {
+    const field = document.activeElement
+    if (
+      field !== panel &&
+      field?.matches(':focus-visible') &&
+      panel.contains(field)
+    )
+      field.scrollIntoView({
+        block: 'nearest',
+        inline: 'nearest',
+        behavior: 'instant',
+      })
+  })
+  resize.observe(panel)
+  // Even when the panel fills its space, the words inside it can grow.
+  for (const part of panel.children) resize.observe(part)
+  onClose(() => resize.disconnect())
+})
+
 // The place card takes the space of the search, including its buttons.
 let chosenPlace: string | undefined
 function selectPlace(id: string): void {
