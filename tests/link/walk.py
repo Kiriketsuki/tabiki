@@ -1,0 +1,116 @@
+"""Installs the test app from its link with Firefox, as a person does. Taps by words."""
+import re, subprocess, sys, time
+from pathlib import Path
+
+LINK = "https://github.com/Kiriketsuki/tabiki/releases/download/test-app/tabiki-test.apk"
+APP = "app.tabiki.test"
+FIREFOX = "org.mozilla.firefox"
+OUT = Path("phone-check"); OUT.mkdir(exist_ok=True)
+n = 0
+
+def adb(*a, raw=False, limit=60):
+    try:
+        r = subprocess.run(["adb", *a], capture_output=True, timeout=limit)
+    except subprocess.TimeoutExpired:
+        return b"" if raw else ""
+    return r.stdout if raw else (r.stdout + r.stderr).decode("utf-8", "replace")
+
+def words():
+    adb("shell", "rm", "-f", "/sdcard/s.xml")
+    adb("shell", "uiautomator", "dump", "/sdcard/s.xml", limit=30)
+    out = []
+    for m in re.finditer(r"<node [^>]*>", adb("shell", "cat", "/sdcard/s.xml")):
+        get = lambda k: (re.search(rf'\b{k}="([^"]*)"', m.group(0)) or [0, ""])[1]
+        box = [int(v) for v in re.findall(r"\d+", get("bounds"))]
+        text = get("text") or get("content-desc")
+        if text and len(box) == 4 and box[3] > box[1]: out.append((text.replace("&#10;", " "), box))
+    return out
+
+def show(name):
+    global n
+    n += 1
+    (OUT / f"{n:02}-{name}.png").write_bytes(adb("exec-out", "screencap", "-p", raw=True))
+    print(f"\n== {name}")
+    for text, _ in words(): print("   ", text[:170])
+    sys.stdout.flush()
+
+def find(pattern, seconds=30):
+    end = time.time() + seconds
+    while time.time() < end:
+        for text, box in words():
+            if re.search(pattern, text): return text, box
+        time.sleep(0.5)
+    return None
+
+def tap(pattern, seconds=30, must=True):
+    hit = find(pattern, seconds)
+    if not hit:
+        if must:
+            show("fault"); raise SystemExit(f"NOT FOUND: {pattern}")
+        return False
+    text, b = hit
+    adb("shell", "input", "tap", str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
+    print("TAP", text[:80]); time.sleep(1.5); return True
+
+def need(pattern, seconds=30):
+    hit = find(pattern, seconds)
+    if not hit: show("fault"); raise SystemExit(f"NOT THERE: {pattern}")
+    print("OK  ", hit[0][:150])
+
+def start():
+    adb("shell", "am", "force-stop", APP)
+    adb("shell", "am", "start", "-W", "-n", f"{APP}/app.tabiki.shell.MainActivity")
+
+def back(): adb("shell", "input", "keyevent", "BACK"); time.sleep(1.5)
+
+def front(): return APP in "".join(l for l in adb("shell", "dumpsys", "activity", "activities").splitlines() if "ResumedActivity" in l)
+
+older, backup, has_back = sys.argv[1], sys.argv[2], "yes" in sys.argv[3:]
+adb("shell", "cmd", "uimode", "night", "no")
+adb("push", backup, "/sdcard/Download/tabiki-backup.zip")
+
+print("### The older app with a trip"); print(adb("install", older, limit=120))
+start(); need("No trips yet", 90)
+tap("^Open the backup$")
+if not find("tabiki-backup", 6): tap("Show roots"); tap("^Downloads")
+hit = [b for t, b in words() if t.startswith("tabiki-backup")]
+if not hit: show("fault"); raise SystemExit("The backup is not in the list.")
+b = hit[-1]; adb("shell", "input", "tap", str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
+need("All numbers are equal", 60); show("older-app-with-a-trip")
+
+print("### Firefox")
+adb("shell", "pm", "grant", FIREFOX, "android.permission.POST_NOTIFICATIONS")
+adb("shell", "am", "start", "-n", f"{FIREFOX}/.App")
+for word in ("^Continue$", "^Cancel$", "^Not now$", "^Not now$", "^Skip$"): tap(word, 25 if word == "^Continue$" else 8, must=False)
+adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", LINK, FIREFOX)
+need("Download file", 90); show("firefox-asks")
+tap("^Download$")
+for turn in range(4): show(f"after-the-download-{turn}")
+if not tap("^Open$|^OPEN$", 2, must=False):
+    tap("More options|^Menu"); tap("^Downloads"); show("downloads"); tap("tabiki-test.*apk")
+time.sleep(3); show("android-asks")
+if tap("^Settings$", 5, must=False):
+    show("allow"); tap("^Allow from this source"); time.sleep(3); show("back-from-the-switch")
+if not find("^(Update|Install)$", 8): tap("tabiki-test.*apk"); time.sleep(3)
+show("install-question"); tap("^(Update|Install)$"); need("App installed|App updated", 90); show("installed")
+print(re.findall(r"version(?:Code|Name)=\S+", adb("shell", "dumpsys", "package", APP))[:2])
+
+print("### The newer app keeps the trip")
+tap("^Open$"); need("Portugal Sample", 90); show("newer-app")
+adb("shell", "cmd", "connectivity", "airplane-mode", "enable"); start()
+tap("Portugal Sample .*Europe", 90); need("^Day 1 "); show("trip-in-flight-mode")
+tap("^Bookings"); tap("^Flight to Lisbon"); time.sleep(2)
+adb("shell", "input", "swipe", "540", "1800", "540", "700", "300"); tap("Open UniJIS"); need("^1 of 1$", 60); show("ticket-in-flight-mode")
+if has_back:
+    print("### The back gesture")
+    back(); need("Open UniJIS|Flight to Lisbon")
+    for _ in range(4):
+        if find("^Your trips$", 2): break
+        back()
+    need("^Your trips$"); print("in front:", front()); back(); print("in front after the last back:", front())
+    if front(): raise SystemExit("The app did not go away.")
+adb("shell", "cmd", "connectivity", "airplane-mode", "disable")
+
+print("### The first start of a new person")
+adb("shell", "pm", "clear", APP); start(); need("No trips yet", 90); time.sleep(4); show("first-start")
+print("DONE")
