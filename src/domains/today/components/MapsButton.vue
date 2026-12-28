@@ -1,33 +1,15 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { mapsLink, phoneKind } from '../maps-link'
 import type { StopCard } from '../today-screen'
+import MapsLink from './MapsLink.vue'
 
-const props = defineProps<{ stop: StopCard }>()
-
-const link = computed(() =>
-  mapsLink(
-    { ...props.stop.location, address: props.stop.place.address },
-    props.stop.name,
-    phoneKind(navigator.userAgent, navigator.maxTouchPoints),
-  ),
-)
-// A geo link opens the map app itself. A new tab would stay behind, empty.
-const target = computed(() =>
-  link.value?.startsWith('https:') ? '_blank' : undefined,
-)
+defineProps<{ stop: StopCard }>()
 </script>
 
 <template>
-  <a
-    v-if="link"
+  <MapsLink
     class="today-button today-button--main"
-    :href="link"
-    :target="target"
-    rel="noopener noreferrer"
-  >
-    <FieldIcon name="route" />
-    Open in Maps
-  </a>
+    :place="{ ...stop.location, address: stop.place.address }"
+    :stop-name="stop.name"
+    :is-near="stop.isNear"
+  />
 </template>

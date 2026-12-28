@@ -20,10 +20,13 @@ function draw(id: string, night: boolean): ImageData {
   const ink = night ? DARK_MAP : DAY_MAP
   const [, kind, type] = id.split('-')
   const next = kind === 'next'
+  const plain = type === 'plain'
   const road = id === 'road-number'
   const group = id === 'tabiki-stack'
   const address = id === 'tabiki-address'
-  const dot = address || id === 'tabiki-dot'
+  // A stop of the shown day that has no number.
+  const point = id === 'tabiki-point'
+  const dot = address || point || id === 'tabiki-dot'
   const width = dot ? 14 : road ? 44 : group ? 34 : next ? 68 : 48
   const height = dot ? 14 : road ? 22 : group ? 34 : next ? 44 : 28
   const canvas = document.createElement('canvas')
@@ -44,6 +47,8 @@ function draw(id: string, night: boolean): ImageData {
   }
   if (address) {
     disk(7, 7, 3, ink.pen, 1.5)
+  } else if (point) {
+    disk(7, 7, 4, ink.ink)
   } else if (dot) {
     disk(7, 7, 5, ink.quiet)
   } else if (road) {
@@ -71,12 +76,13 @@ function draw(id: string, night: boolean): ImageData {
       ctx.fillStyle = ink.pen
       ctx.fill(path)
       ctx.restore()
-      disk(32, 0, 11, ink.bg)
-    } else {
+      if (!plain) disk(32, 0, 11, ink.bg)
+    } else if (!plain) {
       ctx.fillStyle = ink.bg
       ctx.fillRect(0, -12, 32, 24)
     }
     disk(0, 0, next ? 11.6 : 10, face)
+    if (plain) return ctx.getImageData(0, 0, canvas.width, canvas.height)
     ctx.translate(next ? 32 : 21, 0)
     const scale = (next ? 22 : 20) / 24
     ctx.scale(scale, scale)

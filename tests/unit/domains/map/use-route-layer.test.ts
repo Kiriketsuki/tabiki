@@ -147,6 +147,27 @@ describe('buildRouteThreadDataset', () => {
     }
     expect(buildRouteThreadDataset({ ...plan, gaps: [gap] }).links).toEqual([])
   })
+  it('shows only the lines of the shown day, or of all days', () => {
+    const items = ['day-1', 'day-2', 'day-3'].flatMap((day, index) => [
+      { ...makeItem(`${day}-a`, day, index, 1), sort_order: 0 },
+      { ...makeItem(`${day}-b`, day, index, 2), sort_order: 1 },
+    ])
+    const night = makeRoute({
+      from_item_id: 'day-1-b',
+      to_item_id: 'day-2-a',
+    })
+    const linesOf = (activeDayId: string | null) => {
+      const plan = { routes: [night], gaps: [], days: [], items, activeDayId }
+      const { links, features } = buildRouteThreadDataset(plan)
+      return [links.length, features.length]
+    }
+    expect(linesOf(null)).toEqual([3, 1])
+    // The way from one day to the next belongs to both.
+    expect(linesOf('day-1')).toEqual([1, 1])
+    expect(linesOf('day-2')).toEqual([1, 1])
+    expect(linesOf('day-3')).toEqual([1, 0])
+  })
+
   it('builds fallback geometry, stale styling flags, and tooltip metadata', () => {
     const days: PersistedDay[] = [
       {
@@ -202,9 +223,7 @@ describe('buildRouteThreadDataset', () => {
       [4, 3],
     ])
     expect(dataset.features[0].properties.layer_kind).toBe('fallback')
-    expect(dataset.features[0].properties.is_active_day).toBe(true)
     expect(dataset.features[1].properties.layer_kind).toBe('stale')
-    expect(dataset.features[1].properties.is_active_day).toBe(true)
     expect(dataset.tooltipByRouteId.get('route-1')?.is_fallback).toBe(true)
     expect(dataset.tooltipByRouteId.get('route-2')?.stale).toBe(true)
   })
@@ -262,7 +281,7 @@ describe('useRouteLayer', () => {
 
     expect(api).not.toBeNull()
     expect(map.addSource).toHaveBeenCalledOnce()
-    expect(map.layers.size).toBe(9)
+    expect(map.layers.size).toBe(6)
     expect(map.getLayer('trkip-route-threads-edge')).toMatchObject({
       type: 'line',
     })

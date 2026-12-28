@@ -7,7 +7,7 @@ import {
 import { ticketWords } from '@/domains/booking/services/ticket-words'
 import BookingCode from '@/domains/booking/components/BookingCode.vue'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
-import { mapsLink, phoneKind } from '@/domains/today/maps-link'
+import MapsLink from '@/domains/today/components/MapsLink.vue'
 import { durationText } from '@/domains/today/today-text'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
@@ -43,18 +43,6 @@ const dayLine = computed(() =>
         .filter(Boolean)
         .join(' · ')
     : '',
-)
-
-const maps = computed(() =>
-  mapsLink(
-    props.item.location,
-    props.item.name,
-    phoneKind(navigator.userAgent, navigator.maxTouchPoints),
-  ),
-)
-// A geo link opens the map app itself. A new tab would stay behind, empty.
-const mapsTarget = computed(() =>
-  maps.value?.startsWith('https:') ? '_blank' : undefined,
 )
 
 /** The booking page makes a booking for this stop when it has none. */
@@ -126,16 +114,12 @@ async function copy(id: string, code: string): Promise<void> {
       <p v-if="item.location?.address">
         <span class="leaf__label">Address:</span> {{ item.location.address }}
       </p>
-      <a
-        v-if="maps"
+      <MapsLink
         class="paper-button leaf__maps"
         data-kind="primary"
-        :href="maps"
-        :target="mapsTarget"
-        rel="noopener noreferrer"
-      >
-        <FieldIcon name="route" /> Open in Maps
-      </a>
+        :place="item.location"
+        :stop-name="item.name"
+      />
     </section>
 
     <section class="leaf__bookings">
@@ -266,7 +250,7 @@ async function copy(id: string, code: string): Promise<void> {
   font: var(--paper-title);
 }
 
-.leaf__maps {
+.leaf__first :deep(.leaf__maps) {
   font-weight: 700;
   text-decoration: none;
 }

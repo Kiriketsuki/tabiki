@@ -29,6 +29,7 @@ const emit = defineEmits<{
     <article
       v-for="day in days"
       :key="day.id"
+      data-overview-day
       class="plan-trip-overview__day"
       :class="{ 'plan-trip-overview__day--today': day.id === todayId }"
       role="button"
@@ -60,6 +61,8 @@ const emit = defineEmits<{
 .plan-trip-overview__day {
   padding-block: var(--paper-gap);
   border-block-end: var(--paper-line);
+  /* The choice of the view lies over the end of the list. */
+  scroll-margin-block-end: calc(var(--paper-hit) + 3 * var(--paper-gap));
   cursor: pointer;
 }
 

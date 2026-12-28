@@ -70,9 +70,13 @@ function commit(): void {
   if (time !== shown()) emit('update:modelValue', time)
 }
 
-useFormCheck(() => {
-  commit()
-  return !fault.value
+useFormCheck({
+  isUsable: () => {
+    commit()
+    return !fault.value
+  },
+  // "7:" is no time yet, so the form got no value for it.
+  hasTyped: () => text.value !== shown() && readTime(text.value) !== shown(),
 })
 
 const hintId = computed(() => `${props.inputId}-hint`)
