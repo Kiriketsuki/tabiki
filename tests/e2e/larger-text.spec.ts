@@ -2,6 +2,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { MappedEntities } from '@/domains/trip-data/types/import-types'
 import { instantAt } from '@/shared/clock'
+import { sampleDevice } from '@test/helpers/backup-device'
+import { booking, fillPhone, flight, restore, trip as sample } from '@test/helpers/filled-trip'
 import { isMobile } from '@test/helpers/is-mobile'
 import { longTrip } from '@test/helpers/long-trip'
 import { sampleTrip, seedOf } from '@test/helpers/sample-trip'
@@ -76,6 +78,56 @@ const badWords = (root: Locator) =>
     }
     return bad
   })
+
+test.describe('windows at 320 pixels with twice the text size', () => {
+  test.use({ viewport: { width: 320, height: 568 }, reducedMotion: 'reduce' })
+  test.beforeEach(async ({ page }) => {
+    await fillPhone(page)
+    await setTextSize(page, 200)
+    await page.clock.setFixedTime(instantAt('2027-05-13', '13:30', LISBON))
+  })
+
+  test('both answers to a restore fit inside the window', async ({ page }) => {
+    const { backup, sql } = await sampleDevice()
+    try {
+      await restore(page, Buffer.from(await backup.create()))
+    } finally {
+      sql.close()
+    }
+    const replace = page.getByRole('button', { name: 'Replace with the backup' })
+    await expect(replace).toBeInViewport({ ratio: 1 })
+    expect(await badWords(page.getByRole('dialog'))).toEqual([])
+  })
+
+  test('both buttons of a stop keep their words', async ({ page }) => {
+    await page.goto(sample)
+    await page.locator('.open-day__stops button').first().press('Enter')
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('button', { name: 'Edit' })).toBeVisible()
+    expect(await badWords(dialog.locator('footer'))).toEqual([])
+  })
+
+  test('a warning leaves room to type the name of a stop', async ({ page }) => {
+    await page.goto(sample + '/today')
+    await page.getByRole('button', { name: 'Add a stop', exact: true }).press('Enter')
+    const name = page.getByRole('dialog').getByLabel('Name', { exact: true })
+    await expect(name).toBeVisible()
+    await page.keyboard.press('Tab')
+    await expect(name).toBeFocused()
+    await expect.poll(() => name.evaluate((field) => {
+      const box = field.getBoundingClientRect()
+      return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === field
+    })).toBe(true)
+  })
+
+  test('the name of a ticket fits beside or above its buttons', async ({ page }) => {
+    await page.goto(booking(flight))
+    await page.getByRole('button', { name: /^Open ticket/ }).first().press('Enter')
+    const title = page.getByRole('dialog').getByRole('heading', { name: 'ticket.pdf' })
+    await expect(title).toBeVisible()
+    expect(await title.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+  })
+})
 
 for (const [name, width, height, percent, trip] of [
   ['text at 200 percent', 390, 664, 200, sampleTrip],

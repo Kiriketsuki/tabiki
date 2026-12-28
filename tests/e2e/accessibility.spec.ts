@@ -1,121 +1,90 @@
-/**
- * Issue 188: each screen and window has names and roles for a screen reader.
- * All screens of one theme share a test, so that the run stays short.
- */
-import { test, expect, type Page } from '@playwright/test'
-import { seriousFaults } from '@test/helpers/accessibility'
+/** Check the open screen in both themes before moving on to the next one. */
+import { expect, test, type Locator } from '@playwright/test'
+import { faultsInBothThemes } from '@test/helpers/accessibility'
 import {
-  importSample,
-  previewSample,
-  stubNetwork,
-} from '@test/helpers/real-database'
+  booking,
+  fillPhone,
+  flight,
+  phone,
+  trip,
+} from '@test/helpers/filled-trip'
+import { previewSample, stubNetwork } from '@test/helpers/real-database'
 
-test.use({
-  viewport: { width: 390, height: 664 },
-  serviceWorkers: 'block',
-  reducedMotion: 'reduce',
+test.use({ ...phone, reducedMotion: 'reduce' })
+
+test('each screen has names and enough contrast by day and by night', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const faults: string[] = []
+  const button = (name: string | RegExp) =>
+    page.getByRole('button', { name, exact: typeof name === 'string' }).first()
+  const check = (screen: string, ready: Locator) =>
+    test.step(screen, async () => {
+      await expect(ready).toBeVisible()
+      faults.push(...(await faultsInBothThemes(page, screen)))
+    })
+
+  await stubNetwork(page)
+  await page.goto('/')
+  await check('no trips', page.getByText('No trips yet.'))
+  await fillPhone(page)
+  await check('settings', button('Restore'))
+  await page.goto('/')
+  await check('trips', page.locator('.field-journal__row').first())
+  await button(/New trip or import/).click()
+  await check('add', button('Start a new trip'))
+  await button('Start a new trip').click()
+  await check('new trip', button('Create trip'))
+
+  await page.goto('/import')
+  await check('import', button('Choose a file'))
+  await button('Text').click()
+  await check('text', page.getByRole('textbox'))
+  await previewSample(page, (_name, text) =>
+    text.replaceAll('Arrive in Lisbon', 'Land in Lisbon'),
+  )
+  await check('preview', button('Import'))
+  await button('Import').click()
+  await check('compare trips', button('Save this trip'))
+
+  await page.goto(trip + '/today')
+  await check('today', page.locator('.today-next'))
+  await page.goto(trip)
+  await check('plan', page.locator('.open-day__stops button').first())
+  await page.locator('.open-day__stops button').first().click()
+  await check('stop', button('Edit'))
+  await button('Edit').click()
+  await check('edit stop', page.locator('#stop-name'))
+
+  await page.goto(trip + '?sheet=bookings')
+  await check('bookings', page.locator('.bookings-tab__row').first())
+  await page.goto(booking(flight))
+  await check('booking', button('Edit'))
+  await page.goto(booking('new'))
+  await check('new booking', button(/^Save/))
+  await page.goto(trip + '?sheet=budget')
+  await check('budget', button('Change'))
+  await button('Change').click()
+  await check('edit budget', button('Save budget'))
+
+  await page.goto(trip + '/share')
+  await check('share', page.getByRole('heading', { level: 1 }))
+  await page.goto('/s')
+  await check('shared link', page.getByRole('heading', { level: 1 }))
+  await page.goto('/open-file')
+  await check('file from another app', page.getByRole('heading', { level: 1 }))
+  await page.goto('/privacy.html')
+  await check('privacy', page.getByRole('heading', { level: 1 }))
+
+  await page.goto(trip)
+  await button('By hour').click()
+  await check('by hour', page.locator('.plan-hour-column').first())
+  await button('Whole trip').click()
+  await check('whole trip', page.locator('.plan-trip-overview'))
+  await button('By day').click()
+  await button('Find a place').click()
+  await check('map tools', page.getByRole('region', { name: 'Find a place' }))
+
+  expect(faults).toEqual([])
 })
-
-const TRIP = '/trips/portugal-sample'
-
-const openStop = async (page: Page) => {
-  await page.goto(TRIP)
-  await page.getByRole('button', { name: 'Open all days' }).click()
-  await page.getByRole('button', { name: /Arrive in Lisbon on EX101/ }).click()
-  await page.getByRole('dialog').waitFor()
-}
-
-const SCREENS: [string, (page: Page) => Promise<unknown>][] = [
-  ['trips', (page) => page.goto('/')],
-  ['settings', (page) => page.goto('/settings')],
-  ['import', (page) => page.goto('/import')],
-  [
-    'import of a text',
-    async (page) => {
-      await page.goto('/import')
-      await page.getByRole('button', { name: 'Text', exact: true }).click()
-    },
-  ],
-  ['import preview', previewSample],
-  [
-    'comparison',
-    async (page) => {
-      await previewSample(page, (_name, text) =>
-        text.replaceAll('Arrive in Lisbon', 'Land in Lisbon'),
-      )
-      await page.getByRole('button', { name: 'Import', exact: true }).click()
-      await page.waitForTimeout(1500)
-    },
-  ],
-  ['plan', (page) => page.goto(TRIP)],
-  ['bookings', (page) => page.goto(TRIP + '?sheet=bookings')],
-  ['budget', (page) => page.goto(TRIP + '?sheet=budget')],
-  [
-    'budget form',
-    async (page) => {
-      await page.goto(TRIP + '?sheet=budget')
-      await page
-        .getByRole('tabpanel')
-        .getByRole('button', { name: /budget/i })
-        .first()
-        .click()
-      await page.getByRole('button', { name: 'Cancel' }).waitFor()
-    },
-  ],
-  [
-    'booking form',
-    async (page) => {
-      await page.goto(TRIP + '/bookings/new')
-      await page.getByRole('button', { name: 'Save' }).first().waitFor()
-    },
-  ],
-  ['stop window', openStop],
-  [
-    'stop editor',
-    async (page) => {
-      await openStop(page)
-      await page
-        .getByRole('dialog')
-        .getByRole('button', { name: 'Edit', exact: true })
-        .click()
-    },
-  ],
-  [
-    'booking',
-    async (page) => {
-      await page.goto(TRIP + '?sheet=bookings')
-      await page.locator('.bookings-tab__row').first().click()
-      // The trip page has a first heading too, so wait for the address.
-      await page.waitForURL(/\/bookings\/[^/?]+$/)
-      await page.getByRole('button', { name: 'Edit' }).first().waitFor()
-    },
-  ],
-  ['today', (page) => page.goto(TRIP + '/today')],
-  // The search of the map stays open for the session, so it comes last.
-  [
-    'map tools',
-    async (page) => {
-      await page.goto(TRIP)
-      await page.getByRole('button', { name: 'Find a place' }).click()
-    },
-  ],
-]
-
-for (const theme of ['light', 'dark'] as const) {
-  test(`no screen has a serious fault, ${theme}`, async ({ page }) => {
-    test.setTimeout(120_000)
-    await page.emulateMedia({ colorScheme: theme })
-    await stubNetwork(page)
-    await page.clock.setFixedTime(new Date('2027-05-12T10:00:00Z'))
-    await importSample(page)
-
-    const faults: string[] = []
-    for (const [name, open] of SCREENS) {
-      await open(page)
-      await page.waitForTimeout(300)
-      faults.push(...(await seriousFaults(page, name)))
-    }
-
-    expect(faults).toEqual([])
-  })
-}

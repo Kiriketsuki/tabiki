@@ -33,6 +33,61 @@ async function tabTo(page: Page, control: Locator): Promise<void> {
 const holdsFocus = (dialog: Locator) =>
   dialog.evaluate((el) => el.contains(document.activeElement))
 
+test('By hour gives the name and both times of a stop', async ({ page }) => {
+  await stubNetwork(page)
+  await page.clock.setFixedTime(new Date('2027-05-11T08:00:00Z'))
+  await importSample(page)
+  await page.getByRole('button', { name: 'By hour' }).press('Enter')
+  const visit = page.getByRole('button', { name: /Jerónimos Monastery/ })
+  await expect(visit).toHaveAccessibleName(/Jerónimos Monastery 09:30 to 11:00/)
+})
+
+test('the selected tab keeps its line in forced colours', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium')
+  await page.emulateMedia({ forcedColors: 'active' })
+  await stubNetwork(page)
+  await importSample(page)
+  const selected = page.getByRole('tab', { selected: true })
+  await expect(selected).toHaveCSS('text-decoration-line', 'underline')
+  await expect(page.getByRole('tab', { selected: false }).first()).toHaveCSS('text-decoration-line', 'none')
+})
+
+test('the arrow keys move between the parts of a trip', async ({ page }) => {
+  await stubNetwork(page)
+  await importSample(page)
+  const tab = (name: string) => page.getByRole('tab', { name, exact: true })
+  await tabTo(page, tab('plan'))
+  for (const [key, name] of [
+    ['ArrowRight', 'bookings'],
+    ['End', 'budget'],
+    ['ArrowRight', 'plan'],
+    ['ArrowLeft', 'budget'],
+    ['Home', 'plan'],
+  ]) {
+    await page.keyboard.press(key)
+    await expect(tab(name)).toBeFocused()
+    await expect(tab(name)).toHaveAttribute('aria-selected', 'true')
+    const panel = page.getByRole('tabpanel', { name, exact: true })
+    await expect(panel).toBeVisible()
+    await expect(tab(name)).toHaveAttribute('aria-controls', (await panel.getAttribute('id'))!)
+    expect(await showsFocus(page)).toBe(true)
+  }
+  await page.keyboard.press('End')
+  await expect(tab('budget')).toBeFocused()
+  await tabTo(page, page.getByRole('button', { name: 'Set up budget' }))
+  await page.keyboard.press('Enter')
+  const total = page.getByLabel('Budget', { exact: true })
+  await tabTo(page, total)
+  await page.keyboard.type('500')
+  await tabTo(page, tab('budget'))
+  await page.keyboard.press('Home')
+  await expect(page.getByRole('group', { name: 'Leave without saving?' })).toBeVisible()
+  await expect(tab('budget')).toHaveAttribute('aria-selected', 'true')
+  await page.getByRole('button', { name: 'Keep writing' }).press('Enter')
+  await expect(tab('budget')).toBeFocused()
+  await expect(total).toHaveValue('500')
+})
+
 test('a stop opens, keeps the focus and closes with the keyboard', async ({
   page,
 }) => {

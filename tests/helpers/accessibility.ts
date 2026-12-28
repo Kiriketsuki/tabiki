@@ -1,20 +1,21 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page } from '@playwright/test'
 
-/** Left out on purpose. The rule reads the hidden letters of the map as shown text. */
-const LEFT_OUT = ['label-content-name-mismatch']
+/** Keep every A and AA rule, even when axe calls the fault small. */
+const levels = /^wcag2(?:1|2)?aa?$/
 
-/** Names each serious fault for a screen reader or for the eyes, with its place. */
-export async function seriousFaults(
+async function faultsInTheme(
   page: Page,
   screen: string,
 ): Promise<string[]> {
-  const { violations } = await new AxeBuilder({ page })
-    .exclude('.maplibregl-canvas')
-    .disableRules(LEFT_OUT)
-    .analyze()
+  const { violations } = await new AxeBuilder({ page }).analyze()
   return violations
-    .filter(({ impact }) => impact === 'serious' || impact === 'critical')
+    .filter(
+      ({ impact, tags }) =>
+        impact === 'serious' ||
+        impact === 'critical' ||
+        tags.some((tag) => levels.test(tag)),
+    )
     .map(({ id, nodes }) => {
       const places = nodes.slice(0, 3).map(({ target }) => target.join(' '))
       return `${screen}: ${id} (${nodes.length}) at ${places.join(', ')}`
@@ -35,16 +36,26 @@ async function endFades(page: Page): Promise<void> {
 }
 
 /** Checks the open screen by day and by night. The theme follows the phone. */
-export async function expectNoFault(page: Page, screen: string): Promise<void> {
+export async function faultsInBothThemes(
+  page: Page,
+  screen: string,
+): Promise<string[]> {
   const faults: string[] = []
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
-    await expect(page.locator('html')).toHaveAttribute(
-      'data-theme',
-      colorScheme,
-    )
+    // The privacy page uses the colour scheme of the browser directly.
+    if (new URL(page.url()).pathname !== '/privacy.html') {
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-theme',
+        colorScheme,
+      )
+    }
     await endFades(page)
-    faults.push(...(await seriousFaults(page, `${screen}, ${colorScheme}`)))
+    faults.push(...(await faultsInTheme(page, `${screen}, ${colorScheme}`)))
   }
-  expect(faults).toEqual([])
+  return faults
+}
+
+export async function expectNoFault(page: Page, screen: string): Promise<void> {
+  expect(await faultsInBothThemes(page, screen)).toEqual([])
 }
