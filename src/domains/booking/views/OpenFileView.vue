@@ -16,9 +16,12 @@ import { BookingService } from '@/domains/booking/services/BookingService'
 import { saveError } from '@/shared/db/storage-full'
 import {
   idOfFile,
+  isLastFileSaved,
   noteSavedFile,
   removeWaitingFile,
+  saveFault,
   savingFile,
+  setSaveFault,
   setSavingFile,
   waitingFiles,
 } from '@/shared/incoming-file'
@@ -36,9 +39,8 @@ const db = inject(DB_KEY, null)
 const file = computed(() => waitingFiles.value[0])
 const trips = ref<readonly TripChoice[]>()
 const saving = computed(() => savingFile.value !== undefined)
-const error = ref('')
-/** True when the booking has the file and its page did not open. */
-const isSaved = ref(false)
+const loadFault = ref('')
+const error = computed(() => loadFault.value || saveFault.value)
 
 onMounted(async () => {
   if (!db) return
@@ -47,7 +49,7 @@ onMounted(async () => {
     trips.value = await bookingsForFile(db, today)
   } catch (reason) {
     logger.error('[incoming] the bookings did not load', reason)
-    error.value = 'Tabiki could not open your bookings. Try again.'
+    loadFault.value = 'Tabiki could not open your bookings. Try again.'
   }
 })
 
@@ -64,9 +66,8 @@ async function save(given: File, bookingId: string): Promise<boolean> {
     return true
   } catch (reason) {
     logger.error('[incoming] the booking did not get the file', reason)
-    error.value = saveError(
-      reason,
-      'Tabiki could not save the file. Try again.',
+    setSaveFault(
+      saveError(reason, 'Tabiki could not save the file. Try again.'),
     )
     return false
   }
@@ -81,9 +82,8 @@ async function openBooking(slug: string, bookingId: string): Promise<void> {
       params: { slug, bookingId },
     })
   } catch (reason) {
-    // The file is safe in its booking, so this page must not call it lost.
+    // The file is safe in its booking, and the page says so then.
     logger.error('[incoming] the booking did not open', reason)
-    isSaved.value = true
   }
 }
 
@@ -91,7 +91,7 @@ async function give(trip: TripChoice, booking: BookingChoice): Promise<void> {
   const given = file.value
   if (!given || saving.value) return
   setSavingFile(given)
-  error.value = ''
+  setSaveFault('')
   try {
     if (!(await save(given, booking.id))) return
     await openBooking(trip.id, booking.id)
@@ -113,10 +113,12 @@ async function drop(): Promise<void> {
     <template v-if="!file">
       <PaperTitle
         :title="
-          isSaved ? 'Your booking has the file' : 'The file did not arrive'
+          isLastFileSaved
+            ? 'Your booking has the file'
+            : 'The file did not arrive'
         "
       />
-      <PaperMessage v-if="!isSaved">
+      <PaperMessage v-if="!isLastFileSaved">
         Go back to the other app and open the file with Tabiki again.
       </PaperMessage>
     </template>

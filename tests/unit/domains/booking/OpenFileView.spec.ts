@@ -133,8 +133,50 @@ describe('A file from another app', () => {
       await flushPromises()
       expect(router.currentRoute.value.path).toBe(path)
       expect(waitingFiles.value.map(({ name }) => name)).toEqual(left)
+      const fault = again.page.find('[role=alert]')
+      expect(fault.exists()).toBe(!isGood)
     },
   )
+
+  it.each([
+    ['fails', () => Promise.reject(new Error('gone'))],
+    ['stops', () => Promise.resolve({ type: 4 })],
+  ])(
+    'tells a person who came back that the file is saved when its booking %s to open',
+    async (_how, replace) => {
+      let end = () => undefined as void
+      vi.spyOn(BookingService.prototype, 'addAttachment').mockImplementation(
+        () => new Promise((resolve) => (end = () => resolve({} as never))),
+      )
+      const { page, router } = await open()
+      await page.get('button').trigger('click')
+      await router.push('/')
+      page.unmount()
+      const again = await open(router)
+      vi.spyOn(router, 'replace').mockImplementation(replace as never)
+      end()
+      await flushPromises()
+      expect(router.replace).toHaveBeenCalledOnce()
+      expect(again.page.get('h1').text()).toBe('Your booking has the file')
+      expect(again.page.text()).not.toContain('open the file with Tabiki again')
+      expect(waitingFiles.value).toEqual([])
+    },
+  )
+
+  it('tells it also to a person who comes back after the save', async () => {
+    let end = () => undefined as void
+    vi.spyOn(BookingService.prototype, 'addAttachment').mockImplementation(
+      () => new Promise((resolve) => (end = () => resolve({} as never))),
+    )
+    const { page, router } = await open()
+    await page.get('button').trigger('click')
+    await router.push('/')
+    page.unmount()
+    end()
+    await flushPromises()
+    const again = await open(router)
+    expect(again.page.get('h1').text()).toBe('Your booking has the file')
+  })
 
   it('stays on the page with the file when the phone is full', async () => {
     vi.spyOn(BookingService.prototype, 'addAttachment').mockRejectedValue(

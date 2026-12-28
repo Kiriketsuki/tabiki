@@ -17,6 +17,8 @@ const ids = new WeakMap<File, string>()
 const saving = shallowRef<File>()
 const lost = shallowRef<readonly LostFile[]>([])
 const failed = shallowRef(false)
+const lastSaved = shallowRef(false)
+const fault = shallowRef('')
 
 /**
  * The files that another app gave to the phone app. Each one waits here until a person
@@ -60,8 +62,16 @@ export function addWaitingFile(file: File): void {
 
 export function removeWaitingFile(file: File): void {
   files.value = files.value.filter((other) => other !== file)
+  lastSaved.value = saved.has(file)
+  fault.value = ''
   writeNote()
 }
+
+/**
+ * True when a booking has the file that left the list last. A person can leave the page of
+ * the question and come back, so no single page knows this.
+ */
+export const isLastFileSaved = readonly(lastSaved)
 
 /** Call this at once after the save, so that no later start names this file as lost. */
 export function noteSavedFile(file: File): void {
@@ -77,6 +87,13 @@ export const savingFile = readonly(saving)
 
 export function setSavingFile(file: File | undefined): void {
   saving.value = file
+}
+
+/** Why the last save failed. The next page of the question shows it too. */
+export const saveFault = readonly(fault)
+
+export function setSaveFault(words: string): void {
+  fault.value = words
 }
 
 /** The files that waited when the app closed. */
