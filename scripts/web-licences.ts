@@ -75,7 +75,11 @@ function label(name: string, licence: string, text: string) {
     : terms
 }
 
-export function noticesFor(files: string[], wasm?: Uint8Array) {
+export function noticesFor(
+  files: string[],
+  wasm?: Uint8Array,
+  appVersion?: string,
+) {
   const parts: Part[] = []
   const texts: string[] = []
   const seen = new Set<string>()
@@ -131,6 +135,16 @@ export function noticesFor(files: string[], wasm?: Uint8Array) {
   }
   for (const dir of new Set(files.map(packageDir))) {
     if (dir) add(metadata(dir), dir)
+  }
+  if (appVersion) {
+    // The font builder includes this same licence in the WOFF2 file.
+    const terms = read('LICENSE')
+    const source = read('fonts/tabiki-hand/build.py')
+    const font = /"version": "Version ([0-9.]+)"/.exec(source)?.[1]
+    if (!font || !terms.startsWith('MIT License'))
+      throw new Error('Check the licence of Tabiki and its font.')
+    notice('Tabiki', appVersion, 'MIT', terms)
+    notice('Tabiki Hand', font, 'MIT', terms)
   }
   if (files.some((file) => file.endsWith('places.txt?raw'))) {
     // make-places.mjs puts the same version in the list and each translation.
@@ -197,7 +211,8 @@ export function webLicences(): Plugin {
       const dir = 'build/licences'
       mkdirSync(dir, { recursive: true })
       writeFileSync(join(dir, 'modules.json'), JSON.stringify([...files]))
-      const notices = noticesFor([...files], wasm)
+      const version = process.env.APP_VERSION || metadata('.').version
+      const notices = noticesFor([...files], wasm, version)
       writeFileSync(join(dir, 'web.json'), JSON.stringify(notices))
     },
   }

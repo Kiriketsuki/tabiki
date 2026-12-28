@@ -102,3 +102,12 @@ it('distinguishes the name in the map package from its other notices', () => {
     expect(texts[part.text]).toContain('Permission is hereby granted')
   }
 })
+
+it('uses the app version and the version of its own font', () => {
+  const { parts, texts } = noticesFor([], undefined, '2.13.4')
+  expect(parts).toEqual([
+    { name: 'Tabiki', version: '2.13.4', licence: 'MIT', text: 0 },
+    { name: 'Tabiki Hand', version: '1.000', licence: 'MIT', text: 0 },
+  ])
+  expect(texts).toEqual([readFileSync('LICENSE', 'utf8')])
+})
