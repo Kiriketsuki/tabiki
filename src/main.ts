@@ -20,6 +20,7 @@ import { migrations } from '@/shared/db/migrations'
 import { SqliteAdapter, type ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { keepTripsAtStart } from '@/shared/db/persistent-storage'
 import { logger } from '@/shared/logger'
+import { isPhoneApp } from '@/shared/phone-app'
 import { DATABASE_FAILED_KEY } from '@/shared/db/database-status'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { cleanAttachments } from '@/domains/booking/services/attachment-cleanup'
@@ -64,6 +65,15 @@ function prepareTicketsBeforeTrips(db: ISqliteAdapter): void {
     })
 }
 
+/** The phone app keeps the trips in the database of the phone (#262). */
+async function openDatabase(): Promise<ISqliteAdapter> {
+  const db = isPhoneApp()
+    ? new (await import('@/shared/db/PhoneSqliteAdapter')).PhoneSqliteAdapter()
+    : new SqliteAdapter()
+  await db.init()
+  return db
+}
+
 async function provideDatabase(
   app: ReturnType<typeof createApp>,
 ): Promise<ISqliteAdapter> {
@@ -78,8 +88,7 @@ async function provideDatabase(
     return e2eDb
   }
 
-  const db = new SqliteAdapter()
-  await db.init()
+  const db = await openDatabase()
 
   const migrationRunner = new MigrationRunner(db)
   await migrationRunner.run(migrations)

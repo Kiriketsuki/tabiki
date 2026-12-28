@@ -1,0 +1,63 @@
+/** The virtual Android phone of the tests, with the test app on it. */
+import { execFileSync } from 'node:child_process'
+import {
+  _android as android,
+  expect,
+  type AndroidDevice,
+  type Page,
+} from '@playwright/test'
+import config from '../../capacitor.config'
+
+export const APP = config.appId ?? ''
+export const START_LIMIT = 60_000
+const ACTIVITY = `${APP}/app.tabiki.shell.MainActivity`
+
+/** Runs one command on the phone and gives its answer. */
+export const adb = (...args: readonly string[]): string =>
+  execFileSync('adb', ['shell', ...args], {
+    encoding: 'utf8',
+    timeout: 30_000,
+    stdio: 'pipe',
+  })
+
+const CLOSED = ['EPIPE', 'ECONNRESET']
+
+/**
+ * A kill closes the connection of Playwright too. Playwright can write to it once more,
+ * and nobody else can hear that error. Each other error still ends the test.
+ */
+export function ignoreClosedConnections(): void {
+  process.on('uncaughtException', (error: NodeJS.ErrnoException) => {
+    if (CLOSED.includes(error.code ?? '')) return
+    console.error(error)
+    process.exit(1)
+  })
+}
+
+export async function connect(): Promise<AndroidDevice> {
+  const [phone] = await android.devices()
+  if (!phone) throw new Error('No Android phone is connected.')
+  return phone
+}
+
+/** Without a wait, so that a test can end the app at once. */
+export const startApp = () => adb('am', 'start', '-n', ACTIVITY)
+
+/**
+ * Opens the app and waits for its first page. Playwright lists the pages of all apps,
+ * and for some seconds also the old one, so only the number of the process is safe.
+ */
+export async function openApp(phone: AndroidDevice): Promise<Page> {
+  adb('am', 'start', '-W', '-n', ACTIVITY)
+  const app = Number(adb('pidof', APP))
+  const find = () => phone.webViews().find((view) => view.pid() === app)
+  await expect.poll(() => find()?.pid(), { timeout: START_LIMIT }).toBe(app)
+  const page = await find()!.page()
+  page.setDefaultTimeout(START_LIMIT)
+  await expect(page.getByRole('link', { name: 'Trips' })).toBeVisible({
+    timeout: START_LIMIT,
+  })
+  return page
+}
+
+export const stopApp = () => adb('am', 'force-stop', APP)
