@@ -58,20 +58,20 @@ async function open(
   expect(size).toBeCloseTo((16 * percent) / 100, 1)
 }
 
-/** The words that a button cuts, breaks or pushes out of the page. */
-const badWords = (root: Locator) =>
-  root.evaluate((element) => {
+/** The words that a button or column cuts, breaks or pushes out of the page. */
+const badWords = (root: Locator, selector = 'button, a') =>
+  root.evaluate((element, fields) => {
     const bad: string[] = []
     const range = document.createRange()
-    for (const button of element.querySelectorAll('button, a')) {
-      const texts = document.createTreeWalker(button, NodeFilter.SHOW_TEXT)
+    for (const field of element.querySelectorAll(fields)) {
+      const texts = document.createTreeWalker(field, NodeFilter.SHOW_TEXT)
       for (let text = texts.nextNode(); text; text = texts.nextNode()) {
         for (const word of (text.textContent ?? '').matchAll(/\S+/g)) {
           range.setStart(text, word.index)
           range.setEnd(text, word.index + word[0].length)
           const parts = [...range.getClientRects()]
           if (parts.length === 0) continue
-          const box = button.getBoundingClientRect()
+          const box = field.getBoundingClientRect()
           const isWhole = new Set(parts.map((part) => part.top)).size === 1
           const isInside = parts.every(
             ({ left, right }) =>
@@ -84,7 +84,7 @@ const badWords = (root: Locator) =>
       }
     }
     return bad
-  })
+  }, selector)
 
 test.describe('windows at 320 pixels with twice the text size', () => {
   test.use({ viewport: { width: 320, height: 568 }, reducedMotion: 'reduce' })
@@ -320,6 +320,27 @@ test('the word Import fits on the first page and in the preview', async ({
   expect(await badWords(actions)).toEqual([])
 })
 
+test('a day and its times stay in whole words in the import preview', async ({
+  page,
+}) => {
+  await stubNetwork(page)
+  await page.setViewportSize({ width: 320, height: 568 })
+  await setTextSize(page, 312)
+  await previewSample(page)
+  const preview = page.locator('.import-check')
+  const day = preview.locator('.paper-row').first()
+  await expect(day).toContainText('Arrive in Lisbon')
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  expect.soft(await badWords(day, 'strong, bdi')).toEqual([])
+  await day.press('Enter')
+  await expect(preview.locator('.stop-row__time').first()).toContainText(
+    '09:10',
+  )
+  expect(
+    await badWords(preview, '.stop-row__time, .free-time > small:first-child'),
+  ).toEqual([])
+})
+
 test.describe('the largest text on a narrow phone', () => {
   test.use({ viewport: { width: 320, height: 568 }, reducedMotion: 'reduce' })
   test.beforeEach(async ({ page }) => {
@@ -362,6 +383,9 @@ test.describe('the largest text on a narrow phone', () => {
     await expect(stop).toBeVisible()
     await page.evaluate(() => document.fonts.ready.then(() => undefined))
     await fits(stop)
+    const ring = await stop.locator('.stop__ring').boundingBox()
+    const time = await stop.locator('.stop__start').boundingBox()
+    expect(ring!.x + ring!.width).toBeLessThanOrEqual(time!.x)
     await page.getByRole('button', { name: 'Find a place' }).press('Enter')
     const search = page.getByRole('button', { name: 'Search', exact: true })
     await expect(search).toBeEnabled()
