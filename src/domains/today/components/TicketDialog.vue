@@ -6,19 +6,12 @@ import {
   AttachmentService,
   isPdf,
 } from '@/domains/booking/services/AttachmentService'
-import { useCloseOnStepBack } from '@/shared/close-on-step-back'
 import { downloadBlob } from '@/shared/download'
 import { logger } from '@/shared/logger'
 import { PaperButton } from '@/shared/ui/paper'
 
 const props = defineProps<{ ticket: PersistedBookingAttachment }>()
 const emit = defineEmits<{ close: [] }>()
-
-// The page or the window behind the ticket stays, so a step back goes there.
-useCloseOnStepBack(
-  () => true,
-  () => emit('close'),
-)
 
 const PdfTicket = defineAsyncComponent({
   loader: () => import('@/domains/booking/components/PdfTicket.vue'),

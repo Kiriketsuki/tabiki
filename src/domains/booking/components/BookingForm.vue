@@ -1,6 +1,11 @@
 <script setup lang="ts">
-import { PaperButton, PaperField, PaperSheet } from '@/shared/ui/paper'
-import { computed, reactive, watch } from 'vue'
+import {
+  PaperButton,
+  PaperField,
+  PaperFold,
+  PaperSheet,
+} from '@/shared/ui/paper'
+import { computed, nextTick, reactive, ref, useTemplateRef, watch } from 'vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
@@ -20,6 +25,14 @@ import {
   bookingTypeText,
 } from '@/domains/booking/services/booking-words'
 import { emptyDetails } from '@/domains/booking/services/booking-for-stop'
+import {
+  MOMENT_LABELS,
+  momentsOf,
+  isOddTime,
+  timeLabelOf,
+  withEmptyMomentsFilled,
+  withMoment,
+} from '@/domains/booking/services/booking-moments'
 import FlightFields from './FlightFields.vue'
 import HotelFields from './HotelFields.vue'
 import ActivityFields from './ActivityFields.vue'
@@ -115,6 +128,47 @@ watch(
   },
 )
 
+/** The kind gives the words, and one field stands for both places in the data. */
+const labels = computed(() => MOMENT_LABELS[state.type])
+const momentField = (edge: 'start' | 'end') =>
+  computed({
+    get: () => momentsOf(state as Parameters<typeof momentsOf>[0])[edge],
+    set: (value: string) => {
+      const booking = state as Parameters<typeof momentsOf>[0]
+      Object.assign(state, withMoment(booking, edge, value))
+    },
+  })
+const start = momentField('start')
+const end = momentField('end')
+
+/** A flight that somebody sold keeps its seller beside its airline. */
+const airlineOf = (form: FormState): string =>
+  form.type === 'flight' ? (form.details as FlightDetails).airline || '' : ''
+const hasSeller =
+  airlineOf(state) !== '' &&
+  state.provider !== '' &&
+  airlineOf(state) !== state.provider
+const airline = computed({
+  get: () => airlineOf(state) || (hasSeller ? '' : state.provider),
+  set: (value: string) => {
+    if (!hasSeller) state.provider = value
+    state.details = { ...(state.details as FlightDetails), airline: value }
+  },
+})
+
+/** A place that is empty gets the value that the person sees. */
+function filled(): FormState {
+  const booking = state as Parameters<typeof momentsOf>[0]
+  const form = { ...state, ...withEmptyMomentsFilled(booking) } as FormState
+  return form.type === 'flight'
+    ? {
+        ...form,
+        provider: form.provider || airline.value,
+        details: { ...(form.details as FlightDetails), airline: airline.value },
+      }
+    : form
+}
+
 const statusOptions = computed<readonly BookingStatus[]>(
   () => props.statusOptions ?? ['pending', 'confirmed', 'cancelled'],
 )
@@ -131,14 +185,61 @@ const isChanged = computed(
 )
 defineExpose({ isChanged })
 
-const canSubmit = computed(
-  () => state.name.trim().length > 0 && props.tripId.length > 0,
+/** A fault shows only after a try to save, so an empty form blames nobody. */
+const hasTried = ref(false)
+const nameFault = computed(() =>
+  hasTried.value && !state.name.trim() ? 'Give the booking a name.' : undefined,
 )
 
-function handleSubmit(): void {
-  if (!fields.isUsable()) return
-  if (!canSubmit.value) return
+/** The form shows these details in its two moments. */
+const MOMENTS: ReadonlySet<string> = new Set([
+  'departure_time',
+  'arrival_time',
+  'reservation_time',
+])
+const CLOCKS: ReadonlySet<string> = new Set(['check_in_time', 'check_out_time'])
 
+/** The booking has a value that the short form does not show. */
+function hasRareValue(): boolean {
+  const { booking } = props
+  if (!booking) return false
+  if (booking.provider || booking.notes || booking.cost_amount != null)
+    return true
+  const empty = Object.entries(emptyDetails(booking.type))
+  return Object.entries(booking.details).some(
+    ([key, value]) =>
+      value !== '' &&
+      value != null &&
+      !MOMENTS.has(key) &&
+      !(CLOCKS.has(key) && !isOddTime(value)) &&
+      !empty.some(
+        ([field, nothing]) =>
+          field === key && JSON.stringify(nothing) === JSON.stringify(value),
+      ),
+  )
+}
+const isMoreOpen = ref(hasRareValue())
+const more = useTemplateRef<HTMLElement>('more')
+
+/** A closed part hides its field, so it opens before the field takes the focus. */
+async function showFaultInMore(): Promise<void> {
+  const field = more.value?.querySelector<HTMLElement>('[aria-invalid="true"]')
+  if (!field) return
+  isMoreOpen.value = true
+  await nextTick()
+  field.focus()
+}
+
+async function handleSubmit(): Promise<void> {
+  hasTried.value = true
+  if (!fields.isUsable()) {
+    await nextTick()
+    return showFaultInMore()
+  }
+  if (nameFault.value) return document.getElementById('booking-name')?.focus()
+  if (!props.tripId) return
+
+  const form = filled()
   emit(
     'save',
     {
@@ -148,13 +249,13 @@ function handleSubmit(): void {
       status: state.status,
       name: state.name.trim(),
       confirmation_code: state.confirmation_code || undefined,
-      provider: state.provider || undefined,
-      date_start: state.date_start || undefined,
-      date_end: state.date_end || undefined,
+      provider: form.provider || undefined,
+      date_start: form.date_start || undefined,
+      date_end: form.date_end || undefined,
       cost_amount: state.cost_amount ? Number(state.cost_amount) : undefined,
       cost_currency: toCurrencyCode(state.cost_currency) || undefined,
       notes: state.notes || undefined,
-      details: state.details,
+      details: form.details,
     },
     [...state.linkedItemIds],
   )
@@ -187,69 +288,26 @@ function handleSubmit(): void {
         </div>
       </div>
       <PaperField
+        id="booking-name"
         v-model="state.name"
         label="Name"
         placeholder="for example Flight to Lisbon"
+        :error="nameFault"
       />
-      <PaperField v-model="state.provider" label="Company" />
       <PaperField v-model="state.confirmation_code" label="Booking code" />
       <div class="booking-stack">
         <BookingDateTime
-          v-model="state.date_start"
-          label="Start"
-          time-label="Start time"
+          v-model="start"
+          :label="labels[0]"
+          :time-label="timeLabelOf(labels[0])"
         />
         <BookingDateTime
-          v-model="state.date_end"
-          label="End"
-          time-label="End time"
+          v-if="labels[1]"
+          v-model="end"
+          :label="labels[1]"
+          :time-label="timeLabelOf(labels[1])"
         />
       </div>
-
-      <div class="booking-pair">
-        <PaperField
-          label="Price"
-          type="number"
-          step="0.01"
-          inputmode="decimal"
-          :model-value="state.cost_amount"
-          @update:model-value="state.cost_amount = String($event)"
-        />
-        <PaperField
-          v-model="state.cost_currency"
-          label="Currency"
-          autocapitalize="characters"
-        />
-      </div>
-
-      <section class="booking-form__part">
-        <h2>More about this booking</h2>
-        <FlightFields
-          v-if="state.type === 'flight'"
-          :model-value="state.details as FlightDetails"
-          @update:model-value="state.details = $event"
-        />
-        <HotelFields
-          v-else-if="state.type === 'hotel'"
-          :model-value="state.details as HotelDetails"
-          @update:model-value="state.details = $event"
-        />
-        <ActivityFields
-          v-else-if="state.type === 'activity'"
-          :model-value="state.details as ActivityDetails"
-          @update:model-value="state.details = $event"
-        />
-        <RestaurantFields
-          v-else-if="state.type === 'restaurant'"
-          :model-value="state.details as RestaurantDetails"
-          @update:model-value="state.details = $event"
-        />
-        <GenericFields
-          v-else
-          :model-value="state.details as GenericDetails"
-          @update:model-value="state.details = $event"
-        />
-      </section>
 
       <section class="booking-form__part">
         <h2>Stops with this booking</h2>
@@ -260,19 +318,71 @@ function handleSubmit(): void {
         />
       </section>
 
-      <div class="paper-field">
-        <label for="booking-notes">Notes</label>
-        <textarea
-          id="booking-notes"
-          v-model="state.notes"
-          class="tabiki-hand"
-          rows="3"
-        />
+      <div ref="more">
+        <PaperFold v-model:open="isMoreOpen" label="More">
+          <div class="paper-fields booking-form__more">
+            <PaperField
+              v-if="state.type !== 'flight' || hasSeller"
+              v-model="state.provider"
+              :label="state.type === 'flight' ? 'Booked with' : 'Company'"
+            />
+            <div class="booking-pair">
+              <PaperField
+                label="Price"
+                type="number"
+                step="0.01"
+                inputmode="decimal"
+                :model-value="state.cost_amount"
+                @update:model-value="state.cost_amount = String($event)"
+              />
+              <PaperField
+                v-model="state.cost_currency"
+                label="Currency"
+                autocapitalize="characters"
+              />
+            </div>
+            <FlightFields
+              v-if="state.type === 'flight'"
+              v-model:airline="airline"
+              :model-value="state.details as FlightDetails"
+              @update:model-value="state.details = $event"
+            />
+            <HotelFields
+              v-else-if="state.type === 'hotel'"
+              :model-value="state.details as HotelDetails"
+              @update:model-value="state.details = $event"
+            />
+            <ActivityFields
+              v-else-if="state.type === 'activity'"
+              :model-value="state.details as ActivityDetails"
+              @update:model-value="state.details = $event"
+            />
+            <RestaurantFields
+              v-else-if="state.type === 'restaurant'"
+              :model-value="state.details as RestaurantDetails"
+              @update:model-value="state.details = $event"
+            />
+            <GenericFields
+              v-else
+              :model-value="state.details as GenericDetails"
+              @update:model-value="state.details = $event"
+            />
+            <div class="paper-field">
+              <label for="booking-notes">Notes</label>
+              <textarea
+                id="booking-notes"
+                v-model="state.notes"
+                class="tabiki-hand"
+                rows="3"
+              />
+            </div>
+          </div>
+        </PaperFold>
       </div>
 
       <div class="paper-actions paper-actions--sticky">
         <PaperButton @click="emit('cancel')">Cancel</PaperButton>
-        <PaperButton kind="primary" type="submit" :disabled="!canSubmit">
+        <PaperButton kind="primary" type="submit">
           {{ submitLabel ?? 'Save booking' }}
         </PaperButton>
       </div>
@@ -306,6 +416,10 @@ function handleSubmit(): void {
 :deep(.booking-stack) {
   display: grid;
   gap: var(--paper-margin);
+}
+
+.booking-form__more {
+  padding-block-start: var(--paper-margin);
 }
 
 .booking-form__part {

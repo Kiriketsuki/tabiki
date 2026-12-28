@@ -43,6 +43,22 @@ To publish again, start a new run. Do not use **Re-run jobs** on an old run, bec
 
 The service worker keeps the old app on a phone until the person closes all Tabiki tabs.
 
+## An update and a quit of Firefox
+
+A phone saves a new version in the background. The version takes over when all Tabiki tabs are closed, or when the person taps **Update**.
+
+Firefox on a computer can lose the offline copy when a person quits it in the first seconds after such an update. At the next start without a signal, Firefox then shows its own error page. The trips stay on the device, and one start with a signal repairs it without a tap.
+
+- **How often:** 3 of 258 quits failed at GitHub, 0 to 5 seconds after the update. Later than 30 seconds, 15 of 15 were good.
+- **Where not:** Firefox on Android passed 16 of 16 rounds. Chrome and Safari do not have this fault in the tests.
+- **Cause:** during its shutdown, Firefox does not save which worker is in use. It is a fault of Firefox.
+
+So the new version must do no work while it takes over. `src/shared/offline-files-worker.js` deletes the old files only later, when the page asks for it. With work at that moment, 20 of 20 quits failed.
+
+The test "two updates with a quit after each" in `app-update.spec.ts` can fail for this reason, and only in Firefox. A second try is then normal. If it fails often, look for new work in the `activate` event.
+
+Issue #505 holds all numbers.
+
 ## Headers
 
 `firebase.json` and `vite.config.ts` hold the same three security headers. The test `tests/unit/hosting/firebase-config.test.ts` fails when they differ.

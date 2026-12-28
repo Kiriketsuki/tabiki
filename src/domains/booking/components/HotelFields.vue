@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import TimeField from '@/shared/ui/TimeField.vue'
 import { PaperField } from '@/shared/ui/paper'
+import { isOddTime } from '@/domains/booking/services/booking-moments'
 import type { HotelDetails } from '@/domains/booking/models/booking-types'
 
 const props = defineProps<{
@@ -21,6 +22,11 @@ function update<K extends keyof HotelDetails>(
   })
 }
 
+const hasOddTime = [
+  props.modelValue.check_in_time,
+  props.modelValue.check_out_time,
+].some(isOddTime)
+
 /** What is no text and no number is no time that Tabiki knows. */
 const timeText = (value: unknown) =>
   typeof value === 'string' || typeof value === 'number' ? String(value) : ''
@@ -33,7 +39,8 @@ const timeText = (value: unknown) =>
       :model-value="modelValue.property_name"
       @update:model-value="update('property_name', String($event))"
     />
-    <div class="booking-pair">
+    <!-- The form shows a time of a clock beside its date. -->
+    <div v-if="hasOddTime" class="booking-pair">
       <TimeField
         input-id="booking-check-in-time"
         label="Check-in time"
