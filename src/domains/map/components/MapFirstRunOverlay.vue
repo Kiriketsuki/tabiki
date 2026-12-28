@@ -25,11 +25,16 @@ withDefaults(
     <div
       v-if="visible"
       class="map-first-run-overlay"
+      :class="{ 'map-first-run-overlay--far': isFar }"
       :style="{ bottom: `${Math.max(0, bottomOffsetPx)}px` }"
       aria-hidden="true"
     >
       <div class="map-first-run-overlay__inner">
-        <div class="map-first-run-overlay__crosshair" aria-hidden="true">
+        <div
+          v-if="!isFar"
+          class="map-first-run-overlay__crosshair"
+          aria-hidden="true"
+        >
           <span class="map-first-run-overlay__crosshair-h" />
           <span class="map-first-run-overlay__crosshair-v" />
         </div>
@@ -53,6 +58,12 @@ withDefaults(
   display: grid;
   place-items: center;
   pointer-events: none;
+}
+
+/* The person looks for a place on the map, so the words leave its middle free. */
+.map-first-run-overlay--far {
+  align-items: end;
+  padding-block-end: var(--paper-gap);
 }
 
 .map-first-run-overlay__inner {
