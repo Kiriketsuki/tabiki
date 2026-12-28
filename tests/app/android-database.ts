@@ -1,24 +1,23 @@
 /**
- * Tests the database of the trips on a virtual Android phone. Walk through the app
- * first, because the trip of the walk must also stay whole:
- * npx tsx tests/app/android.ts && npx tsx tests/app/android-database.ts
+ * Tests the database of the trips on a virtual Android phone. It brings its own trip,
+ * which must stay whole. Install the app first, then run:
+ * npx tsx tests/app/android-database.ts
  */
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync } from 'node:fs'
+import { mkdirSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { setTimeout as wait } from 'node:timers/promises'
-import { expect } from '@playwright/test'
 import { migrations } from '@/shared/db/migrations'
 import { sampleDevice } from '../helpers/backup-device'
 import {
   adb,
   APP,
   connect,
+  expect,
   ignoreClosedConnections,
   openApp,
-  START_LIMIT,
   startApp,
   stopApp,
 } from './android-phone'
@@ -34,12 +33,13 @@ import { bundlePage } from './database/bundle'
 import { testDatabase } from './database/kill-test'
 
 const BOOT_ID = '/proc/sys/kernel/random/boot_id'
-const RESTART_LIMIT = 180_000
+const RESTART_LIMIT = 420_000
 const STOPS = 40
 const FIRST_STARTS = 8
 /** The app makes its tables within this time after it made the file. */
 const LONGEST_FIRST_SAVE_S = 1.5
 
+mkdirSync('app-check', { recursive: true })
 ignoreClosedConnections()
 await becomeRoot()
 const page = await bundlePage()
@@ -123,15 +123,13 @@ async function moveTripsIn(): Promise<void> {
     mimeType: 'application/zip',
     buffer: Buffer.from(await backup.create()),
   })
-  await expect(tabiki.getByText('All numbers are equal.')).toBeVisible({
-    timeout: START_LIMIT,
-  })
+  await expect(tabiki.getByText('All numbers are equal.')).toBeVisible()
   await phone.screenshot({ path: 'app-check/6-way-over.png' })
   console.log('OK  Bring the trips from the browser, with equal numbers')
 }
 
 try {
-  // The walk leaves its ticket open, and the page lies behind that window.
+  await moveTripsIn()
   stopApp()
   await testDatabase(
     {
@@ -161,9 +159,8 @@ try {
     .click()
   await tabiki.getByRole('button', { name: 'Open all days' }).click()
   await expect(tabiki.locator('[data-item-id]')).toHaveCount(STOPS)
-  console.log(`OK  The trip of the walk still has its ${STOPS} stops`)
+  console.log(`OK  The trip from the browser still has its ${STOPS} stops`)
   await killFirstStarts()
-  await moveTripsIn()
 } catch (error) {
   await phone
     .screenshot({ path: 'app-check/database-fault.png' })

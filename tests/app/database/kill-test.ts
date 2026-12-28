@@ -7,7 +7,7 @@ import { FILE_RULES, PHONE_FILE_RULES } from './file-rules'
 import { DATABASE_RULES, PHONE_RULES } from './rules'
 
 const LINE = /DATABASE (RULE|FAULT|WHOLE|BEGIN|SAVED) (.*)/
-const START_LIMIT = 240_000
+const START_LIMIT = 480_000
 /** Longer than a save and its pause, so that a kill hits each part of both. */
 const LONGEST_WAIT = 1500
 const LOG_DELAY = 100

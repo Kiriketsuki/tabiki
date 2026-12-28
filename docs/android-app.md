@@ -80,8 +80,15 @@ The clock and the signs follow the colours of the page, also when Settings has a
 | Icon and start picture    | `android/app/src/main/res`                                                 |
 | Walk on the virtual phone | `tests/app/android.ts`                                                     |
 | Test of the database      | `tests/app/android-database.ts`                                            |
+| Start of a virtual phone  | `.github/actions/android-phone` and `tests/app/on-phone.sh`                |
 
 `npx cap sync android` copies the built pages and the name into the shell. Git does not keep these copies.
+
+## The virtual phones
+
+GitHub runs the walk, the test of the database and the test of the copy at the same time. Each part has its own new phone.
+
+The virtual phone itself can end. The run then says "The virtual phone ended", and that part starts one time again on a new phone. A test that fails while the phone still runs never starts again. `tests/app/phone-result.sh` decides this.
 
 ## Rules
 

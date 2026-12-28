@@ -23,6 +23,8 @@ on:
       - src/shared/db/SerialSqlite.ts
       - tests/app/android*.ts
       - tests/app/database/**
+      - tests/app/*.sh
+      - .github/actions/android-phone/**
       - .github/workflows/android-app.yml
 
 permissions:
@@ -36,7 +38,7 @@ jobs:
   android:
     name: Test app
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -81,65 +83,67 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
 
-      - name: Let the emulator use KVM
-        if: github.event_name != 'push'
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
-      - name: Walk through the app
-        if: github.event_name != 'push'
-        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+  # Each part gets its own new phone, so a phone that ends costs only one part.
+  phone:
+    name: Phone (${{ matrix.part }})
+    needs: android
+    if: github.event_name != 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [walk, database, backup]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          # One of the four cores stays free, because the computer draws the screen.
-          cores: 3
-          ram-size: 4096M
-          # With swiftshader_indirect, the emulator itself ended when a form got its
-          # keyboard. Issue 470 holds the tests.
-          emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim
-          # A phone of 411 x 903 dp. The default screen is very small.
-          pre-emulator-launch-script: |
-            sed -i -E '/^hw\.lcd\.|^skin\./d' ~/.android/avd/test.avd/config.ini
-            printf 'hw.lcd.width=1080\nhw.lcd.height=2370\nhw.lcd.density=420\n' >> ~/.android/avd/test.avd/config.ini
-          script: |
-            mkdir -p app-check
-            (while true; do adb wait-for-device logcat -v time '*:I'; sleep 1; done) > app-check/phone-log.txt 2>&1 &
-            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-            npx tsx tests/app/android.ts
+          persist-credentials: false
 
-      # The same phone with its trips starts again. It draws the screen in the fast way
-      # now, and no step here needs the keyboard.
-      - name: Test the database
-        if: github.event_name != 'push'
-        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          cores: 4
-          ram-size: 4096M
-          force-avd-creation: false
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: |
-            npx tsx tests/app/android-database.ts
-            npx tsx tests/app/android-start.ts android/app/build/outputs/apk/debug/app-debug.apk
-            npx tsx tests/app/android-backup.ts android/app/build/outputs/apk/debug/app-debug.apk
+          node-version: 'lts/*'
+          cache: npm
 
-      # The log of the phone ends when the phone ends. The machine then knows more.
-      - name: Keep the state of the machine
-        if: failure() && github.event_name != 'push'
-        run: |
-          free -m > app-check/machine.txt
-          sudo dmesg --ctime | tail -80 >> app-check/machine.txt
+      - name: Install the packages
+        run: npm ci
+
+      - name: Get the app
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tabiki-test-app
+          path: test-app
+
+      # The next step decides, because the phone itself can also end.
+      - name: Run the part
+        continue-on-error: true
+        timeout-minutes: 45
+        uses: ./.github/actions/android-phone
+        with:
+          part: ${{ matrix.part }}
+          app: test-app/app-debug.apk
+
+      - name: Look how the part ended
+        id: first
+        run: bash tests/app/phone-result.sh 1
+
+      - name: Run the part again on a new phone
+        if: steps.first.outputs.again == 'true'
+        continue-on-error: true
+        timeout-minutes: 45
+        uses: ./.github/actions/android-phone
+        with:
+          part: ${{ matrix.part }}
+          app: test-app/app-debug.apk
+
+      - name: Look how the second try ended
+        if: steps.first.outputs.again == 'true'
+        run: bash tests/app/phone-result.sh 2
 
       - name: Keep the pictures
-        if: always() && github.event_name != 'push'
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: pictures
+          name: pictures-${{ matrix.part }}
           path: app-check
           retention-days: 14
