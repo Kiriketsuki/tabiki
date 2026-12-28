@@ -371,7 +371,16 @@ test.describe('notices at 320 pixels with twice the text size', () => {
     const reload = page.getByRole('button', { name: 'Reload' })
     await expect(reload).toBeVisible()
     await expectBar(page, 3)
-    await reload.focus()
+    await expect(reload).toBeInViewport({ ratio: 1 })
+    // A person with keys can read the whole message before choosing Reload.
+    const notices = page.getByRole('region', { name: 'Notices' })
+    await notices.focus()
+    await page.keyboard.press('End')
+    await expect
+      .poll(() => notices.evaluate((el) => el.scrollTop))
+      .toBeGreaterThan(0)
+    await page.keyboard.press('Tab')
+    await expect(reload).toBeFocused()
     await expect(reload).toBeInViewport({ ratio: 1 })
   })
 
@@ -395,6 +404,10 @@ test.describe('notices at 320 pixels with twice the text size', () => {
     expect(
       await page.getByRole('main').evaluate((el) => el.clientHeight),
     ).toBeGreaterThan(90)
+    await expect(
+      page.getByRole('button', { name: 'Install', exact: true }),
+    ).toBeInViewport({ ratio: 1 })
+    await expect(dismiss).toBeInViewport({ ratio: 1 })
     await dismiss.focus()
     await expect(dismiss).toBeInViewport({ ratio: 1 })
     await page.keyboard.press('Enter')
