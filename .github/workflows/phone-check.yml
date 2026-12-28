@@ -29,7 +29,7 @@ jobs:
     name: Firefox on Android
     if: inputs.walk != 'iphone-week'
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -64,6 +64,19 @@ jobs:
               keep_now
               gh run download "${BRANCH#new:}" -n tabiki-test -D "$RUNNER_TEMP/new"
               echo "NEW_APP=$RUNNER_TEMP/new/tabiki-test.apk" >> "$GITHUB_ENV" ;;
+            # An older app that stands beside the link for a short time.
+            asset:*) gh release download test-app -p "${BRANCH#asset:}" -O "$RUNNER_TEMP/older.apk"
+              mkdir "$RUNNER_TEMP/older"; mv "$RUNNER_TEMP/older.apk" "$RUNNER_TEMP/older/tabiki-test.apk"
+              # The new build can still be on its way to the link.
+              for _ in $(seq 60); do
+                cmp -s "$RUNNER_TEMP/now.apk" "$RUNNER_TEMP/older/tabiki-test.apk" || break
+                sleep 30
+                curl -fsSL -o "$RUNNER_TEMP/now.apk" https://github.com/Kiriketsuki/tabiki/releases/download/test-app/tabiki-test.apk
+              done
+              if cmp -s "$RUNNER_TEMP/now.apk" "$RUNNER_TEMP/older/tabiki-test.apk"; then
+                echo '::error::The link still has the older app.'
+                exit 1
+              fi ;;
             *) gh run download "$BRANCH" -n older-app -D "$RUNNER_TEMP/older" ;;
           esac
 
