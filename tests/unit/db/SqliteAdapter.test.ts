@@ -67,6 +67,22 @@ describe('SqliteAdapter', () => {
       expect(vi.mocked(waModule.Factory)).toHaveBeenCalledTimes(1)
     })
 
+    it.each([
+      ['the engine that boot.js got', Promise.resolve(new ArrayBuffer(8)), 1],
+      ['its own engine after a lost signal', Promise.resolve(undefined), 0],
+      ['its own engine without boot.js', undefined, 0],
+    ])('starts with %s', async (_name, early, count) => {
+      const page = globalThis as { tabikiEngine?: Promise<unknown> }
+      if (early) page.tabikiEngine = early
+      await new SqliteAdapter().init()
+      const { default: start } =
+        await import('wa-sqlite/dist/wa-sqlite-async.mjs')
+      const given = vi.mocked(start).mock.calls.flat().filter(Boolean)
+      expect(given).toHaveLength(count)
+      // The page does not keep a megabyte that nobody needs again.
+      expect(page.tabikiEngine).toBeUndefined()
+    })
+
     it('calls vfs_register and open_v2 during init', async () => {
       const adapter = new SqliteAdapter()
       await adapter.init()

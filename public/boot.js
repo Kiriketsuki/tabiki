@@ -97,17 +97,31 @@
   // Asks for the files of the start before the start file does. The build names them
   // (startHints in vite.config.ts). The first words need the style, so all this waits
   // until the style is there. A phone app has another database and holds all its files.
+  // Safari loads the engine two times with a normal hint. So the database takes it from
+  // here (SqliteAdapter.ts), and loads it itself when this does not work.
+  function fetchEngine(file) {
+    window.tabikiEngine = fetch(file, { priority: 'low' })
+      .then(function (answer) {
+        var type = answer.headers.get('Content-Type') || ''
+        return answer.ok && /wasm/.test(type) ? answer.arrayBuffer() : undefined
+      })
+      .catch(function () {
+        return undefined
+      })
+  }
   function askEarly(name) {
     var list = document.querySelector('meta[name="' + name + '"]')
     var files = list ? list.getAttribute('content').split(' ') : []
     for (var i = 0; i < files.length; i += 1) {
+      if (/\.wasm$/.test(files[i])) {
+        fetchEngine(files[i])
+        continue
+      }
       var hint = document.createElement('link')
       var isScript = /\.js$/.test(files[i])
       hint.rel = isScript ? 'modulepreload' : 'preload'
-      if (!isScript) hint.as = /\.css$/.test(files[i]) ? 'style' : 'fetch'
+      if (!isScript) hint.as = 'style'
       hint.crossOrigin = 'anonymous'
-      // The engine is large, and the start file must come first.
-      if (/\.wasm$/.test(files[i])) hint.setAttribute('fetchpriority', 'low')
       hint.href = files[i]
       document.head.appendChild(hint)
     }

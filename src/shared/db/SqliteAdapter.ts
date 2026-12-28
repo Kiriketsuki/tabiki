@@ -44,6 +44,19 @@ export interface ISqliteAdapter {
 export const SQLITE_ADAPTER_KEY: InjectionKey<ISqliteAdapter> =
   Symbol('SqliteAdapter')
 
+type EarlyEngine = Promise<ArrayBuffer | undefined>
+
+/**
+ * boot.js asks for the engine before this file is there. Without an answer, wa-sqlite
+ * loads it itself. The engine takes a megabyte, so the page does not keep it.
+ */
+async function takeEarlyEngine(): EarlyEngine {
+  const page = globalThis as { tabikiEngine?: EarlyEngine }
+  const engine = page.tabikiEngine
+  delete page.tabikiEngine
+  return engine
+}
+
 // ---- SqliteAdapter implementation -------------------------------------
 
 export class SqliteAdapter extends SerialSqlite implements ISqliteAdapter {
@@ -65,14 +78,19 @@ export class SqliteAdapter extends SerialSqlite implements ISqliteAdapter {
 
     // Dynamic imports keep the WASM bundle out of the main chunk and allow
     // unit tests to substitute a mock before init() is called.
-    const [SQLite, { default: SQLiteESMFactory }, { IDBAtomicVFS }] =
-      await Promise.all([
-        import('wa-sqlite'),
-        import('wa-sqlite/dist/wa-sqlite-async.mjs'),
-        import('@/shared/db/vfs/IDBAtomicVFS.js'),
-      ])
+    const [
+      SQLite,
+      { default: SQLiteESMFactory },
+      { IDBAtomicVFS },
+      wasmBinary,
+    ] = await Promise.all([
+      import('wa-sqlite'),
+      import('wa-sqlite/dist/wa-sqlite-async.mjs'),
+      import('@/shared/db/vfs/IDBAtomicVFS.js'),
+      takeEarlyEngine(),
+    ])
 
-    const module = await SQLiteESMFactory()
+    const module = await SQLiteESMFactory(wasmBinary && { wasmBinary })
     this.#sqlite3 = SQLite.Factory(module)
 
     const vfs = new IDBAtomicVFS(TRIP_DATABASE, restartAfterDelete)
