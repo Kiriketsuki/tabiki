@@ -1,0 +1,108 @@
+name: Tests by hand
+
+# Runs some test files of a branch in the chosen browsers. A test can write pictures into
+# the folder "pictures", and this run keeps them. So the computer of a builder stays free.
+#   gh workflow run by-hand.yml -f branch=<branch> -f files="today-screen map-zoom" \
+#     -f browsers='["chromium","firefox","webkit"]'
+#   gh run download <run id> --pattern 'pictures-*'
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: A branch of this repository.
+        type: string
+        required: true
+      files:
+        description: Names of test files, with a space between them.
+        type: string
+        required: true
+      browsers:
+        description: A list in JSON with chromium, firefox and webkit.
+        type: string
+        default: '["chromium"]'
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: ${{ matrix.browser }}
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        browser: ${{ fromJSON(inputs.browsers) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CI: true
+      BROWSER: ${{ matrix.browser }}
+      FILES: ${{ inputs.files }}
+      # Without it, Firefox runs only the main walk.
+      FIREFOX_ALL: "yes"
+    steps:
+      - name: Check the choice
+        run: |
+          # Only names can stand here, and no option of Playwright.
+          case "$BROWSER" in chromium | firefox | webkit) ;; *)
+            echo "::error::The browsers are chromium, firefox and webkit."
+            exit 1
+            ;;
+          esac
+          if [[ ! "$FILES" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*(\ +[A-Za-z0-9][A-Za-z0-9._/-]*)*$ ]]; then
+            echo "::error::Write the names of test files with a space between them."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ format('refs/heads/{0}', inputs.branch) }}
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "lts/*"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install the browser
+        run: npx playwright install "$BROWSER" --with-deps
+
+      # scripts/firefox-screen.sh says why Firefox needs a compositor.
+      - name: Install the compositor for the screen of Firefox
+        if: matrix.browser == 'firefox'
+        run: sudo apt-get install -y xcompmgr
+
+      - name: Build the app
+        run: npm run build
+
+      - name: Run the test files
+        run: |
+          read -ra files <<< "$FILES"
+          run=(npx playwright test "--project=$BROWSER" --reporter=list,html "${files[@]}")
+          if [ "$BROWSER" = firefox ]; then
+            xvfb-run -a bash -c 'xcompmgr & sleep 1; "$@"' screen "${run[@]}"
+          else
+            "${run[@]}"
+          fi
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pictures-${{ matrix.browser }}
+          path: pictures/
+          if-no-files-found: ignore
+          retention-days: 3
+
+      - name: Keep the report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: report-${{ matrix.browser }}
+          path: playwright-report/
+          retention-days: 7
