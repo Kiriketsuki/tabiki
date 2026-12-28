@@ -24,6 +24,8 @@ import {
 import {
   answerOf,
   atOnce,
+  END_APP,
+  FIND_APP,
   becomeRoot,
   DATABASE,
   hasHalfSave,
@@ -224,7 +226,12 @@ try {
         isSudden: true,
         async run(isAimed) {
           await leaveApp()
-          adb(atOnce(isAimed, `kill -9 $(pidof ${APP})`, LONGEST_AIM_S))
+          adb(
+            atOnce(isAimed, END_APP, {
+              first: FIND_APP,
+              longest: LONGEST_AIM_S,
+            }),
+          )
           const isHalf = hasHalfSave()
           const words = moveToANewPhone('is_device_transfer=true')
           if (!wasCopied(words)) throw new Error(`No copy: ${words}`)
