@@ -49,7 +49,10 @@ async function hasOlderStore() {
   const root = await navigator.storage.getDirectory()
   return root.getDirectoryHandle('trkip-bookings').then(
     () => true,
-    () => false,
+    (error) => {
+      if (error.name === 'NotFoundError') return false
+      throw error
+    },
   )
 }
 
@@ -57,7 +60,9 @@ async function looksForPdf() {
   try {
     const names = await attachedFiles()
     if (names.some((name) => !PICTURE.test(String(name)))) return true
-    return await hasOlderStore().catch(() => false)
+    // A browser can refuse that store. Then nobody knows, so the phone counts as one
+    // with a ticket. A first installation has no older store.
+    return await hasOlderStore().catch(() => !!self.registration.active)
   } catch {
     return true
   }

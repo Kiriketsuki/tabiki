@@ -53,6 +53,22 @@ describe('the PDF viewer of the phone', () => {
     expect(await hasViewer()).toBe(true)
   })
 
+  it('tells a new version that already installs or waits', async () => {
+    const installing = { postMessage: vi.fn() }
+    const waiting = { postMessage: vi.fn() }
+    vi.stubGlobal('navigator', {
+      onLine: true,
+      serviceWorker: {
+        getRegistration: () => Promise.resolve({ installing, waiting }),
+      },
+    })
+    const { keepViewer } = await load()
+    await keepViewer()
+    for (const { postMessage } of [installing, waiting]) {
+      expect(postMessage).toHaveBeenCalledWith({ type: 'KEEP_PDF_VIEWER' })
+    }
+  })
+
   it('tries again while the phone has a signal', async () => {
     const { keepViewer } = await load()
     fetchFile.mockRejectedValueOnce(new TypeError('Failed to fetch'))

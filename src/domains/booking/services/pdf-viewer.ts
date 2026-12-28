@@ -79,9 +79,12 @@ async function loadFiles(): Promise<boolean> {
     logger.error('[tickets] the phone did not keep the PDF viewer', error)
     return false
   }
-  // A new version can wait already, and it can need another viewer.
+  // A new version can wait or install already, and it can need another viewer. It
+  // looked for a PDF before this one came.
   const current = await navigator.serviceWorker?.getRegistration()
-  current?.waiting?.postMessage({ type: 'KEEP_PDF_VIEWER' })
+  for (const next of [current?.installing, current?.waiting]) {
+    next?.postMessage({ type: 'KEEP_PDF_VIEWER' })
+  }
   return true
 }
 
