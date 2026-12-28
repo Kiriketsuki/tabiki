@@ -104,3 +104,16 @@ it('leaves the app working when the phone is full or storage refuses access', ()
   recordFault('fault:save')
   expect(reportLog()).toBeNull()
 })
+
+it('deletes the list even if the browser refuses the session store', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  recordFault('fault:map')
+  expect(localStorage.getItem(key)).toBeTruthy()
+  vi.stubGlobal('sessionStorage', {
+    clear() {
+      throw new Error('Blocked')
+    },
+  })
+  await deleteTraces()
+  expect(localStorage.getItem(key)).toBeNull()
+})

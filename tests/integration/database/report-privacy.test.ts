@@ -42,8 +42,8 @@ failure.stack =
 
 class BrokenSave extends SerialSqlite {
   protected assertReady() {}
-  protected async run(): Promise<never> {
-    throw failure
+  protected run(): Promise<never> {
+    return Promise.reject(failure)
   }
 }
 
@@ -53,11 +53,11 @@ async function losePageFile() {
     routes: [
       {
         path: '/:id',
-        component: async () => {
+        component: () => {
           window.dispatchEvent(
             Object.assign(new Event('vite:preloadError'), { payload: failure }),
           )
-          throw failure
+          return Promise.reject(failure)
         },
       },
     ],
@@ -66,7 +66,7 @@ async function losePageFile() {
   watchPageFiles(router, reload)
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => new Response('')),
+    vi.fn(() => Promise.resolve(new Response(''))),
   )
   await expect(router.push('/Moonbean')).rejects.toBe(failure)
   await vi.waitFor(() => expect(reload).toHaveBeenCalled())
@@ -100,9 +100,7 @@ it('keeps words of the sample trip out of seven real fault paths and the finishe
       'tests/fixtures/portugal-sample/trip.trkip',
       'utf8',
     )
-    const fail = vi.fn(async () => {
-      throw failure
-    })
+    const fail = vi.fn(() => Promise.reject(failure))
     await useImportStore().startImport(
       new Map([['trip.trkip', trip]]),
       db,

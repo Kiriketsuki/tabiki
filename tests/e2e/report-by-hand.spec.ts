@@ -66,7 +66,10 @@ test('only a tap shares the file in the preview and a cancelled share saves noth
   await page.evaluate(() => document.fonts.ready)
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme })
-    await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-theme',
+      colorScheme,
+    )
     await page.screenshot({
       path: `pictures/share-${browserName}-390-${colorScheme}.png`,
     })

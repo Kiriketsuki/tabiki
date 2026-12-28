@@ -1,6 +1,6 @@
 // Each call names one place in the build. Vite finds the file and line there.
 // The writer never takes an exception, a message, a stack or a file name.
-export const faultNames = {
+export const faultNames = Object.freeze({
   database: 'Storage failed to open',
   page: 'Page file failed to load',
   import: 'Import failed to read a trip',
@@ -14,7 +14,7 @@ export const faultNames = {
   shareOpen: 'Share failed to open a trip',
   backup: 'Backup failed to save',
   restore: 'Backup failed to open',
-} as const
+})
 
 type Code = keyof typeof faultNames
 type Step = 'start' | 'save' | 'map'
@@ -40,7 +40,7 @@ function known(code: unknown): code is Code {
 }
 
 function placeOf(code: Code): string {
-  const place = document.querySelector<HTMLMetaElement>(
+  const place = document.head.querySelector<HTMLMetaElement>(
     `meta[name="tabiki-fault-${code}"]`,
   )?.content
   return place && /^[\w.-]+\.js:\d+$/.test(place) ? place : ''

@@ -53,7 +53,6 @@ function keepPreferences(): void {
 }
 
 function deleteNotes(): void {
-  sessionStorage.clear()
   for (const key of Object.keys(localStorage)) {
     if (!KEPT_NOTES.has(key)) localStorage.removeItem(key)
   }
@@ -86,6 +85,7 @@ async function deleteFolders(): Promise<void> {
 export async function deleteTraces(): Promise<void> {
   forgetReport()
   const parts = await Promise.allSettled([
+    Promise.resolve().then(() => sessionStorage.clear()),
     Promise.resolve().then(deleteNotes),
     deleteCaches(),
     deleteFolders(),

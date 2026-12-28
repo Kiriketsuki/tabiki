@@ -20,7 +20,7 @@ it('uses the Settings version and fixed words for the device, never the user age
   vi.stubGlobal('navigator', {
     userAgent: 'iPhone OS 18_5 like Mac OS X Version/18.4 Safari/600.1 ' + bad,
     language: 'en-SG-x-' + bad,
-    storage: { estimate: async () => ({ usage: 8 * 1024 * 1024 }) },
+    storage: { estimate: () => Promise.resolve({ usage: 8 * 1024 * 1024 }) },
   })
   vi.stubGlobal('screen', { width: 390, height: 844 })
   const fetch = vi.fn()
@@ -63,22 +63,23 @@ it('ignores unexpected columns and values and still gives a report without stora
   vi.stubGlobal('navigator', {
     userAgent: bad,
     language: bad,
-    storage: { estimate: async () => ({ usage: bad }) },
+    storage: { estimate: () => Promise.resolve({ usage: bad }) },
   })
   vi.stubGlobal('screen', { width: bad, height: 400 })
   vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
     throw new Error(bad)
   })
   const report = await makeReport({
-    execute: async () => [
-      {
-        trips: bad,
-        stops: {},
-        bookings: 3,
-        files: '552',
-        name: bad,
-      },
-    ],
+    execute: () =>
+      Promise.resolve([
+        {
+          trips: bad,
+          stops: {},
+          bookings: 3,
+          files: '552',
+          name: bad,
+        },
+      ]),
   })
   expect(report).not.toContain(bad)
   expect(report).toContain('Bookings: 3')
@@ -95,9 +96,7 @@ it('keeps the report available if one store hangs and another fails', async () =
   })
   vi.stubGlobal('Capacitor', { isNativePlatform: () => true })
   const report = makeReport({
-    execute: async () => {
-      throw new Error(bad)
-    },
+    execute: () => Promise.reject(new Error(bad)),
   })
   await vi.advanceTimersByTimeAsync(2000)
   const text = await report

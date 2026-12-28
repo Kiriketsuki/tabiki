@@ -167,6 +167,19 @@ test('Issue 519: no store holds a trace of a trip after the delete', async ({
 
   await page.goto('/settings')
   await expect(page.getByLabel('Choose a backup')).toBeEnabled()
+  // The next start can write new times. No time or fault from this start may stay.
+  await page.evaluate(() => {
+    const before = 86400001
+    localStorage.setItem(
+      'tabiki:report',
+      JSON.stringify({
+        faults: [{ when: before, code: 'map', place: '' }],
+        start: [before],
+        save: [before],
+        map: [before],
+      }),
+    )
+  })
   // The app deletes an old ticket by itself when no booking names it. So this one comes
   // last. The WebKit of the tests refuses the private folder.
   if (browserName !== 'webkit')
@@ -211,9 +224,16 @@ test('Issue 519: no store holds a trace of a trip after the delete', async ({
   expect(lines(await allStores(page))).toEqual([])
   const notes = await page.evaluate(() => Object.keys(localStorage))
   expect(notes).toContain('trkip:theme')
-  // The page of the trips writes an empty list of coming trips again.
+  const report = await page.evaluate(() =>
+    localStorage.getItem('tabiki:report'),
+  )
+  expect(report ?? '').not.toContain('86400001')
+  // The trips page starts a fresh list and Tabiki can already have new times.
   const others = notes.filter(
-    (key) => !KEPT_NOTES.has(key) && key !== 'tabiki:coming-trips',
+    (key) =>
+      !KEPT_NOTES.has(key) &&
+      key !== 'tabiki:coming-trips' &&
+      key !== 'tabiki:report',
   )
   expect(others).toEqual([])
 })

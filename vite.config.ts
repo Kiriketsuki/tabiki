@@ -87,6 +87,7 @@ function faultPlaces(): Plugin {
           )) {
             tags.push({
               tag: 'meta',
+              injectTo: 'head',
               attrs: {
                 name: 'tabiki-fault-' + code,
                 content: name + ':' + (i + 1),
