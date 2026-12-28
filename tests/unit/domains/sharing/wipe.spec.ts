@@ -28,7 +28,8 @@ async function openSettings() {
   const { db, sql } = await sampleDevice()
   const server = new ShareServer()
   const store = new FakeShareStore(server)
-  const sharing = createSharing(db, store, { load: () => SESSION, save() {} })
+  const save = vi.fn()
+  const sharing = createSharing(db, store, { load: () => SESSION, save })
   await sharing.publisher.publish('portugal-sample')
   const wrapper = mount(SettingsView, {
     global: { provide: { [DB_KEY]: db, [SHARING_KEY]: sharing } },
@@ -43,7 +44,7 @@ async function openSettings() {
     await press('Delete all trips')
     await press('Delete all trips')
   }
-  return { wrapper, server, store, sql, wipe, press, question }
+  return { wrapper, server, store, sql, save, wipe, press, question }
 }
 
 describe('a wipe of the database', () => {
@@ -90,6 +91,32 @@ describe('a wipe of the database', () => {
       ]),
     )
   })
+
+  it.each([false, true])(
+    'Issue 519: signs out of sharing after the delete only on request: %s',
+    async (signsOut) => {
+      const { wrapper, server, save, press, question } = await openSettings()
+      // The stop of a link renews the sign-in and saves it.
+      save.mockImplementation((session: PlannerSession | null) => {
+        if (session) return
+        expect(server.writes.at(-1)?.state).toBe('stopped')
+        expect(deleteDatabase).toHaveBeenCalled()
+      })
+      await press('Delete all trips')
+      expect(question()).toContain(
+        'Your settings and your sign-in for sharing stay.',
+      )
+      await wrapper.find('.safe-question input').setValue(signsOut)
+      await press('Delete all trips')
+      await vi.waitFor(() =>
+        expect(JSON.stringify(vi.mocked(console.error).mock.calls)).toMatch(
+          /navigation/i,
+        ),
+      )
+      const signOuts = save.mock.calls.filter(([session]) => session === null)
+      expect(signOuts).toHaveLength(signsOut ? 1 : 0)
+    },
+  )
 
   it('deletes nothing after the safe answer', async () => {
     const { server, press, question } = await openSettings()
