@@ -11,6 +11,8 @@ apk=$2
 out=app-check
 # The phone gets this time to close, and then the computer ends it.
 close_seconds=60
+# A test can wait for a frozen phone without an end. A good one needs about 10 minutes.
+test_limit=20m
 
 # A second try keeps the pictures and the log of the first one.
 if [ -d "$out" ]; then
@@ -24,19 +26,24 @@ fi
 phone=$(pgrep -o -f qemu-system)
 touch "$out/started"
 (while true; do
-  adb wait-for-device logcat -v time '*:I'
+  # A power cut ends the log, and the next turn starts it again.
+  adb wait-for-device logcat -v time '*:I' || true
   sleep 1
 done) > "$out/phone-log.txt" 2>&1 &
 log=$!
 
+run_test() {
+  timeout --kill-after=30 "$test_limit" npx tsx "$@"
+}
+
 run_part() {
-  adb install -r "$apk" || return 1
+  timeout 300 adb install -r "$apk" || return 1
   case "$part" in
     walk)
-      npx tsx tests/app/android.ts && npx tsx tests/app/android-start.ts "$apk"
+      run_test tests/app/android.ts && run_test tests/app/android-start.ts "$apk"
       ;;
-    database) npx tsx tests/app/android-database.ts ;;
-    backup) npx tsx tests/app/android-backup.ts "$apk" ;;
+    database) run_test tests/app/android-database.ts ;;
+    backup) run_test tests/app/android-backup.ts "$apk" ;;
     *)
       echo "No part has the name $part."
       return 1
