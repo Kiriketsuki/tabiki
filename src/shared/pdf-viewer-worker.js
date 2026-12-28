@@ -11,6 +11,7 @@ const VIEWER_CACHE = 'tabiki-pdf-viewer'
 const ANSWER_MS = 5000
 /** The start of the app waits for the new version, so the cleaning may not hold it. */
 const CLEAN_MS = 1000
+const ANY_VIEWER = /^\/assets\/pdf\.(?:worker\.)?min-[\w-]+\.mjs$/
 const PICTURE = /\.(?:avif|gif|heic|heif|jpe?g|png|webp)$/i
 
 const after = (ms, answer) =>
@@ -86,9 +87,22 @@ async function loadMissing() {
   )
 }
 
+/**
+ * A version from before the late viewer holds it in its own offline copy. A page of that
+ * version does not say when it gets the first ticket, so its phone needs the viewer now.
+ */
+async function holdsAnyViewer() {
+  for (const name of await caches.keys()) {
+    const files = await (await caches.open(name)).keys()
+    if (files.some(({ url }) => ANY_VIEWER.test(new URL(url).pathname)))
+      return true
+  }
+  return false
+}
+
 async function installViewer() {
+  const hadViewer = await holdsAnyViewer()
   const cache = await caches.open(VIEWER_CACHE)
-  const hadViewer = (await cache.keys()).length > 0
   for (const file of VIEWER_FILES) {
     // The version before can hold the same file. A person can add the first ticket
     // there while this version waits, so take the file in any case.
