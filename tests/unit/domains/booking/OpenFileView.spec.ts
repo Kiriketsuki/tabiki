@@ -54,6 +54,7 @@ describe('A file from another app', () => {
   })
   afterEach(() => {
     vi.restoreAllMocks()
+    setSavingFile(undefined)
     waitingFiles.value.forEach(removeWaitingFile)
   })
 
@@ -101,7 +102,6 @@ describe('A file from another app', () => {
     await flushPromises()
     expect(router.replace).toHaveBeenCalledOnce()
     expect(localStorage).toHaveLength(0)
-    setSavingFile(undefined)
   })
 
   it.each([
