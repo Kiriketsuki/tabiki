@@ -30,6 +30,7 @@ import {
   PaperChoice,
   PaperSheet,
   PaperTitle,
+  PaperFold,
 } from '@/shared/ui/paper'
 import { appCopy } from '@/app/app-copy'
 import { homeScreenSteps, isOnHomeScreen } from '@/app/home-screen'
@@ -324,15 +325,14 @@ const currency = computed({
         One ZIP file holds everything, also your codes and links. Keep it
         private.
       </p>
-      <details class="settings__file">
-        <summary>What is in the file?</summary>
+      <PaperFold label="What is in the file?">
         <p>
           All trips, bookings, budgets and files. It also holds your booking
           codes, the links that you shared and the email address of your
           sign-in. A person with the file can open your shared trips, also later
           versions, until you stop the link.
         </p>
-      </details>
+      </PaperFold>
       <PaperButton v-if="isTestDayOpen" @click="endTestDay">
         End the test day
       </PaperButton>
@@ -506,17 +506,6 @@ const currency = computed({
   );
   gap: var(--paper-gap);
   inline-size: 100%;
-}
-
-.settings__file {
-  inline-size: 100%;
-}
-
-.settings__file summary {
-  align-content: center;
-  min-block-size: var(--paper-hit);
-  font-weight: 700;
-  cursor: pointer;
 }
 
 .settings__colours,

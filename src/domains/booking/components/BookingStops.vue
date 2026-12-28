@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { PaperButton } from '@/shared/ui/paper'
+import { PaperButton, PaperFold } from '@/shared/ui/paper'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 
@@ -50,12 +50,7 @@ function dayLabel(item: PersistedItem): string {
       </p>
     </div>
 
-    <details
-      v-if="!readOnly"
-      :open="otherOpen"
-      @toggle="otherOpen = ($event.target as HTMLDetailsElement).open"
-    >
-      <summary>Other stops</summary>
+    <PaperFold v-if="!readOnly" v-model:open="otherOpen" label="Other stops">
       <div v-for="day in days" :key="day.id">
         <p class="stop-day">
           Day {{ day.day_number
@@ -78,7 +73,7 @@ function dayLabel(item: PersistedItem): string {
           </PaperButton>
         </div>
       </div>
-    </details>
+    </PaperFold>
   </section>
 </template>
 
@@ -90,14 +85,7 @@ function dayLabel(item: PersistedItem): string {
   padding-block-start: var(--paper-gap);
 }
 
-summary {
-  min-block-size: var(--paper-hit);
-  align-content: center;
-  cursor: pointer;
-}
-
 h2,
-summary,
 .stop-day {
   font: var(--paper-text);
   font-weight: 700;
