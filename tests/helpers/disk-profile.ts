@@ -1,3 +1,6 @@
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test as base, type BrowserContext } from '@playwright/test'
 
 type OpenPhone = () => Promise<BrowserContext>
@@ -12,17 +15,21 @@ export const test = base.extend<{ openPhone: OpenPhone }>({
   openPhone: async (
     { playwright, browserName, headless, launchOptions, viewport, hasTouch },
     use,
-    info,
   ) => {
+    // Chromium cannot save the offline copy in a folder with a long name on Windows.
+    const profile = await mkdtemp(join(tmpdir(), 'tabiki-'))
     let phone: BrowserContext | undefined
     await use(async () => {
       await phone?.close()
-      phone = await playwright[browserName].launchPersistentContext(
-        info.outputPath('profile'),
-        { ...launchOptions, headless, viewport, hasTouch },
-      )
+      phone = await playwright[browserName].launchPersistentContext(profile, {
+        ...launchOptions,
+        headless,
+        viewport,
+        hasTouch,
+      })
       return phone
     })
     await phone?.close()
+    await rm(profile, { recursive: true, force: true, maxRetries: 5 })
   },
 })
