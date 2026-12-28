@@ -154,7 +154,7 @@ export function keepTicketsReady(
     running = true
     try {
       // Each ticket needs the viewer, also one of a trip that is far away.
-      if (await repository.hasPdf()) await keepViewer()
+      if ((await repository.hasPdf()) && !(await keepViewer())) return
       marks ??= savedMarks()
       while (isAskedAgain) {
         isAskedAgain = false
