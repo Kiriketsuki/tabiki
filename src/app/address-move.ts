@@ -1,4 +1,5 @@
 import { isFollowedTripId } from '@/domains/sharing/models/followed-trip'
+import { isExampleTripId } from '@/domains/trip/example-trip'
 import { ShareRepository } from '@/domains/sharing/repositories/ShareRepository'
 import type { SavedTrip } from '@/domains/trip-data/adapters/backup-file'
 import { linkStateOf } from '@/domains/trip-data/adapters/backup-links'
@@ -48,7 +49,7 @@ export async function compareWithBackup(
       name: String(row.name),
       date: String(row.updated_at),
     }))
-    .filter(({ id }) => !isFollowedTripId(id))
+    .filter(({ id }) => !isFollowedTripId(id) && !isExampleTripId(id))
   const saved = new Map(backup.map((trip) => [trip.id, trip]))
   const here = new Set(own.map(({ id }) => id))
   return {

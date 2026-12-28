@@ -34,6 +34,7 @@ import { useFollowedChanges } from '@/domains/sharing/followed-changes'
 import TryToday from '@/domains/today/components/TryToday.vue'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
 import TripMissing from '@/domains/trip/components/TripMissing.vue'
+import { isExampleTripId } from '@/domains/trip/example-trip'
 import { TRIP_NOT_FOUND, type MissingReason } from '@/domains/trip/missing-trip'
 import { provideTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
@@ -111,6 +112,9 @@ const TripShareRow = readShareConfig()
   : null
 const RemoveFollowedTrip = defineAsyncComponent(
   () => import('@/domains/sharing/components/RemoveFollowedTrip.vue'),
+)
+const ExampleTripRow = defineAsyncComponent(
+  () => import('@/domains/trip/components/ExampleTripRow.vue'),
 )
 const FollowedTripRow = defineAsyncComponent(
   () => import('@/domains/sharing/components/FollowedTripRow.vue'),
@@ -199,6 +203,7 @@ useFollowedChanges((tripId, change) => {
   context.clear()
 })
 
+const isExample = computed(() => isExampleTripId(context.trip?.id ?? ''))
 const missingBecause = computed<MissingReason | undefined>(() => {
   if (goneBecause.value) return goneBecause.value
   if (!context.error) return undefined
@@ -1222,8 +1227,11 @@ const handleEditSubmit = async ({
         <h1 class="trip-detail__banner-title tabiki-hand">
           <bdi dir="auto">{{ tripTitle }}</bdi>
         </h1>
-        <p v-if="context.readOnly" class="trip-detail__banner-eyebrow">
-          Shared with you
+        <p
+          v-if="context.readOnly || isExample"
+          class="trip-detail__banner-eyebrow"
+        >
+          {{ isExample ? 'Made-up trip' : 'Shared with you' }}
         </p>
         <p v-if="tripRangeLabel" class="trip-detail__banner-range">
           {{ tripRangeLabel }}
@@ -1481,10 +1489,15 @@ const handleEditSubmit = async ({
               db &&
               context.fullTrip &&
               !context.readOnly &&
+              !isExample &&
               activeTab === 'plan'
             "
             :db="db"
             :trip="context.fullTrip"
+          />
+          <ExampleTripRow
+            v-if="db && isExample && activeTab === 'plan'"
+            :db="db"
           />
           <RemoveFollowedTrip
             v-if="

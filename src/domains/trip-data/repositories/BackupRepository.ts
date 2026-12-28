@@ -1,4 +1,5 @@
 import { isFollowedTripId } from '@/domains/sharing/models/followed-trip'
+import { isExampleTripId } from '@/domains/trip/example-trip'
 import { restoreLinks } from '@/domains/sharing/repositories/ShareRepository'
 import type { BackupLink } from '../adapters/backup-links'
 import { afterRestore } from '@/domains/sharing/models/planned-share'
@@ -51,6 +52,8 @@ export class BackupRepository {
       if (only && !only.has(id)) continue
       // The trip belongs to another person, and the link brings it back.
       if (isFollowedTripId(id)) continue
+      // Nobody needs a copy of the made-up trip.
+      if (isExampleTripId(id)) continue
       try {
         result.push(await this.readTrip(id))
       } catch (error) {
