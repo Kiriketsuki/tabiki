@@ -72,6 +72,7 @@ function toggle(itemId: string): void {
 
 .link-row__choice {
   display: inline-flex;
+  overflow-wrap: break-word;
   align-items: center;
   justify-content: flex-end;
   gap: var(--paper-gap);
