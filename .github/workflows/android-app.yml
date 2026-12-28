@@ -9,6 +9,12 @@ name: Android App
 
 on:
   workflow_dispatch:
+    inputs:
+      part:
+        description: One part of the phone tests, or all of them
+        type: choice
+        options: [all, walk, database, backup, both, flight]
+        default: all
   # Only a run on main fills a store of downloads that each branch can read.
   push:
     branches: [main]
@@ -119,7 +125,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [walk, database, backup, both]
+        part: ${{ fromJSON(contains(fromJSON('["", "all"]'), inputs.part || '') && '["walk", "database", "backup", "both", "flight"]' || format('["{0}"]', inputs.part)) }}
     env:
       STORE_APK: store-app/app-debug.apk
     steps:

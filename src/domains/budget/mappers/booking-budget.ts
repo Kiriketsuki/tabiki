@@ -4,6 +4,15 @@ import { isBudgetCategory } from '@/domains/budget/models/budget-types'
 
 type Row = PersistedBookingBudgetOverride
 
+export function bookingBudgetOverrideToRow(row: Row) {
+  return {
+    booking_id: row.booking_id,
+    excluded: row.excluded,
+    override_category: row.override_category,
+    updated_at: row.updated_at,
+  }
+}
+
 const isAbsent = (value: unknown): boolean =>
   value === undefined || value === null
 

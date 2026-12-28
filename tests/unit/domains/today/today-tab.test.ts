@@ -30,6 +30,22 @@ describe('the Today tab before the database is open', () => {
     expect(guessTodayTab()).toEqual({ isKnown: false })
   })
 
+  it('ignores wrong dates on the phone and keeps the next trip', () => {
+    on('2027-05-09')
+    const saved = [
+      trip('start', 'soon', '2027-05-16'),
+      trip('end', '2027-05-08', 'later'),
+      trip('day', '2027-02-29', '2027-05-16'),
+      TRIPS[0],
+    ]
+    const key = 'tabiki:coming-trips'
+    localStorage.setItem(key, JSON.stringify(saved))
+    expect(guessTodayTab('start')).toEqual({ isKnown: false })
+    expect(guessTodayTab().slug).toBe('lisbon-slug')
+    rememberTrips(saved)
+    expect(JSON.parse(localStorage.getItem(key)!)).toEqual([TRIPS[0]])
+  })
+
   it.each([
     ['two days before', '2027-05-08', undefined],
     ['the day before', '2027-05-09', 'lisbon-slug'],
