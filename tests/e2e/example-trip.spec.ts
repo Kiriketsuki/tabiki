@@ -1,13 +1,16 @@
-/** Issue 518: a new person looks at a made-up trip, and it never counts as an own one. */
+/**
+ * Issue 518: a new person looks at a made-up trip, and it never counts as an own one.
+ * These tests use the real database, because its triggers say what a person changed.
+ */
 import { readFileSync } from 'node:fs'
 import { strFromU8, unzipSync } from 'fflate'
 import { expect, test } from './fixtures'
 import { stubNetwork } from '@test/helpers/real-database'
 
-test.use({ viewport: { width: 390, height: 664 } })
+test.use({ viewport: { width: 390, height: 664 }, serviceWorkers: 'block' })
 
 test('a new person opens the example, changes it and removes it with one tap', async ({
-  emptyPage: page,
+  page,
 }) => {
   await stubNetwork(page)
   await page.goto('/')
@@ -40,9 +43,7 @@ test('a new person opens the example, changes it and removes it with one tap', a
   ).toBeVisible()
 })
 
-test('a changed example asks before it goes away', async ({
-  emptyPage: page,
-}) => {
+test('a changed example asks before it goes away', async ({ page }) => {
   await stubNetwork(page)
   await page.goto('/')
   await page.getByRole('button', { name: 'Look at a made-up trip' }).click()
@@ -65,9 +66,7 @@ test('a changed example asks before it goes away', async ({
   await expect(page.getByText('No trips yet.')).toBeVisible()
 })
 
-test('a backup holds the own trip and not the example', async ({
-  emptyPage: page,
-}) => {
+test('a backup holds the own trip and not the example', async ({ page }) => {
   await page.addInitScript(() =>
     Object.defineProperty(navigator, 'canShare', { value: () => false }),
   )

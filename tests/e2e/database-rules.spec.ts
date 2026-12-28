@@ -82,6 +82,8 @@ test.describe('Rules of the real database', () => {
   const fillDates = async (page: Page, dates: string[]) => {
     for (const [index, date] of dates.entries()) {
       const input = page.getByTestId('date-field-input').nth(index)
+      // The end can have moved along with the start, and then nobody types it.
+      if ((await input.inputValue()) === date) continue
       await input.fill(date)
       await input.press('Tab')
     }
