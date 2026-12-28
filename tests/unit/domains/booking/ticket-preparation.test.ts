@@ -1,6 +1,13 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import BookingFiles from '@/domains/booking/components/BookingFiles.vue'
 import type { PersistedBookingAttachment } from '@/domains/booking/models/persisted'
 import { BookingAttachmentRepository } from '@/domains/booking/repositories/BookingAttachmentRepository'
+import { AttachmentService } from '@/domains/booking/services/AttachmentService'
+import * as pdf from '@/domains/booking/services/pdf-ticket'
+import * as viewer from '@/domains/booking/services/pdf-viewer'
+import { useBookingStore } from '@/domains/booking/stores/booking-store'
 import {
   prepareTickets,
   savedMarks,
@@ -22,6 +29,12 @@ const file = (name: string): PersistedBookingAttachment => ({
 function tools(change: Partial<PreparationTools> = {}) {
   const ready = new Set<string>()
   const prepare = vi.fn(() => Promise.resolve(true))
+  const marks = {
+    has: ({ id }: PersistedBookingAttachment) => Promise.resolve(ready.has(id)),
+    begin: () => Promise.resolve(true),
+    add: ({ id }: PersistedBookingAttachment) =>
+      Promise.resolve(void ready.add(id)),
+  }
   return {
     ready,
     prepare,
@@ -29,10 +42,7 @@ function tools(change: Partial<PreparationTools> = {}) {
       tickets: () => Promise.resolve([file('a.pdf'), file('b.pdf')]),
       read: () => Promise.resolve(new Blob()),
       prepare,
-      marks: {
-        has: ({ id }) => Promise.resolve(ready.has(id)),
-        add: ({ id }) => Promise.resolve(void ready.add(id)),
-      },
+      marks,
       freeMoment: () => Promise.resolve(),
       isOnline: () => true,
       ...change,
@@ -116,7 +126,12 @@ describe('the trips whose tickets need this', () => {
 })
 
 describe('the marks of the ready tickets', () => {
-  it('belong to one version of the viewer', async () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  function fakeCaches() {
     const stores = new Map<string, Map<string, Response>>()
     vi.stubGlobal('caches', {
       keys: () => Promise.resolve([...stores.keys()]),
@@ -131,18 +146,112 @@ describe('the marks of the ready tickets', () => {
         })
       },
     })
+    return stores
+  }
+
+  it('belong to one version of the viewer', async () => {
+    const stores = fakeCaches()
+    stores.set('tabiki-pdf', new Map())
+    await savedMarks('1.0.0').add(file('a.pdf'))
+    expect(await savedMarks('1.0.0').has(file('a.pdf'))).toBe(true)
+    expect(await savedMarks('1.0.0').has(file('b.pdf'))).toBe(false)
+    expect(await savedMarks('2.0.0').has(file('a.pdf'))).toBe(false)
+    expect([...stores.keys()]).toEqual(['tabiki-pdf', 'tabiki-pdf-ready-2.0.0'])
+  })
+
+  it('waits for the viewer before counting a read on the booking page', async () => {
+    fakeCaches()
+    const ticket = file('ticket.pdf')
+    const pinia = createPinia()
+    vi.spyOn(useBookingStore(pinia), 'getAttachments').mockReturnValue([ticket])
+    vi.spyOn(viewer, 'keepViewer')
+      .mockRejectedValueOnce(new viewer.ViewerMissingError())
+      .mockRejectedValueOnce(new viewer.ViewerMissingError())
+      .mockResolvedValue(true)
+    vi.spyOn(pdf, 'prepareTicket').mockImplementation(() => viewer.keepViewer())
+    const read = vi
+      .spyOn(AttachmentService.prototype, 'readAttachment')
+      .mockResolvedValue(new Blob())
+    const page = mount(BookingFiles, {
+      props: {
+        bookingId: ticket.booking_id,
+        ensureBooking: () => Promise.resolve(ticket.booking_id),
+      },
+      global: { plugins: [pinia] },
+    })
     try {
-      stores.set('tabiki-pdf', new Map())
-      await savedMarks('1.0.0').add(file('a.pdf'))
-      expect(await savedMarks('1.0.0').has(file('a.pdf'))).toBe(true)
-      expect(await savedMarks('1.0.0').has(file('b.pdf'))).toBe(false)
-      expect(await savedMarks('2.0.0').has(file('a.pdf'))).toBe(false)
-      expect([...stores.keys()]).toEqual([
-        'tabiki-pdf',
-        'tabiki-pdf-ready-2.0.0',
-      ])
+      await flushPromises()
+      expect(page.text()).toContain(viewer.VIEWER_NEEDS_SIGNAL)
+      window.dispatchEvent(new Event('online'))
+      await flushPromises()
+      expect(page.text()).toContain(viewer.VIEWER_NEEDS_SIGNAL)
+      expect(read).not.toHaveBeenCalled()
+      window.dispatchEvent(new Event('online'))
+      await vi.waitFor(() =>
+        expect(page.text()).toContain('Ready for offline use.'),
+      )
+      expect(read).toHaveBeenCalledExactlyOnceWith(ticket.file_path)
+      expect(await savedMarks().has(ticket)).toBe(true)
     } finally {
-      vi.unstubAllGlobals()
+      page.unmount()
     }
+  })
+
+  it('counts a start even when the first read never finishes', async () => {
+    fakeCaches()
+    const ticket = file('a.pdf')
+    let finish!: (blob: Blob) => void
+    const interrupted = new Promise<Blob>((resolve) => {
+      finish = resolve
+    })
+    const read = vi
+      .fn(() => Promise.resolve(new Blob()))
+      .mockReturnValueOnce(interrupted)
+    const { all } = tools({
+      tickets: () => Promise.resolve([ticket]),
+      read,
+      prepare: () => Promise.resolve(false),
+    })
+    const run = () => prepareTickets({ ...all, marks: savedMarks() })
+    const first = run()
+    try {
+      await vi.waitFor(() => expect(read).toHaveBeenCalledOnce())
+      await run()
+      await run()
+      expect(read).toHaveBeenCalledTimes(2)
+      expect(await savedMarks().has(ticket)).toBe(false)
+    } finally {
+      finish(new Blob())
+      await first
+    }
+  })
+
+  it('keeps a count per ticket, size and viewer, only when online', async () => {
+    fakeCaches()
+    const read = vi.fn((name: string) =>
+      name === 'a.pdf'
+        ? Promise.reject(new Error())
+        : Promise.resolve(new Blob()),
+    )
+    const { all } = tools({ read })
+    const run = (online = true) =>
+      prepareTickets({ ...all, marks: savedMarks(), isOnline: () => online })
+    await run(false)
+    await run()
+    await run()
+    await run()
+    expect(read.mock.calls.flat()).toEqual(['a.pdf', 'b.pdf', 'a.pdf'])
+    expect(await savedMarks().has(file('b.pdf'))).toBe(true)
+    const bigger = { ...file('a.pdf'), size_bytes: 2 }
+    const check = (ticket: PersistedBookingAttachment, viewer?: string) =>
+      prepareTickets({
+        ...all,
+        tickets: () => Promise.resolve([ticket]),
+        marks: savedMarks(viewer),
+      })
+    await check(bigger)
+    expect(read).toHaveBeenCalledTimes(4)
+    await check(file('a.pdf'), 'new')
+    expect(read).toHaveBeenCalledTimes(5)
   })
 })

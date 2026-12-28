@@ -2,9 +2,8 @@
 import { PaperButton } from '@/shared/ui/paper'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref } from 'vue'
-import { adaptFolder } from '../adapters/folder-adapter'
-import { isTripEntry } from '../adapters/trip-entry'
-import { plainReason } from '../services/plain-error'
+import { readDrop, readFolder } from '../adapters/read-drop'
+import { tripReadError } from '../adapters/read-trip-files'
 import ImportErrors from './ImportErrors.vue'
 import type { ImportFileError } from '../types/import-types'
 
@@ -13,11 +12,11 @@ const emit = defineEmits<{
 }>()
 
 const picker = ref<HTMLInputElement>()
-let lastChoice = 0
 const isDragOver = ref(false)
 const droppedFileCount = ref<number | null>(null)
 const warningMessage = ref<string | null>(null)
 const readError = ref<ImportFileError | null>(null)
+let selection = 0
 
 function onDragOver(event: DragEvent) {
   event.preventDefault()
@@ -32,7 +31,7 @@ function onDrop(event: DragEvent) {
   event.preventDefault()
   isDragOver.value = false
   const items = event.dataTransfer?.items
-  if (items) void readFolder(readDrop(items))
+  if (items) void showFiles(readDrop(items))
 }
 
 function chooseFolder(event: Event) {
@@ -40,138 +39,32 @@ function chooseFolder(event: Event) {
   const files = Array.from(input.files ?? [])
   if (!files.length) return
   input.value = ''
-  void readFolder(readChoice(files))
+  void showFiles(readFolder(files))
 }
 
-async function readChoice(files: File[]) {
-  const result = new Map<string, string>()
-  for (const file of files) {
-    // A drop starts inside the folder. The picker includes the folder name.
-    const path = file.webkitRelativePath?.replace(/^[^/]+\//, '') || file.name
-    if (isTripEntry(path)) result.set(path, await file.text())
-  }
-  return result
-}
-
-async function readFolder(files: Promise<Map<string, string>>) {
-  const choice = ++lastChoice
-  if (droppedFileCount.value !== null) emit('data', null)
+async function showFiles(result: Promise<Map<string, string>>) {
   warningMessage.value = null
+  const current = ++selection
+  // A previous selection cannot go on to the preview during this read.
+  if (droppedFileCount.value !== null) emit('data', null)
   droppedFileCount.value = null
   readError.value = null
+
   try {
-    const entries = await files
-    if (choice !== lastChoice) return
-    if (!entries.size) {
+    const files = await result
+    if (selection !== current) return
+    if (!files.size) {
       warningMessage.value = 'This folder holds no trip file (.trkip).'
       emit('data', null)
       return
     }
-    const result = adaptFolder(entries)
-    droppedFileCount.value = result.size
-    emit('data', result)
-  } catch (e: unknown) {
-    if (choice !== lastChoice) return
-    readError.value = {
-      error: plainReason(e, 'Tabiki could not open the folder.'),
-    }
+    droppedFileCount.value = files.size
+    emit('data', files)
+  } catch (error) {
+    if (selection !== current) return
+    readError.value = tripReadError(error, 'Tabiki could not open the folder.')
     emit('data', null)
   }
-}
-
-async function readDrop(items: DataTransferItemList) {
-  const filesMap = new Map<string, string>()
-
-  // The browser clears the live item list when the drop handler yields.
-  // Loose files can have no filesystem entry, or one with no readable path.
-  const dropped = Array.from(items, (item) => {
-    const entry = item.webkitGetAsEntry?.()
-    return entry?.isDirectory ? entry : (item.getAsFile() ?? entry)
-  })
-
-  for (const entry of dropped) {
-    if (!entry) continue
-    if (entry instanceof File) {
-      if (isTripEntry(entry.name)) filesMap.set(entry.name, await entry.text())
-    } else if (entry.isDirectory) {
-      const dirMap = await readDirectory(entry as FileSystemDirectoryEntry)
-      for (const [path, content] of dirMap) {
-        filesMap.set(path, content)
-      }
-    } else if (entry.isFile && isTripEntry(entry.name)) {
-      const content = await readFileEntry(entry as FileSystemFileEntry)
-      filesMap.set(entry.name, content)
-    }
-  }
-
-  return filesMap
-}
-
-async function readDirectory(
-  entry: FileSystemDirectoryEntry,
-  basePath = '',
-): Promise<Map<string, string>> {
-  const result = new Map<string, string>()
-  const entries = await readDirEntries(entry)
-
-  for (const child of entries) {
-    const relativePath = basePath ? `${basePath}/${child.name}` : child.name
-
-    if (child.isDirectory) {
-      const nested = await readDirectory(
-        child as FileSystemDirectoryEntry,
-        relativePath,
-      )
-      for (const [path, content] of nested) {
-        result.set(path, content)
-      }
-    } else if (child.isFile && isTripEntry(relativePath)) {
-      const content = await readFileEntry(child as FileSystemFileEntry)
-      result.set(relativePath, content)
-    }
-  }
-
-  return result
-}
-
-function readDirEntries(
-  dir: FileSystemDirectoryEntry,
-): Promise<FileSystemEntry[]> {
-  return new Promise((resolve, reject) => {
-    const reader = dir.createReader()
-    const allEntries: FileSystemEntry[] = []
-
-    function readBatch() {
-      reader.readEntries((batch) => {
-        if (batch.length === 0) {
-          resolve(allEntries)
-        } else {
-          allEntries.push(...batch)
-          readBatch()
-        }
-      }, reject)
-    }
-
-    readBatch()
-  })
-}
-
-function readFileEntry(entry: FileSystemFileEntry): Promise<string> {
-  return new Promise((resolve, reject) => {
-    entry.file(
-      (file) => {
-        const reader = new FileReader()
-        reader.onload = () => resolve(reader.result as string)
-        reader.onerror = () =>
-          reject(reader.error ?? new Error('FileReader failed'))
-        reader.readAsText(file)
-      },
-      (err) =>
-        reject(
-          err instanceof Error ? err : new Error('Failed to read file entry'),
-        ),
-    )
-  })
 }
 </script>
 

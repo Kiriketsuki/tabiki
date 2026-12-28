@@ -1,27 +1,34 @@
 <script setup lang="ts">
 import { ref, onUnmounted } from 'vue'
 import { adaptPaste } from '../adapters/paste-adapter'
+import { tripReadError } from '../adapters/read-trip-files'
+import type { ImportFileError } from '../types/import-types'
+import ImportErrors from './ImportErrors.vue'
 
 const emit = defineEmits<{
   data: [result: Map<string, string> | null]
 }>()
 
 const content = ref('')
+const readError = ref<ImportFileError | null>(null)
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
 
 function onInput(event: Event) {
   const value = (event.target as HTMLTextAreaElement).value
   content.value = value
+  readError.value = null
+  emit('data', null)
 
   if (debounceTimer !== null) {
     clearTimeout(debounceTimer)
   }
 
   debounceTimer = setTimeout(() => {
-    if (value.trim().length === 0) {
-      emit('data', null)
-    } else {
-      emit('data', adaptPaste(value))
+    try {
+      const files = adaptPaste(value)
+      if (value.trim()) emit('data', files)
+    } catch (error) {
+      readError.value = tripReadError(error, 'Tabiki could not read this text.')
     }
   }, 300)
 }
@@ -40,6 +47,7 @@ onUnmounted(() => {
       @input="onInput"
     />
     <small>{{ content.length }} letters</small>
+    <ImportErrors v-if="readError" :errors="[readError]" />
   </div>
 </template>
 

@@ -2,7 +2,10 @@
 import NoMapNote from '@/domains/map/components/NoMapNote.vue'
 import { cannotDrawMaps, checkDrawing } from '@/domains/map/utils/can-draw'
 import { whenWords } from '@/domains/booking/services/ticket-words'
-import { plainReason } from '@/domains/trip-data/services/plain-error'
+import {
+  PlainError,
+  plainReason,
+} from '@/domains/trip-data/services/plain-error'
 import {
   isSamePlace,
   NOTHING_READ,
@@ -239,6 +242,10 @@ async function runScaffoldRepair(message: string): Promise<void> {
       await refreshTripContext()
     }
   } catch (error) {
+    if (error instanceof PlainError) {
+      scaffoldError.value = error.message
+      return
+    }
     const advice = storageAdvice(error)
     if (error instanceof MissingDaysError) {
       const dates = new Intl.ListFormat('en-GB').format(error.dates)
@@ -940,13 +947,8 @@ const buildNextDay = (
   body: '',
 })
 
-const reportAddDayError = (
-  message: string,
-  logLabel: string,
-  err?: unknown,
-): AddDayResult => {
-  addDayError.value = storageAdvice(err) ?? message
-  logger.error(logLabel, err ?? new Error(message))
+const reportAddDayError = (message: string, error: unknown): AddDayResult => {
+  addDayError.value = plainReason(error, message)
   return 'error'
 }
 
@@ -960,13 +962,13 @@ const addOneDay = async (tripId?: string): Promise<AddDayResult> => {
   if (!db) {
     return reportAddDayError(
       'Tabiki could not add the day. Reload the page.',
-      '[add-day] database unavailable',
+      new Error('[add-day] database unavailable'),
     )
   }
   if (!tripId) {
     return reportAddDayError(
       'Tabiki could not add the day. Reload the page.',
-      '[add-day] trip unavailable',
+      new Error('[add-day] trip unavailable'),
     )
   }
 
@@ -1005,11 +1007,7 @@ const addOneDay = async (tripId?: string): Promise<AddDayResult> => {
     await refreshTripContext()
     return 'added'
   } catch (err) {
-    return reportAddDayError(
-      'Tabiki could not add the day. Try again.',
-      '[add-day] create or refresh failed',
-      err,
-    )
+    return reportAddDayError('Tabiki could not add the day. Try again.', err)
   }
 }
 

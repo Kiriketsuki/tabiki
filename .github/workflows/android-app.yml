@@ -24,6 +24,9 @@ on:
   pull_request:
     paths:
       - android/**
+      - scripts/native-licences.mjs
+      - scripts/licences/chromium.txt
+      - tests/app/native-licences.py
       - capacitor.config.ts
       - src/shared/db/PhoneSqliteAdapter.ts
       - src/shared/db/SerialSqlite.ts
@@ -86,7 +89,15 @@ jobs:
           APP_BUILD: ${{ github.run_number }}
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
-          ./gradlew assembleDebug --no-daemon
+          set -o pipefail
+          ./gradlew assembleDebug :app:dependencies --configuration debugRuntimeClasspath --console=plain --no-daemon | tee "$RUNNER_TEMP/runtime.txt"
+
+      - name: Check the licences in the app
+        run: |
+          set -o pipefail
+          app=android/app/build/outputs/apk/debug/app-debug.apk
+          python3 tests/app/native-licences.py "$app" "$RUNNER_TEMP/runtime.txt"
+          unzip -p "$app" assets/public/web-licences.json | cmp - build/licences/web.json
 
       - name: Keep the app
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

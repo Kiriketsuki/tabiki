@@ -320,6 +320,15 @@ describe('ItemModal', () => {
     expect(mountModal({ item, mode: 'view' }).text()).not.toContain('Price')
   })
 
+  it.each([
+    { notes: ['East door', 'Upstairs'], text: 'East door\nUpstairs' },
+    { notes: 7, text: '7' },
+  ])('shows the note "$text" from a trip file', ({ notes, text }) => {
+    const item = makeItem({ notes: notes as unknown as string })
+    const view = mountModal({ item, mode: 'view' })
+    expect(view.get('.paper-note').text()).toBe(text)
+  })
+
   it('pastes the note on tape, and only when there is one', () => {
     const withNote = mountModal({
       item: makeItem({ notes: 'Leave the bags' }),

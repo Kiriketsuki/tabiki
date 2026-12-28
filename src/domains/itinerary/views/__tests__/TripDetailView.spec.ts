@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { useRoute } from 'vue-router'
 import { createPinia, setActivePinia } from 'pinia'
 import TripDetailView from '../TripDetailView.vue'
+import { PlainError } from '@/domains/trip-data/services/plain-error'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import type {
   PersistedDay,
@@ -783,6 +784,32 @@ describe('TripDetailView', () => {
       expect(refreshSpy).not.toHaveBeenCalled()
     })
 
+    it('shows the reason when the next day is over the limit', async () => {
+      mockContext.isLoaded = true
+      mockContext.trip = {
+        id: 'portugal-sample',
+        slug: 'portugal-sample',
+        name: 'Portugal Sample',
+        start_date: '2027-05-10',
+        end_date: '2029-10-25',
+      }
+      mockContext.days = [makeDay()]
+      const message =
+        'This trip is too long for Tabiki. It has more than 900 days. Look at the year of its dates.'
+      addTripDaySpy.mockRejectedValueOnce(new PlainError(message))
+      const wrapper = mountView('portugal-sample')
+      await flushPromises()
+      // Opening the trip can fill gaps and refresh before the tap.
+      const beforeTap = refreshSpy.mock.calls.length
+      await wrapper
+        .get('[data-testid="sheet-plan-tab-add-day"]')
+        .trigger('click')
+      await flushPromises()
+      expect(addTripDaySpy).toHaveBeenCalledOnce()
+      expect(wrapper.get('.trip-detail__add-day-error').text()).toBe(message)
+      expect(refreshSpy).toHaveBeenCalledTimes(beforeTap)
+    })
+
     it('adds two days for two quick taps, one after the other', async () => {
       mockContext.isLoaded = true
       mockContext.trip = {
@@ -1123,12 +1150,14 @@ describe('TripDetailView', () => {
       ;(handle.element as HTMLElement).setPointerCapture = vi.fn()
       ;(handle.element as HTMLElement).releasePointerCapture = vi.fn()
 
-      await handle.trigger('pointerdown', {
+      const down = new PointerEvent('pointerdown', {
         button: 0,
         clientY: 700,
         pointerId: 1,
         pointerType: 'mouse',
       })
+      handle.element.dispatchEvent(down)
+      await wrapper.vm.$nextTick()
 
       window.dispatchEvent(
         Object.assign(new Event('pointermove'), {

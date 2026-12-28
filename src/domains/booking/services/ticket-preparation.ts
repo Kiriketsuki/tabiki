@@ -4,6 +4,7 @@ import { cacheKey } from '@/shared/cache-key'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { localDate, phoneTimeZone } from '@/shared/clock'
 import { logger } from '@/shared/logger'
+import { requestLock } from '@/shared/page-away'
 import type { PersistedBookingAttachment } from '../models/persisted'
 import { BookingAttachmentRepository } from '../repositories/BookingAttachmentRepository'
 import { AttachmentService, isPdf } from './AttachmentService'
@@ -14,11 +15,14 @@ const PAUSE_MS = 1000
 /** The first pages of the app get the signal and the processor first. */
 const START_AFTER_MS = 10_000
 const MARKS = 'tabiki-pdf-ready-'
+const TRIES = 'Tabiki-Tries'
+const MAX_TRIES = 2
 /** The person waits for something while the page shows one of these. */
 const BUSY = 'progress, [aria-busy="true"]'
 
 export interface Marks {
   has(file: PersistedBookingAttachment): Promise<boolean>
+  begin(file: PersistedBookingAttachment): Promise<boolean>
   add(file: PersistedBookingAttachment): Promise<void>
 }
 
@@ -49,11 +53,27 @@ export async function prepareTickets({
     if (!isPdf(file) || (await marks.has(file))) continue
     await freeMoment()
     if (!isOnline()) return
-    const isReady = await read(file.file_path)
-      .then(prepare)
-      .catch(() => false)
-    if (isReady) await marks.add(file)
+    await prepareSavedTicket(
+      file,
+      () =>
+        read(file.file_path)
+          .then(prepare)
+          .catch(() => false),
+      marks,
+    )
   }
+}
+
+/** Count the try before the first read, even if the phone then ends the page. */
+export async function prepareSavedTicket(
+  file: PersistedBookingAttachment,
+  prepare: () => Promise<boolean>,
+  marks = savedMarks(),
+): Promise<boolean> {
+  if (!(await marks.begin(file))) return marks.has(file)
+  const ready = await prepare()
+  if (ready) await marks.add(file)
+  return ready
 }
 
 /** A new version of the viewer can need other maps, so each has its own marks. */
@@ -61,19 +81,42 @@ export function savedMarks(viewer: string = version): Marks {
   const name = MARKS + viewer
   const keyOf = ({ id, size_bytes }: PersistedBookingAttachment) =>
     cacheKey(`/${encodeURIComponent(id)}/${size_bytes}`)
-  const removeOld = caches
+  const store = caches
     .keys()
     .then((names) =>
       names.filter((other) => other.startsWith(MARKS) && other !== name),
     )
     .then((old) => Promise.all(old.map((other) => caches.delete(other))))
+    .then(() => caches.open(name))
+
+  // Two windows can prepare the same ticket. Only the mark needs the lock.
+  function write<T>(work: (cache: Cache) => Promise<T>): Promise<T> {
+    const run = () => store.then(work)
+    return globalThis.navigator?.locks
+      ? requestLock('tabiki-pdf-marks', {}, run)
+      : run()
+  }
   return {
     async has(file) {
-      await removeOld
-      return (await (await caches.open(name)).match(keyOf(file))) !== undefined
+      const mark = await (await store).match(keyOf(file))
+      // A mark without a count means success, also in an older version.
+      return mark?.headers.has(TRIES) === false
     },
-    async add(file) {
-      await (await caches.open(name)).put(keyOf(file), new Response())
+    begin(file) {
+      return write(async (cache) => {
+        const key = keyOf(file)
+        const mark = await cache.match(key)
+        const tries = mark ? Number(mark.headers.get(TRIES) ?? MAX_TRIES) : 0
+        if (tries >= MAX_TRIES) return false
+        await cache.put(
+          key,
+          new Response(null, { headers: { [TRIES]: String(tries + 1) } }),
+        )
+        return true
+      })
+    },
+    add(file) {
+      return write((cache) => cache.put(keyOf(file), new Response()))
     },
   }
 }
@@ -111,7 +154,7 @@ export function keepTicketsReady(
     running = true
     try {
       // Each ticket needs the viewer, also one of a trip that is far away.
-      if (await repository.hasPdf()) await keepViewer()
+      if ((await repository.hasPdf()) && !(await keepViewer())) return
       marks ??= savedMarks()
       while (isAskedAgain) {
         isAskedAgain = false

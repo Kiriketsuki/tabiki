@@ -5,6 +5,7 @@ import {
   isTimeZone,
   localDate,
   localTime,
+  phoneTimeZone,
 } from '@/shared/clock'
 
 describe('shared clock', () => {
@@ -17,6 +18,18 @@ describe('shared clock', () => {
 })
 
 describe('time zones', () => {
+  it('uses UTC when the phone gives an unknown zone', () => {
+    const options = Intl.DateTimeFormat().resolvedOptions()
+    const zone = vi
+      .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+      .mockReturnValue({ ...options, timeZone: 'Etc/Unknown' })
+    try {
+      expect(phoneTimeZone()).toBe('UTC')
+    } finally {
+      zone.mockRestore()
+    }
+  })
+
   it('shows 13:05 in Porto as 20:05 in Singapore', () => {
     const moment = instantAt('2027-05-14', '13:05', 'Europe/Lisbon')
     expect(localTime(moment, 'Asia/Singapore')).toBe('20:05')

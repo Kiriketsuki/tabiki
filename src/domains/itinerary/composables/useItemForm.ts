@@ -2,6 +2,7 @@ import { ref, computed, watch } from 'vue'
 import type { Cost, ItemType, Location } from '@/lib/trkip-format/types/day'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import { toCurrencyCode } from '@/shared/currency-options'
+import { noteLines } from '@/shared/note-lines'
 import {
   costAmountText,
   decimalsAdvice,
@@ -87,7 +88,7 @@ function buildInitials(
     costAmount: item?.cost ? costAmountText(item.cost) : null,
     costCurrency: item?.cost?.currency ?? tripCurrency,
     booked: item?.booked ?? false,
-    notes: item?.notes ?? '',
+    notes: noteLines(item?.notes).text ?? '',
   }
 }
 
