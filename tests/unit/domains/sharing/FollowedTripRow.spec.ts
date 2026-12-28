@@ -99,6 +99,12 @@ describe('the bar of a shared trip', () => {
       new RegExp(`^x-safari-https?://[^#]+/s#${linkSecret}$`),
     )
 
+    // Two more lines would push the days off the first screen.
+    expect(page.text()).not.toContain('Nothing opens?')
+    way!.element.addEventListener('click', (event) => event.preventDefault())
+    await way!.trigger('click')
+    expect(page.text()).toContain('Nothing opens? Tap Copy link above.')
+
     const hide = page.findAll('button').find((b) => b.text() === 'Hide this')
     await hide!.trigger('click')
     expect(page.text()).not.toContain(line)
