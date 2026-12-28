@@ -133,7 +133,7 @@ const total = computed(() => totalWords(props.bookings, props.currency))
             >
               <span class="bookings-tab__line">
                 <strong>{{ row.title }}</strong>
-                <span v-if="showCosts">
+                <span v-if="showCosts && row.amount">
                   {{
                     priceWords(
                       row.amount,
